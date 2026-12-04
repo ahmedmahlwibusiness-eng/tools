@@ -26,18 +26,19 @@ function errMsg(status,body,prov){
   if(status===429)return 'تجاوزتَ حد الطلبات أو الرصيد المتاح لدى '+AI.PROV[prov].name+'. انتظر قليلاً أو راجع باقتك.';
   if(status===404||/model/i.test(m)&&status===400)return 'النموذج «'+AI.model()+'» غير متاح لهذا المفتاح. غيّر اسم النموذج في الإعدادات. ('+m+')';
   if(status===413||/too large|payload/i.test(m))return 'الصورة كبيرة جداً على المزوّد.';
+  if(status===503||/high demand|overloaded|unavailable/i.test(m))return 'خادم '+AI.PROV[prov].name+' مزدحم مؤقتاً (503). انتظر دقيقة ثم أعد المحاولة، أو استخدم القراءة المحلية للصفحات النصية.';
   return 'خطأ من '+AI.PROV[prov].name+' ('+status+'): '+m}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 async function post(url,headers,body,prov,signal){
   var last;
-  for(var t=0;t<3;t++){
+  for(var t=0;t<4;t++){
     var ctl=new AbortController(),to=setTimeout(function(){ctl.abort()},150000),res;
     try{res=await fetch(url,{method:'POST',headers:headers,body:JSON.stringify(body),signal:ctl.signal})}
-    catch(e){clearTimeout(to);last=new Error(e&&e.name==='AbortError'?'انتهت مهلة الاتصال بالنموذج.':'تعذّر الاتصال بالمزوّد. تحقق من الإنترنت أو من حاجب الإعلانات/الشبكة.');if(t<2){await sleep(1500*(t+1));continue}throw last}
+    catch(e){clearTimeout(to);last=new Error(e&&e.name==='AbortError'?'انتهت مهلة الاتصال بالنموذج.':'تعذّر الاتصال بالمزوّد. تحقق من الإنترنت أو من حاجب الإعلانات/الشبكة.');if(t<3){await sleep(1500*(t+1));continue}throw last}
     clearTimeout(to);
     var txt=await res.text();
     if(res.ok){try{return JSON.parse(txt)}catch(e){throw new Error('ردّ غير مفهوم من المزوّد.')}}
-    if((res.status===429||res.status>=500)&&t<2){await sleep(2500*(t+1));continue}
+    if((res.status===429||res.status>=500)&&t<3){await sleep(2000*Math.pow(2,t)+Math.floor(Math.random()*600));continue}
     throw new Error(errMsg(res.status,txt,prov))}
   throw last}
 /* يعيد {text, truncated} */
