@@ -7,7 +7,7 @@
 (function(g){'use strict';
 var AI={};
 AI.PROV={
-  gemini:{name:'Google Gemini',model:'gemini-2.5-flash',link:'https://aistudio.google.com/apikey',tip:'له باقة مجانية، ومناسب للبداية.'},
+  gemini:{name:'Google Gemini',model:'gemini-3.5-flash-lite',link:'https://aistudio.google.com/apikey',tip:'له باقة مجانية، ومناسب للبداية.'},
   anthropic:{name:'Anthropic Claude',model:'claude-sonnet-4-5',link:'https://console.anthropic.com/settings/keys',tip:'دقة عالية في الجداول والخط العربي.'},
   openai:{name:'OpenAI',model:'gpt-4o',link:'https://platform.openai.com/api-keys',tip:'يتطلب رصيداً في الحساب.'}};
 function store(){return g.TG&&g.TG.store||{get:function(k,d){return d},set:function(){}}}
