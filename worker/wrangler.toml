@@ -5,7 +5,7 @@ compatibility_date = "2026-12-04"
 # استبدل القيمة بعنوان أصل موقع الأدوات على GitHub Pages دون مسار أو شرطة أخيرة.
 # مثال توضيحي فقط: https://your-account.github.io
 [vars]
-ALLOWED_ORIGINS = "https://YOUR-GITHUB-USERNAME.github.io"
+ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io"
 AI_MODEL = "gemini-3.5-flash-lite"
 
 # حد تقريبي لكل حساب موثّق: 10 طلبات خلال 60 ثانية في موقع Cloudflare الواحد.
