@@ -22,9 +22,9 @@ async function renderPage(pg,target){
 RD.readPdf=async function(file,o){
   var say=o.say||function(){},doc=await RD.openPdf(file,say),n=doc.numPages,pages=[],notes=[],low=[],worker=null,i,how=o.how||'auto';
   if(n>(o.maxPages||300))throw new Error('عدد الصفحات كبير (الحد '+(o.maxPages||300)+' صفحة).');
-  if(how!=='auto'&&!AI.ready())throw new Error('اخترتَ القراءة بالذكاء الاصطناعي لكن لم تُدخل مفتاح API. افتح «إعدادات الذكاء الاصطناعي».');
+  if(how!=='auto'&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من إعدادات الذكاء الاصطناعي.');
   function bufToB64(ab){var u=new Uint8Array(ab),s='',ch=0x8000;for(var k=0;k<u.length;k+=ch)s+=String.fromCharCode.apply(null,u.subarray(k,k+ch));return btoa(s)}
-  if(how==='ai-all'&&AI.cfg().p==='gemini'&&file.size<=20*1048576&&n<=25){
+  if(how==='ai-all'&&AI.cfg().p==='gemini'&&file.size<=7*1048576&&n<=25){
     try{
       say('جارٍ إرسال ملف PDF بالكامل إلى '+AI.label()+'…',0.25);
       var b64=bufToB64(await file.arrayBuffer()),whole=await AI.pdf(b64,o.hint);

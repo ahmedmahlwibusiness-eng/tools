@@ -119,7 +119,7 @@ function pdfTool(node){
    ============================================================ */
 function ocrTool(node){
   var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
-  +'<div class="tgt-opts"><label>طريقة القراءة<select data-o="engine"><option value="local">محلية (Tesseract): للمطبوع، لا تغادر الصورة متصفحك</option><option value="ai">ذكاء اصطناعي: لخط اليد والصور الصعبة (يتطلب مفتاحاً)</option></select></label>'
+  +'<div class="tgt-opts"><label>طريقة القراءة<select data-o="engine"><option value="local">محلية (Tesseract): للمطبوع، لا تغادر الصورة متصفحك</option><option value="ai">ذكاء اصطناعي: لخط اليد والصور الصعبة (يتطلب تفعيل الخدمة أو مفتاحاً خاصاً)</option></select></label>'
   +'<label>المحتوى<select data-o="kind"><option value="text">نص</option><option value="table">جدول/كشف → Excel (ذكاء اصطناعي)</option></select></label>'
   +'<label>لغة النص (للقراءة المحلية)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option><option value="fra">فرنسي</option><option value="tur">تركي</option><option value="fas">فارسي</option><option value="urd">أردو</option></select></label>'
   +'<label>شكل النص في الصورة<select data-o="psm"><option value="3">تلقائي</option><option value="6">فقرة واحدة</option><option value="7">سطر واحد</option><option value="11">نصوص متفرقة</option></select></label>'
@@ -152,7 +152,7 @@ function ocrTool(node){
   function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;
     (async function(){
       var eng=T.opt('engine'),kind=T.opt('kind'),useAI=eng==='ai'||kind==='table',worker=null,cur='';
-      if(useAI&&!AI.ready())throw new Error('اخترتَ الذكاء الاصطناعي لكن لم تُدخل مفتاح API. افتح «إعدادات الذكاء الاصطناعي» أعلاه.');
+      if(useAI&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من «إعدادات الذكاء الاصطناعي» أعلاه.');
       if(!useAI){T.say('جارٍ تجهيز الأداة…',0.02);
         worker=await G.ocrWorker(T.opt('lang'),function(m){if(m.status==='recognizing text')T.say(cur+' '+Math.round(m.progress*100)+'%');else if(/loading|initializ/.test(m.status))T.say('تحميل بيانات اللغة (مرة واحدة)…')});
         var dg=T.opt('dig');await worker.setParameters({tessedit_pageseg_mode:dg?'6':T.opt('psm'),preserve_interword_spaces:'1',tessedit_char_whitelist:dg?'0123456789٠١٢٣٤٥٦٧٨٩.,-/:() ':''})}

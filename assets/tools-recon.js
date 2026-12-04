@@ -166,7 +166,7 @@ function reconTool(node){
       mid?chk('لا تطابق بالمبلغ فاتورتين مختلفتي الرقم',st.conflict,function(v){st.conflict=v}):null,
       mid?chk('تقدير التصفية بالأقدم للتصفيات بلا رقم فاتورة',st.fifo,function(v){st.fifo=v}):null,
       chk('تجاهل الأرصدة الافتتاحية والمجاميع',st.skip,function(v){st.skip=v;render()}),
-      lab('قراءة ملفات PDF الممسوحة',sel([['auto','OCR محلي'],['ai-scan','ذكاء اصطناعي (يتطلب مفتاحاً)']],st.pdfHow,function(v){st.pdfHow=v}))])]);
+      lab('قراءة ملفات PDF الممسوحة',sel([['auto','OCR محلي'],['ai-scan','ذكاء اصطناعي (يتطلب تفعيل الخدمة أو مفتاحاً خاصاً)']],st.pdfHow,function(v){st.pdfHow=v}))])]);
     var go=btn('ابدأ المطابقة','target',run,'primary');
     var aiBox=AI.panel();
     node.appendChild(el('div',{'class':'tgt-card'},[top,adv,aiBox,el('div',{'class':'rc-files'},[slotEl(0),slotEl(1)]),el('div',{'class':'tgt-row'},go),prog,res]));

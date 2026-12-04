@@ -1,7 +1,7 @@
 /* ============================================================
    engine-ai.js — قراءة الصور وخط اليد والجداول الممسوحة بنموذج ذكاء اصطناعي (اختياري)
-   - لا يعمل إلا إذا أدخل العضو مفتاح API الخاص به؛ يُحفظ في متصفحه فقط ولا يمرّ بأي خادم لنا.
-   - عند الاستخدام تُرسل الصورة (لا الملف الأصلي) مباشرة من المتصفح إلى المزوّد الذي اختاره.
+   - يعمل عبر خادم Gemini مشترك آمن (المفتاح محفوظ في الخادم)، أو بمفتاح شخصي اختياري يحفظ في متصفح العضو.
+   - في وضع الخادم تُرسل الصور/ملفات PDF المطلوبة إلى Google Gemini بعد التحقق من جلسة Firebase.
    - مزوّدون: Google Gemini، Anthropic Claude، OpenAI. اسم النموذج قابل للتعديل.
    ============================================================ */
 (function(g){'use strict';
@@ -49,11 +49,11 @@ async function post(url,headers,body,prov,signal){
 async function sharedAsk(prompt,images,opt){
   var tg=g.TG,token=tg&&tg.getIdToken?await tg.getIdToken():null;
   if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول إلى الموقع ثم أعد المحاولة.');
+  var url=AI.sharedUrl()+'/api/ai';
   var res;
   try{
-    res=await fetch(AI.sharedUrl()+'/api/ai',{method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body:JSON.stringify({prompt:String(prompt||''),images:images||[],json:!!opt.json,
+    res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body:JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
         temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
         maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072)})});
   }catch(e){throw new Error('تعذّر الاتصال بخادم الذكاء الاصطناعي. تحقق من رابط الخادم وإعدادات النشر.')}
@@ -63,9 +63,10 @@ async function sharedAsk(prompt,images,opt){
 }
 AI.ask=async function(prompt,images,opt){
   opt=opt||{};images=images||[];
+  /* عند إعداد خادم الموقع لا يُرسل مفتاح Gemini إلى المتصفح مطلقاً */
   if(AI.sharedUrl())return sharedAsk(prompt,images,opt);
   var c=AI.cfg(),p=c.p,key=AI.key(),model=AI.model();
-  if(!key)throw new Error('لم تُدخل مفتاح API للذكاء الاصطناعي. اربط خادم الموقع أو أدخل مفتاحك من الإعدادات.');
+  if(!key)throw new Error('لم تُدخل مفتاح API للذكاء الاصطناعي. افتح «إعدادات الذكاء الاصطناعي» وأدخله، أو اربط خادم الموقع المشترك.');
   var j,text='',trunc=false;
   if(p==='gemini'){
     var parts=[{text:prompt}].concat(images.map(function(i){return{inline_data:{mime_type:i.mime,data:i.b64}}}));
@@ -152,13 +153,13 @@ AI.panel=function(onChange){
   if(AI.sharedUrl()){
     var summary=el('summary',{text:'الذكاء الاصطناعي: خادم Gemini المشترك مهيّأ ✓'}),
       message=el('small',{'class':'ai-msg',role:'status'}),
-      test=G.btn('اختبار اتصال الخادم',null,function(){
+      testShared=G.btn('اختبار اتصال الخادم',null,function(){
         message.textContent='جارٍ اختبار الاتصال…';
         AI.test().then(function(){message.textContent='✓ الخادم يعمل ('+AI.model()+')'},function(e){message.textContent='✗ '+e.message});
       });
     return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
-      el('p',{'class':'ai-note',text:'يُحفظ مفتاح Gemini في الخادم ولا يظهر في متصفحك. عند اختيار القراءة بالذكاء الاصطناعي تُرسل الصور أو ملفات PDF المطلوبة إلى Google Gemini. لا ترسل مستندات مالية أو شخصية سرية عبر الحصة المجانية.'}),
-      el('div',{'class':'tgt-row'},[test]),message])]);
+      el('p',{'class':'ai-note',text:'يستخدم هذا الموقع خادم Gemini مشتركاً. مفتاح الخدمة محفوظ في الخادم ولا يُحفظ في متصفحك. تُرسل الصورة أو المستند إلى Google Gemini عند اختيار القراءة بالذكاء الاصطناعي؛ لا ترسل مستندات سرية أو بيانات مالية حساسة عبر الحصة المجانية.'}),
+      el('div',{'class':'tgt-row'},[testShared]),message])]);
   }
   var sel=el('select',{},Object.keys(AI.PROV).map(function(k){return el('option',{value:k,text:AI.PROV[k].name})}));sel.value=c.p;
   var key=el('input',{type:'password',autocomplete:'off',dir:'ltr',placeholder:'الصق مفتاح API هنا'}),mdl=el('input',{type:'text',dir:'ltr',autocomplete:'off'});

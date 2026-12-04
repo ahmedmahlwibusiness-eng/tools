@@ -114,7 +114,23 @@ function chrome(){
 function loginPage(){
  var slot=$('#login-slot');if(!slot)return;slot.textContent='';
  if(!AUTH_KEY){slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تسجيل الدخول'}),el('p',{text:'خدمة الحسابات غير مفعّلة حالياً.'})]));return}
- if(loggedIn()){slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary')].concat([btn('تسجيل الخروج',null,signOut)])));return}
+ if(loggedIn()){
+  var checking=el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من الحساب…'});slot.appendChild(checking);
+  getToken().then(function(t){
+   if(!t){loginPage();return}
+   authApi('lookup',{idToken:t}).then(function(info){
+    var account=info&&info.users&&info.users[0];syncEmail(info);slot.textContent='';
+    if(account&&account.emailVerified===true){
+     slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary'),btn('تسجيل الخروج',null,signOut)]));
+    }else{
+     var msg=el('p',{text:'يجب تأكيد بريدك الإلكتروني قبل استخدام خدمة الذكاء الاصطناعي.'});
+     var resend=btn('إعادة إرسال رسالة التأكيد',null,function(){resend.disabled=true;msg.textContent='جارٍ إرسال رسالة التأكيد…';authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:t}).then(function(){msg.textContent='أرسلنا رابط التأكيد إلى بريدك. افتحه ثم ارجع وسجّل الدخول مرة أخرى.'}).catch(function(){msg.textContent='تعذّر إرسال الرسالة. تحقق من إعدادات البريد في Firebase.'}).finally(function(){resend.disabled=false})},'primary');
+     slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تأكيد البريد الإلكتروني مطلوب'}),msg,resend,btn('تسجيل الخروج',null,signOut)]));
+    }
+   }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من حالة البريد. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,loginPage,'primary'),btn('تسجيل الخروج',null,signOut)]))});
+  }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.'}),btn('تسجيل الخروج',null,signOut)]))});
+  return;
+ }
  var mode='in',msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
  function say(t,k){msg.textContent=t||'';msg.className='auth-msg'+(k?' '+k:'')}
  var em=el('input',{type:'email',required:'required',autocomplete:'email',placeholder:'name@example.com',dir:'ltr'}),pw=el('input',{type:'password',required:'required',autocomplete:'current-password',minlength:'6',dir:'ltr'});
@@ -122,7 +138,25 @@ function loginPage(){
  var tabIn=btn('تسجيل الدخول',null,function(){setMode('in')}),tabUp=btn('حساب جديد',null,function(){setMode('up')});
  function setMode(m){mode=m;tabIn.setAttribute('aria-pressed',String(m==='in'));tabUp.setAttribute('aria-pressed',String(m==='up'));submit.textContent=m==='in'?'دخول':'إنشاء الحساب';pw.setAttribute('autocomplete',m==='in'?'current-password':'new-password');forgot.hidden=m!=='in';say('')}
  var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){e.preventDefault();if(!em.value.trim()||!pw.value)return say('أكمل البريد وكلمة المرور.','err');submit.disabled=true;say('جارٍ المعالجة…');
-  authApi(mode==='in'?'signInWithPassword':'signUp',{email:em.value.trim(),password:pw.value,returnSecureToken:true}).then(function(j){saveSession(fromTokens(j));say('تم بنجاح ✓','ok');setTimeout(goNext,500)}).catch(function(x){say(authMsg(x.message),'err');submit.disabled=false})}},[
+  authApi(mode==='in'?'signInWithPassword':'signUp',{email:em.value.trim(),password:pw.value,returnSecureToken:true}).then(function(j){
+   if(mode==='up'){
+    return authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
+     pw.value='';say('تم إنشاء الحساب وأرسلنا رسالة تأكيد إلى بريدك. افتح الرسالة واضغط رابط التأكيد، ثم ارجع وسجّل الدخول.','ok');submit.disabled=false;
+    }).catch(function(){
+     pw.value='';say('تم إنشاء الحساب، لكن تعذّر إرسال رسالة التأكيد الآن. سجّل الدخول لاحقاً لإعادة إرسالها.','err');submit.disabled=false;
+    });
+   }
+   authApi('lookup',{idToken:j.idToken}).then(function(info){
+    var account=info&&info.users&&info.users[0];
+    if(!account||account.emailVerified!==true){
+     authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
+      say('بريدك الإلكتروني غير مؤكد. أرسلنا رسالة جديدة؛ أكّد البريد ثم سجّل الدخول مرة أخرى.','err');
+     }).catch(function(){say('يجب تأكيد بريدك الإلكتروني قبل استخدام الخدمة. تعذّر إرسال الرسالة تلقائياً؛ راجع إعدادات Firebase.','err')});
+     submit.disabled=false;return;
+    }
+    saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500);
+   }).catch(function(x){say('تعذّر التحقق من البريد: '+authMsg(x.message),'err');submit.disabled=false});
+  }).catch(function(x){say(authMsg(x.message),'err');submit.disabled=false})}},[
   el('h2',{text:'مرحباً بك'}),el('div',{'class':'auth-tabs',role:'group'},[tabIn,tabUp]),
   el('label',null,['البريد الإلكتروني',em]),el('label',null,['كلمة المرور',pw]),msg,submit,forgot,
   el('p',{'class':'auth-note',text:'الحساب نفسه المستخدم في المدونة؛ لكن الدخول هنا منفصل لأن الأدوات على موقع مستقل.'})]);
