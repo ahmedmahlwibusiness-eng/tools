@@ -258,6 +258,7 @@ var PX={
   if(/^[-\u2212\u2013]/.test(s)){neg=true;s=s.slice(1).trim()}
   if(!/^\d{1,3}(,\d{3})+(\.\d+)?$|^\d+(\.\d+)?$/.test(s))return null;
   if(/^0\d/.test(s))return null;
+  if(!/[,.]/.test(s)&&s.length>=12)return null; /* أرقام حسابات/هواتف طويلة تبقى نصاً كي لا يحوّلها Excel إلى 1.2E+11 */
   if(s.replace(/[,.]/g,'').length>15)return null;
   var v=parseFloat(s.replace(/,/g,''));if(neg)v=-v;if(pct)v=v/100;
   return{v:v,pct:pct,dec:(s.split('.')[1]||'').length,grp:/,/.test(s)}},
@@ -294,6 +295,6 @@ PX.smart=function(rows){
  for(var c=W-1;c>=0;c--){var f=out.filter(function(r){return r[c]!==''&&r[c]!=null}),g=f.filter(function(r){return /^\d+\s+\S/.test(String(r[c]))});
   if(f.length>=5&&g.length>=f.length*0.7)out.forEach(function(r){var m=/^(\d+)\s+([\s\S]*)$/.exec(String(r[c]==null?'':r[c]));r.splice(c,1,m?m[1]:'',m?m[2]:(r[c]==null?'':r[c]))})}
  return out};
-(function(){var _pm=PX.merge;PX.merge=function(a,b,o){return PX.smart(_pm.call(PX,a,b,o))}})();
+(function(){var _pm=PX.merge;PX.merge=function(a,b,o){var r=_pm.call(PX,a,b,o);return(o&&o.smart===false)?r:PX.smart(r)}})();
 g.PX=PX;
 })(window);

@@ -1,0 +1,147 @@
+/* ============================================================
+   core.js — الأساسيات المشتركة لكل صفحات أدوات الأعضاء
+   (مساعدات الواجهة + تسجيل الدخول عبر Firebase + بوابة الأعضاء)
+   الكود هنا منقول من قالب المدونة مع تعديلات بسيطة للعمل باستقلال.
+   ============================================================ */
+(function(){
+'use strict';
+var D=document,H=D.documentElement,B=D.body;
+var $=function(s,c){return(c||D).querySelector(s)},$$=function(s,c){return[].slice.call((c||D).querySelectorAll(s))};
+var store={get:function(k,d){try{var v=localStorage.getItem('tg:'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem('tg:'+k,JSON.stringify(v))}catch(e){}}};
+var C=window.TGC||{};
+function el(tag,attrs,kids){var n=D.createElement(tag);for(var a in attrs||{}){if(a==='text')n.textContent=attrs[a];else if(a.slice(0,2)==='on')n.addEventListener(a.slice(2),attrs[a]);else if(attrs[a]!==null&&attrs[a]!==false)n.setAttribute(a,attrs[a])}[].concat(kids||[]).forEach(function(k){if(k!==null&&k!==undefined)n.appendChild(typeof k==='string'?D.createTextNode(k):k)});return n}
+function icon(id){var s=D.createElementNS('http://www.w3.org/2000/svg','svg'),u=D.createElementNS('http://www.w3.org/2000/svg','use');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');u.setAttribute('href','#i-'+id);s.appendChild(u);return s}
+function btn(label,ic,fn,cls){return el('button',{type:'button','class':'btn '+(cls||''),onclick:fn},[ic?icon(ic):null,label])}
+function today(d){d=d||new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function on(key,def){var v=C[key]===undefined?def:C[key];return !/^(لا|no|false|0|إخفاء|اخفاء)$/i.test(v)}
+var toastEl,toastT;
+function toast(msg,action,fn){if(toastEl)toastEl.remove();clearTimeout(toastT);toastEl=el('div',{'class':'toast',role:'status'},[msg,action?el('button',{type:'button',text:action,onclick:function(){fn();toastEl.remove()}}):null]);($('dialog[open]:last-of-type')||B).appendChild(toastEl);toastT=setTimeout(function(){toastEl.remove()},action?9000:2800)}
+function copy(t){var done=function(){toast('تم النسخ ✓')};var old=function(){var a=el('textarea',{});a.value=t;B.appendChild(a);a.select();try{D.execCommand('copy');done()}catch(e){toast('تعذر النسخ')}a.remove()};if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,old);else old()}
+
+/* ---------- استلام جلسة الدخول القادمة من المدونة (#tg=...) ---------- */
+(function(){var m=/^#tg=(.+)$/.exec(location.hash);if(!m)return;
+ try{var p=JSON.parse(decodeURIComponent(m[1]));if(p&&typeof p.r==='string'&&p.r)store.set('auth',{email:String(p.e||''),uid:'',id:'',refresh:p.r,exp:0})}catch(e){}
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
+
+/* ---------- الإعدادات (من config.js) ---------- */
+var AUTH_KEY=(C['مفتاح Firebase']||'').trim(),LOGIN_URL='login.html';
+var session=store.get('auth',null),authSubs=[];
+function loggedIn(){return !!(session&&session.refresh)}
+function saveSession(s){var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
+function authMsg(code){code=String(code||'').split(' ')[0];if(/^WEAK_PASSWORD/.test(code))return'كلمة المرور ضعيفة (6 أحرف على الأقل).';return({EMAIL_EXISTS:'هذا البريد مسجّل مسبقاً، جرّب تسجيل الدخول.',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة المرور غير صحيحة.',EMAIL_NOT_FOUND:'لا يوجد حساب بهذا البريد.',INVALID_PASSWORD:'كلمة المرور غير صحيحة.',USER_DISABLED:'تم تعطيل هذا الحساب.',INVALID_EMAIL:'صيغة البريد الإلكتروني غير صحيحة.',MISSING_PASSWORD:'اكتب كلمة المرور.',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، حاول لاحقاً.',OPERATION_NOT_ALLOWED:'تسجيل الدخول بالبريد غير مفعّل في Firebase.'})[code]||'تعذر إكمال العملية، حاول مرة أخرى.'}
+function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||'ERR');return j},function(){throw new Error('ERR')})})}
+function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
+function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
+function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+
+/* ---------- التنقل بين الدخول والصفحات ---------- */
+function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
+function goLogin(){if(!onLoginPage())store.set('next',location.href);location.href=LOGIN_URL}
+function goNext(){var n=store.get('next','');store.set('next','');location.href=n&&n.indexOf(location.origin+'/')===0?n:'./'}
+function signOut(){saveSession(null);var bu=blogUrl();if(bu){location.href=bu;return}loginPage();toast('تم تسجيل الخروج')}
+var TI={
+ pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+ ocr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>',
+ rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'};
+/* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
+var TOOLS=[
+ {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
+ {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
+ {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'}];
+
+/* ---------- صلاحيات الأدوات (من permissions.js) ---------- */
+var permsP;
+/* يُحمَّل ملف الصلاحيات بمعرّف زمني حتى لا يعلق التعديل في كاش GitHub أو المتصفح */
+function loadPerms(){return permsP||(permsP=new Promise(function(res){var s=D.createElement('script');
+ s.src='assets/permissions.js?v='+Date.now();
+ s.onload=function(){if(!window.TGPERMS&&window.console)console.error('permissions.js: الملف غير صالح (غالباً خطأ في الكتابة)، لذلك تُعرض كل الأدوات. افتح admin.html لفحصه.');res()};
+ s.onerror=function(){if(window.console)console.error('permissions.js: تعذّر تحميل الملف.');res()};D.head.appendChild(s)}))}
+function sha256(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
+function allowedIds(){return loadPerms().then(computeAllowed)}
+function computeAllowed(){
+ var P=window.TGPERMS||{},def=P['الافتراضي']||P['default']||{},raw=P['المستخدمون']||P['users']||{},us={},k,
+ em=(loggedIn()&&session.email||'').trim().toLowerCase();
+ for(k in raw)us[String(k).trim().toLowerCase()]=raw[k];
+ function calc(list){var ov={};list.forEach(function(o){if(o)for(var x in o)ov[x]=o[x]});
+  return TOOLS.filter(function(t){var v=def[t.id]===undefined?true:!!def[t.id];if(ov[t.id]!==undefined)v=!!ov[t.id];return v}).map(function(t){return t.id})}
+ if(!em)return Promise.resolve(calc([]));
+ if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.resolve(calc([us[em]]));
+ return sha256(em).then(function(h){return calc([us[h],us[em]])},function(){return calc([us[em]])})}
+function deniedCard(){return el('div',{'class':'auth-card'},[el('h2',{text:'هذه الأداة غير متاحة لحسابك'}),el('p',{text:'تواصل مع مدير الموقع إن كنت تحتاج إليها.'}),el('a',{'class':'btn',href:'./',text:'العودة للرئيسية'})])}
+function paintNav(){var n=$('#tools-nav');if(!n)return;
+ var here=location.pathname.split('/').pop()||'index.html';
+ allowedIds().then(function(ids){n.textContent='';
+  var home=el('a',{href:'./',text:'الرئيسية'});if(here==='index.html'||here==='')home.setAttribute('aria-current','page');n.appendChild(home);
+  TOOLS.forEach(function(t){if(ids.indexOf(t.id)<0)return;var a=el('a',{href:t.u,text:t.t});if(t.u===here)a.setAttribute('aria-current','page');n.appendChild(a)})})}
+function paintCards(){var box=$('#tool-cards');if(!box)return;
+ allowedIds().then(function(ids){box.textContent='';var any=0;
+  TOOLS.forEach(function(t){if(ids.indexOf(t.id)<0)return;any=1;var a=el('a',{'class':'tool-card',href:t.u});a.innerHTML=TI[t.id];a.appendChild(el('h2',{text:t.t}));a.appendChild(el('p',{text:t.d}));box.appendChild(a)});
+  if(!any)box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات متاحة لحسابك حالياً.'}))})}
+
+/* ---------- بوابة الأعضاء ---------- */
+function syncEmail(j){var u=j&&j.users&&j.users[0];if(u&&u.email&&session&&u.email!==session.email){session.email=u.email;store.set('auth',session);paintAuth();paintNav();paintCards()}}
+function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:AUTH_KEY?'هذه الأداة لأعضاء الموقع فقط':'خدمة الحسابات غير مفعّلة'}),el('span',{text:AUTH_KEY?'سجّل الدخول أو أنشئ حساباً مجانياً لاستخدامها.':'تواصل مع مدير الموقع.'}),AUTH_KEY?btn('تسجيل الدخول','user',goLogin,'primary'):el('span')])}
+function verify(){return getToken().then(function(t){if(!t)return false;return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function gate(node,render){var tk=0;
+ function run(){var my=++tk;node.textContent='';
+  if(!AUTH_KEY||!loggedIn()){node.appendChild(lockCard());return}
+  node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
+  verify().then(function(ok){if(my!==tk)return;node.textContent='';
+   if(ok)render(node);
+   else if(!loggedIn())node.appendChild(lockCard());
+   else node.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الحساب الآن. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,run)]))})}
+ authSubs.push(run);run()}
+
+/* ---------- هيكل الصفحة: الرأس والتنقل والتذييل ---------- */
+function blogUrl(){var u=(C['رابط المدونة']||'').trim();return /^https?:\/\//i.test(u)?u:''}
+function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
+ if(b){var t=is?'خروج ('+(session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}}
+function chrome(){
+ var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
+ var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
+ var nav=el('nav',{'class':'tools-nav',id:'tools-nav','aria-label':'الأدوات'});
+ var theme=el('button',{type:'button','class':'btn icon',title:'تبديل الوضع الليلي','aria-label':'تبديل الوضع الليلي',onclick:function(){var d=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',d);store.set('mode',d)}},[icon('moon')]);
+ var acct=el('button',{type:'button','class':'btn',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),'دخول']);
+ host.appendChild(el('header',{'class':'site-head'},[el('div',{'class':'wrap head-row'},[
+  el('a',{'class':'site-name',href:'./',text:name}),
+  el('div',{'class':'head-acts'},[bu?el('a',{'class':'btn',href:bu,text:'← المدونة'}):null,theme,acct])]),
+  el('div',{'class':'wrap'},nav)]));
+ var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap'},[bu?el('a',{href:bu,text:'العودة إلى المدونة'}):null,el('span',{text:' تتم معالجة الملفات داخل متصفحك ولا تُرفع إلى أي خادم.'})])]);
+ D.body.appendChild(f)}
+
+/* ---------- صفحة تسجيل الدخول ---------- */
+function loginPage(){
+ var slot=$('#login-slot');if(!slot)return;slot.textContent='';
+ if(!AUTH_KEY){slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تسجيل الدخول'}),el('p',{text:'خدمة الحسابات غير مفعّلة حالياً.'})]));return}
+ if(loggedIn()){slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary')].concat([btn('تسجيل الخروج',null,signOut)])));return}
+ var mode='in',msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
+ function say(t,k){msg.textContent=t||'';msg.className='auth-msg'+(k?' '+k:'')}
+ var em=el('input',{type:'email',required:'required',autocomplete:'email',placeholder:'name@example.com',dir:'ltr'}),pw=el('input',{type:'password',required:'required',autocomplete:'current-password',minlength:'6',dir:'ltr'});
+ var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'}),forgot=el('button',{type:'button','class':'auth-link',text:'نسيت كلمة المرور؟',onclick:function(){var e=em.value.trim();if(!e)return say('اكتب بريدك الإلكتروني أولاً.','err');say('جارٍ الإرسال…');authApi('sendOobCode',{requestType:'PASSWORD_RESET',email:e}).then(function(){say('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك.','ok')}).catch(function(x){say(authMsg(x.message),'err')})}});
+ var tabIn=btn('تسجيل الدخول',null,function(){setMode('in')}),tabUp=btn('حساب جديد',null,function(){setMode('up')});
+ function setMode(m){mode=m;tabIn.setAttribute('aria-pressed',String(m==='in'));tabUp.setAttribute('aria-pressed',String(m==='up'));submit.textContent=m==='in'?'دخول':'إنشاء الحساب';pw.setAttribute('autocomplete',m==='in'?'current-password':'new-password');forgot.hidden=m!=='in';say('')}
+ var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){e.preventDefault();if(!em.value.trim()||!pw.value)return say('أكمل البريد وكلمة المرور.','err');submit.disabled=true;say('جارٍ المعالجة…');
+  authApi(mode==='in'?'signInWithPassword':'signUp',{email:em.value.trim(),password:pw.value,returnSecureToken:true}).then(function(j){saveSession(fromTokens(j));say('تم بنجاح ✓','ok');setTimeout(goNext,500)}).catch(function(x){say(authMsg(x.message),'err');submit.disabled=false})}},[
+  el('h2',{text:'مرحباً بك'}),el('div',{'class':'auth-tabs',role:'group'},[tabIn,tabUp]),
+  el('label',null,['البريد الإلكتروني',em]),el('label',null,['كلمة المرور',pw]),msg,submit,forgot,
+  el('p',{'class':'auth-note',text:'الحساب نفسه المستخدم في المدونة؛ لكن الدخول هنا منفصل لأن الأدوات على موقع مستقل.'})]);
+ slot.appendChild(form);setMode('in');
+}
+
+/* ---------- المكتبات الخارجية ---------- */
+var LIBS={pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',tess:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',exc:['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js','https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js']},libP={};
+function lib(k){return libP[k]||(libP[k]=new Promise(function(res,rej){var u=[].concat(LIBS[k]),n=0;(function next(){var s=document.createElement('script');s.src=u[n];s.onload=res;s.onerror=function(){s.remove();if(++n<u.length)next();else{delete libP[k];rej(new Error('تعذّر تحميل مكتبة الأداة، تحقق من الاتصال.'))}};document.head.appendChild(s)})()}))}
+/* نماذج tessdata_best أدق من الافتراضية (حجمها أكبر وتُخزَّن بعد أول مرة). إن تعذّر تحميلها نرجع للافتراضية تلقائياً */
+var BEST_LANG='https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0_best';
+function ocrWorker(lang,logger,opt){var lg=function(m){if(logger)logger(m)};
+ return lib('tess').then(function(){
+  if(opt&&opt.fast)return Tesseract.createWorker(lang,1,{logger:lg});
+  return Tesseract.createWorker(lang,1,{logger:lg,langPath:BEST_LANG}).catch(function(){if(logger)logger({status:'loading fallback model'});return Tesseract.createWorker(lang,1,{logger:lg})})})}
+function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;D.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
+
+function init(){
+ var m=store.get('mode',null);if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',m);
+ chrome();paintNav();paintCards();authSubs.push(paintNav,paintCards);paintAuth();loginPage();if(loggedIn()&&!$('.tgt[data-tool]'))verify();else if(loggedIn()&&session.exp<Date.now())getToken()}
+
+window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,goLogin:goLogin,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
+})();

@@ -1,0 +1,168 @@
+/* ============================================================
+   tools.js — واجهتا «PDF إلى Excel» و«استخراج النص من الصور»
+   (واجهة المطابقة في tools-recon.js). الترتيب: config, core, engine-pdf, engine-recon,
+   engine-xl, engine-ocr, engine-ai, reader ثم هذا الملف.
+   ============================================================ */
+(function(){
+'use strict';
+var G=window.TG,D=G.D,$=G.$,el=G.el,btn=G.btn,toast=G.toast,PX=window.PX,RC=window.RC,XL=window.XL,OC=window.OC,AI=window.AI,RD=window.RD;
+function toolShell(node,html){node.innerHTML=html;var o={f:node.querySelector('input[type=file]'),drop:node.querySelector('.tgt-drop'),prog:node.querySelector('.tgt-prog'),res:node.querySelector('.tgt-res')};o.bar=o.prog.querySelector('i');o.msg=o.prog.querySelector('small');
+  o.opt=function(n){var e=node.querySelector('[data-o='+n+']');return e.type==='checkbox'?e.checked:e.value};
+  o.say=function(t,p){o.prog.hidden=false;o.msg.textContent=t;if(p!=null)o.bar.style.width=Math.round(p*100)+'%'};
+  o.drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();o.f.click()}});
+  ['dragenter','dragover'].forEach(function(ev){o.drop.addEventListener(ev,function(e){e.preventDefault();o.drop.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(ev){o.drop.addEventListener(ev,function(){o.drop.classList.remove('over')})});
+  return o}
+var ICON_PDF='<svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
+var ICON_IMG='<svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>';
+window.TG_ICONS={pdf:ICON_PDF,img:ICON_IMG};
+function guessHeader(rows){
+  for(var i=0;i<Math.min(6,rows.length);i++){var r=rows[i].filter(function(c){return c!==''&&c!=null});
+    if(r.length>=3&&r.every(function(c){return PX.num(String(c))===null&&PX.date(String(c))===null}))return i}
+  return 0}
+function baseName(n){return String(n||'export').replace(/\.[^.]+$/,'').replace(/[\\\/:*?"<>|]+/g,' ').trim()||'export'}
+
+/* ============================================================
+   PDF → Excel
+   ============================================================ */
+function pdfTool(node){
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>النصي يُقرأ بدقة كاملة داخل متصفحك. الممسوح يُقرأ بالـ OCR أو بالذكاء الاصطناعي (اختياري).</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
+  +'<div class="tgt-opts"><label>طريقة قراءة الصفحات<select data-o="how"><option value="auto">النصية محلياً، والممسوحة بالـ OCR المحلي</option><option value="ai-scan">النصية محلياً، والممسوحة بالذكاء الاصطناعي (أدق)</option><option value="ai-all">كل الصفحات بالذكاء الاصطناعي (للجداول المعقدة)</option></select></label>'
+  +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
+  +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
+  +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
+  +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط (بدون تكرار)</option><option value="keep">تكرارها في كل صفحة</option></select></label>'
+  +'<label>فصل الأعمدة<select data-o="gap"><option value="0.6">دقيق (أعمدة متقاربة)</option><option value="0.9" selected>متوسط</option><option value="1.6">واسع</option></select></label>'
+  +'<label>اتجاه الجدول<select data-o="dir"><option value="auto">تلقائي</option><option value="rtl">من اليمين لليسار</option><option value="ltr">من اليسار لليمين</option></select></label>'
+  +'<label>تصحيح حروف العربية<select data-o="fix"><option value="auto">تلقائي (موصى به)</option><option value="rev">عكس ترتيب الحروف</option><option value="none">بدون تصحيح</option></select></label>'
+  +'<label>لغة الصفحات الممسوحة (OCR)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option></select></label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ إلى قيم فعلية</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label></div>'
+  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small></div><div class="tgt-res" hidden></div></div>'
+  +'<p class="tgt-note">الملفات النصية تُحوَّل بلا تخمين. بعد التحويل يفحص الموقع الأرصدة التراكمية والمجاميع المطبوعة ويلوّن الصفوف المشكوك فيها، ويمكنك تعديل أي خلية في المعاينة قبل التنزيل. راجع الناتج قبل اعتماده.</p>');
+  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(function(){}));
+  var st=null,busy=false,last=null,view=null,rtl=false;
+  function fail(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر التحويل: '+(e&&e.message?e.message:'خطأ غير معروف')}
+  function run(file){if(busy||!file)return;
+    if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return toast('اختر ملف PDF.');
+    last=file;busy=true;T.res.hidden=true;
+    (async function(){
+      await G.lib('xlsx');
+      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:''});
+      st=r;busy=false;build()})().catch(fail)}
+  function sheetsFrom(){
+    var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
+    var tabs=0,scan=0,sheets=[];
+    b.out.forEach(function(o,i){tabs+=o.tables||0;if(st.pages[i].scanned)scan++});
+    if(T.opt('mode')==='one'){var rows=RD.merge(st.pages,b,{clean:T.opt('clean'),mark:T.opt('mark')});sheets.push({name:'البيانات',rows:rows})}
+    else b.out.forEach(function(o,i){if(o.rows.length)sheets.push({name:'صفحة '+(i+1),rows:o.rows.map(function(r){return r.slice()})})});
+    return{sheets:sheets,tables:tabs,scan:scan,ai:b.hasAI}}
+  function audit(){view.sheets.forEach(function(s){s.audit=RC.audit(s.rows)})}
+  function build(){if(!st)return;
+    view=sheetsFrom();T.prog.hidden=true;T.res.hidden=false;T.res.textContent='';
+    var rows=0;view.sheets.forEach(function(s){rows+=s.rows.length});
+    if(!rows){T.res.appendChild(el('p',{text:'لم يُعثر على نص قابل للتحويل في هذا الملف.'+(T.opt('ocr')?'':' فعّل خيار قراءة الصفحات الممسوحة (OCR) أو استخدم الذكاء الاصطناعي إن كان الملف صوراً.')}));return}
+    audit();paint()}
+  var cur=0,tbl=null;
+  function paint(){
+    T.res.textContent='';var s=view.sheets[cur]||view.sheets[0],rows=0;view.sheets.forEach(function(x){rows+=x.rows.length});
+    T.res.appendChild(el('p',{'class':'tgt-stat',text:st.pages.length+' صفحة · '+view.tables+' جدول · '+rows+' صف'+(view.scan?' · '+view.scan+' صفحة ممسوحة':'')+(view.ai?' · قُرئت بعض الصفحات بالذكاء الاصطناعي':'')}));
+    /* نتيجة التحقق */
+    var flagged=0,notes=[];view.sheets.forEach(function(x){flagged+=Object.keys(x.audit.flags).length;x.audit.notes.forEach(function(n){notes.push(n)})});
+    var anyFound=view.sheets.some(function(x){return x.audit.found});
+    var box=el('div',{'class':'rc-audit '+(flagged?'bad':'good')});
+    if(anyFound){box.appendChild(el('b',{text:flagged?('⚠ '+flagged+' صف يحتاج مراجعة (ملوّن بالأحمر في المعاينة)'):'✓ اجتاز التحقق الحسابي'}));notes.forEach(function(n){box.appendChild(el('div',{text:n}))})}
+    else box.appendChild(el('span',{text:'لم يُتعرَّف على أعمدة (مدين/دائن/رصيد) للتحقق الحسابي تلقائياً؛ راجع الأرقام بنفسك، أو تحقق من أن الجدول يحوي ترويسة واضحة.'}));
+    T.res.appendChild(box);
+    st.notes.forEach(function(n){T.res.appendChild(el('p',{'class':'rc-warn',text:n}))});
+    if(st.lowconf.length)T.res.appendChild(el('p',{'class':'rc-warn',text:'أرقام قُرئت بثقة منخفضة: '+st.lowconf.map(function(l){return l.text+' (ص'+l.page+')'}).join('، ')}));
+    if(view.sheets.length>1){var sel=el('select',{},view.sheets.map(function(x,i){return el('option',{value:String(i),text:x.name})}));sel.value=String(cur);sel.addEventListener('change',function(){cur=+sel.value;paint()});T.res.appendChild(el('label',{'class':'tgt-opts'},['الورقة: ',sel]))}
+    /* معاينة قابلة للتحرير */
+    var MAX=1500,mc=0;s.rows.forEach(function(r){mc=Math.max(mc,r.length)});
+    var tb=D.createElement('table'),tw=el('div',{'class':'tgt-preview edit'});if(rtl)tw.dir='rtl';tbl=tb;
+    s.rows.slice(0,MAX).forEach(function(r,ri){var tr=tb.insertRow();if(s.audit.flags[ri]!=null){tr.className='flag';tr.title=s.audit.flags[ri]}
+      var hd=s.audit.found?s.audit.header:-1;if(ri===hd)tr.className+=' hd';
+      for(var c=0;c<mc;c++){var td=tr.insertCell();td.textContent=r[c]||'';td.contentEditable='true';td.dataset.r=ri;td.dataset.c=c}});
+    tb.addEventListener('input',function(e){var t=e.target;if(!t.dataset||t.dataset.r==null)return;var rr=s.rows[+t.dataset.r];while(rr.length<=+t.dataset.c)rr.push('');rr[+t.dataset.c]=t.textContent});
+    tw.appendChild(tb);T.res.appendChild(tw);
+    if(s.rows.length>MAX)T.res.appendChild(el('p',{'class':'tgt-note',text:'تُعرض أول '+MAX+' صف للتحرير، والتنزيل يشمل كل الصفوف.'}));
+    T.res.appendChild(el('p',{'class':'tgt-note',text:'يمكنك تعديل أي خلية مباشرة في الجدول أعلاه. اضغط «إعادة التحقق» بعد التعديل. تغيير الخيارات أعلاه يعيد بناء الجدول ويلغي تعديلاتك.'}));
+    T.res.appendChild(el('div',{'class':'tgt-row'},[btn('تنزيل ملف Excel','down',toXlsx,'primary'),btn('إعادة التحقق',null,function(){audit();paint()}),btn('اختيار ملف آخر',null,function(){T.f.value='';T.f.click()})]))}
+  function toXlsx(){
+    var sh=view.sheets.map(function(s){return{name:s.name,rows:s.rows,flags:s.audit.flags,header:s.audit.found?s.audit.header:guessHeader(s.rows)}});
+    var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});
+    if(extra.length)sh.push({name:'ملاحظات التحقق',rows:[['ملاحظات التحقق']].concat(extra),header:0});
+    XL.save(sh,{rtl:rtl,fileName:st.name+'.xlsx',num:T.opt('num'),title:st.name}).catch(function(e){toast('تعذّر إنشاء الملف: '+(e&&e.message||''))})}
+  T.f.addEventListener('change',function(){run(T.f.files[0])});
+  T.drop.addEventListener('drop',function(e){e.preventDefault();run(e.dataTransfer.files[0])});
+  function sync(){node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'})}sync();
+  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
+
+/* ============================================================
+   استخراج النص من الصور (محلي بـ Tesseract أو بنموذج ذكاء اصطناعي لخط اليد)
+   ============================================================ */
+function ocrTool(node){
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
+  +'<div class="tgt-opts"><label>طريقة القراءة<select data-o="engine"><option value="local">محلية (Tesseract): للمطبوع، لا تغادر الصورة متصفحك</option><option value="ai">ذكاء اصطناعي: لخط اليد والصور الصعبة (يتطلب مفتاحاً)</option></select></label>'
+  +'<label>المحتوى<select data-o="kind"><option value="text">نص</option><option value="table">جدول/كشف → Excel (ذكاء اصطناعي)</option></select></label>'
+  +'<label>لغة النص (للقراءة المحلية)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option><option value="fra">فرنسي</option><option value="tur">تركي</option><option value="fas">فارسي</option><option value="urd">أردو</option></select></label>'
+  +'<label>شكل النص في الصورة<select data-o="psm"><option value="3">تلقائي</option><option value="6">فقرة واحدة</option><option value="7">سطر واحد</option><option value="11">نصوص متفرقة</option></select></label>'
+  +'<label>تدوير الصورة<select data-o="rot"><option value="0">بدون</option><option value="90">90° باتجاه الساعة</option><option value="180">180°</option><option value="270">90° عكس الساعة</option></select></label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="enh" checked> تحسين الصورة (تباين وإضاءة)</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="skew" checked> تقويم ميل الصورة تلقائياً</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="acc" checked> دقة عالية (تجربة نسختين من الصورة واختيار الأفضل، أبطأ)</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="dig"> الصورة أرقام فقط (مبالغ/تواريخ)</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل الأرقام الهندية (٠-٩) إلى إنجليزية في الناتج</label>'
+  +'<label>سياق اختياري للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: فاتورة بخط اليد، أو كشف حساب بنك"></label></div>'
+  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small></div>'
+  +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
+  +'<p class="tgt-note">القراءة المحلية ممتازة للمطبوع الواضح لكنها لا تقرأ خط اليد بدقة؛ لخط اليد فعّل الذكاء الاصطناعي. راجع النص دائماً، خصوصاً الأرقام.</p>');
+  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel());
+  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول';
+  var W=function(s){return T.opt('west')?s.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):s};
+  async function localRead(worker,cv){
+    var vs=[OC.enhance(cv,'gray')];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
+    var best=null;for(var i=0;i<vs.length;i++){var r=await worker.recognize(vs[i]);if(!best||r.data.confidence>best.data.confidence)best=r}
+    return best}
+  function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;busy=true;
+    (async function(){
+      var eng=T.opt('engine'),kind=T.opt('kind'),useAI=eng==='ai'||kind==='table',worker=null,cur='';
+      if(useAI&&!AI.ready())throw new Error('اخترتَ الذكاء الاصطناعي لكن لم تُدخل مفتاح API. افتح «إعدادات الذكاء الاصطناعي» أعلاه.');
+      if(!useAI){T.say('جارٍ تجهيز الأداة…',0.02);
+        worker=await G.ocrWorker(T.opt('lang'),function(m){if(m.status==='recognizing text')T.say(cur+' '+Math.round(m.progress*100)+'%');else if(/loading|initializ/.test(m.status))T.say('تحميل بيانات اللغة (مرة واحدة)…')});
+        var dg=T.opt('dig');await worker.setParameters({tessedit_pageseg_mode:dg?'6':T.opt('psm'),preserve_interword_spaces:'1',tessedit_char_whitelist:dg?'0123456789٠١٢٣٤٥٦٧٨٩.,-/:() ':''})}
+      try{
+        for(var i=0;i<files.length;i++){cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';T.say(cur,i/files.length);
+          var bmp;try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
+          var cv=OC.load(bmp,{rot:T.opt('rot'),up:!useAI,max:useAI?3000:4200}),title=(files.length>1||ta.value?'— '+(files[i].name||'صورة ملصوقة')+' —\n':''),tx='';
+          if(T.opt('skew')){var dk=OC.deskew(cv);cv=dk.cv}
+          if(useAI){T.say(cur+' (الذكاء الاصطناعي: '+AI.label()+')',i/files.length);
+            var img=OC.jpeg(cv,2400,0.9),hint=T.opt('hint');
+            if(kind==='table'){var tr=await AI.table(img,hint);tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}
+            else{var tt=await AI.text(img,hint);tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}}
+          else{var src=T.opt('enh')?cv:cv,r=await localRead(worker,src);tx=(r.data.text||'').trim();confs.push(r.data.confidence);
+            (r.data.lines||[]).forEach(function(l){if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}))})}
+          ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)')}
+      }finally{if(worker)try{await worker.terminate()}catch(e){}}
+      busy=false;T.prog.hidden=true;T.res.hidden=false;xb.hidden=!tabRows.length;
+      if(confs.length){var avg=confs.reduce(function(a,b){return a+b},0)/confs.length;conf.textContent='متوسط الثقة: '+Math.round(avg)+'% — راجع النص قبل استخدامه.'+(lines.children.length?' الأسطر التالية بثقة منخفضة:':'')}
+      else conf.textContent='قُرئ بالذكاء الاصطناعي ('+AI.label()+') — راجع الأرقام والأسماء قبل الاعتماد.'
+    })().catch(function(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف')})}
+  T.f.addEventListener('change',function(){read(T.f.files);T.f.value=''});
+  T.drop.addEventListener('drop',function(e){e.preventDefault();read(e.dataTransfer.files)});
+  if(node._paste)D.removeEventListener('paste',node._paste);
+  node._paste=function(e){if(!node.isConnected)return;var fs=[];[].forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){if(/^image\//.test(it.type)){var f=it.getAsFile();if(f)fs.push(f)}});if(fs.length){e.preventDefault();read(fs)}};
+  D.addEventListener('paste',node._paste);
+  T.res.addEventListener('click',function(e){var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(!a)return;
+    if(a==='copy'){(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(function(){toast('تم نسخ النص')},function(){ta.select();D.execCommand('copy');toast('تم نسخ النص')})}
+    else if(a==='txt')G.dl(new Blob(['﻿'+ta.value],{type:'text/plain;charset=utf-8'}),'extracted-text.txt');
+    else if(a==='xlsx'){var rows=tabRows.map(function(r){return r.map(W)});XL.save([{name:'الجدول',rows:rows,header:guessHeader(rows),flags:(RC.audit(rows).flags)}],{rtl:tabRtl,fileName:tabName+'.xlsx'}).catch(function(x){toast('تعذّر إنشاء الملف: '+(x&&x.message||''))})}
+    else{ta.value='';confs=[];tabRows=[];lines.textContent='';T.res.hidden=true}})}
+
+/* ---------- تشغيل الأداة المطلوبة في الصفحة ---------- */
+function start(){
+  G.init();
+  G.$$('.tgt[data-tool]').forEach(function(slot){var k=slot.getAttribute('data-tool');
+    G.gate(slot,function(n){G.allowedIds().then(function(ids){n.textContent='';if(ids.indexOf(k)<0)n.appendChild(G.deniedCard());else k==='ocr'?ocrTool(n):k==='rec'?window.TG_RECON(n):pdfTool(n)})})})}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start);else start();
+})();
