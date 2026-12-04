@@ -96,7 +96,7 @@ function pdfTool(node){
     tw.appendChild(tb);T.res.appendChild(tw);
     if(s.rows.length>MAX)T.res.appendChild(el('p',{'class':'tgt-note',text:'تُعرض أول '+MAX+' صف للتحرير، والتنزيل يشمل كل الصفوف.'}));
     T.res.appendChild(el('p',{'class':'tgt-note',text:'يمكنك تعديل أي خلية مباشرة في الجدول أعلاه. اضغط «إعادة التحقق» بعد التعديل. تغيير الخيارات أعلاه يعيد بناء الجدول ويلغي تعديلاتك.'}));
-    T.res.appendChild(el('div',{'class':'tgt-row'},[btn('تنزيل ملف Excel','down',toXlsx,'primary'),btn('إعادة التحقق',null,function(){audit();paint()}),btn('اختيار ملف آخر',null,function(){T.f.value='';T.f.click()})]))}
+    T.res.appendChild(el('div',{'class':'tgt-row'},[btn('تنزيل ملف Excel','down',toXlsx,'primary'),btn('إعادة التحقق',null,function(){audit();paint()}),btn('إعادة المحاولة من جديد',null,function(){if(last)run(last)}),btn('اختيار ملف آخر',null,function(){T.f.value='';T.f.click()})]))}
   function toXlsx(){
     var sh=view.sheets.map(function(s){return{name:s.name,rows:s.rows,flags:s.audit.flags,header:s.audit.found?s.audit.header:guessHeader(s.rows)}});
     var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});
@@ -132,7 +132,7 @@ function ocrTool(node){
   +'<label>سياق اختياري للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: فاتورة بخط اليد، أو كشف حساب بنك"></label></div>'
   +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>إرسال للذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور</button><small class="tgt-note" data-ocr-files></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
-  +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
+  +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة من جديد</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
   +'<p class="tgt-note">القراءة المحلية ممتازة للمطبوع الواضح لكنها لا تقرأ خط اليد بدقة؛ لخط اليد فعّل الذكاء الاصطناعي. راجع النص دائماً، خصوصاً الأرقام.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel());
   var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول',pending=[];
@@ -186,6 +186,7 @@ function ocrTool(node){
     if(a==='copy'){(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(function(){toast('تم نسخ النص')},function(){ta.select();D.execCommand('copy');toast('تم نسخ النص')})}
     else if(a==='txt')G.dl(new Blob(['﻿'+ta.value],{type:'text/plain;charset=utf-8'}),'extracted-text.txt');
     else if(a==='xlsx'){var rows=tabRows.map(function(r){return r.map(W)});XL.save([{name:'الجدول',rows:rows,header:guessHeader(rows),flags:(RC.audit(rows).flags)}],{rtl:tabRtl,fileName:tabName+'.xlsx'}).catch(function(x){toast('تعذّر إنشاء الملف: '+(x&&x.message||''))})}
+    else if(a==='rerun'){if(!pending.length)return toast('لا توجد صور محفوظة لإعادة المحاولة.');ta.value='';confs=[];tabRows=[];lines.textContent='';T.res.hidden=true;read(pending)}
     else{ta.value='';confs=[];tabRows=[];lines.textContent='';T.res.hidden=true}})}
 
 /* ---------- تشغيل الأداة المطلوبة في الصفحة ---------- */
