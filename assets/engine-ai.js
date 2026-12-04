@@ -48,7 +48,7 @@ AI.ask=async function(prompt,images,opt){
   images=images||[];var j,text='',trunc=false;
   if(p==='gemini'){
     var parts=[{text:prompt}].concat(images.map(function(i){return{inline_data:{mime_type:i.mime,data:i.b64}}}));
-    var gc={temperature:0,maxOutputTokens:8192};if(opt.json)gc.responseMimeType='application/json';
+    var gc={temperature:0,maxOutputTokens:65536};if(opt.json)gc.responseMimeType='application/json';
     j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{'Content-Type':'application/json','x-goog-api-key':key},{contents:[{role:'user',parts:parts}],generationConfig:gc},p);
     var cd=j.candidates&&j.candidates[0];
     if(!cd){var br=j.promptFeedback&&j.promptFeedback.blockReason;throw new Error(br?'رفض النموذج قراءة الصورة ('+br+').':'لم يُرجع النموذج نتيجة.')}
@@ -100,14 +100,29 @@ var P_TEXT='Transcribe all text in this image exactly as written (handwritten, p
  +'Keep the original line breaks and reading order. Do not translate, summarize, correct spelling, or add comments or headings.\n'
  +'Keep numbers exactly as they appear. If a word or digit is unreadable write [؟] in its place and never guess numbers.\n'
  +'Return only the transcribed text.';
-AI.table=async function(img,hint){
-  var r=await AI.ask(P_TABLE+(hint?'\nContext from the user: '+hint:''),[img],{json:true}),j=AI.parseJSON(r.text);
+var P_PDF_TABLE='You are a precise document-to-Excel table extraction engine. The attached PDF is a multi-page financial/data document.\n'
+ +'Extract the COMPLETE unified table across ALL pages of the PDF into a single clean JSON table.\n'
+ +'Rules:\n'
+ +'- Include the main table column header row(s) ONCE at the top, and extract EVERY data row and final total row from page 1 through the last page in exact order.\n'
+ +'- DO NOT repeat page-level headers/footers (such as Tele No, Fax No, P.O.Box, page numbers like 1 / 18, print timestamps, or repeated table headers on pages 2+).\n'
+ +'- Every row must have the EXACT same number of cells and exact same column order from start to finish.\n'
+ +'- If the table is Arabic (right-to-left), list each row\'s cells from the RIGHT-most column to the LEFT-most (first cell = right-most column) and set "rtl": true. Otherwise "rtl": false.\n'
+ +'- Copy numbers, dates and codes character by character. Convert Eastern Arabic digits (٠-٩) to Western digits (0-9). Empty cell = "".\n'
+ +'- Return ONLY valid JSON: {"rtl":true|false,"rows":[["cell","cell"],["cell","cell"]]}';
+function normTableResp(r){
+  var j=AI.parseJSON(r.text);
   if(!j||!Array.isArray(j.rows))throw new Error('لم يُرجع النموذج جدولاً مفهوماً. أعد المحاولة أو جرّب صورة أوضح.');
   var w=0;j.rows=j.rows.map(function(x){return(Array.isArray(x)?x:[x]).map(function(c){return c==null?'':String(c).trim()})});
   j.rows.forEach(function(x){w=Math.max(w,x.length)});j.rows.forEach(function(x){while(x.length<w)x.push('')});
-  return{rows:j.rows,rtl:!!j.rtl,truncated:r.truncated}};
+  return{rows:j.rows,rtl:!!j.rtl,truncated:r.truncated}}
+AI.table=async function(img,hint){
+  var r=await AI.ask(P_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[img],{json:true});
+  return normTableResp(r)};
+AI.pdf=async function(pdfB64,hint){
+  var r=await AI.ask(P_PDF_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[{mime:'application/pdf',b64:pdfB64}],{json:true});
+  return normTableResp(r)};
 AI.text=async function(img,hint){
-  var r=await AI.ask(P_TEXT+(hint?'\nContext from the user: '+hint:''),[img]),t=String(r.text||'').trim().replace(/^```[a-z]*\n?|```$/g,'').trim();
+  var r=await AI.ask(P_TEXT+(hint?'\nUser instructions (follow strictly): '+hint:''),[img]),t=String(r.text||'').trim().replace(/^```[a-z]*\n?|```$/g,'').trim();
   return{text:t,truncated:r.truncated}};
 AI.test=async function(){var r=await AI.ask('Reply with the single word: OK',[]);return r.text.trim()};
 

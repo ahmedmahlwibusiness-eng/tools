@@ -37,7 +37,8 @@ function pdfTool(node){
   +'<label>تصحيح حروف العربية<select data-o="fix"><option value="auto">تلقائي (موصى به)</option><option value="rev">عكس ترتيب الحروف</option><option value="none">بدون تصحيح</option></select></label>'
   +'<label>لغة الصفحات الممسوحة (OCR)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option></select></label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ إلى قيم فعلية</label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label></div>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label>'
+  +'<label data-ai-hint style="flex:1 1 18rem">طلب أو تعليمات للذكاء الاصطناعي (اختياري)<input type="text" data-o="hint" placeholder="مثال: استخرج جدول القيود فقط، أو أعمدة الأسماء والمبالغ فقط"></label></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small></div><div class="tgt-res" hidden></div></div>'
   +'<p class="tgt-note">الملفات النصية تُحوَّل بلا تخمين. بعد التحويل يفحص الموقع الأرصدة التراكمية والمجاميع المطبوعة ويلوّن الصفوف المشكوك فيها، ويمكنك تعديل أي خلية في المعاينة قبل التنزيل. راجع الناتج قبل اعتماده.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(function(){}));
@@ -48,7 +49,7 @@ function pdfTool(node){
     last=file;busy=true;T.res.hidden=true;
     (async function(){
       await G.lib('xlsx');
-      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:''});
+      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       st=r;busy=false;build()})().catch(fail)}
   function sheetsFrom(){
     var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
@@ -95,8 +96,8 @@ function pdfTool(node){
     XL.save(sh,{rtl:rtl,fileName:st.name+'.xlsx',num:T.opt('num'),title:st.name}).catch(function(e){toast('تعذّر إنشاء الملف: '+(e&&e.message||''))})}
   T.f.addEventListener('change',function(){run(T.f.files[0])});
   T.drop.addEventListener('drop',function(e){e.preventDefault();run(e.dataTransfer.files[0])});
-  function sync(){node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'})}sync();
-  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
+  function sync(){node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'});var ah=node.querySelector('[data-ai-hint]');if(ah)ah.hidden=T.opt('how')==='auto'}sync();
+  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
 
 /* ============================================================
    استخراج النص من الصور (محلي بـ Tesseract أو بنموذج ذكاء اصطناعي لخط اليد)

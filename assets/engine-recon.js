@@ -118,7 +118,8 @@ RC.extract=function(f,fi,o){
     var all=r.filter(function(c){return typeof c==='string'}).join(' ');
     if(deb==null&&cre==null&&am==null){
       var bad=[rawD,rawC,rawA].filter(function(x){return !blankish(x)});
-      if(bad.length)warn.push({k:'unread',f:fi,r:i+1,t:'مبلغ غير مقروء: «'+bad.join(' | ')+'» — لم تُحتسب هذه الحركة'});
+      var skipAudit=o.audit&&bad.every(function(x){var s=String(x).trim();return /[:：]$/.test(s)||(!/\d/.test(s)&&!/\b(?:null|err|nan)\b/i.test(s))||/^\d+\s*\/\s*\d+$/.test(s)});
+      if(bad.length&&!skipAudit)warn.push({k:'unread',f:fi,r:i+1,t:'مبلغ غير مقروء: «'+bad.join(' | ')+'» — لم تُحتسب هذه الحركة'});
       continue}
     var isOpen=OPEN.test(all),isTot=!date&&(!doc||TOT.test(doc))&&TOT.test(all);
     if(isTot&&!isOpen){ctl.printed.push({r:i+1,d:deb,c:cre,a:am})}
@@ -174,7 +175,7 @@ RC.audit=function(rows){
   out.found=true;out.header=d.start-1;
   var f={rows:rows,start:d.start,map:d.map};
   if(d.map.debit<0&&d.map.credit<0&&d.map.amount<0){out.found=false;return out}
-  var ex=RC.extract(f,0,{skip:true});out.count=ex.ents.length;out.bal=ex.ctl.bal;
+  var ex=RC.extract(f,0,{skip:true,audit:true});out.count=ex.ents.length;out.bal=ex.ctl.bal;
   ex.warn.forEach(function(w){if(w.k==='bal'||w.k==='tot'||w.k==='unread')out.flags[w.r-1]=w.t});
   if(ex.ctl.bal.has&&ex.ctl.bal.checked)out.notes.push(ex.ctl.bal.bad.length?('فحص الرصيد التراكمي: '+ex.ctl.bal.ok+' من '+ex.ctl.bal.checked+' صحيح، و'+ex.ctl.bal.bad.length+' صف مشكوك فيه'):('فحص الرصيد التراكمي: كل الصفوف ('+ex.ctl.bal.checked+') متّسقة ✓'));
   var tw=ex.warn.filter(function(w){return w.k==='tot'}).length;
