@@ -22,8 +22,14 @@ function chk(label,val,fn){var c=el('input',{type:'checkbox'});c.checked=!!val;c
 async function xlsOpen(file){
   await G.lib('xlsx');var buf=await file.arrayBuffer(),wb;
   if(/\.(csv|tsv|txt)$/i.test(file.name)){
-    var txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1256').decode(buf)}
-    wb=XLSX.read(txt.replace(/^﻿/,''),{type:'string',cellDates:true,raw:true})}
+    var u8=new Uint8Array(buf),txt;
+    if(u8.length>=2&&u8[0]===0xFF&&u8[1]===0xFE)txt=new TextDecoder('utf-16le').decode(buf);
+    else if(u8.length>=2&&u8[0]===0xFE&&u8[1]===0xFF)txt=new TextDecoder('utf-16be').decode(buf);
+    else{try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1256').decode(buf)}}
+    txt=txt.replace(/^\uFEFF/,'');
+    var firstLine=(txt.split(/\r?\n/)[0]||''),fs=(firstLine.match(/;/g)||[]).length,fc=(firstLine.match(/,/g)||[]).length,ft=(firstLine.match(/\t/g)||[]).length;
+    var opt={type:'string',cellDates:true,raw:true};if(fs>fc&&fs>ft)opt.FS=';';else if(ft>fc&&ft>fs)opt.FS='\t';
+    wb=XLSX.read(txt,opt)}
   else wb=XLSX.read(buf,{type:'array',cellDates:true});
   return{wb:wb,sheets:wb.SheetNames,get:function(n){return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:'',blankrows:false})}}}
 

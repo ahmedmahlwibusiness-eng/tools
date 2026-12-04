@@ -121,7 +121,7 @@ function ocrTool(node){
   var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول';
   var W=function(s){return T.opt('west')?s.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):s};
   async function localRead(worker,cv){
-    var vs=[OC.enhance(cv,'gray')];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
+    var vs=[T.opt('enh')?OC.enhance(cv,'gray'):cv];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
     var best=null;for(var i=0;i<vs.length;i++){var r=await worker.recognize(vs[i]);if(!best||r.data.confidence>best.data.confidence)best=r}
     return best}
   function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;busy=true;
@@ -140,7 +140,7 @@ function ocrTool(node){
             var img=OC.jpeg(cv,2400,0.9),hint=T.opt('hint');
             if(kind==='table'){var tr=await AI.table(img,hint);tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}
             else{var tt=await AI.text(img,hint);tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}}
-          else{var src=T.opt('enh')?cv:cv,r=await localRead(worker,src);tx=(r.data.text||'').trim();confs.push(r.data.confidence);
+          else{var r=await localRead(worker,cv);tx=(r.data.text||'').trim();confs.push(r.data.confidence);
             (r.data.lines||[]).forEach(function(l){if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}))})}
           ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)')}
       }finally{if(worker)try{await worker.terminate()}catch(e){}}

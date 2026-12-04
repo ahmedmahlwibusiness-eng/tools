@@ -16,7 +16,7 @@ OC.stretch=function(gr){
   return gr};
 /* عتبة تكيفية (Bradley): تعالج الإضاءة غير المتساوية وظلال الهاتف */
 OC.adaptive=function(gr,w,h,t){
-  t=t==null?0.13:t;var s=Math.max(15,(w>>4)|1),half=s>>1,W=w+1,I=new Uint32Array(W*(h+1)),x,y,o=new Uint8Array(w*h);
+  t=t==null?0.13:t;var s=Math.max(15,(w>>4)|1),half=s>>1,W=w+1,I=w*h>16000000?new Float64Array(W*(h+1)):new Uint32Array(W*(h+1)),x,y,o=new Uint8Array(w*h);
   for(y=0;y<h;y++){var row=0;for(x=0;x<w;x++){row+=gr[y*w+x];I[(y+1)*W+x+1]=I[y*W+x+1]+row}}
   for(y=0;y<h;y++){var y0=Math.max(0,y-half),y1=Math.min(h-1,y+half);
     for(x=0;x<w;x++){var x0=Math.max(0,x-half),x1=Math.min(w-1,x+half),cnt=(x1-x0+1)*(y1-y0+1),
@@ -39,8 +39,8 @@ OC.skew=function(gr,w,h){
     for(i=1;i<H;i++){var d=b[i]-b[i-1];sc+=d*d}
     return sc}
   var best=0,bs=-1,d;
-  for(d=-8;d<=8;d+=1){var v=score(d);if(v>bs){bs=v;best=d}}
-  var c0=best;for(d=c0-1;d<=c0+1;d+=0.2){var v2=score(d);if(v2>bs){bs=v2;best=d}}
+  for(d=-15;d<=15;d+=1){var v=score(d);if(v>bs){bs=v;best=d}}
+  var c0=best;for(d=c0-1;d<=c0+1;d+=0.1){var v2=score(d);if(v2>bs){bs=v2;best=d}}
   return Math.round(best*10)/10};
 
 /* ---------- دوال تعتمد على المتصفح (Canvas) ---------- */

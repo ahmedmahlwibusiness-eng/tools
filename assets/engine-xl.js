@@ -4,7 +4,7 @@
    - صفوف مشكوك فيها تُلوَّن ويُضاف عمود «ملاحظة التحقق»
    ============================================================ */
 (function(g){'use strict';
-var PX=g.PX,C=g.TGC||{},XL={};
+var PX=g.PX||(typeof require==='function'?require('./engine-pdf.js'):null),C=g.TGC||{},XL={};
 XL.typed=function(t,num){
   if(t===''||t==null)return null;
   if(typeof t==='number')return{v:t};
@@ -56,4 +56,5 @@ XL.lite=async function(sheets,o){
   wb.Workbook={Views:[{RTL:!!o.rtl}]};
   XLSX.writeFile(wb,o.fileName||'export.xlsx')};
 g.XL=XL;
-})(window);
+if(typeof module!=='undefined'&&module.exports)module.exports=XL;
+})(typeof window!=='undefined'?window:globalThis);

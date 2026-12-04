@@ -8,7 +8,7 @@
 var AI={};
 AI.PROV={
   gemini:{name:'Google Gemini',model:'gemini-2.5-flash',link:'https://aistudio.google.com/apikey',tip:'له باقة مجانية، ومناسب للبداية.'},
-  anthropic:{name:'Anthropic Claude',model:'claude-sonnet-5-5',link:'https://console.anthropic.com/settings/keys',tip:'دقة عالية في الجداول والخط العربي.'},
+  anthropic:{name:'Anthropic Claude',model:'claude-sonnet-4-5',link:'https://console.anthropic.com/settings/keys',tip:'دقة عالية في الجداول والخط العربي.'},
   openai:{name:'OpenAI',model:'gpt-4o',link:'https://platform.openai.com/api-keys',tip:'يتطلب رصيداً في الحساب.'}};
 function store(){return g.TG&&g.TG.store||{get:function(k,d){return d},set:function(){}}}
 AI.cfg=function(){var c=store().get('ai',null)||{};c.p=c.p&&AI.PROV[c.p]?c.p:'gemini';c.k=c.k||{};c.m=c.m||{};return c};
@@ -65,15 +65,22 @@ AI.ask=async function(prompt,images,opt){
 
 /* ---------- استخراج JSON من ردّ النموذج (مع إصلاح القطع) ---------- */
 AI.parseJSON=function(t){
-  t=String(t||'').replace(/^﻿/,'').trim();
+  t=String(t||'').replace(/^\uFEFF/,'').trim();
   var f=/```(?:json)?\s*([\s\S]*?)```/i.exec(t);if(f)t=f[1].trim();
+  var clean=function(x){return x.replace(/,\s*([}\]])/g,'$1')};
   var a=t.indexOf('{'),b=t.lastIndexOf('}');
-  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  if(a>=0&&b>a){try{return JSON.parse(clean(t.slice(a,b+1)))}catch(e){}}
   /* إصلاح JSON مقطوع: نقتصّ عند آخر صف كامل ونغلق الأقواس */
   var s=a>=0?t.slice(a):t,cut=s.lastIndexOf('],');
-  if(cut>0){try{return JSON.parse(s.slice(0,cut+1)+']}')}catch(e){}}
+  if(cut>0){try{return JSON.parse(clean(s.slice(0,cut+1)+']}'))}catch(e){}}
   cut=s.lastIndexOf(']');
-  if(cut>0){try{return JSON.parse(s.slice(0,cut+1)+(s.indexOf('"rows"')>=0?'}':''))}catch(e){}}
+  if(cut>0){
+    var sub=s.slice(0,cut+1);
+    if(sub.indexOf('"rows"')>=0){
+      try{return JSON.parse(clean(sub+'}'))}catch(e){}
+      try{return JSON.parse(clean(sub+']}'))}catch(e){}
+    }
+  }
   return null};
 
 /* ---------- المهام ---------- */
