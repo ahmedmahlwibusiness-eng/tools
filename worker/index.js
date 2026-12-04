@@ -158,10 +158,7 @@ export default {
     }
 
     const email = String(claims.email || "").trim().toLowerCase();
-    if (claims.email_verified !== true) {
-      return json({ error: { message: "يجب تأكيد بريدك الإلكتروني في Firebase قبل استخدام هذه الخدمة." } }, 403, cors);
-    }
-    const allowed = parseAllowlist(env.AI_ALLOWED_EMAILS);
+const allowed = parseAllowlist(env.AI_ALLOWED_EMAILS);
     if (!email || !allowed.has(email)) {
       return json({ error: { message: "هذا الحساب غير مصرّح له باستخدام حصة الذكاء الاصطناعي المشتركة." } }, 403, cors);
     }
