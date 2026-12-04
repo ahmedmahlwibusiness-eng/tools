@@ -39,18 +39,26 @@ function pdfTool(node){
   +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ إلى قيم فعلية</label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label>'
   +'<label data-ai-hint style="flex:1 1 18rem">طلب أو تعليمات للذكاء الاصطناعي (اختياري)<input type="text" data-o="hint" placeholder="مثال: استخرج جدول القيود فقط، أو أعمدة الأسماء والمبالغ فقط"></label></div>'
-  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small></div><div class="tgt-res" hidden></div></div>'
+  +'<div class="tgt-row" data-pdf-act hidden><button type="button" class="btn primary" data-pdf-send>إرسال للذكاء الاصطناعي</button><small class="tgt-note" data-pdf-file></small></div>'
+  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div><div class="tgt-res" hidden></div></div>'
   +'<p class="tgt-note">الملفات النصية تُحوَّل بلا تخمين. بعد التحويل يفحص الموقع الأرصدة التراكمية والمجاميع المطبوعة ويلوّن الصفوف المشكوك فيها، ويمكنك تعديل أي خلية في المعاينة قبل التنزيل. راجع الناتج قبل اعتماده.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(function(){}));
   var st=null,busy=false,last=null,view=null,rtl=false;
-  function fail(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر التحويل: '+(e&&e.message?e.message:'خطأ غير معروف')}
+  var actRow=node.querySelector('[data-pdf-act]'),sendBtn=node.querySelector('[data-pdf-send]'),fileLbl=node.querySelector('[data-pdf-file]'),retryRow=node.querySelector('[data-pdf-retry]'),retryBtn=node.querySelector('[data-pdf-again]'),dropB=T.drop.querySelector('b');
+  function fail(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر التحويل: '+(e&&e.message?e.message:'خطأ غير معروف');retryRow.hidden=!last;sync()}
+  function pick(file){if(busy||!file)return;
+    if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return toast('اختر ملف PDF.');
+    last=file;st=null;T.res.hidden=true;retryRow.hidden=true;T.prog.hidden=true;
+    dropB.textContent='تم اختيار: '+file.name;
+    if(T.opt('how')!=='auto'){sync();toast('تم تجهيز الملف. اكتب تعليماتك ثم اضغط «إرسال للذكاء الاصطناعي».');return}
+    run(file)}
   function run(file){if(busy||!file)return;
     if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return toast('اختر ملف PDF.');
-    last=file;busy=true;T.res.hidden=true;
+    last=file;busy=true;T.res.hidden=true;retryRow.hidden=true;sendBtn.disabled=true;
     (async function(){
       await G.lib('xlsx');
       var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
-      st=r;busy=false;build()})().catch(fail)}
+      st=r;busy=false;sendBtn.disabled=false;retryRow.hidden=true;build()})().catch(function(e){sendBtn.disabled=false;fail(e)})}
   function sheetsFrom(){
     var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
     var tabs=0,scan=0,sheets=[];
@@ -94,10 +102,17 @@ function pdfTool(node){
     var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});
     if(extra.length)sh.push({name:'ملاحظات التحقق',rows:[['ملاحظات التحقق']].concat(extra),header:0});
     XL.save(sh,{rtl:rtl,fileName:st.name+'.xlsx',num:T.opt('num'),title:st.name}).catch(function(e){toast('تعذّر إنشاء الملف: '+(e&&e.message||''))})}
-  T.f.addEventListener('change',function(){run(T.f.files[0])});
-  T.drop.addEventListener('drop',function(e){e.preventDefault();run(e.dataTransfer.files[0])});
-  function sync(){node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'});var ah=node.querySelector('[data-ai-hint]');if(ah)ah.hidden=T.opt('how')==='auto'}sync();
-  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
+  sendBtn.addEventListener('click',function(){if(!last)return toast('اختر ملف PDF أولاً.');run(last)});
+  retryBtn.addEventListener('click',function(){if(!last)return toast('اختر ملف PDF أولاً.');run(last)});
+  T.f.addEventListener('change',function(){if(T.f.files[0])pick(T.f.files[0])});
+  T.drop.addEventListener('drop',function(e){e.preventDefault();if(e.dataTransfer.files[0])pick(e.dataTransfer.files[0])});
+  function sync(){
+    node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'});
+    var isAI=T.opt('how')!=='auto',ah=node.querySelector('[data-ai-hint]');if(ah)ah.hidden=!isAI;
+    actRow.hidden=!(isAI&&last);
+    if(last)fileLbl.textContent='الملف الجاهز: '+last.name;
+  }sync();
+  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if(k==='how'&&T.opt('how')!=='auto')return;if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
 
 /* ============================================================
    استخراج النص من الصور (محلي بـ Tesseract أو بنموذج ذكاء اصطناعي لخط اليد)
@@ -115,17 +130,26 @@ function ocrTool(node){
   +'<label class="tgt-chk"><input type="checkbox" data-o="dig"> الصورة أرقام فقط (مبالغ/تواريخ)</label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل الأرقام الهندية (٠-٩) إلى إنجليزية في الناتج</label>'
   +'<label>سياق اختياري للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: فاتورة بخط اليد، أو كشف حساب بنك"></label></div>'
-  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small></div>'
+  +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>إرسال للذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور</button><small class="tgt-note" data-ocr-files></small></div>'
+  +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
   +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
   +'<p class="tgt-note">القراءة المحلية ممتازة للمطبوع الواضح لكنها لا تقرأ خط اليد بدقة؛ لخط اليد فعّل الذكاء الاصطناعي. راجع النص دائماً، خصوصاً الأرقام.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel());
-  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول';
+  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول',pending=[];
+  var oAct=node.querySelector('[data-ocr-act]'),oSend=node.querySelector('[data-ocr-send]'),oClr=node.querySelector('[data-ocr-clear]'),oLbl=node.querySelector('[data-ocr-files]'),oRetry=node.querySelector('[data-ocr-retry]'),oAgain=node.querySelector('[data-ocr-again]'),oDropB=T.drop.querySelector('b');
+  function ocrUseAI(){return T.opt('engine')==='ai'||T.opt('kind')==='table'}
+  function syncOcr(){var ai=ocrUseAI();oAct.hidden=!(ai&&pending.length);if(pending.length)oLbl.textContent=pending.length+' صورة جاهزة: '+pending.map(function(f){return f.name||'صورة'}).slice(0,3).join('، ')+(pending.length>3?'…':'')}
   var W=function(s){return T.opt('west')?s.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):s};
   async function localRead(worker,cv){
     var vs=[T.opt('enh')?OC.enhance(cv,'gray'):cv];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
     var best=null;for(var i=0;i<vs.length;i++){var r=await worker.recognize(vs[i]);if(!best||r.data.confidence>best.data.confidence)best=r}
     return best}
-  function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;busy=true;
+  function queue(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;
+    pending=ocrUseAI()?pending.concat(files):files;oRetry.hidden=true;T.prog.hidden=true;
+    oDropB.textContent='تم تجهيز '+pending.length+' صورة';
+    if(ocrUseAI()){syncOcr();toast('تم تجهيز الصور. اكتب ملاحظاتك ثم اضغط «إرسال للذكاء الاصطناعي».');return}
+    read(pending)}
+  function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;
     (async function(){
       var eng=T.opt('engine'),kind=T.opt('kind'),useAI=eng==='ai'||kind==='table',worker=null,cur='';
       if(useAI&&!AI.ready())throw new Error('اخترتَ الذكاء الاصطناعي لكن لم تُدخل مفتاح API. افتح «إعدادات الذكاء الاصطناعي» أعلاه.');
@@ -145,14 +169,18 @@ function ocrTool(node){
             (r.data.lines||[]).forEach(function(l){if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}))})}
           ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)')}
       }finally{if(worker)try{await worker.terminate()}catch(e){}}
-      busy=false;T.prog.hidden=true;T.res.hidden=false;xb.hidden=!tabRows.length;
+      busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;xb.hidden=!tabRows.length;syncOcr();
       if(confs.length){var avg=confs.reduce(function(a,b){return a+b},0)/confs.length;conf.textContent='متوسط الثقة: '+Math.round(avg)+'% — راجع النص قبل استخدامه.'+(lines.children.length?' الأسطر التالية بثقة منخفضة:':'')}
       else conf.textContent='قُرئ بالذكاء الاصطناعي ('+AI.label()+') — راجع الأرقام والأسماء قبل الاعتماد.'
-    })().catch(function(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف')})}
-  T.f.addEventListener('change',function(){read(T.f.files);T.f.value=''});
-  T.drop.addEventListener('drop',function(e){e.preventDefault();read(e.dataTransfer.files)});
+    })().catch(function(e){busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr()})}
+  oSend.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
+  oAgain.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
+  oClr.addEventListener('click',function(){pending=[];oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr()});
+  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',syncOcr)});
+  T.f.addEventListener('change',function(){queue(T.f.files);T.f.value=''});
+  T.drop.addEventListener('drop',function(e){e.preventDefault();queue(e.dataTransfer.files)});
   if(node._paste)D.removeEventListener('paste',node._paste);
-  node._paste=function(e){if(!node.isConnected)return;var fs=[];[].forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){if(/^image\//.test(it.type)){var f=it.getAsFile();if(f)fs.push(f)}});if(fs.length){e.preventDefault();read(fs)}};
+  node._paste=function(e){if(!node.isConnected)return;var fs=[];[].forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){if(/^image\//.test(it.type)){var f=it.getAsFile();if(f)fs.push(f)}});if(fs.length){e.preventDefault();queue(fs)}};
   D.addEventListener('paste',node._paste);
   T.res.addEventListener('click',function(e){var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(!a)return;
     if(a==='copy'){(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(function(){toast('تم نسخ النص')},function(){ta.select();D.execCommand('copy');toast('تم نسخ النص')})}
