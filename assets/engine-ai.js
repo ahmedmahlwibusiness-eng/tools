@@ -10,13 +10,17 @@ AI.PROV={
   gemini:{name:'Google Gemini',model:'gemini-3.5-flash-lite',link:'https://aistudio.google.com/apikey',tip:'له باقة مجانية، ومناسب للبداية.'},
   anthropic:{name:'Anthropic Claude',model:'claude-sonnet-4-5',link:'https://console.anthropic.com/settings/keys',tip:'دقة عالية في الجداول والخط العربي.'},
   openai:{name:'OpenAI',model:'gpt-4o',link:'https://platform.openai.com/api-keys',tip:'يتطلب رصيداً في الحساب.'}};
+AI.sharedUrl=function(){
+  var c=g.TGC||{},u=String(c['رابط خادم الذكاء الاصطناعي']||'').trim();
+  return /^https:\/\//i.test(u)?u.replace(/\/+$/,''):'';
+};
 function store(){return g.TG&&g.TG.store||{get:function(k,d){return d},set:function(){}}}
 AI.cfg=function(){var c=store().get('ai',null)||{};c.p=c.p&&AI.PROV[c.p]?c.p:'gemini';c.k=c.k||{};c.m=c.m||{};return c};
 AI.save=function(c){store().set('ai',c)};
 AI.key=function(){var c=AI.cfg();return(c.k[c.p]||'').trim()};
-AI.model=function(){var c=AI.cfg();return(c.m[c.p]||'').trim()||AI.PROV[c.p].model};
-AI.ready=function(){return !!AI.key()};
-AI.label=function(){return AI.PROV[AI.cfg().p].name};
+AI.model=function(){if(AI.sharedUrl())return 'gemini-3.5-flash-lite';var c=AI.cfg();return(c.m[c.p]||'').trim()||AI.PROV[c.p].model};
+AI.ready=function(){return !!AI.sharedUrl()||!!AI.key()};
+AI.label=function(){return AI.sharedUrl()?'Google Gemini (الخادم المشترك)':AI.PROV[AI.cfg().p].name};
 
 /* ---------- الاتصال ---------- */
 function errMsg(status,body,prov){
@@ -42,13 +46,30 @@ async function post(url,headers,body,prov,signal){
     throw new Error(errMsg(res.status,txt,prov))}
   throw last}
 /* يعيد {text, truncated} */
+async function sharedAsk(prompt,images,opt){
+  var tg=g.TG,token=tg&&tg.getIdToken?await tg.getIdToken():null;
+  if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول إلى الموقع ثم أعد المحاولة.');
+  var res;
+  try{
+    res=await fetch(AI.sharedUrl()+'/api/ai',{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body:JSON.stringify({prompt:String(prompt||''),images:images||[],json:!!opt.json,
+        temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
+        maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072)})});
+  }catch(e){throw new Error('تعذّر الاتصال بخادم الذكاء الاصطناعي. تحقق من رابط الخادم وإعدادات النشر.')}
+  var payload={};try{payload=await res.json()}catch(e){}
+  if(!res.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل طلب الذكاء الاصطناعي ('+res.status+').');
+  return{text:String(payload.text||''),truncated:!!payload.truncated};
+}
 AI.ask=async function(prompt,images,opt){
-  opt=opt||{};var c=AI.cfg(),p=c.p,key=AI.key(),model=AI.model();
-  if(!key)throw new Error('لم تُدخل مفتاح API للذكاء الاصطناعي. افتح «إعدادات الذكاء الاصطناعي» وأدخله.');
-  images=images||[];var j,text='',trunc=false;
+  opt=opt||{};images=images||[];
+  if(AI.sharedUrl())return sharedAsk(prompt,images,opt);
+  var c=AI.cfg(),p=c.p,key=AI.key(),model=AI.model();
+  if(!key)throw new Error('لم تُدخل مفتاح API للذكاء الاصطناعي. اربط خادم الموقع أو أدخل مفتاحك من الإعدادات.');
+  var j,text='',trunc=false;
   if(p==='gemini'){
     var parts=[{text:prompt}].concat(images.map(function(i){return{inline_data:{mime_type:i.mime,data:i.b64}}}));
-    var gc={temperature:0,maxOutputTokens:65536};if(opt.json)gc.responseMimeType='application/json';
+    var gc={temperature:typeof opt.temperature==='number'?opt.temperature:0,maxOutputTokens:opt.maxOutputTokens||65536};if(opt.json)gc.responseMimeType='application/json';
     j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{'Content-Type':'application/json','x-goog-api-key':key},{contents:[{role:'user',parts:parts}],generationConfig:gc},p);
     var cd=j.candidates&&j.candidates[0];
     if(!cd){var br=j.promptFeedback&&j.promptFeedback.blockReason;throw new Error(br?'رفض النموذج قراءة الصورة ('+br+').':'لم يُرجع النموذج نتيجة.')}
@@ -63,7 +84,6 @@ AI.ask=async function(prompt,images,opt){
     j=await post('https://api.openai.com/v1/chat/completions',{'Content-Type':'application/json','Authorization':'Bearer '+key},body,p);
     var ch=j.choices&&j.choices[0];text=(ch&&ch.message&&ch.message.content)||'';trunc=!!ch&&ch.finish_reason==='length'}
   return{text:text,truncated:trunc}};
-
 /* ---------- استخراج JSON من ردّ النموذج (مع إصلاح القطع) ---------- */
 AI.parseJSON=function(t){
   t=String(t||'').replace(/^\uFEFF/,'').trim();
@@ -129,6 +149,17 @@ AI.test=async function(){var r=await AI.ask('Reply with the single word: OK',[])
 /* ---------- لوحة الإعدادات ---------- */
 AI.panel=function(onChange){
   var G=g.TG,el=G.el,c=AI.cfg();
+  if(AI.sharedUrl()){
+    var summary=el('summary',{text:'الذكاء الاصطناعي: خادم Gemini المشترك مهيّأ ✓'}),
+      message=el('small',{'class':'ai-msg',role:'status'}),
+      test=G.btn('اختبار اتصال الخادم',null,function(){
+        message.textContent='جارٍ اختبار الاتصال…';
+        AI.test().then(function(){message.textContent='✓ الخادم يعمل ('+AI.model()+')'},function(e){message.textContent='✗ '+e.message});
+      });
+    return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
+      el('p',{'class':'ai-note',text:'يُحفظ مفتاح Gemini في الخادم ولا يظهر في متصفحك. عند اختيار القراءة بالذكاء الاصطناعي تُرسل الصور أو ملفات PDF المطلوبة إلى Google Gemini. لا ترسل مستندات مالية أو شخصية سرية عبر الحصة المجانية.'}),
+      el('div',{'class':'tgt-row'},[test]),message])]);
+  }
   var sel=el('select',{},Object.keys(AI.PROV).map(function(k){return el('option',{value:k,text:AI.PROV[k].name})}));sel.value=c.p;
   var key=el('input',{type:'password',autocomplete:'off',dir:'ltr',placeholder:'الصق مفتاح API هنا'}),mdl=el('input',{type:'text',dir:'ltr',autocomplete:'off'});
   var tip=el('small',{'class':'ai-tip'}),msg=el('small',{'class':'ai-msg',role:'status'}),sum=el('summary',{});
