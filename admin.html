@@ -1,65 +1,50 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>مولّد صلاحيات المستخدمين</title>
-<link rel="stylesheet" href="assets/tools.css">
-</head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>إدارة صلاحيات الأدوات</title>
+<link rel="stylesheet" href="assets/tools.css?v=6">
+<style>
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.admin-field{display:flex;flex-direction:column;gap:6px}.admin-field input,.admin-field select,.admin-field textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.admin-check{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.user-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(100px,1fr)) auto;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.user-row{grid-template-columns:1fr 1fr}.user-row .email{grid-column:1/-1}}
+.muted{color:var(--muted)}.danger{color:#b42318}
+</style></head>
 <body>
-<main class="wrap" style="max-width:40rem">
-<h1 class="page-title">مولّد صلاحيات المستخدمين</h1>
-<p class="page-lead">اكتب بريد العضو واختر حالة كل أداة، فيُنتج سطراً جاهزاً تلصقه داخل <code>المستخدمون</code> في ملف <code>assets/permissions.js</code>. لا يُرسل أي شيء إلى أي مكان.</p>
+<main class="wrap" style="max-width:1000px;padding-block:28px">
+<h1 class="page-title">إدارة صلاحيات المستخدمين</h1>
+<p class="page-lead">تحكم في السماح باستخدام الذكاء الاصطناعي، والأدوات التي تظهر لكل عضو. التعديلات تُحفظ مباشرة في خادم الصلاحيات.</p>
+<div id="admin-status" class="auth-card">جارٍ التحقق من صلاحيات المدير…</div>
+<section id="admin-panel" hidden>
 <div class="auth-card">
- <label>بريد العضو<input id="em" type="email" dir="ltr" placeholder="name@example.com"></label>
- <label>تحويل PDF إلى Excel<select id="pdf"><option value="">بدون تغيير</option><option value="true">إظهار</option><option value="false">إخفاء</option></select></label>
- <label>استخراج النص من الصور<select id="ocr"><option value="">بدون تغيير</option><option value="true">إظهار</option><option value="false">إخفاء</option></select></label>
- <label>مطابقة الملفات<select id="rec"><option value="">بدون تغيير</option><option value="true">إظهار</option><option value="false">إخفاء</option></select></label>
- <label>مركز الذكاء الاصطناعي<select id="ai"><option value="">بدون تغيير</option><option value="true">إظهار</option><option value="false">إخفاء</option></select></label>
- <label class="tgt-chk" style="display:flex;gap:.5rem;align-items:center"><input id="hash" type="checkbox" checked style="width:auto"> إخفاء البريد (استخدام البصمة SHA-256 بدل البريد الصريح)</label>
- <textarea id="out" class="tgt-out" dir="ltr" readonly style="min-height:5rem"></textarea>
- <button type="button" class="btn primary" id="cp">نسخ السطر</button>
- <p class="auth-msg" id="msg"></p>
+<h2>الصلاحيات الافتراضية لجميع الأعضاء</h2>
+<p class="muted">تحدد الأدوات التي تظهر لأي عضو ما لم تخصص له استثناءً.</p>
+<div class="admin-grid" id="defaults"></div>
 </div>
-<div class="auth-card" style="margin-top:1.2rem">
- <h2 style="margin:0;font-size:1.15rem">فحص ملف الصلاحيات الحالي</h2>
- <p>يقرأ الملف المنشور الآن، ويكشف أخطاء الكتابة، ويوضّح ما سيراه البريد المكتوب في الأعلى (اتركه فارغاً لعرض الإعدادات الافتراضية).</p>
- <button type="button" class="btn primary" id="chk-btn">فحص الآن</button>
- <div id="chk" class="tgt-note" style="white-space:pre-wrap;font-size:.9rem;color:var(--text)"></div>
+<div class="auth-card">
+<h2>من يستطيع استخدام الذكاء الاصطناعي؟</h2>
+<label class="admin-check"><input type="radio" name="ai-mode" value="all"> جميع الأعضاء المسجلين والمؤكدين للبريد</label>
+<label class="admin-check"><input type="radio" name="ai-mode" value="selected"> أعضاء محددون فقط</label>
+<label class="admin-field" style="margin-top:12px">قائمة البريد المسموح له بالذكاء الاصطناعي (بريد في كل سطر أو افصل بينها بفاصلة)
+<textarea id="ai-users" rows="4" dir="ltr" placeholder="member@example.com"></textarea></label>
 </div>
+<div class="auth-card">
+<h2>استثناءات صلاحيات مستخدم محدد</h2>
+<p class="muted">اختر بريداً ثم حدد لكل أداة: حسب الافتراضي أو إظهار أو إخفاء.</p>
+<div class="admin-grid">
+<label class="admin-field">البريد الإلكتروني<input id="user-email" type="email" dir="ltr" placeholder="member@example.com"></label>
+<label class="admin-field">تحويل PDF إلى Excel<select id="u-pdf"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label><label class="admin-field">استخراج النص من الصور<select id="u-ocr"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label><label class="admin-field">مطابقة الملفات<select id="u-rec"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label><label class="admin-field">مركز الذكاء الاصطناعي<select id="u-ai"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="add-user">إضافة / تحديث المستخدم</button><button class="btn" id="clear-user">مسح الحقول</button></div>
+<div id="users-list" style="margin-top:16px"></div>
+</div>
+<div class="auth-card">
+<button class="btn primary" id="save-all">حفظ جميع الصلاحيات</button>
+<span id="save-msg" class="muted" aria-live="polite"></span>
+</div>
+</section>
 </main>
-<script>
-(function(){
- var $=function(i){return document.getElementById(i)},tools=['pdf','ocr','rec','ai'];
- function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
- function make(){var e=$('em').value.trim().toLowerCase();if(!e){$('out').value='';return}
-  var parts=[];tools.forEach(function(t){var v=$(t).value;if(v)parts.push(t+': '+v)});
-  var body='{ '+(parts.join(', ')||'/* اختر حالة أداة واحدة على الأقل */')+' }';
-  if($('hash').checked&&window.crypto&&crypto.subtle)sha(e).then(function(h){$('out').value="'"+h+"': "+body+",  // "+e.replace(/(.).*(@.*)/,'$1***$2')});
-  else $('out').value="'"+e+"': "+body+","}
- ['em','pdf','ocr','rec','ai','hash'].forEach(function(i){$(i).addEventListener('input',make);$(i).addEventListener('change',make)});
- 
- var NAMES={pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات',ai:'مركز الذكاء الاصطناعي'};
- function check(){
-  var out=$('chk'),em=$('em').value.trim().toLowerCase();out.textContent='جارٍ الفحص…';
-  fetch('assets/permissions.js?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('تعذّر تحميل الملف (رمز '+r.status+')');return r.text()}).then(function(txt){
-   var P;try{P=(new Function('window',txt+'\n;return window.TGPERMS;'))({})}catch(e){out.textContent='❌ خطأ في كتابة الملف: '+e.message+'\nراجع الفواصل والأقواس وعلامات الاقتباس حول السطر الذي عدّلته.';return}
-   if(!P||typeof P!=='object'){out.textContent='❌ الملف لا يعرّف window.TGPERMS';return}
-   var def=P['الافتراضي']||P['default']||{},raw=P['المستخدمون']||P['users']||{},us={},k,lines=['✅ الملف سليم الكتابة.'];
-   for(k in raw)us[String(k).trim().toLowerCase()]=raw[k];
-   var bad=[];[def].concat(Object.keys(us).map(function(x){return us[x]})).forEach(function(o){Object.keys(o||{}).forEach(function(t){if(!NAMES[t]&&bad.indexOf(t)<0)bad.push(t)})});
-   if(bad.length)lines.push('⚠️ معرّفات أدوات غير معروفة (خطأ إملائي؟): '+bad.join('، ')+' — المسموح: pdf, ocr, rec, ai');
-   function show(o){return Object.keys(NAMES).map(function(t){var v=o[t]===undefined?true:!!o[t];return (v?'✓ ':'✗ ')+NAMES[t]}).join('\n')}
-   lines.push('عدد المستخدمين المستثنين: '+Object.keys(us).length,'','الافتراضي لجميع الأعضاء:',show(def));
-   if(!em){out.textContent=lines.join('\n');return}
-   var calc=function(list){var ov={};list.forEach(function(o){if(o)for(var x in o)ov[x]=o[x]});var r={};Object.keys(NAMES).forEach(function(t){r[t]=ov[t]!==undefined?!!ov[t]:(def[t]===undefined?true:!!def[t])});return r};
-   var fin=function(list,how){lines.push('','ما يراه '+em+' '+how+':',show(calc(list)));out.textContent=lines.join('\n')};
-   if(window.crypto&&crypto.subtle)sha(em).then(function(h){fin([us[h],us[em]],(us[h]||us[em])?'(له استثناء مسجّل)':'(بلا استثناء، الافتراضي فقط)')});else fin([us[em]],'');
-  }).catch(function(e){out.textContent='❌ '+e.message})}
- $('chk-btn').onclick=check;
- $('cp').onclick=function(){if(!$('out').value)return;navigator.clipboard.writeText($('out').value).then(function(){$('msg').textContent='تم النسخ ✓'})};
-})();
-</script>
-</body>
-</html>
+<script src="assets/config.js?v=6"></script><script src="assets/core.js?v=6"></script><script src="assets/admin.js?v=1"></script>
+</body></html>
