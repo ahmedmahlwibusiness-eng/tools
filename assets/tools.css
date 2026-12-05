@@ -190,3 +190,5 @@ main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-dire
 .ai-hub-card p{max-width:28rem}
 .ai-hub-link{color:var(--link);font-size:.86rem;font-weight:700;margin-top:.5rem}
 .ai-hub-card:hover .ai-hub-link{color:var(--c2)}
+
+.tool-card .ai-tool-emoji{display:grid;place-items:center;width:2.3rem;height:2.3rem;border-radius:13px;background:color-mix(in srgb,var(--c1) 10%,transparent);font-size:1.35rem;line-height:1}
