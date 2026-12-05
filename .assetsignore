@@ -1,0 +1,7 @@
+# Keep only the public tools-site files in the Worker Preview bundle.
+worker/
+tools-site/
+tests/
+.github/
+*.md
+.gitignore
