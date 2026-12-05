@@ -87,7 +87,13 @@ var TI={
  rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'};
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
- {id:'ai',t:'مركز الذكاء الاصطناعي',u:'ai-studio.html',d:'مساعد ذكي، كتابة وتحرير، ترجمة وتلخيص، وأفكار وخطط لتطوير الذات.'},
+ {id:'ai_assistant',t:'المساعد الذكي',u:'ai-tool.html?tool=assistant',d:'اسأل واستوضح واحصل على إجابات عملية باللغة العربية.'},
+ {id:'ai_writer',t:'كاتب المقالات',u:'ai-tool.html?tool=writer',d:'اكتب مقالات احترافية بعناوين ومقدمات وخاتمة.'},
+ {id:'ai_translate',t:'المترجم الذكي',u:'ai-tool.html?tool=translate',d:'ترجم النصوص مع الحفاظ على المعنى والسياق والتنسيق.'},
+ {id:'ai_summarize',t:'التلخيص الذكي',u:'ai-tool.html?tool=summarize',d:'لخّص النصوص الطويلة واستخرج أفكارها الأساسية.'},
+ {id:'ai_self',t:'مدرب تطوير الذات',u:'ai-tool.html?tool=self',d:'حوّل أهدافك إلى خطة تطوير عملية قابلة للمتابعة.'},
+ {id:'ai_ideas',t:'مولّد الأفكار',u:'ai-tool.html?tool=ideas',d:'ولّد أفكاراً متنوعة وواقعية للكتابة والمشروعات.'},
+ {id:'ai_proofread',t:'المدقق اللغوي',u:'ai-tool.html?tool=proofread',d:'راجع النصوص لغوياً وحسّن وضوحها مع حفظ المعنى.'},
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'}];
