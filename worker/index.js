@@ -78,7 +78,11 @@ function allowedOrigins(env) {
 }
 
 function corsFor(request, env) {
-  const origin = request.headers.get("Origin") || "";
+  // Same-origin Preview page requests may omit Origin on GET; trust only
+  // browser-marked same-origin requests and still enforce the Preview allowlist.
+  const requestOrigin = request.headers.get("Origin") ||
+    (request.headers.get("Sec-Fetch-Site") === "same-origin" ? new URL(request.url).origin : "");
+  const origin = requestOrigin;
   if (!origin || !allowedOrigins(env).includes(origin)) return null;
   return {
     "Access-Control-Allow-Origin": origin,
