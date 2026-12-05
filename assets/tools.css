@@ -175,3 +175,7 @@ main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-dire
  .ai-output-head{align-items:flex-start}
  .ai-run{flex:1}
 }
+
+/* خيارات المصادقة وربط طرق الدخول */
+.auth-socials{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}.auth-social{width:100%;min-height:2.8rem}.auth-account-links{margin-top:1rem}.auth-link-fields{display:grid;gap:.65rem}.auth-link-fields label{display:grid;gap:.3rem;font-weight:700}.auth-link-fields input{width:100%;box-sizing:border-box;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;direction:ltr;text-align:left}
+@media(max-width:520px){.auth-socials{grid-template-columns:1fr}}
