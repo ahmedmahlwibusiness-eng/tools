@@ -154,7 +154,7 @@ async function getFirebaseAdminAccessToken(env) {
     exp: now + 3600
   };
   const unsigned = base64UrlEncodeJson(header) + "." + base64UrlEncodeJson(claims);
-  const pem = String(account.private_key).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const pem = String(account.private_key).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   let binary;
   try { binary = atob(pem); }
   catch { throw new Error("المفتاح الخاص في ملف حساب الخدمة غير صالح."); }
@@ -258,14 +258,20 @@ function cleanAccessInput(data) {
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
     const email = String(rawEmail).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) continue;
     const perms = {};
     for (const id of TOOL_IDS) if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     users[email] = perms;
   }
+  const userNames = {};
+  for (const [rawEmail, rawName] of Object.entries(data.userNames || {})) {
+    const email = String(rawEmail).trim().toLowerCase();
+    const name = String(rawName || "").trim().slice(0, 80);
+    if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) && name) userNames[email] = name;
+  }
   const aiMode = data.aiMode === "all" ? "all" : "selected";
-  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))].slice(0, 500) : [];
-  return { defaults, users, aiMode, aiUsers };
+  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))].slice(0, 500) : [];
+  return { defaults, users, userNames, aiMode, aiUsers };
 }
 
 function cleanError(message) {
