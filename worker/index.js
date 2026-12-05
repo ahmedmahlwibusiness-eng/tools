@@ -275,7 +275,7 @@ export default {
         const own = access.users[email] || {};
         const tools = {};
         for (const id of TOOL_IDS) tools[id] = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
-        const aiAllowed = tools.ai && (access.aiMode === "all" || access.aiUsers.includes(email) || isAdmin(email, env));
+        const aiAllowed = isAdmin(email, env) || (tools.ai && (access.aiMode === "all" || access.aiUsers.includes(email)));
         return json({ tools, aiAllowed, isAdmin: isAdmin(email, env) }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
     }
@@ -345,7 +345,7 @@ export default {
     catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين. تأكد من ربط ACCESS_KV." } }, 503, cors); }
     const own = access.users[email] || {};
     const toolVisible = own.ai === undefined ? access.defaults.ai !== false : own.ai === true;
-    const aiAllowed = toolVisible && (access.aiMode === "all" || access.aiUsers.includes(email) || isAdmin(email, env));
+    const aiAllowed = isAdmin(email, env) || (toolVisible && (access.aiMode === "all" || access.aiUsers.includes(email)));
     if (!aiAllowed) return json({ error: { message: "هذا الحساب غير مصرح له باستخدام مركز الذكاء الاصطناعي. اطلب من المدير تفعيل الصلاحية." } }, 403, cors);
 
     try {
