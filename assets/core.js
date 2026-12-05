@@ -33,6 +33,15 @@ function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Conte
 function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
 function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+function recordMember(token){
+ var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
+ if(!base||!token)return Promise.resolve();
+ return fetch(base+'/api/member/track',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).then(function(){return true}).catch(function(){return false});
+}
+function trackCurrentMember(){
+ if(!loggedIn())return Promise.resolve();
+ return getToken().then(function(token){return recordMember(token)}).catch(function(){});
+}
 
 /* ---------- التنقل بين الدخول والصفحات ---------- */
 function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
@@ -176,6 +185,7 @@ function loginPage(){
  var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){e.preventDefault();if(!em.value.trim()||!pw.value)return say('أكمل البريد وكلمة المرور.','err');submit.disabled=true;say('جارٍ المعالجة…');
   authApi(mode==='in'?'signInWithPassword':'signUp',{email:em.value.trim(),password:pw.value,returnSecureToken:true}).then(function(j){
    if(mode==='up'){
+    recordMember(j.idToken);
     return authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
      pw.value='';say('تم إنشاء الحساب وأرسلنا رسالة تأكيد إلى بريدك. افتح الرسالة واضغط رابط التأكيد، ثم ارجع وسجّل الدخول.','ok');submit.disabled=false;
     }).catch(function(){
@@ -196,7 +206,7 @@ function loginPage(){
      form.appendChild(resendVerify);
      submit.disabled=false;return;
     }
-    saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500);
+    recordMember(j.idToken).then(function(){saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500)});
    }).catch(function(x){say('تعذّر التحقق من البريد: '+authMsg(x.message),'err');submit.disabled=false});
   }).catch(function(x){say(authMsg(x.message),'err');submit.disabled=false})}},[
   el('h2',{text:'مرحباً بك'}),el('div',{'class':'auth-tabs',role:'group'},[tabIn,tabUp]),
@@ -218,7 +228,7 @@ function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blo
 
 function init(){
  var m=store.get('mode',null);if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',m);
- chrome();paintNav();paintCards();authSubs.push(paintNav,paintCards);paintAuth();loginPage();if(loggedIn()&&!$('.tgt[data-tool]'))verify();else if(loggedIn()&&session.exp<Date.now())getToken()}
+ chrome();paintNav();paintCards();authSubs.push(paintNav,paintCards);paintAuth();loginPage();if(loggedIn()){trackCurrentMember();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 
 window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();
