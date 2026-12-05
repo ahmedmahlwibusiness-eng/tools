@@ -242,32 +242,6 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/member/track" && request.method === "POST") {
-      try {
-        const token = bearer(request);
-        if (!token) return json({ error: { message: "سجّل الدخول أولاً." } }, 401, cors);
-        const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
-        const email = String(claims.email || "").trim().toLowerCase();
-        const uid = String(claims.sub || "");
-        if (!email || !uid) return json({ error: { message: "تعذّر تحديد حساب العضو." } }, 400, cors);
-        if (!env.ACCESS_KV) return json({ error: { message: "مساحة الأعضاء ACCESS_KV غير متاحة." } }, 503, cors);
-        const key = MEMBER_PREFIX + uid;
-        const previous = await env.ACCESS_KV.get(key, "json");
-        const now = new Date().toISOString();
-        const record = {
-          uid,
-          email,
-          emailVerified: claims.email_verified === true,
-          createdAt: previous && previous.createdAt ? previous.createdAt : now,
-          lastLoginAt: now
-        };
-        await env.ACCESS_KV.put(key, JSON.stringify(record));
-        return json({ ok: true }, 200, cors);
-      } catch (error) {
-        return json({ error: { message: error.message || "تعذّر تسجيل العضو." } }, 401, cors);
-      }
-    }
-
     if (url.pathname === "/api/permissions" && request.method === "GET") {
       try {
         const { email } = await authenticated(request, env);
