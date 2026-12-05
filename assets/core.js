@@ -60,7 +60,7 @@ function loadPerms(){return permsP||(permsP=new Promise(function(res){var s=D.cr
  s.onerror=function(){if(window.console)console.error('permissions.js: تعذّر تحميل الملف.');res()};D.head.appendChild(s)}))}
 function sha256(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
 function allowedIds(){
- var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\\/+$/,'');
+ var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
  return getToken().then(function(token){
   if(!base||!token)return loadPerms().then(computeAllowed);
   return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){if(r.status===401||r.status===403)return {denied:true};if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');return r.json()}).then(function(j){
