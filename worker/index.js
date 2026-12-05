@@ -221,7 +221,7 @@ export default {
       return json({ error: { message: "حجم الطلب كبير جداً. قلّل حجم الصورة أو الملف." } }, 413, cors);
     }
 
-    if (!env.GEMINI_API_KEY || !env.FIREBASE_PROJECT_ID || !env.AI_ALLOWED_EMAILS) {
+    if (!env.GEMINI_API_KEY || !env.FIREBASE_PROJECT_ID) {
       return json({ error: { message: "لم تكتمل إعدادات خادم الذكاء الاصطناعي في Cloudflare." } }, 503, cors);
     }
     if (!env.AI_RATE_LIMIT || typeof env.AI_RATE_LIMIT.limit !== "function") {
