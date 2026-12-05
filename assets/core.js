@@ -63,7 +63,8 @@ function allowedIds(){
  var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\\/+$/,'');
  return getToken().then(function(token){
   if(!base||!token)return loadPerms().then(computeAllowed);
-  return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');return r.json()}).then(function(j){
+  return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){if(r.status===401||r.status===403)return {denied:true};if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');return r.json()}).then(function(j){
+   if(j&&j.denied)return [];
    if(!j||!j.tools)throw new Error('رد الصلاحيات غير صحيح');
    return TOOLS.filter(function(t){return j.tools[t.id]===true}).map(function(t){return t.id});
   }).catch(function(){return loadPerms().then(computeAllowed)})
