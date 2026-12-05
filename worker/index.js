@@ -170,22 +170,50 @@ function parseAllowlist(value) {
 
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
-const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
+const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
 function defaultAccess() {
-  return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, userNames: {}, aiMode: "selected", aiUsers: [] };
+  return {
+    schemaVersion: 2,
+    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true },
+    users: {}, userNames: {}
+  };
 }
 async function readAccess(env) {
   if (!env.ACCESS_KV) throw new Error("لم يتم ربط مساحة صلاحيات المستخدمين ACCESS_KV.");
   const saved = await env.ACCESS_KV.get(ACCESS_KEY, "json");
   if (!saved || typeof saved !== "object") return defaultAccess();
   const base = defaultAccess();
-  return {
-    defaults: { ...base.defaults, ...(saved.defaults || {}) },
-    users: saved.users && typeof saved.users === "object" ? saved.users : {},
-    userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {},
-    aiMode: saved.aiMode === "all" ? "all" : "selected",
-    aiUsers: Array.isArray(saved.aiUsers) ? saved.aiUsers.map(x => String(x).trim().toLowerCase()).filter(Boolean) : []
-  };
+  const defaults = { ...base.defaults, ...(saved.defaults || {}) };
+  const legacyMode = saved.aiMode === "all" ? "all" : "selected";
+  const legacyUsers = new Set(Array.isArray(saved.aiUsers) ? saved.aiUsers.map(x => String(x).trim().toLowerCase()) : []);
+  for (const id of AI_TOOL_IDS) {
+    if (typeof saved.defaults?.[id] === "boolean") continue;
+    defaults[id] = saved.defaults && typeof saved.defaults.ai === "boolean"
+      ? saved.defaults.ai === true && legacyMode === "all"
+      : false;
+  }
+  const users = {};
+  for (const [rawEmail, rawPerms] of Object.entries(saved.users || {})) {
+    const email = String(rawEmail).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
+    const perms = {};
+    for (const id of ["pdf", "ocr", "rec"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of AI_TOOL_IDS) {
+      if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+      else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
+      else if (legacyMode === "all" && saved.defaults?.ai !== false) perms[id] = true;
+      else if (legacyUsers.has(email) && saved.defaults?.ai !== false) perms[id] = true;
+    }
+    if (Object.keys(perms).length) users[email] = perms;
+  }
+  return { schemaVersion: 2, defaults, users,
+    userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {} };
+}
+function isToolAllowed(email, id, access, env) {
+  if (isAdmin(email, env)) return true;
+  const own = access.users[email] || {};
+  return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
 }
 function bearer(request) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
@@ -205,15 +233,25 @@ function isAdmin(email, env) {
 }
 function cleanAccessInput(data) {
   if (!data || typeof data !== "object") throw new Error("بيانات الصلاحيات غير صحيحة.");
+  const legacyMode = data.aiMode === "all" ? "all" : "selected";
+  const legacyUsers = new Set(Array.isArray(data.aiUsers) ? data.aiUsers.map(x => String(x).trim().toLowerCase()) : []);
   const defaults = {};
-  for (const id of TOOL_IDS) defaults[id] = data.defaults && typeof data.defaults[id] === "boolean" ? data.defaults[id] : true;
+  for (const id of TOOL_IDS) {
+    if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
+    else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
+    else defaults[id] = true;
+  }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
     const perms = {};
-    for (const id of TOOL_IDS) if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
-    users[email] = perms;
+    for (const id of TOOL_IDS) {
+      if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+      else if (AI_TOOL_IDS.includes(id) && rawPerms && typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
+      else if (AI_TOOL_IDS.includes(id) && legacyMode === "selected" && legacyUsers.has(email) && data.defaults?.ai !== false) perms[id] = true;
+    }
+    if (Object.keys(perms).length) users[email] = perms;
   }
   const userNames = {};
   for (const [rawEmail, rawName] of Object.entries(data.userNames || {})) {
@@ -221,9 +259,7 @@ function cleanAccessInput(data) {
     const name = String(rawName || "").trim().slice(0, 80);
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && name) userNames[email] = name;
   }
-  const aiMode = data.aiMode === "all" ? "all" : "selected";
-  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))].slice(0, 500) : [];
-  return { defaults, users, userNames, aiMode, aiUsers };
+  return { schemaVersion: 2, defaults, users, userNames };
 }
 
 async function listTrackedUsers(env, cursor) {
@@ -377,16 +413,11 @@ export default {
       try {
         const { email } = await authenticated(request, env);
         const access = await readAccess(env);
-        const own = access.users[email] || {};
         const admin = isAdmin(email, env);
         const tools = {};
-        for (const id of TOOL_IDS) {
-          const explicitlyAllowed = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
-          tools[id] = admin || (id === "ai"
-            ? explicitlyAllowed && (access.aiMode === "all" || access.aiUsers.includes(email))
-            : explicitlyAllowed);
-        }
-        const aiAllowed = admin || tools.ai === true;
+        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env);
+        tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
+        const aiAllowed = tools.ai === true;
         return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
     }
@@ -454,13 +485,19 @@ export default {
     }
     const email = String(claims.email || "").trim().toLowerCase();
     if (!email) return json({ error: { message: "لا يوجد بريد إلكتروني موثّق لهذا الحساب." } }, 403, cors);
+    let data;
+    try { data = await request.json(); }
+    catch { return json({ error: { message: "صيغة الطلب غير صحيحة." } }, 400, cors); }
+    const toolId = typeof data.toolId === "string" ? data.toolId : "";
+    if (!TOOL_IDS.includes(toolId)) {
+      return json({ error: { message: "معرّف الأداة غير صحيح أو لم تُحدَّد الأداة المطلوبة." } }, 403, cors);
+    }
     let access;
     try { access = await readAccess(env); }
     catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين. تأكد من ربط ACCESS_KV." } }, 503, cors); }
-    const own = access.users[email] || {};
-    const toolVisible = own.ai === undefined ? access.defaults.ai !== false : own.ai === true;
-    const aiAllowed = isAdmin(email, env) || (toolVisible && (access.aiMode === "all" || access.aiUsers.includes(email)));
-    if (!aiAllowed) return json({ error: { message: "هذا الحساب غير مصرح له باستخدام مركز الذكاء الاصطناعي. اطلب من المدير تفعيل الصلاحية." } }, 403, cors);
+    if (!isToolAllowed(email, toolId, access, env)) {
+      return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
+    }
 
     try {
       const rate = await env.AI_RATE_LIMIT.limit({ key: String(claims.sub) });
@@ -469,13 +506,6 @@ export default {
       }
     } catch (error) {
       return json({ error: { message: "تعذّر تطبيق حد الاستخدام. أعد المحاولة لاحقاً." } }, 503, cors);
-    }
-
-    let data;
-    try {
-      data = await request.json();
-    } catch {
-      return json({ error: { message: "صيغة الطلب غير صحيحة." } }, 400, cors);
     }
 
     const prompt = typeof data.prompt === "string" ? data.prompt : "";
