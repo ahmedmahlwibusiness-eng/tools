@@ -36,9 +36,6 @@ function addUser(){
  if(!Object.keys(p).length)delete access.users[email];else access.users[email]=p;
  renderUsers();clearUser();
 }
-function save(){
- var token=window.TG&&awaitToken;
-}
 async function saveAll(token){
  var defaults={};document.querySelectorAll('[data-tool]').forEach(function(x){defaults[x.dataset.tool]=x.checked});
  access.defaults=defaults;
