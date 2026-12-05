@@ -1,4 +1,5 @@
 import worker, { TransferTicketStore } from '../worker/index.js';
+const AI_LEGACY_KEYS=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const jsonPart = (x) => b64u(te.encode(JSON.stringify(x)));
@@ -21,6 +22,7 @@ const oldFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
+ if(u.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'mock-ai-response'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
  return oldFetch(input,init);
 };
 const records=new Map();
@@ -79,11 +81,19 @@ const kvData=new Map();
 const kv={
  async get(k,type){const v=kvData.get(k); if(v===undefined)return null; return type==='json'?JSON.parse(v):v},
  async put(k,v){kvData.set(k,String(v))},
- async list(){return {keys:[],list_complete:true}}
+ async list({prefix=''}){return {keys:[...kvData.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true}}
 };
 env.ACCESS_KV=kv;
 env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
+await kv.put('member-directory:admin-uid',JSON.stringify({email:'admin@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+await kv.put('member-directory:member-uid',JSON.stringify({email:'member@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+const directoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/users',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
+}),env);
+const directoryBody=await directoryResponse.json();
+if(directoryResponse.status!==200||!directoryBody.users.some(u=>u.email==='admin@example.com'&&u.isAdmin===true)||!directoryBody.users.some(u=>u.email==='member@example.com'&&u.isAdmin===false)) throw new Error('admin status was not included in member directory');
+
 const putResp=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({defaults:{ai:false,pdf:false,ocr:false,rec:false},users:{'member@example.com':{pdf:false,rec:true}},userNames:{'member@example.com':'مستخدم تجريبي'},aiMode:'selected',aiUsers:[]})}),env);
 const putBody=await putResp.json();
 if(putResp.status!==200||!putBody.access.users['member@example.com']||putBody.access.userNames['member@example.com']!=='مستخدم تجريبي') throw new Error('admin permission save or email regex failed: '+JSON.stringify(putBody));
@@ -115,3 +125,59 @@ await worker.fetch(new Request('https://worker.test/api/admin/permissions',{meth
 const blockedAi=await worker.fetch(new Request('https://worker.test/api/ai',{method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+selectedModeToken,'Content-Type':'application/json'},body:JSON.stringify({prompt:'test'})}),env);
 if(blockedAi.status!==403) throw new Error('AI API did not enforce selected-user permission: '+blockedAi.status);
 console.log('aiApiDeniedForUnselectedUser='+blockedAi.status);
+
+// Schema v2: each AI mode is independent at both the permissions API and AI endpoint.
+const independentPut=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({
+  schemaVersion:2,
+  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
+  users:{'member@example.com':{ai_writer:true,pdf:false,ocr:false}},
+  userNames:{'member@example.com':'مستخدم تجريبي'}
+ })
+}),env);
+if(independentPut.status!==200) throw new Error('failed to save independent tool permissions');
+const independentPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const independentBody=await independentPermissions.json();
+if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true) {
+ throw new Error('independent permissions were not preserved: '+JSON.stringify(independentBody.tools));
+}
+const deniedAssistant=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_assistant',prompt:'test'})
+}),env);
+if(deniedAssistant.status!==403) throw new Error('AI endpoint allowed a disabled AI mode: '+deniedAssistant.status);
+const deniedOcr=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ocr',prompt:'test'})
+}),env);
+if(deniedOcr.status!==403) throw new Error('AI endpoint ignored the OCR parent permission: '+deniedOcr.status);
+const allowedWriter=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_writer',prompt:'test'})
+}),env);
+const allowedWriterBody=await allowedWriter.json();
+if(allowedWriter.status!==200||allowedWriterBody.text!=='mock-ai-response') throw new Error('AI endpoint did not allow the specifically granted tool: '+allowedWriter.status+' '+JSON.stringify(allowedWriterBody));
+console.log('independentPermissions=passed, disabledAssistant='+deniedAssistant.status+', disabledOcr='+deniedOcr.status+', allowedWriter='+allowedWriter.status);
+
+// Legacy migration: selected users retain their old AI access, while other users remain denied.
+await kv.put('access-control-v1',JSON.stringify({
+ defaults:{ai:true,pdf:true,ocr:true,rec:true},
+ users:{'member@example.com':{ai:true},'other@example.com':{ai:false}},
+ userNames:{},aiMode:'selected',aiUsers:['member@example.com']
+}));
+const migratedMember=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const migratedBody=await migratedMember.json();
+if(migratedMember.status!==200||AI_LEGACY_KEYS.some(id=>migratedBody.tools[id]!==true)) throw new Error('legacy selected AI grant was not migrated');
+const otherToken=await makeFirebaseTokenFor('other@example.com','other-uid',true);
+const migratedOther=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+otherToken}
+}),env);
+const migratedOtherBody=await migratedOther.json();
+if(migratedOther.status!==200||AI_LEGACY_KEYS.some(id=>migratedOtherBody.tools[id]!==false)) throw new Error('legacy AI denial was not preserved');
+console.log('legacySelectedGrantMigration=passed, legacyDenialMigration=passed');
+

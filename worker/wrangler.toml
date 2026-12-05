@@ -42,8 +42,49 @@ class_name = "TransferTicketStore"
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
 
+# Preview settings: isolated from production resources.
+[previews.vars]
+ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+TOOLS_ORIGIN = "https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
+AI_MODEL = "gemini-3.5-flash-lite"
+
+[[previews.kv_namespaces]]
+binding = "ACCESS_KV"
+id = "d3049f2a753841f38450f76318cba869"
+
+# Separate Preview rate-limit namespaces; do not share production counters.
+[[previews.ratelimits]]
+name = "AI_RATE_LIMIT"
+namespace_id = "2001"
+
+[previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[previews.ratelimits]]
+name = "AUTH_TRANSFER_LIMIT"
+namespace_id = "2002"
+
+[previews.ratelimits.simple]
+limit = 10
+period = 60
+
+# Preview gets its own Durable Object namespace and storage.
+[[previews.durable_objects.bindings]]
+name = "AUTH_TRANSFER_TICKETS"
+class_name = "TransferTicketStore"
+
 # Required Cloudflare Worker Secrets (never place their values in this file):
 # GEMINI_API_KEY
 # ADMIN_EMAILS
 # FIREBASE_SERVICE_ACCOUNT_EMAIL
 # FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
+
+# Serve the branch's static tools frontend from its isolated Preview URL.
+# The .assetsignore file excludes repository docs, tests and Worker source.
+[assets]
+directory = "../"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

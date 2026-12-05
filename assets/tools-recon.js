@@ -168,7 +168,7 @@ function reconTool(node){
       chk('تجاهل الأرصدة الافتتاحية والمجاميع',st.skip,function(v){st.skip=v;render()}),
       lab('قراءة ملفات PDF الممسوحة',sel([['auto','OCR محلي'],['ai-scan','ذكاء اصطناعي (يتطلب تفعيل الخدمة أو مفتاحاً خاصاً)']],st.pdfHow,function(v){st.pdfHow=v}))])]);
     var go=btn('ابدأ المطابقة','target',run,'primary');
-    var aiBox=AI.panel();
+    var aiBox=AI.panel(null,'rec');
     node.appendChild(el('div',{'class':'tgt-card'},[top,adv,aiBox,el('div',{'class':'rc-files'},[slotEl(0),slotEl(1)]),el('div',{'class':'tgt-row'},go),prog,res]));
     node.appendChild(el('p',{'class':'tgt-note',text:'تتم المعالجة داخل متصفحك. تُطابق الحركات برقم الفاتورة (من البيان أو عمود المستند) مع المبلغ، ثم المجموعات المترابطة، ثم التصفية الجزئية، ثم المبلغ فقط، ثم عدة حركات مقابل حركة. ما لا يُطابَق بيقين يبقى ظاهراً كغير مصفّى ولا يُخمَّن. راجع التقرير قبل اعتماده.'}));
     if(st.g)showRes()}
