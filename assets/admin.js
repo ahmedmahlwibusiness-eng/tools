@@ -31,7 +31,7 @@ function renderUsers(){
 function clearUser(){ $('user-email').value='';['ai','pdf','ocr','rec'].forEach(function(id){$('u-'+id).value=''}) }
 function addUser(){
  var email=$('user-email').value.trim().toLowerCase();
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){alert('أدخل بريداً إلكترونياً صحيحاً.');return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('أدخل بريداً إلكترونياً صحيحاً.');return}
  var p={};['ai','pdf','ocr','rec'].forEach(function(id){var v=$('u-'+id).value;if(v!=='')p[id]=v==='true'});
  if(!Object.keys(p).length)delete access.users[email];else access.users[email]=p;
  renderUsers();clearUser();
@@ -40,7 +40,7 @@ async function saveAll(token){
  var defaults={};document.querySelectorAll('[data-tool]').forEach(function(x){defaults[x.dataset.tool]=x.checked});
  access.defaults=defaults;
  access.aiMode=document.querySelector('input[name="ai-mode"]:checked').value;
- access.aiUsers=$('ai-users').value.split(/[\\n,;]+/).map(function(x){return x.trim().toLowerCase()}).filter(Boolean);
+ access.aiUsers=$('ai-users').value.split(/[\n,;]+/).map(function(x){return x.trim().toLowerCase()}).filter(Boolean);
  $('save-all').disabled=true;$('save-msg').textContent='جارٍ الحفظ…';
  try{var result=await request('/api/admin/permissions','PUT',access,token);access=result.access||access;$('save-msg').textContent='تم حفظ الصلاحيات بنجاح ✓';render()}
  catch(e){$('save-msg').textContent='تعذّر الحفظ: '+e.message}
