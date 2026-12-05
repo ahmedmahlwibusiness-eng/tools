@@ -79,7 +79,15 @@ function allowedOrigins(env) {
 
 function corsFor(request, env) {
   const origin = request.headers.get("Origin") || "";
-  if (!origin || !allowedOrigins(env).includes(origin)) return null;
+  const allowed = allowedOrigins(env);
+  if (!origin) {
+    // Same-origin GET requests may omit Origin. Permit them only when the
+    // Worker host itself is one of the explicitly configured site origins.
+    let requestOrigin = "";
+    try { requestOrigin = new URL(request.url).origin; } catch {}
+    return allowed.includes(requestOrigin) ? { "Vary": "Origin" } : null;
+  }
+  if (!allowed.includes(origin)) return null;
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
@@ -258,20 +266,89 @@ function cleanError(message) {
   return "تعذّر تنفيذ الطلب لدى Gemini. حاول مرة أخرى لاحقاً.";
 }
 
+const TOOLS_UPSTREAM = "https://ahmedmahlwibusiness-eng.github.io/tools/";
+
+async function proxyToolsSite(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
+  }
+
+  let relativePath = "";
+  try {
+    relativePath = decodeURIComponent(url.pathname.slice("/tools".length));
+  } catch {
+    return new Response("Bad Request", { status: 400 });
+  }
+  if (relativePath.split("/").some(part => part === "." || part === "..")) {
+    return new Response("Bad Request", { status: 400 });
+  }
+
+  const upstreamUrl = new URL(relativePath.replace(/^\\/+/, ""), TOOLS_UPSTREAM);
+  upstreamUrl.search = url.search;
+
+  // Do not forward browser cookies or authorization headers to GitHub Pages.
+  const headers = new Headers();
+  for (const name of ["Accept", "Accept-Language", "If-None-Match", "If-Modified-Since"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+
+  let upstream;
+  try {
+    upstream = await fetch(upstreamUrl.toString(), {
+      method: request.method,
+      headers,
+      redirect: "follow",
+      cf: { cacheTtl: 300, cacheEverything: true }
+    });
+  } catch {
+    return new Response("تعذّر تحميل واجهة الأدوات من خادم الاستضافة.", {
+      status: 502,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+    });
+  }
+
+  const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.delete("content-length");
+  responseHeaders.delete("content-encoding");
+  responseHeaders.delete("transfer-encoding");
+  responseHeaders.delete("set-cookie");
+  responseHeaders.set("X-Content-Type-Options", "nosniff");
+  if (!responseHeaders.has("Cache-Control")) {
+    responseHeaders.set("Cache-Control", "public, max-age=300");
+  }
+
+  return new Response(request.method === "HEAD" ? null : upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders
+  });
+}
+
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/tools" && (request.method === "GET" || request.method === "HEAD")) {
+      return Response.redirect(new URL("/tools/", url).toString(), 308);
+    }
+    if (url.pathname.startsWith("/tools/")) {
+      return proxyToolsSite(request, url);
+    }
+
     const cors = corsFor(request, env);
     if (request.method === "OPTIONS") {
       if (!cors) return json({ error: { message: "المصدر غير مسموح." } }, 403);
       return new Response(null, { status: 204, headers: cors });
     }
 
-    const url = new URL(request.url);
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
     const origin = request.headers.get("Origin") || "";
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
-    const toolsOrigin = String(env.TOOLS_ORIGIN || "").trim();
+    const toolsOrigins = new Set([
+      String(env.TOOLS_ORIGIN || "").trim(),
+      String(env.LEGACY_TOOLS_ORIGIN || "").trim()
+    ].filter(Boolean));
 
     if (url.pathname === "/api/auth/transfer/create" && request.method === "POST") {
       if (!bloggerOrigin || origin !== bloggerOrigin) {
@@ -313,7 +390,7 @@ export default {
     }
 
     if (url.pathname === "/api/auth/transfer/redeem" && request.method === "POST") {
-      if (!toolsOrigin || origin !== toolsOrigin) {
+      if (!toolsOrigins.has(origin)) {
         return json({ error: { message: "استبدال تذكرة الانتقال مسموح من موقع الأدوات فقط." } }, 403, cors);
       }
       if (!env.AUTH_TRANSFER_TICKETS) {
