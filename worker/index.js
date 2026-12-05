@@ -115,109 +115,8 @@ function parseAllowlist(value) {
 }
 
 
-function base64UrlEncodeBytes(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-function base64UrlEncodeJson(value) {
-  return base64UrlEncodeBytes(enc.encode(JSON.stringify(value)));
-}
-let cachedAdminToken = "";
-let cachedAdminTokenUntil = 0;
-let cachedAdminAccount = "";
-async function getFirebaseAdminAccessToken(env) {
-  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    throw new Error("يلزم إعداد سر FIREBASE_SERVICE_ACCOUNT_JSON لعرض حسابات Firebase المسجلة.");
-  }
-  let account;
-  try { account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON); }
-  catch { throw new Error("محتوى FIREBASE_SERVICE_ACCOUNT_JSON ليس ملف JSON صالحاً."); }
-  const projectId = String(env.FIREBASE_PROJECT_ID || "").trim();
-  if (!account.client_email || !account.private_key || !account.token_uri) {
-    throw new Error("ملف حساب الخدمة لا يحتوي client_email أو private_key أو token_uri.");
-  }
-  if (account.project_id && account.project_id !== projectId) {
-    throw new Error("ملف حساب الخدمة لا يخص مشروع Firebase المحدد في FIREBASE_PROJECT_ID.");
-  }
-  if (cachedAdminToken && cachedAdminAccount === account.client_email && Date.now() < cachedAdminTokenUntil) {
-    return cachedAdminToken;
-  }
-  const now = Math.floor(Date.now() / 1000);
-  const header = { alg: "RS256", typ: "JWT" };
-  if (account.private_key_id) header.kid = account.private_key_id;
-  const claims = {
-    iss: account.client_email,
-    scope: "https://www.googleapis.com/auth/identitytoolkit",
-    aud: account.token_uri,
-    iat: now,
-    exp: now + 3600
-  };
-  const unsigned = base64UrlEncodeJson(header) + "." + base64UrlEncodeJson(claims);
-  const pem = String(account.private_key).replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  let binary;
-  try { binary = atob(pem); }
-  catch { throw new Error("المفتاح الخاص في ملف حساب الخدمة غير صالح."); }
-  const keyBytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) keyBytes[i] = binary.charCodeAt(i);
-  let privateKey;
-  try {
-    privateKey = await crypto.subtle.importKey(
-      "pkcs8", keyBytes,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false, ["sign"]
-    );
-  } catch { throw new Error("تعذّر قراءة المفتاح الخاص لحساب الخدمة. استخدم ملف JSON الأصلي دون تعديل."); }
-  const signature = new Uint8Array(await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5", privateKey, enc.encode(unsigned)
-  ));
-  const assertion = unsigned + "." + base64UrlEncodeBytes(signature);
-  const tokenResponse = await fetch(account.token_uri, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion
-    })
-  });
-  const tokenData = await tokenResponse.json().catch(() => ({}));
-  if (!tokenResponse.ok || !tokenData.access_token) {
-    throw new Error("رفض Google إصدار رمز حساب الخدمة. تحقق من صلاحية ملف JSON وإعدادات حساب الخدمة.");
-  }
-  cachedAdminToken = tokenData.access_token;
-  cachedAdminAccount = account.client_email;
-  cachedAdminTokenUntil = Date.now() + Math.max(60, Number(tokenData.expires_in || 3600) - 60) * 1000;
-  return cachedAdminToken;
-}
-async function listFirebaseUsers(env, pageToken) {
-  const projectId = String(env.FIREBASE_PROJECT_ID || "").trim();
-  const accessToken = await getFirebaseAdminAccessToken(env);
-  const query = new URLSearchParams({ maxResults: "1000" });
-  if (pageToken) query.set("nextPageToken", pageToken);
-  const response = await fetch(
-    "https://identitytoolkit.googleapis.com/v1/projects/" + encodeURIComponent(projectId) + "/accounts:batchGet?" + query.toString(),
-    { headers: { "Authorization": "Bearer " + accessToken } }
-  );
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 403) {
-      throw new Error("حساب الخدمة لا يملك صلاحية قراءة مستخدمي Firebase. امنحه دور Firebase Authentication Viewer.");
-    }
-    throw new Error("تعذّر جلب الحسابات من Firebase. تحقق من تفعيل Identity Toolkit API وصلاحيات حساب الخدمة.");
-  }
-  const users = Array.isArray(data.users) ? data.users : [];
-  return {
-    users: users.filter(u => u && typeof u.email === "string" && u.email.trim()).map(u => ({
-      email: u.email.trim().toLowerCase(),
-      emailVerified: u.emailVerified === true,
-      createdAt: u.createdAt || "",
-      lastLoginAt: u.lastLoginAt || ""
-    })),
-    nextPageToken: data.nextPageToken || null
-  };
-}
-
 const ACCESS_KEY = "access-control-v1";
+const MEMBER_PREFIX = "member-directory:";
 const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
 function defaultAccess() {
   return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, userNames: {}, aiMode: "selected", aiUsers: [] };
@@ -274,6 +173,27 @@ function cleanAccessInput(data) {
   return { defaults, users, userNames, aiMode, aiUsers };
 }
 
+async function listTrackedUsers(env, cursor) {
+  if (!env.ACCESS_KV) throw new Error("لم يتم ربط مساحة الأعضاء ACCESS_KV.");
+  const options = { prefix: MEMBER_PREFIX, limit: 1000 };
+  if (cursor) options.cursor = cursor;
+  const page = await env.ACCESS_KV.list(options);
+  const users = await Promise.all((page.keys || []).map(async item => {
+    const record = await env.ACCESS_KV.get(item.name, "json");
+    if (!record || !record.email) return null;
+    return {
+      email: String(record.email).trim().toLowerCase(),
+      emailVerified: record.emailVerified === true,
+      createdAt: record.createdAt || "",
+      lastLoginAt: record.lastLoginAt || ""
+    };
+  }));
+  return {
+    users: users.filter(Boolean).sort((a, b) => a.email.localeCompare(b.email)),
+    nextPageToken: page.list_complete ? null : (page.cursor || null)
+  };
+}
+
 function cleanError(message) {
   const text = String(message || "");
   if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(text))
@@ -296,6 +216,32 @@ export default {
     const url = new URL(request.url);
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    if (url.pathname === "/api/member/track" && request.method === "POST") {
+      try {
+        const token = bearer(request);
+        if (!token) return json({ error: { message: "سجّل الدخول أولاً." } }, 401, cors);
+        const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
+        const email = String(claims.email || "").trim().toLowerCase();
+        const uid = String(claims.sub || "");
+        if (!email || !uid) return json({ error: { message: "تعذّر تحديد حساب العضو." } }, 400, cors);
+        if (!env.ACCESS_KV) return json({ error: { message: "مساحة الأعضاء ACCESS_KV غير متاحة." } }, 503, cors);
+        const key = MEMBER_PREFIX + uid;
+        const previous = await env.ACCESS_KV.get(key, "json");
+        const now = new Date().toISOString();
+        const record = {
+          uid,
+          email,
+          emailVerified: claims.email_verified === true,
+          createdAt: previous && previous.createdAt ? previous.createdAt : now,
+          lastLoginAt: now
+        };
+        await env.ACCESS_KV.put(key, JSON.stringify(record));
+        return json({ ok: true }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تسجيل العضو." } }, 401, cors);
+      }
+    }
+
     if (url.pathname === "/api/permissions" && request.method === "GET") {
       try {
         const { email } = await authenticated(request, env);
@@ -315,13 +261,13 @@ export default {
       if (!isAdmin(auth.email, env)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
       try {
         const pageToken = url.searchParams.get("pageToken") || "";
-        return json(await listFirebaseUsers(env, pageToken), 200, cors);
+        return json(await listTrackedUsers(env, pageToken), 200, cors);
       } catch (error) {
-        return json({ error: { message: error.message || "تعذّر تحميل حسابات Firebase." } }, 503, cors);
+        return json({ error: { message: error.message || "تعذّر تحميل قائمة الأعضاء." } }, 503, cors);
       }
     }
 
-    if (url.pathname === "/api/admin/permissions" && (request.method === "GET" || request.method === "PUT")) {
+        if (url.pathname === "/api/admin/permissions" && (request.method === "GET" || request.method === "PUT")) {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
