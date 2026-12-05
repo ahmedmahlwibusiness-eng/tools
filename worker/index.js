@@ -240,10 +240,14 @@ export default {
     }
 
     const email = String(claims.email || "").trim().toLowerCase();
-const allowed = parseAllowlist(env.AI_ALLOWED_EMAILS);
-    if (!email || !allowed.has(email)) {
-      return json({ error: { message: "هذا الحساب غير مصرّح له باستخدام حصة الذكاء الاصطناعي المشتركة." } }, 403, cors);
-    }
+    if (!email) return json({ error: { message: "لا يوجد بريد إلكتروني موثّق لهذا الحساب." } }, 403, cors);
+    let access;
+    try { access = await readAccess(env); }
+    catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين. تأكد من ربط ACCESS_KV." } }, 503, cors); }
+    const own = access.users[email] || {};
+    const toolVisible = own.ai === undefined ? access.defaults.ai !== false : own.ai === true;
+    const aiAllowed = toolVisible && (access.aiMode === "all" || access.aiUsers.includes(email));
+    if (!aiAllowed) return json({ error: { message: "هذا الحساب غير مصرح له باستخدام مركز الذكاء الاصطناعي. اطلب من المدير تفعيل الصلاحية." } }, 403, cors);
 
     try {
       const rate = await env.AI_RATE_LIMIT.limit({ key: String(claims.sub) });
