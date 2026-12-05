@@ -59,7 +59,16 @@ function loadPerms(){return permsP||(permsP=new Promise(function(res){var s=D.cr
  s.onload=function(){if(!window.TGPERMS&&window.console)console.error('permissions.js: الملف غير صالح (غالباً خطأ في الكتابة)، لذلك تُعرض كل الأدوات. افتح admin.html لفحصه.');res()};
  s.onerror=function(){if(window.console)console.error('permissions.js: تعذّر تحميل الملف.');res()};D.head.appendChild(s)}))}
 function sha256(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
-function allowedIds(){return loadPerms().then(computeAllowed)}
+function allowedIds(){
+ var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\\/+$/,'');
+ return getToken().then(function(token){
+  if(!base||!token)return loadPerms().then(computeAllowed);
+  return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');return r.json()}).then(function(j){
+   if(!j||!j.tools)throw new Error('رد الصلاحيات غير صحيح');
+   return TOOLS.filter(function(t){return j.tools[t.id]===true}).map(function(t){return t.id});
+  }).catch(function(){return loadPerms().then(computeAllowed)})
+ }).catch(function(){return loadPerms().then(computeAllowed)})
+}
 function computeAllowed(){
  var P=window.TGPERMS||{},def=P['الافتراضي']||P['default']||{},raw=P['المستخدمون']||P['users']||{},us={},k,
  em=(loggedIn()&&session.email||'').trim().toLowerCase();
