@@ -1,0 +1,27 @@
+name: Worker tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "tests/**"
+      - ".github/workflows/worker-tests.yml"
+  pull_request:
+    paths:
+      - "worker/**"
+      - "tests/**"
+      - ".github/workflows/worker-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Worker authentication and proxy tests
+        run: node tests/worker-auth.test.mjs
