@@ -28,7 +28,7 @@ var AUTH_KEY=(C['مفتاح Firebase']||'').trim(),LOGIN_URL='login.html';
 var session=store.get('auth',null),authSubs=[];
 function loggedIn(){return !!(session&&session.refresh)}
 function saveSession(s){var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
-function authMsg(code){code=String(code||'').split(' ')[0];if(/^WEAK_PASSWORD/.test(code))return'كلمة المرور ضعيفة (6 أحرف على الأقل).';return({EMAIL_EXISTS:'هذا البريد مسجّل مسبقاً، جرّب تسجيل الدخول.',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة المرور غير صحيحة.',EMAIL_NOT_FOUND:'لا يوجد حساب بهذا البريد.',INVALID_PASSWORD:'كلمة المرور غير صحيحة.',USER_DISABLED:'تم تعطيل هذا الحساب.',INVALID_EMAIL:'صيغة البريد الإلكتروني غير صحيحة.',MISSING_PASSWORD:'اكتب كلمة المرور.',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، حاول لاحقاً.',OPERATION_NOT_ALLOWED:'تسجيل الدخول بالبريد غير مفعّل في Firebase.'})[code]||'تعذر إكمال العملية، حاول مرة أخرى.'}
+function authMsg(code){code=String(code||'').split(' ')[0];if(/^WEAK_PASSWORD/.test(code))return'كلمة المرور ضعيفة (6 أحرف على الأقل).';return({EMAIL_EXISTS:'هذا البريد مسجّل مسبقاً، جرّب تسجيل الدخول.',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة المرور غير صحيحة.',EMAIL_NOT_FOUND:'لا يوجد حساب بهذا البريد.',INVALID_PASSWORD:'كلمة المرور غير صحيحة.',USER_DISABLED:'تم تعطيل هذا الحساب.',INVALID_EMAIL:'صيغة البريد الإلكتروني غير صحيحة.',UNAUTHORIZED_DOMAIN:'النطاق غير مضاف إلى النطاقات المسموح بها في Firebase Authentication.',API_KEY_INVALID:'مفتاح Firebase API غير صالح أو لا يخص المشروع الصحيح.',INVALID_ID_TOKEN:'انتهت صلاحية جلسة الدخول؛ سجّل الدخول مجدداً.',MISSING_PASSWORD:'اكتب كلمة المرور.',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، حاول لاحقاً.',OPERATION_NOT_ALLOWED:'تسجيل الدخول بالبريد غير مفعّل في Firebase.'})[code]||'تعذر إكمال العملية، حاول مرة أخرى.'}
 function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||'ERR');return j},function(){throw new Error('ERR')})})}
 function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
@@ -134,7 +134,7 @@ function loginPage(){
      slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary'),btn('تسجيل الخروج',null,signOut)]));
     }else{
      var msg=el('p',{text:'يجب تأكيد بريدك الإلكتروني قبل استخدام خدمة الذكاء الاصطناعي.'});
-     var resend=btn('إعادة إرسال رسالة التأكيد',null,function(){resend.disabled=true;msg.textContent='جارٍ إرسال رسالة التأكيد…';authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:t}).then(function(){msg.textContent='أرسلنا رابط التأكيد إلى بريدك. افتحه ثم ارجع وسجّل الدخول مرة أخرى.'}).catch(function(){msg.textContent='تعذّر إرسال الرسالة. تحقق من إعدادات البريد في Firebase.'}).finally(function(){resend.disabled=false})},'primary');
+     var resend=btn('إعادة إرسال رسالة التأكيد',null,function(){resend.disabled=true;msg.textContent='جارٍ إرسال رسالة التأكيد…';authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:t}).then(function(){msg.textContent='أرسلنا رابط التأكيد إلى بريدك. افتحه ثم ارجع وسجّل الدخول مرة أخرى.'}).catch(function(x){msg.textContent='تعذّر إرسال الرسالة: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')'}).finally(function(){resend.disabled=false})},'primary');
      slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تأكيد البريد الإلكتروني مطلوب'}),msg,resend,btn('تسجيل الخروج',null,signOut)]));
     }
    }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من حالة البريد. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,loginPage,'primary'),btn('تسجيل الخروج',null,signOut)]))});
@@ -161,7 +161,7 @@ function loginPage(){
     if(!account||account.emailVerified!==true){
      authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
       say('بريدك الإلكتروني غير مؤكد. أرسلنا رسالة جديدة؛ أكّد البريد ثم سجّل الدخول مرة أخرى.','err');
-     }).catch(function(){say('يجب تأكيد بريدك الإلكتروني قبل استخدام الخدمة. تعذّر إرسال الرسالة تلقائياً؛ راجع إعدادات Firebase.','err')});
+     }).catch(function(x){say('تعذّر إرسال رسالة التأكيد: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')','err')});
      submit.disabled=false;return;
     }
     saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500);
