@@ -195,7 +195,7 @@ export default {
         const tools = {};
         for (const id of TOOL_IDS) tools[id] = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
         const aiAllowed = tools.ai && (access.aiMode === "all" || access.aiUsers.includes(email));
-        return json({ tools, aiAllowed }, 200, cors);
+        return json({ tools, aiAllowed, isAdmin: isAdmin(email, env) }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
     }
 
