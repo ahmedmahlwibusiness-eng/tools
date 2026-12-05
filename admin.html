@@ -71,11 +71,9 @@
    <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
   </div>
   <div class="directory-empty" style="text-align:right">
-   <strong>إعداد قراءة الحسابات (مرة واحدة)</strong><br>
-   لإنشاء قائمة البريد المسجّل، أنشئ حساب خدمة في Google Cloud وامنحه دور
-   <b>Firebase Authentication Viewer</b>، ثم أضف محتوى ملف JSON كـ Secret في Cloudflare باسم
-   <code dir="ltr">FIREBASE_SERVICE_ACCOUNT_JSON</code>.
-   احتفظ بالملف سرياً ولا ترفعه إلى GitHub أو ترسله في المحادثة. بعد الإعداد اضغط «تحديث القائمة».
+   <strong>مزامنة الأعضاء مجانية</strong><br>
+   تُضاف الحسابات تلقائياً إلى القائمة عند تسجيل الدخول إلى مركز الأدوات، وتُحفظ في مساحة Cloudflare KV الحالية.
+   الحسابات التي لم تدخل بعد تضاف عند أول تسجيل دخول لها بعد تفعيل هذه الميزة. لا يلزم إنشاء حساب خدمة أو إضافة مفتاح JSON.
   </div>
   <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
   <div id="directory-list" class="directory-list"></div>
