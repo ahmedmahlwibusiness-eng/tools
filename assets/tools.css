@@ -179,3 +179,14 @@ main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-dire
 /* خيارات المصادقة وربط طرق الدخول */
 .auth-socials{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}.auth-social{width:100%;min-height:2.8rem}.auth-account-links{margin-top:1rem}.auth-link-fields{display:grid;gap:.65rem}.auth-link-fields label{display:grid;gap:.3rem;font-weight:700}.auth-link-fields input{width:100%;box-sizing:border-box;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;direction:ltr;text-align:left}
 @media(max-width:520px){.auth-socials{grid-template-columns:1fr}}
+
+
+/* بطاقات أدوات الذكاء الاصطناعي المستقلة */
+.ai-hub-grid{max-width:70rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));justify-content:stretch}
+.ai-hub-card{justify-items:start;text-align:right;min-height:13rem;position:relative;overflow:hidden}
+.ai-hub-card:after{content:"";position:absolute;width:8rem;height:8rem;border-radius:50%;background:color-mix(in srgb,var(--c1) 7%,transparent);inset-inline-end:-3.5rem;bottom:-4rem;pointer-events:none}
+.ai-hub-icon{display:grid;place-items:center;width:3rem;height:3rem;border-radius:15px;background:color-mix(in srgb,var(--c1) 10%,transparent);font-size:1.45rem}
+.ai-hub-card h2{font-size:1.15rem}
+.ai-hub-card p{max-width:28rem}
+.ai-hub-link{color:var(--link);font-size:.86rem;font-weight:700;margin-top:.5rem}
+.ai-hub-card:hover .ai-hub-link{color:var(--c2)}
