@@ -32,6 +32,7 @@
 .directory-permission{display:flex;align-items:center;gap:.45rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem}
 .directory-permission input{accent-color:var(--c1);width:1rem;height:1rem;flex:none}
 .directory-permission:has(input:checked){border-color:color-mix(in srgb,var(--c2) 55%,var(--line));background:color-mix(in srgb,var(--c2) 8%,var(--card))}
+.directory-permission.admin-locked{opacity:.78}.directory-permission.admin-locked input{cursor:not-allowed}
 .directory-email{min-width:0;display:grid;gap:.28rem}
 .directory-email strong{font-size:.9rem;direction:ltr;text-align:right;overflow-wrap:anywhere}
 .directory-meta{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;color:var(--muted);font-size:.76rem}
