@@ -86,4 +86,5 @@ class_name = "TransferTicketStore"
 # The .assetsignore file excludes repository docs, tests and Worker source.
 [assets]
 directory = "../"
+binding = "ASSETS"
 run_worker_first = ["/api/*"]
