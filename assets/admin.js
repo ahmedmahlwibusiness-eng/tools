@@ -67,6 +67,7 @@ function renderDirectory(){
   var address=document.createElement('strong');address.dir='ltr';address.textContent=email;identity.appendChild(address);
   var meta=document.createElement('div');meta.className='directory-meta';
   var state=document.createElement('span');state.className='status-pill'+(user.emailVerified?'':' pending');state.textContent=user.emailVerified?'بريد مؤكد':'بانتظار التأكيد';meta.appendChild(state);
+  if(user.isAdmin===true){var adminTag=document.createElement('span');adminTag.className='status-pill';adminTag.textContent='مدير النظام';meta.appendChild(adminTag)}
   if(user.createdAt){var created=document.createElement('span');created.textContent='تاريخ التسجيل: '+formatDate(user.createdAt);meta.appendChild(created)}
   identity.appendChild(meta);
   var nameWrap=document.createElement('div');nameWrap.className='directory-name';
@@ -76,7 +77,9 @@ function renderDirectory(){
   nameWrap.appendChild(nameInput);
   var matrix=document.createElement('div');matrix.className='directory-permissions';matrix.setAttribute('aria-label','صلاحيات '+email);
   Object.keys(labels).forEach(function(id){
-   matrix.appendChild(makeCheck(labels[id],effective(email,id),function(value){setPermission(email,id,value)},'directory-permission'));
+   var control=makeCheck(labels[id],user.isAdmin===true||effective(email,id),function(value){setPermission(email,id,value)},'directory-permission');
+   if(user.isAdmin===true){control.classList.add('admin-locked');control.querySelector('input').disabled=true}
+   matrix.appendChild(control);
   });
   row.appendChild(identity);row.appendChild(nameWrap);row.appendChild(matrix);box.appendChild(row);
  });
