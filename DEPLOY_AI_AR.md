@@ -8,22 +8,17 @@
 
 من Firebase Console افتح المشروع `tatwir-aldhaat-cef26` ثم Authentication:
 
-1. فعّل Email/Password.
-2. فعّل Google.
-3. فعّل Microsoft (OIDC provider `microsoft.com`).
+1. فعّل **Email/Password**.
+2. فعّل **Google**.
+3. لا تفعّل مزوّد Microsoft أو Apple؛ الواجهة والبرمجيات في هذه النسخة لا تستخدمهما.
 4. من Authorized domains أضف نطاق المدونة `ahmed-mahlwi-tatwir-aldhaat.blogspot.com` ونطاق GitHub Pages `ahmedmahlwibusiness-eng.github.io`.
-5. في إعداد Microsoft أنشئ تطبيقاً في Microsoft Entra ID، واضبط Redirect URI من النوع Web على:
+5. تأكد أن `authDomain` في Firebase Web App Configuration يطابق `tatwir-aldhaat-cef26.firebaseapp.com` أو القيمة الفعلية الظاهرة في إعدادات مشروعك.
 
-   `https://tatwir-aldhaat-cef26.firebaseapp.com/__/auth/handler`
-
-6. انسخ Client ID وClient Secret إلى إعداد مزود Microsoft داخل Firebase Authentication، لا إلى ملفات JavaScript العامة.
-7. تأكد أن `authDomain` في Firebase Web App Configuration يطابق النطاق الفعلي في مشروعك. النسخة المحلية تستخدم `tatwir-aldhaat-cef26.firebaseapp.com`؛ عدّله في قالب Blogger و`assets/config.js` إذا كانت قيمة مشروعك مختلفة.
-
-لا تفعّل Apple Sign-in.
+**ملاحظة لحساب Outlook:** يمكنك استخدام عنوان Outlook نفسه في خانة البريد الإلكتروني عند إنشاء حساب Firebase بالبريد وكلمة المرور، واستلام رسائل التحقق وإعادة تعيين كلمة المرور عليه. هذا لا يستخدم تسجيل الدخول عبر Microsoft ولا يحتاج إلى تطبيق Microsoft Entra.
 
 ### ربط الحسابات القديمة
 
-تسجيل الدخول باستخدام مزود جديد لا يعني دمج الحسابات لمجرد تطابق البريد. عند ظهور رسالة أن البريد مرتبط بطريقة أخرى، سجّل الدخول بالطريقة الأصلية من الحساب نفسه ثم أعد ربط المزود. زر «حسابي» يعرض طرق الدخول المرتبطة ويتيح إضافة Google أو Microsoft أو Email/Password إلى الحساب الجاري. إذا كان هناك حسابان Firebase منفصلان مسبقاً، لا تدمجهما تلقائياً؛ يلزم التأكد من UID والحساب المقصود أولاً.
+لا يدمج Firebase حسابين تلقائياً لمجرد تطابق البريد. عند ظهور رسالة أن البريد مرتبط بطريقة دخول أخرى، سجّل الدخول بالطريقة الأصلية ثم اربط Google أو البريد وكلمة المرور بالحساب الحالي من لوحة «حسابي». لا تفك ربط مزوّد قديم أو تحذف حساباً تلقائياً؛ يجب التأكد أولاً من وجود طريقة بديلة للدخول ومن UID المقصود. إذا كان مزوّد Microsoft قد فُعّل سابقاً، فتعطيله من Firebase يوقف تسجيل الدخول الجديد به، لكنه لا يحذف حسابات المستخدمين ولا يفك ربط الهويات القديمة تلقائياً.
 
 ## 2. متغيرات Cloudflare Worker
 
@@ -100,7 +95,7 @@ npx wrangler deploy
 
 ## 7. اختبارات ما بعد النشر
 
-- اختبر تسجيل الدخول Email/Password ثم Google ثم Microsoft.
+- اختبر تسجيل الدخول Email/Password ثم Google؛ لا يوجد مسار تسجيل دخول عبر Microsoft أو Apple في هذه النسخة.
 - اختبر أن طرق الدخول المرتبطة تعود إلى UID واحد، وتحقق من الحسابات المتعارضة دون دمج تلقائي.
 - سجّل الدخول إلى المدونة، اضغط «أدوات الأعضاء»، وتأكد من تسجيل الدخول تلقائياً في موقع الأدوات.
 - افحص أدوات Network: لا يجب أن يظهر `#tg=`, أو Refresh Token، أو ID Token في عنوان URL.
