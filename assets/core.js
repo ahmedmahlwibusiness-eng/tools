@@ -159,9 +159,15 @@ function loginPage(){
    authApi('lookup',{idToken:j.idToken}).then(function(info){
     var account=info&&info.users&&info.users[0];
     if(!account||account.emailVerified!==true){
-     authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
-      say('بريدك الإلكتروني غير مؤكد. أرسلنا رسالة جديدة؛ أكّد البريد ثم سجّل الدخول مرة أخرى.','err');
-     }).catch(function(x){say('تعذّر إرسال رسالة التأكيد: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')','err')});
+     say('بريدك الإلكتروني غير مؤكد. لم نرسل رسالة تلقائياً لتجنب تكرار الطلبات. استخدم زر إعادة الإرسال مرة واحدة بعد زوال المنع المؤقت.','err');
+     var resendVerify=btn('إعادة إرسال رسالة التأكيد',null,function(){
+      resendVerify.disabled=true;say('جارٍ إرسال رسالة التأكيد…');
+      authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken})
+       .then(function(){say('أرسلنا رسالة التأكيد. افتح بريدك واضغط رابط التأكيد، ثم ارجع وسجّل الدخول.','ok')})
+       .catch(function(x){say('تعذّر إرسال رسالة التأكيد: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')','err')})
+       .finally(function(){resendVerify.disabled=false});
+     },'primary');
+     form.appendChild(resendVerify);
      submit.disabled=false;return;
     }
     saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500);
