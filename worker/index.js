@@ -128,7 +128,7 @@ async function readAccess(env) {
   };
 }
 function bearer(request) {
-  const match = /^Bearer\\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
+  const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
   return match && match[1];
 }
 async function authenticated(request, env) {
@@ -150,13 +150,13 @@ function cleanAccessInput(data) {
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
     const email = String(rawEmail).trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) continue;
+    if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) continue;
     const perms = {};
     for (const id of TOOL_IDS) if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     users[email] = perms;
   }
   const aiMode = data.aiMode === "all" ? "all" : "selected";
-  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))].slice(0, 500) : [];
+  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(x)))].slice(0, 500) : [];
   return { defaults, users, aiMode, aiUsers };
 }
 
