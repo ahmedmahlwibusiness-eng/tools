@@ -302,6 +302,15 @@ function cleanError(message) {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // Serve the static tools frontend separately from the protected API.
+    // API routes remain subject to the strict Origin allowlist below.
+    if (!url.pathname.startsWith("/api/")) {
+      if (!env.ASSETS) return new Response("Preview assets binding is not configured.", { status: 503 });
+      return env.ASSETS.fetch(request);
+    }
+
     const cors = corsFor(request, env);
     if (request.method === "OPTIONS") {
       if (!cors) return json({ error: { message: "المصدر غير مسموح." } }, 403);
