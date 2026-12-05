@@ -28,7 +28,7 @@
 - `BLOGGER_ORIGIN = https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com`
 - `TOOLS_ORIGIN = https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev` (واجهة الأدوات عبر Worker).
 - `LEGACY_TOOLS_ORIGIN = https://ahmedmahlwibusiness-eng.github.io` (للتوافق مع الروابط القديمة).
-- `ALLOWED_ORIGINS` يحتوي الأصلين أعلاه فقط.
+- `ALLOWED_ORIGINS` يحتوي نطاق المدونة، ونطاق Worker، ونطاق GitHub Pages القديم للتوافق.
 - `ACCESS_KV` يحتفظ بالـ namespace الموجود، ولا تنشئ namespace جديداً.
 - `AUTH_TRANSFER_TICKETS` Durable Object جديد مع SQLite ومهاجرة `v1`.
 
