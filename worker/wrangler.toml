@@ -44,9 +44,9 @@ new_sqlite_classes = ["TransferTicketStore"]
 
 # Preview settings: isolated from production resources.
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
+TOOLS_ORIGIN = "https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
 
@@ -81,3 +81,9 @@ class_name = "TransferTicketStore"
 # ADMIN_EMAILS
 # FIREBASE_SERVICE_ACCOUNT_EMAIL
 # FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
+
+# Serve the branch's static tools frontend from its isolated Preview URL.
+# The .assetsignore file excludes repository docs, tests and Worker source.
+[assets]
+directory = "../"
+run_worker_first = ["/api/*"]
