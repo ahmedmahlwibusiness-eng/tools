@@ -2,13 +2,15 @@ name = "blogger-tools-gemini"
 main = "index.js"
 compatibility_date = "2026-12-04"
 
-# استبدل القيمة بعنوان أصل موقع الأدوات على GitHub Pages دون مسار أو شرطة أخيرة.
-# مثال توضيحي فقط: https://your-account.github.io
 [vars]
-ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io"
+# Origins only: do not append a path or trailing slash.
+ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
+FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
 
-# حد تقريبي لكل حساب موثّق: 10 طلبات خلال 60 ثانية في موقع Cloudflare الواحد.
+# Per-account request limit for the Gemini endpoint.
 [[ratelimits]]
 name = "AI_RATE_LIMIT"
 namespace_id = "1001"
@@ -17,7 +19,31 @@ namespace_id = "1001"
 limit = 10
 period = 60
 
-# تخزين إعدادات صلاحيات المستخدمين
+# Rate-limit ticket creation to reduce unnecessary transfer attempts.
+[[ratelimits]]
+name = "AUTH_TRANSFER_LIMIT"
+namespace_id = "1002"
+
+[ratelimits.simple]
+limit = 10
+period = 60
+
+# Existing namespace for permissions, member tracking and admin settings.
 [[kv_namespaces]]
 binding = "ACCESS_KV"
 id = "5876ed26be0b4ae8b7a2279365ae9685"
+
+# Stores only SHA-256 hashes of single-use transfer tickets.
+[[durable_objects.bindings]]
+name = "AUTH_TRANSFER_TICKETS"
+class_name = "TransferTicketStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TransferTicketStore"]
+
+# Required Cloudflare Worker Secrets (never place their values in this file):
+# GEMINI_API_KEY
+# ADMIN_EMAILS
+# FIREBASE_SERVICE_ACCOUNT_EMAIL
+# FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY

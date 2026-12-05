@@ -18,21 +18,54 @@ var toastEl,toastT;
 function toast(msg,action,fn){if(toastEl)toastEl.remove();clearTimeout(toastT);toastEl=el('div',{'class':'toast',role:'status'},[msg,action?el('button',{type:'button',text:action,onclick:function(){fn();toastEl.remove()}}):null]);($('dialog[open]:last-of-type')||B).appendChild(toastEl);toastT=setTimeout(function(){toastEl.remove()},action?9000:2800)}
 function copy(t){var done=function(){toast('تم النسخ ✓')};var old=function(){var a=el('textarea',{});a.value=t;B.appendChild(a);a.select();try{D.execCommand('copy');done()}catch(e){toast('تعذر النسخ')}a.remove()};if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,old);else old()}
 
-/* ---------- استلام جلسة الدخول القادمة من المدونة (#tg=...) ---------- */
-(function(){var m=/^#tg=(.+)$/.exec(location.hash);if(!m)return;
- try{var p=JSON.parse(decodeURIComponent(m[1]));if(p&&typeof p.r==='string'&&p.r)store.set('auth',{email:String(p.e||''),uid:'',id:'',refresh:p.r,exp:0})}catch(e){}
- try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
+/* تنتقل الجلسة من المدونة عبر تذكرة قصيرة أحادية الاستخدام، لا عبر عنوان الصفحة. */
 
 /* ---------- الإعدادات (من config.js) ---------- */
 var AUTH_KEY=(C['مفتاح Firebase']||'').trim(),LOGIN_URL='login.html';
+var FIREBASE_PROJECT_ID=String(C['معرف مشروع Firebase']||'tatwir-aldhaat-cef26').trim();
+var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.firebaseapp.com').trim();
+var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
 var session=store.get('auth',null),authSubs=[];
 function loggedIn(){return !!(session&&session.refresh)}
 function saveSession(s){var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
+function authClient(){
+ if(authInstance)return authInstance;
+ if(!window.firebase||!firebase.auth)throw new Error('تعذّر تحميل مكتبة تسجيل الدخول الآمن. حدّث الصفحة أو تحقق من الاتصال.');
+ if(!firebase.apps.length)firebase.initializeApp({apiKey:AUTH_KEY,authDomain:FIREBASE_AUTH_DOMAIN,projectId:FIREBASE_PROJECT_ID});
+ authInstance=firebase.auth();
+ authReadyPromise=authInstance.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});
+ authInstance.onAuthStateChanged(function(user){
+  if(user)saveSdkSession(user).then(function(){if($('#login-slot'))loginPage()}).catch(function(){});
+  else if(session&&session.refresh===SDK_SESSION){saveSession(null);if($('#login-slot'))loginPage()}
+ });
+ return authInstance;
+}
+function authReady(){var a=authClient();return(authReadyPromise||Promise.resolve()).then(function(){return a})}
+function saveSdkSession(user){return user.getIdToken().then(function(id){var s={email:user.email||'',uid:user.uid,refresh:SDK_SESSION,exp:Date.now()+50*60*1000};var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(!was)authSubs.slice().forEach(function(f){try{f()}catch(e){}});return id})}
+function completePendingLink(user){if(!pendingAuthCredential)return Promise.resolve(user);var credential=pendingAuthCredential;pendingAuthCredential=null;return user.linkWithCredential(credential).then(function(r){return r.user}).catch(function(e){pendingAuthCredential=credential;throw e})}
+function authErrorText(error){var code=String(error&&error.code||'').replace(/^auth\//,'');var map={'popup-closed-by-user':'تم إغلاق نافذة تسجيل الدخول قبل اكتمال العملية.','cancelled-popup-request':'هناك محاولة تسجيل دخول أخرى قيد التنفيذ.','account-exists-with-different-credential':'هذا البريد مرتبط بطريقة دخول أخرى. سجّل الدخول بالطريقة السابقة أولاً، ثم أعد محاولة ربط الطريقة الجديدة.','credential-already-in-use':'طريقة الدخول هذه مرتبطة بحساب Firebase آخر. لم ندمج الحسابات تلقائياً.','provider-already-linked':'طريقة الدخول هذه مرتبطة بحسابك بالفعل.','email-already-in-use':'هذا البريد مرتبط بحساب آخر.','invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','wrong-password':'كلمة المرور غير صحيحة.','user-not-found':'لا يوجد حساب بهذه البيانات.','weak-password':'كلمة المرور ضعيفة (6 أحرف على الأقل).','too-many-requests':'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.','operation-not-allowed':'طريقة تسجيل الدخول غير مفعّلة في Firebase.'};return map[code]||'تعذّر إكمال تسجيل الدخول. تحقق من إعدادات Firebase وحاول مجدداً.'}
+function providerLogin(kind){return authReady().then(function(a){var provider;if(kind==='google'){provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'})}else{provider=new firebase.auth.OAuthProvider('microsoft.com');provider.setCustomParameters({prompt:'select_account'})}var current=a.currentUser;var operation=current?current.linkWithPopup(provider):a.signInWithPopup(provider);return operation.then(function(result){return completePendingLink(result.user)}).catch(function(error){if(error.code==='auth/account-exists-with-different-credential'){pendingAuthCredential=kind==='google'?firebase.auth.GoogleAuthProvider.credentialFromError(error):firebase.auth.OAuthProvider.credentialFromError(error);throw error}throw error})})}
+function socialButton(label,kind,say,done){var b=btn(label,kind==='google'?'user':'user',function(){b.disabled=true;say('جارٍ الاتصال بمزوّد تسجيل الدخول…');providerLogin(kind).then(function(user){return saveSdkSession(user).then(function(token){return recordMember(token)}).then(function(){say(kind==='google'?'تم تسجيل الدخول بواسطة Google بنجاح.':'تم تسجيل الدخول بواسطة Microsoft بنجاح.','ok');if(done)done()})}).catch(function(e){say(authErrorText(e),'err')}).finally(function(){b.disabled=false})});b.classList.add('auth-social');return b}
+function linkProviderButton(kind){var b=btn(kind==='google'?'ربط حساب Google':'ربط حساب Microsoft','user',function(){b.disabled=true;providerLogin(kind).then(function(user){return saveSdkSession(user)}).then(function(){toast('تم ربط طريقة الدخول بالحساب نفسه ✓');loginPage()}).catch(function(e){toast(authErrorText(e))}).finally(function(){b.disabled=false})});b.classList.add('auth-social');return b}
+function accountLinkPanel(){
+ var a=authInstance&&authInstance.currentUser;if(!a)return el('div',{'class':'auth-note',text:'لإدارة طرق الدخول القديمة، سجّل الدخول من جديد على هذا المتصفح.'});
+ var ids=(a.providerData||[]).map(function(p){return p.providerId}),box=el('div',{'class':'auth-card auth-account-links'},[el('b',{text:'طرق الدخول المرتبطة بهذا الحساب'}),el('p',{'class':'auth-note',text:a.emailVerified?'البريد الإلكتروني موثّق ✓':'البريد الإلكتروني غير موثّق بعد؛ يجب تأكيده لاستخدام الأدوات المحمية.'})]);
+ if(!a.emailVerified)box.appendChild(btn('إعادة إرسال رسالة تأكيد البريد','mail',function(){a.sendEmailVerification().then(function(){toast('أرسلنا رسالة تأكيد جديدة إلى بريدك.')}).catch(function(e){toast(authErrorText(e))})}));
+ if(ids.indexOf('google.com')<0)box.appendChild(linkProviderButton('google'));
+ if(ids.indexOf('microsoft.com')<0)box.appendChild(linkProviderButton('microsoft'));
+ if(ids.indexOf('password')<0){
+  var email=el('input',{type:'email',value:a.email||'',autocomplete:'email',dir:'ltr'}),password=el('input',{type:'password',minlength:'6',autocomplete:'new-password',placeholder:'كلمة مرور جديدة',dir:'ltr'}),status=el('p',{'class':'auth-msg',role:'status'}),form=el('form',{'class':'auth-link-fields',onsubmit:function(e){e.preventDefault();if(!email.value.trim()||password.value.length<6){status.textContent='أدخل البريد وكلمة مرور من 6 أحرف على الأقل.';return}if(String(a.email||'').trim().toLowerCase()!==email.value.trim().toLowerCase()){status.textContent='استخدم البريد الإلكتروني المرتبط بالحساب الحالي لربط طريقة الدخول.';return}var submit=form.querySelector('button[type=submit]');submit.disabled=true;var credential=firebase.auth.EmailAuthProvider.credential(email.value.trim(),password.value);authReady().then(function(){var current=authInstance.currentUser;if(!current)throw new Error('سجّل الدخول مرة أخرى قبل ربط البريد.');return current.linkWithCredential(credential)}).then(function(r){return saveSdkSession(r.user)}).then(function(){status.textContent='تم ربط البريد وكلمة المرور بالحساب نفسه ✓';password.value=''}).catch(function(e){status.textContent=authErrorText(e)}).finally(function(){submit.disabled=false})}},[
+   el('label',null,['البريد الإلكتروني',email]),el('label',null,['كلمة مرور',password]),status,el('button',{type:'submit','class':'btn primary',text:'ربط البريد وكلمة المرور'})]);
+  box.appendChild(el('b',{text:'إضافة البريد وكلمة المرور لهذا الحساب'}));box.appendChild(form);
+ }
+ if(ids.indexOf('google.com')>=0&&ids.indexOf('microsoft.com')>=0&&ids.indexOf('password')>=0)box.appendChild(el('p',{'class':'auth-note',text:'طرق الدخول الثلاث مرتبطة بحساب Firebase واحد.'}));
+ return box;
+}
 function authMsg(code){code=String(code||'').split(' ')[0];if(/^WEAK_PASSWORD/.test(code))return'كلمة المرور ضعيفة (6 أحرف على الأقل).';return({EMAIL_EXISTS:'هذا البريد مسجّل مسبقاً، جرّب تسجيل الدخول.',INVALID_LOGIN_CREDENTIALS:'البريد أو كلمة المرور غير صحيحة.',EMAIL_NOT_FOUND:'لا يوجد حساب بهذا البريد.',INVALID_PASSWORD:'كلمة المرور غير صحيحة.',USER_DISABLED:'تم تعطيل هذا الحساب.',INVALID_EMAIL:'صيغة البريد الإلكتروني غير صحيحة.',UNAUTHORIZED_DOMAIN:'النطاق غير مضاف إلى النطاقات المسموح بها في Firebase Authentication.',API_KEY_INVALID:'مفتاح Firebase API غير صالح أو لا يخص المشروع الصحيح.',INVALID_ID_TOKEN:'انتهت صلاحية جلسة الدخول؛ سجّل الدخول مجدداً.',MISSING_PASSWORD:'اكتب كلمة المرور.',TOO_MANY_ATTEMPTS_TRY_LATER:'محاولات كثيرة، حاول لاحقاً.',OPERATION_NOT_ALLOWED:'تسجيل الدخول بالبريد غير مفعّل في Firebase.'})[code]||'تعذر إكمال العملية، حاول مرة أخرى.'}
 function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||'ERR');return j},function(){throw new Error('ERR')})})}
 function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
-function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
 function recordMember(token){
  var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
  if(!base||!token)return Promise.resolve();
@@ -47,7 +80,7 @@ function trackCurrentMember(){
 function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
 function goLogin(){if(!onLoginPage())store.set('next',location.href);location.href=LOGIN_URL}
 function goNext(){var n=store.get('next','');store.set('next','');location.href=n&&n.indexOf(location.origin+'/')===0?n:'./'}
-function signOut(){saveSession(null);location.href='./'}
+function signOut(){var finish=function(){saveSession(null);location.href='./'};try{if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
 var TI={
  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
@@ -60,34 +93,28 @@ var TOOLS=[
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'}];
 
-/* ---------- صلاحيات الأدوات (من permissions.js) ---------- */
+/* ---------- صلاحيات الأدوات (من Cloudflare Worker؛ permissions.js ملف قديم غير معتمد) ---------- */
 var permsP;
 /* يُحمَّل ملف الصلاحيات بمعرّف زمني حتى لا يعلق التعديل في كاش GitHub أو المتصفح */
 function loadPerms(){return permsP||(permsP=new Promise(function(res){var s=D.createElement('script');
  s.src='assets/permissions.js?v='+Date.now();
- s.onload=function(){if(!window.TGPERMS&&window.console)console.error('permissions.js: الملف غير صالح (غالباً خطأ في الكتابة)، لذلك تُعرض كل الأدوات. افتح admin.html لفحصه.');res()};
+ s.onload=function(){if(!window.TGPERMS&&window.console)console.error('permissions.js: ملف التوافق القديم غير صالح؛ صلاحيات الاستخدام تُحمّل من Cloudflare Worker.');res()};
  s.onerror=function(){if(window.console)console.error('permissions.js: تعذّر تحميل الملف.');res()};D.head.appendChild(s)}))}
 function sha256(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return [].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
 function allowedIds(){
  var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
  return getToken().then(function(token){
-  if(!base||!token)return loadPerms().then(computeAllowed);
-  return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){if(r.status===401||r.status===403)return {denied:true};if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');return r.json()}).then(function(j){
-   if(j&&j.denied)return [];
+  if(!base||!token)return [];
+  return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){
+   if(r.status===401||r.status===403)return [];
+   if(!r.ok)throw new Error('تعذّر تحميل صلاحيات الحساب');
+   return r.json();
+  }).then(function(j){
    if(!j||!j.tools)throw new Error('رد الصلاحيات غير صحيح');
    return TOOLS.filter(function(t){return j.tools[t.id]===true}).map(function(t){return t.id});
-  }).catch(function(){return loadPerms().then(computeAllowed)})
- }).catch(function(){return loadPerms().then(computeAllowed)})
+  });
+ }).catch(function(){return []});
 }
-function computeAllowed(){
- var P=window.TGPERMS||{},def=P['الافتراضي']||P['default']||{},raw=P['المستخدمون']||P['users']||{},us={},k,
- em=(loggedIn()&&session.email||'').trim().toLowerCase();
- for(k in raw)us[String(k).trim().toLowerCase()]=raw[k];
- function calc(list){var ov={};list.forEach(function(o){if(o)for(var x in o)ov[x]=o[x]});
-  return TOOLS.filter(function(t){var v=def[t.id]===undefined?true:!!def[t.id];if(ov[t.id]!==undefined)v=!!ov[t.id];return v}).map(function(t){return t.id})}
- if(!em)return Promise.resolve(calc([]));
- if(!(window.crypto&&crypto.subtle&&window.TextEncoder))return Promise.resolve(calc([us[em]]));
- return sha256(em).then(function(h){return calc([us[h],us[em]])},function(){return calc([us[em]])})}
 function deniedCard(){return el('div',{'class':'auth-card'},[el('h2',{text:'هذه الأداة غير متاحة لحسابك'}),el('p',{text:'تواصل مع مدير الموقع إن كنت تحتاج إليها.'}),el('a',{'class':'btn',href:'./',text:'العودة للرئيسية'})])}
 function paintNav(){var n=$('#tools-nav');if(!n)return;
  var here=location.pathname.split('/').pop()||'index.html';
@@ -167,6 +194,7 @@ function loginPage(){
     var account=info&&info.users&&info.users[0];syncEmail(info);slot.textContent='';
     if(account&&account.emailVerified===true){
      slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary'),btn('تسجيل الخروج',null,signOut)]));
+     slot.appendChild(accountLinkPanel());
     }else{
      var msg=el('p',{text:'يجب تأكيد بريدك الإلكتروني قبل استخدام خدمة الذكاء الاصطناعي.'});
      var resend=btn('إعادة إرسال رسالة التأكيد',null,function(){resend.disabled=true;msg.textContent='جارٍ إرسال رسالة التأكيد…';authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:t}).then(function(){msg.textContent='أرسلنا رابط التأكيد إلى بريدك. افتحه ثم ارجع وسجّل الدخول مرة أخرى.'}).catch(function(x){msg.textContent='تعذّر إرسال الرسالة: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')'}).finally(function(){resend.disabled=false})},'primary');
@@ -182,37 +210,40 @@ function loginPage(){
  var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'}),forgot=el('button',{type:'button','class':'auth-link',text:'نسيت كلمة المرور؟',onclick:function(){var e=em.value.trim();if(!e)return say('اكتب بريدك الإلكتروني أولاً.','err');say('جارٍ الإرسال…');authApi('sendOobCode',{requestType:'PASSWORD_RESET',email:e}).then(function(){say('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك.','ok')}).catch(function(x){say(authMsg(x.message),'err')})}});
  var tabIn=btn('تسجيل الدخول',null,function(){setMode('in')}),tabUp=btn('حساب جديد',null,function(){setMode('up')});
  function setMode(m){mode=m;tabIn.setAttribute('aria-pressed',String(m==='in'));tabUp.setAttribute('aria-pressed',String(m==='up'));submit.textContent=m==='in'?'دخول':'إنشاء الحساب';pw.setAttribute('autocomplete',m==='in'?'current-password':'new-password');forgot.hidden=m!=='in';say('')}
+ var googleBtn=socialButton('المتابعة باستخدام Google','google',say,function(){setTimeout(goNext,500)}),msBtn=socialButton('المتابعة باستخدام Microsoft','microsoft',say,function(){setTimeout(goNext,500)});
  var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){e.preventDefault();if(!em.value.trim()||!pw.value)return say('أكمل البريد وكلمة المرور.','err');submit.disabled=true;say('جارٍ المعالجة…');
-  authApi(mode==='in'?'signInWithPassword':'signUp',{email:em.value.trim(),password:pw.value,returnSecureToken:true}).then(function(j){
-   if(mode==='up'){
-    recordMember(j.idToken);
-    return authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken}).then(function(){
-     pw.value='';say('تم إنشاء الحساب وأرسلنا رسالة تأكيد إلى بريدك. افتح الرسالة واضغط رابط التأكيد، ثم ارجع وسجّل الدخول.','ok');submit.disabled=false;
-    }).catch(function(){
-     pw.value='';say('تم إنشاء الحساب، لكن تعذّر إرسال رسالة التأكيد الآن. سجّل الدخول لاحقاً لإعادة إرسالها.','err');submit.disabled=false;
-    });
-   }
-   authApi('lookup',{idToken:j.idToken}).then(function(info){
-    var account=info&&info.users&&info.users[0];
-    if(!account||account.emailVerified!==true){
-     say('بريدك الإلكتروني غير مؤكد. لم نرسل رسالة تلقائياً لتجنب تكرار الطلبات. استخدم زر إعادة الإرسال مرة واحدة بعد زوال المنع المؤقت.','err');
-     var resendVerify=btn('إعادة إرسال رسالة التأكيد',null,function(){
-      resendVerify.disabled=true;say('جارٍ إرسال رسالة التأكيد…');
-      authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken})
-       .then(function(){say('أرسلنا رسالة التأكيد. افتح بريدك واضغط رابط التأكيد، ثم ارجع وسجّل الدخول.','ok')})
-       .catch(function(x){say('تعذّر إرسال رسالة التأكيد: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')','err')})
-       .finally(function(){resendVerify.disabled=false});
-     },'primary');
-     form.appendChild(resendVerify);
-     submit.disabled=false;return;
-    }
-    recordMember(j.idToken).then(function(){saveSession(fromTokens(j));say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500)});
-   }).catch(function(x){say('تعذّر التحقق من البريد: '+authMsg(x.message),'err');submit.disabled=false});
-  }).catch(function(x){say(authMsg(x.message),'err');submit.disabled=false})}},[
+  authReady().then(function(a){return mode==='in'?a.signInWithEmailAndPassword(em.value.trim(),pw.value):a.createUserWithEmailAndPassword(em.value.trim(),pw.value)}).then(function(result){return completePendingLink(result.user)}).then(function(user){
+   if(mode==='up')return user.sendEmailVerification().catch(function(){throw new Error('تم إنشاء الحساب، لكن تعذّر إرسال رسالة التأكيد. افتح حسابك ثم اطلب إعادة الإرسال.')}).then(function(){return saveSdkSession(user).then(function(){return recordMember(session.id)})}).then(function(){pw.value='';say('تم إنشاء الحساب. أرسلنا رسالة تأكيد إلى بريدك؛ افتحها لتفعيل الحساب.','ok');submit.disabled=false;});
+   return user.reload().then(function(){return completePendingLink(user)}).then(function(updated){return saveSdkSession(updated).then(function(token){return recordMember(token)})}).then(function(){say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500)});
+  }).catch(function(x){say(authErrorText(x)||authMsg(x.message),'err');submit.disabled=false})}},[
   el('h2',{text:'مرحباً بك'}),el('div',{'class':'auth-tabs',role:'group'},[tabIn,tabUp]),
+  el('div',{'class':'auth-socials'},[googleBtn,msBtn]),
   el('label',null,['البريد الإلكتروني',em]),el('label',null,['كلمة المرور',pw]),msg,submit,forgot,
-  el('p',{'class':'auth-note',text:'الحساب نفسه المستخدم في المدونة؛ لكن الدخول هنا منفصل لأن الأدوات على موقع مستقل.'})]);
+  el('p',{'class':'auth-note',text:'يمكنك استخدام Google أو Microsoft أو البريد الإلكتروني وكلمة المرور. اربط طرق الدخول من الحساب نفسه لتجنب إنشاء حساب منفصل.'})]);
  slot.appendChild(form);setMode('in');
+}
+
+/* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
+function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
+function initTransferReceiver(){
+ if(!window.opener)return;
+ var blog=blogUrl(),blogOrigin='';try{blogOrigin=new URL(blog).origin}catch(e){return}
+ var base=workerBase();if(!base)return;
+ var accepted=false,finished=false,tries=0,timer=null;
+ function ready(){if(!accepted&&window.opener){try{window.opener.postMessage({type:'TG_TRANSFER_READY'},blogOrigin)}catch(e){}}}
+ function stop(){if(timer)clearInterval(timer);removeEventListener('message',receive)}
+ function receive(event){
+  if(event.origin!==blogOrigin||event.source!==window.opener)return;
+  var data=event.data||{};if(data.type!=='TG_TRANSFER_TICKET'||typeof data.ticket!=='string'||data.ticket.length<40||data.ticket.length>50||finished)return;
+  finished=true;accepted=true;stop();
+  fetch(base+'/api/auth/transfer/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:data.ticket})})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر استبدال تذكرة الانتقال.');return j})})
+   .then(function(j){if(!j.customToken)throw new Error('لم يرجع الخادم رمز المصادقة.');return authReady().then(function(a){return a.signInWithCustomToken(j.customToken)})})
+   .then(function(result){return saveSdkSession(result.user).then(function(token){return recordMember(token)})})
+   .then(function(){try{window.opener.postMessage({type:'TG_TRANSFER_ACCEPTED'},blogOrigin)}catch(e){};toast('تم تسجيل الدخول الموحد بنجاح ✓')})
+   .catch(function(error){toast(error.message||'تعذّر إكمال تسجيل الدخول الموحد.')});
+ }
+ addEventListener('message',receive);ready();timer=setInterval(function(){if(++tries>=60){stop();return}ready()},350);
 }
 
 /* ---------- المكتبات الخارجية ---------- */
@@ -227,6 +258,8 @@ function ocrWorker(lang,logger,opt){var lg=function(m){if(logger)logger(m)};
 function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;D.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
 
 function init(){
+ initTransferReceiver();
+ if(AUTH_KEY){try{authClient()}catch(e){}}
  var m=store.get('mode',null);if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',m);
  chrome();paintNav();paintCards();authSubs.push(paintNav,paintCards);paintAuth();loginPage();if(loggedIn()){trackCurrentMember();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 

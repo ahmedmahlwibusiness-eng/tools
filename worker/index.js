@@ -8,6 +8,59 @@ let cachedKeysUntil = 0;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const enc = new TextEncoder();
 
+const TRANSFER_TTL_SECONDS = 60;
+let cachedServiceSigningKey = null;
+let cachedServiceSigningEmail = "";
+const CUSTOM_TOKEN_AUD = "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit";
+
+function base64UrlBytes(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function base64UrlJson(value) {
+  return base64UrlBytes(enc.encode(JSON.stringify(value)));
+}
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode(value));
+  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function pemBytes(pem) {
+  const body = String(pem || "").replace(/\\n/g, "\n").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  if (!body) throw new Error("لم يتم إعداد مفتاح توقيع Firebase في Cloudflare Secret.");
+  const binary = atob(body);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+async function createFirebaseCustomToken(uid, env) {
+  if (typeof uid !== "string" || !uid || uid.length > 128) throw new Error("معرّف حساب Firebase غير صالح.");
+  const serviceEmail = String(env.FIREBASE_SERVICE_ACCOUNT_EMAIL || "").trim();
+  const privateKey = String(env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY || "");
+  if (!serviceEmail || !privateKey) {
+    throw new Error("لم يكتمل إعداد توقيع جلسة Firebase. أضف FIREBASE_SERVICE_ACCOUNT_EMAIL وFIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY إلى إعدادات Cloudflare.");
+  }
+  if (!cachedServiceSigningKey || cachedServiceSigningEmail !== serviceEmail) {
+    cachedServiceSigningKey = await crypto.subtle.importKey(
+      "pkcs8", pemBytes(privateKey),
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false, ["sign"]
+    );
+    cachedServiceSigningEmail = serviceEmail;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
+  const payload = base64UrlJson({
+    iss: serviceEmail,
+    sub: serviceEmail,
+    aud: CUSTOM_TOKEN_AUD,
+    iat: now,
+    exp: now + 3600,
+    uid
+  });
+  const unsigned = header + "." + payload;
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cachedServiceSigningKey, enc.encode(unsigned));
+  return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
+}
+
 function json(data, status, cors = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -157,7 +210,7 @@ function cleanAccessInput(data) {
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
     const email = String(rawEmail).trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
     const perms = {};
     for (const id of TOOL_IDS) if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     users[email] = perms;
@@ -166,10 +219,10 @@ function cleanAccessInput(data) {
   for (const [rawEmail, rawName] of Object.entries(data.userNames || {})) {
     const email = String(rawEmail).trim().toLowerCase();
     const name = String(rawName || "").trim().slice(0, 80);
-    if (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) && name) userNames[email] = name;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && name) userNames[email] = name;
   }
   const aiMode = data.aiMode === "all" ? "all" : "selected";
-  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))].slice(0, 500) : [];
+  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))].slice(0, 500) : [];
   return { defaults, users, userNames, aiMode, aiUsers };
 }
 
@@ -216,6 +269,84 @@ export default {
     const url = new URL(request.url);
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    const origin = request.headers.get("Origin") || "";
+    const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
+    const toolsOrigin = String(env.TOOLS_ORIGIN || "").trim();
+
+    if (url.pathname === "/api/auth/transfer/create" && request.method === "POST") {
+      if (!bloggerOrigin || origin !== bloggerOrigin) {
+        return json({ error: { message: "إنشاء تذكرة الانتقال مسموح من المدونة فقط." } }, 403, cors);
+      }
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors); }
+      if (!env.AUTH_TRANSFER_TICKETS) {
+        return json({ error: { message: "لم يتم ربط مخزن تذاكر الانتقال AUTH_TRANSFER_TICKETS." } }, 503, cors);
+      }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_EMAIL || !env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY) {
+        return json({ error: { message: "لم يكتمل إعداد توقيع جلسة Firebase في Cloudflare." } }, 503, cors);
+      }
+      if (env.AUTH_TRANSFER_LIMIT && typeof env.AUTH_TRANSFER_LIMIT.limit === "function") {
+        try {
+          const rate = await env.AUTH_TRANSFER_LIMIT.limit({ key: String(auth.claims.sub) });
+          if (!rate.success) return json({ error: { message: "أنشأت تذاكر انتقال كثيرة خلال وقت قصير. حاول بعد دقيقة." } }, 429, cors);
+        } catch {
+          return json({ error: { message: "تعذّر تطبيق حد طلبات الانتقال. حاول لاحقاً." } }, 503, cors);
+        }
+      }
+      try {
+        const random = crypto.getRandomValues(new Uint8Array(32));
+        const ticket = base64UrlBytes(random);
+        const hash = await sha256Hex(ticket);
+        const id = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const stub = env.AUTH_TRANSFER_TICKETS.get(id);
+        const stored = await stub.fetch("https://auth-transfer.internal/issue", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash, uid: String(auth.claims.sub), email: auth.email, expiresAt: Date.now() + TRANSFER_TTL_SECONDS * 1000 })
+        });
+        if (!stored.ok) throw new Error("تعذّر حفظ تذكرة الانتقال مؤقتاً.");
+        return json({ ticket, expiresIn: TRANSFER_TTL_SECONDS }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنشاء تذكرة الانتقال." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/transfer/redeem" && request.method === "POST") {
+      if (!toolsOrigin || origin !== toolsOrigin) {
+        return json({ error: { message: "استبدال تذكرة الانتقال مسموح من موقع الأدوات فقط." } }, 403, cors);
+      }
+      if (!env.AUTH_TRANSFER_TICKETS) {
+        return json({ error: { message: "لم يتم ربط مخزن تذاكر الانتقال AUTH_TRANSFER_TICKETS." } }, 503, cors);
+      }
+      if (!env.FIREBASE_SERVICE_ACCOUNT_EMAIL || !env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY) {
+        return json({ error: { message: "لم يكتمل إعداد توقيع جلسة Firebase في Cloudflare." } }, 503, cors);
+      }
+      let body;
+      try { body = await request.json(); }
+      catch { return json({ error: { message: "بيانات التذكرة غير صحيحة." } }, 400, cors); }
+      const ticket = typeof body.ticket === "string" ? body.ticket : "";
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(ticket)) {
+        return json({ error: { message: "تذكرة الانتقال غير صالحة أو انتهت صلاحيتها." } }, 401, cors);
+      }
+      try {
+        const hash = await sha256Hex(ticket);
+        const id = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const stub = env.AUTH_TRANSFER_TICKETS.get(id);
+        const consumed = await stub.fetch("https://auth-transfer.internal/consume", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash })
+        });
+        if (!consumed.ok) return json({ error: { message: "تذكرة الانتقال منتهية أو سبق استخدامها. ارجع إلى المدونة وابدأ الانتقال من جديد." } }, 401, cors);
+        const record = await consumed.json();
+        const customToken = await createFirebaseCustomToken(String(record.uid || ""), env);
+        return json({ customToken, expiresIn: 3600 }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر استبدال تذكرة الانتقال." } }, 503, cors);
+      }
+    }
+
     if (url.pathname === "/api/member/track" && request.method === "POST") {
       try {
         const token = bearer(request);
@@ -247,10 +378,16 @@ export default {
         const { email } = await authenticated(request, env);
         const access = await readAccess(env);
         const own = access.users[email] || {};
+        const admin = isAdmin(email, env);
         const tools = {};
-        for (const id of TOOL_IDS) tools[id] = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
-        const aiAllowed = isAdmin(email, env) || (tools.ai && (access.aiMode === "all" || access.aiUsers.includes(email)));
-        return json({ tools, aiAllowed, isAdmin: isAdmin(email, env) }, 200, cors);
+        for (const id of TOOL_IDS) {
+          const explicitlyAllowed = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
+          tools[id] = admin || (id === "ai"
+            ? explicitlyAllowed && (access.aiMode === "all" || access.aiUsers.includes(email))
+            : explicitlyAllowed);
+        }
+        const aiAllowed = admin || tools.ai === true;
+        return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
     }
 
@@ -312,6 +449,9 @@ export default {
       return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
     }
 
+    if (claims.email_verified !== true) {
+      return json({ error: { message: "يجب تأكيد البريد الإلكتروني قبل استخدام الذكاء الاصطناعي." } }, 403, cors);
+    }
     const email = String(claims.email || "").trim().toLowerCase();
     if (!email) return json({ error: { message: "لا يوجد بريد إلكتروني موثّق لهذا الحساب." } }, 403, cors);
     let access;
@@ -420,3 +560,63 @@ export default {
     }, 200, cors);
   }
 };
+
+
+/* مخزن تذاكر انتقال أحادية الاستخدام. لا تُخزّن التذكرة الأصلية، بل بصمتها فقط. */
+export class TransferTicketStore {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const url = new URL(request.url);
+    let body;
+    try { body = await request.json(); }
+    catch { return new Response("Bad request", { status: 400 }); }
+
+    if (url.pathname === "/issue") {
+      const hash = String(body.hash || "");
+      const uid = String(body.uid || "");
+      const email = String(body.email || "");
+      const expiresAt = Number(body.expiresAt);
+      if (!/^[a-f0-9]{64}$/.test(hash) || !uid || uid.length > 128 || !email || !Number.isFinite(expiresAt)) {
+        return new Response("Invalid ticket record", { status: 400 });
+      }
+      await this.ctx.storage.put("ticket:" + hash, { uid, email, expiresAt });
+      const alarm = await this.ctx.storage.getAlarm();
+      if (alarm === null || alarm > expiresAt) await this.ctx.storage.setAlarm(expiresAt + 1000);
+      return new Response("{}", { status: 201, headers: { "Content-Type": "application/json" } });
+    }
+
+    if (url.pathname === "/consume") {
+      const hash = String(body.hash || "");
+      if (!/^[a-f0-9]{64}$/.test(hash)) return new Response("Invalid ticket", { status: 400 });
+      const key = "ticket:" + hash;
+      const record = await this.ctx.storage.transaction(async () => {
+        // SQLite-backed Durable Objects include direct ctx.storage calls in this transaction.
+        const found = await this.ctx.storage.get(key);
+        if (!found) return null;
+        await this.ctx.storage.delete(key);
+        if (!Number.isFinite(Number(found.expiresAt)) || Number(found.expiresAt) < Date.now()) return null;
+        return found;
+      });
+      if (!record) return new Response("Not found", { status: 404 });
+      return new Response(JSON.stringify(record), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+
+    return new Response("Not found", { status: 404 });
+  }
+
+  async alarm() {
+    const entries = await this.ctx.storage.list({ prefix: "ticket:" });
+    let nextAlarm = null;
+    for (const [key, record] of entries) {
+      const expiresAt = Number(record && record.expiresAt || 0);
+      if (!expiresAt || expiresAt <= Date.now()) await this.ctx.storage.delete(key);
+      else if (nextAlarm === null || expiresAt < nextAlarm) nextAlarm = expiresAt;
+    }
+    if (nextAlarm !== null) await this.ctx.storage.setAlarm(nextAlarm + 1000);
+  }
+}

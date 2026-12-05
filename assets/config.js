@@ -1,5 +1,5 @@
 /* ============================================================
-   config.js — إعدادات الموقع (الصلاحيات في ملف permissions.js)
+   config.js — إعدادات الموقع (الصلاحيات في Cloudflare Worker وACCESS_KV)
    ============================================================ */
 window.TGC = {
   'اسم الموقع'       : 'مركز الأدوات الذكية',
@@ -9,6 +9,8 @@ window.TGC = {
   'رابط خادم الذكاء الاصطناعي': 'https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev',
   // نفس مفتاح Firebase المستخدم في المدونة (لتبقى الحسابات نفسها)
   'مفتاح Firebase'   : 'AIzaSyCo3NGLGuqSS3tDxo18CZ2J5mqFjQcBXeQ',
+  'معرف مشروع Firebase': 'tatwir-aldhaat-cef26',
+  'نطاق Firebase': 'tatwir-aldhaat-cef26.firebaseapp.com',
   // يُكتب كاسم منشئ داخل ملفات Excel الناتجة
   'توقيع ملفات Excel': 'موقع تطوير الذات - احمد محلوي'
 };
