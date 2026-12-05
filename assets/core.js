@@ -106,8 +106,31 @@ function gate(node,render){var tk=0;
 
 /* ---------- هيكل الصفحة: الرأس والتنقل والتذييل ---------- */
 function blogUrl(){var u=(C['رابط المدونة']||'').trim();return /^https?:\/\//i.test(u)?u:''}
+var adminMenuBusy=false,adminMenuEmail='';
+function syncAdminMenu(){
+ var acts=$('.head-acts'),current=loggedIn()?String(session.email||'').trim().toLowerCase():'';
+ if(!acts)return;
+ var existing=$('#admin-nav-link');
+ if(!current){if(existing)existing.remove();adminMenuEmail='';return}
+ if(existing&&adminMenuEmail!==current){existing.remove();existing=null;adminMenuEmail=''}
+ if(existing||adminMenuBusy)return;
+ var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
+ if(!base)return;
+ adminMenuBusy=true;
+ getToken().then(function(token){
+  if(!token)return false;
+  return fetch(base+'/api/admin/permissions',{headers:{'Authorization':'Bearer '+token}}).then(function(r){return r.ok});
+ }).then(function(allowed){
+  if(!allowed||!loggedIn()||String(session.email||'').trim().toLowerCase()!==current)return;
+  var link=el('a',{'class':'btn',id:'admin-nav-link',href:'admin.html',text:'إدارة الصلاحيات'});
+  var account=$('#acct-btn');
+  if(account&&account.parentNode===acts)acts.insertBefore(link,account);else acts.appendChild(link);
+  adminMenuEmail=current;
+ }).catch(function(){}).finally(function(){adminMenuBusy=false});
+}
 function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
- if(b){var t=is?'خروج ('+(session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}}
+ if(b){var t=is?'خروج ('+(session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
+ syncAdminMenu()}
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
