@@ -70,6 +70,13 @@
    <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم…" aria-label="البحث في الأعضاء">
    <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
   </div>
+  <div class="directory-empty" style="text-align:right">
+   <strong>إعداد قراءة الحسابات (مرة واحدة)</strong><br>
+   لإنشاء قائمة البريد المسجّل، أنشئ حساب خدمة في Google Cloud وامنحه دور
+   <b>Firebase Authentication Viewer</b>، ثم أضف محتوى ملف JSON كـ Secret في Cloudflare باسم
+   <code dir="ltr">FIREBASE_SERVICE_ACCOUNT_JSON</code>.
+   احتفظ بالملف سرياً ولا ترفعه إلى GitHub أو ترسله في المحادثة. بعد الإعداد اضغط «تحديث القائمة».
+  </div>
   <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
   <div id="directory-list" class="directory-list"></div>
   <div class="directory-actions">
@@ -117,5 +124,5 @@
  </div>
 </section>
 </main>
-<script src="assets/config.js?v=6"></script><script src="assets/core.js?v=10"></script><script src="assets/admin.js?v=2"></script>
+<script src="assets/config.js?v=6"></script><script src="assets/core.js?v=10"></script><script src="assets/admin.js?v=3"></script>
 </body></html>
