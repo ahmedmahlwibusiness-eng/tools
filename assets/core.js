@@ -85,7 +85,8 @@ var TI={
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
  ocr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>',
  rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'};
-['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'].forEach(function(id){TI[id]=TI.ai;});
+var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
+Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
  {id:'ai_assistant',t:'المساعد الذكي',u:'ai-tool.html?tool=assistant',d:'اسأل واستوضح واحصل على إجابات عملية باللغة العربية.'},
