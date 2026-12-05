@@ -3,7 +3,7 @@
 var $=function(id){return document.getElementById(id)};
 var labels={ai:'مركز الذكاء الاصطناعي',pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات'};
 var access={defaults:{ai:true,pdf:true,ocr:true,rec:true},users:{},aiMode:'selected',aiUsers:[]};
-var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\\/+$/,'');
+var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(t,bad){$('admin-status').textContent=t;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function request(path,method,data,token){
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
