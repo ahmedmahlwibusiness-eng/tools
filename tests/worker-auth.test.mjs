@@ -18,9 +18,14 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
 const oldFetch=globalThis.fetch;
+let proxiedToolsUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
+ if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
+  proxiedToolsUrl=u;
+  return new Response('<!doctype html><title>Worker proxy test</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
+ }
  return oldFetch(input,init);
 };
 const records=new Map();
@@ -37,15 +42,21 @@ const ctx={storage};
 const store=new TransferTicketStore(ctx,{});
 const ns={idFromName(n){return n},get(){return {fetch:(url,init)=>store.fetch(new Request(url,init))}}};
 const env={
- ALLOWED_ORIGINS:'https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
+ ALLOWED_ORIGINS:'https://worker.test,https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
  BLOGGER_ORIGIN:'https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
- TOOLS_ORIGIN:'https://ahmedmahlwibusiness-eng.github.io',
+ TOOLS_ORIGIN:'https://worker.test',
+ LEGACY_TOOLS_ORIGIN:'https://ahmedmahlwibusiness-eng.github.io',
  FIREBASE_PROJECT_ID:'tatwir-aldhaat-cef26',
  FIREBASE_SERVICE_ACCOUNT_EMAIL:'firebase-adminsdk-test@tatwir-aldhaat-cef26.iam.gserviceaccount.com',
  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY:pem,
  AUTH_TRANSFER_TICKETS:ns
 };
 const token=await makeFirebaseToken(true);
+const proxiedTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
+const proxiedToolsBody=await proxiedTools.text();
+if(proxiedTools.status!==200||!proxiedToolsBody.includes('Worker proxy test')) throw new Error('Worker-hosted tools page did not proxy successfully: '+proxiedTools.status);
+if(proxiedToolsUrl!=='https://ahmedmahlwibusiness-eng.github.io/tools/index.html') throw new Error('Worker proxy mapped the wrong upstream URL: '+proxiedToolsUrl);
+console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedToolsUrl);
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
 if(create.status!==201) throw new Error('ticket creation failed: '+create.status+' '+JSON.stringify(createBody));
@@ -84,6 +95,9 @@ const kv={
 env.ACCESS_KV=kv;
 env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
+const sameOriginPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:{Authorization:'Bearer '+adminToken}}),env);
+if(sameOriginPermissions.status!==200) throw new Error('same-origin GET without Origin was rejected: '+sameOriginPermissions.status);
+console.log('sameOriginPermissionsWithoutOrigin='+sameOriginPermissions.status);
 const putResp=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({defaults:{ai:false,pdf:false,ocr:false,rec:false},users:{'member@example.com':{pdf:false,rec:true}},userNames:{'member@example.com':'مستخدم تجريبي'},aiMode:'selected',aiUsers:[]})}),env);
 const putBody=await putResp.json();
 if(putResp.status!==200||!putBody.access.users['member@example.com']||putBody.access.userNames['member@example.com']!=='مستخدم تجريبي') throw new Error('admin permission save or email regex failed: '+JSON.stringify(putBody));
