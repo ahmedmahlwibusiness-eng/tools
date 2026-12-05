@@ -109,6 +109,57 @@ function parseAllowlist(value) {
     .split(/[,\n;]/).map(x => x.trim().toLowerCase()).filter(Boolean));
 }
 
+
+const ACCESS_KEY = "access-control-v1";
+const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
+function defaultAccess() {
+  return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, aiMode: "selected", aiUsers: [] };
+}
+async function readAccess(env) {
+  if (!env.ACCESS_KV) throw new Error("لم يتم ربط مساحة صلاحيات المستخدمين ACCESS_KV.");
+  const saved = await env.ACCESS_KV.get(ACCESS_KEY, "json");
+  if (!saved || typeof saved !== "object") return defaultAccess();
+  const base = defaultAccess();
+  return {
+    defaults: { ...base.defaults, ...(saved.defaults || {}) },
+    users: saved.users && typeof saved.users === "object" ? saved.users : {},
+    aiMode: saved.aiMode === "all" ? "all" : "selected",
+    aiUsers: Array.isArray(saved.aiUsers) ? saved.aiUsers.map(x => String(x).trim().toLowerCase()).filter(Boolean) : []
+  };
+}
+function bearer(request) {
+  const match = /^Bearer\\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
+  return match && match[1];
+}
+async function authenticated(request, env) {
+  const token = bearer(request);
+  if (!token) throw new Error("سجّل الدخول أولاً.");
+  const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
+  if (claims.email_verified !== true) throw new Error("يجب تأكيد البريد الإلكتروني أولاً.");
+  const email = String(claims.email || "").trim().toLowerCase();
+  if (!email) throw new Error("لا يوجد بريد إلكتروني موثّق لهذا الحساب.");
+  return { claims, email };
+}
+function isAdmin(email, env) {
+  return parseAllowlist(env.ADMIN_EMAILS).has(email);
+}
+function cleanAccessInput(data) {
+  if (!data || typeof data !== "object") throw new Error("بيانات الصلاحيات غير صحيحة.");
+  const defaults = {};
+  for (const id of TOOL_IDS) defaults[id] = data.defaults && typeof data.defaults[id] === "boolean" ? data.defaults[id] : true;
+  const users = {};
+  for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
+    const email = String(rawEmail).trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) continue;
+    const perms = {};
+    for (const id of TOOL_IDS) if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    users[email] = perms;
+  }
+  const aiMode = data.aiMode === "all" ? "all" : "selected";
+  const aiUsers = Array.isArray(data.aiUsers) ? [...new Set(data.aiUsers.map(x => String(x).trim().toLowerCase()).filter(x => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(x)))].slice(0, 500) : [];
+  return { defaults, users, aiMode, aiUsers };
+}
+
 function cleanError(message) {
   const text = String(message || "");
   if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(text))
@@ -129,10 +180,41 @@ export default {
     }
 
     const url = new URL(request.url);
-    if (url.pathname !== "/api/ai" || request.method !== "POST") {
-      return json({ error: { message: "المسار غير موجود." } }, 404, cors || {});
-    }
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
+
+    if (url.pathname === "/api/permissions" && request.method === "GET") {
+      try {
+        const { email } = await authenticated(request, env);
+        const access = await readAccess(env);
+        const own = access.users[email] || {};
+        const tools = {};
+        for (const id of TOOL_IDS) tools[id] = own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
+        const aiAllowed = tools.ai && (access.aiMode === "all" || access.aiUsers.includes(email));
+        return json({ tools, aiAllowed }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
+    }
+
+    if (url.pathname === "/api/admin/permissions" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "لم يتم ربط مساحة الصلاحيات ACCESS_KV بعد." } }, 503, cors);
+      if (request.method === "GET") {
+        try { return json(await readAccess(env), 200, cors); }
+        catch (error) { return json({ error: { message: error.message } }, 503, cors); }
+      }
+      try {
+        const data = await request.json();
+        const access = cleanAccessInput(data);
+        await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
+        return json({ ok: true, access }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الصلاحيات." } }, 400, cors); }
+    }
+
+    if (url.pathname !== "/api/ai" || request.method !== "POST") {
+      return json({ error: { message: "المسار غير موجود." } }, 404, cors);
+    }
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > 12 * 1024 * 1024) {
