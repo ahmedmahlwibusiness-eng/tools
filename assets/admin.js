@@ -31,9 +31,9 @@ function makeCheck(labelText,checked,onChange,extraClass){
 function renderDefaults(){
  var box=$('defaults');box.textContent='';
  Object.keys(labels).forEach(function(id){
-  box.appendChild(makeCheck(labels[id],access.defaults[id]!==false,function(value){
-   access.defaults[id]=value;
-  },'admin-check'));
+  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value},'admin-check');
+  control.querySelector('input').dataset.tool=id;
+  box.appendChild(control);
  });
 }
 function effective(email,id){
@@ -109,8 +109,7 @@ async function loadRegisteredUsers(reset){
 }
 async function saveAll(){
  var defaults={};
- Object.keys(labels).forEach(function(id){var input=document.querySelector('#defaults input[data-not-used="'+id+'"]');});
- document.querySelectorAll('#defaults .admin-check input').forEach(function(input,index){defaults[Object.keys(labels)[index]]=input.checked});
+ document.querySelectorAll('#defaults input[data-tool]').forEach(function(input){defaults[input.dataset.tool]=input.checked});
  access.defaults=defaults;
  $('save-all').disabled=true;$('save-msg').textContent='جارٍ حفظ صلاحيات الأدوات والأسماء…';
  try{
