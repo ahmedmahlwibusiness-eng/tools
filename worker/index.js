@@ -270,8 +270,10 @@ async function listTrackedUsers(env, cursor) {
   const users = await Promise.all((page.keys || []).map(async item => {
     const record = await env.ACCESS_KV.get(item.name, "json");
     if (!record || !record.email) return null;
+    const email = String(record.email).trim().toLowerCase();
     return {
-      email: String(record.email).trim().toLowerCase(),
+      email,
+      isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
       createdAt: record.createdAt || "",
       lastLoginAt: record.lastLoginAt || ""
