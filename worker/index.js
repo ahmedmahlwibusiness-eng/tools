@@ -70,14 +70,19 @@ async function verifyFirebaseToken(token, projectId) {
   const claims = decodeJsonPart(parts[1]);
 
   if (header.alg !== "RS256" || !header.kid) throw new Error("توقيع رمز الدخول غير مدعوم.");
+  if (!projectId) throw new Error("متغير FIREBASE_PROJECT_ID فارغ أو غير مضبوط في Cloudflare.");
   const now = Math.floor(Date.now() / 1000);
   if (claims.aud !== projectId ||
-      claims.iss !== "https://securetoken.google.com/" + projectId ||
-      typeof claims.sub !== "string" || !claims.sub ||
-      !Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now ||
+      claims.iss !== "https://securetoken.google.com/" + projectId) {
+    throw new Error("عدم تطابق مشروع Firebase: قيمة FIREBASE_PROJECT_ID في Cloudflare لا تطابق المشروع الذي أصدر رمز الدخول. استخدم Project ID من إعدادات Firebase العامة.");
+  }
+  if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now) {
+    throw new Error("انتهت صلاحية رمز الدخول. سجّل الخروج من موقع الأدوات ثم سجّل الدخول مجدداً.");
+  }
+  if (typeof claims.sub !== "string" || !claims.sub ||
       !Number.isFinite(Number(claims.iat)) || Number(claims.iat) > now + 60 ||
       !Number.isFinite(Number(claims.auth_time)) || Number(claims.auth_time) > now + 60) {
-    throw new Error("انتهت صلاحية تسجيل الدخول أو لا يخص هذا الموقع.");
+    throw new Error("بيانات رمز Firebase غير مكتملة أو غير صالحة. سجّل الخروج ثم أعد تسجيل الدخول.");
   }
 
   const keys = await getGoogleKeys();
