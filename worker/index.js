@@ -283,7 +283,9 @@ async function proxyToolsSite(request, url) {
     return new Response("Bad Request", { status: 400 });
   }
 
-  const upstreamUrl = new URL(relativePath.replace(/^\\/+/, ""), TOOLS_UPSTREAM);
+  const upstreamPath = relativePath.startsWith("/") ? relativePath.slice(1) : relativePath;
+  if (upstreamPath.startsWith("/")) return new Response("Bad Request", { status: 400 });
+  const upstreamUrl = new URL(upstreamPath, TOOLS_UPSTREAM);
   upstreamUrl.search = url.search;
 
   // Do not forward browser cookies or authorization headers to GitHub Pages.
