@@ -179,6 +179,8 @@ function parseAllowlist(value) {
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
 const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
+const REMINDERS_KEY = "public-reminders-v1";
+const REMINDER_DONE_PREFIX = "reminder-done:";
 function defaultAccess() {
   return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, userNames: {}, aiMode: "selected", aiUsers: [] };
 }
@@ -210,6 +212,42 @@ async function authenticated(request, env) {
 }
 function isAdmin(email, env) {
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
+}
+function cleanRemindersInput(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.reminders)) {
+    throw new Error("قائمة التذكيرات غير صحيحة.");
+  }
+  if (data.reminders.length > 100) throw new Error("الحد الأقصى 100 تذكير.");
+  const seen = new Set();
+  const now = new Date().toISOString();
+  return data.reminders.map(raw => {
+    if (!raw || typeof raw !== "object") throw new Error("يوجد تذكير ببيانات غير صحيحة.");
+    const id = String(raw.id || "").trim();
+    const title = String(raw.title || "").trim();
+    const message = String(raw.message || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error("معرّف أحد التذكيرات غير صالح.");
+    if (seen.has(id)) throw new Error("يوجد تذكيران بالمعرّف نفسه.");
+    seen.add(id);
+    if (!title || title.length > 120) throw new Error("عنوان التذكير مطلوب وبحد أقصى 120 حرفاً.");
+    if (!message || message.length > 1500) throw new Error("نص التذكير مطلوب وبحد أقصى 1500 حرف.");
+    const createdValue = String(raw.createdAt || "");
+    const createdAt = Number.isFinite(Date.parse(createdValue)) ? new Date(createdValue).toISOString() : now;
+    const expiryValue = String(raw.expiresAt || "").trim();
+    if (expiryValue && !Number.isFinite(Date.parse(expiryValue))) throw new Error("تاريخ انتهاء أحد التذكيرات غير صالح.");
+    const expiresAt = expiryValue ? new Date(expiryValue).toISOString() : "";
+    const revision = Math.max(1, Math.min(1000000, Math.floor(Number(raw.revision) || 1)));
+    return {
+      id,
+      title,
+      message,
+      active: raw.active === true,
+      priority: raw.priority === "important" ? "important" : "normal",
+      createdAt,
+      updatedAt: now,
+      expiresAt,
+      revision
+    };
+  });
 }
 function cleanAccessInput(data) {
   if (!data || typeof data !== "object") throw new Error("بيانات الصلاحيات غير صحيحة.");
@@ -352,6 +390,56 @@ export default {
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
 
+    // Public reminders are readable by every visitor from the approved blog/tools origins.
+    if (url.pathname === "/api/reminders" && request.method === "GET") {
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات غير متاح حالياً." } }, 503, cors);
+      try {
+        const saved = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
+        const now = Date.now();
+        const reminders = (Array.isArray(saved) ? saved : [])
+          .filter(item => item && item.active === true && (!item.expiresAt || Date.parse(item.expiresAt) > now))
+          .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+          .map(item => ({
+            id: String(item.id || ""),
+            title: String(item.title || ""),
+            message: String(item.message || ""),
+            priority: item.priority === "important" ? "important" : "normal",
+            createdAt: String(item.createdAt || ""),
+            updatedAt: String(item.updatedAt || ""),
+            expiresAt: String(item.expiresAt || ""),
+            revision: Math.max(1, Number(item.revision) || 1)
+          }));
+        return json({ reminders }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل التذكيرات." } }, 503, cors);
+      }
+    }
+
+    // Signed-in visitors keep their completion state across the blog and tools site.
+    if (url.pathname === "/api/reminders/done" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات غير متاح حالياً." } }, 503, cors);
+      try {
+        const uidHash = await sha256Hex(String(auth.claims.sub));
+        const key = REMINDER_DONE_PREFIX + uidHash;
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(key, "json");
+          return json({ doneKeys: Array.isArray(saved && saved.doneKeys) ? saved.doneKeys : [] }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.doneKeys) || body.doneKeys.length > 1000) {
+          return json({ error: { message: "قائمة إنجاز التذكيرات غير صحيحة." } }, 400, cors);
+        }
+        const doneKeys = [...new Set(body.doneKeys.map(value => String(value || "").trim()).filter(value => /^[A-Za-z0-9_-]{1,80}:[0-9]{1,10}$/.test(value)))].slice(-1000);
+        await env.ACCESS_KV.put(key, JSON.stringify({ doneKeys, updatedAt: new Date().toISOString() }));
+        return json({ ok: true, doneKeys }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ حالة الإنجاز." } }, 503, cors);
+      }
+    }
+
     if (url.pathname === "/api/auth/transfer/create" && request.method === "POST") {
       if (!bloggerOrigin || origin !== bloggerOrigin) {
         return json({ error: { message: "إنشاء تذكرة الانتقال مسموح من المدونة فقط." } }, 403, cors);
@@ -468,6 +556,30 @@ export default {
         const aiAllowed = admin || tools.ai === true;
         return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
+    }
+
+    if (url.pathname === "/api/admin/reminders" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env)) return json({ error: { message: "إدارة التذكيرات مخصصة لمدير النظام." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات ACCESS_KV غير متاح." } }, 503, cors);
+      if (request.method === "GET") {
+        try {
+          const saved = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
+          return json({ reminders: Array.isArray(saved) ? saved : [] }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل التذكيرات." } }, 503, cors);
+        }
+      }
+      try {
+        const data = await request.json();
+        const reminders = cleanRemindersInput(data);
+        await env.ACCESS_KV.put(REMINDERS_KEY, JSON.stringify(reminders));
+        return json({ ok: true, reminders }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ التذكيرات." } }, 400, cors);
+      }
     }
 
     if (url.pathname === "/api/admin/users" && request.method === "GET") {
