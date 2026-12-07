@@ -11,7 +11,7 @@
 1. فعّل **Email/Password**.
 2. فعّل **Google**.
 3. لا تفعّل مزوّد Microsoft أو Apple؛ الواجهة والبرمجيات في هذه النسخة لا تستخدمهما.
-4. من Authorized domains أضف نطاق المدونة `ahmed-mahlwi-tatwir-aldhaat.blogspot.com` ونطاق GitHub Pages `ahmedmahlwibusiness-eng.github.io`.
+4. من Authorized domains أضف نطاق المدونة `ahmed-mahlwi-tatwir-aldhaat.blogspot.com` ونطاق Worker الذي يعرض موقع الأدوات `blogger-tools-gemini.ahmedmahlwibusiness.workers.dev`. اترك نطاق GitHub Pages القديم مضافاً مؤقتاً للتوافق مع الروابط القديمة.
 5. تأكد أن `authDomain` في Firebase Web App Configuration يطابق `tatwir-aldhaat-cef26.firebaseapp.com` أو القيمة الفعلية الظاهرة في إعدادات مشروعك.
 
 **ملاحظة لحساب Outlook:** يمكنك استخدام عنوان Outlook نفسه في خانة البريد الإلكتروني عند إنشاء حساب Firebase بالبريد وكلمة المرور، واستلام رسائل التحقق وإعادة تعيين كلمة المرور عليه. هذا لا يستخدم تسجيل الدخول عبر Microsoft ولا يحتاج إلى تطبيق Microsoft Entra.
@@ -26,8 +26,9 @@
 
 - `FIREBASE_PROJECT_ID = tatwir-aldhaat-cef26`
 - `BLOGGER_ORIGIN = https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com`
-- `TOOLS_ORIGIN = https://ahmedmahlwibusiness-eng.github.io`
-- `ALLOWED_ORIGINS` يحتوي الأصلين أعلاه فقط.
+- `TOOLS_ORIGIN = https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev` (واجهة الأدوات عبر Worker).
+- `LEGACY_TOOLS_ORIGIN = https://ahmedmahlwibusiness-eng.github.io` (للتوافق مع الروابط القديمة).
+- `ALLOWED_ORIGINS` يحتوي نطاق المدونة، ونطاق Worker، ونطاق GitHub Pages القديم للتوافق.
 - `ACCESS_KV` يحتفظ بالـ namespace الموجود، ولا تنشئ namespace جديداً.
 - `AUTH_TRANSFER_TICKETS` Durable Object جديد مع SQLite ومهاجرة `v1`.
 
@@ -67,6 +68,8 @@ npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
 
 - `POST /api/auth/transfer/create`
 - `POST /api/auth/transfer/redeem`
+
+يقدّم Worker أيضاً واجهة الأدوات وملفاتها من المسار `/tools/` عبر جلب نسخة GitHub Pages من جهة الخادم؛ وبذلك لا يحتاج متصفح العضو إلى فتح نطاق `github.io` مباشرة. عند فتح المدونة، انتقل إلى `https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/`.
 
 يجب ألا تنشر أو تحذف أي Durable Object أو KV namespace قائم. الإعداد المضاف ينشئ كائناً جديداً فقط، مع الإبقاء على `ACCESS_KV` الحالي.
 

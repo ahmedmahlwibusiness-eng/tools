@@ -1,5 +1,16 @@
 import worker, { TransferTicketStore } from '../worker/index.js';
 const AI_LEGACY_KEYS=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
+import { readFile } from 'node:fs/promises';
+
+const previewSiteConfig = await readFile(new URL('../assets/config.js', import.meta.url), 'utf8');
+const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
+const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
+const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
+const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+if (!previewSiteConfig.includes(`var TG_PREVIEW_WORKER = '${expectedPushPreview}'`)) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
+if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
+if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
+
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const jsonPart = (x) => b64u(te.encode(JSON.stringify(x)));
@@ -19,10 +30,25 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
 const oldFetch=globalThis.fetch;
+let proxiedToolsUrl='';
+let previewProxiedToolsUrl='';
+let previewProxiedCssUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
  if(u.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'mock-ai-response'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
+ if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/')){
+  if(u.endsWith('/assets/tools.css')){
+   previewProxiedCssUrl=u;
+   return new Response('/* Preview stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  }
+  previewProxiedToolsUrl=u;
+  return new Response('<!doctype html><title>Branch Preview test</title>',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox",'Content-Security-Policy-Report-Only':"default-src 'none'"}});
+ }
+ if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
+  proxiedToolsUrl=u;
+  return new Response('<!doctype html><title>Worker proxy test</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
+ }
  return oldFetch(input,init);
 };
 const records=new Map();
@@ -39,15 +65,54 @@ const ctx={storage};
 const store=new TransferTicketStore(ctx,{});
 const ns={idFromName(n){return n},get(){return {fetch:(url,init)=>store.fetch(new Request(url,init))}}};
 const env={
- ALLOWED_ORIGINS:'https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
+ ALLOWED_ORIGINS:'https://worker.test,https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
  BLOGGER_ORIGIN:'https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
- TOOLS_ORIGIN:'https://ahmedmahlwibusiness-eng.github.io',
+ TOOLS_ORIGIN:'https://worker.test',
+ LEGACY_TOOLS_ORIGIN:'https://ahmedmahlwibusiness-eng.github.io',
  FIREBASE_PROJECT_ID:'tatwir-aldhaat-cef26',
  FIREBASE_SERVICE_ACCOUNT_EMAIL:'firebase-adminsdk-test@tatwir-aldhaat-cef26.iam.gserviceaccount.com',
  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY:pem,
  AUTH_TRANSFER_TICKETS:ns
 };
 const token=await makeFirebaseToken(true);
+const proxiedTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
+const proxiedToolsBody=await proxiedTools.text();
+if(proxiedTools.status!==200||!proxiedToolsBody.includes('Worker proxy test')) throw new Error('Worker-hosted tools page did not proxy successfully: '+proxiedTools.status);
+if(proxiedToolsUrl!=='https://ahmedmahlwibusiness-eng.github.io/tools/index.html') throw new Error('Worker proxy mapped the wrong upstream URL: '+proxiedToolsUrl);
+console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedToolsUrl);
+const previewEnv={
+ ...env,
+ TOOLS_ORIGIN:'https://preview.worker.test',
+ PREVIEW_TOOLS_UPSTREAM:'https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/'
+};
+const previewTools=await worker.fetch(new Request('https://preview.worker.test/tools/'),previewEnv);
+const previewToolsBody=await previewTools.text();
+if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview did not proxy the branch-specific tools UI: '+previewTools.status);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
+if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
+console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
+if(previewTools.headers.has('Content-Security-Policy')||previewTools.headers.has('Content-Security-Policy-Report-Only')) throw new Error('Raw GitHub CSP was not removed from the HTML Preview response.');
+const previewCss=await worker.fetch(new Request('https://preview.worker.test/tools/assets/tools.css'),previewEnv);
+const previewCssBody=await previewCss.text();
+if(previewCss.status!==200||!previewCssBody.includes('Preview stylesheet test')) throw new Error('Preview stylesheet did not proxy successfully: '+previewCss.status);
+if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview stylesheet MIME type was not normalized.');
+if(previewProxiedCssUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/assets/tools.css') throw new Error('Preview stylesheet mapped to wrong branch path: '+previewProxiedCssUrl);
+console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upstream='+previewProxiedCssUrl);
+
+    
+// The real Cloudflare branch Preview must still select branch files if Preview vars are missing.
+const previewWithoutVars={...env};
+delete previewWithoutVars.TOOLS_ORIGIN;
+delete previewWithoutVars.PREVIEW_TOOLS_UPSTREAM;
+const actualPreviewOrigin='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
+const actualPreviewBody=await actualPreviewTools.text();
+if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview did not proxy without Preview vars: '+actualPreviewTools.status);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/index.html') throw new Error('Actual Preview did not select its pinned branch upstream: '+previewProxiedToolsUrl);
+const actualPreviewCors=await worker.fetch(new Request(actualPreviewOrigin+'/api/push/public-key',{headers:{Origin:actualPreviewOrigin}}),previewWithoutVars);
+if(actualPreviewCors.status!==200||actualPreviewCors.headers.get('Access-Control-Allow-Origin')!==actualPreviewOrigin) throw new Error('Actual Preview origin was not allowed when Preview vars were missing.');
+console.log('actualBranchPreviewWithoutVars='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
+
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
 if(create.status!==201) throw new Error('ticket creation failed: '+create.status+' '+JSON.stringify(createBody));
@@ -94,6 +159,9 @@ const directoryResponse=await worker.fetch(new Request('https://worker.test/api/
 const directoryBody=await directoryResponse.json();
 if(directoryResponse.status!==200||!directoryBody.users.some(u=>u.email==='admin@example.com'&&u.isAdmin===true)||!directoryBody.users.some(u=>u.email==='member@example.com'&&u.isAdmin===false)) throw new Error('admin status was not included in member directory');
 
+const sameOriginPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:{Authorization:'Bearer '+adminToken}}),env);
+if(sameOriginPermissions.status!==200) throw new Error('same-origin GET without Origin was rejected: '+sameOriginPermissions.status);
+console.log('sameOriginPermissionsWithoutOrigin='+sameOriginPermissions.status);
 const putResp=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({defaults:{ai:false,pdf:false,ocr:false,rec:false},users:{'member@example.com':{pdf:false,rec:true}},userNames:{'member@example.com':'مستخدم تجريبي'},aiMode:'selected',aiUsers:[]})}),env);
 const putBody=await putResp.json();
 if(putResp.status!==200||!putBody.access.users['member@example.com']||putBody.access.userNames['member@example.com']!=='مستخدم تجريبي') throw new Error('admin permission save or email regex failed: '+JSON.stringify(putBody));

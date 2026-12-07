@@ -1,16 +1,19 @@
 name = "blogger-tools-gemini"
 main = "index.js"
 compatibility_date = "2026-12-04"
+preview_urls = true
 
 [vars]
-# Origins only: do not append a path or trailing slash.
-ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://ahmedmahlwibusiness-eng.github.io"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
+TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
+VAPID_PUBLIC_KEY = ""
+VAPID_SUBJECT = "mailto:admin@example.com"
+PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 
-# Per-account request limit for the Gemini endpoint.
 [[ratelimits]]
 name = "AI_RATE_LIMIT"
 namespace_id = "1001"
@@ -19,7 +22,6 @@ namespace_id = "1001"
 limit = 10
 period = 60
 
-# Rate-limit ticket creation to reduce unnecessary transfer attempts.
 [[ratelimits]]
 name = "AUTH_TRANSFER_LIMIT"
 namespace_id = "1002"
@@ -28,12 +30,10 @@ namespace_id = "1002"
 limit = 10
 period = 60
 
-# Existing namespace for permissions, member tracking and admin settings.
 [[kv_namespaces]]
 binding = "ACCESS_KV"
 id = "5876ed26be0b4ae8b7a2279365ae9685"
 
-# Stores only SHA-256 hashes of single-use transfer tickets.
 [[durable_objects.bindings]]
 name = "AUTH_TRANSFER_TICKETS"
 class_name = "TransferTicketStore"
@@ -42,19 +42,21 @@ class_name = "TransferTicketStore"
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
 
-# Preview settings: isolated from production resources.
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://feature-independent-ai-permissions-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+TOOLS_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
+VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"
+VAPID_SUBJECT = "https://ahmedmahlwibusiness-eng.github.io/tools/"
+PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 
 [[previews.kv_namespaces]]
 binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 
-# Separate Preview rate-limit namespaces; do not share production counters.
 [[previews.ratelimits]]
 name = "AI_RATE_LIMIT"
 namespace_id = "2001"
@@ -71,20 +73,12 @@ namespace_id = "2002"
 limit = 10
 period = 60
 
-# Preview gets its own Durable Object namespace and storage.
 [[previews.durable_objects.bindings]]
 name = "AUTH_TRANSFER_TICKETS"
 class_name = "TransferTicketStore"
 
-# Required Cloudflare Worker Secrets (never place their values in this file):
-# GEMINI_API_KEY
-# ADMIN_EMAILS
-# FIREBASE_SERVICE_ACCOUNT_EMAIL
-# FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
-
-# Serve the branch's static tools frontend from its isolated Preview URL.
-# The .assetsignore file excludes repository docs, tests and Worker source.
 [assets]
 directory = "../"
+base_path = "/tools"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
