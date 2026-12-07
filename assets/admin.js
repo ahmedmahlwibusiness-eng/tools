@@ -142,7 +142,7 @@ function renderReminders(){
    $('rem-title').focus();$('reminders-msg').textContent='عدّل البيانات ثم اضغط «حفظ التعديل».';
   });actions.appendChild(edit);
   var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=item.active?'إيقاف مؤقت':'إعادة النشر';
-  toggle.addEventListener('click',function(){item.active=!item.active;saveReminders()});actions.appendChild(toggle);
+  toggle.addEventListener('click',function(){item.active=!item.active;if(item.active)item.revision=(Number(item.revision)||1)+1;saveReminders()});actions.appendChild(toggle);
   var del=document.createElement('button');del.type='button';del.className='btn';del.textContent='حذف';
   del.addEventListener('click',function(){if(!confirm('هل تريد حذف هذا التذكير نهائياً؟'))return;reminders=reminders.filter(function(x){return x.id!==item.id});saveReminders()});actions.appendChild(del);
   row.appendChild(actions);box.appendChild(row);
