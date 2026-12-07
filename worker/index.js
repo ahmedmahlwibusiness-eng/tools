@@ -182,6 +182,163 @@ const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
+
+const REMINDER_PUSH_PREFIX = "reminder-push:";
+const PUSH_SITE_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/";
+const textEncoder = new TextEncoder();
+function b64urlEncode(bytes) {
+  let binary = "";
+  for (const value of bytes) binary += String.fromCharCode(value);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function b64urlDecode(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+function configuredVapid(env) {
+  const publicKey = String(env.VAPID_PUBLIC_KEY || "").trim();
+  const privateKey = String(env.VAPID_PRIVATE_KEY || "").trim();
+  const subject = String(env.VAPID_SUBJECT || "mailto:admin@example.com").trim();
+  if (!publicKey || !privateKey || !/^https?:|^mailto:/i.test(subject)) return null;
+  try {
+    const pub = b64urlDecode(publicKey);
+    const priv = b64urlDecode(privateKey);
+    if (pub.length !== 65 || pub[0] !== 4 || priv.length !== 32) return null;
+    return { publicKey, pub, privateKey: priv, subject };
+  } catch { return null; }
+}
+function validPushEndpoint(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.href.length > 2048) return false;
+    const host = url.hostname.toLowerCase();
+    return host === "fcm.googleapis.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host === "push.services.mozilla.com" ||
+      host === "web.push.apple.com" ||
+      host.endsWith(".notify.windows.com");
+  } catch { return false; }
+}
+async function importVapidPrivate(vapid) {
+  const x = b64urlEncode(vapid.pub.slice(1, 33));
+  const y = b64urlEncode(vapid.pub.slice(33, 65));
+  return crypto.subtle.importKey("jwk", {
+    kty: "EC", crv: "P-256", x, y, d: b64urlEncode(vapid.privateKey),
+    ext: true, key_ops: ["sign"]
+  }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+}
+async function vapidAuthorization(endpoint, vapid) {
+  const audience = new URL(endpoint).origin;
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64urlEncode(textEncoder.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const payload = b64urlEncode(textEncoder.encode(JSON.stringify({
+    aud: audience, exp: now + 12 * 60 * 60, sub: vapid.subject
+  })));
+  const unsigned = header + "." + payload;
+  const key = await importVapidPrivate(vapid);
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, key, textEncoder.encode(unsigned)
+  );
+  return "vapid t=" + unsigned + "." + b64urlEncode(new Uint8Array(signature)) + ", k=" + vapid.publicKey;
+}
+async function hkdfBits(ikmBytes, salt, info, length) {
+  const key = await crypto.subtle.importKey("raw", ikmBytes, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({
+    name: "HKDF", hash: "SHA-256", salt, info: textEncoder.encode(info)
+  }, key, length * 8));
+}
+async function encryptWebPush(subscription, payload) {
+  const uaPublic = b64urlDecode(subscription.keys.p256dh);
+  const authSecret = b64urlDecode(subscription.keys.auth);
+  if (uaPublic.length !== 65 || authSecret.length < 16 || authSecret.length > 64) {
+    throw new Error("مفاتيح اشتراك الإشعارات غير صالحة.");
+  }
+  const clientKey = await crypto.subtle.importKey(
+    "raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []
+  );
+  const serverPair = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]
+  );
+  const serverPublic = new Uint8Array(await crypto.subtle.exportKey("raw", serverPair.publicKey));
+  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "ECDH", public: clientKey }, serverPair.privateKey, 256
+  ));
+  const keyInfo = new Uint8Array(textEncoder.encode("WebPush: info\0").length + uaPublic.length + serverPublic.length);
+  let offset = 0;
+  keyInfo.set(textEncoder.encode("WebPush: info\0"), offset); offset += textEncoder.encode("WebPush: info\0").length;
+  keyInfo.set(uaPublic, offset); offset += uaPublic.length;
+  keyInfo.set(serverPublic, offset);
+  const ikm = await hkdfBits(sharedSecret, authSecret, new TextDecoder().decode(keyInfo), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdfBits(ikm, salt, "Content-Encoding: aes128gcm\0", 16);
+  const nonce = await hkdfBits(ikm, salt, "Content-Encoding: nonce\0", 12);
+  const data = textEncoder.encode(JSON.stringify(payload));
+  const plaintext = new Uint8Array(data.length + 1);
+  plaintext.set(data); plaintext[data.length] = 2;
+  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, plaintext));
+  const header = new Uint8Array(16 + 4 + 1 + serverPublic.length);
+  header.set(salt, 0);
+  header.set(new Uint8Array([0, 0, 16, 0]), 16); // 4096-byte record size
+  header[20] = serverPublic.length;
+  header.set(serverPublic, 21);
+  const body = new Uint8Array(header.length + ciphertext.length);
+  body.set(header); body.set(ciphertext, header.length);
+  return body;
+}
+async function sendWebPush(subscription, payload, vapid) {
+  if (!validPushEndpoint(subscription.endpoint)) throw new Error("عنوان خادم الإشعارات غير مسموح.");
+  const body = await encryptWebPush(subscription, payload);
+  const authorization = await vapidAuthorization(subscription.endpoint, vapid);
+  return fetch(subscription.endpoint, {
+    method: "POST",
+    headers: {
+      "Authorization": authorization,
+      "TTL": "3600",
+      "Urgency": "normal",
+      "Content-Type": "application/octet-stream",
+      "Content-Encoding": "aes128gcm"
+    },
+    body
+  });
+}
+async function publishReminderPush(env, reminders) {
+  const vapid = configuredVapid(env);
+  if (!vapid || !env.ACCESS_KV) return { configured: false, sent: 0, removed: 0 };
+  const targets = (reminders || []).filter(x => x && x.active === true && (!x.expiresAt || Date.parse(x.expiresAt) > Date.now()));
+  if (!targets.length) return { configured: true, sent: 0, removed: 0 };
+  let sent = 0, removed = 0, cursor;
+  do {
+    const page = await env.ACCESS_KV.list({ prefix: REMINDER_PUSH_PREFIX, limit: 1000, ...(cursor ? { cursor } : {}) });
+    for (const item of page.keys || []) {
+      const subscription = await env.ACCESS_KV.get(item.name, "json");
+      if (!subscription || !validPushEndpoint(subscription.endpoint)) {
+        await env.ACCESS_KV.delete(item.name); removed++; continue;
+      }
+      for (const reminder of targets) {
+        try {
+          const response = await sendWebPush(subscription, {
+            title: reminder.title || "تذكير جديد",
+            body: String(reminder.message || "").slice(0, 180),
+            url: String(env.PUSH_TARGET_URL || PUSH_SITE_URL),
+            tag: "tg-reminder-" + reminder.id + "-" + (reminder.revision || 1)
+          }, vapid);
+          if (response.ok) sent++;
+          else if (response.status === 404 || response.status === 410) {
+            await env.ACCESS_KV.delete(item.name); removed++; break;
+          }
+        } catch (error) {
+          // A failed endpoint must not block publication of the reminder itself.
+        }
+      }
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return { configured: true, sent, removed };
+}
+
 function defaultAccess() {
   return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, userNames: {}, aiMode: "selected", aiUsers: [] };
 }
