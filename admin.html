@@ -35,6 +35,10 @@
 .status-pill.pending{background:color-mix(in srgb,var(--c3) 16%,var(--card));color:#a16207}
 .directory-name{display:flex;align-items:center;gap:.55rem}.directory-name label{white-space:nowrap;font-size:.78rem;color:var(--muted)}
 .directory-name input{width:100%;min-width:0;padding:.62rem .75rem;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font:inherit;font-size:.86rem}
+.reminder-admin-row{display:grid;gap:.65rem;padding:1rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
+.reminder-admin-row .reminder-head{display:flex;justify-content:space-between;gap:.7rem;align-items:center;flex-wrap:wrap}
+.reminder-admin-row .reminder-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.88rem}
+.reminder-admin-row .reminder-actions{display:flex;gap:.45rem;flex-wrap:wrap}
 .directory-empty{padding:1.2rem;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted)}
 .directory-actions{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
 .user-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(100px,1fr)) auto;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
@@ -114,6 +118,28 @@
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="add-user" type="button">إضافة / تحديث الاستثناء</button><button class="btn" id="clear-user" type="button">مسح الحقول</button></div>
   <div id="users-list" style="display:grid;gap:.45rem"></div>
+ </section>
+
+ <section class="admin-card" aria-labelledby="reminders-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🔔</span>
+    <div><h2 id="reminders-title">التذكيرات العامة</h2><p>تظهر التذكيرات النشطة لجميع زوار المدونة وبوابة الأدوات. تبقى عند كل زائر حتى يضغط «تم»، ويمكنه تفعيل إشعار سطح المكتب.</p></div>
+   </div>
+   <span class="status-pill">مشتركة مع المدونة والأدوات</span>
+  </div>
+  <div class="admin-grid">
+   <label class="admin-field">عنوان التذكير<input id="rem-title" type="text" maxlength="120" placeholder="مثال: تنبيه مهم للزوار"></label>
+   <label class="admin-field">تاريخ انتهاء التذكير (اختياري)<input id="rem-expires" type="datetime-local"></label>
+   <label class="admin-field" style="grid-column:1/-1">نص التذكير<textarea id="rem-message" rows="3" maxlength="1500" placeholder="اكتب تفاصيل التذكير هنا..."></textarea></label>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+   <label class="admin-check"><input id="rem-important" type="checkbox"> تذكير مهم</label>
+   <button class="btn primary" id="rem-save" type="button">نشر التذكير</button>
+   <button class="btn" id="rem-cancel" type="button" hidden>إلغاء التعديل</button>
+   <small id="reminders-msg" class="muted" aria-live="polite">التذكيرات التي تنشرها هنا تظهر في الموقعين.</small>
+  </div>
+  <div id="reminders-list" class="directory-list"></div>
  </section>
 
  <div class="save-bar">
