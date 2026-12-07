@@ -1,22 +1,14 @@
 # إعداد إشعارات الخلفية (Web Push)
 
-## اختبار إشعارات الخلفية على المعاينة أولاً
+## اختبار إشعارات الخلفية على معاينة مستقلة
 
-جهّزنا مفتاح VAPID العام في إعدادات **Preview فقط**، وبقي وضع المفتاح الخاص السري في معاينة هذا الفرع. لا تضع المفتاح الخاص في GitHub أو في ملف `wrangler.toml`.
+أضفتَ سر `VAPID_PRIVATE_KEY` إلى **Previews Base** في Cloudflare. هذا السر ينتقل إلى المعاينات الجديدة فقط، ولا يصل إلى المعاينة القديمة. لذلك أُنشئ فرع مستقل باسم `vapid-push-preview` حتى ينشئ Cloudflare معاينة جديدة تحمل السر.
 
-من مجلد المشروع، نفّذ الأمر التالي لتعيين السر لهذه المعاينة وحدها (وسيُنشئ Cloudflare نشر معاينة جديداً):
+عندما يصبح البناء الجديد `Ready`، افتح:
+`https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/`
+ثم افتح لوحة التذكيرات واختر «تفعيل إشعارات الخلفية» واسمح بالإشعارات من المتصفح.
 
-```bash
-npx wrangler preview secret put VAPID_PRIVATE_KEY --name fix-reminders-global-and-push --config worker/wrangler.toml
-```
-
-عندما يطلب Wrangler قيمة السر، الصق قيمة `VAPID_PRIVATE_KEY` من ملف المفتاح الخاص الذي تم تسليمه لك. هذا الأمر موجّه إلى **Preview الفرع فقط** ولا ينشر إلى Production. تدعم Cloudflare إعداد سر مستقل لكل Preview باستخدام هذا الأمر.
-
-بعد أن تصبح المعاينة `Ready`، افتح:
-`https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/`
-ثم اختر «تفعيل إشعارات الخلفية» واسمح بالإشعارات من المتصفح.
-
-لاختبار Production لاحقاً بعد اعتماد التغييرات ودمجها، أضف المفتاح العام نفسه إلى `[vars]` الإنتاجية، وأضف المفتاح الخاص كسِر Production بشكل منفصل. لا تنفّذ ذلك الآن أثناء اختبار المعاينة.
+المعاينة الجديدة تستخدم مخزن Preview منفصلاً؛ لا تشارك بيانات التذكيرات أو الصلاحيات مع Production. إعداد المفتاح العام موجود في `[previews.vars]` فقط، بينما يظل `VAPID_PUBLIC_KEY` الخاص بـ Production فارغاً.
 
 
 ## النطاق المدعوم في هذا الإصدار
