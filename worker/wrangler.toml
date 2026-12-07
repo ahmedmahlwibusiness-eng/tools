@@ -69,6 +69,7 @@ AI_MODEL = "gemini-3.5-flash-lite"
 VAPID_PUBLIC_KEY = ""
 VAPID_SUBJECT = "mailto:admin@example.com"
 PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
+PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix-reminders-global-and-push/"
 
 # Separate Preview rate-limit namespaces so test traffic does not consume Production limits.
 [[previews.ratelimits]]
