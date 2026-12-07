@@ -70,3 +70,14 @@ id = "PUT_THE_NEW_PREVIEW_KV_ID_HERE"
 4. لا تستخدم معرّف `ACCESS_KV` الإنتاجية في هذا الموضع.
 
 كما أن أسرار الإنتاج لا تُنسخ تلقائياً إلى Worker Previews. عند الحاجة لاختبار مسارات المصادقة والإدارة في المعاينة، اضبط الأسرار المطلوبة في إعداد Previews Base أو للمعاينة المحددة من Cloudflare، ولا تضعها في GitHub. يمكن مراجعة إعدادات Previews Base من تبويب Settings في Worker.
+
+
+## اختبار فرع Cloudflare Preview من داخل مركز الأدوات
+
+عنوان فرع المعاينة لهذا المشروع هو:
+
+`https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev`
+
+عند فتح هذا العنوان، يختار `assets/config.js` عنوان Worker المعاينة تلقائياً بدلاً من Worker الإنتاج. وبهذا تبقى طلبات التذكيرات والاشتراكات التجريبية داخل `ACCESS_KV` المخصصة للمعاينة.
+
+أُضيف هذا المصدر كعنوان CORS صريح في `[previews.vars]`، وتم ضبط `TOOLS_ORIGIN` للمعاينة على العنوان نفسه. يظل عنوان Worker الإنتاج كما هو خارج هذا الفرع.
