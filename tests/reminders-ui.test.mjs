@@ -8,7 +8,8 @@ const declarations = scrollRule[1];
 for (const required of [
   "pointer-events:auto",
   "min-height:0",
-  "flex:1 1 auto",
+  "height:0",
+  "flex:1 1 0%",
   "overflow-y:auto",
   "-webkit-overflow-scrolling:touch",
   "touch-action:pan-y"
@@ -16,6 +17,14 @@ for (const required of [
   if (!declarations.includes(required)) {
     throw new Error("Reminder panel scroll rule is missing: " + required);
   }
+}
+
+const panelRule = source.match(/\.tg-reminder-dock\\{([^}]*)\\}/);
+if (!panelRule || !panelRule[1].includes("height:min(52vh,540px)")) {
+  throw new Error("Reminder dock does not constrain its height for scrolling.");
+}
+if (!source.includes('scroll.addEventListener("wheel"')) {
+  throw new Error("Reminder panel wheel fallback is missing.");
 }
 
 const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
