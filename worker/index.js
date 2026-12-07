@@ -502,7 +502,7 @@ async function proxyToolsSite(request, url, env) {
   const isConfiguredPreview = !!configuredPreviewBase && url.origin === configuredPreviewOrigin;
   const isPreview = isKnownPreview || isConfiguredPreview;
   const previewBase = isKnownPreview ? PREVIEW_TOOLS_UPSTREAM : configuredPreviewBase;
-  const upstreamBase = isPreview ? previewBase.replace(/\\/+$/, "") + "/" : TOOLS_UPSTREAM;
+  const upstreamBase = isPreview ? (previewBase.endsWith("/") ? previewBase : previewBase + "/") : TOOLS_UPSTREAM;
   const filePath = upstreamPath || "index.html";
   const upstreamUrl = new URL(filePath, upstreamBase);
   upstreamUrl.search = url.search;
