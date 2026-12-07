@@ -262,7 +262,7 @@ function loadRemindersWidget(){
  var s=D.createElement('script');
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
  var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
- s.src=new URL('reminders.js?v=6',base).href;s.async=true;
+ s.src=new URL('reminders.js?v=7',base).href;s.async=true;
  s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
