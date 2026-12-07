@@ -47,6 +47,8 @@ jobs:
           node --check sw.js
       - name: Run public reminders and push subscription tests
         run: node tests/reminders-public.test.mjs
+      - name: Run reminder panel UI regression test
+        run: node tests/reminders-ui.test.mjs
       - name: Run Web Push encryption and VAPID signature test
         run: node tests/web-push-crypto.test.mjs
       - name: Run Worker authentication and proxy tests
