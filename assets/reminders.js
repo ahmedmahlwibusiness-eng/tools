@@ -51,9 +51,9 @@
     s.textContent = [
       ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.78);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
       ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
-      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit}",
+      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none}.tg-reminder-dock>*{pointer-events:auto}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
-      ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}",
+      ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}.tg-reminder-close{border:0;background:transparent;color:inherit;border-radius:8px;width:28px;height:28px;font:inherit;font-size:1.15rem;cursor:pointer;pointer-events:auto}.tg-reminder-close:hover{background:color-mix(in srgb,var(--c1,#4338ca) 12%,transparent)}",
       ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
       ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
       ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
@@ -333,7 +333,7 @@
     if (total) launcher.appendChild(el("span", "tg-reminder-badge", String(total)));
     launcher.setAttribute("aria-expanded", String(panelOpen || total > 0));
     // A pending reminder keeps the translucent mini-panel visible until it is marked done.
-    host.hidden = !(panelOpen || total > 0 || formOpen);
+    host.hidden = !(panelOpen || formOpen);
     if (host.hidden) return;
     host.textContent = "";
     var top = el("div", "tg-reminder-top");
@@ -342,6 +342,7 @@
     label.appendChild(el("span", "", "تذكيراتك"));
     top.appendChild(label);
     top.appendChild(el("span", "tg-reminder-count", total + " معلّق"));
+    top.appendChild(actionButton("×", "tg-reminder-close", function () { panelOpen = false; render(); }));
     host.appendChild(top);
 
     var scroll = el("div", "tg-reminder-scroll");
@@ -429,7 +430,7 @@
     await identity();
     await Promise.all([refreshPublic(), refreshPrivate()]);
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 60000);
+    pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") { refreshPublic(); refreshPrivate(); }
     });
