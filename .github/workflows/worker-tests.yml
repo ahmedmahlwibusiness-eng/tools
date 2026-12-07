@@ -24,8 +24,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check reminders widget JavaScript syntax
-        run: node --check assets/reminders.js
+      - name: Check site, Worker, service worker, and key generator syntax
+        run: |
+          node --check assets/reminders.js
+          node --check assets/core.js
+          node --check assets/admin.js
+          node --check worker/index.js
+          node --check sw.js
+          node --check scripts/generate-vapid.mjs
       - name: Check Worker and service worker JavaScript syntax
         run: |
           node --check worker/index.js
