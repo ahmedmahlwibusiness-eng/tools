@@ -158,7 +158,10 @@ async function saveReminders(){
  try{
   var result=await request('/api/admin/reminders','PUT',{reminders:reminders},adminToken);
   reminders=Array.isArray(result.reminders)?result.reminders:reminders;
-  renderReminders();$('reminders-msg').textContent='تم حفظ التذكيرات ونشر التغييرات ✓';
+  renderReminders();
+  var push=result.push||{};
+  var delivery=!push.configured?' إشعارات الخلفية تنتظر إعداد مفاتيح VAPID.':(push.subscribers===0?' لا توجد أجهزة اشتركت في إشعارات الخلفية بعد.':' أُرسلت إشعارات الخلفية إلى '+(push.sent||0)+' جهاز من أصل '+(push.subscribers||0)+'.');
+  $('reminders-msg').textContent='تم حفظ التذكيرات ونشر التغييرات ✓'+delivery;
   return true;
  }catch(e){$('reminders-msg').textContent='تعذّر حفظ التذكيرات: '+e.message;return false}
  finally{$('rem-save').disabled=false}
