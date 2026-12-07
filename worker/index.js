@@ -214,7 +214,7 @@ function validPushEndpoint(value) {
     const url = new URL(String(value || ""));
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.href.length > 2048) return false;
     const host = url.hostname.toLowerCase();
-    return host === "fcm.googleapis.com" ||
+    return host === "fcm.googleapis.com" || host === "notify.windows.com" ||
       host.endsWith(".push.services.mozilla.com") ||
       host === "push.services.mozilla.com" ||
       host === "web.push.apple.com" ||
@@ -245,14 +245,15 @@ async function vapidAuthorization(endpoint, vapid) {
 }
 async function hkdfBits(ikmBytes, salt, info, length) {
   const key = await crypto.subtle.importKey("raw", ikmBytes, "HKDF", false, ["deriveBits"]);
+  const infoBytes = typeof info === "string" ? textEncoder.encode(info) : info;
   return new Uint8Array(await crypto.subtle.deriveBits({
-    name: "HKDF", hash: "SHA-256", salt, info: textEncoder.encode(info)
+    name: "HKDF", hash: "SHA-256", salt, info: infoBytes
   }, key, length * 8));
 }
 async function encryptWebPush(subscription, payload) {
   const uaPublic = b64urlDecode(subscription.keys.p256dh);
   const authSecret = b64urlDecode(subscription.keys.auth);
-  if (uaPublic.length !== 65 || authSecret.length < 16 || authSecret.length > 64) {
+  if (uaPublic.length !== 65 || uaPublic[0] !== 4 || authSecret.length < 16 || authSecret.length > 64) {
     throw new Error("مفاتيح اشتراك الإشعارات غير صالحة.");
   }
   const clientKey = await crypto.subtle.importKey(
@@ -270,7 +271,7 @@ async function encryptWebPush(subscription, payload) {
   keyInfo.set(textEncoder.encode("WebPush: info\0"), offset); offset += textEncoder.encode("WebPush: info\0").length;
   keyInfo.set(uaPublic, offset); offset += uaPublic.length;
   keyInfo.set(serverPublic, offset);
-  const ikm = await hkdfBits(sharedSecret, authSecret, new TextDecoder().decode(keyInfo), 32);
+  const ikm = await hkdfBits(sharedSecret, authSecret, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const cek = await hkdfBits(ikm, salt, "Content-Encoding: aes128gcm\0", 16);
   const nonce = await hkdfBits(ikm, salt, "Content-Encoding: nonce\0", 12);
@@ -819,7 +820,11 @@ export default {
           const old = oldById.get(item.id);
           return item.active && (!old || old.active !== true || Number(old.revision || 1) !== Number(item.revision || 1));
         });
-        const push = changedActive.length ? await publishReminderPush(env, changedActive) : { configured: !!configuredVapid(env), sent: 0, removed: 0 };
+        let push = { configured: !!configuredVapid(env), sent: 0, removed: 0 };
+        if (changedActive.length) {
+          try { push = await publishReminderPush(env, changedActive); }
+          catch { push = { configured: !!configuredVapid(env), sent: 0, removed: 0, deliveryError: true }; }
+        }
         return json({ ok: true, reminders, push }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ التذكيرات." } }, 400, cors);
