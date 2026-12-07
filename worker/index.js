@@ -625,8 +625,6 @@ export default {
       if (!env.ASSETS) return new Response("Preview assets binding is not configured.", { status: 503 });
       return env.ASSETS.fetch(request);
     }
-
-    const url = new URL(request.url);
     if (url.pathname === "/tools" && (request.method === "GET" || request.method === "HEAD")) {
       return Response.redirect(new URL("/tools/", url).toString(), 308);
     }
