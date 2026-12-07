@@ -2,9 +2,9 @@
    config.js — إعدادات الموقع (الصلاحيات في Cloudflare Worker وACCESS_KV)
    ============================================================ */
 // Keep API calls inside the isolated Cloudflare Preview when this branch preview is opened.
-var TG_PREVIEW_WORKER = 'https://vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+var TG_PREVIEW_WORKER = 'https://vapid-push-keyfix-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 var TG_PRODUCTION_WORKER = 'https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
-var TG_API_WORKER = window.location.hostname === 'vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev'
+var TG_API_WORKER = window.location.hostname === 'vapid-push-keyfix-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev'
   ? TG_PREVIEW_WORKER
   : TG_PRODUCTION_WORKER;
 
