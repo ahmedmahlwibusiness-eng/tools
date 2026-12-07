@@ -467,6 +467,7 @@ function cleanError(message) {
 
 const TOOLS_UPSTREAM = "https://ahmedmahlwibusiness-eng.github.io/tools/";
 
+// Keep this branch build in sync with the latest Preview proxy implementation.
 async function proxyToolsSite(request, url, env) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
