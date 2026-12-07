@@ -485,8 +485,8 @@
         if (pushEnabled) disableBackgroundPush(); else enableBackgroundPush();
       }));
     }
-    if (!isPushSite() && "Notification" in window && Notification.permission === "default") {
-      host.appendChild(actionButton("تفعيل إشعارات سطح المكتب", "tg-reminder-notify", function () {
+    if ((!isPushSite() || !pushEnabled) && "Notification" in window && Notification.permission === "default") {
+      host.appendChild(actionButton("تفعيل إشعارات سطح المكتب أثناء تشغيل الصفحة", "tg-reminder-notify", function () {
         Notification.requestPermission().then(function (permission) {
           statusText = permission === "granted" ? "تم تفعيل إشعارات سطح المكتب." : "لم يتم منح إذن الإشعارات.";
           render();
