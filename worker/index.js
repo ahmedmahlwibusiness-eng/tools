@@ -318,6 +318,7 @@ async function publishReminderPush(env, reminders) {
       if (!subscription || !validPushEndpoint(subscription.endpoint)) {
         await env.ACCESS_KV.delete(item.name); removed++; continue;
       }
+      subscribers++;
       for (const reminder of targets) {
         try {
           const response = await sendWebPush(subscription, {
@@ -337,7 +338,7 @@ async function publishReminderPush(env, reminders) {
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return { configured: true, sent, removed };
+  return { configured: true, sent, removed, subscribers };
 }
 
 function defaultAccess() {
@@ -566,6 +567,13 @@ export default {
           await env.ACCESS_KV.delete(key);
           return json({ ok: true, subscribed: false }, 200, cors);
         }
+        const ip = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 100);
+        const rateKey = "reminder-push-rate:" + await sha256Hex(ip);
+        const rate = await env.ACCESS_KV.get(rateKey, "json");
+        const now = Date.now();
+        const rateWindow = rate && Number(rate.windowStart) > now - 3600000 ? rate : { windowStart: now, count: 0 };
+        if (Number(rateWindow.count) >= 20) return json({ error: { message: "وصلت إلى حد تفعيل الإشعارات من هذا الاتصال. حاول لاحقاً." } }, 429, cors);
+        await env.ACCESS_KV.put(rateKey, JSON.stringify({ windowStart: rateWindow.windowStart, count: Number(rateWindow.count || 0) + 1 }), { expirationTtl: 3600 });
         const p256dh = String(data && data.keys && data.keys.p256dh || "");
         const auth = String(data && data.keys && data.keys.auth || "");
         try {
