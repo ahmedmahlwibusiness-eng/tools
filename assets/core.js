@@ -256,7 +256,13 @@ function ocrWorker(lang,logger,opt){var lg=function(m){if(logger)logger(m)};
   return Tesseract.createWorker(lang,1,{logger:lg,langPath:BEST_LANG}).catch(function(){if(logger)logger({status:'loading fallback model'});return Tesseract.createWorker(lang,1,{logger:lg})})})}
 function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;D.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
 
+function loadRemindersWidget(){
+ if(D.querySelector('script[data-tg-reminder-loader]'))return;
+ var s=D.createElement('script');s.src='assets/reminders.js?v=1';s.async=true;
+ s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
+}
 function init(){
+ loadRemindersWidget();
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
  var m=store.get('mode',null);if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',m);
