@@ -50,6 +50,17 @@ if (vapidResponse.status !== 200 || vapidBody.enabled !== false) {
   throw new Error('Push endpoint must report disabled until VAPID keys are configured.');
 }
 
+const preflight = await call('/api/push/subscribe', {
+  method:'OPTIONS',
+  headers:{
+    'Access-Control-Request-Method':'DELETE',
+    'Access-Control-Request-Headers':'content-type'
+  }
+});
+if (preflight.status !== 204 || !String(preflight.headers.get('Access-Control-Allow-Methods') || '').includes('DELETE')) {
+  throw new Error('Push unsubscribe preflight did not allow DELETE.');
+}
+
 const rawP256dh = new Uint8Array(65); rawP256dh[0] = 4;
 const rawAuth = new Uint8Array(16);
 const p256dh = Buffer.from(rawP256dh).toString('base64url');
