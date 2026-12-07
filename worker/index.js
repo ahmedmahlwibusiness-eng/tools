@@ -467,7 +467,7 @@ function cleanError(message) {
 
 const TOOLS_UPSTREAM = "https://ahmedmahlwibusiness-eng.github.io/tools/";
 
-async function proxyToolsSite(request, url) {
+async function proxyToolsSite(request, url, env) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method Not Allowed", { status: 405, headers: { "Allow": "GET, HEAD" } });
   }
@@ -562,7 +562,7 @@ export default {
       return Response.redirect(new URL("/tools/", url).toString(), 308);
     }
     if (url.pathname.startsWith("/tools/")) {
-      return proxyToolsSite(request, url);
+      return proxyToolsSite(request, url, env);
     }
 
     const cors = corsFor(request, env);
