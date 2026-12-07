@@ -56,7 +56,9 @@ new_sqlite_classes = ["TransferTicketStore"]
 
 # Isolated Worker Preview configuration.
 # Do NOT bind the production ACCESS_KV here: Preview would share and could modify live users/reminders.
-# Create a separate KV namespace for Preview, then add [[previews.kv_namespaces]] with that new ID.
+# Create a separate KV namespace for Preview, then add [[previews.kv_namespaces]]
+binding = "ACCESS_KV"
+id = "d3049f2a753841f38450f76318cba869"
 [previews.vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
