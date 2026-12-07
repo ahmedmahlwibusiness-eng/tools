@@ -26,7 +26,7 @@ npx wrangler preview secret put VAPID_PRIVATE_KEY --name fix-reminders-global-an
 
 يحتاج المتصفح إلى Service Worker على نفس النطاق الذي يفتح الصفحة. لا يمكن لملف Service Worker المستضاف على GitHub التحكم بصفحات بلوجر على نطاق `blogspot.com`. لذلك تظل لوحة التنبيهات داخل الصفحة متاحة في المدونة، بينما إشعارات الخلفية تعمل بعد تفعيلها من مركز الأدوات على GitHub Pages. لإضافة Web Push إلى بلوجر نفسه لاحقاً، يلزم استضافة ملف Service Worker على نفس نطاق المدونة أو استخدام نطاق مخصص تملكه.
 
-## إعداد VAPID مرة واحدة
+## إعداد Production لاحقاً بعد اعتماد التغييرات
 
 من جهازك داخل مجلد المشروع:
 
@@ -34,9 +34,9 @@ npx wrangler preview secret put VAPID_PRIVATE_KEY --name fix-reminders-global-an
 node scripts/generate-vapid.mjs
 ```
 
-ينشئ الأمر مفتاحين. انسخ قيمة `VAPID_PUBLIC_KEY` إلى متغير `VAPID_PUBLIC_KEY` في `worker/wrangler.toml`.
+ينشئ الأمر مفتاحين. انسخ قيمة `VAPID_PUBLIC_KEY` إلى متغير `VAPID_PUBLIC_KEY` الموجود تحت `[vars]` في `worker/wrangler.toml` (وليس تحت `[previews.vars]`).
 
-ثم خزّن المفتاح الخاص سراً في Cloudflare (لن يوضع في GitHub):
+بعد دمج التغييرات وعندما تقرر نشر Production، خزّن المفتاح الخاص سراً في إعدادات Production في Cloudflare (لن يوضع في GitHub):
 
 ```bash
 npx wrangler secret put VAPID_PRIVATE_KEY --config worker/wrangler.toml
@@ -44,7 +44,7 @@ npx wrangler secret put VAPID_PRIVATE_KEY --config worker/wrangler.toml
 
 ألصق قيمة `VAPID_PRIVATE_KEY` عندما يطلبها Wrangler. لا تضف المفتاح الخاص إلى أي ملف أو مستودع.
 
-عدّل `VAPID_SUBJECT` في `worker/wrangler.toml` إلى عنوان تواصل حقيقي لك بصيغة `mailto:you@example.com`، ثم انشر Worker:
+عدّل `VAPID_SUBJECT` تحت `[vars]` إلى عنوان تواصل حقيقي لك بصيغة `mailto:you@example.com`. نفّذ خطوة Production التالية فقط بعد اعتماد التغييرات؛ فهي تنشئ نشراً إنتاجياً فوراً:
 
 ```bash
 npx wrangler deploy --config worker/wrangler.toml
