@@ -24,7 +24,7 @@ let previewProxiedCssUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
- if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/')){
+ if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/')){
   if(u.endsWith('/assets/tools.css')){
    previewProxiedCssUrl=u;
    return new Response('/* Preview stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
@@ -70,12 +70,12 @@ console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedT
 const previewEnv={
  ...env,
  TOOLS_ORIGIN:'https://preview.worker.test',
- PREVIEW_TOOLS_UPSTREAM:'https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/'
+ PREVIEW_TOOLS_UPSTREAM:'https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/'
 };
 const previewTools=await worker.fetch(new Request('https://preview.worker.test/tools/'),previewEnv);
 const previewToolsBody=await previewTools.text();
 if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview did not proxy the branch-specific tools UI: '+previewTools.status);
-if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
 if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
 console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
 if(previewTools.headers.has('Content-Security-Policy')||previewTools.headers.has('Content-Security-Policy-Report-Only')) throw new Error('Raw GitHub CSP was not removed from the HTML Preview response.');
@@ -83,7 +83,7 @@ const previewCss=await worker.fetch(new Request('https://preview.worker.test/too
 const previewCssBody=await previewCss.text();
 if(previewCss.status!==200||!previewCssBody.includes('Preview stylesheet test')) throw new Error('Preview stylesheet did not proxy successfully: '+previewCss.status);
 if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview stylesheet MIME type was not normalized.');
-if(previewProxiedCssUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/assets/tools.css') throw new Error('Preview stylesheet mapped to wrong branch path: '+previewProxiedCssUrl);
+if(previewProxiedCssUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/assets/tools.css') throw new Error('Preview stylesheet mapped to wrong branch path: '+previewProxiedCssUrl);
 console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upstream='+previewProxiedCssUrl);
 
     
@@ -91,11 +91,11 @@ console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upst
 const previewWithoutVars={...env};
 delete previewWithoutVars.TOOLS_ORIGIN;
 delete previewWithoutVars.PREVIEW_TOOLS_UPSTREAM;
-const actualPreviewOrigin='https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const actualPreviewOrigin='https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
 const actualPreviewBody=await actualPreviewTools.text();
 if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview did not proxy without Preview vars: '+actualPreviewTools.status);
-if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Actual Preview did not select its pinned branch upstream: '+previewProxiedToolsUrl);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/index.html') throw new Error('Actual Preview did not select its pinned branch upstream: '+previewProxiedToolsUrl);
 const actualPreviewCors=await worker.fetch(new Request(actualPreviewOrigin+'/api/push/public-key',{headers:{Origin:actualPreviewOrigin}}),previewWithoutVars);
 if(actualPreviewCors.status!==200||actualPreviewCors.headers.get('Access-Control-Allow-Origin')!==actualPreviewOrigin) throw new Error('Actual Preview origin was not allowed when Preview vars were missing.');
 console.log('actualBranchPreviewWithoutVars='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
