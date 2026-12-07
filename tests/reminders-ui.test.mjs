@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/reminders.js", import.meta.url), "utf8");
-const scrollRule = source.match(/\.tg-reminder-scroll\\{([^}]*)\\}/);
+const scrollRule = source.match(/\.tg-reminder-scroll\{([^}]*)\}/);
 if (!scrollRule) throw new Error("Reminder panel scroll CSS rule is missing.");
 
 const declarations = scrollRule[1];
@@ -18,7 +18,7 @@ for (const required of [
   }
 }
 
-const dockRule = source.match(/\.tg-reminder-dock\\{([^}]*)\\}/);
+const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
 if (!dockRule || !dockRule[1].includes("pointer-events:none")) {
   throw new Error("Transparent dock click-through behavior was unexpectedly removed.");
 }
