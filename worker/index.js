@@ -548,6 +548,39 @@ export default {
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
 
+    // Public VAPID key and guest-safe endpoint registration for background reminders.
+    if (url.pathname === "/api/push/public-key" && request.method === "GET") {
+      const vapid = configuredVapid(env);
+      return json({ enabled: !!vapid, publicKey: vapid ? vapid.publicKey : "" }, 200, cors);
+    }
+    if (url.pathname === "/api/push/subscribe" && (request.method === "POST" || request.method === "DELETE")) {
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الإشعارات غير متاح حالياً." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const endpoint = String(data && data.endpoint || "").trim();
+        if (!validPushEndpoint(endpoint)) return json({ error: { message: "عنوان اشتراك الإشعارات غير صالح." } }, 400, cors);
+        const endpointHash = await sha256Hex(endpoint);
+        const key = REMINDER_PUSH_PREFIX + endpointHash;
+        if (request.method === "DELETE") {
+          await env.ACCESS_KV.delete(key);
+          return json({ ok: true, subscribed: false }, 200, cors);
+        }
+        const p256dh = String(data && data.keys && data.keys.p256dh || "");
+        const auth = String(data && data.keys && data.keys.auth || "");
+        try {
+          if (b64urlDecode(p256dh).length !== 65 || b64urlDecode(auth).length < 16 || b64urlDecode(auth).length > 64) throw new Error("bad key size");
+        } catch {
+          return json({ error: { message: "مفاتيح اشتراك الإشعارات غير صالحة." } }, 400, cors);
+        }
+        await env.ACCESS_KV.put(key, JSON.stringify({
+          endpoint, keys: { p256dh, auth }, createdAt: new Date().toISOString()
+        }));
+        return json({ ok: true, subscribed: true }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات." } }, 400, cors);
+      }
+    }
+
     // Public reminders are readable by every visitor from the approved blog/tools origins.
     if (url.pathname === "/api/reminders" && request.method === "GET") {
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات غير متاح حالياً." } }, 503, cors);
@@ -778,9 +811,16 @@ export default {
       }
       try {
         const data = await request.json();
+        const previous = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
+        const oldById = new Map((Array.isArray(previous) ? previous : []).map(item => [String(item.id), item]));
         const reminders = cleanRemindersInput(data);
         await env.ACCESS_KV.put(REMINDERS_KEY, JSON.stringify(reminders));
-        return json({ ok: true, reminders }, 200, cors);
+        const changedActive = reminders.filter(item => {
+          const old = oldById.get(item.id);
+          return item.active && (!old || old.active !== true || Number(old.revision || 1) !== Number(item.revision || 1));
+        });
+        const push = changedActive.length ? await publishReminderPush(env, changedActive) : { configured: !!configuredVapid(env), sent: 0, removed: 0 };
+        return json({ ok: true, reminders, push }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ التذكيرات." } }, 400, cors);
       }
