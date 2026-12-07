@@ -19,9 +19,14 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
 }
 const oldFetch=globalThis.fetch;
 let proxiedToolsUrl='';
+let previewProxiedToolsUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
+ if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/')){
+  previewProxiedToolsUrl=u;
+  return new Response('<!doctype html><title>Branch Preview test</title>',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+ }
  if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
   proxiedToolsUrl=u;
   return new Response('<!doctype html><title>Worker proxy test</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
@@ -57,6 +62,18 @@ const proxiedToolsBody=await proxiedTools.text();
 if(proxiedTools.status!==200||!proxiedToolsBody.includes('Worker proxy test')) throw new Error('Worker-hosted tools page did not proxy successfully: '+proxiedTools.status);
 if(proxiedToolsUrl!=='https://ahmedmahlwibusiness-eng.github.io/tools/index.html') throw new Error('Worker proxy mapped the wrong upstream URL: '+proxiedToolsUrl);
 console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedToolsUrl);
+const previewEnv={
+ ...env,
+ TOOLS_ORIGIN:'https://preview.worker.test',
+ PREVIEW_TOOLS_UPSTREAM:'https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/'
+};
+const previewTools=await worker.fetch(new Request('https://preview.worker.test/tools/'),previewEnv);
+const previewToolsBody=await previewTools.text();
+if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview did not proxy the branch-specific tools UI: '+previewTools.status);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
+if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
+console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
+
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
 if(create.status!==201) throw new Error('ticket creation failed: '+create.status+' '+JSON.stringify(createBody));
