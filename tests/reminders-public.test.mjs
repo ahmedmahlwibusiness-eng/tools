@@ -18,10 +18,11 @@ const kv = {
   }
 };
 const env = {
-  ALLOWED_ORIGINS: 'https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com',
+  ALLOWED_ORIGINS: 'https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,'+previewOrigin,
   ACCESS_KV: kv
 };
 const origin = 'https://ahmedmahlwibusiness-eng.github.io';
+const previewOrigin = 'https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 
 async function call(path, init = {}) {
   return worker.fetch(new Request('https://worker.test' + path, {
@@ -43,6 +44,17 @@ if (publicResponse.headers.get('Access-Control-Allow-Origin') !== origin) throw 
 if (publicBody.reminders.length !== 1 || publicBody.reminders[0].id !== 'active-1') {
   throw new Error('Public guest endpoint did not return only the active, unexpired reminder: ' + JSON.stringify(publicBody));
 }
+
+const previewRead = await worker.fetch(new Request('https://worker.test/api/reminders', {
+  headers:{ Origin:previewOrigin }
+}), env);
+if (previewRead.status !== 200 || previewRead.headers.get('Access-Control-Allow-Origin') !== previewOrigin) {
+  throw new Error('Preview origin was not allowed by the isolated preview API configuration.');
+}
+const deniedRead = await worker.fetch(new Request('https://worker.test/api/reminders', {
+  headers:{ Origin:'https://unrelated-preview.example' }
+}), env);
+if (deniedRead.status !== 403) throw new Error('An unrelated origin was incorrectly allowed.');
 
 const vapidResponse = await call('/api/push/public-key');
 const vapidBody = await vapidResponse.json();
