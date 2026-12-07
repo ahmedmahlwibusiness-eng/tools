@@ -60,9 +60,9 @@ new_sqlite_classes = ["TransferTicketStore"]
 binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+TOOLS_ORIGIN = "https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
