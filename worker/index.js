@@ -490,7 +490,7 @@ async function proxyToolsSite(request, url) {
   const previewOrigin = String(env.TOOLS_ORIGIN || "").trim();
   const previewBase = String(env.PREVIEW_TOOLS_UPSTREAM || "").trim();
   const isPreview = !!previewBase && url.origin === previewOrigin;
-  const upstreamBase = isPreview ? previewBase.replace(/\\/+$/, "") + "/" : TOOLS_UPSTREAM;
+  const upstreamBase = isPreview ? previewBase.replace(/\/+$/, "") + "/" : TOOLS_UPSTREAM;
   const filePath = upstreamPath || "index.html";
   const upstreamUrl = new URL(filePath, upstreamBase);
   upstreamUrl.search = url.search;
