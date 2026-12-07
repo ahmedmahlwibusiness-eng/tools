@@ -1,6 +1,6 @@
-/* Public reminders + private per-user notes for Blogger and the tools portal.
-   Signed-in users sync private notes across both sites and devices.
-   Guests keep their own notes in this browser only. */
+/* Floating reminders for the Blogger site and member tools.
+   Public reminders are visible to everyone. Personal reminders belong only to the
+   signed-in Firebase UID; guests keep their own reminders in this browser. */
 (function () {
   "use strict";
   if (window.__TGReminderStarted) return;
@@ -8,436 +8,438 @@
 
   var script = document.currentScript;
   var cfg = window.TGC || (window.TG && window.TG.C) || {};
-  var worker = String((script && script.getAttribute("data-worker")) || cfg["رابط خادم الذكاء الاصطناعي"] || "").trim().replace(/\/+$/, "");
-  var GUEST_DONE_KEY = "tg:reminders:done:guest:v1";
-  var GUEST_NOTES_KEY = "tg:reminders:notes:guest:v1";
-  var SEEN_KEY = "tg:reminders:seen:v1";
-  var doneStoreKey = GUEST_DONE_KEY;
-  var notesStoreKey = GUEST_NOTES_KEY;
-  var done = readSet(doneStoreKey);
-  var activeUid = "";
-  var seen = readSet(SEEN_KEY);
-  var host = null, launcher = null, pollId = null, syncing = false, remoteSynced = false;
-  var active = [], notes = [], tab = "public", panelOpen = false;
-  var noteStatus = "", editingId = "";
+  var worker = String((script && script.getAttribute("data-worker")) || cfg["رابط خادم الذكاء الاصطناعي"] || cfg["رابط خادم الأدوات"] || "").trim().replace(/\/+$/, "");
+  var GUEST_DONE = "tg:reminders:done:guest:v1";
+  var GUEST_PRIVATE = "tg:reminders:private:guest:v1";
+  var SEEN_PUBLIC = "tg:reminders:seen:public:v2";
+  var SEEN_PRIVATE = "tg:reminders:seen:private:v2";
+  var doneKey = GUEST_DONE, privateKey = GUEST_PRIVATE;
+  var done = readArraySet(doneKey), privateItems = readItems(privateKey);
+  var publicItems = [], panelOpen = false, formOpen = false, showHistory = false;
+  var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
+  var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
+  var activeUid = "", currentIdentity = { token: null, uid: "" };
 
-  function readSet(key) {
+  function readArraySet(key) {
     try {
       var value = JSON.parse(localStorage.getItem(key) || "[]");
       return new Set(Array.isArray(value) ? value.map(String) : []);
     } catch (e) { return new Set(); }
   }
-  function writeSet(key, set) {
-    try { localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-1000))); } catch (e) {}
+  function saveArraySet(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(Array.from(value).slice(-1500))); } catch (e) {}
   }
-  function readNotes(key) {
+  function readItems(key) {
     try {
       var value = JSON.parse(localStorage.getItem(key) || "[]");
-      return Array.isArray(value) ? value.filter(function (n) { return n && typeof n === "object"; }) : [];
+      return Array.isArray(value) ? value.filter(function (x) { return x && typeof x === "object"; }) : [];
     } catch (e) { return []; }
   }
-  function writeNotes() {
-    try { localStorage.setItem(notesStoreKey, JSON.stringify(notes.slice(0, 100))); } catch (e) {}
+  function savePrivateLocal() {
+    try { localStorage.setItem(privateKey, JSON.stringify(privateItems.slice(0, 100))); } catch (e) {}
   }
-  function reminderKey(item) { return String(item.id || "") + ":" + String(item.revision || 1); }
-  function make(tag, cls, text) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
+  function el(tag, cls, value) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (value !== undefined) n.textContent = value;
+    return n;
   }
   function addStyles() {
     if (document.getElementById("tg-reminder-style")) return;
-    var style = make("style");
-    style.id = "tg-reminder-style";
-    style.textContent = [
-      ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.4));border-radius:999px;padding:11px 16px;background:color-mix(in srgb,var(--card,#fff) 91%,transparent);color:var(--text,#202534);box-shadow:0 10px 34px rgba(0,0,0,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.86rem;font-weight:800;cursor:pointer}",
-      ".tg-reminder-launcher span{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-inline-start:6px;padding:0 5px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.72rem}",
-      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:68px;width:min(390px,calc(100vw - 32px));max-height:min(66vh,620px);display:flex;flex-direction:column;gap:11px;padding:14px;border:1px solid var(--line,rgba(130,140,160,.35));border-radius:18px;background:color-mix(in srgb,var(--card,#fff) 94%,transparent);color:var(--text,#202534);box-shadow:0 18px 50px rgba(0,0,0,.22);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit}",
+    var s = el("style");
+    s.id = "tg-reminder-style";
+    s.textContent = [
+      ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.78);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
+      ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
+      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
-      ".tg-reminder-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800}",
-      ".tg-reminder-headline{display:flex;align-items:center;gap:8px;min-width:0}",
-      ".tg-reminder-bell{width:32px;height:32px;display:grid;place-items:center;border-radius:11px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:17px;flex:none}",
-      ".tg-reminder-close{border:0;background:transparent;color:inherit;font:inherit;font-size:1.3rem;cursor:pointer;padding:0 6px}",
-      ".tg-reminder-tabs{display:flex;gap:7px;border-bottom:1px solid var(--line,rgba(130,140,160,.3));padding-bottom:8px}",
-      ".tg-reminder-tab{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:10px;padding:7px 11px;background:transparent;color:inherit;font:inherit;font-size:.8rem;cursor:pointer}",
-      ".tg-reminder-tab[aria-selected=true]{background:var(--c1,#0f766e);border-color:var(--c1,#0f766e);color:white;font-weight:800}",
-      ".tg-reminder-list{display:grid;gap:8px;overflow:auto;overscroll-behavior:contain;padding-inline-end:2px;min-height:48px}",
-      ".tg-reminder-item{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:13px;padding:11px;background:color-mix(in srgb,var(--bg,#fff) 72%,transparent);display:grid;gap:7px}",
-      ".tg-reminder-item.important{border-inline-start:4px solid #d97706}",
-      ".tg-reminder-title{font-weight:800;font-size:.92rem;line-height:1.6}",
-      ".tg-reminder-text{font-size:.84rem;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text,#202534)}",
-      ".tg-reminder-meta{font-size:.72rem;color:var(--muted,#73798a)}",
-      ".tg-reminder-actions{display:flex;gap:7px;align-items:center;justify-content:space-between;flex-wrap:wrap}",
-      ".tg-reminder-done,.tg-reminder-save{border:0;border-radius:10px;padding:7px 14px;background:linear-gradient(135deg,var(--c1,#0f766e),var(--c2,#0d9488));color:#fff;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
-      ".tg-reminder-enable,.tg-reminder-small{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:10px;padding:6px 10px;background:transparent;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}",
-      ".tg-reminder-status{font-size:.72rem;color:var(--muted,#73798a);line-height:1.6}",
-      ".tg-reminder-empty{padding:14px;text-align:center;color:var(--muted,#73798a);font-size:.83rem;line-height:1.8;border:1px dashed var(--line,rgba(130,140,160,.35));border-radius:12px}",
-      ".tg-notes-form{display:grid;gap:8px}",
-      ".tg-notes-input,.tg-notes-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(130,140,160,.4));border-radius:10px;background:var(--bg,#fff);color:var(--text,#202534);padding:9px 11px;font:inherit;font-size:.84rem;outline-offset:2px}",
-      ".tg-notes-textarea{min-height:88px;resize:vertical;line-height:1.7}",
-      ".tg-notes-item-actions{display:flex;gap:6px;flex-wrap:wrap}",
-      ".tg-reminder-private{font-size:.72rem;color:var(--muted,#73798a);line-height:1.7}",
-      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:10px 13px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8.2rem + env(safe-area-inset-bottom));width:auto;max-height:58vh;padding:11px;border-radius:15px}}",
-      "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}}"
+      ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}",
+      ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
+      ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
+      ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
+      ".tg-reminder-scroll{display:grid;gap:9px;overflow:auto;overscroll-behavior:contain;padding-inline-end:2px}",
+      ".tg-reminder-group{display:grid;gap:6px}",
+      ".tg-reminder-group-title{font-size:.76rem;font-weight:800;color:var(--muted,#657080);padding-inline:2px}",
+      ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.54);display:grid;gap:6px}",
+      ".tg-reminder-card.important{border-inline-start:4px solid #d97706}",
+      ".tg-reminder-card-title{font-weight:800;font-size:.83rem;line-height:1.55}",
+      ".tg-reminder-card-text{font-size:.78rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}",
+      ".tg-reminder-meta{font-size:.68rem;color:var(--muted,#73798a)}",
+      ".tg-reminder-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".tg-reminder-done{border:0;border-radius:9px;padding:6px 12px;background:linear-gradient(135deg,var(--c1,#0f766e),var(--c2,#0d9488));color:#fff;font:inherit;font-size:.76rem;font-weight:800;cursor:pointer}",
+      ".tg-reminder-secondary{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.72rem;cursor:pointer}",
+      ".tg-reminder-empty{padding:10px;text-align:center;border:1px dashed var(--line,rgba(130,140,160,.35));border-radius:11px;color:var(--muted,#73798a);font-size:.76rem;line-height:1.7}",
+      ".tg-reminder-add{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px}",
+      ".tg-reminder-form{display:grid;gap:7px;border-top:1px solid var(--line,rgba(130,140,160,.3));padding-top:9px}",
+      ".tg-reminder-input,.tg-reminder-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(130,140,160,.4));border-radius:9px;background:rgba(255,255,255,.78);color:var(--text,#202534);padding:8px 10px;font:inherit;font-size:.78rem}",
+      ".tg-reminder-textarea{min-height:65px;resize:vertical;line-height:1.6}",
+      ".tg-reminder-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
+      ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
+      ".tg-reminder-notify{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.7rem;cursor:pointer}",
+      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;max-height:48vh;padding:10px;border-radius:14px}}",
+      "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}"
     ].join("\n");
-    document.head.appendChild(style);
+    document.head.appendChild(s);
   }
-  function ensureHost() {
-    if (host && host.isConnected) return host;
-    addStyles();
-    host = make("aside", "tg-reminder-dock");
-    host.setAttribute("role", "region");
-    host.setAttribute("aria-label", "التذكيرات والملاحظات الخاصة");
-    document.body.appendChild(host);
-    return host;
-  }
-  function ensureLauncher() {
-    if (launcher && launcher.isConnected) return launcher;
-    addStyles();
-    launcher = make("button", "tg-reminder-launcher", "🔔 التذكيرات");
-    launcher.type = "button";
-    launcher.setAttribute("aria-expanded", "false");
-    launcher.addEventListener("click", function () {
-      panelOpen = !panelOpen;
-      render();
-    });
-    document.body.appendChild(launcher);
-    return launcher;
-  }
-  function getToken() {
+  function authToken() {
     try {
       if (window.TGAuth && typeof window.TGAuth.token === "function") return Promise.resolve(window.TGAuth.token()).catch(function () { return null; });
       if (window.TG && typeof window.TG.getIdToken === "function") return Promise.resolve(window.TG.getIdToken()).catch(function () { return null; });
     } catch (e) {}
     return Promise.resolve(null);
   }
-  function authHeaders(token) { return { "Authorization": "Bearer " + token, "Content-Type": "application/json" }; }
-  function tokenUid(token) {
+  function uidFromToken(token) {
     try {
-      var part = String(token || "").split(".")[1];
-      if (!part) return "";
-      var normalized = part.replace(/-/g, "+").replace(/_/g, "/");
-      normalized += "=".repeat((4 - normalized.length % 4) % 4);
-      var claims = JSON.parse(atob(normalized));
-      return String(claims.sub || "");
+      var p = String(token || "").split(".")[1];
+      if (!p) return "";
+      p = p.replace(/-/g, "+").replace(/_/g, "/");
+      p += "=".repeat((4 - p.length % 4) % 4);
+      return String(JSON.parse(atob(p)).sub || "");
     } catch (e) { return ""; }
   }
-  async function resolveIdentity() {
-    var token = await getToken();
-    var uid = tokenUid(token);
-    var newDoneKey = uid ? "tg:reminders:done:user:" + uid : GUEST_DONE_KEY;
-    var newNotesKey = uid ? "tg:reminders:notes:user:" + uid : GUEST_NOTES_KEY;
-    if (newDoneKey !== doneStoreKey || newNotesKey !== notesStoreKey) {
-      doneStoreKey = newDoneKey;
-      notesStoreKey = newNotesKey;
-      done = readSet(doneStoreKey);
-      notes = readNotes(notesStoreKey);
+  function headers(token) { return { "Authorization": "Bearer " + token, "Content-Type": "application/json" }; }
+  async function identity() {
+    var token = await authToken();
+    var uid = uidFromToken(token);
+    var nextDone = uid ? "tg:reminders:done:user:" + uid : GUEST_DONE;
+    var nextPrivate = uid ? "tg:reminders:private:user:" + uid : GUEST_PRIVATE;
+    if (nextDone !== doneKey || nextPrivate !== privateKey) {
+      doneKey = nextDone;
+      privateKey = nextPrivate;
+      done = readArraySet(doneKey);
+      privateItems = readItems(privateKey);
       activeUid = uid;
-      remoteSynced = false;
-      noteStatus = "";
-      render();
+      statusText = "";
     }
-    return { token: token, uid: uid };
+    currentIdentity = { token: token, uid: uid };
+    return currentIdentity;
   }
-  async function syncDone(force) {
-    if (syncing || !worker || (remoteSynced && !force)) return;
-    syncing = true;
+  function publicId(item) { return String(item.id || "") + ":" + String(item.revision || 1); }
+  function privateId(item) { return String(item.id || "") + ":" + String(item.updatedAt || item.createdAt || "1"); }
+  function pendingPublic() {
+    return publicItems.filter(function (x) { return !done.has(publicId(x)); });
+  }
+  function pendingPrivate() {
+    return privateItems.filter(function (x) { return x && x.done !== true && x.deleted !== true; });
+  }
+  function notify(title, body, tag) {
+    if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState !== "hidden") return;
     try {
-      var identity = await resolveIdentity();
-      var token = identity.token;
-      if (!token || !identity.uid) return;
-      var response = await fetch(worker + "/api/reminders/done", { headers: authHeaders(token), cache: "no-store" });
-      if (!response.ok) return;
-      var result = await response.json();
-      (Array.isArray(result.doneKeys) ? result.doneKeys : []).forEach(function (key) { done.add(String(key)); });
-      writeSet(doneStoreKey, done);
-      var save = await fetch(worker + "/api/reminders/done", {
-        method: "PUT", headers: authHeaders(token),
-        body: JSON.stringify({ doneKeys: Array.from(done).slice(-1000) })
-      });
-      if (save.ok) { remoteSynced = true; writeSet(doneStoreKey, done); }
-    } catch (e) {
-      // Retain local completion state and retry on a later refresh.
-    } finally { syncing = false; }
+      var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false });
+      n.onclick = function () { window.focus(); n.close(); };
+    } catch (e) {}
   }
-  function mergeNotes(local, remote) {
-    var byId = {};
-    (remote || []).concat(local || []).forEach(function (n) {
-      if (!n || !n.id) return;
-      var previous = byId[String(n.id)];
-      if (!previous || String(n.updatedAt || n.createdAt || "") >= String(previous.updatedAt || previous.createdAt || "")) byId[String(n.id)] = n;
+  function checkPublicNotifications(items) {
+    items.forEach(function (item) {
+      var key = publicId(item);
+      if (!publicSeen.has(key)) {
+        if (document.visibilityState === "hidden") notify(item.title || "تذكير عام", item.message, "tg-public-" + item.id);
+        publicSeen.add(key);
+      }
     });
-    return Object.keys(byId).map(function (id) { return byId[id]; })
+    saveArraySet(SEEN_PUBLIC, publicSeen);
+  }
+  function checkPrivateNotifications(items) {
+    items.filter(function (x) { return x && x.done !== true && x.deleted !== true; }).forEach(function (item) {
+      var key = privateId(item);
+      if (!privateSeen.has(key)) {
+        if (document.visibilityState === "hidden") notify(item.title || "تذكير خاص", item.text, "tg-private-" + item.id);
+        privateSeen.add(key);
+      }
+    });
+    saveArraySet(SEEN_PRIVATE, privateSeen);
+  }
+  function mergePrivate(local, remote) {
+    var all = {};
+    (remote || []).concat(local || []).forEach(function (x) {
+      if (!x || !x.id) return;
+      var k = String(x.id), old = all[k];
+      if (!old || String(x.updatedAt || x.createdAt || "") >= String(old.updatedAt || old.createdAt || "")) all[k] = x;
+    });
+    return Object.keys(all).map(function (k) { return all[k]; })
       .sort(function (a, b) { return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")); })
       .slice(0, 100);
   }
-  async function syncNotes() {
-    var identity = await resolveIdentity();
-    if (!identity.uid || !identity.token || !worker) {
-      notes = readNotes(notesStoreKey);
+  async function syncPublicDone(force) {
+    if (syncBusy || !worker) return;
+    syncBusy = true;
+    try {
+      var who = await identity();
+      if (!who.token || !who.uid) return;
+      var r = await fetch(worker + "/api/reminders/done", { headers: headers(who.token), cache: "no-store" });
+      if (!r.ok) return;
+      var data = await r.json();
+      (Array.isArray(data.doneKeys) ? data.doneKeys : []).forEach(function (x) { done.add(String(x)); });
+      try { localStorage.setItem(doneKey, JSON.stringify(Array.from(done).slice(-1000))); } catch (e) {}
+      var saved = await fetch(worker + "/api/reminders/done", {
+        method: "PUT", headers: headers(who.token),
+        body: JSON.stringify({ doneKeys: Array.from(done).slice(-1000) })
+      });
+      if (saved.ok) try { localStorage.setItem(doneKey, JSON.stringify(Array.from(done).slice(-1000))); } catch (e) {}
+    } catch (e) {
+      // Public reminders still work locally if the sync service is temporarily unavailable.
+    } finally { syncBusy = false; }
+  }
+  async function syncPrivate() {
+    var who = await identity();
+    if (!who.token || !who.uid || !worker) {
+      privateItems = readItems(privateKey);
       render();
       return;
     }
     try {
-      var response = await fetch(worker + "/api/reminders/notes", { headers: authHeaders(identity.token), cache: "no-store" });
-      if (!response.ok) {
-        var issue = await response.json().catch(function () { return {}; });
-        throw new Error(issue.error && issue.error.message || "تعذّر تحميل ملاحظات الحساب.");
-      }
-      var result = await response.json();
-      notes = mergeNotes(notes, Array.isArray(result.notes) ? result.notes : []);
-      writeNotes();
-      var saved = await fetch(worker + "/api/reminders/notes", {
-        method: "PUT", headers: authHeaders(identity.token),
-        body: JSON.stringify({ notes: notes })
+      var response = await fetch(worker + "/api/reminders/notes", { headers: headers(who.token), cache: "no-store" });
+      var result = await response.json().catch(function () { return {}; });
+      if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر تحميل التذكيرات الخاصة.");
+      var remote = Array.isArray(result.notes) ? result.notes : [];
+      checkPrivateNotifications(remote);
+      privateItems = mergePrivate(privateItems, remote);
+      savePrivateLocal();
+      var saveResponse = await fetch(worker + "/api/reminders/notes", {
+        method: "PUT", headers: headers(who.token),
+        body: JSON.stringify({ notes: privateItems })
       });
-      if (!saved.ok) {
-        var saveIssue = await saved.json().catch(function () { return {}; });
-        throw new Error(saveIssue.error && saveIssue.error.message || "تعذّر مزامنة الملاحظات.");
-      }
-      var savedResult = await saved.json();
-      notes = Array.isArray(savedResult.notes) ? savedResult.notes : notes;
-      writeNotes();
-      noteStatus = "تمت مزامنة ملاحظاتك مع حسابك.";
+      var saved = await saveResponse.json().catch(function () { return {}; });
+      if (!saveResponse.ok) throw new Error(saved.error && saved.error.message || "تعذّر مزامنة التذكيرات الخاصة.");
+      privateItems = Array.isArray(saved.notes) ? saved.notes : privateItems;
+      savePrivateLocal();
+      statusText = "مزامنة الحساب مفعّلة.";
     } catch (e) {
-      noteStatus = "تعذّرت المزامنة الآن؛ حُفظت الملاحظات على هذا الجهاز مؤقتاً.";
+      statusText = "الملاحظات محفوظة محليًا، وستتم المزامنة عند عودة الاتصال.";
     }
     render();
   }
-  async function saveNotes() {
-    writeNotes();
-    var identity = await resolveIdentity();
-    if (!identity.uid || !identity.token || !worker) {
-      noteStatus = "حُفظت على هذا المتصفح فقط. سجّل الدخول لمزامنتها بين أجهزتك.";
+  async function savePrivate() {
+    savePrivateLocal();
+    var who = await identity();
+    if (!who.token || !who.uid || !worker) {
+      statusText = "حُفظ التذكير في هذا المتصفح فقط. سجّل الدخول لمزامنته بين أجهزتك.";
       render();
       return;
     }
     try {
       var response = await fetch(worker + "/api/reminders/notes", {
-        method: "PUT", headers: authHeaders(identity.token),
-        body: JSON.stringify({ notes: notes })
+        method: "PUT", headers: headers(who.token),
+        body: JSON.stringify({ notes: privateItems })
       });
       var result = await response.json().catch(function () { return {}; });
-      if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر حفظ الملاحظات.");
-      notes = Array.isArray(result.notes) ? result.notes : notes;
-      writeNotes();
-      noteStatus = "حُفظت ملاحظاتك في حسابك بنجاح.";
+      if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر حفظ التذكير.");
+      privateItems = Array.isArray(result.notes) ? result.notes : privateItems;
+      savePrivateLocal();
+      statusText = "تم حفظ تذكيرك الخاص في حسابك.";
     } catch (e) {
-      noteStatus = "تعذّر الاتصال بالخادم؛ احتفظنا بنسخة على هذا الجهاز وسنحاول المزامنة لاحقاً.";
+      statusText = "تعذّر الاتصال بالخادم؛ حُفظت نسخة على هذا الجهاز وستتم محاولة المزامنة لاحقًا.";
     }
     render();
   }
-  function notifyNew(items) {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-    var fresh = items.filter(function (item) { return !seen.has(reminderKey(item)); });
-    if (document.visibilityState !== "hidden" || !fresh.length) return;
-    fresh.slice(0, 2).forEach(function (item) {
-      try {
-        var notification = new Notification(item.title || "تذكير جديد", {
-          body: String(item.message || "").slice(0, 180),
-          tag: "tg-reminder-" + item.id, renotify: false, silent: false
-        });
-        notification.onclick = function () { window.focus(); notification.close(); };
-      } catch (e) {}
-    });
+  function ensureUi() {
+    if (host && host.isConnected && launcher && launcher.isConnected) return;
+    addStyles();
+    launcher = el("button", "tg-reminder-launcher", "🔔 التذكيرات");
+    launcher.type = "button";
+    launcher.addEventListener("click", function () { panelOpen = !panelOpen; render(); });
+    host = el("aside", "tg-reminder-dock");
+    host.setAttribute("role", "region");
+    host.setAttribute("aria-label", "التذكيرات العامة والخاصة");
+    document.body.appendChild(launcher);
+    document.body.appendChild(host);
   }
-  function requestNotifications(button, status) {
-    if (!("Notification" in window)) {
-      status.textContent = "إشعارات سطح المكتب غير مدعومة في هذا المتصفح.";
-      return;
-    }
-    if (Notification.permission === "granted") {
-      status.textContent = "إشعارات سطح المكتب مفعّلة.";
-      button.hidden = true;
-      return;
-    }
-    if (Notification.permission === "denied") {
-      status.textContent = "الإشعارات محظورة من إعدادات المتصفح. اسمح بها من إعدادات الموقع.";
-      button.hidden = true;
-      return;
-    }
-    Notification.requestPermission().then(function (permission) {
-      if (permission === "granted") {
-        status.textContent = "تم تفعيل إشعارات سطح المكتب.";
-        button.hidden = true;
-        try { new Notification("تم تفعيل التذكيرات", { body: "ستصلك تنبيهات عند نشر تذكير جديد ما دامت الصفحة مفتوحة." }); } catch (e) {}
-      } else status.textContent = "لم يتم منح إذن الإشعارات.";
-    });
+  function actionButton(label, className, callback) {
+    var b = el("button", className || "tg-reminder-secondary", label);
+    b.type = "button";
+    b.addEventListener("click", callback);
+    return b;
   }
-  function addNotificationsControl(box) {
-    if (!("Notification" in window) || Notification.permission !== "default") return;
-    var button = make("button", "tg-reminder-enable", "تفعيل إشعارات الجهاز");
-    button.type = "button";
-    var status = make("span", "tg-reminder-status");
-    button.addEventListener("click", function () { requestNotifications(button, status); });
-    box.appendChild(button);
-    box.appendChild(status);
-  }
-  function renderPublic(box) {
-    var pending = active.filter(function (item) { return !done.has(reminderKey(item)); });
-    if (!pending.length) box.appendChild(make("div", "tg-reminder-empty", "لا توجد تذكيرات عامة معلّقة حالياً."));
-    var list = make("div", "tg-reminder-list");
-    pending.forEach(function (item) {
-      var card = make("article", "tg-reminder-item" + (item.priority === "important" ? " important" : ""));
-      card.appendChild(make("div", "tg-reminder-title", item.title));
-      card.appendChild(make("div", "tg-reminder-text", item.message));
-      if (item.expiresAt) {
-        var expiry = new Date(item.expiresAt);
-        if (!Number.isNaN(expiry.getTime())) card.appendChild(make("div", "tg-reminder-meta", "آخر موعد: " + new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(expiry)));
-      }
-      var actions = make("div", "tg-reminder-actions");
-      var doneButton = make("button", "tg-reminder-done", "تم");
-      doneButton.type = "button";
-      doneButton.addEventListener("click", function () {
-        done.add(reminderKey(item)); writeSet(doneStoreKey, done); remoteSynced = false;
-        render(); syncDone(true);
-      });
-      actions.appendChild(doneButton);
-      card.appendChild(actions);
-      list.appendChild(card);
-    });
-    box.appendChild(list);
-    addNotificationsControl(box);
-  }
-  function renderNotes(box) {
-    var form = make("form", "tg-notes-form");
-    var title = make("input", "tg-notes-input");
-    title.type = "text"; title.maxLength = 120; title.required = true;
-    title.placeholder = "عنوان الملاحظة";
-    var body = make("textarea", "tg-notes-textarea");
-    body.maxLength = 3000; body.required = true; body.placeholder = "اكتب ملاحظتك هنا...";
-    var actions = make("div", "tg-reminder-actions");
-    var save = make("button", "tg-reminder-save", editingId ? "حفظ التعديل" : "إضافة ملاحظة");
-    save.type = "submit";
-    actions.appendChild(save);
-    if (editingId) {
-      var cancel = make("button", "tg-reminder-small", "إلغاء التعديل");
-      cancel.type = "button";
-      cancel.addEventListener("click", function () { editingId = ""; render(); });
-      actions.appendChild(cancel);
+  function makeCard(item, isPrivate) {
+    var card = el("article", "tg-reminder-card" + (!isPrivate && item.priority === "important" ? " important" : ""));
+    card.appendChild(el("div", "tg-reminder-card-title", item.title || (isPrivate ? "تذكير خاص" : "تذكير عام")));
+    card.appendChild(el("div", "tg-reminder-card-text", isPrivate ? item.text : item.message));
+    if (item.expiresAt) {
+      var date = new Date(item.expiresAt);
+      if (!Number.isNaN(date.getTime())) card.appendChild(el("div", "tg-reminder-meta", "آخر موعد: " + new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(date)));
     }
-    form.appendChild(title); form.appendChild(body); form.appendChild(actions);
+    var actions = el("div", "tg-reminder-actions");
+    if (isPrivate) {
+      actions.appendChild(actionButton("تم", "tg-reminder-done", function () {
+        privateItems = privateItems.map(function (n) { return n.id === item.id ? Object.assign({}, n, { done: true, updatedAt: new Date().toISOString() }) : n; });
+        statusText = "جارٍ حفظ حالة الإنجاز...";
+        render(); savePrivate();
+      }));
+      actions.appendChild(actionButton("تعديل", "tg-reminder-secondary", function () {
+        editingId = item.id; formOpen = true; render();
+        var title = host.querySelector('[name="tg-private-title"]');
+        var body = host.querySelector('[name="tg-private-text"]');
+        if (title) { title.value = item.title || ""; title.focus(); }
+        if (body) body.value = item.text || "";
+      }));
+      actions.appendChild(actionButton("حذف", "tg-reminder-secondary", function () {
+        if (!window.confirm("هل تريد حذف هذا التذكير الخاص؟")) return;
+        privateItems = privateItems.filter(function (n) { return n.id !== item.id; });
+        statusText = "جارٍ حذف التذكير...";
+        render(); savePrivate();
+      }));
+    } else {
+      actions.appendChild(actionButton("تم", "tg-reminder-done", function () {
+        done.add(publicId(item));
+        try { localStorage.setItem(doneKey, JSON.stringify(Array.from(done).slice(-1000))); } catch (e) {}
+        render(); syncPublicDone(true);
+      }));
+    }
+    card.appendChild(actions);
+    return card;
+  }
+  function renderForm(box) {
+    var form = el("form", "tg-reminder-form");
+    var title = el("input", "tg-reminder-input");
+    title.name = "tg-private-title"; title.type = "text"; title.required = true; title.maxLength = 120;
+    title.placeholder = "عنوان التذكير الخاص";
+    var textArea = el("textarea", "tg-reminder-textarea");
+    textArea.name = "tg-private-text"; textArea.required = true; textArea.maxLength = 3000;
+    textArea.placeholder = "اكتب تفاصيل التذكير...";
+    var foot = el("div", "tg-reminder-foot");
+    foot.appendChild(actionButton(editingId ? "حفظ التعديل" : "إضافة التذكير", "tg-reminder-done", function () {}));
+    var submit = foot.firstChild; submit.type = "submit";
+    if (editingId) foot.appendChild(actionButton("إلغاء", "tg-reminder-secondary", function () { editingId = ""; formOpen = false; render(); }));
+    form.appendChild(title); form.appendChild(textArea); form.appendChild(foot);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var t = title.value.trim(), txt = body.value.trim();
-      if (!t || !txt) return;
+      var t = title.value.trim(), body = textArea.value.trim();
+      if (!t || !body) return;
       var now = new Date().toISOString();
       if (editingId) {
-        notes = notes.map(function (n) {
-          return n.id === editingId ? { id: n.id, title: t, text: txt, createdAt: n.createdAt || now, updatedAt: now } : n;
+        privateItems = privateItems.map(function (n) {
+          return n.id === editingId ? Object.assign({}, n, { title: t, text: body, done: false, updatedAt: now }) : n;
         });
-        editingId = "";
       } else {
-        if (notes.length >= 100) { noteStatus = "وصلت إلى الحد الأقصى وهو 100 ملاحظة."; render(); return; }
+        if (privateItems.filter(function (n) { return n.deleted !== true; }).length >= 100) {
+          statusText = "الحد الأقصى 100 تذكير خاص. احذف بعض التذكيرات القديمة أولاً.";
+          render(); return;
+        }
         var id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : ("n" + Date.now() + Math.random().toString(36).slice(2, 9));
-        notes.unshift({ id: id, title: t, text: txt, createdAt: now, updatedAt: now });
+        privateItems.unshift({ id: id, title: t, text: body, createdAt: now, updatedAt: now, done: false, deleted: false });
+        privateSeen.add(privateId(privateItems[0]));
+        saveArraySet(SEEN_PRIVATE, privateSeen);
       }
-      noteStatus = "جارٍ حفظ الملاحظة...";
-      saveNotes();
+      editingId = ""; formOpen = false; statusText = "جارٍ حفظ التذكير...";
+      render(); savePrivate();
     });
-    var hint = make("div", "tg-reminder-private", activeUid
-      ? "هذه الملاحظات خاصة بحسابك، ولا تظهر لبقية المستخدمين. تتم مزامنتها عند توفر الاتصال."
-      : "أنت تستخدم الموقع دون تسجيل الدخول؛ تحفظ ملاحظاتك في هذا المتصفح فقط. سجّل الدخول لحفظها في حسابك ومزامنتها بين الأجهزة.");
     box.appendChild(form);
-    box.appendChild(hint);
-    if (noteStatus) box.appendChild(make("div", "tg-reminder-status", noteStatus));
-    if (!notes.length) {
-      box.appendChild(make("div", "tg-reminder-empty", "لم تضف أي ملاحظات بعد. اكتب ملاحظتك في الأعلى."));
-      return;
-    }
-    var list = make("div", "tg-reminder-list");
-    notes.slice().sort(function (a, b) { return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")); }).forEach(function (note) {
-      var card = make("article", "tg-reminder-item");
-      card.appendChild(make("div", "tg-reminder-title", note.title));
-      card.appendChild(make("div", "tg-reminder-text", note.text));
-      var metaDate = note.updatedAt || note.createdAt;
-      if (metaDate && Number.isFinite(Date.parse(metaDate))) {
-        card.appendChild(make("div", "tg-reminder-meta", "آخر تحديث: " + new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(new Date(metaDate))));
-      }
-      var row = make("div", "tg-notes-item-actions");
-      var edit = make("button", "tg-reminder-small", "تعديل");
-      edit.type = "button";
-      edit.addEventListener("click", function () {
-        editingId = note.id;
-        render();
-        var inputs = host.querySelectorAll(".tg-notes-input,.tg-notes-textarea");
-        if (inputs[0]) inputs[0].value = note.title;
-        if (inputs[1]) inputs[1].value = note.text;
-        if (inputs[0]) inputs[0].focus();
-      });
-      var remove = make("button", "tg-reminder-small", "حذف");
-      remove.type = "button";
-      remove.addEventListener("click", function () {
-        if (!window.confirm("هل تريد حذف هذه الملاحظة؟")) return;
-        notes = notes.filter(function (n) { return n.id !== note.id; });
-        if (editingId === note.id) editingId = "";
-        noteStatus = "جارٍ حفظ التغييرات...";
-        saveNotes();
-      });
-      row.appendChild(edit); row.appendChild(remove); card.appendChild(row); list.appendChild(card);
-    });
-    box.appendChild(list);
   }
   function render() {
-    var button = ensureLauncher();
-    var pendingCount = active.filter(function (item) { return !done.has(reminderKey(item)); }).length;
-    button.textContent = "🔔 التذكيرات";
-    if (pendingCount) button.appendChild(make("span", "", String(pendingCount)));
-    button.setAttribute("aria-expanded", String(panelOpen));
-    var box = ensureHost();
-    box.hidden = !panelOpen;
-    if (!panelOpen) return;
-    box.textContent = "";
-    var head = make("div", "tg-reminder-head");
-    var headline = make("div", "tg-reminder-headline");
-    headline.appendChild(make("span", "tg-reminder-bell", "🔔"));
-    headline.appendChild(make("span", "", "التذكيرات وملاحظاتي"));
-    head.appendChild(headline);
-    var close = make("button", "tg-reminder-close", "×");
-    close.type = "button"; close.setAttribute("aria-label", "إغلاق");
-    close.addEventListener("click", function () { panelOpen = false; render(); });
-    head.appendChild(close); box.appendChild(head);
-    var tabs = make("div", "tg-reminder-tabs");
-    var publicTab = make("button", "tg-reminder-tab", "التذكيرات العامة" + (pendingCount ? " (" + pendingCount + ")" : ""));
-    publicTab.type = "button"; publicTab.setAttribute("aria-selected", String(tab === "public"));
-    publicTab.addEventListener("click", function () { tab = "public"; render(); });
-    var notesTab = make("button", "tg-reminder-tab", "ملاحظاتي" + (notes.length ? " (" + notes.length + ")" : ""));
-    notesTab.type = "button"; notesTab.setAttribute("aria-selected", String(tab === "notes"));
-    notesTab.addEventListener("click", function () { tab = "notes"; render(); });
-    tabs.appendChild(publicTab); tabs.appendChild(notesTab); box.appendChild(tabs);
-    if (tab === "public") renderPublic(box); else renderNotes(box);
-  }
-  async function refresh() {
-    if (!worker) { render(); return; }
-    try {
-      var response = await fetch(worker + "/api/reminders", { cache: "no-store", headers: { "Accept": "application/json" } });
-      if (!response.ok) throw new Error("reminders request failed");
-      var result = await response.json();
-      var items = Array.isArray(result.reminders) ? result.reminders : [];
-      notifyNew(items);
-      items.forEach(function (item) { seen.add(reminderKey(item)); });
-      writeSet(SEEN_KEY, seen);
-      active = items;
-      render();
-      syncDone(false);
-    } catch (error) {
-      render();
+    if (!document.body) return;
+    ensureUi();
+    var p = pendingPublic(), q = pendingPrivate(), total = p.length + q.length;
+    launcher.textContent = "🔔 التذكيرات";
+    if (total) launcher.appendChild(el("span", "tg-reminder-badge", String(total)));
+    launcher.setAttribute("aria-expanded", String(panelOpen || total > 0));
+    // A pending reminder keeps the translucent mini-panel visible until it is marked done.
+    host.hidden = !(panelOpen || total > 0 || formOpen);
+    if (host.hidden) return;
+    host.textContent = "";
+    var top = el("div", "tg-reminder-top");
+    var label = el("div", "tg-reminder-top-title");
+    label.appendChild(el("span", "tg-reminder-bell", "🔔"));
+    label.appendChild(el("span", "", "تذكيراتك"));
+    top.appendChild(label);
+    top.appendChild(el("span", "tg-reminder-count", total + " معلّق"));
+    host.appendChild(top);
+
+    var scroll = el("div", "tg-reminder-scroll");
+    var publicGroup = el("section", "tg-reminder-group");
+    publicGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات العامة"));
+    if (p.length) p.forEach(function (item) { publicGroup.appendChild(makeCard(item, false)); });
+    else publicGroup.appendChild(el("div", "tg-reminder-empty", "لا توجد تذكيرات عامة معلّقة."));
+    scroll.appendChild(publicGroup);
+
+    var privateGroup = el("section", "tg-reminder-group");
+    privateGroup.appendChild(el("div", "tg-reminder-group-title", "تذكيراتي الخاصة"));
+    if (q.length) q.forEach(function (item) { privateGroup.appendChild(makeCard(item, true)); });
+    else privateGroup.appendChild(el("div", "tg-reminder-empty", "لا توجد تذكيرات خاصة معلّقة لديك."));
+    scroll.appendChild(privateGroup);
+    host.appendChild(scroll);
+
+    var addRow = el("div", "tg-reminder-add");
+    addRow.appendChild(actionButton(formOpen ? "إخفاء النموذج" : "＋ إضافة تذكير خاص", "tg-reminder-secondary", function () { formOpen = !formOpen; editingId = ""; render(); }));
+    addRow.appendChild(actionButton(showHistory ? "إخفاء المنجزة" : "عرض المنجزة", "tg-reminder-secondary", function () { showHistory = !showHistory; render(); }));
+    host.appendChild(addRow);
+    if (formOpen) renderForm(host);
+    if (showHistory) {
+      var history = privateItems.filter(function (n) { return n.done === true; });
+      var deleted = privateItems.filter(function (n) { return n.deleted === true; });
+      var histGroup = el("section", "tg-reminder-group");
+      histGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات الخاصة المنجزة"));
+      if (!history.length) histGroup.appendChild(el("div", "tg-reminder-empty", "لا توجد تذكيرات منجزة."));
+      history.forEach(function (item) {
+        var row = makeCard(Object.assign({}, item), true);
+        row.querySelector(".tg-reminder-card-text").textContent = item.text || "";
+        var actionHost = row.querySelector(".tg-reminder-actions");
+        if (actionHost) {
+          actionHost.textContent = "";
+          actionHost.appendChild(actionButton("إعادة التفعيل", "tg-reminder-secondary", function () {
+            privateItems = privateItems.map(function (n) { return n.id === item.id ? Object.assign({}, n, { done: false, updatedAt: new Date().toISOString() }) : n; });
+            statusText = "جارٍ إعادة التفعيل..."; render(); savePrivate();
+          }));
+          actionHost.appendChild(actionButton("حذف نهائي", "tg-reminder-secondary", function () {
+            if (!window.confirm("حذف هذا التذكير نهائيًا؟")) return;
+            privateItems = privateItems.filter(function (n) { return n.id !== item.id; });
+            render(); savePrivate();
+          }));
+        }
+        histGroup.appendChild(row);
+      });
+      if (deleted.length) histGroup.appendChild(el("div", "tg-reminder-meta", "تم حذف " + deleted.length + " تذكير سابق."));
+      scroll.appendChild(histGroup);
     }
+    if (statusText) host.appendChild(el("div", "tg-reminder-status", statusText));
+    if ("Notification" in window && Notification.permission === "default") {
+      host.appendChild(actionButton("تفعيل إشعارات سطح المكتب", "tg-reminder-notify", function () {
+        Notification.requestPermission().then(function (permission) {
+          statusText = permission === "granted" ? "تم تفعيل إشعارات سطح المكتب." : "لم يتم منح إذن الإشعارات.";
+          render();
+          if (permission === "granted") {
+            try { new Notification("تم تفعيل التذكيرات", { body: "ستصلك تنبيهات عند وصول تذكير جديد ما دامت الصفحة مفتوحة." }); } catch (e) {}
+          }
+        });
+      }));
+    } else if ("Notification" in window && Notification.permission === "denied") {
+      host.appendChild(el("div", "tg-reminder-status", "إشعارات سطح المكتب محظورة من إعدادات المتصفح."));
+    }
+  }
+  async function refreshPublic() {
+    if (!worker) return;
+    try {
+      var r = await fetch(worker + "/api/reminders", { cache: "no-store", headers: { "Accept": "application/json" } });
+      if (!r.ok) throw new Error("public reminders unavailable");
+      var data = await r.json();
+      publicItems = Array.isArray(data.reminders) ? data.reminders : [];
+      checkPublicNotifications(publicItems);
+      if (pendingPublic().length) panelOpen = true;
+      render();
+      syncPublicDone(false);
+    } catch (e) { render(); }
+  }
+  async function refreshPrivate() {
+    await syncPrivate();
+    if (pendingPrivate().length) panelOpen = true;
+    render();
   }
   async function init() {
     if (!document.body) return;
-    render();
-    await resolveIdentity();
-    await Promise.all([refresh(), syncNotes()]);
-    if (pollId) clearInterval(pollId);
-    pollId = setInterval(function () { refresh(); syncNotes(); }, 60000);
+    ensureUi();
+    await identity();
+    await Promise.all([refreshPublic(), refreshPrivate()]);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 60000);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible") { refresh(); syncNotes(); }
+      if (document.visibilityState === "visible") { refreshPublic(); refreshPrivate(); }
     });
+    render();
   }
-
-  window.TGReminders = { init: init, refresh: refresh, open: function () { panelOpen = true; render(); } };
+  window.TGReminders = {
+    init: init,
+    refresh: function () { refreshPublic(); refreshPrivate(); },
+    open: function () { panelOpen = true; render(); }
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
 })();
