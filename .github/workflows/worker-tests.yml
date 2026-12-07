@@ -6,6 +6,7 @@ on:
     paths:
       - "worker/**"
       - "tests/**"
+      - "assets/reminders.js"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
@@ -23,5 +24,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Check reminders widget JavaScript syntax
+        run: node --check assets/reminders.js
       - name: Run Worker authentication and proxy tests
         run: node tests/worker-auth.test.mjs
