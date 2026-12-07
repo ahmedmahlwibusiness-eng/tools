@@ -54,13 +54,13 @@
     s.textContent = [
       ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.78);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
       ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
-      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}",
+      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));height:min(52vh,540px);min-height:min(220px,48vh);max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
       ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}.tg-reminder-close{border:0;background:transparent;color:inherit;border-radius:8px;width:28px;height:28px;font:inherit;font-size:1.15rem;cursor:pointer;pointer-events:auto}.tg-reminder-close:hover{background:color-mix(in srgb,var(--c1,#4338ca) 12%,transparent)}",
       ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
       ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
       ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
-      ".tg-reminder-scroll{display:grid;gap:9px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding-inline-end:2px}",
+      ".tg-reminder-scroll{display:flex;flex:1 1 0%;flex-direction:column;gap:9px;height:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;scrollbar-gutter:stable;padding-inline-end:2px}.tg-reminder-group{flex:0 0 auto}",
       ".tg-reminder-group{display:grid;gap:6px}",
       ".tg-reminder-group-title{font-size:.76rem;font-weight:800;color:var(--muted,#657080);padding-inline:2px}",
       ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.54);display:grid;gap:6px}",
@@ -80,7 +80,7 @@
       ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
       ".tg-reminder-notify{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.7rem;cursor:pointer}",
       ".tg-reminder-push{border:1px solid color-mix(in srgb,var(--c2,#0d9488) 45%,var(--line));border-radius:9px;padding:6px 10px;background:color-mix(in srgb,var(--c2,#0d9488) 9%,transparent);color:inherit;font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}.tg-reminder-push:disabled{opacity:.55;cursor:wait}",
-      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;max-height:48vh;padding:10px;border-radius:14px}}",
+      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;height:min(48vh,480px);min-height:min(190px,44vh);max-height:48vh;padding:10px;border-radius:14px}}",
       "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}"
     ].join("\n");
     document.head.appendChild(s);
@@ -434,6 +434,15 @@
     host.appendChild(top);
 
     var scroll = el("div", "tg-reminder-scroll");
+    // Explicit wheel handling is a fallback for browsers that do not start scrolling
+    // reliably inside a fixed, translucent panel with pointer-events on its children.
+    scroll.addEventListener("wheel", function (event) {
+      if (!event.deltaY) return;
+      var limit = scroll.scrollHeight - scroll.clientHeight;
+      if (limit <= 0) return;
+      event.preventDefault();
+      scroll.scrollTop = Math.max(0, Math.min(limit, scroll.scrollTop + event.deltaY));
+    }, { passive: false });
     var publicGroup = el("section", "tg-reminder-group");
     publicGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات العامة"));
     if (p.length) p.forEach(function (item) { publicGroup.appendChild(makeCard(item, false)); });
