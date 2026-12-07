@@ -160,7 +160,7 @@ async function saveReminders(){
   reminders=Array.isArray(result.reminders)?result.reminders:reminders;
   renderReminders();
   var push=result.push||{};
-  var delivery=!push.configured?' إشعارات الخلفية تنتظر إعداد مفاتيح VAPID.':(push.subscribers===0?' لا توجد أجهزة اشتركت في إشعارات الخلفية بعد.':' أُرسلت إشعارات الخلفية إلى '+(push.sent||0)+' جهاز من أصل '+(push.subscribers||0)+'.');
+  var delivery=!push.configured?' إشعارات الخلفية تنتظر إعداد مفاتيح VAPID.':(push.deliveryError?' تعذّر إرسال إشعارات الخلفية، لكن تم حفظ التنبيه داخل الموقع.':(typeof push.subscribers!=='number'?' تم الحفظ دون وجود تنبيه جديد لإرساله.':(push.subscribers===0?' لا توجد أجهزة اشتركت في إشعارات الخلفية بعد.':' أُرسلت إشعارات الخلفية إلى '+(push.sent||0)+' جهاز من أصل '+push.subscribers+'.')));
   $('reminders-msg').textContent='تم حفظ التذكيرات ونشر التغييرات ✓'+delivery;
   return true;
  }catch(e){$('reminders-msg').textContent='تعذّر حفظ التذكيرات: '+e.message;return false}
