@@ -60,7 +60,7 @@
       ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
       ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
       ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
-      ".tg-reminder-scroll{display:grid;gap:9px;overflow:auto;overscroll-behavior:contain;padding-inline-end:2px}",
+      ".tg-reminder-scroll{display:grid;gap:9px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;padding-inline-end:2px}",
       ".tg-reminder-group{display:grid;gap:6px}",
       ".tg-reminder-group-title{font-size:.76rem;font-weight:800;color:var(--muted,#657080);padding-inline:2px}",
       ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.54);display:grid;gap:6px}",
