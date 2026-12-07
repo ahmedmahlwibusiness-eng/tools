@@ -500,16 +500,24 @@
     }
   }
   async function refreshPublic() {
-    if (!worker) return;
+    if (!worker) {
+      statusText = "رابط خادم التنبيهات غير مضبوط في إعدادات الموقع.";
+      render();
+      return;
+    }
     try {
       var r = await fetch(worker + "/api/reminders", { cache: "no-store", headers: { "Accept": "application/json" } });
-      if (!r.ok) throw new Error("public reminders unavailable");
+      if (!r.ok) throw new Error("HTTP " + r.status);
       var data = await r.json();
       publicItems = Array.isArray(data.reminders) ? data.reminders : [];
       checkPublicNotifications(publicItems);
       render();
       syncPublicDone(false);
-    } catch (e) { render(); }
+    } catch (e) {
+      statusText = "تعذّر تحميل التنبيهات العامة من الخادم. تحقق من الاتصال وإعدادات Worker.";
+      try { console.warn("TG public reminders request failed:", e); } catch (_) {}
+      render();
+    }
   }
   async function refreshPrivate() {
     await syncPrivate();
