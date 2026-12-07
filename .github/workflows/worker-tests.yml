@@ -7,11 +7,20 @@ on:
       - "worker/**"
       - "tests/**"
       - "assets/reminders.js"
+      - "assets/core.js"
+      - "assets/admin.js"
+      - "sw.js"
+      - "scripts/**"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "worker/**"
       - "tests/**"
+      - "assets/reminders.js"
+      - "assets/core.js"
+      - "assets/admin.js"
+      - "sw.js"
+      - "scripts/**"
       - ".github/workflows/worker-tests.yml"
 
 jobs:
