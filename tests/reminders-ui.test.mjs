@@ -34,7 +34,7 @@ if (!dockRule || !dockRule[1].includes("pointer-events:none")) {
 
 console.log("Reminder panel scrolling and transparent click-through styles are valid.");
 
-const previewOrigin = "https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const previewOrigin = "https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 if (!source.includes('var PUSH_PREVIEW_ORIGIN = "' + previewOrigin + '";')) {
   throw new Error("The exact Cloudflare Preview origin is not allowed for Web Push.");
 }
