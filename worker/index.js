@@ -472,7 +472,9 @@ export default {
           if (!text || text.length > 3000) throw new Error("نص الملاحظة مطلوب وبحد أقصى 3000 حرف.");
           const createdValue = String(raw.createdAt || "");
           const createdAt = Number.isFinite(Date.parse(createdValue)) ? new Date(createdValue).toISOString() : now;
-          return { id, title, text, createdAt, updatedAt: now };
+          const updatedValue = String(raw.updatedAt || "");
+          const updatedAt = Number.isFinite(Date.parse(updatedValue)) ? new Date(updatedValue).toISOString() : now;
+          return { id, title, text, createdAt, updatedAt };
         });
         await env.ACCESS_KV.put(key, JSON.stringify({ notes, updatedAt: now }));
         return json({ ok: true, notes }, 200, cors);
