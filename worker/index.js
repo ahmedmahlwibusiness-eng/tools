@@ -6,8 +6,8 @@ let cachedKeys = null;
 let cachedKeysUntil = 0;
 
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
-const PREVIEW_WORKER_ORIGIN = "https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
-const PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/";
+const PREVIEW_WORKER_ORIGIN = "https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview-fresh/";
 const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
