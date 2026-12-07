@@ -474,7 +474,11 @@ export default {
           const createdAt = Number.isFinite(Date.parse(createdValue)) ? new Date(createdValue).toISOString() : now;
           const updatedValue = String(raw.updatedAt || "");
           const updatedAt = Number.isFinite(Date.parse(updatedValue)) ? new Date(updatedValue).toISOString() : now;
-          return { id, title, text, createdAt, updatedAt };
+          return {
+            id, title, text, createdAt, updatedAt,
+            done: raw.done === true,
+            deleted: raw.deleted === true
+          };
         });
         await env.ACCESS_KV.put(key, JSON.stringify({ notes, updatedAt: now }));
         return json({ ok: true, notes }, 200, cors);
