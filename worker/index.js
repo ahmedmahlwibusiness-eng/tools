@@ -72,6 +72,7 @@ function json(data, status, cors = {}) {
   });
 }
 
+// Preview deployments use an exact branch-specific origin in their Preview vars; Production keeps its own allowlist.
 function allowedOrigins(env) {
   return String(env.ALLOWED_ORIGINS || "")
     .split(",").map(x => x.trim()).filter(Boolean);
