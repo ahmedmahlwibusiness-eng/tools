@@ -17,12 +17,12 @@ const kv = {
     };
   }
 };
+const origin = 'https://ahmedmahlwibusiness-eng.github.io';
+const previewOrigin = 'https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 const env = {
   ALLOWED_ORIGINS: 'https://ahmedmahlwibusiness-eng.github.io,https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,'+previewOrigin,
   ACCESS_KV: kv
 };
-const origin = 'https://ahmedmahlwibusiness-eng.github.io';
-const previewOrigin = 'https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 
 async function call(path, init = {}) {
   return worker.fetch(new Request('https://worker.test' + path, {
