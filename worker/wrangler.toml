@@ -19,7 +19,7 @@ PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 # Per-account request limit for the Gemini endpoint.
 [[ratelimits]]
 name = "AI_RATE_LIMIT"
-namespace_id = "1001"
+namespace = "1001"
 
 [ratelimits.simple]
 limit = 10
@@ -28,7 +28,7 @@ period = 60
 # Rate-limit ticket creation to reduce unnecessary transfer attempts.
 [[ratelimits]]
 name = "AUTH_TRANSFER_LIMIT"
-namespace_id = "1002"
+namespace = "1002"
 
 [ratelimits.simple]
 limit = 10
@@ -68,7 +68,7 @@ TOOLS_ORIGIN = "https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusin
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
-VAPID_PUBLIC_KEY = "BND9sGSGAxDFkt9F2d8mZSmMisL3MnLSaX7GgAMhBRjRQkcazmIE6fcnXkkCz_T01VhWPhWAN7dXDFbrl32DPhU"
+VAPID_PUBLIC_KEY = "BF-qv27h4VYAYlEt9k1RJmr1CvQvExtGyuDNvlqN1tMR5JOhNsETM4qh_bn4HUUkJNbueDVzvNyAc0ZqPq8IDeg"
 VAPID_SUBJECT = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/"
