@@ -13,7 +13,7 @@
   var SEEN_KEY = "tg:reminders:seen:v1";
   var done = readSet(DONE_KEY);
   var seen = readSet(SEEN_KEY);
-  var host = null, pollId = null, syncing = false, firstLoad = true, lastError = "";
+  var host = null, pollId = null, syncing = false, remoteSynced = false, lastError = "";
   var active = [];
 
   function readSet(key) {
@@ -76,8 +76,8 @@
   }
   function authHeaders(token) { return { "Authorization": "Bearer " + token, "Content-Type": "application/json" }; }
 
-  async function syncDone() {
-    if (syncing || !worker) return;
+  async function syncDone(force) {
+    if (syncing || !worker || (remoteSynced && !force)) return;
     syncing = true;
     try {
       var token = await getToken();
@@ -92,7 +92,7 @@
         headers: authHeaders(token),
         body: JSON.stringify({ doneKeys: Array.from(done).slice(-1000) })
       });
-      if (save.ok) writeSet(DONE_KEY, done);
+      if (save.ok) { remoteSynced = true; writeSet(DONE_KEY, done); }
     } catch (e) {
       // Keep the local completion state; a later refresh will retry the sync.
     } finally { syncing = false; }
@@ -175,8 +175,9 @@
       doneButton.addEventListener("click", function () {
         done.add(reminderKey(item));
         writeSet(DONE_KEY, done);
+        remoteSynced = false;
         render();
-        syncDone();
+        syncDone(true);
       });
       actions.appendChild(doneButton);
       if ("Notification" in window && Notification.permission !== "granted" && Notification.permission !== "denied") {
@@ -212,8 +213,7 @@
       active = items;
       render();
       lastError = "";
-      if (firstLoad) syncDone();
-      firstLoad = false;
+      syncDone(false);
     } catch (error) {
       lastError = error && error.message || "تعذّر تحميل التذكيرات";
       // The rest of the site remains available if the reminders service is offline.
@@ -223,7 +223,7 @@
   function init() {
     if (!document.body || !worker) return;
     refresh();
-    syncDone();
+    syncDone(false);
     if (pollId) clearInterval(pollId);
     pollId = setInterval(refresh, 60000);
     document.addEventListener("visibilitychange", function () {
