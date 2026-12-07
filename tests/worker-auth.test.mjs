@@ -1,4 +1,15 @@
 import worker, { TransferTicketStore } from '../worker/index.js';
+import { readFile } from 'node:fs/promises';
+
+const previewSiteConfig = await readFile(new URL('../assets/config.js', import.meta.url), 'utf8');
+const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
+const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
+const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
+const expectedPushPreview = 'https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+if (!previewSiteConfig.includes(`var TG_PREVIEW_WORKER = '${expectedPushPreview}'`)) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
+if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
+if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BND9sGSGAxDFkt9F2d8mZSmMisL3MnLSaX7GgAMhBRjRQkcazmIE6fcnXkkCz_T01VhWPhWAN7dXDFbrl32DPhU"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
+
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const jsonPart = (x) => b64u(te.encode(JSON.stringify(x)));
