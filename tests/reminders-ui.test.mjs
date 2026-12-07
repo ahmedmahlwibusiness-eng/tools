@@ -19,7 +19,7 @@ for (const required of [
   }
 }
 
-const panelRule = source.match(/\.tg-reminder-dock\\{([^}]*)\\}/);
+const panelRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
 if (!panelRule || !panelRule[1].includes("height:min(52vh,540px)")) {
   throw new Error("Reminder dock does not constrain its height for scrolling.");
 }
