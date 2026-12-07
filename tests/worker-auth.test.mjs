@@ -7,7 +7,7 @@ const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', 
 const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
 const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
-if (!previewSiteConfig.includes(`var TG_PREVIEW_WORKER = '${expectedPushPreview}'`)) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
+if (!previewSiteConfig.includes(`const previewWorkerHost = "${new URL(expectedPushPreview).host}"`) || !previewSiteConfig.includes('location.hostname === previewWorkerHost')) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
 if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
 if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
 
