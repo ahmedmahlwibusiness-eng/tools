@@ -19,7 +19,7 @@ PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 # Per-account request limit for the Gemini endpoint.
 [[ratelimits]]
 name = "AI_RATE_LIMIT"
-namespace = "1001"
+namespace_id = "1001"
 
 [ratelimits.simple]
 limit = 10
@@ -28,7 +28,7 @@ period = 60
 # Rate-limit ticket creation to reduce unnecessary transfer attempts.
 [[ratelimits]]
 name = "AUTH_TRANSFER_LIMIT"
-namespace = "1002"
+namespace_id = "1002"
 
 [ratelimits.simple]
 limit = 10
@@ -62,9 +62,9 @@ binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+TOOLS_ORIGIN = "https://vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
