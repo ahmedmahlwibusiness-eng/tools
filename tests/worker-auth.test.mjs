@@ -8,7 +8,7 @@ const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] ||
 const expectedPushPreview = 'https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 if (!previewSiteConfig.includes(`var TG_PREVIEW_WORKER = '${expectedPushPreview}'`)) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
 if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
-if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BF-qv27h4VYAYlEt9k1RJmr1CvQvExtGyuDNvlqN1tMR5JOhNsETM4qh_bn4HUUkJNbueDVzvNyAc0ZqPq8IDeg"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
+if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
 
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
