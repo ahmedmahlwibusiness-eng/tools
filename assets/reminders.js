@@ -20,7 +20,7 @@
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
   var activeUid = "", currentIdentity = { token: null, uid: "" }, hasAutoOpened = false;
   var PUSH_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io";
-  var PUSH_PREVIEW_ORIGIN = "https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+  var PUSH_PREVIEW_ORIGIN = "https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
   var PUSH_SCOPE = "/tools/";
   var pushEnabled = false, pushAvailable = false, pushBusy = false;
 
