@@ -30,27 +30,26 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
 const oldFetch=globalThis.fetch;
-let proxiedToolsUrl='';
-let previewProxiedToolsUrl='';
-let previewProxiedCssUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
  if(u.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'mock-ai-response'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
- if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/')){
-  if(u.endsWith('/assets/tools.css')){
-   previewProxiedCssUrl=u;
-   return new Response('/* Preview stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
-  }
-  previewProxiedToolsUrl=u;
-  return new Response('<!doctype html><title>Branch Preview test</title>',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox",'Content-Security-Policy-Report-Only':"default-src 'none'"}});
- }
- if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
-  proxiedToolsUrl=u;
-  return new Response('<!doctype html><title>Worker proxy test</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
- }
  return oldFetch(input,init);
 };
+function makeAssets(label){
+ const requests=[];
+ return {
+  requests,
+  async fetch(request){
+   const url=new URL(request.url);
+   requests.push(url.pathname);
+   if(url.pathname.endsWith('/assets/tools.css')) {
+    return new Response('/* Assets binding stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/css; charset=utf-8'}});
+   }
+   return new Response('<!doctype html><title>'+label+'</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
+  }
+ };
+}
 const records=new Map();
 const storage={
  async put(k,v){records.set(k,v)},
@@ -72,46 +71,40 @@ const env={
  FIREBASE_PROJECT_ID:'tatwir-aldhaat-cef26',
  FIREBASE_SERVICE_ACCOUNT_EMAIL:'firebase-adminsdk-test@tatwir-aldhaat-cef26.iam.gserviceaccount.com',
  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY:pem,
- AUTH_TRANSFER_TICKETS:ns
+ AUTH_TRANSFER_TICKETS:ns,
+ ASSETS:makeAssets('Worker-hosted tools test')
 };
 const token=await makeFirebaseToken(true);
-const proxiedTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
-const proxiedToolsBody=await proxiedTools.text();
-if(proxiedTools.status!==200||!proxiedToolsBody.includes('Worker proxy test')) throw new Error('Worker-hosted tools page did not proxy successfully: '+proxiedTools.status);
-if(proxiedToolsUrl!=='https://ahmedmahlwibusiness-eng.github.io/tools/index.html') throw new Error('Worker proxy mapped the wrong upstream URL: '+proxiedToolsUrl);
-console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedToolsUrl);
+const productionTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
+const productionToolsBody=await productionTools.text();
+if(productionTools.status!==200||!productionToolsBody.includes('Worker-hosted tools test')) throw new Error('Worker Assets binding did not serve the tools page: '+productionTools.status);
+if(env.ASSETS.requests[0]!=='/tools/index.html') throw new Error('Worker Assets binding received the wrong tools path: '+env.ASSETS.requests[0]);
+console.log('workerToolsAssetsStatus='+productionTools.status+', path='+env.ASSETS.requests[0]);
+
 const previewEnv={
  ...env,
  TOOLS_ORIGIN:'https://preview.worker.test',
- PREVIEW_TOOLS_UPSTREAM:'https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/'
+ ASSETS:makeAssets('Branch Preview test')
 };
 const previewTools=await worker.fetch(new Request('https://preview.worker.test/tools/'),previewEnv);
 const previewToolsBody=await previewTools.text();
-if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview did not proxy the branch-specific tools UI: '+previewTools.status);
-if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
-if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
-console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
-if(previewTools.headers.has('Content-Security-Policy')||previewTools.headers.has('Content-Security-Policy-Report-Only')) throw new Error('Raw GitHub CSP was not removed from the HTML Preview response.');
+if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview Assets binding did not serve the branch tools UI: '+previewTools.status);
+if(previewEnv.ASSETS.requests[0]!=='/tools/') throw new Error('Preview Assets binding received the wrong path: '+previewEnv.ASSETS.requests[0]);
 const previewCss=await worker.fetch(new Request('https://preview.worker.test/tools/assets/tools.css'),previewEnv);
 const previewCssBody=await previewCss.text();
-if(previewCss.status!==200||!previewCssBody.includes('Preview stylesheet test')) throw new Error('Preview stylesheet did not proxy successfully: '+previewCss.status);
-if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview stylesheet MIME type was not normalized.');
-if(previewProxiedCssUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/assets/tools.css') throw new Error('Preview stylesheet mapped to wrong branch path: '+previewProxiedCssUrl);
-console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upstream='+previewProxiedCssUrl);
+if(previewCss.status!==200||!previewCssBody.includes('Assets binding stylesheet test')) throw new Error('Preview Assets binding did not serve the stylesheet: '+previewCss.status);
+if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview asset stylesheet MIME type was not served correctly.');
+console.log('workerPreviewAssetsStatus='+previewTools.status+', css='+previewCss.status);
 
-    
-// The real Cloudflare branch Preview must still select branch files if Preview vars are missing.
-const previewWithoutVars={...env};
-delete previewWithoutVars.TOOLS_ORIGIN;
-delete previewWithoutVars.PREVIEW_TOOLS_UPSTREAM;
 const actualPreviewOrigin='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const previewWithoutVars={...env,ASSETS:makeAssets('Branch Preview test')};
+delete previewWithoutVars.TOOLS_ORIGIN;
 const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
 const actualPreviewBody=await actualPreviewTools.text();
-if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview did not proxy without Preview vars: '+actualPreviewTools.status);
-if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/index.html') throw new Error('Actual Preview did not select its pinned branch upstream: '+previewProxiedToolsUrl);
+if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview Assets binding did not serve the tools UI: '+actualPreviewTools.status);
 const actualPreviewCors=await worker.fetch(new Request(actualPreviewOrigin+'/api/push/public-key',{headers:{Origin:actualPreviewOrigin}}),previewWithoutVars);
 if(actualPreviewCors.status!==200||actualPreviewCors.headers.get('Access-Control-Allow-Origin')!==actualPreviewOrigin) throw new Error('Actual Preview origin was not allowed when Preview vars were missing.');
-console.log('actualBranchPreviewWithoutVars='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
+console.log('actualBranchPreviewAssets='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
 
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
