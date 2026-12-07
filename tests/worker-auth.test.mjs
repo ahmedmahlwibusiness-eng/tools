@@ -5,7 +5,7 @@ const previewSiteConfig = await readFile(new URL('../assets/config.js', import.m
 const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
 const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
-const expectedPushPreview = 'https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const expectedPushPreview = 'https://vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 if (!previewSiteConfig.includes(`var TG_PREVIEW_WORKER = '${expectedPushPreview}'`)) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
 if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
 if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
@@ -102,7 +102,7 @@ console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upst
 const previewWithoutVars={...env};
 delete previewWithoutVars.TOOLS_ORIGIN;
 delete previewWithoutVars.PREVIEW_TOOLS_UPSTREAM;
-const actualPreviewOrigin='https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const actualPreviewOrigin='https://vapid-push-preview-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
 const actualPreviewBody=await actualPreviewTools.text();
 if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview did not proxy without Preview vars: '+actualPreviewTools.status);
