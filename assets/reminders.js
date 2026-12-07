@@ -9,9 +9,11 @@
   var script = document.currentScript;
   var cfg = window.TGC || {};
   var worker = String((script && script.getAttribute("data-worker")) || cfg["رابط خادم الذكاء الاصطناعي"] || "").trim().replace(/\/+$/, "");
-  var DONE_KEY = "tg:reminders:done:v1";
+  var GUEST_DONE_KEY = "tg:reminders:done:guest:v1";
   var SEEN_KEY = "tg:reminders:seen:v1";
-  var done = readSet(DONE_KEY);
+  var doneStoreKey = GUEST_DONE_KEY;
+  var done = readSet(doneStoreKey);
+  var activeUid = "";
   var seen = readSet(SEEN_KEY);
   var host = null, pollId = null, syncing = false, remoteSynced = false, lastError = "";
   var active = [];
@@ -75,24 +77,49 @@
     return Promise.resolve(null);
   }
   function authHeaders(token) { return { "Authorization": "Bearer " + token, "Content-Type": "application/json" }; }
+  function tokenUid(token) {
+    try {
+      var part = String(token || "").split(".")[1];
+      if (!part) return "";
+      var normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+      normalized += "=".repeat((4 - normalized.length % 4) % 4);
+      var claims = JSON.parse(atob(normalized));
+      return String(claims.sub || "");
+    } catch (e) { return ""; }
+  }
+  async function resolveIdentity() {
+    var token = await getToken();
+    var uid = tokenUid(token);
+    var key = uid ? "tg:reminders:done:user:" + uid : GUEST_DONE_KEY;
+    if (key !== doneStoreKey) {
+      doneStoreKey = key;
+      done = readSet(doneStoreKey);
+      activeUid = uid;
+      remoteSynced = false;
+      render();
+    }
+    return { token: token, uid: uid };
+  }
+
 
   async function syncDone(force) {
     if (syncing || !worker || (remoteSynced && !force)) return;
     syncing = true;
     try {
-      var token = await getToken();
-      if (!token) return;
+      var identity = await resolveIdentity();
+      var token = identity.token;
+      if (!token || !identity.uid) return;
       var response = await fetch(worker + "/api/reminders/done", { headers: authHeaders(token), cache: "no-store" });
       if (!response.ok) return;
       var result = await response.json();
       (Array.isArray(result.doneKeys) ? result.doneKeys : []).forEach(function (key) { done.add(String(key)); });
-      writeSet(DONE_KEY, done);
+      writeSet(doneStoreKey, done);
       var save = await fetch(worker + "/api/reminders/done", {
         method: "PUT",
         headers: authHeaders(token),
         body: JSON.stringify({ doneKeys: Array.from(done).slice(-1000) })
       });
-      if (save.ok) { remoteSynced = true; writeSet(DONE_KEY, done); }
+      if (save.ok) { remoteSynced = true; writeSet(doneStoreKey, done); }
     } catch (e) {
       // Keep the local completion state; a later refresh will retry the sync.
     } finally { syncing = false; }
@@ -174,7 +201,7 @@
       doneButton.type = "button";
       doneButton.addEventListener("click", function () {
         done.add(reminderKey(item));
-        writeSet(DONE_KEY, done);
+        writeSet(doneStoreKey, done);
         remoteSynced = false;
         render();
         syncDone(true);
