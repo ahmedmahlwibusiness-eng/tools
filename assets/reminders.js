@@ -19,6 +19,9 @@
   var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
   var activeUid = "", currentIdentity = { token: null, uid: "" };
+  var PUSH_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io";
+  var PUSH_SCOPE = "/tools/";
+  var pushEnabled = false, pushAvailable = false, pushBusy = false;
 
   function readArraySet(key) {
     try {
@@ -76,6 +79,7 @@
       ".tg-reminder-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
       ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
       ".tg-reminder-notify{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.7rem;cursor:pointer}",
+      ".tg-reminder-push{border:1px solid color-mix(in srgb,var(--c2,#0d9488) 45%,var(--line));border-radius:9px;padding:6px 10px;background:color-mix(in srgb,var(--c2,#0d9488) 9%,transparent);color:inherit;font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}.tg-reminder-push:disabled{opacity:.55;cursor:wait}",
       "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;max-height:48vh;padding:10px;border-radius:14px}}",
       "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}"
     ].join("\n");
@@ -128,6 +132,89 @@
       var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false });
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) {}
+  }
+  function isPushSite() {
+    return location.origin === PUSH_ORIGIN && location.pathname.indexOf(PUSH_SCOPE) === 0;
+  }
+  function base64UrlToBytes(value) {
+    var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+    normalized += "=".repeat((4 - normalized.length % 4) % 4);
+    var raw = atob(normalized), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function pushRegistration() {
+    if (!isPushSite() || !("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+    return navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  }
+  async function refreshPushState() {
+    pushAvailable = isPushSite() && ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+    if (!pushAvailable) { pushEnabled = false; return; }
+    try {
+      var registration = await pushRegistration();
+      var subscription = registration && await registration.pushManager.getSubscription();
+      pushEnabled = !!subscription;
+    } catch (e) { pushEnabled = false; }
+  }
+  async function setPushSubscription(method, body) {
+    var response = await fetch(worker + "/api/push/subscribe", {
+      method: method,
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store"
+    });
+    var result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر تحديث اشتراك الإشعارات.");
+    return result;
+  }
+  async function enableBackgroundPush() {
+    if (pushBusy) return;
+    pushBusy = true; statusText = "جارٍ تفعيل إشعارات الخلفية..."; render();
+    try {
+      if (!pushAvailable) throw new Error("إشعارات الخلفية غير مدعومة في هذا المتصفح أو هذا النطاق.");
+      var keyResponse = await fetch(worker + "/api/push/public-key", { cache: "no-store" });
+      var keyData = await keyResponse.json().catch(function () { return {}; });
+      if (!keyResponse.ok || !keyData.enabled || !keyData.publicKey) {
+        throw new Error("خدمة الإشعارات الخلفية لم تُضبط بعد على الخادم.");
+      }
+      var permission = Notification.permission;
+      if (permission !== "granted") permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("لم تسمح للمتصفح بإرسال الإشعارات.");
+      var registration = await navigator.serviceWorker.register(PUSH_ORIGIN + PUSH_SCOPE + "sw.js", { scope: PUSH_SCOPE });
+      await navigator.serviceWorker.ready;
+      var subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToBytes(keyData.publicKey)
+        });
+      }
+      await setPushSubscription("POST", subscription.toJSON());
+      pushEnabled = true;
+      statusText = "تم تفعيل إشعارات الخلفية لهذا المتصفح ✓";
+    } catch (e) {
+      statusText = e && e.message ? e.message : "تعذّر تفعيل إشعارات الخلفية.";
+    } finally {
+      pushBusy = false; render();
+    }
+  }
+  async function disableBackgroundPush() {
+    if (pushBusy) return;
+    pushBusy = true; statusText = "جارٍ إيقاف إشعارات الخلفية..."; render();
+    try {
+      var registration = await pushRegistration();
+      var subscription = registration && await registration.pushManager.getSubscription();
+      if (subscription) {
+        await setPushSubscription("DELETE", { endpoint: subscription.endpoint });
+        await subscription.unsubscribe();
+      }
+      pushEnabled = false;
+      statusText = "تم إيقاف إشعارات الخلفية لهذا المتصفح.";
+    } catch (e) {
+      statusText = e && e.message ? e.message : "تعذّر إيقاف إشعارات الخلفية.";
+    } finally {
+      pushBusy = false; render();
+    }
   }
   function checkPublicNotifications(items) {
     items.forEach(function (item) {
@@ -392,6 +479,11 @@
       scroll.appendChild(histGroup);
     }
     if (statusText) host.appendChild(el("div", "tg-reminder-status", statusText));
+    if (pushAvailable) {
+      host.appendChild(actionButton(pushBusy ? "جارٍ تحديث الإعداد..." : (pushEnabled ? "إيقاف إشعارات الخلفية" : "تفعيل إشعارات الخلفية"), "tg-reminder-push", function () {
+        if (pushEnabled) disableBackgroundPush(); else enableBackgroundPush();
+      }));
+    }
     if ("Notification" in window && Notification.permission === "default") {
       host.appendChild(actionButton("تفعيل إشعارات سطح المكتب", "tg-reminder-notify", function () {
         Notification.requestPermission().then(function (permission) {
@@ -428,7 +520,7 @@
     if (!document.body) return;
     ensureUi();
     await identity();
-    await Promise.all([refreshPublic(), refreshPrivate()]);
+    await Promise.all([refreshPublic(), refreshPrivate(), refreshPushState()]);
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 30000);
     document.addEventListener("visibilitychange", function () {
