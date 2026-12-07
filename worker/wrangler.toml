@@ -62,16 +62,16 @@ binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://vapid-push-preview-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+TOOLS_ORIGIN = "https://vapid-push-preview-fresh-fresh-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
 VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"
 VAPID_SUBJECT = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
-PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview/"
+PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/vapid-push-preview-fresh/"
 
 # Separate Preview rate-limit namespaces so test traffic does not consume Production limits.
 [[previews.ratelimits]]
