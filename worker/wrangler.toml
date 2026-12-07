@@ -1,6 +1,7 @@
 name = "blogger-tools-gemini"
 main = "index.js"
 compatibility_date = "2026-12-04"
+preview_urls = true
 
 [vars]
 # Origins only: do not append a path or trailing slash.
@@ -10,6 +11,10 @@ TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
+# Set VAPID_PUBLIC_KEY from scripts/generate-vapid.mjs output; private key stays in Cloudflare Secret.
+VAPID_PUBLIC_KEY = ""
+VAPID_SUBJECT = "mailto:admin@example.com"
+PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 
 # Per-account request limit for the Gemini endpoint.
 [[ratelimits]]
@@ -48,3 +53,45 @@ new_sqlite_classes = ["TransferTicketStore"]
 # ADMIN_EMAILS
 # FIREBASE_SERVICE_ACCOUNT_EMAIL
 # FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
+# VAPID_PRIVATE_KEY
+
+# Isolated Worker Preview configuration.
+# Do NOT bind the production ACCESS_KV here: Preview uses its own namespace.
+[[previews.kv_namespaces]]
+binding = "ACCESS_KV"
+id = "d3049f2a753841f38450f76318cba869"
+
+[previews.vars]
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
+TOOLS_ORIGIN = "https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
+FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
+AI_MODEL = "gemini-3.5-flash-lite"
+VAPID_PUBLIC_KEY = "BND9sGSGAxDFkt9F2d8mZSmMisL3MnLSaX7GgAMhBRjRQkcazmIE6fcnXkkCz_T01VhWPhWAN7dXDFbrl32DPhU"
+VAPID_SUBJECT = "mailto:admin@example.com"
+PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
+PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix-reminders-global-and-push/"
+
+# Separate Preview rate-limit namespaces so test traffic does not consume Production limits.
+[[previews.ratelimits]]
+name = "AI_RATE_LIMIT"
+namespace_id = "2001"
+
+[previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[previews.ratelimits]]
+name = "AUTH_TRANSFER_LIMIT"
+namespace_id = "2002"
+
+[previews.ratelimits.simple]
+limit = 10
+period = 60
+
+# Wrangler provisions an isolated Durable Object namespace for each Preview.
+# This binding is needed because the Worker accesses it through env.AUTH_TRANSFER_TICKETS.
+[[previews.durable_objects.bindings]]
+name = "AUTH_TRANSFER_TICKETS"
+class_name = "TransferTicketStore"

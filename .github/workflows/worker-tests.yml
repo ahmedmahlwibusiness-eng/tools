@@ -7,11 +7,20 @@ on:
       - "worker/**"
       - "tests/**"
       - "assets/reminders.js"
+      - "assets/core.js"
+      - "assets/admin.js"
+      - "sw.js"
+      - "scripts/**"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "worker/**"
       - "tests/**"
+      - "assets/reminders.js"
+      - "assets/core.js"
+      - "assets/admin.js"
+      - "sw.js"
+      - "scripts/**"
       - ".github/workflows/worker-tests.yml"
 
 jobs:
@@ -24,7 +33,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check reminders widget JavaScript syntax
-        run: node --check assets/reminders.js
+      - name: Check site, Worker, service worker, and key generator syntax
+        run: |
+          node --check assets/reminders.js
+          node --check assets/core.js
+          node --check assets/admin.js
+          node --check worker/index.js
+          node --check sw.js
+          node --check scripts/generate-vapid.mjs
+      - name: Check Worker and service worker JavaScript syntax
+        run: |
+          node --check worker/index.js
+          node --check sw.js
+      - name: Run public reminders and push subscription tests
+        run: node tests/reminders-public.test.mjs
+      - name: Run reminder panel UI regression test
+        run: node tests/reminders-ui.test.mjs
+      - name: Run Web Push encryption and VAPID signature test
+        run: node tests/web-push-crypto.test.mjs
       - name: Run Worker authentication and proxy tests
         run: node tests/worker-auth.test.mjs
