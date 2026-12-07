@@ -55,6 +55,7 @@ new_sqlite_classes = ["TransferTicketStore"]
 # FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY
 # VAPID_PRIVATE_KEY
 
+# Refresh preview after the VAPID secret is corrected in Cloudflare Previews Base.
 # Isolated Worker Preview configuration.
 # Do NOT bind the production ACCESS_KV here: Preview uses its own namespace.
 [[previews.kv_namespaces]]
