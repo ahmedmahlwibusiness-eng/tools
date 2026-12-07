@@ -258,7 +258,10 @@ function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blo
 
 function loadRemindersWidget(){
  if(D.querySelector('script[data-tg-reminder-loader]'))return;
- var s=D.createElement('script');s.src='assets/reminders.js?v=5';s.async=true;
+ var s=D.createElement('script');
+ var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
+ var base=coreScript?coreScript.src:D.baseURI;
+ s.src=new URL('reminders.js?v=6',base).href;s.async=true;
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
 function init(){
