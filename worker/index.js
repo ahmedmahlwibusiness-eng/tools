@@ -484,10 +484,18 @@ async function proxyToolsSite(request, url) {
 
   const upstreamPath = relativePath.startsWith("/") ? relativePath.slice(1) : relativePath;
   if (upstreamPath.startsWith("/")) return new Response("Bad Request", { status: 400 });
-  const upstreamUrl = new URL(upstreamPath, TOOLS_UPSTREAM);
+
+  // Preview requests must use the same branch's static files, not GitHub Pages main.
+  // Otherwise the preview UI would call the Production Worker and fail CORS.
+  const previewOrigin = String(env.TOOLS_ORIGIN || "").trim();
+  const previewBase = String(env.PREVIEW_TOOLS_UPSTREAM || "").trim();
+  const isPreview = !!previewBase && url.origin === previewOrigin;
+  const upstreamBase = isPreview ? previewBase.replace(/\\/+$/, "") + "/" : TOOLS_UPSTREAM;
+  const filePath = upstreamPath || "index.html";
+  const upstreamUrl = new URL(filePath, upstreamBase);
   upstreamUrl.search = url.search;
 
-  // Do not forward browser cookies or authorization headers to GitHub Pages.
+  // Do not forward browser cookies or authorization headers to GitHub Pages/raw GitHub.
   const headers = new Headers();
   for (const name of ["Accept", "Accept-Language", "If-None-Match", "If-Modified-Since"]) {
     const value = request.headers.get(name);
@@ -496,12 +504,13 @@ async function proxyToolsSite(request, url) {
 
   let upstream;
   try {
-    upstream = await fetch(upstreamUrl.toString(), {
+    const fetchOptions = {
       method: request.method,
       headers,
-      redirect: "follow",
-      cf: { cacheTtl: 300, cacheEverything: true }
-    });
+      redirect: "follow"
+    };
+    if (!isPreview) fetchOptions.cf = { cacheTtl: 300, cacheEverything: true };
+    upstream = await fetch(upstreamUrl.toString(), fetchOptions);
   } catch {
     return new Response("تعذّر تحميل واجهة الأدوات من خادم الاستضافة.", {
       status: 502,
@@ -515,7 +524,27 @@ async function proxyToolsSite(request, url) {
   responseHeaders.delete("transfer-encoding");
   responseHeaders.delete("set-cookie");
   responseHeaders.set("X-Content-Type-Options", "nosniff");
-  if (!responseHeaders.has("Cache-Control")) {
+  if (isPreview) {
+    const extension = upstreamUrl.pathname.split(".").pop().toLowerCase();
+    const mimeTypes = {
+      html: "text/html; charset=utf-8",
+      js: "application/javascript; charset=utf-8",
+      mjs: "application/javascript; charset=utf-8",
+      css: "text/css; charset=utf-8",
+      json: "application/json; charset=utf-8",
+      svg: "image/svg+xml",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+      ico: "image/x-icon",
+      woff: "font/woff",
+      woff2: "font/woff2"
+    };
+    if (mimeTypes[extension]) responseHeaders.set("Content-Type", mimeTypes[extension]);
+    responseHeaders.set("Cache-Control", "no-store");
+    responseHeaders.set("X-Robots-Tag", "noindex");
+  } else if (!responseHeaders.has("Cache-Control")) {
     responseHeaders.set("Cache-Control", "public, max-age=300");
   }
 
