@@ -20,12 +20,17 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
 const oldFetch=globalThis.fetch;
 let proxiedToolsUrl='';
 let previewProxiedToolsUrl='';
+let previewProxiedCssUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
  if(u.startsWith('https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/')){
+  if(u.endsWith('/assets/tools.css')){
+   previewProxiedCssUrl=u;
+   return new Response('/* Preview stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  }
   previewProxiedToolsUrl=u;
-  return new Response('<!doctype html><title>Branch Preview test</title>',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  return new Response('<!doctype html><title>Branch Preview test</title>',{status:200,headers:{'Content-Type':'text/plain; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox",'Content-Security-Policy-Report-Only':"default-src 'none'"}});
  }
  if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
   proxiedToolsUrl=u;
@@ -73,6 +78,14 @@ if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test'))
 if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
 if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
 console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
+if(previewTools.headers.has('Content-Security-Policy')||previewTools.headers.has('Content-Security-Policy-Report-Only')) throw new Error('Raw GitHub CSP was not removed from the HTML Preview response.');
+const previewCss=await worker.fetch(new Request('https://preview.worker.test/tools/assets/tools.css'),previewEnv);
+const previewCssBody=await previewCss.text();
+if(previewCss.status!==200||!previewCssBody.includes('Preview stylesheet test')) throw new Error('Preview stylesheet did not proxy successfully: '+previewCss.status);
+if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview stylesheet MIME type was not normalized.');
+if(previewProxiedCssUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/assets/tools.css') throw new Error('Preview stylesheet mapped to wrong branch path: '+previewProxiedCssUrl);
+console.log('workerPreviewCssStatus='+previewCss.status+', cspRemoved=true, upstream='+previewProxiedCssUrl);
+
     
 // The real Cloudflare branch Preview must still select branch files if Preview vars are missing.
 const previewWithoutVars={...env};
