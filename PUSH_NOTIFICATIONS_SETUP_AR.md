@@ -1,5 +1,24 @@
 # إعداد إشعارات الخلفية (Web Push)
 
+## اختبار إشعارات الخلفية على المعاينة أولاً
+
+جهّزنا مفتاح VAPID العام في إعدادات **Preview فقط**، وبقي وضع المفتاح الخاص السري في معاينة هذا الفرع. لا تضع المفتاح الخاص في GitHub أو في ملف `wrangler.toml`.
+
+من مجلد المشروع، نفّذ الأمر التالي لتعيين السر لهذه المعاينة وحدها (وسيُنشئ Cloudflare نشر معاينة جديداً):
+
+```bash
+npx wrangler preview secret put VAPID_PRIVATE_KEY --name fix-reminders-global-and-push --config worker/wrangler.toml
+```
+
+عندما يطلب Wrangler قيمة السر، الصق قيمة `VAPID_PRIVATE_KEY` من ملف المفتاح الخاص الذي تم تسليمه لك. هذا الأمر موجّه إلى **Preview الفرع فقط** ولا ينشر إلى Production. تدعم Cloudflare إعداد سر مستقل لكل Preview باستخدام هذا الأمر.
+
+بعد أن تصبح المعاينة `Ready`، افتح:
+`https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/`
+ثم اختر «تفعيل إشعارات الخلفية» واسمح بالإشعارات من المتصفح.
+
+لاختبار Production لاحقاً بعد اعتماد التغييرات ودمجها، أضف المفتاح العام نفسه إلى `[vars]` الإنتاجية، وأضف المفتاح الخاص كسِر Production بشكل منفصل. لا تنفّذ ذلك الآن أثناء اختبار المعاينة.
+
+
 ## النطاق المدعوم في هذا الإصدار
 
 إشعارات الخلفية مفعّلة لمركز الأدوات على GitHub Pages:
