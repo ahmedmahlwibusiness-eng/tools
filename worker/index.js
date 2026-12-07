@@ -554,6 +554,12 @@ async function proxyToolsSite(request, url, env) {
       woff2: "font/woff2"
     };
     if (mimeTypes[extension]) responseHeaders.set("Content-Type", mimeTypes[extension]);
+    // raw.githubusercontent.com sends a restrictive CSP intended for displaying raw source,
+    // which blocks this HTML preview's linked stylesheets and JavaScript when proxied as a site.
+    if (extension === "html" || extension === "htm") {
+      responseHeaders.delete("content-security-policy");
+      responseHeaders.delete("content-security-policy-report-only");
+    }
     responseHeaders.set("Cache-Control", "no-store");
     responseHeaders.set("X-Robots-Tag", "noindex");
   } else if (!responseHeaders.has("Cache-Control")) {
