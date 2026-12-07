@@ -127,6 +127,7 @@
     return privateItems.filter(function (x) { return x && x.done !== true && x.deleted !== true; });
   }
   function notify(title, body, tag) {
+    if (pushEnabled && isPushSite()) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState !== "hidden") return;
     try {
       var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false });
@@ -484,7 +485,7 @@
         if (pushEnabled) disableBackgroundPush(); else enableBackgroundPush();
       }));
     }
-    if ("Notification" in window && Notification.permission === "default") {
+    if (!isPushSite() && "Notification" in window && Notification.permission === "default") {
       host.appendChild(actionButton("تفعيل إشعارات سطح المكتب", "tg-reminder-notify", function () {
         Notification.requestPermission().then(function (permission) {
           statusText = permission === "granted" ? "تم تفعيل إشعارات سطح المكتب." : "لم يتم منح إذن الإشعارات.";
