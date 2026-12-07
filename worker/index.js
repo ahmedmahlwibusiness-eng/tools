@@ -309,8 +309,8 @@ async function publishReminderPush(env, reminders) {
   const vapid = configuredVapid(env);
   if (!vapid || !env.ACCESS_KV) return { configured: false, sent: 0, removed: 0 };
   const targets = (reminders || []).filter(x => x && x.active === true && (!x.expiresAt || Date.parse(x.expiresAt) > Date.now()));
-  if (!targets.length) return { configured: true, sent: 0, removed: 0 };
-  let sent = 0, removed = 0, cursor;
+  if (!targets.length) return { configured: true, sent: 0, removed: 0, subscribers: 0 };
+  let sent = 0, removed = 0, subscribers = 0, cursor;
   do {
     const page = await env.ACCESS_KV.list({ prefix: REMINDER_PUSH_PREFIX, limit: 1000, ...(cursor ? { cursor } : {}) });
     for (const item of page.keys || []) {
