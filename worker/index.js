@@ -181,6 +181,7 @@ const MEMBER_PREFIX = "member-directory:";
 const TOOL_IDS = ["ai", "pdf", "ocr", "rec"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
+const REMINDER_NOTES_PREFIX = "reminder-notes:";
 function defaultAccess() {
   return { defaults: { ai: true, pdf: true, ocr: true, rec: true }, users: {}, userNames: {}, aiMode: "selected", aiUsers: [] };
 }
@@ -437,6 +438,46 @@ export default {
         return json({ ok: true, doneKeys }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ حالة الإنجاز." } }, 503, cors);
+      }
+    }
+
+    // Personal notes are isolated by the verified Firebase UID; no user can address another user's key.
+    if (url.pathname === "/api/reminders/notes" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الملاحظات الخاصة." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الملاحظات غير متاح حالياً." } }, 503, cors);
+      try {
+        const uidHash = await sha256Hex(String(auth.claims.sub));
+        const key = REMINDER_NOTES_PREFIX + uidHash;
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(key, "json");
+          return json({ notes: Array.isArray(saved && saved.notes) ? saved.notes : [] }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.notes) || body.notes.length > 100) {
+          return json({ error: { message: "قائمة الملاحظات غير صحيحة. الحد الأقصى 100 ملاحظة." } }, 400, cors);
+        }
+        const seen = new Set();
+        const now = new Date().toISOString();
+        const notes = body.notes.map(raw => {
+          if (!raw || typeof raw !== "object") throw new Error("توجد ملاحظة ببيانات غير صحيحة.");
+          const id = String(raw.id || "").trim();
+          const title = String(raw.title || "").trim();
+          const text = String(raw.text || "").trim();
+          if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error("معرّف إحدى الملاحظات غير صالح.");
+          if (seen.has(id)) throw new Error("يوجد أكثر من ملاحظة بالمعرّف نفسه.");
+          seen.add(id);
+          if (!title || title.length > 120) throw new Error("عنوان الملاحظة مطلوب وبحد أقصى 120 حرفاً.");
+          if (!text || text.length > 3000) throw new Error("نص الملاحظة مطلوب وبحد أقصى 3000 حرف.");
+          const createdValue = String(raw.createdAt || "");
+          const createdAt = Number.isFinite(Date.parse(createdValue)) ? new Date(createdValue).toISOString() : now;
+          return { id, title, text, createdAt, updatedAt: now };
+        });
+        await env.ACCESS_KV.put(key, JSON.stringify({ notes, updatedAt: now }));
+        return json({ ok: true, notes }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل أو حفظ الملاحظات الخاصة." } }, 400, cors);
       }
     }
 
