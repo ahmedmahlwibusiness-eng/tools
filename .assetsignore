@@ -5,3 +5,5 @@ tests/
 .github/
 *.md
 .gitignore
+.git/
+**/.git/
