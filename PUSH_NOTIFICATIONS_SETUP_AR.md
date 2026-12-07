@@ -48,3 +48,25 @@ npx wrangler deploy --config worker/wrangler.toml
 - تُرسل رسائل Push للتذكيرات العامة الجديدة أو التي أُعيد نشرها بإصدار جديد. تعديل عنصر آخر لا يعيد إرسال التنبيهات القديمة.
 - يجب أن يظل ملف `sw.js` في جذر مستودع GitHub Pages حتى يكون عنوانه `/tools/sw.js` ونطاقه `/tools/`.
 - تشغيل إشعارات بلوجر في الخلفية يحتاج ملفاً مستقلاً على نطاق بلوجر نفسه؛ لا تستخدم Service Worker تابعاً لنطاق GitHub.
+
+
+## إعداد معاينة Cloudflare (Preview) بأمان
+
+يحتوي `worker/wrangler.toml` الآن على كتلة `[previews]` للمتغيرات وحدود الطلبات وربط Durable Object. ينشئ Cloudflare مساحة Durable Object معزولة تلقائياً لكل معاينة.
+
+**لم نربط `ACCESS_KV` الإنتاجية بالمعاينة عمداً.** مشاركة نفس KV تعني أن معاينة فرع التطوير قد تقرأ أو تعدّل بيانات التذكيرات والصلاحيات والأعضاء الحية. لذلك قد تظهر رسالة أن ربط KV غير موجود في Preview، وتظل وظائف KV في المعاينة غير متاحة إلى أن تنشئ مساحة KV مستقلة.
+
+لتمكين اختبار Worker Preview الكامل:
+1. افتح Cloudflare Dashboard ثم Workers & Pages وأنشئ KV namespace جديدة باسم مثل `blogger-tools-gemini-preview`.
+2. انسخ معرّفها (ID).
+3. أضف إلى `worker/wrangler.toml` داخل المستودع تحت كتلة Preview:
+
+```toml
+[[previews.kv_namespaces]]
+binding = "ACCESS_KV"
+id = "PUT_THE_NEW_PREVIEW_KV_ID_HERE"
+```
+
+4. لا تستخدم معرّف `ACCESS_KV` الإنتاجية في هذا الموضع.
+
+كما أن أسرار الإنتاج لا تُنسخ تلقائياً إلى Worker Previews. عند الحاجة لاختبار مسارات المصادقة والإدارة في المعاينة، اضبط الأسرار المطلوبة في إعداد Previews Base أو للمعاينة المحددة من Cloudflare، ولا تضعها في GitHub. يمكن مراجعة إعدادات Previews Base من تبويب Settings في Worker.
