@@ -73,6 +73,19 @@ if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test'))
 if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Preview proxy mapped the wrong branch file: '+previewProxiedToolsUrl);
 if(!String(previewTools.headers.get('Content-Type')||'').includes('text/html')) throw new Error('Preview proxy did not normalize the HTML MIME type.');
 console.log('workerPreviewToolsProxyStatus='+previewTools.status+', upstream='+previewProxiedToolsUrl);
+    
+// The real Cloudflare branch Preview must still select branch files if Preview vars are missing.
+const previewWithoutVars={...env};
+delete previewWithoutVars.TOOLS_ORIGIN;
+delete previewWithoutVars.PREVIEW_TOOLS_UPSTREAM;
+const actualPreviewOrigin='https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
+const actualPreviewBody=await actualPreviewTools.text();
+if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview did not proxy without Preview vars: '+actualPreviewTools.status);
+if(previewProxiedToolsUrl!=='https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/index.html') throw new Error('Actual Preview did not select its pinned branch upstream: '+previewProxiedToolsUrl);
+const actualPreviewCors=await worker.fetch(new Request(actualPreviewOrigin+'/api/push/public-key',{headers:{Origin:actualPreviewOrigin}}),previewWithoutVars);
+if(actualPreviewCors.status!==200||actualPreviewCors.headers.get('Access-Control-Allow-Origin')!==actualPreviewOrigin) throw new Error('Actual Preview origin was not allowed when Preview vars were missing.');
+console.log('actualBranchPreviewWithoutVars='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
 
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
