@@ -6,6 +6,8 @@ let cachedKeys = null;
 let cachedKeysUntil = 0;
 
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const PREVIEW_WORKER_ORIGIN = "https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/fix/reminders-global-and-push/";
 const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
@@ -81,6 +83,12 @@ function allowedOrigins(env) {
 function corsFor(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = allowedOrigins(env);
+  // Keep the exact branch Preview origin available if Preview vars were not attached to this deployment.
+  let requestOrigin = "";
+  try { requestOrigin = new URL(request.url).origin; } catch {}
+  if (requestOrigin === PREVIEW_WORKER_ORIGIN && !allowed.includes(PREVIEW_WORKER_ORIGIN)) {
+    allowed.push(PREVIEW_WORKER_ORIGIN);
+  }
   if (!origin) {
     // Same-origin GET requests may omit Origin. Permit them only when the
     // Worker host itself is one of the explicitly configured site origins.
@@ -488,10 +496,13 @@ async function proxyToolsSite(request, url, env) {
 
   // Preview requests must use the same branch's static files, not GitHub Pages main.
   // Otherwise the preview UI would call the Production Worker and fail CORS.
-  const previewOrigin = String(env.TOOLS_ORIGIN || "").trim();
-  const previewBase = String(env.PREVIEW_TOOLS_UPSTREAM || "").trim();
-  const isPreview = !!previewBase && url.origin === previewOrigin;
-  const upstreamBase = isPreview ? previewBase.replace(/\/+$/, "") + "/" : TOOLS_UPSTREAM;
+  const configuredPreviewOrigin = String(env.TOOLS_ORIGIN || "").trim();
+  const configuredPreviewBase = String(env.PREVIEW_TOOLS_UPSTREAM || "").trim();
+  const isKnownPreview = url.origin === PREVIEW_WORKER_ORIGIN;
+  const isConfiguredPreview = !!configuredPreviewBase && url.origin === configuredPreviewOrigin;
+  const isPreview = isKnownPreview || isConfiguredPreview;
+  const previewBase = isKnownPreview ? PREVIEW_TOOLS_UPSTREAM : configuredPreviewBase;
+  const upstreamBase = isPreview ? previewBase.replace(/\\/+$/, "") + "/" : TOOLS_UPSTREAM;
   const filePath = upstreamPath || "index.html";
   const upstreamUrl = new URL(filePath, upstreamBase);
   upstreamUrl.search = url.search;
@@ -578,6 +589,7 @@ export default {
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
     const toolsOrigins = new Set([
       String(env.TOOLS_ORIGIN || "").trim(),
+      url.origin === PREVIEW_WORKER_ORIGIN ? PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
 
