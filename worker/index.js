@@ -88,17 +88,17 @@ function corsFor(request, env) {
   const origin = requestOrigin;
   const allowed = allowedOrigins(env);
   // Keep the exact branch Preview origin available if Preview vars were not attached to this deployment.
-  let requestOrigin = "";
-  try { requestOrigin = new URL(request.url).origin; } catch {}
-  if (requestOrigin === PREVIEW_WORKER_ORIGIN && !allowed.includes(PREVIEW_WORKER_ORIGIN)) {
+  let workerOrigin = "";
+  try { workerOrigin = new URL(request.url).origin; } catch {}
+  if (workerOrigin === PREVIEW_WORKER_ORIGIN && !allowed.includes(PREVIEW_WORKER_ORIGIN)) {
     allowed.push(PREVIEW_WORKER_ORIGIN);
   }
   if (!origin) {
     // Same-origin GET requests may omit Origin. Permit them only when the
     // Worker host itself is one of the explicitly configured site origins.
-    let requestOrigin = "";
-    try { requestOrigin = new URL(request.url).origin; } catch {}
-    return allowed.includes(requestOrigin) ? { "Vary": "Origin" } : null;
+    let localOrigin = "";
+    try { localOrigin = new URL(request.url).origin; } catch {}
+    return allowed.includes(localOrigin) ? { "Vary": "Origin" } : null;
   }
   if (!allowed.includes(origin)) return null;
   return {
