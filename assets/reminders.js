@@ -20,6 +20,7 @@
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
   var activeUid = "", currentIdentity = { token: null, uid: "" }, hasAutoOpened = false;
   var PUSH_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io";
+  var PUSH_PREVIEW_ORIGIN = "https://fix-reminders-global-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
   var PUSH_SCOPE = "/tools/";
   var pushEnabled = false, pushAvailable = false, pushBusy = false;
 
@@ -134,8 +135,12 @@
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) {}
   }
+  function pushSiteOrigin() {
+    if (location.origin === PUSH_ORIGIN || location.origin === PUSH_PREVIEW_ORIGIN) return location.origin;
+    return "";
+  }
   function isPushSite() {
-    return location.origin === PUSH_ORIGIN && location.pathname.indexOf(PUSH_SCOPE) === 0;
+    return !!pushSiteOrigin() && location.pathname.indexOf(PUSH_SCOPE) === 0;
   }
   function base64UrlToBytes(value) {
     var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
@@ -181,7 +186,7 @@
       var permission = Notification.permission;
       if (permission !== "granted") permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("لم تسمح للمتصفح بإرسال الإشعارات.");
-      var registration = await navigator.serviceWorker.register(PUSH_ORIGIN + PUSH_SCOPE + "sw.js", { scope: PUSH_SCOPE });
+      var registration = await navigator.serviceWorker.register(pushSiteOrigin() + PUSH_SCOPE + "sw.js", { scope: PUSH_SCOPE });
       await navigator.serviceWorker.ready;
       var subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
