@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/reminders.js", import.meta.url), "utf8");
+const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 const scrollRule = source.match(/\.tg-reminder-scroll\{([^}]*)\}/);
 if (!scrollRule) throw new Error("Reminder panel scroll CSS rule is missing.");
 
@@ -12,7 +13,8 @@ for (const required of [
   "flex:1 1 0%",
   "overflow-y:auto",
   "-webkit-overflow-scrolling:touch",
-  "touch-action:pan-y"
+  "touch-action:pan-y",
+  "pointer-events:none"
 ]) {
   if (!declarations.includes(required)) {
     throw new Error("Reminder panel scroll rule is missing: " + required);
@@ -23,16 +25,31 @@ const panelRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
 if (!panelRule || !panelRule[1].includes("height:min(52vh,540px)")) {
   throw new Error("Reminder dock does not constrain its height for scrolling.");
 }
-if (!source.includes('scroll.addEventListener("wheel"')) {
-  throw new Error("Reminder panel wheel fallback is missing.");
+if (!source.includes('document.addEventListener("wheel", handlePanelWheel')) {
+  throw new Error("Reminder panel wheel scrolling with click-through is missing.");
+}
+if (!source.includes('document.addEventListener("touchmove", handlePanelTouchMove')) {
+  throw new Error("Reminder panel touch scrolling with click-through is missing.");
 }
 
 const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
-if (!dockRule || !dockRule[1].includes("pointer-events:none")) {
-  throw new Error("Transparent dock click-through behavior was unexpectedly removed.");
+if (!dockRule || !dockRule[1].includes("pointer-events:none") || !dockRule[1].includes("background:rgba(255,255,255,.72)")) {
+  throw new Error("The fixed reminder overlay must remain translucent and click-through.");
+}
+if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}")) {
+  throw new Error("Reminder panel controls must remain interactive over the click-through overlay.");
+}
+if (!source.includes("host.hidden = !(panelOpen || formOpen || total > 0);")) {
+  throw new Error("A pending reminder must keep the floating panel visible.");
+}
+if (!source.includes("if (total === 0) top.appendChild(actionButton(\"×\"")) {
+  throw new Error("The pending reminder panel must not offer a close action before reminders are handled.");
+}
+if (!source.includes("requireInteraction: true")) {
+  throw new Error("Fallback desktop notifications should remain visible until user interaction where supported.");
 }
 
-console.log("Reminder panel scrolling and transparent click-through styles are valid.");
+console.log("Reminder panel remains translucent, persistent while pending, interactive only on controls, and scrollable with click-through.");
 
 const productionOrigin = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const previewOrigin = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
@@ -54,7 +71,13 @@ if (!source.includes("return !!pushSiteOrigin() && location.pathname.indexOf(PUS
 if (!source.includes('navigator.serviceWorker.register(pushSiteOrigin() + PUSH_SCOPE + "sw.js"')) {
   throw new Error("The service worker must be registered on the current approved site origin.");
 }
-console.log("Web Push is limited to the approved site origins and /tools/ path.");
+if (!serviceWorker.includes("requireInteraction: true")) {
+  throw new Error("Push notifications should remain visible until user interaction where supported.");
+}
+if (!serviceWorker.includes('self.addEventListener("notificationclick"')) {
+  throw new Error("Push notifications must keep their click-to-open behavior.");
+}
+console.log("Web Push is limited to the approved site origins and /tools/ path; notifications remain interactive.");
 
 // Exercise the exact merge helper from reminders.js. A local deletion tombstone
 // must win over an older server copy and must survive repeated cross-device merges.
