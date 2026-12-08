@@ -132,13 +132,13 @@ RD.readPdf=async function(file,o){
             return{s:w.text,x:w.bbox.x0,y:w.bbox.y1,w:w.bbox.x1-w.bbox.x0,h:w.bbox.y1-w.bbox.y0}});
           if(!ocrItems.length){
             notes.push('الصفحة '+i+': لم ينتج OCR كلمات قابلة للاستخدام؛ حُفظ النص الأصلي المتاح.');
-            pages.push({items:items,scanned:true,ocrEmpty:true,h:c1.height});continue;
+            pages.push({items:items,scanned:scanned,ocrEmpty:true,h:c1.height});continue;
           }
           if(lc)notes.push('الصفحة '+i+' (ممسوحة): '+lc+' كلمة قُرئت بثقة منخفضة، راجع الأرقام خصوصاً.');
           pages.push({items:ocrItems,scanned:true,ocrProcessed:true,h:c1.height,ocrConfidence:rr.data.confidence});
         }catch(ocrError){
           notes.push('الصفحة '+i+': تعذر إكمال OCR؛ حُفظ النص المحلي المتاح، ويجب مراجعة هذه الصفحة يدوياً.');
-          pages.push({items:items,scanned:true,ocrFailed:true,h:vp?vp.height:0});
+          pages.push({items:items,scanned:scanned,ocrFailed:true,h:vp?vp.height:0});
         }
         continue;
       }
