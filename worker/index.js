@@ -634,17 +634,34 @@ async function listTrackedUsers(env, cursor) {
   };
 }
 
-function cleanError(message) {
-  const text = String(message || "");
-  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(text))
-    return "مفتاح Gemini المحفوظ في Cloudflare غير صالح. راجع سر GEMINI_API_KEY.";
-  if (/RESOURCE_EXHAUSTED|quota|rate limit/i.test(text))
-    return "تم بلوغ حد الاستخدام المتاح في Gemini. انتظر حتى تتجدد الحصة أو راجع حدود AI Studio.";
-  if (/not found|not supported|model/i.test(text))
-    return "النموذج أو الطلب غير متاح لهذا المفتاح. تحقق من إعدادات النموذج.";
-  return "تعذّر تنفيذ الطلب لدى Gemini. حاول مرة أخرى لاحقاً.";
-}
+function cleanError(message, httpStatus) {
+  let raw = String(message || "");
+  let payload = null;
+  try { payload = JSON.parse(raw); } catch {}
+  const err = payload && payload.error && typeof payload.error === "object" ? payload.error : {};
+  const detail = String(err.message || payload?.message || raw || "").trim();
+  const status = String(err.status || payload?.status || "").toUpperCase();
+  const code = Number(err.code || payload?.code || httpStatus || 0);
+  const safeDetail = detail
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[مفتاح مخفي]")
+    .replace(/(x-goog-api-key|authorization)\\s*[:=]\\s*[^,;\\s]+/ig, "$1=[مخفي]")
+    .replace(/[\\r\\n]+/g, " ")
+    .slice(0, 360);
 
+  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(detail))
+    return "مفتاح Gemini المحفوظ في Cloudflare غير صالح. راجع سر GEMINI_API_KEY.";
+  if (/RESOURCE_EXHAUSTED|quota|rate limit/i.test(detail) || code === 429)
+    return "تم بلوغ حد الاستخدام أو الرصيد المتاح في Gemini. راجع الحصة والحدود في Google AI Studio.";
+  if (/PERMISSION_DENIED|permission denied|API has not been used|not authorized/i.test(detail) || code === 403)
+    return "مفتاح Gemini لا يملك صلاحية تنفيذ هذا الطلب أو أن واجهة Gemini API غير مفعّلة للمشروع. تفاصيل Google: " + safeDetail;
+  if (/model[^.]{0,100}(not found|not exist|not supported)|not found[^.]{0,100}model/i.test(detail) || code === 404)
+    return "لم يتمكن Gemini من الوصول إلى النموذج أو ملف PDF المحدد. تحقق من اسم النموذج وحالة الملف. تفاصيل Google: " + safeDetail;
+  if (code === 400 || /INVALID_ARGUMENT/i.test(status))
+    return "رفض Gemini صيغة الطلب أو أحد إعداداته (400). تفاصيل Google: " + safeDetail;
+  if (code >= 500 || /UNAVAILABLE|INTERNAL|OVERLOADED/i.test(status))
+    return "خدمة Gemini غير متاحة مؤقتاً (" + (code || status) + "). حاول مرة أخرى لاحقاً. " + safeDetail;
+  return "فشل طلب Gemini" + (code ? " (" + code + ")" : "") + (status ? " " + status : "") + (safeDetail ? ": " + safeDetail : ". تحقق من إعدادات Gemini.");
+}
 
 const PDF_TO_EXCEL_RESPONSE_SCHEMA = {
   type: "OBJECT",
