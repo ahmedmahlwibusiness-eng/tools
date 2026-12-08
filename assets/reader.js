@@ -118,9 +118,9 @@ RD.readPdf=async function(file,o){
         }
       }
 
-      if(scanned&&o.ocr){
+      if(o.ocr&&(scanned||o.ocrAll)){
         try{
-          say('الصفحة '+i+' ممسوحة/مختلطة، جارٍ التعرف على النص (قد يستغرق وقتاً)…',0.05+0.9*(i-1)/n);
+          say('الصفحة '+i+'، جارٍ التعرف على النص محلياً (قد يستغرق وقتاً)…',0.05+0.9*(i-1)/n);
           worker=worker||await G.ocrWorker(o.lang||'ara+eng',function(m){
             if(m.status==='recognizing text')say('التعرف على نص الصفحة '+i+'… '+Math.round(m.progress*100)+'%')});
           var c0=await renderPage(pg,3200),dk=OC.deskew(c0),c1=OC.enhance(dk.cv,'gray');

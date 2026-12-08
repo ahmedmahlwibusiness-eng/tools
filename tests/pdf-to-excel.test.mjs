@@ -351,3 +351,36 @@ test("SheetJS writer applies the same conservative parsing and creates a review 
     if (originalXLSX === undefined) delete globalThis.XLSX; else globalThis.XLSX = originalXLSX;
   }
 });
+
+test("manual OCR-all fallback processes text pages while preserving the original when OCR fails", async () => {
+  const originalOpenPdf = RD.openPdf;
+  const originalWorker = readerTG.ocrWorker;
+  let calls = 0;
+  readerTG.ocrWorker = async () => {
+    calls++;
+    throw new Error("simulated worker unavailable");
+  };
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    str: "نص رقمي طويل في الصفحة رقم " + (index + 1) + " يحتوي تفاصيل مستندية قابلة للاستخراج ",
+    transform: [1, 0, 0, 10, 20, 700 - index * 20], width: 180, height: 10,
+  }));
+  const page = {
+    getViewport: () => ({ width: 612, height: 792 }),
+    getTextContent: async () => ({ items }),
+  };
+  const doc = { numPages: 1, getPage: async () => page, destroy: async () => {} };
+  RD.openPdf = async () => doc;
+  try {
+    const result = await RD.readPdf({ size: 100, name: "text-with-image-table.pdf" }, {
+      ocr: true, ocrAll: true,
+    });
+    assert.equal(calls, 1);
+    assert.equal(result.pages[0].scanned, false);
+    assert.equal(result.pages[0].ocrFailed, true);
+    assert.ok(result.pages[0].items.length > 0);
+    assert.ok(result.notes.some((note) => note.includes("تعذر إكمال OCR")));
+  } finally {
+    RD.openPdf = originalOpenPdf;
+    readerTG.ocrWorker = originalWorker;
+  }
+});
