@@ -644,8 +644,8 @@ function cleanError(message, httpStatus) {
   const code = Number(err.code || payload?.code || httpStatus || 0);
   const safeDetail = detail
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[مفتاح مخفي]")
-    .replace(/(x-goog-api-key|authorization)\\s*[:=]\\s*[^,;\\s]+/ig, "$1=[مخفي]")
-    .replace(/[\\r\\n]+/g, " ")
+    .replace(/(x-goog-api-key|authorization)\s*[:=]\s*[^,;\s]+/ig, "$1=[مخفي]")
+    .replace(/[\r\n]+/g, " ")
     .slice(0, 360);
 
   if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(detail))
