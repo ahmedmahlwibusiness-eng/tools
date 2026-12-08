@@ -34,6 +34,14 @@ namespace_id = "1002"
 limit = 10
 period = 60
 
+[[ratelimits]]
+name = "PDF_RATE_LIMIT"
+namespace_id = "1003"
+
+[ratelimits.simple]
+limit = 5
+period = 60
+
 [[kv_namespaces]]
 binding = "ACCESS_KV"
 id = "5876ed26be0b4ae8b7a2279365ae9685"
@@ -75,6 +83,14 @@ namespace_id = "2002"
 
 [previews.ratelimits.simple]
 limit = 10
+period = 60
+
+[[previews.ratelimits]]
+name = "PDF_RATE_LIMIT"
+namespace_id = "2003"
+
+[previews.ratelimits.simple]
+limit = 5
 period = 60
 
 [[previews.durable_objects.bindings]]
