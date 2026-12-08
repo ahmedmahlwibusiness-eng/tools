@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: pdf-to-excel-python
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: pdf-to-excel-python
+    autoDeployTrigger: checksPass
+    rootDir: services/python
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    maxShutdownDelaySeconds: 120
+    envVars:
+      - key: PYTHON_SERVICE_TOKEN
+        generateValue: true
