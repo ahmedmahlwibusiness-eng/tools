@@ -1,8 +1,11 @@
 /* ============================================================
    config.js — إعدادات الموقع (الصلاحيات في Cloudflare Worker وACCESS_KV)
    ============================================================ */
-const previewWorkerHost = "integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
-const workerApiOrigin = location.hostname === previewWorkerHost
+const previewWorkerHosts = new Set([
+  "integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev",
+  "pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+]);
+const workerApiOrigin = previewWorkerHosts.has(location.hostname)
   ? location.origin
   : "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 
