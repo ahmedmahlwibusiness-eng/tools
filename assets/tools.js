@@ -119,7 +119,24 @@ function pdfTool(node){
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
     +'<div class="tgt-res" hidden></div></div>'
     +'<p class="tgt-note">يمكنك مراجعة الجداول وتعديل الخلايا قبل تنزيل ملف Excel. القيم غير الواضحة تُعلّم للمراجعة بدلاً من تخمينها.</p>');
-  var st=null,busy=false,last=null,view=null,rtl=false,cur=0;
+  var st=null,busy=false,last=null,view=null,rtl=false,cur=0,fullscreenShell=null,fullscreenButton=null;
+  function syncFullscreenButton(){
+    var active=!!(fullscreenShell&&(document.fullscreenElement===fullscreenShell||fullscreenShell.classList.contains("is-expanded")));
+    if(fullscreenButton){fullscreenButton.textContent=active?"إنهاء ملء الشاشة":"ملء الشاشة";fullscreenButton.setAttribute("aria-pressed",String(active));}
+  }
+  document.addEventListener("fullscreenchange",function(){
+    if(fullscreenShell&&document.fullscreenElement!==fullscreenShell)fullscreenShell.classList.remove("is-expanded");
+    syncFullscreenButton();
+  });
+  function toggleGridFullscreen(shell,button){
+    fullscreenShell=shell;fullscreenButton=button;
+    if(document.fullscreenElement===shell){if(document.exitFullscreen)document.exitFullscreen().catch(function(){});return;}
+    if(shell.classList.contains("is-expanded")){shell.classList.remove("is-expanded");syncFullscreenButton();return;}
+    if(shell.requestFullscreen){
+      try{shell.requestFullscreen().then(syncFullscreenButton).catch(function(){shell.classList.add("is-expanded");syncFullscreenButton();});}
+      catch(_e){shell.classList.add("is-expanded");syncFullscreenButton();}
+    }else{shell.classList.add("is-expanded");syncFullscreenButton();}
+  }
   var retryRow=node.querySelector('[data-pdf-retry]'),retryBtn=node.querySelector('[data-pdf-again]');
   var dropB=T.drop.querySelector('b');
   if(retryBtn)retryBtn.addEventListener('click',function(){if(last)run(last)});
@@ -264,7 +281,10 @@ function pdfTool(node){
       if(sheet.audit.found&&rowIndex===sheet.audit.header)tr.className+=' hd';
       for(var col=0;col<width;col++){
         var cell=tr.insertCell();cell.textContent=row[col]||'';
-        cell.contentEditable='true';cell.dataset.r=String(rowIndex);cell.dataset.c=String(col);
+        cell.contentEditable='true';cell.spellcheck=false;
+        cell.dataset.r=String(rowIndex);cell.dataset.c=String(col);
+        cell.setAttribute('role','textbox');
+        cell.setAttribute('aria-label','صف '+(rowIndex+1)+'، عمود '+(col+1));
       }
     });
     table.addEventListener('input',function(event){
@@ -274,11 +294,27 @@ function pdfTool(node){
       while(row.length<=Number(target.dataset.c))row.push('');
       row[Number(target.dataset.c)]=target.textContent;
     });
-    wrap.appendChild(table);T.res.appendChild(wrap);
+    var gridShell=el('section',{'class':'tgt-grid-shell'});
+    var gridTools=el('div',{'class':'tgt-table-tools'});
+    var gridHeading=el('div',{'class':'tgt-table-heading'},[
+      el('b',{text:'معاينة البيانات وتحريرها'}),
+      el('small',{text:sheet.rows.length+' صف · '+width+' عمود — اضغط على أي خلية لتعديل محتواها.'})
+    ]);
+    var expandButton=addAction('ملء الشاشة',function(){toggleGridFullscreen(gridShell,expandButton)});
+    expandButton.classList.add('tgt-expand-btn');
+    expandButton.setAttribute('aria-pressed','false');
+    gridTools.appendChild(gridHeading);
+    gridTools.appendChild(expandButton);
+    gridShell.appendChild(gridTools);
+    wrap.appendChild(table);
+    gridShell.appendChild(wrap);
+    fullscreenShell=gridShell;
+    fullscreenButton=expandButton;
+    T.res.appendChild(gridShell);
     if(sheet.rows.length>maxRows)T.res.appendChild(el('p',{'class':'tgt-note',text:
       'تُعرض أول '+maxRows+' صف للتحرير، ويشمل التنزيل جميع الصفوف.'}));
-    T.res.appendChild(el('p',{'class':'tgt-note',text:
-      'يمكنك تعديل أي خلية مباشرة. أعد التحقق بعد إجراء التعديلات.'}));
+    T.res.appendChild(el('p',{'class':'tgt-note tgt-edit-hint',text:
+      'للتعديل: انقر داخل الخلية واكتب القيمة الجديدة. استخدم زر «ملء الشاشة» لتوسيع مساحة العمل، ثم اضغط Escape للعودة.'}));
     var actions=el('div',{'class':'tgt-row'},[
       addAction('تنزيل ملف Excel',toXlsx,'primary'),
       addAction('إعادة التحقق',function(){audit();paint()}),
