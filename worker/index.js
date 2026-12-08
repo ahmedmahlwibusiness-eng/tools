@@ -7,7 +7,7 @@ let cachedKeys = null;
 let cachedKeysUntil = 0;
 
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
-const PREVIEW_WORKER_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const PREVIEW_WORKER_ORIGIN = "https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/";
 const enc = new TextEncoder();
 
