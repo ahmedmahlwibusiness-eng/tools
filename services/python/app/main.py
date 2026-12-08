@@ -73,7 +73,7 @@ class RequestBodyLimitMiddleware:
             })
             await send({
                 "type": "http.response.body",
-                "body": '{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'.encode("utf-8"),
+                "body": '{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'.encode(),
             })
             return
         if content_length and int(content_length) > limit:
@@ -87,7 +87,7 @@ class RequestBodyLimitMiddleware:
             })
             await send({
                 "type": "http.response.body",
-                "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode("utf-8"),
+                "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode(),
             })
             return
 
@@ -110,7 +110,7 @@ class RequestBodyLimitMiddleware:
                 })
                 await send({
                     "type": "http.response.body",
-                    "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode("utf-8"),
+                    "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode(),
                 })
                 return
             body.extend(chunk)
