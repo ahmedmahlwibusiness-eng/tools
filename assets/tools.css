@@ -410,3 +410,109 @@ main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-row{
 main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-drop{
   text-align:center;
 }
+
+
+/* أدوات التحكم بحجم الجدول وألوان مريحة للعين */
+.tgt-grid-controls{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:.45rem;
+  min-width:0;
+}
+.tgt-grid-controls .btn{
+  padding:.42rem .72rem;
+  font-size:.82rem;
+  min-height:2.35rem;
+}
+.tgt-grid-controls .btn:disabled{
+  opacity:.42;
+  cursor:not-allowed;
+  transform:none;
+}
+.tgt-zoom-readout{
+  min-width:3.8rem;
+  padding:.3rem .55rem;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--bg);
+  color:var(--text);
+  text-align:center;
+  font-size:.82rem;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.tgt-preview.edit table{
+  font-size:calc(.92rem * var(--tgt-grid-zoom,1));
+}
+.tgt-preview.edit td{
+  min-width:calc(135px * var(--tgt-grid-zoom,1));
+  padding:calc(.65rem * var(--tgt-grid-zoom,1)) calc(.8rem * var(--tgt-grid-zoom,1));
+}
+.tgt-grid-shell.eye-comfort{
+  --bg:#f3eedf;
+  --card:#fcf8ec;
+  --text:#504938;
+  --muted:#766d59;
+  --line:#d9cfb8;
+  --c1:#897650;
+  --c2:#95835c;
+  --link:#756341;
+  background:var(--bg);
+  color:var(--text);
+  border-color:var(--line);
+}
+.tgt-grid-shell.eye-comfort .tgt-preview{
+  background:var(--card);
+  border-color:var(--line);
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit td{
+  color:var(--text);
+  border-color:var(--line);
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit tr:nth-child(even):not(.flag):not(.hd) td{
+  background:#f5f0e3;
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit tr:first-child td{
+  background:#eee6d2;
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit tr.flag td{
+  background:#f1ddd5;
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit tr.hd td{
+  background:#eee3c8;
+}
+.tgt-grid-shell.eye-comfort .tgt-preview.edit td:focus{
+  outline-color:#927d51;
+  background:#eee5cf;
+}
+.tgt-grid-shell.eye-comfort .tgt-zoom-readout{
+  background:#ebe4d3;
+  color:var(--text);
+  border-color:var(--line);
+}
+.tgt-grid-shell.eye-comfort .tgt-grid-controls .btn{
+  background:#faf5e8;
+  color:var(--text);
+  border-color:#d4c9af;
+}
+.tgt-grid-shell.eye-comfort .tgt-grid-controls .btn[aria-pressed=true]{
+  background:#e7ddc5;
+  border-color:#aa9870;
+}
+.tgt-grid-shell.eye-comfort:fullscreen{
+  background:var(--bg);
+  color:var(--text);
+}
+@media(max-width:760px){
+  .tgt-table-tools{
+    justify-content:center;
+  }
+  .tgt-grid-controls{
+    width:100%;
+  }
+  .tgt-grid-controls .btn{
+    flex:1 1 auto;
+  }
+}
