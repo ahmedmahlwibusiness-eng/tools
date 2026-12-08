@@ -7,3 +7,5 @@ tests/
 .gitignore
 .git/
 **/.git/
+services/
+contracts/

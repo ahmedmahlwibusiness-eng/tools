@@ -1,0 +1,85 @@
+const CAPABILITIES_PATH = "/v1/capabilities";
+const REQUEST_TIMEOUT_MS = 8000;
+
+function serviceError(message, status = 503) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+/**
+ * Read the Python service capability document.
+ * The destination is environment-controlled, never request-controlled.
+ */
+export async function getPythonCapabilities(env, fetchImpl = fetch) {
+  const rawUrl = String(env.PYTHON_SERVICE_URL || "").trim();
+  const token = String(env.PYTHON_SERVICE_TOKEN || "").trim();
+
+  if (!rawUrl || !token) {
+    throw serviceError("خدمة Python غير مهيأة بعد على الخادم.");
+  }
+
+  let origin;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      throw new Error("invalid service URL");
+    }
+    origin = parsed.origin;
+  } catch {
+    throw serviceError("عنوان خدمة Python غير صالح؛ يجب أن يكون أصل HTTPS فقط.");
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetchImpl(origin + CAPABILITIES_PATH, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: "Bearer " + token,
+      },
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    });
+  } catch {
+    if (controller.signal.aborted) {
+      throw serviceError("انتهت مهلة الاتصال بخدمة Python.", 504);
+    }
+    throw serviceError("تعذّر الاتصال بخدمة Python.", 502);
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw serviceError("أعادت خدمة Python استجابة غير مفهومة.", 502);
+  }
+
+  if (!response.ok) {
+    throw serviceError("رفضت خدمة Python طلب التحقق من القدرات.", 502);
+  }
+  if (
+    !payload ||
+    payload.service !== "document-processing" ||
+    payload.api_version !== "v1" ||
+    !["scaffold", "ready"].includes(payload.status) ||
+    !Array.isArray(payload.operations)
+  ) {
+    throw serviceError("صيغة قدرات خدمة Python لا تطابق العقد المعتمد.", 502);
+  }
+
+  return payload;
+}

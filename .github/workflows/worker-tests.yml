@@ -2,7 +2,7 @@ name: Worker tests
 
 on:
   push:
-    branches: [main, vapid-push-preview, vapid-push-keyfix, "integration/ai-permissions-and-push"]
+    branches: [main, foundation-v2-core, vapid-push-preview, vapid-push-keyfix, "integration/ai-permissions-and-push"]
     paths:
       - "worker/**"
       - "tests/**"
