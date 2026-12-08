@@ -53,3 +53,5 @@ jobs:
         run: node tests/web-push-crypto.test.mjs
       - name: Run Worker authentication and proxy tests
         run: node tests/worker-auth.test.mjs
+      - name: Run Python service adapter tests
+        run: node tests/python-client.test.mjs

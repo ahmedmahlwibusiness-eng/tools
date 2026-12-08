@@ -1,59 +1,68 @@
-# أساس خدمة Python
+# خدمة معالجة المستندات بـ Python
 
-هذه خدمة مستقلة تم تجهيز هيكلها فقط. لا تحتوي النسخة الحالية على أي أداة لمعالجة الملفات أو OCR أو Excel أو المطابقة، ولا يوجد فيها مسار لاستقبال الملفات.
+تتضمن هذه الخدمة محركاً لتحويل PDF إلى Excel. واجهة الموقع تبقى JavaScript، بينما تتم قراءة المستندات وOCR وتفسير الأرقام والتواريخ وإنشاء XLSX في Python.
 
-## المسارات الحالية
+## العمليات
+- GET /healthz: فحص حياة عام.
+- GET /v1/capabilities: العمليات المتاحة، ويتطلب رمز خدمة داخلياً.
+- POST /v1/pdf-to-excel/preview: يستقبل PDF بصيغة multipart ويرجع الخلايا الخام للمعاينة والتحرير.
+- POST /v1/pdf-to-excel/export: يستقبل الصفوف بعد التعديل وينشئ XLSX مع ورقة «مراجعة التحويل».
 
-- `GET /healthz`: فحص حياة عام، ولا يكشف الأسرار أو إعدادات الاتصال.
-- `GET /v1/capabilities`: تعريف إصدار الواجهة والعمليات المتاحة. يتطلب رمز `Bearer` داخلياً، ويعيد حالياً قائمة عمليات فارغة.
+تعطيل Swagger وOpenAPI مقصود. كل مسارات /v1 تتطلب Authorization: Bearer عبر PYTHON_SERVICE_TOKEN.
 
-لا تعرض الخدمة Swagger أو OpenAPI، ولا يوجد مسار تنفيذ أو رفع ملفات في هذه المرحلة.
+## حدود المعالجة
+- الحد الأقصى للملف 30 ميغابايت و300 صفحة.
+- صيغ الأرقام: تلقائي، 1,234.56، و1.234,56.
+- صيغ التاريخ: تلقائي، يوم/شهر/سنة، شهر/يوم/سنة.
+- لا يُخمّن المحرك ترتيب تاريخ ملتبس مثل 03/04/2024، ولا يحوّل سنة من رقمين.
+- يحفظ معرفات الحسابات والفواتير التي تبدأ بأصفار والأعداد الطويلة كنص.
+- يدعم الأرقام العربية والفارسية وفواصل الأرقام العربية والإشارات السالبة والأقواس والنسب وبعض العملات.
+- OCR عبر Tesseract للغتين العربية والإنجليزية، مع خيار OCR لكل الصفحات بما فيها الصفحات المختلطة.
+- تُحفظ تحذيرات OCR والقيم الملتبسة في الاستجابة وورقة المراجعة.
+- مسار PDF الأساسي لا يرسل الملف إلى نموذج ذكاء اصطناعي؛ مسار AI الاختياري منفصل.
 
-## المصادقة
+هذه نسخة أولية وليست ضماناً لصحة المستندات المصورة أو الجداول المعقدة. يجب مطابقة الناتج مع PDF الأصلي، خصوصاً الأرقام والأرصدة.
 
-تقرأ الخدمة `PYTHON_SERVICE_TOKEN` من متغير بيئة خادمي. إذا لم يكن مضبوطاً تفشل خدمة القدرات مغلقاً وتعيد 503. الطلبات التي لا تحمل الرمز الصحيح تعيد 401.
+## المصادقة والخصوصية
+Worker هو البوابة الوحيدة للمستخدمين: يتحقق من Firebase وصلاحية أداة PDF ويطبق محدد الاستخدام. خدمة Python تتطلب رمزاً داخلياً على HTTPS ولا تحفظ الملفات في مخزن دائم. قد تستخدم مكتبة الرفع مساحة مؤقتة أثناء الاستقبال؛ لا تسجل الخدمة محتوى الملفات أو الخلايا.
 
-لا تضع الرمز في Git أو ملفات الواجهة أو ملفات إعدادات منشورة. لا تضبط متغيرات خدمة فعلية ضمن هذا التغيير.
+لا تضع PYTHON_SERVICE_TOKEN في Git أو ملفات الواجهة أو wrangler.toml. لا توجد أسرار فعلية مضمنة بهذا التغيير.
 
-## التشغيل المحلي عند الحاجة
-
-من مجلد `services/python`:
-
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\activate
-# Linux/macOS:
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-```
-
-اضبط رمزاً محلياً مؤقتاً في جلسة الطرفية فقط:
-
-```bash
-# Linux/macOS
-export PYTHON_SERVICE_TOKEN="replace-with-a-long-random-local-token"
-# PowerShell
-$env:PYTHON_SERVICE_TOKEN = "replace-with-a-long-random-local-token"
-```
-
-ثم:
-
-```bash
+## التشغيل المحلي
+من services/python أنشئ بيئة افتراضية وثبّت المتطلبات عبر: python -m pip install -e ".[dev]"
+يجب توفر Tesseract مع بيانات اللغتين ara وeng. اضبط PYTHON_SERVICE_TOKEN محلياً في جلسة الطرفية فقط، ثم شغّل:
 uvicorn app.main:app --reload --port 8080
 pytest -q
 ruff check app tests
-```
 
 ## Docker
+ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية ويستخدم PORT الذي توفره المنصة، مع منفذ 8080 افتراضي للتشغيل المحلي. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
 
-```bash
-docker build -t tools-python-service .
-docker run --rm -p 8080:8080 -e PYTHON_SERVICE_TOKEN="local-test-token" tools-python-service
-```
+## الاستضافة وربط GitHub وCloudflare
+المنصة المعتمدة حالياً هي **Back4app Containers**. الخدمة تستضاف من Dockerfile الموجود داخل `services/python`، وتُربط بمستودع GitHub والفرع التجريبي `pdf-to-excel-python`.
 
-## ربط Cloudflare مستقبلاً
+راجع دليل النشر:
+`services/python/BACK4APP_DEPLOY_AR.md`
 
-بعد اختيار بيئة استضافة خاصة، ومراجعة متطلبات الحماية، يمكن إعداد `PYTHON_SERVICE_URL` كمتغير HTTPS على Worker و`PYTHON_SERVICE_TOKEN` كسر خادمي. لا تُفعّل هذه الإعدادات قبل تجهيز الخدمة ومراجعتها.
+إعدادات Back4app المطلوبة:
+- Repository: `ahmedmahlwibusiness-eng/tools`
+- Branch: `pdf-to-excel-python`
+- Root Directory: `services/python`
+- Dockerfile: `Dockerfile` داخل مجلد Root
+- Environment Secret: `PYTHON_SERVICE_TOKEN`
+- Health endpoint: `/healthz`
 
-الموصل الحالي لا يقبل وجهة الاتصال من المستخدم، ولا يرسل ملفات أو بيانات مالية. سيعيد المسار الإداري 503 حتى تُجهّز إعدادات الخدمة على الخادم.
+بعد النشر، أضف في Cloudflare Worker `blogger-tools-gemini` ضمن Production:
+- `PYTHON_SERVICE_URL`: عنوان Back4app العام بصيغة HTTPS فقط دون مسار.
+- `PYTHON_SERVICE_TOKEN`: نفس قيمة السر في Back4app، ويُحفظ في Cloudflare كـSecret.
+
+لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات وتحويل PDF فعلي من Worker.
+
+## خيارات استضافة سابقة
+أدلة Google Cloud Run وRailway وRender محفوظة للمراجعة التاريخية أو للعودة إليها عند الحاجة. لا تستخدم Render Blueprint الحالي لنشر هذه الخدمة ما لم يتم اختيار Render مرة أخرى.
+
+## حالة النشر
+الكود ودليل Back4app موجودان في فرع `pdf-to-excel-python`. إنشاء التطبيق وربط GitHub وإضافة السر والنشر الأول يتطلب تنفيذ الخطوات في حساب Back4app. طلب الدمج رقم 17 ما زال فرع اختبار، ولم تُنقل التغييرات إلى `main`.
+
+## الاختبار
+الاختبارات تشمل المصادقة وPDF رقمي مولّد وتفسير الأرقام والتواريخ وحفظ الأصفار والأعداد الطويلة ومنع صيغ Excel الخطرة وورقة المراجعة. يلزم اختبار ملفات PDF فعلية منزوعة البيانات الحساسة قبل الاعتماد.

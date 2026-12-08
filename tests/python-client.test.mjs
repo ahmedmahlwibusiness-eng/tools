@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPythonCapabilities } from "../worker/services/python-client.js";
+import { getPythonCapabilities, proxyPythonPdf } from "../worker/services/python-client.js";
 
 const capabilities = {
   service: "document-processing",
   api_version: "v1",
-  status: "scaffold",
-  operations: [],
+  status: "ready",
+  operations: [
+    { id: "pdf-to-excel.preview", version: "1" },
+    { id: "pdf-to-excel.export", version: "1" },
+  ],
 };
 
 test("Python client fails closed until URL and token are configured", async () => {
@@ -85,5 +88,61 @@ test("Python client does not forward upstream response details", async () => {
       assert.doesNotMatch(error.message, /private upstream information/);
       return true;
     },
+  );
+});
+
+
+test("PDF proxy sends only the fixed preview path and internal authorization", async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("multipart-body"));
+      controller.close();
+    },
+  });
+  let captured;
+  const response = await proxyPythonPdf(
+    {
+      PYTHON_SERVICE_URL: "https://python.example.com/",
+      PYTHON_SERVICE_TOKEN: "internal-token",
+    },
+    new Request("https://worker.example/api/python/pdf/preview", {
+      method: "POST",
+      headers: { "Content-Type": "multipart/form-data; boundary=sample" },
+      body,
+      duplex: "half",
+    }),
+    "preview",
+    async (url, options) => {
+      captured = { url, options };
+      return new Response('{"ok":true}', {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(captured.url, "https://python.example.com/v1/pdf-to-excel/preview");
+  assert.equal(captured.options.headers.Authorization, "Bearer internal-token");
+  assert.equal(captured.options.headers["Content-Type"], "multipart/form-data; boundary=sample");
+  assert.equal(captured.options.redirect, "error");
+});
+
+test("PDF proxy does not accept arbitrary service destinations or operation paths", async () => {
+  await assert.rejects(
+    proxyPythonPdf(
+      {
+        PYTHON_SERVICE_URL: "https://python.example.com/internal",
+        PYTHON_SERVICE_TOKEN: "internal-token",
+      },
+      new Request("https://worker.example/api/python/pdf/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }),
+      "preview",
+      async () => { throw new Error("fetch must not run"); },
+    ),
+    /HTTPS/,
   );
 });

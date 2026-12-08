@@ -34,6 +34,14 @@ namespace_id = "1002"
 limit = 10
 period = 60
 
+[[ratelimits]]
+name = "PDF_RATE_LIMIT"
+namespace_id = "1003"
+
+[ratelimits.simple]
+limit = 5
+period = 60
+
 [[kv_namespaces]]
 binding = "ACCESS_KV"
 id = "5876ed26be0b4ae8b7a2279365ae9685"
@@ -47,9 +55,11 @@ tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
 
 [previews.vars]
-ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+# Python document processor endpoint for the PDF-to-Excel Preview only.
+PYTHON_SERVICE_URL = "https://tools-ne17zvuj.back4.app"
+ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
-TOOLS_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+TOOLS_ORIGIN = "https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
@@ -75,6 +85,14 @@ namespace_id = "2002"
 
 [previews.ratelimits.simple]
 limit = 10
+period = 60
+
+[[previews.ratelimits]]
+name = "PDF_RATE_LIMIT"
+namespace_id = "2003"
+
+[previews.ratelimits.simple]
+limit = 5
 period = 60
 
 [[previews.durable_objects.bindings]]
