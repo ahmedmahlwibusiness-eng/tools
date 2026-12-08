@@ -463,6 +463,7 @@ async function runReminderScheduler(env, scheduledTime) {
       });
       sent += result.sent;
       note.nextNotificationAt = new Date(now + minutes * 60000).toISOString();
+      note.updatedAt = nowIso;
       notesChanged = true;
     }
     if (notesChanged) {
