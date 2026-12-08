@@ -196,8 +196,10 @@ const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
+const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 
 const REMINDER_PUSH_PREFIX = "reminder-push:";
+const REMINDER_REPEAT_INTERVALS = new Set([5, 10, 15, 30, 60, 180, 360, 720, 1440]);
 const PUSH_SITE_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/";
 const textEncoder = new TextEncoder();
 function b64urlEncode(bytes) {
@@ -355,6 +357,121 @@ async function publishReminderPush(env, reminders) {
   return { configured: true, sent, removed, subscribers };
 }
 
+async function listAllKvKeys(kv, prefix) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await kv.list({ prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+    keys.push(...(page.keys || []));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return keys;
+}
+async function sendScheduledPushes(env, prefix, payload, skipForSubscription) {
+  let sent = 0, subscribers = 0, removed = 0;
+  const keys = await listAllKvKeys(env.ACCESS_KV, prefix);
+  for (const item of keys) {
+    const subscription = await env.ACCESS_KV.get(item.name, "json");
+    if (!subscription || !validPushEndpoint(subscription.endpoint)) {
+      await env.ACCESS_KV.delete(item.name);
+      removed++;
+      continue;
+    }
+    subscribers++;
+    if (skipForSubscription && skipForSubscription(subscription)) continue;
+    try {
+      const response = await sendWebPush(subscription, payload, configuredVapid(env));
+      if (response.ok) sent++;
+      else if (response.status === 404 || response.status === 410) {
+        await env.ACCESS_KV.delete(item.name);
+        removed++;
+      }
+    } catch (error) {
+      // Retry on the next interval; one bad endpoint must not block other subscribers.
+    }
+  }
+  return { sent, subscribers, removed };
+}
+async function runReminderScheduler(env, scheduledTime) {
+  const vapid = configuredVapid(env);
+  if (!vapid || !env.ACCESS_KV) return { configured: false, sent: 0 };
+  const now = Number(scheduledTime) || Date.now();
+  const nowIso = new Date(now).toISOString();
+  const targetUrl = String(env.PUSH_TARGET_URL || PUSH_SITE_URL);
+  let sent = 0, duePublic = 0, duePrivate = 0;
+
+  // Public reminders: every subscriber receives repeats until that device stops or completes the reminder.
+  const publicSaved = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
+  const publicReminders = Array.isArray(publicSaved) ? publicSaved : [];
+  let publicChanged = false;
+  for (const reminder of publicReminders) {
+    const minutes = Number(reminder && reminder.repeatEveryMinutes);
+    const due = Date.parse(String(reminder && reminder.nextNotificationAt || ""));
+    if (!reminder || reminder.active !== true ||
+        !REMINDER_REPEAT_INTERVALS.has(minutes) ||
+        (reminder.expiresAt && Date.parse(reminder.expiresAt) <= now) ||
+        !Number.isFinite(due) || due > now) continue;
+    duePublic++;
+    const reminderKey = String(reminder.id) + ":" + String(reminder.revision || 1);
+    const result = await sendScheduledPushes(env, REMINDER_PUSH_PREFIX, {
+      title: reminder.title || "تذكير عام",
+      body: String(reminder.message || "").slice(0, 180),
+      url: targetUrl,
+      tag: "tg-repeat-public-" + reminderKey.replace(":", "-") + "-" + Math.floor(now / 60000)
+    }, subscription =>
+      (Array.isArray(subscription.stoppedReminderKeys) && subscription.stoppedReminderKeys.includes(reminderKey)) ||
+      (Array.isArray(subscription.doneReminderKeys) && subscription.doneReminderKeys.includes(reminderKey))
+    );
+    sent += result.sent;
+    reminder.nextNotificationAt = new Date(now + minutes * 60000).toISOString();
+    publicChanged = true;
+  }
+  if (publicChanged) {
+    // Re-read before writing so an administrator's newer edits are not intentionally replaced.
+    const latest = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
+    const latestItems = Array.isArray(latest) ? latest : publicReminders;
+    const dueById = new Map(publicReminders.filter(x => x && x.nextNotificationAt)
+      .map(x => [String(x.id), { revision: Number(x.revision) || 1, nextNotificationAt: x.nextNotificationAt }]));
+    const merged = latestItems.map(item => {
+      const dueItem = dueById.get(String(item && item.id));
+      if (!dueItem || Number(item.revision || 1) !== dueItem.revision || item.active !== true) return item;
+      return { ...item, nextNotificationAt: dueItem.nextNotificationAt };
+    });
+    await env.ACCESS_KV.put(REMINDERS_KEY, JSON.stringify(merged));
+  }
+
+  // Private reminders are indexed by a SHA-256 hash of the owning Firebase UID.
+  // Their push subscriptions use that same hash, so one account can never reach another account's devices.
+  const noteKeys = await listAllKvKeys(env.ACCESS_KV, REMINDER_NOTES_PREFIX);
+  for (const noteKey of noteKeys) {
+    const uidHash = noteKey.name.slice(REMINDER_NOTES_PREFIX.length);
+    if (!/^[a-f0-9]{64}$/.test(uidHash)) continue;
+    const stored = await env.ACCESS_KV.get(noteKey.name, "json");
+    const notes = Array.isArray(stored && stored.notes) ? stored.notes : [];
+    let notesChanged = false;
+    for (const note of notes) {
+      const minutes = Number(note && note.repeatEveryMinutes);
+      const due = Date.parse(String(note && note.nextNotificationAt || ""));
+      if (!note || note.done === true || note.deleted === true || note.repeatPaused === true ||
+          !REMINDER_REPEAT_INTERVALS.has(minutes) || !Number.isFinite(due) || due > now) continue;
+      duePrivate++;
+      const result = await sendScheduledPushes(env, REMINDER_PRIVATE_PUSH_PREFIX + uidHash + ":", {
+        title: note.title || "تذكير خاص",
+        body: String(note.text || "").slice(0, 180),
+        url: targetUrl,
+        tag: "tg-repeat-private-" + String(note.id) + "-" + Math.floor(now / 60000)
+      });
+      sent += result.sent;
+      note.nextNotificationAt = new Date(now + minutes * 60000).toISOString();
+      notesChanged = true;
+    }
+    if (notesChanged) {
+      await env.ACCESS_KV.put(noteKey.name, JSON.stringify({ ...stored, notes, updatedAt: nowIso }));
+    }
+  }
+  return { configured: true, sent, duePublic, duePrivate };
+}
+
 function defaultAccess() {
   return {
     schemaVersion: 2,
@@ -437,6 +554,13 @@ function cleanRemindersInput(data) {
     if (expiryValue && !Number.isFinite(Date.parse(expiryValue))) throw new Error("تاريخ انتهاء أحد التذكيرات غير صالح.");
     const expiresAt = expiryValue ? new Date(expiryValue).toISOString() : "";
     const revision = Math.max(1, Math.min(1000000, Math.floor(Number(raw.revision) || 1)));
+    const requestedRepeat = Number(raw.repeatEveryMinutes) || 0;
+    const repeatEveryMinutes = REMINDER_REPEAT_INTERVALS.has(requestedRepeat) ? requestedRepeat : 0;
+    const requestedNext = String(raw.nextNotificationAt || "");
+    const parsedNext = Date.parse(requestedNext);
+    const nextNotificationAt = repeatEveryMinutes
+      ? (Number.isFinite(parsedNext) ? new Date(parsedNext).toISOString() : new Date(Date.now() + repeatEveryMinutes * 60000).toISOString())
+      : "";
     return {
       id,
       title,
@@ -446,7 +570,9 @@ function cleanRemindersInput(data) {
       createdAt,
       updatedAt: now,
       expiresAt,
-      revision
+      revision,
+      repeatEveryMinutes,
+      nextNotificationAt
     };
   });
 }
@@ -679,12 +805,78 @@ export default {
         } catch {
           return json({ error: { message: "مفاتيح اشتراك الإشعارات غير صالحة." } }, 400, cors);
         }
+        const previous = await env.ACCESS_KV.get(key, "json");
         await env.ACCESS_KV.put(key, JSON.stringify({
-          endpoint, keys: { p256dh, auth }, createdAt: new Date().toISOString()
+          endpoint, keys: { p256dh, auth },
+          stoppedReminderKeys: Array.isArray(previous && previous.stoppedReminderKeys) ? previous.stoppedReminderKeys : [],
+          doneReminderKeys: Array.isArray(previous && previous.doneReminderKeys) ? previous.doneReminderKeys : [],
+          createdAt: previous && previous.createdAt || new Date().toISOString()
         }));
         return json({ ok: true, subscribed: true }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/push/ack" && request.method === "POST") {
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الإشعارات غير متاح حالياً." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const endpoint = String(data && data.endpoint || "").trim();
+        const reminderKey = String(data && data.reminderKey || "").trim();
+        const action = String(data && data.action || "");
+        if (!validPushEndpoint(endpoint) || !/^[A-Za-z0-9_-]{1,80}:[0-9]{1,10}$/.test(reminderKey) ||
+            !["stop", "resume", "done"].includes(action)) {
+          return json({ error: { message: "بيانات إيقاف تكرار الإشعار غير صحيحة." } }, 400, cors);
+        }
+        const key = REMINDER_PUSH_PREFIX + await sha256Hex(endpoint);
+        const subscription = await env.ACCESS_KV.get(key, "json");
+        if (!subscription) return json({ ok: true, subscribed: false }, 200, cors);
+        const stopped = new Set(Array.isArray(subscription.stoppedReminderKeys) ? subscription.stoppedReminderKeys : []);
+        const done = new Set(Array.isArray(subscription.doneReminderKeys) ? subscription.doneReminderKeys : []);
+        if (action === "stop") stopped.add(reminderKey);
+        if (action === "resume") { stopped.delete(reminderKey); done.delete(reminderKey); }
+        if (action === "done") { done.add(reminderKey); stopped.delete(reminderKey); }
+        await env.ACCESS_KV.put(key, JSON.stringify({
+          ...subscription,
+          stoppedReminderKeys: Array.from(stopped).slice(-1000),
+          doneReminderKeys: Array.from(done).slice(-1000)
+        }));
+        return json({ ok: true, action }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ حالة تكرار الإشعار." } }, 400, cors);
+      }
+    }
+    if (url.pathname === "/api/push/private-subscribe" && (request.method === "POST" || request.method === "DELETE")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لتفعيل إشعارات تذكيراتك الخاصة." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الإشعارات غير متاح حالياً." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const endpoint = String(data && data.endpoint || "").trim();
+        if (!validPushEndpoint(endpoint)) return json({ error: { message: "عنوان اشتراك الإشعارات غير صالح." } }, 400, cors);
+        const uidHash = await sha256Hex(String(auth.claims.sub));
+        const endpointHash = await sha256Hex(endpoint);
+        const key = REMINDER_PRIVATE_PUSH_PREFIX + uidHash + ":" + endpointHash;
+        if (request.method === "DELETE") {
+          await env.ACCESS_KV.delete(key);
+          return json({ ok: true, subscribed: false }, 200, cors);
+        }
+        const p256dh = String(data && data.keys && data.keys.p256dh || "");
+        const authSecret = String(data && data.keys && data.keys.auth || "");
+        try {
+          if (b64urlDecode(p256dh).length !== 65 || b64urlDecode(authSecret).length < 16 || b64urlDecode(authSecret).length > 64) throw new Error("bad key size");
+        } catch {
+          return json({ error: { message: "مفاتيح اشتراك الإشعارات غير صالحة." } }, 400, cors);
+        }
+        await env.ACCESS_KV.put(key, JSON.stringify({
+          endpoint, keys: { p256dh, auth: authSecret }, uidHash,
+          createdAt: new Date().toISOString()
+        }));
+        return json({ ok: true, subscribed: true }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات الخاصة." } }, 400, cors);
       }
     }
 
@@ -705,7 +897,9 @@ export default {
             createdAt: String(item.createdAt || ""),
             updatedAt: String(item.updatedAt || ""),
             expiresAt: String(item.expiresAt || ""),
-            revision: Math.max(1, Number(item.revision) || 1)
+            revision: Math.max(1, Number(item.revision) || 1),
+            repeatEveryMinutes: REMINDER_REPEAT_INTERVALS.has(Number(item.repeatEveryMinutes)) ? Number(item.repeatEveryMinutes) : 0,
+            nextNotificationAt: String(item.nextNotificationAt || "")
           }));
         return json({ reminders }, 200, cors);
       } catch (error) {
@@ -771,10 +965,20 @@ export default {
           const createdAt = Number.isFinite(Date.parse(createdValue)) ? new Date(createdValue).toISOString() : now;
           const updatedValue = String(raw.updatedAt || "");
           const updatedAt = Number.isFinite(Date.parse(updatedValue)) ? new Date(updatedValue).toISOString() : now;
+          const requestedRepeat = Number(raw.repeatEveryMinutes) || 0;
+          const repeatEveryMinutes = REMINDER_REPEAT_INTERVALS.has(requestedRepeat) ? requestedRepeat : 0;
+          const requestedNext = String(raw.nextNotificationAt || "");
+          const parsedNext = Date.parse(requestedNext);
+          const nextNotificationAt = repeatEveryMinutes
+            ? (Number.isFinite(parsedNext) ? new Date(parsedNext).toISOString() : new Date(Date.now() + repeatEveryMinutes * 60000).toISOString())
+            : "";
           return {
             id, title, text, createdAt, updatedAt,
             done: raw.done === true,
-            deleted: raw.deleted === true
+            deleted: raw.deleted === true,
+            repeatEveryMinutes,
+            repeatPaused: raw.repeatPaused === true,
+            nextNotificationAt
           };
         });
         await env.ACCESS_KV.put(key, JSON.stringify({ notes, updatedAt: now }));
@@ -1098,6 +1302,9 @@ export default {
       truncated: candidate.finishReason === "MAX_TOKENS",
       model
     }, 200, cors);
+  },
+  async scheduled(controller, env) {
+    return runReminderScheduler(env, controller && controller.scheduledTime);
   }
 };
 
