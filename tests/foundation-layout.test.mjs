@@ -30,7 +30,20 @@ test("Python client never takes its destination from request parameters", () => 
   assert.doesNotMatch(pythonClient, /request\.url|url\.searchParams/);
 });
 
-test("the foundation contains no file-processing endpoint or active operation", () => {
-  assert.doesNotMatch(pythonService, /reconcile|UploadFile|multipart|openpyxl/i);
-  assert.match(pythonService, /"operations": \[\]/);
+test("PDF processing endpoints require the internal service credential", () => {
+  assert.match(pythonService, /@app\.post\("\/v1\/pdf-to-excel\/preview", dependencies=\[Depends\(require_service_token\)\]\)/);
+  assert.match(pythonService, /@app\.post\("\/v1\/pdf-to-excel\/export", dependencies=\[Depends\(require_service_token\)\]\)/);
+  assert.match(pythonService, /"pdf-to-excel\.preview"/);
+  assert.match(pythonService, /"pdf-to-excel\.export"/);
+  assert.doesNotMatch(pythonService, /\/v1\/reconcile\/balances/);
+});
+
+test("Worker PDF proxy checks tool access, rate limits, and uses a fixed Python destination", () => {
+  assert.match(mainWorker, /\/api\/python\/pdf\/preview/);
+  assert.match(mainWorker, /\/api\/python\/pdf\/export/);
+  assert.match(mainWorker, /isToolAllowed\(auth\.email, "pdf", access, env\)/);
+  assert.match(mainWorker, /PDF_RATE_LIMIT/);
+  assert.match(mainWorker, /proxyPythonPdf\(env, request, pdfOperation\)/);
+  assert.match(pythonClient, /PDF_PREVIEW_PATH = "\/v1\/pdf-to-excel\/preview"/);
+  assert.match(pythonClient, /PDF_EXPORT_PATH = "\/v1\/pdf-to-excel\/export"/);
 });
