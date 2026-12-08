@@ -79,7 +79,8 @@ function pdfTool(node){
           num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
         },built.rtl,r.notes,function(message){T.say(message,0.97)});
         st=Object.assign({},r,prepared,{python:true,rtl:built.rtl,tables:tables,
-          scanned_pages:scanned,page_count:r.pages.length,name:r.name||baseName(file.name)});
+          scanned_pages:scanned,page_count:r.pages.length,sourceNotes:(r.notes||[]).slice(),
+          name:r.name||baseName(file.name)});
       }else{
         await G.lib('xlsx');
         st=r;
@@ -163,6 +164,16 @@ function pdfTool(node){
     if(last)fileLbl.textContent='الملف الجاهز: '+last.name;
   }sync();
   node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if(k==='how'&&T.opt('how')!=='auto')return;
+    var reprepare=['num','number_format','date_order'];
+    if(last&&st&&st.python&&reprepare.indexOf(k)>=0){
+      busy=true;sendBtn.disabled=true;T.say('جارٍ إعادة فحص الأرقام والتواريخ بواسطة Python…');
+      window.PDFPython.prepareSheets(st.sheets,{
+        num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+      },st.rtl,st.sourceNotes||[],function(message){T.say(message,0.96)})
+       .then(function(result){st=Object.assign({},st,result);busy=false;sendBtn.disabled=false;build()})
+       .catch(function(error){sendBtn.disabled=false;fail(error)});
+      return;
+    }
     var rerun=['lang','ocr','how','mode','mark','clean','hdr','gap','dir','fix'];
     if(last&&rerun.indexOf(k)>=0)run(last);else build()})})}
 
