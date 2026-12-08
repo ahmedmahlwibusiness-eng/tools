@@ -19,8 +19,14 @@
   var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
   var activeUid = "", currentIdentity = { token: null, uid: "" }, hasAutoOpened = false;
-  var PUSH_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io";
-  var PUSH_PREVIEW_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+  // Support the canonical GitHub Pages site and the Production Cloudflare Worker site.
+  var PUSH_ORIGINS = [
+    "https://ahmedmahlwibusiness-eng.github.io",
+    "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+  ];
+  var PUSH_PREVIEW_ORIGINS = [
+    "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
+  ];
   var PUSH_SCOPE = "/tools/";
   var pushEnabled = false, pushAvailable = false, pushBusy = false;
 
@@ -136,7 +142,7 @@
     } catch (e) {}
   }
   function pushSiteOrigin() {
-    if (location.origin === PUSH_ORIGIN || location.origin === PUSH_PREVIEW_ORIGIN) return location.origin;
+    if (PUSH_ORIGINS.indexOf(location.origin) >= 0 || PUSH_PREVIEW_ORIGINS.indexOf(location.origin) >= 0) return location.origin;
     return "";
   }
   function isPushSite() {

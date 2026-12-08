@@ -10,9 +10,10 @@ TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
 FIREBASE_PROJECT_ID = "tatwir-aldhaat-cef26"
 AI_MODEL = "gemini-3.5-flash-lite"
-VAPID_PUBLIC_KEY = ""
-VAPID_SUBJECT = "mailto:admin@example.com"
-PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
+# Public VAPID key only; keep VAPID_PRIVATE_KEY in Cloudflare Production Secrets.
+VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"
+VAPID_SUBJECT = "https://ahmedmahlwibusiness-eng.github.io/tools/"
+PUSH_TARGET_URL = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/"
 
 [[ratelimits]]
 name = "AI_RATE_LIMIT"

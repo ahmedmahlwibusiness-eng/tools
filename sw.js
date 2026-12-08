@@ -1,5 +1,5 @@
-/* Service worker for GitHub Pages tools reminders.
-   Scope: https://ahmedmahlwibusiness-eng.github.io/tools/ */
+/* Service worker for tools reminders on GitHub Pages and Cloudflare Worker deployments.
+   Scope: /tools/ on the origin where this file is registered. */
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
 });

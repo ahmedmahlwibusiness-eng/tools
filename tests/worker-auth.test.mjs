@@ -8,8 +8,10 @@ const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
 const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 if (!previewSiteConfig.includes(`const previewWorkerHost = "${new URL(expectedPushPreview).host}"`) || !previewSiteConfig.includes('location.hostname === previewWorkerHost')) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
-if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
-if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
+const expectedVapidPublicKey = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk";
+if (!previewWranglerBase.includes(`VAPID_PUBLIC_KEY = "${expectedVapidPublicKey}"`)) throw new Error('Production VAPID public key is missing or does not match the tested key pair.');
+if (!previewWranglerBase.includes('PUSH_TARGET_URL = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/"')) throw new Error('Production push target must use the Cloudflare Worker tools origin.');
+if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "${expectedVapidPublicKey}"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
 
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');

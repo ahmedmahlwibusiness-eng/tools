@@ -34,12 +34,19 @@ if (!dockRule || !dockRule[1].includes("pointer-events:none")) {
 
 console.log("Reminder panel scrolling and transparent click-through styles are valid.");
 
+const productionOrigin = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const previewOrigin = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
-if (!source.includes('var PUSH_PREVIEW_ORIGIN = "' + previewOrigin + '";')) {
+if (!source.includes('"' + productionOrigin + '"')) {
+  throw new Error("The exact Production Cloudflare Worker origin is not allowed for Web Push.");
+}
+if (!source.includes('"' + previewOrigin + '"')) {
   throw new Error("The exact Cloudflare Preview origin is not allowed for Web Push.");
 }
-if (!source.includes("location.origin === PUSH_ORIGIN || location.origin === PUSH_PREVIEW_ORIGIN")) {
-  throw new Error("Web Push origin allowlist must include only Production GitHub Pages and this exact Preview.");
+if (!source.includes('var PUSH_ORIGINS = [') || !source.includes('var PUSH_PREVIEW_ORIGINS = [')) {
+  throw new Error("Web Push must use explicit origin allowlists for Production and Preview.");
+}
+if (!source.includes("PUSH_ORIGINS.indexOf(location.origin) >= 0 || PUSH_PREVIEW_ORIGINS.indexOf(location.origin) >= 0")) {
+  throw new Error("Web Push must match only the explicitly configured Production and Preview origins.");
 }
 if (!source.includes("return !!pushSiteOrigin() && location.pathname.indexOf(PUSH_SCOPE) === 0;")) {
   throw new Error("Web Push must be limited to the /tools/ path on allowed origins.");

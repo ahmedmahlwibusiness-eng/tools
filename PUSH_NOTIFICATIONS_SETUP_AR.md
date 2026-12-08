@@ -3,18 +3,18 @@
 ## حالة التكامل
 
 - تم اختبار إرسال إشعار خلفي حقيقي على معاينة Cloudflare، مع نجاح اشتراك المتصفح ووصول الإشعار.
-- إعداد VAPID العام موجود في كتلة `[previews.vars]` فقط.
-- قيمة VAPID العامة في إعدادات Production ما زالت فارغة.
-- لم يُضف السر الخاص إلى إعدادات Production، ولم يُنشر هذا التكامل إلى Production.
+- المفتاح العام VAPID مضاف إلى إعدادات `[vars]` الخاصة بـ Production، ويُستخدم أيضًا في المعاينة.
+- يجب إضافة المفتاح الخاص المطابق باسم `VAPID_PRIVATE_KEY` إلى أسرار بيئة Production في Cloudflare.
+- لا يوضع المفتاح الخاص في GitHub أو `wrangler.toml` أو المحادثات.
 
 ## النطاق المدعوم
 
 إشعارات الخلفية تعمل على مركز الأدوات عندما تكون صفحة الموقع وملف Service Worker على النطاق نفسه، وفي المسار `/tools/`.
 
-النطاق المنشور حالياً:
-`https://ahmedmahlwibusiness-eng.github.io/tools/`
+نطاق Production المعتمد لمركز الأدوات:
+`https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev/tools/`
 
-لا يستطيع Service Worker مستضاف على GitHub التحكم بصفحات Blogger على نطاق `blogspot.com`. لذلك تستمر التذكيرات داخل الصفحة في Blogger، بينما إشعارات الخلفية تعمل على مركز الأدوات فقط ما لم يُستضف Service Worker على نطاق Blogger نفسه أو نطاق مخصص تملكه.
+يدعم Service Worker أيضًا موقع GitHub Pages القديم على المسار `/tools/`. لا يستطيع Service Worker على أي من النطاقين التحكم بصفحات Blogger على نطاق `blogspot.com`؛ لذلك تستمر التذكيرات داخل الصفحة في Blogger، بينما إشعارات الخلفية تعمل داخل مركز الأدوات.
 
 ## إعداد Preview
 
@@ -22,10 +22,11 @@
 
 ## ما يلزم قبل Production
 
-1. ضبط المفتاح العام في كتلة `[vars]` بقيمة المفتاح المطابق.
-2. إضافة المفتاح الخاص كسِرّ في إعدادات **Production** في Cloudflare، وليس في Previews Base.
-3. مراجعة أصل CORS ورابط الإشعارات وملف Service Worker.
-4. تشغيل اختبارات التكامل ثم اعتماد نشر Production بشكل منفصل.
+1. المفتاح العام Production موجود في `worker/wrangler.toml` ضمن `[vars]`.
+2. أضف قيمة المفتاح الخاص المطابقة باسم `VAPID_PRIVATE_KEY` كـ **Secret** في إعدادات Worker على بيئة **Production**، وليس في Previews Base.
+3. استخدم نفس المفتاح الخاص الذي يطابق المفتاح العام المضاف، أي قيمة المفتاح بعد `VAPID_PRIVATE_KEY=` فقط. إذا لم تعد تحتفظ بالنسخة المحلية، ولّد زوج VAPID جديدًا ثم حدّث المفتاح العام في الملف والخاص في Cloudflare معًا.
+4. بعد حفظ السر، أعد نشر Worker Production ليقرأ السر الجديد، ثم افحص `/api/push/public-key` وتأكد من `enabled: true`.
+5. فعّل إشعارات المتصفح من مركز الأدوات على نطاق Production، ثم أرسل تذكيرًا تجريبيًا موجودًا أو جديدًا للتحقق من وصوله.
 
 ## سلوك الإرسال
 
