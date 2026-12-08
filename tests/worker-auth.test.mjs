@@ -165,6 +165,46 @@ const permissionBody=await permissions.json();
 if(permissions.status!==200||!['ai','pdf','ocr','rec'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
 console.log('adminPermissionsStatus='+putResp.status+', adminTools='+JSON.stringify(permissionBody.tools));
 const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
+
+// Private reminder API: ownership is bound to the verified Firebase UID, and deletion
+// markers are retained so a later synchronization cannot restore a deleted note.
+const privateHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'};
+const privateNote={id:'private-note-1',title:'ملاحظة خاصة',text:'نص خاص',createdAt:new Date(now*1000).toISOString(),updatedAt:new Date(now*1000).toISOString(),done:false,deleted:false};
+const privateSave=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{method:'PUT',headers:privateHeaders,body:JSON.stringify({notes:[privateNote]})}),env);
+const privateSaveBody=await privateSave.json();
+if(privateSave.status!==200||privateSaveBody.notes.length!==1) throw new Error('private reminder save failed: '+privateSave.status+' '+JSON.stringify(privateSaveBody));
+const privateRead=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+const privateReadBody=await privateRead.json();
+if(privateRead.status!==200||privateReadBody.notes[0]?.id!=='private-note-1') throw new Error('private reminder read failed: '+JSON.stringify(privateReadBody));
+const privateDelete=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{method:'PUT',headers:privateHeaders,body:JSON.stringify({notes:[{...privateNote,deleted:true,updatedAt:new Date((now+1)*1000).toISOString()}]})}),env);
+const privateDeleteBody=await privateDelete.json();
+if(privateDelete.status!==200||privateDeleteBody.notes[0]?.deleted!==true) throw new Error('private reminder deletion marker was not saved');
+const privateAfterDelete=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+const privateAfterDeleteBody=await privateAfterDelete.json();
+if(privateAfterDelete.status!==200||privateAfterDeleteBody.notes[0]?.deleted!==true) throw new Error('private reminder deletion marker did not persist');
+const reminderOtherToken=await makeFirebaseTokenFor('other@example.com','other-reminder-uid',true);
+const otherPrivateRead=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+reminderOtherToken}}),env);
+const otherPrivateBody=await otherPrivateRead.json();
+if(otherPrivateRead.status!==200||otherPrivateBody.notes.length!==0) throw new Error('private reminder data leaked to another account');
+const missingPrivateAuth=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN}}),env);
+if(missingPrivateAuth.status!==401) throw new Error('private reminder endpoint accepted an unauthenticated request');
+
+// Public reminder API: only active, unexpired reminders are visible to visitors;
+// only the configured administrator may publish the list.
+const forbiddenReminderSave=await worker.fetch(new Request('https://worker.test/api/admin/reminders',{method:'PUT',headers:privateHeaders,body:JSON.stringify({reminders:[]})}),env);
+if(forbiddenReminderSave.status!==403) throw new Error('non-admin was allowed to publish public reminders');
+const adminReminderSave=await worker.fetch(new Request('https://worker.test/api/admin/reminders',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({reminders:[
+ {id:'active-reminder',title:'نشط',message:'يظهر للزوار',active:true,createdAt:new Date(now*1000).toISOString(),expiresAt:new Date((now+3600)*1000).toISOString(),revision:1},
+ {id:'paused-reminder',title:'متوقف',message:'لا يظهر',active:false,createdAt:new Date(now*1000).toISOString(),revision:1},
+ {id:'expired-reminder',title:'منتهي',message:'لا يظهر',active:true,createdAt:new Date(now*1000).toISOString(),expiresAt:new Date((now-3600)*1000).toISOString(),revision:1}
+]})}),env);
+if(adminReminderSave.status!==200) throw new Error('admin public reminder save failed: '+adminReminderSave.status+' '+JSON.stringify(await adminReminderSave.json()));
+const publicReminderRead=await worker.fetch(new Request('https://worker.test/api/reminders',{headers:{Origin:env.BLOGGER_ORIGIN}}),env);
+const publicReminderBody=await publicReminderRead.json();
+if(publicReminderRead.status!==200||publicReminderBody.reminders.length!==1||publicReminderBody.reminders[0].id!=='active-reminder') throw new Error('public reminders did not filter paused or expired entries: '+JSON.stringify(publicReminderBody));
+const deniedAdminReminderRead=await worker.fetch(new Request('https://worker.test/api/admin/reminders',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+if(deniedAdminReminderRead.status!==403) throw new Error('non-admin was allowed to read the admin reminder list');
+console.log('privateReminderSave=passed, deletionTombstone=passed, accountIsolation=passed, publicReminderFiltering=passed, adminOnlyPublishing=passed');
 const memberPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
 const memberBody=await memberPermissions.json();
 if(memberPermissions.status!==200||memberBody.tools.ai!==false||memberBody.tools.pdf!==false||memberBody.tools.ocr!==false||memberBody.tools.rec!==true||memberBody.aiAllowed!==false) throw new Error('per-user tool permissions were not applied: '+JSON.stringify(memberBody));

@@ -249,13 +249,14 @@
     saveArraySet(SEEN_PRIVATE, privateSeen);
   }
   function mergePrivate(local, remote) {
-    var all = {};
+    // Use Map so every valid note ID, including "__proto__", remains an ordinary key.
+    var all = new Map();
     (remote || []).concat(local || []).forEach(function (x) {
       if (!x || !x.id) return;
-      var k = String(x.id), old = all[k];
-      if (!old || String(x.updatedAt || x.createdAt || "") >= String(old.updatedAt || old.createdAt || "")) all[k] = x;
+      var k = String(x.id), old = all.get(k);
+      if (!old || String(x.updatedAt || x.createdAt || "") >= String(old.updatedAt || old.createdAt || "")) all.set(k, x);
     });
-    return Object.keys(all).map(function (k) { return all[k]; })
+    return Array.from(all.values())
       .sort(function (a, b) { return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || "")); })
       .slice(0, 100);
   }
@@ -373,7 +374,10 @@
       }));
       actions.appendChild(actionButton("حذف", "tg-reminder-secondary", function () {
         if (!window.confirm("هل تريد حذف هذا التذكير الخاص؟")) return;
-        privateItems = privateItems.filter(function (n) { return n.id !== item.id; });
+        // Keep a tombstone until it has synchronized; otherwise an older server copy can resurrect it.
+        privateItems = privateItems.map(function (n) {
+          return n.id === item.id ? Object.assign({}, n, { deleted: true, updatedAt: new Date().toISOString() }) : n;
+        });
         statusText = "جارٍ حذف التذكير...";
         render(); savePrivate();
       }));
@@ -490,7 +494,10 @@
           }));
           actionHost.appendChild(actionButton("حذف نهائي", "tg-reminder-secondary", function () {
             if (!window.confirm("حذف هذا التذكير نهائيًا؟")) return;
-            privateItems = privateItems.filter(function (n) { return n.id !== item.id; });
+            // Keep the deletion marker for cross-device synchronization.
+            privateItems = privateItems.map(function (n) {
+              return n.id === item.id ? Object.assign({}, n, { deleted: true, updatedAt: new Date().toISOString() }) : n;
+            });
             render(); savePrivate();
           }));
         }
