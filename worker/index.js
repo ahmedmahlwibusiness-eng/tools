@@ -1,3 +1,4 @@
+import { getPythonCapabilities } from "./services/python-client.js";
 /* Secure Gemini proxy for the Blogger tools site.
  * Keep GEMINI_API_KEY in Cloudflare Worker Secrets only.
  * Authentication: verify Firebase ID token signature + project claims.
@@ -1168,6 +1169,28 @@ export default {
         await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
         return json({ ok: true, access }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الصلاحيات." } }, 400, cors); }
+    }
+
+    if (url.pathname === "/api/admin/python/capabilities" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) {
+        return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
+      }
+      if (!isAdmin(auth.email, env)) {
+        return json({ error: { message: "هذا الفحص مخصص لمدير النظام." } }, 403, cors);
+      }
+      try {
+        const capabilities = await getPythonCapabilities(env);
+        return json({ ok: true, capabilities }, 200, cors);
+      } catch (error) {
+        const status = [502, 503, 504].includes(Number(error && error.status))
+          ? Number(error.status)
+          : 503;
+        return json({
+          error: { message: error.message || "خدمة Python غير متاحة حالياً." }
+        }, status, cors);
+      }
     }
 
     if (url.pathname !== "/api/ai" || request.method !== "POST") {
