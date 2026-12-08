@@ -74,10 +74,15 @@
 
     var negative = false, percent = false, currency = false;
     if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1).trim(); }
+    var signBeforeCurrency = /^([-+])\s*(?=[A-Za-z\u0600-\u06FF$€£])/i.exec(s);
+    if (signBeforeCurrency) {
+      if (signBeforeCurrency[1] === "-") negative = !negative;
+      s = s.slice(signBeforeCurrency[0].length).trim();
+    }
     var stripped = currencyStrip(s);
     currency = stripped !== s;
     s = stripped;
-    if (/%$/.test(s)) { percent = true; s = s.slice(0, -1).trim(); }
+    if (/[٪%]$/.test(s)) { percent = true; s = s.slice(0, -1).trim(); }
     if (/^-/.test(s)) { negative = !negative; s = s.slice(1).trim(); }
     if (/-$/.test(s)) { negative = !negative; s = s.slice(0, -1).trim(); }
     s = s.replace(/^\+/, "").trim();

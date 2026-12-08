@@ -78,7 +78,7 @@ test("zero is numeric, while zero-padded identifiers remain text", () => {
 });
 
 test("identifiers and amounts beyond Excel's precision are never rounded", () => {
-  for (const input of ["012345678901", "1234567890123456", "123456789012345.67"]) {
+  for (const input of ["012345678901", "123456789012", "1234567890123456", "123456789012345.67"]) {
     const parsed = XC.parseCell(input, {});
     assert.equal(parsed.type, "text", input);
     assert.match(parsed.review, /نص|دقة|صفر/);
@@ -135,10 +135,9 @@ test("the conversion audit sheet identifies each ambiguous source cell", () => {
   const audit = prepared.find((sheet) => sheet.name === "مراجعة التحويل");
   assert.ok(audit);
   assert.equal(audit.header, 0);
-  assert.equal(audit.rows.length, 4);
-  assert.deepEqual(audit.rows[1].slice(1, 4), [2, 1, "1,234"]);
-  assert.deepEqual(audit.rows[2].slice(1, 4), [2, 2, "03/04/2024"]);
-  assert.deepEqual(audit.rows[3].slice(1, 4), [2, 3, "001234"]);
+  assert.equal(audit.rows.length, 3);
+  assert.deepEqual(audit.rows[1].slice(1, 4), [2, 2, "1,234"]);
+  assert.deepEqual(audit.rows[2].slice(1, 4), [2, 3, "03/04/2024"]);
 });
 
 test("the audit sheet is omitted when all cells are safely convertible or ordinary text", () => {
@@ -261,4 +260,94 @@ test("account and identifier columns remain text based on their header labels", 
   assert.equal(XL.typed(sheet.rows[1][1], !identifiers[1], { numberFormat: "dot" }).v, 250);
   const prepared = XL.prepareSheets([sheet], { numberFormat: "auto", dateOrder: "auto" });
   assert.equal(prepared.length, 1);
+});
+
+test("Arabic percent glyph and currency-before-minus forms are supported", () => {
+  assert.equal(XC.parseCell("١٢٫٥٪", { numberFormat: "auto" }).value, 0.125);
+  assert.equal(XC.parseCell("-SAR 1,250.00", { numberFormat: "dot" }).value, -1250);
+  assert.equal(XC.parseCell("-ر.س. ٢٥٠٫٧٥", { numberFormat: "auto" }).value, -250.75);
+});
+
+test("ExcelJS writer keeps ambiguous values as strings and includes the review worksheet", async () => {
+  const originalTG = globalThis.TG;
+  const originalExcelJS = globalThis.ExcelJS;
+  let capturedWorkbook;
+  class FakeWorksheet {
+    constructor(name, options) { this.name = name; this.options = options; this.cells = {}; this.columns = {}; }
+    getCell(row, column) {
+      const key = row + "," + column;
+      if (!this.cells[key]) this.cells[key] = {};
+      return this.cells[key];
+    }
+    getColumn(column) {
+      if (!this.columns[column]) this.columns[column] = {};
+      return this.columns[column];
+    }
+  }
+  class FakeWorkbook {
+    constructor() {
+      this.worksheets = [];
+      this.xlsx = { writeBuffer: async () => new Uint8Array([1, 2, 3]) };
+      capturedWorkbook = this;
+    }
+    addWorksheet(name, options) {
+      const sheet = new FakeWorksheet(name, options);
+      this.worksheets.push(sheet);
+      return sheet;
+    }
+  }
+  globalThis.ExcelJS = { Workbook: FakeWorkbook };
+  globalThis.TG = { lib: async () => {}, dl: () => {} };
+  try {
+    await XL.save([{
+      name: "كشف",
+      header: 0,
+      rows: [["المبلغ", "رقم الحساب"], ["1,234", "1234567890"]],
+    }], { num: true, numberFormat: "auto", dateOrder: "auto", conversionReview: true });
+    assert.equal(capturedWorkbook.worksheets.length, 2);
+    assert.equal(capturedWorkbook.worksheets[0].getCell(2, 1).value, "1,234");
+    assert.equal(capturedWorkbook.worksheets[0].getCell(2, 2).value, "1234567890");
+    assert.equal(capturedWorkbook.worksheets[1].name, "مراجعة التحويل");
+  } finally {
+    if (originalTG === undefined) delete globalThis.TG; else globalThis.TG = originalTG;
+    if (originalExcelJS === undefined) delete globalThis.ExcelJS; else globalThis.ExcelJS = originalExcelJS;
+  }
+});
+
+test("SheetJS writer applies the same conservative parsing and creates a review sheet", async () => {
+  const originalTG = globalThis.TG;
+  const originalXLSX = globalThis.XLSX;
+  let saved;
+  const sheets = {};
+  const XLSX = {
+    utils: {
+      book_new: () => ({ SheetNames: [], Sheets: {} }),
+      book_append_sheet: (wb, ws, name) => {
+        wb.SheetNames.push(name);
+        wb.Sheets[name] = ws;
+        sheets[name] = ws;
+      },
+      encode_cell: ({ r, c }) => "C" + (c + 1) + "R" + (r + 1),
+      encode_range: ({ s, e }) => s.r + "," + s.c + ":" + e.r + "," + e.c,
+      decode_range: () => ({ s: { r: 0, c: 0 }, e: { r: 0, c: 0 } }),
+    },
+    writeFile: (wb, name) => { saved = { wb, name }; },
+  };
+  globalThis.XLSX = XLSX;
+  globalThis.TG = { lib: async () => {}, dl: () => {} };
+  try {
+    await XL.lite([{
+      name: "كشف",
+      header: 0,
+      rows: [["المبلغ"], ["1,234"], ["=1+1"]],
+    }], { num: true, numberFormat: "auto", dateOrder: "auto" });
+    assert.ok(saved);
+    assert.equal(sheets["كشف"].C1R2.t, "s");
+    assert.equal(sheets["كشف"].C1R2.v, "1,234");
+    assert.equal(sheets["كشف"].C1R3.t, "s");
+    assert.ok(sheets["مراجعة التحويل"]);
+  } finally {
+    if (originalTG === undefined) delete globalThis.TG; else globalThis.TG = originalTG;
+    if (originalXLSX === undefined) delete globalThis.XLSX; else globalThis.XLSX = originalXLSX;
+  }
 });

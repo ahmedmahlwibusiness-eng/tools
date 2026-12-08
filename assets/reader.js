@@ -135,7 +135,7 @@ RD.readPdf=async function(file,o){
             pages.push({items:items,scanned:true,ocrEmpty:true,h:c1.height});continue;
           }
           if(lc)notes.push('الصفحة '+i+' (ممسوحة): '+lc+' كلمة قُرئت بثقة منخفضة، راجع الأرقام خصوصاً.');
-          pages.push({items:ocrItems,scanned:true,h:c1.height,ocrConfidence:rr.data.confidence});
+          pages.push({items:ocrItems,scanned:true,ocrProcessed:true,h:c1.height,ocrConfidence:rr.data.confidence});
         }catch(ocrError){
           notes.push('الصفحة '+i+': تعذر إكمال OCR؛ حُفظ النص المحلي المتاح، ويجب مراجعة هذه الصفحة يدوياً.');
           pages.push({items:items,scanned:true,ocrFailed:true,h:vp?vp.height:0});
@@ -154,7 +154,7 @@ RD.readPdf=async function(file,o){
 /* بناء الصفوف من الصفحات. o: {gap, dir:'auto'|'rtl'|'ltr', hdr:'once'|'keep', fix:'auto'|'rev'|'none'} */
 RD.build=function(pages,o){
   var loc=[],i;pages.forEach(function(p){if(!p.rows)loc.push(p)});
-  var fx=PX.prep(loc.map(function(p){return p.items}),o.fix||'auto',loc.map(function(p){return p.scanned})),lt=0,ar=0;
+  var fx=PX.prep(loc.map(function(p){return p.items}),o.fix||'auto',loc.map(function(p){return !!p.ocrProcessed})),lt=0,ar=0;
   fx.forEach(function(its){its.forEach(function(t){var m=t.s.match(/[A-Za-z؀-ۿ]/g);if(m){lt+=m.length;var a=t.s.match(/[؀-ۿ]/g);if(a)ar+=a.length}})});
   var aiR=0,aiN=0;pages.forEach(function(p){if(p.rows){aiN++;if(p.rtl)aiR++;p.rows.forEach(function(r){r.forEach(function(c){var s=String(c||''),m=s.match(/[A-Za-z\u0600-\u06FF]/g);if(m){lt+=m.length;var a=s.match(/[\u0600-\u06FF]/g);if(a)ar+=a.length}})})}});
   var d=o.dir||'auto',rtl=d==='auto'?(lt?ar>lt*0.4:aiR>aiN/2):d==='rtl';
