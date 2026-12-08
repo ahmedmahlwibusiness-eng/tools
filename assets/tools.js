@@ -128,6 +128,12 @@ function pdfTool(node){
     if(fullscreenShell&&document.fullscreenElement!==fullscreenShell)fullscreenShell.classList.remove("is-expanded");
     syncFullscreenButton();
   });
+  document.addEventListener("keydown",function(event){
+    if(event.key==="Escape"&&fullscreenShell&&fullscreenShell.classList.contains("is-expanded")){
+      fullscreenShell.classList.remove("is-expanded");
+      syncFullscreenButton();
+    }
+  });
   function toggleGridFullscreen(shell,button){
     fullscreenShell=shell;fullscreenButton=button;
     if(document.fullscreenElement===shell){if(document.exitFullscreen)document.exitFullscreen().catch(function(){});return;}
