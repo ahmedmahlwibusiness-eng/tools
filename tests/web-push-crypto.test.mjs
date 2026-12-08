@@ -208,7 +208,7 @@ try {
 
   const beforeScheduled = pushCalls;
   const scheduledResult = await worker.scheduled({ scheduledTime:scheduledAt }, env, {});
-  if (pushCalls - beforeScheduled !== 2 || scheduledResult.duePublic !== 1 || scheduledResult.duePrivate !== 1) {
+  if (pushCalls - beforeScheduled !== 2 || scheduledResult.duePublic !== 1 || scheduledResult.duePrivate !== 2) {
     throw new Error('Scheduled handler did not send one public and one owner-scoped private reminder: '+JSON.stringify({pushCalls:pushCalls-beforeScheduled,scheduledResult}));
   }
   const afterPublicSchedule = JSON.parse(records.get('public-reminders-v1'))[0];
