@@ -102,3 +102,23 @@ if (tombstoneWrites !== 2) {
   throw new Error("Both private delete actions must preserve tombstones for synchronization.");
 }
 console.log("Private reminder merge preserves deletion tombstones and latest updates.");
+
+
+// Completed history must exclude deleted records while tombstones remain available for sync.
+const historyStart = source.indexOf("  function completedPrivate(items) {");
+const historyEnd = source.indexOf("\n  function notify", historyStart);
+if (historyStart < 0 || historyEnd < 0) {
+  throw new Error("Completed reminder history helper could not be located.");
+}
+const historySource = source.slice(historyStart, historyEnd).trim();
+const completedPrivate = new Function(historySource + "\nreturn completedPrivate;")();
+const completedHistory = completedPrivate([
+  { id: "done-visible", done: true, deleted: false },
+  { id: "done-deleted", done: true, deleted: true },
+  { id: "pending", done: false, deleted: false },
+  { id: "deleted-pending", done: false, deleted: true }
+]);
+if (completedHistory.length !== 1 || completedHistory[0].id !== "done-visible") {
+  throw new Error("Deleted or pending reminders appeared in completed history.");
+}
+console.log("Completed reminder history excludes deleted records while retaining tombstones for synchronization.");
