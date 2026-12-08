@@ -172,7 +172,8 @@ if (completedHistory.length !== 1 || completedHistory[0].id !== "done-visible") 
 console.log("Completed reminder history excludes deleted records while retaining tombstones for synchronization.");
 
 
-if (!source.includes('makeRepeatSelect("tg-private-repeat"') ||
+if (!source.includes('.tg-reminder-dock select{pointer-events:auto;cursor:pointer}') ||
+    !source.includes('makeRepeatSelect("tg-private-repeat"') ||
     !source.includes('actionButton(item.repeatPaused === true ? "استئناف التكرار" : "إيقاف التكرار"') ||
     !source.includes("checkLocalPrivateRepeats()")) {
   throw new Error("Private reminders must support repeat intervals, pause/resume, and an open-page fallback.");
