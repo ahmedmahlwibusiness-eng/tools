@@ -39,21 +39,30 @@ ruff check app tests
 ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية ويستخدم PORT الذي توفره المنصة، مع منفذ 8080 افتراضي للتشغيل المحلي. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
 
 ## الاستضافة وربط GitHub وCloudflare
-المنصة المعتمدة حالياً هي Render. يحتوي جذر المستودع على `render.yaml` لإعداد Blueprint يربط الخدمة بفرع `pdf-to-excel-python`، ويبني Dockerfile من `services/python`، ويُفعّل النشر بعد نجاح فحوصات CI.
+المنصة المعتمدة حالياً هي **Back4app Containers**. الخدمة تستضاف من Dockerfile الموجود داخل `services/python`، وتُربط بمستودع GitHub والفرع التجريبي `pdf-to-excel-python`.
 
-راجع الدليل:
-`services/python/RENDER_DEPLOY_AR.md`
+راجع دليل النشر:
+`services/python/BACK4APP_DEPLOY_AR.md`
 
-أثناء إنشاء Blueprint سيولّد Render الرمز السري `PYTHON_SERVICE_TOKEN`. بعد نشر الخدمة أضف في Cloudflare Worker `blogger-tools-gemini` ضمن Production:
-- `PYTHON_SERVICE_URL`: عنوان Render العام بصيغة HTTPS فقط دون مسار.
-- `PYTHON_SERVICE_TOKEN`: نفس الرمز المولّد في Render، ويُحفظ في Cloudflare كـSecret.
+إعدادات Back4app المطلوبة:
+- Repository: `ahmedmahlwibusiness-eng/tools`
+- Branch: `pdf-to-excel-python`
+- Root Directory: `services/python`
+- Dockerfile: `Dockerfile` داخل مجلد Root
+- Environment Secret: `PYTHON_SERVICE_TOKEN`
+- Health endpoint: `/healthz`
 
-يوجد `PDF_RATE_LIMIT` ضمن `worker/wrangler.toml`. لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات وتحويل PDF فعلي من Worker.
+بعد النشر، أضف في Cloudflare Worker `blogger-tools-gemini` ضمن Production:
+- `PYTHON_SERVICE_URL`: عنوان Back4app العام بصيغة HTTPS فقط دون مسار.
+- `PYTHON_SERVICE_TOKEN`: نفس قيمة السر في Back4app، ويُحفظ في Cloudflare كـSecret.
 
-أدلة Google Cloud Run وRailway محفوظة كخيارات سابقة/بديلة، لكنهما ليسا مسار الاستضافة المعتمد حالياً.
+لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات وتحويل PDF فعلي من Worker.
+
+## خيارات استضافة سابقة
+أدلة Google Cloud Run وRailway وRender محفوظة للمراجعة التاريخية أو للعودة إليها عند الحاجة. لا تستخدم Render Blueprint الحالي لنشر هذه الخدمة ما لم يتم اختيار Render مرة أخرى.
 
 ## حالة النشر
-ملف Blueprint ودليل Render جاهزان في فرع `pdf-to-excel-python`. لم يتم إنشاء خدمة Render أو ربط GitHub أو إعداد متغيرات Cloudflare بمجرد حفظ ملفات المستودع. لا تعتبر الخدمة منشورة حتى تنجح اختبارات النشر والربط. طلب الدمج رقم 17 ما زال على فرع تجريبي، ولم تُنقل التغييرات إلى `main`.
+الكود ودليل Back4app موجودان في فرع `pdf-to-excel-python`. إنشاء التطبيق وربط GitHub وإضافة السر والنشر الأول يتطلب تنفيذ الخطوات في حساب Back4app. طلب الدمج رقم 17 ما زال فرع اختبار، ولم تُنقل التغييرات إلى `main`.
 
 ## الاختبار
 الاختبارات تشمل المصادقة وPDF رقمي مولّد وتفسير الأرقام والتواريخ وحفظ الأصفار والأعداد الطويلة ومنع صيغ Excel الخطرة وورقة المراجعة. يلزم اختبار ملفات PDF فعلية منزوعة البيانات الحساسة قبل الاعتماد.
