@@ -101,21 +101,22 @@ function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
    PDF → Excel
    ============================================================ */
 function pdfTool(node){
-  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>تتم قراءة الصفحات واستخراج الجداول محلياً، ثم يفحص Python القيم ويُنشئ Excel داخل المتصفح. لا يُرفع ملف PDF إلى خادم.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small data-engine-note>المحركان المحليان يعالجان الملف داخل المتصفح. عند اختيار Camelot يُرسل PDF عبر اتصال HTTPS إلى خادم المعالجة لاستخراج الجداول.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
   +'<div class="tgt-opts"><label>طريقة قراءة الصفحات<select data-o="how"><option value="auto">النصية محلياً، والممسوحة بالـ OCR المحلي</option><option value="ai-scan">النصية محلياً، والممسوحة بالذكاء الاصطناعي (أدق)</option><option value="ai-all">كل الصفحات بالذكاء الاصطناعي (للجداول المعقدة)</option></select></label>'
-  +'<label>محرك ترتيب الصفوف<select data-o="engine"><option value="current">المحرك الحالي (JavaScript)</option><option value="pdfplumber">Python + pdfplumber (استخراج الجداول من PDF مباشرة)</option><option value="python">Python (ترتيب الإحداثيات فقط)</option></select></label>'
+  +'<label data-engine-control>محرك استخراج الجداول<select data-o="engine"><option value="current">محلي: PDF.js + JavaScript</option><option value="pdfplumber">محلي: pdfplumber عبر Python داخل المتصفح</option><option value="camelot">الخادم: Camelot 2.2 + pdfplumber + OCR</option></select></label>'
+  +'<label data-camelot-control>طريقة Camelot<select data-o="camelot_flavor"><option value="auto">تلقائي (اختيار الأنسب لكل صفحة)</option><option value="lattice">Lattice (جداول ذات حدود)</option><option value="network">Network (جداول بلا حدود ومحاذاة النص)</option><option value="stream">Stream (جداول تفصلها المسافات)</option><option value="hybrid">Hybrid (دمج كشف الخطوط والمحاذاة)</option></select></label>'
   +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
   +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
   +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
   +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط (بدون تكرار)</option><option value="keep">تكرارها في كل صفحة</option></select></label>'
-  +'<label>فصل الأعمدة<select data-o="gap"><option value="0.6">دقيق (أعمدة متقاربة)</option><option value="0.9" selected>متوسط</option><option value="1.6">واسع</option></select></label>'
+  +'<label data-local-layout>فصل الأعمدة في المحرك المحلي<select data-o="gap"><option value="0.6">دقيق (أعمدة متقاربة)</option><option value="0.9" selected>متوسط</option><option value="1.6">واسع</option></select></label>'
   +'<label>اتجاه الجدول<select data-o="dir"><option value="auto">تلقائي</option><option value="rtl">من اليمين لليسار</option><option value="ltr">من اليسار لليمين</option></select></label>'
-  +'<label>تصحيح حروف العربية<select data-o="fix"><option value="auto">تلقائي (موصى به)</option><option value="rev">عكس ترتيب الحروف</option><option value="none">بدون تصحيح</option></select></label>'
+  +'<label data-local-layout>تصحيح حروف العربية في المحرك المحلي<select data-o="fix"><option value="auto">تلقائي (موصى به)</option><option value="rev">عكس ترتيب الحروف</option><option value="none">بدون تصحيح</option></select></label>'
   +'<label>لغة الصفحات الممسوحة (OCR)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option></select></label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ إلى قيم فعلية</label>'
   +'<label>تنسيق الأرقام<select data-o="number_format"><option value="auto">تلقائي مع تجنب التخمين</option><option value="dot">1,234.56 (الفاصلة آلاف والنقطة عشرية)</option><option value="comma">1.234,56 (النقطة آلاف والفاصلة عشرية)</option></select></label>'
   +'<label>ترتيب التاريخ<select data-o="date_order"><option value="auto">تلقائي؛ اترك الملتبس نصاً</option><option value="dmy">يوم / شهر / سنة</option><option value="mdy">شهر / يوم / سنة</option></select></label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR بالعربية والإنجليزية)</label>'
   +'<label data-ai-hint style="flex:1 1 18rem">طلب أو تعليمات للذكاء الاصطناعي (اختياري)<input type="text" data-o="hint" placeholder="مثال: استخرج جدول القيود فقط، أو أعمدة الأسماء والمبالغ فقط"></label></div>'
   +'<div class="tgt-row" data-pdf-act hidden><button type="button" class="btn primary" data-pdf-send>إرسال للذكاء الاصطناعي</button><small class="tgt-note" data-pdf-file></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div><div class="tgt-res" hidden></div></div>'
@@ -134,7 +135,41 @@ function pdfTool(node){
     if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return toast('اختر ملف PDF.');
     last=file;busy=true;T.res.hidden=true;retryRow.hidden=true;sendBtn.disabled=true;
     (async function(){
-      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
+      var how=T.opt('how');
+      if(how==='auto'&&T.opt('engine')==='camelot'){
+        var token=await G.getIdToken(),base=AI.sharedUrl();
+        if(!token||!base)throw new Error('انتهت جلسة الدخول أو خدمة المعالجة غير مهيأة. سجّل الدخول ثم حاول مجدداً.');
+        var form=new FormData();
+        form.append('file',file,file.name);
+        form.append('mode',T.opt('mode'));
+        form.append('clean',String(T.opt('clean')));
+        form.append('mark',T.opt('mark'));
+        form.append('ocr_enabled',String(T.opt('ocr')));
+        form.append('ocr_all','false');
+        form.append('ocr_language',T.opt('lang'));
+        form.append('direction',T.opt('dir'));
+        form.append('header_mode',T.opt('hdr'));
+        form.append('number_format',T.opt('number_format'));
+        form.append('date_order',T.opt('date_order'));
+        form.append('extraction_engine','camelot');
+        form.append('camelot_flavor',T.opt('camelot_flavor'));
+        T.say('جارٍ إرسال PDF إلى خدمة Camelot المعتمدة، ثم استخراج الجداول…',0.12);
+        var response=await fetch(base+'/api/python/pdf/preview',{
+          method:'POST',headers:{'Authorization':'Bearer '+token},body:form,cache:'no-store'
+        });
+        var payload=null;
+        try{payload=await response.json()}catch(_e){}
+        if(!response.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشلت خدمة Camelot ('+response.status+').');
+        if(!payload||!Array.isArray(payload.sheets))throw new Error('استجابة خدمة Camelot غير مكتملة.');
+        st=Object.assign({},payload,{
+          python:true,camelot:true,pdfplumber:false,
+          name:payload.name||baseName(file.name),
+          sourceNotes:(payload.notes||[]).slice()
+        });
+        T.say('اكتمل الاستخراج بالخادم؛ جارٍ بناء معاينة قابلة للتحرير…',0.96);
+        busy=false;sendBtn.disabled=false;retryRow.hidden=true;build();return;
+      }
+      var r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       if(how==='auto'){
         if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
         if(T.opt('engine')==='pdfplumber'){
@@ -218,7 +253,7 @@ function pdfTool(node){
     if(st.python){
       rtl=!!st.rtl;
       return{sheets:(st.sheets||[]).map(function(s){return{name:s.name,rows:s.rows.map(function(r){return r.slice()}),pythonHeader:s.header}}),
-        tables:st.tables||0,scan:st.scanned_pages||0,ai:false,python:true,pdfplumber:!!st.pdfplumber};
+        tables:st.tables||0,scan:st.scanned_pages||0,ai:false,python:true,pdfplumber:!!st.pdfplumber,camelot:!!st.camelot};
     }
     var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
     var tabs=0,scan=0,sheets=[];
@@ -235,7 +270,7 @@ function pdfTool(node){
   var cur=0,tbl=null;
   function paint(){
     T.res.textContent='';var s=view.sheets[cur]||view.sheets[0],rows=0;view.sheets.forEach(function(x){rows+=x.rows.length});
-    T.res.appendChild(el('p',{'class':'tgt-stat',text:(st.page_count||(st.pages||[]).length)+' صفحة · '+view.tables+' جدول · '+rows+' صف'+(view.scan?' · '+view.scan+' صفحة ممسوحة':'')+(view.ai?' · قُرئت بعض الصفحات بالذكاء الاصطناعي':'')+(st.python?' · '+(st.pdfplumber?'استخراج مباشر بمكتبة pdfplumber محلياً':'معالجة Python محلية'):'')}));
+    T.res.appendChild(el('p',{'class':'tgt-stat',text:(st.page_count||(st.pages||[]).length)+' صفحة · '+view.tables+' جدول · '+rows+' صف'+(view.scan?' · '+view.scan+' صفحة ممسوحة':'')+(view.ai?' · قُرئت بعض الصفحات بالذكاء الاصطناعي':'')+(st.python?' · '+(st.camelot?'استخراج Camelot عبر الخدمة':'معالجة Python محلية'):'')}));
     /* نتيجة التحقق */
     var flagged=0,notes=[];view.sheets.forEach(function(x){flagged+=Object.keys(x.audit.flags).length;x.audit.notes.forEach(function(n){notes.push(n)})});
     var anyFound=view.sheets.some(function(x){return x.audit.found});
@@ -243,6 +278,12 @@ function pdfTool(node){
     if(anyFound){box.appendChild(el('b',{text:flagged?('⚠ '+flagged+' صف يحتاج مراجعة (ملوّن بالأحمر في المعاينة)'):'✓ اجتاز التحقق الحسابي'}));notes.forEach(function(n){box.appendChild(el('div',{text:n}))})}
     else box.appendChild(el('span',{text:'لم يُتعرَّف على أعمدة (مدين/دائن/رصيد) للتحقق الحسابي تلقائياً؛ راجع الأرقام بنفسك، أو تحقق من أن الجدول يحوي ترويسة واضحة.'}));
     T.res.appendChild(box);
+    if(st.camelot&&Array.isArray(st.extraction_engines)){
+      var labels={camelot:'Camelot',pdfplumber:'pdfplumber',tesseract:'Tesseract OCR'};
+      T.res.appendChild(el('p',{'class':'tgt-note',text:'المحركات المستخدمة فعلياً: '+st.extraction_engines.map(function(x){return labels[x]||x}).join('، ')}));
+      var pageSources=(st.pages||[]).filter(function(p){return p&&p.extractor});
+      if(pageSources.length)T.res.appendChild(el('p',{'class':'tgt-note',text:'مصدر كل صفحة: '+pageSources.map(function(p){return 'ص'+p.page+' — '+(labels[p.extractor]||p.extractor)}).join('؛ ')}));
+    }
     (st.notes||[]).forEach(function(n){T.res.appendChild(el('p',{'class':'rc-warn',text:n}))});
     if((st.lowconf||[]).length)T.res.appendChild(el('p',{'class':'rc-warn',text:'أرقام قُرئت بثقة منخفضة: '+st.lowconf.map(function(l){return l.text+' (ص'+l.page+')'}).join('، ')}));
     if(view.sheets.length>1){var sel=el('select',{},view.sheets.map(function(x,i){return el('option',{value:String(i),text:x.name})}));sel.value=String(cur);sel.addEventListener('change',function(){cur=+sel.value;paint()});T.res.appendChild(el('label',{'class':'tgt-opts'},['الورقة: ',sel]))}
@@ -262,6 +303,36 @@ function pdfTool(node){
       header:s.audit.found?s.audit.header:(s.pythonHeader>=0?s.pythonHeader:guessHeader(s.rows))}});
     var notes=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){notes.push(n)})});
     (st.notes||[]).forEach(function(n){notes.push(n)});
+    if(st.camelot){
+      try{
+        var token=await G.getIdToken(),base=AI.sharedUrl();
+        if(!token||!base)throw new Error('انتهت جلسة الدخول أو خدمة التصدير غير مهيأة.');
+        T.say('جارٍ إنشاء ملف Excel بواسطة خدمة Python…',0.98);
+        var response=await fetch(base+'/api/python/pdf/export',{
+          method:'POST',
+          headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify({
+            file_name:st.name||'PDF',
+            title:st.name||'تحويل PDF',
+            creator:(window.TGC&&window.TGC['توقيع ملفات Excel'])||'مركز الأدوات الذكية',
+            sheets:sh,notes:notes,rtl:rtl,
+            convert_numbers:!!T.opt('num'),
+            number_format:T.opt('number_format'),
+            date_order:T.opt('date_order')
+          }),
+          cache:'no-store'
+        });
+        if(!response.ok){
+          var error={};try{error=await response.json()}catch(_e){}
+          throw new Error(error&&error.error&&error.error.message||'فشل إنشاء Excel ('+response.status+').');
+        }
+        var blob=await response.blob();
+        G.dl(blob,(st.name||'PDF')+'.xlsx');
+        T.prog.hidden=true;
+        toast('تم إنشاء ملف Excel بواسطة Camelot وخدمة Python. راجع ورقة «مراجعة التحويل» قبل الاعتماد.');
+      }catch(e){T.prog.hidden=true;toast('تعذّر إنشاء ملف Excel: '+(e&&e.message||''))}
+      return;
+    }
     if(st.python){
       try{
         var blob=await window.PDFPython.createWorkbook({
@@ -288,11 +359,22 @@ function pdfTool(node){
   function sync(){
     node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'});
     var isAI=T.opt('how')!=='auto',ah=node.querySelector('[data-ai-hint]');if(ah)ah.hidden=!isAI;
+    var remote=!isAI&&T.opt('engine')==='camelot';
+    node.querySelectorAll('[data-engine-control]').forEach(function(l){l.hidden=isAI});
+    node.querySelectorAll('[data-camelot-control]').forEach(function(l){l.hidden=!remote});
+    node.querySelectorAll('[data-local-layout]').forEach(function(l){l.hidden=remote||isAI});
+    var note=node.querySelector('[data-engine-note]');
+    if(note)note.textContent=remote
+      ?'اختيار Camelot يرسل ملف PDF عبر HTTPS إلى خدمة المعالجة على الخادم. يستخدم Camelot ثم pdfplumber عند الحاجة، وTesseract للصفحات المصورة.'
+      :isAI
+        ?'وضع الذكاء الاصطناعي يرسل الصفحات إلى مزود الذكاء الاصطناعي المفعّل في إعدادات الأداة.'
+        :'المحركان المحليان يعالجان الملف داخل المتصفح. لن يُرسل PDF إلى الخادم إلا عند اختيار Camelot.';
     actRow.hidden=!(isAI&&last);
     if(last)fileLbl.textContent='الملف الجاهز: '+last.name;
   }sync();
   node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if(k==='how'&&T.opt('how')!=='auto')return;
     var reprepare=['num','number_format','date_order'];
+    if(last&&st&&st.camelot&&reprepare.indexOf(k)>=0){run(last);return}
     if(last&&st&&st.python&&reprepare.indexOf(k)>=0){
       busy=true;sendBtn.disabled=true;T.say('جارٍ إعادة فحص الأرقام والتواريخ بواسطة Python…');
       window.PDFPython.prepareSheets(st.sheets,{
@@ -302,7 +384,7 @@ function pdfTool(node){
        .catch(function(error){sendBtn.disabled=false;fail(error)});
       return;
     }
-    var rerun=['lang','ocr','how','engine','mode','mark','clean','hdr','gap','dir','fix'];
+    var rerun=['lang','ocr','how','engine','camelot_flavor','mode','mark','clean','hdr','gap','dir','fix'];
     if(last&&rerun.indexOf(k)>=0)run(last);else build()})})}
 
 /* ============================================================

@@ -1,59 +1,32 @@
-# أساس خدمة Python
+# خدمة معالجة PDF إلى Excel
 
-هذه خدمة مستقلة تم تجهيز هيكلها فقط. لا تحتوي النسخة الحالية على أي أداة لمعالجة الملفات أو OCR أو Excel أو المطابقة، ولا يوجد فيها مسار لاستقبال الملفات.
+## المحركات
+- Camelot 2.2: محرك الجداول في الخدمة. يدعم auto وlattice وstream وnetwork وhybrid. استخدم lattice للجداول ذات الحدود وnetwork أو stream للجداول التي تفصلها المسافات؛ auto يختار بين lattice وnetwork.
+- pdfplumber: مسار احتياطي للملفات الرقمية، مع استخراج النص والجداول وإحداثياتها.
+- Tesseract OCR مع pypdfium2: للصفحات المصورة، بالعربية والإنجليزية.
+- openpyxl: لإنشاء XLSX بعد مراجعة المعاينة.
 
-## المسارات الحالية
+لا يتم تثبيت Camelot ML أو Docling أو PaddleOCR في الخدمة الأساسية الآن؛ إضافاتها تعتمد نماذج أكبر وموارد أعلى. ولا نستخدم PyMuPDF في الخدمة الحالية بسبب متطلبات مراجعة ترخيص AGPL.
 
-- `GET /healthz`: فحص حياة عام، ولا يكشف الأسرار أو إعدادات الاتصال.
-- `GET /v1/capabilities`: تعريف إصدار الواجهة والعمليات المتاحة. يتطلب رمز `Bearer` داخلياً، ويعيد حالياً قائمة عمليات فارغة.
+## العمليات
+- GET /healthz فحص حياة عام.
+- GET /v1/capabilities يتطلب رمز الخدمة.
+- POST /v1/pdf-to-excel/preview يعيد جداول قابلة للتحرير مع مصدر الاستخراج ومؤشرات Camelot.
+- POST /v1/pdf-to-excel/export ينشئ ملف Excel مع ورقة مراجعة.
 
-لا تعرض الخدمة Swagger أو OpenAPI، ولا يوجد مسار تنفيذ أو رفع ملفات في هذه المرحلة.
+## حدود المعالجة والأمان
+- حد الملف 30 ميغابايت و300 صفحة.
+- ملفات PDF تُعالج مؤقتاً في الخدمة ولا تحفظ في مخزن دائم.
+- واجهة المستخدم تمرر الملفات إلى الخدمة عبر Worker مصادق عليه؛ لا تضع PYTHON_SERVICE_TOKEN في الواجهة أو Git.
+- تحذيرات OCR والأرقام والتواريخ الملتبسة تظهر ضمن ملاحظات المراجعة.
+- لا يعتمد الاستخراج على تخمين توازن القيود. يجب مراجعة المدين والدائن والعملات مع أصل PDF.
 
-## المصادقة
-
-تقرأ الخدمة `PYTHON_SERVICE_TOKEN` من متغير بيئة خادمي. إذا لم يكن مضبوطاً تفشل خدمة القدرات مغلقاً وتعيد 503. الطلبات التي لا تحمل الرمز الصحيح تعيد 401.
-
-لا تضع الرمز في Git أو ملفات الواجهة أو ملفات إعدادات منشورة. لا تضبط متغيرات خدمة فعلية ضمن هذا التغيير.
-
-## التشغيل المحلي عند الحاجة
-
-من مجلد `services/python`:
-
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\activate
-# Linux/macOS:
-source .venv/bin/activate
+## التطوير والاختبار
+من مجلد services/python:
 python -m pip install -e ".[dev]"
-```
-
-اضبط رمزاً محلياً مؤقتاً في جلسة الطرفية فقط:
-
-```bash
-# Linux/macOS
-export PYTHON_SERVICE_TOKEN="replace-with-a-long-random-local-token"
-# PowerShell
-$env:PYTHON_SERVICE_TOKEN = "replace-with-a-long-random-local-token"
-```
-
-ثم:
-
-```bash
-uvicorn app.main:app --reload --port 8080
-pytest -q
 ruff check app tests
-```
+pytest -q
 
-## Docker
-
-```bash
-docker build -t tools-python-service .
-docker run --rm -p 8080:8080 -e PYTHON_SERVICE_TOKEN="local-test-token" tools-python-service
-```
-
-## ربط Cloudflare مستقبلاً
-
-بعد اختيار بيئة استضافة خاصة، ومراجعة متطلبات الحماية، يمكن إعداد `PYTHON_SERVICE_URL` كمتغير HTTPS على Worker و`PYTHON_SERVICE_TOKEN` كسر خادمي. لا تُفعّل هذه الإعدادات قبل تجهيز الخدمة ومراجعتها.
-
-الموصل الحالي لا يقبل وجهة الاتصال من المستخدم، ولا يرسل ملفات أو بيانات مالية. سيعيد المسار الإداري 503 حتى تُجهّز إعدادات الخدمة على الخادم.
+## النشر
+الخدمة مرتبطة بمستودع ahmedmahlwibusiness-eng/tools من مجلد /services/python، وتُدار عبر Railway.
+لا بد من حفظ PYTHON_SERVICE_TOKEN كسِر في Railway وCloudflare Worker بالقيمة نفسها، وPYTHON_SERVICE_URL عنوان Railway العام في إعدادات Worker.

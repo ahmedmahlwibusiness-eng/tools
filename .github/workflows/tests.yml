@@ -23,5 +23,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/tools.js
+          node --input-type=module --check < worker/index.js
+          node --input-type=module --check < worker/services/python-client.js
       - name: Run project tests
         run: node --test tests/*.test.mjs

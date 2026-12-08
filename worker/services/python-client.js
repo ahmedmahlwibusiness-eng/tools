@@ -83,3 +83,74 @@ export async function getPythonCapabilities(env, fetchImpl = fetch) {
 
   return payload;
 }
+
+
+const PDF_PREVIEW_PATH = "/v1/pdf-to-excel/preview";
+const PDF_EXPORT_PATH = "/v1/pdf-to-excel/export";
+
+/**
+ * Stream a PDF preview or an XLSX export to the fixed internal Python service.
+ * The URL and service credential are read only from Worker environment values.
+ */
+export async function proxyPythonPdf(env, request, operation, fetchImpl = fetch) {
+  const rawUrl = String(env.PYTHON_SERVICE_URL || "").trim();
+  const token = String(env.PYTHON_SERVICE_TOKEN || "").trim();
+  if (!rawUrl || !token) {
+    throw serviceError("خدمة معالجة PDF غير مهيأة بعد على الخادم.");
+  }
+
+  let origin;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      throw new Error("invalid service URL");
+    }
+    origin = parsed.origin;
+  } catch {
+    throw serviceError("عنوان خدمة Python غير صالح؛ يجب أن يكون أصل HTTPS فقط.");
+  }
+
+  const path = operation === "preview"
+    ? PDF_PREVIEW_PATH
+    : operation === "export"
+      ? PDF_EXPORT_PATH
+      : "";
+  if (!path || request.method !== "POST" || !request.body) {
+    throw serviceError("طلب معالجة PDF غير صالح.", 400);
+  }
+
+  const contentType = request.headers.get("Content-Type") || "";
+  if (operation === "preview" && !/^multipart\/form-data;\s*boundary=/i.test(contentType)) {
+    throw serviceError("صيغة رفع ملف PDF غير صحيحة.", 415);
+  }
+  if (operation === "export" && !/^application\/json(?:\s*;|$)/i.test(contentType)) {
+    throw serviceError("صيغة بيانات ملف Excel غير صحيحة.", 415);
+  }
+
+  let response;
+  try {
+    response = await fetchImpl(origin + path, {
+      method: "POST",
+      headers: {
+        Accept: operation === "export"
+          ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json"
+          : "application/json",
+        "Content-Type": contentType,
+        Authorization: "Bearer " + token,
+      },
+      body: request.body,
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    throw serviceError("تعذّر الاتصال بخدمة معالجة PDF.", 502);
+  }
+  return response;
+}

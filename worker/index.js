@@ -1,4 +1,4 @@
-import { getPythonCapabilities } from "./services/python-client.js";
+import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 /* Secure Gemini proxy for the Blogger tools site.
  * Keep GEMINI_API_KEY in Cloudflare Worker Secrets only.
  * Authentication: verify Firebase ID token signature + project claims.
@@ -1198,6 +1198,77 @@ export default {
         }, status, cors);
       }
     }
+
+    const pdfOperation = url.pathname === "/api/python/pdf/preview"
+      ? "preview"
+      : url.pathname === "/api/python/pdf/export"
+        ? "export"
+        : "";
+    if (pdfOperation && request.method === "POST") {
+      const maxBytes = pdfOperation === "preview" ? 30 * 1024 * 1024 + 256 * 1024 : 12 * 1024 * 1024;
+      const contentLengthHeader = request.headers.get("Content-Length") || "";
+      if (contentLengthHeader && !/^\d+$/.test(contentLengthHeader)) {
+        return json({ error: { message: "حجم الطلب غير صالح." } }, 400, cors);
+      }
+      if (contentLengthHeader && Number(contentLengthHeader) > maxBytes) {
+        return json({ error: { message: "حجم الملف أو بيانات التصدير يتجاوز الحد المسموح." } }, 413, cors);
+      }
+      const contentType = request.headers.get("Content-Type") || "";
+      if (pdfOperation === "preview" && !/^multipart\/form-data;\s*boundary=/i.test(contentType)) {
+        return json({ error: { message: "صيغة رفع ملف PDF غير صحيحة." } }, 415, cors);
+      }
+      if (pdfOperation === "export" && !/^application\/json(?:\s*;|$)/i.test(contentType)) {
+        return json({ error: { message: "صيغة بيانات ملف Excel غير صحيحة." } }, 415, cors);
+      }
+
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) {
+        return json({ error: { message: error.message || "سجّل الدخول لاستخدام أداة التحويل." } }, 401, cors);
+      }
+
+      let access;
+      try { access = await readAccess(env); }
+      catch {
+        return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors);
+      }
+      if (!isToolAllowed(auth.email, "pdf", access, env)) {
+        return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
+      }
+      if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
+        return json({ error: { message: "لم يتم تفعيل محدد استخدام أداة التحويل على الخادم." } }, 503, cors);
+      }
+      try {
+        const rate = await env.PDF_RATE_LIMIT.limit({ key: String(auth.claims.sub) });
+        if (!rate.success) {
+          return json({ error: { message: "تجاوزت الحد المؤقت لتحويل الملفات. حاول بعد دقيقة." } }, 429, cors);
+        }
+      } catch {
+        return json({ error: { message: "تعذّر تطبيق حد الاستخدام. أعد المحاولة لاحقاً." } }, 503, cors);
+      }
+
+      try {
+        const upstream = await proxyPythonPdf(env, request, pdfOperation);
+        if (upstream.status === 401 || upstream.status === 503) {
+          return json({ error: { message: "خدمة معالجة PDF غير مهيأة أو رفضت الاتصال الداخلي." } }, 503, cors);
+        }
+        const headers = new Headers(cors);
+        headers.set("Cache-Control", "no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Content-Type", upstream.headers.get("Content-Type") || "application/json; charset=utf-8");
+        const disposition = upstream.headers.get("Content-Disposition");
+        if (disposition) headers.set("Content-Disposition", disposition);
+        return new Response(upstream.body, { status: upstream.status, headers });
+      } catch (error) {
+        const status = [502, 503, 504].includes(Number(error && error.status))
+          ? Number(error.status)
+          : 502;
+        return json({
+          error: { message: error.message || "تعذّر الاتصال بخدمة معالجة PDF." }
+        }, status, cors);
+      }
+    }
+
 
     if (url.pathname !== "/api/ai" || request.method !== "POST") {
       return json({ error: { message: "المسار غير موجود." } }, 404, cors);
