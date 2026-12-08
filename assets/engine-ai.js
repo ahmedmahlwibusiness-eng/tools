@@ -424,7 +424,7 @@ function safeAITransaction(raw,known,side){
 AI.reconcileTables=async function(leftSource,rightSource,settings){
   settings=settings||{};
   var left=sourceForAI(leftSource,'L'),right=sourceForAI(rightSource||{name:'لا يوجد طرف ثانٍ',rows:[]},'R');
-  var maxRows=180;
+  var maxRows=settings.singleLedger?260:180;
   if(left.rows.length+right.rows.length>maxRows)
     throw new Error('عدد الصفوف غير الفارغة كبير لطلب واحد ('+(left.rows.length+right.rows.length)+'). قسّم الكشف أو حدّد ورقة/فترة أصغر حتى يراجع الذكاء كل صف دون اختصار.');
   var known={};
@@ -497,12 +497,15 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
     if(L.some(function(t){return usedL[t.id]})||R.some(function(t){return usedR[t.id]})){warnings.push('اقتراح '+(index+1)+' استُبعد لأن حركة واحدة استُخدمت في أكثر من مطابقة.');return}
     if(L.concat(R).some(function(t){return t.row_type!=='transaction'})){warnings.push('اقتراح '+(index+1)+' استُبعد لأنه تضمن رصيداً أو مجموعاً أو صفاً غير مصنف كحركة.');return}
     var shared=hasSharedRef(L,R),currencyOK=transactionCurrencyOK(L,R),directionOK=directionCompatible(L,R,settings),amounts=amountBalance(L,R,settings);
+    var kind=['reference','group','partial','amount','combo'].indexOf(raw.kind)>=0?raw.kind:'amount';
+    if(kind==='amount'&&!shared&&String(settings.amountWindow||'off')==='off')return;
+    if(kind==='combo'&&!shared&&String(settings.comboWindow||'off')==='off')return;
     var precise=Math.abs(amounts.difference)<=tolerance+0.000001;
     var aiSaysConfirmed=raw.status==='confirmed'&&raw.confidence==='high';
     var confirmed=aiSaysConfirmed&&shared&&currencyOK&&directionOK&&precise;
     if(confirmed){L.forEach(function(t){usedL[t.id]=true});R.forEach(function(t){usedR[t.id]=true})}
     matches.push({
-      id:index+1,left:L,right:R,kind:['reference','group','partial','amount','combo'].indexOf(raw.kind)>=0?raw.kind:'amount',
+      id:index+1,left:L,right:R,kind:kind,
       status:confirmed?'confirmed':'review',approved:confirmed,confidence:['high','medium','low'].indexOf(raw.confidence)>=0?raw.confidence:'low',
       reason:String(raw.reason||'لم يحدد النموذج سبب الاقتراح.').slice(0,500),
       amount_left:amounts.left,amount_right:amounts.right,difference:amounts.difference,
