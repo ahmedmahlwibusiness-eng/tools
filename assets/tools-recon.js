@@ -388,9 +388,12 @@ function reconTool(node){
       pending.forEach(function(m){
         var checks=[
           ['مرجع مشترك',m.validation&&m.validation.shared_reference],
+          ['مرجع مقابل لكل حركة',m.validation&&m.validation.every_row_has_reference],
           ['العملة متطابقة',m.validation&&m.validation.currency],
           ['اتجاه الحركة صحيح',m.validation&&m.validation.direction],
-          ['المبلغ ضمن السماحية',m.validation&&m.validation.amount]
+          ['المبلغ ضمن السماحية',m.validation&&m.validation.amount],
+          ['المبالغ مقروءة وموجبة',m.validation&&m.validation.positive_amounts],
+          ['لا يوجد ربط للصف بنفسه',m.validation&&m.validation.distinct_source_rows]
         ];
         var panel=el('div',{'class':'rc-rv rc-review-card'},[
           el('div',{'class':'rc-review-head'},[
