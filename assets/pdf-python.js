@@ -44,12 +44,14 @@
     return worker;
   }
 
-  function request(action, payload, onProgress) {
+  function request(action, payload, onProgress, transferList) {
     return new Promise(function (resolve, reject) {
       var id = nextId++;
       pending.set(id, { resolve: resolve, reject: reject, onProgress: onProgress });
       try {
-        getWorker().postMessage({ id: id, action: action, payload: payload || {} });
+        var packet = { id: id, action: action, payload: payload || {} };
+        if (transferList && transferList.length) getWorker().postMessage(packet, transferList);
+        else getWorker().postMessage(packet);
       } catch (error) {
         pending.delete(id);
         reject(error);
@@ -60,6 +62,20 @@
   global.PDFPython = {
     ensureReady: function (onProgress) {
       return request("init", {}, onProgress);
+    },
+    extractPdf: function (file, options, onProgress) {
+      if (!file || typeof file.arrayBuffer !== "function") {
+        return Promise.reject(new Error("ملف PDF غير صالح لمحرك pdfplumber."));
+      }
+      if (Number(file.size || 0) > 80 * 1024 * 1024) {
+        return Promise.reject(new Error("حجم PDF يتجاوز الحد المحلي لمحرك pdfplumber (80 ميجابايت)."));
+      }
+      return file.arrayBuffer().then(function (buffer) {
+        return request("extract-pdf", {
+          pdf: buffer,
+          options: options || {}
+        }, onProgress, [buffer]);
+      });
     },
     processPages: function (readResult, options, onProgress) {
       var payload = {
