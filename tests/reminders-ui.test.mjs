@@ -40,7 +40,7 @@ const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
 if (!dockRule || !dockRule[1].includes("pointer-events:none") || !dockRule[1].includes("background:rgba(255,255,255,.72)")) {
   throw new Error("The fixed reminder overlay must remain translucent and click-through.");
 }
-if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}")) {
+if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea,.tg-reminder-dock select{pointer-events:auto;cursor:pointer}")) {
   throw new Error("Reminder panel controls must remain interactive over the click-through overlay.");
 }
 if (!source.includes("host.hidden = !(panelOpen || formOpen || total > 0);")) {
