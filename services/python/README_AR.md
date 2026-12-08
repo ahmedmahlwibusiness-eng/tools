@@ -1,6 +1,6 @@
 # خدمة معالجة المستندات بـ Python
 
-هذه الخدمة الآن تتضمن محركاً أولياً لتحويل PDF إلى Excel. واجهة الموقع تبقى JavaScript، بينما تتم قراءة المستندات وOCR وتفسير الأرقام والتواريخ وإنشاء XLSX في Python.
+تتضمن هذه الخدمة محركاً لتحويل PDF إلى Excel. واجهة الموقع تبقى JavaScript، بينما تتم قراءة المستندات وOCR وتفسير الأرقام والتواريخ وإنشاء XLSX في Python.
 
 ## العمليات
 - GET /healthz: فحص حياة عام.
@@ -38,10 +38,20 @@ ruff check app tests
 ## Docker
 ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية ويستخدم PORT الذي توفره المنصة، مع منفذ 8080 افتراضي للتشغيل المحلي. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
 
-## إعداد Worker قبل أي تشغيل
-راجع الدليل services/python/RAILWAY_DEPLOY_AR.md لنشر الخدمة على Railway. بعد نشرها يجب ضبط PYTHON_SERVICE_URL (أصل HTTPS فقط) وPYTHON_SERVICE_TOKEN كسرّ في إعدادات Worker على Cloudflare. يوجد PDF_RATE_LIMIT ضمن worker/wrangler.toml.
+## الاستضافة وربط Worker
+المنصة المعتمدة لهذه الخدمة هي Google Cloud Run. راجع الدليل:
+`services/python/CLOUD_RUN_DEPLOY_AR.md`
 
-لا توجد خدمة Python مستضافة أو أسرار أو روابط فعلية أضيفت إلى هذا المستودع. ستبقى أداة التحويل غير متاحة حتى استضافة الخدمة وضبط المتغيرات واختبار الربط.
+الدليل يشرح النشر من فرع `pdf-to-excel-python` باستخدام Dockerfile الموجود، وإنشاء رمز داخلي في Google Secret Manager، وضبط حدود الموارد، ثم ربط القيمتين التاليتين في إعدادات Production في Cloudflare Worker `blogger-tools-gemini`:
+- `PYTHON_SERVICE_URL`: أصل عنوان Cloud Run (HTTPS فقط، دون مسار).
+- `PYTHON_SERVICE_TOKEN`: نفس قيمة السر في Google Secret Manager، ويجب تخزينه في Cloudflare كـSecret.
+
+يوجد `PDF_RATE_LIMIT` ضمن `worker/wrangler.toml`. لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات واختبار PDF فعلي من Worker.
+
+ملف `services/python/RAILWAY_DEPLOY_AR.md` محفوظ كدليل بديل سابق، وليس مسار النشر المعتمد حالياً.
+
+## حالة النشر
+إعدادات Google Cloud وSecret Manager وربط Cloudflare Production ليست مضمنة في Git، ولا يمكن اعتبار النشر مكتملاً قبل إنشائها في حسابك والتحقق من الاتصال. طلب الدمج رقم 17 ما زال على فرع تجريبي، ولم تُنقل التغييرات إلى main.
 
 ## الاختبار
 الاختبارات تشمل المصادقة وPDF رقمي مولّد وتفسير الأرقام والتواريخ وحفظ الأصفار والأعداد الطويلة ومنع صيغ Excel الخطرة وورقة المراجعة. يلزم اختبار ملفات PDF فعلية منزوعة البيانات الحساسة قبل الاعتماد.
