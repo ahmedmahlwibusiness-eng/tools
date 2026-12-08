@@ -40,7 +40,7 @@ const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
 if (!dockRule || !dockRule[1].includes("pointer-events:none") || !dockRule[1].includes("background:rgba(255,255,255,.72)")) {
   throw new Error("The fixed reminder overlay must remain translucent and click-through.");
 }
-if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}")) {
+if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea,.tg-reminder-dock select{pointer-events:auto;cursor:pointer}")) {
   throw new Error("Reminder panel controls must remain interactive over the click-through overlay.");
 }
 if (!source.includes("host.hidden = !(panelOpen || formOpen || total > 0);")) {
@@ -172,7 +172,8 @@ if (completedHistory.length !== 1 || completedHistory[0].id !== "done-visible") 
 console.log("Completed reminder history excludes deleted records while retaining tombstones for synchronization.");
 
 
-if (!source.includes('makeRepeatSelect("tg-private-repeat"') ||
+if (!source.includes('.tg-reminder-dock select{pointer-events:auto;cursor:pointer}') ||
+    !source.includes('makeRepeatSelect("tg-private-repeat"') ||
     !source.includes('actionButton(item.repeatPaused === true ? "استئناف التكرار" : "إيقاف التكرار"') ||
     !source.includes("checkLocalPrivateRepeats()")) {
   throw new Error("Private reminders must support repeat intervals, pause/resume, and an open-page fallback.");
