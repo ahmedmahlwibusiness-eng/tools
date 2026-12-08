@@ -414,43 +414,32 @@ function pdfTool(node){
 
 
 function ocrTool(node){
-  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
-  +'<div class="tgt-opts"><label>طريقة القراءة<select data-o="engine"><option value="local">محلية (Tesseract): للمطبوع، لا تغادر الصورة متصفحك</option><option value="ai">ذكاء اصطناعي: لخط اليد والصور الصعبة (يتطلب تفعيل الخدمة أو مفتاحاً خاصاً)</option></select></label>'
-  +'<label>المحتوى<select data-o="kind"><option value="text">نص</option><option value="table">جدول/كشف → Excel (ذكاء اصطناعي)</option></select></label>'
-  +'<label>لغة النص (للقراءة المحلية)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option><option value="fra">فرنسي</option><option value="tur">تركي</option><option value="fas">فارسي</option><option value="urd">أردو</option></select></label>'
-  +'<label>شكل النص في الصورة<select data-o="psm"><option value="3">تلقائي</option><option value="6">فقرة واحدة</option><option value="7">سطر واحد</option><option value="11">نصوص متفرقة</option></select></label>'
-  +'<label>تدوير الصورة<select data-o="rot"><option value="0">بدون</option><option value="90">90° باتجاه الساعة</option><option value="180">180°</option><option value="270">90° عكس الساعة</option></select></label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="enh" checked> تحسين الصورة (تباين وإضاءة)</label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="skew" checked> تقويم ميل الصورة تلقائياً</label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="acc" checked> دقة عالية (تجربة نسختين من الصورة واختيار الأفضل، أبطأ)</label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="dig"> الصورة أرقام فقط (مبالغ/تواريخ)</label>'
-  +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل الأرقام الهندية (٠-٩) إلى إنجليزية في الناتج</label>'
-  +'<label>سياق اختياري للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: فاتورة بخط اليد، أو كشف حساب بنك"></label></div>'
-  +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>إرسال للذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور</button><small class="tgt-note" data-ocr-files></small></div>'
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>ستُقرأ الصور بواسطة الذكاء الاصطناعي بعد الضغط على زر المعالجة. يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
+  +'<div class="tgt-opts">'
+  +'<label>نوع النتيجة<select data-o="kind"><option value="text">استخراج النص مع الحفاظ على ترتيب الأسطر</option><option value="table">استخراج جدول/كشف قابل للتعديل في Excel</option></select></label>'
+  +'<label>لغة المستند<select data-o="lang"><option value="auto">تلقائي — اكتشاف اللغة</option><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="mix">عربي وإنجليزي مختلط</option></select></label>'
+  +'<label>اتجاه القراءة<select data-o="direction"><option value="auto">تلقائي — اكتشاف الاتجاه</option><option value="rtl">من اليمين إلى اليسار</option><option value="ltr">من اليسار إلى اليمين</option></select></label>'
+  +'<label>نوع المستند<select data-o="docType"><option value="general">مستند عام</option><option value="statement">كشف حساب أو حركة مالية</option><option value="invoice">فاتورة أو سند</option><option value="form">نموذج أو مستند إداري</option><option value="handwriting">مستند مكتوب بخط اليد</option></select></label>'
+  +'<label>تدوير الصورة<select data-o="rot"><option value="0">بدون تدوير</option><option value="90">90° باتجاه الساعة</option><option value="180">180°</option><option value="270">90° عكس الساعة</option></select></label>'
+  +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل شكل الأرقام العربية إلى غربية مع الحفاظ على القيمة</label>'
+  +'<label>تعليمات إضافية للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: استخرج رقم الفاتورة والتاريخ والإجمالي بدقة"></label>'
+  +'</div>'
+  +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>ابدأ القراءة بالذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور المختارة</button><small class="tgt-note" data-ocr-files></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
   +'<div class="tgt-res ocr-result" hidden>'
   +'<section class="ocr-editor-shell"><div class="tgt-table-tools"><div class="tgt-table-heading"><b>النص المستخرج — قابل للتحرير</b><small>راجع النص وعدّل الكلمات والأرقام قبل النسخ أو التنزيل.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="smaller">A− تصغير</button><span class="tgt-zoom-readout" data-ocr-text-zoom>100%</span><button type="button" class="btn" data-a="larger">A+ تكبير</button><button type="button" class="btn" data-a="eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="fullscreen">ملء الشاشة</button></div></div><textarea class="tgt-out ocr-text-output" dir="auto" aria-label="النص المستخرج"></textarea></section>'
   +'<section class="tgt-grid-shell ocr-table-shell" data-ocr-table-shell hidden><div class="tgt-table-tools"><div class="tgt-table-heading"><b>معاينة الجدول — الخلايا قابلة للتعديل</b><small>عدّل الخلايا مباشرة؛ ستنعكس التعديلات في ملف Excel.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="table-smaller">− تصغير</button><span class="tgt-zoom-readout" data-ocr-table-zoom>100%</span><button type="button" class="btn" data-a="table-larger">+ تكبير</button><button type="button" class="btn" data-a="table-reset">الحجم الأصلي</button><button type="button" class="btn" data-a="table-eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="table-fullscreen">ملء الشاشة</button></div></div><div class="tgt-preview edit"><table data-ocr-table></table></div></section>'
   +'<div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة</button><button type="button" class="btn" data-a="clear">مسح النتائج</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
-  +'<p class="tgt-note">القراءة المحلية لا ترسل الصور إلى أي مزوّد. عند اختيار الذكاء الاصطناعي وإرسال الصور، تُرسل الصور المحددة إلى المزوّد المختار. راجع النص والأرقام قبل الاعتماد.</p>');
+  +'<p class="tgt-note">تتم قراءة الصور بالذكاء الاصطناعي. تُرسل الصورة إلى مزود الذكاء الاصطناعي المختار بعد بدء المعالجة. لا تُرسل مستندات سرية أو مقيّدة دون تصريح، وراجع الأرقام والبيانات قبل اعتمادها.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(null,'ocr'));
-  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول',pending=[];
+  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,tabRows=[],tabRtl=false,tabName='جدول',pending=[],truncated=false;
   var editorShell=T.res.querySelector('.ocr-editor-shell'),tableShell=T.res.querySelector('[data-ocr-table-shell]'),tableEl=T.res.querySelector('[data-ocr-table]'),textZoomRead=T.res.querySelector('[data-ocr-text-zoom]'),tableZoomRead=T.res.querySelector('[data-ocr-table-zoom]'),editorZoom=1,tableZoom=1,editorEye=false,tableEye=false;
   var oAct=node.querySelector('[data-ocr-act]'),oSend=node.querySelector('[data-ocr-send]'),oClr=node.querySelector('[data-ocr-clear]'),oLbl=node.querySelector('[data-ocr-files]'),oRetry=node.querySelector('[data-ocr-retry]'),oAgain=node.querySelector('[data-ocr-again]'),oDropB=T.drop.querySelector('b');
-  function ocrUseAI(){return T.opt('engine')==='ai'||T.opt('kind')==='table'}
   function syncOcr(){
-    var ai=ocrUseAI();
-    oAct.hidden=!(ai&&pending.length);
+    oAct.hidden=!pending.length;
     if(pending.length)oLbl.textContent=pending.length+' صورة جاهزة: '+pending.map(function(f){return f.name||'صورة'}).slice(0,3).join('، ')+(pending.length>3?'…':'');
-    node.querySelectorAll('[data-o=lang],[data-o=psm],[data-o=dig],[data-o=acc],[data-o=enh],[data-o=skew]').forEach(function(x){x.closest('label').hidden=ai});
-    node.querySelector('[data-o=hint]').closest('label').hidden=!ai;
   }
-  var W=function(s){return T.opt('west')?s.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):s};
-  async function localRead(worker,cv){
-    var vs=[T.opt('enh')?OC.enhance(cv,'gray'):cv];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
-    var best=null;for(var i=0;i<vs.length;i++){var r=await worker.recognize(vs[i]);if(!best||r.data.confidence>best.data.confidence)best=r}
-    return best;
-  }
+  var W=function(s){return T.opt('west')?String(s).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):String(s)};
   function syncTextZoom(){ta.style.setProperty('--ocr-text-zoom',String(editorZoom));textZoomRead.textContent=Math.round(editorZoom*100)+'%'}
   function syncTableZoom(){tableShell.style.setProperty('--tgt-grid-zoom',String(tableZoom));tableZoomRead.textContent=Math.round(tableZoom*100)+'%'}
   function toggleOcrFullscreen(shell,button){
@@ -492,58 +481,49 @@ function ocrTool(node){
   function queue(files){
     files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
-    pending=ocrUseAI()?pending.concat(files):files;oRetry.hidden=true;T.prog.hidden=true;
+    pending=pending.concat(files);oRetry.hidden=true;T.prog.hidden=true;
     oDropB.textContent='تم تجهيز '+pending.length+' صورة';
-    if(ocrUseAI()){syncOcr();toast('تم تجهيز الصور. راجع الصور ثم اضغط «إرسال للذكاء الاصطناعي».');return}
-    read(pending);
+    syncOcr();toast('تم تجهيز الصور. راجع الخيارات ثم اضغط «ابدأ القراءة بالذكاء الاصطناعي».');
   }
   function read(files){
     files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
-    pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;
+    if(!AI.ready())return toast('خدمة الذكاء الاصطناعي غير مهيّأة. افتح إعدادات الذكاء الاصطناعي أولاً.');
+    pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;truncated=false;
     (async function(){
-      var eng=T.opt('engine'),kind=T.opt('kind'),useAI=eng==='ai'||kind==='table',worker=null,cur='';
-      if(useAI&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من «إعدادات الذكاء الاصطناعي» أعلاه.');
-      if(!useAI){
-        T.say('جارٍ تجهيز الأداة…',0.02);
-        worker=await G.ocrWorker(T.opt('lang'),function(m){
-          if(m.status==='recognizing text')T.say(cur+' '+Math.round(m.progress*100)+'%');
-          else if(/loading|initializ/.test(m.status))T.say('تحميل بيانات اللغة (مرة واحدة)…');
-        });
-        var dg=T.opt('dig');
-        await worker.setParameters({tessedit_pageseg_mode:dg?'6':T.opt('psm'),preserve_interword_spaces:'1',tessedit_char_whitelist:dg?'0123456789٠١٢٣٤٥٦٧٨٩.,-/:() ':''});
-      }
-      try{
-        for(var i=0;i<files.length;i++){
-          cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';T.say(cur,i/files.length);
-          var bmp;try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
-          var cv=OC.load(bmp,{rot:T.opt('rot'),up:!useAI,max:useAI?3000:4200}),title=(files.length>1||ta.value?'— '+(files[i].name||'صورة ملصوقة')+' —\n':''),tx='';
-          if(T.opt('skew')){var dk=OC.deskew(cv);cv=dk.cv}
-          if(useAI){
-            T.say(cur+' (الذكاء الاصطناعي: '+AI.label()+')',i/files.length);
-            var img=OC.jpeg(cv,2400,0.9),hint=T.opt('hint');
-            if(kind==='table'){
-              var tr=await AI.table(img,hint,'ocr');tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');
-              tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)';
-            }else{
-              var tt=await AI.text(img,hint,'ocr');tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)';
-            }
-          }else{
-            var rr=await localRead(worker,cv);tx=(rr.data.text||'').trim();confs.push(rr.data.confidence);
-            (rr.data.lines||[]).forEach(function(l){
-              if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}));
-            });
-          }
-          ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)');
+      var kind=T.opt('kind'),settings={
+        language:T.opt('lang'),
+        direction:T.opt('direction'),
+        documentType:T.opt('docType'),
+        westernDigits:T.opt('west'),
+        hint:T.opt('hint')
+      };
+      for(var i=0;i<files.length;i++){
+        var cur='قراءة الصورة '+(i+1)+' من '+files.length+' بواسطة '+AI.label()+'…';
+        T.say(cur,i/files.length);
+        var bmp;
+        try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
+        var cv=OC.load(bmp,{rot:T.opt('rot'),up:true,max:3000});
+        var img=OC.jpeg(cv,2600,0.94),title=(files.length>1||ta.value?'— '+(files[i].name||'صورة ملصوقة')+' —\n':'');
+        var tx='';
+        if(kind==='table'){
+          var tr=await AI.table(img,settings.hint,'ocr',settings);
+          if(tabRows.length&&tr.rows.length)tabRows.push([]);
+          tabRows=tabRows.concat(tr.rows);
+          tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');truncated=truncated||!!tr.truncated;
+          tx=tr.rows.map(function(row){return row.map(W).join('\t')}).join('\n');
+          if(tr.truncated)tx+='\n(تنبيه: قد يكون ناتج الجدول مقطوعاً؛ راجع آخر الصفحات.)';
+        }else{
+          var tt=await AI.text(img,settings.hint,'ocr',settings);
+          tx=W(tt.text);truncated=truncated||!!tt.truncated;
+          if(tt.truncated)tx+='\n(تنبيه: قد يكون النص مقطوعاً؛ راجع آخر المستند.)';
         }
-      }finally{if(worker)try{await worker.terminate()}catch(e){}}
+        ta.value+=(ta.value?'\n\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
+      }
       busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
-      if(confs.length){
-        var avg=confs.reduce(function(a,b){return a+b},0)/confs.length;
-        conf.textContent='متوسط الثقة: '+Math.round(avg)+'% — راجع النص قبل استخدامه.'+(lines.children.length?' الأسطر التالية بثقة منخفضة:':'');
-      }else conf.textContent='قُرئ بالذكاء الاصطناعي ('+AI.label()+') — راجع الأرقام والأسماء قبل الاعتماد.';
+      conf.textContent='تمت القراءة بواسطة '+AI.label()+' وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
     })().catch(function(e){
-      busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
+      busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج بالذكاء الاصطناعي: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
     });
   }
   syncTextZoom();syncTableZoom();syncOcr();
@@ -582,9 +562,9 @@ function ocrTool(node){
     else if(a==='table-fullscreen')toggleOcrFullscreen(tableShell,e.target);
     else if(a==='rerun'){
       if(!pending.length)return toast('لا توجد صور محفوظة لإعادة المحاولة.');
-      ta.value='';confs=[];tabRows=[];lines.textContent='';paintOcrTable();T.res.hidden=true;read(pending);
+      ta.value='';tabRows=[];lines.textContent='';paintOcrTable();T.res.hidden=true;read(pending);
     }else if(a==='clear'){
-      ta.value='';confs=[];tabRows=[];pending=[];lines.textContent='';paintOcrTable();T.res.hidden=true;oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr();
+      ta.value='';tabRows=[];pending=[];lines.textContent='';paintOcrTable();T.res.hidden=true;oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr();
     }
   });
 }
