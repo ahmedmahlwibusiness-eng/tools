@@ -249,7 +249,8 @@ test("single intermediate ledger allows the AI to classify debit invoices agains
       tolerance:0,amountWindow:"off",comboWindow:"off",splitCur:true,
       skipTotals:true,dateOrder:"dmy"
     });
-    assert.equal(result.matches[0].status,"confirmed");
+    assert.equal(result.matches[0].status,"review");
+    assert.equal(result.matches[0].validation.distinct_source_rows,false);
   }finally{
     AI.ask=originalAsk;
   }
