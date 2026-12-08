@@ -278,7 +278,7 @@ AI.table=async function(img,hint,toolId,settings){
   return normTableResp(r)};
 AI.pdf=async function(pdfB64,hint,toolId,settings){
   settings=settings||{};settings.hint=hint||settings.hint||'';
-  var prompt=P_PDF_TABLE+'\n'+directionRule(settings)+'\n'+contextRule(settings)+'\n'+(extraRule(settings)||'');
+  var prompt=P_PDF_TABLE+'\n'+languageRule(settings)+'\n'+directionRule(settings)+'\n'+contextRule(settings)+'\n'+(settings.westernDigits?'حوّل الأرقام العربية الهندية إلى غربية فقط مع الحفاظ على القيمة.':'حافظ على شكل الأرقام كما هي.')+'\nلا تخمّن الخلايا غير الواضحة، وحافظ على أرقام المستندات والأصفار البادئة.'+'\n'+(extraRule(settings)||'');
   var r=await AI.ask(prompt,[{mime:'application/pdf',b64:pdfB64}],{json:true,toolId:toolId||'pdf',temperature:0.05,maxOutputTokens:8192});
   return normTableResp(r)};
 AI.text=async function(img,hint,toolId,settings){
@@ -299,11 +299,13 @@ function sourceForAI(source,side){
     var idx=Number(map[k]);
     if(Number.isInteger(idx)&&idx>=0&&idx<40&&used.indexOf(idx)<0)used.push(idx);
   });
-  if(used.length<3){
-    var width=rows.reduce(function(m,row){return Math.max(m,(row||[]).length)},0);
-    used=[];for(var i=0;i<Math.min(width,16);i++)used.push(i);
-  }
   var width=rows.reduce(function(m,row){return Math.max(m,(row||[]).length)},0);
+  /* Send all visible columns (up to 16) as original evidence; the selected mapping is only a hint, never a filter. */
+  used=[];for(var i=0;i<Math.min(width,16);i++)used.push(i);
+  Object.keys(map).forEach(function(k){
+    var idx=Number(map[k]);
+    if(Number.isInteger(idx)&&idx>=16&&idx<40&&used.indexOf(idx)<0)used.push(idx);
+  });
   var headerIndex=start>0?start-1:-1;
   var headers=headerIndex>=0?(rows[headerIndex]||[]):[];
   var colNames=used.map(function(idx){
