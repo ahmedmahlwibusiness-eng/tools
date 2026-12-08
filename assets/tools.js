@@ -119,7 +119,7 @@ function pdfTool(node){
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
     +'<div class="tgt-res" hidden></div></div>'
     +'<p class="tgt-note">يمكنك مراجعة الجداول وتعديل الخلايا قبل تنزيل ملف Excel. القيم غير الواضحة تُعلّم للمراجعة بدلاً من تخمينها.</p>');
-  var st=null,busy=false,last=null,view=null,rtl=false,cur=0,fullscreenShell=null,fullscreenButton=null;
+  var st=null,busy=false,last=null,view=null,rtl=false,cur=0,fullscreenShell=null,fullscreenButton=null,gridZoom=1,eyeComfort=false;
   function syncFullscreenButton(){
     var active=!!(fullscreenShell&&(document.fullscreenElement===fullscreenShell||fullscreenShell.classList.contains("is-expanded")));
     if(fullscreenButton){fullscreenButton.textContent=active?"إنهاء ملء الشاشة":"ملء الشاشة";fullscreenButton.setAttribute("aria-pressed",String(active));}
@@ -300,19 +300,53 @@ function pdfTool(node){
       while(row.length<=Number(target.dataset.c))row.push('');
       row[Number(target.dataset.c)]=target.textContent;
     });
-    var gridShell=el('section',{'class':'tgt-grid-shell'});
+    var gridShell=el('section',{'class':'tgt-grid-shell'+(eyeComfort?' eye-comfort':'')});
     var gridTools=el('div',{'class':'tgt-table-tools'});
     var gridHeading=el('div',{'class':'tgt-table-heading'},[
       el('b',{text:'معاينة البيانات وتحريرها'}),
       el('small',{text:sheet.rows.length+' صف · '+width+' عمود — اضغط على أي خلية لتعديل محتواها.'})
     ]);
+    var gridControls=el('div',{'class':'tgt-grid-controls'});
+    var zoomReadout=el('span',{'class':'tgt-zoom-readout',text:Math.round(gridZoom*100)+'%'});
+    var zoomOut=addAction('− تصغير',function(){
+      gridZoom=Math.max(.7,Math.round((gridZoom-.1)*100)/100);
+      syncGridZoom();
+    });
+    var zoomIn=addAction('+ تكبير',function(){
+      gridZoom=Math.min(1.6,Math.round((gridZoom+.1)*100)/100);
+      syncGridZoom();
+    });
+    var zoomReset=addAction('الحجم الأصلي',function(){
+      gridZoom=1;syncGridZoom();
+    });
+    var eyeButton=addAction(eyeComfort?'الألوان الأصلية':'ألوان مريحة للعين',function(){
+      eyeComfort=!eyeComfort;
+      gridShell.classList.toggle('eye-comfort',eyeComfort);
+      eyeButton.textContent=eyeComfort?'الألوان الأصلية':'ألوان مريحة للعين';
+      eyeButton.setAttribute('aria-pressed',String(eyeComfort));
+    });
+    eyeButton.setAttribute('aria-pressed',String(eyeComfort));
+    gridControls.appendChild(zoomOut);
+    gridControls.appendChild(zoomReadout);
+    gridControls.appendChild(zoomIn);
+    gridControls.appendChild(zoomReset);
+    gridControls.appendChild(eyeButton);
+    function syncGridZoom(){
+      gridShell.style.setProperty('--tgt-grid-zoom',String(gridZoom));
+      zoomReadout.textContent=Math.round(gridZoom*100)+'%';
+      zoomOut.disabled=gridZoom<=.7;
+      zoomIn.disabled=gridZoom>=1.6;
+    }
+    syncGridZoom();
     var expandButton=addAction('ملء الشاشة',function(){toggleGridFullscreen(gridShell,expandButton)});
     expandButton.classList.add('tgt-expand-btn');
     expandButton.setAttribute('aria-pressed','false');
     gridTools.appendChild(gridHeading);
+    gridTools.appendChild(gridControls);
     gridTools.appendChild(expandButton);
-    gridShell.appendChild(gridTools);
+    gridShell.style.setProperty('--tgt-grid-zoom',String(gridZoom));
     wrap.appendChild(table);
+    gridShell.appendChild(gridTools);
     gridShell.appendChild(wrap);
     fullscreenShell=gridShell;
     fullscreenButton=expandButton;
