@@ -13,8 +13,10 @@
   var GUEST_PRIVATE = "tg:reminders:private:guest:v1";
   var SEEN_PUBLIC = "tg:reminders:seen:public:v2";
   var SEEN_PRIVATE = "tg:reminders:seen:private:v2";
+  var PUBLIC_REPEAT_STOPPED = "tg:reminders:repeat-stopped:public:v1";
   var doneKey = GUEST_DONE, privateKey = GUEST_PRIVATE;
   var done = readArraySet(doneKey), privateItems = readItems(privateKey);
+  var publicRepeatStopped = readArraySet(PUBLIC_REPEAT_STOPPED);
   var publicItems = [], panelOpen = false, formOpen = false, showHistory = false;
   var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
@@ -224,6 +226,14 @@
       var registration = await pushRegistration();
       var subscription = registration && await registration.pushManager.getSubscription();
       pushEnabled = !!subscription;
+      if (subscription) {
+        var who = await identity();
+        if (who.token && who.uid) {
+          try { await setPrivatePushSubscription("POST", subscription.toJSON(), who.token); } catch (privateError) {
+            statusText = "الإشعارات العامة مفعّلة، لكن تعذّر ربط إشعارات التذكيرات الخاصة بهذا الحساب.";
+          }
+        }
+      }
     } catch (e) { pushEnabled = false; }
   }
   async function setPushSubscription(method, body) {
@@ -236,6 +246,24 @@
     var result = await response.json().catch(function () { return {}; });
     if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر تحديث اشتراك الإشعارات.");
     return result;
+  }
+  async function setPrivatePushSubscription(method, body, token) {
+    if (!token) return null;
+    var response = await fetch(worker + "/api/push/private-subscribe", {
+      method: method,
+      headers: headers(token),
+      body: body ? JSON.stringify(body) : JSON.stringify({}),
+      cache: "no-store"
+    });
+    var result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر ربط إشعارات التذكيرات الخاصة بالحساب.");
+    return result;
+  }
+  async function syncPrivatePushSubscription(subscription) {
+    var who = await identity();
+    if (!who.token || !who.uid || !subscription) return false;
+    await setPrivatePushSubscription("POST", subscription.toJSON(), who.token);
+    return true;
   }
   async function enableBackgroundPush() {
     if (pushBusy) return;
@@ -261,7 +289,13 @@
       }
       await setPushSubscription("POST", subscription.toJSON());
       pushEnabled = true;
-      statusText = "تم تفعيل إشعارات الخلفية لهذا المتصفح ✓";
+      var who = await identity();
+      if (who.token && who.uid) {
+        await setPrivatePushSubscription("POST", subscription.toJSON(), who.token);
+        statusText = "تم تفعيل إشعارات الخلفية العامة والخاصة لهذا الحساب ✓";
+      } else {
+        statusText = "تم تفعيل إشعارات الخلفية العامة. سجّل الدخول لربط إشعارات التذكيرات الخاصة بحسابك.";
+      }
     } catch (e) {
       statusText = e && e.message ? e.message : "تعذّر تفعيل إشعارات الخلفية.";
     } finally {
@@ -276,6 +310,10 @@
       var subscription = registration && await registration.pushManager.getSubscription();
       if (subscription) {
         await setPushSubscription("DELETE", { endpoint: subscription.endpoint });
+        var who = await identity();
+        if (who.token && who.uid) {
+          try { await setPrivatePushSubscription("DELETE", { endpoint: subscription.endpoint }, who.token); } catch (privateError) {}
+        }
         await subscription.unsubscribe();
       }
       pushEnabled = false;
@@ -390,6 +428,56 @@
     }
     render();
   }
+  function repeatLabel(minutes) {
+    var value = Number(minutes) || 0;
+    var labels = { 5: "كل 5 دقائق", 10: "كل 10 دقائق", 15: "كل 15 دقيقة", 30: "كل 30 دقيقة", 60: "كل ساعة", 180: "كل 3 ساعات", 360: "كل 6 ساعات", 720: "كل 12 ساعة", 1440: "كل 24 ساعة" };
+    return labels[value] || "بدون تكرار";
+  }
+  function makeRepeatSelect(name, value) {
+    var select = el("select", "tg-reminder-input");
+    select.name = name;
+    [
+      [0, "إشعار مرة واحدة فقط"],
+      [5, "كل 5 دقائق"],
+      [10, "كل 10 دقائق"],
+      [15, "كل 15 دقيقة"],
+      [30, "كل 30 دقيقة"],
+      [60, "كل ساعة"],
+      [180, "كل 3 ساعات"],
+      [360, "كل 6 ساعات"],
+      [720, "كل 12 ساعة"],
+      [1440, "كل 24 ساعة"]
+    ].forEach(function (entry) {
+      var option = el("option", "", entry[1]);
+      option.value = String(entry[0]);
+      select.appendChild(option);
+    });
+    select.value = String(Number(value) || 0);
+    return select;
+  }
+  async function ackPublicRepeat(item, action) {
+    try {
+      var registration = await pushRegistration();
+      var subscription = registration && await registration.pushManager.getSubscription();
+      if (!subscription) return;
+      await fetch(worker + "/api/push/ack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint, reminderKey: publicId(item), action: action }),
+        cache: "no-store"
+      });
+    } catch (error) {}
+  }
+  function togglePrivateRepeat(item) {
+    var paused = item.repeatPaused !== true;
+    privateItems = privateItems.map(function (note) {
+      if (note.id !== item.id) return note;
+      var nextAt = paused ? note.nextNotificationAt : new Date(Date.now() + (Number(note.repeatEveryMinutes) || 0) * 60000).toISOString();
+      return Object.assign({}, note, { repeatPaused: paused, nextNotificationAt: nextAt, updatedAt: new Date().toISOString() });
+    });
+    statusText = paused ? "تم إيقاف تكرار هذا التذكير الخاص." : "تم استئناف تكرار هذا التذكير الخاص.";
+    render(); savePrivate();
+  }
   function ensureUi() {
     if (host && host.isConnected && launcher && launcher.isConnected) return;
     addStyles();
@@ -420,22 +508,35 @@
       var date = new Date(item.expiresAt);
       if (!Number.isNaN(date.getTime())) card.appendChild(el("div", "tg-reminder-meta", "آخر موعد: " + new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "short" }).format(date)));
     }
+    if (Number(item.repeatEveryMinutes) > 0) {
+      var repeatText = isPrivate
+        ? (item.repeatPaused === true ? "التكرار متوقف مؤقتًا" : "يتكرر " + repeatLabel(item.repeatEveryMinutes))
+        : (publicRepeatStopped.has(publicId(item)) ? "التكرار متوقف على هذا الجهاز" : "يتكرر " + repeatLabel(item.repeatEveryMinutes));
+      card.appendChild(el("div", "tg-reminder-meta", repeatText));
+    }
     var actions = el("div", "tg-reminder-actions");
     if (isPrivate) {
       actions.appendChild(actionButton("تم", "tg-reminder-done", function () {
-        privateItems = privateItems.map(function (n) { return n.id === item.id ? Object.assign({}, n, { done: true, updatedAt: new Date().toISOString() }) : n; });
+        privateItems = privateItems.map(function (n) { return n.id === item.id ? Object.assign({}, n, { done: true, nextNotificationAt: "", updatedAt: new Date().toISOString() }) : n; });
         statusText = "جارٍ حفظ حالة الإنجاز...";
         render(); savePrivate();
       }));
       actions.appendChild(actionButton("إعادة إرسال الإشعار", "tg-reminder-secondary", function () {
         resendReminderNotification(item, true);
       }));
+      if (Number(item.repeatEveryMinutes) > 0) {
+        actions.appendChild(actionButton(item.repeatPaused === true ? "استئناف التكرار" : "إيقاف التكرار", "tg-reminder-secondary", function () {
+          togglePrivateRepeat(item);
+        }));
+      }
       actions.appendChild(actionButton("تعديل", "tg-reminder-secondary", function () {
         editingId = item.id; formOpen = true; render();
         var title = host.querySelector('[name="tg-private-title"]');
         var body = host.querySelector('[name="tg-private-text"]');
         if (title) { title.value = item.title || ""; title.focus(); }
         if (body) body.value = item.text || "";
+        var repeat = host.querySelector('[name="tg-private-repeat"]');
+        if (repeat) repeat.value = String(Number(item.repeatEveryMinutes) || 0);
       }));
       actions.appendChild(actionButton("حذف", "tg-reminder-secondary", function () {
         if (!window.confirm("هل تريد حذف هذا التذكير الخاص؟")) return;
@@ -450,7 +551,18 @@
       actions.appendChild(actionButton("إعادة إرسال الإشعار", "tg-reminder-secondary", function () {
         resendReminderNotification(item, false);
       }));
+      if (Number(item.repeatEveryMinutes) > 0) {
+        var publicKey = publicId(item);
+        actions.appendChild(actionButton(publicRepeatStopped.has(publicKey) ? "استئناف التكرار" : "إيقاف التكرار", "tg-reminder-secondary", function () {
+          var action = publicRepeatStopped.has(publicKey) ? "resume" : "stop";
+          if (action === "resume") publicRepeatStopped.delete(publicKey); else publicRepeatStopped.add(publicKey);
+          saveArraySet(PUBLIC_REPEAT_STOPPED, publicRepeatStopped);
+          statusText = action === "resume" ? "تم استئناف التكرار على هذا الجهاز." : "تم إيقاف التكرار على هذا الجهاز.";
+          render(); ackPublicRepeat(item, action);
+        }));
+      }
       actions.appendChild(actionButton("تم", "tg-reminder-done", function () {
+        ackPublicRepeat(item, "done");
         done.add(publicId(item));
         try { localStorage.setItem(doneKey, JSON.stringify(Array.from(done).slice(-1000))); } catch (e) {}
         render(); syncPublicDone(true);
@@ -467,19 +579,23 @@
     var textArea = el("textarea", "tg-reminder-textarea");
     textArea.name = "tg-private-text"; textArea.required = true; textArea.maxLength = 3000;
     textArea.placeholder = "اكتب تفاصيل التذكير...";
+    var repeatLabelEl = el("label", "tg-reminder-meta", "تكرار الإشعار");
+    var repeatSelect = makeRepeatSelect("tg-private-repeat", 0);
     var foot = el("div", "tg-reminder-foot");
     foot.appendChild(actionButton(editingId ? "حفظ التعديل" : "إضافة التذكير", "tg-reminder-done", function () {}));
     var submit = foot.firstChild; submit.type = "submit";
     if (editingId) foot.appendChild(actionButton("إلغاء", "tg-reminder-secondary", function () { editingId = ""; formOpen = false; render(); }));
-    form.appendChild(title); form.appendChild(textArea); form.appendChild(foot);
+    form.appendChild(title); form.appendChild(textArea); form.appendChild(repeatLabelEl); form.appendChild(repeatSelect); form.appendChild(foot);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var t = title.value.trim(), body = textArea.value.trim();
       if (!t || !body) return;
       var now = new Date().toISOString();
+      var repeatEveryMinutes = Number(repeatSelect.value) || 0;
+      var nextNotificationAt = repeatEveryMinutes ? new Date(Date.now() + repeatEveryMinutes * 60000).toISOString() : "";
       if (editingId) {
         privateItems = privateItems.map(function (n) {
-          return n.id === editingId ? Object.assign({}, n, { title: t, text: body, done: false, updatedAt: now }) : n;
+          return n.id === editingId ? Object.assign({}, n, { title: t, text: body, done: false, repeatEveryMinutes: repeatEveryMinutes, repeatPaused: false, nextNotificationAt: nextNotificationAt, updatedAt: now }) : n;
         });
       } else {
         if (privateItems.filter(function (n) { return n.deleted !== true; }).length >= 100) {
@@ -487,11 +603,14 @@
           render(); return;
         }
         var id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : ("n" + Date.now() + Math.random().toString(36).slice(2, 9));
-        privateItems.unshift({ id: id, title: t, text: body, createdAt: now, updatedAt: now, done: false, deleted: false });
+        privateItems.unshift({ id: id, title: t, text: body, createdAt: now, updatedAt: now, done: false, deleted: false, repeatEveryMinutes: repeatEveryMinutes, repeatPaused: false, nextNotificationAt: nextNotificationAt });
         privateSeen.add(privateId(privateItems[0]));
         saveArraySet(SEEN_PRIVATE, privateSeen);
       }
-      editingId = ""; formOpen = false; statusText = "جارٍ حفظ التذكير...";
+      editingId = ""; formOpen = false;
+      statusText = repeatEveryMinutes && !currentIdentity.uid
+        ? "حُفظ التذكير. التكرار في الخلفية للتذكيرات الخاصة يتطلب تسجيل الدخول وتفعيل إشعارات الخلفية."
+        : (repeatEveryMinutes && !pushEnabled ? "حُفظ التذكير. فعّل إشعارات الخلفية لتصلك التذكيرات الخاصة والمتكررة عند إغلاق الصفحة." : "جارٍ حفظ التذكير...");
       render(); savePrivate();
     });
     box.appendChild(form);
