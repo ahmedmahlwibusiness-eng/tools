@@ -120,8 +120,8 @@
 | Camelot hybrid | 6/6 وتوزيع صحيح | 6/6 وتوزيع صحيح | نتيجة جيدة على هاتين العينتين |
 
 **تشغيل CI:** رابط GitHub Actions:
-https://github.com/ahmedmahlwibusiness-eng/tools/actions/runs/48166356809
-الحالة Success. تقرير المقارنة JSON محفوظ ضمن artifact باسم pdf-engine-synthetic-comparison.
+https://github.com/ahmedmahlwibusiness-eng/tools/actions/runs/48166542579
+الحالة Success (أُعيد تشغيله بعد تحديث تعليمات إعداد الجدول بلا حدود). تقرير المقارنة JSON محفوظ ضمن artifact باسم pdf-engine-synthetic-comparison.
 
 **الاستنتاج المرحلي:** نحتفظ بمحرك الموقع الحالي كخط أساس، ونواصل مقارنة pdfplumber مع Camelot lattice للجداول ذات الحدود، وCamelot stream/network للجداول غير المحاطة بحدود. لا نختار محرك إنتاج بناءً على هاتين العينتين فقط؛ فالاختبار لا يغطي بعد امتداد الأوصاف متعددة الأسطر والصفحات، والرؤوس المتكررة، والأرقام السالبة، والمبالغ الملتبسة، والـ RTL الحقيقي في ملفات متنوعة.
 
