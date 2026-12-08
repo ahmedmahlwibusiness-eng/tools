@@ -92,7 +92,7 @@ def test_preview_extracts_text_pdf_in_memory(monkeypatch):
     payload = response.json()
     assert payload["page_count"] == 1
     assert payload["sheets"]
-    assert any("Invoice Number" in cell for row in payload["sheets"][0]["rows"] for cell in row)
+    assert any("10025" in cell for row in payload["sheets"][0]["rows"] for cell in row)
 
 
 def test_preview_can_return_one_sheet_per_page(monkeypatch):
@@ -213,7 +213,7 @@ def test_workbook_writes_unambiguous_numbers_and_dates_as_values():
 
 def test_no_legacy_reconcile_route_or_open_documentation(monkeypatch):
     monkeypatch.setenv("PYTHON_SERVICE_TOKEN", TOKEN)
-    assert client.post("/v1/reconcile/balances").status_code == 404
+    assert client.post("/v1/reconcile/balances", headers=auth_headers()).status_code == 404
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
 

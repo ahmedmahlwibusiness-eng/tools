@@ -195,10 +195,11 @@ def _number_value(raw: str, number_format: str) -> dict[str, Any] | None:
             else:
                 return _review("لا يمكن تحديد وظيفة الفاصل بأمان؛ حُفظت القيمة كنص.")
 
-    if decimal_separator and text.count(decimal_separator) != 1:
+    if decimal_separator and text.count(decimal_separator) > 1:
         return _review("صيغة الجزء العشري غير واضحة؛ حُفظت القيمة كنص.")
-    integer_part = text.rsplit(decimal_separator, 1)[0] if decimal_separator else text
-    fraction_part = text.rsplit(decimal_separator, 1)[1] if decimal_separator else ""
+    has_decimal = bool(decimal_separator and decimal_separator in text)
+    integer_part = text.rsplit(decimal_separator, 1)[0] if has_decimal else text
+    fraction_part = text.rsplit(decimal_separator, 1)[1] if has_decimal else ""
     if group_separator and group_separator in integer_part:
         if not _valid_grouping(integer_part, group_separator):
             return _review("تجميع الآلاف غير منتظم؛ حُفظت القيمة كنص.")
