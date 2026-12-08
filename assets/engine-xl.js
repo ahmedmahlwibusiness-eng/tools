@@ -33,7 +33,7 @@
   };
 
   XL.identifierColumns = function (sheet) {
-    var result = {}, header = sheet && sheet.header == null ? -1 : Number(sheet.header);
+    var result = {}, header = !sheet || sheet.header == null ? -1 : Number(sheet.header);
     if (!sheet || header < 0 || !sheet.rows || !sheet.rows[header]) return result;
     sheet.rows[header].forEach(function (value, index) {
       var text = String(value == null ? "" : value).toLowerCase()

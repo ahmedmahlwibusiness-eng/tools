@@ -403,3 +403,18 @@ test("disabling numeric conversion does not create a conversion review worksheet
   }], { num: false, numberFormat: "auto", dateOrder: "auto" });
   assert.equal(prepared.length, 1);
 });
+
+test("accounting negatives and any explicit minus sign keep a negative result", () => {
+  for (const input of ["(1,234)", "(-1,234)", "-1,234", "1,234-", "-1,234-"]) {
+    const parsed = XC.parseCell(input, { numberFormat: "dot" });
+    assert.equal(parsed.type, "number", input);
+    assert.ok(parsed.value < 0, input);
+  }
+});
+
+test("Excel's 1900 date-system offset is handled correctly around the leap-year boundary", () => {
+  assert.equal(XC.parseCell("1900-01-01", {}).value, 1);
+  assert.equal(XC.parseCell("1900-02-28", {}).value, 59);
+  assert.equal(XC.parseCell("1900-03-01", {}).value, 61);
+  assert.equal(XC.parseCell("1900-02-29", {}).type, "text");
+});
