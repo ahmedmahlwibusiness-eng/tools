@@ -66,6 +66,12 @@ async function handleMessage(event) {
       self.postMessage({ id, kind: "result", result });
       return;
     }
+    if (data.action === "prepare") {
+      report(id, "فحص القيم والتواريخ بواسطة Python داخل المتصفح…");
+      const result = runJsonFunction(pyodide, "prepare_sheets", data.payload || {});
+      self.postMessage({ id, kind: "result", result });
+      return;
+    }
     if (data.action === "export") {
       report(id, "إنشاء ملف Excel بواسطة Python وopenpyxl…");
       try {
