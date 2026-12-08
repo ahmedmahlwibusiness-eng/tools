@@ -9,6 +9,8 @@ let cachedKeysUntil = 0;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const PREVIEW_WORKER_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/integration/ai-permissions-and-push/";
+const PDF_PYODIDE_PREVIEW_WORKER_ORIGIN = "https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const PDF_PYODIDE_PREVIEW_TOOLS_UPSTREAM = "https://raw.githubusercontent.com/ahmedmahlwibusiness-eng/tools/pdf-to-excel-pyodide/";
 const enc = new TextEncoder();
 
 const TRANSFER_TTL_SECONDS = 60;
@@ -668,10 +670,13 @@ async function proxyToolsSite(request, url, env) {
   // Otherwise the preview UI would call the Production Worker and fail CORS.
   const configuredPreviewOrigin = String(env.TOOLS_ORIGIN || "").trim();
   const configuredPreviewBase = String(env.PREVIEW_TOOLS_UPSTREAM || "").trim();
-  const isKnownPreview = url.origin === PREVIEW_WORKER_ORIGIN;
+  const isPdfPyodidePreview = url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN;
+  const isKnownPreview = url.origin === PREVIEW_WORKER_ORIGIN || isPdfPyodidePreview;
   const isConfiguredPreview = !!configuredPreviewBase && url.origin === configuredPreviewOrigin;
   const isPreview = isKnownPreview || isConfiguredPreview;
-  const previewBase = isKnownPreview ? PREVIEW_TOOLS_UPSTREAM : configuredPreviewBase;
+  const previewBase = isPdfPyodidePreview
+    ? PDF_PYODIDE_PREVIEW_TOOLS_UPSTREAM
+    : isKnownPreview ? PREVIEW_TOOLS_UPSTREAM : configuredPreviewBase;
   const upstreamBase = isPreview ? (previewBase.endsWith("/") ? previewBase : previewBase + "/") : TOOLS_UPSTREAM;
   const filePath = upstreamPath || "index.html";
   const upstreamUrl = new URL(filePath, upstreamBase);
@@ -773,6 +778,7 @@ export default {
     const toolsOrigins = new Set([
       String(env.TOOLS_ORIGIN || "").trim(),
       url.origin === PREVIEW_WORKER_ORIGIN ? PREVIEW_WORKER_ORIGIN : "",
+      url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN ? PDF_PYODIDE_PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
 
