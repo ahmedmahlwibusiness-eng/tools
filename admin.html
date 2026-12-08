@@ -112,6 +112,7 @@
   <div class="admin-grid">
    <label class="admin-field">عنوان التذكير<input id="rem-title" type="text" maxlength="120" placeholder="مثال: تنبيه مهم للزوار"></label>
    <label class="admin-field">تاريخ انتهاء التذكير (اختياري)<input id="rem-expires" type="datetime-local"></label>
+   <label class="admin-field">تكرار إشعار التذكير<select id="rem-repeat"><option value="0">مرة واحدة فقط</option><option value="5">كل 5 دقائق</option><option value="10">كل 10 دقائق</option><option value="15">كل 15 دقيقة</option><option value="30">كل 30 دقيقة</option><option value="60">كل ساعة</option><option value="180">كل 3 ساعات</option><option value="360">كل 6 ساعات</option><option value="720">كل 12 ساعة</option><option value="1440">كل 24 ساعة</option></select></label>
    <label class="admin-field" style="grid-column:1/-1">نص التذكير<textarea id="rem-message" rows="3" maxlength="1500" placeholder="اكتب تفاصيل التذكير هنا..."></textarea></label>
   </div>
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
