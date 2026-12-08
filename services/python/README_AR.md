@@ -38,20 +38,22 @@ ruff check app tests
 ## Docker
 ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية ويستخدم PORT الذي توفره المنصة، مع منفذ 8080 افتراضي للتشغيل المحلي. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
 
-## الاستضافة وربط Worker
-المنصة المعتمدة لهذه الخدمة هي Google Cloud Run. راجع الدليل:
-`services/python/CLOUD_RUN_DEPLOY_AR.md`
+## الاستضافة وربط GitHub وCloudflare
+المنصة المعتمدة حالياً هي Render. يحتوي جذر المستودع على `render.yaml` لإعداد Blueprint يربط الخدمة بفرع `pdf-to-excel-python`، ويبني Dockerfile من `services/python`، ويُفعّل النشر بعد نجاح فحوصات CI.
 
-الدليل يشرح النشر من فرع `pdf-to-excel-python` باستخدام Dockerfile الموجود، وإنشاء رمز داخلي في Google Secret Manager، وضبط حدود الموارد، ثم ربط القيمتين التاليتين في إعدادات Production في Cloudflare Worker `blogger-tools-gemini`:
-- `PYTHON_SERVICE_URL`: أصل عنوان Cloud Run (HTTPS فقط، دون مسار).
-- `PYTHON_SERVICE_TOKEN`: نفس قيمة السر في Google Secret Manager، ويجب تخزينه في Cloudflare كـSecret.
+راجع الدليل:
+`services/python/RENDER_DEPLOY_AR.md`
 
-يوجد `PDF_RATE_LIMIT` ضمن `worker/wrangler.toml`. لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات واختبار PDF فعلي من Worker.
+أثناء إنشاء Blueprint سيولّد Render الرمز السري `PYTHON_SERVICE_TOKEN`. بعد نشر الخدمة أضف في Cloudflare Worker `blogger-tools-gemini` ضمن Production:
+- `PYTHON_SERVICE_URL`: عنوان Render العام بصيغة HTTPS فقط دون مسار.
+- `PYTHON_SERVICE_TOKEN`: نفس الرمز المولّد في Render، ويُحفظ في Cloudflare كـSecret.
 
-ملف `services/python/RAILWAY_DEPLOY_AR.md` محفوظ كدليل بديل سابق، وليس مسار النشر المعتمد حالياً.
+يوجد `PDF_RATE_LIMIT` ضمن `worker/wrangler.toml`. لا تعتبر الخدمة مرتبطة حتى تنجح اختبارات الصحة والقدرات وتحويل PDF فعلي من Worker.
+
+أدلة Google Cloud Run وRailway محفوظة كخيارات سابقة/بديلة، لكنهما ليسا مسار الاستضافة المعتمد حالياً.
 
 ## حالة النشر
-إعدادات Google Cloud وSecret Manager وربط Cloudflare Production ليست مضمنة في Git، ولا يمكن اعتبار النشر مكتملاً قبل إنشائها في حسابك والتحقق من الاتصال. طلب الدمج رقم 17 ما زال على فرع تجريبي، ولم تُنقل التغييرات إلى main.
+ملف Blueprint ودليل Render جاهزان في فرع `pdf-to-excel-python`. لم يتم إنشاء خدمة Render أو ربط GitHub أو إعداد متغيرات Cloudflare بمجرد حفظ ملفات المستودع. لا تعتبر الخدمة منشورة حتى تنجح اختبارات النشر والربط. طلب الدمج رقم 17 ما زال على فرع تجريبي، ولم تُنقل التغييرات إلى `main`.
 
 ## الاختبار
 الاختبارات تشمل المصادقة وPDF رقمي مولّد وتفسير الأرقام والتواريخ وحفظ الأصفار والأعداد الطويلة ومنع صيغ Excel الخطرة وورقة المراجعة. يلزم اختبار ملفات PDF فعلية منزوعة البيانات الحساسة قبل الاعتماد.
