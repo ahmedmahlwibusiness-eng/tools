@@ -153,7 +153,7 @@ function renderReminders(){
   var edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='تعديل';
   edit.addEventListener('click',function(){
    editingReminderId=item.id;$('rem-title').value=item.title;$('rem-message').value=item.message;
-   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);
+   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);
    $('rem-save').textContent='حفظ التعديل';$('rem-cancel').hidden=false;
    $('rem-title').focus();$('reminders-msg').textContent='عدّل البيانات ثم اضغط «حفظ التعديل».';
   });actions.appendChild(edit);
