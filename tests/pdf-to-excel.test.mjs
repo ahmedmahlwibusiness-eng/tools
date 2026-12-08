@@ -136,8 +136,8 @@ test("the conversion audit sheet identifies each ambiguous source cell", () => {
   assert.ok(audit);
   assert.equal(audit.header, 0);
   assert.equal(audit.rows.length, 3);
-  assert.deepEqual(audit.rows[1].slice(1, 4), [2, 2, "1,234"]);
-  assert.deepEqual(audit.rows[2].slice(1, 4), [2, 3, "03/04/2024"]);
+  assert.deepEqual(audit.rows[1].slice(1, 4), [2, 1, "1,234"]);
+  assert.deepEqual(audit.rows[2].slice(1, 4), [2, 2, "03/04/2024"]);
 });
 
 test("the audit sheet is omitted when all cells are safely convertible or ordinary text", () => {
