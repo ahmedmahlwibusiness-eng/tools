@@ -42,6 +42,14 @@ EXPECTED_AMOUNTS = [
     "1308.22",
     "183150.00",
 ]
+EXPECTED_LAYOUT = {
+    "100100": ("USD", "1250.00", ""),
+    "100200": ("YER", "", "175000.00"),
+    "100300": ("USD", "", "875.50"),
+    "100400": ("YER", "528902.50", ""),
+    "100500": ("USD", "1308.22", ""),
+    "100600": ("YER", "", "183150.00"),
+}
 
 RECORDS = [
     ["100100", "توريد حديد تسليح", "USD", "1,250.00", ""],
@@ -52,7 +60,7 @@ RECORDS = [
     ["100600", "تسوية حساب المورد", "YER", "", "183,150.00"],
 ]
 
-ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
+ARABIC_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]")
 ACCOUNT_RE = re.compile(r"(?<!\d)(100100|100200|100300|100400|100500|100600)(?!\d)")
 AMOUNT_RE = re.compile(r"(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?!\d)")
 
@@ -205,6 +213,46 @@ def collect_metrics(
     )
     arabic_characters = len(ARABIC_RE.findall(joined))
 
+    actual_layout: dict[str, tuple[str, list[str], list[str]]] = {}
+    for row in all_rows:
+        if len(row) < 5:
+            continue
+        account_match = ACCOUNT_RE.search(row[0])
+        if not account_match:
+            continue
+        account = account_match.group(1)
+        if account not in EXPECTED_LAYOUT:
+            continue
+        debit = sorted(token.replace(",", "") for token in AMOUNT_RE.findall(row[3]))
+        credit = sorted(token.replace(",", "") for token in AMOUNT_RE.findall(row[4]))
+        currency = re.sub(r"\s+", "", row[2]).upper()
+        actual_layout[account] = (currency, debit, credit)
+
+    correctly_placed_rows = []
+    column_mismatches = {}
+    for account, (currency, debit, credit) in EXPECTED_LAYOUT.items():
+        actual = actual_layout.get(account)
+        expected = (
+            currency,
+            [debit] if debit else [],
+            [credit] if credit else [],
+        )
+        if actual == expected:
+            correctly_placed_rows.append(account)
+        else:
+            column_mismatches[account] = {
+                "expected": {
+                    "currency": currency,
+                    "debit": debit,
+                    "credit": credit,
+                },
+                "actual": {
+                    "currency": actual[0] if actual else None,
+                    "debit": actual[1] if actual else None,
+                    "credit": actual[2] if actual else None,
+                },
+            }
+
     return {
         "extractor": extractor_name,
         "tables_total": sum(page_table_counts),
@@ -216,6 +264,10 @@ def collect_metrics(
         "amounts_found": found_amounts,
         "amounts_count": len(found_amounts),
         "expected_amounts_count": len(EXPECTED_AMOUNTS),
+        "correct_account_currency_debit_credit_rows": len(correctly_placed_rows),
+        "expected_account_currency_debit_credit_rows": len(EXPECTED_LAYOUT),
+        "correctly_placed_account_ids": correctly_placed_rows,
+        "column_mismatches": column_mismatches,
         "arabic_characters_extracted": arabic_characters,
         "sample_rows": all_rows[:8],
         "error": error,
@@ -294,6 +346,9 @@ def main() -> int:
         item["extractor"]: {
             "all_account_ids_found": item["account_ids_count"] == len(EXPECTED_ACCOUNTS),
             "all_amounts_found": item["amounts_count"] == len(EXPECTED_AMOUNTS),
+            "all_amounts_in_correct_debit_credit_columns": (
+                item["correct_account_currency_debit_credit_rows"] == len(EXPECTED_LAYOUT)
+            ),
         }
         for item in results
         if item["extractor"] in {"pdfplumber", "camelot_lattice"}
@@ -342,6 +397,12 @@ def main() -> int:
             failures.append(
                 f"{required}: recovered {result['amounts_count']}/"
                 f"{len(EXPECTED_AMOUNTS)} expected amounts"
+            )
+        if result["correct_account_currency_debit_credit_rows"] != len(EXPECTED_LAYOUT):
+            failures.append(
+                f"{required}: placed "
+                f"{result['correct_account_currency_debit_credit_rows']}/"
+                f"{len(EXPECTED_LAYOUT)} rows in the correct account/currency/debit/credit columns"
             )
 
     if failures:
