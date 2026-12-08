@@ -3,6 +3,9 @@ main = "index.js"
 compatibility_date = "2026-12-04"
 preview_urls = true
 
+[triggers]
+crons = ["* * * * *"]
+
 [vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://ahmedmahlwibusiness-eng.github.io"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"

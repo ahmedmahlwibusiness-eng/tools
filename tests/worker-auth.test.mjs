@@ -170,13 +170,25 @@ const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',t
 // Private reminder API: ownership is bound to the verified Firebase UID, and deletion
 // markers are retained so a later synchronization cannot restore a deleted note.
 const privateHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'};
-const privateNote={id:'private-note-1',title:'ملاحظة خاصة',text:'نص خاص',createdAt:new Date(now*1000).toISOString(),updatedAt:new Date(now*1000).toISOString(),done:false,deleted:false};
+const privateNote={id:'private-note-1',title:'ملاحظة خاصة',text:'نص خاص',createdAt:new Date(now*1000).toISOString(),updatedAt:new Date(now*1000).toISOString(),done:false,deleted:false,repeatEveryMinutes:15,repeatPaused:false,nextNotificationAt:new Date((now+900)*1000).toISOString()};
 const privateSave=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{method:'PUT',headers:privateHeaders,body:JSON.stringify({notes:[privateNote]})}),env);
 const privateSaveBody=await privateSave.json();
-if(privateSave.status!==200||privateSaveBody.notes.length!==1) throw new Error('private reminder save failed: '+privateSave.status+' '+JSON.stringify(privateSaveBody));
+if(privateSave.status!==200||privateSaveBody.notes.length!==1||privateSaveBody.notes[0].repeatEveryMinutes!==15||privateSaveBody.notes[0].repeatPaused!==false||!privateSaveBody.notes[0].nextNotificationAt) throw new Error('private reminder repeat schedule was not preserved: '+privateSave.status+' '+JSON.stringify(privateSaveBody));
 const privateRead=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
 const privateReadBody=await privateRead.json();
 if(privateRead.status!==200||privateReadBody.notes[0]?.id!=='private-note-1') throw new Error('private reminder read failed: '+JSON.stringify(privateReadBody));
+const privatePushEndpoint='https://fcm.googleapis.com/fcm/send/private-member-device';
+const privatePushPublic=new Uint8Array(65);privatePushPublic[0]=4;
+const privatePushAuth=new Uint8Array(16);
+const privatePushResponse=await worker.fetch(new Request('https://worker.test/api/push/private-subscribe',{
+ method:'POST',headers:privateHeaders,body:JSON.stringify({endpoint:privatePushEndpoint,keys:{p256dh:Buffer.from(privatePushPublic).toString('base64url'),auth:Buffer.from(privatePushAuth).toString('base64url')}})
+}),env);
+if(privatePushResponse.status!==201) throw new Error('authenticated private push subscription failed: '+privatePushResponse.status);
+const memberUidHash=Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from('member-uid'))).toString('hex');
+if(!kvData.has('reminder-private-push:'+memberUidHash+':'+Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from(privatePushEndpoint))).toString('hex'))) throw new Error('private push subscription was not scoped under the account hash');
+const unauthPrivatePush=await worker.fetch(new Request('https://worker.test/api/push/private-subscribe',{method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({endpoint:privatePushEndpoint,keys:{p256dh:Buffer.from(privatePushPublic).toString('base64url'),auth:Buffer.from(privatePushAuth).toString('base64url')}})}),env);
+if(unauthPrivatePush.status!==401) throw new Error('private push subscription accepted an unauthenticated request');
+
 const privateDelete=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{method:'PUT',headers:privateHeaders,body:JSON.stringify({notes:[{...privateNote,deleted:true,updatedAt:new Date((now+1)*1000).toISOString()}]})}),env);
 const privateDeleteBody=await privateDelete.json();
 if(privateDelete.status!==200||privateDeleteBody.notes[0]?.deleted!==true) throw new Error('private reminder deletion marker was not saved');
@@ -184,6 +196,14 @@ const privateAfterDelete=await worker.fetch(new Request('https://worker.test/api
 const privateAfterDeleteBody=await privateAfterDelete.json();
 if(privateAfterDelete.status!==200||privateAfterDeleteBody.notes[0]?.deleted!==true) throw new Error('private reminder deletion marker did not persist');
 const reminderOtherToken=await makeFirebaseTokenFor('other@example.com','other-reminder-uid',true);
+const otherPrivatePush=await worker.fetch(new Request('https://worker.test/api/push/private-subscribe',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+reminderOtherToken,'Content-Type':'application/json'},
+ body:JSON.stringify({endpoint:privatePushEndpoint,keys:{p256dh:Buffer.from(privatePushPublic).toString('base64url'),auth:Buffer.from(privatePushAuth).toString('base64url')}})
+}),env);
+if(otherPrivatePush.status!==201) throw new Error('second account could not store its own private push subscription');
+const otherUidHash=Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from('other-reminder-uid'))).toString('hex');
+if(!kvData.has('reminder-private-push:'+otherUidHash+':'+Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from(privatePushEndpoint))).toString('hex'))) throw new Error('second account private push subscription was not isolated');
+
 
 const doneHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'};
 const doneSave=await worker.fetch(new Request('https://worker.test/api/reminders/done',{

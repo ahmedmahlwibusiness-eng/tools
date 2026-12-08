@@ -85,6 +85,18 @@ const subscribeResponse = await call('/api/push/subscribe', {
 });
 if (subscribeResponse.status !== 201) throw new Error('Guest push subscription failed: ' + subscribeResponse.status);
 if (![...store.keys()].some(key => key.startsWith('reminder-push:'))) throw new Error('Guest push subscription was not stored.');
+const ackResponse=await call('/api/push/ack',{
+ method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({endpoint,reminderKey:'active-1:1',action:'stop'})
+});
+const storedPush=[...store.entries()].find(([key])=>key.startsWith('reminder-push:'));
+if(ackResponse.status!==200||!storedPush||!JSON.parse(storedPush[1]).stoppedReminderKeys.includes('active-1:1')) throw new Error('Public device repeat-stop acknowledgement was not saved.');
+const resumeResponse=await call('/api/push/ack',{
+ method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({endpoint,reminderKey:'active-1:1',action:'resume'})
+});
+if(resumeResponse.status!==200||JSON.parse(store.get(storedPush[0])).stoppedReminderKeys.includes('active-1:1')) throw new Error('Public device repeat-resume acknowledgement was not saved.');
+
 
 const unsafeResponse = await call('/api/push/subscribe', {
   method:'POST',

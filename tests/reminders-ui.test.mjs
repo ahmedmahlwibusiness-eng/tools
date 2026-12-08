@@ -2,6 +2,10 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../assets/reminders.js", import.meta.url), "utf8");
 const serviceWorker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+const adminHtml = await readFile(new URL("../admin.html", import.meta.url), "utf8");
+const adminScript = await readFile(new URL("../assets/admin.js", import.meta.url), "utf8");
+const workerSource = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
+const wrangler = await readFile(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
 const scrollRule = source.match(/\.tg-reminder-scroll\{([^}]*)\}/);
 if (!scrollRule) throw new Error("Reminder panel scroll CSS rule is missing.");
 
@@ -166,3 +170,26 @@ if (completedHistory.length !== 1 || completedHistory[0].id !== "done-visible") 
   throw new Error("Deleted or pending reminders appeared in completed history.");
 }
 console.log("Completed reminder history excludes deleted records while retaining tombstones for synchronization.");
+
+
+if (!source.includes('makeRepeatSelect("tg-private-repeat"') ||
+    !source.includes('actionButton(item.repeatPaused === true ? "استئناف التكرار" : "إيقاف التكرار"') ||
+    !source.includes("checkLocalPrivateRepeats()")) {
+  throw new Error("Private reminders must support repeat intervals, pause/resume, and an open-page fallback.");
+}
+if (!adminHtml.includes('id="rem-repeat"') || !adminScript.includes("repeatEveryMinutes=Number($('rem-repeat').value)") ||
+    !adminScript.includes("nextNotificationAt=repeatEveryMinutes?")) {
+  throw new Error("Public reminder administration must store the selected repeat interval and due time.");
+}
+if (!workerSource.includes('url.pathname === "/api/push/private-subscribe"') ||
+    !workerSource.includes('REMINDER_PRIVATE_PUSH_PREFIX + uidHash + ":"') ||
+    !workerSource.includes("async scheduled(controller, env)")) {
+  throw new Error("Account-scoped private push subscriptions and the scheduled handler are required.");
+}
+if (!wrangler.includes('crons = ["* * * * *"]')) {
+  throw new Error("The Worker Cron Trigger must check due reminders every minute.");
+}
+if (!serviceWorker.includes("renotify: true")) {
+  throw new Error("Recurring notifications should alert again when the same reminder is resent.");
+}
+console.log("Public/private repeat interval controls, account-scoped push subscriptions, pause controls, and one-minute Worker scheduling are present.");

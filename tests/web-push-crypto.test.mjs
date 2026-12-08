@@ -84,6 +84,7 @@ records.set('reminder-push:test-device', JSON.stringify({
 }));
 
 let capturedPush = null;
+let pushCalls = 0;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input);
@@ -94,6 +95,7 @@ globalThis.fetch = async (input, init = {}) => {
     });
   }
   if (url === endpoint) {
+    pushCalls++;
     capturedPush = { headers:new Headers(init.headers), body:new Uint8Array(init.body) };
     return new Response(null, { status:201 });
   }
@@ -174,6 +176,69 @@ try {
   if (payload.title !== 'اختبار تشفير Web Push' || payload.body !== 'رسالة اختبار مشفرة') {
     throw new Error('Decrypted Web Push payload does not match the published reminder.');
   }
+
+  // Scheduled repeats: one due public reminder is sent to public subscribers,
+  // and private reminders are routed only to subscriptions under the owner's UID hash.
+  const scheduledAt = Date.now();
+  const publicState = JSON.parse(records.get('public-reminders-v1'));
+  publicState[0].repeatEveryMinutes = 5;
+  publicState[0].nextNotificationAt = new Date(scheduledAt - 1000).toISOString();
+  records.set('public-reminders-v1', JSON.stringify(publicState));
+
+  const ownerHash = 'a'.repeat(64);
+  const unrelatedHash = 'b'.repeat(64);
+  records.set('reminder-notes:' + ownerHash, JSON.stringify({
+    notes:[{
+      id:'private-repeat-1', title:'تذكير خاص مجدول', text:'لا يظهر إلا لصاحب الحساب',
+      done:false, deleted:false, repeatEveryMinutes:10, repeatPaused:false,
+      nextNotificationAt:new Date(scheduledAt - 1000).toISOString(),
+      updatedAt:new Date(scheduledAt - 2000).toISOString()
+    }]
+  }));
+  records.set('reminder-notes:' + unrelatedHash, JSON.stringify({
+    notes:[{
+      id:'private-repeat-no-device', title:'حساب آخر', text:'لا توجد له أجهزة مشتركة',
+      done:false, deleted:false, repeatEveryMinutes:10, repeatPaused:false,
+      nextNotificationAt:new Date(scheduledAt - 1000).toISOString()
+    }]
+  }));
+  records.set('reminder-private-push:' + ownerHash + ':private-device', JSON.stringify({
+    endpoint, keys:{ p256dh:b64u(uaPublic), auth:b64u(authSecret) }, uidHash:ownerHash
+  }));
+
+  const beforeScheduled = pushCalls;
+  const scheduledResult = await worker.scheduled({ scheduledTime:scheduledAt }, env, {});
+  if (pushCalls - beforeScheduled !== 2 || scheduledResult.duePublic !== 1 || scheduledResult.duePrivate !== 2) {
+    throw new Error('Scheduled handler did not send one public and one owner-scoped private reminder: '+JSON.stringify({pushCalls:pushCalls-beforeScheduled,scheduledResult}));
+  }
+  const afterPublicSchedule = JSON.parse(records.get('public-reminders-v1'))[0];
+  const afterPrivateSchedule = JSON.parse(records.get('reminder-notes:' + ownerHash)).notes[0];
+  if (Date.parse(afterPublicSchedule.nextNotificationAt) <= scheduledAt ||
+      Date.parse(afterPrivateSchedule.nextNotificationAt) <= scheduledAt ||
+      Date.parse(afterPrivateSchedule.updatedAt) < scheduledAt) {
+    throw new Error('Scheduler did not advance the next reminder times.');
+  }
+
+  const noDuplicateCount = pushCalls;
+  await worker.scheduled({ scheduledTime:scheduledAt }, env, {});
+  if (pushCalls !== noDuplicateCount) throw new Error('Scheduler resent reminders before their next interval.');
+
+  // A device-level stop and a private "done" state must both suppress subsequent repeats.
+  const publicSubscription = JSON.parse(records.get('reminder-push:test-device'));
+  publicSubscription.stoppedReminderKeys = ['push-crypto-test:1'];
+  records.set('reminder-push:test-device', JSON.stringify(publicSubscription));
+  const stoppedPublic = JSON.parse(records.get('public-reminders-v1'));
+  stoppedPublic[0].nextNotificationAt = new Date(scheduledAt - 1000).toISOString();
+  records.set('public-reminders-v1', JSON.stringify(stoppedPublic));
+  const donePrivate = JSON.parse(records.get('reminder-notes:' + ownerHash));
+  donePrivate.notes[0].done = true;
+  donePrivate.notes[0].nextNotificationAt = new Date(scheduledAt - 1000).toISOString();
+  records.set('reminder-notes:' + ownerHash, JSON.stringify(donePrivate));
+  const afterStop = pushCalls;
+  await worker.scheduled({ scheduledTime:scheduledAt }, env, {});
+  if (pushCalls !== afterStop) throw new Error('Stopped public or completed private reminders were sent again.');
+  console.log('Cron scheduler repeat delivery, private account routing, interval advancement, and stop/done handling passed.');
+
   console.log('Web Push admin publish, VAPID JWT signature, RFC 8291 aes128gcm encryption, and payload decryption passed.');
 } finally {
   globalThis.fetch = originalFetch;
