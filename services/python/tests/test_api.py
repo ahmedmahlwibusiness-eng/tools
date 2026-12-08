@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 from reportlab.pdfgen import canvas
 
-from app.main import app
+from app.main import RequestBodyLimitMiddleware, app
 from app.pdf_to_excel import _merge_page_rows, create_workbook, parse_cell
 
 client = TestClient(app)
@@ -291,3 +291,38 @@ def test_request_body_limit_rejects_oversized_content_length(monkeypatch):
         content=b"{}",
     )
     assert response.status_code == 413
+
+
+def test_body_limit_rejects_chunked_request_without_content_length():
+    body = b"x" * (12 * 1024 * 1024 + 1)
+    messages = [
+        {"type": "http.request", "body": body[:6 * 1024 * 1024], "more_body": True},
+        {"type": "http.request", "body": body[6 * 1024 * 1024:], "more_body": False},
+    ]
+    sent = []
+    called = False
+
+    async def receive():
+        return messages.pop(0)
+
+    async def send(message):
+        sent.append(message)
+
+    async def downstream(scope, receive, send):
+        nonlocal called
+        called = True
+
+    middleware = RequestBodyLimitMiddleware(downstream)
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/v1/pdf-to-excel/export",
+        "headers": [],
+    }
+
+    import asyncio
+    asyncio.run(middleware(scope, receive, send))
+
+    assert not called
+    assert sent[0]["status"] == 413
+    assert b"request_too_large" in sent[1]["body"]

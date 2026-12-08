@@ -39,7 +39,7 @@ async def http_exception_handler(
 
 
 class RequestBodyLimitMiddleware:
-    """Reject declared oversized processing requests before multipart parsing."""
+    """Count actual ASGI request bytes, including chunked bodies without Content-Length."""
 
     def __init__(self, app):
         self.app = app
@@ -62,28 +62,73 @@ class RequestBodyLimitMiddleware:
             if key.lower() == b"content-length":
                 content_length = value.decode("ascii", errors="ignore")
                 break
-        if content_length and (
-            not content_length.isdigit() or int(content_length) > limit
-        ):
-            too_large = content_length.isdigit()
+        if content_length and not content_length.isdigit():
             await send({
                 "type": "http.response.start",
-                "status": 413 if too_large else 400,
+                "status": 400,
                 "headers": [
                     (b"content-type", b"application/json; charset=utf-8"),
                     (b"cache-control", b"no-store"),
                 ],
             })
-            message = (
-                '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'
-                if too_large
-                else '{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'
-            ).encode("utf-8")
-            await send({"type": "http.response.body", "body": message})
+            await send({
+                "type": "http.response.body",
+                "body": '{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'.encode("utf-8"),
+            })
+            return
+        if content_length and int(content_length) > limit:
+            await send({
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json; charset=utf-8"),
+                    (b"cache-control", b"no-store"),
+                ],
+            })
+            await send({
+                "type": "http.response.body",
+                "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode("utf-8"),
+            })
             return
 
-        await self.app(scope, receive, send)
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > limit:
+                await send({
+                    "type": "http.response.start",
+                    "status": 413,
+                    "headers": [
+                        (b"content-type", b"application/json; charset=utf-8"),
+                        (b"cache-control", b"no-store"),
+                    ],
+                })
+                await send({
+                    "type": "http.response.body",
+                    "body": '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'.encode("utf-8"),
+                })
+                return
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
 
+        request_body = bytes(body)
+        del body
+        replayed = False
+
+        async def replay_receive():
+            nonlocal replayed
+            if replayed:
+                return {"type": "http.disconnect"}
+            replayed = True
+            return {"type": "http.request", "body": request_body, "more_body": False}
+
+        await self.app(scope, replay_receive, send)
 
 app.add_middleware(RequestBodyLimitMiddleware)
 
