@@ -211,10 +211,13 @@ def _detect_header(row: tuple[Any, ...]) -> tuple[dict[str, int], set[str]]:
     return mapping, duplicates
 
 
-def _detect_currency_in_context(rows: list[tuple[Any, ...]], sheet_name: str, header_row: int) -> tuple[str | None, str]:
-    # Only inspect title/preamble rows above this header and the sheet title.
-    context = [sheet_name]
-    for row in rows[max(0, header_row - 20):header_row + 1]:
+def _detect_currency_in_context(
+    rows: list[tuple[Any, ...]], sheet_name: str, header_row: int, context_start: int = 0
+) -> tuple[str | None, str]:
+    # First table can use the sheet title; later tables inspect only the new
+    # section so an earlier currency does not contaminate a repeated header.
+    context = [sheet_name] if context_start == 0 else []
+    for row in rows[max(context_start, header_row - 20):header_row + 1]:
         context.extend(str(v) for v in row if v is not None)
     found: set[str] = set()
     for value in context:
@@ -232,6 +235,12 @@ def _detect_currency_in_context(rows: list[tuple[Any, ...]], sheet_name: str, he
         return next(iter(found)), "inferred_from_header_context"
     if len(found) > 1:
         return None, "ambiguous_header_currency"
+    has_currency_label = any(
+        re.search(r"العمل\w*|\bcurrency\b|\bccy\b", _normalise_text(value), re.I)
+        for value in context
+    )
+    if has_currency_label:
+        return None, "unsupported_header_currency"
     return None, "missing_currency"
 
 
@@ -304,6 +313,7 @@ def parse_statement(
             header: dict[str, int] = {}
             sheet_currency = override
             sheet_currency_source = "user_override" if override else ""
+            currency_context_start = 0
             saw_header = False
 
             for row_index, row in enumerate(rows):
@@ -316,8 +326,19 @@ def parse_statement(
                             "ambiguous_header", "الترويسة تحتوي أعمدة مكررة لنفس الحقل؛ تم إيقاف قراءة هذا الجدول"))
                         continue
                     header = row_map
-                    if not sheet_currency:
-                        sheet_currency, sheet_currency_source = _detect_currency_in_context(rows, ws.title, row_index)
+                    if not override:
+                        inferred_currency, inferred_source = _detect_currency_in_context(
+                            rows, ws.title, row_index, currency_context_start
+                        )
+                        if inferred_currency:
+                            sheet_currency = inferred_currency
+                            sheet_currency_source = inferred_source
+                        elif inferred_source in {
+                            "ambiguous_header_currency", "unsupported_header_currency"
+                        } or not sheet_currency:
+                            sheet_currency = None
+                            sheet_currency_source = inferred_source
+                    currency_context_start = row_index + 1
                     continue
                 if not header:
                     continue
@@ -327,9 +348,9 @@ def parse_statement(
                     continue
                 all_text = " ".join(nonempty)
 
-                def cell(field_name: str) -> Any:
-                    idx = header.get(field_name)
-                    return row[idx] if idx is not None and idx < len(row) else None
+                def cell(field_name: str, *, _header=header, _row=row) -> Any:
+                    idx = _header.get(field_name)
+                    return _row[idx] if idx is not None and idx < len(_row) else None
 
                 name_index = header.get("name")
                 non_name_text = " ".join(
@@ -397,9 +418,12 @@ def parse_statement(
                 if not currency:
                     currency = sheet_currency
                 if not currency:
-                    reason = "ambiguous_currency" if sheet_currency_source == "ambiguous_header_currency" else "missing_currency"
+                    reason = {
+                        "ambiguous_header_currency": "ambiguous_currency",
+                        "unsupported_header_currency": "unsupported_currency",
+                    }.get(sheet_currency_source, "missing_currency")
                     statement.warnings.append(_warning(label, ws.title, row_index + 1, reason,
-                        "لم تُحتسب الحركة لأن عملة الكشف غير محددة بشكل موثوق"))
+                        "لم تُحتسب الحركة لأن عملة الكشف غير محددة أو غير مدعومة"))
                     continue
 
                 debit_raw, credit_raw = cell("debit"), cell("credit")
@@ -742,6 +766,16 @@ def _safe_excel_text(value: Any) -> Any:
     return value
 
 
+def _excel_amount(value: Any) -> Any:
+    """Keep values above Excel's 15-significant-digit precision as exact text."""
+    if value is None:
+        return None
+    amount = value if isinstance(value, Decimal) else Decimal(str(value))
+    if len(amount.copy_abs().as_tuple().digits) > 15:
+        return _safe_excel_text(format(amount, "f"))
+    return float(amount)
+
+
 def build_report(statements: list[Statement], results: list[dict[str, Any]]) -> bytes:
     workbook = openpyxl.Workbook()
     summary = workbook.active
@@ -771,16 +805,16 @@ def build_report(statements: list[Statement], results: list[dict[str, Any]]) -> 
         details.append([_safe_excel_text(value) for value in [
             STATUS_LABELS.get(item["status"], item["status"]), item.get("currency"), " / ".join(x.get("account", "") for x in old_records),
             " / ".join(x.get("name", "") for x in old_records),
-            float(item["old_debit"]) if item.get("old_debit") is not None else None,
-            float(item["old_credit"]) if item.get("old_credit") is not None else None,
+            _excel_amount(item.get("old_debit")),
+            _excel_amount(item.get("old_credit")),
             " / ".join(dict.fromkeys(x.get("region", x.get("label", "")) for x in (new_records or candidate_records))),
             " / ".join(x.get("account", "") for x in (new_records or candidate_records)),
             " / ".join(x.get("name", "") for x in new_records) or
                 ("مرشح: " + " / ".join(x.get("name", "") for x in candidate_records) if candidate_records else ""),
-            float(item["new_debit"]) if item.get("new_debit") is not None else None,
-            float(item["new_credit"]) if item.get("new_credit") is not None else None,
-            float(item["debit_difference"]) if item.get("debit_difference") is not None else None,
-            float(item["credit_difference"]) if item.get("credit_difference") is not None else None,
+            _excel_amount(item.get("new_debit")),
+            _excel_amount(item.get("new_credit")),
+            _excel_amount(item.get("debit_difference")),
+            _excel_amount(item.get("credit_difference")),
             item.get("score"), item["note"],
         ]])
     details.sheet_view.rightToLeft = True
@@ -815,9 +849,9 @@ def build_report(statements: list[Statement], results: list[dict[str, Any]]) -> 
                     "missing_printed_total": "لا يوجد إجمالي مطبوع للتحقق",
                     "duplicate_or_repeated_totals": "إجماليات مكررة أو ملتبسة",
                 }.get(item["status"], item["status"])),
-                float(item["computed"]["debit"]), float(item["computed"]["credit"]), item["computed"]["count"],
-                float(printed_debit) if printed_debit is not None else None,
-                float(printed_credit) if printed_credit is not None else None, printed_count])
+                _excel_amount(item["computed"]["debit"]), _excel_amount(item["computed"]["credit"]), item["computed"]["count"],
+                _excel_amount(printed_debit),
+                _excel_amount(printed_credit), printed_count])
     totals_ws.sheet_view.rightToLeft = True
     totals_ws.freeze_panes = "A2"
     totals_ws.auto_filter.ref = totals_ws.dimensions

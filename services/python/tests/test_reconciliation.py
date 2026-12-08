@@ -539,3 +539,43 @@ def test_report_displays_fuzzy_candidates_separately_without_adding_their_amount
 def test_arabic_name_similarity_normalizes_common_spelling_variants():
     assert name_similarity("شركة النور للتجارة", "شركه النور للتجاره") == 1.0
     assert name_similarity("شركة النور للتجارة", "شركة أخرى للسيارات") < 0.75
+
+
+def test_repeated_headers_can_change_currency_within_one_worksheet():
+    payload = make_xlsx({"كشف": [
+        ["العملة: ريال سعودي"],
+        ["اسم الحساب", "مدين", "دائن"],
+        ["عميل سعودي", 100, 0],
+        ["العملة: دولار أمريكي"],
+        ["اسم الحساب", "مدين", "دائن"],
+        ["عميل دولاري", 200, 0],
+    ]})
+    statement = parse_statement(payload, label="sections.xlsx")
+    assert {(item["name"], item["currency"]) for item in statement.records} == {
+        ("عميل سعودي", "SAR"), ("عميل دولاري", "USD")
+    }
+
+
+def test_unsupported_currency_in_later_section_does_not_inherit_previous_currency():
+    payload = make_xlsx({"كشف": [
+        ["العملة: ريال سعودي"],
+        ["اسم الحساب", "مدين", "دائن"],
+        ["عميل سعودي", 100, 0],
+        ["العملة: JPY"],
+        ["اسم الحساب", "مدين", "دائن"],
+        ["عميل ياباني", 200, 0],
+    ]})
+    statement = parse_statement(payload, label="unsupported-section.xlsx")
+    assert [item["name"] for item in statement.records] == ["عميل سعودي"]
+    assert any(item["code"] == "unsupported_currency" for item in statement.warnings)
+
+
+def test_report_preserves_amounts_above_excel_precision_as_exact_text():
+    large_amount = Decimal("1234567890123456.78")
+    old = [record("حساب كبير", debit=str(large_amount))]
+    new = {"عدن": [record("حساب كبير", debit=str(large_amount))]}
+    result = reconcile_records(old, new)
+    report = openpyxl.load_workbook(BytesIO(build_report([], result)), data_only=False)
+    cell = report["الخلاصة"]["E2"]
+    assert cell.data_type == "s"
+    assert cell.value == "1234567890123456.78"
