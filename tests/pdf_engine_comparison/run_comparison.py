@@ -107,7 +107,7 @@ def draw_fitted_text(
     pdf.drawCentredString((left + right) / 2, baseline, display)
 
 
-def generate_pdf(path: Path) -> None:
+def generate_pdf(path: Path, draw_grid: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     font_path = find_arabic_font()
     font_name = "SyntheticArabic"
@@ -148,24 +148,25 @@ def generate_pdf(path: Path) -> None:
             top = table_top - row_index * row_height
             bottom = top - row_height
 
-            if row_index == 0:
-                pdf.setFillColor(colors.HexColor("#E8EDF3"))
-                pdf.rect(
-                    x_positions[0],
-                    bottom,
-                    x_positions[-1] - x_positions[0],
-                    row_height,
-                    stroke=0,
-                    fill=1,
-                )
+            if draw_grid:
+                if row_index == 0:
+                    pdf.setFillColor(colors.HexColor("#E8EDF3"))
+                    pdf.rect(
+                        x_positions[0],
+                        bottom,
+                        x_positions[-1] - x_positions[0],
+                        row_height,
+                        stroke=0,
+                        fill=1,
+                    )
 
-            pdf.setStrokeColor(colors.HexColor("#303030"))
-            pdf.setLineWidth(0.65)
-            pdf.line(x_positions[0], top, x_positions[-1], top)
-            pdf.line(x_positions[0], bottom, x_positions[-1], bottom)
+                pdf.setStrokeColor(colors.HexColor("#303030"))
+                pdf.setLineWidth(0.65)
+                pdf.line(x_positions[0], top, x_positions[-1], top)
+                pdf.line(x_positions[0], bottom, x_positions[-1], bottom)
 
-            for x in x_positions:
-                pdf.line(x, bottom, x, top)
+                for x in x_positions:
+                    pdf.line(x, bottom, x, top)
 
             for col_index, value in enumerate(row):
                 draw_fitted_text(
@@ -296,15 +297,48 @@ def run_pdfplumber(pdf_path: Path) -> tuple[dict[str, Any], int]:
     return collect_metrics("pdfplumber", page_tables, "; ".join(errors) or None), page_count
 
 
-def run_camelot(pdf_path: Path, flavor: str) -> dict[str, Any]:
+def run_pdfplumber_text(pdf_path: Path) -> tuple[dict[str, Any], int]:
+    page_text: list[str] = []
+    with pdfplumber.open(str(pdf_path)) as pdf:
+        for page in pdf.pages:
+            page_text.append(page.extract_text(layout=False) or "")
+    joined = "\\n".join(page_text)
+    found_accounts = sorted(set(ACCOUNT_RE.findall(joined)))
+    found_amounts = sorted(
+        {token.replace(",", "") for token in AMOUNT_RE.findall(joined)}
+        & set(EXPECTED_AMOUNTS)
+    )
+    return {
+        "extractor": "pdfplumber_text_borderless",
+        "pages": len(page_text),
+        "words": sum(len(page.split()) for page in page_text),
+        "account_ids_found": found_accounts,
+        "account_ids_count": len(found_accounts),
+        "expected_account_ids_count": len(EXPECTED_ACCOUNTS),
+        "amounts_found": found_amounts,
+        "amounts_count": len(found_amounts),
+        "expected_amounts_count": len(EXPECTED_AMOUNTS),
+        "arabic_characters_extracted": len(ARABIC_RE.findall(joined)),
+        "note": "Text-layer presence only; this metric does not assert table column structure.",
+    }, len(page_text)
+
+
+def run_camelot(
+    pdf_path: Path,
+    flavor: str,
+    suffix: str = "",
+    flavor_kwargs: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     page_tables: list[list[list[list[Any]]]] = []
     try:
-        tables = camelot.read_pdf(
-            str(pdf_path),
-            pages="all",
-            flavor=flavor,
-            suppress_stdout=True,
-        )
+        read_options = {
+            "pages": "all",
+            "flavor": flavor,
+            "suppress_stdout": True,
+        }
+        if flavor_kwargs:
+            read_options.update(flavor_kwargs)
+        tables = camelot.read_pdf(str(pdf_path), **read_options)
         grouped: dict[int, list[list[list[Any]]]] = {}
         for table in tables:
             page_number = int(getattr(table, "page", 1))
@@ -312,7 +346,7 @@ def run_camelot(pdf_path: Path, flavor: str) -> dict[str, Any]:
                 table.df.fillna("").astype(str).values.tolist()
             )
         page_tables = [grouped.get(page, []) for page in range(1, 3)]
-        metrics = collect_metrics(f"camelot_{flavor}", page_tables)
+        metrics = collect_metrics(f"camelot_{flavor}{suffix}", page_tables)
         metrics["parsing_reports"] = [
             {
                 "page": int(getattr(table, "page", 1)),
@@ -324,7 +358,7 @@ def run_camelot(pdf_path: Path, flavor: str) -> dict[str, Any]:
         return metrics
     except Exception as exc:
         return collect_metrics(
-            f"camelot_{flavor}",
+            f"camelot_{flavor}{suffix}",
             [[], []],
             f"{type(exc).__name__}: {exc}",
         )
@@ -336,39 +370,79 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_REPORT)
     args = parser.parse_args()
 
-    generate_pdf(args.pdf)
-    pdfplumber_result, page_count = run_pdfplumber(args.pdf)
+    borderless_pdf = args.pdf.with_name(args.pdf.stem + "-borderless" + args.pdf.suffix)
+    generate_pdf(args.pdf, draw_grid=True)
+    generate_pdf(borderless_pdf, draw_grid=False)
+
+    pdfplumber_result, ruled_page_count = run_pdfplumber(args.pdf)
     results = [pdfplumber_result]
     for flavor in ("lattice", "stream", "network", "hybrid"):
         results.append(run_camelot(args.pdf, flavor))
 
-    baseline_results = {
-        item["extractor"]: {
-            "all_account_ids_found": item["account_ids_count"] == len(EXPECTED_ACCOUNTS),
-            "all_amounts_found": item["amounts_count"] == len(EXPECTED_AMOUNTS),
-            "all_amounts_in_correct_debit_credit_columns": (
-                item["correct_account_currency_debit_credit_rows"] == len(EXPECTED_LAYOUT)
+    pdfplumber_text_result, borderless_page_count = run_pdfplumber_text(borderless_pdf)
+    results.append(pdfplumber_text_result)
+    for flavor in ("lattice", "stream", "network", "hybrid"):
+        options = {"row_tol": 4} if flavor == "stream" else None
+        results.append(
+            run_camelot(
+                borderless_pdf,
+                flavor,
+                suffix="_borderless",
+                flavor_kwargs=options,
+            )
+        )
+
+    required_results = {
+        "pdfplumber": len(EXPECTED_ACCOUNTS),
+        "camelot_lattice": len(EXPECTED_ACCOUNTS),
+        "camelot_stream_borderless": len(EXPECTED_ACCOUNTS),
+    }
+    baseline_results: dict[str, Any] = {}
+    for name, expected_count in required_results.items():
+        item = next((entry for entry in results if entry["extractor"] == name), None)
+        baseline_results[name] = {
+            "all_account_ids_found": bool(item and item["account_ids_count"] == expected_count),
+            "all_amounts_found": bool(item and item["amounts_count"] == len(EXPECTED_AMOUNTS)),
+            "all_amounts_in_correct_debit_credit_columns": bool(
+                item and item.get("correct_account_currency_debit_credit_rows") == len(EXPECTED_LAYOUT)
             ),
         }
-        for item in results
-        if item["extractor"] in {"pdfplumber", "camelot_lattice"}
+
+    baseline_results["pdfplumber_text_borderless"] = {
+        "all_account_ids_found": (
+            pdfplumber_text_result["account_ids_count"] == len(EXPECTED_ACCOUNTS)
+        ),
+        "all_amounts_found": (
+            pdfplumber_text_result["amounts_count"] == len(EXPECTED_AMOUNTS)
+        ),
+        "note": "Text presence only; no borderless table-column assertion.",
     }
+
     report = {
         "scope": "synthetic-only",
-        "pdf": {
-            "path": str(args.pdf.relative_to(ROOT)) if args.pdf.is_relative_to(ROOT) else args.pdf.name,
-            "page_count": page_count,
-            "expected_page_count": 2,
+        "fixtures": {
+            "ruled": {
+                "path": str(args.pdf.relative_to(ROOT)) if args.pdf.is_relative_to(ROOT) else args.pdf.name,
+                "page_count": ruled_page_count,
+                "expected_page_count": 2,
+            },
+            "borderless": {
+                "path": str(borderless_pdf.relative_to(ROOT)) if borderless_pdf.is_relative_to(ROOT) else borderless_pdf.name,
+                "page_count": borderless_page_count,
+                "expected_page_count": 2,
+            },
             "expected_account_ids": EXPECTED_ACCOUNTS,
             "expected_amounts": EXPECTED_AMOUNTS,
         },
         "extractors": results,
         "baseline_acceptance": baseline_results,
         "notes": [
-            "A passing result validates only this generated fixture.",
+            "A passing result validates only these generated fixtures.",
+            "The ruled fixture is the primary pdfplumber-lines and Camelot-lattice test.",
+            "The borderless fixture evaluates Camelot-stream with row_tol=4; pdfplumber is measured for text-layer recovery only.",
             "Arabic text is rendered with an embedded system font; this test does not certify Arabic reading order for real-world PDFs.",
             "No real financial files are read, uploaded, or stored.",
-            "Alternative Camelot flavors are diagnostic and are not mandatory pass criteria in this initial harness.",
+            "Other Camelot flavors are diagnostic and are not mandatory pass criteria in this initial harness.",
         ],
     }
 
@@ -380,10 +454,12 @@ def main() -> int:
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
     failures: list[str] = []
-    if page_count != 2:
-        failures.append(f"Expected 2 PDF pages, found {page_count}")
+    if ruled_page_count != 2:
+        failures.append(f"Expected 2 ruled PDF pages, found {ruled_page_count}")
+    if borderless_page_count != 2:
+        failures.append(f"Expected 2 borderless PDF pages, found {borderless_page_count}")
 
-    for required in ("pdfplumber", "camelot_lattice"):
+    for required in ("pdfplumber", "camelot_lattice", "camelot_stream_borderless"):
         result = next((item for item in results if item["extractor"] == required), None)
         if result is None:
             failures.append(f"Missing required result: {required}")
@@ -398,12 +474,21 @@ def main() -> int:
                 f"{required}: recovered {result['amounts_count']}/"
                 f"{len(EXPECTED_AMOUNTS)} expected amounts"
             )
-        if result["correct_account_currency_debit_credit_rows"] != len(EXPECTED_LAYOUT):
+        if result.get("correct_account_currency_debit_credit_rows") != len(EXPECTED_LAYOUT):
             failures.append(
                 f"{required}: placed "
-                f"{result['correct_account_currency_debit_credit_rows']}/"
+                f"{result.get('correct_account_currency_debit_credit_rows', 0)}/"
                 f"{len(EXPECTED_LAYOUT)} rows in the correct account/currency/debit/credit columns"
             )
+
+    if pdfplumber_text_result["account_ids_count"] != len(EXPECTED_ACCOUNTS):
+        failures.append(
+            "pdfplumber_text_borderless: did not recover all account IDs from the text layer"
+        )
+    if pdfplumber_text_result["amounts_count"] != len(EXPECTED_AMOUNTS):
+        failures.append(
+            "pdfplumber_text_borderless: did not recover all expected amounts from the text layer"
+        )
 
     if failures:
         print("\nBASELINE CHECK FAILED:", file=sys.stderr)
@@ -411,7 +496,10 @@ def main() -> int:
             print(f"- {failure}", file=sys.stderr)
         return 1
 
-    print("\nBASELINE CHECK PASSED: pdfplumber and Camelot lattice recovered all expected IDs and amounts.")
+    print(
+        "\nBASELINE CHECK PASSED: ruled pdfplumber/Camelot lattice and "
+        "borderless Camelot stream recovered all expected rows and values."
+    )
     return 0
 
 
