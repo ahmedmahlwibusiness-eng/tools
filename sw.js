@@ -16,7 +16,7 @@ self.addEventListener("push", event => {
   const options = {
     body: String(payload.body || "لديك تنبيه جديد").slice(0, 220),
     tag: String(payload.tag || "tg-public-reminder"),
-    renotify: false,
+    renotify: true,
     requireInteraction: true,
     data: { url: String(payload.url || self.registration.scope) },
     badge: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="black"/></svg>')
