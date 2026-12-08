@@ -7,7 +7,7 @@ if (!scrollRule) throw new Error("Reminder panel scroll CSS rule is missing.");
 
 const declarations = scrollRule[1];
 for (const required of [
-  "pointer-events:auto",
+  "pointer-events:none",
   "min-height:0",
   "height:0",
   "flex:1 1 0%",
