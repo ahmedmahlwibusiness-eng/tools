@@ -302,7 +302,7 @@ def run_pdfplumber_text(pdf_path: Path) -> tuple[dict[str, Any], int]:
     with pdfplumber.open(str(pdf_path)) as pdf:
         for page in pdf.pages:
             page_text.append(page.extract_text(layout=False) or "")
-    joined = "\\n".join(page_text)
+    joined = "\n".join(page_text)
     found_accounts = sorted(set(ACCOUNT_RE.findall(joined)))
     found_amounts = sorted(
         {token.replace(",", "") for token in AMOUNT_RE.findall(joined)}
@@ -382,7 +382,16 @@ def main() -> int:
     pdfplumber_text_result, borderless_page_count = run_pdfplumber_text(borderless_pdf)
     results.append(pdfplumber_text_result)
     for flavor in ("lattice", "stream", "network", "hybrid"):
-        options = {"row_tol": 4} if flavor == "stream" else None
+        options = (
+            {
+                "row_tol": 4,
+                "table_areas": ["28,503,813,318"],
+                "columns": ["148,445,540,665"],
+                "split_text": True,
+            }
+            if flavor == "stream"
+            else None
+        )
         results.append(
             run_camelot(
                 borderless_pdf,
