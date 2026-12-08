@@ -384,3 +384,22 @@ test("manual OCR-all fallback processes text pages while preserving the original
     readerTG.ocrWorker = originalWorker;
   }
 });
+
+test("two-digit years remain text regardless of day/month selection", () => {
+  for (const input of ["03/04/24", "13/04/24", "1 يناير 24", "Jan 1, 24"]) {
+    for (const dateOrder of ["auto", "dmy", "mdy"]) {
+      const parsed = XC.parseCell(input, { dateOrder });
+      assert.equal(parsed.type, "text", input + " " + dateOrder);
+      assert.match(parsed.review, /السنة مكوّنة من رقمين/);
+    }
+  }
+});
+
+test("disabling numeric conversion does not create a conversion review worksheet", () => {
+  const prepared = XL.prepareSheets([{
+    name: "كشف",
+    header: 0,
+    rows: [["المبلغ"], ["1,234"], ["03/04/2024"]],
+  }], { num: false, numberFormat: "auto", dateOrder: "auto" });
+  assert.equal(prepared.length, 1);
+});

@@ -34,7 +34,7 @@
     }
     if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(s))) {
       var a = +m[1], b = +m[2], y = +m[3];
-      if (y < 100) y += 2000;
+      if (m[3].length === 2) return { ambiguous: true, reason: "السنة مكوّنة من رقمين؛ حُفظ التاريخ كنص لتجنب تخمين القرن." };
       var chosen = order;
       if (chosen !== "dmy" && chosen !== "mdy") {
         if (a > 12 && b <= 12) chosen = "dmy";
@@ -182,14 +182,19 @@
     if (value === "" || value == null) return { type: "blank", value: null };
     if (typeof value === "number" && Number.isFinite(value)) return { type: "number", value: value };
     var s = digits(text);
-    var date = dateParts(s, options.dateOrder || "auto");
+    var shortNamedYear =
+      /^\d{1,2}\s+[A-Za-z\u0600-\u06FF]+[\s,]+\d{2}$/.test(s) ||
+      /^[A-Za-z]+\s+\d{1,2},?\s+\d{2}$/.test(s);
+    var date = shortNamedYear
+      ? { ambiguous: true, reason: "السنة مكوّنة من رقمين؛ حُفظ التاريخ كنص لتجنب تخمين القرن." }
+      : dateParts(s, options.dateOrder || "auto");
     if (!date && PX && typeof PX.date === "function") {
       var namedDate = PX.date(s);
       if (namedDate !== null) date = { value: namedDate };
     }
     if (date && date.value != null) return { type: "date", value: date.value, format: "yyyy/mm/dd" };
     if (date && date.ambiguous) {
-      return { type: "text", value: text, review: "تاريخ ملتبس؛ حُفظ كنص. اختر ترتيب اليوم/الشهر أو الشهر/اليوم عند التأكد." };
+      return { type: "text", value: text, review: date.reason || "تاريخ ملتبس؛ حُفظ كنص. اختر ترتيب اليوم/الشهر أو الشهر/اليوم عند التأكد." };
     }
     if (date && date.invalid) {
       return { type: "text", value: text, review: "صيغة تاريخ محتملة لكنها غير صالحة تقويمياً؛ راجعها يدوياً." };

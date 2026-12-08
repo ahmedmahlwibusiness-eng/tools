@@ -56,7 +56,7 @@
         header: sheet.header == null ? -1 : sheet.header
       };
     });
-    if (!XC || options.conversionReview === false ||
+    if (!XC || options.num === false || options.conversionReview === false ||
         (options.numberFormat == null && options.dateOrder == null)) return prepared;
 
     var review = [["الورقة الأصلية", "رقم الصف", "رقم العمود", "القيمة الأصلية", "سبب المراجعة"]];
