@@ -40,16 +40,8 @@ def _clean_table(raw_table: Any) -> list[list[str]]:
         if not isinstance(raw_row, (list, tuple)):
             continue
         row = [_cell_text(value) for value in raw_row]
-        while row and not row[0]:
-            row.pop(0)
-        while row and not row[-1]:
-            row.pop()
         if any(row):
             rows.append(row)
-    while rows and not any(rows[0]):
-        rows.pop(0)
-    while rows and not any(rows[-1]):
-        rows.pop()
     return rows
 
 
