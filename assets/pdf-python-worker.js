@@ -92,10 +92,11 @@ async function handleMessage(event) {
     }
     if (data.action === "extract-pdf") {
       await ensurePdfPlumber(pyodide, id);
-      if (!(data.pdf instanceof ArrayBuffer)) {
+      const payload = data.payload || {};
+      if (!(payload.pdf instanceof ArrayBuffer)) {
         throw new Error("لم تصل بيانات ملف PDF إلى محرك Python.");
       }
-      const pdfBytes = new Uint8Array(data.pdf);
+      const pdfBytes = new Uint8Array(payload.pdf);
       if (!pdfBytes.length) throw new Error("ملف PDF فارغ.");
       if (pdfBytes.byteLength > 80 * 1024 * 1024) {
         throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك pdfplumber (80 ميجابايت).");
@@ -103,7 +104,7 @@ async function handleMessage(event) {
       report(id, "قراءة بنية PDF واستخراج الجداول بواسطة pdfplumber…");
       try {
         pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
-        const options = data.options || {};
+        const options = payload.options || {};
         const result = runJsonFunction(pyodide, "extract_pdfplumber", {
           path: INPUT_PDF_PATH,
           direction: options.dir || "auto"
