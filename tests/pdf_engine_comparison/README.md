@@ -18,8 +18,10 @@
     sudo apt-get install -y fonts-noto-core
     python -m pip install -r tests/pdf_engine_comparison/requirements.txt
     python tests/pdf_engine_comparison/run_comparison.py
+    npm install --prefix tests/pdf_engine_comparison/js --no-save --no-package-lock --no-audit --no-fund
+    node tests/pdf_engine_comparison/js/compare_existing_engine.mjs
 
-الملف الناتج والتقرير يُنشآن داخل مجلدي artifacts وreports، ولا يُرفعان إلى المستودع.
+يتطلب اختبار محرك PDF.js أيضًا Node.js 20 أو أحدث. الملفان الناتجان والتقريران يُنشآن داخل مجلدي artifacts وreports، ولا يُرفعان إلى المستودع.
 
 ## إعداد Camelot لعينة بلا حدود
 
