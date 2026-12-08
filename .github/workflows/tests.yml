@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/independent-ai-permissions
+      - foundation-v2-core
   pull_request:
     branches:
       - main
