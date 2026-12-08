@@ -1124,7 +1124,9 @@ export default {
         await env.ACCESS_KV.put(REMINDERS_KEY, JSON.stringify(reminders));
         const changedActive = reminders.filter(item => {
           const old = oldById.get(item.id);
-          return item.active && (!old || old.active !== true || Number(old.revision || 1) !== Number(item.revision || 1));
+          const changed = !old || old.active !== true || Number(old.revision || 1) !== Number(item.revision || 1);
+          // Repeating reminders start on their selected interval; one-time reminders still push on publish.
+          return item.active && changed && !REMINDER_REPEAT_INTERVALS.has(Number(item.repeatEveryMinutes));
         });
         let push = { configured: !!configuredVapid(env), sent: 0, removed: 0 };
         if (changedActive.length) {
