@@ -32,13 +32,14 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',firebaseKeys.privateKey,te.encode(unsigned));
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
-const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[]};
+const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[],failureMessage:''};
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
  const u=String(input),method=String(init&&init.method||'GET').toUpperCase();
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
  if(u==='https://generativelanguage.googleapis.com/upload/v1beta/files'){
   pdfGeminiTest.uploaded=true;
+  pdfGeminiTest.deleted=false;
   return new Response('{}',{status:200,headers:{'x-goog-upload-url':'https://upload.test/finalize'}});
  }
  if(u==='https://upload.test/finalize'){
@@ -54,6 +55,9 @@ globalThis.fetch=async (input,init)=>{
   if(parts.some(part=>part.file_data)){
    pdfGeminiTest.prompt=String(parts.find(part=>part.text)?.text||'');
    pdfGeminiTest.parts=parts;
+   if(pdfGeminiTest.failureMessage){
+    return new Response(JSON.stringify({error:{code:400,status:'INVALID_ARGUMENT',message:pdfGeminiTest.failureMessage}}),{status:400,headers:{'Content-Type':'application/json'}});
+   }
    const extracted={rtl:false,page_count:1,table_count:1,scanned_pages:0,sheets:[{name:'بيانات',rows:[['رقم الحساب','المبلغ'],['00125','125.50']]}],notes:[]};
    return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(extracted)}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
   }
@@ -324,6 +328,19 @@ if(!pdfGeminiTest.uploaded||!pdfGeminiTest.deleted) throw new Error('temporary G
 if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة')||pdfGeminiTest.parts.length!==2) {
  throw new Error('server-side PDF conversion instructions or PDF attachment were not passed to Gemini');
 }
+
+pdfGeminiTest.failureMessage='Invalid JSON payload received. Unknown name "responseSchema" at "generationConfig": Cannot find field.';
+const diagnosticForm=new FormData();
+diagnosticForm.append('file',new Blob([Buffer.from('%PDF-1.7\\nDiagnostic')],{type:'application/pdf'}),'diagnostic.pdf');
+const diagnosticResponse=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},body:diagnosticForm
+}),env);
+const diagnosticBody=await diagnosticResponse.json();
+if(diagnosticResponse.status!==502||!diagnosticBody.error?.message?.includes('responseSchema')||!pdfGeminiTest.deleted) {
+ throw new Error('Gemini API diagnostic detail or cleanup was lost: '+diagnosticResponse.status+' '+JSON.stringify(diagnosticBody));
+}
+pdfGeminiTest.failureMessage='';
+
 await kv.put('access-control-v1',JSON.stringify({
  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
  users:{'member@example.com':{pdf:false}},
