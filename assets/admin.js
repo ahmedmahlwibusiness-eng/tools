@@ -130,8 +130,9 @@ function localDateTime(value){
  var d=new Date(value);if(!value||Number.isNaN(d.getTime()))return '';
  d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);
 }
+function repeatLabel(minutes){var value=Number(minutes)||0;var labels={5:'كل 5 دقائق',10:'كل 10 دقائق',15:'كل 15 دقيقة',30:'كل 30 دقيقة',60:'كل ساعة',180:'كل 3 ساعات',360:'كل 6 ساعات',720:'كل 12 ساعة',1440:'كل 24 ساعة'};return labels[value]||'مرة واحدة فقط'}
 function clearReminderForm(){
- $('rem-title').value='';$('rem-message').value='';$('rem-expires').value='';
+ $('rem-title').value='';$('rem-message').value='';$('rem-expires').value='';$('rem-repeat').value='0';
  $('rem-important').checked=false;editingReminderId='';
  $('rem-save').textContent='نشر التذكير';$('rem-cancel').hidden=true;
 }
@@ -146,13 +147,13 @@ function renderReminders(){
   row.appendChild(head);
   var body=document.createElement('div');body.className='reminder-body';body.textContent=item.message;row.appendChild(body);
   var meta=document.createElement('small');meta.className='muted';
-  meta.textContent=item.expiresAt?'ينتهي: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.expiresAt)):'لا يوجد تاريخ انتهاء';
+  var expiryText=item.expiresAt?'ينتهي: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.expiresAt)):'لا يوجد تاريخ انتهاء';meta.textContent=expiryText+' · '+(Number(item.repeatEveryMinutes)>0?'يتكرر '+repeatLabel(item.repeatEveryMinutes):'إشعار مرة واحدة');
   row.appendChild(meta);
   var actions=document.createElement('div');actions.className='reminder-actions';
   var edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='تعديل';
   edit.addEventListener('click',function(){
    editingReminderId=item.id;$('rem-title').value=item.title;$('rem-message').value=item.message;
-   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';
+   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);
    $('rem-save').textContent='حفظ التعديل';$('rem-cancel').hidden=false;
    $('rem-title').focus();$('reminders-msg').textContent='عدّل البيانات ثم اضغط «حفظ التعديل».';
   });actions.appendChild(edit);
@@ -188,11 +189,15 @@ async function upsertReminder(){
  if(editingReminderId){
   var current=reminders.find(function(x){return x.id===editingReminderId});
   if(!current){clearReminderForm();return}
+  var repeatEveryMinutes=Number($('rem-repeat').value)||0;
+  var nextNotificationAt=repeatEveryMinutes?new Date(Date.now()+repeatEveryMinutes*60000).toISOString():'';
   current.title=title;current.message=message;current.expiresAt=expiresAt;
-  current.priority=$('rem-important').checked?'important':'normal';current.revision=(Number(current.revision)||1)+1;
+  current.priority=$('rem-important').checked?'important':'normal';current.repeatEveryMinutes=repeatEveryMinutes;current.nextNotificationAt=nextNotificationAt;current.revision=(Number(current.revision)||1)+1;
  }else{
   var id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);
-  reminders.unshift({id:id,title:title,message:message,active:true,priority:$('rem-important').checked?'important':'normal',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),expiresAt:expiresAt,revision:1});
+  var repeatEveryMinutes=Number($('rem-repeat').value)||0;
+  var nextNotificationAt=repeatEveryMinutes?new Date(Date.now()+repeatEveryMinutes*60000).toISOString():'';
+  reminders.unshift({id:id,title:title,message:message,active:true,priority:$('rem-important').checked?'important':'normal',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),expiresAt:expiresAt,revision:1,repeatEveryMinutes:repeatEveryMinutes,nextNotificationAt:nextNotificationAt});
  }
  var ok=await saveReminders();if(ok)clearReminderForm();
 }
