@@ -125,4 +125,16 @@ $token
 
 ## حالة التنفيذ
 
-مجلد الخدمة وDockerfile موجودان بالفعل في الفرع التجريبي. إنشاء التطبيق، اختيار المستودع، تعيين المتغير السري، ونشره الأول يتم من حساب Back4app. لا تعتبر الخدمة جاهزة لربط Cloudflare إلا بعد نجاح اختبارات `/healthz` و`/v1/capabilities` وتحويل PDF فعلي.
+تم إنجاز إعداد ونشر نسخة الاختبار الأولية في Back4app على الخطة المجانية:
+
+- التطبيق أُنشئ من مستودع GitHub والفرع `pdf-to-excel-python` ومجلد الجذر `services/python`.
+- تم اختيار Dockerfile، والمنفذ `8080`، وفحص الصحة `/healthz`.
+- متغير `PYTHON_SERVICE_TOKEN` موجود في إعدادات Back4app، ويجب ألا يظهر في Git أو السجلات أو المحادثة.
+- فحص `/healthz` أعاد `status=ok` واسم الخدمة `document-processing`.
+- فحص `/v1/capabilities` من دون اعتماد أعاد `401 unauthorized`، ما يؤكد أن واجهة القدرات محمية.
+- عنوان Back4app المجاني مؤقت بحسب إشعار لوحة التطبيق؛ يجب أخذ العنوان الحالي من لوحة Back4app قبل أي اختبار، وتحديث `PYTHON_SERVICE_URL` في Cloudflare Preview عند تغيّره.
+- في Cloudflare، تُحفظ `PYTHON_SERVICE_URL` كـVariable و`PYTHON_SERVICE_TOKEN` كـSecret في إعدادات Previews Base حتى ترثهما المعاينات الجديدة.
+- أُضيف إعداد `PYTHON_SERVICE_URL` إلى متغيرات `[previews.vars]` في `worker/wrangler.toml`. أما السر فلا يُحفظ في Git أو Wrangler.
+- عنوان معاينة Cloudflare الخاص بهذا الفرع يجب أن يكون معاينة فرع `pdf-to-excel-python`، وليس معاينة فرع `integration/ai-permissions-and-push`.
+
+لم يكتمل بعد اختبار `/api/admin/python/capabilities` عبر Cloudflare مع اعتماد صحيح، ولا اختبار تحويل PDF إلى XLSX end-to-end. لذلك تبقى هذه نسخة اختبار فقط، ولا تُدمج في `main` ولا تُفعّل على الإنتاج قبل اجتياز الاختبارين واختبار OCR المحدود.
