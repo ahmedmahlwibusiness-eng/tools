@@ -367,3 +367,46 @@ main.wrap.tgt-wide .tgt[data-tool=pdf]{
   .tgt-expand-btn{width:100%}
   .tgt-preview.edit td{min-width:115px;max-width:260px;padding:.55rem}
 }
+
+
+/* محاذاة محتوى صفحة تحويل PDF إلى Excel في المنتصف */
+main.wrap.tgt-wide .page-title,
+main.wrap.tgt-wide .page-lead{
+  text-align:center;
+  margin-inline:auto;
+}
+main.wrap.tgt-wide .page-lead{
+  max-width:78rem;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-note,
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-stat,
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-edit-hint{
+  text-align:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .rc-audit{
+  text-align:center;
+  justify-items:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-table-tools{
+  justify-content:center;
+  text-align:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-table-heading{
+  text-align:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-opts{
+  justify-items:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-opts label{
+  width:100%;
+  text-align:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-opts .tgt-chk{
+  justify-content:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-row{
+  justify-content:center;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf] .tgt-drop{
+  text-align:center;
+}
