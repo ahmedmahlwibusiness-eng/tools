@@ -55,6 +55,8 @@ tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
 
 [previews.vars]
+# Python document processor endpoint for the PDF-to-Excel Preview only.
+PYTHON_SERVICE_URL = "https://tools-ne17zvuj.back4.app"
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
