@@ -32,6 +32,20 @@
     return { v: n.v, fmt: fmt };
   };
 
+  XL.identifierColumns = function (sheet) {
+    var result = {}, header = sheet && sheet.header == null ? -1 : Number(sheet.header);
+    if (!sheet || header < 0 || !sheet.rows || !sheet.rows[header]) return result;
+    sheet.rows[header].forEach(function (value, index) {
+      var text = String(value == null ? "" : value).toLowerCase()
+        .normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g, "")
+        .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/[^\w\u0600-\u06FF]+/g, " ").trim();
+      var arabic = /رقم\s*(?:ال)?(?:حساب|عميل|مورد|هاتف|جوال|شيك|فاتورة|مستند|مرجع|قيد|صنف)|^(?:حساب|ايبان|آيبان|كود|رمز|هاتف|جوال|معرف|رقم)$/.test(text);
+      var english = /(?:account|iban|swift|phone|mobile|telephone|cell|code|identifier|reference|invoice\s*(?:no|number)|customer\s*id|vendor\s*id)|^(?:id|no|number)$/.test(text);
+      if (arabic || english) result[index] = true;
+    });
+    return result;
+  };
+
   XL.prepareSheets = function (sheets, options) {
     options = options || {};
     var prepared = (sheets || []).map(function (sheet) {
@@ -48,10 +62,11 @@
     var review = [["الورقة الأصلية", "رقم الصف", "رقم العمود", "القيمة الأصلية", "سبب المراجعة"]];
     var limit = 5000, clipped = false;
     prepared.forEach(function (sheet) {
+      var identifierColumns = XL.identifierColumns(sheet);
       sheet.rows.forEach(function (row, ri) {
         if (ri === sheet.header) return;
         row.forEach(function (cell, ci) {
-          if (cell === "" || cell == null || typeof cell === "number") return;
+          if (identifierColumns[ci] || cell === "" || cell == null || typeof cell === "number") return;
           var typed = XL.typed(cell, true, options);
           if (!typed || !typed.review) return;
           if (review.length - 1 >= limit) { clipped = true; return; }
@@ -107,6 +122,7 @@
     var used = {};
     sheets.forEach(function (sheet, index) {
       var header = sheet.header == null ? -1 : sheet.header;
+      var identifierColumns = XL.identifierColumns(sheet);
       var hasFlags = sheet.flags && Object.keys(sheet.flags).length > 0;
       var width = 0, widths = [];
       (sheet.rows || []).forEach(function (row) { width = Math.max(width, row.length); });
@@ -116,7 +132,7 @@
 
       (sheet.rows || []).forEach(function (row, ri) {
         row.forEach(function (cellValue, ci) {
-          var typed = XL.typed(cellValue, convert && ri !== header, o);
+          var typed = XL.typed(cellValue, convert && ri !== header && !identifierColumns[ci], o);
           if (!typed) return;
           var cell = ws.getCell(ri + 1, ci + 1);
           cell.value = typed.v;
@@ -167,7 +183,7 @@
     );
   };
 
-  XL.makeSheet = function (rows, options, header) {
+  XL.makeSheet = function (rows, options, header, identifierColumns) {
     var ws = {}, maxCols = 0, widths = [];
     var convert = options.num !== false;
     (rows || []).forEach(function (row, ri) {
@@ -175,7 +191,7 @@
         if (value === "" || value == null) return;
         maxCols = Math.max(maxCols, ci + 1);
         var address = XLSX.utils.encode_cell({ r: ri, c: ci });
-        var typed = XL.typed(value, convert && ri !== header, options);
+        var typed = XL.typed(value, convert && ri !== header && !(identifierColumns && identifierColumns[ci]), options);
         if (!typed) return;
         if (typeof typed.v === "number" && Number.isFinite(typed.v)) {
           ws[address] = { t: "n", v: typed.v };
@@ -211,7 +227,7 @@
         }
         return copy;
       });
-      var ws = XL.makeSheet(rows, o, sheet.header == null ? -1 : sheet.header);
+      var ws = XL.makeSheet(rows, o, sheet.header == null ? -1 : sheet.header, XL.identifierColumns(sheet));
       var name = safeSheetName(sheet.name, index, used);
       if (sign) {
         var signatureRow = rows.length + 1;

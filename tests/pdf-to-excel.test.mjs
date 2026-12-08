@@ -74,7 +74,7 @@ test("zero is numeric, while zero-padded identifiers remain text", () => {
   assert.equal(XC.parseCell("0", {}).value, 0);
   const padded = XC.parseCell("000123", {});
   assert.equal(padded.type, "text");
-  assert.match(padded.review, /يبدأ بصفر/);
+  assert.match(padded.review, /تبدأ بصفر/);
 });
 
 test("identifiers and amounts beyond Excel's precision are never rounded", () => {
@@ -247,4 +247,18 @@ test("blank cells are left empty and original values are not mutated", () => {
 test("legacy conversion remains available when the new options are not supplied", () => {
   const parsed = XL.typed("1,234.50", true, {});
   assert.equal(parsed.v, 1234.5);
+});
+
+test("account and identifier columns remain text based on their header labels", () => {
+  const sheet = {
+    name: "كشف",
+    header: 0,
+    rows: [["رقم الحساب", "المبلغ"], ["1234567890", "250.00"]],
+  };
+  const identifiers = XL.identifierColumns(sheet);
+  assert.equal(identifiers[0], true);
+  assert.equal(XL.typed(sheet.rows[1][0], !identifiers[0], {}).v, "1234567890");
+  assert.equal(XL.typed(sheet.rows[1][1], !identifiers[1], { numberFormat: "dot" }).v, 250);
+  const prepared = XL.prepareSheets([sheet], { numberFormat: "auto", dateOrder: "auto" });
+  assert.equal(prepared.length, 1);
 });

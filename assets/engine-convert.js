@@ -133,6 +133,7 @@
       }
     }
 
+    if (decimalSep && s.indexOf(decimalSep) < 0) decimalSep = null;
     if (decimalSep && (s.split(decimalSep).length !== 2 || !s.split(decimalSep)[1])) {
       return { ambiguous: true, reason: "تركيب الجزء العشري غير صالح أو ملتبس." };
     }
@@ -150,6 +151,9 @@
     }
     if (integer.length > 1 && integer.charAt(0) === "0") {
       return { identifier: true, reason: "قيمة تبدأ بصفر؛ حُفظت كنص حتى لا تفقد دلالتها كمعرّف." };
+    }
+    if (!decimalSep && !groupSep && integer.length >= 12) {
+      return { identifier: true, reason: "عدد صحيح طويل قد يكون رقماً تعريفياً؛ حُفظ كنص حتى لا يتغير." };
     }
     var significant = (integer + fraction).replace(/^0+/, "").length;
     if (significant > 15) {
