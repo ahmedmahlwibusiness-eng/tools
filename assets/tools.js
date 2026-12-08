@@ -28,6 +28,7 @@ function baseName(n){return String(n||'export').replace(/\.[^.]+$/,'').replace(/
 function pdfTool(node){
   var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>تتم قراءة الصفحات واستخراج الجداول محلياً، ثم يفحص Python القيم ويُنشئ Excel داخل المتصفح. لا يُرفع ملف PDF إلى خادم.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
   +'<div class="tgt-opts"><label>طريقة قراءة الصفحات<select data-o="how"><option value="auto">النصية محلياً، والممسوحة بالـ OCR المحلي</option><option value="ai-scan">النصية محلياً، والممسوحة بالذكاء الاصطناعي (أدق)</option><option value="ai-all">كل الصفحات بالذكاء الاصطناعي (للجداول المعقدة)</option></select></label>'
+  +'<label>محرك ترتيب الصفوف<select data-o="engine"><option value="current">المحرك الحالي (موصى به)</option><option value="python">Python (تجريبي للمقارنة)</option></select></label>'
   +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
   +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
   +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
@@ -61,30 +62,52 @@ function pdfTool(node){
       var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       if(how==='auto'){
         if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
-        T.say('اكتملت قراءة PDF محلياً؛ جارٍ ترتيب الصفحات…',0.90);
-        var built=RD.build(r.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
-          hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});
-        var sheets=[],tables=0,scanned=0;
-        built.out.forEach(function(page,index){tables+=page.tables||0;if(r.pages[index]&&r.pages[index].scanned)scanned++});
-        if(T.opt('mode')==='one'){
-          var merged=RD.merge(r.pages,built,{clean:T.opt('clean'),mark:T.opt('mark')});
-          if(merged.length)sheets.push({name:'البيانات',rows:merged});
+        if(T.opt('engine')==='python'){
+          T.say('اكتملت قراءة PDF محلياً؛ جارٍ ترتيب العناصر بواسطة Python التجريبي…',0.90);
+          var pyResult=await window.PDFPython.processPages(r,{
+            gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
+            mode:T.opt('mode'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep',
+            clean:T.opt('clean'),mark:T.opt('mark')
+          },function(message){T.say(message,0.92)});
+          var pySheets=pyResult.sheets||[];
+          var pyBase={python:true,rtl:!!pyResult.rtl,tables:pyResult.tables||0,
+            scanned_pages:pyResult.scanned_pages||0,page_count:pyResult.page_count||r.pages.length,
+            sourceNotes:(pyResult.notes||r.notes||[]).slice(),name:r.name||baseName(file.name)};
+          if(!pySheets.some(function(sheet){return sheet.rows&&sheet.rows.length})){
+            st=Object.assign({},r,{sheets:[],notes:pyResult.notes||r.notes||[],lowconf:r.lowconf||[],review_count:0},pyBase);
+          }else{
+            T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.95);
+            var pyPrepared=await window.PDFPython.prepareSheets(pySheets,{
+              num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+            },pyResult.rtl,pyResult.notes||r.notes,function(message){T.say(message,0.97)});
+            st=Object.assign({},r,pyPrepared,pyBase);
+          }
         }else{
-          built.out.forEach(function(page,index){
-            if(page.rows&&page.rows.length)sheets.push({name:'صفحة '+(index+1),rows:page.rows.map(function(row){return row.slice()})});
-          });
-        }
-        var baseState={python:true,rtl:built.rtl,tables:tables,
-          scanned_pages:scanned,page_count:r.pages.length,sourceNotes:(r.notes||[]).slice(),
-          name:r.name||baseName(file.name)};
-        if(!sheets.some(function(sheet){return sheet.rows&&sheet.rows.length})){
-          st=Object.assign({},r,{sheets:[],notes:r.notes||[],lowconf:r.lowconf||[],review_count:0},baseState);
-        }else{
-          T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.94);
-          var prepared=await window.PDFPython.prepareSheets(sheets,{
-            num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
-          },built.rtl,r.notes,function(message){T.say(message,0.97)});
-          st=Object.assign({},r,prepared,baseState);
+          T.say('اكتملت قراءة PDF محلياً؛ جارٍ ترتيب الصفحات…',0.90);
+          var built=RD.build(r.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
+            hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});
+          var sheets=[],tables=0,scanned=0;
+          built.out.forEach(function(page,index){tables+=page.tables||0;if(r.pages[index]&&r.pages[index].scanned)scanned++});
+          if(T.opt('mode')==='one'){
+            var merged=RD.merge(r.pages,built,{clean:T.opt('clean'),mark:T.opt('mark')});
+            if(merged.length)sheets.push({name:'البيانات',rows:merged});
+          }else{
+            built.out.forEach(function(page,index){
+              if(page.rows&&page.rows.length)sheets.push({name:'صفحة '+(index+1),rows:page.rows.map(function(row){return row.slice()})});
+            });
+          }
+          var baseState={python:true,rtl:built.rtl,tables:tables,
+            scanned_pages:scanned,page_count:r.pages.length,sourceNotes:(r.notes||[]).slice(),
+            name:r.name||baseName(file.name)};
+          if(!sheets.some(function(sheet){return sheet.rows&&sheet.rows.length})){
+            st=Object.assign({},r,{sheets:[],notes:r.notes||[],lowconf:r.lowconf||[],review_count:0},baseState);
+          }else{
+            T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.94);
+            var prepared=await window.PDFPython.prepareSheets(sheets,{
+              num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+            },built.rtl,r.notes,function(message){T.say(message,0.97)});
+            st=Object.assign({},r,prepared,baseState);
+          }
         }
       }else{
         await G.lib('xlsx');
@@ -179,7 +202,7 @@ function pdfTool(node){
        .catch(function(error){sendBtn.disabled=false;fail(error)});
       return;
     }
-    var rerun=['lang','ocr','how','mode','mark','clean','hdr','gap','dir','fix'];
+    var rerun=['lang','ocr','how','engine','mode','mark','clean','hdr','gap','dir','fix'];
     if(last&&rerun.indexOf(k)>=0)run(last);else build()})})}
 
 /* ============================================================
