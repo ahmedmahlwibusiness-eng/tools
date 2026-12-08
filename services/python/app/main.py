@@ -75,10 +75,10 @@ class RequestBodyLimitMiddleware:
                 ],
             })
             message = (
-                b'{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'
+                '{"error":{"code":"request_too_large","message":"حجم الطلب يتجاوز الحد المسموح."}}'
                 if too_large
-                else b'{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'
-            )
+                else '{"error":{"code":"invalid_content_length","message":"حجم الطلب غير صالح."}}'
+            ).encode("utf-8")
             await send({"type": "http.response.body", "body": message})
             return
 
