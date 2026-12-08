@@ -1,0 +1,101 @@
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
+
+const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py", import.meta.url);
+const OUTPUT_PATH = "/tmp/pdf-to-excel-local.xlsx";
+let pyodidePromise = null;
+
+function report(id, message) {
+  self.postMessage({ id, kind: "progress", message });
+}
+
+async function getPython(id) {
+  if (!pyodidePromise) {
+    pyodidePromise = (async () => {
+      report(id, "تحميل بيئة Python داخل المتصفح لأول مرة…");
+      const pyodide = await loadPyodide({ indexURL: PYODIDE_BASE });
+      report(id, "تجهيز مكتبة إنشاء Excel…");
+      await pyodide.loadPackage("micropip");
+      const micropip = pyodide.pyimport("micropip");
+      try {
+        await micropip.install("openpyxl==3.1.5");
+      } finally {
+        micropip.destroy();
+      }
+      report(id, "تحميل محرك المعالجة المحلي…");
+      const response = await fetch(PYTHON_SOURCE, { cache: "no-cache" });
+      if (!response.ok) {
+        throw new Error("تعذّر تحميل ملف محرك Python من الموقع (" + response.status + ").");
+      }
+      const source = await response.text();
+      await pyodide.runPythonAsync(source);
+      report(id, "محرك Python جاهز.");
+      return pyodide;
+    })().catch((error) => {
+      pyodidePromise = null;
+      throw error;
+    });
+  }
+  return pyodidePromise;
+}
+
+function runJsonFunction(pyodide, functionName, payload) {
+  pyodide.globals.set("_pdf_payload_json", JSON.stringify(payload));
+  try {
+    const result = pyodide.runPython(
+      "json.dumps(" + functionName + "(json.loads(_pdf_payload_json)), ensure_ascii=False)"
+    );
+    return JSON.parse(result);
+  } finally {
+    pyodide.globals.delete("_pdf_payload_json");
+  }
+}
+
+async function handleMessage(event) {
+  const data = event.data || {};
+  const id = data.id;
+  try {
+    const pyodide = await getPython(id);
+    if (data.action === "init") {
+      self.postMessage({ id, kind: "result", result: { ready: true, runtime: "Pyodide 314.0.8" } });
+      return;
+    }
+    if (data.action === "process") {
+      report(id, "تجميع الصفوف ومعالجة البيانات بواسطة Python…");
+      const result = runJsonFunction(pyodide, "process_pages", data.payload || {});
+      self.postMessage({ id, kind: "result", result });
+      return;
+    }
+    if (data.action === "export") {
+      report(id, "إنشاء ملف Excel بواسطة Python وopenpyxl…");
+      try {
+        pyodide.FS.unlink(OUTPUT_PATH);
+      } catch (_) {}
+      pyodide.globals.set("_pdf_export_json", JSON.stringify(data.payload || {}));
+      try {
+        pyodide.runPython(
+          "write_xlsx(json.loads(_pdf_export_json), " + JSON.stringify(OUTPUT_PATH) + ")"
+        );
+      } finally {
+        pyodide.globals.delete("_pdf_export_json");
+      }
+      const output = pyodide.FS.readFile(OUTPUT_PATH);
+      const buffer = output.slice().buffer;
+      pyodide.FS.unlink(OUTPUT_PATH);
+      self.postMessage(
+        { id, kind: "result", buffer },
+        [buffer]
+      );
+      return;
+    }
+    throw new Error("عملية Python غير معروفة.");
+  } catch (error) {
+    self.postMessage({
+      id,
+      kind: "error",
+      error: String(error && error.message ? error.message : error).slice(0, 1200)
+    });
+  }
+}
+
+self.addEventListener("message", handleMessage);
