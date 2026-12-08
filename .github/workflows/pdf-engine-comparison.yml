@@ -52,11 +52,26 @@ jobs:
         run: |
           python tests/pdf_engine_comparison/run_comparison.py
 
-      - name: Upload JSON comparison report
+      - name: Set up Node.js for the existing PDF.js engine
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pinned PDF.js test dependency
+        run: |
+          npm install --prefix tests/pdf_engine_comparison/js --no-save --no-package-lock --no-audit --no-fund
+
+      - name: Compare the existing PDF.js coordinate engine
+        run: |
+          node tests/pdf_engine_comparison/js/compare_existing_engine.mjs
+
+      - name: Upload JSON comparison reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pdf-engine-synthetic-comparison
-          path: reports/pdf-engine-comparison.json
+          path: |
+            reports/pdf-engine-comparison.json
+            reports/pdfjs-engine-comparison.json
           if-no-files-found: ignore
           retention-days: 14
