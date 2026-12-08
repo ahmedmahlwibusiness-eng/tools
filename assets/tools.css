@@ -192,3 +192,8 @@ main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-dire
 .ai-hub-card:hover .ai-hub-link{color:var(--c2)}
 
 .tool-card .ai-tool-emoji{display:grid;place-items:center;width:2.3rem;height:2.3rem;border-radius:13px;background:color-mix(in srgb,var(--c1) 10%,transparent);font-size:1.35rem;line-height:1}
+
+/* خيارات التحويل المحافظة في صفحة PDF إلى Excel */
+.xc-options{max-width:48rem;margin:1rem auto}
+.xc-options h2{font-size:1rem;margin:0}
+.xc-options .tgt-opts label{min-width:min(100%,17rem)}

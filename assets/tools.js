@@ -99,7 +99,7 @@ function pdfTool(node){
     T.res.appendChild(el('div',{'class':'tgt-row'},[btn('تنزيل ملف Excel','down',toXlsx,'primary'),btn('إعادة التحقق',null,function(){audit();paint()}),btn('إعادة المحاولة من جديد',null,function(){if(last)run(last)}),btn('اختيار ملف آخر',null,function(){T.f.value='';T.f.click()})]))}
   function toXlsx(){
     var sh=view.sheets.map(function(s){return{name:s.name,rows:s.rows,flags:s.audit.flags,header:s.audit.found?s.audit.header:guessHeader(s.rows)}});
-    var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});
+    var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});if(st.lowconf&&st.lowconf.length){extra.push(['مواضع OCR منخفضة الثقة']);st.lowconf.forEach(function(x){extra.push(['صفحة '+x.page,x.text,'الثقة '+x.conf+'%'])})}
     if(extra.length)sh.push({name:'ملاحظات التحقق',rows:[['ملاحظات التحقق']].concat(extra),header:0});
     XL.save(sh,{rtl:rtl,fileName:st.name+'.xlsx',num:T.opt('num'),title:st.name}).catch(function(e){toast('تعذّر إنشاء الملف: '+(e&&e.message||''))})}
   sendBtn.addEventListener('click',function(){if(!last)return toast('اختر ملف PDF أولاً.');run(last)});

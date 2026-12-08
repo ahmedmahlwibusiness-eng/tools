@@ -1,60 +1,232 @@
-/* ============================================================
-   engine-xl.js — كتابة جداول إلى Excel بتنسيق جيد (ExcelJS) مع بديل SheetJS
-   - الأرقام والتواريخ تُكتب كقيم فعلية، والأرقام الطويلة (أرقام حسابات/هواتف) تبقى نصاً
-   - صفوف مشكوك فيها تُلوَّن ويُضاف عمود «ملاحظة التحقق»
-   ============================================================ */
-(function(g){'use strict';
-var PX=g.PX||(typeof require==='function'?require('./engine-pdf.js'):null),C=g.TGC||{},XL={};
-XL.typed=function(t,num){
-  if(t===''||t==null)return null;
-  if(typeof t==='number')return{v:t};
-  t=String(t);
-  if(!num)return{v:t};
-  var dv=PX.date(t);if(dv!==null)return{v:dv,fmt:'yyyy/mm/dd'};
-  var n=PX.num(t);if(!n)return{v:t};
-  var fmt=null;
-  if(n.pct)fmt=n.dec?'0.'+new Array(n.dec+1).join('0')+'%':'0%';
-  else if(n.dec)fmt=(n.grp?'#,##0.':'0.')+new Array(n.dec+1).join('0');
-  else if(n.grp)fmt='#,##0';
-  return{v:n.v,fmt:fmt}};
-/* sheets: [{name, rows, flags:{rowIndex:msg}, header:rowIndex|-1}] */
-XL.save=async function(sheets,o){
-  o=o||{};var sign=(o.sign||C['توقيع ملفات Excel']||'').trim(),num=o.num!==false,ok=true;
-  try{await g.TG.lib('exc')}catch(e){ok=false}
-  if(!ok||typeof ExcelJS==='undefined')return XL.lite(sheets,o);
-  var wb=new ExcelJS.Workbook();if(sign){wb.creator=sign;wb.lastModifiedBy=sign;wb.company=sign}if(o.title)wb.title=o.title;
-  var th={style:'thin',color:{argb:'FFBFBFBF'}},BD={top:th,left:th,bottom:th,right:th},used={};
-  sheets.forEach(function(sh,si){
-    var nm=String(sh.name||('ورقة '+(si+1))).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,28)||('ورقة '+(si+1));
-    while(used[nm])nm=nm.slice(0,24)+' '+(si+1);used[nm]=1;
-    var hasFlags=sh.flags&&Object.keys(sh.flags).length,hdr=sh.header==null?-1:sh.header;
-    var views=[{rightToLeft:!!o.rtl}];if(hdr>=0&&hdr<6)views=[{rightToLeft:!!o.rtl,state:'frozen',ySplit:hdr+1}];
-    var ws=wb.addWorksheet(nm,{views:views}),W=0,wd=[];
-    sh.rows.forEach(function(r){W=Math.max(W,r.length)});
-    sh.rows.forEach(function(r,ri){
-      r.forEach(function(t,ci){
-        var tv=XL.typed(t,num&&ri!==hdr);if(!tv)return;
-        var c=ws.getCell(ri+1,ci+1);c.value=tv.v;if(tv.fmt)c.numFmt=tv.fmt;c.font={name:'Arial',size:11};
-        var len=String(t).length;wd[ci]=Math.max(wd[ci]||0,Math.min(60,len));
-        if(ri===hdr){c.font={name:'Arial',size:11,bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFC000'}};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=BD}
-        else if(sh.flags&&sh.flags[ri]!=null){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFDE2E1'}}}});
-      if(hasFlags&&sh.flags[ri]!=null){var fc=ws.getCell(ri+1,W+1);fc.value=sh.flags[ri];fc.font={name:'Arial',size:10,color:{argb:'FFB91C1C'}}}});
-    for(var c=0;c<W;c++)ws.getColumn(c+1).width=Math.max(8,Math.min(60,(wd[c]||0)+3));
-    if(hasFlags){ws.getColumn(W+1).width=70;if(hdr>=0){var hc=ws.getCell(hdr+1,W+1);hc.value='ملاحظة التحقق';hc.font={name:'Arial',size:11,bold:true};hc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFC000'}}}}
-    if(hdr>=0&&sh.rows.length>hdr+1)ws.autoFilter={from:{row:hdr+1,column:1},to:{row:sh.rows.length,column:W}};
-    if(sign){var sc=ws.getCell(sh.rows.length+2,1);sc.value=sign;sc.font={name:'Arial',size:9,italic:true,color:{argb:'FF7F7F7F'}}}});
-  var buf=await wb.xlsx.writeBuffer();
-  g.TG.dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),o.fileName||'export.xlsx')};
-XL.lite=async function(sheets,o){
-  await g.TG.lib('xlsx');var sign=(o.sign||C['توقيع ملفات Excel']||'').trim(),wb=XLSX.utils.book_new(),num=o.num!==false,used={};
-  sheets.forEach(function(sh,si){
-    var rows=sh.rows.map(function(r,ri){var x=r.slice();if(sh.flags&&sh.flags[ri]!=null){while(x.length<(sh.rows.reduce(function(m,q){return Math.max(m,q.length)},0)))x.push('');x.push(sh.flags[ri])}return x});
-    var ws=PX.sheet(rows,num),nm=String(sh.name||('ورقة '+(si+1))).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,28)||('ورقة '+(si+1));while(used[nm])nm=nm.slice(0,24)+' '+(si+1);used[nm]=1;
-    if(sign){var r=rows.length+1,rg=XLSX.utils.decode_range(ws['!ref']);ws[XLSX.utils.encode_cell({r:r,c:0})]={t:'s',v:sign};rg.e.r=Math.max(rg.e.r,r);ws['!ref']=XLSX.utils.encode_range(rg)}
-    XLSX.utils.book_append_sheet(wb,ws,nm)});
-  if(sign)wb.Props={Author:sign,LastAuthor:sign,Company:sign};
-  wb.Workbook={Views:[{RTL:!!o.rtl}]};
-  XLSX.writeFile(wb,o.fileName||'export.xlsx')};
-g.XL=XL;
-if(typeof module!=='undefined'&&module.exports)module.exports=XL;
-})(typeof window!=='undefined'?window:globalThis);
+/* Excel workbook writer with conservative typed conversion and review reporting. */
+(function (g) {
+  "use strict";
+
+  var PX = g.PX || (typeof require === "function" ? require("./engine-pdf.js") : null);
+  var XC = g.XC || (typeof require === "function" ? require("./engine-convert.js") : null);
+  var C = g.TGC || {};
+  var XL = {};
+
+  XL.typed = function (value, convert, options) {
+    if (value === "" || value == null) return null;
+    if (typeof value === "number" && Number.isFinite(value)) return { v: value };
+    var text = String(value);
+    if (!convert) return { v: text, text: true };
+
+    if (XC && typeof XC.parseCell === "function") {
+      var parsed = XC.parseCell(text, options || {});
+      if (parsed.type === "number" || parsed.type === "date") {
+        return { v: parsed.value, fmt: parsed.format || null };
+      }
+      return { v: text, text: true, review: parsed.review || null };
+    }
+
+    var dv = PX && PX.date ? PX.date(text) : null;
+    if (dv !== null) return { v: dv, fmt: "yyyy/mm/dd" };
+    var n = PX && PX.num ? PX.num(text) : null;
+    if (!n) return { v: text, text: true };
+    var fmt = null;
+    if (n.pct) fmt = n.dec ? "0." + new Array(n.dec + 1).join("0") + "%" : "0%";
+    else if (n.dec) fmt = (n.grp ? "#,##0." : "0.") + new Array(n.dec + 1).join("0");
+    else if (n.grp) fmt = "#,##0";
+    return { v: n.v, fmt: fmt };
+  };
+
+  XL.prepareSheets = function (sheets, options) {
+    options = options || {};
+    var prepared = (sheets || []).map(function (sheet) {
+      return {
+        name: sheet.name,
+        rows: (sheet.rows || []).map(function (row) { return row.slice(); }),
+        flags: sheet.flags ? Object.assign({}, sheet.flags) : null,
+        header: sheet.header == null ? -1 : sheet.header
+      };
+    });
+    if (!XC || options.conversionReview === false ||
+        (options.numberFormat == null && options.dateOrder == null)) return prepared;
+
+    var review = [["الورقة الأصلية", "رقم الصف", "رقم العمود", "القيمة الأصلية", "سبب المراجعة"]];
+    var limit = 5000, clipped = false;
+    prepared.forEach(function (sheet) {
+      sheet.rows.forEach(function (row, ri) {
+        if (ri === sheet.header) return;
+        row.forEach(function (cell, ci) {
+          if (cell === "" || cell == null || typeof cell === "number") return;
+          var typed = XL.typed(cell, true, options);
+          if (!typed || !typed.review) return;
+          if (review.length - 1 >= limit) { clipped = true; return; }
+          review.push([String(sheet.name || ""), ri + 1, ci + 1, String(cell), typed.review]);
+        });
+      });
+    });
+    if (review.length > 1) {
+      if (clipped) review.push(["", "", "", "", "تم بلوغ حد عرض 5000 موضع؛ راجع بقية القيم الملتبسة في البيانات الأصلية."]);
+      prepared.push({ name: "مراجعة التحويل", rows: review, header: 0, flags: null });
+    }
+    return prepared;
+  };
+
+  function safeFileName(value) {
+    return String(value || "export").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "export";
+  }
+
+  function safeSheetName(value, index, used) {
+    var name = String(value || ("ورقة " + (index + 1)))
+      .replace(/[\\\/\?\*\[\]:]/g, " ").replace(/^'+|'+$/g, "").slice(0, 31).trim() || ("ورقة " + (index + 1));
+    var base = name, suffix = 1;
+    while (used[name]) {
+      var tail = " " + (++suffix);
+      name = base.slice(0, 31 - tail.length) + tail;
+    }
+    used[name] = true;
+    return name;
+  }
+
+  XL.save = async function (sheets, options) {
+    var o = Object.assign({}, options || {});
+    var sign = String(o.sign || C["توقيع ملفات Excel"] || "").trim();
+    var convert = o.num !== false;
+    sheets = XL.prepareSheets(sheets, o);
+
+    var excelJsReady = true;
+    try { await g.TG.lib("exc"); } catch (error) { excelJsReady = false; }
+    if (!excelJsReady || typeof ExcelJS === "undefined") {
+      return XL.lite(sheets, Object.assign({}, o, { _prepared: true }));
+    }
+
+    var wb = new ExcelJS.Workbook();
+    if (sign) {
+      wb.creator = sign;
+      wb.lastModifiedBy = sign;
+      wb.company = sign;
+    }
+    if (o.title) wb.title = String(o.title).slice(0, 255);
+
+    var thin = { style: "thin", color: { argb: "FFBFBFBF" } };
+    var border = { top: thin, left: thin, bottom: thin, right: thin };
+    var used = {};
+    sheets.forEach(function (sheet, index) {
+      var header = sheet.header == null ? -1 : sheet.header;
+      var hasFlags = sheet.flags && Object.keys(sheet.flags).length > 0;
+      var width = 0, widths = [];
+      (sheet.rows || []).forEach(function (row) { width = Math.max(width, row.length); });
+      var views = [{ rightToLeft: !!o.rtl }];
+      if (header >= 0 && header < 6) views = [{ rightToLeft: !!o.rtl, state: "frozen", ySplit: header + 1 }];
+      var ws = wb.addWorksheet(safeSheetName(sheet.name, index, used), { views: views });
+
+      (sheet.rows || []).forEach(function (row, ri) {
+        row.forEach(function (cellValue, ci) {
+          var typed = XL.typed(cellValue, convert && ri !== header, o);
+          if (!typed) return;
+          var cell = ws.getCell(ri + 1, ci + 1);
+          cell.value = typed.v;
+          if (typed.fmt) cell.numFmt = typed.fmt;
+          cell.font = { name: "Arial", size: 11 };
+          widths[ci] = Math.max(widths[ci] || 0, Math.min(60, String(cellValue).length));
+          if (ri === header) {
+            cell.font = { name: "Arial", size: 11, bold: true };
+            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFC000" } };
+            cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+            cell.border = border;
+          } else if (hasFlags && sheet.flags[ri] != null) {
+            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFDE2E1" } };
+          }
+        });
+        if (hasFlags && sheet.flags[ri] != null) {
+          var note = ws.getCell(ri + 1, width + 1);
+          note.value = String(sheet.flags[ri]);
+          note.font = { name: "Arial", size: 10, color: { argb: "FFB91C1C" } };
+        }
+      });
+      for (var ci = 0; ci < width; ci++) {
+        ws.getColumn(ci + 1).width = Math.max(8, Math.min(60, (widths[ci] || 0) + 3));
+      }
+      if (hasFlags) {
+        ws.getColumn(width + 1).width = 70;
+        if (header >= 0) {
+          var headerNote = ws.getCell(header + 1, width + 1);
+          headerNote.value = "ملاحظة التحقق";
+          headerNote.font = { name: "Arial", size: 11, bold: true };
+          headerNote.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFC000" } };
+        }
+      }
+      if (header >= 0 && (sheet.rows || []).length > header + 1 && width) {
+        ws.autoFilter = { from: { row: header + 1, column: 1 }, to: { row: sheet.rows.length, column: width } };
+      }
+      if (sign) {
+        var signature = ws.getCell((sheet.rows || []).length + 2, 1);
+        signature.value = sign;
+        signature.font = { name: "Arial", size: 9, italic: true, color: { argb: "FF7F7F7F" } };
+      }
+    });
+
+    var buffer = await wb.xlsx.writeBuffer();
+    g.TG.dl(
+      new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      safeFileName(o.fileName || "export.xlsx")
+    );
+  };
+
+  XL.makeSheet = function (rows, options, header) {
+    var ws = {}, maxCols = 0, widths = [];
+    var convert = options.num !== false;
+    (rows || []).forEach(function (row, ri) {
+      row.forEach(function (value, ci) {
+        if (value === "" || value == null) return;
+        maxCols = Math.max(maxCols, ci + 1);
+        var address = XLSX.utils.encode_cell({ r: ri, c: ci });
+        var typed = XL.typed(value, convert && ri !== header, options);
+        if (!typed) return;
+        if (typeof typed.v === "number" && Number.isFinite(typed.v)) {
+          ws[address] = { t: "n", v: typed.v };
+          if (typed.fmt) ws[address].z = typed.fmt;
+        } else {
+          ws[address] = { t: "s", v: String(typed.v) };
+        }
+        widths[ci] = Math.max(widths[ci] || 0, Math.min(60, String(value).length));
+      });
+    });
+    ws["!ref"] = XLSX.utils.encode_range({
+      s: { r: 0, c: 0 },
+      e: { r: Math.max((rows || []).length - 1, 0), c: Math.max(maxCols - 1, 0) }
+    });
+    ws["!cols"] = widths.map(function (width) { return { wch: Math.max(8, (width || 0) + 2) }; });
+    return ws;
+  };
+
+  XL.lite = async function (sheets, options) {
+    var o = Object.assign({}, options || {});
+    if (!o._prepared) sheets = XL.prepareSheets(sheets, o);
+    await g.TG.lib("xlsx");
+    var sign = String(o.sign || C["توقيع ملفات Excel"] || "").trim();
+    var wb = XLSX.utils.book_new(), used = {};
+    sheets.forEach(function (sheet, index) {
+      var width = 0;
+      (sheet.rows || []).forEach(function (row) { width = Math.max(width, row.length); });
+      var rows = (sheet.rows || []).map(function (row, ri) {
+        var copy = row.slice();
+        if (sheet.flags && sheet.flags[ri] != null) {
+          while (copy.length < width) copy.push("");
+          copy.push(String(sheet.flags[ri]));
+        }
+        return copy;
+      });
+      var ws = XL.makeSheet(rows, o, sheet.header == null ? -1 : sheet.header);
+      var name = safeSheetName(sheet.name, index, used);
+      if (sign) {
+        var signatureRow = rows.length + 1;
+        var range = XLSX.utils.decode_range(ws["!ref"]);
+        ws[XLSX.utils.encode_cell({ r: signatureRow, c: 0 })] = { t: "s", v: sign };
+        range.e.r = Math.max(range.e.r, signatureRow);
+        ws["!ref"] = XLSX.utils.encode_range(range);
+      }
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    });
+    if (sign) wb.Props = { Author: sign, LastAuthor: sign, Company: sign };
+    wb.Workbook = { Views: [{ RTL: !!o.rtl }] };
+    XLSX.writeFile(wb, safeFileName(o.fileName || "export.xlsx"));
+  };
+
+  g.XL = XL;
+  if (typeof module !== "undefined" && module.exports) module.exports = XL;
+})(typeof window !== "undefined" ? window : globalThis);
