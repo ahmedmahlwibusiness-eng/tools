@@ -108,7 +108,7 @@ function pdfTool(node){
     +'<small>يبدأ استخراج الجداول تلقائياً عند اختيار الملف.</small>'
     +'<input type="file" accept="application/pdf,.pdf"></label>'
     +'<div class="tgt-opts">'
-    +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة لكل جدول مستمر</option><option value="page">ورقة لكل صفحة</option></select></label>'
+    +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
     +'<label>اتجاه الجداول<select data-o="dir"><option value="auto">تلقائي</option><option value="rtl">من اليمين لليسار</option><option value="ltr">من اليسار لليمين</option></select></label>'
     +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
     +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
