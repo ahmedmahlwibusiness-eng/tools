@@ -3,7 +3,9 @@ import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyod
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py", import.meta.url);
 const OUTPUT_PATH = "/tmp/pdf-to-excel-local.xlsx";
+const INPUT_PDF_PATH = "/tmp/pdf-to-excel-input.pdf";
 let pyodidePromise = null;
+let pdfPlumberPromise = null;
 
 function report(id, message) {
   self.postMessage({ id, kind: "progress", message });
@@ -51,6 +53,34 @@ function runJsonFunction(pyodide, functionName, payload) {
   }
 }
 
+async function ensurePdfPlumber(pyodide, id) {
+  if (!pdfPlumberPromise) {
+    pdfPlumberPromise = (async () => {
+      report(id, "تحميل مكتبة pdfminer.six وpdfplumber لأول مرة…");
+      await pyodide.runPythonAsync(
+        "import micropip\n" +
+        "await micropip.install('pdfminer.six==20260107')\n" +
+        "await micropip.install('pdfplumber==0.11.11', deps=False)"
+      );
+      report(id, "تجهيز قارئ الجداول Python داخل المتصفح…");
+      const response = await fetch(
+        new URL("./python/pdfplumber_engine.py", import.meta.url),
+        { cache: "no-cache" }
+      );
+      if (!response.ok) {
+        throw new Error("تعذّر تحميل محرك pdfplumber من الموقع (" + response.status + ").");
+      }
+      await pyodide.runPythonAsync(await response.text());
+      await pyodide.runPythonAsync("import pdfplumber; import pdfminer");
+      report(id, "أصبح محرك pdfplumber جاهزاً.");
+    })().catch((error) => {
+      pdfPlumberPromise = null;
+      throw error;
+    });
+  }
+  return pdfPlumberPromise;
+}
+
 async function handleMessage(event) {
   const data = event.data || {};
   const id = data.id;
@@ -58,6 +88,30 @@ async function handleMessage(event) {
     const pyodide = await getPython(id);
     if (data.action === "init") {
       self.postMessage({ id, kind: "result", result: { ready: true, runtime: "Pyodide 314.0.8" } });
+      return;
+    }
+    if (data.action === "extract-pdf") {
+      await ensurePdfPlumber(pyodide, id);
+      if (!(data.pdf instanceof ArrayBuffer)) {
+        throw new Error("لم تصل بيانات ملف PDF إلى محرك Python.");
+      }
+      const pdfBytes = new Uint8Array(data.pdf);
+      if (!pdfBytes.length) throw new Error("ملف PDF فارغ.");
+      if (pdfBytes.byteLength > 80 * 1024 * 1024) {
+        throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك pdfplumber (80 ميجابايت).");
+      }
+      report(id, "قراءة بنية PDF واستخراج الجداول بواسطة pdfplumber…");
+      try {
+        pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
+        const options = data.options || {};
+        const result = runJsonFunction(pyodide, "extract_pdfplumber", {
+          path: INPUT_PDF_PATH,
+          direction: options.dir || "auto"
+        });
+        self.postMessage({ id, kind: "result", result });
+      } finally {
+        try { pyodide.FS.unlink(INPUT_PDF_PATH); } catch (_) {}
+      }
       return;
     }
     if (data.action === "process") {
