@@ -756,3 +756,86 @@ main.wrap.tools-center .rc-prev.big{
   .ocr-editor-shell .tgt-grid-controls,
   .ocr-table-shell .tgt-grid-controls{width:100%}
 }
+
+
+/* ===== قراءة الذكاء الاصطناعي ومراجعة المطابقة المالية ===== */
+.rc-ai-source-preview{
+  margin-top:.7rem;
+  padding:.65rem .8rem;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--card);
+}
+.rc-ai-source-preview details>summary{
+  cursor:pointer;
+  font-weight:700;
+  color:var(--link);
+}
+.rc-source-preview{
+  max-height:20rem;
+  margin-top:.6rem;
+}
+.rc-review-checks{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.4rem;
+  margin:.3rem 0;
+}
+.rc-review-checks>span{
+  display:inline-flex;
+  align-items:center;
+  border-radius:999px;
+  padding:.2rem .55rem;
+  border:1px solid var(--line);
+  font-size:.78rem;
+  font-weight:700;
+}
+.rc-check-ok{
+  color:#166534;
+  background:#dcfce7;
+  border-color:#86efac!important;
+}
+.rc-check-bad{
+  color:#92400e;
+  background:#fef3c7;
+  border-color:#fcd34d!important;
+}
+.rc-review-card{
+  background:var(--card);
+  border-color:var(--line);
+  padding:1rem;
+  gap:.55rem;
+}
+.rc-review-card .rc-review-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.6rem;
+}
+.rc-review-card .rc-review-head span{
+  color:var(--muted);
+  font-size:.82rem;
+}
+.rc-review-card>div:not(.rc-review-head){
+  overflow-wrap:anywhere;
+  line-height:1.7;
+}
+.rc-review-card small{
+  line-height:1.7;
+  white-space:normal;
+}
+.rc-review-card .tgt-row{
+  justify-content:flex-start;
+}
+.rc-ai-source-preview .rc-prev{
+  margin-block:.5rem;
+}
+@media(max-width:760px){
+  .rc-review-card .rc-review-head{
+    align-items:flex-start;
+  }
+  .rc-review-card .tgt-row .btn{
+    flex:1 1 100%;
+  }
+}
