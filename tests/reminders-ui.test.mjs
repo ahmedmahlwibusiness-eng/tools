@@ -59,12 +59,12 @@ console.log("Web Push is limited to the approved site origins and /tools/ path."
 // Exercise the exact merge helper from reminders.js. A local deletion tombstone
 // must win over an older server copy and must survive repeated cross-device merges.
 const mergeStart = source.indexOf("  function mergePrivate(local, remote) {");
-const mergeEnd = source.indexOf("\\n  async function syncPublicDone", mergeStart);
+const mergeEnd = source.indexOf("\n  async function syncPublicDone", mergeStart);
 if (mergeStart < 0 || mergeEnd < 0) {
   throw new Error("Private reminder merge helper could not be located.");
 }
 const mergeSource = source.slice(mergeStart, mergeEnd).trim();
-const mergePrivate = new Function(mergeSource + "\\nreturn mergePrivate;")();
+const mergePrivate = new Function(mergeSource + "\nreturn mergePrivate;")();
 const olderServerNote = {
   id: "offline-delete",
   title: "Old server copy",
@@ -97,7 +97,7 @@ const specialIds = mergePrivate([], [
 if (specialIds.length !== 2) {
   throw new Error("A valid reminder ID was lost during merging.");
 }
-const tombstoneWrites = (source.match(/deleted: true, updatedAt: new Date\\(\\)/g) || []).length;
+const tombstoneWrites = (source.match(/deleted: true, updatedAt: new Date/g) || []).length;
 if (tombstoneWrites !== 2) {
   throw new Error("Both private delete actions must preserve tombstones for synchronization.");
 }
