@@ -121,7 +121,8 @@ def generate_pdf(path: Path, draw_grid: bool = True) -> None:
     pdf.setSubject("Synthetic data; not a real financial document")
 
     x_positions = [28, 148, 445, 540, 665, page_width - 28]
-    headers = ["رقم الحساب", "البيان", "العملة", "مدين", "دائن"]
+    # Draw Arabic logical columns right-to-left: visual PDF order is credit ... account.
+    headers = ["دائن", "مدين", "العملة", "البيان", "رقم الحساب"]
     row_height = 37.0
     table_top = page_height - 92.0
 
@@ -143,7 +144,7 @@ def generate_pdf(path: Path, draw_grid: bool = True) -> None:
             12,
         )
 
-        table_rows = [headers] + page_rows
+        table_rows = [headers] + [list(reversed(row)) for row in page_rows]
         for row_index, row in enumerate(table_rows):
             top = table_top - row_index * row_height
             bottom = top - row_height
@@ -204,7 +205,8 @@ def collect_metrics(
         page_table_counts.append(len(page_tables_for_page))
         for table in page_tables_for_page:
             for row in table:
-                all_rows.append([clean_cell(cell) for cell in row])
+                # pdfplumber/Camelot return cells left-to-right; normalize to Arabic logical order.
+                all_rows.append(list(reversed([clean_cell(cell) for cell in row])))
 
     joined = "\n".join(cell for row in all_rows for cell in row)
     found_accounts = sorted(set(ACCOUNT_RE.findall(joined)))
