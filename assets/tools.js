@@ -74,13 +74,18 @@ function pdfTool(node){
             if(page.rows&&page.rows.length)sheets.push({name:'صفحة '+(index+1),rows:page.rows.map(function(row){return row.slice()})});
           });
         }
-        T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.94);
-        var prepared=await window.PDFPython.prepareSheets(sheets,{
-          num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
-        },built.rtl,r.notes,function(message){T.say(message,0.97)});
-        st=Object.assign({},r,prepared,{python:true,rtl:built.rtl,tables:tables,
+        var baseState={python:true,rtl:built.rtl,tables:tables,
           scanned_pages:scanned,page_count:r.pages.length,sourceNotes:(r.notes||[]).slice(),
-          name:r.name||baseName(file.name)});
+          name:r.name||baseName(file.name)};
+        if(!sheets.some(function(sheet){return sheet.rows&&sheet.rows.length})){
+          st=Object.assign({},r,{sheets:[],notes:r.notes||[],lowconf:r.lowconf||[],review_count:0},baseState);
+        }else{
+          T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.94);
+          var prepared=await window.PDFPython.prepareSheets(sheets,{
+            num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+          },built.rtl,r.notes,function(message){T.say(message,0.97)});
+          st=Object.assign({},r,prepared,baseState);
+        }
       }else{
         await G.lib('xlsx');
         st=r;
