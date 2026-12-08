@@ -192,3 +192,178 @@ main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-dire
 .ai-hub-card:hover .ai-hub-link{color:var(--c2)}
 
 .tool-card .ai-tool-emoji{display:grid;place-items:center;width:2.3rem;height:2.3rem;border-radius:13px;background:color-mix(in srgb,var(--c1) 10%,transparent);font-size:1.35rem;line-height:1}
+
+
+/* ===== مساحة عمل موسعة لمحول PDF إلى Excel ===== */
+main.wrap.tgt-wide{
+  width:min(1600px,calc(100% - 2rem));
+  max-width:1600px;
+  padding-block:2rem 3rem;
+}
+main.wrap.tgt-wide .page-title,
+main.wrap.tgt-wide .page-lead{
+  text-align:right;
+}
+main.wrap.tgt-wide .page-lead{
+  max-width:70rem;
+  line-height:1.9;
+}
+main.wrap.tgt-wide > .tgt-note{
+  margin:0 0 1.2rem;
+  padding:.75rem 1rem;
+  border:1px solid var(--line);
+  border-inline-start:4px solid var(--c3);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--c3) 7%,var(--card));
+  color:var(--muted);
+  font-size:.88rem;
+}
+main.wrap.tgt-wide .tgt[data-tool=pdf]{
+  width:100%;
+  max-width:none;
+  margin:0;
+}
+.tgt[data-tool=pdf] .tgt-card{
+  padding:clamp(1rem,2vw,1.6rem);
+  gap:1.25rem;
+}
+.tgt[data-tool=pdf] .tgt-opts{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+  gap:.75rem;
+  align-items:stretch;
+}
+.tgt[data-tool=pdf] .tgt-opts label{
+  min-width:0;
+  padding:.7rem .8rem;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--bg);
+  color:var(--text);
+  font-size:.86rem;
+}
+.tgt[data-tool=pdf] .tgt-opts label select{
+  width:100%;
+  min-width:0;
+}
+.tgt[data-tool=pdf] .tgt-opts .tgt-chk{
+  display:flex;
+  align-items:center;
+  align-self:stretch;
+}
+.tgt[data-tool=pdf] .tgt-res{
+  min-width:0;
+  gap:1rem;
+}
+.tgt-grid-shell{
+  display:flex;
+  flex-direction:column;
+  gap:.65rem;
+  min-width:0;
+  width:100%;
+  padding:.85rem;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--card);
+}
+.tgt-table-tools{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  flex-wrap:wrap;
+}
+.tgt-table-heading{
+  display:grid;
+  gap:.12rem;
+}
+.tgt-table-heading b{
+  font-size:1rem;
+  color:var(--text);
+}
+.tgt-table-heading small{
+  color:var(--muted);
+  font-size:.82rem;
+}
+.tgt-expand-btn{
+  flex:none;
+  min-width:9rem;
+}
+.tgt-preview.edit{
+  width:100%;
+  max-height: min(68vh,700px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  border-radius:12px;
+  scrollbar-gutter:stable;
+}
+.tgt-preview.edit table{
+  width:max-content;
+  min-width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:.92rem;
+  line-height:1.75;
+}
+.tgt-preview.edit td{
+  min-width:135px;
+  max-width:420px;
+  padding:.65rem .8rem;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  vertical-align:top;
+  text-align:start;
+}
+.tgt-preview.edit tr:nth-child(even):not(.flag):not(.hd) td{
+  background:color-mix(in srgb,var(--c1) 3%,var(--card));
+}
+.tgt-preview.edit td:focus{
+  position:relative;
+  z-index:1;
+  outline:2px solid var(--c1);
+  outline-offset:-2px;
+  background:color-mix(in srgb,var(--c1) 10%,var(--card));
+}
+.tgt-edit-hint{
+  padding:.65rem .85rem;
+  border-radius:10px;
+  background:color-mix(in srgb,var(--c1) 5%,var(--card));
+}
+.tgt-grid-shell:fullscreen,
+.tgt-grid-shell.is-expanded{
+  position:fixed;
+  z-index:9999;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:1rem;
+  border:0;
+  border-radius:0;
+  background:var(--bg);
+  color:var(--text);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.tgt-grid-shell:fullscreen .tgt-preview,
+.tgt-grid-shell.is-expanded .tgt-preview{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+}
+.tgt-grid-shell:fullscreen .tgt-table-tools,
+.tgt-grid-shell.is-expanded .tgt-table-tools{
+  flex:none;
+  padding:.35rem 0;
+}
+@media(max-width:680px){
+  main.wrap.tgt-wide{width:calc(100% - 1rem);padding-block:1rem 2rem}
+  .tgt-grid-shell{padding:.55rem}
+  .tgt-table-tools{align-items:stretch}
+  .tgt-expand-btn{width:100%}
+  .tgt-preview.edit td{min-width:115px;max-width:260px;padding:.55rem}
+}
