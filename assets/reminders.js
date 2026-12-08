@@ -581,8 +581,8 @@
     var delta = panelTouchStart.y - event.touches[0].clientY;
     if (Math.abs(delta) < 5) return;
     var scroll = panelTouchStart.scroll, limit = scroll.scrollHeight - scroll.clientHeight;
-    var next = panelTouchStart.top + delta;
-    if (next <= 0 || next >= limit) return;
+    var next = Math.max(0, Math.min(limit, panelTouchStart.top + delta));
+    if (next === scroll.scrollTop) return;
     event.preventDefault();
     scroll.scrollTop = next;
   }
