@@ -87,12 +87,15 @@ def draw_fitted_text(
     font_name: str,
     max_size: float = 9.0,
 ) -> None:
-    display = display_text(str(value))
+    raw_text = str(value)
+    is_arabic = bool(ARABIC_RE.search(raw_text))
+    display = display_text(raw_text)
+    selected_font = font_name if is_arabic else "Helvetica"
     size = max_size
     max_width = max(8.0, right - left - 8.0)
-    while size > 6.0 and pdfmetrics.stringWidth(display, font_name, size) > max_width:
+    while size > 6.0 and pdfmetrics.stringWidth(display, selected_font, size) > max_width:
         size -= 0.25
-    pdf.setFont(font_name, size)
+    pdf.setFont(selected_font, size)
     pdf.drawCentredString((left + right) / 2, baseline, display)
 
 
