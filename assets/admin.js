@@ -153,12 +153,12 @@ function renderReminders(){
   var edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent='تعديل';
   edit.addEventListener('click',function(){
    editingReminderId=item.id;$('rem-title').value=item.title;$('rem-message').value=item.message;
-   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);
+   $('rem-expires').value=localDateTime(item.expiresAt);$('rem-important').checked=item.priority==='important';$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);$('rem-repeat').value=String(Number(item.repeatEveryMinutes)||0);
    $('rem-save').textContent='حفظ التعديل';$('rem-cancel').hidden=false;
    $('rem-title').focus();$('reminders-msg').textContent='عدّل البيانات ثم اضغط «حفظ التعديل».';
   });actions.appendChild(edit);
   var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=item.active?'إيقاف مؤقت':'إعادة النشر';
-  toggle.addEventListener('click',function(){item.active=!item.active;if(item.active)item.revision=(Number(item.revision)||1)+1;saveReminders()});actions.appendChild(toggle);
+  toggle.addEventListener('click',function(){item.active=!item.active;if(item.active){item.revision=(Number(item.revision)||1)+1;item.nextNotificationAt=Number(item.repeatEveryMinutes)>0?new Date(Date.now()+Number(item.repeatEveryMinutes)*60000).toISOString():'';}saveReminders()});actions.appendChild(toggle);
   var del=document.createElement('button');del.type='button';del.className='btn';del.textContent='حذف';
   del.addEventListener('click',function(){if(!confirm('هل تريد حذف هذا التذكير نهائياً؟'))return;reminders=reminders.filter(function(x){return x.id!==item.id});saveReminders()});actions.appendChild(del);
   row.appendChild(actions);box.appendChild(row);
