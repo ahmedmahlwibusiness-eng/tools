@@ -145,6 +145,60 @@
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) {}
   }
+  async function resendReminderNotification(item, isPrivate) {
+    if (!("Notification" in window)) {
+      statusText = "هذا المتصفح لا يدعم إشعارات سطح المكتب.";
+      render();
+      return;
+    }
+    try {
+      var permission = Notification.permission;
+      if (permission !== "granted") permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        statusText = "لم يتم منح إذن الإشعارات؛ لم يُرسل أي إشعار.";
+        render();
+        return;
+      }
+      var title = String(item.title || (isPrivate ? "تذكير خاص" : "تذكير عام"));
+      var body = String(isPrivate ? item.text : item.message || "");
+      var tag = "tg-manual-" + (isPrivate ? "private-" : "public-") + String(item.id || "reminder") + "-" + Date.now();
+      var options = {
+        body: body.slice(0, 180),
+        tag: tag,
+        renotify: true,
+        requireInteraction: true,
+        data: { url: location.href }
+      };
+      var delivered = false;
+      if (isPushSite() && "serviceWorker" in navigator) {
+        try {
+          var registration = await pushRegistration();
+          if (!registration) {
+            registration = await navigator.serviceWorker.register(pushSiteOrigin() + PUSH_SCOPE + "sw.js", { scope: PUSH_SCOPE });
+          }
+          if (registration && typeof registration.showNotification === "function") {
+            await registration.showNotification(title, options);
+            delivered = true;
+          }
+        } catch (serviceWorkerError) {
+          // Fall back to the page Notification API when the service worker is unavailable.
+        }
+      }
+      if (!delivered) {
+        var notification = new Notification(title, {
+          body: options.body,
+          tag: tag,
+          renotify: true,
+          requireInteraction: true
+        });
+        notification.onclick = function () { window.focus(); notification.close(); };
+      }
+      statusText = "أُعيد إرسال الإشعار إلى هذا الجهاز فقط.";
+    } catch (error) {
+      statusText = error && error.message ? "تعذّر إعادة إرسال الإشعار: " + error.message : "تعذّر إعادة إرسال الإشعار.";
+    }
+    render();
+  }
   function pushSiteOrigin() {
     if (PUSH_ORIGINS.indexOf(location.origin) >= 0 || PUSH_PREVIEW_ORIGINS.indexOf(location.origin) >= 0) return location.origin;
     return "";
@@ -373,6 +427,9 @@
         statusText = "جارٍ حفظ حالة الإنجاز...";
         render(); savePrivate();
       }));
+      actions.appendChild(actionButton("إعادة إرسال الإشعار", "tg-reminder-secondary", function () {
+        resendReminderNotification(item, true);
+      }));
       actions.appendChild(actionButton("تعديل", "tg-reminder-secondary", function () {
         editingId = item.id; formOpen = true; render();
         var title = host.querySelector('[name="tg-private-title"]');
@@ -390,6 +447,9 @@
         render(); savePrivate();
       }));
     } else {
+      actions.appendChild(actionButton("إعادة إرسال الإشعار", "tg-reminder-secondary", function () {
+        resendReminderNotification(item, false);
+      }));
       actions.appendChild(actionButton("تم", "tg-reminder-done", function () {
         done.add(publicId(item));
         try { localStorage.setItem(doneKey, JSON.stringify(Array.from(done).slice(-1000))); } catch (e) {}
@@ -490,6 +550,9 @@
           actionHost.appendChild(actionButton("إعادة التفعيل", "tg-reminder-secondary", function () {
             privateItems = privateItems.map(function (n) { return n.id === item.id ? Object.assign({}, n, { done: false, updatedAt: new Date().toISOString() }) : n; });
             statusText = "جارٍ إعادة التفعيل..."; render(); savePrivate();
+          }));
+          actionHost.appendChild(actionButton("إعادة إرسال الإشعار", "tg-reminder-secondary", function () {
+            resendReminderNotification(item, true);
           }));
           actionHost.appendChild(actionButton("حذف نهائي", "tg-reminder-secondary", function () {
             if (!window.confirm("حذف هذا التذكير نهائيًا؟")) return;
