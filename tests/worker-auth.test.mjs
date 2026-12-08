@@ -324,6 +324,11 @@ if(!pdfGeminiTest.uploaded||!pdfGeminiTest.deleted) throw new Error('temporary G
 if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة')||pdfGeminiTest.parts.length!==2) {
  throw new Error('server-side PDF conversion instructions or PDF attachment were not passed to Gemini');
 }
+await kv.put('access-control-v1',JSON.stringify({
+ defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
+ users:{'member@example.com':{pdf:false}},
+ userNames:{}
+}));
 const deniedPdfAI=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
  method:'POST',
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken},
