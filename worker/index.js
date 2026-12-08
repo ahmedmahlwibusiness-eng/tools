@@ -645,6 +645,290 @@ function cleanError(message) {
   return "تعذّر تنفيذ الطلب لدى Gemini. حاول مرة أخرى لاحقاً.";
 }
 
+
+const PDF_TO_EXCEL_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    rtl: { type: "BOOLEAN" },
+    page_count: { type: "INTEGER" },
+    table_count: { type: "INTEGER" },
+    scanned_pages: { type: "INTEGER" },
+    sheets: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } }
+        },
+        required: ["name", "rows"]
+      }
+    },
+    notes: { type: "ARRAY", items: { type: "STRING" } }
+  },
+  required: ["rtl", "page_count", "table_count", "scanned_pages", "sheets", "notes"]
+};
+
+function pdfExcelPrompt(options) {
+  const direction = options.direction === "rtl" ? "اتجاه الجدول من اليمين إلى اليسار."
+    : options.direction === "ltr" ? "اتجاه الجدول من اليسار إلى اليمين."
+    : "اكتشف اتجاه كل جدول من محتواه، ولا تعكس ترتيب الأعمدة دون دليل.";
+  const layout = options.mode === "page"
+    ? "أنشئ ورقة عمل لكل صفحة مصدر، وافصل الجداول المستقلة داخل الصفحة إلى أوراق منفصلة بأسماء واضحة."
+    : "ادمج امتداد الجدول نفسه عبر الصفحات في ورقة واحدة، وضع كل جدول مستقل في ورقة منفصلة.";
+  const repeated = options.clean
+    ? "احذف فقط ترويسات وتذييلات الصفحات المتكررة بوضوح، ولا تحذف أي سجل أو إجمالي."
+    : "احتفظ بالترويسات والتذييلات كما تظهر، ولا تحذف أي صف متكرر.";
+  const headers = options.headerMode === "keep"
+    ? "احتفظ برؤوس الأعمدة المتكررة في كل صفحة."
+    : "ضع رأس الجدول مرة واحدة عند بداية الجدول، ولا تكرره عند استمرار الجدول في صفحة لاحقة.";
+  const pageMarks = options.mark === "all"
+    ? "أضف عموداً أول باسم رقم الصفحة واملأه برقم صفحة المصدر لكل صف."
+    : options.mark === "first"
+      ? "أضف رقم صفحة المصدر في أول صف بيانات تابع لكل صفحة فقط."
+      : "لا تضف عموداً لأرقام الصفحات.";
+  return `مهمتك الوحيدة: تحويل ملف PDF المرفق إلى بيانات جداول كاملة صالحة لإنشاء ملف Excel حقيقي. لا تلخص المستند ولا تشرحه.
+
+افحص جميع صفحات الملف، واستخرج جميع الجداول والسجلات والعناوين والإجماليات بالترتيب الأصلي. لا تكتفِ بأول جدول أو أول صفحة.
+- ${layout}
+- ${direction}
+- ${repeated}
+- ${headers}
+- ${pageMarks}
+- اجعل كل عمود حقلاً مستقلاً وكل سجل صفاً مستقلاً، وحافظ على ترتيب الأعمدة والصفوف كما في الأصل.
+- انسخ الأرقام والمبالغ والتواريخ والعملات والإشارات السالبة والفواصل العشرية وأرقام الحسابات والفواتير والأكواد حرفياً؛ لا تصححها ولا تحسب بديلاً عنها ولا تقرّبها.
+- احتفظ بالأرقام التي تبدأ بأصفار كنصوص. لا تحوّل أرقام الحسابات أو المعرّفات إلى أرقام حسابية.
+- لا تخمّن أي حرف أو رقم غير واضح. ضع الرمز [؟] في موضع الجزء غير المقروء وأضف ملاحظة تتضمن رقم الصفحة والموضع أو العمود إن أمكن.
+- إذا كان المستند ممسوحاً ضوئياً، اقرأ محتوى الصفحة بصرياً. إذا تعذر تمييز قيمة، علّمها للمراجعة بدلاً من تخمينها.
+- لا تحذف الإجماليات أو الأرصدة الافتتاحية والختامية أو الصفوف ذات القيم الصفرية أو الصفوف الفارغة ذات الدلالة.
+- لا تخلط بين وصف الحساب والمبلغ والمدين والدائن والرصيد. لا تنقل أي قيمة إلى عمود آخر.
+- لكل ورقة، اجعل جميع الصفوف متوافقة مع عدد الأعمدة؛ استخدم سلسلة فارغة للخلايا الفارغة.
+- إذا لم يوجد جدول في صفحة، لا تنشئ بيانات وهمية منها. أضف ملاحظة إذا احتوت الصفحة على محتوى لم يمكن تحويله.
+- سمّ أوراق العمل بأسماء عربية قصيرة ودالة عند مناسبة اللغة، وبحد أقصى 31 حرفاً، وتجنب تكرار الأسماء.
+- لا تنشئ صيغاً أو أرصدة مشتقة ولا تعِد احتساب المجاميع. المطلوب نسخ بيانات الأصل فقط.
+
+أعد JSON فقط وفق البنية المطلوبة:
+{
+  "rtl": true,
+  "page_count": 1,
+  "table_count": 1,
+  "scanned_pages": 0,
+  "sheets": [
+    { "name": "البيانات", "rows": [["عنوان 1", "عنوان 2"], ["قيمة 1", "قيمة 2"]] }
+  ],
+  "notes": []
+}
+`;
+}
+
+async function handlePdfToExcelAI(request, env, cors) {
+  const maxPdfBytes = 45 * 1024 * 1024;
+  const contentLength = Number(request.headers.get("Content-Length") || 0);
+  if (contentLength && contentLength > maxPdfBytes + 1024 * 1024) {
+    return json({ error: { message: "حجم ملف PDF يتجاوز الحد المسموح (45 ميغابايت)." } }, 413, cors);
+  }
+  if (!env.GEMINI_API_KEY || !env.FIREBASE_PROJECT_ID) {
+    return json({ error: { message: "لم تكتمل إعدادات خدمة التحويل على الخادم." } }, 503, cors);
+  }
+  if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
+    return json({ error: { message: "لم يتم تفعيل محدد استخدام التحويل على الخادم." } }, 503, cors);
+  }
+
+  let auth;
+  try { auth = await authenticated(request, env); }
+  catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام أداة التحويل." } }, 401, cors); }
+
+  let access;
+  try { access = await readAccess(env); }
+  catch { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors); }
+  if (!isToolAllowed(auth.email, "pdf", access, env)) {
+    return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
+  }
+  try {
+    const rate = await env.PDF_RATE_LIMIT.limit({ key: String(auth.claims.sub) });
+    if (!rate.success) return json({ error: { message: "تجاوزت الحد المؤقت لتحويل الملفات. حاول بعد دقيقة." } }, 429, cors);
+  } catch {
+    return json({ error: { message: "تعذّر تطبيق حد الاستخدام. أعد المحاولة لاحقاً." } }, 503, cors);
+  }
+
+  let fileRecord = null;
+  try {
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!file || typeof file.arrayBuffer !== "function" || typeof file.size !== "number") {
+      return json({ error: { message: "لم يتم استلام ملف PDF صالح." } }, 400, cors);
+    }
+    if (file.size < 8 || file.size > maxPdfBytes) {
+      return json({ error: { message: "حجم ملف PDF غير صالح أو يتجاوز الحد المسموح (45 ميغابايت)." } }, file.size > maxPdfBytes ? 413 : 400, cors);
+    }
+    const signature = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    if (new TextDecoder().decode(signature) !== "%PDF-") {
+      return json({ error: { message: "الملف المحدد ليس ملف PDF صالحاً." } }, 400, cors);
+    }
+
+    const mode = form.get("mode") === "page" ? "page" : "one";
+    const directionValue = String(form.get("direction") || "auto");
+    const direction = ["auto", "rtl", "ltr"].includes(directionValue) ? directionValue : "auto";
+    const markValue = String(form.get("mark") || "none");
+    const mark = ["none", "first", "all"].includes(markValue) ? markValue : "none";
+    const headerMode = form.get("header_mode") === "keep" ? "keep" : "once";
+    const clean = form.get("clean") !== "false";
+    const prompt = pdfExcelPrompt({ mode, direction, mark, headerMode, clean });
+
+    const displayName = String(file.name || "document.pdf").replace(/[\r\n]/g, "_").slice(0, 120);
+    const startResponse = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": env.GEMINI_API_KEY,
+        "X-Goog-Upload-Protocol": "resumable",
+        "X-Goog-Upload-Command": "start",
+        "X-Goog-Upload-Header-Content-Length": String(file.size),
+        "X-Goog-Upload-Header-Content-Type": "application/pdf"
+      },
+      body: JSON.stringify({ file: { display_name: displayName } })
+    });
+    if (!startResponse.ok) {
+      const detail = await startResponse.text();
+      return json({ error: { message: cleanError(detail) } }, startResponse.status === 429 ? 429 : 502, cors);
+    }
+    const uploadUrl = startResponse.headers.get("x-goog-upload-url");
+    if (!uploadUrl) return json({ error: { message: "لم يُرجع مزود المعالجة رابط رفع مؤقتاً." } }, 502, cors);
+
+    const uploadResponse = await fetch(uploadUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+        "X-Goog-Upload-Offset": "0",
+        "X-Goog-Upload-Command": "upload, finalize"
+      },
+      body: file
+    });
+    if (!uploadResponse.ok) {
+      const detail = await uploadResponse.text();
+      return json({ error: { message: cleanError(detail) } }, uploadResponse.status === 429 ? 429 : 502, cors);
+    }
+    const uploadPayload = await uploadResponse.json();
+    fileRecord = uploadPayload.file || uploadPayload;
+    if (!fileRecord || !fileRecord.name || !fileRecord.uri) {
+      return json({ error: { message: "لم يكتمل رفع ملف PDF إلى خدمة المعالجة." } }, 502, cors);
+    }
+
+    let fileState = String(fileRecord.state || "ACTIVE");
+    for (let attempt = 0; fileState === "PROCESSING" && attempt < 8; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const namePath = String(fileRecord.name).split("/").map(encodeURIComponent).join("/");
+      const statusResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/" + namePath, {
+        headers: { "x-goog-api-key": env.GEMINI_API_KEY }
+      });
+      if (!statusResponse.ok) break;
+      const statusPayload = await statusResponse.json();
+      fileRecord = statusPayload.file || statusPayload;
+      fileState = String(fileRecord.state || "ACTIVE");
+    }
+    if (fileState === "FAILED" || fileState === "PROCESSING") {
+      return json({ error: { message: "لم يكتمل تجهيز ملف PDF لدى مزود المعالجة. جرّب ملفاً أصغر أو أعد المحاولة." } }, 422, cors);
+    }
+
+    const model = String(env.AI_MODEL || "gemini-3.5-flash-lite").trim();
+    const namePath = String(fileRecord.name).split("/").map(encodeURIComponent).join("/");
+    const generationResponse = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { text: prompt },
+              { file_data: { mime_type: "application/pdf", file_uri: fileRecord.uri } }
+            ]
+          }],
+          generationConfig: {
+            maxOutputTokens: 65536,
+            responseMimeType: "application/json",
+            responseSchema: PDF_TO_EXCEL_RESPONSE_SCHEMA
+          }
+        })
+      }
+    );
+    if (!generationResponse.ok) {
+      const detail = await generationResponse.text();
+      return json({ error: { message: cleanError(detail) } }, generationResponse.status === 429 ? 429 : 502, cors);
+    }
+
+    const generated = await generationResponse.json();
+    const candidate = generated.candidates && generated.candidates[0];
+    if (!candidate) {
+      return json({ error: { message: "لم يتمكن محرك المعالجة من استخراج جداول من هذا الملف." } }, 422, cors);
+    }
+    if (candidate.finishReason === "MAX_TOKENS") {
+      return json({ error: { message: "حجم بيانات الملف أكبر من نتيجة واحدة. قسّم المستند إلى ملفات أصغر ثم أعد التحويل." } }, 422, cors);
+    }
+    const responseText = (candidate.content && candidate.content.parts || [])
+      .map(part => typeof part.text === "string" ? part.text : "").join("");
+    let parsed;
+    try { parsed = JSON.parse(responseText); }
+    catch { return json({ error: { message: "وصلت نتيجة غير مكتملة من خدمة التحويل. أعد المحاولة." } }, 502, cors); }
+
+    if (!parsed || !Array.isArray(parsed.sheets)) {
+      return json({ error: { message: "نتيجة التحويل لا تحتوي على جداول منظمة." } }, 502, cors);
+    }
+    if (parsed.sheets.length > 20) {
+      return json({ error: { message: "يحتوي المستند على أوراق كثيرة جداً؛ قسّمه إلى ملفات أصغر." } }, 422, cors);
+    }
+    let totalRows = 0;
+    const sheets = [];
+    for (let index = 0; index < parsed.sheets.length; index++) {
+      const rawSheet = parsed.sheets[index];
+      if (!rawSheet || !Array.isArray(rawSheet.rows)) continue;
+      const rows = rawSheet.rows;
+      totalRows += rows.length;
+      if (totalRows > 250000) return json({ error: { message: "تجاوزت نتيجة التحويل الحد الأقصى للصفوف." } }, 422, cors);
+      const width = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 1), 0);
+      if (width > 200) return json({ error: { message: "تجاوزت نتيجة التحويل الحد الأقصى للأعمدة." } }, 422, cors);
+      const normalizedRows = rows.map(row => {
+        const values = (Array.isArray(row) ? row : [row]).slice(0, 200).map(cell => String(cell == null ? "" : cell).slice(0, 8000));
+        while (values.length < width) values.push("");
+        return values;
+      });
+      if (normalizedRows.length) {
+        sheets.push({
+          name: String(rawSheet.name || ("ورقة " + (index + 1))).slice(0, 31),
+          rows: normalizedRows
+        });
+      }
+    }
+    const notes = Array.isArray(parsed.notes)
+      ? parsed.notes.slice(0, 500).map(note => String(note || "").slice(0, 1000))
+      : [];
+    if (!sheets.length) notes.push("لم يتم العثور على جدول واضح قابل للتحويل في الملف.");
+    return json({
+      ok: true,
+      model,
+      page_count: Math.max(0, Math.min(3000, Number(parsed.page_count) || 0)),
+      table_count: Math.max(0, Math.min(10000, Number(parsed.table_count) || sheets.length)),
+      scanned_pages: Math.max(0, Math.min(3000, Number(parsed.scanned_pages) || 0)),
+      rtl: parsed.rtl === true,
+      sheets,
+      notes
+    }, 200, cors);
+  } catch (error) {
+    return json({ error: { message: error && error.message ? String(error.message).slice(0, 300) : "تعذّر تحويل ملف PDF حالياً." } }, 502, cors);
+  } finally {
+    if (fileRecord && fileRecord.name) {
+      const namePath = String(fileRecord.name).split("/").map(encodeURIComponent).join("/");
+      try {
+        await fetch("https://generativelanguage.googleapis.com/v1beta/" + namePath, {
+          method: "DELETE",
+          headers: { "x-goog-api-key": env.GEMINI_API_KEY }
+        });
+      } catch {}
+    }
+  }
+}
+
 const TOOLS_UPSTREAM = "https://ahmedmahlwibusiness-eng.github.io/tools/";
 
 // Keep this branch build in sync with the latest Preview proxy implementation.
@@ -1269,6 +1553,10 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/ai/pdf-to-excel" && request.method === "POST") {
+      return handlePdfToExcelAI(request, env, cors);
+    }
 
     if (url.pathname !== "/api/ai" || request.method !== "POST") {
       return json({ error: { message: "المسار غير موجود." } }, 404, cors);
