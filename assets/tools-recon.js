@@ -303,14 +303,14 @@ function reconTool(node){
     var ai=st.aiRes,counts=currentCounts();
     var confirmed=ai.matches.filter(function(m){return !m.rejected&&(m.status==='confirmed'||m.approved)});
     var pending=ai.matches.filter(function(m){return !m.rejected&&m.status==='review'&&!m.approved});
+    var unmatchedRows=[];
+    ai.unmatched_left.forEach(function(t){unmatchedRows.push(['الأول'].concat(txRows([t])[0].slice(0,12)))});
+    ai.unmatched_right.forEach(function(t){unmatchedRows.push(['الثاني'].concat(txRows([t])[0].slice(0,12)))});
     var sheets=[
       {name:'ملخص المطابقة',rows:summaryRows(),header:0},
       {name:'المطابقات المعتمدة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب المطابقة']].concat(matchRows(confirmed)),header:0},
       {name:'تحتاج اعتماد',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(matchRows(pending)),header:0},
-      {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','النوع']].concat(
-        ai.unmatched_left.map(function(t){return['الأول'].concat(txRows([t])[0].slice(0,12))})
-        .concat(ai.unmatched_right.map(function(t){return['الثاني'].concat(txRows([t])[0].slice(0,11))})
-      ),header:0},
+      {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','النوع']].concat(unmatchedRows),header:0},
       {name:'حركات الطرف الأول',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.left)),header:0},
       {name:'حركات الطرف الثاني',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.right)),header:0},
       {name:'تنبيهات الذكاء',rows:[['التنبيه']].concat((ai.warnings||[]).concat(ai.notes||[]).map(function(x){return[String(x)]})),header:0}
