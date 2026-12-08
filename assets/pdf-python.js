@@ -1,0 +1,92 @@
+/* Browser bridge for the local Python/WebAssembly PDF engine. */
+(function (global) {
+  "use strict";
+
+  var worker = null;
+  var nextId = 1;
+  var pending = new Map();
+
+  function failAll(message) {
+    pending.forEach(function (item) { item.reject(new Error(message)); });
+    pending.clear();
+    if (worker) {
+      try { worker.terminate(); } catch (_) {}
+      worker = null;
+    }
+  }
+
+  function getWorker() {
+    if (worker) return worker;
+    worker = new Worker("assets/pdf-python-worker.js", {
+      type: "module",
+      name: "pdf-to-excel-python"
+    });
+    worker.addEventListener("message", function (event) {
+      var data = event.data || {};
+      var item = pending.get(data.id);
+      if (!item) return;
+      if (data.kind === "progress") {
+        if (typeof item.onProgress === "function") item.onProgress(data.message || "");
+        return;
+      }
+      pending.delete(data.id);
+      if (data.kind === "error") {
+        item.reject(new Error(data.error || "تعذّر تشغيل محرك Python."));
+      } else if (data.buffer) {
+        item.resolve(data.buffer);
+      } else {
+        item.resolve(data.result);
+      }
+    });
+    worker.addEventListener("error", function (event) {
+      failAll(event.message || "تعطّل عامل Python داخل المتصفح.");
+    });
+    return worker;
+  }
+
+  function request(action, payload, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var id = nextId++;
+      pending.set(id, { resolve: resolve, reject: reject, onProgress: onProgress });
+      try {
+        getWorker().postMessage({ id: id, action: action, payload: payload || {} });
+      } catch (error) {
+        pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  global.PDFPython = {
+    ensureReady: function (onProgress) {
+      return request("init", {}, onProgress);
+    },
+    processPages: function (readResult, options, onProgress) {
+      var payload = {
+        pages: readResult.pages || [],
+        notes: readResult.notes || [],
+        lowconf: readResult.lowconf || [],
+        options: options || {}
+      };
+      return request("process", payload, onProgress);
+    },
+    prepareSheets: function (sheets, options, rtl, notes, onProgress) {
+      return request("prepare", {
+        sheets: sheets || [],
+        options: options || {},
+        rtl: !!rtl,
+        notes: notes || []
+      }, onProgress);
+    },
+    createWorkbook: function (payload, onProgress) {
+      return request("export", payload, onProgress).then(function (buffer) {
+        return new Blob([buffer], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+      });
+    },
+    reset: function () {
+      failAll("تمت إعادة تهيئة محرك Python.");
+    }
+  };
+})(window);
