@@ -26,6 +26,11 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check assets/tools.js
+          node --check assets/tools-recon.js
+          node --check assets/engine-ai.js
+          node --check assets/reader.js
+          node --check assets/engine-recon.js
+          node --check assets/engine-ocr.js
           node --input-type=module --check < worker/index.js
           node --input-type=module --check < worker/services/python-client.js
       - name: Run project tests
