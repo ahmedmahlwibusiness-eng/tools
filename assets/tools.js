@@ -22,13 +22,88 @@ function guessHeader(rows){
   return 0}
 function baseName(n){return String(n||'export').replace(/\.[^.]+$/,'').replace(/[\\\/:*?"<>|]+/g,' ').trim()||'export'}
 
+function pdfTableSignature(row){
+  return (row||[]).map(function(cell){
+    return String(cell==null?'':cell).normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
+  }).join('|');
+}
+function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
+  var usedPages=[],fallbackCount=0,totalTables=0;
+  plumberPages=Array.isArray(plumberPages)?plumberPages:[];
+  fallbackPages=Array.isArray(fallbackPages)?fallbackPages:[];
+  var pageCount=Math.max(plumberPages.length,fallbackPages.length);
+  for(var i=0;i<pageCount;i++){
+    var direct=plumberPages[i]||{},fallback=fallbackPages[i]||{};
+    var directRows=Array.isArray(direct.rows)?direct.rows.map(function(row){return row.slice()}):[];
+    var useDirect=Number(direct.tables||0)>0&&directRows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})});
+    var rows=useDirect?directRows:(fallback.rows||[]).map(function(row){return row.slice()});
+    if(!useDirect&&rows.length)fallbackCount++;
+    totalTables+=useDirect?Number(direct.tables||0):Number(fallback.tables||0);
+    usedPages.push({rows:rows,source:useDirect?'pdfplumber':'fallback',page:i+1});
+  }
+  var sheets=[];
+  if(options.mode==='page'){
+    usedPages.forEach(function(page){
+      if(page.rows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})})){
+        sheets.push({name:'صفحة '+page.page,rows:page.rows,header:guessHeader(page.rows)});
+      }
+    });
+  }else{
+    var headerSignature='';
+    if(usedPages.length&&usedPages[0].rows.length){
+      var headerIndex=guessHeader(usedPages[0].rows);
+      var header=usedPages[0].rows[headerIndex]||[];
+      if(header.filter(function(cell){return String(cell||'').trim()}).length>=3)headerSignature=pdfTableSignature(header);
+    }
+    var merged=[],width=0;
+    usedPages.forEach(function(page,pageIndex){
+      var rows=page.rows.map(function(row){return row.slice()});
+      if(pageIndex&&options.clean&&options.hdr==='once'&&headerSignature){
+        rows=rows.filter(function(row){return pdfTableSignature(row)!==headerSignature});
+      }
+      rows.forEach(function(row){width=Math.max(width,row.length)});
+      if(rows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})})){
+        if(merged.length&&merged[merged.length-1].some(function(cell){return String(cell||'').trim()}))merged.push([]);
+        var firstWritten=false;
+        rows.forEach(function(rawRow){
+          var row=rawRow.slice();
+          while(row.length<width)row.push('');
+          if(options.mark==='first'){
+            if(!firstWritten&&row.some(function(cell){return String(cell||'').trim()})){
+              row.push('صفحة '+page.page);firstWritten=true;
+            }else row.push('');
+          }else if(options.mark==='all'){
+            row.push(row.some(function(cell){return String(cell||'').trim()})?String(page.page):'');
+          }
+          merged.push(row);
+        });
+      }
+    });
+    if(merged.length&&options.mark!=='none'){
+      var markerColumn=width;
+      var markerHeader=-1;
+      for(var h=0;h<Math.min(12,merged.length);h++){
+        if(merged[h].filter(function(cell,index){return index<width&&String(cell||'').trim()}).length>=3){
+          markerHeader=h;break;
+        }
+      }
+      if(markerHeader>=0){
+        while(merged[markerHeader].length<=markerColumn)merged[markerHeader].push('');
+        if(!merged[markerHeader][markerColumn])merged[markerHeader][markerColumn]='رقم الصفحة';
+      }
+    }
+    if(merged.length)sheets.push({name:'البيانات',rows:merged,header:guessHeader(merged)});
+  }
+  return {sheets:sheets,tables:totalTables,fallbackCount:fallbackCount,pages:usedPages};
+}
+
 /* ============================================================
    PDF → Excel
    ============================================================ */
 function pdfTool(node){
   var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>تتم قراءة الصفحات واستخراج الجداول محلياً، ثم يفحص Python القيم ويُنشئ Excel داخل المتصفح. لا يُرفع ملف PDF إلى خادم.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
   +'<div class="tgt-opts"><label>طريقة قراءة الصفحات<select data-o="how"><option value="auto">النصية محلياً، والممسوحة بالـ OCR المحلي</option><option value="ai-scan">النصية محلياً، والممسوحة بالذكاء الاصطناعي (أدق)</option><option value="ai-all">كل الصفحات بالذكاء الاصطناعي (للجداول المعقدة)</option></select></label>'
-  +'<label>محرك ترتيب الصفوف<select data-o="engine"><option value="current">المحرك الحالي (موصى به)</option><option value="python">Python (تجريبي للمقارنة)</option></select></label>'
+  +'<label>محرك ترتيب الصفوف<select data-o="engine"><option value="current">المحرك الحالي (JavaScript)</option><option value="pdfplumber">Python + pdfplumber (استخراج الجداول من PDF مباشرة)</option><option value="python">Python (ترتيب الإحداثيات فقط)</option></select></label>'
   +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
   +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
   +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
@@ -62,7 +137,32 @@ function pdfTool(node){
       var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       if(how==='auto'){
         if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
-        if(T.opt('engine')==='python'){
+        if(T.opt('engine')==='pdfplumber'){
+          T.say('جارٍ تشغيل pdfplumber على ملف PDF الأصلي داخل المتصفح…',0.90);
+          var plumberResult=await window.PDFPython.extractPdf(file,{dir:T.opt('dir')},function(message){T.say(message,0.92)});
+          var fallbackBuilt=RD.build(r.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
+            hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});
+          var assembled=assemblePdfPlumberPages(plumberResult.pages||[],fallbackBuilt.out,{
+            mode:T.opt('mode'),clean:T.opt('clean'),hdr:T.opt('hdr'),mark:T.opt('mark')
+          });
+          var plumberNotes=(plumberResult.notes||[]).concat(r.notes||[]);
+          if(assembled.fallbackCount){
+            plumberNotes.push('استخدم الموقع المحرك الحالي كمسار احتياطي في '+assembled.fallbackCount+' صفحة لم يجد فيها pdfplumber جدولاً نصياً واضحاً (قد تشمل صفحات ممسوحة ضوئياً).');
+          }
+          var scannedPages=r.pages.filter(function(page){return page.scanned}).length;
+          var plumberBase={python:true,pdfplumber:true,rtl:!!plumberResult.rtl,tables:assembled.tables,
+            scanned_pages:scannedPages,page_count:plumberResult.page_count||r.pages.length,
+            sourceNotes:plumberNotes.slice(),name:r.name||baseName(file.name)};
+          if(!assembled.sheets.length){
+            st=Object.assign({},r,{sheets:[],notes:plumberNotes,lowconf:r.lowconf||[],review_count:0},plumberBase);
+          }else{
+            T.say('اكتمل استخراج الجداول؛ جارٍ فحص الأرقام والتواريخ وتجهيز Excel محلياً…',0.95);
+            var plumberPrepared=await window.PDFPython.prepareSheets(assembled.sheets,{
+              num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+            },plumberBase.rtl,plumberNotes,function(message){T.say(message,0.97)});
+            st=Object.assign({},r,plumberPrepared,plumberBase);
+          }
+        }else if(T.opt('engine')==='python'){
           T.say('اكتملت قراءة PDF محلياً؛ جارٍ ترتيب العناصر بواسطة Python التجريبي…',0.90);
           var pyResult=await window.PDFPython.processPages(r,{
             gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
@@ -118,7 +218,7 @@ function pdfTool(node){
     if(st.python){
       rtl=!!st.rtl;
       return{sheets:(st.sheets||[]).map(function(s){return{name:s.name,rows:s.rows.map(function(r){return r.slice()}),pythonHeader:s.header}}),
-        tables:st.tables||0,scan:st.scanned_pages||0,ai:false,python:true};
+        tables:st.tables||0,scan:st.scanned_pages||0,ai:false,python:true,pdfplumber:!!st.pdfplumber};
     }
     var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
     var tabs=0,scan=0,sheets=[];
@@ -135,7 +235,7 @@ function pdfTool(node){
   var cur=0,tbl=null;
   function paint(){
     T.res.textContent='';var s=view.sheets[cur]||view.sheets[0],rows=0;view.sheets.forEach(function(x){rows+=x.rows.length});
-    T.res.appendChild(el('p',{'class':'tgt-stat',text:(st.page_count||(st.pages||[]).length)+' صفحة · '+view.tables+' جدول · '+rows+' صف'+(view.scan?' · '+view.scan+' صفحة ممسوحة':'')+(view.ai?' · قُرئت بعض الصفحات بالذكاء الاصطناعي':'')+(st.python?' · معالجة Python محلية':'')}));
+    T.res.appendChild(el('p',{'class':'tgt-stat',text:(st.page_count||(st.pages||[]).length)+' صفحة · '+view.tables+' جدول · '+rows+' صف'+(view.scan?' · '+view.scan+' صفحة ممسوحة':'')+(view.ai?' · قُرئت بعض الصفحات بالذكاء الاصطناعي':'')+(st.python?' · '+(st.pdfplumber?'استخراج مباشر بمكتبة pdfplumber محلياً':'معالجة Python محلية'):'')}));
     /* نتيجة التحقق */
     var flagged=0,notes=[];view.sheets.forEach(function(x){flagged+=Object.keys(x.audit.flags).length;x.audit.notes.forEach(function(n){notes.push(n)})});
     var anyFound=view.sheets.some(function(x){return x.audit.found});
