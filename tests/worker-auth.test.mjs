@@ -32,10 +32,32 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',firebaseKeys.privateKey,te.encode(unsigned));
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
+const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[]};
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
- const u=String(input);
+ const u=String(input),method=String(init&&init.method||'GET').toUpperCase();
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
+ if(u==='https://generativelanguage.googleapis.com/upload/v1beta/files'){
+  pdfGeminiTest.uploaded=true;
+  return new Response('{}',{status:200,headers:{'x-goog-upload-url':'https://upload.test/finalize'}});
+ }
+ if(u==='https://upload.test/finalize'){
+  return new Response(JSON.stringify({file:{name:'files/test-pdf',uri:'https://generativelanguage.googleapis.com/v1beta/files/test-pdf',state:'ACTIVE'}}),{status:200,headers:{'Content-Type':'application/json'}});
+ }
+ if(u.includes('/v1beta/files/test-pdf')&&method==='DELETE'){
+  pdfGeminiTest.deleted=true;
+  return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}});
+ }
+ if(u.includes('generativelanguage.googleapis.com/v1beta/models/')&&method==='POST'){
+  let body={};try{body=JSON.parse(init.body)}catch{}
+  const parts=body.contents&&body.contents[0]&&body.contents[0].parts||[];
+  if(parts.some(part=>part.file_data)){
+   pdfGeminiTest.prompt=String(parts.find(part=>part.text)?.text||'');
+   pdfGeminiTest.parts=parts;
+   const extracted={rtl:false,page_count:1,table_count:1,scanned_pages:0,sheets:[{name:'بيانات',rows:[['رقم الحساب','المبلغ'],['00125','125.50']]}],notes:[]};
+   return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(extracted)}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
+  }
+ }
  if(u.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'mock-ai-response'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
  return oldFetch(input,init);
 };
@@ -281,6 +303,35 @@ await worker.fetch(new Request('https://worker.test/api/admin/permissions',{meth
 const blockedAi=await worker.fetch(new Request('https://worker.test/api/ai',{method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+selectedModeToken,'Content-Type':'application/json'},body:JSON.stringify({prompt:'test'})}),env);
 if(blockedAi.status!==403) throw new Error('AI API did not enforce selected-user permission: '+blockedAi.status);
 console.log('aiApiDeniedForUnselectedUser='+blockedAi.status);
+
+env.PDF_RATE_LIMIT={limit:async()=>({success:true})};
+const pdfForm=new FormData();
+pdfForm.append('file',new Blob([Buffer.from('%PDF-1.7\\nAI PDF conversion test')],{type:'application/pdf'}),'test.pdf');
+pdfForm.append('mode','one');
+pdfForm.append('direction','auto');
+pdfForm.append('clean','true');
+pdfForm.append('header_mode','once');
+const pdfAiResponse=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
+ method:'POST',
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},
+ body:pdfForm
+}),env);
+const pdfAiBody=await pdfAiResponse.json();
+if(pdfAiResponse.status!==200||!pdfAiBody.ok||pdfAiBody.sheets?.[0]?.rows?.[1]?.[0]!=='00125') {
+ throw new Error('hidden-prompt PDF-to-Excel endpoint failed: '+pdfAiResponse.status+' '+JSON.stringify(pdfAiBody));
+}
+if(!pdfGeminiTest.uploaded||!pdfGeminiTest.deleted) throw new Error('temporary Gemini PDF was not uploaded and deleted');
+if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة')||pdfGeminiTest.parts.length!==2) {
+ throw new Error('server-side PDF conversion instructions or PDF attachment were not passed to Gemini');
+}
+const deniedPdfAI=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
+ method:'POST',
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken},
+ body:(()=>{const f=new FormData();f.append('file',new Blob([Buffer.from('%PDF-1.7\\nDenied')],{type:'application/pdf'}),'denied.pdf');return f})()
+}),env);
+if(deniedPdfAI.status!==403) throw new Error('PDF-to-Excel AI endpoint ignored the user PDF permission: '+deniedPdfAI.status);
+console.log('hiddenPdfToExcelAI=passed, geminiUploadDelete=passed, pdfPermissionDenied='+deniedPdfAI.status);
+
 
 // Schema v2: each AI mode is independent at both the permissions API and AI endpoint.
 const independentPut=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
