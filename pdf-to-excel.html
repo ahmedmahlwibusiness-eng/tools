@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تحويل PDF إلى Excel</title>
-<meta name="description" content="حوّل جداول ملفات PDF إلى Excel داخل متصفحك دون رفع الملف.">
+<meta name="description" content="حوّل ملفات PDF إلى Excel باستخدام Python داخل متصفحك، مع OCR محلي وفحص حسابي.">
 <meta name="robots" content="noindex">
 <script>(function(){var m=null;try{m=JSON.parse(localStorage.getItem('tg:mode'))}catch(e){}if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',m)})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
 <div id="chrome"></div>
 <main class="wrap ">
 <h1 class="page-title">تحويل PDF إلى Excel</h1>
-<p class="page-lead">استخرج الجداول من PDF نصي أو ممسوح إلى Excel، مع فحص حسابي للأرصدة والمجاميع.</p>
+<p class="page-lead">استخرج الجداول من ملفات PDF النصية أو الممسوحة إلى Excel. تتم معالجة البيانات وإنشاء المصنف باستخدام Python داخل متصفحك، دون رفع المستند إلى خادم.</p>
 <div class="tgt" data-tool="pdf"></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
@@ -35,6 +35,7 @@
 <script src="assets/engine-ocr.js?v=5"></script>
 <script src="assets/engine-ai.js?v=6"></script>
 <script src="assets/reader.js?v=5"></script>
-<script src="assets/tools.js?v=5"></script>
+<script src="assets/pdf-python.js?v=1"></script>
+<script src="assets/tools.js?v=6"></script>
 </body>
 </html>
