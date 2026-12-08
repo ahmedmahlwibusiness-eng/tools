@@ -242,15 +242,26 @@ function reconTool(node){
         m.right.some(function(t){return r.indexOf(t.id)>=0});
     });
   }
+  function refreshUnmatched(){
+    if(!st.aiRes)return;
+    var usedL={},usedR={};
+    (st.aiRes.matches||[]).forEach(function(m){
+      if(m.rejected)return;
+      m.left.forEach(function(t){usedL[t.id]=true});
+      m.right.forEach(function(t){usedR[t.id]=true});
+    });
+    st.aiRes.unmatched_left=st.aiRes.left.filter(function(t){return !usedL[t.id]});
+    st.aiRes.unmatched_right=st.aiRes.right.filter(function(t){return !usedR[t.id]});
+  }
   function approve(match){
     if(!canApprove(match)){
       toast('لا يمكن اعتماد الاقتراح: إحدى الحركات مستخدمة في مطابقة أخرى مؤكدة. ارفض أحد الاقتراحين أولاً.');
       return;
     }
-    match.approved=true;match.userApproved=true;showRes();
+    match.approved=true;match.userApproved=true;refreshUnmatched();showRes();
   }
   function reject(match){
-    match.rejected=true;match.approved=false;showRes();
+    match.rejected=true;match.approved=false;refreshUnmatched();showRes();
   }
   function matchRows(matches){
     return matches.map(function(m){
@@ -297,7 +308,7 @@ function reconTool(node){
       {name:'المطابقات المعتمدة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب المطابقة']].concat(matchRows(confirmed)),header:0},
       {name:'تحتاج اعتماد',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(matchRows(pending)),header:0},
       {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','النوع']].concat(
-        ai.unmatched_left.map(function(t){return['الأول'].concat(txRows([t])[0].slice(0,11))})
+        ai.unmatched_left.map(function(t){return['الأول'].concat(txRows([t])[0].slice(0,12))})
         .concat(ai.unmatched_right.map(function(t){return['الثاني'].concat(txRows([t])[0].slice(0,11))})
       ),header:0},
       {name:'حركات الطرف الأول',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.left)),header:0},
