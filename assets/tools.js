@@ -38,6 +38,7 @@ function pdfTool(node){
   +'<label>لغة الصفحات الممسوحة (OCR)<select data-o="lang"><option value="ara+eng">عربي + إنجليزي</option><option value="ara">عربي</option><option value="eng">إنجليزي</option></select></label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ إلى قيم فعلية</label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="ocr" checked> قراءة الصفحات الممسوحة (OCR محلي)</label>'
+  +'<label class="tgt-chk" data-ocr-all-label><input type="checkbox" data-o="ocrAll"> تشغيل OCR على جميع الصفحات (أبطأ؛ للصفحات التي قد تحتوي جدولاً مصوراً مع نص)</label>'
   +'<label data-ai-hint style="flex:1 1 18rem">طلب أو تعليمات للذكاء الاصطناعي (اختياري)<input type="text" data-o="hint" placeholder="مثال: استخرج جدول القيود فقط، أو أعمدة الأسماء والمبالغ فقط"></label></div>'
   +'<div class="tgt-row" data-pdf-act hidden><button type="button" class="btn primary" data-pdf-send>إرسال للذكاء الاصطناعي</button><small class="tgt-note" data-pdf-file></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div><div class="tgt-res" hidden></div></div>'
@@ -57,7 +58,7 @@ function pdfTool(node){
     last=file;busy=true;T.res.hidden=true;retryRow.hidden=true;sendBtn.disabled=true;
     (async function(){
       await G.lib('xlsx');
-      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
+      var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),ocrAll:T.opt('ocrAll'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       st=r;busy=false;sendBtn.disabled=false;retryRow.hidden=true;build()})().catch(function(e){sendBtn.disabled=false;fail(e)})}
   function sheetsFrom(){
     var b=RD.build(st.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});rtl=b.rtl;
@@ -99,7 +100,7 @@ function pdfTool(node){
     T.res.appendChild(el('div',{'class':'tgt-row'},[btn('تنزيل ملف Excel','down',toXlsx,'primary'),btn('إعادة التحقق',null,function(){audit();paint()}),btn('إعادة المحاولة من جديد',null,function(){if(last)run(last)}),btn('اختيار ملف آخر',null,function(){T.f.value='';T.f.click()})]))}
   function toXlsx(){
     var sh=view.sheets.map(function(s){return{name:s.name,rows:s.rows,flags:s.audit.flags,header:s.audit.found?s.audit.header:guessHeader(s.rows)}});
-    var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});
+    var extra=[];view.sheets.forEach(function(s){s.audit.notes.forEach(function(n){extra.push([n])})});st.notes.forEach(function(n){extra.push([n])});if(st.lowconf&&st.lowconf.length){extra.push(['مواضع OCR منخفضة الثقة']);st.lowconf.forEach(function(x){extra.push(['صفحة '+x.page,x.text,'الثقة '+x.conf+'%'])})}
     if(extra.length)sh.push({name:'ملاحظات التحقق',rows:[['ملاحظات التحقق']].concat(extra),header:0});
     XL.save(sh,{rtl:rtl,fileName:st.name+'.xlsx',num:T.opt('num'),title:st.name}).catch(function(e){toast('تعذّر إنشاء الملف: '+(e&&e.message||''))})}
   sendBtn.addEventListener('click',function(){if(!last)return toast('اختر ملف PDF أولاً.');run(last)});
@@ -109,10 +110,11 @@ function pdfTool(node){
   function sync(){
     node.querySelectorAll('[data-one]').forEach(function(l){l.hidden=T.opt('mode')!=='one'});
     var isAI=T.opt('how')!=='auto',ah=node.querySelector('[data-ai-hint]');if(ah)ah.hidden=!isAI;
+    var allOcr=node.querySelector('[data-ocr-all-label]');if(allOcr)allOcr.hidden=isAI||!T.opt('ocr');
     actRow.hidden=!(isAI&&last);
     if(last)fileLbl.textContent='الملف الجاهز: '+last.name;
   }sync();
-  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if(k==='how'&&T.opt('how')!=='auto')return;if((k==='lang'||k==='ocr'||k==='how')&&last)run(last);else build()})})}
+  node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',function(){var k=s.getAttribute('data-o');sync();if(k==='hint')return;if(k==='how'&&T.opt('how')!=='auto')return;if((k==='lang'||k==='ocr'||k==='ocrAll'||k==='how')&&last)run(last);else build()})})}
 
 /* ============================================================
    استخراج النص من الصور (محلي بـ Tesseract أو بنموذج ذكاء اصطناعي لخط اليد)

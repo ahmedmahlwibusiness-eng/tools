@@ -13,63 +13,148 @@ RD.openPdf=async function(file,say){
   return task.promise};
 
 async function renderPage(pg,target){
-  var v0=pg.getViewport({scale:1}),s=Math.min(4,Math.max(1,target/Math.max(v0.width,v0.height))),vp=pg.getViewport({scale:s}),cv=document.createElement('canvas');
-  cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);var cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
+  var v0=pg.getViewport({scale:1}),area=Math.max(1,v0.width*v0.height);
+  var s=Math.min(4,Math.max(1,target/Math.max(v0.width,v0.height)),Math.sqrt(12000000/area));
+  var vp=pg.getViewport({scale:s}),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(vp.width));cv.height=Math.max(1,Math.round(vp.height));
+  var cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)throw new Error('تعذر إنشاء مساحة معالجة الصورة.');
+  cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
   await pg.render({canvasContext:cx,viewport:vp}).promise;return cv}
 
-/* o: {say, how:'auto'|'ai-scan'|'ai-all', ocr:boolean, lang, maxPages, hint}
-   يعيد {pages:[{items,h,scanned} أو {rows,rtl,ai:true,h}], notes:[], lowconf:[]} */
-RD.readPdf=async function(file,o){
-  var say=o.say||function(){},doc=await RD.openPdf(file,say),n=doc.numPages,pages=[],notes=[],low=[],worker=null,i,how=o.how||'auto';
-  if(n>(o.maxPages||300))throw new Error('عدد الصفحات كبير (الحد '+(o.maxPages||300)+' صفحة).');
-  if(how!=='auto'&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من إعدادات الذكاء الاصطناعي.');
-  function bufToB64(ab){var u=new Uint8Array(ab),s='',ch=0x8000;for(var k=0;k<u.length;k+=ch)s+=String.fromCharCode.apply(null,u.subarray(k,k+ch));return btoa(s)}
-  if(how==='ai-all'&&AI.cfg().p==='gemini'&&file.size<=7*1048576&&n<=25){
-    try{
-      say('جارٍ إرسال ملف PDF بالكامل إلى '+AI.label()+'…',0.25);
-      var b64=bufToB64(await file.arrayBuffer()),whole=await AI.pdf(b64,o.hint,'pdf');
-      if(!whole.truncated&&whole.rows.length>=Math.max(1,n-1)){
-        say('اكتملت القراءة بالذكاء الاصطناعي ✓',0.95);
-        return{pages:[{rows:whole.rows,rtl:whole.rtl,ai:true,h:1000,scanned:false}],notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')}
-      }
-    }catch(e){
-      if(/401|403|429|مفتاح API|حد الطلبات|503|مزدحم/.test(e&&e.message||''))throw e;
-      notes.push('تعذّرت قراءة الملف دفعة واحدة، تم التحويل لوضع الصفحة تلو الأخرى.');
-    }
-  }
-  var aiHint='';
+/* تصنيف الصفحة قبل اختيار محرك القراءة. */
+RD.classifyPage=function(items,hasRaster){
+  items=items||[];
+  var count=items.length,chars=items.reduce(function(total,item){return total+String(item.s||'').trim().length},0);
+  if(!count)return 'scanned';
+  if(hasRaster&&chars<180)return 'mixed';
+  if(count<3&&chars<80)return 'sparse';
+  if(chars<12)return 'sparse';
+  return 'text'};
+
+RD.hasRasterOperatorList=function(list,ops){
+  if(!list||!Array.isArray(list.fnArray)||!ops)return false;
+  var names=['paintImageXObject','paintJpegXObject','paintInlineImageXObject',
+    'paintImageMaskXObject','paintImageMaskXObjectGroup','paintImageXObjectRepeat',
+    'paintImageMaskXObjectRepeat'];
+  var ids=names.map(function(name){return ops[name]}).filter(function(id){return typeof id==='number'});
+  return list.fnArray.some(function(id){return ids.indexOf(id)>=0})};
+
+async function pageHasRaster(pg,items){
+  var chars=(items||[]).reduce(function(total,item){return total+String(item.s||'').trim().length},0);
+  if(chars>=300&&items.length>=5)return false;
+  if(!pg||typeof pg.getOperatorList!=='function')return false;
   try{
+    var list=await pg.getOperatorList(),ops=g.pdfjsLib&&g.pdfjsLib.OPS;
+    return RD.hasRasterOperatorList(list,ops)}catch(error){return false}}
+
+/* o: {say, how:'auto'|'ai-scan'|'ai-all', ocr:boolean, lang, maxPages, hint}
+   يعيد الصفحات التي تعذر قراءتها كملاحظات واضحة، ولا يسقطها بصمت. */
+RD.readPdf=async function(file,o){
+  o=o||{};
+  var say=o.say||function(){},doc=await RD.openPdf(file,say),n=doc.numPages,pages=[],notes=[],low=[],worker=null,i,how=o.how||'auto';
+  if(n>(o.maxPages||300)){try{await doc.destroy()}catch(error){}throw new Error('عدد الصفحات كبير (الحد '+(o.maxPages||300)+' صفحة).')}
+  if(how!=='auto'&&!AI.ready()){try{await doc.destroy()}catch(error){}throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من إعدادات الذكاء الاصطناعي.')}
+  function bufToB64(ab){var u=new Uint8Array(ab),s='',ch=0x8000;for(var k=0;k<u.length;k+=ch)s+=String.fromCharCode.apply(null,u.subarray(k,k+ch));return btoa(s)}
+  try{
+    if(how==='ai-all'&&AI.cfg().p==='gemini'&&file.size<=7*1048576&&n<=25){
+      try{
+        say('جارٍ إرسال ملف PDF بالكامل إلى '+AI.label()+'…',0.25);
+        var b64=bufToB64(await file.arrayBuffer()),whole=await AI.pdf(b64,o.hint,'pdf');
+        if(!whole.truncated&&whole.rows.length>=Math.max(1,n-1)){
+          say('اكتملت القراءة بالذكاء الاصطناعي ✓',0.95);
+          return{pages:[{rows:whole.rows,rtl:whole.rtl,ai:true,h:1000,scanned:false}],
+            notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')}}
+      }catch(e){
+        if(/401|403|429|مفتاح API|حد الطلبات|503|مزدحم/.test(e&&e.message||''))throw e;
+        notes.push('تعذّرت قراءة الملف دفعة واحدة، تم التحويل لوضع الصفحة تلو الأخرى.');
+      }
+    }
+
+    var aiHint='';
     for(i=1;i<=n;i++){
       say('قراءة الصفحة '+i+' من '+n+'…',0.05+0.9*(i-1)/n);
-      var pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
-      var items=tc.items.filter(function(t){return t.str&&t.str.trim()}).map(function(t){var m=t.transform;return{s:t.str,x:m[4],y:vp.height-m[5],w:t.width,h:Math.abs(m[3])||t.height||10}});
-      var scanned=items.length<3;
+      var pg=null,vp=null,items=[],textError=null;
+      try{
+        pg=await doc.getPage(i);
+        vp=pg.getViewport({scale:1});
+        var tc=await pg.getTextContent();
+        items=(tc.items||[]).filter(function(t){return t.str&&t.str.trim()}).map(function(t){
+          var m=t.transform;return{s:t.str,x:m[4],y:vp.height-m[5],w:t.width,h:Math.abs(m[3])||t.height||10}});
+      }catch(pageError){
+        textError=pageError;
+        notes.push('الصفحة '+i+': تعذرت قراءة طبقة النص؛ تمت محاولة الاحتفاظ بالصفحة ضمن التقرير.');
+        if(!pg){pages.push({items:[],scanned:true,failed:true,h:0});continue}
+      }
+
+      var raster=await pageHasRaster(pg,items),kind=RD.classifyPage(items,raster);
+      var scanned=kind!=='text';
+      if(kind==='scanned'&&items.length===0&&!raster){
+        notes.push('الصفحة '+i+': لا توجد طبقة نص؛ ستُفحص بالـ OCR لاحتمال كونها صورة ممسوحة.');
+      }
+      if(kind==='sparse')notes.push('الصفحة '+i+': النص المستخرج قليل جداً؛ تمت معاملتها كصفحة تحتاج مراجعة/OCR.');
+      if(textError&&items.length===0&&!o.ocr){
+        pages.push({items:items,scanned:scanned,failed:true,h:vp?vp.height:0});continue;
+      }
+
       if(how==='ai-all'||(how==='ai-scan'&&scanned)){
-        say('الصفحة '+i+' من '+n+': قراءة بالذكاء الاصطناعي ('+AI.label()+')…',0.05+0.9*(i-1)/n);
-        var h2=[o.hint||'',aiHint].filter(Boolean).join('\n');
-        var cv=await renderPage(pg,2200),r=await AI.table(OC.jpeg(cv,2200,0.9),h2,'pdf');
-        if(!aiHint&&r.rows&&r.rows.length){
-          var hr=r.rows.filter(function(rw){return rw.filter(Boolean).length>=3})[0];
-          if(hr)aiHint='Consistency: keep the EXACT same rtl='+String(!!r.rtl)+' and column order: '+JSON.stringify(hr);
+        try{
+          say('الصفحة '+i+' من '+n+': قراءة بالذكاء الاصطناعي ('+AI.label()+')…',0.05+0.9*(i-1)/n);
+          var h2=[o.hint||'',aiHint].filter(Boolean).join('\n');
+          var cv=await renderPage(pg,2200),r=await AI.table(OC.jpeg(cv,2200,0.9),h2,'pdf');
+          if(!aiHint&&r.rows&&r.rows.length){
+            var hr=r.rows.filter(function(rw){return rw.filter(Boolean).length>=3})[0];
+            if(hr)aiHint='Consistency: keep the EXACT same rtl='+String(!!r.rtl)+' and column order: '+JSON.stringify(hr);
+          }
+          if(r.truncated)notes.push('الصفحة '+i+': قد يكون ردّ النموذج مقطوعاً (صفحة طويلة جداً). راجع آخر الصفحة.');
+          if(!r.rows||!r.rows.length){
+            notes.push('الصفحة '+i+': لم يُرجع الذكاء الاصطناعي صفوفاً؛ حُفظ النص المحلي إن وجد.');
+            pages.push({items:items,scanned:scanned,aiFailed:true,h:vp?vp.height:0});
+          }else pages.push({rows:r.rows,rtl:r.rtl,ai:true,h:vp?vp.height:0,scanned:scanned});
+          continue;
+        }catch(aiError){
+          if(/401|403|429|مفتاح API|حد الطلبات|503|مزدحم/.test(aiError&&aiError.message||''))throw aiError;
+          notes.push('الصفحة '+i+': تعذرت القراءة بالذكاء الاصطناعي؛ استُخدم النص المحلي المتاح بدلاً من إسقاط الصفحة.');
+          if(!scanned||items.length) {pages.push({items:items,scanned:scanned,aiFailed:true,h:vp?vp.height:0});continue}
         }
-        if(r.truncated)notes.push('الصفحة '+i+': قد يكون ردّ النموذج مقطوعاً (صفحة طويلة جداً). راجع آخر الصفحة.');
-        pages.push({rows:r.rows,rtl:r.rtl,ai:true,h:vp.height,scanned:scanned});continue}
-      if(scanned&&o.ocr){
-        say('الصفحة '+i+' ممسوحة ضوئياً، جارٍ التعرف على النص (قد يستغرق وقتاً)…',0.05+0.9*(i-1)/n);
-        worker=worker||await G.ocrWorker(o.lang||'ara+eng',function(m){if(m.status==='recognizing text')say('التعرف على نص الصفحة '+i+'… '+Math.round(m.progress*100)+'%')});
-        var c0=await renderPage(pg,3200),dk=OC.deskew(c0),c1=OC.enhance(dk.cv,'gray'),rr=await worker.recognize(c1),ws=(rr.data.words||[]).filter(function(w){return w.text&&w.text.trim()&&w.confidence>=15}),lc=0;
-        items=ws.map(function(w){if(w.confidence<60){lc++;if(/\d/.test(w.text)&&low.length<60)low.push({page:i,text:w.text,conf:Math.round(w.confidence)})}
-          return{s:w.text,x:w.bbox.x0,y:w.bbox.y1,w:w.bbox.x1-w.bbox.x0,h:w.bbox.y1-w.bbox.y0}});
-        if(lc)notes.push('الصفحة '+i+' (ممسوحة): '+lc+' كلمة قُرئت بثقة منخفضة، راجع الأرقام خصوصاً.');
-        pages.push({items:items,scanned:true,h:c1.height});continue}
-      pages.push({items:items,scanned:false,h:vp.height})}
-  }finally{if(worker)try{await worker.terminate()}catch(e){}}
-  return{pages:pages,notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')}};
+      }
+
+      if(o.ocr&&(scanned||o.ocrAll)){
+        try{
+          say('الصفحة '+i+'، جارٍ التعرف على النص محلياً (قد يستغرق وقتاً)…',0.05+0.9*(i-1)/n);
+          worker=worker||await G.ocrWorker(o.lang||'ara+eng',function(m){
+            if(m.status==='recognizing text')say('التعرف على نص الصفحة '+i+'… '+Math.round(m.progress*100)+'%')});
+          var c0=await renderPage(pg,3200),dk=OC.deskew(c0),c1=OC.enhance(dk.cv,'gray');
+          var rr=await worker.recognize(c1),ws=(rr.data.words||[]).filter(function(w){
+            return w.text&&w.text.trim()&&w.confidence>=15}),lc=0;
+          var ocrItems=ws.map(function(w){
+            if(w.confidence<60){lc++;if(/\d/.test(w.text)&&low.length<60)
+              low.push({page:i,text:w.text,conf:Math.round(w.confidence)})}
+            return{s:w.text,x:w.bbox.x0,y:w.bbox.y1,w:w.bbox.x1-w.bbox.x0,h:w.bbox.y1-w.bbox.y0}});
+          if(!ocrItems.length){
+            notes.push('الصفحة '+i+': لم ينتج OCR كلمات قابلة للاستخدام؛ حُفظ النص الأصلي المتاح.');
+            pages.push({items:items,scanned:scanned,ocrEmpty:true,h:c1.height});continue;
+          }
+          if(lc)notes.push('الصفحة '+i+' (ممسوحة): '+lc+' كلمة قُرئت بثقة منخفضة، راجع الأرقام خصوصاً.');
+          pages.push({items:ocrItems,scanned:true,ocrProcessed:true,h:c1.height,ocrConfidence:rr.data.confidence});
+        }catch(ocrError){
+          notes.push('الصفحة '+i+': تعذر إكمال OCR؛ حُفظ النص المحلي المتاح، ويجب مراجعة هذه الصفحة يدوياً.');
+          pages.push({items:items,scanned:scanned,ocrFailed:true,h:vp?vp.height:0});
+        }
+        continue;
+      }
+      if(scanned&&!o.ocr)notes.push('الصفحة '+i+': لم يتم تشغيل OCR وفق الإعداد الحالي؛ قد لا تظهر بيانات الصورة في Excel.');
+      pages.push({items:items,scanned:scanned,h:vp?vp.height:0});
+    }
+  }finally{
+    if(worker)try{await worker.terminate()}catch(error){}
+    if(doc&&typeof doc.destroy==='function')try{await doc.destroy()}catch(error){}
+  }
+  return{pages:pages,notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')};};
 
 /* بناء الصفوف من الصفحات. o: {gap, dir:'auto'|'rtl'|'ltr', hdr:'once'|'keep', fix:'auto'|'rev'|'none'} */
 RD.build=function(pages,o){
   var loc=[],i;pages.forEach(function(p){if(!p.rows)loc.push(p)});
-  var fx=PX.prep(loc.map(function(p){return p.items}),o.fix||'auto',loc.map(function(p){return p.scanned})),lt=0,ar=0;
+  var fx=PX.prep(loc.map(function(p){return p.items}),o.fix||'auto',loc.map(function(p){return !!p.ocrProcessed})),lt=0,ar=0;
   fx.forEach(function(its){its.forEach(function(t){var m=t.s.match(/[A-Za-z؀-ۿ]/g);if(m){lt+=m.length;var a=t.s.match(/[؀-ۿ]/g);if(a)ar+=a.length}})});
   var aiR=0,aiN=0;pages.forEach(function(p){if(p.rows){aiN++;if(p.rtl)aiR++;p.rows.forEach(function(r){r.forEach(function(c){var s=String(c||''),m=s.match(/[A-Za-z\u0600-\u06FF]/g);if(m){lt+=m.length;var a=s.match(/[\u0600-\u06FF]/g);if(a)ar+=a.length}})})}});
   var d=o.dir||'auto',rtl=d==='auto'?(lt?ar>lt*0.4:aiR>aiN/2):d==='rtl';
