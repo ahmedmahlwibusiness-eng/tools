@@ -61,12 +61,25 @@ function pdfTool(node){
       var how=T.opt('how'),r=await RD.readPdf(file,{say:T.say,how:how,ocr:T.opt('ocr'),lang:T.opt('lang'),hint:T.opt('hint').trim()});
       if(how==='auto'){
         if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
-        T.say('تم استخراج الصفحات محلياً؛ جارٍ تشغيل معالج Python…',0.92);
-        var local=await window.PDFPython.processPages(r,{
-          mode:T.opt('mode'),clean:T.opt('clean'),mark:T.opt('mark'),hdr:T.opt('hdr'),
-          gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix')
-        },function(message){T.say(message,0.95)});
-        st=Object.assign({},r,local,{python:true,name:r.name||baseName(file.name)});
+        T.say('اكتملت قراءة PDF محلياً؛ جارٍ ترتيب الصفحات…',0.90);
+        var built=RD.build(r.pages,{gap:parseFloat(T.opt('gap')),dir:T.opt('dir'),fix:T.opt('fix'),
+          hdr:T.opt('mode')==='one'?T.opt('hdr'):'keep'});
+        var sheets=[],tables=0,scanned=0;
+        built.out.forEach(function(page,index){tables+=page.tables||0;if(r.pages[index]&&r.pages[index].scanned)scanned++});
+        if(T.opt('mode')==='one'){
+          var merged=RD.merge(r.pages,built,{clean:T.opt('clean'),mark:T.opt('mark')});
+          if(merged.length)sheets.push({name:'البيانات',rows:merged});
+        }else{
+          built.out.forEach(function(page,index){
+            if(page.rows&&page.rows.length)sheets.push({name:'صفحة '+(index+1),rows:page.rows.map(function(row){return row.slice()})});
+          });
+        }
+        T.say('جارٍ فحص القيم وتجهيز بيانات Excel بواسطة Python…',0.94);
+        var prepared=await window.PDFPython.prepareSheets(sheets,{
+          num:T.opt('num'),number_format:T.opt('number_format'),date_order:T.opt('date_order')
+        },built.rtl,r.notes,function(message){T.say(message,0.97)});
+        st=Object.assign({},r,prepared,{python:true,rtl:built.rtl,tables:tables,
+          scanned_pages:scanned,page_count:r.pages.length,name:r.name||baseName(file.name)});
       }else{
         await G.lib('xlsx');
         st=r;
