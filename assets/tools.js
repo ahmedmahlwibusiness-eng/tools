@@ -26,7 +26,7 @@ function baseName(n){return String(n||'export').replace(/\.[^.]+$/,'').replace(/
    PDF → Excel
    ============================================================ */
 function pdfTool(node){
-  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>تتم معالجة البيانات وإنشاء Excel بواسطة Python داخل متصفحك. لا يُرفع ملف PDF إلى خادم؛ والصفحات الممسوحة تُقرأ محلياً بالـ OCR.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_PDF+'<b>اسحب ملف PDF إلى هنا أو اضغط للاختيار</b><small>تتم قراءة الصفحات واستخراج الجداول محلياً، ثم يفحص Python القيم ويُنشئ Excel داخل المتصفح. لا يُرفع ملف PDF إلى خادم.</small><input type="file" accept="application/pdf,.pdf"></label><div data-ai></div>'
   +'<div class="tgt-opts"><label>طريقة قراءة الصفحات<select data-o="how"><option value="auto">النصية محلياً، والممسوحة بالـ OCR المحلي</option><option value="ai-scan">النصية محلياً، والممسوحة بالذكاء الاصطناعي (أدق)</option><option value="ai-all">كل الصفحات بالذكاء الاصطناعي (للجداول المعقدة)</option></select></label>'
   +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
   +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
