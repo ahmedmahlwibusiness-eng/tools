@@ -36,12 +36,12 @@ pytest -q
 ruff check app tests
 
 ## Docker
-ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
+ملف Docker يثبت Tesseract وبيانات العربية والإنجليزية ويستخدم PORT الذي توفره المنصة، مع منفذ 8080 افتراضي للتشغيل المحلي. ابنِ الحاوية من services/python ثم مرر PYTHON_SERVICE_TOKEN كسِر عند التشغيل.
 
 ## إعداد Worker قبل أي تشغيل
-بعد اختيار استضافة HTTPS وتشغيل الخدمة، يجب ضبط PYTHON_SERVICE_URL (أصل HTTPS فقط) وPYTHON_SERVICE_TOKEN كسرّين في Cloudflare. يوجد PDF_RATE_LIMIT ضمن worker/wrangler.toml.
+راجع الدليل services/python/RAILWAY_DEPLOY_AR.md لنشر الخدمة على Railway. بعد نشرها يجب ضبط PYTHON_SERVICE_URL (أصل HTTPS فقط) وPYTHON_SERVICE_TOKEN كسرّ في إعدادات Worker على Cloudflare. يوجد PDF_RATE_LIMIT ضمن worker/wrangler.toml.
 
-لا توجد خدمة Python مستضافة أو أسرار أو روابط فعلية أضيفت بهذا التغيير؛ ستبقى أداة التحويل غير متاحة حتى استضافة الخدمة وضبط هذه المتغيرات واختبارها.
+لا توجد خدمة Python مستضافة أو أسرار أو روابط فعلية أضيفت إلى هذا المستودع. ستبقى أداة التحويل غير متاحة حتى استضافة الخدمة وضبط المتغيرات واختبار الربط.
 
 ## الاختبار
 الاختبارات تشمل المصادقة وPDF رقمي مولّد وتفسير الأرقام والتواريخ وحفظ الأصفار والأعداد الطويلة ومنع صيغ Excel الخطرة وورقة المراجعة. يلزم اختبار ملفات PDF فعلية منزوعة البيانات الحساسة قبل الاعتماد.
