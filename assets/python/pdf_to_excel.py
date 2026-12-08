@@ -1,9 +1,10 @@
-"""Local PDF-to-Excel processing core for Pyodide.
+"""Local Python value-review and XLSX engine for Pyodide.
 
-PDF.js and Tesseract.js remain responsible for browser-native PDF rendering and
-OCR. This module receives page text items (with coordinates), groups them into
-rows, safely types values, and creates XLSX files with openpyxl. No document
-data is uploaded to a server.
+The current browser UI keeps its proven PDF.js/Tesseract.js extraction and
+coordinate-aware table layout, then sends only the resulting rows to
+prepare_sheets() and write_xlsx(). process_pages() is an experimental pure
+Python layout path with separate tests for future comparison. No document data
+is uploaded to a server.
 """
 from __future__ import annotations
 
