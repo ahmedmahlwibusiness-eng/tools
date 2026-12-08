@@ -70,6 +70,14 @@
       };
       return request("process", payload, onProgress);
     },
+    prepareSheets: function (sheets, options, rtl, notes, onProgress) {
+      return request("prepare", {
+        sheets: sheets || [],
+        options: options || {},
+        rtl: !!rtl,
+        notes: notes || []
+      }, onProgress);
+    },
     createWorkbook: function (payload, onProgress) {
       return request("export", payload, onProgress).then(function (buffer) {
         return new Blob([buffer], {
