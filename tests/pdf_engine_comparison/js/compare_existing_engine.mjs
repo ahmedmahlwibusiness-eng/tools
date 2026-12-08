@@ -148,6 +148,9 @@ async function main() {
       arabicCount: built.arabicCount,
     };
   }
+  const outputPath = "reports/pdfjs-engine-comparison.json";
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  await fs.writeFile(outputPath, JSON.stringify(report, null, 2), "utf8");
   console.log(JSON.stringify(report, null, 2));
 }
 
