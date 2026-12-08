@@ -97,15 +97,48 @@ function inspectBuilt(built, rtl) {
     const accountMatch = row.join(" ").match(/\b(100100|100200|100300|100400|100500|100600)\b/);
     if (!accountMatch) continue;
     const account = accountMatch[1];
-    const currency = row.find((cell) => /\b(?:USD|YER)\b/.test(cell)) || "";
-    const amounts = row
-      .flatMap((cell) => [...cell.matchAll(/(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}/g)])
-      .map((match) => match[0].replace(/,/g, ""));
-    actualByAccount.set(account, { row, currency, amounts });
+    const currency = row[2] || "";
+    const extractAmount = (cell) => {
+      const match = String(cell || "").match(/(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}/);
+      return match ? match[0].replace(/,/g, "") : "";
+    };
+    const debit = extractAmount(row[3]);
+    const credit = extractAmount(row[4]);
+    const amounts = [debit, credit].filter(Boolean);
+    actualByAccount.set(account, { row, currency, debit, credit, amounts });
   }
 
   const expectedIds = EXPECTED.map((record) => record.account);
   const foundIds = [...actualByAccount.keys()].sort();
+  const correctlyPlaced = [];
+  const columnMismatches = {};
+  for (const expected of EXPECTED) {
+    const actual = actualByAccount.get(expected.account);
+    if (
+      actual &&
+      actual.currency === expected.currency &&
+      actual.debit === expected.debit &&
+      actual.credit === expected.credit
+    ) {
+      correctlyPlaced.push(expected.account);
+    } else {
+      columnMismatches[expected.account] = {
+        expected: {
+          currency: expected.currency,
+          debit: expected.debit,
+          credit: expected.credit,
+        },
+        actual: actual
+          ? {
+              currency: actual.currency,
+              debit: actual.debit,
+              credit: actual.credit,
+              row: actual.row,
+            }
+          : null,
+      };
+    }
+  }
   return {
     rows,
     rtl,
@@ -115,10 +148,15 @@ function inspectBuilt(built, rtl) {
     foundAmounts,
     amountsCount: foundAmounts.length,
     expectedAmountsCount: 6,
+    correctlyPlacedRows: correctlyPlaced.length,
+    expectedCorrectlyPlacedRows: EXPECTED.length,
+    correctlyPlacedAccountIds: correctlyPlaced,
+    columnMismatches,
     tableCount: built.reduce((total, page) => total + (page.tables || 0), 0),
     actualByAccount: Object.fromEntries(actualByAccount),
     expectedAccountIds: expectedIds,
     allAccountsFound: expectedIds.every((id) => foundIds.includes(id)),
+    allAmountsInCorrectColumns: correctlyPlaced.length === EXPECTED.length,
   };
 }
 
@@ -152,6 +190,26 @@ async function main() {
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.writeFile(outputPath, JSON.stringify(report, null, 2), "utf8");
   console.log(JSON.stringify(report, null, 2));
+
+  const failures = [];
+  for (const [fixtureName, result] of Object.entries(report.fixtures)) {
+    if (result.pageCount !== 2) failures.push(`${fixtureName}: expected 2 pages, got ${result.pageCount}`);
+    if (result.accountIdsCount !== EXPECTED.length) {
+      failures.push(`${fixtureName}: account IDs ${result.accountIdsCount}/${EXPECTED.length}`);
+    }
+    if (result.amountsCount !== 6) {
+      failures.push(`${fixtureName}: amounts ${result.amountsCount}/6`);
+    }
+    if (!result.allAmountsInCorrectColumns) {
+      failures.push(
+        `${fixtureName}: correct account/currency/debit/credit rows ${result.correctlyPlacedRows}/${result.expectedCorrectlyPlacedRows}`,
+      );
+    }
+  }
+  if (failures.length) {
+    console.error("PDF.js engine acceptance failed:\\n" + failures.map((failure) => "- " + failure).join("\\n"));
+    process.exitCode = 1;
+  }
 }
 
 main().catch((error) => {
