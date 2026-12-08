@@ -122,6 +122,7 @@ function pdfTool(node){
   var st=null,busy=false,last=null,view=null,rtl=false,cur=0;
   var retryRow=node.querySelector('[data-pdf-retry]'),retryBtn=node.querySelector('[data-pdf-again]');
   var dropB=T.drop.querySelector('b');
+  if(retryBtn)retryBtn.addEventListener('click',function(){if(last)run(last)});
 
   function fail(error){
     busy=false;
