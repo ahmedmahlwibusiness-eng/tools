@@ -7,6 +7,7 @@ data is uploaded to a server.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from datetime import date
@@ -520,6 +521,98 @@ def process_pages(payload: dict[str, Any]) -> dict[str, Any]:
         "page_count": len(pages),
         "notes": list(payload.get("notes") or []),
         "lowconf": list(payload.get("lowconf") or []),
+    }
+
+
+
+def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
+    """Validate existing browser-built rows and report values that must remain text."""
+    sheets = payload.get("sheets") or []
+    options = payload.get("options") or {}
+    if not isinstance(sheets, list) or not sheets or len(sheets) > 20:
+        raise ValueError("لا توجد أوراق صالحة أو تجاوز العدد الحد المسموح (20 ورقة).")
+
+    total_rows = 0
+    total_cells = 0
+    review_count = 0
+    review_notes: list[str] = []
+    clean_sheets: list[dict[str, Any]] = []
+    convert_numbers = options.get("num") is not False
+    number_format = options.get("number_format", "auto")
+    date_order = options.get("date_order", "auto")
+
+    for sheet_index, raw_sheet in enumerate(sheets, 1):
+        if not isinstance(raw_sheet, dict):
+            raise ValueError("بنية إحدى أوراق المعاينة غير صالحة.")
+        name = str(raw_sheet.get("name") or f"ورقة {sheet_index}")[:120]
+        rows = raw_sheet.get("rows") or []
+        if not isinstance(rows, list):
+            raise ValueError(f"صفوف الورقة «{name}» غير صالحة.")
+        total_rows += len(rows)
+        if total_rows > 250_000:
+            raise ValueError("عدد الصفوف يتجاوز الحد المسموح في المعاينة (250,000).")
+        width = max((len(row) for row in rows if isinstance(row, list)), default=0)
+        if width > 200:
+            raise ValueError(f"عدد الأعمدة في الورقة «{name}» يتجاوز الحد المسموح (200).")
+
+        cloned_rows: list[list[Any]] = []
+        header = raw_sheet.get("header")
+        try:
+            header_index = int(header) if header is not None else _find_header(rows)
+        except (TypeError, ValueError):
+            header_index = _find_header(rows)
+        if header_index < 0 or header_index >= len(rows):
+            header_index = _find_header(rows)
+
+        for row_index, raw_row in enumerate(rows):
+            if not isinstance(raw_row, list):
+                raise ValueError(f"أحد الصفوف في الورقة «{name}» ليس صفاً صالحاً.")
+            cloned_row: list[Any] = []
+            for col_index, raw_value in enumerate(raw_row):
+                total_cells += 1
+                if total_cells > 500_000:
+                    raise ValueError("حجم المعاينة أكبر من الحد الآمن للمعالجة المحلية.")
+                if raw_value is None:
+                    cloned_row.append("")
+                    continue
+                text = str(raw_value)
+                if len(text) > 8_000:
+                    raise ValueError(f"إحدى الخلايا في الورقة «{name}» أطول من الحد المسموح.")
+                cloned_row.append(text)
+                if convert_numbers and row_index != header_index and text.strip():
+                    kind, _value, _format, review = parse_date_or_number(
+                        text, number_format, date_order
+                    )
+                    if kind == "text" and review:
+                        review_count += 1
+                        if len(review_notes) < 100:
+                            cell_name = f"{get_column_letter(col_index + 1)}{row_index + 1}"
+                            review_notes.append(
+                                f"الورقة «{name}» — الخلية {cell_name}: {review}"
+                            )
+            cloned_rows.append(cloned_row)
+
+        clean_sheets.append({
+            "name": name,
+            "rows": cloned_rows,
+            "header": header_index,
+            "flags": raw_sheet.get("flags") or {},
+        })
+
+    notes = [str(note)[:1000] for note in (payload.get("notes") or []) if str(note).strip()]
+    if review_count:
+        notes.append(
+            f"وجد Python محلياً {review_count} قيمة رقمية أو تاريخية ملتبسة؛ أبقاها نصاً "
+            "حتى لا يخمّن تنسيقها. راجع الأمثلة التالية:"
+        )
+        notes.extend(review_notes)
+        if review_count > len(review_notes):
+            notes.append(f"توجد {review_count - len(review_notes)} قيمة إضافية لم تُعرض هنا.")
+    return {
+        "sheets": clean_sheets,
+        "notes": notes,
+        "review_count": review_count,
+        "rtl": bool(payload.get("rtl")),
     }
 
 
