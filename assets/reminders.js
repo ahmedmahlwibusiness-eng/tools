@@ -19,6 +19,7 @@
   var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
   var activeUid = "", currentIdentity = { token: null, uid: "" }, hasAutoOpened = false;
+  var panelWheelBound = false, panelTouchBound = false, panelTouchStart = null;
   // Support the canonical GitHub Pages site and the Production Cloudflare Worker site.
   var PUSH_ORIGINS = [
     "https://ahmedmahlwibusiness-eng.github.io",
@@ -59,18 +60,18 @@
     var s = el("style");
     s.id = "tg-reminder-style";
     s.textContent = [
-      ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.78);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
+      ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.74);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
       ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
-      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));height:min(52vh,540px);min-height:min(220px,48vh);max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}",
+      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));height:min(52vh,540px);min-height:min(220px,48vh);max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.72);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
       ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}.tg-reminder-close{border:0;background:transparent;color:inherit;border-radius:8px;width:28px;height:28px;font:inherit;font-size:1.15rem;cursor:pointer;pointer-events:auto}.tg-reminder-close:hover{background:color-mix(in srgb,var(--c1,#4338ca) 12%,transparent)}",
       ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
       ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
       ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
-      ".tg-reminder-scroll{display:flex;flex:1 1 0%;flex-direction:column;gap:9px;height:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;scrollbar-gutter:stable;padding-inline-end:2px}.tg-reminder-group{flex:0 0 auto}",
+      ".tg-reminder-scroll{display:flex;flex:1 1 0%;flex-direction:column;gap:9px;height:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:none;scrollbar-gutter:stable;padding-inline-end:2px}.tg-reminder-group{flex:0 0 auto}",
       ".tg-reminder-group{display:grid;gap:6px}",
       ".tg-reminder-group-title{font-size:.76rem;font-weight:800;color:var(--muted,#657080);padding-inline:2px}",
-      ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.54);display:grid;gap:6px}",
+      ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.44);display:grid;gap:6px}",
       ".tg-reminder-card.important{border-inline-start:4px solid #d97706}",
       ".tg-reminder-card-title{font-weight:800;font-size:.83rem;line-height:1.55}",
       ".tg-reminder-card-text{font-size:.78rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}",
@@ -81,7 +82,7 @@
       ".tg-reminder-empty{padding:10px;text-align:center;border:1px dashed var(--line,rgba(130,140,160,.35));border-radius:11px;color:var(--muted,#73798a);font-size:.76rem;line-height:1.7}",
       ".tg-reminder-add{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px}",
       ".tg-reminder-form{display:grid;gap:7px;border-top:1px solid var(--line,rgba(130,140,160,.3));padding-top:9px}",
-      ".tg-reminder-input,.tg-reminder-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(130,140,160,.4));border-radius:9px;background:rgba(255,255,255,.78);color:var(--text,#202534);padding:8px 10px;font:inherit;font-size:.78rem}",
+      ".tg-reminder-input,.tg-reminder-textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(130,140,160,.4));border-radius:9px;background:rgba(255,255,255,.68);color:var(--text,#202534);padding:8px 10px;font:inherit;font-size:.78rem}",
       ".tg-reminder-textarea{min-height:65px;resize:vertical;line-height:1.6}",
       ".tg-reminder-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
       ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
@@ -140,7 +141,7 @@
     if (pushEnabled && isPushSite()) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState !== "hidden") return;
     try {
-      var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false });
+      var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false, requireInteraction: true });
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) {}
   }
@@ -340,7 +341,11 @@
     addStyles();
     launcher = el("button", "tg-reminder-launcher", "🔔 التذكيرات");
     launcher.type = "button";
-    launcher.addEventListener("click", function () { panelOpen = !panelOpen; render(); });
+    launcher.addEventListener("click", function () {
+      var hasPending = pendingPublic().length + pendingPrivate().length > 0;
+      panelOpen = hasPending ? true : !panelOpen;
+      render();
+    });
     host = el("aside", "tg-reminder-dock");
     host.setAttribute("role", "region");
     host.setAttribute("aria-label", "التذكيرات العامة والخاصة");
@@ -437,9 +442,9 @@
     var p = pendingPublic(), q = pendingPrivate(), total = p.length + q.length;
     launcher.textContent = "🔔 التذكيرات";
     if (total) launcher.appendChild(el("span", "tg-reminder-badge", String(total)));
-    launcher.setAttribute("aria-expanded", String(panelOpen || total > 0));
-    // A pending reminder keeps the translucent mini-panel visible until it is marked done.
-    host.hidden = !(panelOpen || formOpen);
+    launcher.setAttribute("aria-expanded", String(panelOpen || formOpen || total > 0));
+    // Keep pending reminders visible until completed or deleted; the transparent launcher remains available otherwise.
+    host.hidden = !(panelOpen || formOpen || total > 0);
     if (host.hidden) return;
     host.textContent = "";
     var top = el("div", "tg-reminder-top");
@@ -448,19 +453,10 @@
     label.appendChild(el("span", "", "تذكيراتك"));
     top.appendChild(label);
     top.appendChild(el("span", "tg-reminder-count", total + " معلّق"));
-    top.appendChild(actionButton("×", "tg-reminder-close", function () { panelOpen = false; render(); }));
+    if (total === 0) top.appendChild(actionButton("×", "tg-reminder-close", function () { panelOpen = false; formOpen = false; editingId = ""; render(); }));
     host.appendChild(top);
 
     var scroll = el("div", "tg-reminder-scroll");
-    // Explicit wheel handling is a fallback for browsers that do not start scrolling
-    // reliably inside a fixed, translucent panel with pointer-events on its children.
-    scroll.addEventListener("wheel", function (event) {
-      if (!event.deltaY) return;
-      var limit = scroll.scrollHeight - scroll.clientHeight;
-      if (limit <= 0) return;
-      event.preventDefault();
-      scroll.scrollTop = Math.max(0, Math.min(limit, scroll.scrollTop + event.deltaY));
-    }, { passive: false });
     var publicGroup = el("section", "tg-reminder-group");
     publicGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات العامة"));
     if (p.length) p.forEach(function (item) { publicGroup.appendChild(makeCard(item, false)); });
@@ -553,8 +549,60 @@
     await syncPrivate();
     render();
   }
+  function panelScrollElement() {
+    return host && host.querySelector(".tg-reminder-scroll");
+  }
+  function panelScrollAt(x, y, delta) {
+    var scroll = panelScrollElement();
+    if (!scroll || host.hidden) return false;
+    var rect = scroll.getBoundingClientRect();
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return false;
+    var limit = scroll.scrollHeight - scroll.clientHeight;
+    if (limit <= 0) return false;
+    var next = Math.max(0, Math.min(limit, scroll.scrollTop + delta));
+    if (next === scroll.scrollTop) return false;
+    scroll.scrollTop = next;
+    return true;
+  }
+  function handlePanelWheel(event) {
+    if (panelScrollAt(event.clientX, event.clientY, event.deltaY)) event.preventDefault();
+  }
+  function handlePanelTouchStart(event) {
+    panelTouchStart = null;
+    if (!event.touches || event.touches.length !== 1) return;
+    var touch = event.touches[0], scroll = panelScrollElement();
+    if (!scroll || host.hidden) return;
+    var rect = scroll.getBoundingClientRect();
+    if (touch.clientX < rect.left || touch.clientX > rect.right || touch.clientY < rect.top || touch.clientY > rect.bottom) return;
+    panelTouchStart = { y: touch.clientY, top: scroll.scrollTop, scroll: scroll };
+  }
+  function handlePanelTouchMove(event) {
+    if (!panelTouchStart || !event.touches || event.touches.length !== 1) return;
+    var delta = panelTouchStart.y - event.touches[0].clientY;
+    if (Math.abs(delta) < 5) return;
+    var scroll = panelTouchStart.scroll, limit = scroll.scrollHeight - scroll.clientHeight;
+    var next = Math.max(0, Math.min(limit, panelTouchStart.top + delta));
+    if (next === scroll.scrollTop) return;
+    event.preventDefault();
+    scroll.scrollTop = next;
+  }
+  function clearPanelTouch() { panelTouchStart = null; }
+  function bindPanelGestures() {
+    if (!panelWheelBound) {
+      document.addEventListener("wheel", handlePanelWheel, { passive: false, capture: true });
+      panelWheelBound = true;
+    }
+    if (!panelTouchBound) {
+      document.addEventListener("touchstart", handlePanelTouchStart, { passive: true, capture: true });
+      document.addEventListener("touchmove", handlePanelTouchMove, { passive: false, capture: true });
+      document.addEventListener("touchend", clearPanelTouch, { passive: true, capture: true });
+      document.addEventListener("touchcancel", clearPanelTouch, { passive: true, capture: true });
+      panelTouchBound = true;
+    }
+  }
   async function init() {
     if (!document.body) return;
+    bindPanelGestures();
     ensureUi();
     await identity();
     await Promise.all([refreshPublic(), refreshPrivate(), refreshPushState()]);
