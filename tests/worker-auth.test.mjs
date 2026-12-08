@@ -6,7 +6,7 @@ const previewSiteConfig = await readFile(new URL('../assets/config.js', import.m
 const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
 const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
-const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const expectedPushPreview = 'https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 if (!previewSiteConfig.includes(`const previewWorkerHost = "${new URL(expectedPushPreview).host}"`) || !previewSiteConfig.includes('location.hostname === previewWorkerHost')) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
 const expectedProductionVapidPublicKey = "BOYWlCltUpkVBc82Z1hxN1yDCM5G6cnz5LfrlrJJd3Fwitb9h2pbe1TPaux61vfc5i-FhPV-_TfjPqyTLscDfBw";
 const expectedPreviewVapidPublicKey = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk";
@@ -99,7 +99,7 @@ if(previewCss.status!==200||!previewCssBody.includes('Assets binding stylesheet 
 if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview asset stylesheet MIME type was not served correctly.');
 console.log('workerPreviewAssetsStatus='+previewTools.status+', css='+previewCss.status);
 
-const actualPreviewOrigin='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const actualPreviewOrigin='https://pdf-to-excel-python-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 const previewWithoutVars={...env,ASSETS:makeAssets('Branch Preview test')};
 delete previewWithoutVars.TOOLS_ORIGIN;
 const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
