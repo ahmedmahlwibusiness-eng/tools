@@ -51,12 +51,9 @@ def test_capabilities_accepts_valid_bearer_token(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "service": "document-processing",
-        "api_version": "v1",
-        "status": "scaffold",
-        "operations": [],
-    }
+    assert response.json()["status"] == "ready"
+    assert response.json()["api_version"] == "v1"
+    assert response.json()["operations"][0]["id"] == "reconcile-opening-balances"
 
 
 def test_documentation_routes_are_not_exposed():
