@@ -133,6 +133,9 @@
   function pendingPrivate() {
     return privateItems.filter(function (x) { return x && x.done !== true && x.deleted !== true; });
   }
+  function completedPrivate(items) {
+    return (items || []).filter(function (item) { return item && item.done === true && item.deleted !== true; });
+  }
   function notify(title, body, tag) {
     if (pushEnabled && isPushSite()) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState !== "hidden") return;
@@ -477,7 +480,7 @@
     host.appendChild(addRow);
     if (formOpen) renderForm(host);
     if (showHistory) {
-      var history = privateItems.filter(function (n) { return n.done === true; });
+      var history = completedPrivate(privateItems);
       var deleted = privateItems.filter(function (n) { return n.deleted === true; });
       var histGroup = el("section", "tg-reminder-group");
       histGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات الخاصة المنجزة"));

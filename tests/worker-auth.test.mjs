@@ -183,6 +183,38 @@ const privateAfterDelete=await worker.fetch(new Request('https://worker.test/api
 const privateAfterDeleteBody=await privateAfterDelete.json();
 if(privateAfterDelete.status!==200||privateAfterDeleteBody.notes[0]?.deleted!==true) throw new Error('private reminder deletion marker did not persist');
 const reminderOtherToken=await makeFirebaseTokenFor('other@example.com','other-reminder-uid',true);
+
+const doneHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'};
+const doneSave=await worker.fetch(new Request('https://worker.test/api/reminders/done',{
+ method:'PUT',headers:doneHeaders,body:JSON.stringify({doneKeys:['public-reminder:1','invalid key:1','public-reminder:1','second-reminder:2']})
+}),env);
+const doneSaveBody=await doneSave.json();
+if(doneSave.status!==200||doneSaveBody.doneKeys.length!==2||!doneSaveBody.doneKeys.includes('public-reminder:1')||!doneSaveBody.doneKeys.includes('second-reminder:2')) {
+ throw new Error('public reminder completion state was not safely saved: '+JSON.stringify(doneSaveBody));
+}
+const doneRead=await worker.fetch(new Request('https://worker.test/api/reminders/done',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const doneReadBody=await doneRead.json();
+if(doneRead.status!==200||doneReadBody.doneKeys.length!==2||!doneReadBody.doneKeys.includes('public-reminder:1')) {
+ throw new Error('public reminder completion state did not persist: '+JSON.stringify(doneReadBody));
+}
+const otherDoneRead=await worker.fetch(new Request('https://worker.test/api/reminders/done',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+reminderOtherToken}
+}),env);
+const otherDoneBody=await otherDoneRead.json();
+if(otherDoneRead.status!==200||otherDoneBody.doneKeys.length!==0) {
+ throw new Error('public reminder completion state leaked to another account: '+JSON.stringify(otherDoneBody));
+}
+const missingDoneAuth=await worker.fetch(new Request('https://worker.test/api/reminders/done',{
+ headers:{Origin:env.TOOLS_ORIGIN}
+}),env);
+if(missingDoneAuth.status!==401) throw new Error('public reminder completion endpoint accepted an unauthenticated request');
+const oversizedDoneSave=await worker.fetch(new Request('https://worker.test/api/reminders/done',{
+ method:'PUT',headers:doneHeaders,body:JSON.stringify({doneKeys:Array(1001).fill('reminder:1')})
+}),env);
+if(oversizedDoneSave.status!==400) throw new Error('public reminder completion endpoint accepted more than 1000 keys');
+console.log('publicReminderDoneSync=passed, accountIsolation=passed, authRequired=passed, inputLimit=passed');
 const otherPrivateRead=await worker.fetch(new Request('https://worker.test/api/reminders/notes',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+reminderOtherToken}}),env);
 const otherPrivateBody=await otherPrivateRead.json();
 if(otherPrivateRead.status!==200||otherPrivateBody.notes.length!==0) throw new Error('private reminder data leaked to another account');
