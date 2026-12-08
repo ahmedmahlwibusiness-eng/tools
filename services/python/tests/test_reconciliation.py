@@ -534,3 +534,8 @@ def test_report_displays_fuzzy_candidates_separately_without_adding_their_amount
     assert "مرشح:" in row[8]
     assert row[9] is None
     assert row[10] is None
+
+
+def test_arabic_name_similarity_normalizes_common_spelling_variants():
+    assert name_similarity("شركة النور للتجارة", "شركه النور للتجاره") == 1.0
+    assert name_similarity("شركة النور للتجارة", "شركة أخرى للسيارات") < 0.75

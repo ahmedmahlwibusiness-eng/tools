@@ -36,3 +36,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+# Long Arabic labels and compact spreadsheet fixtures are data-heavy; other lint rules stay active.
+[tool.ruff.lint.per-file-ignores]
+"app/main.py" = ["E501"]
+"app/reconciliation.py" = ["E501"]
+"tests/test_reconciliation.py" = ["E501"]
