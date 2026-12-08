@@ -228,7 +228,7 @@ RC.match=function(L,R,o){
   function ownK(e){return e.k.filter(function(k){return e.t[k]>=2})}
   function conflict(l,r){if(!o.conflict)return false;var a=ownK(l),b=ownK(r);if(!a.length||!b.length)return false;
     return !a.some(function(k){return r.t[k]!==undefined})&&!b.some(function(k){return l.t[k]!==undefined})}
-  function link(ls,rs,kind,basis,conf){var p={id:pairs.length+1,L:ls,R:rs,kind:kind,basis:basis,conf:conf||'sure',done:false,rejected:false};
+  function link(ls,rs,kind,basis,conf){var level=conf||'sure',p={id:pairs.length+1,L:ls,R:rs,kind:kind,basis:basis,conf:level,approved:level!=='maybe',done:false,rejected:false};
     ls.forEach(function(e){e.used=true;e.pair=p});rs.forEach(function(e){e.used=true;e.pair=p});pairs.push(p);return p}
   var maxD=win==='off'?-1:win==='any'?1e15:(+win)*864e5;
   var Rby={};R.forEach(function(r){(Rby[r.c]=Rby[r.c]||[]).push(r)});
@@ -314,8 +314,10 @@ RC.match=function(L,R,o){
 
   return{L:L,R:R,pairs:pairs,amb:amb,o:o}};
 
-/* إلغاء مطابقة (يعيد حركاتها إلى «غير مطابقة») */
-RC.reject=function(res,p){p.rejected=true;p.L.concat(p.R).forEach(function(e){e.used=false;e.pair=null});p.L=[];p.R=[]};
+/* اعتماد/إلغاء اعتماد المطابقات الاستدلالية. لا تعتمد تلقائياً. */
+RC.approve=function(res,p,yes){if(!p||p.rejected||p.conf!=='maybe')return false;p.approved=!!yes;return true};
+/* رفض المرشح نهائياً وإعادة حركاته إلى قائمة غير المصفى. */
+RC.reject=function(res,p){p.rejected=true;p.approved=false;p.L.concat(p.R).forEach(function(e){e.used=false;e.pair=null});p.L=[];p.R=[]};
 
 RC.colL=function(n){var s='';while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 
@@ -325,8 +327,8 @@ RC.colL=function(n){var s='';while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+
 RC.grid=function(res,o){
   var mid=o.mode==='mid',same=!!o.same,tolC=Math.round((o.tol||0)*100),invC=o.inv==='c';
   var iN=invC?'دائن':'مدين',sN=invC?'مدين':'دائن';
-  var S=mid?{ok:'مطابق',amt:'مطابق بالمبلغ فقط',combo:'مطابق تجميعي (محتمل)',diff:'فرق في المبلغ',l:iN+' بلا تصفية',r:'تصفية بلا '+iN}
-           :{ok:'مطابق',amt:'مطابق بالمبلغ فقط',combo:'مطابق تجميعي (محتمل)',diff:'فرق في المبلغ',l:'غير موجود في الملف الثاني',r:'غير موجود في الملف الأول'};
+  var S=mid?{ok:'مطابق برقم الفاتورة',amt:'مطابق بالمبلغ فقط (مُعتمد)',combo:'مطابق تجميعي (مُعتمد)',review:'مرشح للمطابقة — بانتظار الاعتماد',diff:'فرق في المبلغ',l:iN+' بلا تصفية',r:'تصفية بلا '+iN}
+           :{ok:'مطابق برقم الفاتورة',amt:'مطابق بالمبلغ فقط (مُعتمد)',combo:'مطابق تجميعي (مُعتمد)',review:'مرشح للمطابقة — بانتظار الاعتماد',diff:'فرق في المبلغ',l:'غير موجود في الملف الثاني',r:'غير موجود في الملف الأول'};
   function sL(e){return e.dir==='d'?e.c:-e.c}
   function sR(e){return(same?e.dir==='d':e.dir==='c')?e.c:-e.c}
   var cols=[];function C(id,t,g,w,ty){cols.push({id:id,t:t,g:g,w:w,ty:ty||''})}
@@ -344,21 +346,25 @@ RC.grid=function(res,o){
   var items=[];
   res.L.forEach(function(l){var p=l.pair;if(!p){items.push({L:[l],R:[],p:null});return}if(p.done)return;p.done=true;items.push({L:p.L,R:p.R,p:p})});
   res.R.forEach(function(r){if(!r.pair)items.push({L:[],R:[r],p:null})});
-  var rows=[],first0=3,tot={},stats={},open=[],curS={};
-  [S.ok,S.amt,S.combo,S.diff,S.l,S.r].forEach(function(s){stats[s]=0});
+  var rows=[],first0=3,tot={},stats={},open=[],review=[],curS={};
+  [S.ok,S.amt,S.combo,S.review,S.diff,S.l,S.r].forEach(function(s){stats[s]=0});
   function addTot(id,c){tot[id]=(tot[id]||0)+c}
   function CS(c){c=c||'—';return curS[c]||(curS[c]={cur:c,L:0,R:0,openL:0,openR:0,fifo:0,n:0})}
   items.forEach(function(it,k){
     var cnt=Math.max(it.L.length,it.R.length,1),first=first0+rows.length,last=first+cnt-1,p=it.p,sLd=0,sLc=0,sRd=0,sRc=0;
     it.L.forEach(function(e){if(e.dir==='d')sLd+=e.c;else sLc+=e.c});
     it.R.forEach(function(e){if(e.dir==='d')sRd+=e.c;else sRc+=e.c});
-    var dm=same?sLd-sRd:sLd-sRc,dc=same?sLc-sRc:sLc-sRd,zero=Math.abs(dm)<=tolC&&(mid||Math.abs(dc)<=tolC),st,okLabel;
+    var dm=same?sLd-sRd:sLd-sRc,dc=same?sLc-sRc:sLc-sRd,zero=Math.abs(dm)<=tolC&&(mid||Math.abs(dc)<=tolC),st,okLabel,reviewPending=!!(p&&p.conf==='maybe'&&!p.approved);
     if(!p)st=it.L.length?S.l:S.r;
-    else{okLabel=(p.kind==='amount')?S.amt:(p.kind==='combo'||p.kind==='resid')?S.combo:S.ok;st=zero?okLabel:S.diff}
+    else{okLabel=(p.kind==='amount')?S.amt:(p.kind==='combo'||p.kind==='resid')?S.combo:S.ok;st=reviewPending?S.review:(zero?okLabel:S.diff)}
     it.st=st;it.dm=dm;it.dc=dc;stats[st]++;
     var cu=(it.L[0]&&it.L[0].cur)||(it.R[0]&&it.R[0].cur)||'';
     var cs=CS(cu);cs.n++;it.L.forEach(function(e){cs.L+=sL(e)});it.R.forEach(function(e){cs.R+=sR(e)});
-    if(!p||st===S.diff){
+    if(st===S.review){
+      /* المرشح غير المعتمد لا يُعامل كتصفية: يبقى إجمالي الطرفين ضمن المبالغ قيد المطابقة */
+      cs.openL+=sum(it.L,sL);cs.openR+=sum(it.R,sR);
+      review.push({it:it,p:p,k:k+1,cur:cu,st:st,rem:sum(it.L,sL)-sum(it.R,sR)});
+    }else if(!p||st===S.diff){
       if(!p){if(it.L.length){cs.openL+=sum(it.L,sL)}else cs.openR+=sum(it.R,sR)}
       else{var net=sum(it.L,sL)-sum(it.R,sR);if(net>0)cs.openL+=net;else cs.openR+=-net}
       open.push({it:it,k:k+1,cur:cu,st:st,rem:!p?(it.L.length?sum(it.L,sL):sum(it.R,sR)):(sum(it.L,sL)-sum(it.R,sR)),basis:p?p.basis:''})}
@@ -374,8 +380,8 @@ RC.grid=function(res,o){
         if(mid){set('Dm',{f:'ROUND('+rg('La')+'-'+rg('Ra')+',2)',r:dm/100});addTot('Dm',dm)}
         else if(same){set('Dm',{f:'ROUND('+rg('Lm')+'-'+rg('Rm')+',2)',r:dm/100});set('Dc',{f:'ROUND('+rg('Lc')+'-'+rg('Rc')+',2)',r:dc/100});addTot('Dm',dm);addTot('Dc',dc)}
         else{set('Dm',{f:'ROUND('+rg('Lm')+'-'+rg('Rc')+',2)',r:dm/100});set('Dc',{f:'ROUND('+rg('Lc')+'-'+rg('Rm')+',2)',r:dc/100});addTot('Dm',dm);addTot('Dc',dc)}
-        if(p){var cond=mid?'ABS('+A('Dm')+first+')<='+(tolC/100):'AND(ABS('+A('Dm')+first+')<='+(tolC/100)+',ABS('+A('Dc')+first+')<='+(tolC/100)+')';
-          set('st',{f:'IF('+cond+',"'+okLabel+'","'+S.diff+'")',r:st});set('nt',p.basis)}
+        if(p){if(st===S.review)set('st',S.review);else{var cond=mid?'ABS('+A('Dm')+first+')<='+(tolC/100):'AND(ABS('+A('Dm')+first+')<='+(tolC/100)+',ABS('+A('Dc')+first+')<='+(tolC/100)+')';
+          set('st',{f:'IF('+cond+',"'+okLabel+'","'+S.diff+'")',r:st})}set('nt',p.basis)}
         else set('st',st)}
       else if(p){set('st',{f:A('st')+first,r:st})}
       rows.push(row)}});
@@ -410,7 +416,7 @@ RC.grid=function(res,o){
     ledger.sort(function(a,b){return Math.abs(b.rem)-Math.abs(a.rem)})}
 
   var titles=o.titles||{};
-  return{cols:cols,rows:rows,sums:sums,stats:stats,S:S,mid:mid,same:same,invC:invC,fifoOn:!!(mid&&o.fifo),items:items.length,itemList:items,first:first0,last:last,open:open,cur:curS,ledger:ledger,tolC:tolC,
+  return{cols:cols,rows:rows,sums:sums,stats:stats,S:S,mid:mid,same:same,invC:invC,fifoOn:!!(mid&&o.fifo),items:items.length,itemList:items,first:first0,last:last,open:open,review:review,cur:curS,ledger:ledger,tolC:tolC,
     titles:{0:'',1:titles.L||'',2:titles.R||'',3:'الفارق'},fz:hasCur?2:1}};
 
 /* ---------- تجميع تحذيرات القراءة من كل الملفات ---------- */
@@ -473,6 +479,14 @@ RC.write=async function(gd,extra){
   var r0=cs.length+4;w2.getCell(r0,1).value='الحالة';w2.getCell(r0,2).value='عدد البنود';w2.getCell(r0,1).font=FB;w2.getCell(r0,2).font=FB;
   Object.keys(gd.stats).forEach(function(k,i){w2.getCell(r0+1+i,1).value=k;w2.getCell(r0+1+i,2).value=gd.stats[k]});
   var nn=Object.keys(gd.stats).length+r0+1;w2.getCell(nn,1).value='الإجمالي';w2.getCell(nn,1).font=FB;w2.getCell(nn,2).value={formula:'SUM(B'+(r0+1)+':B'+(nn-1)+')',result:gd.items};w2.getCell(nn,2).font=FB;
+  /* المرشحات الاستدلالية: تُسجّل منفصلة ولا تُعامل كتصفية معتمدة */
+  if(gd.review&&gd.review.length){
+    function totalSide(es){return sum(es,function(e){return e.c})/100}
+    function sideText(es){return es.map(function(e){return (e.doc||e.ref||'بدون رقم')+' — '+RC.fmtDate(e.date)+' — '+String(e.desc||'').slice(0,90)+' — صف '+e.r}).join(' | ')}
+    function sideSource(es){return es.map(function(e){return (extra.names&&extra.names[e.f])||('ملف '+(e.f+1))}).filter(function(v,i,a){return a.indexOf(v)===i}).join('، ')}
+    simple('مرشحات للمراجعة',['م','العملة','نوع الاقتراح','المبلغ في الطرف الأول','المبلغ في الطرف الثاني','المستندات في الطرف الأول','المستندات في الطرف الثاني','مصدر الطرف الأول','مصدر الطرف الثاني','سبب الاقتراح'],[7,10,20,18,18,54,54,24,24,70],
+      gd.review.map(function(x){return[x.p.id,x.cur||'',x.p.kind,totalSide(x.it.L),totalSide(x.it.R),sideText(x.it.L),sideText(x.it.R),sideSource(x.it.L),sideSource(x.it.R),x.p.basis]}),[null,null,null,money,money]);
+  }
   /* تحذيرات القراءة */
   if(extra.warn&&extra.warn.length)simple('تحذيرات القراءة',['الملف','الصف','النوع','التفصيل'],[28,8,22,90],extra.warn.map(function(w){return[w.file,w.row,RC.KIND[w.kind]||w.kind,w.text]}));
   var buf=await wb.xlsx.writeBuffer();
@@ -494,6 +508,14 @@ RC.writeLite=async function(gd,extra){
   var rows=[['الحالة','المبلغ المتبقي','العملة','التاريخ','المستند','البيان']];
   gd.open.forEach(function(x){x.it.L.concat(x.it.R).forEach(function(e,q){rows.push([x.st,q===0?x.rem/100:'',e.cur||'',RC.fmtDate(e.date),e.doc||e.ref||'',e.desc||''])})});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'غير المصفى');
+  if(gd.review&&gd.review.length){
+    var reviewRows=[['م','العملة','نوع الاقتراح','مبلغ الطرف الأول','مبلغ الطرف الثاني','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','سبب الاقتراح']];
+    gd.review.forEach(function(x){
+      function detail(es){return es.map(function(e){return(e.doc||e.ref||'بدون رقم')+' — '+RC.fmtDate(e.date)+' — '+String(e.desc||'').slice(0,80)+' — صف '+e.r}).join(' | ')}
+      reviewRows.push([x.p.id,x.cur||'',x.p.kind,sum(x.it.L,function(e){return e.c})/100,sum(x.it.R,function(e){return e.c})/100,detail(x.it.L),detail(x.it.R),x.p.basis]);
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(reviewRows),'مرشحات للمراجعة');
+  }
   if(extra.warn&&extra.warn.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['الملف','الصف','النوع','التفصيل']].concat(extra.warn.map(function(w){return[w.file,w.row,RC.KIND[w.kind]||w.kind,w.text]}))),'تحذيرات القراءة');
   wb.Workbook={Views:[{RTL:true}]};
   XLSX.writeFile(wb,extra.fileName||'الخلاصة.xlsx')};
