@@ -357,6 +357,10 @@ function hasSharedRef(left,right){
   var a={};left.forEach(function(t){refsOf(t).forEach(function(k){a[k]=true})});
   return right.some(function(t){return refsOf(t).some(function(k){return a[k]})});
 }
+function everyRowHasCounterReference(left,right){
+  return left.every(function(t){var keys=refsOf(t);return keys.length>0&&keys.some(function(k){return right.some(function(r){return refsOf(r).indexOf(k)>=0})})})&&
+    right.every(function(t){var keys=refsOf(t);return keys.length>0&&keys.some(function(k){return left.some(function(l){return refsOf(l).indexOf(k)>=0})})});
+}
 function transactionCurrencyOK(left,right){
   var all=left.concat(right).map(function(t){return String(t.currency||'').trim().toUpperCase()});
   return all.length>0&&all.every(Boolean)&&all.every(function(c){return c===all[0]});
@@ -498,18 +502,22 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
     if(L.concat(R).some(function(t){return t.row_type!=='transaction'})){warnings.push('اقتراح '+(index+1)+' استُبعد لأنه تضمن رصيداً أو مجموعاً أو صفاً غير مصنف كحركة.');return}
     var shared=hasSharedRef(L,R),currencyOK=transactionCurrencyOK(L,R),directionOK=directionCompatible(L,R,settings),amounts=amountBalance(L,R,settings);
     var kind=['reference','group','partial','amount','combo'].indexOf(raw.kind)>=0?raw.kind:'amount';
-    if(kind==='amount'&&!shared&&String(settings.amountWindow||'off')==='off')return;
+    if((kind==='reference'||kind==='group')&&!shared){warnings.push('اقتراح '+(index+1)+' أُسقط لأنه صُنّف كمرجع/مجموعة دون وجود مرجع مطابق في بيانات المصدر.');return}
+    if((kind==='amount'||kind==='partial')&&!shared&&String(settings.amountWindow||'off')==='off')return;
     if(kind==='combo'&&!shared&&String(settings.comboWindow||'off')==='off')return;
     var precise=Math.abs(amounts.difference)<=tolerance+0.000001;
+    var positiveAmounts=L.concat(R).every(function(t){return txnGross(t)>0});
+    var everyRef=everyRowHasCounterReference(L,R);
+    var distinctRows=!settings.singleLedger||!L.some(function(l){return R.some(function(r){return r.source_row===l.source_row})});
     var aiSaysConfirmed=raw.status==='confirmed'&&raw.confidence==='high';
-    var confirmed=aiSaysConfirmed&&shared&&currencyOK&&directionOK&&precise;
+    var confirmed=aiSaysConfirmed&&shared&&everyRef&&currencyOK&&directionOK&&precise&&positiveAmounts&&distinctRows;
     if(confirmed){L.forEach(function(t){usedL[t.id]=true});R.forEach(function(t){usedR[t.id]=true})}
     matches.push({
       id:index+1,left:L,right:R,kind:kind,
       status:confirmed?'confirmed':'review',approved:confirmed,confidence:['high','medium','low'].indexOf(raw.confidence)>=0?raw.confidence:'low',
       reason:String(raw.reason||'لم يحدد النموذج سبب الاقتراح.').slice(0,500),
       amount_left:amounts.left,amount_right:amounts.right,difference:amounts.difference,
-      validation:{shared_reference:shared,currency:currencyOK,direction:directionOK,amount:precise}
+      validation:{shared_reference:shared,every_row_has_reference:everyRef,currency:currencyOK,direction:directionOK,amount:precise,positive_amounts:positiveAmounts,distinct_source_rows:distinctRows}
     });
     if(!confirmed&&!shared)warnings.push('اقتراح '+(index+1)+': لا يوجد مرجع مشترك؛ لا يُعد مطابقة مؤكدة.');
   });
