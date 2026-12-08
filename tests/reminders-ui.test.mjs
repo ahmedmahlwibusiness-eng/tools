@@ -79,6 +79,27 @@ if (!serviceWorker.includes('self.addEventListener("notificationclick"')) {
 }
 console.log("Web Push is limited to the approved site origins and /tools/ path; notifications remain interactive.");
 
+if (!source.includes("async function resendReminderNotification(item, isPrivate)")) {
+  throw new Error("Manual notification resend handler is missing.");
+}
+if ((source.match(/actionButton\("إعادة إرسال الإشعار"/g) || []).length < 3) {
+  throw new Error("Manual resend controls must appear for public reminders, private reminders, and private history.");
+}
+if (!source.includes("registration.showNotification(title, options)")) {
+  throw new Error("Manual resend should use the active service worker when available.");
+}
+if (!source.includes("new Notification(title, {")) {
+  throw new Error("Manual resend must retain a desktop Notification fallback.");
+}
+if (!source.includes('statusText = "أُعيد إرسال الإشعار إلى هذا الجهاز فقط."')) {
+  throw new Error("The UI must clarify that manual resend is local to the current device.");
+}
+if (!source.includes("renotify: true") || !source.includes("requireInteraction: true")) {
+  throw new Error("A manually resent notification should be visible and re-notify where supported.");
+}
+console.log("Manual resend is available on public and private reminder cards and the completed private history; delivery remains local to the current device.");
+
+
 // Exercise the exact merge helper from reminders.js. A local deletion tombstone
 // must win over an older server copy and must survive repeated cross-device merges.
 const mergeStart = source.indexOf("  function mergePrivate(local, remote) {");
