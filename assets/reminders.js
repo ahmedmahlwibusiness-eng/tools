@@ -18,7 +18,11 @@
   var publicItems = [], panelOpen = false, formOpen = false, showHistory = false;
   var editingId = "", statusText = "", host = null, launcher = null, pollTimer = null;
   var syncBusy = false, publicSeen = readArraySet(SEEN_PUBLIC), privateSeen = readArraySet(SEEN_PRIVATE);
-  var activeUid = "", currentIdentity = { token: null, uid: "" };
+  var activeUid = "", currentIdentity = { token: null, uid: "" }, hasAutoOpened = false;
+  var PUSH_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io";
+  var PUSH_PREVIEW_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+  var PUSH_SCOPE = "/tools/";
+  var pushEnabled = false, pushAvailable = false, pushBusy = false;
 
   function readArraySet(key) {
     try {
@@ -51,13 +55,13 @@
     s.textContent = [
       ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.78);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
       ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
-      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit}",
+      ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));height:min(52vh,540px);min-height:min(220px,48vh);max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.82);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea{pointer-events:auto}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
-      ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}",
+      ".tg-reminder-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}.tg-reminder-close{border:0;background:transparent;color:inherit;border-radius:8px;width:28px;height:28px;font:inherit;font-size:1.15rem;cursor:pointer;pointer-events:auto}.tg-reminder-close:hover{background:color-mix(in srgb,var(--c1,#4338ca) 12%,transparent)}",
       ".tg-reminder-top-title{display:flex;align-items:center;gap:7px}",
       ".tg-reminder-bell{width:29px;height:29px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--c1,#0f766e) 14%,transparent);font-size:16px}",
       ".tg-reminder-count{font-size:.7rem;border-radius:99px;padding:3px 8px;background:color-mix(in srgb,var(--c2,#0d9488) 15%,transparent);color:var(--link,var(--c1,#0f766e));white-space:nowrap}",
-      ".tg-reminder-scroll{display:grid;gap:9px;overflow:auto;overscroll-behavior:contain;padding-inline-end:2px}",
+      ".tg-reminder-scroll{display:flex;flex:1 1 0%;flex-direction:column;gap:9px;height:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;scrollbar-gutter:stable;padding-inline-end:2px}.tg-reminder-group{flex:0 0 auto}",
       ".tg-reminder-group{display:grid;gap:6px}",
       ".tg-reminder-group-title{font-size:.76rem;font-weight:800;color:var(--muted,#657080);padding-inline:2px}",
       ".tg-reminder-card{border:1px solid var(--line,rgba(130,140,160,.3));border-radius:12px;padding:9px 10px;background:rgba(255,255,255,.54);display:grid;gap:6px}",
@@ -76,7 +80,8 @@
       ".tg-reminder-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
       ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
       ".tg-reminder-notify{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.7rem;cursor:pointer}",
-      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;max-height:48vh;padding:10px;border-radius:14px}}",
+      ".tg-reminder-push{border:1px solid color-mix(in srgb,var(--c2,#0d9488) 45%,var(--line));border-radius:9px;padding:6px 10px;background:color-mix(in srgb,var(--c2,#0d9488) 9%,transparent);color:inherit;font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}.tg-reminder-push:disabled{opacity:.55;cursor:wait}",
+      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;height:min(48vh,480px);min-height:min(190px,44vh);max-height:48vh;padding:10px;border-radius:14px}}",
       "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}"
     ].join("\n");
     document.head.appendChild(s);
@@ -123,11 +128,99 @@
     return privateItems.filter(function (x) { return x && x.done !== true && x.deleted !== true; });
   }
   function notify(title, body, tag) {
+    if (pushEnabled && isPushSite()) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState !== "hidden") return;
     try {
       var n = new Notification(title, { body: String(body || "").slice(0, 180), tag: tag, renotify: false });
       n.onclick = function () { window.focus(); n.close(); };
     } catch (e) {}
+  }
+  function pushSiteOrigin() {
+    if (location.origin === PUSH_ORIGIN || location.origin === PUSH_PREVIEW_ORIGIN) return location.origin;
+    return "";
+  }
+  function isPushSite() {
+    return !!pushSiteOrigin() && location.pathname.indexOf(PUSH_SCOPE) === 0;
+  }
+  function base64UrlToBytes(value) {
+    var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+    normalized += "=".repeat((4 - normalized.length % 4) % 4);
+    var raw = atob(normalized), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function pushRegistration() {
+    if (!isPushSite() || !("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+    return navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  }
+  async function refreshPushState() {
+    pushAvailable = isPushSite() && ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+    if (!pushAvailable) { pushEnabled = false; return; }
+    try {
+      var registration = await pushRegistration();
+      var subscription = registration && await registration.pushManager.getSubscription();
+      pushEnabled = !!subscription;
+    } catch (e) { pushEnabled = false; }
+  }
+  async function setPushSubscription(method, body) {
+    var response = await fetch(worker + "/api/push/subscribe", {
+      method: method,
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store"
+    });
+    var result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error && result.error.message || "تعذّر تحديث اشتراك الإشعارات.");
+    return result;
+  }
+  async function enableBackgroundPush() {
+    if (pushBusy) return;
+    pushBusy = true; statusText = "جارٍ تفعيل إشعارات الخلفية..."; render();
+    try {
+      if (!pushAvailable) throw new Error("إشعارات الخلفية غير مدعومة في هذا المتصفح أو هذا النطاق.");
+      var keyResponse = await fetch(worker + "/api/push/public-key", { cache: "no-store" });
+      var keyData = await keyResponse.json().catch(function () { return {}; });
+      if (!keyResponse.ok || !keyData.enabled || !keyData.publicKey) {
+        throw new Error("خدمة الإشعارات الخلفية لم تُضبط بعد على الخادم.");
+      }
+      var permission = Notification.permission;
+      if (permission !== "granted") permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("لم تسمح للمتصفح بإرسال الإشعارات.");
+      var registration = await navigator.serviceWorker.register(pushSiteOrigin() + PUSH_SCOPE + "sw.js", { scope: PUSH_SCOPE });
+      await navigator.serviceWorker.ready;
+      var subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToBytes(keyData.publicKey)
+        });
+      }
+      await setPushSubscription("POST", subscription.toJSON());
+      pushEnabled = true;
+      statusText = "تم تفعيل إشعارات الخلفية لهذا المتصفح ✓";
+    } catch (e) {
+      statusText = e && e.message ? e.message : "تعذّر تفعيل إشعارات الخلفية.";
+    } finally {
+      pushBusy = false; render();
+    }
+  }
+  async function disableBackgroundPush() {
+    if (pushBusy) return;
+    pushBusy = true; statusText = "جارٍ إيقاف إشعارات الخلفية..."; render();
+    try {
+      var registration = await pushRegistration();
+      var subscription = registration && await registration.pushManager.getSubscription();
+      if (subscription) {
+        await setPushSubscription("DELETE", { endpoint: subscription.endpoint });
+        await subscription.unsubscribe();
+      }
+      pushEnabled = false;
+      statusText = "تم إيقاف إشعارات الخلفية لهذا المتصفح.";
+    } catch (e) {
+      statusText = e && e.message ? e.message : "تعذّر إيقاف إشعارات الخلفية.";
+    } finally {
+      pushBusy = false; render();
+    }
   }
   function checkPublicNotifications(items) {
     items.forEach(function (item) {
@@ -333,7 +426,7 @@
     if (total) launcher.appendChild(el("span", "tg-reminder-badge", String(total)));
     launcher.setAttribute("aria-expanded", String(panelOpen || total > 0));
     // A pending reminder keeps the translucent mini-panel visible until it is marked done.
-    host.hidden = !(panelOpen || total > 0 || formOpen);
+    host.hidden = !(panelOpen || formOpen);
     if (host.hidden) return;
     host.textContent = "";
     var top = el("div", "tg-reminder-top");
@@ -342,9 +435,19 @@
     label.appendChild(el("span", "", "تذكيراتك"));
     top.appendChild(label);
     top.appendChild(el("span", "tg-reminder-count", total + " معلّق"));
+    top.appendChild(actionButton("×", "tg-reminder-close", function () { panelOpen = false; render(); }));
     host.appendChild(top);
 
     var scroll = el("div", "tg-reminder-scroll");
+    // Explicit wheel handling is a fallback for browsers that do not start scrolling
+    // reliably inside a fixed, translucent panel with pointer-events on its children.
+    scroll.addEventListener("wheel", function (event) {
+      if (!event.deltaY) return;
+      var limit = scroll.scrollHeight - scroll.clientHeight;
+      if (limit <= 0) return;
+      event.preventDefault();
+      scroll.scrollTop = Math.max(0, Math.min(limit, scroll.scrollTop + event.deltaY));
+    }, { passive: false });
     var publicGroup = el("section", "tg-reminder-group");
     publicGroup.appendChild(el("div", "tg-reminder-group-title", "التذكيرات العامة"));
     if (p.length) p.forEach(function (item) { publicGroup.appendChild(makeCard(item, false)); });
@@ -391,8 +494,13 @@
       scroll.appendChild(histGroup);
     }
     if (statusText) host.appendChild(el("div", "tg-reminder-status", statusText));
-    if ("Notification" in window && Notification.permission === "default") {
-      host.appendChild(actionButton("تفعيل إشعارات سطح المكتب", "tg-reminder-notify", function () {
+    if (pushAvailable) {
+      host.appendChild(actionButton(pushBusy ? "جارٍ تحديث الإعداد..." : (pushEnabled ? "إيقاف إشعارات الخلفية" : "تفعيل إشعارات الخلفية"), "tg-reminder-push", function () {
+        if (pushEnabled) disableBackgroundPush(); else enableBackgroundPush();
+      }));
+    }
+    if ((!isPushSite() || !pushEnabled) && "Notification" in window && Notification.permission === "default") {
+      host.appendChild(actionButton("تفعيل إشعارات سطح المكتب أثناء تشغيل الصفحة", "tg-reminder-notify", function () {
         Notification.requestPermission().then(function (permission) {
           statusText = permission === "granted" ? "تم تفعيل إشعارات سطح المكتب." : "لم يتم منح إذن الإشعارات.";
           render();
@@ -406,30 +514,37 @@
     }
   }
   async function refreshPublic() {
-    if (!worker) return;
+    if (!worker) {
+      statusText = "رابط خادم التنبيهات غير مضبوط في إعدادات الموقع.";
+      render();
+      return;
+    }
     try {
       var r = await fetch(worker + "/api/reminders", { cache: "no-store", headers: { "Accept": "application/json" } });
-      if (!r.ok) throw new Error("public reminders unavailable");
+      if (!r.ok) throw new Error("HTTP " + r.status);
       var data = await r.json();
       publicItems = Array.isArray(data.reminders) ? data.reminders : [];
       checkPublicNotifications(publicItems);
-      if (pendingPublic().length) panelOpen = true;
       render();
       syncPublicDone(false);
-    } catch (e) { render(); }
+    } catch (e) {
+      statusText = "تعذّر تحميل التنبيهات العامة من الخادم. تحقق من الاتصال وإعدادات Worker.";
+      try { console.warn("TG public reminders request failed:", e); } catch (_) {}
+      render();
+    }
   }
   async function refreshPrivate() {
     await syncPrivate();
-    if (pendingPrivate().length) panelOpen = true;
     render();
   }
   async function init() {
     if (!document.body) return;
     ensureUi();
     await identity();
-    await Promise.all([refreshPublic(), refreshPrivate()]);
+    await Promise.all([refreshPublic(), refreshPrivate(), refreshPushState()]);
+    if (!hasAutoOpened) { panelOpen = pendingPublic().length > 0 || pendingPrivate().length > 0; hasAutoOpened = true; }
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 60000);
+    pollTimer = setInterval(function () { refreshPublic(); refreshPrivate(); }, 30000);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") { refreshPublic(); refreshPrivate(); }
     });

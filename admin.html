@@ -27,7 +27,12 @@
 .directory-search{flex:1;min-width:min(100%,220px)}
 .directory-count{font-size:.85rem;color:var(--muted);white-space:nowrap}
 .directory-list{display:grid;gap:.65rem}
-.directory-row{display:grid;grid-template-columns:minmax(220px,1.1fr) minmax(220px,1fr);gap:1rem;align-items:center;padding:.8rem .95rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
+.directory-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(180px,.7fr);gap:.75rem;align-items:center;padding:1rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
+.directory-permissions{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.45rem}
+.directory-permission{display:flex;align-items:center;gap:.45rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:.8rem}
+.directory-permission input{accent-color:var(--c1);width:1rem;height:1rem;flex:none}
+.directory-permission:has(input:checked){border-color:color-mix(in srgb,var(--c2) 55%,var(--line));background:color-mix(in srgb,var(--c2) 8%,var(--card))}
+.directory-permission.admin-locked{opacity:.78}.directory-permission.admin-locked input{cursor:not-allowed}
 .directory-email{min-width:0;display:grid;gap:.28rem}
 .directory-email strong{font-size:.9rem;direction:ltr;text-align:right;overflow-wrap:anywhere}
 .directory-meta{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;color:var(--muted);font-size:.76rem}
@@ -35,17 +40,18 @@
 .status-pill.pending{background:color-mix(in srgb,var(--c3) 16%,var(--card));color:#a16207}
 .directory-name{display:flex;align-items:center;gap:.55rem}.directory-name label{white-space:nowrap;font-size:.78rem;color:var(--muted)}
 .directory-name input{width:100%;min-width:0;padding:.62rem .75rem;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font:inherit;font-size:.86rem}
+.directory-empty{padding:1.2rem;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted)}
+.directory-actions{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.defaults-note{margin:0;color:var(--muted);font-size:.84rem}
+.admin-check{font-size:.86rem}
+.admin-check input{flex:none}
+.save-bar{position:sticky;bottom:12px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.85rem 1rem;border:1px solid var(--line);border-radius:17px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);box-shadow:0 10px 35px rgba(20,20,50,.13)}
+.save-bar small{color:var(--muted)}
+@media(max-width:650px){.admin-shell{padding-top:1rem}.admin-hero{padding:1.2rem}.directory-row{grid-template-columns:1fr;gap:.65rem}.directory-name{display:grid;grid-template-columns:1fr}.directory-permissions{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-toolbar .btn{flex:1}}
 .reminder-admin-row{display:grid;gap:.65rem;padding:1rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
 .reminder-admin-row .reminder-head{display:flex;justify-content:space-between;gap:.7rem;align-items:center;flex-wrap:wrap}
 .reminder-admin-row .reminder-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.88rem}
 .reminder-admin-row .reminder-actions{display:flex;gap:.45rem;flex-wrap:wrap}
-.directory-empty{padding:1.2rem;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted)}
-.directory-actions{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
-.user-row{display:grid;grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(100px,1fr)) auto;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
-.user-row .email{direction:ltr;text-align:right;overflow-wrap:anywhere}
-.save-bar{position:sticky;bottom:12px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.85rem 1rem;border:1px solid var(--line);border-radius:17px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);box-shadow:0 10px 35px rgba(20,20,50,.13)}
-.save-bar small{color:var(--muted)}
-@media(max-width:650px){.admin-shell{padding-top:1rem}.admin-hero{padding:1.2rem}.directory-row{grid-template-columns:1fr;gap:.65rem}.directory-name{display:grid;grid-template-columns:1fr}.user-row{grid-template-columns:1fr 1fr}.user-row .email{grid-column:1/-1}.directory-toolbar .btn{flex:1}}
 </style>
 </head>
 <body>
@@ -54,7 +60,7 @@
  <div class="hero-copy">
   <span class="hero-tag">⚙ لوحة المدير الرئيسية</span>
   <h1>إعدادات مركز الأدوات</h1>
-  <p>إدارة الأعضاء، وتخصيص الأدوات، وتحديد صلاحية الوصول إلى الذكاء الاصطناعي من مكان واحد.</p>
+  <p>إدارة الأعضاء وتحديد صلاحية كل أداة لكل حساب من لوحة واحدة.</p>
  </div>
  <a class="btn" href="./">العودة إلى مركز الأدوات ←</a>
 </header>
@@ -66,7 +72,7 @@
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">👥</span>
-    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>قائمة حسابات Firebase. أضف اسماً اختيارياً بجوار البريد لتسهيل معرفة صاحبه.</p></div>
+    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>تظهر الحسابات المسجلة تلقائياً. بجوار كل بريد ستجد مربعات مستقلة للأدوات العشر؛ فعّل المربع للإتاحة وألغِه للمنع.</p></div>
    </div>
    <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
   </div>
@@ -89,38 +95,13 @@
 
  <section class="admin-card">
   <div class="section-head">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧰</span><div><h2>ظهور الأدوات للأعضاء</h2><p>تحدد هذه الخيارات ما يظهر افتراضياً لكل الأعضاء، ويمكن تخصيص الاستثناءات لاحقاً.</p></div></div>
+   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأدوات</h2><p>هذه الإعدادات تطبق على الأعضاء الجدد، وعلى كل حساب لم تخصص له صلاحية مختلفة.</p></div></div>
   </div>
+  <p class="defaults-note">أدوات الذكاء الاصطناعي مستقلة. تفعيل أداة لا يفعّل بقية الأدوات. وتبقى صلاحية قراءة PDF وOCR محكومة بصلاحية أداتها الرئيسية.</p>
   <div class="admin-grid" id="defaults"></div>
  </section>
 
- <section class="admin-card">
-  <div class="section-head">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">✨</span><div><h2>صلاحية الذكاء الاصطناعي</h2><p>اختر هل تسمح به لجميع الأعضاء أم لأعضاء تختارهم بنفسك.</p></div></div>
-  </div>
-  <label class="admin-check"><input type="radio" name="ai-mode" value="all"> جميع الأعضاء المسجلين والمؤكدين للبريد</label>
-  <label class="admin-check"><input type="radio" name="ai-mode" value="selected"> أعضاء محددون فقط</label>
-  <label class="admin-field">البريد الإلكتروني للأعضاء المسموح لهم بالذكاء الاصطناعي
-   <textarea id="ai-users" rows="4" dir="ltr" placeholder="member@example.com — بريد في كل سطر"></textarea>
-  </label>
- </section>
-
- <section class="admin-card">
-  <div class="section-head">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🎚️</span><div><h2>استثناءات صلاحيات عضو</h2><p>أضف بريداً لتغيير صلاحية أداة لديه دون التأثير على بقية الأعضاء.</p></div></div>
-  </div>
-  <div class="admin-grid">
-   <label class="admin-field">البريد الإلكتروني<input id="user-email" type="email" dir="ltr" placeholder="member@example.com"></label>
-   <label class="admin-field">تحويل PDF إلى Excel<select id="u-pdf"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label>
-   <label class="admin-field">استخراج النص من الصور<select id="u-ocr"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label>
-   <label class="admin-field">مطابقة الملفات<select id="u-rec"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label>
-   <label class="admin-field">مركز الذكاء الاصطناعي<select id="u-ai"><option value="">حسب الافتراضي</option><option value="true">إظهار / سماح</option><option value="false">إخفاء / منع</option></select></label>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="add-user" type="button">إضافة / تحديث الاستثناء</button><button class="btn" id="clear-user" type="button">مسح الحقول</button></div>
-  <div id="users-list" style="display:grid;gap:.45rem"></div>
- </section>
-
- <section class="admin-card" aria-labelledby="reminders-title">
+<section class="admin-card" aria-labelledby="reminders-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🔔</span>
@@ -143,12 +124,12 @@
  </section>
 
  <div class="save-bar">
-  <div><strong>حفظ التغييرات</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل أسماء الأعضاء أو الصلاحيات.</small></div>
+  <div><strong>حفظ التغييرات</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل الصلاحيات أو الأسماء.</small></div>
   <button class="btn primary" id="save-all" type="button">حفظ جميع الإعدادات ✓</button>
  </div>
 </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=7"></script><script src="assets/core.js?v=15"></script><script src="assets/admin.js?v=4"></script>
+<script src="assets/config.js?v=8"></script><script src="assets/core.js?v=17"></script><script src="assets/admin.js?v=6"></script>
 </body></html>

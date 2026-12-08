@@ -1,4 +1,16 @@
 import worker, { TransferTicketStore } from '../worker/index.js';
+const AI_LEGACY_KEYS=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
+import { readFile } from 'node:fs/promises';
+
+const previewSiteConfig = await readFile(new URL('../assets/config.js', import.meta.url), 'utf8');
+const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
+const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
+const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
+const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+if (!previewSiteConfig.includes(`const previewWorkerHost = "${new URL(expectedPushPreview).host}"`) || !previewSiteConfig.includes('location.hostname === previewWorkerHost')) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
+if (!previewWranglerBase.includes('VAPID_PUBLIC_KEY = ""')) throw new Error('Production VAPID public key must remain disabled.');
+if (!previewWranglerVars.includes(`TOOLS_ORIGIN = "${expectedPushPreview}"`) || !previewWranglerVars.includes(`VAPID_PUBLIC_KEY = "BDi2FLjEOa73BgpBLkWIz--jruZ_Y2EKpnZ5pPoJxDHi7BjzAX55Mbd1bM4WDA_bNT3e7xGw7AwLD1WaARSLhbk"`)) throw new Error('VAPID Preview vars are incomplete or point to a different origin.');
+
 const te = new TextEncoder();
 const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const jsonPart = (x) => b64u(te.encode(JSON.stringify(x)));
@@ -18,16 +30,26 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
 const oldFetch=globalThis.fetch;
-let proxiedToolsUrl='';
 globalThis.fetch=async (input,init)=>{
  const u=String(input);
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
- if(u.startsWith('https://ahmedmahlwibusiness-eng.github.io/tools/')){
-  proxiedToolsUrl=u;
-  return new Response('<!doctype html><title>Worker proxy test</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
- }
+ if(u.includes('generativelanguage.googleapis.com')) return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'mock-ai-response'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
  return oldFetch(input,init);
 };
+function makeAssets(label){
+ const requests=[];
+ return {
+  requests,
+  async fetch(request){
+   const url=new URL(request.url);
+   requests.push(url.pathname);
+   if(url.pathname.endsWith('/assets/tools.css')) {
+    return new Response('/* Assets binding stylesheet test */\\n:root{--preview-test:1}',{status:200,headers:{'Content-Type':'text/css; charset=utf-8'}});
+   }
+   return new Response('<!doctype html><title>'+label+'</title>',{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}});
+  }
+ };
+}
 const records=new Map();
 const storage={
  async put(k,v){records.set(k,v)},
@@ -49,14 +71,41 @@ const env={
  FIREBASE_PROJECT_ID:'tatwir-aldhaat-cef26',
  FIREBASE_SERVICE_ACCOUNT_EMAIL:'firebase-adminsdk-test@tatwir-aldhaat-cef26.iam.gserviceaccount.com',
  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY:pem,
- AUTH_TRANSFER_TICKETS:ns
+ AUTH_TRANSFER_TICKETS:ns,
+ ASSETS:makeAssets('Worker-hosted tools test')
 };
 const token=await makeFirebaseToken(true);
-const proxiedTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
-const proxiedToolsBody=await proxiedTools.text();
-if(proxiedTools.status!==200||!proxiedToolsBody.includes('Worker proxy test')) throw new Error('Worker-hosted tools page did not proxy successfully: '+proxiedTools.status);
-if(proxiedToolsUrl!=='https://ahmedmahlwibusiness-eng.github.io/tools/index.html') throw new Error('Worker proxy mapped the wrong upstream URL: '+proxiedToolsUrl);
-console.log('workerToolsProxyStatus='+proxiedTools.status+', upstream='+proxiedToolsUrl);
+const productionTools=await worker.fetch(new Request('https://worker.test/tools/index.html'),env);
+const productionToolsBody=await productionTools.text();
+if(productionTools.status!==200||!productionToolsBody.includes('Worker-hosted tools test')) throw new Error('Worker Assets binding did not serve the tools page: '+productionTools.status);
+if(env.ASSETS.requests[0]!=='/tools/index.html') throw new Error('Worker Assets binding received the wrong tools path: '+env.ASSETS.requests[0]);
+console.log('workerToolsAssetsStatus='+productionTools.status+', path='+env.ASSETS.requests[0]);
+
+const previewEnv={
+ ...env,
+ TOOLS_ORIGIN:'https://preview.worker.test',
+ ASSETS:makeAssets('Branch Preview test')
+};
+const previewTools=await worker.fetch(new Request('https://preview.worker.test/tools/'),previewEnv);
+const previewToolsBody=await previewTools.text();
+if(previewTools.status!==200||!previewToolsBody.includes('Branch Preview test')) throw new Error('Worker Preview Assets binding did not serve the branch tools UI: '+previewTools.status);
+if(previewEnv.ASSETS.requests[0]!=='/tools/') throw new Error('Preview Assets binding received the wrong path: '+previewEnv.ASSETS.requests[0]);
+const previewCss=await worker.fetch(new Request('https://preview.worker.test/tools/assets/tools.css'),previewEnv);
+const previewCssBody=await previewCss.text();
+if(previewCss.status!==200||!previewCssBody.includes('Assets binding stylesheet test')) throw new Error('Preview Assets binding did not serve the stylesheet: '+previewCss.status);
+if(!String(previewCss.headers.get('Content-Type')||'').includes('text/css')) throw new Error('Preview asset stylesheet MIME type was not served correctly.');
+console.log('workerPreviewAssetsStatus='+previewTools.status+', css='+previewCss.status);
+
+const actualPreviewOrigin='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+const previewWithoutVars={...env,ASSETS:makeAssets('Branch Preview test')};
+delete previewWithoutVars.TOOLS_ORIGIN;
+const actualPreviewTools=await worker.fetch(new Request(actualPreviewOrigin+'/tools/'),previewWithoutVars);
+const actualPreviewBody=await actualPreviewTools.text();
+if(actualPreviewTools.status!==200||!actualPreviewBody.includes('Branch Preview test')) throw new Error('Actual branch Preview Assets binding did not serve the tools UI: '+actualPreviewTools.status);
+const actualPreviewCors=await worker.fetch(new Request(actualPreviewOrigin+'/api/push/public-key',{headers:{Origin:actualPreviewOrigin}}),previewWithoutVars);
+if(actualPreviewCors.status!==200||actualPreviewCors.headers.get('Access-Control-Allow-Origin')!==actualPreviewOrigin) throw new Error('Actual Preview origin was not allowed when Preview vars were missing.');
+console.log('actualBranchPreviewAssets='+actualPreviewTools.status+', cors='+actualPreviewCors.status);
+
 const create=await worker.fetch(new Request('https://worker.test/api/auth/transfer/create',{method:'POST',headers:{Origin:env.BLOGGER_ORIGIN,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'}),env);
 const createBody=await create.json();
 if(create.status!==201) throw new Error('ticket creation failed: '+create.status+' '+JSON.stringify(createBody));
@@ -90,11 +139,19 @@ const kvData=new Map();
 const kv={
  async get(k,type){const v=kvData.get(k); if(v===undefined)return null; return type==='json'?JSON.parse(v):v},
  async put(k,v){kvData.set(k,String(v))},
- async list(){return {keys:[],list_complete:true}}
+ async list({prefix=''}){return {keys:[...kvData.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true}}
 };
 env.ACCESS_KV=kv;
 env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
+await kv.put('member-directory:admin-uid',JSON.stringify({email:'admin@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+await kv.put('member-directory:member-uid',JSON.stringify({email:'member@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+const directoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/users',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
+}),env);
+const directoryBody=await directoryResponse.json();
+if(directoryResponse.status!==200||!directoryBody.users.some(u=>u.email==='admin@example.com'&&u.isAdmin===true)||!directoryBody.users.some(u=>u.email==='member@example.com'&&u.isAdmin===false)) throw new Error('admin status was not included in member directory');
+
 const sameOriginPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:{Authorization:'Bearer '+adminToken}}),env);
 if(sameOriginPermissions.status!==200) throw new Error('same-origin GET without Origin was rejected: '+sameOriginPermissions.status);
 console.log('sameOriginPermissionsWithoutOrigin='+sameOriginPermissions.status);
@@ -129,3 +186,59 @@ await worker.fetch(new Request('https://worker.test/api/admin/permissions',{meth
 const blockedAi=await worker.fetch(new Request('https://worker.test/api/ai',{method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+selectedModeToken,'Content-Type':'application/json'},body:JSON.stringify({prompt:'test'})}),env);
 if(blockedAi.status!==403) throw new Error('AI API did not enforce selected-user permission: '+blockedAi.status);
 console.log('aiApiDeniedForUnselectedUser='+blockedAi.status);
+
+// Schema v2: each AI mode is independent at both the permissions API and AI endpoint.
+const independentPut=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({
+  schemaVersion:2,
+  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
+  users:{'member@example.com':{ai_writer:true,pdf:false,ocr:false}},
+  userNames:{'member@example.com':'مستخدم تجريبي'}
+ })
+}),env);
+if(independentPut.status!==200) throw new Error('failed to save independent tool permissions');
+const independentPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const independentBody=await independentPermissions.json();
+if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true) {
+ throw new Error('independent permissions were not preserved: '+JSON.stringify(independentBody.tools));
+}
+const deniedAssistant=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_assistant',prompt:'test'})
+}),env);
+if(deniedAssistant.status!==403) throw new Error('AI endpoint allowed a disabled AI mode: '+deniedAssistant.status);
+const deniedOcr=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ocr',prompt:'test'})
+}),env);
+if(deniedOcr.status!==403) throw new Error('AI endpoint ignored the OCR parent permission: '+deniedOcr.status);
+const allowedWriter=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_writer',prompt:'test'})
+}),env);
+const allowedWriterBody=await allowedWriter.json();
+if(allowedWriter.status!==200||allowedWriterBody.text!=='mock-ai-response') throw new Error('AI endpoint did not allow the specifically granted tool: '+allowedWriter.status+' '+JSON.stringify(allowedWriterBody));
+console.log('independentPermissions=passed, disabledAssistant='+deniedAssistant.status+', disabledOcr='+deniedOcr.status+', allowedWriter='+allowedWriter.status);
+
+// Legacy migration: selected users retain their old AI access, while other users remain denied.
+await kv.put('access-control-v1',JSON.stringify({
+ defaults:{ai:true,pdf:true,ocr:true,rec:true},
+ users:{'member@example.com':{ai:true},'other@example.com':{ai:false}},
+ userNames:{},aiMode:'selected',aiUsers:['member@example.com']
+}));
+const migratedMember=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const migratedBody=await migratedMember.json();
+if(migratedMember.status!==200||AI_LEGACY_KEYS.some(id=>migratedBody.tools[id]!==true)) throw new Error('legacy selected AI grant was not migrated');
+const otherToken=await makeFirebaseTokenFor('other@example.com','other-uid',true);
+const migratedOther=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+otherToken}
+}),env);
+const migratedOtherBody=await migratedOther.json();
+if(migratedOther.status!==200||AI_LEGACY_KEYS.some(id=>migratedOtherBody.tools[id]!==false)) throw new Error('legacy AI denial was not preserved');
+console.log('legacySelectedGrantMigration=passed, legacyDenialMigration=passed');
+

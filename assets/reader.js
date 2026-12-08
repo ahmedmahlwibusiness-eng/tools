@@ -27,7 +27,7 @@ RD.readPdf=async function(file,o){
   if(how==='ai-all'&&AI.cfg().p==='gemini'&&file.size<=7*1048576&&n<=25){
     try{
       say('جارٍ إرسال ملف PDF بالكامل إلى '+AI.label()+'…',0.25);
-      var b64=bufToB64(await file.arrayBuffer()),whole=await AI.pdf(b64,o.hint);
+      var b64=bufToB64(await file.arrayBuffer()),whole=await AI.pdf(b64,o.hint,'pdf');
       if(!whole.truncated&&whole.rows.length>=Math.max(1,n-1)){
         say('اكتملت القراءة بالذكاء الاصطناعي ✓',0.95);
         return{pages:[{rows:whole.rows,rtl:whole.rtl,ai:true,h:1000,scanned:false}],notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')}
@@ -47,7 +47,7 @@ RD.readPdf=async function(file,o){
       if(how==='ai-all'||(how==='ai-scan'&&scanned)){
         say('الصفحة '+i+' من '+n+': قراءة بالذكاء الاصطناعي ('+AI.label()+')…',0.05+0.9*(i-1)/n);
         var h2=[o.hint||'',aiHint].filter(Boolean).join('\n');
-        var cv=await renderPage(pg,2200),r=await AI.table(OC.jpeg(cv,2200,0.9),h2);
+        var cv=await renderPage(pg,2200),r=await AI.table(OC.jpeg(cv,2200,0.9),h2,'pdf');
         if(!aiHint&&r.rows&&r.rows.length){
           var hr=r.rows.filter(function(rw){return rw.filter(Boolean).length>=3})[0];
           if(hr)aiHint='Consistency: keep the EXACT same rtl='+String(!!r.rtl)+' and column order: '+JSON.stringify(hr);

@@ -55,7 +55,7 @@ async function sharedAsk(prompt,images,opt){
     res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
       body:JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
         temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
-        maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072)})});
+        maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||'')})});
   }catch(e){throw new Error('تعذّر الاتصال بخادم الذكاء الاصطناعي. تحقق من رابط الخادم وإعدادات النشر.')}
   var payload={};try{payload=await res.json()}catch(e){}
   if(!res.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل طلب الذكاء الاصطناعي ('+res.status+').');
@@ -136,26 +136,26 @@ function normTableResp(r){
   var w=0;j.rows=j.rows.map(function(x){return(Array.isArray(x)?x:[x]).map(function(c){return c==null?'':String(c).trim()})});
   j.rows.forEach(function(x){w=Math.max(w,x.length)});j.rows.forEach(function(x){while(x.length<w)x.push('')});
   return{rows:j.rows,rtl:!!j.rtl,truncated:r.truncated}}
-AI.table=async function(img,hint){
-  var r=await AI.ask(P_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[img],{json:true});
+AI.table=async function(img,hint,toolId){
+  var r=await AI.ask(P_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[img],{json:true,toolId:toolId||'ocr'});
   return normTableResp(r)};
-AI.pdf=async function(pdfB64,hint){
-  var r=await AI.ask(P_PDF_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[{mime:'application/pdf',b64:pdfB64}],{json:true});
+AI.pdf=async function(pdfB64,hint,toolId){
+  var r=await AI.ask(P_PDF_TABLE+(hint?'\nUser instructions (follow strictly while keeping valid JSON output): '+hint:''),[{mime:'application/pdf',b64:pdfB64}],{json:true,toolId:toolId||'pdf'});
   return normTableResp(r)};
-AI.text=async function(img,hint){
-  var r=await AI.ask(P_TEXT+(hint?'\nUser instructions (follow strictly): '+hint:''),[img]),t=String(r.text||'').trim().replace(/^```[a-z]*\n?|```$/g,'').trim();
+AI.text=async function(img,hint,toolId){
+  var r=await AI.ask(P_TEXT+(hint?'\nUser instructions (follow strictly): '+hint:''),[img],{toolId:toolId||'ocr'}),t=String(r.text||'').trim().replace(/^```[a-z]*\n?|```$/g,'').trim();
   return{text:t,truncated:r.truncated}};
-AI.test=async function(){var r=await AI.ask('Reply with the single word: OK',[]);return r.text.trim()};
+AI.test=async function(toolId){var r=await AI.ask('Reply with the single word: OK',[],{toolId:toolId||'ai_assistant'});return r.text.trim()};
 
 /* ---------- لوحة الإعدادات ---------- */
-AI.panel=function(onChange){
+AI.panel=function(onChange,toolId){
   var G=g.TG,el=G.el,c=AI.cfg();
   if(AI.sharedUrl()){
     var summary=el('summary',{text:'الذكاء الاصطناعي: خادم Gemini المشترك مهيّأ ✓'}),
       message=el('small',{'class':'ai-msg',role:'status'}),
       testShared=G.btn('اختبار اتصال الخادم',null,function(){
         message.textContent='جارٍ اختبار الاتصال…';
-        AI.test().then(function(){message.textContent='✓ الخادم يعمل ('+AI.model()+')'},function(e){message.textContent='✗ '+e.message});
+        AI.test(toolId).then(function(){message.textContent='✓ الخادم يعمل ('+AI.model()+')'},function(e){message.textContent='✗ '+e.message});
       });
     return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
       el('p',{'class':'ai-note',text:'يستخدم هذا الموقع خادم Gemini مشتركاً. مفتاح الخدمة محفوظ في الخادم ولا يُحفظ في متصفحك. تُرسل الصورة أو المستند إلى Google Gemini عند اختيار القراءة بالذكاء الاصطناعي؛ لا ترسل مستندات سرية أو بيانات مالية حساسة عبر الحصة المجانية.'}),

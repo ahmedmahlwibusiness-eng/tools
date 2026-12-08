@@ -1,12 +1,17 @@
 /* ============================================================
    config.js — إعدادات الموقع (الصلاحيات في Cloudflare Worker وACCESS_KV)
    ============================================================ */
+const previewWorkerHost = "integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const workerApiOrigin = location.hostname === previewWorkerHost
+  ? location.origin
+  : "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+
 window.TGC = {
   'اسم الموقع'       : 'مركز الأدوات الذكية',
   // رابط مدونتك على بلوجر (يظهر زر «المدونة» في الأعلى والأسفل). اتركه فارغاً لإخفائه
 'رابط المدونة' : 'https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com/',
-  // عنوان خادم الذكاء الاصطناعي بعد نشره على Cloudflare Workers (لا تضع مفتاح Gemini هنا)
-  'رابط خادم الذكاء الاصطناعي': 'https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev',
+  // Preview uses its own Worker origin; the published GitHub Pages site keeps production.
+  'رابط خادم الذكاء الاصطناعي': workerApiOrigin,
   // نفس مفتاح Firebase المستخدم في المدونة (لتبقى الحسابات نفسها)
   'مفتاح Firebase'   : 'AIzaSyCo3NGLGuqSS3tDxo18CZ2J5mqFjQcBXeQ',
   'معرف مشروع Firebase': 'tatwir-aldhaat-cef26',

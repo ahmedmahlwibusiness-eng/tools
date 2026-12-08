@@ -42,7 +42,7 @@ function pdfTool(node){
   +'<div class="tgt-row" data-pdf-act hidden><button type="button" class="btn primary" data-pdf-send>إرسال للذكاء الاصطناعي</button><small class="tgt-note" data-pdf-file></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div><div class="tgt-res" hidden></div></div>'
   +'<p class="tgt-note">الملفات النصية تُحوَّل بلا تخمين. بعد التحويل يفحص الموقع الأرصدة التراكمية والمجاميع المطبوعة ويلوّن الصفوف المشكوك فيها، ويمكنك تعديل أي خلية في المعاينة قبل التنزيل. راجع الناتج قبل اعتماده.</p>');
-  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(function(){}));
+  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(function(){},'pdf'));
   var st=null,busy=false,last=null,view=null,rtl=false;
   var actRow=node.querySelector('[data-pdf-act]'),sendBtn=node.querySelector('[data-pdf-send]'),fileLbl=node.querySelector('[data-pdf-file]'),retryRow=node.querySelector('[data-pdf-retry]'),retryBtn=node.querySelector('[data-pdf-again]'),dropB=T.drop.querySelector('b');
   function fail(e){busy=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر التحويل: '+(e&&e.message?e.message:'خطأ غير معروف');retryRow.hidden=!last;sync()}
@@ -134,7 +134,7 @@ function ocrTool(node){
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
   +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة من جديد</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
   +'<p class="tgt-note">القراءة المحلية ممتازة للمطبوع الواضح لكنها لا تقرأ خط اليد بدقة؛ لخط اليد فعّل الذكاء الاصطناعي. راجع النص دائماً، خصوصاً الأرقام.</p>');
-  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel());
+  T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(null,'ocr'));
   var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول',pending=[];
   var oAct=node.querySelector('[data-ocr-act]'),oSend=node.querySelector('[data-ocr-send]'),oClr=node.querySelector('[data-ocr-clear]'),oLbl=node.querySelector('[data-ocr-files]'),oRetry=node.querySelector('[data-ocr-retry]'),oAgain=node.querySelector('[data-ocr-again]'),oDropB=T.drop.querySelector('b');
   function ocrUseAI(){return T.opt('engine')==='ai'||T.opt('kind')==='table'}
@@ -163,8 +163,8 @@ function ocrTool(node){
           if(T.opt('skew')){var dk=OC.deskew(cv);cv=dk.cv}
           if(useAI){T.say(cur+' (الذكاء الاصطناعي: '+AI.label()+')',i/files.length);
             var img=OC.jpeg(cv,2400,0.9),hint=T.opt('hint');
-            if(kind==='table'){var tr=await AI.table(img,hint);tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}
-            else{var tt=await AI.text(img,hint);tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}}
+            if(kind==='table'){var tr=await AI.table(img,hint,'ocr');tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}
+            else{var tt=await AI.text(img,hint,'ocr');tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}}
           else{var r=await localRead(worker,cv);tx=(r.data.text||'').trim();confs.push(r.data.confidence);
             (r.data.lines||[]).forEach(function(l){if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}))})}
           ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)')}

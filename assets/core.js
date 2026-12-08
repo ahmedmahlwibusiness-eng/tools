@@ -6,6 +6,7 @@
 (function(){
 'use strict';
 var D=document,H=D.documentElement,B=D.body;
+var CORE_SCRIPT_URL=(D.currentScript&&D.currentScript.src)||'';
 var $=function(s,c){return(c||D).querySelector(s)},$$=function(s,c){return[].slice.call((c||D).querySelectorAll(s))};
 var store={get:function(k,d){try{var v=localStorage.getItem('tg:'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem('tg:'+k,JSON.stringify(v))}catch(e){}}};
 var C=window.TGC||{};
@@ -85,9 +86,17 @@ var TI={
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
  ocr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>',
  rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'};
+var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
+Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
- {id:'ai',t:'مركز الذكاء الاصطناعي',u:'ai-studio.html',d:'مساعد ذكي، كتابة وتحرير، ترجمة وتلخيص، وأفكار وخطط لتطوير الذات.'},
+ {id:'ai_assistant',t:'المساعد الذكي',u:'ai-tool.html?tool=assistant',d:'اسأل واستوضح واحصل على إجابات عملية باللغة العربية.'},
+ {id:'ai_writer',t:'كاتب المقالات',u:'ai-tool.html?tool=writer',d:'اكتب مقالات احترافية بعناوين ومقدمات وخاتمة.'},
+ {id:'ai_translate',t:'المترجم الذكي',u:'ai-tool.html?tool=translate',d:'ترجم النصوص مع الحفاظ على المعنى والسياق والتنسيق.'},
+ {id:'ai_summarize',t:'التلخيص الذكي',u:'ai-tool.html?tool=summarize',d:'لخّص النصوص الطويلة واستخرج أفكارها الأساسية.'},
+ {id:'ai_self',t:'مدرب تطوير الذات',u:'ai-tool.html?tool=self',d:'حوّل أهدافك إلى خطة تطوير عملية قابلة للمتابعة.'},
+ {id:'ai_ideas',t:'مولّد الأفكار',u:'ai-tool.html?tool=ideas',d:'ولّد أفكاراً متنوعة وواقعية للكتابة والمشروعات.'},
+ {id:'ai_proofread',t:'المدقق اللغوي',u:'ai-tool.html?tool=proofread',d:'راجع النصوص لغوياً وحسّن وضوحها مع حفظ المعنى.'},
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'}];
@@ -258,7 +267,11 @@ function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blo
 
 function loadRemindersWidget(){
  if(D.querySelector('script[data-tg-reminder-loader]'))return;
- var s=D.createElement('script');s.src='assets/reminders.js?v=5';s.async=true;
+ var s=D.createElement('script');
+ var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
+ var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
+ s.src=new URL('reminders.js?v=7',base).href;s.async=true;
+ s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
 function init(){
