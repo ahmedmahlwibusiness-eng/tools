@@ -280,7 +280,8 @@ def test_preview_runs_english_ocr_when_all_pages_option_is_enabled(monkeypatch):
         },
     )
     assert response.status_code == 200
-    assert response.json()["scanned_pages"] == 1
+    assert response.json()["scanned_pages"] == 0
+    assert response.json()["ocr_attempted_pages"] == 1
 
 
 def test_request_body_limit_rejects_oversized_content_length(monkeypatch):
@@ -345,13 +346,15 @@ def tabular_pdf(ruled: bool) -> bytes:
         y = top - row_index * height
         for column_index, value in enumerate(row):
             pdf.drawString(xs[column_index] + 4, y, value)
-        if ruled:
-            pdf.setLineWidth(0.6)
-            pdf.line(xs[0], y - 5, xs[-1], y - 5)
-            for x in xs:
-                pdf.line(x, y - 5, x, y + 17)
     if ruled:
-        pdf.line(xs[0], top + 17, xs[-1], top + 17)
+        pdf.setLineWidth(1.0)
+        grid_top = top + 15
+        grid_bottom = grid_top - len(rows) * height
+        for row_index in range(len(rows) + 1):
+            y_line = grid_top - row_index * height
+            pdf.line(xs[0], y_line, xs[-1], y_line)
+        for x in xs:
+            pdf.line(x, grid_bottom, x, grid_top)
     pdf.save()
     return stream.getvalue()
 

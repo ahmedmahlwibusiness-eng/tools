@@ -732,13 +732,14 @@ def extract_pdf(
                         "extractor": "tesseract" if scanned else extractor,
                         "tables": page_table_count if rows else 0,
                         "camelot_report": parser_report,
+                        "ocr_attempted": should_ocr,
                         "notes": notes[note_start:],
                     }
                 )
             except Exception:
                 notes.append(f"الصفحة {page_number}: تعذّرت قراءتها؛ لم يتم إسقاط بقية صفحات الملف.")
                 page_results.append(
-                    {"page": page_number, "rows": [], "scanned": False, "extractor": "none", "tables": 0, "camelot_report": {}, "notes": notes[note_start:]}
+                    {"page": page_number, "rows": [], "scanned": False, "extractor": "none", "tables": 0, "camelot_report": {}, "ocr_attempted": False, "notes": notes[note_start:]}
                 )
     finally:
         pdf.close()
@@ -813,6 +814,7 @@ def extract_pdf(
         "page_count": len(page_results),
         "tables": sum(int(result.get("tables", 0)) for result in page_results),
         "scanned_pages": sum(1 for result in page_results if result["scanned"]),
+        "ocr_attempted_pages": sum(1 for result in page_results if result.get("ocr_attempted")),
         "rtl": rtl,
         "engine": extraction_engine,
         "camelot_flavor": camelot_flavor if extraction_engine == "camelot" else None,
