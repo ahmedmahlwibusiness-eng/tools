@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "assets" / "python"))
-from pdf_to_excel import parse_date_or_number, process_pages, write_xlsx
+from pdf_to_excel import parse_date_or_number, prepare_sheets, process_pages, write_xlsx
 
 
 def make_page(rows, scanned=False):
@@ -102,3 +102,50 @@ def test_workbook_is_created_and_text_cells_are_not_formulas():
         assert sheet["A2"].value == "=1+1"
         assert sheet.sheet_view.rightToLeft is True
         assert workbook["ملاحظات التحقق"]["A2"].value == "ملاحظة اختبار"
+
+
+
+def test_prepare_sheets_preserves_ambiguous_values_and_reports_them():
+    result = prepare_sheets({
+        "sheets": [{
+            "name": "كشف الحساب",
+            "rows": [
+                ["التاريخ", "البيان", "المبلغ"],
+                ["2026-12-08", "رصيد", "100.00"],
+                ["03/04/2026", "تحويل", "1,234"],
+                ["2026-12-09", "مرجع", "000123"],
+            ],
+        }],
+        "options": {"num": True, "number_format": "auto", "date_order": "auto"},
+        "notes": ["ملاحظة القراءة المحلية"],
+        "rtl": True,
+    })
+    rows = result["sheets"][0]["rows"]
+    assert rows[2][0] == "03/04/2026"
+    assert rows[2][2] == "1,234"
+    assert rows[3][2] == "000123"
+    assert result["review_count"] == 3
+    assert result["rtl"] is True
+    assert "ملاحظة القراءة المحلية" in result["notes"]
+
+
+def test_prepare_sheets_respects_user_selected_number_and_date_formats():
+    result = prepare_sheets({
+        "sheets": [{
+            "name": "بيانات",
+            "rows": [["التاريخ", "المبلغ"], ["03/04/2026", "1,234.50"]],
+            "header": 0,
+        }],
+        "options": {"num": True, "number_format": "dot", "date_order": "dmy"},
+    })
+    assert result["review_count"] == 0
+    assert result["sheets"][0]["rows"][1] == ["03/04/2026", "1,234.50"]
+
+
+def test_prepare_sheets_enforces_safe_preview_limits():
+    try:
+        prepare_sheets({"sheets": [{"name": "بيانات", "rows": [["x" * 8001]]}]})
+    except ValueError as error:
+        assert "أطول" in str(error)
+    else:
+        raise AssertionError("Oversized cell text should be rejected")
