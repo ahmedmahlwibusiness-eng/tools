@@ -9,7 +9,6 @@ services:
     rootDir: services/python
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
-    maxShutdownDelaySeconds: 120
     envVars:
       - key: PYTHON_SERVICE_TOKEN
         generateValue: true
