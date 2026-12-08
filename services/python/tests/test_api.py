@@ -396,6 +396,40 @@ def test_camelot_network_extracts_borderless_accounting_table():
     assert any("175,000.00" in cell for row in rows for cell in row)
 
 
+def test_camelot_stream_extracts_borderless_accounting_table():
+    from app.pdf_to_excel import extract_pdf
+
+    result = extract_pdf(
+        tabular_pdf(ruled=False),
+        "stream.pdf",
+        extraction_engine="camelot",
+        camelot_flavor="stream",
+        ocr_enabled=False,
+        direction="ltr",
+    )
+    rows = result["sheets"][0]["rows"]
+    assert "camelot" in result["extraction_engines"]
+    assert any("100100" in cell for row in rows for cell in row)
+    assert any("1,250.00" in cell for row in rows for cell in row)
+
+
+def test_camelot_hybrid_extracts_ruled_accounting_table():
+    from app.pdf_to_excel import extract_pdf
+
+    result = extract_pdf(
+        tabular_pdf(ruled=True),
+        "hybrid.pdf",
+        extraction_engine="camelot",
+        camelot_flavor="hybrid",
+        ocr_enabled=False,
+        direction="ltr",
+    )
+    rows = result["sheets"][0]["rows"]
+    assert "camelot" in result["extraction_engines"]
+    assert any("100200" in cell for row in rows for cell in row)
+    assert any("175,000.00" in cell for row in rows for cell in row)
+
+
 def test_camelot_auto_flavor_is_accepted_for_mixed_documents():
     from app.pdf_to_excel import extract_pdf
 
