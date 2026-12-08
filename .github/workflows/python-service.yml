@@ -38,6 +38,8 @@ jobs:
           sudo apt-get install -y tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng
       - name: Install service and development dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Build production Docker image
+        run: docker build -t pdf-to-excel-python:ci .
       - name: Lint
         run: ruff check app tests
       - name: Test
