@@ -428,47 +428,125 @@ function ocrTool(node){
   +'<label>سياق اختياري للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: فاتورة بخط اليد، أو كشف حساب بنك"></label></div>'
   +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>إرسال للذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور</button><small class="tgt-note" data-ocr-files></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
-  +'<div class="tgt-res" hidden><textarea class="tgt-out" dir="auto" aria-label="النص المستخرج"></textarea><div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة من جديد</button><button type="button" class="btn" data-a="clear">مسح</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
-  +'<p class="tgt-note">القراءة المحلية ممتازة للمطبوع الواضح لكنها لا تقرأ خط اليد بدقة؛ لخط اليد فعّل الذكاء الاصطناعي. راجع النص دائماً، خصوصاً الأرقام.</p>');
+  +'<div class="tgt-res ocr-result" hidden>'
+  +'<section class="ocr-editor-shell"><div class="tgt-table-tools"><div class="tgt-table-heading"><b>النص المستخرج — قابل للتحرير</b><small>راجع النص وعدّل الكلمات والأرقام قبل النسخ أو التنزيل.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="smaller">A− تصغير</button><span class="tgt-zoom-readout" data-ocr-text-zoom>100%</span><button type="button" class="btn" data-a="larger">A+ تكبير</button><button type="button" class="btn" data-a="eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="fullscreen">ملء الشاشة</button></div></div><textarea class="tgt-out ocr-text-output" dir="auto" aria-label="النص المستخرج"></textarea></section>'
+  +'<section class="tgt-grid-shell ocr-table-shell" data-ocr-table-shell hidden><div class="tgt-table-tools"><div class="tgt-table-heading"><b>معاينة الجدول — الخلايا قابلة للتعديل</b><small>عدّل الخلايا مباشرة؛ ستنعكس التعديلات في ملف Excel.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="table-smaller">− تصغير</button><span class="tgt-zoom-readout" data-ocr-table-zoom>100%</span><button type="button" class="btn" data-a="table-larger">+ تكبير</button><button type="button" class="btn" data-a="table-reset">الحجم الأصلي</button><button type="button" class="btn" data-a="table-eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="table-fullscreen">ملء الشاشة</button></div></div><div class="tgt-preview edit"><table data-ocr-table></table></div></section>'
+  +'<div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة</button><button type="button" class="btn" data-a="clear">مسح النتائج</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
+  +'<p class="tgt-note">القراءة المحلية لا ترسل الصور إلى أي مزوّد. عند اختيار الذكاء الاصطناعي وإرسال الصور، تُرسل الصور المحددة إلى المزوّد المختار. راجع النص والأرقام قبل الاعتماد.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(null,'ocr'));
   var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,confs=[],tabRows=[],tabRtl=false,tabName='جدول',pending=[];
+  var editorShell=T.res.querySelector('.ocr-editor-shell'),tableShell=T.res.querySelector('[data-ocr-table-shell]'),tableEl=T.res.querySelector('[data-ocr-table]'),textZoomRead=T.res.querySelector('[data-ocr-text-zoom]'),tableZoomRead=T.res.querySelector('[data-ocr-table-zoom]'),editorZoom=1,tableZoom=1,editorEye=false,tableEye=false;
   var oAct=node.querySelector('[data-ocr-act]'),oSend=node.querySelector('[data-ocr-send]'),oClr=node.querySelector('[data-ocr-clear]'),oLbl=node.querySelector('[data-ocr-files]'),oRetry=node.querySelector('[data-ocr-retry]'),oAgain=node.querySelector('[data-ocr-again]'),oDropB=T.drop.querySelector('b');
   function ocrUseAI(){return T.opt('engine')==='ai'||T.opt('kind')==='table'}
-  function syncOcr(){var ai=ocrUseAI();oAct.hidden=!(ai&&pending.length);if(pending.length)oLbl.textContent=pending.length+' صورة جاهزة: '+pending.map(function(f){return f.name||'صورة'}).slice(0,3).join('، ')+(pending.length>3?'…':'')}
+  function syncOcr(){
+    var ai=ocrUseAI();
+    oAct.hidden=!(ai&&pending.length);
+    if(pending.length)oLbl.textContent=pending.length+' صورة جاهزة: '+pending.map(function(f){return f.name||'صورة'}).slice(0,3).join('، ')+(pending.length>3?'…':'');
+    node.querySelectorAll('[data-o=lang],[data-o=psm],[data-o=dig],[data-o=acc],[data-o=enh],[data-o=skew]').forEach(function(x){x.closest('label').hidden=ai});
+    node.querySelector('[data-o=hint]').closest('label').hidden=!ai;
+  }
   var W=function(s){return T.opt('west')?s.replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776}):s};
   async function localRead(worker,cv){
     var vs=[T.opt('enh')?OC.enhance(cv,'gray'):cv];if(T.opt('acc'))vs.push(OC.enhance(cv,'bin'));
     var best=null;for(var i=0;i<vs.length;i++){var r=await worker.recognize(vs[i]);if(!best||r.data.confidence>best.data.confidence)best=r}
-    return best}
-  function queue(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;
+    return best;
+  }
+  function syncTextZoom(){ta.style.setProperty('--ocr-text-zoom',String(editorZoom));textZoomRead.textContent=Math.round(editorZoom*100)+'%'}
+  function syncTableZoom(){tableShell.style.setProperty('--tgt-grid-zoom',String(tableZoom));tableZoomRead.textContent=Math.round(tableZoom*100)+'%'}
+  function toggleOcrFullscreen(shell,button){
+    if(document.fullscreenElement===shell){if(document.exitFullscreen)document.exitFullscreen().catch(function(){});return}
+    if(shell.classList.contains('ocr-expanded')){shell.classList.remove('ocr-expanded');button.textContent='ملء الشاشة';return}
+    if(shell.requestFullscreen){
+      shell.requestFullscreen().then(function(){button.textContent='إنهاء ملء الشاشة'}).catch(function(){shell.classList.add('ocr-expanded');button.textContent='إنهاء ملء الشاشة'});
+    }else{shell.classList.add('ocr-expanded');button.textContent='إنهاء ملء الشاشة'}
+  }
+  function paintOcrTable(){
+    tableEl.textContent='';
+    if(!tabRows.length){tableShell.hidden=true;xb.hidden=true;editorShell.hidden=false;return}
+    var width=tabRows.reduce(function(m,row){return Math.max(m,row.length)},0);
+    tabRows.forEach(function(row,ri){
+      var tr=tableEl.insertRow();
+      for(var ci=0;ci<width;ci++){
+        var td=tr.insertCell();td.textContent=row[ci]==null?'':String(row[ci]);td.contentEditable='true';td.spellcheck=false;td.dataset.r=String(ri);td.dataset.c=String(ci);
+        td.setAttribute('role','textbox');td.setAttribute('aria-label','صف '+(ri+1)+'، عمود '+(ci+1));
+      }
+    });
+    editorShell.hidden=true;tableShell.hidden=false;xb.hidden=false;syncTableZoom();
+  }
+  tableEl.addEventListener('input',function(event){
+    var target=event.target;if(!target.dataset||target.dataset.r==null)return;
+    var row=tabRows[Number(target.dataset.r)];while(row.length<=Number(target.dataset.c))row.push('');
+    row[Number(target.dataset.c)]=target.textContent;
+    ta.value=tabRows.map(function(r){return r.map(W).join('\t')}).join('\n');
+  });
+  D.addEventListener('fullscreenchange',function(){
+    if(!document.fullscreenElement){
+      editorShell.classList.remove('ocr-expanded');tableShell.classList.remove('ocr-expanded');
+      var eb=T.res.querySelector('[data-a=fullscreen]'),tb=T.res.querySelector('[data-a=table-fullscreen]');
+      if(eb)eb.textContent='ملء الشاشة';if(tb)tb.textContent='ملء الشاشة';
+    }
+  });
+  D.addEventListener('keydown',function(event){
+    if(event.key==='Escape'){editorShell.classList.remove('ocr-expanded');tableShell.classList.remove('ocr-expanded')}
+  });
+  function queue(files){
+    files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
+    if(!files.length||busy)return;
     pending=ocrUseAI()?pending.concat(files):files;oRetry.hidden=true;T.prog.hidden=true;
     oDropB.textContent='تم تجهيز '+pending.length+' صورة';
-    if(ocrUseAI()){syncOcr();toast('تم تجهيز الصور. اكتب ملاحظاتك ثم اضغط «إرسال للذكاء الاصطناعي».');return}
-    read(pending)}
-  function read(files){files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});if(!files.length||busy)return;pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;
+    if(ocrUseAI()){syncOcr();toast('تم تجهيز الصور. راجع الصور ثم اضغط «إرسال للذكاء الاصطناعي».');return}
+    read(pending);
+  }
+  function read(files){
+    files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
+    if(!files.length||busy)return;
+    pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;
     (async function(){
       var eng=T.opt('engine'),kind=T.opt('kind'),useAI=eng==='ai'||kind==='table',worker=null,cur='';
       if(useAI&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مفعّلة. اربط خادم الموقع أو أدخل مفتاحك من «إعدادات الذكاء الاصطناعي» أعلاه.');
-      if(!useAI){T.say('جارٍ تجهيز الأداة…',0.02);
-        worker=await G.ocrWorker(T.opt('lang'),function(m){if(m.status==='recognizing text')T.say(cur+' '+Math.round(m.progress*100)+'%');else if(/loading|initializ/.test(m.status))T.say('تحميل بيانات اللغة (مرة واحدة)…')});
-        var dg=T.opt('dig');await worker.setParameters({tessedit_pageseg_mode:dg?'6':T.opt('psm'),preserve_interword_spaces:'1',tessedit_char_whitelist:dg?'0123456789٠١٢٣٤٥٦٧٨٩.,-/:() ':''})}
+      if(!useAI){
+        T.say('جارٍ تجهيز الأداة…',0.02);
+        worker=await G.ocrWorker(T.opt('lang'),function(m){
+          if(m.status==='recognizing text')T.say(cur+' '+Math.round(m.progress*100)+'%');
+          else if(/loading|initializ/.test(m.status))T.say('تحميل بيانات اللغة (مرة واحدة)…');
+        });
+        var dg=T.opt('dig');
+        await worker.setParameters({tessedit_pageseg_mode:dg?'6':T.opt('psm'),preserve_interword_spaces:'1',tessedit_char_whitelist:dg?'0123456789٠١٢٣٤٥٦٧٨٩.,-/:() ':''});
+      }
       try{
-        for(var i=0;i<files.length;i++){cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';T.say(cur,i/files.length);
+        for(var i=0;i<files.length;i++){
+          cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';T.say(cur,i/files.length);
           var bmp;try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
           var cv=OC.load(bmp,{rot:T.opt('rot'),up:!useAI,max:useAI?3000:4200}),title=(files.length>1||ta.value?'— '+(files[i].name||'صورة ملصوقة')+' —\n':''),tx='';
           if(T.opt('skew')){var dk=OC.deskew(cv);cv=dk.cv}
-          if(useAI){T.say(cur+' (الذكاء الاصطناعي: '+AI.label()+')',i/files.length);
+          if(useAI){
+            T.say(cur+' (الذكاء الاصطناعي: '+AI.label()+')',i/files.length);
             var img=OC.jpeg(cv,2400,0.9),hint=T.opt('hint');
-            if(kind==='table'){var tr=await AI.table(img,hint,'ocr');tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}
-            else{var tt=await AI.text(img,hint,'ocr');tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)'}}
-          else{var r=await localRead(worker,cv);tx=(r.data.text||'').trim();confs.push(r.data.confidence);
-            (r.data.lines||[]).forEach(function(l){if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}))})}
-          ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)')}
+            if(kind==='table'){
+              var tr=await AI.table(img,hint,'ocr');tabRows=tabRows.concat(tr.rows);tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');
+              tx=tr.rows.map(function(r){return r.join('\t')}).join('\n');if(tr.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)';
+            }else{
+              var tt=await AI.text(img,hint,'ocr');tx=tt.text;if(tt.truncated)tx+='\n(تنبيه: قد يكون الناتج مقطوعاً)';
+            }
+          }else{
+            var rr=await localRead(worker,cv);tx=(rr.data.text||'').trim();confs.push(rr.data.confidence);
+            (rr.data.lines||[]).forEach(function(l){
+              if(l.text&&l.text.trim()&&l.confidence<75)lines.appendChild(el('div',{text:'ثقة '+Math.round(l.confidence)+'%: '+W(l.text.trim())}));
+            });
+          }
+          ta.value+=(ta.value?'\n\n':'')+title+W(tx||'(لم يُعثر على نص)');
+        }
       }finally{if(worker)try{await worker.terminate()}catch(e){}}
-      busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;xb.hidden=!tabRows.length;syncOcr();
-      if(confs.length){var avg=confs.reduce(function(a,b){return a+b},0)/confs.length;conf.textContent='متوسط الثقة: '+Math.round(avg)+'% — راجع النص قبل استخدامه.'+(lines.children.length?' الأسطر التالية بثقة منخفضة:':'')}
-      else conf.textContent='قُرئ بالذكاء الاصطناعي ('+AI.label()+') — راجع الأرقام والأسماء قبل الاعتماد.'
-    })().catch(function(e){busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr()})}
+      busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
+      if(confs.length){
+        var avg=confs.reduce(function(a,b){return a+b},0)/confs.length;
+        conf.textContent='متوسط الثقة: '+Math.round(avg)+'% — راجع النص قبل استخدامه.'+(lines.children.length?' الأسطر التالية بثقة منخفضة:':'');
+      }else conf.textContent='قُرئ بالذكاء الاصطناعي ('+AI.label()+') — راجع الأرقام والأسماء قبل الاعتماد.';
+    })().catch(function(e){
+      busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
+    });
+  }
+  syncTextZoom();syncTableZoom();syncOcr();
   oSend.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
   oAgain.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
   oClr.addEventListener('click',function(){pending=[];oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr()});
@@ -476,14 +554,40 @@ function ocrTool(node){
   T.f.addEventListener('change',function(){queue(T.f.files);T.f.value=''});
   T.drop.addEventListener('drop',function(e){e.preventDefault();queue(e.dataTransfer.files)});
   if(node._paste)D.removeEventListener('paste',node._paste);
-  node._paste=function(e){if(!node.isConnected)return;var fs=[];[].forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){if(/^image\//.test(it.type)){var f=it.getAsFile();if(f)fs.push(f)}});if(fs.length){e.preventDefault();queue(fs)}};
+  node._paste=function(e){
+    if(!node.isConnected)return;var fs=[];
+    [].forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){if(/^image\//.test(it.type)){var f=it.getAsFile();if(f)fs.push(f)}});
+    if(fs.length){e.preventDefault();queue(fs)}
+  };
   D.addEventListener('paste',node._paste);
-  T.res.addEventListener('click',function(e){var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(!a)return;
-    if(a==='copy'){(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(function(){toast('تم نسخ النص')},function(){ta.select();D.execCommand('copy');toast('تم نسخ النص')})}
-    else if(a==='txt')G.dl(new Blob(['﻿'+ta.value],{type:'text/plain;charset=utf-8'}),'extracted-text.txt');
-    else if(a==='xlsx'){var rows=tabRows.map(function(r){return r.map(W)});XL.save([{name:'الجدول',rows:rows,header:guessHeader(rows),flags:(RC.audit(rows).flags)}],{rtl:tabRtl,fileName:tabName+'.xlsx'}).catch(function(x){toast('تعذّر إنشاء الملف: '+(x&&x.message||''))})}
-    else if(a==='rerun'){if(!pending.length)return toast('لا توجد صور محفوظة لإعادة المحاولة.');ta.value='';confs=[];tabRows=[];lines.textContent='';T.res.hidden=true;read(pending)}
-    else{ta.value='';confs=[];tabRows=[];lines.textContent='';T.res.hidden=true}})}
+  T.res.addEventListener('click',function(e){
+    var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(!a)return;
+    if(a==='copy'){
+      var output=tabRows.length?tabRows.map(function(r){return r.map(W).join('\t')}).join('\n'):ta.value;
+      (navigator.clipboard?navigator.clipboard.writeText(output):Promise.reject()).then(function(){toast('تم نسخ النص')},function(){ta.value=output;ta.select();D.execCommand('copy');toast('تم نسخ النص')});
+    }else if(a==='txt'){
+      var outputText=tabRows.length?tabRows.map(function(r){return r.map(W).join('\t')}).join('\n'):ta.value;
+      G.dl(new Blob(['﻿'+outputText],{type:'text/plain;charset=utf-8'}),'extracted-text.txt');
+    }else if(a==='xlsx'){
+      var rows=tabRows.map(function(r){return r.map(W)});
+      XL.save([{name:'الجدول',rows:rows,header:guessHeader(rows),flags:(RC.audit(rows).flags)}],{rtl:tabRtl,fileName:tabName+'.xlsx'}).catch(function(x){toast('تعذّر إنشاء الملف: '+(x&&x.message||''))});
+    }else if(a==='smaller'){editorZoom=Math.max(.75,Math.round((editorZoom-.1)*100)/100);syncTextZoom()}
+    else if(a==='larger'){editorZoom=Math.min(1.6,Math.round((editorZoom+.1)*100)/100);syncTextZoom()}
+    else if(a==='eye'){editorEye=!editorEye;editorShell.classList.toggle('eye-comfort',editorEye);e.target.textContent=editorEye?'الألوان الأصلية':'ألوان مريحة للعين';e.target.setAttribute('aria-pressed',String(editorEye))}
+    else if(a==='fullscreen')toggleOcrFullscreen(editorShell,e.target);
+    else if(a==='table-smaller'){tableZoom=Math.max(.7,Math.round((tableZoom-.1)*100)/100);syncTableZoom()}
+    else if(a==='table-larger'){tableZoom=Math.min(1.6,Math.round((tableZoom+.1)*100)/100);syncTableZoom()}
+    else if(a==='table-reset'){tableZoom=1;syncTableZoom()}
+    else if(a==='table-eye'){tableEye=!tableEye;tableShell.classList.toggle('eye-comfort',tableEye);e.target.textContent=tableEye?'الألوان الأصلية':'ألوان مريحة للعين';e.target.setAttribute('aria-pressed',String(tableEye))}
+    else if(a==='table-fullscreen')toggleOcrFullscreen(tableShell,e.target);
+    else if(a==='rerun'){
+      if(!pending.length)return toast('لا توجد صور محفوظة لإعادة المحاولة.');
+      ta.value='';confs=[];tabRows=[];lines.textContent='';paintOcrTable();T.res.hidden=true;read(pending);
+    }else if(a==='clear'){
+      ta.value='';confs=[];tabRows=[];pending=[];lines.textContent='';paintOcrTable();T.res.hidden=true;oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr();
+    }
+  });
+}
 
 /* ---------- تشغيل الأداة المطلوبة في الصفحة ---------- */
 function start(){
