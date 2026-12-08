@@ -310,11 +310,27 @@ def _extract_camelot_table_rows(
     """Extract one page with Camelot and retain parser-quality diagnostics."""
     import camelot
 
+    read_options: dict[str, Any] = {}
+    if flavor in {"lattice", "hybrid"}:
+        read_options.update(engine="combined", line_scale=40)
     tables = camelot.read_pdf(
         io.BytesIO(data),
         pages=str(page_number),
         flavor=flavor,
+        **read_options,
     )
+    used_line_engine = "combined" if flavor in {"lattice", "hybrid"} else None
+    if not tables and flavor == "lattice":
+        # Vector-only fallback is useful for statements whose grid is made of
+        # thin PDF path strokes that are not strong enough in a raster render.
+        tables = camelot.read_pdf(
+            io.BytesIO(data),
+            pages=str(page_number),
+            flavor="lattice",
+            engine="vector",
+        )
+        if tables:
+            used_line_engine = "vector"
     candidates: list[tuple[float, int, list[list[str]], dict[str, Any]]] = []
     for table in tables:
         frame = getattr(table, "df", None)
@@ -338,6 +354,7 @@ def _extract_camelot_table_rows(
             "page": page_number,
             "order": int(report.get("order", len(candidates) + 1) or len(candidates) + 1),
             "flavor": flavor,
+            "line_engine": used_line_engine,
         }))
 
     if not candidates:

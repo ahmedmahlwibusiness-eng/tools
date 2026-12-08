@@ -372,7 +372,9 @@ def test_camelot_lattice_extracts_ruled_accounting_table():
     )
     rows = result["sheets"][0]["rows"]
     assert result["engine"] == "camelot"
-    assert "camelot" in result["extraction_engines"]
+    assert "camelot" in result["extraction_engines"], (
+        f"notes={result['notes']}; pages={result['pages']}"
+    )
     assert any("100100" in cell for row in rows for cell in row)
     assert any("1,250.00" in cell for row in rows for cell in row)
 
