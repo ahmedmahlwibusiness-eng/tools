@@ -13,8 +13,26 @@ function table(head,rows,cls,search){
   var wrap=el('div',{'class':cls||'rc-prev'},tb);
   if(!search)return wrap;
   var box=el('div',{'class':'rc-tblbox'}),inp=el('input',{type:'search',placeholder:'بحث في الجدول…','class':'rc-search'});
-  inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase();trs.forEach(function(tr,i){tr.hidden=!!q&&tr.textContent.toLowerCase().indexOf(q)<0})});
-  box.appendChild(inp);box.appendChild(wrap);return box}
+  inp.addEventListener('input',function(){var q=inp.value.trim().toLowerCase();trs.forEach(function(tr){tr.hidden=!!q&&tr.textContent.toLowerCase().indexOf(q)<0})});
+  var shell=el('section',{'class':'rc-table-shell'}),bar=el('div',{'class':'rc-table-tools'}),controls=el('div',{'class':'tgt-grid-controls'}),zoom=1,eye=false;
+  var readout=el('span',{'class':'tgt-zoom-readout',text:'100%'});
+  function action(label,fn){var b=el('button',{type:'button','class':'btn',text:label});b.addEventListener('click',fn);return b}
+  var out=action('− تصغير',function(){zoom=Math.max(.7,Math.round((zoom-.1)*100)/100);syncZoom()});
+  var inc=action('+ تكبير',function(){zoom=Math.min(1.6,Math.round((zoom+.1)*100)/100);syncZoom()});
+  var reset=action('الحجم الأصلي',function(){zoom=1;syncZoom()});
+  var colors=action('ألوان مريحة للعين',function(){eye=!eye;shell.classList.toggle('eye-comfort',eye);colors.textContent=eye?'الألوان الأصلية':'ألوان مريحة للعين';colors.setAttribute('aria-pressed',String(eye))});
+  var full=action('ملء الشاشة',function(){
+    if(document.fullscreenElement===shell){if(document.exitFullscreen)document.exitFullscreen().catch(function(){});return}
+    if(shell.classList.contains('rc-expanded')){shell.classList.remove('rc-expanded');full.textContent='ملء الشاشة';return}
+    if(shell.requestFullscreen)shell.requestFullscreen().then(function(){full.textContent='إنهاء ملء الشاشة'}).catch(function(){shell.classList.add('rc-expanded');full.textContent='إنهاء ملء الشاشة'});
+    else{shell.classList.add('rc-expanded');full.textContent='إنهاء ملء الشاشة'}
+  });
+  colors.setAttribute('aria-pressed','false');
+  function syncZoom(){wrap.style.setProperty('--rc-table-zoom',String(zoom));readout.textContent=Math.round(zoom*100)+'%';out.disabled=zoom<=.7;inc.disabled=zoom>=1.6}
+  [out,readout,inc,reset,colors,full].forEach(function(x){controls.appendChild(x)});
+  bar.appendChild(el('b',{text:'عرض الجدول'}));bar.appendChild(controls);
+  box.appendChild(inp);box.appendChild(wrap);shell.appendChild(bar);shell.appendChild(box);syncZoom();
+  return shell}
 function sel(opts,val,fn){var s=el('select',{},opts.map(function(o){return el('option',{value:o[0],text:o[1]})}));s.value=val;s.addEventListener('change',function(){fn(s.value)});return s}
 function lab(t,ctl){return el('label',{},[t,ctl])}
 function chk(label,val,fn){var c=el('input',{type:'checkbox'});c.checked=!!val;c.addEventListener('change',function(){fn(c.checked)});return el('label',{'class':'tgt-chk'},[c,' '+label])}
@@ -34,7 +52,7 @@ async function xlsOpen(file){
   return{wb:wb,sheets:wb.SheetNames,get:function(n){return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:'',blankrows:false})}}}
 
 function reconTool(node){
-  var st={mode:'two',f:[null,null],tol:'0',win:'10',skip:true,busy:false,g:null,res:null,same:false,inv:'d',conflict:true,combo:'30',cmax:'3',fifo:false,splitCur:true,pdfHow:'auto',tab:'sum',ex:[null,null]};
+  var st={mode:'two',f:[null,null],tol:'0',win:'off',skip:true,busy:false,g:null,res:null,same:false,inv:'d',conflict:true,combo:'off',cmax:'3',fifo:false,splitCur:true,pdfHow:'auto',tab:'sum',ex:[null,null]};
   var ROLE={two:['الملف الأول','الملف الثاني'],mid:['كشف الحساب الوسيط (يحوي المدين والتصفية)','ملف التصفية (اختياري، إن كانت التصفية في ملف آخر)']};
   var FIELDS=[['date','التاريخ'],['doc','رقم المستند / الفاتورة'],['ref','رقم المرجع'],['desc','البيان'],['debit','مدين'],['credit','دائن'],['amount','مبلغ واحد بإشارة (+مدين / −دائن)'],['bal','الرصيد (للتحقق فقط)'],['cur','العملة']];
   var bar=el('i'),pmsg=el('small',{role:'status'}),prog=el('div',{'class':'tgt-prog',hidden:'hidden'},[el('div',{'class':'tgt-bar'},bar),pmsg]),res=el('div',{'class':'tgt-res',hidden:'hidden'});
@@ -110,7 +128,14 @@ function reconTool(node){
   function regrid(){st.g=RC.grid(st.res,{mode:st.mode,tol:st.mo.tol,fifo:st.mode==='mid'&&st.fifo,inv:st.inv,same:st.mo.same,titles:st.titles})}
   function showRes(){
     var g=st.g,mid=st.mode==='mid';res.hidden=false;res.textContent='';
-    res.appendChild(el('p',{'class':'tgt-stat',text:'اكتملت المطابقة: '+g.items+' بنداً في الخلاصة.'}));
+    var pendingCandidates=g.review||[],confirmedPairs=st.res.pairs.filter(function(p){return !p.rejected&&(p.conf==='sure'||p.approved)});
+    res.appendChild(el('p',{'class':'tgt-stat',text:'اكتملت المقارنة: '+g.items+' بنداً · '+confirmedPairs.length+' مطابقة مؤكدة/معتمدة · '+pendingCandidates.length+' مرشحاً بانتظار مراجعتك.'}));
+    if(pendingCandidates.length)res.appendChild(el('p',{'class':'rc-warn',text:'تنبيه دقة: '+pendingCandidates.length+' اقتراحاً لم يُعتمد بعد. لن تُحسب هذه الحركات كتصفية مكتملة ولن تُخصم من المتبقي حتى تعتمد كل اقتراح بنفسك.'}));
+    var integrity=st.warn.filter(function(w){return ['unread','tot','bal','dup','date'].indexOf(w.kind)>=0});
+    res.appendChild(el('div',{'class':'rc-audit '+(integrity.length?'bad':'good')},[
+      el('b',{text:integrity.length?'توجد '+integrity.length+' ملاحظات على قراءة البيانات؛ راجع تبويب تحذيرات القراءة قبل اعتماد التقرير.':'لم تُسجّل ملاحظات قراءة حرجة في الصفوف التي أمكن فحصها.'}),
+      el('small',{text:'المطابقة لا تثبت صحة قراءة المستند؛ تحقق من المجاميع والرصيد التراكمي مع المصدر الأصلي.'})
+    ]));
     /* بطاقات الإحصاء */
     res.appendChild(el('div',{'class':'rc-stats'},Object.keys(g.stats).filter(function(k){return g.stats[k]>0}).map(function(k){return el('div',{},[el('b',{text:String(g.stats[k])}),k])})));
     /* ملخص العملات: المبلغ الذي لم يُصفَّ */
@@ -121,9 +146,9 @@ function reconTool(node){
     if(st.res.amb&&st.res.amb.length)res.appendChild(el('p',{'class':'rc-warn',text:'ℹ '+st.res.amb.length+' حركة لها أكثر من مطابقة تجميعية محتملة بالمبلغ نفسه، فلم تُربط تلقائياً كي لا نخمّن؛ هي ظاهرة في «غير المصفى» لمراجعتها يدوياً.'}));
     var wn=st.warn.filter(function(w){return w.kind!=='skip'}).length;
     /* تبويبات */
-    var tabs=[['sum','الخلاصة'],['open','غير المصفى ('+g.open.length+')']];if(mid)tabs.push(['led','حسب الفاتورة ('+g.ledger.length+')']);
-    var maybe=st.res.pairs.filter(function(p){return !p.rejected&&p.conf==='maybe'&&p.L.length+p.R.length>0});
-    tabs.push(['rev','تحتاج مراجعة ('+maybe.length+')']);tabs.push(['wrn','تحذيرات القراءة ('+wn+')']);
+    var tabs=[['sum','الخلاصة'],['pairs','المطابقات المؤكدة ('+confirmedPairs.length+')'],['open','غير المصفى ('+g.open.length+')']];if(mid)tabs.push(['led','حسب الفاتورة ('+g.ledger.length+')']);
+    var maybe=st.res.pairs.filter(function(p){return !p.rejected&&p.conf==='maybe'&&!p.approved&&p.L.length+p.R.length>0});
+    tabs.push(['rev','تحتاج اعتماد ('+maybe.length+')']);tabs.push(['wrn','تحذيرات القراءة ('+wn+')']);
     var nav=el('div',{'class':'rc-tabs',role:'tablist'},tabs.map(function(t){var b=el('button',{type:'button','class':'btn','aria-pressed':String(st.tab===t[0]),role:'tab',text:t[1]});b.addEventListener('click',function(){st.tab=t[0];showRes()});return b}));
     res.appendChild(nav);
     var body=el('div',{'class':'rc-body'});res.appendChild(body);
@@ -132,19 +157,30 @@ function reconTool(node){
       var head=g.cols.map(function(c){return(c.g===1?(mid?'م: ':'أ: '):c.g===2?(mid?'ص: ':'ب: '):'')+c.t});
       body.appendChild(table(head,g.rows.slice(0,150).map(function(r){return r.map(fmtV)}),'rc-prev big',true));
       if(g.rows.length>150)body.appendChild(el('p',{'class':'tgt-note',text:'المعاينة تعرض أول 150 صفاً فقط، والملف المنزَّل يحوي كل البنود.'}))}
+    else if(st.tab==='pairs'){
+      if(!confirmedPairs.length)body.appendChild(el('p',{'class':'tgt-stat',text:'لا توجد مطابقات مؤكدة أو معتمدة بعد.'}));
+      else body.appendChild(table(['الطريقة','حركات الطرف الأول','حركات الطرف الثاني','أساس المطابقة'],confirmedPairs.slice(0,500).map(function(p){return[ p.conf==='sure'?'رقم/مرجع موثوق':(p.kind==='amount'?'بالمبلغ بعد اعتمادك':'تجميع بعد اعتمادك'),ents(p.L),ents(p.R),p.basis ]}),'rc-prev big',true));
+    }
     else if(st.tab==='open'){
       if(!g.open.length)body.appendChild(el('p',{'class':'tgt-stat',text:'✓ لا يوجد شيء غير مصفّى.'}));
       else body.appendChild(table(['م','العملة','الحالة','التفاصيل','المتبقي'],g.open.slice(0,300).map(function(x){return[String(x.k),x.cur||'—',x.st,ents(x.it.L.concat(x.it.R)),money(x.rem)]}),'rc-prev big',true))}
     else if(st.tab==='led'){
       body.appendChild(table(['رقم الفاتورة','العملة','عدد الحركات','الفواتير','التصفيات','المتبقي','الحالة'],g.ledger.slice(0,300).map(function(r){return[r.key,r.cur||'—',String(r.n),money(r.l),money(r.r),money(r.rem),r.st]}),'rc-prev big',true))}
     else if(st.tab==='rev'){
-      body.appendChild(el('p',{'class':'tgt-note',text:'هذه مطابقات استُنتجت بالمبلغ لا برقم فاتورة مشترك، فهي أقل يقيناً. ألغِ علامة «معتمدة» عن أي مطابقة خاطئة لتعود بنودها إلى «غير المصفى» ويُحدَّث التقرير.'}));
-      if(!maybe.length)body.appendChild(el('p',{'class':'tgt-stat',text:'لا توجد مطابقات محتملة تحتاج مراجعة.'}));
-      var KN={amount:'بالمبلغ فقط',combo:'تجميعي',resid:'تصفية الباقي'};
-      maybe.slice(0,200).forEach(function(p){var c=el('input',{type:'checkbox'});c.checked=true;
-        c.addEventListener('change',function(){if(!c.checked){RC.reject(st.res,p);st.rejected++;regrid();showRes()}});
-        body.appendChild(el('div',{'class':'rc-rv'},[el('label',{'class':'tgt-chk'},[c,' معتمدة']),el('b',{text:KN[p.kind]||p.kind}),el('div',{text:'من الأول: '+ents(p.L)}),el('div',{text:'مقابل: '+ents(p.R)}),el('small',{text:p.basis})]))});
-      if(st.rejected)body.appendChild(el('p',{'class':'tgt-note',text:'ألغيتَ '+st.rejected+' مطابقة. لإعادتها اضغط «ابدأ المطابقة» من جديد.'}))}
+      body.appendChild(el('p',{'class':'tgt-note',text:'هذه اقتراحات استدلالية لا يوجد فيها تطابق موثوق برقم فاتورة مشترك. لا تُحسب كتصفية حتى تفعّل «اعتماد هذا الاقتراح». يمكنك رفض الاقتراح ليعود كل طرف إلى غير المصفى.'}));
+      if(!maybe.length)body.appendChild(el('p',{'class':'tgt-stat',text:'لا توجد اقتراحات تنتظر الاعتماد.'}));
+      var KN={amount:'تشابه مبلغ دون رقم فاتورة',combo:'مجموع حركات يساوي حركة أخرى',resid:'استكمال فرق جزئي'};
+      maybe.slice(0,300).forEach(function(p){
+        var c=el('input',{type:'checkbox'});c.checked=!!p.approved;
+        c.addEventListener('change',function(){RC.approve(st.res,p,c.checked);regrid();showRes()});
+        var reject=btn('رفض الاقتراح وإعادة الحركات لغير المصفى','close',function(){RC.reject(st.res,p);st.rejected++;regrid();showRes()});
+        body.appendChild(el('div',{'class':'rc-rv rc-review-card'},[
+          el('div',{'class':'rc-review-head'},[el('b',{text:'اقتراح رقم '+p.id+' — '+(KN[p.kind]||p.kind)}),el('label',{'class':'tgt-chk'},[c,' اعتماد هذا الاقتراح'])]),
+          el('div',{text:'الطرف الأول: '+ents(p.L)}),el('div',{text:'الطرف الثاني: '+ents(p.R)}),
+          el('small',{text:p.basis}),reject
+        ]));
+      });
+      if(st.rejected)body.appendChild(el('p',{'class':'tgt-note',text:'رُفض '+st.rejected+' اقتراحاً وأُعيدت حركاتها إلى غير المصفى.'}))}
     else{
       if(!wn)body.appendChild(el('p',{'class':'tgt-stat',text:'✓ لا توجد تحذيرات قراءة.'}));
       else body.appendChild(table(['الملف','الصف','النوع','التفصيل'],st.warn.slice(0,400).map(function(w){return[w.file,String(w.row),RC.KIND[w.kind]||w.kind,w.text]}),'rc-prev big',true))}
@@ -158,9 +194,9 @@ function reconTool(node){
       lab('نوع المطابقة',sel([['two','بين كشفين: مدين في ملف يقابله دائن في الآخر'],['mid','كشف واحد (حساب وسيط): المدين يقابله دائن التصفية']],st.mode,function(v){st.mode=v;st.g=null;res.hidden=true;render()})),
       mid?lab('الفواتير هي',sel([['d','المدين (حساب عميل)'],['c','الدائن (حساب مورد)']],st.inv,function(v){st.inv=v})):lab('اتجاه المقابلة',sel([['m','مدين ⟷ دائن (حسابان متقابلان)'],['s','مدين ⟷ مدين (مقارنة نسختين)']],st.same?'s':'m',function(v){st.same=v==='s'})),
       lab('دقة المبلغ',sel([['0','تامة (بالفلس)'],['0.01','سماحية 0.01'],['0.05','سماحية 0.05'],['0.5','سماحية 0.50'],['1','سماحية 1.00']],st.tol,function(v){st.tol=v})),
-      lab('المطابقة بالمبلغ فقط (بلا رقم فاتورة)',sel([['off','معطّلة'],['3','±3 أيام'],['10','±10 أيام'],['30','±30 يوماً'],['any','أي تاريخ']],st.win,function(v){st.win=v}))]);
+      lab('المطابقة بالمبلغ فقط (دون رقم فاتورة)',sel([['off','معطّلة — موصى به للدقة'],['3','±3 أيام'],['10','±10 أيام'],['30','±30 يوماً'],['any','أي تاريخ']],st.win,function(v){st.win=v}))]);
     var adv=el('details',{'class':'rc-adv'},[el('summary',{text:'خيارات متقدمة'}),el('div',{'class':'tgt-opts'},[
-      lab('عدة حركات مقابل حركة (بلا رقم فاتورة)',sel([['off','معطّلة'],['7','نافذة ±7 أيام'],['15','نافذة ±15 يوماً'],['30','نافذة ±30 يوماً'],['any','أي تاريخ']],st.combo,function(v){st.combo=v})),
+      lab('المطابقة التجميعية دون رقم فاتورة',sel([['off','معطّلة — موصى به للدقة'],['7','نافذة ±7 أيام'],['15','نافذة ±15 يوماً'],['30','نافذة ±30 يوماً'],['any','أي تاريخ']],st.combo,function(v){st.combo=v})),
       lab('أقصى عدد حركات في المجموعة',sel([['2','2'],['3','3'],['4','4'],['5','5'],['6','6']],st.cmax,function(v){st.cmax=v})),
       chk('فصل العملات (لا تُطابق حركتان بعملتين مختلفتين)',st.splitCur,function(v){st.splitCur=v}),
       mid?chk('لا تطابق بالمبلغ فاتورتين مختلفتي الرقم',st.conflict,function(v){st.conflict=v}):null,
@@ -170,7 +206,7 @@ function reconTool(node){
     var go=btn('ابدأ المطابقة','target',run,'primary');
     var aiBox=AI.panel(null,'rec');
     node.appendChild(el('div',{'class':'tgt-card'},[top,adv,aiBox,el('div',{'class':'rc-files'},[slotEl(0),slotEl(1)]),el('div',{'class':'tgt-row'},go),prog,res]));
-    node.appendChild(el('p',{'class':'tgt-note',text:'تتم المعالجة داخل متصفحك. تُطابق الحركات برقم الفاتورة (من البيان أو عمود المستند) مع المبلغ، ثم المجموعات المترابطة، ثم التصفية الجزئية، ثم المبلغ فقط، ثم عدة حركات مقابل حركة. ما لا يُطابَق بيقين يبقى ظاهراً كغير مصفّى ولا يُخمَّن. راجع التقرير قبل اعتماده.'}));
+    node.appendChild(el('p',{'class':'tgt-note',text:'تتم المعالجة داخل متصفحك. تبدأ المطابقة برقم الفاتورة/المرجع والمبلغ، مع فحص المجاميع والرصيد والتكرارات. المطابقة بالمبلغ فقط أو بالتجميع دون رقم فاتورة معطّلة افتراضياً لتقليل المطابقات الخاطئة؛ عند تفعيلها تظهر كاقتراحات غير معتمدة، ولا تُحتسب مصفّاة حتى تعتمدها يدوياً. راجع تحذيرات القراءة والكشف الأصلي قبل اعتماد التقرير.'}));
     if(st.g)showRes()}
   render()}
 window.TG_RECON=reconTool;
