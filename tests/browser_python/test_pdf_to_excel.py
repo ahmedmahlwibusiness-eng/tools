@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "assets" / "python"))
-from pdf_to_excel import parse_date_or_number, prepare_sheets, process_pages, write_xlsx
+from pdf_to_excel import assign_page_currencies, parse_date_or_number, prepare_sheets, process_pages, write_xlsx
 
 
 def make_page(rows, scanned=False):
@@ -149,3 +149,38 @@ def test_prepare_sheets_enforces_safe_preview_limits():
         assert "أطول" in str(error)
     else:
         raise AssertionError("Oversized cell text should be rejected")
+
+
+def test_gemini_heading_currency_is_added_when_local_heading_has_no_currency():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "rows": [["التاريخ", "البيان", "المبلغ"], ["2026-12-09", "إيراد", "700"]],
+            "heading_text": "كشف حساب",
+            "ai_currency": "YER",
+        }],
+        "include_currency": True,
+    })
+    page = result["pages"][0]
+    assert page["currency"] == "YER"
+    assert page["currency_status"] == "ai_visual_review"
+    assert page["rows"][0][-1] == "العملة"
+    assert page["rows"][1][-1] == "YER"
+    assert any("Gemini" in note for note in result["notes"])
+
+
+def test_gemini_and_local_currency_conflict_is_not_automatically_accepted():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "rows": [["التاريخ", "البيان", "المبلغ"], ["2026-12-09", "إيراد", "700"]],
+            "heading_text": "Currency: USD",
+            "ai_currency": "SAR",
+        }],
+        "include_currency": True,
+    })
+    page = result["pages"][0]
+    assert page["currency"] == "غير محددة"
+    assert page["currency_status"] == "conflict"
+    assert page["rows"][1][-1] == "غير محددة"
+    assert any("تعارضت" in note for note in result["notes"])
