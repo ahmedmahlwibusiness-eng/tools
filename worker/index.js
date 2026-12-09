@@ -1,5 +1,5 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
-// Include the latest main-branch login UI assets in the production Worker bundle.
+// Bundle the latest login UI, owner-only Gmail recovery pages, and Worker routes from main.
 /* Secure Gemini proxy for the Blogger tools site.
  * Keep GEMINI_API_KEY in Cloudflare Worker Secrets only.
  * Authentication: verify Firebase ID token signature + project claims.
