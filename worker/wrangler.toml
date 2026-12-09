@@ -1,5 +1,6 @@
 name = "blogger-tools-gemini"
 main = "index.js"
+# Owner Gmail recovery relay URL and secret are configured only in Cloudflare Worker settings.
 compatibility_date = "2026-12-04"
 preview_urls = true
 
