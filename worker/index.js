@@ -1,4 +1,5 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
+// Production deploy: safely consume the Google Apps Script ContentService redirect after Gmail sends.
 // Bundle the latest login UI, owner-only Gmail recovery pages, and Worker routes from main.
 /* Secure Gemini proxy for the Blogger tools site.
  * Keep GEMINI_API_KEY in Cloudflare Worker Secrets only.
