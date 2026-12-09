@@ -224,3 +224,7 @@ button,a.btn{ -webkit-tap-highlight-color:transparent }
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+.site-name{display:inline-flex;align-items:center;gap:.55rem}
+.site-name:before{content:"✦";display:inline-grid;place-items:center;width:2.15rem;height:2.15rem;border-radius:12px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;font-family:Arial,sans-serif;font-size:1.25rem;box-shadow:0 5px 14px color-mix(in srgb,var(--c1) 25%,transparent);flex:none}
+@media(max-width:640px){.site-name:before{width:1.8rem;height:1.8rem;border-radius:10px;font-size:1rem}}
