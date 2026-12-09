@@ -96,7 +96,7 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',firebaseKeys.privateKey,te.encode(unsigned));
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
-const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[],failureMessage:''};
+const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[],failureMessage:'',failuresRemaining:0,modelAttempts:[]};
 const relayMessages=[];
 let relayResultFetches=0;
 const oldFetch=globalThis.fetch;
@@ -129,8 +129,15 @@ globalThis.fetch=async (input,init)=>{
   let body={};try{body=JSON.parse(init.body)}catch{}
   const parts=body.contents&&body.contents[0]&&body.contents[0].parts||[];
   if(parts.some(part=>part.file_data)){
+   const modelMatch=u.match(/models\/([^:]+):generateContent/);
+   const attemptedModel=modelMatch?decodeURIComponent(modelMatch[1]):'unknown';
+   pdfGeminiTest.modelAttempts.push(attemptedModel);
    pdfGeminiTest.prompt=String(parts.find(part=>part.text)?.text||'');
    pdfGeminiTest.parts=parts;
+   if(pdfGeminiTest.failuresRemaining>0){
+    pdfGeminiTest.failuresRemaining--;
+    return new Response(JSON.stringify({error:{code:503,status:'UNAVAILABLE',message:'This model is currently experiencing high demand.'}}),{status:503,headers:{'Content-Type':'application/json'}});
+   }
    if(pdfGeminiTest.failureMessage){
     return new Response(JSON.stringify({error:{code:400,status:'INVALID_ARGUMENT',message:pdfGeminiTest.failureMessage}}),{status:400,headers:{'Content-Type':'application/json'}});
    }
@@ -448,6 +455,26 @@ if(uncheckedResponse.status!==200 ||
    pdfGeminiTest.prompt.includes('افصل العملات والحسابات') ||
    pdfGeminiTest.prompt.includes('قارن عدد الحركات')) {
  throw new Error('Unchecked PDF accuracy options were still included in the hidden Gemini prompt');
+}
+// Three temporary capacity failures on the primary model should trigger the configured fallback.
+pdfGeminiTest.failuresRemaining=3;
+pdfGeminiTest.modelAttempts=[];
+const fallbackForm=new FormData();
+fallbackForm.append('file',new Blob([Buffer.from('%PDF-1.7\\nFallback test')],{type:'application/pdf'}),'fallback.pdf');
+fallbackForm.append('check_cross_page','true');
+fallbackForm.append('check_columns','true');
+fallbackForm.append('check_preserve','true');
+fallbackForm.append('check_financial','true');
+fallbackForm.append('check_totals','true');
+const fallbackResponse=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},body:fallbackForm
+}),env);
+const fallbackBody=await fallbackResponse.json();
+if(fallbackResponse.status!==200 || fallbackBody.model!=='gemini-3.8-flash' ||
+   pdfGeminiTest.modelAttempts.filter(x=>x==='gemini-3.5-flash-lite').length!==3 ||
+   pdfGeminiTest.modelAttempts.filter(x=>x==='gemini-3.8-flash').length!==1 ||
+   !pdfGeminiTest.deleted) {
+ throw new Error('Gemini 503 backoff and fallback flow failed: '+JSON.stringify({status:fallbackResponse.status,body:fallbackBody,models:pdfGeminiTest.modelAttempts,deleted:pdfGeminiTest.deleted}));
 }
 pdfGeminiTest.failureMessage='Invalid JSON payload received. Unknown name "responseSchema" at "generationConfig": Cannot find field.';
 const diagnosticForm=new FormData();
