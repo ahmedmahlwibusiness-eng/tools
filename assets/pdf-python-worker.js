@@ -121,6 +121,12 @@ async function handleMessage(event) {
       self.postMessage({ id, kind: "result", result });
       return;
     }
+    if (data.action === "currency") {
+      report(id, "تحديد عملة كل صفحة وربطها بصفوفها بواسطة Python محلي…");
+      const result = runJsonFunction(pyodide, "assign_page_currencies", data.payload || {});
+      self.postMessage({ id, kind: "result", result });
+      return;
+    }
     if (data.action === "prepare") {
       report(id, "فحص القيم والتواريخ بواسطة Python داخل المتصفح…");
       const result = runJsonFunction(pyodide, "prepare_sheets", data.payload || {});
