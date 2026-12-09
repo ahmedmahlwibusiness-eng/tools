@@ -266,64 +266,29 @@ function pdfTool(node){
           }
         }
       }
-      var camelotPagesUsed=0;
-      if(T.opt('camelot')&&failedPageNumbers.length&&window.PDFPython.extractCamelot){
-        try{
-          T.say('محرك pdfplumber لم يجد جدولاً في '+failedPageNumbers.length+' صفحة؛ تجربة Camelot المحلي…',0.24);
-          var camelotResult=await window.PDFPython.extractCamelot(file,failedPageNumbers,{dir:T.opt('dir')},function(message){
-            T.say(message,0.31);
-          });
-          var camelotByPage=new Map((camelotResult.pages||[]).map(function(page){return[Number(page.page),page]}));
-          directPages=directPages.map(function(page,index){
-            var pageNo=Number(page&&page.page)||index+1;
-            var candidate=camelotByPage.get(pageNo);
-            if(!candidate||!Array.isArray(candidate.rows)||!candidate.rows.length||Number(candidate.tables)<=0)return page;
-            var hasColumns=candidate.rows.some(function(row){return Array.isArray(row)&&row.filter(function(cell){return String(cell||'').trim()}).length>=2});
-            if(!hasColumns||Number(candidate.quality||0)<0.20){
-              extraNotes.push('الصفحة '+pageNo+': وجد Camelot بنية غير مؤكدة، لذلك لم تُعتمد نتيجته تلقائياً.');
-              return page;
-            }
-            camelotPagesUsed++;
-            return Object.assign({},page,candidate,{
-              page:pageNo,source:'camelot',
-              heading_text:String(page.heading_text||candidate.heading_text||''),
-              items:Array.isArray(page.items)?page.items:[],
-              has_text:page.has_text!==false
-            });
-          });
-          (camelotResult.notes||[]).forEach(function(note){extraNotes.push(String(note))});
-          if(camelotPagesUsed){
-            extraNotes.push('استُخدم Camelot 1.0.9.0 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
-          }
-        }catch(camelotError){
-          extraNotes.push('لم يتوافق Camelot 1.0.9.0 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
-        }
-      }
-      failedPageNumbers=directPages.filter(function(page){return !pageHasUsableTable(page);}).map(function(page,index){
-        return Number(page&&page.page)||directPages.indexOf(page)+1;
-      });
-      needsFallback=failedPageNumbers.length>0;
+      
       var fallbackRead=null,fallbackBuilt=null,fallbackPages=[];
       if(needsFallback||aiReviewPages.length){
         T.say(needsFallback?'بعض الصفحات تحتاج إلى قارئ PDF.js/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…':'جارٍ استخراج نصوص PDF.js وإحداثياتها للمقارنة…',0.40);
         var aiEnabled=T.opt('ai')&&AI.ready();
+        var useAiFallback=aiEnabled&&aiReviewMode==='off';
         if(T.opt('ai')&&!AI.ready()){
           extraNotes.push('لم تُستخدم مساعدة الذكاء الاصطناعي للصفحات المتعثرة لأن إعدادات الاتصال غير مكتملة؛ استُخدمت القراءة المحلية وOCR بدلاً منها.');
         }
         try{
           fallbackRead=await RD.readPdf(file,{
             say:T.say,
-            how:aiEnabled?'ai-scan':'auto',
-            ocr:T.opt('ocr'),
+            how:useAiFallback?'ai-scan':'auto',
+            ocr:T.opt('ocr')||aiReviewPages.length>0,
             aiPages:failedPageNumbers,
             capturePages:aiReviewPages,
             lang:'ara+eng'
           });
         }catch(readError){
-          if(!aiEnabled)throw readError;
+          if(!useAiFallback)throw readError;
           extraNotes.push('تعذّر استخدام الذكاء الاصطناعي في إحدى الصفحات؛ أُعيدت المحاولة باستخدام القراءة وOCR المحليين فقط.');
           fallbackRead=await RD.readPdf(file,{
-            say:T.say,how:'auto',ocr:T.opt('ocr'),capturePages:aiReviewPages,lang:'ara+eng'
+            say:T.say,how:'auto',ocr:T.opt('ocr')||aiReviewPages.length>0,capturePages:aiReviewPages,lang:'ara+eng'
           });
         }
         fallbackBuilt=RD.build(fallbackRead.pages,{
