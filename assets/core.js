@@ -421,7 +421,6 @@ function loginPage(){
    loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب عضو مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب المسجل أو التبديل إلى الدخول الإداري.'}),btn('متابعة بالحساب القديم',null,goNext),btn('استخدام الدخول الإداري',null,function(){authReady().then(function(a){return a.signOut()}).then(function(){saveSession(null);loginPage()}).catch(function(){saveSession(null);loginPage()})})]),modeTabs);
   }
   slot.appendChild(loginShell);
- }
 }
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
