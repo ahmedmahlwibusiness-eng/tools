@@ -26,9 +26,9 @@ AI.label=function(){return AI.sharedUrl()?'Google Gemini (الخادم المش�
 function errMsg(status,body,prov){
   var m='';try{var j=JSON.parse(body);m=(j.error&&(j.error.message||j.error))||j.message||''}catch(e){m=String(body||'').slice(0,200)}
   m=String(m).slice(0,300);
-  if(status===401||status===403||/API key|api_key|invalid x-api-key|permission/i.test(m)&&status<500)return 'مفتاح API غير صالح أو غير مصرّح له ('+status+'). تحقق من المفتاح في إعدادات الذكاء الاصطناعي.';
+  if(status===401||status===403||/API key|api_key|invalid x-api-key|permission/i.test(m)&&status<500)return 'تعذّر التحقق من بيانات الاتصال ('+status+'). راجع إعدادات الخدمة.';
   if(status===429)return 'تجاوزتَ حد الطلبات أو الرصيد المتاح لدى '+AI.PROV[prov].name+'. انتظر قليلاً أو راجع باقتك.';
-  if(status===404||/model/i.test(m)&&status===400)return 'النموذج «'+AI.model()+'» غير متاح لهذا المفتاح. غيّر اسم النموذج في الإعدادات. ('+m+')';
+  if(status===404||/model/i.test(m)&&status===400)return 'خدمة المعالجة غير متاحة بالإعدادات الحالية. راجع إعدادات الاتصال. ('+m+')';
   if(status===413||/too large|payload/i.test(m))return 'الصورة كبيرة جداً على المزوّد.';
   if(status===503||/high demand|overloaded|unavailable/i.test(m))return 'خادم '+AI.PROV[prov].name+' مزدحم مؤقتاً (503). انتظر دقيقة ثم أعد المحاولة، أو استخدم القراءة المحلية للصفحات النصية.';
   return 'خطأ من '+AI.PROV[prov].name+' ('+status+'): '+m}
@@ -56,9 +56,9 @@ async function sharedAsk(prompt,images,opt){
       body:JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
         temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
         maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||'')})});
-  }catch(e){throw new Error('تعذّر الاتصال بخادم الذكاء الاصطناعي. تحقق من رابط الخادم وإعدادات النشر.')}
+  }catch(e){throw new Error('تعذّر الاتصال بخدمة المعالجة. تحقق من رابط الخدمة وإعدادات النشر.')}
   var payload={};try{payload=await res.json()}catch(e){}
-  if(!res.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل طلب الذكاء الاصطناعي ('+res.status+').');
+  if(!res.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل طلب المعالجة ('+res.status+').');
   return{text:String(payload.text||''),truncated:!!payload.truncated};
 }
 AI.ask=async function(prompt,images,opt){
@@ -66,7 +66,7 @@ AI.ask=async function(prompt,images,opt){
   /* عند إعداد خادم الموقع لا يُرسل مفتاح Gemini إلى المتصفح مطلقاً */
   if(AI.sharedUrl())return sharedAsk(prompt,images,opt);
   var c=AI.cfg(),p=c.p,key=AI.key(),model=AI.model();
-  if(!key)throw new Error('لم تُدخل مفتاح API للذكاء الاصطناعي. افتح «إعدادات الذكاء الاصطناعي» وأدخله، أو اربط خادم الموقع المشترك.');
+  if(!key)throw new Error('لم تُضبط بيانات خدمة المعالجة. راجع إعدادات الخدمة أو اربط خادم الموقع.');
   var j,text='',trunc=false;
   if(p==='gemini'){
     var parts=[{text:prompt}].concat(images.map(function(i){return{inline_data:{mime_type:i.mime,data:i.b64}}}));
@@ -206,8 +206,8 @@ AI.buildReconcilePrompt=function(left,right,settings){
 };
 AI.reconcile=async function(left,right,settings){
   settings=settings||{};
-  if(!Array.isArray(left)||!Array.isArray(right)||!left.length||!right.length)throw new Error('لا توجد حركات كافية لإجراء المطابقة بالذكاء الاصطناعي.');
-  if(left.length+right.length>100)throw new Error('هذه الدفعة تحتوي على أكثر من 100 حركة. قسّم الكشف إلى فترات أو أوراق أصغر حتى يتمكن الذكاء الاصطناعي من مراجعتها دون إسقاط حركات.');
+  if(!Array.isArray(left)||!Array.isArray(right)||!left.length||!right.length)throw new Error('لا توجد حركات كافية لإجراء المطابقة.');
+  if(left.length+right.length>100)throw new Error('هذه الدفعة تحتوي على أكثر من 100 حركة. قسّم الكشف إلى فترات أو أوراق أصغر حتى تتم مراجعتها دون إسقاط حركات.');
   function compact(e,i,side){
     var keys=Object.keys(e.t||{}).sort(function(a,b){return(e.t[b]||0)-(e.t[a]||0)}).slice(0,8);
     return{
@@ -226,10 +226,10 @@ AI.reconcile=async function(left,right,settings){
   var l=left.map(function(e,i){return compact(e,i,'L')});
   var r=right.map(function(e,i){return compact(e,i,'R')});
   var prompt=AI.buildReconcilePrompt(l,r,settings);
-  if(prompt.length>23000)throw new Error('تفاصيل الحركات أكبر من سعة طلب واحد للذكاء الاصطناعي. قلّل عدد الحركات في الدفعة أو قسّم الملف.');
+  if(prompt.length>23000)throw new Error('تفاصيل الحركات أكبر من السعة المسموح بها للمعالجة دفعة واحدة. قلّل عدد الحركات في الدفعة أو قسّم الملف.');
   var response=await AI.ask(prompt,[],{json:true,toolId:'rec',temperature:0.05,maxOutputTokens:8192});
   var parsed=AI.parseJSON(response.text);
-  if(!parsed||!Array.isArray(parsed.matches))throw new Error('رد المطابقة من الذكاء الاصطناعي غير مكتمل. أعد المحاولة أو قلّل حجم الدفعة.');
+  if(!parsed||!Array.isArray(parsed.matches))throw new Error('نتيجة المطابقة غير مكتملة. أعد المحاولة أو قلّل حجم الدفعة.');
   var lm={},rm={},lUsed={},rUsed={};
   l.forEach(function(e){lm[e.id]=e});r.forEach(function(e){rm[e.id]=e});
   var safe=[],notes=Array.isArray(parsed.notes)?parsed.notes.map(function(x){return String(x).slice(0,300)}):[];
@@ -430,7 +430,7 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
   var left=sourceForAI(leftSource,'L'),right=sourceForAI(rightSource||{name:'لا يوجد طرف ثانٍ',rows:[]},'R');
   var maxRows=settings.singleLedger?260:180;
   if(left.rows.length+right.rows.length>maxRows)
-    throw new Error('عدد الصفوف غير الفارغة كبير لطلب واحد ('+(left.rows.length+right.rows.length)+'). قسّم الكشف أو حدّد ورقة/فترة أصغر حتى يراجع الذكاء كل صف دون اختصار.');
+    throw new Error('عدد الصفوف غير الفارغة كبير لطلب واحد ('+(left.rows.length+right.rows.length)+'). قسّم الكشف أو حدّد ورقة/فترة أصغر حتى تتم مراجعة كل صف دون اختصار.');
   var known={};
   [left,right].forEach(function(src){
     src.rows.forEach(function(row){
@@ -483,11 +483,11 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
     'بيانات الطرف الثاني (JSON): '+JSON.stringify(right),
     'ملاحظة: إن كان الطرف الثاني غير موجود، فحلل كشف الحساب الوسيط وحدد المدين والدائن والتصفية داخل الكشف نفسه.'
   ].join('\n');
-  if(prompt.length>23000)throw new Error('حجم بيانات الصفوف أكبر من سعة الطلب الآمن للذكاء ('+prompt.length+' حرفاً). قلّل عدد الأعمدة أو حدّد فترة أصغر، ثم أعد المحاولة.');
+  if(prompt.length>23000)throw new Error('حجم بيانات الصفوف أكبر من السعة الآمنة للمعالجة ('+prompt.length+' حرفاً). قلّل عدد الأعمدة أو حدّد فترة أصغر، ثم أعد المحاولة.');
   var response=await AI.ask(prompt,[],{json:true,toolId:'rec',temperature:0.05,maxOutputTokens:8192});
   var parsed=AI.parseJSON(response.text);
   if(!parsed||!Array.isArray(parsed.left_transactions)||!Array.isArray(parsed.right_transactions)||!Array.isArray(parsed.matches))
-    throw new Error('لم يُرجع الذكاء الاصطناعي نتيجة مطابقة مكتملة. لا توجد نتيجة جزئية معتمدة؛ قلّل حجم الفترة وأعد المحاولة.');
+    throw new Error('لم تُرجع الخدمة نتيجة مطابقة مكتملة. لا توجد نتيجة جزئية معتمدة؛ قلّل حجم الفترة وأعد المحاولة.');
   var leftTx=[],rightTx=[],seen={};
   (parsed.left_transactions||[]).forEach(function(raw){var t=safeAITransaction(raw,known,'L');if(t&&!seen[t.id]){seen[t.id]=true;leftTx.push(t)}});
   (parsed.right_transactions||[]).forEach(function(raw){var t=safeAITransaction(raw,known,'R');if(t&&!seen[t.id]){seen[t.id]=true;rightTx.push(t)}});
@@ -525,8 +525,8 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
   matches.forEach(function(m){m.left.forEach(function(t){matchedL[t.id]=true});m.right.forEach(function(t){matchedR[t.id]=true})});
   var nonTxnL=Object.keys(known).filter(function(id){return known[id].side==='L'&&!lm[id]}).length;
   var nonTxnR=Object.keys(known).filter(function(id){return known[id].side==='R'&&!rm[id]}).length;
-  if(nonTxnL)warnings.push(nonTxnL+' صفاً من الطرف الأول لم يصنفه النموذج كحركة؛ راجع الترويسات والصفوف الأصلية.');
-  if(nonTxnR)warnings.push(nonTxnR+' صفاً من الطرف الثاني لم يصنفه النموذج كحركة؛ راجع الترويسات والصفوف الأصلية.');
+  if(nonTxnL)warnings.push(nonTxnL+' صفاً من الطرف الأول لم يُصنف كحركة؛ راجع الترويسات والصفوف الأصلية.');
+  if(nonTxnR)warnings.push(nonTxnR+' صفاً من الطرف الثاني لم يُصنف كحركة؛ راجع الترويسات والصفوف الأصلية.');
   return{
     left:leftTx,right:rightTx,matches:matches,
     unmatched_left:leftTx.filter(function(t){return !matchedL[t.id]}),
