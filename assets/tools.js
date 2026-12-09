@@ -37,9 +37,11 @@ function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
     var directRows=Array.isArray(direct.rows)?direct.rows.map(function(row){return row.slice()}):[];
     var useDirect=Number(direct.tables||0)>0&&directRows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})});
     var rows=useDirect?directRows:(fallback.rows||[]).map(function(row){return row.slice()});
-    if(!useDirect&&rows.length)fallbackCount++;
     totalTables+=useDirect?Number(direct.tables||0):Number(fallback.tables||0);
-    usedPages.push({rows:rows,source:useDirect?'pdfplumber':'fallback',page:i+1});
+    var pageMeta=Object.assign({},direct,fallback);
+    var pageSource=direct.source||(useDirect?'pdfplumber':'fallback');
+    if(pageSource==='fallback'&&rows.length)fallbackCount++;
+    usedPages.push(Object.assign(pageMeta,{rows:rows,source:pageSource,page:i+1}));
   }
   var sheets=[];
   if(options.mode==='page'){
@@ -115,9 +117,10 @@ function pdfTool(node){
     +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط</option><option value="keep">الاحتفاظ بتكرارها</option></select></label>'
     +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ الواضحة إلى قيم فعلية في Excel</label>'
     +'</div>'
-    +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>يعالج محرك Python كل صفحة على حدة، ويستخرج عنوان العملة من أعلى الجدول ويربطه بالحركات التابعة له.</small><div class="tgt-pdf-checks">'
+    +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>تُقرأ الصفحات بمحرك Python محلي داخل المتصفح. لا يُرفع ملف PDF إلى Railway. ويمكن تشغيل الذكاء الاصطناعي اختيارياً للصفحات التي لا يستطيع المحرك المحلي قراءتها.</small><div class="tgt-pdf-checks">'
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
-    +'<label><input type="checkbox" data-o="ocr" checked> استخدام القراءة البصرية للصفحات الممسوحة أو ضعيفة النص</label>'
+    +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
+    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
@@ -168,59 +171,101 @@ function pdfTool(node){
     if(busy||!file)return;
     last=file;busy=true;T.res.hidden=true;retryRow.hidden=true;
     (async function(){
-      T.say('جارٍ تجهيز الملف وإرساله للمعالجة…',0.08);
-      var token=await G.getIdToken(),base=AI.sharedUrl();
-      if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول ثم أعد المحاولة.');
-      if(!base)throw new Error('خدمة التحويل غير مهيأة حالياً.');
-      var form=new FormData();
-      form.append('file',file,file.name);
-      form.append('mode',T.opt('mode'));
-      form.append('direction',T.opt('dir'));
-      form.append('mark',T.opt('mark'));
-      form.append('clean',String(T.opt('clean')));
-      form.append('header_mode',T.opt('hdr'));
-      form.append('ocr_enabled',String(T.opt('ocr')));
-      form.append('ocr_all','false');
-      form.append('ocr_language','ara+eng');
-      form.append('number_format','auto');
-      form.append('date_order','auto');
-      form.append('extraction_engine','camelot');
-      form.append('camelot_flavor','auto');
-      form.append('include_currency',String(T.opt('currency')));
-      T.say('جارٍ فحص صفحات PDF واحدة تلو الأخرى، وقراءة عناوين العملات وربط كل حركة بعملتها…',0.18);
-      var response=await fetch(base+'/api/python/pdf/preview',{
-        method:'POST',
-        headers:{'Authorization':'Bearer '+token},
-        body:form,
-        cache:'no-store'
+      if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
+      T.say('تهيئة Python محلياً داخل المتصفح…',0.04);
+      var direct=await window.PDFPython.extractPdf(file,{dir:T.opt('dir')},function(message){
+        T.say(message,0.12);
       });
-      var payload={};
-      try{payload=await response.json()}catch(_e){}
-      if(!response.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل تحويل ملف PDF ('+response.status+').');
-      if(!payload||!Array.isArray(payload.sheets))throw new Error('استجابة التحويل غير مكتملة.');
-      var sheets=payload.sheets.map(function(sheet,index){
-        var rows=Array.isArray(sheet&&sheet.rows)?sheet.rows:[];
-        var width=rows.reduce(function(max,row){return Math.max(max,Array.isArray(row)?row.length:1)},0);
-        rows=rows.map(function(row){
-          var cells=(Array.isArray(row)?row:[row]).map(function(cell){return cell==null?'':String(cell)});
-          while(cells.length<width)cells.push('');
-          return cells;
+      var fallbackRead=null,fallbackBuilt=null,fallbackPages=[];
+      var directPages=Array.isArray(direct.pages)?direct.pages:[];
+      var needsFallback=directPages.some(function(page){
+        return !(Number(page&&page.tables)>0&&Array.isArray(page.rows)&&page.rows.some(function(row){
+          return Array.isArray(row)&&row.some(function(cell){return String(cell||'').trim()});
+        }));
+      });
+      var extraNotes=[];
+      if(needsFallback){
+        T.say('بعض الصفحات تحتاج إلى قارئ PDF/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…',0.38);
+        var aiEnabled=T.opt('ai')&&AI.ready();
+        if(T.opt('ai')&&!AI.ready()){
+          extraNotes.push('لم تُستخدم مساعدة الذكاء الاصطناعي لأن إعدادات الاتصال غير مكتملة؛ استُخدمت القراءة المحلية وOCR بدلاً منها.');
+        }
+        try{
+          fallbackRead=await RD.readPdf(file,{
+            say:T.say,
+            how:aiEnabled?'ai-scan':'auto',
+            ocr:T.opt('ocr'),
+            lang:'ara+eng'
+          });
+        }catch(readError){
+          if(!aiEnabled)throw readError;
+          extraNotes.push('تعذّر استخدام الذكاء الاصطناعي في إحدى الصفحات؛ أُعيدت المحاولة باستخدام القراءة وOCR المحليين فقط.');
+          fallbackRead=await RD.readPdf(file,{
+            say:T.say,how:'auto',ocr:T.opt('ocr'),lang:'ara+eng'
+          });
+        }
+        fallbackBuilt=RD.build(fallbackRead.pages,{
+          gap:0.9,dir:T.opt('dir'),fix:'auto',hdr:'keep'
         });
-        return{name:String(sheet&&sheet.name||('ورقة '+(index+1))).slice(0,31),rows:rows};
-      }).filter(function(sheet){return sheet.rows.length>0});
+        fallbackPages=fallbackRead.pages.map(function(page,index){
+          var builtPage=fallbackBuilt.out[index]||{};
+          var fallbackRows=Array.isArray(builtPage.rows)?builtPage.rows:
+            (Array.isArray(page.rows)?page.rows:[]);
+          return{
+            rows:fallbackRows.map(function(row){return Array.isArray(row)?row.slice():[]}),
+            tables:Number(builtPage.tables)||(fallbackRows.length?1:0),
+            rtl:!!(fallbackBuilt.rtl||page.rtl),
+            scanned:page.scanned===true,
+            items:Array.isArray(page.items)?page.items:[],
+            height:Number(page.h)||0,
+            heading_text:Array.isArray(page.rows)?page.rows.slice(0,Math.max(0,guessHeader(page.rows))).map(function(row){
+              return row.join(' ');
+            }).join('\n'):''
+          };
+        });
+      }
+
+      T.say('استخراج محلي مكتمل؛ جارٍ إسناد العملة لكل صفحة وصف…',0.76);
+      var pageOnly=assemblePdfPlumberPages(directPages,fallbackPages,{mode:'page'});
+      var currencyResult=await window.PDFPython.assignPageCurrencies(
+        pageOnly.pages,T.opt('currency'),function(message){T.say(message,0.82);}
+      );
+      var aggregate=assemblePdfPlumberPages(currencyResult.pages,[],{
+        mode:T.opt('mode'),
+        clean:T.opt('clean'),
+        hdr:T.opt('hdr'),
+        mark:T.opt('mark')
+      });
+      var notes=[];
+      (direct.notes||[]).forEach(function(note){notes.push(String(note))});
+      (fallbackRead&&fallbackRead.notes||[]).forEach(function(note){notes.push(String(note))});
+      (currencyResult.notes||[]).forEach(function(note){notes.push(String(note))});
+      extraNotes.forEach(function(note){notes.push(String(note))});
+
+      var rtl=direct.rtl===true||(fallbackBuilt&&fallbackBuilt.rtl===true);
+      var prepared={sheets:aggregate.sheets||[],notes:[],review_count:0,rtl:rtl};
+      if(prepared.sheets.length){
+        T.say('فحص الأرقام والتواريخ بواسطة Python المحلي…',0.9);
+        prepared=await window.PDFPython.prepareSheets(
+          aggregate.sheets,
+          {num:T.opt('num'),number_format:'auto',date_order:'auto'},
+          rtl,notes,function(message){T.say(message,0.94);}
+        );
+      }
       st={
         pythonEngine:true,
         name:baseName(file.name),
-        page_count:Number(payload.page_count)||0,
-        tables:Number(payload.tables)||sheets.length,
-        scanned_pages:Number(payload.scanned_pages)||0,
-        rtl:payload.rtl===true,
-        pages:Array.isArray(payload.pages)?payload.pages:[],
-        review_count:Number(payload.review_count)||0,
-        sheets:sheets,
-        notes:Array.isArray(payload.notes)?payload.notes.map(String):[]
+        page_count:Number(direct.page_count)||directPages.length,
+        tables:Number(aggregate.tables)||0,
+        scanned_pages:fallbackRead?(fallbackRead.pages||[]).filter(function(page){return page.scanned}).length:0,
+        rtl:prepared.rtl===true||rtl,
+        aiUsed:!!(fallbackRead&&(fallbackRead.pages||[]).some(function(page){return page.ai===true})),
+        pages:currencyResult.pages||[],
+        review_count:Number(prepared.review_count)||0,
+        sheets:prepared.sheets||[],
+        notes:notes.concat((prepared.notes||[]).map(String))
       };
-      T.say('اكتمل استخراج الجداول؛ جارٍ إعداد المعاينة…',0.96);
+      T.say('اكتملت المعالجة محلياً؛ جارٍ إعداد المعاينة…',0.98);
       busy=false;retryRow.hidden=true;build();
     })().catch(fail);
   }
@@ -232,7 +277,8 @@ function pdfTool(node){
       }),
       tables:st.tables||0,
       scan:st.scanned_pages||0,
-      ai:true
+      ai:st.aiUsed===true,
+      python:true
     };
   }
   function audit(){
@@ -263,7 +309,7 @@ function pdfTool(node){
     view.sheets.forEach(function(item){rowCount+=item.rows.length});
     T.res.appendChild(el('p',{'class':'tgt-stat',text:
       (st.page_count||'عدد غير محدد')+' صفحة · '+view.tables+' جدول · '+rowCount+' صف'+
-      (view.scan?' · '+view.scan+' صفحة ممسوحة':'')}));
+      (view.scan?' · '+view.scan+' صفحة ممسوحة':'')+' · Python محلي'+(view.ai?' · استعان بالذكاء الاصطناعي':'')}));
     var detectedCurrencies=Array.from(new Set((st.pages||[]).map(function(page){return String(page.currency||'').trim()}).filter(Boolean)));
     if(detectedCurrencies.length){
       T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة إلى صفوف الصفحة أو استمرارها عند امتداد الكشف.'}));
@@ -403,12 +449,22 @@ function pdfTool(node){
     }
     try{
       T.say('جارٍ إنشاء ملف Excel…',0.98);
-      await XL.save(sheets,{
+      var blob=await window.PDFPython.createWorkbook({
+        sheets:sheets,
         rtl:rtl,
-        fileName:(st.name||'PDF')+'.xlsx',
         num:T.opt('num'),
+        file_name:(st.name||'PDF')+'.xlsx',
         title:st.name||'تحويل PDF'
-      });
+      },function(message){T.say(message,0.99);});
+      var objectUrl=URL.createObjectURL(blob);
+      var downloadLink=document.createElement('a');
+      downloadLink.href=objectUrl;
+      downloadLink.download=(st.name||'PDF')+'.xlsx';
+      downloadLink.style.display='none';
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      setTimeout(function(){URL.revokeObjectURL(objectUrl);},1500);
       T.prog.hidden=true;
     }catch(error){
       T.say('تعذّر إنشاء ملف Excel: '+(error&&error.message||'خطأ غير معروف.'),0);
