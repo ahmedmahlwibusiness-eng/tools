@@ -389,7 +389,11 @@ pdfForm.append('direction','auto');
 pdfForm.append('clean','true');
 pdfForm.append('header_mode','once');
 pdfForm.append('document_type','statement');
-pdfForm.append('extra_instructions','افصل العملات وتحقق من استمرار البيان بين الصفحات.');
+pdfForm.append('check_cross_page','true');
+pdfForm.append('check_columns','true');
+pdfForm.append('check_preserve','true');
+pdfForm.append('check_financial','true');
+pdfForm.append('check_totals','true');
 const pdfAiResponse=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
  method:'POST',
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},
@@ -402,10 +406,13 @@ if(pdfAiResponse.status!==200||!pdfAiBody.ok||pdfAiBody.sheets?.[0]?.rows?.[1]?.
 if(!pdfGeminiTest.uploaded||!pdfGeminiTest.deleted) throw new Error('temporary Gemini PDF was not uploaded and deleted');
 if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة') ||
    !pdfGeminiTest.prompt.includes('قواعد خاصة عند اكتشاف كشف حساب') ||
-   !pdfGeminiTest.prompt.includes('استمراراً واضحاً لبيان الصف السابق') ||
-   !pdfGeminiTest.prompt.includes('افصل العملات وتحقق من استمرار البيان بين الصفحات.') ||
+   !pdfGeminiTest.prompt.includes('فألحِقه بوصف الصف السابق') ||
+   !pdfGeminiTest.prompt.includes('طابق التاريخ ورقم المستند') ||
+   !pdfGeminiTest.prompt.includes('احتفظ بجميع الحركات') ||
+   !pdfGeminiTest.prompt.includes('افصل العملات والحسابات') ||
+   !pdfGeminiTest.prompt.includes('قارن عدد الحركات') ||
    pdfGeminiTest.parts.length!==2) {
- throw new Error('server-side PDF conversion instructions or PDF attachment were not passed to Gemini');
+  throw new Error('Selected hidden PDF accuracy instructions or PDF attachment were not passed to Gemini');
 }
 
 pdfGeminiTest.failureMessage='Invalid JSON payload received. Unknown name "responseSchema" at "generationConfig": Cannot find field.';
