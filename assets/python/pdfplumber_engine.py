@@ -61,6 +61,42 @@ def _tables_score(tables: list[list[list[str]]]) -> float:
     return score
 
 
+
+def _extract_heading_text(page: Any, table_boxes: list[tuple[float, float, float, float]]) -> str:
+    """Read only text positioned above the first detected table."""
+    try:
+        words = page.extract_words() or []
+    except Exception:
+        return ""
+    if not words:
+        return ""
+
+    if table_boxes:
+        cutoff = min(float(box[1]) for box in table_boxes)
+    else:
+        # No reliable table box: use the upper 35% as a conservative heading area.
+        cutoff = float(getattr(page, "height", 0) or 0) * 0.35
+
+    heading_words = [
+        word for word in words
+        if float(word.get("bottom", word.get("top", 0)) or 0) <= cutoff + 1.5
+    ]
+    heading_words.sort(key=lambda word: (float(word.get("top", 0) or 0), float(word.get("x0", 0) or 0)))
+
+    lines: list[dict[str, Any]] = []
+    for word in heading_words:
+        top = float(word.get("top", 0) or 0)
+        line = lines[-1] if lines and abs(top - lines[-1]["top"]) <= 3.0 else None
+        if line is None:
+            lines.append({"top": top, "words": [word]})
+        else:
+            line["words"].append(word)
+
+    return "\n".join(
+        " ".join(str(word.get("text") or "") for word in sorted(line["words"], key=lambda item: float(item.get("x0", 0) or 0))).strip()
+        for line in lines
+    ).strip()
+
 def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
     """Extract digital tables directly from a PDF file using pdfplumber."""
     try:
@@ -132,22 +168,29 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
             best_tables: list[list[list[str]]] = []
             best_strategy = "none"
             best_score = 0.0
+            best_boxes: list[tuple[float, float, float, float]] = []
             strategy_errors: list[str] = []
 
             for strategy_name, settings in strategies:
                 try:
-                    extracted = page.extract_tables(table_settings=settings) or []
+                    found_tables = page.find_tables(table_settings=settings) or []
                     cleaned = []
-                    for raw_table in extracted:
-                        rows = _clean_table(raw_table)
+                    boxes = []
+                    for table in found_tables:
+                        try:
+                            rows = _clean_table(table.extract())
+                        except Exception:
+                            continue
                         if len(rows) >= 2 and max((len(row) for row in rows), default=0) >= 2:
                             cleaned.append(rows)
+                            boxes.append(tuple(float(value) for value in table.bbox))
                     score = _tables_score(cleaned)
                     # Earlier strategies win exact ties: ruled lines are preferred
                     # when they provide the same amount of usable structure.
                     if score > best_score:
                         best_score = score
                         best_tables = cleaned
+                        best_boxes = boxes
                         best_strategy = strategy_name
                 except Exception as error:
                     strategy_errors.append(
@@ -187,6 +230,7 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
                     "strategy": best_strategy,
                     "rtl": rtl,
                     "has_text": bool(page_text.strip()),
+                    "heading_text": _extract_heading_text(page, best_boxes),
                 }
             )
 
