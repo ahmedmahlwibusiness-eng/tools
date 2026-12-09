@@ -954,3 +954,12 @@ html[data-theme=dark] .auth-card,html[data-theme=dark] .appearance-panel{color:v
  .appearance-presets{gap:.35rem}
  .appearance-preset{font-size:.75rem;padding:.42rem .38rem;gap:.35rem}
 }
+
+
+/* PDF-to-Excel: automatic AI brief and optional per-document guidance */
+.tgt-pdf-brief{margin:.25rem 0 .15rem;padding:.85rem 1rem;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--c1) 4%,var(--card))}
+.tgt-pdf-brief summary{cursor:pointer;font-weight:800;color:var(--link);list-style-position:inside}
+.tgt-pdf-brief p{margin:.65rem 0;color:var(--muted);font-size:.84rem;line-height:1.8}
+.tgt-pdf-brief label{display:grid;gap:.4rem;font-size:.86rem;font-weight:700}
+.tgt-pdf-brief textarea{width:100%;min-height:4.6rem;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;line-height:1.7;resize:vertical}
+.tgt-pdf-brief textarea:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
