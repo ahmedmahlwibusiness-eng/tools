@@ -15,10 +15,19 @@ var labels={
 };
 var aiIds=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},users:{},userNames:{}};
-var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false;
+var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var reminders=[],editingReminderId='';
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
+function markAccessDirty(){
+ accessDirty=true;
+ var message=$('save-msg');
+ if(message)message.textContent='توجد تغييرات غير محفوظة. اضغط «حفظ الصلاحيات» قبل مغادرة الصفحة.';
+}
+window.addEventListener('beforeunload',function(event){
+ if(!accessDirty)return;
+ event.preventDefault();event.returnValue='';
+});
 function request(path,method,data,token){
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'فشل الطلب ('+r.status+')');return j})});
@@ -46,6 +55,7 @@ function setPermission(email,id,value){
  if(value===(access.defaults[id]!==false))delete access.users[email][id];
  else access.users[email][id]=value;
  if(!Object.keys(access.users[email]).length)delete access.users[email];
+ markAccessDirty();
 }
 function renderDirectory(){
  var box=$('directory-list');if(!box)return;
@@ -74,7 +84,7 @@ function renderDirectory(){
   var nameWrap=document.createElement('div');nameWrap.className='directory-name';
   var nameLabel=document.createElement('label');nameLabel.textContent='اسم تعريفي';nameWrap.appendChild(nameLabel);
   var nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=80;nameInput.value=(access.userNames||{})[email]||'';nameInput.placeholder='اسم العضو (اختياري)';nameInput.setAttribute('aria-label','اسم تعريفي لـ '+email);
-  nameInput.addEventListener('input',function(){var value=nameInput.value.trim();if(value)access.userNames[email]=value;else delete access.userNames[email]});
+  nameInput.addEventListener('input',function(){var value=nameInput.value.trim();if(value)access.userNames[email]=value;else delete access.userNames[email];markAccessDirty()});
   nameWrap.appendChild(nameInput);
   var matrix=document.createElement('div');matrix.className='directory-permissions';matrix.setAttribute('aria-label','صلاحيات '+email);
   Object.keys(labels).forEach(function(id){
@@ -121,7 +131,7 @@ async function saveAll(){
   var result=await request('/api/admin/permissions','PUT',payload,adminToken);
   access=result.access||payload;
   if(!access.userNames)access.userNames={};
-  $('save-msg').textContent='تم حفظ صلاحيات الأعضاء والأسماء بنجاح ✓';
+  accessDirty=false;$('save-msg').textContent='تم حفظ صلاحيات الأعضاء والأسماء بنجاح ✓';
   renderDefaults();renderDirectory();
  }catch(e){$('save-msg').textContent='تعذّر الحفظ: '+e.message}
  finally{$('save-all').disabled=false}
