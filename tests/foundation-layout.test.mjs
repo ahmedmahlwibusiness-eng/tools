@@ -21,7 +21,7 @@ test("Python source and contracts are excluded from the static Worker asset bund
 test("Python capability endpoint is admin-only and routes through the internal adapter", () => {
   assert.match(mainWorker, /getPythonCapabilities/);
   assert.match(mainWorker, /\/api\/admin\/python\/capabilities/);
-  assert.match(mainWorker, /isAdmin\(auth\.email, env\)/);
+  assert.match(mainWorker, /isAdmin\(auth\.email, env(?:, auth)?\)/);
   assert.match(pythonClient, /CAPABILITIES_PATH = "\/v1\/capabilities"/);
 });
 
