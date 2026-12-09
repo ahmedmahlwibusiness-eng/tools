@@ -129,7 +129,7 @@ function pdfTool(node){
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 1.0.9 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
-    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (صورة الصفحة المتعثرة فقط)</label>'
+    +'<label><input type="checkbox" data-o="ai"> استخدام Gemini المجاني عند تعذّر القراءة المحلية (صورة الصفحة المتعثرة فقط)</label>'
     +'<label>مراجعة Gemini للجدول<select data-o="aiReview"><option value="off">إيقاف — معالجة محلية فقط</option><option value="uncertain">الصفحات غير المؤكدة فقط</option><option value="all">كل الصفحات (حتى 12 صفحة في العملية)</option></select></label>'
     +'<small>عند التفعيل تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Gemini المجاني. لا تُرسل ملفات سرية. إذا انتهت الحصة المجانية أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
     +'</div></section>'
