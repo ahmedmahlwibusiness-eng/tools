@@ -392,6 +392,58 @@ async function upsertReminder(){
  }
  var ok=await saveReminders();if(ok)clearReminderForm();
 }
+
+async function loadOwnerRecoveryEmail(){
+ var panel=$('owner-recovery-email-panel');if(!panel)return;
+ panel.hidden=true;
+ try{
+  var result=await request('/api/auth/internal/owner-recovery/settings','GET',null,adminToken);
+  panel.hidden=false;
+  $('owner-recovery-email').value=result.email||'';
+  $('owner-recovery-code-field').hidden=true;
+  $('owner-recovery-confirm-code').hidden=true;
+  $('owner-recovery-email-state').textContent=result.emailVerified
+   ?'البريد الموثّق حالياً: '+result.email
+   :'لم يتم تسجيل بريد استرداد موثّق بعد.';
+  if(!result.mailConfigured){
+   $('owner-recovery-email-state').textContent+=' لم يتم إعداد وسيط Gmail بعد؛ افتح دليل الإعداد أسفل هذه البطاقة أولاً.';
+   $('owner-recovery-send-code').disabled=true;
+  }else{
+   $('owner-recovery-send-code').disabled=false;
+  }
+ }catch(_){panel.hidden=true}
+}
+async function startOwnerRecoveryEmail(){
+ var email=$('owner-recovery-email').value.trim();
+ var password=$('owner-recovery-current-password').value;
+ var button=$('owner-recovery-send-code');
+ if(!email||!password){$('owner-recovery-email-status').textContent='أدخل البريد المطلوب وكلمة مرور المدير الحالية.';return}
+ button.disabled=true;$('owner-recovery-email-status').textContent='جارٍ إرسال رمز التأكيد…';
+ try{
+  var result=await request('/api/auth/internal/owner-recovery/email/start','POST',{email:email,currentPassword:password},adminToken);
+  $('owner-recovery-code-field').hidden=false;
+  $('owner-recovery-confirm-code').hidden=false;
+  $('owner-recovery-email-status').textContent=result.message||'تم إرسال رمز التأكيد. أدخله خلال 10 دقائق.';
+ }catch(error){
+  $('owner-recovery-email-status').textContent='تعذّر إرسال رمز التأكيد: '+error.message;
+ }finally{button.disabled=false}
+}
+async function confirmOwnerRecoveryEmail(){
+ var code=$('owner-recovery-code').value.trim();
+ var button=$('owner-recovery-confirm-code');
+ if(!/^\d{6}$/.test(code)){$('owner-recovery-email-status').textContent='أدخل رمز التأكيد المكوّن من 6 أرقام.';return}
+ button.disabled=true;$('owner-recovery-email-status').textContent='جارٍ تأكيد البريد…';
+ try{
+  var result=await request('/api/auth/internal/owner-recovery/email/confirm','POST',{code:code},adminToken);
+  $('owner-recovery-email-status').textContent='تم تأكيد البريد وحفظه بنجاح: '+result.email;
+  $('owner-recovery-current-password').value='';
+  $('owner-recovery-code').value='';
+  await loadOwnerRecoveryEmail();
+ }catch(error){
+  $('owner-recovery-email-status').textContent='تعذّر تأكيد البريد: '+error.message;
+ }finally{button.disabled=false}
+}
+
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){say('رابط خادم الذكاء الاصطناعي غير مضبوط في config.js.',true);return}
  if(!window.TG||!TG.loggedIn()){
@@ -425,6 +477,9 @@ document.addEventListener('DOMContentLoaded',async function(){
  loadInternalUsers();
  loadInternalAudit();
  $('refresh-internal-audit').addEventListener('click',loadInternalAudit);
+ $('owner-recovery-send-code').addEventListener('click',startOwnerRecoveryEmail);
+ $('owner-recovery-confirm-code').addEventListener('click',confirmOwnerRecoveryEmail);
+ loadOwnerRecoveryEmail();
  loadReminders();
 });
 })();
