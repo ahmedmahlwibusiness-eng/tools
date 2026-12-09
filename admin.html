@@ -23,9 +23,9 @@
 .admin-field{display:flex;flex-direction:column;gap:6px;font-size:.9rem;font-weight:700}
 .admin-field input,.admin-field select,.admin-field textarea,.directory-search{width:100%;padding:.72rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;min-width:0}
 .admin-field input:focus,.admin-field select:focus,.admin-field textarea:focus,.directory-search:focus{outline:2px solid color-mix(in srgb,var(--c1) 45%,transparent);border-color:var(--c1)}
-.admin-password-wrap{position:relative;display:block;width:100%}
-.admin-password-wrap input{padding-inline-end:3.2rem}
-.admin-password-toggle{position:absolute;inset-inline-end:.45rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.25rem;height:2.25rem;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer;touch-action:manipulation}
+.admin-password-wrap{position:relative;display:block;width:100%;direction:rtl}
+.admin-password-wrap input{direction:rtl;text-align:right;padding-right:3.2rem!important;padding-left:.85rem}
+.admin-password-toggle{position:absolute;right:.45rem;left:auto;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.25rem;height:2.25rem;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer;touch-action:manipulation}
 .admin-password-toggle:hover{color:var(--c1);border-color:var(--c1);background:var(--bg)}
 .admin-password-toggle:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
 .admin-password-toggle svg{width:1.3rem;height:1.3rem;display:block}
@@ -239,5 +239,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=24"></script><script src="assets/admin.js?v=19"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=24"></script><script src="assets/admin.js?v=20"></script>
 </body></html>
