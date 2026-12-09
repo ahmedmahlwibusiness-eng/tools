@@ -871,6 +871,18 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
             previous_currency = currency
             if currency not in all_detected:
                 all_detected.append(currency)
+        elif str(page.get("ai_currency") or "").strip().upper() in _CURRENCY_PATTERNS:
+            # Gemini may read a currency heading outside the table. The browser
+            # validates the cited PDF.js/OCR line before passing this candidate.
+            currency = str(page.get("ai_currency")).strip().upper()
+            status = "ai_visual_review"
+            previous_currency = currency
+            if currency not in all_detected:
+                all_detected.append(currency)
+            notes.append(
+                f"الصفحة {page_index}: العملة {currency} قرأها Gemini من عنوان الصفحة خارج الجدول "
+                "وطابقت سطر المصدر؛ يلزم التحقق البصري قبل اعتمادها نهائياً."
+            )
         elif previous_currency:
             currency = previous_currency
             status = "inherited"
