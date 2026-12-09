@@ -544,14 +544,8 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
 AI.panel=function(onChange,toolId){
   var G=g.TG,el=G.el,c=AI.cfg();
   if(AI.sharedUrl()){
-    var summary=el('summary',{text:'خدمة المعالجة: متصلة ✓'}),
-      message=el('small',{'class':'ai-msg',role:'status'}),
-      testShared=G.btn('اختبار اتصال الخادم',null,function(){
-        message.textContent='جارٍ اختبار الاتصال…';
-        AI.test(toolId).then(function(){message.textContent='✓ الخدمة متصلة وتعمل'},function(e){message.textContent='✗ '+e.message});
-      });
-    return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
-      el('div',{'class':'tgt-row'},[testShared]),message])]);
+    // الخدمة المشتركة تعمل في الخلفية؛ لا حاجة لعرض لوحة إعداداتها للمستخدم.
+    return el('div',{'class':'ai-service-hidden','hidden':true});
   }
   var sel=el('select',{},Object.keys(AI.PROV).map(function(k){return el('option',{value:k,text:AI.PROV[k].name})}));sel.value=c.p;
   var key=el('input',{type:'password',autocomplete:'off',dir:'ltr',placeholder:'الصق مفتاح API هنا'}),mdl=el('input',{type:'text',dir:'ltr',autocomplete:'off'});
