@@ -184,7 +184,11 @@ function pdfTool(node){
       form.append('clean',String(T.opt('clean')));
       form.append('header_mode',T.opt('hdr'));
       form.append('document_type',T.opt('docType')||'auto');
-      form.append('extra_instructions',T.opt('hint')||'');
+      form.append('check_cross_page',String(T.opt('crossPage')));
+      form.append('check_columns',String(T.opt('columns')));
+      form.append('check_preserve',String(T.opt('preserve')));
+      form.append('check_financial',String(T.opt('financial')));
+      form.append('check_totals',String(T.opt('totals')));
       T.say('جارٍ قراءة جميع صفحات المستند وفهم بنيته ثم استخراج الجداول والتحقق منها…',0.18);
       var response=await fetch(base+'/api/ai/pdf-to-excel',{
         method:'POST',
