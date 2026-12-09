@@ -199,6 +199,9 @@ const INTERNAL_AUDIT_PREFIX = "internal-audit:";
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
 const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
+const INTERNAL_LEGACY_ADMINS_DISABLED_KEY = "internal-auth:legacy-admins-disabled";
+const INTERNAL_OWNER_RECOVERY_HASH = "cde6f98e94aba5fd96b4e0a1c3c961e3a1e5714467f04343e60f4ec713317961";
+const INTERNAL_OWNER_RECOVERY_EXPIRES_AT = 1798070399000;
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 600000;
@@ -674,6 +677,10 @@ async function authenticated(request, env) {
   const email = String(claims.email || "").trim().toLowerCase();
   if (!email) throw new Error("لا يوجد بريد إلكتروني موثّق لهذا الحساب.");
   if (env.ACCESS_KV) {
+    const legacyAdminsDisabled = await env.ACCESS_KV.get(INTERNAL_LEGACY_ADMINS_DISABLED_KEY);
+    if (legacyAdminsDisabled && parseAllowlist(env.ADMIN_EMAILS).has(email)) {
+      throw new Error("تم إيقاف صلاحيات مدير الموقع القديمة بعد استرداد المدير الرئيسي. سجّل الدخول باسم المستخدم الداخلي الجديد.");
+    }
     const revoked = await env.ACCESS_KV.get(INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(email));
     if (revoked) throw new Error("تم إيقاف دخول المدير القديم بعد استبدال حساب الإدارة. سجّل الدخول باسم المستخدم الداخلي الجديد.");
   }
@@ -1461,6 +1468,124 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/auth/internal/recover-owner" && request.method === "POST") {
+      if (!env.ACCESS_KV || !env.AUTH_TRANSFER_TICKETS) {
+        return json({ error: { message: "خدمة استرداد المدير الرئيسي غير مكتملة الإعداد." } }, 503, cors);
+      }
+      let data;
+      try { data = await request.json(); }
+      catch { return json({ error: { message: "أدخل رمز الاسترداد." } }, 400, cors); }
+      const recoveryCode = String(data.recoveryCode || "").trim();
+      if (!/^OR-[A-Za-z0-9_-]{40,50}$/.test(recoveryCode)) {
+        return json({ error: { message: "رمز الاسترداد غير صحيح أو منتهي الصلاحية." } }, 401, cors);
+      }
+      const expectedHash = String(env.INTERNAL_OWNER_RECOVERY_HASH || INTERNAL_OWNER_RECOVERY_HASH).toLowerCase();
+      const expiresAt = Number(env.INTERNAL_OWNER_RECOVERY_EXPIRES_AT || INTERNAL_OWNER_RECOVERY_EXPIRES_AT);
+      if (!Number.isFinite(expiresAt) || Date.now() > expiresAt ||
+          await sha256Hex(recoveryCode) !== expectedHash) {
+        return json({ error: { message: "رمز الاسترداد غير صحيح أو انتهت صلاحيته." } }, 401, cors);
+      }
+      try {
+        if (!(await internalLoginRateAllowed(request, env))) {
+          return json({ error: { message: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة." } }, 429, cors);
+        }
+        const username = normalizeInternalUsername("مدير_النظام");
+        const existingTarget = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        const bootstrapRaw = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY);
+        const priorBootstrap = bootstrapRaw || "";
+        const priorLegacyFreeze = await env.ACCESS_KV.get(INTERNAL_LEGACY_ADMINS_DISABLED_KEY);
+        const previousCandidates = [];
+        let cursor;
+        do {
+          const page = await env.ACCESS_KV.list({
+            prefix: INTERNAL_USER_PREFIX, limit: 1000,
+            ...(cursor ? { cursor } : {})
+          });
+          for (const item of page.keys || []) {
+            const candidate = await env.ACCESS_KV.get(item.name, "json");
+            if (candidate && candidate.username !== username && candidate.enabled === true &&
+                (candidate.role === "owner" || candidate.role === "admin")) {
+              previousCandidates.push(candidate);
+            }
+          }
+          cursor = page.list_complete ? null : page.cursor;
+        } while (cursor);
+        const bootstrap = bootstrapRaw ? (() => { try { return JSON.parse(bootstrapRaw); } catch { return null; } })() : null;
+        let previousUsername = "";
+        if (bootstrap && bootstrap.username) {
+          const marked = previousCandidates.find(user => user.username === bootstrap.username);
+          if (marked) previousUsername = marked.username;
+        }
+        if (!previousUsername && previousCandidates.length === 1) previousUsername = previousCandidates[0].username;
+
+        const recoveryHash = await sha256Hex(recoveryCode);
+        const ticketId = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
+        const consumed = await ticketStub.fetch("https://auth-transfer.internal/consume-once", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash: recoveryHash })
+        });
+        if (consumed.status === 409) {
+          return json({ error: { message: "استُخدم رمز الاسترداد مسبقاً. لا يمكن استخدامه مرة أخرى." } }, 409, cors);
+        }
+        if (!consumed.ok) throw new Error("تعذّر تأكيد صلاحية رمز الاسترداد لمرة واحدة.");
+
+        let accountCommitted = false;
+        let temporaryPassword = "";
+        try {
+          temporaryPassword = "Tmp-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(24))) + "9!";
+          const newOwner = await saveInternalAccount(env, username, {
+            username, displayName: "مدير النظام", password: temporaryPassword,
+            role: "owner", mustChangePassword: true
+          });
+          await revokeInternalSessions(env, username);
+          await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({
+            username, createdAt: newOwner.createdAt, recoveredAt: new Date().toISOString(),
+            replacedUsername: previousUsername || ""
+          }));
+          await env.ACCESS_KV.put(INTERNAL_LEGACY_ADMINS_DISABLED_KEY, JSON.stringify({
+            disabledAt: new Date().toISOString(), replacementUsername: username
+          }));
+          accountCommitted = true;
+        } catch (error) {
+          if (existingTarget) await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(existingTarget)).catch(() => {});
+          else await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + username).catch(() => {});
+          if (priorBootstrap) await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, priorBootstrap).catch(() => {});
+          else await env.ACCESS_KV.delete(INTERNAL_BOOTSTRAP_KEY).catch(() => {});
+          if (priorLegacyFreeze) await env.ACCESS_KV.put(INTERNAL_LEGACY_ADMINS_DISABLED_KEY, priorLegacyFreeze).catch(() => {});
+          else await env.ACCESS_KV.delete(INTERNAL_LEGACY_ADMINS_DISABLED_KEY).catch(() => {});
+          await ticketStub.fetch("https://auth-transfer.internal/release-once", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ hash: recoveryHash })
+          }).catch(() => {});
+          throw error;
+        }
+
+        let previousAccountRemoved = false;
+        let cleanupWarning = "";
+        if (previousUsername) {
+          try {
+            await revokeInternalSessions(env, previousUsername);
+            await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + previousUsername);
+            previousAccountRemoved = true;
+          } catch {
+            cleanupWarning = "تم إنشاء المدير الجديد، لكن تعذّر حذف سجل المدير الداخلي السابق تلقائياً. يمكنك مراجعته بعد الدخول بالحساب الجديد.";
+          }
+        } else if (previousCandidates.length > 1) {
+          cleanupWarning = "تم إنشاء المدير الجديد، لكن توجد عدة حسابات إدارية سابقة؛ لم نحذف أياً منها لتجنب حذف حساب غير مقصود.";
+        }
+        await recordInternalAudit(env, { internal: true, username: "owner-recovery", role: "owner" },
+          "owner_recovery_bootstrap", username);
+        return json({
+          ok: true, username, displayName: "مدير النظام", temporaryPassword,
+          mustChangePassword: true, previousUsername,
+          previousAccountRemoved, legacyAdminsDisabled: true, cleanupWarning
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر استرداد المدير الرئيسي." } }, 400, cors);
+      }
+    }
 
     if (url.pathname === "/api/auth/internal/login" && request.method === "POST") {
       if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
@@ -2351,6 +2476,26 @@ export class TransferTicketStore {
       });
       if (!record) return new Response("Not found", { status: 404 });
       return new Response(JSON.stringify(record), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+
+    if (url.pathname === "/consume-once" || url.pathname === "/release-once") {
+      const hash = String(body.hash || "");
+      if (!/^[a-f0-9]{64}$/.test(hash)) return new Response("Invalid recovery key", { status: 400 });
+      const key = "once:" + hash;
+      if (url.pathname === "/release-once") {
+        await this.ctx.storage.delete(key);
+        return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      const wasConsumed = await this.ctx.storage.transaction(async () => {
+        const existing = await this.ctx.storage.get(key);
+        if (existing) return true;
+        await this.ctx.storage.put(key, { consumedAt: Date.now() });
+        return false;
+      });
+      return new Response("{}", {
+        status: wasConsumed ? 409 : 200,
+        headers: { "Content-Type": "application/json" }
+      });
     }
 
     return new Response("Not found", { status: 404 });

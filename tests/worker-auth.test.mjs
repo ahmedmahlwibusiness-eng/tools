@@ -6,6 +6,15 @@ const previewSiteConfig = await readFile(new URL('../assets/config.js', import.m
 const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
 const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
+
+const ownerRecoveryPage=await readFile(new URL('../admin-recovery.html',import.meta.url),'utf8');
+const loginHtml=await readFile(new URL('../login.html',import.meta.url),'utf8');
+if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
+   !ownerRecoveryPage.includes('id="recovery-code"') ||
+   !loginHtml.includes('admin-recovery.html')) {
+ throw new Error('public owner recovery page or login link is missing');
+}
+
 const adminUiHtml=await readFile(new URL('../admin.html',import.meta.url),'utf8');
 const adminUiScript=await readFile(new URL('../assets/admin.js',import.meta.url),'utf8');
 if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
@@ -160,6 +169,17 @@ const verified=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',await crypto.subtl
 if(!verified) throw new Error('custom token signature invalid');
 const replay=await worker.fetch(new Request('https://worker.test/api/auth/transfer/redeem',{method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({ticket:createBody.ticket})}),env);
 if(replay.status!==401) throw new Error('ticket replay was not rejected: '+replay.status);
+const oneTimeRecoveryHash='a'.repeat(64);
+const onceFirst=await store.fetch(new Request('https://auth-transfer.internal/consume-once',{
+ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:oneTimeRecoveryHash})
+}));
+const onceSecond=await store.fetch(new Request('https://auth-transfer.internal/consume-once',{
+ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:oneTimeRecoveryHash})
+}));
+if(onceFirst.status!==200||onceSecond.status!==409) throw new Error('owner recovery one-time consume was not atomic');
+await store.fetch(new Request('https://auth-transfer.internal/release-once',{
+ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:oneTimeRecoveryHash})
+}));
 const expiredTicket='E'.repeat(43);
 const expiredHash=Buffer.from(await crypto.subtle.digest('SHA-256',te.encode(expiredTicket))).toString('hex');
 await store.fetch(new Request('https://auth-transfer.internal/issue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hash:expiredHash,uid:'test-uid-expired',email:'tester@example.com',expiresAt:Date.now()-1000})}));
@@ -645,3 +665,29 @@ const fallbackOwnerRecord=JSON.parse(kvData.get('internal-user:مدير_النظ
 if(!fallbackOwnerRecord||fallbackOwnerRecord.role!=='owner'||fallbackOwnerRecord.mustChangePassword!==true) {
  throw new Error('fallback recovery did not create the new internal owner correctly');
 }
+
+const recoveryTestCode='OR-ttttttttttttttttttttttttttttttttttttttttttt';
+env.INTERNAL_OWNER_RECOVERY_HASH=Buffer.from(await crypto.subtle.digest('SHA-256',te.encode('OR-ttttttttttttttttttttttttttttttttttttttttttt'))).toString('hex');
+env.INTERNAL_OWNER_RECOVERY_EXPIRES_AT=Date.now()+60000;
+const ownerRecoveryResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/recover-owner',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.44'},
+ body:JSON.stringify({recoveryCode:recoveryTestCode})
+}),env);
+const ownerRecoveryBody=await ownerRecoveryResponse.json();
+if(ownerRecoveryResponse.status!==200||ownerRecoveryBody.username!=='مدير_النظام'||
+ !ownerRecoveryBody.temporaryPassword||ownerRecoveryBody.legacyAdminsDisabled!==true) {
+ throw new Error('public owner recovery route failed: '+JSON.stringify(ownerRecoveryBody));
+}
+const recoveredOwner=JSON.parse(kvData.get('internal-user:مدير_النظام'));
+if(!recoveredOwner||recoveredOwner.role!=='owner'||recoveredOwner.mustChangePassword!==true) {
+ throw new Error('public recovery did not persist the new primary owner account');
+}
+const reusedOwnerRecovery=await worker.fetch(new Request('https://worker.test/api/auth/internal/recover-owner',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.44'},
+ body:JSON.stringify({recoveryCode:recoveryTestCode})
+}),env);
+if(reusedOwnerRecovery.status!==409) throw new Error('public owner recovery code was not single-use');
+const blockedOldFirebaseAdmin=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
+}),env);
+if(blockedOldFirebaseAdmin.status!==401) throw new Error('legacy Firebase admin was not blocked after primary owner recovery');

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4338ca">
+<meta name="robots" content="noindex,nofollow">
+<title>استرداد المدير الرئيسي - مركز الأدوات</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=11">
+<style>
+.recovery-shell{width:min(560px,calc(100% - 2rem));margin:clamp(2rem,8vh,5rem) auto;display:grid;gap:1rem}
+.recovery-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(1.2rem,4vw,2rem);box-shadow:var(--shadow);display:grid;gap:1rem}
+.recovery-card h1{margin:0;font-size:1.55rem}.recovery-card p{margin:0;color:var(--muted);line-height:1.8}
+.recovery-field{display:grid;gap:.45rem;font-weight:700}.recovery-field input{width:100%;padding:.8rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;direction:ltr;text-align:left}
+.recovery-status{min-height:1.5rem;color:var(--muted);line-height:1.8}.recovery-status.error{color:#b42318}.recovery-result{padding:1rem;border:1px solid var(--line);border-radius:14px;display:grid;gap:.7rem;overflow-wrap:anywhere}
+.recovery-result code{direction:ltr;text-align:left;display:block;padding:.7rem;border-radius:9px;background:var(--bg);user-select:all;overflow-wrap:anywhere}
+.recovery-actions{display:flex;gap:.6rem;flex-wrap:wrap}.recovery-actions .btn{flex:1}
+</style>
+</head>
+<body>
+<main class="recovery-shell">
+<section class="recovery-card">
+ <h1>استرداد حساب مدير النظام الرئيسي</h1>
+ <p>هذه صفحة استرداد أولي لا تتطلب تسجيل الدخول. أدخل رمز الاسترداد السري الذي وصلك من مسؤول النظام لإنشاء حساب المدير الرئيسي الجديد.</p>
+ <p>الرمز صالح لمرة واحدة فقط، وبعد نجاحه ستظهر كلمة مرور مؤقتة. احفظها ثم غيّرها عند أول دخول.</p>
+ <form id="recovery-form" novalidate>
+  <label class="recovery-field">رمز الاسترداد
+   <input id="recovery-code" type="password" autocomplete="off" spellcheck="false" placeholder="OR-..." required>
+  </label>
+  <div class="recovery-actions"><button class="btn primary" id="recovery-submit" type="submit">إنشاء حساب المدير الرئيسي</button></div>
+ </form>
+ <p id="recovery-status" class="recovery-status" role="status" aria-live="polite"></p>
+ <section id="recovery-result" class="recovery-result" hidden aria-live="polite">
+  <strong>تم إنشاء حساب المدير الرئيسي</strong>
+  <p>اسم المستخدم</p><code id="recovery-username">مدير_النظام</code>
+  <p>كلمة المرور المؤقتة — انسخها الآن قبل مغادرة الصفحة</p><code id="recovery-password"></code>
+  <div class="recovery-actions">
+   <button class="btn" id="recovery-copy" type="button">نسخ كلمة المرور</button>
+   <a class="btn primary" href="login.html">الانتقال إلى تسجيل الدخول</a>
+  </div>
+  <p id="recovery-warning"></p>
+ </section>
+ <p><a href="login.html">العودة إلى صفحة تسجيل الدخول</a></p>
+</section>
+</main>
+<script src="assets/config.js?v=9"></script>
+<script>
+(function(){
+ 'use strict';
+ var form=document.getElementById('recovery-form');
+ var code=document.getElementById('recovery-code');
+ var submit=document.getElementById('recovery-submit');
+ var status=document.getElementById('recovery-status');
+ var result=document.getElementById('recovery-result');
+ var output=document.getElementById('recovery-password');
+ var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
+ function say(message,error){status.textContent=message;status.className='recovery-status'+(error?' error':'')}
+ form.addEventListener('submit',function(event){
+  event.preventDefault();
+  if(!base){say('رابط خادم الحسابات غير مضبوط في إعدادات الموقع.',true);return}
+  var recoveryCode=code.value.trim();
+  if(!recoveryCode){say('أدخل رمز الاسترداد أولاً.',true);code.focus();return}
+  submit.disabled=true;result.hidden=true;say('جارٍ التحقق من الرمز وإنشاء حساب المدير…');
+  fetch(base+'/api/auth/internal/recover-owner',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({recoveryCode:recoveryCode})
+  }).then(function(response){
+   return response.json().catch(function(){return{}}).then(function(body){
+    if(!response.ok)throw new Error(body.error&&body.error.message||'تعذّر استرداد حساب المدير ('+response.status+').');
+    return body;
+   });
+  }).then(function(body){
+   document.getElementById('recovery-username').textContent=body.username||'مدير_النظام';
+   output.textContent=body.temporaryPassword||'';
+   var warning=document.getElementById('recovery-warning');
+   warning.textContent=body.cleanupWarning||'تم إنشاء المدير الجديد وإيقاف صلاحيات الإدارة القديمة المعتمدة على البريد الإلكتروني داخل مركز الأدوات.';
+   form.hidden=true;result.hidden=false;code.value='';
+   say('اكتملت عملية الاسترداد بنجاح. احفظ كلمة المرور المؤقتة الآن.');
+  }).catch(function(error){say(error.message||'تعذّر إكمال الاسترداد.',true)})
+   .finally(function(){submit.disabled=false});
+ });
+ document.getElementById('recovery-copy').addEventListener('click',function(){
+  var value=output.textContent;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(value).then(function(){say('تم نسخ كلمة المرور المؤقتة.')})
+    .catch(function(){say('تعذّر النسخ التلقائي؛ حدّد كلمة المرور وانسخها يدوياً.',true)});
+  }else{say('حدّد كلمة المرور وانسخها يدوياً.')}
+ });
+})();
+</script>
+</body>
+</html>
