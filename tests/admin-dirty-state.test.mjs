@@ -17,3 +17,9 @@ test("admin marks default, member permission, and display-name edits as dirty", 
   assert.match(source, /markAccessDirty\(\);\s*\}/);
   assert.match(source, /delete access\.userNames\[email\];markAccessDirty\(\)/);
 });
+
+test("admin blocks recurring public reminders that expire before the first notification", async () => {
+  const source = await readFile(new URL("../assets/admin.js", import.meta.url), "utf8");
+  assert.match(source, /selectedRepeat&&expiresAt&&Date\.parse\(expiresAt\)<=Date\.now\(\)\+selectedRepeat\*60000/);
+  assert.match(source, /تاريخ الانتهاء يسبق موعد أول إشعار متكرر/);
+});
