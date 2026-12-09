@@ -168,6 +168,7 @@ const kvData=new Map();
 const kv={
  async get(k,type){const v=kvData.get(k); if(v===undefined)return null; return type==='json'?JSON.parse(v):v},
  async put(k,v){kvData.set(k,String(v))},
+ async delete(k){return kvData.delete(k)},
  async list({prefix=''}){return {keys:[...kvData.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true}}
 };
 env.ACCESS_KV=kv;
