@@ -683,6 +683,13 @@ const recoveredOwner=JSON.parse(kvData.get('internal-user:مدير_النظام'
 if(!recoveredOwner||recoveredOwner.role!=='owner'||recoveredOwner.mustChangePassword!==true) {
  throw new Error('public recovery did not persist the new primary owner account');
 }
+if(recoveredOwner.password.iterations!==100000) throw new Error('recovered owner did not use the supported PBKDF2 iteration count');
+const recoveredOwnerLogin=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.45'},
+ body:JSON.stringify({username:'مدير_النظام',password:ownerRecoveryBody.temporaryPassword})
+}),env);
+const recoveredOwnerLoginBody=await recoveredOwnerLogin.json();
+if(recoveredOwnerLogin.status!==200||!recoveredOwnerLoginBody.token||recoveredOwnerLoginBody.user.mustChangePassword!==true) throw new Error('fresh owner recovery credentials could not log in successfully: '+JSON.stringify(recoveredOwnerLoginBody));
 const reusedOwnerRecovery=await worker.fetch(new Request('https://worker.test/api/auth/internal/recover-owner',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.44'},
  body:JSON.stringify({recoveryCode:recoveryTestCode})
