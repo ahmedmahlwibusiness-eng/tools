@@ -587,6 +587,9 @@ const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/a
 }),env);
 const replaceOwnerBody=await replaceOwnerResponse.json();
 if(replaceOwnerResponse.status!==200||!replaceOwnerBody.temporaryPassword||replaceOwnerBody.mustChangePassword!==true) throw new Error('owner account replacement did not return a temporary first-login password');
+if(replaceOwnerBody.legacyAdminRevoked!==true) throw new Error('legacy Firebase administrator access was not revoked after owner replacement');
+const retiredLegacyAdminResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}}),env);
+if(retiredLegacyAdminResponse.status!==401) throw new Error('retired legacy Firebase administrator still accessed internal administration');
 if(replaceOwnerBody.previousAccountRemoved!==true) throw new Error('previous owner account was not deleted after replacement');
 if(kvData.has('internal-user:siteowner')) throw new Error('previous owner account record still exists after replacement');
 const replacementOwner=JSON.parse(kvData.get('internal-user:مدير_النظام'));
@@ -614,3 +617,34 @@ const replacementOwnerPermissionsResponse=await worker.fetch(new Request('https:
 }),env);
 const replacementOwnerPermissions=await replacementOwnerPermissionsResponse.json();
 if(replacementOwnerPermissionsResponse.status!==200||replacementOwnerPermissions.isAdmin!==true) throw new Error('replacement owner did not retain administrator privileges after changing password');
+
+// Recovery fallback: a verified Firebase administrator can provision an owner even when
+// no internal owner/admin record exists; the previous Firebase admin identity is revoked.
+env.ADMIN_EMAILS = String(env.ADMIN_EMAILS || 'admin@example.com') + ',recoveryadmin@example.com';
+const recoveryAdminToken = await makeFirebaseTokenFor('recoveryadmin@example.com','recovery-admin-uid',true);
+kvData.delete('internal-auth:bootstrap-complete');
+for (const [key,value] of [...kvData.entries()]) {
+ if (key.startsWith('internal-user:')) {
+  const account=JSON.parse(value);
+  account.role='user';
+  kvData.set(key,JSON.stringify(account));
+ }
+}
+const noPriorInternalOwnerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
+ method:'POST',
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveryAdminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'مدير_النظام_الجديد',displayName:'مدير النظام'})
+}),env);
+const noPriorInternalOwner=await noPriorInternalOwnerResponse.json();
+if(noPriorInternalOwnerResponse.status!==200||!noPriorInternalOwner.temporaryPassword||
+ noPriorInternalOwner.legacyAdminRevoked!==true) {
+ throw new Error('legacy admin recovery without an internal owner record failed: '+JSON.stringify(noPriorInternalOwner));
+}
+const revokedLegacyAdminResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveryAdminToken}
+}),env);
+if(revokedLegacyAdminResponse.status!==401) throw new Error('the replaced legacy Firebase admin identity was not revoked');
+const fallbackOwnerRecord=JSON.parse(kvData.get('internal-user:مدير_النظام_الجديد'));
+if(!fallbackOwnerRecord||fallbackOwnerRecord.role!=='owner'||fallbackOwnerRecord.mustChangePassword!==true) {
+ throw new Error('fallback recovery did not create the new internal owner correctly');
+}

@@ -198,6 +198,7 @@ const INTERNAL_USER_PREFIX = "internal-user:";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
+const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 600000;
@@ -672,6 +673,10 @@ async function authenticated(request, env) {
   if (claims.email_verified !== true) throw new Error("يجب تأكيد البريد الإلكتروني أولاً.");
   const email = String(claims.email || "").trim().toLowerCase();
   if (!email) throw new Error("لا يوجد بريد إلكتروني موثّق لهذا الحساب.");
+  if (env.ACCESS_KV) {
+    const revoked = await env.ACCESS_KV.get(INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(email));
+    if (revoked) throw new Error("تم إيقاف دخول المدير القديم بعد استبدال حساب الإدارة. سجّل الدخول باسم المستخدم الداخلي الجديد.");
+  }
   return { claims, email, internal: false };
 }
 function isAdmin(email, env, identity) {
@@ -1941,12 +1946,12 @@ export default {
             }
           }
         }
-        if (!previousUsername || !previousOwner) {
+        if ((!previousUsername || !previousOwner) && auth.internal === true) {
           return json({
-            error: { message: "لم أجد حساب مدير داخلي نشطاً يمكن استبداله. لم يتم إنشاء أو حذف أي حساب. افتح قائمة الحسابات وتحقق من اسم حساب المدير القديم." }
+            error: { message: "لم أجد حساب مدير داخلي نشطاً يمكن استبداله من هذه الجلسة. لم يتم إنشاء أو حذف أي حساب." }
           }, 409, cors);
         }
-        if (username === normalizeInternalUsername(previousUsername)) {
+        if (previousUsername && username === normalizeInternalUsername(previousUsername)) {
           return json({ error: { message: "اسم المستخدم الجديد مطابق للحساب الحالي. اختر اسماً مختلفاً." } }, 409, cors);
         }
 
@@ -1955,36 +1960,53 @@ export default {
           username, displayName, password: temporaryPassword,
           role: "owner", mustChangePassword: true
         });
+        const priorBootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY);
+        const legacyRevocationKey = auth.internal !== true
+          ? INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(auth.email)
+          : "";
         try {
           await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({
-            username, createdAt: newOwner.createdAt, replacedUsername: previousUsername,
+            username, createdAt: newOwner.createdAt, replacedUsername: previousUsername || "",
             rotatedAt: new Date().toISOString()
           }));
+          if (legacyRevocationKey) {
+            await env.ACCESS_KV.put(legacyRevocationKey, JSON.stringify({
+              email: auth.email, replacementUsername: username, revokedAt: new Date().toISOString()
+            }));
+          }
         } catch (error) {
           await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + username).catch(() => {});
+          if (priorBootstrap) await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, priorBootstrap).catch(() => {});
+          else await env.ACCESS_KV.delete(INTERNAL_BOOTSTRAP_KEY).catch(() => {});
+          if (legacyRevocationKey) await env.ACCESS_KV.delete(legacyRevocationKey).catch(() => {});
           throw error;
         }
 
         let previousAccountRemoved = false;
         let cleanupWarning = "";
-        try {
-          const previous = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + previousUsername, "json");
-          if (previous) {
-            previous.enabled = false;
-            previous.updatedAt = new Date().toISOString();
-            await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + previousUsername, JSON.stringify(previous));
+        if (previousUsername) {
+          try {
+            const previous = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + previousUsername, "json");
+            if (previous) {
+              previous.enabled = false;
+              previous.updatedAt = new Date().toISOString();
+              await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + previousUsername, JSON.stringify(previous));
+            }
+            await revokeInternalSessions(env, previousUsername);
+            await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + previousUsername);
+            previousAccountRemoved = true;
+          } catch (error) {
+            cleanupWarning = "تم إنشاء المدير الجديد، لكن تعذّر إكمال حذف الحساب الداخلي القديم آلياً. أعد تحميل لوحة الإدارة وتحقق من الحساب القديم.";
           }
-          await revokeInternalSessions(env, previousUsername);
-          await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + previousUsername);
+        } else if (legacyRevocationKey) {
           previousAccountRemoved = true;
-        } catch (error) {
-          cleanupWarning = "تم إنشاء المدير الجديد، لكن تعذّر إكمال حذف الحساب القديم آلياً. أعد تحميل لوحة الإدارة وتحقق من حالة الحساب القديم.";
+          cleanupWarning = "لم يوجد سجل حساب داخلي سابق؛ أُنشئ المدير الجديد وأُلغيت صلاحية حساب مدير الموقع القديم داخل مركز الأدوات.";
         }
-        await recordInternalAudit(env, auth, "owner_replaced", previousUsername + " -> " + username);
+        await recordInternalAudit(env, auth, "owner_replaced", (previousUsername || auth.email || "legacy-admin") + " -> " + username);
         return json({
           ok: true, username, displayName, previousUsername,
           temporaryPassword, mustChangePassword: true,
-          previousAccountRemoved, cleanupWarning
+          previousAccountRemoved, legacyAdminRevoked: !!legacyRevocationKey, cleanupWarning
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر استبدال حساب المدير الرئيسي." } }, 400, cors);

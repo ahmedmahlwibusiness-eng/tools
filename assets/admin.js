@@ -277,10 +277,12 @@ async function replaceInternalOwner(){
   internalUsers=internalUsers.filter(function(user){return user.username!==result.previousUsername});
   internalUsers.push({username:result.username,displayName:result.displayName,role:'owner',enabled:true,mustChangePassword:true,activeSessions:0});
   renderInternalUsers();
-  $('internal-users-status').textContent=result.previousAccountRemoved?
-   'تم إنشاء المدير الجديد وحذف الحساب السابق وإنهاء جلساته بنجاح ✓':
-   'تم إنشاء المدير الجديد، لكن توجد ملاحظة في حذف الحساب السابق: '+(result.cleanupWarning||'يرجى مراجعة الحسابات.');
-  if(result.cleanupWarning){$('internal-users-status').className='danger'}
+  $('internal-users-status').textContent=result.legacyAdminRevoked?
+   'تم إنشاء المدير الجديد وإلغاء صلاحية حساب مدير الموقع القديم داخل مركز الأدوات بنجاح ✓':
+   result.previousAccountRemoved?
+    'تم إنشاء المدير الجديد وحذف الحساب السابق وإنهاء جلساته بنجاح ✓':
+    'تم إنشاء المدير الجديد، لكن توجد ملاحظة في حذف الحساب السابق: '+(result.cleanupWarning||'يرجى مراجعة الحسابات.');
+  if(result.cleanupWarning){$('internal-users-status').className=result.legacyAdminRevoked?'muted':'danger'}
  }catch(error){$('internal-users-status').textContent='تعذّر استبدال المدير الرئيسي: '+error.message}
  finally{button.disabled=false}
 }
