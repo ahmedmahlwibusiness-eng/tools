@@ -740,7 +740,9 @@ async function sendOwnerRecoveryEmail(env, message) {
     }
     // ContentService result URLs are read-only, one-time GET endpoints.
     // The shared relay secret and message body are never forwarded to this host.
-    response = await fetch(resultUrl.href, { method: "GET", redirect: "error" });
+    // Workers supports only "follow" and "manual" here. Keep redirects manual so
+// a second redirect is not followed to an unvalidated host.
+    response = await fetch(resultUrl.href, { method: "GET", redirect: "manual" });
   }
   const raw = await response.text();
   let result = null;
