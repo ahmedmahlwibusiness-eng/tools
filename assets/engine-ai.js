@@ -551,7 +551,6 @@ AI.panel=function(onChange,toolId){
         AI.test(toolId).then(function(){message.textContent='✓ الخدمة متصلة وتعمل'},function(e){message.textContent='✗ '+e.message});
       });
     return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
-      el('p',{'class':'ai-note',text:'تتم معالجة الملفات عبر خدمة خارجية آمنة، وتُحفظ بيانات الدخول على الخادم ولا تُحفظ في متصفحك. لا ترسل مستندات سرية أو بيانات مالية حساسة إلا إذا كان لديك تصريح بمشاركتها.'}),
       el('div',{'class':'tgt-row'},[testShared]),message])]);
   }
   var sel=el('select',{},Object.keys(AI.PROV).map(function(k){return el('option',{value:k,text:AI.PROV[k].name})}));sel.value=c.p;
