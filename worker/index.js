@@ -1848,17 +1848,20 @@ export default {
         }
 
         const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json").catch(() => null);
+        const canRetireAdmin = auth.internal !== true;
+        const isEligiblePrevious = user => !!(user && user.enabled === true &&
+          (user.role === "owner" || (canRetireAdmin && user.role === "admin")));
         let previousUsername = String(bootstrap && bootstrap.username || "").trim();
         let previousOwner = previousUsername
           ? await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + previousUsername, "json")
           : null;
-        if (!previousOwner || previousOwner.role !== "owner" || previousOwner.enabled !== true) {
+        if (!isEligiblePrevious(previousOwner)) {
           previousUsername = "";
           previousOwner = null;
         }
 
-        // Older installations may have the owner account but not its bootstrap marker.
-        // Resolve the caller's own owner account first; otherwise require exactly one enabled owner.
+        // Resolve the current owner session first. Older legacy-admin installations may
+        // have their sole internal administrator saved with role=admin rather than owner.
         if (!previousUsername && auth.internal === true && auth.role === "owner") {
           const callerOwner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + auth.username, "json");
           if (callerOwner && callerOwner.role === "owner" && callerOwner.enabled === true) {
@@ -1866,8 +1869,21 @@ export default {
             previousOwner = callerOwner;
           }
         }
+
+        // An authenticated legacy site administrator may explicitly identify the old
+        // internal admin account. The account is validated server-side before retirement.
+        const requestedPreviousUsername = String(data.previousUsername || "").trim();
+        if (!previousUsername && requestedPreviousUsername) {
+          const candidate = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername(requestedPreviousUsername), "json");
+          if (!isEligiblePrevious(candidate)) {
+            return json({ error: { message: "الحساب القديم المحدد ليس حساب مدير نشطاً أو لا تملك صلاحية استبداله." } }, 403, cors);
+          }
+          previousOwner = candidate;
+          previousUsername = candidate.username;
+        }
+
         if (!previousUsername) {
-          const ownerCandidates = [];
+          const candidates = [];
           let cursor;
           do {
             const page = await env.ACCESS_KV.list({
@@ -1876,20 +1892,23 @@ export default {
             });
             for (const item of page.keys || []) {
               const candidate = await env.ACCESS_KV.get(item.name, "json");
-              if (candidate && candidate.role === "owner" && candidate.enabled === true && candidate.username) {
-                ownerCandidates.push(candidate);
-              }
+              if (isEligiblePrevious(candidate) && candidate.username) candidates.push(candidate);
             }
             cursor = page.list_complete ? null : page.cursor;
           } while (cursor);
-          if (ownerCandidates.length === 1) {
-            previousOwner = ownerCandidates[0];
+          if (candidates.length === 1) {
+            previousOwner = candidates[0];
             previousUsername = previousOwner.username;
+          } else if (candidates.length > 1) {
+            return json({
+              error: { message: "يوجد أكثر من حساب إداري نشط. اختر الحساب القديم المراد استبداله من قائمة الحسابات في لوحة الإدارة؛ لم يتم إنشاء أو حذف أي حساب." },
+              candidates: candidates.map(candidate => ({ username: candidate.username, displayName: candidate.displayName || candidate.username, role: candidate.role }))
+            }, 409, cors);
           }
         }
         if (!previousUsername || !previousOwner) {
           return json({
-            error: { message: "لم أتمكن من تحديد مدير رئيسي واحد نشط بشكل مؤكد. لم يتم إنشاء حساب جديد أو حذف أي حساب. تحقق من وجود حساب واحد بصلاحية مدير النظام الرئيسي." }
+            error: { message: "لم أجد حساب مدير داخلي نشطاً يمكن استبداله. لم يتم إنشاء أو حذف أي حساب. افتح قائمة الحسابات وتحقق من اسم حساب المدير القديم." }
           }, 409, cors);
         }
         if (username === normalizeInternalUsername(previousUsername)) {

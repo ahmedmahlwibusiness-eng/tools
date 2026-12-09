@@ -225,6 +225,18 @@ async function loadInternalUsers(){
   internalUsers=Array.isArray(result.users)?result.users:[];
   internalSetupRequired=result.setupRequired===true;
   canCreateAdmins=result.canCreateAdmins===true;
+  var previousPicker=$('replacement-owner-current-username');
+  if(previousPicker){
+   previousPicker.textContent='';
+   var prompt=document.createElement('option');prompt.value='';prompt.textContent='تحديد تلقائي عند وجود حساب واحد';previousPicker.appendChild(prompt);
+   var candidates=internalUsers.filter(function(user){return user.enabled&&(user.role==='owner'||user.role==='admin')});
+   candidates.forEach(function(user){
+    var option=document.createElement('option');option.value=user.username;
+    option.textContent=(user.displayName||user.username)+' — '+user.username+' ('+internalRoleLabel(user.role)+')';
+    previousPicker.appendChild(option);
+   });
+   if(candidates.length===1)previousPicker.value=candidates[0].username;
+  }
   $('internal-bootstrap-box').hidden=!result.canBootstrap;
   $('internal-create-box').hidden=internalSetupRequired;
   $('owner-replacement-box').hidden=result.canReplaceOwner!==true;
@@ -246,7 +258,8 @@ async function replaceInternalOwner(){
  var button=$('replace-owner');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء المدير الجديد ونقل صلاحية الإدارة…';
  $('owner-replacement-output').hidden=true;
  try{
-  var result=await request('/api/admin/internal-users/replace-owner','POST',{username:username,displayName:displayName},adminToken);
+  var previousUsername=$('replacement-owner-current-username').value;
+  var result=await request('/api/admin/internal-users/replace-owner','POST',{username:username,displayName:displayName,previousUsername:previousUsername},adminToken);
   $('owner-temp-username').textContent=result.username;
   $('owner-temp-password').textContent=result.temporaryPassword;
   $('owner-replacement-output').hidden=false;

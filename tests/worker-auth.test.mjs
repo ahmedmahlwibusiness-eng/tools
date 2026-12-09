@@ -555,10 +555,15 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
-// Simulate a legacy installation where the owner account exists but the bootstrap marker is missing.
+// Simulate an older installation where the sole internal admin account was stored as role=admin
+// and the bootstrap marker is missing; a verified legacy site admin may replace that account.
 kvData.delete('internal-auth:bootstrap-complete');
+const oldOwnerStored=JSON.parse(kvData.get('internal-user:siteowner'));
+oldOwnerStored.role='admin';
+kvData.set('internal-user:siteowner',JSON.stringify(oldOwnerStored));
+const legacyAdminHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'};
 const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
- method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام'})
+ method:'POST',headers:legacyAdminHeaders,body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام'})
 }),env);
 const replaceOwnerBody=await replaceOwnerResponse.json();
 if(replaceOwnerResponse.status!==200||!replaceOwnerBody.temporaryPassword||replaceOwnerBody.mustChangePassword!==true) throw new Error('owner account replacement did not return a temporary first-login password');
