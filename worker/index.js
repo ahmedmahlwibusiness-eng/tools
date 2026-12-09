@@ -204,7 +204,9 @@ const INTERNAL_OWNER_RECOVERY_HASH = "cde6f98e94aba5fd96b4e0a1c3c961e3a1e5714467
 const INTERNAL_OWNER_RECOVERY_EXPIRES_AT = 1798070399000;
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
-const INTERNAL_PASSWORD_ITERATIONS = 600000;
+// Cloudflare Workers rejects a single PBKDF2 operation above 100,000 iterations.
+// Keep stored records at the highest iteration count supported by production.
+const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
 const REMINDERS_KEY = "public-reminders-v1";
@@ -551,7 +553,7 @@ async function deriveInternalPassword(password, salt, iterations) {
   const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({
     name: "PBKDF2", hash: "SHA-256", salt: fromBase64Url(salt),
-    iterations: Math.max(100000, Math.min(1000000, Number(iterations) || INTERNAL_PASSWORD_ITERATIONS))
+    iterations: INTERNAL_PASSWORD_ITERATIONS
   }, key, 256);
   return b64urlEncode(new Uint8Array(bits));
 }
