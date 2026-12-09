@@ -521,7 +521,7 @@ function ocrTool(node){
         ta.value+=(ta.value?'\n\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
       }
       busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
-      conf.textContent='تمت القراءة+' وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
+      conf.textContent='تم استخراج البيانات وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
     })().catch(function(e){
       busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر استخراج البيانات: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
     });
