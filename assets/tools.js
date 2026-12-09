@@ -482,12 +482,8 @@ function ocrTool(node){
   function queue(files){
     files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
-    var accepted=[],rejected=[];
-    files.forEach(function(file){
-      if(file.size>20*1024*1024){rejected.push((file.name||'صورة')+' (أكبر من 20 MB)');return}
-      if(pending.length+accepted.length>=20){rejected.push((file.name||'صورة')+' (تجاوز الحد الأقصى 20 صورة)');return}
-      accepted.push(file);
-    });
+    var batch=OC.validateBatch(files,{maxFiles:20-pending.length,maxBytes:20*1024*1024});
+    var accepted=batch.accepted,rejected=batch.rejected;
     if(!accepted.length){toast('لم تتم إضافة الصور. '+rejected.slice(0,2).join('، '));return}
     if(!pending.length){
       ta.value='';tabRows=[];lastBatch=[];truncated=false;lines.textContent='';T.res.hidden=true;
