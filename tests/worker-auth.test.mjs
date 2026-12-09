@@ -532,7 +532,7 @@ const internalMemberAiDenied=await worker.fetch(new Request('https://worker.test
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})
 }),env);
-if(internalMemberAiDenied.status!==403) throw new Error('internal member bypassed the per-tool AI permission check');
+if(internalMemberAiDenied.status!==403) throw new Error('internal member AI permission check returned '+internalMemberAiDenied.status+': '+JSON.stringify(await internalMemberAiDenied.json()));
 const internalOwnerAiAllowed=await worker.fetch(new Request('https://worker.test/api/ai',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})

@@ -41,7 +41,7 @@ test("PDF processing endpoints require the internal service credential", () => {
 test("Worker PDF proxy checks tool access, rate limits, and uses a fixed Python destination", () => {
   assert.match(mainWorker, /\/api\/python\/pdf\/preview/);
   assert.match(mainWorker, /\/api\/python\/pdf\/export/);
-  assert.match(mainWorker, /isToolAllowed\(auth\.email, "pdf", access, env\)/);
+  assert.match(mainWorker, /isToolAllowed\(auth\.email, "pdf", access, env(?:, auth)?\)/);
   assert.match(mainWorker, /PDF_RATE_LIMIT/);
   assert.match(mainWorker, /proxyPythonPdf\(env, request, pdfOperation\)/);
   assert.match(pythonClient, /PDF_PREVIEW_PATH = "\/v1\/pdf-to-excel\/preview"/);
