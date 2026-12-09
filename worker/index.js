@@ -710,8 +710,11 @@ async function sendOwnerRecoveryEmail(env, message) {
       !/^\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(target.pathname)) {
     throw new Error("رابط وسيط Gmail يجب أن يكون رابط نشر Google Apps Script الرسمي.");
   }
-  const response = await fetch(target.href, {
+  // Apps Script ContentService returns a one-time redirect after doPost().
+  // Do not auto-follow: a POST 302 can become a GET and lose the POST response.
+  let response = await fetch(target.href, {
     method: "POST",
+    redirect: "manual",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       secret,
@@ -721,11 +724,35 @@ async function sendOwnerRecoveryEmail(env, message) {
       htmlBody: message.htmlBody
     })
   });
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
+    const location = response.headers.get("Location");
+    if (!location) throw new Error("تعذّر استلام رابط نتيجة Google Apps Script.");
+    let resultUrl;
+    try { resultUrl = new URL(location, target); }
+    catch { throw new Error("رابط نتيجة Google Apps Script غير صالح."); }
+    if (resultUrl.protocol !== "https:" || resultUrl.hostname !== "script.googleusercontent.com" ||
+        resultUrl.username || resultUrl.password || resultUrl.port) {
+      throw new Error("وجهة إعادة التوجيه من Google غير موثوقة.");
+    }
+    // ContentService result URLs are read-only, one-time GET endpoints.
+    // The shared relay secret and message body are never forwarded to this host.
+    response = await fetch(resultUrl.href, { method: "GET", redirect: "error" });
+  }
   const raw = await response.text();
   let result = null;
   try { result = JSON.parse(raw); } catch {}
   if (!response.ok || !result || result.ok !== true) {
-    throw new Error("تعذّر إرسال رسالة Gmail. تحقق من نشر وسيط البريد وصلاحيات حساب Google.");
+    const code = result && String(result.error || "");
+    if (code === "unauthorized") {
+      throw new Error("الرمز السري في Cloudflare لا يطابق RELAY_SECRET في Google Apps Script.");
+    }
+    if (code === "invalid_message") {
+      throw new Error("رفض وسيط Gmail بيانات الرسالة. تحقق من البريد المدخل.");
+    }
+    if (code === "send_failed") {
+      throw new Error("وصل الطلب إلى Google، لكن Gmail رفض الإرسال. افتح Apps Script ثم Executions لمعرفة سبب Google.");
+    }
+    throw new Error("لم يرجع وسيط Google نتيجة نجاح. تحقق من نشر Web app على Anyone ومن سجل Executions.");
   }
   return true;
 }
