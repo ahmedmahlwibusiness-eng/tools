@@ -544,14 +544,14 @@ AI.reconcileTables=async function(leftSource,rightSource,settings){
 AI.panel=function(onChange,toolId){
   var G=g.TG,el=G.el,c=AI.cfg();
   if(AI.sharedUrl()){
-    var summary=el('summary',{text:'الذكاء الاصطناعي: خادم Gemini المشترك مهيّأ ✓'}),
+    var summary=el('summary',{text:'خدمة المعالجة: متصلة ✓'}),
       message=el('small',{'class':'ai-msg',role:'status'}),
       testShared=G.btn('اختبار اتصال الخادم',null,function(){
         message.textContent='جارٍ اختبار الاتصال…';
-        AI.test(toolId).then(function(){message.textContent='✓ الخادم يعمل ('+AI.model()+')'},function(e){message.textContent='✗ '+e.message});
+        AI.test(toolId).then(function(){message.textContent='✓ الخدمة متصلة وتعمل'},function(e){message.textContent='✗ '+e.message});
       });
     return el('details',{'class':'ai-box'},[summary,el('div',{'class':'ai-body'},[
-      el('p',{'class':'ai-note',text:'يستخدم هذا الموقع خادم Gemini مشتركاً. مفتاح الخدمة محفوظ في الخادم ولا يُحفظ في متصفحك. تُرسل الصورة أو المستند إلى Google Gemini عند اختيار القراءة بالذكاء الاصطناعي؛ لا ترسل مستندات سرية أو بيانات مالية حساسة عبر الحصة المجانية.'}),
+      el('p',{'class':'ai-note',text:'تتم معالجة الملفات عبر خدمة خارجية آمنة، وتُحفظ بيانات الدخول على الخادم ولا تُحفظ في متصفحك. لا ترسل مستندات سرية أو بيانات مالية حساسة إلا إذا كان لديك تصريح بمشاركتها.'}),
       el('div',{'class':'tgt-row'},[testShared]),message])]);
   }
   var sel=el('select',{},Object.keys(AI.PROV).map(function(k){return el('option',{value:k,text:AI.PROV[k].name})}));sel.value=c.p;
@@ -559,7 +559,7 @@ AI.panel=function(onChange,toolId){
   var tip=el('small',{'class':'ai-tip'}),msg=el('small',{'class':'ai-msg',role:'status'}),sum=el('summary',{});
   function paint(){var cc=AI.cfg();sel.value=cc.p;key.value=cc.k[cc.p]||'';mdl.value=cc.m[cc.p]||'';mdl.placeholder=AI.PROV[cc.p].model;
     tip.textContent='';tip.appendChild(document.createTextNode(AI.PROV[cc.p].tip+' '));tip.appendChild(el('a',{href:AI.PROV[cc.p].link,target:'_blank',rel:'noopener',text:'احصل على مفتاح'}));
-    sum.textContent='الذكاء الاصطناعي لخط اليد والممسوحات: '+(AI.ready()?'مفعّل ✓ ('+AI.label()+')':'غير مفعّل')}
+    sum.textContent='خدمة قراءة المستندات: '+(AI.ready()?'مفعّل ✓ ('+AI.label()+')':'غير مهيّأة')}
   function commit(){var cc=AI.cfg();cc.p=sel.value;cc.k[cc.p]=key.value.trim();cc.m[cc.p]=mdl.value.trim();AI.save(cc);paint();if(onChange)onChange()}
   sel.addEventListener('change',function(){var cc=AI.cfg();cc.p=sel.value;AI.save(cc);paint();if(onChange)onChange()});
   key.addEventListener('change',commit);mdl.addEventListener('change',commit);
@@ -568,7 +568,7 @@ AI.panel=function(onChange,toolId){
   var clear=G.btn('مسح المفتاح',null,function(){var cc=AI.cfg();delete cc.k[cc.p];AI.save(cc);paint();msg.textContent='تم مسح المفتاح من هذا المتصفح.';if(onChange)onChange()});
   var box=el('details',{'class':'ai-box'},[sum,
     el('div',{'class':'ai-body'},[
-      el('p',{'class':'ai-note',text:'التعرف على خط اليد والمستندات الممسوحة المعقدة يحتاج نموذجاً بصرياً. عند الاستخدام تُرسل صورة الصفحة إلى المزوّد الذي تختاره (وليس إلى هذا الموقع). المفتاح يُحفظ في متصفحك فقط. لا تستخدم هذا الخيار مع مستندات لا يجوز إرسالها إلى جهة خارجية.'}),
+      el('p',{'class':'ai-note',text:'تتطلب قراءة بعض المستندات خدمة معالجة خارجية. عند الاستخدام تُرسل صورة الصفحة إلى الجهة التي تختارها، ويُحفظ مفتاح الخدمة في متصفحك فقط. لا تستخدم هذا الخيار مع مستندات لا يجوز إرسالها إلى جهة خارجية.'}),
       el('div',{'class':'tgt-opts'},[el('label',{},['المزوّد',sel]),el('label',{},['مفتاح API',key]),el('label',{},['اسم النموذج (اختياري)',mdl])]),
       tip,el('div',{'class':'tgt-row'},[test,clear]),msg])]);
   paint();return box};
