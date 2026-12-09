@@ -18,15 +18,13 @@ const pdfToolStart=pdfToolClient.indexOf('function pdfTool(node){');
 const pdfToolEnd=pdfToolClient.indexOf('function ocrTool(node){',pdfToolStart);
 const pdfToolMarkup=pdfToolClient.slice(pdfToolStart,pdfToolEnd);
 if(pdfToolStart<0||pdfToolEnd<0 ||
-   !pdfToolMarkup.includes('data-o="crossPage"') ||
-   !pdfToolMarkup.includes('data-o="columns"') ||
-   !pdfToolMarkup.includes('data-o="preserve"') ||
-   !pdfToolMarkup.includes('data-o="financial"') ||
-   !pdfToolMarkup.includes('data-o="totals"') ||
+   !pdfToolMarkup.includes('data-o="currency"') ||
+   !pdfToolMarkup.includes('data-o="ocr"') ||
+   !pdfToolMarkup.includes("fetch(base+'/api/python/pdf/preview'") ||
+   pdfToolMarkup.includes("fetch(base+'/api/ai/pdf-to-excel'") ||
    pdfToolMarkup.includes('data-o="hint"') ||
-   pdfToolMarkup.includes('tgt-pdf-brief') ||
    pdfToolMarkup.includes('extra_instructions')) {
- throw new Error('PDF tool must show only accuracy options, not AI prompt text or a free-text prompt field');
+ throw new Error('PDF tool must use Python page-by-page extraction and offer currency/OCR options without a visible AI prompt');
 }
 if(!loginHtml.includes('assets/core.js?v=27') ||
    !loginHtml.includes('assets/tools.css?v=15') ||
