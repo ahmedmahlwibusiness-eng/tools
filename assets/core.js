@@ -178,11 +178,70 @@ function syncAdminMenu(){
 function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
  if(b){var t=is?'خروج ('+(session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
  syncAdminMenu()}
+/* ---------- تخصيص مظهر مركز الأدوات ---------- */
+function applyAppearance(){
+ var a=store.get('appearance',{})||{};
+ var root=D.documentElement;
+ if(a.primary)root.style.setProperty('--c1',a.primary);
+ if(a.secondary)root.style.setProperty('--c2',a.secondary);
+ if(a.background)root.style.setProperty('--bg',a.background);
+ if(a.text)root.style.setProperty('--text',a.text);
+ if(a.font){root.style.setProperty('--font',"'"+a.font+"',Tahoma,Arial,sans-serif");root.style.setProperty('--head',"'"+a.font+"',Tahoma,Arial,sans-serif");}
+ if(a.size)root.style.fontSize=a.size+'px';
+}
+function appearancePanel(){
+ var saved=store.get('appearance',{})||{},panel=el('section',{'class':'appearance-panel',id:'appearance-panel',hidden:'hidden','aria-label':'تخصيص المظهر'});
+ function field(title,control){return el('label',{'class':'appearance-field'},[el('span',{text:title}),control])}
+ function color(key,title,fallback){
+  var input=el('input',{type:'color',value:saved[key]||fallback,'aria-label':title});
+  input.addEventListener('input',function(){saved[key]=input.value;store.set('appearance',saved);applyAppearance()});
+  return field(title,input);
+ }
+ var font=el('select',{'aria-label':'نوع الخط'},[
+  el('option',{value:'IBM Plex Sans Arabic',text:'IBM Plex Sans Arabic'}),
+  el('option',{value:'Cairo',text:'Cairo'}),
+  el('option',{value:'Tajawal',text:'Tajawal'}),
+  el('option',{value:'Noto Sans Arabic',text:'Noto Sans Arabic'}),
+  el('option',{value:'Almarai',text:'Almarai'}),
+  el('option',{value:'Lalezar',text:'Lalezar'})
+ ]);
+ font.value=saved.font||'IBM Plex Sans Arabic';
+ font.addEventListener('change',function(){
+  saved.font=font.value;store.set('appearance',saved);applyAppearance();
+  var families={'IBM Plex Sans Arabic':'IBM+Plex+Sans+Arabic:wght@400;500;600;700','Cairo':'Cairo:wght@400;500;600;700','Tajawal':'Tajawal:wght@400;500;600;700','Noto Sans Arabic':'Noto+Sans+Arabic:wght@400;500;600;700','Almarai':'Almarai:wght@400;700','Lalezar':'Lalezar'};
+  var id='tg-custom-fonts',link=D.getElementById(id);
+  if(!link){link=el('link',{id:id,rel:'stylesheet'});D.head.appendChild(link)}
+  link.href='https://fonts.googleapis.com/css2?family='+families[font.value]+'&display=swap';
+ });
+ var size=el('input',{type:'range',min:'14',max:'22',step:'1',value:saved.size||16,'aria-label':'حجم الخط'});
+ var sizeValue=el('output',{'class':'appearance-size',text:(saved.size||16)+' px'});
+ size.addEventListener('input',function(){saved.size=Number(size.value);sizeValue.textContent=size.value+' px';store.set('appearance',saved);applyAppearance()});
+ var mode=el('button',{type:'button','class':'btn',text:'التبديل إلى الوضع '+(H.getAttribute('data-theme')==='dark'?'النهاري':'الليلي'),onclick:function(){
+  var next=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',next);store.set('mode',next);mode.textContent='التبديل إلى الوضع '+(next==='dark'?'النهاري':'الليلي');
+ }});
+ var reset=el('button',{type:'button','class':'btn',text:'استعادة المظهر الأصلي',onclick:function(){
+  store.set('appearance',{});saved={};rootReset();font.value='IBM Plex Sans Arabic';size.value='16';sizeValue.textContent='16 px';applyAppearance();
+  panel.querySelectorAll('input[type=color]')[0].value='#4338ca';panel.querySelectorAll('input[type=color]')[1].value='#0d9488';panel.querySelectorAll('input[type=color]')[2].value='#f4f6fb';panel.querySelectorAll('input[type=color]')[3].value='#1b2150';
+  var l=D.getElementById('tg-custom-fonts');if(l)l.remove();
+ }});
+ function rootReset(){['--c1','--c2','--bg','--text','--font','--head'].forEach(function(k){H.style.removeProperty(k)});H.style.fontSize=''}
+ panel.appendChild(el('div',{'class':'appearance-panel-head'},[el('strong',{text:'تخصيص مظهر المركز'}),el('button',{type:'button','class':'btn icon','aria-label':'إغلاق',text:'×',onclick:function(){panel.hidden=true}})]));
+ panel.appendChild(el('p',{'class':'appearance-help',text:'غيّر الألوان والخط والحجم، وستُحفظ اختياراتك على هذا الجهاز.'}));
+ panel.appendChild(el('div',{'class':'appearance-colors'},[
+  color('primary','اللون الرئيسي','#4338ca'),color('secondary','اللون الثانوي','#0d9488'),
+  color('background','لون الخلفية','#f4f6fb'),color('text','لون النص','#1b2150')
+ ]));
+ panel.appendChild(field('نوع الخط',font));
+ panel.appendChild(field('حجم الخط',el('div',{'class':'appearance-range'},[size,sizeValue])));
+ panel.appendChild(el('div',{'class':'appearance-actions'},[mode,reset]));
+ D.body.appendChild(panel);
+ return panel;
+}
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
  var isHome=here==='index.html'||here==='',home=isHome?null:el('a',{'class':'btn',href:'./',text:'الرئيسية'});
- var theme=el('button',{type:'button','class':'btn icon',title:'تبديل الوضع الليلي','aria-label':'تبديل الوضع الليلي',onclick:function(){var d=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',d);store.set('mode',d)}},[icon('moon')]);
+ var theme=el('button',{type:'button','class':'btn',id:'appearance-btn',text:'المظهر',title:'تخصيص ألوان وخطوط الموقع',onclick:function(){var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;}});
  var acct=el('button',{type:'button','class':'btn',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),'دخول']);
  host.appendChild(el('header',{'class':'site-head'},[el('div',{'class':'wrap head-row'},[
   el('a',{'class':'site-name',href:'./',text:name}),
@@ -276,6 +335,7 @@ function loadRemindersWidget(){
 }
 function init(){
  loadRemindersWidget();
+ applyAppearance();
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
  var m=store.get('mode',null);if(!m)m=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',m);
