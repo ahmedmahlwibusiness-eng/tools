@@ -283,8 +283,8 @@ function loginPage(){
    var visible=input.type==='password',label=visible?'إخفاء كلمة المرور':'إظهار كلمة المرور';
    input.type=visible?'text':'password';
    toggle.setAttribute('aria-label',label);toggle.setAttribute('title',label);
-   toggle.textContent='';toggle.appendChild(passwordEye(visible));
-  }},[passwordEye(false)]);
+   toggle.textContent='';toggle.appendChild(passwordEye(!visible));
+  }},[passwordEye(true)]);
   wrap.appendChild(toggle);
   return el('label',{'class':'auth-password-field'},[title,wrap]);
  }
