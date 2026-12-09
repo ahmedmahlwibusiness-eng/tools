@@ -405,12 +405,15 @@ async function loadOwnerRecoveryEmail(){
   $('owner-recovery-email-state').textContent=result.emailVerified
    ?'البريد الموثّق حالياً: '+result.email
    :'لم يتم تسجيل بريد استرداد موثّق بعد.';
-  if(!result.mailConfigured){
-   $('owner-recovery-email-state').textContent+=' لم يتم إعداد وسيط Gmail بعد؛ افتح دليل الإعداد أسفل هذه البطاقة أولاً.';
-   $('owner-recovery-send-code').disabled=true;
+  var relayChecks=[];
+  if(result.relayUrlConfigured!==true)relayChecks.push('رابط GMAIL_RELAY_URL غير موجود في إعدادات Production');
+  if(result.relaySecretConfigured!==true)relayChecks.push('سر GMAIL_RELAY_SECRET غير موجود أو أقل من 32 حرفاً في إعدادات Production');
+  if(relayChecks.length){
+   $('owner-recovery-email-state').textContent+=' — يلزم استكمال إعداد Cloudflare: '+relayChecks.join('، ')+'.';
   }else{
-   $('owner-recovery-send-code').disabled=false;
+   $('owner-recovery-email-state').textContent+=' — ربط Gmail موجود في الخادم.';
   }
+  $('owner-recovery-send-code').disabled=!result.mailConfigured;
  }catch(_){panel.hidden=true}
 }
 async function startOwnerRecoveryEmail(){
