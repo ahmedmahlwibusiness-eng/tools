@@ -285,26 +285,34 @@ function pdfDigits(value){
     .replace(/[−﹣－]/g,'-').replace(/[٬]/g,',').replace(/[٫]/g,'.');
 }
 function pdfNumberTokens(value){
-  var text=pdfDigits(value).replace(/(?<=\\d)\\s+(?=[\\d,./:-])|(?<=[,./:-])\\s+(?=\\d)/g,' ');
-  return (text.match(/-?\\d+(?:[.,/:-]\\d+)*/g)||[]).map(function(x){return x.replace(/\\s+/g,'')});
+  var text=pdfDigits(value);
+  return (text.match(/-?\d+(?:[.,/:-]\d+)*/g)||[]);
 }
-function pdfTokenCounts(rows){
-  var counts={};(rows||[]).forEach(function(row){
+function numericTokenList(rows){
+  var out=[];
+  (rows||[]).forEach(function(row){
     (Array.isArray(row)?row:[row]).forEach(function(cell){
-      pdfNumberTokens(cell).forEach(function(token){counts[token]=(counts[token]||0)+1});
+      out=out.concat(pdfNumberTokens(cell));
     });
-  });return counts;
+  });
+  return out.sort();
 }
-function samePdfTokenCounts(a,b){
-  var ak=Object.keys(a||{}),bk=Object.keys(b||{});
-  return ak.length===bk.length&&ak.every(function(k){return a[k]===b[k]});
+function sameNumericTokens(a,b){
+  var left=(a||[]).slice().sort(),right=(b||[]).slice().sort();
+  return left.length===right.length&&left.every(function(token,index){return token===right[index]});
 }
-function subsetPdfTokenCounts(a,b){
-  return Object.keys(a||{}).every(function(k){return (a[k]||0)<=(b[k]||0)});
+function includesNumericTokens(needles,haystack){
+  var available=(haystack||[]).slice();
+  for(var i=0;i<(needles||[]).length;i++){
+    var index=available.indexOf(needles[i]);
+    if(index<0)return false;
+    available.splice(index,1);
+  }
+  return true;
 }
 var PDF_REVIEW_CURRENCIES=['SAR','YER','USD','AED','EUR','GBP','EGP','KWD'];
 AI.reconcilePdfPage=async function(image,payload){
-  if(!image||!image.b64||!/^image\\//i.test(image.mime||''))throw new Error('صورة الصفحة الأصلية غير جاهزة لمراجعة Gemini.');
+  if(!image||!image.b64||!/^image\//i.test(image.mime||''))throw new Error('صورة الصفحة الأصلية غير جاهزة لمراجعة Gemini.');
   if(!AI.sharedUrl()&&!(AI.cfg().k.gemini||'').trim())throw new Error('لا يوجد مفتاح Gemini مجاني مهيأ لهذه المراجعة.');
   var data=payload||{},lines=(data.lines||[]).slice(0,240).map(function(line){
     return{id:Number(line.id)||0,y:Math.round(Number(line.y)||0),text:String(line.text||'').slice(0,500)};
@@ -346,7 +354,7 @@ AI.validatePdfPageReview=function(review,localRows,lines){
   if(!rows.length)return{valid:false,reason:'لم يعثر Gemini على صفوف قابلة للمطابقة.'};
   if(review.truncated)return{valid:false,reason:'رد Gemini مقتطع؛ لم تُعتمد النتيجة.'};
   var byId={};source.forEach(function(line){var id=Number(line&&line.id);if(Number.isInteger(id)&&id>0)byId[id]=String(line.text||'')});
-  var used={},cleanRows=[],aiTokens={},maxWidth=(localRows||[]).reduce(function(m,r){return Math.max(m,(r||[]).length)},0);
+  var used={},cleanRows=[],allAiTokens=[],maxWidth=(localRows||[]).reduce(function(m,r){return Math.max(m,(r||[]).length)},0);
   for(var i=0;i<rows.length;i++){
     var raw=rows[i]||{},cells=Array.isArray(raw.cells)?raw.cells.map(function(v){return String(v==null?'':v).trim()}):[];
     var ids=Array.isArray(raw.source_line_ids)?raw.source_line_ids.map(Number).filter(function(v){return Number.isInteger(v)&&v>0}):[];
@@ -355,24 +363,24 @@ AI.validatePdfPageReview=function(review,localRows,lines){
     if(ids.some(function(id){return used[id]}))return{valid:false,reason:'استُخدم سطر المصدر نفسه لأكثر من صف.'};
     ids.forEach(function(id){used[id]=true});
     var lineText=ids.map(function(id){return byId[id]}).join(' ');
-    var rowTokens=pdfTokenCounts([cells]),lineTokens=pdfTokenCounts([[lineText]]);
-    if(!subsetPdfTokenCounts(rowTokens,lineTokens))return{valid:false,reason:'يوجد رقم في نتيجة Gemini لا يظهر في أسطر المصدر التي استند إليها الصف.'};
+    var rowTokens=numericTokenList([cells]),lineTokens=numericTokenList([[lineText]]);
+    if(!includesNumericTokens(rowTokens,lineTokens))return{valid:false,reason:'يوجد رقم في نتيجة Gemini لا يظهر في أسطر المصدر التي استند إليها الصف.'};
     if(String(raw.confidence||'').toLowerCase()!=='high')return{valid:false,reason:'درجة الثقة في صف واحد أو أكثر ليست عالية.'};
     if(maxWidth&&cells.length>maxWidth)return{valid:false,reason:'أضاف Gemini أعمدة غير موجودة في الاستخراج الأصلي.'};
     if(maxWidth)while(cells.length<maxWidth)cells.push('');
-    pdfNumberTokens(cells.join(' ')).forEach(function(token){aiTokens[token]=(aiTokens[token]||0)+1});
+    allAiTokens=allAiTokens.concat(numericTokenList([cells]));
     cleanRows.push(cells);
   }
   var baseRows=(localRows||[]).filter(function(row){return Array.isArray(row)&&row.some(function(cell){return String(cell==null?'':cell).trim()})});
   var provisional=!baseRows.length;
-  if(!provisional&&!samePdfTokenCounts(pdfTokenCounts(baseRows),aiTokens))
-    return{valid:false,reason:'مجموع الأرقام في نتيجة Gemini لا يطابق الأرقام المستخرجة محلياً؛ حُفظت النتيجة المحلية.'};
+  if(!provisional&&!sameNumericTokens(numericTokenList(baseRows),allAiTokens))
+    return{valid:false,reason:'مجموع الأرقام في نتيجة Gemini لا يطابق الأرقام المستخرجة محلياً؛ حُفظ الاستخراج المحلي.'};
   var currency=null,rawCurrency=review.currency||{};
   var code=String(rawCurrency.code||'').toUpperCase(),currencyText=String(rawCurrency.text||'').trim();
   var currencyIds=Array.isArray(rawCurrency.source_line_ids)?rawCurrency.source_line_ids.map(Number):[];
   if(PDF_REVIEW_CURRENCIES.indexOf(code)>=0&&currencyText&&currencyIds.length&&
       currencyIds.every(function(id){return !!byId[id]})&&
-      currencyText.split(/\\s+/).every(function(part){return currencyIds.some(function(id){return pdfDigits(byId[id]).toLowerCase().indexOf(pdfDigits(part).toLowerCase())>=0})})&&
+      currencyText.split(/\s+/).every(function(part){return currencyIds.some(function(id){return pdfDigits(byId[id]).toLowerCase().indexOf(pdfDigits(part).toLowerCase())>=0})})&&
       String(rawCurrency.confidence||'').toLowerCase()==='high'){
     currency={code:code,text:currencyText,source_line_ids:currencyIds};
   }
