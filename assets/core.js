@@ -46,6 +46,7 @@ function saveSdkSession(user){if(session&&session.internal===true)return Promise
 function completePendingLink(user){if(!pendingAuthCredential)return Promise.resolve(user);var credential=pendingAuthCredential;pendingAuthCredential=null;return user.linkWithCredential(credential).then(function(r){return r.user}).catch(function(e){pendingAuthCredential=credential;throw e})}
 function authErrorText(error){var code=String(error&&error.code||'').replace(/^auth\//,'');var map={'popup-closed-by-user':'تم إغلاق نافذة تسجيل الدخول قبل اكتمال العملية.','cancelled-popup-request':'هناك محاولة تسجيل دخول أخرى قيد التنفيذ.','invalid-credential':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','invalid-login-credentials':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','user-disabled':'تم تعطيل هذا الحساب.','network-request-failed':'تعذّر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت وحاول مجدداً.','account-exists-with-different-credential':'هذا البريد مرتبط بطريقة دخول أخرى. سجّل الدخول بالطريقة السابقة أولاً، ثم أعد محاولة ربط الطريقة الجديدة.','credential-already-in-use':'طريقة الدخول هذه مرتبطة بحساب Firebase آخر. لم ندمج الحسابات تلقائياً.','provider-already-linked':'طريقة الدخول هذه مرتبطة بحسابك بالفعل.','email-already-in-use':'هذا البريد مرتبط بحساب آخر.','invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','wrong-password':'كلمة المرور غير صحيحة.','user-not-found':'لا يوجد حساب بهذه البيانات.','weak-password':'كلمة المرور ضعيفة (6 أحرف على الأقل).','too-many-requests':'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.','operation-not-allowed':'طريقة تسجيل الدخول غير مفعّلة في Firebase.'};return map[code]||'تعذّر إكمال تسجيل الدخول. تحقق من إعدادات Firebase وحاول مجدداً.'}
 function providerLogin(){return authReady().then(function(a){var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});var current=a.currentUser;var operation=current?current.linkWithPopup(provider):a.signInWithPopup(provider);return operation.then(function(result){return completePendingLink(result.user)}).catch(function(error){if(error.code==='auth/account-exists-with-different-credential'){pendingAuthCredential=firebase.auth.GoogleAuthProvider.credentialFromError(error)}throw error})})}
+function memberProviderLogin(){return authReady().then(function(a){var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});var begin=function(){return a.signInWithPopup(provider)};var operation=a.currentUser?a.signOut().then(begin):begin();return operation.then(function(result){return result.user}).catch(function(error){if(error.code==='auth/account-exists-with-different-credential'){pendingAuthCredential=firebase.auth.GoogleAuthProvider.credentialFromError(error)}throw error})})}
 function socialButton(label,say,done){var b=btn(label,'user',function(){b.disabled=true;say('جارٍ الاتصال بخدمة Google…');providerLogin().then(function(user){return saveSdkSession(user).then(function(token){return recordMember(token)}).then(function(){say('تم تسجيل الدخول أو ربط حساب Google بنجاح.','ok');if(done)done()})}).catch(function(e){say(authErrorText(e),'err')}).finally(function(){b.disabled=false})});b.classList.add('auth-social');return b}
 function linkGoogleButton(){var b=btn('ربط حساب Google','user',function(){b.disabled=true;providerLogin().then(function(user){return saveSdkSession(user)}).then(function(){toast('تم ربط حساب Google بالحساب نفسه ✓');loginPage()}).catch(function(e){toast(authErrorText(e))}).finally(function(){b.disabled=false})});b.classList.add('auth-social');return b}
 function accountLinkPanel(){
@@ -387,7 +388,7 @@ function loginPage(){
   });
   var googleMember=btn('المتابعة باستخدام حساب Google','user',function(){
    googleMember.disabled=true;loginFlowInProgress=true;say(memberMsg,'جارٍ فتح تسجيل الدخول باستخدام Google…');
-   providerLogin().then(function(user){return completeMemberSignIn(user)})
+   memberProviderLogin().then(function(user){return completeMemberSignIn(user)})
     .catch(function(error){say(memberMsg,authErrorText(error),'err')})
     .finally(function(){googleMember.disabled=false;loginFlowInProgress=false});
   });
@@ -401,7 +402,7 @@ function loginPage(){
   ]);
   var memberTab=btn('دخول الأعضاء',null,function(){selectLoginMode('member')});
   var adminTab=btn('دخول الإدارة',null,function(){selectLoginMode('admin')});
-  var modeTabs=el('div',{'class':'auth-tabs auth-entry-tabs','role':'tablist','aria-label':'نوع الحساب'},[memberTab,adminTab]);
+  var modeTabs=el('div',{'class':'auth-tabs auth-entry-tabs','role':'group','aria-label':'نوع الحساب'},[memberTab,adminTab]);
   function selectLoginMode(which){
    var isMember=which==='member';
    memberPanel.hidden=!isMember;form.hidden=isMember;
