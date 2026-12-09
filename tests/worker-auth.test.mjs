@@ -523,6 +523,16 @@ const disabledInternalLogin=await worker.fetch(new Request('https://worker.test/
  body:JSON.stringify({username:'accountant1',password:'ResetPrivatePassword-2026!'})
 }),env);
 if(disabledInternalLogin.status!==401) throw new Error('disabled internal account could sign in');
+const internalReenableResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',enabled:true})
+}),env);
+if(internalReenableResponse.status!==200) throw new Error('admin could not reactivate an internal account');
+const reenabledLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',password:'ResetPrivatePassword-2026!'})
+}),env);
+const reenabledLogin=await reenabledLoginResponse.json();
+if(reenabledLoginResponse.status!==200||!reenabledLogin.token) throw new Error('reactivated internal account could not sign in');
 
 const ownerInternalPermissionsResponse=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
@@ -530,7 +540,7 @@ const ownerInternalPermissionsResponse=await worker.fetch(new Request('https://w
 const ownerInternalPermissions=await ownerInternalPermissionsResponse.json();
 if(ownerInternalPermissionsResponse.status!==200||ownerInternalPermissions.isAdmin!==true||ownerInternalPermissions.tools.ai_assistant!==true||ownerInternalPermissions.tools.pdf!==true) throw new Error('internal owner did not receive administrator permissions');
 const internalMemberAiDenied=await worker.fetch(new Request('https://worker.test/api/ai',{
- method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalResetLogin.token,'Content-Type':'application/json'},
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+reenabledLogin.token,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})
 }),env);
 if(internalMemberAiDenied.status!==403) throw new Error('internal member AI permission check returned '+internalMemberAiDenied.status+': '+JSON.stringify(await internalMemberAiDenied.json()));
