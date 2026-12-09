@@ -30,6 +30,8 @@ jobs:
           node --check assets/engine-ai.js
           node --check assets/reader.js
           node --check assets/ai-studio.js
+          node --check assets/admin.js
+          node --check assets/reminders.js
           node --check assets/engine-recon.js
           node --check assets/engine-ocr.js
           node --input-type=module --check < worker/index.js
