@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <meta name="robots" content="noindex"><title>إعدادات مركز الأدوات</title>
-<link rel="stylesheet" href="assets/tools.css?v=12">
+<link rel="stylesheet" href="assets/tools.css?v=15">
 <style>
 :root{--admin-radius:20px}
 .admin-shell{width:min(1120px,100% - 2rem);margin:0 auto;padding:2rem 0 4rem;display:grid;gap:1.15rem}
@@ -64,6 +64,7 @@
 .reminder-admin-row .reminder-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.88rem}
 .reminder-admin-row .reminder-actions{display:flex;gap:.45rem;flex-wrap:wrap}
 </style>
+<script>(function(){var h=document.documentElement,p={},oldMode=null;try{p=JSON.parse(localStorage.getItem('tg:prefs'))||{}}catch(e){}try{oldMode=JSON.parse(localStorage.getItem('tg:mode'))}catch(e){}var m=p.mode||oldMode||'auto';if(m==='auto')m=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';h.setAttribute('data-theme',m);h.setAttribute('data-preset',p.preset||'growth');h.setAttribute('data-bg',p.backgroundMode==='plain'?'plain':'grad');var z=Math.min(150,Math.max(85,Number(p.size)||100));h.style.fontSize=z+'%';[['--c1',p.color],['--c2',p.secondaryColor],['--c3',p.warmColor],['--lh',p.lh]].forEach(function(x){if(x[1])h.style.setProperty(x[0],x[1])});if(m==='light'&&p.lightBg)h.style.setProperty('--bg',p.lightBg);if(m==='light'&&p.lightText)h.style.setProperty('--text',p.lightText);var fonts={'بلكس':['IBM Plex Sans Arabic','IBM+Plex+Sans+Arabic:wght@400;500;600;700'],'تجوال':['Tajawal','Tajawal:wght@400;500;700;800'],'القاهرة':['Cairo','Cairo:wght@400;600;700;800'],'المراعي':['Almarai','Almarai:wght@400;700;800'],'كوفي':['Noto Kufi Arabic','Noto+Kufi+Arabic:wght@400;600;700'],'أميري':['Amiri','Amiri:wght@400;700'],'لاليزار':['Lalezar','Lalezar'],'الإسكندرية':['Alexandria','Alexandria:wght@400;600;700;800'],'ريم':['Reem Kufi','Reem+Kufi:wght@400;600;700'],'مركزي':['Markazi Text','Markazi+Text:wght@400;600;700'],'المسيري':['El Messiri','El+Messiri:wght@400;600;700'],'تشانغا':['Changa','Changa:wght@400;600;700']};[['font','--font'],['headFont','--head'],['logoFont','--logo']].forEach(function(x){var f=fonts[p[x[0]]||(x[0]==='font'?'بلكس':'لاليزار')];if(!f)return;var id='tg-font-'+f[0].toLowerCase().replace(/[^a-z0-9]+/g,'-');if(!document.getElementById(id)){var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f[1]+'&display=swap';document.head.appendChild(l)}h.style.setProperty(x[1],"'"+f[0]+"',Tahoma,Arial,sans-serif")});})();</script>
 </head>
 <body>
 <main class="admin-shell">
@@ -239,5 +240,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=24"></script><script src="assets/admin.js?v=20"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=27"></script><script src="assets/admin.js?v=20"></script>
 </body></html>
