@@ -21,6 +21,22 @@ test('hidden recovery fields do not block the active login form and connection e
   assert.ok(core.includes('تعذّر الاتصال بخادم تسجيل الدخول'));
 });
 
+test('password fields provide accessible show/hide controls and logout returns to login', async () => {
+  const css = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../login.html', import.meta.url), 'utf8');
+  assert.ok(core.includes('function passwordField(title,input)'));
+  assert.ok(core.includes("passwordField('كلمة المرور',password)"));
+  assert.ok(core.includes("passwordField('كلمة المرور الجديدة',newPassword)"));
+  assert.ok(core.includes("passwordField('تأكيد كلمة المرور',confirmPassword)"));
+  assert.ok(core.includes("aria-label':'إظهار كلمة المرور"));
+  assert.ok(core.includes("toggle.setAttribute('aria-label',label)"));
+  assert.ok(css.includes('.auth-password-toggle{'));
+  assert.ok(css.includes('.auth-password-toggle:focus-visible'));
+  assert.ok(core.includes('location.href=LOGIN_URL'));
+  assert.ok(page.includes('assets/core.js?v=23'));
+  assert.ok(page.includes('assets/tools.css?v=12'));
+});
+
 test('internal sessions use server-issued tokens and bypass Firebase member tracking', () => {
   assert.ok(core.includes('session.internal===true&&session.token'));
   assert.ok(core.includes('if(session&&session.internal===true)return Promise.resolve();'));
