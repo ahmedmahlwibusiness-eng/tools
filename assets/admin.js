@@ -413,7 +413,8 @@ async function loadOwnerRecoveryEmail(){
   }else{
    $('owner-recovery-email-state').textContent+=' — ربط Gmail موجود في الخادم.';
   }
-  $('owner-recovery-send-code').disabled=!result.mailConfigured;
+  $('owner-recovery-send-code').disabled=false;
+  if(!result.mailConfigured)$('owner-recovery-email-state').textContent+=' يمكنك الضغط لإظهار رسالة توضح الإعداد الناقص؛ لن تُرسل رسالة ما لم يكتمل الربط.';
  }catch(_){panel.hidden=true}
 }
 async function startOwnerRecoveryEmail(){
