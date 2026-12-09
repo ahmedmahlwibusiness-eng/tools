@@ -1,6 +1,7 @@
 name = "blogger-tools-gemini"
 main = "index.js"
 # Owner Gmail recovery relay URL/secret stay in Cloudflare; ContentService redirects are handled by the Worker.
+# The production Gmail relay POST response is read from the validated Google result URL.
 compatibility_date = "2026-12-04"
 preview_urls = true
 
