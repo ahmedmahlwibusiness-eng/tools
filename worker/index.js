@@ -3,6 +3,7 @@ import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.
 // Keep the owner recovery email button testable even when relay settings need correction.
 // Production deploy: safely consume the Google Apps Script ContentService redirect after Gmail sends.
 // Bundle the latest login UI, owner-only Gmail recovery pages, and Worker routes from main.
+// Production deploy: include the clearer password-visibility control and refreshed login asset versions.
 /* Secure Gemini proxy for the Blogger tools site.
  * Keep GEMINI_API_KEY in Cloudflare Worker Secrets only.
  * Authentication: verify Firebase ID token signature + project claims.
