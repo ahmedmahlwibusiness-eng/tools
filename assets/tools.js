@@ -113,15 +113,11 @@ function pdfTool(node){
     +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
     +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
     +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط</option><option value="keep">الاحتفاظ بتكرارها</option></select></label>'
-    +'<label>نوع المستند<select data-o="docType"><option value="auto">اكتشاف تلقائي</option><option value="statement">كشف حساب مالي</option><option value="invoice">فواتير وسندات</option><option value="general">جدول عام</option></select></label>'
     +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ الواضحة إلى قيم فعلية في Excel</label>'
     +'</div>'
-    +'<section class="tgt-pdf-options" aria-label="خيارات دقة التحويل"><b>خيارات دقة التحويل</b><small>تُرسل التعليمات المناسبة تلقائياً إلى الذكاء الاصطناعي، ولا تظهر نصوصها للمستخدم.</small><div class="tgt-pdf-checks">'
-    +'<label><input type="checkbox" data-o="crossPage" checked> ربط الجداول والبيانات الممتدة بين الصفحات</label>'
-    +'<label><input type="checkbox" data-o="columns" checked> مطابقة كل قيمة مع عمودها الصحيح</label>'
-    +'<label><input type="checkbox" data-o="preserve" checked> الحفاظ على جميع الصفوف والأرقام دون تخمين</label>'
-    +'<label><input type="checkbox" data-o="financial" checked> مراجعة المدين والدائن والعملات والأرصدة عند وجودها</label>'
-    +'<label><input type="checkbox" data-o="totals" checked> التحقق من المجاميع والتنبيه عند وجود اختلاف</label>'
+    +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>يعالج محرك Python كل صفحة على حدة، ويستخرج عنوان العملة من أعلى الجدول ويربطه بالحركات التابعة له.</small><div class="tgt-pdf-checks">'
+    +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
+    +'<label><input type="checkbox" data-o="ocr" checked> استخدام القراءة البصرية للصفحات الممسوحة أو ضعيفة النص</label>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
@@ -163,7 +159,7 @@ function pdfTool(node){
   function pick(file){
     if(busy||!file)return;
     if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf')return toast('اختر ملف PDF.');
-    if(file.size>45*1024*1024)return toast('حجم الملف يتجاوز الحد الحالي البالغ 45 ميغابايت.');
+    if(file.size>30*1024*1024)return toast('حجم الملف يتجاوز الحد الحالي البالغ 30 ميغابايت.');
     last=file;st=null;view=null;T.res.hidden=true;retryRow.hidden=true;
     dropB.textContent='تم اختيار: '+file.name;
     run(file);
@@ -183,14 +179,16 @@ function pdfTool(node){
       form.append('mark',T.opt('mark'));
       form.append('clean',String(T.opt('clean')));
       form.append('header_mode',T.opt('hdr'));
-      form.append('document_type',T.opt('docType')||'auto');
-      form.append('check_cross_page',String(T.opt('crossPage')));
-      form.append('check_columns',String(T.opt('columns')));
-      form.append('check_preserve',String(T.opt('preserve')));
-      form.append('check_financial',String(T.opt('financial')));
-      form.append('check_totals',String(T.opt('totals')));
-      T.say('جارٍ قراءة جميع صفحات المستند وفهم بنيته ثم استخراج الجداول والتحقق منها…',0.18);
-      var response=await fetch(base+'/api/ai/pdf-to-excel',{
+      form.append('ocr_enabled',String(T.opt('ocr')));
+      form.append('ocr_all','false');
+      form.append('ocr_language','ara+eng');
+      form.append('number_format','auto');
+      form.append('date_order','auto');
+      form.append('extraction_engine','camelot');
+      form.append('camelot_flavor','auto');
+      form.append('include_currency',String(T.opt('currency')));
+      T.say('جارٍ فحص صفحات PDF واحدة تلو الأخرى، وقراءة عناوين العملات وربط كل حركة بعملتها…',0.18);
+      var response=await fetch(base+'/api/python/pdf/preview',{
         method:'POST',
         headers:{'Authorization':'Bearer '+token},
         body:form,
@@ -211,12 +209,14 @@ function pdfTool(node){
         return{name:String(sheet&&sheet.name||('ورقة '+(index+1))).slice(0,31),rows:rows};
       }).filter(function(sheet){return sheet.rows.length>0});
       st={
-        aiDirect:true,
+        pythonEngine:true,
         name:baseName(file.name),
         page_count:Number(payload.page_count)||0,
-        tables:Number(payload.table_count)||sheets.length,
+        tables:Number(payload.tables)||sheets.length,
         scanned_pages:Number(payload.scanned_pages)||0,
         rtl:payload.rtl===true,
+        pages:Array.isArray(payload.pages)?payload.pages:[],
+        review_count:Number(payload.review_count)||0,
         sheets:sheets,
         notes:Array.isArray(payload.notes)?payload.notes.map(String):[]
       };
@@ -264,6 +264,13 @@ function pdfTool(node){
     T.res.appendChild(el('p',{'class':'tgt-stat',text:
       (st.page_count||'عدد غير محدد')+' صفحة · '+view.tables+' جدول · '+rowCount+' صف'+
       (view.scan?' · '+view.scan+' صفحة ممسوحة':'')}));
+    var detectedCurrencies=Array.from(new Set((st.pages||[]).map(function(page){return String(page.currency||'').trim()}).filter(Boolean)));
+    if(detectedCurrencies.length){
+      T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة إلى صفوف الصفحة أو استمرارها عند امتداد الكشف.'}));
+    }
+    if(st.review_count){
+      T.res.appendChild(el('p',{'class':'rc-warn',text:'هناك '+st.review_count+' قيمة رقمية أو تاريخية ملتبسة محفوظة للمراجعة دون تخمين.'}));
+    }
     var flagged=0,notes=[];
     view.sheets.forEach(function(item){
       flagged+=Object.keys(item.audit.flags||{}).length;
