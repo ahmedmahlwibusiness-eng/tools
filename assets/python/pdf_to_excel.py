@@ -721,3 +721,201 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
         raise ValueError("لا توجد بيانات لإنشاء ملف Excel.")
     workbook.save(output_path)
     return {"size": os.path.getsize(output_path), "sheets": len(workbook.worksheets)}
+
+
+
+# Currency context is resolved locally from text above each page's table.
+_CURRENCY_PATTERNS = {
+    "SAR": re.compile(r"(?<![A-Z0-9])(?:SAR|S\.?\s*R\.?|SR)(?![A-Z0-9])|ريال\s+سعودي|Saudi\s+Riyal|ر\.?\s*س\.?", re.I),
+    "YER": re.compile(r"(?<![A-Z0-9])(?:YER|Y\.?\s*R\.?)(?![A-Z0-9])|ريال\s+يمني|Yemeni\s+Rial|ر\.?\s*ي\.?", re.I),
+    "USD": re.compile(r"(?<![A-Z0-9])USD(?![A-Z0-9])|US\s*\$|دولار\s*(?:أمريكي|امريكي)|US\s+Dollars?", re.I),
+    "AED": re.compile(r"(?<![A-Z0-9])AED(?![A-Z0-9])|درهم\s+(?:إماراتي|اماراتي)|UAE\s+Dirham", re.I),
+    "EUR": re.compile(r"(?<![A-Z0-9])EUR(?![A-Z0-9])|€|يورو", re.I),
+    "GBP": re.compile(r"(?<![A-Z0-9])GBP(?![A-Z0-9])|£|جنيه\s+إسترليني|جنيه\s+استرليني", re.I),
+    "EGP": re.compile(r"(?<![A-Z0-9])EGP(?![A-Z0-9])|جنيه\s+مصري", re.I),
+    "KWD": re.compile(r"(?<![A-Z0-9])KWD(?![A-Z0-9])|دينار\s+كويتي", re.I),
+}
+_CURRENCY_HEADER_RE = re.compile(r"currency|العملة|العمله|نوع\s+العملة|رمز\s+العملة", re.I)
+_TABLE_HEADER_TERMS = (
+    "date", "description", "details", "particulars", "debit", "credit",
+    "balance", "amount", "transaction", "reference", "التاريخ", "البيان",
+    "التفاصيل", "مدين", "دائن", "الرصيد", "المبلغ", "الحركة", "رقم\s+المستند",
+)
+
+
+def _currency_candidates_from_text(value: Any) -> list[str]:
+    text = normalize_text(value)
+    return [code for code, pattern in _CURRENCY_PATTERNS.items() if pattern.search(text)]
+
+
+def _page_heading_text(page: dict[str, Any]) -> str:
+    direct = str(page.get("heading_text") or "").strip()
+    if direct:
+        return direct
+
+    items = page.get("items") or []
+    usable = []
+    for item in items:
+        if not isinstance(item, dict) or not str(item.get("s") or "").strip():
+            continue
+        try:
+            usable.append({
+                "s": str(item.get("s") or ""),
+                "x": float(item.get("x", 0) or 0),
+                "y": float(item.get("y", 0) or 0),
+                "w": max(0.0, float(item.get("w", 0) or 0)),
+                "h": max(1.0, float(item.get("h", 9) or 9)),
+            })
+        except (TypeError, ValueError):
+            continue
+    if not usable:
+        return ""
+
+    lines = _group_lines(usable)
+    line_texts = [
+        " ".join(part["s"].strip() for part in sorted(line["items"], key=lambda part: part["x"])).strip()
+        for line in lines
+    ]
+    header_index = -1
+    for index, line in enumerate(line_texts):
+        normalized = normalize_text(line).lower()
+        hits = sum(1 for term in _TABLE_HEADER_TERMS if re.search(term, normalized, re.I))
+        if hits >= 2:
+            header_index = index
+            break
+    if header_index >= 0:
+        return "\n".join(line_texts[:header_index])
+    # When the header is not legible, limit the evidence to the upper part
+    # of the page rather than searching transaction descriptions for currencies.
+    height = float(page.get("height") or page.get("h") or 0)
+    if height > 0:
+        top_lines = [
+            line_text for line_text, line in zip(line_texts, lines)
+            if float(line.get("y") or 0) <= height * 0.38
+        ]
+        return "\n".join(top_lines[:10])
+    return "\n".join(line_texts[:6])
+
+
+def _currency_column_index(rows: list[list[Any]]) -> tuple[int, int]:
+    header_index = _find_header(rows)
+    if header_index < 0 or header_index >= len(rows):
+        return -1, header_index
+    for col_index, value in enumerate(rows[header_index]):
+        if _CURRENCY_HEADER_RE.search(normalize_text(value)):
+            return col_index, header_index
+    return -1, header_index
+
+
+def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
+    """Attach a page's explicit heading currency to every non-empty row locally.
+
+    A heading on a later page replaces the previous currency. If a page has
+    no new heading, the last unambiguous currency carries forward. Conflicting
+    headings are never guessed and are marked as غير محددة.
+    """
+    raw_pages = payload.get("pages") or []
+    include_currency = payload.get("include_currency") is not False
+    if not isinstance(raw_pages, list) or len(raw_pages) > 300:
+        raise ValueError("عدد صفحات العملة يتجاوز الحد المسموح (300).")
+
+    previous_currency = None
+    pages: list[dict[str, Any]] = []
+    notes: list[str] = []
+    all_detected: list[str] = []
+
+    for page_index, raw_page in enumerate(raw_pages, 1):
+        page = dict(raw_page or {})
+        raw_rows = page.get("rows") or []
+        rows = [
+            ["" if value is None else str(value) for value in row]
+            for row in raw_rows if isinstance(row, (list, tuple))
+        ]
+
+        heading = _page_heading_text(page)
+        preamble = ""
+        if rows:
+            header_index = _find_header(rows)
+            if header_index > 0:
+                preamble = "\n".join(
+                    " ".join(str(value) for value in row if value not in (None, ""))
+                    for row in rows[:header_index]
+                )
+        evidence = "\n".join(part for part in (heading, preamble) if part)
+        candidates = page.get("currency_candidates")
+        if isinstance(candidates, str):
+            candidates = _currency_candidates_from_text(candidates)
+        elif isinstance(candidates, list):
+            candidates = [str(value).upper() for value in candidates if str(value).strip()]
+        else:
+            candidates = []
+        if not candidates:
+            candidates = _currency_candidates_from_text(evidence)
+        candidates = sorted(set(candidates))
+
+        explicit = str(page.get("currency") or "").strip().upper()
+        if explicit in _CURRENCY_PATTERNS and not candidates:
+            candidates = [explicit]
+
+        if len(candidates) > 1:
+            currency = "غير محددة"
+            status = "ambiguous"
+            previous_currency = None
+            notes.append(
+                f"الصفحة {page_index}: وُجد أكثر من رمز عملة في عنوان الصفحة ({'، '.join(candidates)}). "
+                "لم يتم التخمين؛ راجع هذه الصفحة."
+            )
+        elif len(candidates) == 1:
+            currency = candidates[0]
+            status = "explicit"
+            previous_currency = currency
+            if currency not in all_detected:
+                all_detected.append(currency)
+        elif previous_currency:
+            currency = previous_currency
+            status = "inherited"
+            if currency not in all_detected:
+                all_detected.append(currency)
+        else:
+            currency = "غير محددة"
+            status = "unknown"
+            notes.append(
+                f"الصفحة {page_index}: لم يُعثر على عنوان عملة واضح أعلى الجدول؛ "
+                "تُركت العملة غير محددة بدلاً من التخمين."
+            )
+
+        if include_currency and rows:
+            currency_col, header_index = _currency_column_index(rows)
+            if currency_col >= 0:
+                for row_index, row in enumerate(rows):
+                    while len(row) <= currency_col:
+                        row.append("")
+                    if row_index == header_index and not row[currency_col].strip():
+                        row[currency_col] = "العملة"
+                    elif row_index != header_index and not row[currency_col].strip():
+                        row[currency_col] = currency
+            else:
+                if header_index >= 0 and header_index < len(rows):
+                    while len(rows[header_index]) <= max((len(row) for row in rows), default=0):
+                        rows[header_index].append("")
+                    rows[header_index].append("العملة")
+                for row_index, row in enumerate(rows):
+                    if not any(str(value).strip() for value in row):
+                        continue
+                    while len(row) < max((len(item) for item in rows), default=0):
+                        row.append("")
+                    row.append(currency)
+
+        page["rows"] = rows
+        page["currency"] = currency
+        page["currency_status"] = status
+        page["currency_candidates"] = candidates
+        page["currency_evidence"] = evidence[:500]
+        pages.append(page)
+
+    return {
+        "pages": pages,
+        "notes": notes,
+        "currencies": all_detected,
+        "include_currency": include_currency,
+    }
