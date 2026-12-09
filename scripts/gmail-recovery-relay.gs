@@ -9,42 +9,50 @@
  * GMAIL_RELAY_SECRET in the Cloudflare Worker. The secret is never committed.
  */
 function doPost(event) {
+  var stage = "request_received";
   try {
+    Logger.log("GMAIL_RELAY_STAGE=request_received");
     var body = JSON.parse(event && event.postData && event.postData.contents || "{}");
+
+    stage = "secret_validation";
     var expected = PropertiesService.getScriptProperties().getProperty("RELAY_SECRET") || "";
     if (!expected || !constantTimeEqual(String(body.secret || ""), expected)) {
+      Logger.log("GMAIL_RELAY_RESULT=unauthorized");
       return jsonOutput({ ok: false, error: "unauthorized" });
     }
 
+    stage = "message_validation";
     var to = String(body.to || "").trim().toLowerCase();
     var subject = String(body.subject || "").trim();
     var textBody = String(body.textBody || "");
     var htmlBody = String(body.htmlBody || "");
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to) ||
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(to) ||
         to.length > 254 ||
         !subject || subject.length > 140 ||
         !textBody || textBody.length > 5000 ||
         htmlBody.length > 12000) {
+      Logger.log("GMAIL_RELAY_RESULT=invalid_message");
       return jsonOutput({ ok: false, error: "invalid_message" });
     }
 
+    stage = "gmail_send";
+    Logger.log("GMAIL_RELAY_STAGE=gmail_send");
     GmailApp.sendEmail(to, subject, textBody, {
       htmlBody: htmlBody || undefined,
       name: "مركز أدوات - تطوير الذات"
     });
+
+    Logger.log("GMAIL_RELAY_RESULT=sent");
     return jsonOutput({ ok: true });
   } catch (error) {
-    // Do not log recipient addresses, message bodies, passwords, or reset tokens.
-    console.error("Gmail recovery relay failed: " + String(error && error.message || error));
-    return jsonOutput({ ok: false, error: "send_failed" });
+    var reason = String(error && error.message || error).slice(0, 240);
+    Logger.log("GMAIL_RELAY_RESULT=failed; stage=" + stage + "; reason=" + reason);
+    console.error("Gmail recovery relay failed at " + stage + ": " + reason);
+    return jsonOutput({ ok: false, error: "send_failed", stage: stage });
   }
 }
 
-/**
- * Send a one-time test message to the Google account that owns/runs this script.
- * Run manually from the Apps Script editor; this does not change the web-app deployment.
- */
 function testGmailSend() {
   var recipient = Session.getEffectiveUser().getEmail();
   if (!recipient) {
