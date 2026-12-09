@@ -421,13 +421,13 @@ if(pdfAiResponse.status!==200||!pdfAiBody.ok||pdfAiBody.sheets?.[0]?.rows?.[1]?.
 if(!pdfGeminiTest.uploaded||!pdfGeminiTest.deleted) throw new Error('temporary Gemini PDF was not uploaded and deleted');
 if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة') ||
    !pdfGeminiTest.prompt.includes('قواعد خاصة عند اكتشاف كشف حساب') ||
-   !pdfGeminiTest.prompt.includes('فألحِقه بوصف الصف السابق') ||
+   !pdfGeminiTest.prompt.includes('استمراراً واضحاً لبيان الصف السابق') ||
    !pdfGeminiTest.prompt.includes('طابق التاريخ ورقم المستند') ||
    !pdfGeminiTest.prompt.includes('احتفظ بجميع الحركات') ||
    !pdfGeminiTest.prompt.includes('افصل العملات والحسابات') ||
    !pdfGeminiTest.prompt.includes('قارن عدد الحركات') ||
    pdfGeminiTest.parts.length!==2) {
-  throw new Error('Selected hidden PDF accuracy instructions or PDF attachment were not passed to Gemini');
+  throw new Error('Selected hidden PDF accuracy instructions or PDF attachment were not passed to Gemini: '+JSON.stringify({base:pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى بيانات جداول كاملة'),statement:pdfGeminiTest.prompt.includes('قواعد خاصة عند اكتشاف كشف حساب'),crossPage:pdfGeminiTest.prompt.includes('استمراراً واضحاً لبيان الصف السابق'),columns:pdfGeminiTest.prompt.includes('طابق التاريخ ورقم المستند'),preserve:pdfGeminiTest.prompt.includes('احتفظ بجميع الحركات'),financial:pdfGeminiTest.prompt.includes('افصل العملات والحسابات'),totals:pdfGeminiTest.prompt.includes('قارن عدد الحركات'),parts:pdfGeminiTest.parts.length}));
 }
 
 // Unchecking an accuracy option excludes only that instruction module from the hidden prompt.
@@ -442,7 +442,7 @@ const uncheckedResponse=await worker.fetch(new Request('https://worker.test/api/
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},body:uncheckedForm
 }),env);
 if(uncheckedResponse.status!==200 ||
-   pdfGeminiTest.prompt.includes('فألحِقه بوصف الصف السابق') ||
+   pdfGeminiTest.prompt.includes('استمراراً واضحاً لبيان الصف السابق') ||
    pdfGeminiTest.prompt.includes('طابق التاريخ ورقم المستند') ||
    pdfGeminiTest.prompt.includes('احتفظ بجميع الحركات') ||
    pdfGeminiTest.prompt.includes('افصل العملات والحسابات') ||
