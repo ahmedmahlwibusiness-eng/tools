@@ -27,7 +27,7 @@ function doPost(event) {
     var textBody = String(body.textBody || "");
     var htmlBody = String(body.htmlBody || "");
 
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(to) ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to) ||
         to.length > 254 ||
         !subject || subject.length > 140 ||
         !textBody || textBody.length > 5000 ||
