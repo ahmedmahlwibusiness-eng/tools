@@ -38,7 +38,13 @@ function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
     var useDirect=Number(direct.tables||0)>0&&directRows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})});
     var rows=useDirect?directRows:(fallback.rows||[]).map(function(row){return row.slice()});
     totalTables+=useDirect?Number(direct.tables||0):Number(fallback.tables||0);
-    var pageMeta=Object.assign({},direct,fallback);
+    var pageMeta=Object.assign({},fallback,direct);
+    if(!String(pageMeta.heading_text||'').trim()&&String(fallback.heading_text||'').trim()){
+      pageMeta.heading_text=String(fallback.heading_text);
+    }
+    if(!Array.isArray(pageMeta.items)||!pageMeta.items.length){
+      pageMeta.items=Array.isArray(fallback.items)?fallback.items:[];
+    }
     var pageSource=direct.source||(useDirect?'pdfplumber':'fallback');
     if(pageSource==='fallback'&&rows.length)fallbackCount++;
     usedPages.push(Object.assign(pageMeta,{rows:rows,source:pageSource,page:i+1}));
