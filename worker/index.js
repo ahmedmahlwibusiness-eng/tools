@@ -203,6 +203,10 @@ const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
 const INTERNAL_LEGACY_ADMINS_DISABLED_KEY = "internal-auth:legacy-admins-disabled";
 const INTERNAL_OWNER_RECOVERY_HASH = "0013d91a7d13a0d8d491d5114c955f16afef23f37324e0a1c74983b0751903e4";
 const INTERNAL_OWNER_RECOVERY_EXPIRES_AT = 1798070399000;
+const INTERNAL_OWNER_RECOVERY_EMAIL_KEY = "internal-auth:owner-recovery-email";
+const INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY = "internal-auth:owner-recovery-email-pending";
+const INTERNAL_OWNER_PASSWORD_RESET_UID = "internal-owner-password-reset:مدير_النظام";
+const INTERNAL_OWNER_PASSWORD_RESET_TTL_SECONDS = 15 * 60;
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Cloudflare Workers rejects a single PBKDF2 operation above 100,000 iterations.
@@ -652,6 +656,76 @@ async function internalLoginRateAllowed(request, env) {
   const count = sameWindow ? Number(prior.count || 0) : 0;
   if (count >= 10) return false;
   await env.ACCESS_KV.put(key, JSON.stringify({ windowStart, count: count + 1 }), { expirationTtl: 900 });
+  return true;
+}
+
+
+function normalizeOwnerRecoveryEmail(value) {
+  const email = String(value || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    throw new Error("أدخل بريداً إلكترونياً صحيحاً.");
+  }
+  return email;
+}
+function constantTimeTextEqual(left, right) {
+  const a = enc.encode(String(left || "")), b = enc.encode(String(right || ""));
+  let difference = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) difference |= (a[i] || 0) ^ (b[i] || 0);
+  return difference === 0;
+}
+async function internalOwnerEmailRateAllowed(env, email, limit, windowSeconds) {
+  const key = "internal-owner-email-rate:" + await sha256Hex(email);
+  const now = Date.now();
+  const previous = await env.ACCESS_KV.get(key, "json");
+  const sameWindow = previous && Number(previous.windowStart) > now - windowSeconds * 1000;
+  const windowStart = sameWindow ? Number(previous.windowStart) : now;
+  const count = sameWindow ? Number(previous.count || 0) : 0;
+  if (count >= limit) return false;
+  await env.ACCESS_KV.put(key, JSON.stringify({ windowStart, count: count + 1 }), {
+    expirationTtl: windowSeconds
+  });
+  return true;
+}
+async function requireInternalOwner(request, env) {
+  const identity = await authenticated(request, env);
+  if (identity.internal !== true || identity.role !== "owner") {
+    throw new Error("هذه الخاصية متاحة لمدير النظام الرئيسي فقط.");
+  }
+  return identity;
+}
+function gmailRelayConfigured(env) {
+  return Boolean(String(env.GMAIL_RELAY_URL || "").trim() && String(env.GMAIL_RELAY_SECRET || "").trim());
+}
+async function sendOwnerRecoveryEmail(env, message) {
+  const endpoint = String(env.GMAIL_RELAY_URL || "").trim();
+  const secret = String(env.GMAIL_RELAY_SECRET || "");
+  if (!endpoint || secret.length < 32) {
+    throw new Error("لم يتم إعداد ربط Gmail بعد. أكمل خطوات إعداد بريد الاسترداد أولاً.");
+  }
+  let target;
+  try { target = new URL(endpoint); }
+  catch { throw new Error("رابط وسيط Gmail غير صالح."); }
+  if (target.protocol !== "https:" || target.hostname !== "script.google.com" ||
+      !/^\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(target.pathname)) {
+    throw new Error("رابط وسيط Gmail يجب أن يكون رابط نشر Google Apps Script الرسمي.");
+  }
+  const response = await fetch(target.href, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      secret,
+      to: message.to,
+      subject: message.subject,
+      textBody: message.textBody,
+      htmlBody: message.htmlBody
+    })
+  });
+  const raw = await response.text();
+  let result = null;
+  try { result = JSON.parse(raw); } catch {}
+  if (!response.ok || !result || result.ok !== true) {
+    throw new Error("تعذّر إرسال رسالة Gmail. تحقق من نشر وسيط البريد وصلاحيات حساب Google.");
+  }
   return true;
 }
 
@@ -1471,6 +1545,189 @@ export default {
       }
     }
 
+
+
+    if (url.pathname === "/api/auth/internal/owner-recovery/settings" && request.method === "GET") {
+      try {
+        const identity = await requireInternalOwner(request, env);
+        const profile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
+        return json({
+          ok: true,
+          email: profile && profile.email || "",
+          verifiedAt: profile && profile.verifiedAt || "",
+          emailVerified: Boolean(profile && profile.email && profile.verifiedAt),
+          mailConfigured: gmailRelayConfigured(env)
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر قراءة إعدادات بريد الاسترداد." } }, 403, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/owner-recovery/email/start" && request.method === "POST") {
+      try {
+        if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
+        const identity = await requireInternalOwner(request, env);
+        if (!(await internalLoginRateAllowed(request, env))) {
+          return json({ error: { message: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة." } }, 429, cors);
+        }
+        const data = await request.json();
+        const email = normalizeOwnerRecoveryEmail(data.email);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + identity.username, "json");
+        if (!user || user.role !== "owner" || !(await verifyInternalPassword(data.currentPassword, user.password))) {
+          return json({ error: { message: "كلمة المرور الحالية غير صحيحة." } }, 401, cors);
+        }
+        if (!gmailRelayConfigured(env)) {
+          return json({ error: { message: "لم يتم إعداد ربط Gmail بعد. اتبع خطوات إعداد بريد الاسترداد في الدليل." } }, 503, cors);
+        }
+        const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        const expiresAt = Date.now() + 10 * 60 * 1000;
+        const codeHash = await sha256Hex(email + ":" + code);
+        await env.ACCESS_KV.put(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY, JSON.stringify({
+          email, codeHash, expiresAt, requestedAt: new Date().toISOString()
+        }), { expirationTtl: 600 });
+        try {
+          await sendOwnerRecoveryEmail(env, {
+            to: email,
+            subject: "تأكيد بريد استرداد مدير النظام",
+            textBody: "رمز تأكيد بريد استرداد مدير النظام هو: " + code + "\nصلاحية الرمز 10 دقائق، ولا تستخدمه إلا داخل مركز الأدوات.",
+            htmlBody: "<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:1.9\"><h2>تأكيد بريد الاسترداد</h2><p>رمز التأكيد الخاص بمدير النظام:</p><p style=\"font-size:28px;font-weight:bold;letter-spacing:5px\">" + code + "</p><p>الرمز صالح لمدة 10 دقائق ولمرة واحدة فقط.</p></div>"
+          });
+        } catch (error) {
+          await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY);
+          throw error;
+        }
+        await recordInternalAudit(env, identity, "owner_recovery_email_verification_sent", "owner-recovery-email");
+        return json({ ok: true, message: "أرسلنا رمز التأكيد إلى البريد الذي أدخلته. أدخله هنا خلال 10 دقائق." }, 200, cors);
+      } catch (error) {
+        const status = error.message && error.message.indexOf("انتهت جلسة") >= 0 ? 401 :
+          error.message && error.message.indexOf("كلمة المرور") >= 0 ? 401 : 400;
+        return json({ error: { message: error.message || "تعذّر إرسال رمز تأكيد البريد." } }, status, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/owner-recovery/email/confirm" && request.method === "POST") {
+      try {
+        if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
+        const identity = await requireInternalOwner(request, env);
+        if (!(await internalLoginRateAllowed(request, env))) {
+          return json({ error: { message: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة." } }, 429, cors);
+        }
+        const data = await request.json();
+        const code = String(data.code || "").trim();
+        if (!/^\d{6}$/.test(code)) return json({ error: { message: "رمز التأكيد غير صحيح أو منتهي الصلاحية." } }, 400, cors);
+        const pending = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY, "json");
+        const expected = pending && await sha256Hex(String(pending.email || "") + ":" + code);
+        if (!pending || Number(pending.expiresAt) <= Date.now() || !constantTimeTextEqual(expected, pending.codeHash)) {
+          return json({ error: { message: "رمز التأكيد غير صحيح أو منتهي الصلاحية." } }, 400, cors);
+        }
+        await env.ACCESS_KV.put(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, JSON.stringify({
+          email: pending.email, verifiedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(), updatedBy: identity.username
+        }));
+        await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY);
+        await recordInternalAudit(env, identity, "owner_recovery_email_verified", "owner-recovery-email");
+        return json({ ok: true, email: pending.email, verifiedAt: new Date().toISOString() }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تأكيد بريد الاسترداد." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/owner-recovery/request" && request.method === "POST") {
+      const generic = {
+        ok: true,
+        message: "إذا كانت البيانات مطابقة لبريد استرداد مدير النظام المؤكد، فستصلك رسالة تحتوي على رابط تغيير كلمة المرور."
+      };
+      try {
+        if (!env.ACCESS_KV || !env.AUTH_TRANSFER_TICKETS) return json(generic, 200, cors);
+        if (!(await internalLoginRateAllowed(request, env))) return json(generic, 200, cors);
+        const data = await request.json();
+        const requestedEmail = normalizeOwnerRecoveryEmail(data.email);
+        const profile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
+        const owner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername("مدير_النظام"), "json");
+        if (!profile || !profile.verifiedAt || !profile.email || requestedEmail !== profile.email ||
+            !owner || owner.role !== "owner" || owner.enabled !== true ||
+            !(await internalOwnerEmailRateAllowed(env, profile.email, 3, 3600)) ||
+            !gmailRelayConfigured(env)) {
+          return json(generic, 200, cors);
+        }
+        const token = "owr_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+        const tokenHash = await sha256Hex(token);
+        const expiresAt = Date.now() + INTERNAL_OWNER_PASSWORD_RESET_TTL_SECONDS * 1000;
+        const origin = new URL(String(env.TOOLS_ORIGIN || new URL(request.url).origin)).origin;
+        const resetUrl = origin + "/tools/owner-password-recovery.html#token=" + encodeURIComponent(token);
+        const ticketId = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
+        const issued = await ticketStub.fetch("https://auth-transfer.internal/issue", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hash: tokenHash, uid: INTERNAL_OWNER_PASSWORD_RESET_UID,
+            email: profile.email, expiresAt
+          })
+        });
+        if (!issued.ok) return json(generic, 200, cors);
+        try {
+          await sendOwnerRecoveryEmail(env, {
+            to: profile.email,
+            subject: "رابط تغيير كلمة مرور مدير النظام",
+            textBody: "وصل طلب لتغيير كلمة مرور مدير النظام. افتح الرابط التالي خلال 15 دقيقة، ثم اختر كلمة مرور جديدة:\n" + resetUrl + "\nإذا لم تطلب ذلك، فتجاهل الرسالة.",
+            htmlBody: "<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;line-height:1.9\"><h2>تغيير كلمة مرور مدير النظام</h2><p>وصل طلب لتغيير كلمة المرور. اضغط الرابط التالي خلال 15 دقيقة لإكمال العملية:</p><p><a href=\"" + resetUrl + "\">تعيين كلمة مرور جديدة</a></p><p>ينتهي الرابط بعد 15 دقيقة ويعمل مرة واحدة فقط. إذا لم تطلب ذلك، فتجاهل الرسالة.</p></div>"
+          });
+          await recordInternalAudit(env, { internal: true, username: "owner-password-recovery", role: "owner" },
+            "owner_password_reset_requested", "owner-account");
+        } catch {
+          // Keep the public response identical even when the configured mail relay fails.
+        }
+        return json(generic, 200, cors);
+      } catch {
+        return json(generic, 200, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/owner-recovery/reset" && request.method === "POST") {
+      try {
+        if (!env.ACCESS_KV || !env.AUTH_TRANSFER_TICKETS) {
+          return json({ error: { message: "خدمة استرداد المدير غير متاحة حالياً." } }, 503, cors);
+        }
+        const data = await request.json();
+        const token = String(data.token || "").trim();
+        if (!/^owr_[A-Za-z0-9_-]{40,50}$/.test(token)) {
+          return json({ error: { message: "رابط الاسترداد غير صالح أو انتهت صلاحيته." } }, 400, cors);
+        }
+        const newPassword = validateInternalPassword(data.newPassword);
+        if (newPassword !== String(data.confirmPassword || "")) {
+          return json({ error: { message: "كلمتا المرور غير متطابقتين." } }, 400, cors);
+        }
+        const tokenHash = await sha256Hex(token);
+        const ticketId = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
+        const consumed = await ticketStub.fetch("https://auth-transfer.internal/consume", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash: tokenHash, uid: INTERNAL_OWNER_PASSWORD_RESET_UID })
+        });
+        if (!consumed.ok) return json({ error: { message: "رابط الاسترداد غير صالح أو انتهت صلاحيته أو سبق استخدامه." } }, 400, cors);
+        const ticket = await consumed.json();
+        const profile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
+        if (!profile || !profile.verifiedAt || profile.email !== ticket.email) {
+          return json({ error: { message: "تغير بريد الاسترداد؛ اطلب رابطاً جديداً." } }, 400, cors);
+        }
+        const username = normalizeInternalUsername("مدير_النظام");
+        const owner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!owner || owner.role !== "owner" || owner.enabled !== true) {
+          return json({ error: { message: "حساب المدير الرئيسي غير متاح." } }, 404, cors);
+        }
+        owner.password = await createInternalPasswordRecord(newPassword);
+        owner.mustChangePassword = false;
+        owner.updatedAt = new Date().toISOString();
+        owner.passwordResetAt = owner.updatedAt;
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(owner));
+        await revokeInternalSessions(env, username);
+        await recordInternalAudit(env, { internal: true, username: "owner-password-recovery", role: "owner" },
+          "owner_password_reset_completed", username);
+        return json({ ok: true, message: "تم تغيير كلمة مرور مدير النظام. سجّل الدخول بكلمة المرور الجديدة." }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تغيير كلمة المرور." } }, 400, cors);
+      }
+    }
 
     if (url.pathname === "/api/auth/internal/recover-owner" && request.method === "POST") {
       if (!env.ACCESS_KV || !env.AUTH_TRANSFER_TICKETS) {
