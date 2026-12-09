@@ -13,6 +13,17 @@ const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recove
 const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
 const loginCore=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
+const pdfToolClient=await readFile(new URL('../assets/tools.js',import.meta.url),'utf8');
+if(!pdfToolClient.includes('data-o="crossPage"') ||
+   !pdfToolClient.includes('data-o="columns"') ||
+   !pdfToolClient.includes('data-o="preserve"') ||
+   !pdfToolClient.includes('data-o="financial"') ||
+   !pdfToolClient.includes('data-o="totals"') ||
+   pdfToolClient.includes('data-o="hint"') ||
+   pdfToolClient.includes('tgt-pdf-brief') ||
+   pdfToolClient.includes('تعليمات الذكاء الاصطناعي المرفقة تلقائياً')) {
+ throw new Error('PDF tool must show only accuracy options, not the AI prompt text or a free-text prompt field');
+}
 if(!loginHtml.includes('assets/core.js?v=27') ||
    !loginHtml.includes('assets/tools.css?v=15') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
