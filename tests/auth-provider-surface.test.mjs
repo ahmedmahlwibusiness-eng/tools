@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
 const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
@@ -57,6 +58,20 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(page.includes('assets/tools.css?v=15'));
 });
 
+test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
+  const css = toolsCss;
+  const presets = ['growth','emerald','sand','royal','rose','ocean'];
+  const fonts = ['Tajawal','Cairo','Almarai','Noto Kufi Arabic','Amiri','Lalezar','Alexandria','Reem Kufi','Markazi Text','El Messiri','Changa'];
+  assert.ok(core.includes('localStorage') || core.includes("store.get('prefs'"));
+  assert.ok(core.includes('function readAppearancePrefs()'));
+  assert.ok(core.includes('function applyAppearance()'));
+  assert.ok(core.includes('backgroundMode'));
+  assert.ok(core.includes('data-preset'));
+  assert.ok(core.includes('خط العناوين'));
+  assert.ok(core.includes('تباعد الأسطر'));
+  presets.forEach(name => assert.ok(css.includes('data-preset='+name) || core.includes(name), 'missing Blogger preset '+name));
+  fonts.forEach(name => assert.ok(core.includes(name), 'missing Arabic font '+name));
+});
 test('internal sessions use server-issued tokens and bypass Firebase member tracking', () => {
   assert.ok(core.includes('session.internal===true&&session.token'));
   assert.ok(core.includes('if(session&&session.internal===true)return Promise.resolve();'));
