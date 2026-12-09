@@ -895,14 +895,15 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
                     elif row_index != header_index and not row[currency_col].strip():
                         row[currency_col] = currency
             else:
+                currency_col = max((len(row) for row in rows), default=0)
                 if header_index >= 0 and header_index < len(rows):
-                    while len(rows[header_index]) <= max((len(row) for row in rows), default=0):
+                    while len(rows[header_index]) < currency_col:
                         rows[header_index].append("")
                     rows[header_index].append("العملة")
-                for row_index, row in enumerate(rows):
+                for row in rows:
                     if not any(str(value).strip() for value in row):
                         continue
-                    while len(row) < max((len(item) for item in rows), default=0):
+                    while len(row) < currency_col:
                         row.append("")
                     row.append(currency)
 
