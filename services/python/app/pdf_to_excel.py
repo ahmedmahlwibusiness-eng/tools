@@ -527,6 +527,132 @@ def _rtl_for_rows(rows: list[list[str]]) -> bool:
     return len(arabic) / max(1, len(letters)) >= 0.35
 
 
+CURRENCY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("SR", re.compile(
+        r"(?<![A-Z0-9])(?:SAR|SR|S\\.?\\s*R\\.?)(?![A-Z0-9])|"
+        r"ريال\\s*(?:السعودي|سعودي)|Saudi\\s+Riyal",
+        re.IGNORECASE,
+    )),
+    ("USD", re.compile(
+        r"(?<![A-Z0-9])USD(?![A-Z0-9])|US\\s*\\$|"
+        r"دولار\\s*(?:أمريكي|امريكي)|US\\s+Dollars?",
+        re.IGNORECASE,
+    )),
+    ("YER", re.compile(
+        r"(?<![A-Z0-9])YER(?![A-Z0-9])|"
+        r"ريال\\s*(?:اليمني|يمني)|Yemeni\\s+Rials?",
+        re.IGNORECASE,
+    )),
+    ("AED", re.compile(r"(?<![A-Z0-9])AED(?![A-Z0-9])|درهم\\s*(?:إماراتي|اماراتي)", re.IGNORECASE)),
+    ("EUR", re.compile(r"(?<![A-Z0-9])EUR(?![A-Z0-9])|€|يورو", re.IGNORECASE)),
+    ("GBP", re.compile(r"(?<![A-Z0-9])GBP(?![A-Z0-9])|£|جنيه\\s*إسترليني", re.IGNORECASE)),
+)
+
+
+def _currency_codes_in_text(text: str) -> list[str]:
+    normalized = normalize_text(text)
+    return [code for code, pattern in CURRENCY_PATTERNS if pattern.search(normalized)]
+
+
+def _page_currency_context(page: Any, digital_text: str, ocr_rows: list[list[str]]) -> str:
+    """Read currency labels above the page's first table, not only inside table cells."""
+    words: list[dict[str, Any]] = []
+    try:
+        words = page.extract_words(keep_blank_chars=False, use_text_flow=False) or []
+    except Exception:
+        words = []
+
+    if words:
+        table_top: float | None = None
+        try:
+            tables = page.find_tables() or []
+            tops = [
+                float(table.bbox[1])
+                for table in tables
+                if getattr(table, "bbox", None) and len(table.bbox) >= 4
+            ]
+            if tops:
+                table_top = min(tops)
+        except Exception:
+            table_top = None
+
+        if table_top is not None:
+            limit = table_top + max(6.0, float(getattr(page, "height", 0) or 0) * 0.012)
+        else:
+            limit = float(getattr(page, "height", 0) or 0) * 0.38
+
+        visible = [word for word in words if float(word.get("top", 0)) <= limit]
+        lines: dict[int, list[dict[str, Any]]] = {}
+        for word in visible:
+            key = round(float(word.get("top", 0)) / 4)
+            lines.setdefault(key, []).append(word)
+        context_lines = []
+        for line in sorted(lines):
+            items = sorted(lines[line], key=lambda item: float(item.get("x0", 0)))
+            context_lines.append(" ".join(str(item.get("text", "")) for item in items))
+        context = "\\n".join(context_lines).strip()
+        if context:
+            return context
+
+    if digital_text.strip():
+        return "\\n".join(digital_text.splitlines()[:12])
+    return "\\n".join(" ".join(row) for row in ocr_rows[:12])
+
+
+def _currency_column_index(header: list[Any]) -> int | None:
+    for index, value in enumerate(header):
+        label = normalize_text(value).casefold()
+        if any(term in label for term in ("العملة", "عمله", "currency", "ccy", "curr.")):
+            return index
+    return None
+
+
+def _currency_from_existing_column(rows: list[list[str]]) -> tuple[str | None, list[str]]:
+    if not rows:
+        return None, []
+    header_index = _guess_header(rows)
+    if header_index < 0:
+        return None, []
+    column = _currency_column_index(rows[header_index])
+    if column is None:
+        return None, []
+    codes: set[str] = set()
+    for index, row in enumerate(rows):
+        if index == header_index or column >= len(row):
+            continue
+        codes.update(_currency_codes_in_text(str(row[column] or "")))
+    found = sorted(codes)
+    return (found[0] if len(found) == 1 else None), found
+
+
+def _apply_page_currency(rows: list[list[str]], currency: str | None) -> list[list[str]]:
+    """Attach the page/section currency to every table row without overwriting a source currency column."""
+    if not rows:
+        return rows
+    output = [list(row) for row in rows]
+    header_index = _guess_header(output)
+    if header_index < 0:
+        header_index = 0
+    header = output[header_index]
+    existing_column = _currency_column_index(header)
+    if existing_column is not None:
+        for index, row in enumerate(output):
+            while len(row) <= existing_column:
+                row.append("")
+            if index != header_index and not str(row[existing_column] or "").strip():
+                row[existing_column] = currency or "غير محددة"
+        return output
+
+    for index, row in enumerate(output):
+        if not any(str(cell or "").strip() for cell in row):
+            row.append("")
+        elif index == header_index:
+            row.append("العملة")
+        else:
+            row.append(currency or "غير محددة")
+    return output
+
+
 def _merge_page_rows(
     page_results: list[dict[str, Any]],
     clean: bool,
