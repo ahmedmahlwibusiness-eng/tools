@@ -579,10 +579,32 @@ def _page_currency_context(page: Any, digital_text: str, ocr_rows: list[list[str
         except Exception:
             table_top = None
 
+        # When pdfplumber cannot find a ruled table, use the first recognisable
+        # table-header line as the boundary. This prevents transaction cells
+        # from being misread as page-level currency headings.
+        if table_top is None:
+            grouped: dict[int, list[dict[str, Any]]] = {}
+            for word in words:
+                key = round(float(word.get("top", 0)) / 4)
+                grouped.setdefault(key, []).append(word)
+            header_terms = (
+                "التاريخ", "البيان", "مدين", "دائن", "الرصيد", "العملة",
+                "date", "description", "debit", "credit", "balance", "currency",
+                "document", "voucher", "reference", "amount",
+            )
+            header_tops: list[float] = []
+            for items in grouped.values():
+                line_text = normalize_text(" ".join(str(item.get("text", "")) for item in items)).casefold()
+                score = sum(term in line_text for term in header_terms)
+                if score >= 2:
+                    header_tops.append(min(float(item.get("top", 0)) for item in items))
+            if header_tops:
+                table_top = min(header_tops)
+
         if table_top is not None:
-            limit = table_top + max(6.0, float(getattr(page, "height", 0) or 0) * 0.012)
+            limit = table_top - 1.0
         else:
-            limit = float(getattr(page, "height", 0) or 0) * 0.38
+            limit = float(getattr(page, "height", 0) or 0) * 0.22
 
         visible = [word for word in words if float(word.get("top", 0)) <= limit]
         lines: dict[int, list[dict[str, Any]]] = {}
@@ -598,8 +620,19 @@ def _page_currency_context(page: Any, digital_text: str, ocr_rows: list[list[str
             return context
 
     if digital_text.strip():
-        return "\n".join(digital_text.splitlines()[:12])
-    return "\n".join(" ".join(row) for row in ocr_rows[:12])
+        lines = digital_text.splitlines()
+    else:
+        lines = [" ".join(row) for row in ocr_rows]
+    header_terms = (
+        "التاريخ", "البيان", "مدين", "دائن", "الرصيد", "العملة",
+        "date", "description", "debit", "credit", "balance", "currency",
+        "document", "voucher", "reference", "amount",
+    )
+    for index, line in enumerate(lines):
+        normalized = normalize_text(line).casefold()
+        if sum(term in normalized for term in header_terms) >= 2:
+            return "\n".join(lines[:index])
+    return "\n".join(lines[:5])
 
 
 def _currency_column_index(header: list[Any]) -> int | None:
