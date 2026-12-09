@@ -41,6 +41,26 @@ function doPost(event) {
   }
 }
 
+/**
+ * Send a one-time test message to the Google account that owns/runs this script.
+ * Run manually from the Apps Script editor; this does not change the web-app deployment.
+ */
+function testGmailSend() {
+  var recipient = Session.getEffectiveUser().getEmail();
+  if (!recipient) {
+    throw new Error("تعذّر تحديد حساب Google الذي يشغّل السكربت. تحقق من الحساب المفتوح في Apps Script.");
+  }
+
+  Logger.log("GMAIL_TEST_STAGE=starting");
+  GmailApp.sendEmail(
+    recipient,
+    "اختبار ربط Gmail - مركز الأدوات",
+    "هذه رسالة اختبار من وسيط Gmail لمركز الأدوات. إذا وصلتك، فصلاحية إرسال البريد تعمل.",
+    { name: "مركز أدوات - تطوير الذات" }
+  );
+  Logger.log("GMAIL_TEST_RESULT=sent_to_script_owner");
+}
+
 function authorizeRelay() {
   // Run this function manually once, then approve the Gmail permission prompt.
   // It sends no email; it only requests the permission required by doPost().
