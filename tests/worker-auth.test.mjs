@@ -506,7 +506,8 @@ const internalResetLoginResponse=await worker.fetch(new Request('https://worker.
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
  body:JSON.stringify({username:'accountant1',password:'ResetPrivatePassword-2026!'})
 }),env);
-if(internalResetLoginResponse.status!==200) throw new Error('user could not log in using the password they set during recovery');
+const internalResetLogin=await internalResetLoginResponse.json();
+if(internalResetLoginResponse.status!==200||!internalResetLogin.token) throw new Error('user could not log in using the password they set during recovery');
 
 const internalResetReplay=await worker.fetch(new Request('https://worker.test/api/auth/internal/reset',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
@@ -529,7 +530,7 @@ const ownerInternalPermissionsResponse=await worker.fetch(new Request('https://w
 const ownerInternalPermissions=await ownerInternalPermissionsResponse.json();
 if(ownerInternalPermissionsResponse.status!==200||ownerInternalPermissions.isAdmin!==true||ownerInternalPermissions.tools.ai_assistant!==true||ownerInternalPermissions.tools.pdf!==true) throw new Error('internal owner did not receive administrator permissions');
 const internalMemberAiDenied=await worker.fetch(new Request('https://worker.test/api/ai',{
- method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalResetLogin.token,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})
 }),env);
 if(internalMemberAiDenied.status!==403) throw new Error('internal member AI permission check returned '+internalMemberAiDenied.status+': '+JSON.stringify(await internalMemberAiDenied.json()));
