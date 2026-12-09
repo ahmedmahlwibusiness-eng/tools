@@ -900,12 +900,13 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
                     while len(rows[header_index]) < currency_col:
                         rows[header_index].append("")
                     rows[header_index].append("العملة")
-                for row in rows:
+                for row_index, row in enumerate(rows):
                     if not any(str(value).strip() for value in row):
                         continue
                     while len(row) < currency_col:
                         row.append("")
-                    row.append(currency)
+                    if row_index != header_index:
+                        row.append(currency)
 
         page["rows"] = rows
         page["currency"] = currency
