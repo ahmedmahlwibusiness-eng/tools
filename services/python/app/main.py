@@ -240,6 +240,7 @@ async def pdf_to_excel_preview(
     date_order: str = Form("auto"),  # noqa: B008
     extraction_engine: str = Form("camelot"),  # noqa: B008
     camelot_flavor: str = Form("auto"),  # noqa: B008
+    include_currency: bool = Form(True),  # noqa: B008
 ) -> dict[str, Any]:
     """Read a PDF and return editable raw cells for the browser."""
     if file.content_type not in {"application/pdf", "application/octet-stream"}:
@@ -274,6 +275,7 @@ async def pdf_to_excel_preview(
             date_order=date_order,
             extraction_engine=extraction_engine,
             camelot_flavor=camelot_flavor,
+            include_currency=include_currency,
         )
     except ValueError as exc:
         raise HTTPException(
