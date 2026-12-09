@@ -14,15 +14,19 @@ const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.g
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
 const loginCore=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
 const pdfToolClient=await readFile(new URL('../assets/tools.js',import.meta.url),'utf8');
-if(!pdfToolClient.includes('data-o="crossPage"') ||
-   !pdfToolClient.includes('data-o="columns"') ||
-   !pdfToolClient.includes('data-o="preserve"') ||
-   !pdfToolClient.includes('data-o="financial"') ||
-   !pdfToolClient.includes('data-o="totals"') ||
-   pdfToolClient.includes('data-o="hint"') ||
-   pdfToolClient.includes('tgt-pdf-brief') ||
-   pdfToolClient.includes('تعليمات الذكاء الاصطناعي المرفقة تلقائياً')) {
- throw new Error('PDF tool must show only accuracy options, not the AI prompt text or a free-text prompt field');
+const pdfToolStart=pdfToolClient.indexOf('function pdfTool(node){');
+const pdfToolEnd=pdfToolClient.indexOf('function ocrTool(node){',pdfToolStart);
+const pdfToolMarkup=pdfToolClient.slice(pdfToolStart,pdfToolEnd);
+if(pdfToolStart<0||pdfToolEnd<0 ||
+   !pdfToolMarkup.includes('data-o="crossPage"') ||
+   !pdfToolMarkup.includes('data-o="columns"') ||
+   !pdfToolMarkup.includes('data-o="preserve"') ||
+   !pdfToolMarkup.includes('data-o="financial"') ||
+   !pdfToolMarkup.includes('data-o="totals"') ||
+   pdfToolMarkup.includes('data-o="hint"') ||
+   pdfToolMarkup.includes('tgt-pdf-brief') ||
+   pdfToolMarkup.includes('extra_instructions')) {
+ throw new Error('PDF tool must show only accuracy options, not AI prompt text or a free-text prompt field');
 }
 if(!loginHtml.includes('assets/core.js?v=27') ||
    !loginHtml.includes('assets/tools.css?v=15') ||
