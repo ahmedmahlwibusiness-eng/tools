@@ -529,23 +529,26 @@ def _rtl_for_rows(rows: list[list[str]]) -> bool:
 
 CURRENCY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("SR", re.compile(
-        r"(?<![A-Z0-9])(?:SAR|SR|S\\.?\\s*R\\.?)(?![A-Z0-9])|"
-        r"ريال\\s*(?:السعودي|سعودي)|Saudi\\s+Riyal",
+        r"(?<![A-Z0-9])(?:SAR|SR|S\.?\s*R\.?)(?![A-Z0-9])|"
+        r"ريال\s*(?:السعودي|سعودي)|Saudi\s+Riyal",
         re.IGNORECASE,
     )),
     ("USD", re.compile(
-        r"(?<![A-Z0-9])USD(?![A-Z0-9])|US\\s*\\$|"
-        r"دولار\\s*(?:أمريكي|امريكي)|US\\s+Dollars?",
+        r"(?<![A-Z0-9])USD(?![A-Z0-9])|US\s*\$|"
+        r"دولار\s*(?:أمريكي|امريكي)|US\s+Dollars?",
         re.IGNORECASE,
     )),
     ("YER", re.compile(
         r"(?<![A-Z0-9])YER(?![A-Z0-9])|"
-        r"ريال\\s*(?:اليمني|يمني)|Yemeni\\s+Rials?",
+        r"ريال\s*(?:اليمني|يمني)|Yemeni\s+Rials?",
         re.IGNORECASE,
     )),
-    ("AED", re.compile(r"(?<![A-Z0-9])AED(?![A-Z0-9])|درهم\\s*(?:إماراتي|اماراتي)", re.IGNORECASE)),
+    ("AED", re.compile(
+        r"(?<![A-Z0-9])AED(?![A-Z0-9])|درهم\s*(?:إماراتي|اماراتي)",
+        re.IGNORECASE,
+    )),
     ("EUR", re.compile(r"(?<![A-Z0-9])EUR(?![A-Z0-9])|€|يورو", re.IGNORECASE)),
-    ("GBP", re.compile(r"(?<![A-Z0-9])GBP(?![A-Z0-9])|£|جنيه\\s*إسترليني", re.IGNORECASE)),
+    ("GBP", re.compile(r"(?<![A-Z0-9])GBP(?![A-Z0-9])|£|جنيه\s*إسترليني", re.IGNORECASE)),
 )
 
 
@@ -590,13 +593,13 @@ def _page_currency_context(page: Any, digital_text: str, ocr_rows: list[list[str
         for line in sorted(lines):
             items = sorted(lines[line], key=lambda item: float(item.get("x0", 0)))
             context_lines.append(" ".join(str(item.get("text", "")) for item in items))
-        context = "\\n".join(context_lines).strip()
+        context = "\n".join(context_lines).strip()
         if context:
             return context
 
     if digital_text.strip():
-        return "\\n".join(digital_text.splitlines()[:12])
-    return "\\n".join(" ".join(row) for row in ocr_rows[:12])
+        return "\n".join(digital_text.splitlines()[:12])
+    return "\n".join(" ".join(row) for row in ocr_rows[:12])
 
 
 def _currency_column_index(header: list[Any]) -> int | None:
