@@ -36,6 +36,14 @@ limit = 10
 period = 60
 
 [[ratelimits]]
+name = "INTERNAL_LOGIN_LIMIT"
+namespace_id = "1004"
+
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
 name = "PDF_RATE_LIMIT"
 namespace_id = "1003"
 
@@ -81,6 +89,14 @@ period = 60
 [[previews.ratelimits]]
 name = "AUTH_TRANSFER_LIMIT"
 namespace_id = "2002"
+
+[previews.ratelimits.simple]
+limit = 10
+period = 60
+
+[[previews.ratelimits]]
+name = "INTERNAL_LOGIN_LIMIT"
+namespace_id = "2004"
 
 [previews.ratelimits.simple]
 limit = 10

@@ -410,3 +410,135 @@ const migratedOtherBody=await migratedOther.json();
 if(migratedOther.status!==200||AI_LEGACY_KEYS.some(id=>migratedOtherBody.tools[id]!==false)) throw new Error('legacy AI denial was not preserved');
 console.log('legacySelectedGrantMigration=passed, legacyDenialMigration=passed');
 
+const internalBootstrapResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/bootstrap',{
+ method:'POST',
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'siteowner',displayName:'مدير النظام الرئيسي',password:'InitialSecurePass-2026!'})
+}),env);
+if(internalBootstrapResponse.status!==201) throw new Error('internal owner bootstrap failed: '+internalBootstrapResponse.status+' '+JSON.stringify(await internalBootstrapResponse.json()));
+const internalBootstrapBody=await internalBootstrapResponse.json();
+if(internalBootstrapBody.user.role!=='owner'||internalBootstrapBody.user.mustChangePassword!==true) throw new Error('owner bootstrap did not require an initial private password');
+const storedOwner=JSON.parse(kvData.get('internal-user:siteowner'));
+if(storedOwner.password.hash==='InitialSecurePass-2026!'||JSON.stringify(storedOwner).includes('InitialSecurePass-2026!')) throw new Error('internal owner password was stored in plaintext');
+const internalOwnerLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'siteowner',password:'InitialSecurePass-2026!'})
+}),env);
+const internalOwnerLogin=await internalOwnerLoginResponse.json();
+if(internalOwnerLoginResponse.status!==200||!internalOwnerLogin.token||internalOwnerLogin.user.role!=='owner'||!internalOwnerLogin.user.mustChangePassword) throw new Error('internal owner login failed');
+const preChangeAdminAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalOwnerLogin.token}
+}),env);
+if(preChangeAdminAccess.status!==401) throw new Error('owner accessed tools before changing the temporary password');
+const ownerChangeResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalOwnerLogin.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'OwnerPrivatePassword-2026!'})
+}),env);
+const ownerChange=await ownerChangeResponse.json();
+if(ownerChangeResponse.status!==200||!ownerChange.token) throw new Error('owner first-login password change failed: '+ownerChangeResponse.status+' '+JSON.stringify(ownerChange));
+const ownerHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'};
+const internalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:ownerHeaders}),env);
+const internalDirectory=await internalDirectoryResponse.json();
+if(internalDirectoryResponse.status!==200||internalDirectory.setupRequired!==false||internalDirectory.users.length!==1||internalDirectory.users[0].username!=='siteowner') throw new Error('internal directory failed after owner bootstrap');
+if(JSON.stringify(internalDirectory).includes('OwnerPrivatePassword-2026!')||JSON.stringify(internalDirectory).includes(storedOwner.password.hash)) throw new Error('password hash or password leaked into the admin user directory');
+const internalCreateResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ method:'POST',headers:ownerHeaders,
+ body:JSON.stringify({action:'create',username:'accountant1',displayName:'مستخدم تجريبي',password:'TemporaryPass-2026!',role:'user'})
+}),env);
+if(internalCreateResponse.status!==201) throw new Error('internal user creation failed: '+internalCreateResponse.status+' '+JSON.stringify(await internalCreateResponse.json()));
+const internalCreateStored=JSON.parse(kvData.get('internal-user:accountant1'));
+if(JSON.stringify(internalCreateStored).includes('TemporaryPass-2026!')) throw new Error('temporary user password was stored in plaintext');
+const internalUserLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',password:'TemporaryPass-2026!'})
+}),env);
+const internalUserLogin=await internalUserLoginResponse.json();
+if(internalUserLoginResponse.status!==200||internalUserLogin.user.mustChangePassword!==true) throw new Error('internal user login or first-login password policy failed');
+const internalUserChangeResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserLogin.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'MyPrivatePassword-2026!'})
+}),env);
+const internalUserChange=await internalUserChangeResponse.json();
+if(internalUserChangeResponse.status!==200||!internalUserChange.token) throw new Error('internal user could not set a private password');
+const internalUserPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const internalPermissions=await internalUserPermissions.json();
+if(internalUserPermissions.status!==200||internalPermissions.isAdmin!==false||internalPermissions.tools.pdf!==true) throw new Error('internal user role or default tool permissions were not enforced');
+const internalOwnerList=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+if(internalOwnerList.status!==200) throw new Error('internal owner could not manage user accounts');
+
+const activeDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:ownerHeaders}),env);
+const activeDirectory=await activeDirectoryResponse.json();
+const listedAccount=activeDirectory.users.find(user=>user.username==='accountant1');
+if(activeDirectoryResponse.status!==200||!listedAccount||listedAccount.activeSessions!==1) throw new Error('active session count was not reported to the account manager');
+const auditResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit',{headers:ownerHeaders}),env);
+const auditBody=await auditResponse.json();
+if(auditResponse.status!==200||!Array.isArray(auditBody.events)||!auditBody.events.some(event=>event.action==='user_created'&&event.target==='accountant1')) throw new Error('internal activity audit was not recorded or accessible');
+const revokeSessionsResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',action:'revoke-sessions'})
+}),env);
+if(revokeSessionsResponse.status!==200) throw new Error('admin could not revoke a member session');
+const revokedMemberSession=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+if(revokedMemberSession.status!==401) throw new Error('a revoked internal session remained valid');
+
+const internalResetIssueResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/reset-password',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1'})
+}),env);
+const internalResetIssue=await internalResetIssueResponse.json();
+if(internalResetIssueResponse.status!==200||!internalResetIssue.resetCode) throw new Error('admin could not issue a one-time recovery code');
+const wrongOwnerReset=await worker.fetch(new Request('https://worker.test/api/auth/internal/reset',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'wronguser',resetCode:internalResetIssue.resetCode,newPassword:'ResetPrivatePassword-2026!'})
+}),env);
+if(wrongOwnerReset.status!==400) throw new Error('a recovery code was accepted for the wrong username');
+const internalResetResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/reset',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',resetCode:internalResetIssue.resetCode,newPassword:'ResetPrivatePassword-2026!'})
+}),env);
+if(internalResetResponse.status!==200) throw new Error('single-use recovery code failed for its intended account: '+internalResetResponse.status+' '+JSON.stringify(await internalResetResponse.json()));
+const internalResetLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',password:'ResetPrivatePassword-2026!'})
+}),env);
+if(internalResetLoginResponse.status!==200) throw new Error('user could not log in using the password they set during recovery');
+
+const internalResetReplay=await worker.fetch(new Request('https://worker.test/api/auth/internal/reset',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',resetCode:internalResetIssue.resetCode,newPassword:'ReplayPrivatePassword-2026!'})
+}),env);
+if(internalResetReplay.status!==400) throw new Error('one-time recovery code was reusable');
+const internalDisableResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',enabled:false})
+}),env);
+if(internalDisableResponse.status!==200) throw new Error('admin could not disable an internal account');
+const disabledInternalLogin=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant1',password:'ResetPrivatePassword-2026!'})
+}),env);
+if(disabledInternalLogin.status!==401) throw new Error('disabled internal account could sign in');
+
+const ownerInternalPermissionsResponse=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const ownerInternalPermissions=await ownerInternalPermissionsResponse.json();
+if(ownerInternalPermissionsResponse.status!==200||ownerInternalPermissions.isAdmin!==true||ownerInternalPermissions.tools.ai_assistant!==true||ownerInternalPermissions.tools.pdf!==true) throw new Error('internal owner did not receive administrator permissions');
+const internalMemberAiDenied=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})
+}),env);
+if(internalMemberAiDenied.status!==403) throw new Error('internal member bypassed the per-tool AI permission check');
+const internalOwnerAiAllowed=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_writer',prompt:'اختبار'})
+}),env);
+const internalOwnerAiBody=await internalOwnerAiAllowed.json();
+if(internalOwnerAiAllowed.status!==200||internalOwnerAiBody.text!=='mock-ai-response') throw new Error('internal owner could not use the AI API: '+internalOwnerAiAllowed.status+' '+JSON.stringify(internalOwnerAiBody));
+
+console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed, forcedPasswordChange=passed, wrongUserResetDenied=passed, singleUseReset=passed, disableAccount=passed');
+
+

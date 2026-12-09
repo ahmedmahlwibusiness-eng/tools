@@ -71,6 +71,49 @@
 <div id="admin-status" class="auth-card">جارٍ التحقق من صلاحيات المدير…</div>
 
 <section id="admin-panel" class="admin-panel" hidden>
+
+ <section class="admin-card" id="internal-users-panel" aria-labelledby="internal-users-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🔐</span>
+    <div><h2 id="internal-users-title">حسابات الدخول الداخلية</h2><p>إنشاء حسابات باسم مستخدم وكلمة مرور مستقلة عن تسجيل الدخول بالبريد الإلكتروني.</p></div>
+   </div>
+   <span class="status-pill">نظام دخول داخلي</span>
+  </div>
+  <div id="internal-bootstrap-box" hidden>
+   <div class="directory-empty" style="text-align:right">
+    <strong>تهيئة مدير النظام الرئيسي لأول مرة</strong><br>
+    أنشئ حسابك الإداري الداخلي مرة واحدة. ستُطلب منك كلمة مرور خاصة عند أول دخول، ولن تظهر لك كلمة المرور بعد حفظها.
+   </div>
+   <div class="admin-grid">
+    <label class="admin-field">اسم المستخدم الرئيسي<input id="owner-username" type="text" minlength="3" maxlength="32" autocomplete="username" placeholder="مثال: manager" dir="auto"></label>
+    <label class="admin-field">الاسم الظاهر<input id="owner-display-name" type="text" maxlength="80" placeholder="اسم مدير النظام"></label>
+    <label class="admin-field">كلمة المرور الأولية<input id="owner-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10 أحرف على الأقل"></label>
+   </div>
+   <button class="btn primary" id="bootstrap-owner" type="button">إنشاء مدير النظام الرئيسي</button>
+  </div>
+  <div id="internal-create-box" hidden>
+   <div class="admin-grid">
+    <label class="admin-field">اسم المستخدم<input id="internal-username" type="text" minlength="3" maxlength="32" autocomplete="username" placeholder="اسم فريد للدخول" dir="auto"></label>
+    <label class="admin-field">الاسم الظاهر<input id="internal-display-name" type="text" maxlength="80" placeholder="اسم الموظف أو المستخدم"></label>
+    <label class="admin-field">كلمة المرور الأولية<input id="internal-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10 أحرف على الأقل"></label>
+    <label class="admin-field" id="internal-role-field">نوع الحساب<select id="internal-role"><option value="user">مستخدم</option><option value="admin">مدير نظام</option></select></label>
+   </div>
+   <p class="defaults-note">تُستخدم كلمة المرور الأولية لتسليم الحساب فقط. سيُطلب من المستخدم تغييرها عند أول دخول، ولا يمكن استعراض كلمة المرور المخزنة.</p>
+   <button class="btn primary" id="create-internal-user" type="button">إنشاء الحساب</button>
+  </div>
+  <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
+  <div id="internal-users-list" class="directory-list"></div>
+  <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
+  <div class="admin-card" style="margin-top:1rem" aria-labelledby="internal-audit-title">
+   <div class="section-head">
+    <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عمليات إنشاء الحسابات وتغيير كلمات المرور وإيقاف الحسابات والجلسات.</p></div>
+    <button class="btn" id="refresh-internal-audit" type="button">تحديث السجل</button>
+   </div>
+   <div id="internal-audit-status" class="muted" aria-live="polite">جارٍ تحميل سجل النشاط…</div>
+   <div id="internal-audit-list" class="directory-list"></div>
+  </div>
+ </section>
  <section class="admin-card" aria-labelledby="directory-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -135,5 +178,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=19"></script><script src="assets/admin.js?v=7"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=20"></script><script src="assets/admin.js?v=8"></script>
 </body></html>

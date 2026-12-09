@@ -17,6 +17,7 @@ var aiIds=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','a
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},users:{},userNames:{}};
 var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var reminders=[],editingReminderId='';
+var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false;
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function markAccessDirty(){
@@ -75,10 +76,10 @@ function renderDirectory(){
   var email=String(user.email||'').trim().toLowerCase();if(!email)return;
   var row=document.createElement('section');row.className='directory-row';
   var identity=document.createElement('div');identity.className='directory-email';
-  var address=document.createElement('strong');address.dir='ltr';address.textContent=email;identity.appendChild(address);
+  var address=document.createElement('strong');address.dir=user.internal?'auto':'ltr';address.textContent=user.internal?(user.username+' · حساب داخلي'):email;identity.appendChild(address);
   var meta=document.createElement('div');meta.className='directory-meta';
-  var state=document.createElement('span');state.className='status-pill'+(user.emailVerified?'':' pending');state.textContent=user.emailVerified?'بريد مؤكد':'بانتظار التأكيد';meta.appendChild(state);
-  if(user.isAdmin===true){var adminTag=document.createElement('span');adminTag.className='status-pill';adminTag.textContent='مدير النظام';meta.appendChild(adminTag)}
+  var state=document.createElement('span');state.className='status-pill'+(user.emailVerified?'':' pending');state.textContent=user.internal?(user.enabled?'حساب داخلي نشط':'حساب داخلي موقوف'):(user.emailVerified?'بريد مؤكد':'بانتظار التأكيد');meta.appendChild(state);
+  if(user.isAdmin===true){var adminTag=document.createElement('span');adminTag.className='status-pill';adminTag.textContent=user.internal?(user.role==='owner'?'مدير النظام الرئيسي':'مدير نظام'):'مدير النظام';meta.appendChild(adminTag)}
   if(user.createdAt){var created=document.createElement('span');created.textContent='تاريخ التسجيل: '+formatDate(user.createdAt);meta.appendChild(created)}
   identity.appendChild(meta);
   var nameWrap=document.createElement('div');nameWrap.className='directory-name';
@@ -136,6 +137,129 @@ async function saveAll(){
  }catch(e){$('save-msg').textContent='تعذّر الحفظ: '+e.message}
  finally{$('save-all').disabled=false}
 }
+
+function internalAuditActionLabel(action){
+ var labels={login:'تسجيل دخول',owner_bootstrap:'تهيئة مدير النظام الرئيسي',user_created:'إنشاء حساب',password_reset_issued:'إصدار رمز استرداد',password_reset_completed:'إعادة تعيين كلمة المرور',password_changed:'تغيير كلمة المرور',account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات'};
+ return labels[action]||action;
+}
+async function loadInternalAudit(){
+ var status=$('internal-audit-status'),box=$('internal-audit-list');if(!status||!box)return;
+ status.textContent='جارٍ تحميل سجل النشاط…';
+ try{
+  var result=await request('/api/admin/internal-audit','GET',null,adminToken);
+  var events=Array.isArray(result.events)?result.events:[];
+  box.textContent='';
+  if(!events.length)box.appendChild(makeEmpty('لا توجد أحداث مسجلة حتى الآن.'));
+  events.forEach(function(event){
+   var row=document.createElement('article');row.className='reminder-admin-row';
+   var head=document.createElement('div');head.className='reminder-head';
+   var action=document.createElement('strong');action.textContent=internalAuditActionLabel(event.action);head.appendChild(action);
+   var actor=document.createElement('span');actor.className='status-pill';actor.textContent='بواسطة: '+String(event.actor||'—');head.appendChild(actor);
+   row.appendChild(head);
+   var meta=document.createElement('small');meta.className='muted';
+   var date=event.at?new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at)):'';
+   meta.textContent=(event.target?'الحساب: '+event.target+' · ':'')+date;
+   row.appendChild(meta);box.appendChild(row);
+  });
+  status.textContent='آخر '+events.length+' عملية محفوظة. تُحتفظ السجلات لمدة 180 يوماً.';
+ }catch(error){status.textContent='تعذّر تحميل سجل النشاط: '+error.message;box.textContent=''}
+}
+function internalRoleLabel(role){return role==='owner'?'مدير النظام الرئيسي':role==='admin'?'مدير نظام':'مستخدم'}
+function renderInternalUsers(){
+ var box=$('internal-users-list');if(!box)return;box.textContent='';
+ if(!internalUsers.length){box.appendChild(makeEmpty('لا توجد حسابات داخلية حتى الآن.'));return}
+ internalUsers.forEach(function(user){
+  var row=document.createElement('article');row.className='reminder-admin-row';
+  var head=document.createElement('div');head.className='reminder-head';
+  var title=document.createElement('strong');title.textContent=(user.displayName||user.username)+' — '+user.username;head.appendChild(title);
+  var status=document.createElement('span');status.className='status-pill'+(user.enabled?'':' pending');status.textContent=user.enabled?'نشط':'موقوف';head.appendChild(status);
+  row.appendChild(head);
+  var meta=document.createElement('small');meta.className='muted';
+  meta.textContent=internalRoleLabel(user.role)+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
+  row.appendChild(meta);
+  var actions=document.createElement('div');actions.className='reminder-actions';
+  if(user.role!=='owner'){
+   var reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='إصدار رمز استرداد';
+   reset.addEventListener('click',function(){
+    reset.disabled=true;
+    request('/api/admin/internal-users/reset-password','POST',{username:user.username},adminToken).then(function(result){
+     var out=$('internal-reset-output');out.hidden=false;out.textContent='رمز استرداد حساب '+user.username+' صالح لمدة 30 دقيقة ويُستخدم مرة واحدة: '+result.resetCode+' — سلّمه للمستخدم عبر قناة آمنة. هذا الرمز ليس كلمة المرور الجديدة.';
+     $('internal-users-status').textContent='صدر رمز الاسترداد. لم يتم عرض كلمة مرور المستخدم أو إنشاؤها نيابة عنه.';loadInternalAudit();
+    }).catch(function(error){$('internal-users-status').textContent='تعذّر إصدار رمز الاسترداد: '+error.message}).finally(function(){reset.disabled=false});
+   });
+   actions.appendChild(reset);
+   var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=user.enabled?'إيقاف الحساب':'تفعيل الحساب';
+   toggle.addEventListener('click',function(){
+    toggle.disabled=true;
+    request('/api/admin/internal-users/status','POST',{username:user.username,enabled:!user.enabled},adminToken)
+     .then(function(){return loadInternalUsers()})
+     .catch(function(error){$('internal-users-status').textContent='تعذّر تحديث الحساب: '+error.message})
+     .finally(function(){toggle.disabled=false});
+   });
+   actions.appendChild(toggle);
+   var revoke=document.createElement('button');revoke.type='button';revoke.className='btn';revoke.textContent='إنهاء كل الجلسات';
+   revoke.disabled=Number(user.activeSessions||0)===0;
+   revoke.addEventListener('click',function(){
+    if(!confirm('سيتم تسجيل خروج الحساب '+user.username+' من جميع الأجهزة. هل تريد المتابعة؟'))return;
+    revoke.disabled=true;
+    request('/api/admin/internal-users/status','POST',{username:user.username,action:'revoke-sessions'},adminToken)
+     .then(function(){return Promise.all([loadInternalUsers(),loadInternalAudit()])})
+     .catch(function(error){$('internal-users-status').textContent='تعذّر إنهاء الجلسات: '+error.message})
+     .finally(function(){revoke.disabled=false});
+   });
+   actions.appendChild(revoke);
+  }else{
+   var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف من هذه القائمة.';actions.appendChild(ownerTag);
+  }
+  row.appendChild(actions);box.appendChild(row);
+ });
+}
+async function loadInternalUsers(){
+ var status=$('internal-users-status');if(!status)return;
+ status.textContent='جارٍ تحميل الحسابات الداخلية…';
+ try{
+  var result=await request('/api/admin/internal-users','GET',null,adminToken);
+  internalUsers=Array.isArray(result.users)?result.users:[];
+  internalSetupRequired=result.setupRequired===true;
+  canCreateAdmins=result.canCreateAdmins===true;
+  $('internal-bootstrap-box').hidden=!result.canBootstrap;
+  $('internal-create-box').hidden=internalSetupRequired;
+  $('internal-role-field').hidden=!canCreateAdmins;
+  if(!canCreateAdmins)$('internal-role').value='user';
+  if(internalSetupRequired&&!result.canBootstrap){
+   status.textContent='لم يتم إنشاء مدير النظام الرئيسي بعد. استخدم حساب مدير الموقع الحالي لإتمام التهيئة مرة واحدة.';
+  }else{
+   status.textContent='تم تحميل '+internalUsers.length+' حساب داخلي.';
+  }
+  renderInternalUsers();
+ }catch(error){status.textContent='تعذّر تحميل الحسابات الداخلية: '+error.message}
+}
+async function bootstrapInternalOwner(){
+ var username=$('owner-username').value.trim(),password=$('owner-password').value,displayName=$('owner-display-name').value.trim();
+ if(!username||password.length<10){$('internal-users-status').textContent='أدخل اسم المستخدم وكلمة مرور أولية لا تقل عن 10 أحرف.';return}
+ var button=$('bootstrap-owner');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء الحساب الرئيسي…';
+ try{
+  await request('/api/admin/internal-users/bootstrap','POST',{username,password,displayName},adminToken);
+  $('owner-password').value='';$('internal-bootstrap-box').hidden=true;
+  $('internal-users-status').textContent='تم إنشاء الحساب الرئيسي. سجّل الخروج من الحساب الحالي ثم ادخل بالحساب الجديد؛ سيُطلب منك تعيين كلمة مرور خاصة.';
+  await loadInternalUsers();await loadInternalAudit();
+ }catch(error){$('internal-users-status').textContent='تعذّر إنشاء الحساب الرئيسي: '+error.message}
+ finally{button.disabled=false}
+}
+async function createInternalUser(){
+ var username=$('internal-username').value.trim(),password=$('internal-password').value;
+ var displayName=$('internal-display-name').value.trim(),role=$('internal-role').value;
+ if(!username||password.length<10){$('internal-users-status').textContent='أدخل اسم مستخدم وكلمة مرور أولية لا تقل عن 10 أحرف.';return}
+ var button=$('create-internal-user');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء الحساب…';
+ try{
+  await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,role},adminToken);
+  $('internal-username').value='';$('internal-display-name').value='';$('internal-password').value='';
+  $('internal-users-status').textContent='تم إنشاء الحساب. يجب على المستخدم تغيير كلمة المرور عند أول دخول.';
+  await loadInternalUsers();await loadRegisteredUsers(true);await loadInternalAudit();
+ }catch(error){$('internal-users-status').textContent='تعذّر إنشاء الحساب: '+error.message}
+ finally{button.disabled=false}
+}
+
 function localDateTime(value){
  var d=new Date(value);if(!value||Number.isNaN(d.getTime()))return '';
  d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);
@@ -236,7 +360,12 @@ document.addEventListener('DOMContentLoaded',async function(){
  $('load-more-users').addEventListener('click',function(){loadRegisteredUsers(false)});
  $('rem-save').addEventListener('click',upsertReminder);
  $('rem-cancel').addEventListener('click',function(){clearReminderForm();$('reminders-msg').textContent='تم إلغاء التعديل.'});
+ $('bootstrap-owner').addEventListener('click',bootstrapInternalOwner);
+ $('create-internal-user').addEventListener('click',createInternalUser);
  loadRegisteredUsers(true);
+ loadInternalUsers();
+ loadInternalAudit();
+ $('refresh-internal-audit').addEventListener('click',loadInternalAudit);
  loadReminders();
 });
 })();

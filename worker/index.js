@@ -194,6 +194,13 @@ function parseAllowlist(value) {
 
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
+const INTERNAL_USER_PREFIX = "internal-user:";
+const INTERNAL_AUDIT_PREFIX = "internal-audit:";
+const INTERNAL_SESSION_PREFIX = "internal-session:";
+const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
+const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
+const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
+const INTERNAL_PASSWORD_ITERATIONS = 600000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
 const REMINDERS_KEY = "public-reminders-v1";
@@ -514,8 +521,8 @@ async function readAccess(env) {
   return { schemaVersion: 2, defaults, users,
     userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {} };
 }
-function isToolAllowed(email, id, access, env) {
-  if (isAdmin(email, env)) return true;
+function isToolAllowed(email, id, access, env, identity) {
+  if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
   return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
 }
@@ -523,16 +530,152 @@ function bearer(request) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
   return match && match[1];
 }
+function normalizeInternalUsername(value) {
+  const username = String(value || "").normalize("NFKC").trim().toLowerCase();
+  if (!/^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{2,31}$/u.test(username)) {
+    throw new Error("اسم المستخدم يجب أن يكون من 3 إلى 32 حرفاً أو رقماً، ويمكن استخدام النقطة والشرطة.");
+  }
+  return username;
+}
+function validateInternalPassword(value) {
+  const password = String(value || "");
+  if (password.length < 10) throw new Error("كلمة المرور يجب ألا تقل عن 10 أحرف.");
+  if (password.length > 128) throw new Error("كلمة المرور طويلة جداً.");
+  return password;
+}
+async function deriveInternalPassword(password, salt, iterations) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt: fromBase64Url(salt),
+    iterations: Math.max(100000, Math.min(1000000, Number(iterations) || INTERNAL_PASSWORD_ITERATIONS))
+  }, key, 256);
+  return b64urlEncode(new Uint8Array(bits));
+}
+async function createInternalPasswordRecord(password) {
+  const salt = b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
+  const iterations = INTERNAL_PASSWORD_ITERATIONS;
+  return {
+    algorithm: "PBKDF2-SHA256", iterations, salt,
+    hash: await deriveInternalPassword(validateInternalPassword(password), salt, iterations),
+    changedAt: new Date().toISOString()
+  };
+}
+async function verifyInternalPassword(password, record) {
+  if (!record || record.algorithm !== "PBKDF2-SHA256" || !record.salt || !record.hash) return false;
+  try {
+    const candidate = await deriveInternalPassword(String(password || ""), record.salt, record.iterations);
+    const a = enc.encode(candidate), b = enc.encode(String(record.hash));
+    let difference = a.length ^ b.length;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) difference |= (a[i] || 0) ^ (b[i] || 0);
+    return difference === 0;
+  } catch { return false; }
+}
+function internalUserEmail(username) {
+  return String(username || "").toLowerCase() + "@internal.tools";
+}
+async function createInternalSession(env, user) {
+  const token = "it_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+  const hash = await sha256Hex(token);
+  const expiresAt = Date.now() + INTERNAL_SESSION_TTL_SECONDS * 1000;
+  await env.ACCESS_KV.put(INTERNAL_SESSION_PREFIX + hash, JSON.stringify({
+    username: user.username, createdAt: Date.now(), expiresAt
+  }), { expirationTtl: INTERNAL_SESSION_TTL_SECONDS });
+  return { token, expiresIn: INTERNAL_SESSION_TTL_SECONDS, expiresAt };
+}
+async function revokeInternalSessions(env, username) {
+  const page = await env.ACCESS_KV.list({ prefix: INTERNAL_SESSION_PREFIX, limit: 1000 });
+  for (const item of page.keys || []) {
+    const session = await env.ACCESS_KV.get(item.name, "json");
+    if (session && session.username === username) await env.ACCESS_KV.delete(item.name);
+  }
+}
+async function readInternalSession(token, env, request) {
+  if (!/^it_[A-Za-z0-9_-]{40,50}$/.test(token)) throw new Error("جلسة الدخول غير صالحة.");
+  if (!env.ACCESS_KV) throw new Error("خدمة الحسابات الداخلية غير متاحة حالياً.");
+  const hash = await sha256Hex(token);
+  const key = INTERNAL_SESSION_PREFIX + hash;
+  const session = await env.ACCESS_KV.get(key, "json");
+  if (!session || Number(session.expiresAt) <= Date.now()) {
+    await env.ACCESS_KV.delete(key);
+    throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
+  }
+  const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + session.username, "json");
+  if (!user || user.enabled !== true) {
+    await env.ACCESS_KV.delete(key);
+    throw new Error("هذا الحساب موقوف أو غير متاح.");
+  }
+  const identity = {
+    claims: { sub: "internal:" + user.username, email: internalUserEmail(user.username), email_verified: true },
+    email: internalUserEmail(user.username), internal: true,
+    username: user.username, displayName: user.displayName || user.username,
+    role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : "user",
+    mustChangePassword: user.mustChangePassword === true
+  };
+  const pathname = new URL(request.url).pathname;
+  if (identity.mustChangePassword && pathname !== "/api/auth/internal/change-password" && pathname !== "/api/auth/internal/logout") {
+    throw new Error("يجب تغيير كلمة المرور قبل استخدام النظام.");
+  }
+  return identity;
+}
+async function saveInternalAccount(env, username, data) {
+  const now = new Date().toISOString();
+  const user = {
+    username, displayName: String(data.displayName || username).trim().slice(0, 80) || username,
+    role: data.role === "owner" ? "owner" : data.role === "admin" ? "admin" : "user",
+    enabled: true, mustChangePassword: data.mustChangePassword !== false,
+    password: await createInternalPasswordRecord(data.password),
+    createdAt: now, updatedAt: now, lastLoginAt: ""
+  };
+  await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+  return user;
+}
+async function internalLoginRateAllowed(request, env) {
+  const ip = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 100);
+  if (env.INTERNAL_LOGIN_LIMIT && typeof env.INTERNAL_LOGIN_LIMIT.limit === "function") {
+    try {
+      const result = await env.INTERNAL_LOGIN_LIMIT.limit({ key: await sha256Hex(ip) });
+      return result.success === true;
+    } catch { return false; }
+  }
+  const key = "internal-login-rate:" + await sha256Hex(ip);
+  const now = Date.now();
+  const prior = await env.ACCESS_KV.get(key, "json");
+  const sameWindow = prior && Number(prior.windowStart) > now - 15 * 60 * 1000;
+  const windowStart = sameWindow ? Number(prior.windowStart) : now;
+  const count = sameWindow ? Number(prior.count || 0) : 0;
+  if (count >= 10) return false;
+  await env.ACCESS_KV.put(key, JSON.stringify({ windowStart, count: count + 1 }), { expirationTtl: 900 });
+  return true;
+}
+
+async function recordInternalAudit(env, actor, action, target) {
+  if (!env.ACCESS_KV) return false;
+  try {
+    const id = Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(8)));
+    const record = {
+      id, at: new Date().toISOString(),
+      actor: String(actor && (actor.username || actor.email) || "system").slice(0, 120),
+      actorType: actor && actor.internal === true ? "internal" : "legacy",
+      action: String(action || "activity").slice(0, 60),
+      target: String(target || "").slice(0, 120)
+    };
+    await env.ACCESS_KV.put(INTERNAL_AUDIT_PREFIX + id, JSON.stringify(record), { expirationTtl: 15552000 });
+    return true;
+  } catch { return false; }
+}
+
 async function authenticated(request, env) {
   const token = bearer(request);
   if (!token) throw new Error("سجّل الدخول أولاً.");
+  if (token.startsWith("it_")) return readInternalSession(token, env, request);
   const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
   if (claims.email_verified !== true) throw new Error("يجب تأكيد البريد الإلكتروني أولاً.");
   const email = String(claims.email || "").trim().toLowerCase();
   if (!email) throw new Error("لا يوجد بريد إلكتروني موثّق لهذا الحساب.");
-  return { claims, email };
+  return { claims, email, internal: false };
 }
-function isAdmin(email, env) {
+function isAdmin(email, env, identity) {
+  if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
 }
 function cleanRemindersInput(data) {
@@ -628,6 +771,21 @@ async function listTrackedUsers(env, cursor) {
       lastLoginAt: record.lastLoginAt || ""
     };
   }));
+  if (!cursor) {
+    const internalPage = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
+    for (const item of internalPage.keys || []) {
+      const user = await env.ACCESS_KV.get(item.name, "json");
+      if (!user || !user.username) continue;
+      users.push({
+        email: internalUserEmail(user.username), username: user.username,
+        displayName: user.displayName || user.username, internal: true,
+        isAdmin: user.role === "owner" || user.role === "admin",
+        role: user.role || "user", enabled: user.enabled === true,
+        emailVerified: true, createdAt: user.createdAt || "",
+        lastLoginAt: user.lastLoginAt || ""
+      });
+    }
+  }
   return {
     users: users.filter(Boolean).sort((a, b) => a.email.localeCompare(b.email)),
     nextPageToken: page.list_complete ? null : (page.cursor || null)
@@ -759,7 +917,7 @@ async function handlePdfToExcelAI(request, env, cors) {
   let access;
   try { access = await readAccess(env); }
   catch { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors); }
-  if (!isToolAllowed(auth.email, "pdf", access, env)) {
+  if (!isToolAllowed(auth.email, "pdf", access, env, auth)) {
     return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
   }
   try {
@@ -1298,6 +1456,100 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/auth/internal/login" && request.method === "POST") {
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
+      let data;
+      try { data = await request.json(); } catch { return json({ error: { message: "بيانات الدخول غير صحيحة." } }, 400, cors); }
+      let username;
+      try { username = normalizeInternalUsername(data.username); }
+      catch { return json({ error: { message: "اسم المستخدم أو كلمة المرور غير صحيحة." } }, 401, cors); }
+      try {
+        if (!(await internalLoginRateAllowed(request, env))) return json({ error: { message: "محاولات دخول كثيرة من هذا الاتصال. حاول بعد 15 دقيقة." } }, 429, cors);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user || user.enabled !== true || !(await verifyInternalPassword(data.password, user.password))) {
+          return json({ error: { message: "اسم المستخدم أو كلمة المرور غير صحيحة، أو أن الحساب موقوف." } }, 401, cors);
+        }
+        const issued = await createInternalSession(env, user);
+        user.lastLoginAt = new Date().toISOString();
+        user.updatedAt = user.lastLoginAt;
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        await recordInternalAudit(env, { internal: true, username, role: user.role }, "login", username);
+        return json({
+          token: issued.token, expiresIn: issued.expiresIn, expiresAt: issued.expiresAt,
+          user: { username: user.username, displayName: user.displayName || user.username,
+            role: user.role || "user", mustChangePassword: user.mustChangePassword === true }
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تسجيل الدخول." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/reset" && request.method === "POST") {
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const resetCode = String(data.resetCode || "");
+        if (!/^rc_[A-Za-z0-9_-]{40,50}$/.test(resetCode)) return json({ error: { message: "رمز الاسترداد غير صحيح أو منتهي الصلاحية." } }, 400, cors);
+        if (!env.AUTH_TRANSFER_TICKETS) return json({ error: { message: "مخزن رموز الاسترداد غير متاح حالياً." } }, 503, cors);
+        const resetHash = await sha256Hex(resetCode);
+        const ticketId = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
+        const consumed = await ticketStub.fetch("https://auth-transfer.internal/consume", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash: resetHash, uid: "internal-reset:" + username })
+        });
+        if (!consumed.ok) return json({ error: { message: "رمز الاسترداد غير صحيح أو منتهي الصلاحية أو سبق استخدامه." } }, 400, cors);
+        const ticket = await consumed.json();
+        if (ticket.uid !== "internal-reset:" + username) return json({ error: { message: "رمز الاسترداد غير صحيح لهذا الحساب." } }, 400, cors);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user || user.enabled !== true) return json({ error: { message: "هذا الحساب موقوف أو غير موجود." } }, 403, cors);
+        user.password = await createInternalPasswordRecord(data.newPassword);
+        user.mustChangePassword = false;
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        await revokeInternalSessions(env, username);
+        await recordInternalAudit(env, { internal: true, username, role: user.role }, "password_reset_completed", username);
+        return json({ ok: true }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إعادة تعيين كلمة المرور." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/change-password" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "انتهت الجلسة." } }, 401, cors); }
+      if (!auth.internal) return json({ error: { message: "هذه العملية مخصصة للحسابات الداخلية." } }, 403, cors);
+      try {
+        const data = await request.json();
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + auth.username, "json");
+        if (!user || user.enabled !== true) return json({ error: { message: "الحساب غير متاح." } }, 403, cors);
+        if (user.mustChangePassword !== true && !(await verifyInternalPassword(data.currentPassword, user.password))) {
+          return json({ error: { message: "كلمة المرور الحالية غير صحيحة." } }, 401, cors);
+        }
+        user.password = await createInternalPasswordRecord(data.newPassword);
+        user.mustChangePassword = false;
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + auth.username, JSON.stringify(user));
+        await revokeInternalSessions(env, auth.username);
+        const issued = await createInternalSession(env, user);
+        await recordInternalAudit(env, auth, "password_changed", auth.username);
+        return json({ ok: true, token: issued.token, expiresIn: issued.expiresIn, expiresAt: issued.expiresAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تغيير كلمة المرور." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/auth/internal/logout" && request.method === "POST") {
+      const token = bearer(request) || "";
+      if (/^it_[A-Za-z0-9_-]{40,50}$/.test(token) && env.ACCESS_KV) {
+        await env.ACCESS_KV.delete(INTERNAL_SESSION_PREFIX + await sha256Hex(token));
+      }
+      return json({ ok: true }, 200, cors);
+    }
+
     if (url.pathname === "/api/auth/transfer/create" && request.method === "POST") {
       if (!bloggerOrigin || origin !== bloggerOrigin) {
         return json({ error: { message: "إنشاء تذكرة الانتقال مسموح من المدونة فقط." } }, 403, cors);
@@ -1400,11 +1652,12 @@ export default {
 
     if (url.pathname === "/api/permissions" && request.method === "GET") {
       try {
-        const { email } = await authenticated(request, env);
+        const auth = await authenticated(request, env);
+        const email = auth.email;
         const access = await readAccess(env);
-        const admin = isAdmin(email, env);
+        const admin = isAdmin(email, env, auth);
         const tools = {};
-        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env);
+        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth);
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
@@ -1415,7 +1668,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env)) return json({ error: { message: "إدارة التذكيرات مخصصة لمدير النظام." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "إدارة التذكيرات مخصصة لمدير النظام." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات ACCESS_KV غير متاح." } }, 503, cors);
       if (request.method === "GET") {
         try {
@@ -1448,11 +1701,170 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/admin/internal-audit" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      try {
+        const page = await env.ACCESS_KV.list({ prefix: INTERNAL_AUDIT_PREFIX, limit: 100 });
+        const events = await Promise.all((page.keys || []).map(item => env.ACCESS_KV.get(item.name, "json")));
+        return json({
+          events: events.filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100)
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل سجل النشاط." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users" && (request.method === "GET" || request.method === "POST")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات ACCESS_KV غير متاح." } }, 503, cors);
+      if (request.method === "GET") {
+        try {
+          const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
+          const sessionsPage = await env.ACCESS_KV.list({ prefix: INTERNAL_SESSION_PREFIX, limit: 1000 });
+          const activeSessions = new Map();
+          for (const sessionKey of sessionsPage.keys || []) {
+            const active = await env.ACCESS_KV.get(sessionKey.name, "json");
+            if (active && Number(active.expiresAt) > Date.now()) {
+              activeSessions.set(active.username, (activeSessions.get(active.username) || 0) + 1);
+            }
+          }
+          const users = [];
+          for (const item of page.keys || []) {
+            const user = await env.ACCESS_KV.get(item.name, "json");
+            if (!user || !user.username) continue;
+            users.push({ username: user.username, displayName: user.displayName || user.username,
+              role: user.role || "user", enabled: user.enabled === true,
+              mustChangePassword: user.mustChangePassword === true,
+              createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
+              lastLoginAt: user.lastLoginAt || "", activeSessions: activeSessions.get(user.username) || 0 });
+          }
+          users.sort((a, b) => a.username.localeCompare(b.username));
+          const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
+          return json({ users, setupRequired, canBootstrap: setupRequired && auth.internal !== true,
+            canCreateAdmins: auth.internal ? auth.role === "owner" : true }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل الحسابات الداخلية." } }, 503, cors);
+        }
+      }
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        if (data.action !== "create") return json({ error: { message: "نوع العملية غير معروف." } }, 400, cors);
+        const role = data.role === "admin" ? "admin" : "user";
+        if (role === "admin" && auth.internal && auth.role !== "owner") {
+          return json({ error: { message: "إنشاء مدير جديد متاح لمدير النظام الرئيسي فقط." } }, 403, cors);
+        }
+        if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
+          return json({ error: { message: "اسم المستخدم مستخدم بالفعل." } }, 409, cors);
+        }
+        const user = await saveInternalAccount(env, username, { ...data, role, mustChangePassword: true });
+        await recordInternalAudit(env, auth, "user_created", username);
+        return json({ ok: true, user: { username: user.username, displayName: user.displayName, role: user.role,
+          enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنشاء الحساب." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users/bootstrap" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth) || auth.internal === true) {
+        return json({ error: { message: "تهيئة الحساب الرئيسي تتطلب دخول مدير الموقع الحالي لأول مرة." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات ACCESS_KV غير متاح." } }, 503, cors);
+      try {
+        if (await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY)) return json({ error: { message: "تم إنشاء الحساب الرئيسي مسبقاً." } }, 409, cors);
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) return json({ error: { message: "اسم المستخدم مستخدم بالفعل." } }, 409, cors);
+        const user = await saveInternalAccount(env, username, { ...data, role: "owner", mustChangePassword: true });
+        await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({ username, createdAt: user.createdAt }));
+        await recordInternalAudit(env, auth, "owner_bootstrap", username);
+        return json({ ok: true, user: { username: user.username, displayName: user.displayName,
+          role: user.role, mustChangePassword: true } }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت تهيئة الحساب الرئيسي." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users/reset-password" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه العملية مخصصة لمدير النظام." } }, 403, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
+        if (user.role === "owner" && auth.internal === true && auth.role !== "owner") {
+          return json({ error: { message: "لا يمكن إعادة تعيين كلمة مرور مدير النظام الرئيسي من هذا الحساب." } }, 403, cors);
+        }
+        if (!env.AUTH_TRANSFER_TICKETS) return json({ error: { message: "مخزن رموز الاسترداد غير متاح حالياً." } }, 503, cors);
+        const resetCode = "rc_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
+        const hash = await sha256Hex(resetCode);
+        const ticketId = env.AUTH_TRANSFER_TICKETS.idFromName("single-use-auth-transfer");
+        const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
+        const issued = await ticketStub.fetch("https://auth-transfer.internal/issue", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hash, uid: "internal-reset:" + username, email: "internal-reset", expiresAt: Date.now() + INTERNAL_RESET_TTL_SECONDS * 1000 })
+        });
+        if (!issued.ok) throw new Error("تعذّر حفظ رمز الاسترداد لمرة واحدة.");
+        user.mustChangePassword = true;
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        await revokeInternalSessions(env, username);
+        await recordInternalAudit(env, auth, "password_reset_issued", username);
+        return json({ ok: true, username, resetCode, expiresIn: INTERNAL_RESET_TTL_SECONDS }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنشاء رمز الاسترداد." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users/status" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه العملية مخصصة لمدير النظام." } }, 403, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
+        if (data.action === "revoke-sessions") {
+          if (user.role === "owner") return json({ error: { message: "لا يمكن إنهاء جلسات الحساب الرئيسي من هذه القائمة." } }, 403, cors);
+          await revokeInternalSessions(env, username);
+          await recordInternalAudit(env, auth, "sessions_revoked", username);
+          return json({ ok: true, revoked: true }, 200, cors);
+        }
+        if (user.role === "owner" && (data.enabled === false || auth.internal === true && auth.role !== "owner")) {
+          return json({ error: { message: "لا يمكن إيقاف حساب مدير النظام الرئيسي." } }, 403, cors);
+        }
+        user.enabled = data.enabled === true;
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        if (!user.enabled) await revokeInternalSessions(env, username);
+        await recordInternalAudit(env, auth, user.enabled ? "account_enabled" : "account_disabled", username);
+        return json({ ok: true, enabled: user.enabled }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحديث حالة الحساب." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/admin/users" && request.method === "GET") {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
       try {
         const pageToken = url.searchParams.get("pageToken") || "";
         return json(await listTrackedUsers(env, pageToken), 200, cors);
@@ -1465,7 +1877,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "لم يتم ربط مساحة الصلاحيات ACCESS_KV بعد." } }, 503, cors);
       if (request.method === "GET") {
         try { return json(await readAccess(env), 200, cors); }
@@ -1485,7 +1897,7 @@ export default {
       catch (error) {
         return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
       }
-      if (!isAdmin(auth.email, env)) {
+      if (!isAdmin(auth.email, env, auth)) {
         return json({ error: { message: "هذا الفحص مخصص لمدير النظام." } }, 403, cors);
       }
       try {
@@ -1534,7 +1946,7 @@ export default {
       catch {
         return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors);
       }
-      if (!isToolAllowed(auth.email, "pdf", access, env)) {
+      if (!isToolAllowed(auth.email, "pdf", access, env, auth)) {
         return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
       }
       if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
@@ -1592,22 +2004,13 @@ export default {
       return json({ error: { message: "لم يتم تفعيل محدد الاستخدام في إعدادات Cloudflare." } }, 503, cors);
     }
 
-    const auth = request.headers.get("Authorization") || "";
-    const tokenMatch = /^Bearer\s+(.+)$/i.exec(auth);
-    if (!tokenMatch) return json({ error: { message: "سجّل الدخول لاستخدام هذه الخدمة." } }, 401, cors);
-
-    let claims;
-    try {
-      claims = await verifyFirebaseToken(tokenMatch[1], String(env.FIREBASE_PROJECT_ID).trim());
-    } catch (error) {
+    let auth;
+    try { auth = await authenticated(request, env); }
+    catch (error) {
       return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, 401, cors);
     }
-
-    if (claims.email_verified !== true) {
-      return json({ error: { message: "يجب تأكيد البريد الإلكتروني قبل استخدام الذكاء الاصطناعي." } }, 403, cors);
-    }
-    const email = String(claims.email || "").trim().toLowerCase();
-    if (!email) return json({ error: { message: "لا يوجد بريد إلكتروني موثّق لهذا الحساب." } }, 403, cors);
+    const claims = auth.claims;
+    const email = auth.email;
     let data;
     try { data = await request.json(); }
     catch { return json({ error: { message: "صيغة الطلب غير صحيحة." } }, 400, cors); }
@@ -1618,7 +2021,7 @@ export default {
     let access;
     try { access = await readAccess(env); }
     catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين. تأكد من ربط ACCESS_KV." } }, 503, cors); }
-    if (!isToolAllowed(email, toolId, access, env)) {
+    if (!isToolAllowed(email, toolId, access, env, auth)) {
       return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
     }
 
@@ -1754,6 +2157,8 @@ export class TransferTicketStore {
         // SQLite-backed Durable Objects include direct ctx.storage calls in this transaction.
         const found = await this.ctx.storage.get(key);
         if (!found) return null;
+        const expectedUid = String(body.uid || "");
+        if (expectedUid && found.uid !== expectedUid) return null;
         await this.ctx.storage.delete(key);
         if (!Number.isFinite(Number(found.expiresAt)) || Number(found.expiresAt) < Date.now()) return null;
         return found;

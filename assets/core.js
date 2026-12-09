@@ -27,7 +27,7 @@ var FIREBASE_PROJECT_ID=String(C['معرف مشروع Firebase']||'tatwir-aldhaa
 var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.firebaseapp.com').trim();
 var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
 var session=store.get('auth',null),authSubs=[];
-function loggedIn(){return !!(session&&session.refresh)}
+function loggedIn(){return !!(session&&((session.internal===true&&session.token)||session.refresh))}
 function saveSession(s){var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
 function authClient(){
  if(authInstance)return authInstance;
@@ -42,7 +42,7 @@ function authClient(){
  return authInstance;
 }
 function authReady(){var a=authClient();return(authReadyPromise||Promise.resolve()).then(function(){return a})}
-function saveSdkSession(user){return user.getIdToken().then(function(id){var s={email:user.email||'',uid:user.uid,refresh:SDK_SESSION,exp:Date.now()+50*60*1000};var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(!was)authSubs.slice().forEach(function(f){try{f()}catch(e){}});return id})}
+function saveSdkSession(user){if(session&&session.internal===true)return Promise.resolve(session.token);return user.getIdToken().then(function(id){var s={email:user.email||'',uid:user.uid,refresh:SDK_SESSION,exp:Date.now()+50*60*1000};var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(!was)authSubs.slice().forEach(function(f){try{f()}catch(e){}});return id})}
 function completePendingLink(user){if(!pendingAuthCredential)return Promise.resolve(user);var credential=pendingAuthCredential;pendingAuthCredential=null;return user.linkWithCredential(credential).then(function(r){return r.user}).catch(function(e){pendingAuthCredential=credential;throw e})}
 function authErrorText(error){var code=String(error&&error.code||'').replace(/^auth\//,'');var map={'popup-closed-by-user':'تم إغلاق نافذة تسجيل الدخول قبل اكتمال العملية.','cancelled-popup-request':'هناك محاولة تسجيل دخول أخرى قيد التنفيذ.','invalid-credential':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','invalid-login-credentials':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','user-disabled':'تم تعطيل هذا الحساب.','network-request-failed':'تعذّر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت وحاول مجدداً.','account-exists-with-different-credential':'هذا البريد مرتبط بطريقة دخول أخرى. سجّل الدخول بالطريقة السابقة أولاً، ثم أعد محاولة ربط الطريقة الجديدة.','credential-already-in-use':'طريقة الدخول هذه مرتبطة بحساب Firebase آخر. لم ندمج الحسابات تلقائياً.','provider-already-linked':'طريقة الدخول هذه مرتبطة بحسابك بالفعل.','email-already-in-use':'هذا البريد مرتبط بحساب آخر.','invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','wrong-password':'كلمة المرور غير صحيحة.','user-not-found':'لا يوجد حساب بهذه البيانات.','weak-password':'كلمة المرور ضعيفة (6 أحرف على الأقل).','too-many-requests':'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.','operation-not-allowed':'طريقة تسجيل الدخول غير مفعّلة في Firebase.'};return map[code]||'تعذّر إكمال تسجيل الدخول. تحقق من إعدادات Firebase وحاول مجدداً.'}
 function providerLogin(){return authReady().then(function(a){var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});var current=a.currentUser;var operation=current?current.linkWithPopup(provider):a.signInWithPopup(provider);return operation.then(function(result){return completePendingLink(result.user)}).catch(function(error){if(error.code==='auth/account-exists-with-different-credential'){pendingAuthCredential=firebase.auth.GoogleAuthProvider.credentialFromError(error)}throw error})})}
@@ -65,8 +65,9 @@ function authMsg(code){code=String(code||'').split(' ')[0];if(/^WEAK_PASSWORD/.t
 function authPost(url,body,form){return fetch(url,{method:'POST',headers:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},body:form?body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.error&&j.error.message)||'ERR');return j},function(){throw new Error('ERR')})})}
 function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com/v1/accounts:'+m+'?key='+encodeURIComponent(AUTH_KEY),body)}
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
-function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.internal===true){if(session.exp>Date.now())return Promise.resolve(session.token);saveSession(null);return Promise.resolve(null)}if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
 function recordMember(token){
+ if(session&&session.internal===true)return Promise.resolve();
  var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
  if(!base||!token)return Promise.resolve();
  return fetch(base+'/api/member/track',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:'{}'}).then(function(){return true}).catch(function(){return false});
@@ -80,7 +81,7 @@ function trackCurrentMember(){
 function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
 function goLogin(){if(!onLoginPage())store.set('next',location.href);location.href=LOGIN_URL}
 function goNext(){var n=store.get('next','');store.set('next','');location.href=n&&n.indexOf(location.origin+'/')===0?n:'./'}
-function signOut(){var finish=function(){saveSession(null);location.href='./'};try{if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
+function signOut(){var finish=function(){saveSession(null);location.href='./'};try{if(session&&session.internal===true){var current=session,base=workerBase();fetch(base+'/api/auth/internal/logout',{method:'POST',headers:{'Authorization':'Bearer '+current.token}}).catch(function(){}).finally(function(){if(authInstance)authInstance.signOut().catch(function(){});finish()});return}if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
 var TI={
  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
@@ -136,11 +137,11 @@ function paintCards(){var box=$('#tool-cards');if(!box)return;
 
 /* ---------- بوابة الأعضاء ---------- */
 function syncEmail(j){var u=j&&j.users&&j.users[0];if(u&&u.email&&session&&u.email!==session.email){session.email=u.email;store.set('auth',session);paintAuth();paintNav();paintCards()}}
-function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:AUTH_KEY?'هذه الأداة لأعضاء الموقع فقط':'خدمة الحسابات غير مفعّلة'}),el('span',{text:AUTH_KEY?'سجّل الدخول أو أنشئ حساباً مجانياً لاستخدامها.':'تواصل مع مدير الموقع.'}),AUTH_KEY?btn('تسجيل الدخول','user',goLogin,'primary'):el('span')])}
-function verify(){return getToken().then(function(t){if(!t)return false;return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
+function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:'هذه الأداة متاحة للحسابات المصرّح بها فقط'}),el('span',{text:'استخدم اسم المستخدم المخصص لك، أو تواصل مع مدير النظام لإنشاء حساب.'}),btn('تسجيل الدخول','user',goLogin,'primary')])}
+function verify(){return getToken().then(function(t){if(!t)return false;if(session&&session.internal===true){var base=workerBase();return fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+t}}).then(function(r){if(r.status===401){saveSession(null);return false}return r.ok}).catch(function(){return false})}return authApi('lookup',{idToken:t}).then(function(j){syncEmail(j);return true},function(e){if(/INVALID_ID_TOKEN|USER_NOT_FOUND|TOKEN_EXPIRED|CREDENTIAL_TOO_OLD|USER_DISABLED/.test(e.message))saveSession(null);return false})})}
 function gate(node,render){var tk=0;
  function run(){var my=++tk;node.textContent='';
-  if(!AUTH_KEY||!loggedIn()){node.appendChild(lockCard());return}
+  if((!AUTH_KEY&&!(session&&session.internal===true))||!loggedIn()){node.appendChild(lockCard());return}
   node.appendChild(el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من حسابك…'}));
   verify().then(function(ok){if(my!==tk)return;node.textContent='';
    if(ok)render(node);
@@ -176,7 +177,7 @@ function syncAdminMenu(){
  }).catch(function(){}).finally(function(){adminMenuBusy=false});
 }
 function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
- if(b){var t=is?'خروج ('+(session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
+ if(b){var t=is?'خروج ('+(session.displayName||session.username||session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
  syncAdminMenu()}
 /* ---------- تخصيص مظهر مركز الأدوات ---------- */
 function applyAppearance(){
@@ -257,44 +258,75 @@ function chrome(){
 /* ---------- صفحة تسجيل الدخول ---------- */
 function loginPage(){
  var slot=$('#login-slot');if(!slot)return;slot.textContent='';
- if(!AUTH_KEY){slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تسجيل الدخول'}),el('p',{text:'خدمة الحسابات غير مفعّلة حالياً.'})]));return}
- if(loggedIn()){
-  var checking=el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من الحساب…'});slot.appendChild(checking);
-  getToken().then(function(t){
-   if(!t){loginPage();return}
-   authApi('lookup',{idToken:t}).then(function(info){
-    var account=info&&info.users&&info.users[0];syncEmail(info);slot.textContent='';
-    if(account&&account.emailVerified===true){
-     slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك 👋'}),el('p',{text:'أنت مسجّل الدخول باسم '+(session.email||'')}),btn('متابعة',null,goNext,'primary'),btn('تسجيل الخروج',null,signOut)]));
-     slot.appendChild(accountLinkPanel());
-    }else{
-     var msg=el('p',{text:'يجب تأكيد بريدك الإلكتروني قبل استخدام خدمة الذكاء الاصطناعي.'});
-     var resend=btn('إعادة إرسال رسالة التأكيد',null,function(){resend.disabled=true;msg.textContent='جارٍ إرسال رسالة التأكيد…';authApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:t}).then(function(){msg.textContent='أرسلنا رابط التأكيد إلى بريدك. افتحه ثم ارجع وسجّل الدخول مرة أخرى.'}).catch(function(x){msg.textContent='تعذّر إرسال الرسالة: '+authMsg(x.message)+' (رمز الخطأ: '+String(x.message||'غير معروف')+')'}).finally(function(){resend.disabled=false})},'primary');
-     slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'تأكيد البريد الإلكتروني مطلوب'}),msg,resend,btn('تسجيل الخروج',null,signOut)]));
-    }
-   }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من حالة البريد. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,loginPage,'primary'),btn('تسجيل الخروج',null,signOut)]))});
-  }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.'}),btn('تسجيل الخروج',null,signOut)]))});
+ function api(path,data,token){
+  var base=workerBase();if(!base)return Promise.reject(new Error('رابط خادم الحسابات غير مضبوط.'));
+  return fetch(base+path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(data||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر إكمال الطلب ('+r.status+').');return j})});
+ }
+ function say(node,message,kind){node.textContent=message||'';node.className='auth-msg'+(kind?' '+kind:'')}
+ function field(title,input){return el('label',null,[title,input])}
+ function renderChangePassword(){
+  slot.textContent='';
+  var msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
+  var password=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'كلمة مرور جديدة',dir:'auto'});
+  var confirm=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'auto'});
+  var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){
+   e.preventDefault();if(password.value.length<10)return say(msg,'استخدم كلمة مرور لا تقل عن 10 أحرف.','err');
+   if(password.value!==confirm.value)return say(msg,'كلمتا المرور غير متطابقتين.','err');
+   var submit=form.querySelector('button[type=submit]');submit.disabled=true;say(msg,'جارٍ حفظ كلمة المرور الجديدة…');
+   getToken().then(function(token){if(!token)throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');return api('/api/auth/internal/change-password',{newPassword:password.value},token)}).then(function(result){
+    session.token=result.token;session.exp=result.expiresAt||Date.now()+(result.expiresIn||43200)*1000;session.mustChangePassword=false;store.set('auth',session);paintAuth();
+    say(msg,'تم تغيير كلمة المرور بنجاح. لا يستطيع مدير النظام الاطلاع عليها.','ok');setTimeout(goNext,650);
+   }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
+  }},[el('h2',{text:'تغيير كلمة المرور مطلوب'}),el('p',{'class':'auth-note',text:'اختر كلمة مرور خاصة بك. تُحفظ بصيغة تجزئة آمنة ولا تُعرض في لوحة الإدارة.'}),field('كلمة المرور الجديدة',password),field('تأكيد كلمة المرور',confirm),msg,el('button',{type:'submit','class':'btn primary',text:'حفظ كلمة المرور والمتابعة'}),btn('تسجيل الخروج',null,signOut)]);
+  slot.appendChild(form);
+ }
+ if(session&&session.internal===true&&session.mustChangePassword===true){renderChangePassword();return}
+ if(session&&session.internal===true&&loggedIn()){
+  var check=el('div',{'class':'auth-card',role:'status',text:'جارٍ التحقق من الجلسة…'});slot.appendChild(check);
+  getToken().then(function(token){if(!token){loginPage();return}return fetch(workerBase()+'/api/permissions',{headers:{'Authorization':'Bearer '+token}})}).then(function(response){
+   if(!response){loginPage();return}if(!response.ok){saveSession(null);loginPage();return}
+   slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('h2',{text:'أهلاً بك، '+(session.displayName||session.username||'')}),el('p',{text:'تم تسجيل الدخول باسم المستخدم '+session.username+'.'}),btn('متابعة',null,goNext,'primary'),btn('تسجيل الخروج',null,signOut)]));
+  }).catch(function(){slot.textContent='';slot.appendChild(el('div',{'class':'auth-card'},[el('p',{text:'تعذّر التحقق من الجلسة. تحقق من الاتصال ثم أعد المحاولة.'}),btn('إعادة المحاولة',null,loginPage,'primary'),btn('تسجيل الخروج',null,signOut)]))});
   return;
  }
- var mode='in',msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
- function say(t,k){msg.textContent=t||'';msg.className='auth-msg'+(k?' '+k:'')}
- var em=el('input',{type:'email',required:'required',autocomplete:'email',placeholder:'name@example.com',dir:'ltr'}),pw=el('input',{type:'password',required:'required',autocomplete:'current-password',minlength:'6',dir:'ltr'});
- var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'}),forgot=el('button',{type:'button','class':'auth-link',text:'نسيت كلمة المرور؟',onclick:function(){var e=em.value.trim();if(!e)return say('اكتب بريدك الإلكتروني أولاً.','err');say('جارٍ الإرسال…');authApi('sendOobCode',{requestType:'PASSWORD_RESET',email:e}).then(function(){say('أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك.','ok')}).catch(function(x){say(authMsg(x.message),'err')})}});
- var tabIn=btn('تسجيل الدخول',null,function(){setMode('in')}),tabUp=btn('حساب جديد',null,function(){setMode('up')});
- function setMode(m){mode=m;tabIn.setAttribute('aria-pressed',String(m==='in'));tabUp.setAttribute('aria-pressed',String(m==='up'));submit.textContent=m==='in'?'دخول':'إنشاء الحساب';pw.setAttribute('autocomplete',m==='in'?'current-password':'new-password');forgot.hidden=m!=='in';say('')}
- var googleBtn=socialButton('المتابعة باستخدام Google',say,function(){setTimeout(goNext,500)});
- var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){e.preventDefault();if(!em.value.trim()||!pw.value)return say('أكمل البريد وكلمة المرور.','err');submit.disabled=true;say('جارٍ المعالجة…');
-  authReady().then(function(a){return mode==='in'?a.signInWithEmailAndPassword(em.value.trim(),pw.value):a.createUserWithEmailAndPassword(em.value.trim(),pw.value)}).then(function(result){return completePendingLink(result.user)}).then(function(user){
-   if(mode==='up')return user.sendEmailVerification().catch(function(){throw new Error('تم إنشاء الحساب، لكن تعذّر إرسال رسالة التأكيد. افتح حسابك ثم اطلب إعادة الإرسال.')}).then(function(){return saveSdkSession(user).then(function(token){return recordMember(token)})}).then(function(){pw.value='';say('تم إنشاء الحساب. أرسلنا رسالة تأكيد إلى بريدك؛ افتحها لتفعيل الحساب.','ok');submit.disabled=false;});
-   return user.reload().then(function(){return completePendingLink(user)}).then(function(updated){return saveSdkSession(updated).then(function(token){return recordMember(token)})}).then(function(){say('تم تسجيل الدخول ✓','ok');setTimeout(goNext,500)});
-  }).catch(function(x){say(authErrorText(x)||authMsg(x.message),'err');submit.disabled=false})}},[
-  el('h2',{text:'مرحباً بك'}),el('div',{'class':'auth-tabs',role:'group'},[tabIn,tabUp]),
-  el('div',{'class':'auth-socials'},[googleBtn]),
-  el('label',null,['البريد الإلكتروني',em]),el('label',null,['كلمة المرور',pw]),msg,submit,forgot,
-  el('p',{'class':'auth-note',text:'يمكنك استخدام Google أو البريد الإلكتروني وكلمة المرور. يمكنك ربط الطريقتين بالحساب نفسه لتجنب إنشاء حساب منفصل.'})]);
- slot.appendChild(form);setMode('in');
+ var mode='login',msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
+ var username=el('input',{type:'text',required:'required',minlength:'3',maxlength:'32',autocomplete:'username',placeholder:'اسم المستخدم',dir:'auto'});
+ var password=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'current-password',placeholder:'كلمة المرور',dir:'auto'});
+ var recoveryUsername=el('input',{type:'text',required:'required',minlength:'3',maxlength:'32',autocomplete:'username',placeholder:'اسم المستخدم',dir:'auto'});
+ var resetCode=el('input',{type:'text',required:'required',maxlength:'55',autocomplete:'one-time-code',placeholder:'رمز الاسترداد',dir:'ltr'});
+ var newPassword=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'كلمة المرور الجديدة',dir:'auto'});
+ var confirmPassword=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'auto'});
+ var loginFields=el('div',{'class':'auth-login-fields'},[field('اسم المستخدم',username),field('كلمة المرور',password)]);
+ var resetPanel=el('div',{'class':'auth-login-fields',hidden:'hidden'},[el('p',{'class':'auth-note',text:'أدخل رمز الاسترداد الذي أصدره مدير النظام، ثم اختر كلمة مرور جديدة بنفسك.'}),field('اسم المستخدم',recoveryUsername),field('رمز الاسترداد',resetCode),field('كلمة المرور الجديدة',newPassword),field('تأكيد كلمة المرور',confirmPassword)]);
+ var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'});
+ var toggle=btn('نسيت كلمة المرور؟',null,function(){mode=mode==='login'?'reset':'login';loginFields.hidden=mode==='reset';resetPanel.hidden=mode!=='reset';submit.textContent=mode==='login'?'دخول':'تعيين كلمة المرور';toggle.textContent=mode==='login'?'نسيت كلمة المرور؟':'العودة إلى تسجيل الدخول';say(msg,'')});
+ var form=el('form',{'class':'auth-card',onsubmit:function(e){
+  e.preventDefault();submit.disabled=true;
+  if(mode==='login'){
+   if(!username.value.trim()||!password.value){submit.disabled=false;return say(msg,'أدخل اسم المستخدم وكلمة المرور.','err')}
+   say(msg,'جارٍ التحقق من بيانات الدخول…');
+   api('/api/auth/internal/login',{username:username.value.trim(),password:password.value}).then(function(result){
+    session={internal:true,token:result.token,exp:result.expiresAt||Date.now()+(result.expiresIn||43200)*1000,username:result.user.username,displayName:result.user.displayName,role:result.user.role,uid:'internal:'+result.user.username,email:result.user.username+'@internal.tools',mustChangePassword:result.user.mustChangePassword===true};
+    store.set('auth',session);paintAuth();password.value='';
+    if(session.mustChangePassword)renderChangePassword();else{say(msg,'تم تسجيل الدخول بنجاح ✓','ok');setTimeout(goNext,450)}
+   }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
+  }else{
+   if(!recoveryUsername.value.trim()||!resetCode.value.trim()||newPassword.value.length<10){submit.disabled=false;return say(msg,'أكمل بيانات الاسترداد وكلمة مرور جديدة من 10 أحرف على الأقل.','err')}
+   if(newPassword.value!==confirmPassword.value){submit.disabled=false;return say(msg,'كلمتا المرور غير متطابقتين.','err')}
+   say(msg,'جارٍ التحقق من رمز الاسترداد…');
+   api('/api/auth/internal/reset',{username:recoveryUsername.value.trim(),resetCode:resetCode.value.trim(),newPassword:newPassword.value}).then(function(){
+    mode='login';loginFields.hidden=false;resetPanel.hidden=true;username.value=recoveryUsername.value;password.value='';resetCode.value='';newPassword.value='';confirmPassword.value='';
+    submit.textContent='دخول';toggle.textContent='نسيت كلمة المرور؟';say(msg,'تم تعيين كلمة المرور. سجّل الدخول بها الآن.','ok');
+   }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
+  }
+ }},[el('h2',{text:'تسجيل الدخول إلى مركز الأدوات'}),el('p',{'class':'auth-note',text:'استخدم اسم المستخدم وكلمة المرور اللذين أنشأهما مدير النظام. لا يلزم بريد إلكتروني.'}),loginFields,resetPanel,msg,submit,toggle]);
+ slot.appendChild(form);
+ if(session&&session.refresh&&session.refresh!==SDK_SESSION){
+  slot.insertBefore(el('div',{'class':'auth-card'},[el('b',{text:'يوجد حساب قديم مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك الاستمرار مؤقتاً بالحساب القديم، أو استخدام الحساب الداخلي الجديد.'}),btn('متابعة بالحساب القديم',null,goNext),btn('تسجيل الخروج من الحساب القديم',null,function(){saveSession(null);loginPage()})]),form);
+ }else if(session&&session.refresh===SDK_SESSION){
+  slot.insertBefore(el('div',{'class':'auth-card'},[el('b',{text:'يوجد حساب قديم مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'الحساب القديم ما زال متاحاً للانتقال من المدونة. استخدم الدخول الداخلي للإدارة اليومية.'}),btn('متابعة بالحساب القديم',null,goNext),btn('استخدام الدخول الداخلي',null,function(){authReady().then(function(a){return a.signOut()}).then(function(){saveSession(null);loginPage()}).catch(function(){saveSession(null);loginPage()})})]),form);
+ }
 }
-
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
 function initTransferReceiver(){
