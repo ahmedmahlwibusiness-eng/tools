@@ -12,6 +12,18 @@ const loginHtml=await readFile(new URL('../login.html',import.meta.url),'utf8');
 const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recovery.html',import.meta.url),'utf8');
 const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
+const loginCore=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
+if(!loginHtml.includes('assets/core.js?v=25') ||
+   !loginHtml.includes('assets/tools.css?v=14') ||
+   !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
+   !loginCore.includes("sendPasswordResetEmail(email)") ||
+   !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
+   !loginCore.includes("api('/api/auth/internal/login'") ||
+   !loginCore.includes("api('/api/auth/internal/reset'") ||
+   !loginCore.includes("البريد الإلكتروني غير مؤكد")) {
+ throw new Error('Member email/Google login or separate internal administrator login is incomplete');
+}
+
 if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
    !ownerRecoveryPage.includes('id="recovery-code"') ||
    !loginHtml.includes('admin-recovery.html')) {
