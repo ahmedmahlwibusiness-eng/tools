@@ -763,7 +763,7 @@ async function sendOwnerRecoveryEmail(env, message) {
     if (!raw.trim()) {
       throw new Error("وصل الطلب إلى Google لكن وسيط Apps Script أعاد استجابة فارغة (HTTP " + response.status + "). حدّث نشر Web app إلى إصدار جديد ثم أعد التجربة.");
     }
-    if (/text\\/html|accounts\\.google\\.com|ServiceLogin/i.test(
+    if (/text\/html|accounts\.google\.com|ServiceLogin/i.test(
       String(response.headers.get("Content-Type") || "") + " " + raw.slice(0, 500)
     )) {
       throw new Error("أعاد Google صفحة تسجيل دخول بدلاً من نتيجة الوسيط. افتح Manage deployments وتأكد أن Web app يعمل باسمك ومتاح لـ Anyone ثم انشر إصداراً جديداً.");
