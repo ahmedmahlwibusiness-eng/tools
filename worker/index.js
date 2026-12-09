@@ -1962,7 +1962,9 @@ export default {
         });
         const priorBootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY);
         const legacyEmail = String(auth.email || "").trim().toLowerCase();
-        const legacyRevocationKey = legacyEmail && !legacyEmail.endsWith("@internal.tools")
+        const requestToken = bearer(request);
+        const isLegacyFirebaseAdmin = !!legacyEmail && !String(requestToken || "").startsWith("it_");
+        const legacyRevocationKey = isLegacyFirebaseAdmin
           ? INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(legacyEmail)
           : "";
         try {
