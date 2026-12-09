@@ -17,6 +17,33 @@ async function renderPage(pg,target){
   cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);var cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
   await pg.render({canvasContext:cx,viewport:vp}).promise;return cv}
 
+/* ترتيب أسطر PDF.js مع الاحتفاظ بمراجع العناصر وإحداثياتها؛ تُستخدم لمراجعة كل خلية مقابل موضعها في الصفحة الأصلية. */
+RD.evidenceLines=function(page){
+  var items=(page&&Array.isArray(page.items)?page.items:[]).filter(function(item){return item&&String(item.s||'').trim()});
+  items=items.map(function(item){return{s:String(item.s||''),x:Number(item.x)||0,y:Number(item.y)||0,w:Number(item.w)||0,h:Number(item.h)||9}})
+    .sort(function(a,b){return a.y-b.y||a.x-b.x});
+  var groups=[];
+  items.forEach(function(item){
+    var last=groups[groups.length-1],threshold=last?Math.max(2,Math.min(item.h,last.h)*0.5):0;
+    if(last&&Math.abs(item.y-last.y)<=threshold){last.items.push(item);last.y=(last.y*(last.items.length-1)+item.y)/last.items.length;last.h=Math.max(last.h,item.h)}
+    else groups.push({y:item.y,h:item.h,items:[item]});
+  });
+  return groups.map(function(line,index){
+    var arabic=line.items.some(function(item){return/[\u0600-\u06ff\u0750-\u077f]/.test(item.s)});
+    var parts=line.items.slice().sort(function(a,b){return arabic?b.x-a.x:a.x-b.x});
+    return{id:index+1,y:Math.round(line.y),text:parts.map(function(item){return item.s.trim()}).filter(Boolean).join(' '),
+      items:parts.map(function(item){return{s:item.s,x:Math.round(item.x),y:Math.round(item.y),w:Math.round(item.w),h:Math.round(item.h)}})};
+  }).filter(function(line){return line.text});
+};
+RD.headingFromItems=function(page){
+  var lines=RD.evidenceLines(page),terms=/date|description|details|particulars|debit|credit|balance|amount|transaction|reference|التاريخ|البيان|التفاصيل|مدين|دائن|الرصيد|المبلغ|الحركة|رقم\s+المستند/i;
+  var header=-1;
+  for(var i=0;i<lines.length;i++){var text=lines[i].text,hits=(text.match(new RegExp(terms.source,'ig'))||[]).length;if(hits>=2){header=i;break}}
+  if(header>0)return lines.slice(0,header).map(function(line){return line.text}).join('\n').slice(0,3000);
+  var height=Number(page&&page.h)||0;
+  return lines.filter(function(line){return !height||line.y<=height*0.38}).slice(0,10).map(function(line){return line.text}).join('\n').slice(0,2400);
+};
+
 /* o: {say, how:'auto'|'ai-scan'|'ai-all', aiPages:number[], ocr:boolean, lang, maxPages, hint}
    يعيد {pages:[{items,h,scanned} أو {rows,rtl,ai:true,h}], notes:[], lowconf:[]} */
 RD.readPdf=async function(file,o){
@@ -44,6 +71,7 @@ RD.readPdf=async function(file,o){
       var pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
       var items=tc.items.filter(function(t){return t.str&&t.str.trim()}).map(function(t){var m=t.transform;return{s:t.str,x:m[4],y:vp.height-m[5],w:t.width,h:Math.abs(m[3])||t.height||10}});
       var scanned=items.length<3;
+      var captureImage=Array.isArray(o.capturePages)&&o.capturePages.indexOf(i)>=0?OC.jpeg(await renderPage(pg,2200),2200,0.86):null;
       var forceAI=Array.isArray(o.aiPages)&&o.aiPages.indexOf(i)>=0;
       if(how==='ai-all'||(how==='ai-scan'&&(scanned||forceAI))){
         say('الصفحة '+i+' من '+n+': قراءة بالذكاء الاصطناعي ('+AI.label()+')…',0.05+0.9*(i-1)/n);
@@ -54,7 +82,7 @@ RD.readPdf=async function(file,o){
           if(hr)aiHint='Consistency: keep the EXACT same rtl='+String(!!r.rtl)+' and column order: '+JSON.stringify(hr);
         }
         if(r.truncated)notes.push('الصفحة '+i+': قد يكون ردّ النموذج مقطوعاً (صفحة طويلة جداً). راجع آخر الصفحة.');
-        pages.push({rows:r.rows,rtl:r.rtl,ai:true,h:vp.height,scanned:scanned});continue}
+        pages.push({rows:r.rows,rtl:r.rtl,ai:true,h:vp.height,scanned:scanned,image:captureImage,items:items});continue}
       if(scanned&&o.ocr){
         say('الصفحة '+i+' ممسوحة ضوئياً، جارٍ التعرف على النص (قد يستغرق وقتاً)…',0.05+0.9*(i-1)/n);
         worker=worker||await G.ocrWorker(o.lang||'ara+eng',function(m){if(m.status==='recognizing text')say('التعرف على نص الصفحة '+i+'… '+Math.round(m.progress*100)+'%')});
@@ -62,8 +90,8 @@ RD.readPdf=async function(file,o){
         items=ws.map(function(w){if(w.confidence<60){lc++;if(/\d/.test(w.text)&&low.length<60)low.push({page:i,text:w.text,conf:Math.round(w.confidence)})}
           return{s:w.text,x:w.bbox.x0,y:w.bbox.y1,w:w.bbox.x1-w.bbox.x0,h:w.bbox.y1-w.bbox.y0}});
         if(lc)notes.push('الصفحة '+i+' (ممسوحة): '+lc+' كلمة قُرئت بثقة منخفضة، راجع الأرقام خصوصاً.');
-        pages.push({items:items,scanned:true,h:c1.height});continue}
-      pages.push({items:items,scanned:false,h:vp.height})}
+        pages.push({items:items,scanned:true,h:c1.height,image:captureImage});continue}
+      pages.push({items:items,scanned:false,h:vp.height,image:captureImage})}
   }finally{if(worker)try{await worker.terminate()}catch(e){}}
   return{pages:pages,notes:notes,lowconf:low,name:file.name.replace(/\.pdf$/i,'')}};
 
