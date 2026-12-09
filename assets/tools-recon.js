@@ -313,7 +313,7 @@ function reconTool(node){
       {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','النوع']].concat(unmatchedRows),header:0},
       {name:'حركات الطرف الأول',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.left)),header:0},
       {name:'حركات الطرف الثاني',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.right)),header:0},
-      {name:'تنبيهات الذكاء',rows:[['التنبيه']].concat((ai.warnings||[]).concat(ai.notes||[]).map(function(x){return[String(x)]})),header:0}
+      {name:'ملاحظات القراءة',rows:[['التنبيه']].concat((ai.warnings||[]).concat(ai.notes||[]).map(function(x){return[String(x)]})),header:0}
     ];
     XL.save(sheets,{rtl:true,num:false,fileName:'تقرير المطابقة - '+(st.names[0]||'كشف').replace(/\.[^.]+$/,'').slice(0,36)+'.xlsx'})
       .catch(function(e){toast('تعذّر إنشاء التقرير: '+(e&&e.message||''))});
