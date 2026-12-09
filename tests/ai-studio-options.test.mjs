@@ -10,7 +10,7 @@ test("each AI tool exposes controls suited to its task", () => {
     "summaryFormat", "planDays", "dailyMinutes", "ideaCount",
     "ideaType", "editLevel", "proofFormat",
   ]) {
-    assert.match(source, new RegExp("taskControls\." + key));
+    assert.match(source, new RegExp("taskControls\\." + key));
   }
 });
 
