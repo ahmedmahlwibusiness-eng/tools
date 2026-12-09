@@ -9,10 +9,22 @@ const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] ||
 
 const ownerRecoveryPage=await readFile(new URL('../admin-recovery.html',import.meta.url),'utf8');
 const loginHtml=await readFile(new URL('../login.html',import.meta.url),'utf8');
+const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recovery.html',import.meta.url),'utf8');
+const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
+const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
 if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
    !ownerRecoveryPage.includes('id="recovery-code"') ||
    !loginHtml.includes('admin-recovery.html')) {
  throw new Error('public owner recovery page or login link is missing');
+}
+if(!ownerPasswordRecoveryPage.includes('/api/auth/internal/owner-recovery/request') ||
+   !ownerPasswordRecoveryPage.includes('/api/auth/internal/owner-recovery/reset') ||
+   !ownerPasswordRecoveryPage.includes('history.replaceState') ||
+   !loginHtml.includes('owner-password-recovery.html') ||
+   !gmailRelayScript.includes('PropertiesService.getScriptProperties()') ||
+   !gmailRelayScript.includes('GmailApp.sendEmail') ||
+   !gmailRecoverySetup.includes('GMAIL_RELAY_SECRET')) {
+ throw new Error('Gmail owner password recovery page, secure relay, or setup guide is missing');
 }
 
 const adminUiHtml=await readFile(new URL('../admin.html',import.meta.url),'utf8');
@@ -21,6 +33,14 @@ if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
    !adminUiHtml.includes('id="owner-replacement-locked"') ||
    !adminUiScript.includes("replaceablePreviousUsername=String(result.replaceablePreviousUsername||'')")) {
  throw new Error('owner-replacement UI is missing its selector or visible permission state');
+}
+if(!adminUiHtml.includes('id="owner-recovery-email-panel"') ||
+   !adminUiHtml.includes('id="owner-recovery-send-code"') ||
+   !adminUiHtml.includes('id="owner-recovery-confirm-code"') ||
+   !adminUiScript.includes('loadOwnerRecoveryEmail') ||
+   !adminUiScript.includes('/api/auth/internal/owner-recovery/email/start') ||
+   !adminUiScript.includes('/api/auth/internal/owner-recovery/email/confirm')) {
+ throw new Error('owner-only recovery mailbox setup UI is missing');
 }
 
 const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
