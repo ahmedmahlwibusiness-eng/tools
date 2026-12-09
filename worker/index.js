@@ -2746,7 +2746,8 @@ export default {
       return handlePdfToExcelAI(request, env, cors);
     }
 
-    if (url.pathname !== "/api/ai" || request.method !== "POST") {
+    const isPdfPageReview = url.pathname === "/api/ai/pdf-review";
+    if ((url.pathname !== "/api/ai" && !isPdfPageReview) || request.method !== "POST") {
       return json({ error: { message: "المسار غير موجود." } }, 404, cors);
     }
 
@@ -2775,6 +2776,9 @@ export default {
     const toolId = typeof data.toolId === "string" ? data.toolId : "";
     if (!TOOL_IDS.includes(toolId)) {
       return json({ error: { message: "معرّف الأداة غير صحيح أو لم تُحدَّد الأداة المطلوبة." } }, 403, cors);
+    }
+    if (isPdfPageReview && (toolId !== "pdf" || data.task !== "pdf-page-review")) {
+      return json({ error: { message: "طلب مراجعة PDF غير صحيح." } }, 400, cors);
     }
     let access;
     try { access = await readAccess(env); }
@@ -2818,7 +2822,9 @@ export default {
       parts.push({ inline_data: { mime_type: mime, data: b64 } });
     }
 
-    const model = String(env.AI_MODEL || "gemini-3.5-flash-lite").trim();
+    // PDF page reconciliation is pinned to Google's free-tier Flash-Lite model.
+    // It never inherits a paid model configured for the other AI tools and has no paid fallback.
+    const model = isPdfPageReview ? "gemini-3.1-flash-lite" : String(env.AI_MODEL || "gemini-3.1-flash-lite").trim();
     const tokenLimit = Math.max(512, Math.min(8192, Number(data.maxOutputTokens) || (images.length ? 8192 : 3072)));
     const generationConfig = {
       temperature: Math.max(0, Math.min(1, Number.isFinite(Number(data.temperature)) ? Number(data.temperature) : 0.2)),
