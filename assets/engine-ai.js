@@ -273,8 +273,10 @@ function normTableResp(r){
   return{rows:j.rows,rtl:!!j.rtl,truncated:r.truncated}}
 AI.table=async function(img,hint,toolId,settings){
   settings=settings||{};settings.hint=hint||settings.hint||'';
-  var prompt=AI.buildTablePrompt(settings);
-  var r=await AI.ask(prompt,[img],{json:true,toolId:toolId||'ocr',temperature:0.05,maxOutputTokens:8192});
+  var prompt=AI.buildTablePrompt(settings),selectedTool=toolId||'ocr';
+  var requestOptions={json:true,toolId:selectedTool,temperature:0.05,maxOutputTokens:8192};
+  if(selectedTool==='pdf')requestOptions.freeModel='pdf-page-review';
+  var r=await AI.ask(prompt,[img],requestOptions);
   return normTableResp(r)};
 
 /* ---------- مراجعة صفحة PDF بمقارنة المصدر الأصلي مع PDF.js والاستخراج المحلي ---------- */
@@ -391,7 +393,9 @@ AI.validatePdfPageReview=function(review,localRows,lines){
 AI.pdf=async function(pdfB64,hint,toolId,settings){
   settings=settings||{};settings.hint=hint||settings.hint||'';
   var prompt=P_PDF_TABLE+'\n'+languageRule(settings)+'\n'+directionRule(settings)+'\n'+contextRule(settings)+'\n'+(settings.westernDigits?'حوّل الأرقام العربية الهندية إلى غربية فقط مع الحفاظ على القيمة.':'حافظ على شكل الأرقام كما هي.')+'\nلا تخمّن الخلايا غير الواضحة، وحافظ على أرقام المستندات والأصفار البادئة.'+'\n'+(extraRule(settings)||'');
-  var r=await AI.ask(prompt,[{mime:'application/pdf',b64:pdfB64}],{json:true,toolId:toolId||'pdf',temperature:0.05,maxOutputTokens:8192});
+  var selectedTool=toolId||'pdf',requestOptions={json:true,toolId:selectedTool,temperature:0.05,maxOutputTokens:8192};
+  if(selectedTool==='pdf')requestOptions.freeModel='pdf-page-review';
+  var r=await AI.ask(prompt,[{mime:'application/pdf',b64:pdfB64}],requestOptions);
   return normTableResp(r)};
 AI.text=async function(img,hint,toolId,settings){
   settings=settings||{};settings.hint=hint||settings.hint||'';
