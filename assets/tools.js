@@ -129,7 +129,9 @@ function pdfTool(node){
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 1.0.9 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
-    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>'
+    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (صورة الصفحة المتعثرة فقط)</label>'
+    +'<label>مراجعة Gemini للجدول<select data-o="aiReview"><option value="off">إيقاف — معالجة محلية فقط</option><option value="uncertain">الصفحات غير المؤكدة فقط</option><option value="all">كل الصفحات (حتى 12 صفحة في العملية)</option></select></label>'
+    +'<small>عند التفعيل تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Gemini المجاني. لا تُرسل ملفات سرية. إذا انتهت الحصة المجانية أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
@@ -233,11 +235,80 @@ function pdfTool(node){
         return Number(page&&page.page)||directPages.indexOf(page)+1;
       });
       var needsFallback=failedPageNumbers.length>0;
-      if(needsFallback){
-        T.say('بعض الصفحات تحتاج إلى قارئ PDF.js/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…',0.40);
+      var aiReviewMode=String(T.opt('aiReview')||'off');
+      var hasFreeGemini=!!(AI&&(AI.sharedUrl()||(AI.cfg().k&&String(AI.cfg().k.gemini||'').trim())));
+      var aiReviewPages=[],aiReviewedPages=0,aiProvisionalPages=0;
+      function reviewPageNeedsAI(page){
+        if(!pageHasUsableTable(page))return true;
+        var rows=(page.rows||[]).filter(function(row){return Array.isArray(row)&&row.some(function(cell){return String(cell||'').trim()})});
+        if(page.source==='camelot'||page.strategy==='text')return true;
+        if(rows.length<3)return true;
+        var widths=rows.map(function(row){return row.filter(function(cell){return String(cell||'').trim()}).length}).filter(Boolean);
+        if(widths.length>=3){
+          var sorted=widths.slice().sort(function(a,b){return a-b});
+          if(sorted[sorted.length-1]-sorted[0]>=2)return true;
+          var modal=sorted[Math.floor(sorted.length/2)],outliers=widths.filter(function(w){return Math.abs(w-modal)>1}).length;
+          if(outliers/widths.length>0.35)return true;
+        }
+        return !String(page.heading_text||'').trim();
+      }
+      if(aiReviewMode!=='off'){
+        if(!hasFreeGemini){
+          extraNotes.push('لم تُنفذ مراجعة Gemini؛ لا يوجد اتصال مشترك أو مفتاح Gemini مجاني مضبوط. استمر التحويل بالمحركات المحلية.');
+        }else{
+          aiReviewPages=(aiReviewMode==='all'
+            ?Array.from({length:directPages.length},function(_,index){return index+1})
+            :directPages.filter(reviewPageNeedsAI).map(function(page,index){return Number(page.page)||directPages.indexOf(page)+1}));
+          if(aiReviewMode==='uncertain'&&!aiReviewPages.length)extraNotes.push('فحص الجودة لم يجد صفحات مشتبهًا بها؛ لم تُرسل صفحات إلى Gemini.');
+          if(aiReviewPages.length>12){
+            extraNotes.push('حمايةً للحصة المجانية، اقتصرت مراجعة Gemini على أول 12 صفحة من الصفحات المحددة؛ بقية الصفحات عولجت محلياً.');
+            aiReviewPages=aiReviewPages.slice(0,12);
+          }
+        }
+      }
+      var camelotPagesUsed=0;
+      if(T.opt('camelot')&&failedPageNumbers.length&&window.PDFPython.extractCamelot){
+        try{
+          T.say('محرك pdfplumber لم يجد جدولاً في '+failedPageNumbers.length+' صفحة؛ تجربة Camelot المحلي…',0.24);
+          var camelotResult=await window.PDFPython.extractCamelot(file,failedPageNumbers,{dir:T.opt('dir')},function(message){
+            T.say(message,0.31);
+          });
+          var camelotByPage=new Map((camelotResult.pages||[]).map(function(page){return[Number(page.page),page]}));
+          directPages=directPages.map(function(page,index){
+            var pageNo=Number(page&&page.page)||index+1;
+            var candidate=camelotByPage.get(pageNo);
+            if(!candidate||!Array.isArray(candidate.rows)||!candidate.rows.length||Number(candidate.tables)<=0)return page;
+            var hasColumns=candidate.rows.some(function(row){return Array.isArray(row)&&row.filter(function(cell){return String(cell||'').trim()}).length>=2});
+            if(!hasColumns||Number(candidate.quality||0)<0.20){
+              extraNotes.push('الصفحة '+pageNo+': وجد Camelot بنية غير مؤكدة، لذلك لم تُعتمد نتيجته تلقائياً.');
+              return page;
+            }
+            camelotPagesUsed++;
+            return Object.assign({},page,candidate,{
+              page:pageNo,source:'camelot',
+              heading_text:String(page.heading_text||candidate.heading_text||''),
+              items:Array.isArray(page.items)?page.items:[],
+              has_text:page.has_text!==false
+            });
+          });
+          (camelotResult.notes||[]).forEach(function(note){extraNotes.push(String(note))});
+          if(camelotPagesUsed){
+            extraNotes.push('استُخدم Camelot 1.0.9.0 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
+          }
+        }catch(camelotError){
+          extraNotes.push('لم يتوافق Camelot 1.0.9.0 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
+        }
+      }
+      failedPageNumbers=directPages.filter(function(page){return !pageHasUsableTable(page);}).map(function(page,index){
+        return Number(page&&page.page)||directPages.indexOf(page)+1;
+      });
+      needsFallback=failedPageNumbers.length>0;
+      var fallbackRead=null,fallbackBuilt=null,fallbackPages=[];
+      if(needsFallback||aiReviewPages.length){
+        T.say(needsFallback?'بعض الصفحات تحتاج إلى قارئ PDF.js/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…':'جارٍ استخراج نصوص PDF.js وإحداثياتها للمقارنة…',0.40);
         var aiEnabled=T.opt('ai')&&AI.ready();
         if(T.opt('ai')&&!AI.ready()){
-          extraNotes.push('لم تُستخدم مساعدة الذكاء الاصطناعي لأن إعدادات الاتصال غير مكتملة؛ استُخدمت القراءة المحلية وOCR بدلاً منها.');
+          extraNotes.push('لم تُستخدم مساعدة الذكاء الاصطناعي للصفحات المتعثرة لأن إعدادات الاتصال غير مكتملة؛ استُخدمت القراءة المحلية وOCR بدلاً منها.');
         }
         try{
           fallbackRead=await RD.readPdf(file,{
@@ -245,13 +316,14 @@ function pdfTool(node){
             how:aiEnabled?'ai-scan':'auto',
             ocr:T.opt('ocr'),
             aiPages:failedPageNumbers,
+            capturePages:aiReviewPages,
             lang:'ara+eng'
           });
         }catch(readError){
           if(!aiEnabled)throw readError;
           extraNotes.push('تعذّر استخدام الذكاء الاصطناعي في إحدى الصفحات؛ أُعيدت المحاولة باستخدام القراءة وOCR المحليين فقط.');
           fallbackRead=await RD.readPdf(file,{
-            say:T.say,how:'auto',ocr:T.opt('ocr'),lang:'ara+eng'
+            say:T.say,how:'auto',ocr:T.opt('ocr'),capturePages:aiReviewPages,lang:'ara+eng'
           });
         }
         fallbackBuilt=RD.build(fallbackRead.pages,{
@@ -274,7 +346,69 @@ function pdfTool(node){
           };
         });
       }
-
+      if(aiReviewPages.length&&hasFreeGemini&&fallbackRead){
+        for(var reviewIndex=0;reviewIndex<aiReviewPages.length;reviewIndex++){
+          var reviewPageNo=aiReviewPages[reviewIndex],reviewPageIndex=reviewPageNo-1;
+          var pdfjsPage=fallbackRead.pages[reviewPageIndex]||{},directPage=directPages[reviewPageIndex]||{};
+          if(pdfjsPage.ai===true){
+            extraNotes.push('الصفحة '+reviewPageNo+': سبق أن قرأها Gemini في مسار الصفحات المتعثرة؛ تم تجنب إرسال الطلب نفسه مرتين.');
+            continue;
+          }
+          var evidenceLines=RD.evidenceLines?RD.evidenceLines(pdfjsPage):[];
+          var pdfjsRows=(fallbackBuilt&&fallbackBuilt.out[reviewPageIndex]&&fallbackBuilt.out[reviewPageIndex].rows)||[];
+          var primaryRows=pageHasUsableTable(directPage)?directPage.rows:pdfjsRows;
+          var heading=String(directPage.heading_text||'').trim()||(RD.headingFromItems?RD.headingFromItems(pdfjsPage):'');
+          if(heading&&!String(directPage.heading_text||'').trim())directPage.heading_text=heading;
+          if(!pdfjsPage.image){
+            extraNotes.push('الصفحة '+reviewPageNo+': لم تتوفر صورة الصفحة الأصلية؛ تُركت للمحركات المحلية.');
+            continue;
+          }
+          try{
+            T.say('مقارنة الصفحة '+reviewPageNo+' مع Gemini المجاني…',0.45+0.27*(reviewIndex/Math.max(1,aiReviewPages.length)));
+            var reconciled=await AI.reconcilePdfPage(pdfjsPage.image,{
+              page:reviewPageNo,direction:T.opt('dir'),engine:pageHasUsableTable(directPage)?String(directPage.source||'pdfplumber'): 'PDF.js/Tesseract',
+              localRows:primaryRows,lines:evidenceLines,headingText:heading
+            });
+            var checked=AI.validatePdfPageReview(reconciled,primaryRows,evidenceLines);
+            if(!checked.valid){
+              extraNotes.push('الصفحة '+reviewPageNo+': لم تُعتمد مراجعة Gemini ('+String(checked.reason||'فشل التحقق').slice(0,180)+')؛ حُفظ الاستخراج المحلي دون تغيير.');
+              continue;
+            }
+            if(pageHasUsableTable(directPage)){
+              directPages[reviewPageIndex]=Object.assign({},directPage,{
+                rows:checked.rows,tables:Math.max(1,Number(directPage.tables)||1),source:'gemini-reconciled',
+                heading_text:heading,rtl:checked.rtl,ai_reconciled:true
+              });
+            }else{
+              fallbackPages[reviewPageIndex]=Object.assign({},fallbackPages[reviewPageIndex]||{},{
+                rows:checked.rows,tables:Math.max(1,Number(fallbackPages[reviewPageIndex]&&fallbackPages[reviewPageIndex].tables)||1),
+                heading_text:heading,rtl:checked.rtl,ai_reconciled:true,source:'gemini-reconciled'
+              });
+            }
+            if(checked.currency){
+              if(directPages[reviewPageIndex])directPages[reviewPageIndex].ai_currency=checked.currency.code;
+              else if(fallbackPages[reviewPageIndex])fallbackPages[reviewPageIndex].ai_currency=checked.currency.code;
+            }
+            aiReviewedPages++;
+            if(checked.provisional){
+              aiProvisionalPages++;
+              extraNotes.push('الصفحة '+reviewPageNo+': استُخدمت نتيجة Gemini كاستخراج أولي لعدم وجود جدول محلي للمقارنة؛ راجع كل صف ومبلغ بصرياً قبل الاعتماد.');
+            }else{
+              extraNotes.push('الصفحة '+reviewPageNo+': اجتازت مراجعة Gemini مقارنة الأرقام ومراجع أسطر المصدر؛ راجع المعاينة النهائية كإجراء رقابي.');
+            }
+            (checked.warnings||[]).forEach(function(w){extraNotes.push('الصفحة '+reviewPageNo+' — Gemini: '+String(w).slice(0,180))});
+          }catch(reviewError){
+            var reviewMessage=String(reviewError&&reviewError.message||reviewError);
+            extraNotes.push('الصفحة '+reviewPageNo+': تعذّرت مراجعة Gemini؛ حُفظ الاستخراج المحلي. '+reviewMessage.slice(0,180));
+            if(/429|حد الطلبات|quota|rate.?limit|403|401/i.test(reviewMessage)){
+              extraNotes.push('أُوقفت بقية مراجعات Gemini لتجنب تكرار الطلبات بعد رفض الخدمة أو بلوغ الحصة المجانية.');
+              break;
+            }
+          }finally{
+            try{delete pdfjsPage.image}catch(_imageError){}
+          }
+        }
+      }
       T.say('استخراج محلي مكتمل؛ جارٍ إسناد العملة لكل صفحة وصف…',0.76);
       var pageOnly=assemblePdfPlumberPages(directPages,fallbackPages,{mode:'page'});
       var currencyResult=await window.PDFPython.assignPageCurrencies(
@@ -309,7 +443,9 @@ function pdfTool(node){
         tables:Number(aggregate.tables)||0,
         scanned_pages:fallbackRead?(fallbackRead.pages||[]).filter(function(page){return page.scanned}).length:0,
         rtl:prepared.rtl===true||rtl,
-        aiUsed:!!(fallbackRead&&(fallbackRead.pages||[]).some(function(page){return page.ai===true})),
+        aiUsed:!!((fallbackRead&&(fallbackRead.pages||[]).some(function(page){return page.ai===true}))||aiReviewedPages),
+        aiReviewedPages:aiReviewedPages,
+        aiProvisionalPages:aiProvisionalPages,
         camelotPages:Number(pageOnly.camelotCount)||camelotPagesUsed,
         pdfplumberPages:Number(pageOnly.pdfplumberCount)||0,
         pages:currencyResult.pages||[],
