@@ -20,11 +20,16 @@ const pdfToolMarkup=pdfToolClient.slice(pdfToolStart,pdfToolEnd);
 if(pdfToolStart<0||pdfToolEnd<0 ||
    !pdfToolMarkup.includes('data-o="currency"') ||
    !pdfToolMarkup.includes('data-o="ocr"') ||
-   !pdfToolMarkup.includes("fetch(base+'/api/python/pdf/preview'") ||
+   !pdfToolMarkup.includes('data-o="ai"') ||
+   !pdfToolMarkup.includes('PDFPython.extractPdf') ||
+   !pdfToolMarkup.includes('PDFPython.assignPageCurrencies') ||
+   !pdfToolMarkup.includes('PDFPython.createWorkbook') ||
+   !pdfToolMarkup.includes("RD.readPdf(file") ||
+   pdfToolMarkup.includes("fetch(base+'/api/python/pdf/preview'") ||
    pdfToolMarkup.includes("fetch(base+'/api/ai/pdf-to-excel'") ||
    pdfToolMarkup.includes('data-o="hint"') ||
    pdfToolMarkup.includes('extra_instructions')) {
- throw new Error('PDF tool must use Python page-by-page extraction and offer currency/OCR options without a visible AI prompt');
+ throw new Error('PDF tool must use local Python extraction, local XLSX creation, currency mapping, and optional AI fallback');
 }
 if(!loginHtml.includes('assets/core.js?v=27') ||
    !loginHtml.includes('assets/tools.css?v=15') ||
