@@ -182,7 +182,7 @@ function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
  var isHome=here==='index.html'||here==='',home=isHome?null:el('a',{'class':'btn',href:'./',text:'الرئيسية'});
- var theme=el('button',{type:'button','class':'btn icon',title:'تبديل الوضع الليلي','aria-label':'تبديل الوضع الليلي',onclick:function(){var d=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',d);store.set('mode',d)}},[icon('moon')]);
+ var isDark=H.getAttribute('data-theme')==='dark';\n var theme=el('button',{type:'button','class':'btn icon',title:isDark?'تفعيل الوضع الفاتح':'تفعيل الوضع الداكن','aria-label':isDark?'تفعيل الوضع الفاتح':'تفعيل الوضع الداكن','aria-pressed':String(isDark),onclick:function(){var d=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',d);store.set('mode',d);theme.setAttribute('aria-pressed',String(d==='dark'));theme.setAttribute('title',d==='dark'?'تفعيل الوضع الفاتح':'تفعيل الوضع الداكن');theme.setAttribute('aria-label',d==='dark'?'تفعيل الوضع الفاتح':'تفعيل الوضع الداكن')}},[icon('moon')]);
  var acct=el('button',{type:'button','class':'btn',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),'دخول']);
  host.appendChild(el('header',{'class':'site-head'},[el('div',{'class':'wrap head-row'},[
   el('a',{'class':'site-name',href:'./',text:name}),
