@@ -196,6 +196,11 @@ async function upsertReminder(){
  var title=$('rem-title').value.trim(),message=$('rem-message').value.trim(),expiry=$('rem-expires').value;
  if(!title||!message){$('reminders-msg').textContent='أدخل عنوان التذكير ونصه أولاً.';return}
  var expiresAt='';if(expiry){var parsed=new Date(expiry);if(Number.isNaN(parsed.getTime())){$('reminders-msg').textContent='تاريخ الانتهاء غير صحيح.';return}expiresAt=parsed.toISOString()}
+ var selectedRepeat=Number($('rem-repeat').value)||0;
+ if(selectedRepeat&&expiresAt&&Date.parse(expiresAt)<=Date.now()+selectedRepeat*60000){
+  $('reminders-msg').textContent='تاريخ الانتهاء يسبق موعد أول إشعار متكرر. اختر تاريخاً لاحقاً أو أوقف التكرار.';
+  return;
+ }
  if(editingReminderId){
   var current=reminders.find(function(x){return x.id===editingReminderId});
   if(!current){clearReminderForm();return}
