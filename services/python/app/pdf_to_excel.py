@@ -756,6 +756,7 @@ def extract_pdf(
     date_order: str = "auto",
     extraction_engine: str = "camelot",
     camelot_flavor: str = "auto",
+    include_currency: bool = True,
 ) -> dict[str, Any]:
     """Extract PDF pages as editable raw cell strings for the browser preview."""
     if not data or len(data) > MAX_PDF_BYTES:
@@ -782,6 +783,7 @@ def extract_pdf(
     notes: list[str] = []
     low_confidence: list[dict[str, Any]] = []
     page_results: list[dict[str, Any]] = []
+    current_currency: str | None = None
     pdfium_document = None
     try:
         pdf = pdfplumber.open(io.BytesIO(data))
@@ -870,6 +872,37 @@ def extract_pdf(
                     notes.append(
                         f"الصفحة {page_number}: وُجد نص لكن لم يتم التعرف على جدول؛ راجع الصفحة الأصلية."
                     )
+                currency_ocr_rows = ocr_rows if scanned and "ocr_rows" in locals() else []
+                currency_context = _page_currency_context(page, digital_text, currency_ocr_rows)
+                heading_codes = _currency_codes_in_text(currency_context)
+                header_index_for_currency = _guess_header(rows) if rows else -1
+                existing_currency_column = (
+                    _currency_column_index(rows[header_index_for_currency])
+                    if 0 <= header_index_for_currency < len(rows)
+                    else None
+                )
+                row_currency, row_currency_codes = _currency_from_existing_column(rows)
+
+                page_currency: str | None = None
+                currency_status = "not_detected"
+                if len(heading_codes) == 1:
+                    page_currency = heading_codes[0]
+                    current_currency = page_currency
+                    currency_status = "detected"
+                elif len(heading_codes) > 1:
+                    current_currency = None
+                    currency_status = "ambiguous"
+                elif existing_currency_column is not None and len(row_currency_codes) > 1:
+                    current_currency = None
+                    currency_status = "per_row"
+                elif row_currency:
+                    page_currency = row_currency
+                    current_currency = row_currency
+                    currency_status = "table_column"
+                elif current_currency:
+                    page_currency = current_currency
+                    currency_status = "inherited"
+
                 page_results.append(
                     {
                         "page": page_number,
@@ -879,6 +912,10 @@ def extract_pdf(
                         "tables": page_table_count if rows else 0,
                         "camelot_report": parser_report,
                         "ocr_attempted": should_ocr,
+                        "currency": page_currency,
+                        "currency_status": currency_status,
+                        "has_currency_column": existing_currency_column is not None,
+                        "currency_candidates": heading_codes or row_currency_codes,
                         "notes": notes[note_start:],
                     }
                 )
@@ -894,6 +931,35 @@ def extract_pdf(
                 pdfium_document.close()
             except Exception:
                 pass
+
+    if include_currency:
+        has_any_currency = any(
+            result.get("currency")
+            or result.get("has_currency_column")
+            or result.get("currency_status") == "ambiguous"
+            for result in page_results
+        )
+        if has_any_currency:
+            for result in page_results:
+                result["rows"] = _apply_page_currency(
+                    result["rows"], result.get("currency")
+                )
+                status = result.get("currency_status")
+                page_number = result["page"]
+                if status == "ambiguous":
+                    candidates = "، ".join(result.get("currency_candidates") or [])
+                    notes.append(
+                        f"الصفحة {page_number}: ظهر أكثر من رمز عملة في عنوان الصفحة ({candidates})؛ "
+                        "لم يختر النظام عملة بالتخمين، وتم وضع «غير محددة» للحركات التي لا تحمل عملة داخل الجدول."
+                    )
+                elif status == "not_detected":
+                    notes.append(
+                        f"الصفحة {page_number}: لم يُعثر على عنوان عملة واضح ولم توجد عملة سابقة يمكن توريثها؛ راجع عمود العملة."
+                    )
+        elif page_results:
+            notes.append(
+                "لم يتم التعرف على رمز عملة واضح في عناوين الصفحات؛ لم يضف النظام عمود عملة بتخمين."
+            )
 
     all_rows = [row for result in page_results for row in result["rows"]]
     rtl = _rtl_for_rows(all_rows)
@@ -971,6 +1037,9 @@ def extract_pdf(
                 "extractor": result.get("extractor", "none"),
                 "tables": result.get("tables", 0),
                 "camelot_report": result.get("camelot_report", {}),
+                "currency": result.get("currency"),
+                "currency_status": result.get("currency_status", "not_detected"),
+                "currency_candidates": result.get("currency_candidates", []),
             }
             for result in page_results
         ],
