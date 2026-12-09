@@ -1961,8 +1961,9 @@ export default {
           role: "owner", mustChangePassword: true
         });
         const priorBootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY);
-        const legacyRevocationKey = auth.internal !== true
-          ? INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(auth.email)
+        const legacyEmail = String(auth.email || "").trim().toLowerCase();
+        const legacyRevocationKey = legacyEmail && !legacyEmail.endsWith("@internal.tools")
+          ? INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(legacyEmail)
           : "";
         try {
           await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({
