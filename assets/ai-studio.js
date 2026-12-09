@@ -39,8 +39,16 @@ function aiStudio(slot,key){
  ]);
  var input=G.el('textarea',{'class':'ai-textarea',rows:'8',maxlength:'16000',placeholder:m.placeholder,'aria-label':m.label});
  var inputLabel=G.el('label',{'class':'ai-field-label'},[m.label,input]);
- var detail=G.el('input',{'class':'ai-text-input',type:'text',maxlength:'500',placeholder:'الجمهور المستهدف أو تفاصيل إضافية (اختياري)'});
- var detailLabel=G.el('label',{'class':'ai-field-label'},['تفاصيل إضافية (اختياري)',detail]);
+ var detail=G.el('input',{'class':'ai-text-input',type:'text',maxlength:'500',placeholder:'تفاصيل إضافية تساعد على تحسين النتيجة (اختياري)'});
+ var detailNames={
+  assistant:['سياق أو معلومات مساعدة (اختياري)','اذكر السياق أو القيود أو ما جربته سابقاً...'],
+  writer:['الجمهور المستهدف أو نقاط يجب تضمينها','مثال: موظفون مبتدئون، مع تضمين أمثلة عملية...'],
+  self:['مستواك الحالي والموارد المتاحة','مثال: مبتدئ، 20 دقيقة يومياً، وهاتفي فقط...'],
+  ideas:['القيود أو الموارد أو المجال الفرعي','مثال: ميزانية محدودة، مشروع منزلي، جمهور الشباب...']
+ };
+ var detailMeta=detailNames[key]||['تفاصيل إضافية (اختياري)','أضف أي سياق يساعد على تحسين النتيجة...'];
+ detail.placeholder=detailMeta[1];
+ var detailLabel=G.el('label',{'class':'ai-field-label'},[detailMeta[0],detail]);
  var lang=G.el('select',{'class':'ai-select','aria-label':'لغة الترجمة'},LANGS.map(function(x){return G.el('option',{value:x[0],text:x[1]})}));
  lang.value='en';
  var langLabel=G.el('label',{'class':'ai-field-label ai-lang-field'},['الترجمة إلى',lang]);
@@ -51,9 +59,38 @@ function aiStudio(slot,key){
   G.el('option',{value:'detailed',text:'مفصل ومنظم'})
  ]);
  var toneLabel=G.el('label',{'class':'ai-field-label'},['أسلوب الإجابة',tone]);
+ function selectField(label,items,value){
+  var control=G.el('select',{'class':'ai-select','aria-label':label},items.map(function(x){return G.el('option',{value:x[0],text:x[1]})}));
+  if(value)control.value=value;
+  var field=G.el('label',{'class':'ai-field-label'},[label,control]);
+  return{field:field,control:control};
+ }
+ var taskFields=[],task={};
+ function addTaskField(id,label,items,value){
+  var f=selectField(label,items,value);task[id]=f.control;taskFields.push(f.field);
+ }
+ if(key==='assistant')addTaskField('answerFormat','تنسيق الإجابة',[['balanced','إجابة منظمة مع أمثلة عند الحاجة'],['brief','مختصرة ومباشرة'],['steps','خطوات تنفيذية مرتبة'],['compare','مقارنة بين الخيارات']],'balanced');
+ if(key==='writer')addTaskField('wordCount','طول المقال التقريبي',[['500','نحو 500 كلمة'],['800','نحو 800 كلمة'],['1200','نحو 1200 كلمة'],['1800','نحو 1800 كلمة']],'800');
+ if(key==='translate')addTaskField('sourceLang','لغة النص الأصلي',[['auto','تحديد تلقائي'],['ar','العربية'],['en','الإنجليزية'],['fr','الفرنسية'],['tr','التركية'],['es','الإسبانية'],['de','الألمانية']],'auto');
+ if(key==='summarize'){
+  addTaskField('summarySize','حجم الملخص',[['brief','موجز جداً'],['medium','متوسط'],['detailed','مفصل']],'medium');
+  addTaskField('summaryFormat','طريقة العرض',[['bullets','نقاط رئيسية'],['paragraph','فقرات مترابطة'],['executive','ملخص تنفيذي مع توصيات واردة في النص']],'bullets');
+ }
+ if(key==='self'){
+  addTaskField('planDays','مدة الخطة',[['7','7 أيام'],['30','30 يوماً'],['60','60 يوماً'],['90','90 يوماً']],'30');
+  addTaskField('dailyMinutes','الوقت اليومي المتاح',[['15','15 دقيقة'],['30','30 دقيقة'],['45','45 دقيقة'],['60','ساعة']],'30');
+ }
+ if(key==='ideas'){
+  addTaskField('ideaCount','عدد الأفكار',[['10','10 أفكار'],['15','15 فكرة'],['25','25 فكرة'],['30','30 فكرة']],'15');
+  addTaskField('ideaType','نوع الأفكار',[['mixed','متنوعة'],['articles','مقالات ومحتوى'],['projects','مشروعات وخدمات'],['skills','مهارات وأنشطة عملية']],'mixed');
+ }
+ if(key==='proofread'){
+  addTaskField('editLevel','درجة التحرير',[['light','تصحيح الأخطاء فقط'],['balanced','تصحيح وتحسين الأسلوب'],['deep','تحرير عميق مع الحفاظ على المعنى']],'balanced');
+  addTaskField('proofFormat','شكل النتيجة',[['both','النص المنقح ثم أبرز التعديلات'],['clean','النص المنقح فقط'],['review','النص المنقح مع ملاحظات مواضع الالتباس']],'both');
+ }
  var go=G.btn('تشغيل الأداة','target',run,'primary');go.classList.add('ai-run');
  var clear=G.btn('مسح المدخلات',null,function(){
-  input.value='';detail.value='';output.textContent='';outputBox.hidden=true;status.textContent='';history=[];chat.textContent='';
+  input.value='';detail.value='';output.textContent='';outputBox.hidden=true;status.textContent='';history=[];chat.textContent='';taskFields.forEach(function(field){var control=field.querySelector('select');if(control)control.selectedIndex=0});
  });
  var controls=G.el('div',{'class':'ai-controls'},[
   go,clear,G.el('a',{'class':'btn',href:'ai-studio.html',text:'كل أدوات AI'})
@@ -77,17 +114,34 @@ function aiStudio(slot,key){
  function promptFor(content,extra){
   var style=tone.value==='formal'?'رسمي ومهني':tone.value==='simple'?'مبسط وسهل':tone.value==='detailed'?'مفصل ومنظم':'واضح ومباشر';
   var task='';
-  if(key==='assistant')task='أنت مساعد ذكي باللغة العربية. أجب بدقة ووضوح وبطريقة عملية. إذا لم تكن متأكداً فاذكر ذلك ولا تخترع معلومات.';
-  if(key==='writer')task='اكتب مقالاً عربياً أصلياً ومنظماً حول الموضوع أدناه. ضع عنواناً جذاباً ومقدمة وعناوين فرعية وخاتمة، وتجنب الحشو والادعاءات غير الموثقة. الأسلوب: '+style+'.';
-  if(key==='translate')task='ترجم النص التالي إلى '+(LANGS.find(function(x){return x[0]===lang.value})||LANGS[0])[1]+'. حافظ على المعنى والسياق والتنسيق، ولا تضف شرحاً إلا عند الضرورة.';
-  if(key==='summarize')task='لخّص النص التالي تلخيصاً أميناً يحافظ على الأفكار الأساسية والتفاصيل المهمة، واحذف التكرار دون تغيير المعنى. استخدم نقاطاً وعناوين عند الحاجة.';
-  if(key==='self')task='أنت مدرب عملي لتطوير الذات وتنمية المهارات. أنشئ خطة قابلة للتنفيذ لمدة 30 يوماً، بأهداف قابلة للقياس وخطوات أسبوعية وتمارين يومية ومؤشرات متابعة. لا تقدم وعوداً مبالغاً فيها.';
-  if(key==='ideas')task='اقترح 15 فكرة متنوعة وقابلة للتنفيذ حول الموضوع أدناه. اشرح كل فكرة باختصار، وميّز الأفكار الأكثر سهولة للبدء.';
-  if(key==='proofread')task='راجع النص التالي لغوياً وإملائياً ونحوياً، وحسّن الوضوح والأسلوب مع الحفاظ على المعنى والمعلومات والأسماء والأرقام. اعرض النص المنقح أولاً، ثم اذكر أهم التعديلات باختصار.';
-  var context=extra?'\n\nتفاصيل إضافية من المستخدم: '+extra:'';
+  if(key==='assistant'){
+   var formats={brief:'أجب باختصار ومباشرة.',steps:'نظّم الإجابة في خطوات تنفيذية مرقمة.',compare:'إذا تعددت الخيارات فقارن بينها بجدول يوضح المزايا والقيود.'};
+   task='أنت مساعد عملي باللغة العربية. أجب بدقة ووضوح، وافصل بين الحقائق والاستنتاجات. إذا كانت المعلومة غير مؤكدة فصرّح بذلك ولا تخترعها. '+(formats[task.answerFormat&&task.answerFormat.value]||'قدّم إجابة منظمة وأمثلة عند الحاجة.');
+  }
+  if(key==='writer')task='اكتب مقالاً عربياً أصلياً يقارب '+task.wordCount.value+' كلمة. ابدأ بعنوان واضح ومقدمة جذابة، ثم عناوين فرعية متسلسلة، وأمثلة عملية، وخاتمة مفيدة. تجنب الحشو وتكرار الفكرة والادعاءات غير الموثقة. لا تختلق إحصاءات أو مصادر. الأسلوب: '+style+'.';
+  if(key==='translate'){
+   var src=task.sourceLang.value==='auto'?'اللغة التي تحددها من النص':'اللغة '+(LANGS.find(function(x){return x[0]===task.sourceLang.value})||LANGS[0])[1];
+   task='ترجم من '+src+' إلى '+(LANGS.find(function(x){return x[0]===lang.value})||LANGS[0])[1]+'. حافظ على المعنى والسياق والنبرة والأسماء والأرقام والتواريخ وتنسيق الفقرات والقوائم والجداول. لا تلخص ولا تضف معلومات. إذا احتمل تعبير معنى غير واضح فحافظ عليه وأشر إليه باقتضاب.';
+  }
+  if(key==='summarize'){
+   var sizes={brief:'في 5 إلى 7 نقاط قصيرة',medium:'في ملخص متوسط يلتقط الأفكار والتفاصيل المهمة',detailed:'في ملخص مفصل منظم يحافظ على الحجج والتفاصيل الجوهرية'};
+   var formats={bullets:'اعرضه في نقاط رئيسية',paragraph:'اكتبه في فقرات مترابطة',executive:'ابدأ بخلاصة تنفيذية ثم القرارات أو التوصيات المذكورة صراحة في النص'};
+   task='لخّص النص بأمانة '+sizes[task.summarySize.value]+'. '+formats[task.summaryFormat.value]+'. ميّز ما ورد صراحة عما تستنتجه، ولا تضف توصيات أو حقائق من خارج النص، ولا تحذف التحفظات أو الأرقام المهمة.';
+  }
+  if(key==='self')task='أنت مدرب عملي لتطوير الذات وتنمية المهارات. صمم خطة لمدة '+task.planDays.value+' يوماً بوقت يومي متاح '+task.dailyMinutes.value+' دقيقة. ابدأ بتحديد نقطة البداية والهدف القابل للقياس، ثم قسّم الخطة إلى مراحل أسبوعية، ومهام يومية قصيرة، وتمارين تطبيقية، ومؤشرات تقدم واضحة، ومراجعة أسبوعية وخطة للتعامل مع التعثر. اجعلها واقعية ومتدرجة ولا تعد بنتائج مضمونة.';
+  if(key==='ideas'){
+   var types={mixed:'متنوعة بين محتوى ومبادرات ومشروعات ومهارات',articles:'موضوعات مقالات وسلاسل محتوى',projects:'مشروعات وخدمات قابلة للتنفيذ',skills:'مهارات وأنشطة عملية قابلة للتعلم'};
+   task='اقترح '+task.ideaCount.value+' فكرة '+types[task.ideaType.value]+' حول الموضوع. لكل فكرة اذكر: وصفاً موجزاً، الفئة المستفيدة، مستوى الجهد (منخفض/متوسط/مرتفع)، أول خطوة عملية، وما الذي يجعلها مختلفة. تجنب التكرار، ورتب الأفكار بحسب سهولة البدء والأثر المتوقع دون ادعاء ضمان النجاح.';
+  }
+  if(key==='proofread'){
+   var levels={light:'صحح الأخطاء الإملائية والنحوية الواضحة فقط مع أقل تغيير ممكن',balanced:'صحح الأخطاء وحسّن سلاسة الجمل والوضوح مع الحفاظ على نبرة الكاتب',deep:'أعد تحرير الصياغة والبناء عند الحاجة مع عدم تغيير المعنى أو الوقائع'};
+   var formats={both:'اعرض النص المنقح أولاً ثم أهم التعديلات',clean:'اعرض النص المنقح فقط دون مقدمة أو تعليق',review:'اعرض النص المنقح ثم الملاحظات والمواضع التي تحتاج تأكيداً من الكاتب'};
+   task='راجع النص باللغة نفسها. '+levels[task.editLevel.value]+'. حافظ حرفياً على الأسماء والأرقام والتواريخ والمبالغ والمصطلحات والوقائع، ولا تستكمل أي معلومة ناقصة من عندك. '+formats[task.proofFormat.value]+'.';
+  }
+  var context=extra?'\n\nسياق أو قيود إضافية من المستخدم: '+extra:'';
   if(key==='assistant'&&history.length)context+='\n\nسياق الحوار السابق:\n'+history.slice(-6).map(function(h){return'المستخدم: '+h.q+'\nالمساعد: '+h.a}).join('\n\n');
-  var label=key==='assistant'?'سؤال المستخدم: ':key==='writer'?'الموضوع: ':key==='translate'?'النص: ':key==='summarize'?'النص: ':key==='self'?'الهدف: ':key==='ideas'?'المجال: ':'النص المطلوب تدقيقه: ';
-  return task+context+'\n\n'+label+content;
+  var label=key==='assistant'?'طلب المستخدم: ':key==='writer'?'موضوع المقال ونقاطه: ':key==='translate'?'النص المطلوب ترجمته: ':key==='summarize'?'النص المطلوب تلخيصه: ':key==='self'?'الهدف المراد تطويره: ':key==='ideas'?'المجال أو الموضوع: ':'النص المطلوب تدقيقه: ';
+  return task+context+'\n\n'+label+'\n'+content;
  }
  async function run(){
   var content=input.value.trim(),extra=detail.value.trim();
@@ -112,7 +166,9 @@ function aiStudio(slot,key){
   finally{go.disabled=false;go.textContent='تشغيل الأداة'}
  }
  wrap.appendChild(top);
- wrap.appendChild(G.el('div',{'class':'ai-form-grid'},[toneLabel,langLabel,detailLabel]));
+ var visibleFields=[];
+ [toneLabel,langLabel,detailLabel].concat(taskFields).forEach(function(field){if(!field.hidden)visibleFields.push(field)});
+ wrap.appendChild(G.el('div',{'class':'ai-form-grid'},visibleFields));
  wrap.appendChild(inputLabel);wrap.appendChild(controls);wrap.appendChild(status);
  wrap.appendChild(chat);wrap.appendChild(outputBox);
  wrap.appendChild(AI.panel(null,m.id));wrap.appendChild(note);
