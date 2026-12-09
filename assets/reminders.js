@@ -62,7 +62,7 @@
     var s = el("style");
     s.id = "tg-reminder-style";
     s.textContent = [
-      ".tg-reminder-launcher{position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.74);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
+      ".tg-reminder-launcher:not(.tg-reminder-in-header){position:fixed;z-index:99990;inset-inline-end:16px;bottom:16px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.74);color:var(--text,#202534);box-shadow:0 9px 30px rgba(0,0,0,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}",
       ".tg-reminder-launcher .tg-reminder-badge{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-inline-start:5px;padding:0 4px;border-radius:99px;background:var(--c1,#0f766e);color:#fff;font-size:.7rem}",
       ".tg-reminder-dock{position:fixed;z-index:99991;inset-inline-end:16px;bottom:62px;width:min(375px,calc(100vw - 32px));height:min(52vh,540px);min-height:min(220px,48vh);max-height:min(52vh,540px);overflow:hidden;display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line,rgba(130,140,160,.38));border-radius:17px;background:rgba(255,255,255,.72);color:var(--text,#202534);box-shadow:0 16px 45px rgba(0,0,0,.19);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font:inherit;pointer-events:none} .tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea,.tg-reminder-dock select{pointer-events:auto;cursor:pointer}",
       ".tg-reminder-dock[hidden],.tg-reminder-launcher[hidden]{display:none!important}",
@@ -90,7 +90,7 @@
       ".tg-reminder-status{font-size:.68rem;color:var(--muted,#73798a);line-height:1.6}",
       ".tg-reminder-notify{border:1px solid var(--line,rgba(130,140,160,.35));border-radius:9px;padding:5px 9px;background:transparent;color:inherit;font:inherit;font-size:.7rem;cursor:pointer}",
       ".tg-reminder-push{border:1px solid color-mix(in srgb,var(--c2,#0d9488) 45%,var(--line));border-radius:9px;padding:6px 10px;background:color-mix(in srgb,var(--c2,#0d9488) 9%,transparent);color:inherit;font:inherit;font-size:.72rem;font-weight:800;cursor:pointer}.tg-reminder-push:disabled{opacity:.55;cursor:wait}",
-      "@media(max-width:700px){.tg-reminder-launcher{inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;height:min(48vh,480px);min-height:min(190px,44vh);max-height:48vh;padding:10px;border-radius:14px}}",
+      "@media(max-width:700px){.tg-reminder-launcher:not(.tg-reminder-in-header){inset-inline-end:9px;bottom:calc(5rem + env(safe-area-inset-bottom));padding:9px 12px}.tg-reminder-dock{inset-inline:8px;bottom:calc(8rem + env(safe-area-inset-bottom));width:auto;height:min(48vh,480px);min-height:min(190px,44vh);max-height:48vh;padding:10px;border-radius:14px}}",
       "@media(prefers-reduced-motion:no-preference){.tg-reminder-dock{animation:tgReminderIn .2s ease-out}@keyframes tgReminderIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}"
     ].join("\n");
     document.head.appendChild(s);
@@ -503,20 +503,29 @@
     render(); savePrivate();
   }
   function ensureUi() {
-    if (host && host.isConnected && launcher && launcher.isConnected) return;
     addStyles();
-    launcher = el("button", "tg-reminder-launcher", "🔔 التذكيرات");
-    launcher.type = "button";
-    launcher.addEventListener("click", function () {
-      var hasPending = pendingPublic().length + pendingPrivate().length > 0;
-      panelOpen = hasPending ? true : !panelOpen;
-      render();
-    });
-    host = el("aside", "tg-reminder-dock");
-    host.setAttribute("role", "region");
-    host.setAttribute("aria-label", "التذكيرات العامة والخاصة");
-    document.body.appendChild(launcher);
-    document.body.appendChild(host);
+    if (!launcher || !launcher.isConnected) launcher = document.querySelector(".tg-reminder-launcher");
+    if (!launcher) {
+      launcher = el("button", "tg-reminder-launcher", "🔔 التذكيرات");
+      launcher.type = "button";
+      launcher.addEventListener("click", function () {
+        var hasPending = pendingPublic().length + pendingPrivate().length > 0;
+        panelOpen = hasPending ? true : !panelOpen;
+        render();
+      });
+    }
+    var isHome = !!document.getElementById("tool-cards");
+    var headerActions = isHome && document.querySelector("#chrome .head-acts");
+    launcher.classList.toggle("tg-reminder-in-header", !!headerActions);
+    (headerActions || document.body).appendChild(launcher);
+
+    if (!host || !host.isConnected) host = document.querySelector(".tg-reminder-dock");
+    if (!host) {
+      host = el("aside", "tg-reminder-dock");
+      host.setAttribute("role", "region");
+      host.setAttribute("aria-label", "التذكيرات العامة والخاصة");
+    }
+    if (host.parentNode !== document.body) document.body.appendChild(host);
   }
   function actionButton(label, className, callback) {
     var b = el("button", className || "tg-reminder-secondary", label);
