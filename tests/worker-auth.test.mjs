@@ -50,10 +50,17 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
  return unsigned+'.'+b64u(new Uint8Array(sig));
 }
 const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[],failureMessage:''};
+const relayMessages=[];
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
  const u=String(input),method=String(init&&init.method||'GET').toUpperCase();
  if(u.includes('securetoken@system.gserviceaccount.com')) return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'Cache-Control':'max-age=300','Content-Type':'application/json'}});
+ if(u==='https://script.google.com/macros/s/test-relay/exec'&&method==='POST'){
+  const payload=JSON.parse(init.body||'{}');
+  if(payload.secret!=='test-gmail-relay-secret-0123456789-abcdef') return new Response(JSON.stringify({ok:false}),{status:403,headers:{'Content-Type':'application/json'}});
+  relayMessages.push(payload);
+  return new Response(JSON.stringify({ok:true}),{status:200,headers:{'Content-Type':'application/json'}});
+ }
  if(u==='https://generativelanguage.googleapis.com/upload/v1beta/files'){
   pdfGeminiTest.uploaded=true;
   pdfGeminiTest.deleted=false;
@@ -695,6 +702,74 @@ const reusedOwnerRecovery=await worker.fetch(new Request('https://worker.test/ap
  body:JSON.stringify({recoveryCode:recoveryTestCode})
 }),env);
 if(reusedOwnerRecovery.status!==409) throw new Error('public owner recovery code was not single-use');
+
+// Owner-only Gmail recovery: verify a mailbox, send a time-limited single-use link,
+// revoke active sessions, and confirm that the raw token is never stored.
+const nonOwnerRecoverySettings=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/settings',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+if(nonOwnerRecoverySettings.status!==403) throw new Error('a non-owner account could read owner recovery settings');
+env.GMAIL_RELAY_URL='https://script.google.com/macros/s/test-relay/exec';
+env.GMAIL_RELAY_SECRET='test-gmail-relay-secret-0123456789-abcdef';
+const recoveredOwnerFirstChange=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerLoginBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'RecoveredOwnerSecurePass-2026!'})
+}),env);
+const recoveredOwnerSecureSession=await recoveredOwnerFirstChange.json();
+if(recoveredOwnerFirstChange.status!==200||!recoveredOwnerSecureSession.token) throw new Error('recovered owner could not set a permanent password');
+const ownerRecoveryHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerSecureSession.token,'Content-Type':'application/json'};
+const ownerEmailStart=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/email/start',{
+ method:'POST',headers:{...ownerRecoveryHeaders,'CF-Connecting-IP':'198.51.100.51'},
+ body:JSON.stringify({email:'owner.recovery@example.com',currentPassword:'RecoveredOwnerSecurePass-2026!'})
+}),env);
+const ownerEmailStartBody=await ownerEmailStart.json();
+if(ownerEmailStart.status!==200||!ownerEmailStartBody.ok||relayMessages.length!==1) throw new Error('owner verification email was not sent');
+const ownerVerificationCode=(relayMessages[0].textBody.match(/\b\d{6}\b/)||[])[0];
+if(!ownerVerificationCode) throw new Error('owner verification email did not contain its six-digit code');
+const ownerEmailConfirm=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/email/confirm',{
+ method:'POST',headers:{...ownerRecoveryHeaders,'CF-Connecting-IP':'198.51.100.52'},
+ body:JSON.stringify({code:ownerVerificationCode})
+}),env);
+if(ownerEmailConfirm.status!==200) throw new Error('owner recovery mailbox verification failed: '+await ownerEmailConfirm.text());
+const ownerRecoverySettings=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/settings',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerSecureSession.token}
+}),env);
+const ownerRecoverySettingsBody=await ownerRecoverySettings.json();
+if(ownerRecoverySettings.status!==200||ownerRecoverySettingsBody.email!=='owner.recovery@example.com'||
+ !ownerRecoverySettingsBody.emailVerified||!ownerRecoverySettingsBody.mailConfigured) {
+ throw new Error('verified owner recovery mailbox was not saved correctly');
+}
+const publicOwnerResetRequest=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/request',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.53'},
+ body:JSON.stringify({email:'owner.recovery@example.com'})
+}),env);
+const publicOwnerResetBody=await publicOwnerResetRequest.json();
+if(publicOwnerResetRequest.status!==200||!publicOwnerResetBody.ok||relayMessages.length!==2) throw new Error('public owner reset request did not send a recovery email');
+const resetMail=relayMessages[1];
+const resetToken=(resetMail.textBody.match(/#token=(owr_[A-Za-z0-9_-]{40,50})/)||[])[1];
+if(!resetToken) throw new Error('owner password reset email did not contain a fragment-protected token');
+if([...kvData.values()].some(value=>String(value).includes(resetToken))) throw new Error('raw owner reset token was persisted in KV');
+const ownerPasswordReset=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/reset',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({token:resetToken,newPassword:'OwnerResetNewPassword-2026!',confirmPassword:'OwnerResetNewPassword-2026!'})
+}),env);
+const ownerPasswordResetBody=await ownerPasswordReset.json();
+if(ownerPasswordReset.status!==200||!ownerPasswordResetBody.ok) throw new Error('owner email password reset failed: '+JSON.stringify(ownerPasswordResetBody));
+const revokedOwnerSession=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerSecureSession.token}
+}),env);
+if(revokedOwnerSession.status!==401) throw new Error('owner password reset did not revoke existing sessions');
+const ownerResetLogin=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.55'},
+ body:JSON.stringify({username:'مدير_النظام',password:'OwnerResetNewPassword-2026!'})
+}),env);
+if(ownerResetLogin.status!==200) throw new Error('owner could not log in with the email-reset password');
+const replayedOwnerReset=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/reset',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({token:resetToken,newPassword:'AnotherNewPassword-2026!',confirmPassword:'AnotherNewPassword-2026!'})
+}),env);
+if(replayedOwnerReset.status!==400) throw new Error('owner email reset token was not single-use');
+
 const blockedOldFirebaseAdmin=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
 }),env);
