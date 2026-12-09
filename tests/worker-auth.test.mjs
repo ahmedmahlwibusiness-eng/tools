@@ -581,4 +581,9 @@ const replacementOwnerChangeResponse=await worker.fetch(new Request('https://wor
  body:JSON.stringify({newPassword:'MyNewOwnerPrivatePassword-2026!'})
 }),env);
 const replacementOwnerChange=await replacementOwnerChangeResponse.json();
-if(replacementOwnerChangeResponse.status!==200||!replacementOwnerChange.token||replacementOwnerChange.user.role!=='owner') throw new Error('replacement owner could not set a private password on first login');
+if(replacementOwnerChangeResponse.status!==200||!replacementOwnerChange.token) throw new Error('replacement owner could not set a private password on first login');
+const replacementOwnerPermissionsResponse=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+replacementOwnerChange.token}
+}),env);
+const replacementOwnerPermissions=await replacementOwnerPermissionsResponse.json();
+if(replacementOwnerPermissionsResponse.status!==200||replacementOwnerPermissions.isAdmin!==true) throw new Error('replacement owner did not retain administrator privileges after changing password');
