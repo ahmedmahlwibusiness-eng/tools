@@ -76,6 +76,7 @@ test("PDF review UI, source image capture, and fixed free-tier route are wired",
   assert.match(readerSource, /capturePages/);
   assert.match(readerSource, /RD\.evidenceLines/);
   assert.match(aiSource, /spans:\(line\.items\|\|\[\]\)/);
+  assert.match(aiSource, /if\(selectedTool==='pdf'\)requestOptions\.freeModel='pdf-page-review'/);
   assert.match(pdfMarkup, /useAiFallback=aiEnabled&&aiReviewMode===\'off\'/);
   assert.equal((pdfMarkup.match(/var camelotPagesUsed=0;/g) || []).length, 1);
   assert.match(aiSource, /gemini-3\.1-flash-lite/);
