@@ -421,6 +421,7 @@ function ocrTool(node){
   +'<label>اتجاه القراءة<select data-o="direction"><option value="auto">تلقائي — اكتشاف الاتجاه</option><option value="rtl">من اليمين إلى اليسار</option><option value="ltr">من اليسار إلى اليمين</option></select></label>'
   +'<label>نوع المستند<select data-o="docType"><option value="general">مستند عام</option><option value="statement">كشف حساب أو حركة مالية</option><option value="invoice">فاتورة أو سند</option><option value="form">نموذج أو مستند إداري</option><option value="handwriting">مستند مكتوب بخط اليد</option></select></label>'
   +'<label>تدوير الصورة<select data-o="rot"><option value="0">بدون تدوير</option><option value="90">90° باتجاه الساعة</option><option value="180">180°</option><option value="270">90° عكس الساعة</option></select></label>'
+  +'<label>تحسين الصورة قبل القراءة<select data-o="prep"><option value="deskew">تصحيح الميل وتحسين التباين (موصى به)</option><option value="gray">تحسين التباين فقط</option><option value="bin">أبيض وأسود للنصوص المطبوعة</option><option value="none">بدون تحسين</option></select></label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل شكل الأرقام العربية إلى غربية مع الحفاظ على القيمة</label>'
   +'<label>ملاحظات إضافية<input type="text" data-o="hint" placeholder="مثال: استخرج رقم الفاتورة والتاريخ والإجمالي بدقة"></label>'
   +'</div>'
@@ -432,7 +433,7 @@ function ocrTool(node){
   +'<div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة</button><button type="button" class="btn" data-a="clear">مسح النتائج</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
   +'<p class="tgt-note"><a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية ومعالجة الملفات</a> · راجع النتائج قبل اعتمادها.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(null,'ocr'));
-  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,tabRows=[],tabRtl=false,tabName='جدول',pending=[],truncated=false;
+  var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,tabRows=[],tabRtl=false,tabName='جدول',pending=[],lastBatch=[],truncated=false;
   var editorShell=T.res.querySelector('.ocr-editor-shell'),tableShell=T.res.querySelector('[data-ocr-table-shell]'),tableEl=T.res.querySelector('[data-ocr-table]'),textZoomRead=T.res.querySelector('[data-ocr-text-zoom]'),tableZoomRead=T.res.querySelector('[data-ocr-table-zoom]'),editorZoom=1,tableZoom=1,editorEye=false,tableEye=false;
   var oAct=node.querySelector('[data-ocr-act]'),oSend=node.querySelector('[data-ocr-send]'),oClr=node.querySelector('[data-ocr-clear]'),oLbl=node.querySelector('[data-ocr-files]'),oRetry=node.querySelector('[data-ocr-retry]'),oAgain=node.querySelector('[data-ocr-again]'),oDropB=T.drop.querySelector('b');
   function syncOcr(){
@@ -481,15 +482,28 @@ function ocrTool(node){
   function queue(files){
     files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
-    pending=pending.concat(files);oRetry.hidden=true;T.prog.hidden=true;
+    var accepted=[],rejected=[];
+    files.forEach(function(file){
+      if(file.size>20*1024*1024){rejected.push((file.name||'صورة')+' (أكبر من 20 MB)');return}
+      if(pending.length+accepted.length>=20){rejected.push((file.name||'صورة')+' (تجاوز الحد الأقصى 20 صورة)');return}
+      accepted.push(file);
+    });
+    if(!accepted.length){toast('لم تتم إضافة الصور. '+rejected.slice(0,2).join('، '));return}
+    if(!pending.length){
+      ta.value='';tabRows=[];lastBatch=[];truncated=false;lines.textContent='';T.res.hidden=true;
+      paintOcrTable();
+    }
+    pending=pending.concat(accepted);oRetry.hidden=true;T.prog.hidden=true;
     oDropB.textContent='تم تجهيز '+pending.length+' صورة';
-    syncOcr();toast('تم تجهيز الصور. راجع الخيارات ثم اضغط «ابدأ استخراج البيانات».');
+    syncOcr();
+    toast('تم تجهيز '+pending.length+' صورة.'+(rejected.length?' تم تجاوز '+rejected.length+' ملف بسبب الحجم أو العدد.':'')+' راجع الخيارات ثم ابدأ الاستخراج.');
   }
   function read(files){
-    files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
+    files=[].filter.call(files||[],function(f){return /^image\\//.test(f.type)});
     if(!files.length||busy)return;
     if(!AI.ready())return toast('خدمة المعالجة غير مهيّأة. راجع إعدادات الخدمة أولاً.');
-    pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;truncated=false;
+    pending=files.slice();busy=true;oRetry.hidden=true;oSend.disabled=true;truncated=false;
+    var workingText=ta.value,workingRows=tabRows.map(function(row){return row.slice()}),workingRtl=tabRtl,workingName=tabName,workingTruncated=false;
     (async function(){
       var kind=T.opt('kind'),settings={
         language:T.opt('lang'),
@@ -499,29 +513,41 @@ function ocrTool(node){
         hint:T.opt('hint')
       };
       for(var i=0;i<files.length;i++){
-        var cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';
-        T.say(cur,i/files.length);
+        T.say('قراءة الصورة '+(i+1)+' من '+files.length+'…',i/files.length);
         var bmp;
         try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
-        var cv=OC.load(bmp,{rot:T.opt('rot'),up:true,max:3000});
-        var img=OC.jpeg(cv,2600,0.94),title=(files.length>1||ta.value?'— '+(files[i].name||'صورة ملصوقة')+' —\n':'');
-        var tx='';
+        var cv;
+        try{
+          cv=OC.load(bmp,{rot:T.opt('rot'),up:true,max:3000});
+          if(bmp.close)bmp.close();
+          var prep=T.opt('prep');
+          if(prep==='deskew'){
+            var corrected=OC.deskew(cv);cv=OC.enhance(corrected.cv,'gray');
+          }else if(prep==='gray'||prep==='bin')cv=OC.enhance(cv,prep);
+        }catch(imageError){
+          if(bmp&&bmp.close)try{bmp.close()}catch(_closeError){}
+          throw new Error('تعذّر تجهيز الصورة «'+(files[i].name||'صورة')+'»: '+(imageError&&imageError.message||'صيغة أو أبعاد غير مدعومة'));
+        }
+        var img=OC.jpeg(cv,2600,0.94),title=(files.length>1?'— '+(files[i].name||'صورة ملصوقة')+' —\\n':''),tx='';
         if(kind==='table'){
           var tr=await AI.table(img,settings.hint,'ocr',settings);
-          if(tabRows.length&&tr.rows.length)tabRows.push([]);
-          tabRows=tabRows.concat(tr.rows);
-          tabRtl=tr.rtl;tabName=baseName(files[0].name||'جدول');truncated=truncated||!!tr.truncated;
-          tx=tr.rows.map(function(row){return row.map(W).join('\t')}).join('\n');
-          if(tr.truncated)tx+='\n(تنبيه: قد يكون ناتج الجدول مقطوعاً؛ راجع آخر الصفحات.)';
+          if(!tr||!Array.isArray(tr.rows))throw new Error('لم تُرجع خدمة القراءة جدولاً صالحاً للصورة «'+(files[i].name||'صورة')+'».');
+          if(workingRows.length&&tr.rows.length)workingRows.push([]);
+          workingRows=workingRows.concat(tr.rows.map(function(row){return Array.isArray(row)?row.slice():[String(row==null?'':row)]}));
+          workingRtl=tr.rtl===true;workingName=baseName(files[i].name||'جدول');workingTruncated=workingTruncated||!!tr.truncated;
+          tx=tr.rows.map(function(row){return row.map(W).join('\\t')}).join('\\n');
+          if(tr.truncated)tx+='\\n(تنبيه: قد يكون ناتج الجدول مقطوعاً؛ راجع آخر الصفحات.)';
         }else{
           var tt=await AI.text(img,settings.hint,'ocr',settings);
-          tx=W(tt.text);truncated=truncated||!!tt.truncated;
-          if(tt.truncated)tx+='\n(تنبيه: قد يكون النص مقطوعاً؛ راجع آخر المستند.)';
+          if(!tt||typeof tt.text!=='string')throw new Error('لم تُرجع خدمة القراءة نصاً صالحاً للصورة «'+(files[i].name||'صورة')+'».');
+          tx=W(tt.text);workingTruncated=workingTruncated||!!tt.truncated;
+          if(tt.truncated)tx+='\\n(تنبيه: قد يكون النص مقطوعاً؛ راجع آخر المستند.)';
         }
-        ta.value+=(ta.value?'\n\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
+        workingText+=(workingText?'\\n\\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
       }
-      busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
-      conf.textContent='تم استخراج البيانات وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
+      ta.value=workingText;tabRows=workingRows;tabRtl=workingRtl;tabName=workingName;truncated=workingTruncated;
+      lastBatch=files.slice();pending=[];busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
+      conf.textContent='اكتمل استخراج '+files.length+' صورة. '+(T.opt('prep')==='none'?'لم يُطبق تحسين للصورة. ':'تم تطبيق إعداد تحسين الصورة المختار. ')+(truncated?'تنبيه: قد يكون الناتج مقطوعاً؛ لا تعتمد النتيجة قبل مراجعة المصدر.':'راجع الأسماء والأرقام والتواريخ والأصفار البادئة مقابل الصور الأصلية.');
     })().catch(function(e){
       busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر استخراج البيانات: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
     });
@@ -529,7 +555,7 @@ function ocrTool(node){
   syncTextZoom();syncTableZoom();syncOcr();
   oSend.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
   oAgain.addEventListener('click',function(){if(!pending.length)return toast('اختر صورة أولاً.');read(pending)});
-  oClr.addEventListener('click',function(){pending=[];oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr()});
+  oClr.addEventListener('click',function(){pending=[];lastBatch=[];oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr()});
   node.querySelectorAll('[data-o]').forEach(function(s){s.addEventListener('change',syncOcr)});
   T.f.addEventListener('change',function(){queue(T.f.files);T.f.value=''});
   T.drop.addEventListener('drop',function(e){e.preventDefault();queue(e.dataTransfer.files)});
@@ -561,10 +587,10 @@ function ocrTool(node){
     else if(a==='table-eye'){tableEye=!tableEye;tableShell.classList.toggle('eye-comfort',tableEye);e.target.textContent=tableEye?'الألوان الأصلية':'ألوان مريحة للعين';e.target.setAttribute('aria-pressed',String(tableEye))}
     else if(a==='table-fullscreen')toggleOcrFullscreen(tableShell,e.target);
     else if(a==='rerun'){
-      if(!pending.length)return toast('لا توجد صور محفوظة لإعادة المحاولة.');
-      ta.value='';tabRows=[];lines.textContent='';paintOcrTable();T.res.hidden=true;read(pending);
+      if(!lastBatch.length)return toast('لا توجد صور سابقة لإعادة معالجتها.');
+      ta.value='';tabRows=[];lines.textContent='';paintOcrTable();T.res.hidden=true;read(lastBatch);
     }else if(a==='clear'){
-      ta.value='';tabRows=[];pending=[];lines.textContent='';paintOcrTable();T.res.hidden=true;oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr();
+      ta.value='';tabRows=[];pending=[];lastBatch=[];lines.textContent='';paintOcrTable();T.res.hidden=true;oDropB.textContent='اسحب الصور إلى هنا أو اضغط للاختيار';syncOcr();
     }
   });
 }
