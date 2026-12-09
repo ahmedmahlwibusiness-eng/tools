@@ -28,7 +28,7 @@ function pdfTableSignature(row){
   }).join('|');
 }
 function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
-  var usedPages=[],fallbackCount=0,totalTables=0;
+  var usedPages=[],fallbackCount=0,totalTables=0,camelotCount=0,pdfplumberCount=0;
   plumberPages=Array.isArray(plumberPages)?plumberPages:[];
   fallbackPages=Array.isArray(fallbackPages)?fallbackPages:[];
   var pageCount=Math.max(plumberPages.length,fallbackPages.length);
@@ -47,6 +47,8 @@ function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
     }
     var pageSource=direct.source||(useDirect?'pdfplumber':'fallback');
     if(pageSource==='fallback'&&rows.length)fallbackCount++;
+    if(pageSource==='camelot'&&rows.length)camelotCount++;
+    if(pageSource==='pdfplumber'&&rows.length)pdfplumberCount++;
     usedPages.push(Object.assign(pageMeta,{rows:rows,source:pageSource,page:i+1}));
   }
   var sheets=[];
@@ -102,7 +104,7 @@ function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
     }
     if(merged.length)sheets.push({name:'البيانات',rows:merged,header:guessHeader(merged)});
   }
-  return {sheets:sheets,tables:totalTables,fallbackCount:fallbackCount,pages:usedPages};
+  return {sheets:sheets,tables:totalTables,fallbackCount:fallbackCount,camelotCount:camelotCount,pdfplumberCount:pdfplumberCount,pages:usedPages};
 }
 
 /* ============================================================
@@ -126,7 +128,8 @@ function pdfTool(node){
     +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>تُقرأ الصفحات بمحرك Python محلي داخل المتصفح. لا يُرفع ملف PDF إلى Railway. ويمكن تشغيل الذكاء الاصطناعي اختيارياً للصفحات التي لا يستطيع المحرك المحلي قراءتها.</small><div class="tgt-pdf-checks">'
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
-    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>'
+    +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 2.2 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
+    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
@@ -184,14 +187,54 @@ function pdfTool(node){
       });
       var fallbackRead=null,fallbackBuilt=null,fallbackPages=[];
       var directPages=Array.isArray(direct.pages)?direct.pages:[];
-      var needsFallback=directPages.some(function(page){
-        return !(Number(page&&page.tables)>0&&Array.isArray(page.rows)&&page.rows.some(function(row){
-          return Array.isArray(row)&&row.some(function(cell){return String(cell||'').trim()});
-        }));
-      });
       var extraNotes=[];
+      function pageHasUsableTable(page){
+        return Number(page&&page.tables)>0&&Array.isArray(page.rows)&&page.rows.some(function(row){
+          return Array.isArray(row)&&row.some(function(cell){return String(cell||'').trim()});
+        });
+      }
+      var failedPageNumbers=directPages.filter(function(page){return !pageHasUsableTable(page);}).map(function(page,index){
+        return Number(page&&page.page)||directPages.indexOf(page)+1;
+      });
+      var camelotPagesUsed=0;
+      if(T.opt('camelot')&&failedPageNumbers.length&&window.PDFPython.extractCamelot){
+        try{
+          T.say('محرك pdfplumber لم يجد جدولاً في '+failedPageNumbers.length+' صفحة؛ تجربة Camelot المحلي…',0.24);
+          var camelotResult=await window.PDFPython.extractCamelot(file,failedPageNumbers,{dir:T.opt('dir')},function(message){
+            T.say(message,0.31);
+          });
+          var camelotByPage=new Map((camelotResult.pages||[]).map(function(page){return[Number(page.page),page]}));
+          directPages=directPages.map(function(page,index){
+            var pageNo=Number(page&&page.page)||index+1;
+            var candidate=camelotByPage.get(pageNo);
+            if(!candidate||!Array.isArray(candidate.rows)||!candidate.rows.length||Number(candidate.tables)<=0)return page;
+            var hasColumns=candidate.rows.some(function(row){return Array.isArray(row)&&row.filter(function(cell){return String(cell||'').trim()}).length>=2});
+            if(!hasColumns||Number(candidate.quality||0)<0.20){
+              extraNotes.push('الصفحة '+pageNo+': وجد Camelot بنية غير مؤكدة، لذلك لم تُعتمد نتيجته تلقائياً.');
+              return page;
+            }
+            camelotPagesUsed++;
+            return Object.assign({},page,candidate,{
+              page:pageNo,source:'camelot',
+              heading_text:String(page.heading_text||candidate.heading_text||''),
+              items:Array.isArray(page.items)?page.items:[],
+              has_text:page.has_text!==false
+            });
+          });
+          (camelotResult.notes||[]).forEach(function(note){extraNotes.push(String(note))});
+          if(camelotPagesUsed){
+            extraNotes.push('استُخدم Camelot 2.2.0 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
+          }
+        }catch(camelotError){
+          extraNotes.push('لم يتوافق Camelot 2.2.0 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
+        }
+      }
+      failedPageNumbers=directPages.filter(function(page){return !pageHasUsableTable(page);}).map(function(page,index){
+        return Number(page&&page.page)||directPages.indexOf(page)+1;
+      });
+      var needsFallback=failedPageNumbers.length>0;
       if(needsFallback){
-        T.say('بعض الصفحات تحتاج إلى قارئ PDF/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…',0.38);
+        T.say('بعض الصفحات تحتاج إلى قارئ PDF.js/OCR المحلي؛ جارٍ فحصها صفحةً صفحة…',0.40);
         var aiEnabled=T.opt('ai')&&AI.ready();
         if(T.opt('ai')&&!AI.ready()){
           extraNotes.push('لم تُستخدم مساعدة الذكاء الاصطناعي لأن إعدادات الاتصال غير مكتملة؛ استُخدمت القراءة المحلية وOCR بدلاً منها.');
@@ -201,6 +244,7 @@ function pdfTool(node){
             say:T.say,
             how:aiEnabled?'ai-scan':'auto',
             ocr:T.opt('ocr'),
+            aiPages:failedPageNumbers,
             lang:'ara+eng'
           });
         }catch(readError){
@@ -266,6 +310,8 @@ function pdfTool(node){
         scanned_pages:fallbackRead?(fallbackRead.pages||[]).filter(function(page){return page.scanned}).length:0,
         rtl:prepared.rtl===true||rtl,
         aiUsed:!!(fallbackRead&&(fallbackRead.pages||[]).some(function(page){return page.ai===true})),
+        camelotPages:Number(pageOnly.camelotCount)||camelotPagesUsed,
+        pdfplumberPages:Number(pageOnly.pdfplumberCount)||0,
         pages:currencyResult.pages||[],
         review_count:Number(prepared.review_count)||0,
         sheets:prepared.sheets||[],
@@ -315,7 +361,9 @@ function pdfTool(node){
     view.sheets.forEach(function(item){rowCount+=item.rows.length});
     T.res.appendChild(el('p',{'class':'tgt-stat',text:
       (st.page_count||'عدد غير محدد')+' صفحة · '+view.tables+' جدول · '+rowCount+' صف'+
-      (view.scan?' · '+view.scan+' صفحة ممسوحة':'')+' · Python محلي'+(view.ai?' · استعان بالذكاء الاصطناعي':'')}));
+      (view.scan?' · '+view.scan+' صفحة ممسوحة':'')+' · Python محلي'+
+      (st.camelotPages?' · Camelot '+st.camelotPages+' صفحة':'')+
+      (view.ai?' · استعان بالذكاء الاصطناعي':'')}));
     var detectedCurrencies=Array.from(new Set((st.pages||[]).map(function(page){return String(page.currency||'').trim()}).filter(Boolean)));
     if(detectedCurrencies.length){
       T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة إلى صفوف الصفحة أو استمرارها عند امتداد الكشف.'}));

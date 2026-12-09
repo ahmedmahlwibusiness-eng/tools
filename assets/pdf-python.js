@@ -17,7 +17,7 @@
 
   function getWorker() {
     if (worker) return worker;
-    worker = new Worker("assets/pdf-python-worker.js?v=3", {
+    worker = new Worker("assets/pdf-python-worker.js?v=4", {
       type: "module",
       name: "pdf-to-excel-python"
     });
@@ -73,6 +73,26 @@
       return file.arrayBuffer().then(function (buffer) {
         return request("extract-pdf", {
           pdf: buffer,
+          options: options || {}
+        }, onProgress, [buffer]);
+      });
+    },
+
+    extractCamelot: function (file, pages, options, onProgress) {
+      if (!file || typeof file.arrayBuffer !== "function") {
+        return Promise.reject(new Error("ملف PDF غير صالح لمحرك Camelot."));
+      }
+      if (Number(file.size || 0) > 80 * 1024 * 1024) {
+        return Promise.reject(new Error("حجم PDF يتجاوز الحد المحلي لمحرك Camelot (80 ميجابايت)."));
+      }
+      var safePages = Array.isArray(pages) ? pages.map(Number).filter(function(page) {
+        return Number.isInteger(page) && page > 0 && page <= 300;
+      }) : [];
+      if (!safePages.length) return Promise.resolve({ engine: "camelot", pages: [], notes: [] });
+      return file.arrayBuffer().then(function (buffer) {
+        return request("extract-camelot", {
+          pdf: buffer,
+          pages: safePages,
           options: options || {}
         }, onProgress, [buffer]);
       });

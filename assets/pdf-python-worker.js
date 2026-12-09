@@ -2,10 +2,13 @@ import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyod
 
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py", import.meta.url);
+const CAMELOT_SOURCE = new URL("./python/camelot_engine.py", import.meta.url);
 const OUTPUT_PATH = "/tmp/pdf-to-excel-local.xlsx";
 const INPUT_PDF_PATH = "/tmp/pdf-to-excel-input.pdf";
 let pyodidePromise = null;
 let pdfPlumberPromise = null;
+let camelotPromise = null;
+let camelotFailure = null;
 
 function report(id, message) {
   self.postMessage({ id, kind: "progress", message });
@@ -81,6 +84,38 @@ async function ensurePdfPlumber(pyodide, id) {
   return pdfPlumberPromise;
 }
 
+
+async function ensureCamelot(pyodide, id) {
+  if (camelotFailure) throw new Error(camelotFailure);
+  if (!camelotPromise) {
+    camelotPromise = (async () => {
+      report(id, "تجهيز حزم Camelot المحلية لأول مرة…");
+      // Only use the browser-built OpenCV/Pandas packages and text parsers.
+      // PDFium, neural ML and Camelot OCR extras are intentionally not installed.
+      await pyodide.loadPackage(["opencv-python", "pandas"]);
+      await pyodide.runPythonAsync(
+        "import micropip\n" +
+        "await micropip.install('playa-pdf==1.1.0')\n" +
+        "await micropip.install('tabulate==0.9.0')\n" +
+        "await micropip.install('camelot-py==2.2.0', deps=False)"
+      );
+      const response = await fetch(CAMELOT_SOURCE, { cache: "no-cache" });
+      if (!response.ok) {
+        throw new Error("تعذّر تحميل محرك Camelot من الموقع (" + response.status + ").");
+      }
+      await pyodide.runPythonAsync(await response.text());
+      await pyodide.runPythonAsync("import camelot, playa, cv2, pandas, tabulate");
+      const version = pyodide.runPython("camelot.__version__");
+      report(id, "أصبح Camelot " + version + " جاهزاً للمقارنة.");
+    })().catch((error) => {
+      camelotPromise = null;
+      camelotFailure = String(error && error.message ? error.message : error).slice(0, 400);
+      throw new Error(camelotFailure);
+    });
+  }
+  return camelotPromise;
+}
+
 async function handleMessage(event) {
   const data = event.data || {};
   const id = data.id;
@@ -107,6 +142,33 @@ async function handleMessage(event) {
         const options = payload.options || {};
         const result = runJsonFunction(pyodide, "extract_pdfplumber", {
           path: INPUT_PDF_PATH,
+          direction: options.dir || "auto"
+        });
+        self.postMessage({ id, kind: "result", result });
+      } finally {
+        try { pyodide.FS.unlink(INPUT_PDF_PATH); } catch (_) {}
+      }
+      return;
+    }
+
+    if (data.action === "extract-camelot") {
+      const payload = data.payload || {};
+      if (!(payload.pdf instanceof ArrayBuffer)) {
+        throw new Error("لم تصل بيانات PDF إلى محرك Camelot.");
+      }
+      const pdfBytes = new Uint8Array(payload.pdf);
+      if (!pdfBytes.length) throw new Error("ملف PDF فارغ.");
+      if (pdfBytes.byteLength > 80 * 1024 * 1024) {
+        throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك Camelot (80 ميجابايت).");
+      }
+      await ensureCamelot(pyodide, id);
+      report(id, "تجربة Camelot 2.2.0 على الصفحات المتعثرة…");
+      try {
+        pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
+        const options = payload.options || {};
+        const result = runJsonFunction(pyodide, "extract_camelot", {
+          path: INPUT_PDF_PATH,
+          pages: payload.pages || [],
           direction: options.dir || "auto"
         });
         self.postMessage({ id, kind: "result", result });

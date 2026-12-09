@@ -17,7 +17,7 @@ async function renderPage(pg,target){
   cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);var cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
   await pg.render({canvasContext:cx,viewport:vp}).promise;return cv}
 
-/* o: {say, how:'auto'|'ai-scan'|'ai-all', ocr:boolean, lang, maxPages, hint}
+/* o: {say, how:'auto'|'ai-scan'|'ai-all', aiPages:number[], ocr:boolean, lang, maxPages, hint}
    يعيد {pages:[{items,h,scanned} أو {rows,rtl,ai:true,h}], notes:[], lowconf:[]} */
 RD.readPdf=async function(file,o){
   var say=o.say||function(){},doc=await RD.openPdf(file,say),n=doc.numPages,pages=[],notes=[],low=[],worker=null,i,how=o.how||'auto';
@@ -44,7 +44,8 @@ RD.readPdf=async function(file,o){
       var pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
       var items=tc.items.filter(function(t){return t.str&&t.str.trim()}).map(function(t){var m=t.transform;return{s:t.str,x:m[4],y:vp.height-m[5],w:t.width,h:Math.abs(m[3])||t.height||10}});
       var scanned=items.length<3;
-      if(how==='ai-all'||(how==='ai-scan'&&scanned)){
+      var forceAI=Array.isArray(o.aiPages)&&o.aiPages.indexOf(i)>=0;
+      if(how==='ai-all'||(how==='ai-scan'&&(scanned||forceAI))){
         say('الصفحة '+i+' من '+n+': قراءة بالذكاء الاصطناعي ('+AI.label()+')…',0.05+0.9*(i-1)/n);
         var h2=[o.hint||'',aiHint].filter(Boolean).join('\n');
         var cv=await renderPage(pg,2200),r=await AI.table(OC.jpeg(cv,2200,0.9),h2,'pdf',o.aiSettings||{});
