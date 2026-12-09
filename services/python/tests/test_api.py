@@ -367,7 +367,7 @@ def currency_heading_pdf() -> bytes:
         (None, ["100200", "Saudi transfer", "", "875.50"]),
         ("Currency: USD", ["200100", "Dollar purchase", "250.00", ""]),
     ]
-    xs = [35, 115, 285, 430, 495, 560]
+    xs = [35, 115, 285, 430, 560]
     headings = ["Account", "Description", "Debit", "Credit"]
     for heading, row in pages:
         if heading:
