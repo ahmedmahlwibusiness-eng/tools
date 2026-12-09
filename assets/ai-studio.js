@@ -90,7 +90,7 @@ function aiStudio(slot,key){
  }
  var go=G.btn('تشغيل الأداة','target',run,'primary');go.classList.add('ai-run');
  var clear=G.btn('مسح المدخلات',null,function(){
-  input.value='';detail.value='';output.textContent='';outputBox.hidden=true;status.textContent='';history=[];chat.textContent='';taskFields.forEach(function(field){var control=field.querySelector('select');if(control)control.selectedIndex=0});
+  input.value='';detail.value='';output.textContent='';outputBox.hidden=true;status.textContent='';history=[];chat.textContent='';tone.value='clear';lang.value='en';taskFields.forEach(function(field){var control=field.querySelector('select');if(control)control.selectedIndex=0});
  });
  var controls=G.el('div',{'class':'ai-controls'},[
   go,clear,G.el('a',{'class':'btn',href:'ai-studio.html',text:'كل أدوات AI'})
@@ -116,7 +116,7 @@ function aiStudio(slot,key){
   var task='';
   if(key==='assistant'){
    var formats={brief:'أجب باختصار ومباشرة.',steps:'نظّم الإجابة في خطوات تنفيذية مرقمة.',compare:'إذا تعددت الخيارات فقارن بينها بجدول يوضح المزايا والقيود.'};
-   task='أنت مساعد عملي باللغة العربية. أجب بدقة ووضوح، وافصل بين الحقائق والاستنتاجات. إذا كانت المعلومة غير مؤكدة فصرّح بذلك ولا تخترعها. '+(formats[taskControls.answerFormat&&taskControls.answerFormat.value]||'قدّم إجابة منظمة وأمثلة عند الحاجة.');
+   task='أنت مساعد عملي باللغة العربية. أجب بدقة ووضوح، وافصل بين الحقائق والاستنتاجات. إذا كانت المعلومة غير مؤكدة فصرّح بذلك ولا تخترعها. '+(formats[taskControls.answerFormat&&taskControls.answerFormat.value]||'قدّم إجابة منظمة وأمثلة عند الحاجة.')+' أسلوب العرض: '+style+'.';
   }
   if(key==='writer')task='اكتب مقالاً عربياً أصلياً يقارب '+taskControls.wordCount.value+' كلمة. ابدأ بعنوان واضح ومقدمة جذابة، ثم عناوين فرعية متسلسلة، وأمثلة عملية، وخاتمة مفيدة. تجنب الحشو وتكرار الفكرة والادعاءات غير الموثقة. لا تختلق إحصاءات أو مصادر. الأسلوب: '+style+'.';
   if(key==='translate'){
