@@ -555,6 +555,8 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
+// Simulate a legacy installation where the owner account exists but the bootstrap marker is missing.
+kvData.delete('internal-auth:bootstrap-complete');
 const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام'})
 }),env);

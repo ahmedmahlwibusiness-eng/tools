@@ -1843,14 +1843,57 @@ export default {
         const data = await request.json();
         const username = normalizeInternalUsername(data.username);
         const displayName = String(data.displayName || "مدير النظام").trim().slice(0, 80) || "مدير النظام";
-        const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json");
-        const previousUsername = String(bootstrap && bootstrap.username || "").trim();
-        if (!previousUsername) return json({ error: { message: "تعذّر تحديد حساب المدير الرئيسي الحالي." } }, 409, cors);
-        if (username === normalizeInternalUsername(previousUsername)) {
-          return json({ error: { message: "اسم المستخدم الجديد مطابق للحساب الحالي. اختر اسماً مختلفاً." } }, 409, cors);
-        }
         if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
           return json({ error: { message: "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." } }, 409, cors);
+        }
+
+        const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json").catch(() => null);
+        let previousUsername = String(bootstrap && bootstrap.username || "").trim();
+        let previousOwner = previousUsername
+          ? await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + previousUsername, "json")
+          : null;
+        if (!previousOwner || previousOwner.role !== "owner" || previousOwner.enabled !== true) {
+          previousUsername = "";
+          previousOwner = null;
+        }
+
+        // Older installations may have the owner account but not its bootstrap marker.
+        // Resolve the caller's own owner account first; otherwise require exactly one enabled owner.
+        if (!previousUsername && auth.internal === true && auth.role === "owner") {
+          const callerOwner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + auth.username, "json");
+          if (callerOwner && callerOwner.role === "owner" && callerOwner.enabled === true) {
+            previousUsername = callerOwner.username;
+            previousOwner = callerOwner;
+          }
+        }
+        if (!previousUsername) {
+          const ownerCandidates = [];
+          let cursor;
+          do {
+            const page = await env.ACCESS_KV.list({
+              prefix: INTERNAL_USER_PREFIX, limit: 1000,
+              ...(cursor ? { cursor } : {})
+            });
+            for (const item of page.keys || []) {
+              const candidate = await env.ACCESS_KV.get(item.name, "json");
+              if (candidate && candidate.role === "owner" && candidate.enabled === true && candidate.username) {
+                ownerCandidates.push(candidate);
+              }
+            }
+            cursor = page.list_complete ? null : page.cursor;
+          } while (cursor);
+          if (ownerCandidates.length === 1) {
+            previousOwner = ownerCandidates[0];
+            previousUsername = previousOwner.username;
+          }
+        }
+        if (!previousUsername || !previousOwner) {
+          return json({
+            error: { message: "لم أتمكن من تحديد مدير رئيسي واحد نشط بشكل مؤكد. لم يتم إنشاء حساب جديد أو حذف أي حساب. تحقق من وجود حساب واحد بصلاحية مدير النظام الرئيسي." }
+          }, 409, cors);
+        }
+        if (username === normalizeInternalUsername(previousUsername)) {
+          return json({ error: { message: "اسم المستخدم الجديد مطابق للحساب الحالي. اختر اسماً مختلفاً." } }, 409, cors);
         }
 
         const temporaryPassword = "Tmp-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(24))) + "9!";
