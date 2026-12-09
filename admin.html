@@ -23,6 +23,14 @@
 .admin-field{display:flex;flex-direction:column;gap:6px;font-size:.9rem;font-weight:700}
 .admin-field input,.admin-field select,.admin-field textarea,.directory-search{width:100%;padding:.72rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;min-width:0}
 .admin-field input:focus,.admin-field select:focus,.admin-field textarea:focus,.directory-search:focus{outline:2px solid color-mix(in srgb,var(--c1) 45%,transparent);border-color:var(--c1)}
+.admin-password-wrap{position:relative;display:block;width:100%}
+.admin-password-wrap input{padding-inline-end:3.2rem}
+.admin-password-toggle{position:absolute;inset-inline-end:.45rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.25rem;height:2.25rem;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer;touch-action:manipulation}
+.admin-password-toggle:hover{color:var(--c1);border-color:var(--c1);background:var(--bg)}
+.admin-password-toggle:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.admin-password-toggle svg{width:1.3rem;height:1.3rem;display:block}
+.admin-password-toggle .eye-slash{display:none}
+.admin-password-toggle.is-visible .eye-slash{display:block}
 .admin-check{display:flex;align-items:center;gap:9px;padding:.75rem .9rem;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
 .admin-check input{accent-color:var(--c1);width:1.1rem;height:1.1rem}
 .muted{color:var(--muted)}.danger{color:#b42318}
@@ -133,7 +141,19 @@
    <p id="owner-recovery-email-state" class="directory-empty" aria-live="polite">جارٍ فحص إعداد البريد…</p>
    <div class="admin-grid">
     <label class="admin-field">البريد الإلكتروني لاسترداد الحساب<input id="owner-recovery-email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" dir="ltr"></label>
-    <label class="admin-field">كلمة مرور المدير الحالية<input id="owner-recovery-current-password" type="password" maxlength="128" autocomplete="current-password" placeholder="أدخل كلمة المرور الحالية" dir="auto"></label>
+    <div class="admin-field">
+     <label for="owner-recovery-current-password">كلمة مرور المدير الحالية</label>
+     <span class="admin-password-wrap">
+      <input id="owner-recovery-current-password" type="password" maxlength="128" autocomplete="current-password" placeholder="أدخل كلمة المرور الحالية" dir="auto">
+      <button id="owner-recovery-password-toggle" class="admin-password-toggle" type="button" aria-label="إظهار كلمة المرور" title="إظهار كلمة المرور" aria-pressed="false">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+        <path class="eye-slash" d="M3 3l18 18"></path>
+       </svg>
+      </button>
+     </span>
+    </div>
     <label class="admin-field" id="owner-recovery-code-field" hidden>رمز التأكيد المرسل إلى البريد<input id="owner-recovery-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" dir="ltr"></label>
    </div>
    <div style="display:flex;gap:.6rem;flex-wrap:wrap">
@@ -219,5 +239,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=24"></script><script src="assets/admin.js?v=18"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=24"></script><script src="assets/admin.js?v=19"></script>
 </body></html>
