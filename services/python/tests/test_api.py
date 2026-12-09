@@ -359,6 +359,77 @@ def tabular_pdf(ruled: bool) -> bytes:
     return stream.getvalue()
 
 
+def currency_heading_pdf() -> bytes:
+    stream = io.BytesIO()
+    pdf = canvas.Canvas(stream, pagesize=(595, 842))
+    pages = [
+        ("Currency: SR", ["100100", "Saudi purchase", "1,250.00", ""]),
+        (None, ["100200", "Saudi transfer", "", "875.50"]),
+        ("Currency: USD", ["200100", "Dollar purchase", "250.00", ""]),
+    ]
+    xs = [35, 115, 285, 430, 495, 560]
+    headings = ["Account", "Description", "Debit", "Credit"]
+    for heading, row in pages:
+        if heading:
+            pdf.drawString(35, 805, heading)
+        table_rows = [headings, row]
+        top = 755
+        row_height = 30
+        for row_index, values in enumerate(table_rows):
+            y = top - row_index * row_height
+            for col_index, value in enumerate(values):
+                pdf.drawString(xs[col_index] + 4, y, value)
+        grid_top = top + 15
+        grid_bottom = grid_top - len(table_rows) * row_height
+        pdf.setLineWidth(0.8)
+        for row_index in range(len(table_rows) + 1):
+            y_line = grid_top - row_index * row_height
+            pdf.line(xs[0], y_line, xs[-1], y_line)
+        for x in xs:
+            pdf.line(x, grid_bottom, x, grid_top)
+        pdf.showPage()
+    pdf.save()
+    return stream.getvalue()
+
+
+def test_currency_above_table_is_added_to_each_row_and_inherited_across_pages():
+    from app.pdf_to_excel import extract_pdf
+
+    result = extract_pdf(
+        currency_heading_pdf(),
+        "currencies.pdf",
+        mode="one",
+        clean=False,
+        header_mode="once",
+        extraction_engine="camelot",
+        camelot_flavor="lattice",
+        ocr_enabled=False,
+        direction="ltr",
+        include_currency=True,
+    )
+
+    assert [page["currency"] for page in result["pages"]] == ["SR", "SR", "USD"]
+    assert [page["currency_status"] for page in result["pages"]] == [
+        "detected", "inherited", "detected"
+    ]
+    rows = result["sheets"][0]["rows"]
+    assert rows[0][-1] == "العملة"
+    row_100100 = next(row for row in rows if "100100" in row)
+    row_100200 = next(row for row in rows if "100200" in row)
+    row_200100 = next(row for row in rows if "200100" in row)
+    assert row_100100[-1] == "SR"
+    assert row_100200[-1] == "SR"
+    assert row_200100[-1] == "USD"
+
+
+def test_currency_detection_does_not_guess_when_page_heading_has_two_currencies():
+    from app.pdf_to_excel import _currency_codes_in_text
+
+    assert _currency_codes_in_text("Currency SR and USD") == ["SR", "USD"]
+    assert _currency_codes_in_text("الريال اليمني YER") == ["YER"]
+    assert _currency_codes_in_text("ريال سعودي") == ["SR"]
+
+
 def test_camelot_lattice_extracts_ruled_accounting_table():
     from app.pdf_to_excel import extract_pdf
 
