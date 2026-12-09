@@ -91,7 +91,10 @@ function reconTool(node){
   }
   async function load(i,file){
     if(!file||st.busy)return;
-    st.busy=true;res.hidden=true;st.aiRes=null;
+    var extension=String(file.name||'').toLowerCase().split('.').pop();
+    if(['pdf','xlsx','xls','xlsm','csv','tsv'].indexOf(extension)<0)return toast('صيغة الملف غير مدعومة. اختر PDF أو Excel أو CSV أو TSV.');
+    if(Number(file.size)>45*1024*1024)return toast('حجم الملف يتجاوز الحد الحالي البالغ 45 ميغابايت.');
+    st.f[i]=null;st.busy=true;res.hidden=true;st.aiRes=null;
     try{
       var f={name:file.name,kind:'',sheets:[],sheet:'',get:null,rows:[],notes:[]};
       if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
@@ -303,6 +306,7 @@ function reconTool(node){
     var ai=st.aiRes,counts=currentCounts();
     var confirmed=ai.matches.filter(function(m){return !m.rejected&&(m.status==='confirmed'||m.approved)});
     var pending=ai.matches.filter(function(m){return !m.rejected&&m.status==='review'&&!m.approved});
+    var rejected=ai.matches.filter(function(m){return m.rejected===true});
     var unmatchedRows=[];
     ai.unmatched_left.forEach(function(t){unmatchedRows.push(['الأول'].concat(txRows([t])[0].slice(0,12)))});
     ai.unmatched_right.forEach(function(t){unmatchedRows.push(['الثاني'].concat(txRows([t])[0].slice(0,12)))});
@@ -310,6 +314,7 @@ function reconTool(node){
       {name:'ملخص المطابقة',rows:summaryRows(),header:0},
       {name:'المطابقات المعتمدة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب المطابقة']].concat(matchRows(confirmed)),header:0},
       {name:'تحتاج اعتماد',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(matchRows(pending)),header:0},
+      {name:'المطابقات المرفوضة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(rejected.map(function(m){var row=matchRows([m])[0];row[0]='مرفوضة من المستخدم';return row})),header:0},
       {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','النوع']].concat(unmatchedRows),header:0},
       {name:'حركات الطرف الأول',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.left)),header:0},
       {name:'حركات الطرف الثاني',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.right)),header:0},
@@ -323,6 +328,7 @@ function reconTool(node){
     res.hidden=false;res.textContent='';
     var counts=currentCounts(),confirmed=ai.matches.filter(function(m){return !m.rejected&&(m.status==='confirmed'||m.approved)}),
         pending=ai.matches.filter(function(m){return !m.rejected&&m.status==='review'&&!m.approved}),
+        rejected=ai.matches.filter(function(m){return m.rejected===true}),
         warnings=(ai.warnings||[]).concat(ai.notes||[]);
     res.appendChild(el('p',{'class':'tgt-stat',text:
       'اكتملت قراءة وتحليل البيانات.'
@@ -332,6 +338,7 @@ function reconTool(node){
       el('div',{},[el('b',{text:String(ai.right.length)}),'حركات الطرف الثاني']),
       el('div',{},[el('b',{text:String(counts.confirmed)}),'مطابقات مؤكدة أو معتمدة']),
       el('div',{},[el('b',{text:String(counts.pending)}),'اقتراحات بانتظار المراجعة']),
+      el('div',{},[el('b',{text:String(counts.rejected)}),'اقتراحات مرفوضة']),
       el('div',{},[el('b',{text:String(ai.unmatched_left.length+ai.unmatched_right.length)}),'حركات بلا اقتراح'])
     ]));
     res.appendChild(el('div',{'class':'rc-audit '+(warnings.length?'bad':'good')},[
@@ -344,6 +351,7 @@ function reconTool(node){
     var tabs=[
       ['sum','الخلاصة'],['confirmed','المطابقات المعتمدة ('+confirmed.length+')'],
       ['review','تحتاج اعتماد ('+pending.length+')'],
+      ['rejected','المرفوضة ('+rejected.length+')'],
       ['open','غير المقابل ('+(ai.unmatched_left.length+ai.unmatched_right.length)+')'],
       ['tx','الحركات المقروءة'],['warn','تنبيهات القراءة ('+warnings.length+')']
     ];
@@ -413,6 +421,13 @@ function reconTool(node){
         ]);
         body.appendChild(panel);
       });
+    }else if(st.tab==='rejected'){
+      if(!rejected.length)body.appendChild(el('p',{'class':'tgt-stat',text:'لم يتم رفض أي اقتراح.'}));
+      else body.appendChild(table(
+        ['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح'],
+        rejected.map(function(m){var row=matchRows([m])[0];row[0]='مرفوضة من المستخدم';return row}),
+        'rc-prev big',true
+      ));
     }else if(st.tab==='open'){
       var openRows=[];
       ai.unmatched_left.forEach(function(t){openRows.push(['الطرف الأول'].concat(txRows([t])[0].slice(0,12)))});
