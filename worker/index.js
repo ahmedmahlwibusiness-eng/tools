@@ -754,9 +754,22 @@ async function sendOwnerRecoveryEmail(env, message) {
       throw new Error("رفض وسيط Gmail بيانات الرسالة. تحقق من البريد المدخل.");
     }
     if (code === "send_failed") {
-      throw new Error("وصل الطلب إلى Google، لكن Gmail رفض الإرسال. افتح Apps Script ثم Executions لمعرفة سبب Google.");
+      const stage = String(result.stage || "");
+      const stageText = stage === "gmail_send" ? "أثناء إرسال Gmail" :
+        stage === "secret_validation" ? "أثناء التحقق من السر" :
+        stage === "message_validation" ? "أثناء فحص بيانات الرسالة" : "داخل doPost";
+      throw new Error("وصل الطلب إلى Google وفشل " + stageText + ". افتح Apps Script ثم Executions وافتح أحدث doPost لعرض سجل الخطأ.");
     }
-    throw new Error("لم يرجع وسيط Google نتيجة نجاح. تحقق من نشر Web app على Anyone ومن سجل Executions.");
+    if (!raw.trim()) {
+      throw new Error("وصل الطلب إلى Google لكن وسيط Apps Script أعاد استجابة فارغة (HTTP " + response.status + "). حدّث نشر Web app إلى إصدار جديد ثم أعد التجربة.");
+    }
+    if (/text\\/html|accounts\\.google\\.com|ServiceLogin/i.test(
+      String(response.headers.get("Content-Type") || "") + " " + raw.slice(0, 500)
+    )) {
+      throw new Error("أعاد Google صفحة تسجيل دخول بدلاً من نتيجة الوسيط. افتح Manage deployments وتأكد أن Web app يعمل باسمك ومتاح لـ Anyone ثم انشر إصداراً جديداً.");
+    }
+    const contentType = String(response.headers.get("Content-Type") || "غير محدد").slice(0, 80);
+    throw new Error("أعاد Google استجابة غير متوقعة (HTTP " + response.status + "، " + contentType + "). افتح أحدث doPost في Executions بعد تحديث نشر Web app.");
   }
   return true;
 }
