@@ -13,6 +13,14 @@ test('internal username/password authentication is the default tools login', () 
   assert.doesNotMatch(core, /حساب جديد|إنشاء حساب مجاني/);
 });
 
+test('hidden recovery fields do not block the active login form and connection errors are visible', () => {
+  const start = core.indexOf("var mode='login',msg=");
+  const end = core.indexOf("slot.appendChild(form);", start);
+  assert.ok(start >= 0 && end > start, 'login form block is present');
+  assert.match(core.slice(start, end), /'class':'auth-card',novalidate:true,onsubmit/);
+  assert.ok(core.includes('تعذّر الاتصال بخادم تسجيل الدخول'));
+});
+
 test('internal sessions use server-issued tokens and bypass Firebase member tracking', () => {
   assert.ok(core.includes('session.internal===true&&session.token'));
   assert.ok(core.includes('if(session&&session.internal===true)return Promise.resolve();'));

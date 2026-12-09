@@ -260,7 +260,7 @@ function loginPage(){
  var slot=$('#login-slot');if(!slot)return;slot.textContent='';
  function api(path,data,token){
   var base=workerBase();if(!base)return Promise.reject(new Error('رابط خادم الحسابات غير مضبوط.'));
-  return fetch(base+path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(data||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر إكمال الطلب ('+r.status+').');return j})});
+  return fetch(base+path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(data||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر إكمال الطلب ('+r.status+').');return j})}).catch(function(error){if(error&&error.name==='TypeError')throw new Error('تعذّر الاتصال بخادم تسجيل الدخول. تحقق من اتصال الإنترنت أو رابط الخادم ثم أعد المحاولة.');throw error});
  }
  function say(node,message,kind){node.textContent=message||'';node.className='auth-msg'+(kind?' '+kind:'')}
  function field(title,input){return el('label',null,[title,input])}
@@ -300,7 +300,7 @@ function loginPage(){
  var resetPanel=el('div',{'class':'auth-login-fields',hidden:'hidden'},[el('p',{'class':'auth-note',text:'أدخل رمز الاسترداد الذي أصدره مدير النظام، ثم اختر كلمة مرور جديدة بنفسك.'}),field('اسم المستخدم',recoveryUsername),field('رمز الاسترداد',resetCode),field('كلمة المرور الجديدة',newPassword),field('تأكيد كلمة المرور',confirmPassword)]);
  var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'});
  var toggle=btn('نسيت كلمة المرور؟',null,function(){mode=mode==='login'?'reset':'login';loginFields.hidden=mode==='reset';resetPanel.hidden=mode!=='reset';submit.textContent=mode==='login'?'دخول':'تعيين كلمة المرور';toggle.textContent=mode==='login'?'نسيت كلمة المرور؟':'العودة إلى تسجيل الدخول';say(msg,'')});
- var form=el('form',{'class':'auth-card',onsubmit:function(e){
+ var form=el('form',{'class':'auth-card',novalidate:true,onsubmit:function(e){
   e.preventDefault();submit.disabled=true;
   if(mode==='login'){
    if(!username.value.trim()||!password.value){submit.disabled=false;return say(msg,'أدخل اسم المستخدم وكلمة المرور.','err')}
