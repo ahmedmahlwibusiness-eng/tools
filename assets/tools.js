@@ -113,8 +113,10 @@ function pdfTool(node){
     +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
     +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
     +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط</option><option value="keep">الاحتفاظ بتكرارها</option></select></label>'
+    +'<label>نوع المستند<select data-o="docType"><option value="auto">اكتشاف تلقائي</option><option value="statement">كشف حساب مالي</option><option value="invoice">فواتير وسندات</option><option value="general">جدول عام</option></select></label>'
     +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ الواضحة إلى قيم فعلية في Excel</label>'
     +'</div>'
+    +'<details class="tgt-pdf-brief"><summary>تعليمات الذكاء الاصطناعي المرفقة تلقائياً</summary><p>يرفق المركز مع الملف تعليمات لفحص كل الصفحات، وقراءة مواضع الأعمدة بصرياً، وربط الصفوف الممتدة بين الصفحات، وفصل العملات، والتحقق من المجاميع دون تخمين أو تغيير بيانات المصدر.</p><label>ملاحظة إضافية لهذا الملف (اختياري)<textarea data-o="hint" maxlength="3000" rows="2" placeholder="مثال: افصل كل عملة في جدول مستقل، وراجع حركات المدين والدائن في الصفحات الأخيرة..."></textarea></label></details>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
     +'<div class="tgt-res" hidden></div></div>'
@@ -175,7 +177,9 @@ function pdfTool(node){
       form.append('mark',T.opt('mark'));
       form.append('clean',String(T.opt('clean')));
       form.append('header_mode',T.opt('hdr'));
-      T.say('جارٍ قراءة جميع صفحات المستند واستخراج الجداول…',0.18);
+      form.append('document_type',T.opt('docType')||'auto');
+      form.append('extra_instructions',T.opt('hint')||'');
+      T.say('جارٍ قراءة جميع صفحات المستند وفهم بنيته ثم استخراج الجداول والتحقق منها…',0.18);
       var response=await fetch(base+'/api/ai/pdf-to-excel',{
         method:'POST',
         headers:{'Authorization':'Bearer '+token},
