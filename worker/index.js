@@ -205,7 +205,7 @@ const INTERNAL_OWNER_RECOVERY_HASH = "0013d91a7d13a0d8d491d5114c955f16afef23f373
 const INTERNAL_OWNER_RECOVERY_EXPIRES_AT = 1798070399000;
 const INTERNAL_OWNER_RECOVERY_EMAIL_KEY = "internal-auth:owner-recovery-email";
 const INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY = "internal-auth:owner-recovery-email-pending";
-const INTERNAL_OWNER_PASSWORD_RESET_UID = "internal-owner-password-reset:مدير_النظام";
+const INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX = "internal-owner-password-reset:";
 const INTERNAL_OWNER_PASSWORD_RESET_TTL_SECONDS = 15 * 60;
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
@@ -1643,7 +1643,9 @@ export default {
         const data = await request.json();
         const requestedEmail = normalizeOwnerRecoveryEmail(data.email);
         const profile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
-        const owner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername("مدير_النظام"), "json");
+        const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json");
+        const ownerUsername = normalizeInternalUsername(bootstrap && bootstrap.username || "مدير_النظام");
+        const owner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + ownerUsername, "json");
         if (!profile || !profile.verifiedAt || !profile.email || requestedEmail !== profile.email ||
             !owner || owner.role !== "owner" || owner.enabled !== true ||
             !(await internalOwnerEmailRateAllowed(env, profile.email, 3, 3600)) ||
@@ -1660,7 +1662,7 @@ export default {
         const issued = await ticketStub.fetch("https://auth-transfer.internal/issue", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            hash: tokenHash, uid: INTERNAL_OWNER_PASSWORD_RESET_UID,
+            hash: tokenHash, uid: INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX + ownerUsername,
             email: profile.email, expiresAt
           })
         });
@@ -1702,15 +1704,19 @@ export default {
         const ticketStub = env.AUTH_TRANSFER_TICKETS.get(ticketId);
         const consumed = await ticketStub.fetch("https://auth-transfer.internal/consume", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ hash: tokenHash, uid: INTERNAL_OWNER_PASSWORD_RESET_UID })
+          body: JSON.stringify({ hash: tokenHash })
         });
         if (!consumed.ok) return json({ error: { message: "رابط الاسترداد غير صالح أو انتهت صلاحيته أو سبق استخدامه." } }, 400, cors);
         const ticket = await consumed.json();
+        const username = String(ticket.uid || "").startsWith(INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX)
+          ? normalizeInternalUsername(String(ticket.uid).slice(INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX.length))
+          : "";
+        const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json");
+        const currentOwnerUsername = normalizeInternalUsername(bootstrap && bootstrap.username || "مدير_النظام");
         const profile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
-        if (!profile || !profile.verifiedAt || profile.email !== ticket.email) {
-          return json({ error: { message: "تغير بريد الاسترداد؛ اطلب رابطاً جديداً." } }, 400, cors);
+        if (!username || username !== currentOwnerUsername || !profile || !profile.verifiedAt || profile.email !== ticket.email) {
+          return json({ error: { message: "تغير حساب المدير أو بريد الاسترداد؛ اطلب رابطاً جديداً." } }, 400, cors);
         }
-        const username = normalizeInternalUsername("مدير_النظام");
         const owner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
         if (!owner || owner.role !== "owner" || owner.enabled !== true) {
           return json({ error: { message: "حساب المدير الرئيسي غير متاح." } }, 404, cors);
@@ -1807,6 +1813,8 @@ export default {
           await env.ACCESS_KV.put(INTERNAL_LEGACY_ADMINS_DISABLED_KEY, JSON.stringify({
             disabledAt: new Date().toISOString(), replacementUsername: username
           }));
+          await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_KEY);
+          await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY);
           accountCommitted = true;
         } catch (error) {
           if (existingTarget) await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(existingTarget)).catch(() => {});
@@ -2390,6 +2398,8 @@ export default {
           previousAccountRemoved = true;
           cleanupWarning = "لم يوجد سجل حساب داخلي سابق؛ أُنشئ المدير الجديد وأُلغيت صلاحية حساب مدير الموقع القديم داخل مركز الأدوات.";
         }
+        await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_KEY);
+        await env.ACCESS_KV.delete(INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY);
         await recordInternalAudit(env, auth, "owner_replaced", (previousUsername || auth.email || "legacy-admin") + " -> " + username);
         return json({
           ok: true, username, displayName, previousUsername,
