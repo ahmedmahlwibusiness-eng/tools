@@ -186,7 +186,7 @@ function chrome(){
  var acct=el('button',{type:'button','class':'btn',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),'دخول']);
  host.appendChild(el('header',{'class':'site-head'},[el('div',{'class':'wrap head-row'},[
   el('a',{'class':'site-name',href:'./',text:name}),
-  el('div',{'class':'head-acts'},[home,bu?el('a',{'class':'btn',href:bu,text:'← المدونة'}):null,theme,acct])])]));
+  el('div',{'class':'head-acts'},[home,el('a',{'class':'btn',href:'about.html',text:'من أنا','aria-current':here==='about.html'?'page':null}),bu?el('a',{'class':'btn',href:bu,text:'← المدونة'}):null,theme,acct])])]));
  var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap'},[bu?el('a',{href:bu,text:'العودة إلى المدونة'}):null,el('span',{text:' تُعالج الملفات محلياً؛ وعند اختيار الذكاء الاصطناعي تُرسل البيانات المطلوبة إلى Google Gemini.'})])]);
  D.body.appendChild(f)}
 
