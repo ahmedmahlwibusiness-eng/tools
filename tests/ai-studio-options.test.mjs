@@ -10,7 +10,7 @@ test("each AI tool exposes controls suited to its task", () => {
     "summaryFormat", "planDays", "dailyMinutes", "ideaCount",
     "ideaType", "editLevel", "proofFormat",
   ]) {
-    assert.match(source, new RegExp("taskControls\\." + key));
+    assert.match(source, new RegExp("taskControls\." + key));
   }
 });
 
@@ -22,10 +22,10 @@ test("AI prompts preserve facts and avoid invented information", () => {
 });
 
 test("tool-specific options are rendered and included in the generated prompt", () => {
-  assert.match(source, /concat\\(taskFields\\)/);
-  assert.match(source, /taskControls\\.wordCount\\.value/);
-  assert.match(source, /taskControls\\.summarySize\\.value/);
-  assert.match(source, /taskControls\\.planDays\\.value/);
-  assert.match(source, /taskControls\\.ideaCount\\.value/);
-  assert.match(source, /taskControls\\.editLevel\\.value/);
+  assert.match(source, /concat\(taskFields\)/);
+  assert.match(source, /taskControls\.wordCount\.value/);
+  assert.match(source, /taskControls\.summarySize\.value/);
+  assert.match(source, /taskControls\.planDays\.value/);
+  assert.match(source, /taskControls\.ideaCount\.value/);
+  assert.match(source, /taskControls\.editLevel\.value/);
 });
