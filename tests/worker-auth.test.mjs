@@ -415,6 +415,25 @@ if(!pdfGeminiTest.prompt.includes('تحويل ملف PDF المرفق إلى ب�
   throw new Error('Selected hidden PDF accuracy instructions or PDF attachment were not passed to Gemini');
 }
 
+// Unchecking an accuracy option excludes only that instruction module from the hidden prompt.
+const uncheckedForm=new FormData();
+uncheckedForm.append('file',new Blob([Buffer.from('%PDF-1.7\\nOptions test')],{type:'application/pdf'}),'options.pdf');
+uncheckedForm.append('check_cross_page','false');
+uncheckedForm.append('check_columns','false');
+uncheckedForm.append('check_preserve','false');
+uncheckedForm.append('check_financial','false');
+uncheckedForm.append('check_totals','false');
+const uncheckedResponse=await worker.fetch(new Request('https://worker.test/api/ai/pdf-to-excel',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken},body:uncheckedForm
+}),env);
+if(uncheckedResponse.status!==200 ||
+   pdfGeminiTest.prompt.includes('فألحِقه بوصف الصف السابق') ||
+   pdfGeminiTest.prompt.includes('طابق التاريخ ورقم المستند') ||
+   pdfGeminiTest.prompt.includes('احتفظ بجميع الحركات') ||
+   pdfGeminiTest.prompt.includes('افصل العملات والحسابات') ||
+   pdfGeminiTest.prompt.includes('قارن عدد الحركات')) {
+ throw new Error('Unchecked PDF accuracy options were still included in the hidden Gemini prompt');
+}
 pdfGeminiTest.failureMessage='Invalid JSON payload received. Unknown name "responseSchema" at "generationConfig": Cannot find field.';
 const diagnosticForm=new FormData();
 diagnosticForm.append('file',new Blob([Buffer.from('%PDF-1.7\\nDiagnostic')],{type:'application/pdf'}),'diagnostic.pdf');
