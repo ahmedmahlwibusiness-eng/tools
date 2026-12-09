@@ -86,6 +86,9 @@ test("matching page defaults to conservative mode and keeps manual review contro
   assert.match(ui, /مطابقات مؤكدة/);
   assert.match(ui, /AI\.reconcileTables/);
   assert.match(ui, /how:'ai-all'/);
+  assert.match(ui, /المطابقات المرفوضة/);
+  assert.match(ui, /rejected\.map/);
+  assert.match(ui, /45\*1024\*1024/);
 });
 
 test("OCR page has editable text and table review controls", async () => {
@@ -97,6 +100,10 @@ test("OCR page has editable text and table review controls", async () => {
   assert.match(ui, /var rows=tabRows\.map/);
   assert.doesNotMatch(ui.slice(ui.indexOf('function ocrTool(node){'), ui.indexOf('/* ---------- تشغيل الأداة المطلوبة')), /G\.ocrWorker|localRead/);
   assert.match(ui, /AI\.table\(img,settings\.hint,'ocr',settings\)/);
+  assert.match(ui, /OC\.validateBatch/);
+  assert.match(ui, /OC\.deskew/);
+  assert.match(ui, /lastBatch=files\.slice\(\)/);
+  assert.match(ui, /var workingText=ta\.value/);
 });
 
 
