@@ -499,7 +499,7 @@ function ocrTool(node){
     toast('تم تجهيز '+pending.length+' صورة.'+(rejected.length?' تم تجاوز '+rejected.length+' ملف بسبب الحجم أو العدد.':'')+' راجع الخيارات ثم ابدأ الاستخراج.');
   }
   function read(files){
-    files=[].filter.call(files||[],function(f){return /^image\\//.test(f.type)});
+    files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
     if(!AI.ready())return toast('خدمة المعالجة غير مهيّأة. راجع إعدادات الخدمة أولاً.');
     pending=files.slice();busy=true;oRetry.hidden=true;oSend.disabled=true;truncated=false;
@@ -528,22 +528,22 @@ function ocrTool(node){
           if(bmp&&bmp.close)try{bmp.close()}catch(_closeError){}
           throw new Error('تعذّر تجهيز الصورة «'+(files[i].name||'صورة')+'»: '+(imageError&&imageError.message||'صيغة أو أبعاد غير مدعومة'));
         }
-        var img=OC.jpeg(cv,2600,0.94),title=(files.length>1?'— '+(files[i].name||'صورة ملصوقة')+' —\\n':''),tx='';
+        var img=OC.jpeg(cv,2600,0.94),title=(files.length>1?'— '+(files[i].name||'صورة ملصوقة')+' —\n':''),tx='';
         if(kind==='table'){
           var tr=await AI.table(img,settings.hint,'ocr',settings);
           if(!tr||!Array.isArray(tr.rows))throw new Error('لم تُرجع خدمة القراءة جدولاً صالحاً للصورة «'+(files[i].name||'صورة')+'».');
           if(workingRows.length&&tr.rows.length)workingRows.push([]);
           workingRows=workingRows.concat(tr.rows.map(function(row){return Array.isArray(row)?row.slice():[String(row==null?'':row)]}));
           workingRtl=tr.rtl===true;workingName=baseName(files[i].name||'جدول');workingTruncated=workingTruncated||!!tr.truncated;
-          tx=tr.rows.map(function(row){return row.map(W).join('\\t')}).join('\\n');
-          if(tr.truncated)tx+='\\n(تنبيه: قد يكون ناتج الجدول مقطوعاً؛ راجع آخر الصفحات.)';
+          tx=tr.rows.map(function(row){return row.map(W).join('\t')}).join('\n');
+          if(tr.truncated)tx+='\n(تنبيه: قد يكون ناتج الجدول مقطوعاً؛ راجع آخر الصفحات.)';
         }else{
           var tt=await AI.text(img,settings.hint,'ocr',settings);
           if(!tt||typeof tt.text!=='string')throw new Error('لم تُرجع خدمة القراءة نصاً صالحاً للصورة «'+(files[i].name||'صورة')+'».');
           tx=W(tt.text);workingTruncated=workingTruncated||!!tt.truncated;
-          if(tt.truncated)tx+='\\n(تنبيه: قد يكون النص مقطوعاً؛ راجع آخر المستند.)';
+          if(tt.truncated)tx+='\n(تنبيه: قد يكون النص مقطوعاً؛ راجع آخر المستند.)';
         }
-        workingText+=(workingText?'\\n\\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
+        workingText+=(workingText?'\n\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
       }
       ta.value=workingText;tabRows=workingRows;tabRtl=workingRtl;tabName=workingName;truncated=workingTruncated;
       lastBatch=files.slice();pending=[];busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
