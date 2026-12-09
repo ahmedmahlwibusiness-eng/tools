@@ -227,6 +227,7 @@ async function loadInternalUsers(){
   canCreateAdmins=result.canCreateAdmins===true;
   $('internal-bootstrap-box').hidden=!result.canBootstrap;
   $('internal-create-box').hidden=internalSetupRequired;
+  $('owner-replacement-box').hidden=result.canReplaceOwner!==true;
   $('internal-role-field').hidden=!canCreateAdmins;
   if(!canCreateAdmins)$('internal-role').value='user';
   if(internalSetupRequired&&!result.canBootstrap){
@@ -236,6 +237,28 @@ async function loadInternalUsers(){
   }
   renderInternalUsers();
  }catch(error){status.textContent='تعذّر تحميل الحسابات الداخلية: '+error.message}
+}
+async function replaceInternalOwner(){
+ var username=$('replacement-owner-username').value.trim();
+ var displayName=$('replacement-owner-display-name').value.trim()||'مدير النظام';
+ if(!username){$('internal-users-status').textContent='أدخل اسم المستخدم الجديد.';return}
+ if(!confirm('سيُنشأ حساب مدير رئيسي جديد باسم '+username+'، ثم سيُعطّل الحساب السابق وتُنهى جلساته ويُحذف. ستحتاج إلى تسجيل الدخول بالحساب الجديد وتغيير كلمة مروره. هل تريد المتابعة؟'))return;
+ var button=$('replace-owner');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء المدير الجديد ونقل صلاحية الإدارة…';
+ $('owner-replacement-output').hidden=true;
+ try{
+  var result=await request('/api/admin/internal-users/replace-owner','POST',{username:username,displayName:displayName},adminToken);
+  $('owner-temp-username').textContent=result.username;
+  $('owner-temp-password').textContent=result.temporaryPassword;
+  $('owner-replacement-output').hidden=false;
+  internalUsers=internalUsers.filter(function(user){return user.username!==result.previousUsername});
+  internalUsers.push({username:result.username,displayName:result.displayName,role:'owner',enabled:true,mustChangePassword:true,activeSessions:0});
+  renderInternalUsers();
+  $('internal-users-status').textContent=result.previousAccountRemoved?
+   'تم إنشاء المدير الجديد وحذف الحساب السابق وإنهاء جلساته بنجاح ✓':
+   'تم إنشاء المدير الجديد، لكن توجد ملاحظة في حذف الحساب السابق: '+(result.cleanupWarning||'يرجى مراجعة الحسابات.');
+  if(result.cleanupWarning){$('internal-users-status').className='danger'}
+ }catch(error){$('internal-users-status').textContent='تعذّر استبدال المدير الرئيسي: '+error.message}
+ finally{button.disabled=false}
 }
 async function bootstrapInternalOwner(){
  var username=$('owner-username').value.trim(),password=$('owner-password').value,displayName=$('owner-display-name').value.trim();
@@ -364,6 +387,13 @@ document.addEventListener('DOMContentLoaded',async function(){
  $('rem-save').addEventListener('click',upsertReminder);
  $('rem-cancel').addEventListener('click',function(){clearReminderForm();$('reminders-msg').textContent='تم إلغاء التعديل.'});
  $('bootstrap-owner').addEventListener('click',bootstrapInternalOwner);
+ $('replace-owner').addEventListener('click',replaceInternalOwner);
+ $('copy-owner-temp-password').addEventListener('click',function(){
+  var value=$('owner-temp-password').textContent;
+  if(window.TG&&TG.copy)TG.copy(value);
+  else if(navigator.clipboard)navigator.clipboard.writeText(value).then(function(){$('internal-users-status').textContent='تم نسخ كلمة المرور المؤقتة.'}).catch(function(){$('internal-users-status').textContent='تعذّر النسخ؛ انسخ كلمة المرور يدوياً.'});
+ });
+
  $('create-internal-user').addEventListener('click',createInternalUser);
  loadRegisteredUsers(true);
  loadInternalUsers();

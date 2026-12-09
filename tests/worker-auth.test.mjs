@@ -554,3 +554,31 @@ if(internalOwnerAiAllowed.status!==200||internalOwnerAiBody.text!=='mock-ai-resp
 console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed, forcedPasswordChange=passed, wrongUserResetDenied=passed, singleUseReset=passed, disableAccount=passed');
 
 
+
+const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام'})
+}),env);
+const replaceOwnerBody=await replaceOwnerResponse.json();
+if(replaceOwnerResponse.status!==200||!replaceOwnerBody.temporaryPassword||replaceOwnerBody.mustChangePassword!==true) throw new Error('owner account replacement did not return a temporary first-login password');
+if(replaceOwnerBody.previousAccountRemoved!==true) throw new Error('previous owner account was not deleted after replacement');
+if(kvData.has('internal-user:siteowner')) throw new Error('previous owner account record still exists after replacement');
+const replacementOwner=JSON.parse(kvData.get('internal-user:مدير_النظام'));
+if(!replacementOwner||replacementOwner.role!=='owner'||replacementOwner.enabled!==true||replacementOwner.mustChangePassword!==true) throw new Error('replacement owner account was not stored with a forced password change');
+const replacementBootstrap=JSON.parse(kvData.get('internal-auth:bootstrap-complete'));
+if(replacementBootstrap.username!=='مدير_النظام') throw new Error('bootstrap owner marker was not moved to the replacement account');
+const replacementOwnerLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'مدير_النظام',password:replaceOwnerBody.temporaryPassword})
+}),env);
+const replacementOwnerLogin=await replacementOwnerLoginResponse.json();
+if(replacementOwnerLoginResponse.status!==200||replacementOwnerLogin.user.role!=='owner'||replacementOwnerLogin.user.mustChangePassword!==true) throw new Error('replacement owner could not log in using the one-time temporary password');
+const oldOwnerSessionResponse=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+if(oldOwnerSessionResponse.status!==401) throw new Error('the previous owner session remained active after replacement');
+const replacementOwnerChangeResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+replacementOwnerLogin.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'MyNewOwnerPrivatePassword-2026!'})
+}),env);
+const replacementOwnerChange=await replacementOwnerChangeResponse.json();
+if(replacementOwnerChangeResponse.status!==200||!replacementOwnerChange.token||replacementOwnerChange.user.role!=='owner') throw new Error('replacement owner could not set a private password on first login');

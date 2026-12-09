@@ -37,3 +37,12 @@ test('the main owner can issue a one-time recovery code for the protected owner 
   assert.ok(admin.includes("if(user.role!=='owner'||canResetOwner){"));
   assert.ok(worker.includes('if (user.role === "owner" && auth.internal === true && auth.role !== "owner")'));
 });
+
+test('admin UI exposes protected owner replacement only when the server grants permission', async () => {
+  const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
+  assert.ok(admin.includes("$('owner-replacement-box').hidden=result.canReplaceOwner!==true;"));
+  assert.ok(admin.includes("request('/api/admin/internal-users/replace-owner','POST'"));
+  assert.ok(page.includes('value="مدير_النظام"'));
+  assert.ok(page.includes('value="مدير النظام"'));
+});

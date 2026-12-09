@@ -1748,7 +1748,8 @@ export default {
           users.sort((a, b) => a.username.localeCompare(b.username));
           const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
           return json({ users, setupRequired, canBootstrap: setupRequired && auth.internal !== true,
-            canCreateAdmins: auth.internal ? auth.role === "owner" : true }, 200, cors);
+            canCreateAdmins: auth.internal ? auth.role === "owner" : true,
+            canReplaceOwner: auth.internal !== true || auth.role === "owner" }, 200, cors);
         } catch (error) {
           return json({ error: { message: error.message || "تعذّر تحميل الحسابات الداخلية." } }, 503, cors);
         }
@@ -1827,6 +1828,69 @@ export default {
         return json({ ok: true, username, resetCode, expiresIn: INTERNAL_RESET_TTL_SECONDS }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إنشاء رمز الاسترداد." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users/replace-owner" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth) || (auth.internal === true && auth.role !== "owner")) {
+        return json({ error: { message: "استبدال المدير الرئيسي متاح لمدير الموقع الموثّق أو للمدير الرئيسي الحالي فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات ACCESS_KV غير متاح." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const displayName = String(data.displayName || "مدير النظام").trim().slice(0, 80) || "مدير النظام";
+        const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json");
+        const previousUsername = String(bootstrap && bootstrap.username || "").trim();
+        if (!previousUsername) return json({ error: { message: "تعذّر تحديد حساب المدير الرئيسي الحالي." } }, 409, cors);
+        if (username === normalizeInternalUsername(previousUsername)) {
+          return json({ error: { message: "اسم المستخدم الجديد مطابق للحساب الحالي. اختر اسماً مختلفاً." } }, 409, cors);
+        }
+        if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
+          return json({ error: { message: "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." } }, 409, cors);
+        }
+
+        const temporaryPassword = "Tmp-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(24))) + "9!";
+        const newOwner = await saveInternalAccount(env, username, {
+          username, displayName, password: temporaryPassword,
+          role: "owner", mustChangePassword: true
+        });
+        try {
+          await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({
+            username, createdAt: newOwner.createdAt, replacedUsername: previousUsername,
+            rotatedAt: new Date().toISOString()
+          }));
+        } catch (error) {
+          await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + username).catch(() => {});
+          throw error;
+        }
+
+        let previousAccountRemoved = false;
+        let cleanupWarning = "";
+        try {
+          const previous = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + previousUsername, "json");
+          if (previous) {
+            previous.enabled = false;
+            previous.updatedAt = new Date().toISOString();
+            await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + previousUsername, JSON.stringify(previous));
+          }
+          await revokeInternalSessions(env, previousUsername);
+          await env.ACCESS_KV.delete(INTERNAL_USER_PREFIX + previousUsername);
+          previousAccountRemoved = true;
+        } catch (error) {
+          cleanupWarning = "تم إنشاء المدير الجديد، لكن تعذّر إكمال حذف الحساب القديم آلياً. أعد تحميل لوحة الإدارة وتحقق من حالة الحساب القديم.";
+        }
+        await recordInternalAudit(env, auth, "owner_replaced", previousUsername + " -> " + username);
+        return json({
+          ok: true, username, displayName, previousUsername,
+          temporaryPassword, mustChangePassword: true,
+          previousAccountRemoved, cleanupWarning
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر استبدال حساب المدير الرئيسي." } }, 400, cors);
       }
     }
 

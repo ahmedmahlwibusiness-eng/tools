@@ -102,6 +102,25 @@
    <p class="defaults-note">تُستخدم كلمة المرور الأولية لتسليم الحساب فقط. سيُطلب من المستخدم تغييرها عند أول دخول، ولا يمكن استعراض كلمة المرور المخزنة.</p>
    <button class="btn primary" id="create-internal-user" type="button">إنشاء الحساب</button>
   </div>
+  <div id="owner-replacement-box" class="admin-card" hidden style="margin-top:1rem">
+   <div class="section-head">
+    <div><h3>استبدال المدير الرئيسي</h3><p>ينشئ حساب مدير رئيسي جديداً، ثم يعطّل الحساب السابق وينهي جلساته ويحذفه. ستظهر كلمة مرور مؤقتة مرة واحدة فقط.</p></div>
+    <span class="status-pill">إجراء حساس</span>
+   </div>
+   <div class="admin-grid">
+    <label class="admin-field">اسم المستخدم الجديد<input id="replacement-owner-username" type="text" minlength="3" maxlength="32" value="مدير_النظام" autocomplete="username" dir="auto"></label>
+    <label class="admin-field">الاسم الظاهر<input id="replacement-owner-display-name" type="text" maxlength="80" value="مدير النظام" dir="auto"></label>
+   </div>
+   <p class="defaults-note">المسافة غير مسموحة في اسم المستخدم؛ لذلك استُخدم «مدير_النظام» كاسم دخول، و«مدير النظام» كاسم ظاهر. سيُطلب تغيير كلمة المرور المؤقتة فور أول دخول.</p>
+   <button class="btn primary" id="replace-owner" type="button">إنشاء المدير الجديد وحذف السابق</button>
+   <div id="owner-replacement-output" class="directory-empty" hidden aria-live="polite">
+    <strong>بيانات حساب المدير الجديد</strong>
+    <p>اسم المستخدم: <code id="owner-temp-username"></code></p>
+    <p>كلمة المرور المؤقتة: <code id="owner-temp-password" dir="ltr"></code></p>
+    <button class="btn" id="copy-owner-temp-password" type="button">نسخ كلمة المرور المؤقتة</button>
+    <p class="defaults-note">احفظها الآن في مكان آمن؛ لن نعرضها مرة أخرى. غيّرها فور تسجيل الدخول.</p>
+   </div>
+  </div>
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
@@ -178,5 +197,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=23"></script><script src="assets/admin.js?v=11"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=23"></script><script src="assets/admin.js?v=12"></script>
 </body></html>
