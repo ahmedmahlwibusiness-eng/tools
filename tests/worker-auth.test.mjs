@@ -71,6 +71,7 @@ async function makeFirebaseTokenFor(email,uid,emailVerified=true){
 }
 const pdfGeminiTest={uploaded:false,deleted:false,prompt:'',parts:[],failureMessage:''};
 const relayMessages=[];
+let relayResultFetches=0;
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
  const u=String(input),method=String(init&&init.method||'GET').toUpperCase();
@@ -79,6 +80,10 @@ globalThis.fetch=async (input,init)=>{
   const payload=JSON.parse(init.body||'{}');
   if(payload.secret!=='test-gmail-relay-secret-0123456789-abcdef') return new Response(JSON.stringify({ok:false}),{status:403,headers:{'Content-Type':'application/json'}});
   relayMessages.push(payload);
+  return new Response(null,{status:302,headers:{Location:'https://script.googleusercontent.com/macros/echo?relay-test-result=1'}});
+ }
+ if(u==='https://script.googleusercontent.com/macros/echo?relay-test-result=1'&&method==='GET'){
+  relayResultFetches++;
   return new Response(JSON.stringify({ok:true}),{status:200,headers:{'Content-Type':'application/json'}});
  }
  if(u==='https://generativelanguage.googleapis.com/upload/v1beta/files'){
@@ -744,6 +749,7 @@ const ownerEmailStart=await worker.fetch(new Request('https://worker.test/api/au
 }),env);
 const ownerEmailStartBody=await ownerEmailStart.json();
 if(ownerEmailStart.status!==200||!ownerEmailStartBody.ok||relayMessages.length!==1) throw new Error('owner verification email was not sent');
+if(relayResultFetches!==1) throw new Error('Apps Script ContentService redirect result was not fetched separately with GET');
 const ownerVerificationCode=(relayMessages[0].textBody.match(/\b\d{6}\b/)||[])[0];
 if(!ownerVerificationCode) throw new Error('owner verification email did not contain its six-digit code');
 const ownerEmailConfirm=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/email/confirm',{
