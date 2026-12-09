@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
+const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
+const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
+const adminScript = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
+
+test('primary owner can recover by a verified Gmail address without using Firebase password reset', () => {
+  assert.ok(loginPage.includes('owner-password-recovery.html'));
+  assert.ok(ownerRecoveryPage.includes('/api/auth/internal/owner-recovery/request'));
+  assert.ok(ownerRecoveryPage.includes('/api/auth/internal/owner-recovery/reset'));
+  assert.ok(ownerRecoveryPage.includes('history.replaceState'));
+  assert.ok(adminPage.includes('id="owner-recovery-email-panel"'));
+  assert.ok(adminScript.includes('/api/auth/internal/owner-recovery/email/start'));
+  assert.ok(adminScript.includes('/api/auth/internal/owner-recovery/email/confirm'));
+});
 
 test('internal username/password authentication is the default tools login', () => {
   assert.ok(core.includes("/api/auth/internal/login"));
