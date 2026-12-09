@@ -499,7 +499,7 @@ function ocrTool(node){
         hint:T.opt('hint')
       };
       for(var i=0;i<files.length;i++){
-        var cur='قراءة الصورة '+(i+1)+' من '+files.length+'+'…';
+        var cur='قراءة الصورة '+(i+1)+' من '+files.length+'…';
         T.say(cur,i/files.length);
         var bmp;
         try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
