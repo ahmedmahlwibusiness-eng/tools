@@ -293,6 +293,7 @@ function reconTool(node){
       ['عدد حركات الطرف الثاني',ai.right.length],
       ['مطابقات مؤكدة/معتمدة',counts.confirmed],
       ['اقتراحات تنتظر الاعتماد',counts.pending],
+      ['اقتراحات مرفوضة',counts.rejected],
       ['حركات الطرف الأول بلا اقتراح',ai.unmatched_left.length],
       ['حركات الطرف الثاني بلا اقتراح',ai.unmatched_right.length],
       ['السماحية',st.tol],
