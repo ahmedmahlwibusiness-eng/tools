@@ -414,7 +414,7 @@ function pdfTool(node){
 
 
 function ocrTool(node){
-  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>ستُقرأ الصور بواسطة الذكاء الاصطناعي بعد الضغط على زر المعالجة. يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
+  var T=toolShell(node,'<div class="tgt-card"><label class="tgt-drop" tabindex="0">'+ICON_IMG+'<b>اسحب الصور إلى هنا أو اضغط للاختيار</b><small>ستتم معالجة الصور بعد الضغط على زر البدء. يمكنك أيضاً لصق صورة من الحافظة (Ctrl+V).</small><input type="file" accept="image/*" multiple></label><div data-ai></div>'
   +'<div class="tgt-opts">'
   +'<label>نوع النتيجة<select data-o="kind"><option value="text">استخراج النص مع الحفاظ على ترتيب الأسطر</option><option value="table">استخراج جدول/كشف قابل للتعديل في Excel</option></select></label>'
   +'<label>لغة المستند<select data-o="lang"><option value="auto">تلقائي — اكتشاف اللغة</option><option value="ar">عربي</option><option value="en">إنجليزي</option><option value="mix">عربي وإنجليزي مختلط</option></select></label>'
@@ -422,15 +422,15 @@ function ocrTool(node){
   +'<label>نوع المستند<select data-o="docType"><option value="general">مستند عام</option><option value="statement">كشف حساب أو حركة مالية</option><option value="invoice">فاتورة أو سند</option><option value="form">نموذج أو مستند إداري</option><option value="handwriting">مستند مكتوب بخط اليد</option></select></label>'
   +'<label>تدوير الصورة<select data-o="rot"><option value="0">بدون تدوير</option><option value="90">90° باتجاه الساعة</option><option value="180">180°</option><option value="270">90° عكس الساعة</option></select></label>'
   +'<label class="tgt-chk"><input type="checkbox" data-o="west" checked> تحويل شكل الأرقام العربية إلى غربية مع الحفاظ على القيمة</label>'
-  +'<label>تعليمات إضافية للذكاء الاصطناعي<input type="text" data-o="hint" placeholder="مثال: استخرج رقم الفاتورة والتاريخ والإجمالي بدقة"></label>'
+  +'<label>ملاحظات إضافية<input type="text" data-o="hint" placeholder="مثال: استخرج رقم الفاتورة والتاريخ والإجمالي بدقة"></label>'
   +'</div>'
-  +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>ابدأ القراءة بالذكاء الاصطناعي</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور المختارة</button><small class="tgt-note" data-ocr-files></small></div>'
+  +'<div class="tgt-row" data-ocr-act hidden><button type="button" class="btn primary" data-ocr-send>ابدأ استخراج البيانات</button><button type="button" class="btn" data-ocr-clear>إلغاء الصور المختارة</button><small class="tgt-note" data-ocr-files></small></div>'
   +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small><div class="tgt-row" data-ocr-retry hidden><button type="button" class="btn primary" data-ocr-again>إعادة المحاولة</button></div></div>'
   +'<div class="tgt-res ocr-result" hidden>'
   +'<section class="ocr-editor-shell"><div class="tgt-table-tools"><div class="tgt-table-heading"><b>النص المستخرج — قابل للتحرير</b><small>راجع النص وعدّل الكلمات والأرقام قبل النسخ أو التنزيل.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="smaller">A− تصغير</button><span class="tgt-zoom-readout" data-ocr-text-zoom>100%</span><button type="button" class="btn" data-a="larger">A+ تكبير</button><button type="button" class="btn" data-a="eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="fullscreen">ملء الشاشة</button></div></div><textarea class="tgt-out ocr-text-output" dir="auto" aria-label="النص المستخرج"></textarea></section>'
   +'<section class="tgt-grid-shell ocr-table-shell" data-ocr-table-shell hidden><div class="tgt-table-tools"><div class="tgt-table-heading"><b>معاينة الجدول — الخلايا قابلة للتعديل</b><small>عدّل الخلايا مباشرة؛ ستنعكس التعديلات في ملف Excel.</small></div><div class="tgt-grid-controls"><button type="button" class="btn" data-a="table-smaller">− تصغير</button><span class="tgt-zoom-readout" data-ocr-table-zoom>100%</span><button type="button" class="btn" data-a="table-larger">+ تكبير</button><button type="button" class="btn" data-a="table-reset">الحجم الأصلي</button><button type="button" class="btn" data-a="table-eye">ألوان مريحة للعين</button><button type="button" class="btn" data-a="table-fullscreen">ملء الشاشة</button></div></div><div class="tgt-preview edit"><table data-ocr-table></table></div></section>'
   +'<div class="tgt-row"><button type="button" class="btn primary" data-a="copy">نسخ النص</button><button type="button" class="btn" data-a="txt">تنزيل TXT</button><button type="button" class="btn" data-a="xlsx" hidden>تنزيل Excel</button><button type="button" class="btn" data-a="rerun">إعادة المحاولة</button><button type="button" class="btn" data-a="clear">مسح النتائج</button></div><small class="tgt-conf"></small><div class="rc-lines"></div></div></div>'
-  +'<p class="tgt-note">تتم قراءة الصور بالذكاء الاصطناعي. تُرسل الصورة إلى مزود الذكاء الاصطناعي المختار بعد بدء المعالجة. لا تُرسل مستندات سرية أو مقيّدة دون تصريح، وراجع الأرقام والبيانات قبل اعتمادها.</p>');
+  +'<p class="tgt-note">تُرسل الصورة إلى خدمة معالجة خارجية بعد بدء التنفيذ. لا تُرسل مستندات سرية أو مقيّدة دون تصريح، وراجع الأرقام والبيانات قبل اعتمادها.</p>');
   T.f.closest('.tgt-card').querySelector('[data-ai]').appendChild(AI.panel(null,'ocr'));
   var ta=T.res.querySelector('textarea'),conf=T.res.querySelector('.tgt-conf'),lines=T.res.querySelector('.rc-lines'),xb=T.res.querySelector('[data-a=xlsx]'),busy=false,tabRows=[],tabRtl=false,tabName='جدول',pending=[],truncated=false;
   var editorShell=T.res.querySelector('.ocr-editor-shell'),tableShell=T.res.querySelector('[data-ocr-table-shell]'),tableEl=T.res.querySelector('[data-ocr-table]'),textZoomRead=T.res.querySelector('[data-ocr-text-zoom]'),tableZoomRead=T.res.querySelector('[data-ocr-table-zoom]'),editorZoom=1,tableZoom=1,editorEye=false,tableEye=false;
@@ -483,12 +483,12 @@ function ocrTool(node){
     if(!files.length||busy)return;
     pending=pending.concat(files);oRetry.hidden=true;T.prog.hidden=true;
     oDropB.textContent='تم تجهيز '+pending.length+' صورة';
-    syncOcr();toast('تم تجهيز الصور. راجع الخيارات ثم اضغط «ابدأ القراءة بالذكاء الاصطناعي».');
+    syncOcr();toast('تم تجهيز الصور. راجع الخيارات ثم اضغط «ابدأ استخراج البيانات».');
   }
   function read(files){
     files=[].filter.call(files||[],function(f){return /^image\//.test(f.type)});
     if(!files.length||busy)return;
-    if(!AI.ready())return toast('خدمة الذكاء الاصطناعي غير مهيّأة. افتح إعدادات الذكاء الاصطناعي أولاً.');
+    if(!AI.ready())return toast('خدمة المعالجة غير مهيّأة. راجع إعدادات الخدمة أولاً.');
     pending=files;busy=true;oRetry.hidden=true;oSend.disabled=true;truncated=false;
     (async function(){
       var kind=T.opt('kind'),settings={
@@ -499,7 +499,7 @@ function ocrTool(node){
         hint:T.opt('hint')
       };
       for(var i=0;i<files.length;i++){
-        var cur='قراءة الصورة '+(i+1)+' من '+files.length+' بواسطة '+AI.label()+'…';
+        var cur='قراءة الصورة '+(i+1)+' من '+files.length+'+'…';
         T.say(cur,i/files.length);
         var bmp;
         try{bmp=await createImageBitmap(files[i])}catch(e){throw new Error('تعذّر فتح الصورة «'+files[i].name+'». استخدم JPG أو PNG أو WEBP.')}
@@ -521,9 +521,9 @@ function ocrTool(node){
         ta.value+=(ta.value?'\n\n':'')+title+(tx||'(لم يُعثر على نص واضح)');
       }
       busy=false;oSend.disabled=false;oRetry.hidden=true;T.prog.hidden=true;T.res.hidden=false;paintOcrTable();syncOcr();
-      conf.textContent='تمت القراءة بواسطة '+AI.label()+' وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
+      conf.textContent='تمت القراءة+' وفق الاختيارات المحددة. '+(truncated?'تنبيه: أشار النموذج إلى احتمال اقتطاع الناتج؛ لا تعتمد النتيجة قبل مراجعة الملف.':'راجع الأرقام والأسماء والأصفار البادئة مقابل الصورة الأصلية.');
     })().catch(function(e){
-      busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر الاستخراج بالذكاء الاصطناعي: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
+      busy=false;oSend.disabled=false;T.prog.hidden=false;T.bar.style.width='0';T.msg.textContent='تعذّر استخراج البيانات: '+(e&&e.message?e.message:'خطأ غير معروف');oRetry.hidden=!pending.length;syncOcr();
     });
   }
   syncTextZoom();syncTableZoom();syncOcr();
