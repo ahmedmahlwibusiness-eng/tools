@@ -44,11 +44,13 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(core.includes("passwordField('تأكيد كلمة المرور',confirmPassword)"));
   assert.ok(core.includes("aria-label':'إظهار كلمة المرور"));
   assert.ok(core.includes("toggle.setAttribute('aria-label',label)"));
+  assert.ok(core.includes('toggle.appendChild(passwordEye(!visible))'));
+  assert.ok(core.includes('passwordEye(true)]'));
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=23'));
-  assert.ok(page.includes('assets/tools.css?v=12'));
+  assert.ok(page.includes('assets/core.js?v=24'));
+  assert.ok(page.includes('assets/tools.css?v=13'));
 });
 
 test('internal sessions use server-issued tokens and bypass Firebase member tracking', () => {
