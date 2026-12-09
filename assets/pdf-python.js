@@ -17,7 +17,7 @@
 
   function getWorker() {
     if (worker) return worker;
-    worker = new Worker("assets/pdf-python-worker.js?v=4", {
+    worker = new Worker("assets/pdf-python-worker.js?v=5", {
       type: "module",
       name: "pdf-to-excel-python"
     });

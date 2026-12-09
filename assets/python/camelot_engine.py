@@ -71,16 +71,25 @@ def _native_confidence(table: Any) -> float:
         value = float(getattr(table, "confidence"))
     except (AttributeError, TypeError, ValueError):
         value = 0.0
+    try:
+        report = getattr(table, "parsing_report", {}) or {}
+    except Exception:
+        report = {}
     if not value:
         try:
-            report = getattr(table, "parsing_report", {}) or {}
             value = float(report.get("confidence") or 0.0)
+        except (TypeError, ValueError):
+            value = 0.0
+    if not value:
+        try:
+            accuracy = float(report.get("accuracy") or 0.0)
+            whitespace = float(report.get("whitespace") or 100.0)
+            value = (accuracy / 100.0) * (1.0 - whitespace / 100.0)
         except (TypeError, ValueError):
             value = 0.0
     if value > 1.0:
         value /= 100.0
     return max(0.0, min(1.0, value))
-
 
 def _page_number(table: Any) -> int:
     value = getattr(table, "page", None)

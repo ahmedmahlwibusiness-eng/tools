@@ -95,16 +95,17 @@ async function ensureCamelot(pyodide, id) {
       await pyodide.loadPackage(["opencv-python", "pandas"]);
       await pyodide.runPythonAsync(
         "import micropip\n" +
-        "await micropip.install('playa-pdf==1.1.0')\n" +
+        "await micropip.install('chardet==5.2.0')\n" +
+        "await micropip.install('pypdf==5.9.0')\n" +
         "await micropip.install('tabulate==0.9.0')\n" +
-        "await micropip.install('camelot-py==2.2.0', deps=False)"
+        "await micropip.install('camelot-py==1.0.9', deps=False)"
       );
       const response = await fetch(CAMELOT_SOURCE, { cache: "no-cache" });
       if (!response.ok) {
         throw new Error("تعذّر تحميل محرك Camelot من الموقع (" + response.status + ").");
       }
       await pyodide.runPythonAsync(await response.text());
-      await pyodide.runPythonAsync("import camelot, playa, cv2, pandas, tabulate");
+      await pyodide.runPythonAsync("import camelot, pdfminer, pypdf, cv2, pandas, tabulate");
       const version = pyodide.runPython("camelot.__version__");
       report(id, "أصبح Camelot " + version + " جاهزاً للمقارنة.");
     })().catch((error) => {

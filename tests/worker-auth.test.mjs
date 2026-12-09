@@ -38,7 +38,7 @@ if(pdfToolStart<0||pdfToolEnd<0 ||
 }
 if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
    !pdfReaderClient.includes("(scanned||forceAI)") ||
-   !pdfPythonWorker.includes("camelot-py==2.2.0") ||
+   !pdfPythonWorker.includes("camelot-py==1.0.9") ||
    !pdfPythonWorker.includes('data.action === "extract-camelot"')) {
  throw new Error('Camelot local fallback or page-specific AI escalation is missing');
 }
