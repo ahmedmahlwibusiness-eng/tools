@@ -116,11 +116,11 @@ function aiStudio(slot,key){
   var task='';
   if(key==='assistant'){
    var formats={brief:'أجب باختصار ومباشرة.',steps:'نظّم الإجابة في خطوات تنفيذية مرقمة.',compare:'إذا تعددت الخيارات فقارن بينها بجدول يوضح المزايا والقيود.'};
-   task='أنت مساعد عملي باللغة العربية. أجب بدقة ووضوح، وافصل بين الحقائق والاستنتاجات. إذا كانت المعلومة غير مؤكدة فصرّح بذلك ولا تخترعها. '+(formats[taskControls.answerFormat&&task.answerFormat.value]||'قدّم إجابة منظمة وأمثلة عند الحاجة.');
+   task='أنت مساعد عملي باللغة العربية. أجب بدقة ووضوح، وافصل بين الحقائق والاستنتاجات. إذا كانت المعلومة غير مؤكدة فصرّح بذلك ولا تخترعها. '+(formats[taskControls.answerFormat&&taskControls.answerFormat.value]||'قدّم إجابة منظمة وأمثلة عند الحاجة.');
   }
   if(key==='writer')task='اكتب مقالاً عربياً أصلياً يقارب '+taskControls.wordCount.value+' كلمة. ابدأ بعنوان واضح ومقدمة جذابة، ثم عناوين فرعية متسلسلة، وأمثلة عملية، وخاتمة مفيدة. تجنب الحشو وتكرار الفكرة والادعاءات غير الموثقة. لا تختلق إحصاءات أو مصادر. الأسلوب: '+style+'.';
   if(key==='translate'){
-   var src=taskControls.sourceLang.value==='auto'?'اللغة التي تحددها من النص':'اللغة '+(LANGS.find(function(x){return x[0]===task.sourceLang.value})||LANGS[0])[1];
+   var src=taskControls.sourceLang.value==='auto'?'اللغة التي تحددها من النص':'اللغة '+(LANGS.find(function(x){return x[0]===taskControls.sourceLang.value})||LANGS[0])[1];
    task='ترجم من '+src+' إلى '+(LANGS.find(function(x){return x[0]===lang.value})||LANGS[0])[1]+'. حافظ على المعنى والسياق والنبرة والأسماء والأرقام والتواريخ وتنسيق الفقرات والقوائم والجداول. لا تلخص ولا تضف معلومات. إذا احتمل تعبير معنى غير واضح فحافظ عليه وأشر إليه باقتضاب.';
   }
   if(key==='summarize'){
