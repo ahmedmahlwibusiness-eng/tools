@@ -1205,32 +1205,96 @@ async function handlePdfToExcelAI(request, env, cors) {
       return json({ error: { message: "لم يكتمل تجهيز ملف PDF لدى مزود المعالجة. جرّب ملفاً أصغر أو أعد المحاولة." } }, 422, cors);
     }
 
-    const model = String(env.AI_MODEL || "gemini-3.5-flash-lite").trim();
-    const namePath = String(fileRecord.name).split("/").map(encodeURIComponent).join("/");
-    const generationResponse = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          contents: [{
-            role: "user",
-            parts: [
-              { text: prompt },
-              { file_data: { mime_type: "application/pdf", file_uri: fileRecord.uri } }
-            ]
-          }],
-          generationConfig: {
-            maxOutputTokens: 65536,
-            responseMimeType: "application/json",
-            responseSchema: PDF_TO_EXCEL_RESPONSE_SCHEMA
+    const primaryModel = String(env.AI_MODEL || "gemini-3.5-flash-lite").trim();
+    const defaultFallbackModel = primaryModel === "gemini-3.8-flash" ? "gemini-3.1-flash-lite" : "gemini-3.8-flash";
+    const configuredFallbackModel = String(env.AI_FALLBACK_MODEL || defaultFallbackModel).trim();
+    const modelCandidates = [primaryModel];
+    if (/^[a-zA-Z0-9._-]{3,100}$/.test(configuredFallbackModel) &&
+        configuredFallbackModel !== primaryModel) modelCandidates.push(configuredFallbackModel);
+
+    let model = primaryModel;
+    let generationResponse = null;
+    let finalGenerationError = "";
+    let finalGenerationStatus = 503;
+
+    for (let modelIndex = 0; modelIndex < modelCandidates.length && !generationResponse; modelIndex++) {
+      const candidateModel = modelCandidates[modelIndex];
+      const maxAttempts = modelIndex === 0 ? 3 : 2;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        let attemptResponse = null;
+        try {
+          attemptResponse = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(candidateModel) + ":generateContent",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+              body: JSON.stringify({
+                contents: [{
+                  role: "user",
+                  parts: [
+                    { text: prompt },
+                    { file_data: { mime_type: "application/pdf", file_uri: fileRecord.uri } }
+                  ]
+                }],
+                generationConfig: {
+                  maxOutputTokens: 65536,
+                  responseMimeType: "application/json",
+                  responseSchema: PDF_TO_EXCEL_RESPONSE_SCHEMA
+                }
+              })
+            }
+          );
+        } catch (error) {
+          finalGenerationError = String(error && error.message || error || "Network error");
+          finalGenerationStatus = 503;
+        }
+
+        if (attemptResponse && attemptResponse.ok) {
+          generationResponse = attemptResponse;
+          model = candidateModel;
+          break;
+        }
+
+        if (attemptResponse) {
+          finalGenerationStatus = attemptResponse.status;
+          finalGenerationError = await attemptResponse.text();
+        }
+
+        const retryableStatus = [408, 429, 500, 502, 503, 504].includes(finalGenerationStatus);
+        const capacityStatus = [404, 500, 502, 503, 504].includes(finalGenerationStatus);
+        const canRetry = retryableStatus && attempt < maxAttempts - 1;
+        if (canRetry) {
+          const retryAfterSeconds = Number(attemptResponse && attemptResponse.headers.get("Retry-After") || 0);
+          const exponentialDelay = Math.min(2200, 700 * (2 ** attempt));
+          const requestedDelay = retryAfterSeconds > 0
+            ? Math.min(3000, retryAfterSeconds * 1000)
+            : exponentialDelay;
+          const jitter = Math.floor(Math.random() * 250);
+          await new Promise(resolve => setTimeout(resolve, requestedDelay + jitter));
+          continue;
+        }
+
+        if (modelIndex === 0 && capacityStatus && modelCandidates.length > 1) {
+          break;
+        }
+
+        const publicStatus = finalGenerationStatus === 429 ? 429 : finalGenerationStatus === 503 ? 503 : 502;
+        return json({
+          error: {
+            message: cleanError(finalGenerationError, finalGenerationStatus)
           }
-        })
+        }, publicStatus, cors);
       }
-    );
-    if (!generationResponse.ok) {
-      const detail = await generationResponse.text();
-      return json({ error: { message: cleanError(detail) } }, generationResponse.status === 429 ? 429 : 502, cors);
+    }
+
+    if (!generationResponse) {
+      const publicStatus = finalGenerationStatus === 429 ? 429 : finalGenerationStatus === 503 ? 503 : 502;
+      return json({
+        error: {
+          message: "جرّبنا إعادة الطلب تلقائياً ثم النموذج الاحتياطي، لكن Gemini ما زال غير متاح. لم نفقد الملف؛ أعد المحاولة بعد قليل. " +
+            cleanError(finalGenerationError, finalGenerationStatus)
+        }
+      }, publicStatus, cors);
     }
 
     const generated = await generationResponse.json();
