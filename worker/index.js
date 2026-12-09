@@ -207,6 +207,7 @@ const INTERNAL_OWNER_RECOVERY_EMAIL_KEY = "internal-auth:owner-recovery-email";
 const INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY = "internal-auth:owner-recovery-email-pending";
 const INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX = "internal-owner-password-reset:";
 const INTERNAL_OWNER_PASSWORD_RESET_TTL_SECONDS = 15 * 60;
+const INTERNAL_OWNER_RECOVERY_FLOW_VERSION = "gmail-owner-v1";
 const INTERNAL_SESSION_TTL_SECONDS = 12 * 60 * 60;
 const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Cloudflare Workers rejects a single PBKDF2 operation above 100,000 iterations.
@@ -1556,7 +1557,8 @@ export default {
           email: profile && profile.email || "",
           verifiedAt: profile && profile.verifiedAt || "",
           emailVerified: Boolean(profile && profile.email && profile.verifiedAt),
-          mailConfigured: gmailRelayConfigured(env)
+          mailConfigured: gmailRelayConfigured(env),
+          recoveryFlowVersion: INTERNAL_OWNER_RECOVERY_FLOW_VERSION
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر قراءة إعدادات بريد الاسترداد." } }, 403, cors);
