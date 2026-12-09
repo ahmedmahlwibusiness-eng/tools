@@ -181,70 +181,155 @@ function syncAdminMenu(){
 function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
  if(b){var t=is?'خروج ('+(session.displayName||session.username||session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
  syncAdminMenu()}
-/* ---------- تخصيص مظهر مركز الأدوات ---------- */
+/* ---------- ثيم مركز الأدوات: مطابق لهوية قالب المدونة ---------- */
+var APPEARANCE_FONTS={
+ "بلكس":{family:"IBM Plex Sans Arabic",query:"IBM+Plex+Sans+Arabic:wght@400;500;600;700"},
+ "تجوال":{family:"Tajawal",query:"Tajawal:wght@400;500;700;800"},
+ "القاهرة":{family:"Cairo",query:"Cairo:wght@400;600;700;800"},
+ "المراعي":{family:"Almarai",query:"Almarai:wght@400;700;800"},
+ "كوفي":{family:"Noto Kufi Arabic",query:"Noto+Kufi+Arabic:wght@400;600;700"},
+ "أميري":{family:"Amiri",query:"Amiri:wght@400;700"},
+ "لاليزار":{family:"Lalezar",query:"Lalezar"},
+ "الإسكندرية":{family:"Alexandria",query:"Alexandria:wght@400;600;700;800"},
+ "ريم":{family:"Reem Kufi",query:"Reem+Kufi:wght@400;600;700"},
+ "مركزي":{family:"Markazi Text",query:"Markazi+Text:wght@400;600;700"},
+ "المسيري":{family:"El Messiri",query:"El+Messiri:wght@400;600;700"},
+ "تشانغا":{family:"Changa",query:"Changa:wght@400;600;700"}
+};
+var APPEARANCE_PRESETS={
+ growth:{name:"نمو",primary:"#4338ca",secondary:"#0d9488",warm:"#f59e0b",top:"#0f4c5c"},
+ emerald:{name:"زمرد",primary:"#047857",secondary:"#0891b2",warm:"#fbbf24",top:"#064e3b"},
+ sand:{name:"رمال",primary:"#92400e",secondary:"#b45309",warm:"#facc15",top:"#78350f"},
+ royal:{name:"ملكي",primary:"#6d28d9",secondary:"#1d4ed8",warm:"#f59e0b",top:"#3b0764"},
+ rose:{name:"ورد",primary:"#be123c",secondary:"#7c3aed",warm:"#fb923c",top:"#831843"},
+ ocean:{name:"محيط",primary:"#1d4ed8",secondary:"#0891b2",warm:"#f97316",top:"#0c4a6e"}
+};
+var appearancePrefs=null,appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+function readAppearancePrefs(){
+ if(appearancePrefs)return appearancePrefs;
+ var saved=store.get("prefs",null);
+ if(saved&&typeof saved==="object")appearancePrefs=saved;
+ else{
+  var old=store.get("appearance",{})||{},oldMode=store.get("mode",null),oldFont=old.font||"IBM Plex Sans Arabic";
+  var reverseFont={"IBM Plex Sans Arabic":"بلكس","Cairo":"القاهرة","Tajawal":"تجوال","Almarai":"المراعي","Noto Sans Arabic":"كوفي","Noto Kufi Arabic":"كوفي","Lalezar":"لاليزار"};
+  appearancePrefs={
+   mode:["light","dark","sepia","auto"].includes(oldMode)?oldMode:"auto",
+   preset:"growth",font:reverseFont[oldFont]||"بلكس",headFont:"لاليزار",logoFont:"لاليزار",
+   size:old.size?Math.min(150,Math.max(85,Math.round(Number(old.size)/16*100))):100,
+   lh:"1.9",backgroundMode:"grad"
+  };
+  if(old.primary)appearancePrefs.color=old.primary;
+  if(old.secondary)appearancePrefs.secondaryColor=old.secondary;
+  if(old.background)appearancePrefs.lightBg=old.background;
+  if(old.text)appearancePrefs.lightText=old.text;
+  store.set("prefs",appearancePrefs);
+ }
+ if(!appearancePrefs.mode)appearancePrefs.mode="auto";
+ if(!appearancePrefs.preset||!APPEARANCE_PRESETS[appearancePrefs.preset])appearancePrefs.preset="growth";
+ return appearancePrefs;
+}
+function loadAppearanceFont(name,variable){
+ var item=APPEARANCE_FONTS[name]||APPEARANCE_FONTS["بلكس"];
+ var family=item.family,slug=family.toLowerCase().replace(/[^a-z0-9]+/g,"-"),id="tg-font-"+slug;
+ if(!D.getElementById(id)){
+  var link=el("link",{id:id,rel:"stylesheet"});
+  link.href="https://fonts.googleapis.com/css2?family="+item.query+"&display=swap";
+  D.head.appendChild(link);
+ }
+ H.style.setProperty(variable,"'"+family+"',Tahoma,Arial,sans-serif");
+ if(variable==="--head"){
+  var lightWeight=/^(Lalezar|Aref Ruqaa Ink|Rakkas|Marhey|Jomhuria|Katibeh)$/i.test(family);
+  H.style.setProperty("--hw",lightWeight?"400":"700");
+ }
+}
 function applyAppearance(){
- var a=store.get('appearance',{})||{};
- var root=D.documentElement;
- if(a.primary)root.style.setProperty('--c1',a.primary);
- if(a.secondary)root.style.setProperty('--c2',a.secondary);
- if(a.background)root.style.setProperty('--bg',a.background);
- if(a.text)root.style.setProperty('--text',a.text);
- if(a.font){
-  root.style.setProperty('--font',"'"+a.font+"',Tahoma,Arial,sans-serif");
-  root.style.setProperty('--head',"'"+a.font+"',Tahoma,Arial,sans-serif");
-  var fontFamilies={'IBM Plex Sans Arabic':'IBM+Plex+Sans+Arabic:wght@400;500;600;700','Cairo':'Cairo:wght@400;500;600;700','Tajawal':'Tajawal:wght@400;500;600;700','Noto Sans Arabic':'Noto+Sans+Arabic:wght@400;500;600;700','Almarai':'Almarai:wght@400;700','Lalezar':'Lalezar'};
-  if(fontFamilies[a.font]){var fontLink=D.getElementById('tg-custom-fonts');if(!fontLink){fontLink=el('link',{id:'tg-custom-fonts',rel:'stylesheet'});D.head.appendChild(fontLink)}fontLink.href='https://fonts.googleapis.com/css2?family='+fontFamilies[a.font]+'&display=swap'}
- }
- if(a.size)root.style.fontSize=a.size+'px';
-}
-function appearancePanel(){
- var saved=store.get('appearance',{})||{},panel=el('section',{'class':'appearance-panel',id:'appearance-panel',hidden:'hidden','aria-label':'تخصيص المظهر'});
- function field(title,control){return el('label',{'class':'appearance-field'},[el('span',{text:title}),control])}
- function color(key,title,fallback){
-  var input=el('input',{type:'color',value:saved[key]||fallback,'aria-label':title});
-  input.addEventListener('input',function(){saved[key]=input.value;store.set('appearance',saved);applyAppearance()});
-  return field(title,input);
- }
- var font=el('select',{'aria-label':'نوع الخط'},[
-  el('option',{value:'IBM Plex Sans Arabic',text:'IBM Plex Sans Arabic'}),
-  el('option',{value:'Cairo',text:'Cairo'}),
-  el('option',{value:'Tajawal',text:'Tajawal'}),
-  el('option',{value:'Noto Sans Arabic',text:'Noto Sans Arabic'}),
-  el('option',{value:'Almarai',text:'Almarai'}),
-  el('option',{value:'Lalezar',text:'Lalezar'})
- ]);
- font.value=saved.font||'IBM Plex Sans Arabic';
- font.addEventListener('change',function(){
-  saved.font=font.value;store.set('appearance',saved);applyAppearance();
-  var families={'IBM Plex Sans Arabic':'IBM+Plex+Sans+Arabic:wght@400;500;600;700','Cairo':'Cairo:wght@400;500;600;700','Tajawal':'Tajawal:wght@400;500;600;700','Noto Sans Arabic':'Noto+Sans+Arabic:wght@400;500;600;700','Almarai':'Almarai:wght@400;700','Lalezar':'Lalezar'};
-  var id='tg-custom-fonts',link=D.getElementById(id);
-  if(!link){link=el('link',{id:id,rel:'stylesheet'});D.head.appendChild(link)}
-  link.href='https://fonts.googleapis.com/css2?family='+families[font.value]+'&display=swap';
+ var a=readAppearancePrefs(),root=D.documentElement;
+ var mode=["light","dark","sepia","auto"].includes(a.mode)?a.mode:"auto";
+ var active=mode==="auto"?(appearanceMedia&&appearanceMedia.matches?"dark":"light"):mode;
+ root.setAttribute("data-theme",active);
+ root.setAttribute("data-preset",APPEARANCE_PRESETS[a.preset]?a.preset:"growth");
+ root.setAttribute("data-bg",a.backgroundMode==="plain"?"plain":"grad");
+ [["--c1",a.color],["--c2",a.secondaryColor],["--c3",a.warmColor]].forEach(function(x){
+  if(x[1])root.style.setProperty(x[0],x[1]);else root.style.removeProperty(x[0]);
  });
- var size=el('input',{type:'range',min:'14',max:'22',step:'1',value:saved.size||16,'aria-label':'حجم الخط'});
- var sizeValue=el('output',{'class':'appearance-size',text:(saved.size||16)+' px'});
- size.addEventListener('input',function(){saved.size=Number(size.value);sizeValue.textContent=size.value+' px';store.set('appearance',saved);applyAppearance()});
- var mode=el('button',{type:'button','class':'btn',text:'التبديل إلى الوضع '+(H.getAttribute('data-theme')==='dark'?'النهاري':'الليلي'),onclick:function(){
-  var next=H.getAttribute('data-theme')==='dark'?'light':'dark';H.setAttribute('data-theme',next);store.set('mode',next);mode.textContent='التبديل إلى الوضع '+(next==='dark'?'النهاري':'الليلي');
- }});
- var reset=el('button',{type:'button','class':'btn',text:'استعادة المظهر الأصلي',onclick:function(){
-  store.set('appearance',{});saved={};rootReset();font.value='IBM Plex Sans Arabic';size.value='16';sizeValue.textContent='16 px';applyAppearance();
-  panel.querySelectorAll('input[type=color]')[0].value='#4338ca';panel.querySelectorAll('input[type=color]')[1].value='#0d9488';panel.querySelectorAll('input[type=color]')[2].value='#f4f6fb';panel.querySelectorAll('input[type=color]')[3].value='#1b2150';
-  var l=D.getElementById('tg-custom-fonts');if(l)l.remove();
- }});
- function rootReset(){['--c1','--c2','--bg','--text','--font','--head'].forEach(function(k){H.style.removeProperty(k)});H.style.fontSize=''}
- panel.appendChild(el('div',{'class':'appearance-panel-head'},[el('strong',{text:'تخصيص مظهر المركز'}),el('button',{type:'button','class':'btn icon','aria-label':'إغلاق',text:'×',onclick:function(){panel.hidden=true}})]));
- panel.appendChild(el('p',{'class':'appearance-help',text:'غيّر الألوان والخط والحجم، وستُحفظ اختياراتك على هذا الجهاز.'}));
- panel.appendChild(el('div',{'class':'appearance-colors'},[
-  color('primary','اللون الرئيسي','#4338ca'),color('secondary','اللون الثانوي','#0d9488'),
-  color('background','لون الخلفية','#f4f6fb'),color('text','لون النص','#1b2150')
- ]));
- panel.appendChild(field('نوع الخط',font));
- panel.appendChild(field('حجم الخط',el('div',{'class':'appearance-range'},[size,sizeValue])));
- panel.appendChild(el('div',{'class':'appearance-actions'},[mode,reset]));
- D.body.appendChild(panel);
- return panel;
+ if(active==="light"&&a.lightBg)root.style.setProperty("--bg",a.lightBg);else root.style.removeProperty("--bg");
+ if(active==="light"&&a.lightText)root.style.setProperty("--text",a.lightText);else root.style.removeProperty("--text");
+ var size=Math.min(150,Math.max(85,Number(a.size)||100));
+ root.style.fontSize=size+"%";
+ loadAppearanceFont(a.font||"بلكس","--font");
+ loadAppearanceFont(a.headFont||"لاليزار","--head");
+ loadAppearanceFont(a.logoFont||a.headFont||"لاليزار","--logo");
+ if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
 }
+function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearance()}
+function appearancePanel(){
+ var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"تخصيص المظهر والثيم"});
+ function field(title,control){return el("label",{"class":"appearance-field"},[el("span",{text:title}),control])}
+ function makeSelect(options,value,label,change){
+  var select=el("select",{"aria-label":label},options.map(function(o){return el("option",{value:o[0],text:o[1]})}));
+  select.value=value;select.addEventListener("change",function(){change(select.value)});return select;
+ }
+ var mode=makeSelect([["auto","حسب إعدادات الجهاز"],["light","فاتح"],["dark","ليلي"],["sepia","ورقي مريح"]],saved.mode||"auto","وضع العرض",function(v){saved.mode=v;saveAppearancePrefs()});
+ var fontOptions=Object.keys(APPEARANCE_FONTS).map(function(k){return[k,k+" — "+APPEARANCE_FONTS[k].family]});
+ var font=makeSelect(fontOptions,saved.font||"بلكس","خط النصوص",function(v){saved.font=v;saveAppearancePrefs()});
+ var headingOptions=[["same","مثل خط النصوص"]].concat(fontOptions);
+ var headFont=makeSelect(headingOptions,saved.headFont||"لاليزار","خط العناوين",function(v){saved.headFont=v==="same"?(saved.font||"بلكس"):v;saveAppearancePrefs()});
+ var logoFont=makeSelect(headingOptions,saved.logoFont||"لاليزار","خط اسم المركز",function(v){saved.logoFont=v==="same"?(saved.font||"بلكس"):v;saveAppearancePrefs()});
+ var size=el("input",{type:"range",min:"85",max:"150",step:"5",value:String(saved.size||100),"aria-label":"حجم الخط"});
+ var sizeValue=el("output",{"class":"appearance-size",text:(saved.size||100)+"%"});
+ size.addEventListener("input",function(){saved.size=Number(size.value);sizeValue.textContent=size.value+"%";saveAppearancePrefs()});
+ var line=makeSelect([["1.6","متقارب"],["1.9","متوسط"],["2.3","واسع"]],saved.lh||"1.9","تباعد الأسطر",function(v){saved.lh=v;saveAppearancePrefs()});
+ var background=makeSelect([["grad","متدرجة مثل المدونة"],["plain","سادة"]],saved.backgroundMode||"grad","خلفية الصفحات",function(v){saved.backgroundMode=v;saveAppearancePrefs()});
+ var colorInputs={};
+ function color(key,title,fallback){
+  var input=el("input",{type:"color",value:saved[key]||fallback,"aria-label":title});
+  input.addEventListener("input",function(){saved[key]=input.value;saveAppearancePrefs()});
+  colorInputs[key]=input;return field(title,input);
+ }
+ var presets=el("div",{"class":"appearance-presets","role":"group","aria-label":"الثيمات"});
+ function updatePresets(){
+  $$(".appearance-preset",presets).forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-preset")===saved.preset))});
+ }
+ Object.keys(APPEARANCE_PRESETS).forEach(function(key){
+  var p=APPEARANCE_PRESETS[key];
+  presets.appendChild(el("button",{type:"button","class":"appearance-preset","data-preset":key,"aria-label":"ثيم "+p.name,title:p.name,style:"--preset-a:"+p.primary+";--preset-b:"+p.secondary+";--preset-c:"+p.warm,onclick:function(){
+   saved.preset=key;delete saved.color;delete saved.secondaryColor;delete saved.warmColor;
+   colorInputs.color.value=p.primary;colorInputs.secondaryColor.value=p.secondary;colorInputs.warmColor.value=p.warm;
+   updatePresets();saveAppearancePrefs();
+  }},[el("i",{"aria-hidden":"true"}),el("span",{text:p.name})]));
+ });
+ var reset=btn("استعادة مظهر المدونة الأصلي",null,function(){
+  saved={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
+  appearancePrefs=saved;store.set("prefs",saved);
+  mode.value="auto";font.value="بلكس";headFont.value="لاليزار";logoFont.value="لاليزار";
+  size.value="100";sizeValue.textContent="100%";line.value="1.9";background.value="grad";
+  colorInputs.color.value=APPEARANCE_PRESETS.growth.primary;
+  colorInputs.secondaryColor.value=APPEARANCE_PRESETS.growth.secondary;
+  colorInputs.warmColor.value=APPEARANCE_PRESETS.growth.warm;
+  updatePresets();applyAppearance();
+ });
+ panel.appendChild(el("div",{"class":"appearance-panel-head"},[
+  el("strong",{text:"مظهر مركز الأدوات"}),
+  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
+ ]));
+ panel.appendChild(el("p",{"class":"appearance-help",text:"نفس ألوان وثيمات وخطوط المدونة. تُحفظ اختياراتك على هذا الجهاز وتُطبق في جميع صفحات المركز."}));
+ panel.appendChild(field("الوضع",mode));
+ panel.appendChild(el("div",{"class":"appearance-theme-group"},[el("b",{text:"الثيم اللوني"}),presets]));
+ panel.appendChild(el("div",{"class":"appearance-colors"},[
+  color("color","اللون الرئيسي",APPEARANCE_PRESETS[saved.preset||"growth"].primary),
+  color("secondaryColor","اللون المساعد",APPEARANCE_PRESETS[saved.preset||"growth"].secondary),
+  color("warmColor","لون التمييز",APPEARANCE_PRESETS[saved.preset||"growth"].warm)
+ ]));
+ panel.appendChild(field("خط النصوص",font));
+ panel.appendChild(field("خط العناوين",headFont));
+ panel.appendChild(field("خط اسم المركز",logoFont));
+ panel.appendChild(field("حجم الخط",el("div",{"class":"appearance-range"},[size,sizeValue])));
+ panel.appendChild(field("تباعد الأسطر",line));
+ panel.appendChild(field("خلفية الصفحات",background));
+ panel.appendChild(el("div",{"class":"appearance-actions"},[reset]));
+ D.body.appendChild(panel);updatePresets();applyAppearance();return panel;
+}
+if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventListener("change",function(){if(readAppearancePrefs().mode==="auto")applyAppearance()});
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
