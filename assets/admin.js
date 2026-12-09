@@ -41,7 +41,7 @@ function makeCheck(labelText,checked,onChange,extraClass){
 function renderDefaults(){
  var box=$('defaults');box.textContent='';
  Object.keys(labels).forEach(function(id){
-  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;renderDirectory()},'admin-check');
+  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check');
   control.querySelector('input').dataset.tool=id;
   box.appendChild(control);
  });
