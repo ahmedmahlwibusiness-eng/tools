@@ -18,20 +18,24 @@ test('primary owner can recover by a verified Gmail address without using Fireba
   assert.ok(adminScript.includes('/api/auth/internal/owner-recovery/email/confirm'));
 });
 
-test('internal username/password authentication is the default tools login', () => {
+test('members and internal administrators have separate login methods', () => {
+  assert.ok(core.includes("signInWithEmailAndPassword(email,memberPassword.value)"));
+  assert.ok(core.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})"));
+  assert.ok(core.includes("sendPasswordResetEmail(email)"));
+  assert.ok(core.includes("البريد الإلكتروني غير مؤكد"));
   assert.ok(core.includes("/api/auth/internal/login"));
   assert.ok(core.includes("/api/auth/internal/reset"));
   assert.ok(core.includes("/api/auth/internal/change-password"));
-  assert.match(core, /اسم المستخدم وكلمة المرور اللذين أنشأهما مدير النظام/);
-  assert.match(core, /نسيت كلمة المرور/);
-  assert.doesNotMatch(core, /حساب جديد|إنشاء حساب مجاني/);
+  assert.match(core, /هذا المسار مخصص لمدير النظام والمديرين الداخليين/);
+  assert.match(core, /دخول الأعضاء/);
+  assert.match(core, /دخول الإدارة/);
 });
 
-test('hidden recovery fields do not block the active login form and connection errors are visible', () => {
+test('hidden recovery fields do not block the active admin form and connection errors are visible', () => {
   const start = core.indexOf("var mode='login',msg=");
-  const end = core.indexOf("slot.appendChild(form);", start);
-  assert.ok(start >= 0 && end > start, 'login form block is present');
-  assert.match(core.slice(start, end), /'class':'auth-card',novalidate:true,onsubmit/);
+  const end = core.indexOf("slot.appendChild(loginShell);", start);
+  assert.ok(start >= 0 && end > start, 'login mode block is present');
+  assert.match(core.slice(start, end), /'class':'auth-login-panel',novalidate:true,onsubmit/);
   assert.ok(core.includes('تعذّر الاتصال بخادم تسجيل الدخول'));
 });
 
@@ -49,8 +53,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=24'));
-  assert.ok(page.includes('assets/tools.css?v=13'));
+  assert.ok(page.includes('assets/core.js?v=25'));
+  assert.ok(page.includes('assets/tools.css?v=14'));
 });
 
 test('internal sessions use server-issued tokens and bypass Firebase member tracking', () => {
