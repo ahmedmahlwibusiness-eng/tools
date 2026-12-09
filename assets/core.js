@@ -350,6 +350,7 @@ function loginPage(){
   var memberPassword=el('input',{type:'password',required:'required',autocomplete:'current-password',placeholder:'كلمة المرور',dir:'ltr'});
   var memberMsg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
   var memberSubmit=el('button',{type:'submit','class':'btn primary',text:'دخول الأعضاء'});
+  function memberErrorText(error){return error&&error.code?authErrorText(error):(error&&error.message||'تعذّر إكمال تسجيل الدخول.');}
   function completeMemberSignIn(user){
    if(!user||!user.email)throw new Error('لم يرجع حساب الأعضاء بريداً إلكترونياً.');
    if(user.emailVerified!==true){
@@ -370,7 +371,7 @@ function loginPage(){
    memberSubmit.disabled=true;loginFlowInProgress=true;say(memberMsg,'جارٍ التحقق من حساب العضو…');
    authReady().then(function(a){return a.signInWithEmailAndPassword(email,memberPassword.value)})
     .then(function(result){return completeMemberSignIn(result.user)})
-    .catch(function(error){say(memberMsg,authErrorText(error),'err')})
+    .catch(function(error){say(memberMsg,memberErrorText(error),'err')})
     .finally(function(){memberSubmit.disabled=false;loginFlowInProgress=false});
   }},[
    field('البريد الإلكتروني',memberEmail),
