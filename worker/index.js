@@ -1586,6 +1586,8 @@ export default {
           verifiedAt: profile && profile.verifiedAt || "",
           emailVerified: Boolean(profile && profile.email && profile.verifiedAt),
           mailConfigured: gmailRelayConfigured(env),
+          relayUrlConfigured: Boolean(String(env.GMAIL_RELAY_URL || "").trim()),
+          relaySecretConfigured: String(env.GMAIL_RELAY_SECRET || "").trim().length >= 32,
           recoveryFlowVersion: INTERNAL_OWNER_RECOVERY_FLOW_VERSION
         }, 200, cors);
       } catch (error) {
