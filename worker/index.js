@@ -1,5 +1,6 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 // Deploy latest owner-recovery diagnostics and refreshed admin settings UI to production.
+// Keep the owner recovery email button testable even when relay settings need correction.
 // Production deploy: safely consume the Google Apps Script ContentService redirect after Gmail sends.
 // Bundle the latest login UI, owner-only Gmail recovery pages, and Worker routes from main.
 /* Secure Gemini proxy for the Blogger tools site.
