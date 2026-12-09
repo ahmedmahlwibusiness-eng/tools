@@ -131,7 +131,7 @@ function pdfTool(node){
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 1.0.9 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
     +'<label><input type="checkbox" data-o="ai"> استخدام Gemini المجاني عند تعذّر القراءة المحلية (صورة الصفحة المتعثرة فقط)</label>'
     +'<label>مراجعة Gemini للجدول<select data-o="aiReview"><option value="off">إيقاف — معالجة محلية فقط</option><option value="uncertain">الصفحات غير المؤكدة فقط</option><option value="all">كل الصفحات (حتى 10 صفحات في العملية)</option></select></label>'
-    +'<small>عند التفعيل تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Gemini المجاني. لا تُرسل ملفات سرية. إذا انتهت الحصة المجانية أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
+    +'<small>عند التفعيل تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Google Gemini. قد تُستخدم بيانات الفئة المجانية لتحسين خدمات Google؛ لا ترسل كشوفات سرية أو بيانات عملاء. عند نفاد الحصة أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
