@@ -898,3 +898,18 @@ button,a.btn{ -webkit-tap-highlight-color:transparent }
 .site-name{display:inline-flex;align-items:center;gap:.55rem}
 .site-name:before{content:"✦";display:inline-grid;place-items:center;width:2.15rem;height:2.15rem;border-radius:12px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;font-family:Arial,sans-serif;font-size:1.25rem;box-shadow:0 5px 14px color-mix(in srgb,var(--c1) 25%,transparent);flex:none}
 @media(max-width:640px){.site-name:before{width:1.8rem;height:1.8rem;border-radius:10px;font-size:1rem}}
+
+/* Separate entry points for members and internal administrators */
+.auth-entry-card{gap:1rem}
+.auth-entry-card>h2,.auth-entry-card>p{margin:0}
+.auth-entry-tabs{margin:.15rem 0 .25rem}
+.auth-entry-tabs .btn{min-height:2.7rem;font-weight:700}
+.auth-login-panel{display:grid;gap:.85rem;min-width:0}
+.auth-login-panel[hidden],.auth-login-panel [hidden]{display:none!important}
+.auth-login-panel>p{margin:0}
+.auth-login-panel .auth-social{width:100%;min-height:2.8rem}
+.auth-login-divider{display:flex;align-items:center;gap:.75rem;color:var(--muted);font-size:.8rem}
+.auth-login-divider:before,.auth-login-divider:after{content:"";height:1px;flex:1;background:var(--line)}
+.auth-entry-note{text-align:center;line-height:1.7}
+.auth-legacy-notice{display:grid;gap:.65rem;border:1px dashed var(--c1);border-radius:12px;padding:.9rem;background:color-mix(in srgb,var(--c1) 4%,transparent)}
+@media(max-width:520px){.auth-entry-tabs .btn{font-size:.88rem;padding:.65rem .45rem}}
