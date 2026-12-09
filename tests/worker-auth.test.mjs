@@ -449,6 +449,7 @@ const internalBootstrapBody=await internalBootstrapResponse.json();
 if(internalBootstrapBody.user.role!=='owner'||internalBootstrapBody.user.mustChangePassword!==true) throw new Error('owner bootstrap did not require an initial private password');
 const storedOwner=JSON.parse(kvData.get('internal-user:siteowner'));
 if(storedOwner.password.hash==='InitialSecurePass-2026!'||JSON.stringify(storedOwner).includes('InitialSecurePass-2026!')) throw new Error('internal owner password was stored in plaintext');
+if(storedOwner.password.iterations!==100000) throw new Error('internal owner password hash must use the Cloudflare Workers PBKDF2 maximum of 100000 iterations');
 const internalOwnerLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
  body:JSON.stringify({username:'siteowner',password:'InitialSecurePass-2026!'})
