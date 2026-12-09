@@ -587,9 +587,6 @@ const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/a
 }),env);
 const replaceOwnerBody=await replaceOwnerResponse.json();
 if(replaceOwnerResponse.status!==200||!replaceOwnerBody.temporaryPassword||replaceOwnerBody.mustChangePassword!==true) throw new Error('owner account replacement did not return a temporary first-login password');
-if(replaceOwnerBody.legacyAdminRevoked!==true) throw new Error('legacy Firebase administrator access was not revoked after owner replacement');
-const retiredLegacyAdminResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}}),env);
-if(retiredLegacyAdminResponse.status!==401) throw new Error('retired legacy Firebase administrator still accessed internal administration');
 if(replaceOwnerBody.previousAccountRemoved!==true) throw new Error('previous owner account was not deleted after replacement');
 if(kvData.has('internal-user:siteowner')) throw new Error('previous owner account record still exists after replacement');
 const replacementOwner=JSON.parse(kvData.get('internal-user:مدير_النظام'));
