@@ -471,7 +471,7 @@ function reconTool(node){
       st.names=[a.name,b?b.name:(singleLedger?'الكشف نفسه — جانب التصفية':'')];
       say('جارٍ تجهيز الصفوف والتعليمات وفق اختياراتك…',0.12);
       var ai=await AI.reconcileTables(leftSource,rightSource,settings);
-      if(ai.truncated)throw new Error('أشار النموذج إلى أن الإجابة مقطوعة. لم تُعتمد أي نتيجة؛ قسّم الكشف إلى فترة أصغر وأعد المحاولة.');
+      if(ai.truncated)throw new Error('أشار الرد إلى أن النتيجة غير مكتملة. لم تُعتمد أي نتيجة؛ قسّم الكشف إلى فترة أصغر وأعد المحاولة.');
       st.aiRes=ai;st.settings=settings;st.tab='sum';st.busy=false;prog.hidden=true;showRes();
     }catch(e){
       st.busy=false;prog.hidden=false;bar.style.width='0';
