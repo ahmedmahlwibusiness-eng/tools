@@ -186,7 +186,12 @@ function applyAppearance(){
  if(a.secondary)root.style.setProperty('--c2',a.secondary);
  if(a.background)root.style.setProperty('--bg',a.background);
  if(a.text)root.style.setProperty('--text',a.text);
- if(a.font){root.style.setProperty('--font',"'"+a.font+"',Tahoma,Arial,sans-serif");root.style.setProperty('--head',"'"+a.font+"',Tahoma,Arial,sans-serif");}
+ if(a.font){
+  root.style.setProperty('--font',"'"+a.font+"',Tahoma,Arial,sans-serif");
+  root.style.setProperty('--head',"'"+a.font+"',Tahoma,Arial,sans-serif");
+  var fontFamilies={'IBM Plex Sans Arabic':'IBM+Plex+Sans+Arabic:wght@400;500;600;700','Cairo':'Cairo:wght@400;500;600;700','Tajawal':'Tajawal:wght@400;500;600;700','Noto Sans Arabic':'Noto+Sans+Arabic:wght@400;500;600;700','Almarai':'Almarai:wght@400;700','Lalezar':'Lalezar'};
+  if(fontFamilies[a.font]){var fontLink=D.getElementById('tg-custom-fonts');if(!fontLink){fontLink=el('link',{id:'tg-custom-fonts',rel:'stylesheet'});D.head.appendChild(fontLink)}fontLink.href='https://fonts.googleapis.com/css2?family='+fontFamilies[a.font]+'&display=swap'}
+ }
  if(a.size)root.style.fontSize=a.size+'px';
 }
 function appearancePanel(){
