@@ -4,6 +4,21 @@
    ============================================================ */
 (function(g){'use strict';
 var OC={};
+/* Validate image batches before decoding them in the browser. */
+OC.validateBatch=function(files,limits){
+  limits=limits||{};
+  var maxFiles=Math.max(0,Number(limits.maxFiles)==null?20:Number(limits.maxFiles));
+  var maxBytes=Math.max(1,Number(limits.maxBytes)||20*1024*1024);
+  var accepted=[],rejected=[];
+  Array.prototype.slice.call(files||[]).forEach(function(file){
+    var name=String(file&&file.name||"صورة");
+    if(!file||!/^image\\//i.test(String(file.type||""))){rejected.push(name+" (صيغة صورة غير مدعومة)");return}
+    if(Number(file.size)>maxBytes){rejected.push(name+" (أكبر من "+Math.round(maxBytes/1024/1024)+" MB)");return}
+    if(accepted.length>=maxFiles){rejected.push(name+" (تجاوز الحد الأقصى للصور)");return}
+    accepted.push(file);
+  });
+  return{accepted:accepted,rejected:rejected};
+};
 OC.toGray=function(d){var n=d.length>>2,o=new Uint8Array(n),i,j;for(i=0,j=0;i<n;i++,j+=4)o[i]=(d[j]*299+d[j+1]*587+d[j+2]*114)/1000|0;return o};
 /* تمديد التباين بين المئين 1 و99 (يقاوم البقع والنقاط الشاذة) */
 OC.stretch=function(gr){
