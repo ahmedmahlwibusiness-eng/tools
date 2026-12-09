@@ -532,7 +532,7 @@ function bearer(request) {
 }
 function normalizeInternalUsername(value) {
   const username = String(value || "").normalize("NFKC").trim().toLowerCase();
-  if (!/^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{2,31}$/u.test(username)) {
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}._-]{2,31}$/u.test(username)) {
     throw new Error("اسم المستخدم يجب أن يكون من 3 إلى 32 حرفاً أو رقماً، ويمكن استخدام النقطة والشرطة.");
   }
   return username;
