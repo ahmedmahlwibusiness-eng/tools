@@ -1747,9 +1747,15 @@ export default {
           }
           users.sort((a, b) => a.username.localeCompare(b.username));
           const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
+          const activeManagers = users.filter(user => user.enabled &&
+            (user.role === "owner" || user.role === "admin"));
+          const canRecoverSoleLegacyAdmin = auth.internal === true && auth.role === "admin" &&
+            activeManagers.length === 1 && activeManagers[0].role === "admin" &&
+            activeManagers[0].username === auth.username;
           return json({ users, setupRequired, canBootstrap: setupRequired && auth.internal !== true,
             canCreateAdmins: auth.internal ? auth.role === "owner" : true,
-            canReplaceOwner: auth.internal !== true || auth.role === "owner" }, 200, cors);
+            canReplaceOwner: auth.internal !== true || auth.role === "owner" || canRecoverSoleLegacyAdmin,
+            replaceablePreviousUsername: canRecoverSoleLegacyAdmin ? auth.username : "" }, 200, cors);
         } catch (error) {
           return json({ error: { message: error.message || "تعذّر تحميل الحسابات الداخلية." } }, 503, cors);
         }
@@ -1835,8 +1841,9 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth) || (auth.internal === true && auth.role !== "owner")) {
-        return json({ error: { message: "استبدال المدير الرئيسي متاح لمدير الموقع الموثّق أو للمدير الرئيسي الحالي فقط." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth) ||
+          (auth.internal === true && auth.role !== "owner" && auth.role !== "admin")) {
+        return json({ error: { message: "استبدال المدير الرئيسي متاح لمدير الموقع الموثّق أو للمدير الرئيسي الحالي أو لاسترداد المدير الداخلي الوحيد." } }, 403, cors);
       }
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات ACCESS_KV غير متاح." } }, 503, cors);
       try {
@@ -1860,29 +1867,10 @@ export default {
           previousOwner = null;
         }
 
-        // Resolve the current owner session first. Older legacy-admin installations may
-        // have their sole internal administrator saved with role=admin rather than owner.
-        if (!previousUsername && auth.internal === true && auth.role === "owner") {
-          const callerOwner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + auth.username, "json");
-          if (callerOwner && callerOwner.role === "owner" && callerOwner.enabled === true) {
-            previousUsername = callerOwner.username;
-            previousOwner = callerOwner;
-          }
-        }
-
-        // An authenticated legacy site administrator may explicitly identify the old
-        // internal admin account. The account is validated server-side before retirement.
-        const requestedPreviousUsername = String(data.previousUsername || "").trim();
-        if (!previousUsername && requestedPreviousUsername) {
-          const candidate = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername(requestedPreviousUsername), "json");
-          if (!isEligiblePrevious(candidate)) {
-            return json({ error: { message: "الحساب القديم المحدد ليس حساب مدير نشطاً أو لا تملك صلاحية استبداله." } }, 403, cors);
-          }
-          previousOwner = candidate;
-          previousUsername = candidate.username;
-        }
-
-        if (!previousUsername) {
+        const internalAdminSelfRecovery = auth.internal === true && auth.role === "admin";
+        if (internalAdminSelfRecovery) {
+          // An internal admin may promote only its own account, and only when it is
+          // the single enabled owner/admin account. It cannot retire another admin.
           const candidates = [];
           let cursor;
           do {
@@ -1892,18 +1880,65 @@ export default {
             });
             for (const item of page.keys || []) {
               const candidate = await env.ACCESS_KV.get(item.name, "json");
-              if (isEligiblePrevious(candidate) && candidate.username) candidates.push(candidate);
+              if (candidate && candidate.enabled === true &&
+                  (candidate.role === "owner" || candidate.role === "admin")) candidates.push(candidate);
             }
             cursor = page.list_complete ? null : page.cursor;
           } while (cursor);
-          if (candidates.length === 1) {
-            previousOwner = candidates[0];
-            previousUsername = previousOwner.username;
-          } else if (candidates.length > 1) {
+          if (candidates.length !== 1 || candidates[0].username !== auth.username ||
+              candidates[0].role !== "admin") {
             return json({
-              error: { message: "يوجد أكثر من حساب إداري نشط. اختر الحساب القديم المراد استبداله من قائمة الحسابات في لوحة الإدارة؛ لم يتم إنشاء أو حذف أي حساب." },
-              candidates: candidates.map(candidate => ({ username: candidate.username, displayName: candidate.displayName || candidate.username, role: candidate.role }))
+              error: { message: "لا يمكن لهذا الحساب استبدال المدير إلا إذا كان هو حساب المدير النشط الوحيد. لم يتم إنشاء أو حذف أي حساب. استخدم حساب مدير الموقع الموثّق أو المدير الرئيسي الحالي." }
             }, 409, cors);
+          }
+          previousOwner = candidates[0];
+          previousUsername = previousOwner.username;
+        } else {
+          // Resolve the current owner session first. Older legacy-admin installations may
+          // have their sole internal administrator saved with role=admin rather than owner.
+          if (!previousUsername && auth.internal === true && auth.role === "owner") {
+            const callerOwner = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + auth.username, "json");
+            if (callerOwner && callerOwner.role === "owner" && callerOwner.enabled === true) {
+              previousUsername = callerOwner.username;
+              previousOwner = callerOwner;
+            }
+          }
+
+          // An authenticated legacy site administrator may explicitly identify the old
+          // internal admin account. The account is validated server-side before retirement.
+          const requestedPreviousUsername = String(data.previousUsername || "").trim();
+          if (!previousUsername && requestedPreviousUsername) {
+            const candidate = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername(requestedPreviousUsername), "json");
+            if (!isEligiblePrevious(candidate)) {
+              return json({ error: { message: "الحساب القديم المحدد ليس حساب مدير نشطاً أو لا تملك صلاحية استبداله." } }, 403, cors);
+            }
+            previousOwner = candidate;
+            previousUsername = candidate.username;
+          }
+
+          if (!previousUsername) {
+            const candidates = [];
+            let cursor;
+            do {
+              const page = await env.ACCESS_KV.list({
+                prefix: INTERNAL_USER_PREFIX, limit: 1000,
+                ...(cursor ? { cursor } : {})
+              });
+              for (const item of page.keys || []) {
+                const candidate = await env.ACCESS_KV.get(item.name, "json");
+                if (isEligiblePrevious(candidate) && candidate.username) candidates.push(candidate);
+              }
+              cursor = page.list_complete ? null : page.cursor;
+            } while (cursor);
+            if (candidates.length === 1) {
+              previousOwner = candidates[0];
+              previousUsername = previousOwner.username;
+            } else if (candidates.length > 1) {
+              return json({
+                error: { message: "يوجد أكثر من حساب إداري نشط. اختر الحساب القديم المراد استبداله من قائمة الحسابات في لوحة الإدارة؛ لم يتم إنشاء أو حذف أي حساب." },
+                candidates: candidates.map(candidate => ({ username: candidate.username, displayName: candidate.displayName || candidate.username, role: candidate.role }))
+              }, 409, cors);
+            }
           }
         }
         if (!previousUsername || !previousOwner) {

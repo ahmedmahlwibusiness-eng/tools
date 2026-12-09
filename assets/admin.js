@@ -17,7 +17,7 @@ var aiIds=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','a
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},users:{},userNames:{}};
 var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var reminders=[],editingReminderId='';
-var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false;
+var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function markAccessDirty(){
@@ -225,6 +225,8 @@ async function loadInternalUsers(){
   internalUsers=Array.isArray(result.users)?result.users:[];
   internalSetupRequired=result.setupRequired===true;
   canCreateAdmins=result.canCreateAdmins===true;
+   canReplaceOwner=result.canReplaceOwner===true;
+   replaceablePreviousUsername=String(result.replaceablePreviousUsername||'');
   var previousPicker=$('replacement-owner-current-username');
   if(previousPicker){
    previousPicker.textContent='';
@@ -235,11 +237,14 @@ async function loadInternalUsers(){
     option.textContent=(user.displayName||user.username)+' — '+user.username+' ('+internalRoleLabel(user.role)+')';
     previousPicker.appendChild(option);
    });
-   if(candidates.length===1)previousPicker.value=candidates[0].username;
+   if(replaceablePreviousUsername)previousPicker.value=replaceablePreviousUsername;
+   else if(candidates.length===1)previousPicker.value=candidates[0].username;
   }
   $('internal-bootstrap-box').hidden=!result.canBootstrap;
   $('internal-create-box').hidden=internalSetupRequired;
-  $('owner-replacement-box').hidden=result.canReplaceOwner!==true;
+  $('owner-replacement-box').hidden=false;
+   $('owner-replacement-locked').hidden=canReplaceOwner;
+   $('replace-owner').disabled=!canReplaceOwner;
   $('internal-role-field').hidden=!canCreateAdmins;
   if(!canCreateAdmins)$('internal-role').value='user';
   if(internalSetupRequired&&!result.canBootstrap){
@@ -258,7 +263,13 @@ async function replaceInternalOwner(){
  var button=$('replace-owner');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء المدير الجديد ونقل صلاحية الإدارة…';
  $('owner-replacement-output').hidden=true;
  try{
-  var previousUsername=$('replacement-owner-current-username').value;
+  if(!canReplaceOwner){
+   $('internal-users-status').textContent='لا تملك الجلسة الحالية صلاحية استبدال المدير الرئيسي. راجع ملاحظة الصلاحيات أسفل قسم الاستبدال.';
+   return;
+  }
+  var previousPicker=$('replacement-owner-current-username');
+  var previousUsername=previousPicker?previousPicker.value:replaceablePreviousUsername;
+  if(!previousUsername&&replaceablePreviousUsername)previousUsername=replaceablePreviousUsername;
   var result=await request('/api/admin/internal-users/replace-owner','POST',{username:username,displayName:displayName,previousUsername:previousUsername},adminToken);
   $('owner-temp-username').textContent=result.username;
   $('owner-temp-password').textContent=result.temporaryPassword;

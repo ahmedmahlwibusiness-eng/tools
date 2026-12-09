@@ -6,6 +6,14 @@ const previewSiteConfig = await readFile(new URL('../assets/config.js', import.m
 const previewWranglerConfig = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
 const previewWranglerBase = previewWranglerConfig.split('[previews.vars]')[0];
 const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] || '';
+const adminUiHtml=await readFile(new URL('../admin.html',import.meta.url),'utf8');
+const adminUiScript=await readFile(new URL('../assets/admin.js',import.meta.url),'utf8');
+if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
+   !adminUiHtml.includes('id="owner-replacement-locked"') ||
+   !adminUiScript.includes("replaceablePreviousUsername=String(result.replaceablePreviousUsername||'')")) {
+ throw new Error('owner-replacement UI is missing its selector or visible permission state');
+}
+
 const expectedPushPreview = 'https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
 if (!previewSiteConfig.includes(`const previewWorkerHost = "${new URL(expectedPushPreview).host}"`) || !previewSiteConfig.includes('location.hostname === previewWorkerHost')) throw new Error('Tools site is not configured for the dedicated VAPID Preview.');
 const expectedProductionVapidPublicKey = "BOYWlCltUpkVBc82Z1hxN1yDCM5G6cnz5LfrlrJJd3Fwitb9h2pbe1TPaux61vfc5i-FhPV-_TfjPqyTLscDfBw";
@@ -555,15 +563,27 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
-// Simulate an older installation where the sole internal admin account was stored as role=admin
-// and the bootstrap marker is missing; a verified legacy site admin may replace that account.
+// Simulate an older installation where the sole internal administrator was stored as role=admin.
 kvData.delete('internal-auth:bootstrap-complete');
 const oldOwnerStored=JSON.parse(kvData.get('internal-user:siteowner'));
 oldOwnerStored.role='admin';
 kvData.set('internal-user:siteowner',JSON.stringify(oldOwnerStored));
-const legacyAdminHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'};
+const legacyInternalLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'siteowner',password:'OwnerPrivatePassword-2026!'})
+}),env);
+const legacyInternalLogin=await legacyInternalLoginResponse.json();
+if(legacyInternalLoginResponse.status!==200||legacyInternalLogin.user.role!=='admin') throw new Error('legacy internal admin login failed');
+const legacyInternalHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyInternalLogin.token,'Content-Type':'application/json'};
+const legacyInternalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:legacyInternalHeaders}),env);
+const legacyInternalDirectory=await legacyInternalDirectoryResponse.json();
+if(legacyInternalDirectoryResponse.status!==200||legacyInternalDirectory.canReplaceOwner!==true||
+ legacyInternalDirectory.replaceablePreviousUsername!=='siteowner') {
+ throw new Error('sole legacy internal admin was not offered the safe self-recovery path: '+JSON.stringify(legacyInternalDirectory));
+}
 const replaceOwnerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
- method:'POST',headers:legacyAdminHeaders,body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام'})
+ method:'POST',headers:legacyInternalHeaders,
+ body:JSON.stringify({username:'مدير_النظام',displayName:'مدير النظام',previousUsername:'siteowner'})
 }),env);
 const replaceOwnerBody=await replaceOwnerResponse.json();
 if(replaceOwnerResponse.status!==200||!replaceOwnerBody.temporaryPassword||replaceOwnerBody.mustChangePassword!==true) throw new Error('owner account replacement did not return a temporary first-login password');

@@ -110,8 +110,12 @@
    <div class="admin-grid">
     <label class="admin-field">اسم المستخدم الجديد<input id="replacement-owner-username" type="text" minlength="3" maxlength="32" value="مدير_النظام" autocomplete="username" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="replacement-owner-display-name" type="text" maxlength="80" value="مدير النظام" dir="auto"></label>
+    <label class="admin-field">الحساب الإداري السابق
+     <select id="replacement-owner-current-username"><option value="">تحديد تلقائي عند وجود حساب واحد</option></select>
+    </label>
    </div>
    <p class="defaults-note">المسافة غير مسموحة في اسم المستخدم؛ لذلك استُخدم «مدير_النظام» كاسم دخول، و«مدير النظام» كاسم ظاهر. سيُطلب تغيير كلمة المرور المؤقتة فور أول دخول.</p>
+   <div id="owner-replacement-locked" class="directory-empty" hidden aria-live="polite">جلسة الدخول الحالية لا تملك صلاحية استبدال المدير الرئيسي. يُسمح بالاسترداد الذاتي فقط عندما يكون حساب المدير الداخلي هو الحساب الإداري النشط الوحيد؛ وإلا استخدم جلسة مدير الموقع الموثّق أو المدير الرئيسي الحالي.</div>
    <button class="btn primary" id="replace-owner" type="button">إنشاء المدير الجديد وحذف السابق</button>
    <div id="owner-replacement-output" class="directory-empty" hidden aria-live="polite">
     <strong>بيانات حساب المدير الجديد</strong>
@@ -197,5 +201,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=23"></script><script src="assets/admin.js?v=13"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=23"></script><script src="assets/admin.js?v=14"></script>
 </body></html>
