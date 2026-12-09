@@ -55,7 +55,7 @@ function accountLinkPanel(){
  if(ids.indexOf('google.com')<0)box.appendChild(linkGoogleButton());
   if(ids.indexOf('password')<0){
   var email=el('input',{type:'email',value:a.email||'',autocomplete:'email',dir:'ltr'}),password=el('input',{type:'password',minlength:'6',autocomplete:'new-password',placeholder:'كلمة مرور جديدة',dir:'ltr'}),status=el('p',{'class':'auth-msg',role:'status'}),form=el('form',{'class':'auth-link-fields',onsubmit:function(e){e.preventDefault();if(!email.value.trim()||password.value.length<6){status.textContent='أدخل البريد وكلمة مرور من 6 أحرف على الأقل.';return}if(String(a.email||'').trim().toLowerCase()!==email.value.trim().toLowerCase()){status.textContent='استخدم البريد الإلكتروني المرتبط بالحساب الحالي لربط طريقة الدخول.';return}var submit=form.querySelector('button[type=submit]');submit.disabled=true;var credential=firebase.auth.EmailAuthProvider.credential(email.value.trim(),password.value);authReady().then(function(){var current=authInstance.currentUser;if(!current)throw new Error('سجّل الدخول مرة أخرى قبل ربط البريد.');return current.linkWithCredential(credential)}).then(function(r){return saveSdkSession(r.user)}).then(function(){status.textContent='تم ربط البريد وكلمة المرور بالحساب نفسه ✓';password.value=''}).catch(function(e){status.textContent=authErrorText(e)}).finally(function(){submit.disabled=false})}},[
-   el('label',null,['البريد الإلكتروني',email]),el('label',null,['كلمة مرور',password]),status,el('button',{type:'submit','class':'btn primary',text:'ربط البريد وكلمة المرور'})]);
+   el('label',null,['البريد الإلكتروني',email]),passwordField('كلمة مرور',password),status,el('button',{type:'submit','class':'btn primary',text:'ربط البريد وكلمة المرور'})]);
   box.appendChild(el('b',{text:'إضافة البريد وكلمة المرور لهذا الحساب'}));box.appendChild(form);
  }
  if(ids.indexOf('google.com')>=0&&ids.indexOf('password')>=0)box.appendChild(el('p',{'class':'auth-note',text:'طريقتا الدخول مرتبطتان بحساب Firebase واحد.'}));
@@ -82,7 +82,7 @@ function trackCurrentMember(){
 function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
 function goLogin(){if(!onLoginPage())store.set('next',location.href);location.href=LOGIN_URL}
 function goNext(){var n=store.get('next','');store.set('next','');location.href=n&&n.indexOf(location.origin+'/')===0?n:'./'}
-function signOut(){var finish=function(){saveSession(null);location.href='./'};try{if(session&&session.internal===true){var current=session,base=workerBase();fetch(base+'/api/auth/internal/logout',{method:'POST',headers:{'Authorization':'Bearer '+current.token}}).catch(function(){}).finally(function(){if(authInstance)authInstance.signOut().catch(function(){});finish()});return}if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
+function signOut(){var finish=function(){saveSession(null);location.href=LOGIN_URL};try{if(session&&session.internal===true){var current=session,base=workerBase();fetch(base+'/api/auth/internal/logout',{method:'POST',headers:{'Authorization':'Bearer '+current.token}}).catch(function(){}).finally(function(){if(authInstance)authInstance.signOut().catch(function(){});finish()});return}if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
 var TI={
  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
@@ -265,6 +265,29 @@ function loginPage(){
  }
  function say(node,message,kind){node.textContent=message||'';node.className='auth-msg'+(kind?' '+kind:'')}
  function field(title,input){return el('label',null,[title,input])}
+ function passwordEye(visible){
+  var ns='http://www.w3.org/2000/svg',svg=D.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');
+  svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');
+  svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+  svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+  var eye=D.createElementNS(ns,'path');eye.setAttribute('d','M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z');
+  var pupil=D.createElementNS(ns,'circle');pupil.setAttribute('cx','12');pupil.setAttribute('cy','12');pupil.setAttribute('r','3');
+  svg.appendChild(eye);svg.appendChild(pupil);
+  if(!visible){var slash=D.createElementNS(ns,'path');slash.setAttribute('d','M3 3l18 18');svg.appendChild(slash)}
+  return svg;
+ }
+ function passwordField(title,input){
+  var wrap=el('span',{'class':'auth-password-wrap'},[input]),toggle;
+  toggle=el('button',{type:'button','class':'auth-password-toggle','aria-label':'إظهار كلمة المرور',title:'إظهار كلمة المرور',onclick:function(){
+   var visible=input.type==='password',label=visible?'إخفاء كلمة المرور':'إظهار كلمة المرور';
+   input.type=visible?'text':'password';
+   toggle.setAttribute('aria-label',label);toggle.setAttribute('title',label);
+   toggle.textContent='';toggle.appendChild(passwordEye(visible));
+  }},[passwordEye(false)]);
+  wrap.appendChild(toggle);
+  return el('label',{'class':'auth-password-field'},[title,wrap]);
+ }
  function renderChangePassword(){
   slot.textContent='';
   var msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
@@ -278,7 +301,7 @@ function loginPage(){
     session.token=result.token;session.exp=result.expiresAt||Date.now()+(result.expiresIn||43200)*1000;session.mustChangePassword=false;store.set('auth',session);paintAuth();
     say(msg,'تم تغيير كلمة المرور بنجاح. لا يستطيع مدير النظام الاطلاع عليها.','ok');setTimeout(goNext,650);
    }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
-  }},[el('h2',{text:'تغيير كلمة المرور مطلوب'}),el('p',{'class':'auth-note',text:'اختر كلمة مرور خاصة بك. تُحفظ بصيغة تجزئة آمنة ولا تُعرض في لوحة الإدارة.'}),field('كلمة المرور الجديدة',password),field('تأكيد كلمة المرور',confirm),msg,el('button',{type:'submit','class':'btn primary',text:'حفظ كلمة المرور والمتابعة'}),btn('تسجيل الخروج',null,signOut)]);
+  }},[el('h2',{text:'تغيير كلمة المرور مطلوب'}),el('p',{'class':'auth-note',text:'اختر كلمة مرور خاصة بك. تُحفظ بصيغة تجزئة آمنة ولا تُعرض في لوحة الإدارة.'}),passwordField('كلمة المرور الجديدة',password),passwordField('تأكيد كلمة المرور',confirm),msg,el('button',{type:'submit','class':'btn primary',text:'حفظ كلمة المرور والمتابعة'}),btn('تسجيل الخروج',null,signOut)]);
   slot.appendChild(form);
  }
  if(session&&session.internal===true&&session.mustChangePassword===true){renderChangePassword();return}
@@ -297,8 +320,8 @@ function loginPage(){
  var resetCode=el('input',{type:'text',required:'required',maxlength:'55',autocomplete:'one-time-code',placeholder:'رمز الاسترداد',dir:'ltr'});
  var newPassword=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'كلمة المرور الجديدة',dir:'auto'});
  var confirmPassword=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'auto'});
- var loginFields=el('div',{'class':'auth-login-fields'},[field('اسم المستخدم',username),field('كلمة المرور',password)]);
- var resetPanel=el('div',{'class':'auth-login-fields',hidden:'hidden'},[el('p',{'class':'auth-note',text:'أدخل رمز الاسترداد الذي أصدره مدير النظام، ثم اختر كلمة مرور جديدة بنفسك.'}),field('اسم المستخدم',recoveryUsername),field('رمز الاسترداد',resetCode),field('كلمة المرور الجديدة',newPassword),field('تأكيد كلمة المرور',confirmPassword)]);
+ var loginFields=el('div',{'class':'auth-login-fields'},[field('اسم المستخدم',username),passwordField('كلمة المرور',password)]);
+ var resetPanel=el('div',{'class':'auth-login-fields',hidden:'hidden'},[el('p',{'class':'auth-note',text:'أدخل رمز الاسترداد الذي أصدره مدير النظام، ثم اختر كلمة مرور جديدة بنفسك.'}),field('اسم المستخدم',recoveryUsername),field('رمز الاسترداد',resetCode),passwordField('كلمة المرور الجديدة',newPassword),passwordField('تأكيد كلمة المرور',confirmPassword)]);
  var submit=el('button',{type:'submit','class':'btn primary',text:'دخول'});
  var toggle=btn('نسيت كلمة المرور؟',null,function(){mode=mode==='login'?'reset':'login';loginFields.hidden=mode==='reset';resetPanel.hidden=mode!=='reset';submit.textContent=mode==='login'?'دخول':'تعيين كلمة المرور';toggle.textContent=mode==='login'?'نسيت كلمة المرور؟':'العودة إلى تسجيل الدخول';say(msg,'')});
  var form=el('form',{'class':'auth-card',novalidate:true,onsubmit:function(e){
