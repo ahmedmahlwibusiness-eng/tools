@@ -27,3 +27,13 @@ test('internal sessions use server-issued tokens and bypass Firebase member trac
   assert.ok(core.includes("/api/auth/internal/logout"));
   assert.ok(!core.includes('recordMember(session.id)'));
 });
+
+test('the main owner can issue a one-time recovery code for the protected owner account', async () => {
+  const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
+  const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+  assert.ok(core.includes("function canResetOwnerAccount(){return !(session&&session.internal===true&&session.role!=='owner')}"));
+  assert.ok(core.includes("canResetOwnerAccount:canResetOwnerAccount"));
+  assert.ok(admin.includes("var canResetOwner=window.TG&&typeof TG.canResetOwnerAccount==='function'&&TG.canResetOwnerAccount();"));
+  assert.ok(admin.includes("if(user.role!=='owner'||canResetOwner){"));
+  assert.ok(worker.includes('if (user.role === "owner" && auth.internal === true && auth.role !== "owner")'));
+});

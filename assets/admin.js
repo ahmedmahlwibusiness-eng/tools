@@ -167,6 +167,7 @@ async function loadInternalAudit(){
 function internalRoleLabel(role){return role==='owner'?'مدير النظام الرئيسي':role==='admin'?'مدير نظام':'مستخدم'}
 function renderInternalUsers(){
  var box=$('internal-users-list');if(!box)return;box.textContent='';
+ var canResetOwner=window.TG&&typeof TG.canResetOwnerAccount==='function'&&TG.canResetOwnerAccount();
  if(!internalUsers.length){box.appendChild(makeEmpty('لا توجد حسابات داخلية حتى الآن.'));return}
  internalUsers.forEach(function(user){
   var row=document.createElement('article');row.className='reminder-admin-row';
@@ -178,7 +179,7 @@ function renderInternalUsers(){
   meta.textContent=internalRoleLabel(user.role)+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
   row.appendChild(meta);
   var actions=document.createElement('div');actions.className='reminder-actions';
-  if(user.role!=='owner'){
+  if(user.role!=='owner'||canResetOwner){
    var reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='إصدار رمز استرداد';
    reset.addEventListener('click',function(){
     reset.disabled=true;
@@ -188,6 +189,8 @@ function renderInternalUsers(){
     }).catch(function(error){$('internal-users-status').textContent='تعذّر إصدار رمز الاسترداد: '+error.message}).finally(function(){reset.disabled=false});
    });
    actions.appendChild(reset);
+  }
+  if(user.role!=='owner'){
    var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=user.enabled?'إيقاف الحساب':'تفعيل الحساب';
    toggle.addEventListener('click',function(){
     toggle.disabled=true;
