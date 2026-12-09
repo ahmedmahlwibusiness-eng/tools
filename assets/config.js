@@ -8,7 +8,7 @@ const workerApiOrigin = location.hostname === previewWorkerHost || location.host
   : "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 
 window.TGC = {
-  'اسم الموقع'       : 'مركز الأدوات الذكية',
+  'اسم الموقع'       : 'مركز أدوات - تطوير الذات',
   // رابط مدونتك على بلوجر (يظهر زر «المدونة» في الأعلى والأسفل). اتركه فارغاً لإخفائه
 'رابط المدونة' : 'https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com/',
   // Preview uses its own Worker origin; the published GitHub Pages site keeps production.
