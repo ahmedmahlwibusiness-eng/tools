@@ -481,6 +481,19 @@ document.addEventListener('DOMContentLoaded',async function(){
  loadInternalUsers();
  loadInternalAudit();
  $('refresh-internal-audit').addEventListener('click',loadInternalAudit);
+ var recoveryPassword=$('owner-recovery-current-password');
+ var recoveryPasswordToggle=$('owner-recovery-password-toggle');
+ if(recoveryPassword&&recoveryPasswordToggle){
+  recoveryPasswordToggle.addEventListener('click',function(){
+   var show=recoveryPassword.type==='password';
+   recoveryPassword.type=show?'text':'password';
+   recoveryPasswordToggle.classList.toggle('is-visible',show);
+   var label=show?'إخفاء كلمة المرور':'إظهار كلمة المرور';
+   recoveryPasswordToggle.setAttribute('aria-label',label);
+   recoveryPasswordToggle.setAttribute('title',label);
+   recoveryPasswordToggle.setAttribute('aria-pressed',String(show));
+  });
+ }
  $('owner-recovery-send-code').addEventListener('click',startOwnerRecoveryEmail);
  $('owner-recovery-confirm-code').addEventListener('click',confirmOwnerRecoveryEmail);
  loadOwnerRecoveryEmail();
