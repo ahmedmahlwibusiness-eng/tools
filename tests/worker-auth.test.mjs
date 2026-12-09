@@ -14,6 +14,8 @@ const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.g
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
 const loginCore=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
 const pdfToolClient=await readFile(new URL('../assets/tools.js',import.meta.url),'utf8');
+const pdfReaderClient=await readFile(new URL('../assets/reader.js',import.meta.url),'utf8');
+const pdfPythonWorker=await readFile(new URL('../assets/pdf-python-worker.js',import.meta.url),'utf8');
 const pdfToolStart=pdfToolClient.indexOf('function pdfTool(node){');
 const pdfToolEnd=pdfToolClient.indexOf('function ocrTool(node){',pdfToolStart);
 const pdfToolMarkup=pdfToolClient.slice(pdfToolStart,pdfToolEnd);
@@ -21,6 +23,9 @@ if(pdfToolStart<0||pdfToolEnd<0 ||
    !pdfToolMarkup.includes('data-o="currency"') ||
    !pdfToolMarkup.includes('data-o="ocr"') ||
    !pdfToolMarkup.includes('data-o="ai"') ||
+   !pdfToolMarkup.includes('data-o="camelot"') ||
+   !pdfToolMarkup.includes('PDFPython.extractCamelot') ||
+   !pdfToolMarkup.includes('aiPages:failedPageNumbers') ||
    !pdfToolMarkup.includes('PDFPython.extractPdf') ||
    !pdfToolMarkup.includes('PDFPython.assignPageCurrencies') ||
    !pdfToolMarkup.includes('PDFPython.createWorkbook') ||
@@ -31,6 +36,13 @@ if(pdfToolStart<0||pdfToolEnd<0 ||
    pdfToolMarkup.includes('extra_instructions')) {
  throw new Error('PDF tool must use local Python extraction, local XLSX creation, currency mapping, and optional AI fallback');
 }
+if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
+   !pdfReaderClient.includes("(scanned||forceAI)") ||
+   !pdfPythonWorker.includes("camelot-py==2.2.0") ||
+   !pdfPythonWorker.includes('data.action === "extract-camelot"')) {
+ throw new Error('Camelot local fallback or page-specific AI escalation is missing');
+}
+
 if(!loginHtml.includes('assets/core.js?v=27') ||
    !loginHtml.includes('assets/tools.css?v=15') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
