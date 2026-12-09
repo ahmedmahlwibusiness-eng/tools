@@ -269,7 +269,7 @@ function loginPage(){
   var msg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
   var password=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'كلمة مرور جديدة',dir:'auto'});
   var confirm=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'auto'});
-  var form=el('form',{'class':'auth-card',novalidate:null,onsubmit:function(e){
+  var form=el('form',{'class':'auth-card',novalidate:true,onsubmit:function(e){
    e.preventDefault();if(password.value.length<10)return say(msg,'استخدم كلمة مرور لا تقل عن 10 أحرف.','err');
    if(password.value!==confirm.value)return say(msg,'كلمتا المرور غير متطابقتين.','err');
    var submit=form.querySelector('button[type=submit]');submit.disabled=true;say(msg,'جارٍ حفظ كلمة المرور الجديدة…');
