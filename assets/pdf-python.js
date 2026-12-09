@@ -17,7 +17,7 @@
 
   function getWorker() {
     if (worker) return worker;
-    worker = new Worker("assets/pdf-python-worker.js?v=2", {
+    worker = new Worker("assets/pdf-python-worker.js?v=3", {
       type: "module",
       name: "pdf-to-excel-python"
     });
@@ -85,6 +85,12 @@
         options: options || {}
       };
       return request("process", payload, onProgress);
+    },
+    assignPageCurrencies: function (pages, includeCurrency, onProgress) {
+      return request("currency", {
+        pages: pages || [],
+        include_currency: includeCurrency !== false
+      }, onProgress);
     },
     prepareSheets: function (sheets, options, rtl, notes, onProgress) {
       return request("prepare", {
