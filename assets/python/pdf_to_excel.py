@@ -857,7 +857,16 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
         if explicit in _CURRENCY_PATTERNS and not candidates:
             candidates = [explicit]
 
-        if len(candidates) > 1:
+        ai_currency = str(page.get("ai_currency") or "").strip().upper()
+        if len(candidates) == 1 and ai_currency in _CURRENCY_PATTERNS and ai_currency != candidates[0]:
+            currency = "غير محددة"
+            status = "conflict"
+            previous_currency = None
+            notes.append(
+                f"الصفحة {page_index}: تعارضت قراءة العملة المحلية ({candidates[0]}) مع مراجعة Gemini ({ai_currency}). "
+                "لم تُعتمد أي عملة تلقائياً؛ راجع عنوان الصفحة."
+            )
+        elif len(candidates) > 1:
             currency = "غير محددة"
             status = "ambiguous"
             previous_currency = None
