@@ -129,7 +129,7 @@ function pdfTool(node){
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 2.2 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
-    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>
+    +'<label><input type="checkbox" data-o="ai"> الاستعانة بالذكاء الاصطناعي عند تعذّر القراءة المحلية (تُرسل صورة الصفحة المتعذرة فقط)</label>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
