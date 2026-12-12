@@ -262,7 +262,7 @@ function applyAppearance(){
  if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
  var quickThemeButton=$("#quick-theme-btn");
  if(quickThemeButton)quickThemeButton.textContent=active==="dark"?"الوضع الفاتح":"الوضع الليلي";
- $(".appearance-choice[data-pref=mode]").forEach(function(button){button.setAttribute("aria-pressed",String(button.getAttribute("data-value")===mode))});
+ $$(".appearance-choice[data-pref=mode]").forEach(function(button){button.setAttribute("aria-pressed",String(button.getAttribute("data-value")===mode))});
 }
 function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearance()}
 function appearancePanel(){
