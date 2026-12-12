@@ -37,6 +37,8 @@ test("every displayed PDF option is connected to an active conversion path", () 
 
   assert.ok(pdfTool.includes("{num:T.opt('num'),number_format:'auto',date_order:'auto'}"));
   assert.ok(toolsSource.includes("num:T.opt('num'),"));
+  assert.ok(pdfTool.includes("date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[]"));
+  assert.ok(pdfTool.includes("date_order:sheet.date_order||'auto'"));
   assert.ok(pdfTool.includes("var skipHeader=pageIndex>0&&options.clean&&options.hdr==='once'"));
   assert.ok(pdfTool.includes("function syncHeaderOption()"));
   assert.ok(pdfTool.includes("headerOption.disabled=!cleanOption.checked"));
