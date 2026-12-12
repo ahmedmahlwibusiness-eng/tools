@@ -289,3 +289,47 @@ def test_write_xlsx_uses_inferred_date_order_only_in_date_columns():
         assert sheet["A2"].value.month == 1
         assert sheet["A2"].value.day == 5
         assert sheet["C2"].value == "05/01/2026"
+
+
+def test_pyodide_shared_namespace_keeps_sheet_date_helpers_after_pdfplumber_loads():
+    project_root = Path(__file__).resolve().parents[2]
+    sheet_engine_path = project_root / "assets" / "python" / "pdf_to_excel.py"
+    table_engine_path = project_root / "assets" / "python" / "pdfplumber_engine.py"
+    namespace = {
+        "__name__": "__main__",
+        "__file__": str(sheet_engine_path),
+    }
+
+    # The browser Worker executes both source files in Pyodide's shared
+    # __main__ namespace. Reproduce that exact load order rather than importing
+    # them as isolated CPython modules.
+    exec(compile(sheet_engine_path.read_text(encoding="utf-8"), str(sheet_engine_path), "exec"), namespace, namespace)
+    sheet_date_pattern = namespace["_SHEET_DATE_VALUE_RE"]
+    sheet_header_forms = namespace["_sheet_header_text_forms"]
+
+    exec(compile(table_engine_path.read_text(encoding="utf-8"), str(table_engine_path), "exec"), namespace, namespace)
+
+    # pdfplumber_engine has its own zero-capture _DATE_VALUE_RE. It must not
+    # replace the sheet engine's three-part date pattern or header helper.
+    assert namespace["_DATE_VALUE_RE"].groups == 0
+    assert namespace["_SHEET_DATE_VALUE_RE"] is sheet_date_pattern
+    assert namespace["_SHEET_DATE_VALUE_RE"].groups == 3
+    assert namespace["_sheet_header_text_forms"] is sheet_header_forms
+
+    result = namespace["_infer_date_order"](["13/01/2026", "28/02/2026"])
+    assert result == "dmy"
+
+    prepared = namespace["prepare_sheets"]({
+        "sheets": [{
+            "name": "البيانات",
+            "rows": [
+                ["التاريخ", "البيان", "رقم المرجع"],
+                ["13/01/2026", "حركة", "05/01/2026"],
+                ["28/02/2026", "حركة أخرى", "6402"],
+            ],
+        }],
+        "options": {"num": True, "number_format": "auto", "date_order": "auto"},
+    })
+    assert prepared["sheets"][0]["date_order"] == "dmy"
+    assert prepared["sheets"][0]["date_columns"] == [0]
+    assert prepared["review_count"] == 0
