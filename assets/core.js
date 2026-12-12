@@ -283,7 +283,7 @@ function appearancePanel(){
  var colorInputs={};
  function color(key,title,fallback){
   var input=el("input",{type:"color",value:saved[key]||fallback,"aria-label":title});
-  input.addEventListener("input",function(){saved[key]=input.value;saveAppearancePrefs()});
+  input.addEventListener("input",function(){saved[key]=input.value;saveAppearancePrefs();refreshChoices()});
   colorInputs[key]=input;return field(title,input);
  }
  var presets=el("div",{"class":"appearance-presets","role":"group","aria-label":"الثيمات"});
