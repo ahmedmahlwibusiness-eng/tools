@@ -376,7 +376,7 @@ function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
  var isHome=here==='index.html'||here==='',home=isHome?null:el('a',{'class':'btn',href:'./',text:'الرئيسية'});
- var quickTheme=el('button',{type:'button','class':'btn',id:'quick-theme-btn',text:'الوضع الليلي',title:'التبديل بين الوضع الفاتح والليلي',onclick:function(){
+ var quickTheme=el('button',{type:'button','class':'btn',id:'quick-theme-btn',text:H.getAttribute('data-theme')==='dark'?'الوضع الفاتح':'الوضع الليلي',title:'التبديل بين الوضع الفاتح والليلي',onclick:function(){
   var prefs=readAppearancePrefs(),active=H.getAttribute('data-theme')||'light';
   prefs.mode=active==='dark'?'light':'dark';saveAppearancePrefs();
  }});
