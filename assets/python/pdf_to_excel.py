@@ -694,7 +694,7 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
                     # column is not a date field. Keep it unchanged without raising
                     # a false ambiguity warning.
                     if col_index not in date_columns and _DATE_VALUE_RE.fullmatch(normalize_text(text)):
-                        review = None
+                        kind, _value, _format, review = "text", text, None, None
                     else:
                         cell_date_order = (
                             inferred_date_order
