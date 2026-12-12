@@ -615,6 +615,7 @@ function pdfTool(node){
         camelotPages:Number(pageOnly.camelotCount)||camelotPagesUsed,
         pdfplumberPages:Number(pageOnly.pdfplumberCount)||0,
         pages:currencyResult.pages||[],
+        excludedRows:aggregate.excludedRows||[],
         review_count:Number(prepared.review_count)||0,
         sheets:prepared.sheets||[],
         notes:notes.concat((prepared.notes||[]).map(String))
@@ -802,6 +803,21 @@ function pdfTool(node){
     (st.notes||[]).forEach(function(note){notes.push(note)});
     if(notes.length){
       sheets.push({name:'ملاحظات المراجعة',rows:[['ملاحظات المراجعة']].concat(notes.map(function(note){return[String(note)]})),header:0});
+    }
+    if(Array.isArray(st.excludedRows)&&st.excludedRows.length){
+      var summaryRows=[['رقم الصفحة','العملة','تصنيف الصف','رقم الجدول','رقم الصف الأصلي','النص الأصلي']];
+      st.excludedRows.forEach(function(item){
+        var source=item.source||{};
+        summaryRows.push([
+          item.page||source.page||'',
+          item.currency||'',
+          item.reason||'',
+          source.table||'',
+          source.row||'',
+          Array.isArray(item.row)?item.row.join(' | '):String(item.row||'')
+        ]);
+      });
+      sheets.push({name:'إجماليات وأرصدة المصدر',rows:summaryRows,header:0});
     }
     try{
       T.say('جارٍ إنشاء ملف Excel…',0.98);
