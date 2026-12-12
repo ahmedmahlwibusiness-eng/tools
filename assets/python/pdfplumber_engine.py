@@ -292,12 +292,11 @@ def _normalize_arabic_table_text(
                 forward_votes += 1
             candidates[(row_index, column_index)] = (candidate, delta, field)
 
+    # A strong cell-level visual candidate is safe to reorder when it preserves
+    # the exact source character/digit signature and materially improves Arabic
+    # reading order. Do not require three unrelated cells to vote first.
     strong_votes = reverse_votes + forward_votes
-    if (
-        reverse_votes < 3
-        or strong_votes < 3
-        or reverse_votes / strong_votes < 0.8
-    ):
+    if reverse_votes == 0:
         return table_rows, [], page_words, page_chars
 
     normalized_rows = [row[:] for row in table_rows]
@@ -309,7 +308,11 @@ def _normalize_arabic_table_text(
         # These short fragments (e.g. "رقم 100 A4") may not independently gain
         # three Arabic-score points, even though the cell geometry preserves the
         # exact same source characters and digit tokens.
-        needs_correction = delta >= 3 or is_leading_fragment
+        needs_correction = delta >= 3 or (
+            is_leading_fragment
+            and strong_votes >= 3
+            and reverse_votes / strong_votes >= 0.8
+        )
         if not needs_correction or candidate == normalized_rows[row_index][column_index]:
             continue
         original = normalized_rows[row_index][column_index]
@@ -591,24 +594,67 @@ def _merge_continuation_rows(
     return merged_rows, merged_sources, unmerged_continuations
 
 
+_SEMANTIC_HEADER_ROLE_PATTERNS = {
+    "date": re.compile(r"\bdate\b|تاريخ|التاريخ", re.I),
+    "document_type": re.compile(r"document\s*type|نوع\s*(?:المستند|الوثيقة|الحركة)", re.I),
+    "document_number": re.compile(r"document\s*(?:no|number)|رقم\s*المستند", re.I),
+    "description": _HEADER_ROLE_PATTERNS["description"],
+    "reference": _HEADER_ROLE_PATTERNS["reference"],
+    "debit": _HEADER_ROLE_PATTERNS["debit"],
+    "credit": _HEADER_ROLE_PATTERNS["credit"],
+    "balance": _HEADER_ROLE_PATTERNS["balance"],
+    "amount": _HEADER_ROLE_PATTERNS["amount"],
+    "currency": _HEADER_ROLE_PATTERNS["currency"],
+}
+
+
+def _header_role_columns(rows: list[list[str]]) -> dict[str, set[int]]:
+    """Map semantic header roles to local column indexes, independent of blank columns."""
+    header_start, header_end, *_ = _header_span(rows)
+    if header_end < 0:
+        return {}
+    width = max((len(row) for row in rows[header_start:header_end + 1]), default=0)
+    roles: dict[str, set[int]] = {}
+    for column_index in range(width):
+        value = " ".join(
+            str(row[column_index] or "").strip()
+            for row in rows[header_start:header_end + 1]
+            if column_index < len(row) and str(row[column_index] or "").strip()
+        )
+        forms = _header_text_forms(value)
+        for role, pattern in _SEMANTIC_HEADER_ROLE_PATTERNS.items():
+            if any(pattern.search(form) for form in forms):
+                roles.setdefault(role, set()).add(column_index)
+    return roles
+
+
+def _semantic_column_map(
+    source_rows: list[list[str]],
+    destination_rows: list[list[str]],
+) -> dict[int, int]:
+    """Map source table columns to destination columns by unique header role."""
+    source_roles = _header_role_columns(source_rows)
+    destination_roles = _header_role_columns(destination_rows)
+    mapping: dict[int, int] = {}
+    for role, source_columns in source_roles.items():
+        destination_columns = destination_roles.get(role) or set()
+        if len(source_columns) == 1 and len(destination_columns) == 1:
+            mapping[next(iter(source_columns))] = next(iter(destination_columns))
+    return mapping
+
+
 def _cross_page_header_info(
     rows: list[list[str]],
 ) -> tuple[int, tuple[str, ...], set[int], set[int], set[int]] | None:
-    """Describe a table header in logical column order for page-edge matching."""
-    header_start, header_end, date_columns, amount_columns, description_columns = _header_span(rows)
+    """Return a semantic header signature and local anchor indexes."""
+    _start, header_end, date_columns, amount_columns, description_columns = _header_span(rows)
     if header_end < 0 or not date_columns or not amount_columns or not description_columns:
         return None
-    width = max((len(row) for row in rows[header_start:header_end + 1]), default=0)
+    roles = _header_role_columns(rows)
+    if not roles.get("date") or not roles.get("description"):
+        return None
     signature = tuple(
-        re.sub(
-            r"\s+", " ",
-            " ".join(
-                str(row[column_index] or "").strip()
-                for row in rows[header_start:header_end + 1]
-                if column_index < len(row) and str(row[column_index] or "").strip()
-            ),
-        ).strip().casefold()
-        for column_index in range(width)
+        f"{role}:{len(columns)}" for role, columns in sorted(roles.items())
     )
     return header_end, signature, date_columns, amount_columns, description_columns
 
@@ -693,24 +739,8 @@ def _merge_page_boundary_continuations(
             continue
         previous_table = previous_tables[-1]
         current_table = current_tables[0]
-        previous_profile = previous_table.get("_boundary_profile")
-        current_profile = current_table.get("_boundary_profile")
-        if not previous_profile or not current_profile:
-            continue
-        if (
-            previous_profile.get("header") != current_profile.get("header")
-            or len(previous_profile.get("columns") or [])
-            != len(current_profile.get("columns") or [])
-            or any(
-                abs(previous_edge - current_edge) > 0.035
-                for previous_column, current_column in zip(
-                    previous_profile.get("columns") or [],
-                    current_profile.get("columns") or [],
-                )
-                for previous_edge, current_edge in zip(previous_column, current_column)
-            )
-        ):
-            continue
+        # Match the financial header semantically below. Physical column counts
+        # are not stable when an ERP page exposes an extra blank cell.
         previous_rows = previous_table.get("rows") or []
         current_rows = current_table.get("rows") or []
         previous_sources = previous_table.get("row_sources") or []
@@ -743,12 +773,10 @@ def _merge_page_boundary_continuations(
             current_amount_columns,
             current_description_columns,
         ) = current_header
-        if (
-            previous_signature != current_signature
-            or previous_date_columns != current_date_columns
-            or previous_amount_columns != current_amount_columns
-            or previous_description_columns != current_description_columns
-        ):
+        if previous_signature != current_signature:
+            continue
+        column_map = _semantic_column_map(current_rows, previous_rows)
+        if not column_map:
             continue
 
         previous_table_bbox = previous_table.get("bbox") or []
@@ -862,12 +890,19 @@ def _merge_page_boundary_continuations(
 
         if not fragment_indices:
             continue
-        # A fresh financial movement must follow the fragment on the current page.
+        # Usually another movement follows the fragment. A currency section can
+        # instead end with an excluded printed total/closing balance block; allow
+        # that terminal pattern while keeping all other no-following-row cases out.
         next_movement_index = fragment_indices[-1] + 1
-        if not any(
+        has_next_movement = any(
             _row_has_anchor(row, current_date_columns | current_amount_columns)
             for row in current_rows[next_movement_index:]
-        ):
+        )
+        has_terminal_summary = any(
+            str(item.get("reason") or "") in {"total", "subtotal", "closing_balance"}
+            for item in (current_table.get("excluded_rows") or [])
+        )
+        if not has_next_movement and not has_terminal_summary:
             continue
 
         # Prepare a copy first. Conflicting values in any other column abort the
@@ -877,36 +912,37 @@ def _merge_page_boundary_continuations(
         # column (e.g. "الحديدة").
         previous_text_roles = _arabic_text_header_columns(previous_rows)
         merged_row = previous_row[:]
-        target_width = max(
-            len(merged_row),
-            max((len(current_rows[index]) for index in fragment_indices), default=0),
-        )
+        target_width = max(len(merged_row), max(column_map.values(), default=-1) + 1)
         while len(merged_row) < target_width:
             merged_row.append("")
         safe_to_merge = True
         for fragment_index in fragment_indices:
             fragment_row = current_rows[fragment_index]
-            for column_index, incoming_value in enumerate(fragment_row):
+            for source_column_index, incoming_value in enumerate(fragment_row):
                 incoming = _cell_text(incoming_value)
                 if not incoming:
                     continue
-                existing = _cell_text(merged_row[column_index])
-                if column_index in previous_description_columns:
+                target_column_index = column_map.get(source_column_index)
+                if target_column_index is None or target_column_index >= len(merged_row):
+                    safe_to_merge = False
+                    break
+                existing = _cell_text(merged_row[target_column_index])
+                if target_column_index in previous_description_columns:
                     if not existing:
-                        merged_row[column_index] = incoming
+                        merged_row[target_column_index] = incoming
                     elif _normalized_cell_key(existing) != _normalized_cell_key(incoming):
-                        merged_row[column_index] = existing.rstrip() + "\n" + incoming
+                        merged_row[target_column_index] = existing.rstrip() + "\n" + incoming
                 elif existing and _normalized_cell_key(existing) != _normalized_cell_key(incoming):
                     if (
-                        previous_text_roles.get(column_index) == "document_type"
+                        previous_text_roles.get(target_column_index) == "document_type"
                         and _is_document_type_continuation(existing, incoming)
                     ):
-                        merged_row[column_index] = existing.rstrip() + "\n" + incoming
+                        merged_row[target_column_index] = existing.rstrip() + "\n" + incoming
                     else:
                         safe_to_merge = False
                         break
                 elif not existing:
-                    merged_row[column_index] = incoming
+                    merged_row[target_column_index] = incoming
             if not safe_to_merge:
                 break
         if not safe_to_merge:
