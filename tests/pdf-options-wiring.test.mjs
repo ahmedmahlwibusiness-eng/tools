@@ -59,6 +59,6 @@ test("Camelot package, UI and progress messages report the same version", () => 
 test("the sheet date parser uses namespaced helpers rather than shared globals", () => {
   assert.ok(pythonSource.includes("_SHEET_DATE_VALUE_RE"));
   assert.ok(pythonSource.includes("_sheet_header_text_forms"));
-  assert.ok(!pythonSource.includes("_DATE_VALUE_RE"));
-  assert.ok(!pythonSource.includes("_header_text_forms"));
+  assert.ok(!/(^|[^A-Za-z0-9])_DATE_VALUE_RE(?![A-Za-z0-9])/.test(pythonSource));
+  assert.ok(!/(^|[^A-Za-z0-9])_header_text_forms(?![A-Za-z0-9])/.test(pythonSource));
 });
