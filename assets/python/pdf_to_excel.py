@@ -266,8 +266,8 @@ def _header_has(value: Any, pattern: re.Pattern[str]) -> bool:
     return any(pattern.search(form) for form in _header_text_forms(value))
 
 
-_DATE_HEADER_RE = re.compile(r"\\bdate\\b|تاريخ|التاريخ", re.I)
-_DATE_VALUE_RE = re.compile(r"^\\s*(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\s*$")
+_DATE_HEADER_RE = re.compile(r"\bdate\b|تاريخ|التاريخ", re.I)
+_DATE_VALUE_RE = re.compile(r"^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\s*$")
 
 
 def _date_columns_for_sheet(rows: list[list[Any]], header_index: int) -> list[int]:
