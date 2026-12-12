@@ -417,6 +417,7 @@ def parse_date_or_number(
                 except ValueError:
                     return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
 
+
     negative = False
     value = text
     if value.startswith("(") and value.endswith(")"):
@@ -481,11 +482,15 @@ def parse_date_or_number(
     has_decimal = bool(decimal_sep and decimal_sep in value)
     integer_part = value.rsplit(decimal_sep, 1)[0] if has_decimal else value
     fraction_part = value.rsplit(decimal_sep, 1)[1] if has_decimal else ""
-    if group_sep:
+    if group_sep and group_sep in integer_part:
+        if not _valid_grouping(integer_part, group_sep):
+            return "text", raw, None, "تجميع الآلاف غير منتظم؛ حُفظت القيمة كنص."
         integer_part = integer_part.replace(group_sep, "")
-    if not integer_part.isdigit() or (fraction_part and not fraction_part.isdigit()):
+    if not re.fullmatch(r"\d+", integer_part) or (fraction_part and not re.fullmatch(r"\d+", fraction_part)):
         return "text", raw, None, None
-    significant = len(integer_part.lstrip("0")) + len(fraction_part)
+    if len(integer_part) > 1 and integer_part.startswith("0"):
+        return "text", raw, None, "قيمة تبدأ بأصفار؛ حُفظت كنص حتى لا تفقد دلالتها كمعرّف."
+    significant = len((integer_part + fraction_part).lstrip("0"))
     if not decimal_sep and not group_sep and len(integer_part) >= 12:
         return "text", raw, None, "عدد صحيح طويل قد يكون رقم حساب أو معرّفاً؛ حُفظ كنص."
     if significant > 15:
