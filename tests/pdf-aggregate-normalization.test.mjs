@@ -103,8 +103,11 @@ test("keeps page and original-row references when a movement spans pages", () =>
       tables: 1,
       table_data: [{
         table_index: 1,
-        rows: [header, ["05/12/2026", "فاتورة", "32135", "بيان الحركة", "6669", "167500.00", "", "-459258.33", "YER"]],
-        row_sources: [[], [{ page: 108, table: 1, row: 29 }]],
+        rows: [header, ["05/12/2026", "فاتورة", "32135", "بيان الحركة\nتوريد رقم ٦٦٦٩", "6669", "167500.00", "", "-459258.33", "YER"]],
+        row_sources: [[], [
+          { page: 108, table: 1, row: 29 },
+          { page: 109, table: 1, row: 4 },
+        ]],
       }],
     },
     {
@@ -112,8 +115,8 @@ test("keeps page and original-row references when a movement spans pages", () =>
       tables: 1,
       table_data: [{
         table_index: 1,
-        rows: [header, ["", "", "", "توريد رقم ٦٦٦٩", "", "", "", "", "YER"]],
-        row_sources: [[], [{ page: 109, table: 1, row: 4 }]],
+        rows: [header],
+        row_sources: [[]],
       }],
     },
   ], [], { mode: "one", clean: true, hdr: "once", mark: "none" });
