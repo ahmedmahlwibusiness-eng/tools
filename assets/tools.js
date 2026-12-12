@@ -426,7 +426,7 @@ function pdfTool(node){
           });
           (camelotResult.notes||[]).forEach(function(note){extraNotes.push(String(note))});
           if(camelotPagesUsed){
-            extraNotes.push('استُخدم Camelot 1.0.9.0 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
+            extraNotes.push('استُخدم Camelot 1.0.9 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
           }
         }catch(camelotError){
           extraNotes.push('لم يتوافق Camelot 1.0.9 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
