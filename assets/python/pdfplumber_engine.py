@@ -595,9 +595,9 @@ def _merge_continuation_rows(
 
 
 _SEMANTIC_HEADER_ROLE_PATTERNS = {
-    "date": re.compile(r"\\bdate\\b|تاريخ|التاريخ", re.I),
-    "document_type": re.compile(r"document\\s*type|نوع\\s*(?:المستند|الوثيقة|الحركة)", re.I),
-    "document_number": re.compile(r"document\\s*(?:no|number)|رقم\\s*المستند", re.I),
+    "date": re.compile(r"\bdate\b|تاريخ|التاريخ", re.I),
+    "document_type": re.compile(r"document\s*type|نوع\s*(?:المستند|الوثيقة|الحركة)", re.I),
+    "document_number": re.compile(r"document\s*(?:no|number)|رقم\s*المستند", re.I),
     "description": _HEADER_ROLE_PATTERNS["description"],
     "reference": _HEADER_ROLE_PATTERNS["reference"],
     "debit": _HEADER_ROLE_PATTERNS["debit"],
