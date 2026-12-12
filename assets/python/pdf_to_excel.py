@@ -690,14 +690,20 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"إحدى الخلايا في الورقة «{name}» أطول من الحد المسموح.")
                 cloned_row.append(text)
                 if convert_numbers and row_index != header_index and text.strip():
-                    cell_date_order = (
-                        inferred_date_order
-                        if col_index in date_columns and inferred_date_order
-                        else "auto"
-                    )
-                    kind, _value, _format, review = parse_date_or_number(
-                        text, number_format, cell_date_order
-                    )
+                    # A value that resembles a date in a reference/description
+                    # column is not a date field. Keep it unchanged without raising
+                    # a false ambiguity warning.
+                    if col_index not in date_columns and _DATE_VALUE_RE.fullmatch(normalize_text(text)):
+                        review = None
+                    else:
+                        cell_date_order = (
+                            inferred_date_order
+                            if col_index in date_columns and inferred_date_order
+                            else "auto"
+                        )
+                        kind, _value, _format, review = parse_date_or_number(
+                            text, number_format, cell_date_order
+                        )
                     if kind == "text" and review:
                         review_count += 1
                         if len(review_notes) < 100:
