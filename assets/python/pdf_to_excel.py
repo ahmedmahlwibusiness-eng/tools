@@ -664,7 +664,7 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
         if header_index < 0 or header_index >= len(rows):
             header_index = _find_header(rows)
         date_columns = _date_columns_for_sheet(rows, header_index)
-        inferred_date_order = raw_sheet.get("date_order")
+        inferred_date_order = raw_sheet.get("date_order") or date_order
         if inferred_date_order not in {"dmy", "mdy"}:
             date_values = [
                 row[column]
