@@ -6,7 +6,7 @@ from pathlib import Path
 from reportlab.pdfgen import canvas
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "assets" / "python"))
-from pdfplumber_engine import extract_pdfplumber
+from pdfplumber_engine import _merge_page_boundary_continuations, extract_pdfplumber
 from pdf_to_excel import assign_page_currencies
 
 
@@ -133,3 +133,105 @@ def test_conflicting_currency_heading_is_not_guessed(tmp_path: Path) -> None:
     assert page["currency_status"] == "ambiguous"
     assert page["rows"][1][-1] == "غير محددة"
     assert any("أكثر من رمز عملة" in note for note in mapped["notes"])
+
+
+def test_boundary_merge_maps_shifted_columns_and_accepts_terminal_summary():
+    previous_header = [
+        "التاريخ", "نوع المستند", "رقم المستند", "البيان",
+        "رقم المرجع", "مدين", "دائن", "الرصيد",
+    ]
+    current_header = [
+        "التاريخ", "", "نوع المستند", "رقم المستند", "البيان",
+        "رقم المرجع", "مدين", "دائن", "الرصيد",
+    ]
+    previous_rows = [
+        previous_header,
+        ["05/12/2026", "فاتورة مشتريات آجل", "32135", "لكم قيمة ارجل عربية حراشة من محلات الحمادي بفاتورة رقم", "6669", "167500.00", "", "-459258.33"],
+    ]
+    current_rows = [
+        current_header,
+        ["", "", "", "", "٤٠٦٨١ توريد رقم ٦٦٦٩", "", "", "", ""],
+    ]
+    previous_sources = [
+        [{"page": 108, "table": 1, "row": 3, "bbox": [10, 100, 600, 130]}],
+        [{"page": 108, "table": 1, "row": 29, "bbox": [10, 900, 600, 985]}],
+    ]
+    current_sources = [
+        [{"page": 109, "table": 1, "row": 3, "bbox": [10, 100, 600, 130]}],
+        [{"page": 109, "table": 1, "row": 4, "bbox": [10, 110, 600, 130]}],
+    ]
+    previous_table = {
+        "table_index": 1,
+        "bbox": [10, 0, 600, 1000],
+        "rows": previous_rows,
+        "row_sources": previous_sources,
+        "row_warnings": [None, None],
+    }
+    current_table = {
+        "table_index": 1,
+        "bbox": [10, 0, 600, 1000],
+        "rows": current_rows,
+        "row_sources": current_sources,
+        "row_warnings": [None, None],
+        "excluded_rows": [{"reason": "total", "row": ["إجمالي العمليات"]}],
+    }
+    pages = [
+        {
+            "page": 108,
+            "_page_height": 1000,
+            "table_data": [previous_table],
+            "notes": [],
+        },
+        {
+            "page": 109,
+            "_page_height": 1000,
+            "table_data": [current_table],
+            "notes": [],
+        },
+    ]
+
+    notes, suppressed = _merge_page_boundary_continuations(pages)
+
+    assert len(notes) == 1
+    assert "٤٠٦٨١ توريد رقم ٦٦٦٩" in previous_table["rows"][1][3]
+    assert [source["page"] for source in previous_table["row_sources"][1]] == [108, 109]
+    assert len(current_table["rows"]) == 1
+    assert len(current_table["row_sources"]) == 1
+    assert "109/1/4" in notes[0]
+
+
+def test_boundary_merge_does_not_consume_financial_data_as_a_text_fragment():
+    header = [
+        "التاريخ", "نوع المستند", "رقم المستند", "البيان",
+        "رقم المرجع", "مدين", "دائن", "الرصيد",
+    ]
+    previous_table = {
+        "table_index": 1,
+        "bbox": [10, 0, 600, 1000],
+        "rows": [header, ["05/12/2026", "فاتورة", "32135", "بيان سابق", "6669", "100.00", "", "100.00"]],
+        "row_sources": [
+            [{"page": 1, "table": 1, "row": 3, "bbox": [10, 100, 600, 130]}],
+            [{"page": 1, "table": 1, "row": 29, "bbox": [10, 900, 600, 985]}],
+        ],
+        "row_warnings": [None, None],
+    }
+    current_table = {
+        "table_index": 1,
+        "bbox": [10, 0, 600, 1000],
+        "rows": [header, ["", "", "", "نص", "", "", "50.00", ""]],
+        "row_sources": [
+            [{"page": 2, "table": 1, "row": 3, "bbox": [10, 100, 600, 130]}],
+            [{"page": 2, "table": 1, "row": 4, "bbox": [10, 110, 600, 130]}],
+        ],
+        "row_warnings": [None, None],
+    }
+    pages = [
+        {"page": 1, "_page_height": 1000, "table_data": [previous_table], "notes": []},
+        {"page": 2, "_page_height": 1000, "table_data": [current_table], "notes": []},
+    ]
+
+    notes, _ = _merge_page_boundary_continuations(pages)
+
+    assert notes == []
+    assert previous_table["rows"][1][3] == "بيان سابق"
+    assert len(current_table["rows"]) == 2
