@@ -5,6 +5,8 @@ import test from "node:test";
 const toolsSource = await readFile(new URL("../assets/tools.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../assets/pdf-python-worker.js", import.meta.url), "utf8");
 const pythonSource = await readFile(new URL("../assets/python/pdf_to_excel.py", import.meta.url), "utf8");
+const bridgeSource = await readFile(new URL("../assets/pdf-python.js", import.meta.url), "utf8");
+const htmlSource = await readFile(new URL("../pdf-to-excel.html", import.meta.url), "utf8");
 const start = toolsSource.indexOf("function pdfTool(node){");
 const end = toolsSource.indexOf("\nfunction ocrTool(node)", start);
 assert.ok(start >= 0 && end > start, "PDF tool code must exist");
@@ -63,4 +65,11 @@ test("the sheet date parser uses namespaced helpers rather than shared globals",
   assert.ok(pythonSource.includes("_sheet_header_text_forms"));
   assert.ok(!/(^|[^A-Za-z0-9])_DATE_VALUE_RE(?![A-Za-z0-9])/.test(pythonSource));
   assert.ok(!/(^|[^A-Za-z0-9])_header_text_forms(?![A-Za-z0-9])/.test(pythonSource));
+});
+
+
+test("the published PDF page loads fresh converter, bridge and worker versions", () => {
+  assert.ok(htmlSource.includes("assets/tools.js?v=30"));
+  assert.ok(htmlSource.includes("assets/pdf-python.js?v=6"));
+  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=6'));
 });
