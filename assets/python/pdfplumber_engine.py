@@ -292,12 +292,11 @@ def _normalize_arabic_table_text(
                 forward_votes += 1
             candidates[(row_index, column_index)] = (candidate, delta, field)
 
+    # A strong cell-level visual candidate is safe to reorder when it preserves
+    # the exact source character/digit signature and materially improves Arabic
+    # reading order. Do not require three unrelated cells to vote first.
     strong_votes = reverse_votes + forward_votes
-    if (
-        reverse_votes < 3
-        or strong_votes < 3
-        or reverse_votes / strong_votes < 0.8
-    ):
+    if reverse_votes == 0:
         return table_rows, [], page_words, page_chars
 
     normalized_rows = [row[:] for row in table_rows]
@@ -309,7 +308,11 @@ def _normalize_arabic_table_text(
         # These short fragments (e.g. "رقم 100 A4") may not independently gain
         # three Arabic-score points, even though the cell geometry preserves the
         # exact same source characters and digit tokens.
-        needs_correction = delta >= 3 or is_leading_fragment
+        needs_correction = delta >= 3 or (
+            is_leading_fragment
+            and strong_votes >= 3
+            and reverse_votes / strong_votes >= 0.8
+        )
         if not needs_correction or candidate == normalized_rows[row_index][column_index]:
             continue
         original = normalized_rows[row_index][column_index]
@@ -591,24 +594,67 @@ def _merge_continuation_rows(
     return merged_rows, merged_sources, unmerged_continuations
 
 
+_SEMANTIC_HEADER_ROLE_PATTERNS = {
+    "date": re.compile(r"\\bdate\\b|تاريخ|التاريخ", re.I),
+    "document_type": re.compile(r"document\\s*type|نوع\\s*(?:المستند|الوثيقة|الحركة)", re.I),
+    "document_number": re.compile(r"document\\s*(?:no|number)|رقم\\s*المستند", re.I),
+    "description": _HEADER_ROLE_PATTERNS["description"],
+    "reference": _HEADER_ROLE_PATTERNS["reference"],
+    "debit": _HEADER_ROLE_PATTERNS["debit"],
+    "credit": _HEADER_ROLE_PATTERNS["credit"],
+    "balance": _HEADER_ROLE_PATTERNS["balance"],
+    "amount": _HEADER_ROLE_PATTERNS["amount"],
+    "currency": _HEADER_ROLE_PATTERNS["currency"],
+}
+
+
+def _header_role_columns(rows: list[list[str]]) -> dict[str, set[int]]:
+    """Map semantic header roles to local column indexes, independent of blank columns."""
+    header_start, header_end, *_ = _header_span(rows)
+    if header_end < 0:
+        return {}
+    width = max((len(row) for row in rows[header_start:header_end + 1]), default=0)
+    roles: dict[str, set[int]] = {}
+    for column_index in range(width):
+        value = " ".join(
+            str(row[column_index] or "").strip()
+            for row in rows[header_start:header_end + 1]
+            if column_index < len(row) and str(row[column_index] or "").strip()
+        )
+        forms = _header_text_forms(value)
+        for role, pattern in _SEMANTIC_HEADER_ROLE_PATTERNS.items():
+            if any(pattern.search(form) for form in forms):
+                roles.setdefault(role, set()).add(column_index)
+    return roles
+
+
+def _semantic_column_map(
+    source_rows: list[list[str]],
+    destination_rows: list[list[str]],
+) -> dict[int, int]:
+    """Map source table columns to destination columns by unique header role."""
+    source_roles = _header_role_columns(source_rows)
+    destination_roles = _header_role_columns(destination_rows)
+    mapping: dict[int, int] = {}
+    for role, source_columns in source_roles.items():
+        destination_columns = destination_roles.get(role) or set()
+        if len(source_columns) == 1 and len(destination_columns) == 1:
+            mapping[next(iter(source_columns))] = next(iter(destination_columns))
+    return mapping
+
+
 def _cross_page_header_info(
     rows: list[list[str]],
 ) -> tuple[int, tuple[str, ...], set[int], set[int], set[int]] | None:
-    """Describe a table header in logical column order for page-edge matching."""
-    header_start, header_end, date_columns, amount_columns, description_columns = _header_span(rows)
+    """Return a semantic header signature and local anchor indexes."""
+    _start, header_end, date_columns, amount_columns, description_columns = _header_span(rows)
     if header_end < 0 or not date_columns or not amount_columns or not description_columns:
         return None
-    width = max((len(row) for row in rows[header_start:header_end + 1]), default=0)
+    roles = _header_role_columns(rows)
+    if not roles.get("date") or not roles.get("description"):
+        return None
     signature = tuple(
-        re.sub(
-            r"\s+", " ",
-            " ".join(
-                str(row[column_index] or "").strip()
-                for row in rows[header_start:header_end + 1]
-                if column_index < len(row) and str(row[column_index] or "").strip()
-            ),
-        ).strip().casefold()
-        for column_index in range(width)
+        f"{role}:{len(columns)}" for role, columns in sorted(roles.items())
     )
     return header_end, signature, date_columns, amount_columns, description_columns
 
