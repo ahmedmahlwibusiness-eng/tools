@@ -77,6 +77,8 @@ def test_date_parser_keeps_ambiguous_dates_as_text():
     assert parse_date_or_number("03/04/2026")[0] == "text"
     assert parse_date_or_number("03/04/2026", date_order="dmy")[0] == "date"
     assert parse_date_or_number("03/04/26")[0] == "text"
+    assert parse_date_or_number("13/01/2026", allow_dates=False)[0:2] == ("text", "13/01/2026")
+    assert parse_date_or_number("1,234.50", number_format="dot", allow_dates=False)[0:2] == ("number", 1234.5)
 
 
 def test_workbook_is_created_and_text_cells_are_not_formulas():
@@ -251,9 +253,9 @@ def test_prepare_sheets_infers_day_month_order_from_date_column_only():
             "name": "البيانات",
             "rows": [
                 ["التاريخ", "البيان", "رقم المرجع"],
-                ["01/01/2026", "A", "05/01/2026"],
-                ["13/01/2026", "B", "6402"],
-                ["28/02/2026", "C", "06/01/2026"],
+                ["01/01/2026", "A", "13/01/2026"],
+                ["13/01/2026", "B", "13/01/2026"],
+                ["28/02/2026", "C", "6402"],
             ],
         }],
         "options": {"num": True, "number_format": "auto", "date_order": "auto"},
@@ -262,6 +264,7 @@ def test_prepare_sheets_infers_day_month_order_from_date_column_only():
     assert sheet["date_columns"] == [0]
     assert sheet["date_order"] == "dmy"
     assert sheet["rows"][1][0] == "01/01/2026"
+    assert sheet["rows"][1][2] == "13/01/2026"
     assert result["review_count"] == 0
 
 
@@ -276,7 +279,7 @@ def test_write_xlsx_uses_inferred_date_order_only_in_date_columns():
                 "name": "البيانات",
                 "rows": [
                     ["التاريخ", "البيان", "المرجع"],
-                    ["05/01/2026", "حركة", "05/01/2026"],
+                    ["05/01/2026", "حركة", "13/01/2026"],
                 ],
                 "header": 0,
                 "date_columns": [0],
@@ -288,4 +291,48 @@ def test_write_xlsx_uses_inferred_date_order_only_in_date_columns():
         assert sheet["A2"].value.year == 2026
         assert sheet["A2"].value.month == 1
         assert sheet["A2"].value.day == 5
-        assert sheet["C2"].value == "05/01/2026"
+        assert sheet["C2"].value == "13/01/2026"
+
+
+def test_pyodide_shared_namespace_keeps_sheet_date_helpers_after_pdfplumber_loads():
+    project_root = Path(__file__).resolve().parents[2]
+    sheet_engine_path = project_root / "assets" / "python" / "pdf_to_excel.py"
+    table_engine_path = project_root / "assets" / "python" / "pdfplumber_engine.py"
+    namespace = {
+        "__name__": "__main__",
+        "__file__": str(sheet_engine_path),
+    }
+
+    # The browser Worker executes both source files in Pyodide's shared
+    # __main__ namespace. Reproduce that exact load order rather than importing
+    # them as isolated CPython modules.
+    exec(compile(sheet_engine_path.read_text(encoding="utf-8"), str(sheet_engine_path), "exec"), namespace, namespace)
+    sheet_date_pattern = namespace["_SHEET_DATE_VALUE_RE"]
+    sheet_header_forms = namespace["_sheet_header_text_forms"]
+
+    exec(compile(table_engine_path.read_text(encoding="utf-8"), str(table_engine_path), "exec"), namespace, namespace)
+
+    # pdfplumber_engine has its own zero-capture _DATE_VALUE_RE. It must not
+    # replace the sheet engine's three-part date pattern or header helper.
+    assert namespace["_DATE_VALUE_RE"].groups == 0
+    assert namespace["_SHEET_DATE_VALUE_RE"] is sheet_date_pattern
+    assert namespace["_SHEET_DATE_VALUE_RE"].groups == 3
+    assert namespace["_sheet_header_text_forms"] is sheet_header_forms
+
+    result = namespace["_infer_date_order"](["13/01/2026", "28/02/2026"])
+    assert result == "dmy"
+
+    prepared = namespace["prepare_sheets"]({
+        "sheets": [{
+            "name": "البيانات",
+            "rows": [
+                ["التاريخ", "البيان", "رقم المرجع"],
+                ["13/01/2026", "حركة", "05/01/2026"],
+                ["28/02/2026", "حركة أخرى", "6402"],
+            ],
+        }],
+        "options": {"num": True, "number_format": "auto", "date_order": "auto"},
+    })
+    assert prepared["sheets"][0]["date_order"] == "dmy"
+    assert prepared["sheets"][0]["date_columns"] == [0]
+    assert prepared["review_count"] == 0

@@ -163,7 +163,7 @@ async function handleMessage(event) {
         throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك Camelot (80 ميجابايت).");
       }
       await ensureCamelot(pyodide, id);
-      report(id, "تجربة Camelot 2.2.0 على الصفحات المتعثرة…");
+      report(id, "تجربة Camelot 1.0.9 على الصفحات المتعثرة…");
       try {
         pyodide.FS.writeFile(INPUT_PDF_PATH, pdfBytes);
         const options = payload.options || {};

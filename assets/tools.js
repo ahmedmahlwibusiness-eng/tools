@@ -321,18 +321,18 @@ function pdfTool(node){
     +'<div class="tgt-opts">'
     +'<label>توزيع البيانات<select data-o="mode"><option value="one">ورقة واحدة للملف كله</option><option value="page">ورقة لكل صفحة</option></select></label>'
     +'<label>اتجاه الجداول<select data-o="dir"><option value="auto">تلقائي</option><option value="rtl">من اليمين لليسار</option><option value="ltr">من اليسار لليمين</option></select></label>'
-    +'<label data-one>عمود رقم الصفحة<select data-o="mark"><option value="none">بدون عمود</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
-    +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> حذف ترويسة وتذييل الصفحات المتكررة</label>'
-    +'<label data-one>عناوين الأعمدة<select data-o="hdr"><option value="once">مرة واحدة فقط</option><option value="keep">الاحتفاظ بتكرارها</option></select></label>'
+    +'<label data-one>عمود ترقيم إضافي للصفحات<select data-o="mark"><option value="none">بدون عمود إضافي</option><option value="first">في أول صف من كل صفحة</option><option value="all">في كل الصفوف</option></select></label>'
+    +'<label class="tgt-chk" data-one><input type="checkbox" data-o="clean" checked> إزالة رؤوس الجداول المتكررة</label>'
+    +'<label data-one>التعامل مع العناوين عند التنظيف<select data-o="hdr"><option value="once">عنوان واحد فقط</option><option value="keep">الاحتفاظ بالعناوين المكررة</option></select></label>'
     +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ الواضحة إلى قيم فعلية في Excel</label>'
     +'</div>'
     +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>تُقرأ الصفحات بمحرك Python محلي داخل المتصفح. لا يُرفع ملف PDF إلى Railway. ويمكن تشغيل الذكاء الاصطناعي اختيارياً للصفحات التي لا يستطيع المحرك المحلي قراءتها.</small><div class="tgt-pdf-checks">'
-    +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة لكل صف من عنوان الصفحة</label>'
+    +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة حسب عنوان الجدول أو الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 1.0.9 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
-    +'<label><input type="checkbox" data-o="ai"> استخدام Gemini المجاني عند تعذّر القراءة المحلية (صورة الصفحة المتعثرة فقط)</label>'
+    +'<label><input type="checkbox" data-o="ai"> استخدام Gemini بديلاً عن القراءة المحلية عند تعذّرها (صورة الصفحة المتعثرة فقط)</label>'
     +'<label>مراجعة Gemini للجدول<select data-o="aiReview"><option value="off">إيقاف — معالجة محلية فقط</option><option value="uncertain">الصفحات غير المؤكدة فقط</option><option value="all">كل الصفحات (حتى 10 صفحات في العملية)</option></select></label>'
-    +'<small>عند التفعيل تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Google Gemini. قد تُستخدم بيانات الفئة المجانية لتحسين خدمات Google؛ لا ترسل كشوفات سرية أو بيانات عملاء. عند نفاد الحصة أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
+    +'<small>عند اختيار مراجعة Gemini تُرسل صورة الصفحة الأصلية مع نص PDF.js والجدول المحلي إلى Google Gemini للمقارنة. المراجعة الشاملة محدودة بأول 10 صفحات في العملية. قد تُستخدم بيانات الفئة المجانية لتحسين خدمات Google؛ لا ترسل كشوفات سرية أو بيانات عملاء. عند نفاد الحصة أو تعذّر الاتصال يستمر التحويل محلياً.</small>'
     +'</div></section>'
     +'<div class="tgt-prog" hidden><div class="tgt-bar"><i></i></div><small role="status"></small>'
     +'<div class="tgt-row" data-pdf-retry hidden><button type="button" class="btn primary" data-pdf-again>إعادة المحاولة</button></div></div>'
@@ -426,10 +426,10 @@ function pdfTool(node){
           });
           (camelotResult.notes||[]).forEach(function(note){extraNotes.push(String(note))});
           if(camelotPagesUsed){
-            extraNotes.push('استُخدم Camelot 1.0.9.0 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
+            extraNotes.push('استُخدم Camelot 1.0.9 في '+camelotPagesUsed+' صفحة؛ راجع هذه الصفحات قبل اعتماد الأرقام المالية.');
           }
         }catch(camelotError){
-          extraNotes.push('لم يتوافق Camelot 1.0.9.0 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
+          extraNotes.push('لم يتوافق Camelot 1.0.9 مع بيئة هذا المتصفح أو تعذّر تحميل حزمته؛ استمر التحويل بالمحركات المحلية الحالية. التفاصيل: '+String(camelotError&&camelotError.message||camelotError).slice(0,180));
         }
       }
       failedPageNumbers=directPages.filter(function(page){return !pageHasUsableTable(page);}).map(function(page,index){
@@ -575,7 +575,7 @@ function pdfTool(node){
           }
         }
       }
-      T.say('استخراج محلي مكتمل؛ جارٍ إسناد العملة لكل صفحة وصف…',0.76);
+      T.say('استخراج محلي مكتمل؛ جارٍ إسناد العملة لكل جدول وصف…',0.76);
       var pageOnly=assemblePdfPlumberPages(directPages,fallbackPages,{mode:'page'});
       var currencyResult=await window.PDFPython.assignPageCurrencies(
         pageOnly.pages,T.opt('currency'),function(message){T.say(message,0.82);}
@@ -628,7 +628,12 @@ function pdfTool(node){
     rtl=!!st.rtl;
     return{
       sheets:st.sheets.map(function(sheet){
-        return{name:sheet.name,rows:sheet.rows.map(function(row){return row.slice()})};
+        return{
+          name:sheet.name,
+          rows:sheet.rows.map(function(row){return row.slice()}),
+          date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[],
+          date_order:sheet.date_order||'auto'
+        };
       }),
       tables:st.tables||0,
       scan:st.scanned_pages||0,
@@ -669,7 +674,7 @@ function pdfTool(node){
       (view.ai?' · استعان بالذكاء الاصطناعي':'')}));
     var detectedCurrencies=Array.from(new Set((st.pages||[]).map(function(page){return String(page.currency||'').trim()}).filter(Boolean)));
     if(detectedCurrencies.length){
-      T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة إلى صفوف الصفحة أو استمرارها عند امتداد الكشف.'}));
+      T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الجداول والصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة لكل جدول من عنوانه أو من سياق الصفحة عند الحاجة.'}));
     }
     if(st.review_count){
       T.res.appendChild(el('p',{'class':'rc-warn',text:'هناك '+st.review_count+' قيمة رقمية أو تاريخية ملتبسة محفوظة للمراجعة دون تخمين.'}));
@@ -792,6 +797,8 @@ function pdfTool(node){
       return{
         name:sheet.name,
         rows:sheet.rows,
+        date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[],
+        date_order:sheet.date_order||'auto',
         flags:sheet.audit.flags||{},
         header:sheet.audit.found?sheet.audit.header:guessHeader(sheet.rows)
       };
@@ -847,6 +854,11 @@ function pdfTool(node){
     event.preventDefault();
     if(event.dataTransfer&&event.dataTransfer.files[0])pick(event.dataTransfer.files[0]);
   });
+  var cleanOption=node.querySelector('[data-o="clean"]');
+  var headerOption=node.querySelector('[data-o="hdr"]');
+  function syncHeaderOption(){
+    if(cleanOption&&headerOption)headerOption.disabled=!cleanOption.checked;
+  }
   node.querySelectorAll('[data-o]').forEach(function(control){
     control.addEventListener('change',function(){
       if(last&&st){
@@ -856,9 +868,11 @@ function pdfTool(node){
       if(control.getAttribute('data-o')==='mode'){
         node.querySelectorAll('[data-one]').forEach(function(item){item.hidden=control.value!=='one'});
       }
+      if(control===cleanOption)syncHeaderOption();
     });
   });
   node.querySelectorAll('[data-one]').forEach(function(item){item.hidden=T.opt('mode')!=='one'});
+  syncHeaderOption();
 }
 
 
