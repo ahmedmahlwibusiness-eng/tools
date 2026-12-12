@@ -628,7 +628,12 @@ function pdfTool(node){
     rtl=!!st.rtl;
     return{
       sheets:st.sheets.map(function(sheet){
-        return{name:sheet.name,rows:sheet.rows.map(function(row){return row.slice()})};
+        return{
+          name:sheet.name,
+          rows:sheet.rows.map(function(row){return row.slice()}),
+          date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[],
+          date_order:sheet.date_order||'auto'
+        };
       }),
       tables:st.tables||0,
       scan:st.scanned_pages||0,
@@ -792,6 +797,8 @@ function pdfTool(node){
       return{
         name:sheet.name,
         rows:sheet.rows,
+        date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[],
+        date_order:sheet.date_order||'auto',
         flags:sheet.audit.flags||{},
         header:sheet.audit.found?sheet.audit.header:guessHeader(sheet.rows)
       };
