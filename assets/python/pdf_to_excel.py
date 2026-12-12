@@ -253,6 +253,105 @@ def _trim_rows(rows: list[list[Any]]) -> list[list[Any]]:
     return out
 
 
+
+def _header_text_forms(value: Any) -> tuple[str, ...]:
+    text = normalize_text(value).casefold()
+    if not text:
+        return ()
+    reversed_text = text[::-1]
+    return (text,) if reversed_text == text else (text, reversed_text)
+
+
+def _header_has(value: Any, pattern: re.Pattern[str]) -> bool:
+    return any(pattern.search(form) for form in _header_text_forms(value))
+
+
+_DATE_HEADER_RE = re.compile(r"\\bdate\\b|تاريخ|التاريخ", re.I)
+_DATE_VALUE_RE = re.compile(r"^\\s*(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\s*$")
+
+
+def _date_columns_for_sheet(rows: list[list[Any]], header_index: int) -> list[int]:
+    columns: set[int] = set()
+    scan_end = max(1, min(len(rows), max(header_index + 1, 8)))
+    for row in rows[:scan_end]:
+        for column_index, value in enumerate(row):
+            if _header_has(value, _DATE_HEADER_RE):
+                columns.add(column_index)
+    return sorted(columns)
+
+
+def _infer_date_order(values: list[Any]) -> str | None:
+    """Infer DMY/MDY only when at least one date proves the order."""
+    evidence: set[str] = set()
+    for raw in values:
+        match = _DATE_VALUE_RE.fullmatch(normalize_text(raw))
+        if not match:
+            continue
+        first, second = int(match.group(1)), int(match.group(2))
+        if first > 12 >= second:
+            evidence.add("dmy")
+        elif second > 12 >= first:
+            evidence.add("mdy")
+    if len(evidence) == 1:
+        return next(iter(evidence))
+    return None
+
+
+def _currency_header_candidates(text: Any) -> list[str]:
+    """Read currency codes only from an explicit currency-label line."""
+    selected: list[str] = []
+    fallback: list[str] = []
+    for raw_line in str(text or "").splitlines():
+        line = normalize_text(raw_line)
+        forms = _header_text_forms(line)
+        is_labelled = any(_CURRENCY_HEADER_RE.search(form) for form in forms)
+        candidates = _currency_candidates_from_text(line)
+        if is_labelled:
+            selected.extend(candidates)
+        fallback.extend(candidates)
+    selected = sorted(set(selected))
+    if selected:
+        return selected
+    fallback = sorted(set(fallback))
+    return fallback if len(fallback) == 1 else []
+
+
+def _assign_currency_to_rows(
+    rows: list[list[Any]],
+    currency: str,
+    include_currency: bool,
+) -> list[list[str]]:
+    normalized = [
+        ["" if value is None else str(value) for value in row]
+        for row in rows if isinstance(row, (list, tuple))
+    ]
+    if not include_currency or not normalized:
+        return normalized
+    currency_col, header_index = _currency_column_index(normalized)
+    if currency_col >= 0:
+        for row_index, row in enumerate(normalized):
+            while len(row) <= currency_col:
+                row.append("")
+            if row_index == header_index and not row[currency_col].strip():
+                row[currency_col] = "العملة"
+            elif row_index != header_index and not row[currency_col].strip():
+                row[currency_col] = currency
+        return normalized
+    currency_col = max((len(row) for row in normalized), default=0)
+    if 0 <= header_index < len(normalized):
+        while len(normalized[header_index]) < currency_col:
+            normalized[header_index].append("")
+        normalized[header_index].append("العملة")
+    for row_index, row in enumerate(normalized):
+        if not any(str(value).strip() for value in row):
+            continue
+        while len(row) < currency_col:
+            row.append("")
+        if row_index != header_index:
+            row.append(currency)
+    return normalized
+
+
 def _valid_grouping(text: str, separator: str) -> bool:
     parts = text.split(separator)
     return (
@@ -406,7 +505,7 @@ def _find_header(rows: list[list[Any]]) -> int:
         re.IGNORECASE,
     )
     for index, row in enumerate(rows[:8]):
-        if sum(1 for value in row if value and header_words.search(str(value))) >= 2:
+        if sum(1 for value in row if value and _header_has(value, header_words)) >= 2:
             return index
     for index, row in enumerate(rows[:8]):
         cells = [str(value).strip() for value in row if value not in (None, "")]
@@ -564,6 +663,16 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
             header_index = _find_header(rows)
         if header_index < 0 or header_index >= len(rows):
             header_index = _find_header(rows)
+        date_columns = _date_columns_for_sheet(rows, header_index)
+        inferred_date_order = raw_sheet.get("date_order")
+        if inferred_date_order not in {"dmy", "mdy"}:
+            date_values = [
+                row[column]
+                for row_index, row in enumerate(rows)
+                if isinstance(row, list) and row_index != header_index
+                for column in date_columns if column < len(row) and row[column] not in (None, "")
+            ]
+            inferred_date_order = _infer_date_order(date_values)
 
         for row_index, raw_row in enumerate(rows):
             if not isinstance(raw_row, list):
@@ -581,8 +690,13 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"إحدى الخلايا في الورقة «{name}» أطول من الحد المسموح.")
                 cloned_row.append(text)
                 if convert_numbers and row_index != header_index and text.strip():
+                    cell_date_order = (
+                        inferred_date_order
+                        if col_index in date_columns and inferred_date_order
+                        else "auto"
+                    )
                     kind, _value, _format, review = parse_date_or_number(
-                        text, number_format, date_order
+                        text, number_format, cell_date_order
                     )
                     if kind == "text" and review:
                         review_count += 1
@@ -598,6 +712,8 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
             "rows": cloned_rows,
             "header": header_index,
             "flags": raw_sheet.get("flags") or {},
+            "date_columns": date_columns,
+            "date_order": inferred_date_order or "auto",
         })
 
     notes = [str(note)[:1000] for note in (payload.get("notes") or []) if str(note).strip()]
@@ -653,6 +769,8 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
         rows = sheet.get("rows") or []
         flags = sheet.get("flags") or {}
         header = int(sheet.get("header", -1))
+        date_columns = {int(value) for value in (sheet.get("date_columns") or [])}
+        sheet_date_order = sheet.get("date_order") or date_order
         if 0 <= header < 6:
             ws.freeze_panes = f"A{header + 2}"
         max_columns = max((len(row) for row in rows), default=0)
@@ -666,7 +784,8 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
                     continue
                 text = str(raw)[:8000]
                 if convert_numbers and row_index != header:
-                    kind, value, number_fmt, _review_note = parse_date_or_number(text, number_format, date_order)
+                    cell_date_order = sheet_date_order if col_index in date_columns else "auto"
+                    kind, value, number_fmt, _review_note = parse_date_or_number(text, number_format, cell_date_order)
                 else:
                     kind, value, number_fmt = "text", text, None
                 cell.value = value
@@ -808,31 +927,145 @@ def _currency_column_index(rows: list[list[Any]]) -> tuple[int, int]:
 
 
 def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
-    """Attach a page's explicit heading currency to every non-empty row locally.
+    """Assign currencies per extracted table, falling back to page context only when safe.
 
-    A heading on a later page replaces the previous currency. If a page has
-    no new heading, the last unambiguous currency carries forward. Conflicting
-    headings are never guessed and are marked as غير محددة.
+    Some ERP PDFs print several currencies in a report preamble or on adjacent pages.
+    Resolve each table from its closest currency label before using page-level
+    fallback. Preserve row-source alignment and excluded summary records.
     """
     raw_pages = payload.get("pages") or []
     include_currency = payload.get("include_currency") is not False
     if not isinstance(raw_pages, list) or len(raw_pages) > 300:
-        raise ValueError("عدد صفحات العملة يتجاوز الحد المسموح (300).")
+        raise ValueError("عدد صفحات العملة يتجاوز الحد المسموح (300 صفحة).")
 
-    previous_currency = None
+    previous_currency: str | None = None
     pages: list[dict[str, Any]] = []
     notes: list[str] = []
     all_detected: list[str] = []
 
+    def resolve_currency(
+        heading: str,
+        ai_currency: str,
+        current_currency: str | None,
+        page_number: int,
+        table_number: int | None,
+    ) -> tuple[str, str, list[str], str]:
+        candidates = _currency_header_candidates(heading)
+        ai_code = str(ai_currency or "").strip().upper()
+        location = f"الصفحة {page_number}" + (f"، الجدول {table_number}" if table_number else "")
+        if len(candidates) == 1 and ai_code in _CURRENCY_PATTERNS and ai_code != candidates[0]:
+            notes.append(
+                f"{location}: تعارضت قراءة العملة المحلية ({candidates[0]}) مع مراجعة Gemini ({ai_code})؛ لم تُعتمد أي منهما تلقائياً."
+            )
+            return "غير محددة", "conflict", candidates, heading[:500]
+        if len(candidates) > 1:
+            notes.append(
+                f"{location}: وُجد أكثر من رمز عملة في سطر عنوان العملة ({'، '.join(candidates)}). لم يتم التخمين."
+            )
+            return "غير محددة", "ambiguous", candidates, heading[:500]
+        if len(candidates) == 1:
+            return candidates[0], "explicit", candidates, heading[:500]
+        if ai_code in _CURRENCY_PATTERNS:
+            notes.append(
+                f"{location}: العملة {ai_code} واردة من مراجعة Gemini دون عنوان محلي صريح؛ تُحفظ للمراجعة البصرية."
+            )
+            return ai_code, "ai_visual_review", [], heading[:500]
+        if current_currency:
+            return current_currency, "inherited", [], heading[:500]
+        notes.append(f"{location}: لم يُعثر على عنوان عملة واضح؛ حُفظت العملة «غير محددة» دون تخمين.")
+        return "غير محددة", "unknown", [], heading[:500]
+
     for page_index, raw_page in enumerate(raw_pages, 1):
         page = dict(raw_page or {})
+        page_heading = str(page.get("heading_text") or "")
+        ai_currency = str(page.get("ai_currency") or "").strip().upper()
+        table_data = [dict(table or {}) for table in (page.get("table_data") or [])]
+
+        if table_data:
+            flattened_rows: list[list[str]] = []
+            flattened_sources: list[list[dict[str, Any]]] = []
+            page_table_currencies: list[str] = []
+            page_statuses: list[str] = []
+            page_excluded: list[dict[str, Any]] = []
+
+            for table_index, table in enumerate(table_data, 1):
+                table_heading = str(table.get("heading_text") or "")
+                table_candidates = _currency_header_candidates(table_heading)
+                evidence = table_heading if table_candidates else page_heading
+                currency, status, candidates, currency_evidence = resolve_currency(
+                    evidence,
+                    ai_currency if evidence == page_heading else "",
+                    previous_currency,
+                    page_index,
+                    table_index,
+                )
+                if status in {"explicit", "ai_visual_review"}:
+                    previous_currency = currency
+                elif status in {"ambiguous", "conflict"}:
+                    previous_currency = None
+
+                table_rows = _assign_currency_to_rows(
+                    table.get("rows") or [], currency, include_currency
+                )
+                table["rows"] = table_rows
+                table["currency"] = currency
+                table["currency_status"] = status
+                table["currency_candidates"] = candidates
+                table["currency_evidence"] = currency_evidence
+                table_data[table_index - 1] = table
+
+                page_table_currencies.append(currency)
+                page_statuses.append(status)
+                raw_sources = table.get("row_sources") or []
+                sources = [list(group or []) for group in raw_sources]
+                if len(sources) < len(table_rows):
+                    sources.extend([[] for _ in range(len(table_rows) - len(sources))])
+                else:
+                    sources = sources[:len(table_rows)]
+                if table_index > 1 and flattened_rows:
+                    flattened_rows.append([])
+                    flattened_sources.append([])
+                flattened_rows.extend(table_rows)
+                flattened_sources.extend(sources)
+
+                for raw_excluded in table.get("excluded_rows") or []:
+                    excluded = dict(raw_excluded or {})
+                    excluded["currency"] = currency
+                    excluded["page"] = page_index
+                    page_excluded.append(excluded)
+
+            page["table_data"] = table_data
+            page["rows"] = flattened_rows
+            page["row_sources"] = flattened_sources
+            page["excluded_rows"] = page_excluded
+            unique_currencies = sorted(set(page_table_currencies))
+            page["currency"] = (
+                unique_currencies[0] if len(unique_currencies) == 1
+                else "متعددة" if unique_currencies else "غير محددة"
+            )
+            page["currency_status"] = (
+                page_statuses[0] if len(set(page_statuses)) == 1 else "table_scoped"
+            )
+            page["currency_candidates"] = sorted({
+                code for table in table_data
+                for code in (table.get("currency_candidates") or [])
+            })
+            page["currency_evidence"] = " | ".join(
+                str(table.get("currency_evidence") or "")
+                for table in table_data if table.get("currency_evidence")
+            )[:500]
+            for code in unique_currencies:
+                if code in _CURRENCY_PATTERNS and code not in all_detected:
+                    all_detected.append(code)
+            pages.append(page)
+            continue
+
+        # Legacy path for PDF.js/OCR pages without table-level metadata.
         raw_rows = page.get("rows") or []
         rows = [
             ["" if value is None else str(value) for value in row]
             for row in raw_rows if isinstance(row, (list, tuple))
         ]
-
-        heading = _page_heading_text(page)
         preamble = ""
         if rows:
             header_index = _find_header(rows)
@@ -841,99 +1074,21 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
                     " ".join(str(value) for value in row if value not in (None, ""))
                     for row in rows[:header_index]
                 )
-        evidence = "\n".join(part for part in (heading, preamble) if part)
-        candidates = page.get("currency_candidates")
-        if isinstance(candidates, str):
-            candidates = _currency_candidates_from_text(candidates)
-        elif isinstance(candidates, list):
-            candidates = [str(value).upper() for value in candidates if str(value).strip()]
-        else:
-            candidates = []
-        if not candidates:
-            candidates = _currency_candidates_from_text(evidence)
-        candidates = sorted(set(candidates))
-
-        explicit = str(page.get("currency") or "").strip().upper()
-        if explicit in _CURRENCY_PATTERNS and not candidates:
-            candidates = [explicit]
-
-        ai_currency = str(page.get("ai_currency") or "").strip().upper()
-        if len(candidates) == 1 and ai_currency in _CURRENCY_PATTERNS and ai_currency != candidates[0]:
-            currency = "غير محددة"
-            status = "conflict"
-            previous_currency = None
-            notes.append(
-                f"الصفحة {page_index}: تعارضت قراءة العملة المحلية ({candidates[0]}) مع مراجعة Gemini ({ai_currency}). "
-                "لم تُعتمد أي عملة تلقائياً؛ راجع عنوان الصفحة."
-            )
-        elif len(candidates) > 1:
-            currency = "غير محددة"
-            status = "ambiguous"
-            previous_currency = None
-            notes.append(
-                f"الصفحة {page_index}: وُجد أكثر من رمز عملة في عنوان الصفحة ({'، '.join(candidates)}). "
-                "لم يتم التخمين؛ راجع هذه الصفحة."
-            )
-        elif len(candidates) == 1:
-            currency = candidates[0]
-            status = "explicit"
+        evidence = "\n".join(part for part in (page_heading, preamble) if part)
+        currency, status, candidates, currency_evidence = resolve_currency(
+            evidence, ai_currency, previous_currency, page_index, None
+        )
+        if status in {"explicit", "ai_visual_review"}:
             previous_currency = currency
-            if currency not in all_detected:
-                all_detected.append(currency)
-        elif str(page.get("ai_currency") or "").strip().upper() in _CURRENCY_PATTERNS:
-            # Gemini may read a currency heading outside the table. The browser
-            # validates the cited PDF.js/OCR line before passing this candidate.
-            currency = str(page.get("ai_currency")).strip().upper()
-            status = "ai_visual_review"
-            previous_currency = currency
-            if currency not in all_detected:
-                all_detected.append(currency)
-            notes.append(
-                f"الصفحة {page_index}: العملة {currency} قرأها Gemini من عنوان الصفحة خارج الجدول "
-                "وطابقت سطر المصدر؛ يلزم التحقق البصري قبل اعتمادها نهائياً."
-            )
-        elif previous_currency:
-            currency = previous_currency
-            status = "inherited"
-            if currency not in all_detected:
-                all_detected.append(currency)
-        else:
-            currency = "غير محددة"
-            status = "unknown"
-            notes.append(
-                f"الصفحة {page_index}: لم يُعثر على عنوان عملة واضح أعلى الجدول؛ "
-                "تُركت العملة غير محددة بدلاً من التخمين."
-            )
-
-        if include_currency and rows:
-            currency_col, header_index = _currency_column_index(rows)
-            if currency_col >= 0:
-                for row_index, row in enumerate(rows):
-                    while len(row) <= currency_col:
-                        row.append("")
-                    if row_index == header_index and not row[currency_col].strip():
-                        row[currency_col] = "العملة"
-                    elif row_index != header_index and not row[currency_col].strip():
-                        row[currency_col] = currency
-            else:
-                currency_col = max((len(row) for row in rows), default=0)
-                if header_index >= 0 and header_index < len(rows):
-                    while len(rows[header_index]) < currency_col:
-                        rows[header_index].append("")
-                    rows[header_index].append("العملة")
-                for row_index, row in enumerate(rows):
-                    if not any(str(value).strip() for value in row):
-                        continue
-                    while len(row) < currency_col:
-                        row.append("")
-                    if row_index != header_index:
-                        row.append(currency)
-
-        page["rows"] = rows
+        elif status in {"ambiguous", "conflict"}:
+            previous_currency = None
+        page["rows"] = _assign_currency_to_rows(rows, currency, include_currency)
         page["currency"] = currency
         page["currency_status"] = status
         page["currency_candidates"] = candidates
-        page["currency_evidence"] = evidence[:500]
+        page["currency_evidence"] = currency_evidence
+        if currency in _CURRENCY_PATTERNS and currency not in all_detected:
+            all_detected.append(currency)
         pages.append(page)
 
     return {
@@ -942,3 +1097,4 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
         "currencies": all_detected,
         "include_currency": include_currency,
     }
+
