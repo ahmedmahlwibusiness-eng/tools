@@ -184,3 +184,106 @@ def test_gemini_and_local_currency_conflict_is_not_automatically_accepted():
     assert page["currency_status"] == "conflict"
     assert page["rows"][1][-1] == "غير محددة"
     assert any("تعارضت" in note for note in result["notes"])
+
+
+def test_table_level_currency_wins_over_multiple_page_heading_codes():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "heading_text": "Report cover SAR YER USD",
+            "table_data": [{
+                "table_index": 1,
+                "heading_text": "يدوعس ﷼ SAR : ةلمعلا",
+                "rows": [
+                    ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"],
+                    ["05/01/2026", "حركة", "10.00", "", "-10.00"],
+                ],
+                "row_sources": [[{"page": 1, "table": 1, "row": 4}], [{"page": 1, "table": 1, "row": 5}]],
+                "excluded_rows": [{"row": ["إجمالي العمليات", "10.00"], "reason": "total", "source": {"page": 1, "table": 1, "row": 6}}],
+            }],
+        }],
+        "include_currency": True,
+    })
+    page = result["pages"][0]
+    table = page["table_data"][0]
+    assert table["currency"] == "SAR"
+    assert table["currency_status"] == "explicit"
+    assert table["rows"][0][-1] == "العملة"
+    assert table["rows"][1][-1] == "SAR"
+    assert table["row_sources"][1][0]["row"] == 5
+    assert page["row_sources"][1][0]["row"] == 5
+    assert page["excluded_rows"][0]["currency"] == "SAR"
+    assert page["excluded_rows"][0]["reason"] == "total"
+
+
+def test_page_with_different_currency_tables_keeps_each_table_currency():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "heading_text": "Report",
+            "table_data": [
+                {
+                    "table_index": 1,
+                    "heading_text": "العملة: SAR",
+                    "rows": [["التاريخ", "البيان", "مدين"], ["05/01/2026", "A", "10.00"]],
+                    "row_sources": [[], []],
+                },
+                {
+                    "table_index": 2,
+                    "heading_text": "العملة: USD",
+                    "rows": [["التاريخ", "البيان", "مدين"], ["06/01/2026", "B", "20.00"]],
+                    "row_sources": [[], []],
+                },
+            ],
+        }],
+        "include_currency": True,
+    })
+    page = result["pages"][0]
+    assert [table["currency"] for table in page["table_data"]] == ["SAR", "USD"]
+    assert page["currency"] == "متعددة"
+    assert page["rows"][1][-1] == "SAR"
+    assert page["rows"][4][-1] == "USD"
+
+
+def test_prepare_sheets_infers_day_month_order_from_date_column_only():
+    result = prepare_sheets({
+        "sheets": [{
+            "name": "البيانات",
+            "rows": [
+                ["التاريخ", "البيان", "رقم المرجع"],
+                ["01/01/2026", "A", "05/01/2026"],
+                ["13/01/2026", "B", "6402"],
+                ["28/02/2026", "C", "06/01/2026"],
+            ],
+        }],
+        "options": {"num": True, "number_format": "auto", "date_order": "auto"},
+    })
+    sheet = result["sheets"][0]
+    assert sheet["date_columns"] == [0]
+    assert sheet["date_order"] == "dmy"
+    assert sheet["rows"][1][0] == "01/01/2026"
+    assert result["review_count"] == 0
+
+
+def test_write_xlsx_uses_inferred_date_order_only_in_date_columns():
+    from datetime import date
+    from openpyxl import load_workbook
+
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory) / "dates.xlsx"
+        write_xlsx({
+            "sheets": [{
+                "name": "البيانات",
+                "rows": [
+                    ["التاريخ", "البيان", "المرجع"],
+                    ["05/01/2026", "حركة", "05/01/2026"],
+                ],
+                "header": 0,
+                "date_columns": [0],
+                "date_order": "dmy",
+            }],
+        }, str(output))
+        workbook = load_workbook(output, data_only=True)
+        sheet = workbook["البيانات"]
+        assert sheet["A2"].value == date(2026, 1, 5)
+        assert sheet["C2"].value == "05/01/2026"
