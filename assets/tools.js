@@ -27,86 +27,287 @@ function pdfTableSignature(row){
     return String(cell==null?'':cell).normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
   }).join('|');
 }
+function headerForms(value){
+  var text=String(value==null?'':value).normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
+  if(!text)return [];
+  var reversed=Array.from(text).reverse().join('');
+  return reversed===text?[text]:[text,reversed];
+}
+function semanticHeaderInfo(rows){
+  if(!Array.isArray(rows)||!rows.length)return null;
+  var patterns={
+    date:/\bdate\b|تاريخ|التاريخ/i,
+    document_type:/document\s*type|نوع\s*(?:المستند|الوثيقة|الحركة)/i,
+    document_number:/document\s*(?:no|number)|رقم\s*المستند/i,
+    description:/\bdescription\b|\bdetails\b|\bparticulars\b|\bmemo\b|\bnarration\b|بيان|البيان|وصف|التفاصيل/i,
+    reference:/\breference\b|\bref\b|مرجع|المرجع/i,
+    debit:/\bdebit\b|مدين/i,
+    credit:/\bcredit\b|دائن/i,
+    balance:/\bbalance\b|رصيد|الرصيد/i,
+    amount:/\bamount\b|مبلغ|المبلغ/i,
+    currency:/\bcurrency\b|العملة|العمله/i
+  };
+  var best=null,limit=Math.min(8,rows.length);
+  for(var endIndex=0;endIndex<limit;endIndex++){
+    for(var startIndex=Math.max(0,endIndex-1);startIndex<=endIndex;startIndex++){
+      var width=0;
+      for(var r=startIndex;r<=endIndex;r++)width=Math.max(width,(rows[r]||[]).length);
+      var roles={},roleCount=0;
+      for(var col=0;col<width;col++){
+        var cellText=[];
+        for(var rr=startIndex;rr<=endIndex;rr++){
+          var value=(rows[rr]||[])[col];
+          if(value!=null&&String(value).trim())cellText.push(String(value).trim());
+        }
+        var joined=cellText.join(' ');
+        var forms=headerForms(joined);
+        Object.keys(patterns).forEach(function(role){
+          if(forms.some(function(form){return patterns[role].test(form)})){
+            roles[role]=roles[role]||[];roles[role].push(col);
+          }
+        });
+      }
+      Object.keys(roles).forEach(function(role){if(roles[role].length)roleCount++});
+      var hasFinancial=roles.debit||roles.credit||roles.balance||roles.amount;
+      if(!roles.date||!roles.description||!hasFinancial)continue;
+      var score=roleCount*10-(endIndex-startIndex);
+      if(!best||score>best.score)best={start:startIndex,end:endIndex,width:width,roles:roles,score:score};
+    }
+  }
+  return best;
+}
+function semanticColumnMap(localInfo,canonicalInfo){
+  var map={},used={};
+  if(!localInfo||!canonicalInfo)return map;
+  Object.keys(localInfo.roles).forEach(function(role){
+    var local=localInfo.roles[role]||[],target=canonicalInfo.roles[role]||[];
+    if(local.length===1&&target.length===1){
+      map[local[0]]=target[0];used[target[0]]=true;
+    }
+  });
+  for(var col=0;col<localInfo.width;col++){
+    if(Object.prototype.hasOwnProperty.call(map,col))continue;
+    if(col<canonicalInfo.width&&!used[col]){
+      map[col]=col;used[col]=true;
+    }
+  }
+  return map;
+}
+function sourceLabels(sourceGroup,pageNumber,tableIndex){
+  var group=Array.isArray(sourceGroup)?sourceGroup:[];
+  var pageNumbers=[],refs=[];
+  group.forEach(function(source){
+    if(!source||typeof source!=='object')return;
+    var page=Number(source.page)||pageNumber;
+    if(pageNumbers.indexOf(page)<0)pageNumbers.push(page);
+    refs.push('ص'+page+'/ج'+(source.table||tableIndex||1)+'/ر'+(source.row||'?'));
+  });
+  if(!pageNumbers.length)pageNumbers=[pageNumber];
+  return [pageNumbers.join('، '),refs.join('؛ ')];
+}
+function mapFinancialRow(row,map,width){
+  var output=Array(width).fill('');
+  var overflow=[];
+  (row||[]).forEach(function(value,index){
+    if(value==null||String(value)==='')return;
+    var target=map[index];
+    if(target==null||target>=width){
+      overflow[index]=String(value);
+      return;
+    }
+    if(output[target]&&output[target]!==String(value)){
+      overflow[index]=String(value);
+    }else output[target]=String(value);
+  });
+  return {row:output,overflow:overflow};
+}
 function assemblePdfPlumberPages(plumberPages,fallbackPages,options){
   var usedPages=[],fallbackCount=0,totalTables=0,camelotCount=0,pdfplumberCount=0;
+  var excludedRows=[];
   plumberPages=Array.isArray(plumberPages)?plumberPages:[];
   fallbackPages=Array.isArray(fallbackPages)?fallbackPages:[];
   var pageCount=Math.max(plumberPages.length,fallbackPages.length);
+  var pageBlocks=[];
   for(var i=0;i<pageCount;i++){
     var direct=plumberPages[i]||{},fallback=fallbackPages[i]||{};
     var directRows=Array.isArray(direct.rows)?direct.rows.map(function(row){return row.slice()}):[];
     var useDirect=Number(direct.tables||0)>0&&directRows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})});
-    var rows=useDirect?directRows:(fallback.rows||[]).map(function(row){return row.slice()});
-    totalTables+=useDirect?Number(direct.tables||0):Number(fallback.tables||0);
     var pageMeta=Object.assign({},fallback,direct);
-    if(!String(pageMeta.heading_text||'').trim()&&String(fallback.heading_text||'').trim()){
-      pageMeta.heading_text=String(fallback.heading_text);
+    var tables=Array.isArray(pageMeta.table_data)&&pageMeta.table_data.length
+      ?pageMeta.table_data.map(function(table){return Object.assign({},table,{rows:(table.rows||[]).map(function(row){return row.slice()})})})
+      :[{table_index:1,rows:useDirect?directRows:((fallback.rows||[]).map(function(row){return row.slice()})),row_sources:pageMeta.row_sources||[]}];
+    var pageNo=Number(pageMeta.page)||i+1;
+    var source=pageMeta.source||(useDirect?'pdfplumber':'fallback');
+    if(source==='fallback'&&tables.some(function(table){return table.rows.length}))fallbackCount++;
+    if(source==='camelot'&&tables.some(function(table){return table.rows.length}))camelotCount++;
+    if(source==='pdfplumber'&&tables.some(function(table){return table.rows.length}))pdfplumberCount++;
+    var tableCount=Number(pageMeta.tables||0)||tables.length;
+    totalTables+=tableCount;
+    var blockTables=[];
+    tables.forEach(function(table,tableIndex){
+      var rows=Array.isArray(table.rows)?table.rows:[];
+      var sources=Array.isArray(table.row_sources)?table.row_sources.map(function(group){return Array.isArray(group)?group:[]}):[];
+      if(!sources.length&&Array.isArray(pageMeta.row_sources)&&tables.length===1){
+        sources=pageMeta.row_sources.map(function(group){return Array.isArray(group)?group:[]});
+      }
+      while(sources.length<rows.length)sources.push([]);
+      if(sources.length>rows.length)sources=sources.slice(0,rows.length);
+      var info=semanticHeaderInfo(rows);
+      (table.excluded_rows||[]).forEach(function(item){
+        var sourceRef=item.source||{};
+        excludedRows.push({
+          page:Number(item.page||sourceRef.page)||pageNo,
+          table:Number(sourceRef.table||table.table_index)||tableIndex+1,
+          source:sourceRef.row==null?'':String(sourceRef.row),
+          currency:String(item.currency||table.currency||pageMeta.currency||''),
+          reason:String(item.reason||'review'),
+          row:Array.isArray(item.row)?item.row.slice():[]
+        });
+      });
+      blockTables.push({
+        table:table,
+        rows:rows,
+        sources:sources,
+        info:info,
+        currency:String(table.currency||pageMeta.currency||''),
+        tableIndex:Number(table.table_index)||tableIndex+1
+      });
+    });
+    pageBlocks.push({page:pageNo,meta:pageMeta,tables:blockTables,source:source});
+    usedPages.push(Object.assign({},pageMeta,{
+      rows:tables.reduce(function(all,table,tableIndex){
+        if(tableIndex&&all.length)all.push([]);
+        return all.concat(table.rows||[]);
+      },[]),
+      table_data:tables,
+      source:source,
+      page:pageNo
+    }));
+  }
+  var canonicalInfo=null;
+  for(var p=0;p<pageBlocks.length&&!canonicalInfo;p++){
+    for(var t=0;t<pageBlocks[p].tables.length;t++){
+      if(pageBlocks[p].tables[t].info){canonicalInfo=pageBlocks[p].tables[t].info;break;}
     }
-    if(!Array.isArray(pageMeta.items)||!pageMeta.items.length){
-      pageMeta.items=Array.isArray(fallback.items)?fallback.items:[];
-    }
-    var pageSource=direct.source||(useDirect?'pdfplumber':'fallback');
-    if(pageSource==='fallback'&&rows.length)fallbackCount++;
-    if(pageSource==='camelot'&&rows.length)camelotCount++;
-    if(pageSource==='pdfplumber'&&rows.length)pdfplumberCount++;
-    usedPages.push(Object.assign(pageMeta,{rows:rows,source:pageSource,page:i+1}));
   }
   var sheets=[];
-  if(options.mode==='page'){
-    usedPages.forEach(function(page){
-      if(page.rows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})})){
-        sheets.push({name:'صفحة '+page.page,rows:page.rows,header:guessHeader(page.rows)});
-      }
-    });
-  }else{
-    var headerSignature='';
-    if(usedPages.length&&usedPages[0].rows.length){
-      var headerIndex=guessHeader(usedPages[0].rows);
-      var header=usedPages[0].rows[headerIndex]||[];
-      if(header.filter(function(cell){return String(cell||'').trim()}).length>=3)headerSignature=pdfTableSignature(header);
+  var sourceColumnStart=canonicalInfo?canonicalInfo.width:0;
+  var sourcePageCol=sourceColumnStart;
+  var sourceRefCol=sourceColumnStart+1;
+  var sourceHeaderPage='رقم الصفحة';
+  var sourceHeaderRef='المصدر الأصلي';
+  var headerSignature='';
+  if(canonicalInfo&&pageBlocks.length){
+    var firstTable=pageBlocks[0].tables.find(function(table){return table.info});
+    if(firstTable){
+      var mappedHeader=mapFinancialRow(firstTable.rows[canonicalInfo.end]||[],semanticColumnMap(firstTable.info,canonicalInfo),canonicalInfo.width).row;
+      headerSignature=pdfTableSignature(mappedHeader);
     }
-    var merged=[],width=0;
-    usedPages.forEach(function(page,pageIndex){
-      var rows=page.rows.map(function(row){return row.slice()});
-      if(pageIndex&&options.clean&&options.hdr==='once'&&headerSignature){
-        rows=rows.filter(function(row){return pdfTableSignature(row)!==headerSignature});
-      }
-      rows.forEach(function(row){width=Math.max(width,row.length)});
-      if(rows.some(function(row){return row.some(function(cell){return String(cell||'').trim()})})){
-        if(merged.length&&merged[merged.length-1].some(function(cell){return String(cell||'').trim()}))merged.push([]);
-        var firstWritten=false;
-        rows.forEach(function(rawRow){
-          var row=rawRow.slice();
-          while(row.length<width)row.push('');
-          if(options.mark==='first'){
-            if(!firstWritten&&row.some(function(cell){return String(cell||'').trim()})){
-              row.push('صفحة '+page.page);firstWritten=true;
-            }else row.push('');
-          }else if(options.mark==='all'){
-            row.push(row.some(function(cell){return String(cell||'').trim()})?String(page.page):'');
-          }
-          merged.push(row);
-        });
-      }
-    });
-    if(merged.length&&options.mark!=='none'){
-      var markerColumn=width;
-      var markerHeader=-1;
-      for(var h=0;h<Math.min(12,merged.length);h++){
-        if(merged[h].filter(function(cell,index){return index<width&&String(cell||'').trim()}).length>=3){
-          markerHeader=h;break;
-        }
-      }
-      if(markerHeader>=0){
-        while(merged[markerHeader].length<=markerColumn)merged[markerHeader].push('');
-        if(!merged[markerHeader][markerColumn])merged[markerHeader][markerColumn]='رقم الصفحة';
-      }
-    }
-    if(merged.length)sheets.push({name:'البيانات',rows:merged,header:guessHeader(merged)});
   }
-  return {sheets:sheets,tables:totalTables,fallbackCount:fallbackCount,camelotCount:camelotCount,pdfplumberCount:pdfplumberCount,pages:usedPages};
+  if(options.mode==='page'){
+    pageBlocks.forEach(function(block){
+      var pageRows=[];
+      block.tables.forEach(function(tableBlock,tableIndex){
+        var info=tableBlock.info||canonicalInfo;
+        var map=info&&canonicalInfo?semanticColumnMap(info,canonicalInfo):null;
+        var headerStart=info?info.start:-1,headerEnd=info?info.end:-1;
+        tableBlock.rows.forEach(function(rawRow,rowIndex){
+          var mapped=map?mapFinancialRow(rawRow,map,canonicalInfo.width):{row:rawRow.slice(),overflow:[]};
+          var output=mapped.row;
+          var sourceInfo=sourceLabels(tableBlock.sources[rowIndex],block.page,tableBlock.tableIndex);
+          while(output.length<sourceColumnStart+2)output.push('');
+          if(info&&rowIndex===headerEnd){output[sourcePageCol]=sourceHeaderPage;output[sourceRefCol]=sourceHeaderRef;}
+          else if(tableBlock.sources[rowIndex]&&tableBlock.sources[rowIndex].length){
+            output[sourcePageCol]=sourceInfo[0];output[sourceRefCol]=sourceInfo[1];
+          }
+          Object.keys(mapped.overflow).forEach(function(key){output.push(mapped.overflow[key])});
+          if(options.mark==='all')output.push(sourceInfo[0]);
+          else if(options.mark==='first')output.push(rowIndex===0?'صفحة '+block.page:'');
+          pageRows.push(output);
+        });
+      });
+      if(pageRows.length){
+        var header=canonicalInfo?canonicalInfo.end:guessHeader(pageRows);
+        if(options.mark!=='none'&&header>=0&&pageRows[header]&&pageRows[header].length<=sourceColumnStart+2){
+          pageRows[header].push('رقم الصفحة');
+        }
+        sheets.push({name:'صفحة '+block.page,rows:pageRows,header:header});
+      }
+    });
+  }else if(canonicalInfo){
+    var merged=[];
+    var canonicalHeaderWritten=false;
+    pageBlocks.forEach(function(block,pageIndex){
+      var pageStart=merged.length;
+      block.tables.forEach(function(tableBlock,tableIndex){
+        var info=tableBlock.info||canonicalInfo;
+        var map=semanticColumnMap(info,canonicalInfo);
+        var skipHeader=pageIndex>0&&options.clean&&options.hdr==='once';
+        tableBlock.rows.forEach(function(rawRow,rowIndex){
+          if(skipHeader&&info&&rowIndex>=info.start&&rowIndex<=info.end)return;
+          var mapped=mapFinancialRow(rawRow,map,canonicalInfo.width);
+          var output=mapped.row;
+          var sourceInfo=sourceLabels(tableBlock.sources[rowIndex],block.page,tableBlock.tableIndex);
+          while(output.length<sourceColumnStart+2)output.push('');
+          if(pageIndex===0&&info&&rowIndex===info.end&&!canonicalHeaderWritten){
+            output[sourcePageCol]=sourceHeaderPage;
+            output[sourceRefCol]=sourceHeaderRef;
+            canonicalHeaderWritten=true;
+          }else if(tableBlock.sources[rowIndex]&&tableBlock.sources[rowIndex].length){
+            output[sourcePageCol]=sourceInfo[0];
+            output[sourceRefCol]=sourceInfo[1];
+          }
+          Object.keys(mapped.overflow).forEach(function(key){output.push(mapped.overflow[key])});
+          if(options.mark==='all')output.push(sourceInfo[0]);
+          else if(options.mark==='first')output.push(rowIndex===0?'صفحة '+block.page:'');
+          merged.push(output);
+        });
+      });
+      if(merged.length>pageStart&&pageIndex<pageBlocks.length-1)merged.push([]);
+    });
+    if(merged.length){
+      if(options.mark!=='none'&&canonicalInfo.end>=0&&merged[canonicalInfo.end]){
+        merged[canonicalInfo.end].push('رقم الصفحة');
+      }
+      sheets.push({name:'البيانات',rows:merged,header:canonicalInfo.end});
+    }
+  }else{
+    // Non-financial/irregular PDFs retain the legacy concatenation behavior.
+    var mergedLegacy=[],width=0;
+    pageBlocks.forEach(function(block,pageIndex){
+      block.tables.forEach(function(tableBlock,tableIndex){
+        if(tableIndex&&mergedLegacy.length)mergedLegacy.push([]);
+        var rows=tableBlock.rows.map(function(row){return row.slice()});
+        rows.forEach(function(row){width=Math.max(width,row.length)});
+        var signature=rows.map(pdfTableSignature);
+        if(pageIndex&&options.clean&&options.hdr==='once'&&headerSignature){
+          rows=rows.filter(function(row){return pdfTableSignature(row)!==headerSignature});
+        }
+        rows.forEach(function(row,rowIndex){
+          var sourceInfo=sourceLabels(tableBlock.sources[rowIndex],block.page,tableBlock.tableIndex);
+          while(row.length<width)row.push('');
+          if(rowIndex===0&&pageIndex===0&&row.length>=3)row.push(sourceHeaderPage,sourceHeaderRef);
+          else if(tableBlock.sources[rowIndex]&&tableBlock.sources[rowIndex].length)row.push(sourceInfo[0],sourceInfo[1]);
+          else row.push('','');
+          if(options.mark==='all')row.push(sourceInfo[0]);
+          else if(options.mark==='first')row.push(rowIndex===0?'صفحة '+block.page:'');
+          mergedLegacy.push(row);
+        });
+      });
+      if(mergedLegacy.length&&pageIndex<pageBlocks.length-1)mergedLegacy.push([]);
+    });
+    if(mergedLegacy.length)sheets.push({name:'البيانات',rows:mergedLegacy,header:guessHeader(mergedLegacy)});
+  }
+  return {
+    sheets:sheets,
+    tables:totalTables,
+    fallbackCount:fallbackCount,
+    camelotCount:camelotCount,
+    pdfplumberCount:pdfplumberCount,
+    pages:usedPages,
+    excludedRows:excludedRows
+  };
 }
-
 /* ============================================================
    PDF → Excel
    ============================================================ */
