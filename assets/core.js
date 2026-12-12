@@ -337,7 +337,7 @@ function appearancePanel(){
   btn("الأصلي",null,function(){setSize(100)})
  ]);
  panel.appendChild(el("div",{"class":"appearance-option-group"},[el("b",{text:"حجم الخط"}),sizeRow]));
- panel.appendChild(group("تباعد الأسطر",[["1.6","متقارب"],["","عادي"],["2.3","واسع"]],"lh",function(v){choose("lh",v)}));
+ panel.appendChild(group("تباعد الأسطر",[["1.6","متقارب"],["1.9","عادي"],["2.3","واسع"]],"lh",function(v){choose("lh",v)}));
 
  var advanced=el("details",{"class":"appearance-advanced"},[el("summary",{text:"خيارات إضافية للخطوط والألوان والخلفية"})]);
  var fontOptions=Object.keys(APPEARANCE_FONTS).map(function(k){return[k,k+" — "+APPEARANCE_FONTS[k].family]});
