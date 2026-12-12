@@ -39,7 +39,7 @@ test("every displayed PDF option is connected to an active conversion path", () 
   assert.ok(toolsSource.includes("num:T.opt('num'),"));
   assert.ok(pdfTool.includes("date_columns:Array.isArray(sheet.date_columns)?sheet.date_columns.slice():[]"));
   assert.ok(pdfTool.includes("date_order:sheet.date_order||'auto'"));
-  assert.ok(pdfTool.includes("var skipHeader=pageIndex>0&&options.clean&&options.hdr==='once'"));
+  assert.ok(toolsSource.includes("var skipHeader=pageIndex>0&&options.clean&&options.hdr==='once'"));
   assert.ok(pdfTool.includes("function syncHeaderOption()"));
   assert.ok(pdfTool.includes("headerOption.disabled=!cleanOption.checked"));
 });
@@ -47,8 +47,8 @@ test("every displayed PDF option is connected to an active conversion path", () 
 test("the page-marker setting is explicitly an additional column", () => {
   assert.ok(pdfTool.includes("عمود ترقيم إضافي للصفحات"));
   assert.ok(pdfTool.includes("بدون عمود إضافي"));
-  assert.ok(pdfTool.includes("sourceHeaderPage='رقم الصفحة'"));
-  assert.ok(pdfTool.includes("sourceHeaderRef='المصدر الأصلي'"));
+  assert.ok(toolsSource.includes("sourceHeaderPage='رقم الصفحة'"));
+  assert.ok(toolsSource.includes("sourceHeaderRef='المصدر الأصلي'"));
 });
 
 test("Camelot package, UI and progress messages report the same version", () => {
