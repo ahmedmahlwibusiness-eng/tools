@@ -368,48 +368,54 @@ def _valid_grouping(text: str, separator: str) -> bool:
     )
 
 
-def parse_date_or_number(raw: Any, number_format: str = "auto", date_order: str = "auto") -> tuple[str, Any, str | None, str | None]:
+def parse_date_or_number(
+    raw: Any,
+    number_format: str = "auto",
+    date_order: str = "auto",
+    allow_dates: bool = True,
+) -> tuple[str, Any, str | None, str | None]:
     """Return (kind, value, Excel format, review-note); ambiguous values stay text."""
     text = normalize_text(raw).replace("،", ",")
     if not text:
         return "text", raw, None, None
-    iso = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", text)
-    if iso:
-        year, month, day = map(int, iso.groups())
-        try:
-            return "date", date(year, month, day), "yyyy/mm/dd", None
-        except ValueError:
-            return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
-    numeric_date = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})", text)
-    if numeric_date:
-        first_text, second_text, year_text = numeric_date.groups()
-        if len(year_text) == 2:
-            return "text", raw, None, "السنة مكوّنة من رقمين؛ حُفظ التاريخ كنص لتجنب تخمين القرن."
-        first, second, year = int(first_text), int(second_text), int(year_text)
-        order = date_order
-        if order == "auto":
-            if first > 12 >= second:
-                order = "dmy"
-            elif second > 12 >= first:
-                order = "mdy"
-            elif first == second and first <= 12:
-                order = "dmy"
-            else:
-                return "text", raw, None, "ترتيب اليوم والشهر ملتبس؛ حُفظ التاريخ كنص للمراجعة."
-        day, month = (second, first) if order == "mdy" else (first, second)
-        try:
-            return "date", date(year, month, day), "yyyy/mm/dd", None
-        except ValueError:
-            return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
-    named_date = re.fullmatch(r"(\d{1,2})\s+([A-Za-z\u0600-\u06ff]+)\s+(\d{4})", text)
-    if named_date:
-        day_text, month_text, year_text = named_date.groups()
-        month = MONTHS.get(month_text.lower()) or MONTHS.get(month_text)
-        if month:
+    if allow_dates:
+        iso = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", text)
+        if iso:
+            year, month, day = map(int, iso.groups())
             try:
-                return "date", date(int(year_text), month, int(day_text)), "yyyy/mm/dd", None
+                return "date", date(year, month, day), "yyyy/mm/dd", None
             except ValueError:
                 return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
+        numeric_date = re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})", text)
+        if numeric_date:
+            first_text, second_text, year_text = numeric_date.groups()
+            if len(year_text) == 2:
+                return "text", raw, None, "السنة مكوّنة من رقمين؛ حُفظ التاريخ كنص لتجنب تخمين القرن."
+            first, second, year = int(first_text), int(second_text), int(year_text)
+            order = date_order
+            if order == "auto":
+                if first > 12 >= second:
+                    order = "dmy"
+                elif second > 12 >= first:
+                    order = "mdy"
+                elif first == second and first <= 12:
+                    order = "dmy"
+                else:
+                    return "text", raw, None, "ترتيب اليوم والشهر ملتبس؛ حُفظ التاريخ كنص للمراجعة."
+            day, month = (second, first) if order == "mdy" else (first, second)
+            try:
+                return "date", date(year, month, day), "yyyy/mm/dd", None
+            except ValueError:
+                return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
+        named_date = re.fullmatch(r"(\d{1,2})\s+([A-Za-z\u0600-\u06ff]+)\s+(\d{4})", text)
+        if named_date:
+            day_text, month_text, year_text = named_date.groups()
+            month = MONTHS.get(month_text.lower()) or MONTHS.get(month_text)
+            if month:
+                try:
+                    return "date", date(int(year_text), month, int(day_text)), "yyyy/mm/dd", None
+                except ValueError:
+                    return "text", raw, None, "تاريخ محتمل لكنه غير صالح تقويمياً؛ حُفظ كنص للمراجعة."
 
     negative = False
     value = text
@@ -475,15 +481,11 @@ def parse_date_or_number(raw: Any, number_format: str = "auto", date_order: str 
     has_decimal = bool(decimal_sep and decimal_sep in value)
     integer_part = value.rsplit(decimal_sep, 1)[0] if has_decimal else value
     fraction_part = value.rsplit(decimal_sep, 1)[1] if has_decimal else ""
-    if group_sep and group_sep in integer_part:
-        if not _valid_grouping(integer_part, group_sep):
-            return "text", raw, None, "تجميع الآلاف غير منتظم؛ حُفظت القيمة كنص."
+    if group_sep:
         integer_part = integer_part.replace(group_sep, "")
-    if not re.fullmatch(r"\d+", integer_part) or (fraction_part and not re.fullmatch(r"\d+", fraction_part)):
+    if not integer_part.isdigit() or (fraction_part and not fraction_part.isdigit()):
         return "text", raw, None, None
-    if len(integer_part) > 1 and integer_part.startswith("0"):
-        return "text", raw, None, "قيمة تبدأ بأصفار؛ حُفظت كنص حتى لا تفقد دلالتها كمعرّف."
-    significant = len((integer_part + fraction_part).lstrip("0"))
+    significant = len(integer_part.lstrip("0")) + len(fraction_part)
     if not decimal_sep and not group_sep and len(integer_part) >= 12:
         return "text", raw, None, "عدد صحيح طويل قد يكون رقم حساب أو معرّفاً؛ حُفظ كنص."
     if significant > 15:
@@ -697,20 +699,17 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
                     raise ValueError(f"إحدى الخلايا في الورقة «{name}» أطول من الحد المسموح.")
                 cloned_row.append(text)
                 if convert_numbers and row_index != header_index and text.strip():
-                    # A value that resembles a date in a reference/description
-                    # column is not a date field. Keep it unchanged without raising
-                    # a false ambiguity warning.
-                    if col_index not in date_columns and _SHEET_DATE_VALUE_RE.fullmatch(normalize_text(text)):
-                        kind, _value, _format, review = "text", text, None, None
-                    else:
-                        cell_date_order = (
-                            inferred_date_order
-                            if col_index in date_columns and inferred_date_order
-                            else "auto"
-                        )
-                        kind, _value, _format, review = parse_date_or_number(
-                            text, number_format, cell_date_order
-                        )
+                    cell_date_order = (
+                        inferred_date_order
+                        if col_index in date_columns and inferred_date_order
+                        else "auto"
+                    )
+                    kind, _value, _format, review = parse_date_or_number(
+                        text,
+                        number_format,
+                        cell_date_order,
+                        allow_dates=col_index in date_columns,
+                    )
                     if kind == "text" and review:
                         review_count += 1
                         if len(review_notes) < 100:
@@ -798,7 +797,12 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
                 text = str(raw)[:8000]
                 if convert_numbers and row_index != header:
                     cell_date_order = sheet_date_order if col_index in date_columns else "auto"
-                    kind, value, number_fmt, _review_note = parse_date_or_number(text, number_format, cell_date_order)
+                    kind, value, number_fmt, _review_note = parse_date_or_number(
+                        text,
+                        number_format,
+                        cell_date_order,
+                        allow_dates=col_index in date_columns,
+                    )
                 else:
                     kind, value, number_fmt = "text", text, None
                 cell.value = value
