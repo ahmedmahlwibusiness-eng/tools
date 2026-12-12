@@ -880,7 +880,7 @@ _CURRENCY_HEADER_RE = re.compile(r"currency|العملة|العمله|نوع\s+�
 _TABLE_HEADER_TERMS = (
     "date", "description", "details", "particulars", "debit", "credit",
     "balance", "amount", "transaction", "reference", "التاريخ", "البيان",
-    "التفاصيل", "مدين", "دائن", "الرصيد", "المبلغ", "الحركة", "رقم\s+المستند",
+    "التفاصيل", "مدين", "دائن", "الرصيد", "المبلغ", "الحركة", r"رقم\s+المستند",
 )
 
 
