@@ -447,7 +447,7 @@ function loginPage(){
      });
    }
    return saveSdkSession(user).then(function(token){return recordMember(token)}).then(function(){
-    say(memberMsg,'مرحباً بك، '+(user.displayName||'عضو')+' 👋','ok');setTimeout(goNext,450);
+    say(memberMsg,'مرحباً بك، '+(user.displayName||'عضو')+' 👋','ok');toast('مرحباً بك، '+(user.displayName||'عضو')+' 👋');setTimeout(goNext,450);
    });
   }
   var memberForm=el('form',{'class':'auth-login-panel',novalidate:true,onsubmit:function(e){
