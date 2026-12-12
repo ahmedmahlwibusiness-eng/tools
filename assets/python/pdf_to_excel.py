@@ -254,7 +254,7 @@ def _trim_rows(rows: list[list[Any]]) -> list[list[Any]]:
 
 
 
-def _header_text_forms(value: Any) -> tuple[str, ...]:
+def _sheet_header_text_forms(value: Any) -> tuple[str, ...]:
     text = normalize_text(value).casefold()
     if not text:
         return ()
@@ -263,11 +263,11 @@ def _header_text_forms(value: Any) -> tuple[str, ...]:
 
 
 def _header_has(value: Any, pattern: re.Pattern[str]) -> bool:
-    return any(pattern.search(form) for form in _header_text_forms(value))
+    return any(pattern.search(form) for form in _sheet_header_text_forms(value))
 
 
 _DATE_HEADER_RE = re.compile(r"\bdate\b|تاريخ|التاريخ", re.I)
-_DATE_VALUE_RE = re.compile(r"^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\s*$")
+_SHEET_DATE_VALUE_RE = re.compile(r"^\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\s*$")
 
 
 def _date_columns_for_sheet(rows: list[list[Any]], header_index: int) -> list[int]:
@@ -284,10 +284,17 @@ def _infer_date_order(values: list[Any]) -> str | None:
     """Infer DMY/MDY only when at least one date proves the order."""
     evidence: set[str] = set()
     for raw in values:
-        match = _DATE_VALUE_RE.fullmatch(normalize_text(raw))
+        normalized = normalize_text(raw)
+        match = _SHEET_DATE_VALUE_RE.fullmatch(normalized)
         if not match:
             continue
-        first, second = int(match.group(1)), int(match.group(2))
+        # Parse the matched date without relying on capture-group indexes.
+        # This stays safe even if a future runtime supplies a compatible
+        # compiled pattern whose groups differ.
+        parts = re.split(r"[-/.]", match.group(0).strip())
+        if len(parts) != 3:
+            continue
+        first, second = int(parts[0]), int(parts[1])
         if first > 12 >= second:
             evidence.add("dmy")
         elif second > 12 >= first:
@@ -303,7 +310,7 @@ def _currency_header_candidates(text: Any) -> list[str]:
     fallback: list[str] = []
     for raw_line in str(text or "").splitlines():
         line = normalize_text(raw_line)
-        forms = _header_text_forms(line)
+        forms = _sheet_header_text_forms(line)
         is_labelled = any(_CURRENCY_HEADER_RE.search(form) for form in forms)
         candidates = _currency_candidates_from_text(line)
         if is_labelled:
@@ -693,7 +700,7 @@ def prepare_sheets(payload: dict[str, Any]) -> dict[str, Any]:
                     # A value that resembles a date in a reference/description
                     # column is not a date field. Keep it unchanged without raising
                     # a false ambiguity warning.
-                    if col_index not in date_columns and _DATE_VALUE_RE.fullmatch(normalize_text(text)):
+                    if col_index not in date_columns and _SHEET_DATE_VALUE_RE.fullmatch(normalize_text(text)):
                         kind, _value, _format, review = "text", text, None, None
                     else:
                         cell_date_order = (
