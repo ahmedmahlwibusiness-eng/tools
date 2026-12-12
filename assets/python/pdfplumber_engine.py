@@ -739,24 +739,8 @@ def _merge_page_boundary_continuations(
             continue
         previous_table = previous_tables[-1]
         current_table = current_tables[0]
-        previous_profile = previous_table.get("_boundary_profile")
-        current_profile = current_table.get("_boundary_profile")
-        if not previous_profile or not current_profile:
-            continue
-        if (
-            previous_profile.get("header") != current_profile.get("header")
-            or len(previous_profile.get("columns") or [])
-            != len(current_profile.get("columns") or [])
-            or any(
-                abs(previous_edge - current_edge) > 0.035
-                for previous_column, current_column in zip(
-                    previous_profile.get("columns") or [],
-                    current_profile.get("columns") or [],
-                )
-                for previous_edge, current_edge in zip(previous_column, current_column)
-            )
-        ):
-            continue
+        # Match the financial header semantically below. Physical column counts
+        # are not stable when an ERP page exposes an extra blank cell.
         previous_rows = previous_table.get("rows") or []
         current_rows = current_table.get("rows") or []
         previous_sources = previous_table.get("row_sources") or []
@@ -789,12 +773,10 @@ def _merge_page_boundary_continuations(
             current_amount_columns,
             current_description_columns,
         ) = current_header
-        if (
-            previous_signature != current_signature
-            or previous_date_columns != current_date_columns
-            or previous_amount_columns != current_amount_columns
-            or previous_description_columns != current_description_columns
-        ):
+        if previous_signature != current_signature:
+            continue
+        column_map = _semantic_column_map(current_rows, previous_rows)
+        if not column_map:
             continue
 
         previous_table_bbox = previous_table.get("bbox") or []
@@ -908,12 +890,19 @@ def _merge_page_boundary_continuations(
 
         if not fragment_indices:
             continue
-        # A fresh financial movement must follow the fragment on the current page.
+        # Usually another movement follows the fragment. A currency section can
+        # instead end with an excluded printed total/closing balance block; allow
+        # that terminal pattern while keeping all other no-following-row cases out.
         next_movement_index = fragment_indices[-1] + 1
-        if not any(
+        has_next_movement = any(
             _row_has_anchor(row, current_date_columns | current_amount_columns)
             for row in current_rows[next_movement_index:]
-        ):
+        )
+        has_terminal_summary = any(
+            str(item.get("reason") or "") in {"total", "subtotal", "closing_balance"}
+            for item in (current_table.get("excluded_rows") or [])
+        )
+        if not has_next_movement and not has_terminal_summary:
             continue
 
         # Prepare a copy first. Conflicting values in any other column abort the
@@ -923,36 +912,37 @@ def _merge_page_boundary_continuations(
         # column (e.g. "الحديدة").
         previous_text_roles = _arabic_text_header_columns(previous_rows)
         merged_row = previous_row[:]
-        target_width = max(
-            len(merged_row),
-            max((len(current_rows[index]) for index in fragment_indices), default=0),
-        )
+        target_width = max(len(merged_row), max(column_map.values(), default=-1) + 1)
         while len(merged_row) < target_width:
             merged_row.append("")
         safe_to_merge = True
         for fragment_index in fragment_indices:
             fragment_row = current_rows[fragment_index]
-            for column_index, incoming_value in enumerate(fragment_row):
+            for source_column_index, incoming_value in enumerate(fragment_row):
                 incoming = _cell_text(incoming_value)
                 if not incoming:
                     continue
-                existing = _cell_text(merged_row[column_index])
-                if column_index in previous_description_columns:
+                target_column_index = column_map.get(source_column_index)
+                if target_column_index is None or target_column_index >= len(merged_row):
+                    safe_to_merge = False
+                    break
+                existing = _cell_text(merged_row[target_column_index])
+                if target_column_index in previous_description_columns:
                     if not existing:
-                        merged_row[column_index] = incoming
+                        merged_row[target_column_index] = incoming
                     elif _normalized_cell_key(existing) != _normalized_cell_key(incoming):
-                        merged_row[column_index] = existing.rstrip() + "\n" + incoming
+                        merged_row[target_column_index] = existing.rstrip() + "\n" + incoming
                 elif existing and _normalized_cell_key(existing) != _normalized_cell_key(incoming):
                     if (
-                        previous_text_roles.get(column_index) == "document_type"
+                        previous_text_roles.get(target_column_index) == "document_type"
                         and _is_document_type_continuation(existing, incoming)
                     ):
-                        merged_row[column_index] = existing.rstrip() + "\n" + incoming
+                        merged_row[target_column_index] = existing.rstrip() + "\n" + incoming
                     else:
                         safe_to_merge = False
                         break
                 elif not existing:
-                    merged_row[column_index] = incoming
+                    merged_row[target_column_index] = incoming
             if not safe_to_merge:
                 break
         if not safe_to_merge:
