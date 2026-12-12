@@ -197,12 +197,12 @@ var APPEARANCE_FONTS={
  "تشانغا":{family:"Changa",query:"Changa:wght@400;600;700"}
 };
 var APPEARANCE_PRESETS={
- growth:{name:"نمو",primary:"#4338ca",secondary:"#0d9488",warm:"#f59e0b",top:"#0f4c5c"},
- emerald:{name:"زمرد",primary:"#047857",secondary:"#0891b2",warm:"#fbbf24",top:"#064e3b"},
- sand:{name:"رمال",primary:"#92400e",secondary:"#b45309",warm:"#facc15",top:"#78350f"},
- royal:{name:"ملكي",primary:"#6d28d9",secondary:"#1d4ed8",warm:"#f59e0b",top:"#3b0764"},
- rose:{name:"ورد",primary:"#be123c",secondary:"#7c3aed",warm:"#fb923c",top:"#831843"},
- ocean:{name:"محيط",primary:"#1d4ed8",secondary:"#0891b2",warm:"#f97316",top:"#0c4a6e"}
+ growth:{name:"الأصلية",primary:"#4338ca",secondary:"#0d9488",warm:"#f59e0b",top:"#0f4c5c"},
+ emerald:{name:"زمرد",primary:"#0f766e",secondary:"#0d9488",warm:"#f59e0b",top:"#0f4c5c"},
+ sand:{name:"رمال",primary:"#8b5e34",secondary:"#b7791f",warm:"#d6a35b",top:"#78350f"},
+ royal:{name:"ملكي",primary:"#4338ca",secondary:"#2563eb",warm:"#f59e0b",top:"#3b0764"},
+ rose:{name:"ورد",primary:"#be185d",secondary:"#db2777",warm:"#f59e0b",top:"#831843"},
+ ocean:{name:"محيط",primary:"#0369a1",secondary:"#0891b2",warm:"#22d3ee",top:"#0c4a6e"}
 };
 var appearancePrefs=null,appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
 function readAppearancePrefs(){
@@ -260,85 +260,131 @@ function applyAppearance(){
  loadAppearanceFont(a.headFont||"لاليزار","--head");
  loadAppearanceFont(a.logoFont||a.headFont||"لاليزار","--logo");
  if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
+ var quickThemeButton=$("#quick-theme-btn");
+ if(quickThemeButton)quickThemeButton.textContent=active==="dark"?"الوضع الفاتح":"الوضع الليلي";
+ $(".appearance-choice[data-pref=mode]").forEach(function(button){button.setAttribute("aria-pressed",String(button.getAttribute("data-value")===mode))});
 }
 function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearance()}
 function appearancePanel(){
- var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"تخصيص المظهر والثيم"});
+ var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات المظهر والثيم"});
  function field(title,control){return el("label",{"class":"appearance-field"},[el("span",{text:title}),control])}
+ function group(title,items,key,choose,groupClass){
+  var box=el("div",{"class":"appearance-option-group"});
+  box.appendChild(el("b",{text:title}));
+  var row=el("div",{"class":"appearance-options "+(groupClass||""),"role":"group","aria-label":title});
+  items.forEach(function(item){
+   var value=item[0],label=item[1],style=item[2]||null;
+   row.appendChild(el("button",{type:"button","class":"appearance-choice","data-pref":key,"data-value":value,"aria-pressed":"false",style:style,title:label,onclick:function(){choose(value)}},label));
+  });
+  box.appendChild(row);return box;
+ }
  function makeSelect(options,value,label,change){
   var select=el("select",{"aria-label":label},options.map(function(o){return el("option",{value:o[0],text:o[1]})}));
   select.value=value;select.addEventListener("change",function(){change(select.value)});return select;
  }
- var mode=makeSelect([["auto","حسب إعدادات الجهاز"],["light","فاتح"],["dark","ليلي"],["sepia","ورقي مريح"]],saved.mode||"auto","وضع العرض",function(v){saved.mode=v;saveAppearancePrefs()});
+ function refreshChoices(){
+  $$(".appearance-choice",panel).forEach(function(button){
+   var key=button.getAttribute("data-pref"),value=button.getAttribute("data-value"),active="";
+   if(key==="mode")active=saved.mode||"auto";
+   else if(key==="font")active=saved.font||"بلكس";
+   else if(key==="preset")active=saved.color?"":(saved.preset||"growth");
+   else if(key==="color")active=saved.color||"";
+   else if(key==="lh")active=saved.lh||"";
+   button.setAttribute("aria-pressed",String(active===value));
+  });
+ }
+ var customColors={};
+ function choose(key,value){
+  if(key==="preset"){
+   saved.preset=value;delete saved.color;delete saved.secondaryColor;delete saved.warmColor;
+   if(customColors.color)customColors.color.value=APPEARANCE_PRESETS[value].primary;
+   if(customColors.secondaryColor)customColors.secondaryColor.value=APPEARANCE_PRESETS[value].secondary;
+   if(customColors.warmColor)customColors.warmColor.value=APPEARANCE_PRESETS[value].warm;
+  }else if(key==="color"){
+   saved.preset="growth";
+   if(value)saved.color=value;else delete saved.color;
+   delete saved.secondaryColor;delete saved.warmColor;
+   if(customColors.color)customColors.color.value=value||APPEARANCE_PRESETS.growth.primary;
+   if(customColors.secondaryColor)customColors.secondaryColor.value=APPEARANCE_PRESETS.growth.secondary;
+   if(customColors.warmColor)customColors.warmColor.value=APPEARANCE_PRESETS.growth.warm;
+  }else if(key==="lh"){
+   if(value)saved.lh=value;else delete saved.lh;
+  }else saved[key]=value;
+  saveAppearancePrefs();refreshChoices();
+ }
+ var modeItems=[["light","فاتح"],["dark","ليلي"],["sepia","ورقي مريح"],["auto","حسب الجهاز"]];
+ var fontItems=["بلكس","تجوال","القاهرة","المراعي","كوفي","أميري"].map(function(name){return[name,name]});
+ var paletteItems=Object.keys(APPEARANCE_PRESETS).map(function(key){
+  var p=APPEARANCE_PRESETS[key];
+  return[key,p.name,"--preset-a:"+p.primary+";--preset-b:"+p.secondary+";--preset-c:"+p.warm];
+ });
+ var colorItems=[["","الافتراضي"],["#0f766e","أخضر مزرق"],["#1d4ed8","أزرق"],["#7e22ce","بنفسجي"],["#be123c","قرمزي"],["#b45309","عسلي"],["#15803d","أخضر"]];
+ panel.appendChild(el("div",{"class":"appearance-panel-head"},[
+  el("strong",{text:"إعدادات المظهر"}),
+  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
+ ]));
+ panel.appendChild(el("p",{"class":"appearance-help",text:"تعمل هذه الإعدادات في جميع صفحات مركز الأدوات، وتُحفظ على هذا المتصفح."}));
+ panel.appendChild(group("الوضع",modeItems,"mode",function(v){choose("mode",v)}));
+ panel.appendChild(group("الثيمات اللونية",paletteItems,"preset",function(v){choose("preset",v)},"appearance-presets"));
+ panel.appendChild(group("لون الموقع",colorItems,"color",function(v){choose("color",v)},"appearance-color-options"));
+ panel.appendChild(group("خط النصوص",fontItems,"font",function(v){choose("font",v)}));
+ var sizeValue=el("output",{"class":"appearance-size",text:(saved.size||100)+"%"});
+ function setSize(next){saved.size=Math.min(150,Math.max(85,next));sizeValue.textContent=saved.size+"%";saveAppearancePrefs()}
+ var sizeRow=el("div",{"class":"appearance-size-actions"},[
+  btn("أ−",null,function(){setSize((Number(saved.size)||100)-5)}),
+  sizeValue,
+  btn("أ+",null,function(){setSize((Number(saved.size)||100)+5)}),
+  btn("الأصلي",null,function(){setSize(100)})
+ ]);
+ panel.appendChild(el("div",{"class":"appearance-option-group"},[el("b",{text:"حجم الخط"}),sizeRow]));
+ panel.appendChild(group("تباعد الأسطر",[["1.6","متقارب"],["","عادي"],["2.3","واسع"]],"lh",function(v){choose("lh",v)}));
+
+ var advanced=el("details",{"class":"appearance-advanced"},[el("summary",{text:"خيارات إضافية للخطوط والألوان والخلفية"})]);
  var fontOptions=Object.keys(APPEARANCE_FONTS).map(function(k){return[k,k+" — "+APPEARANCE_FONTS[k].family]});
- var font=makeSelect(fontOptions,saved.font||"بلكس","خط النصوص",function(v){saved.font=v;saveAppearancePrefs()});
  var headingOptions=[["same","مثل خط النصوص"]].concat(fontOptions);
  var headFont=makeSelect(headingOptions,saved.headFont||"لاليزار","خط العناوين",function(v){saved.headFont=v==="same"?(saved.font||"بلكس"):v;saveAppearancePrefs()});
  var logoFont=makeSelect(headingOptions,saved.logoFont||"لاليزار","خط اسم المركز",function(v){saved.logoFont=v==="same"?(saved.font||"بلكس"):v;saveAppearancePrefs()});
- var size=el("input",{type:"range",min:"85",max:"150",step:"5",value:String(saved.size||100),"aria-label":"حجم الخط"});
- var sizeValue=el("output",{"class":"appearance-size",text:(saved.size||100)+"%"});
- size.addEventListener("input",function(){saved.size=Number(size.value);sizeValue.textContent=size.value+"%";saveAppearancePrefs()});
- var line=makeSelect([["1.6","متقارب"],["1.9","متوسط"],["2.3","واسع"]],saved.lh||"1.9","تباعد الأسطر",function(v){saved.lh=v;saveAppearancePrefs()});
  var background=makeSelect([["grad","متدرجة مثل المدونة"],["plain","سادة"]],saved.backgroundMode||"grad","خلفية الصفحات",function(v){saved.backgroundMode=v;saveAppearancePrefs()});
- var colorInputs={};
- function color(key,title,fallback){
+ advanced.appendChild(field("خط العناوين",headFont));
+ advanced.appendChild(field("خط اسم المركز",logoFont));
+ advanced.appendChild(field("خلفية الصفحات",background));
+ function customColor(key,title,fallback){
   var input=el("input",{type:"color",value:saved[key]||fallback,"aria-label":title});
   input.addEventListener("input",function(){saved[key]=input.value;saveAppearancePrefs();refreshChoices()});
-  colorInputs[key]=input;return field(title,input);
+  customColors[key]=input;return field(title,input);
  }
- var presets=el("div",{"class":"appearance-presets","role":"group","aria-label":"الثيمات"});
- function updatePresets(){
-  $$(".appearance-preset",presets).forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-preset")===saved.preset))});
- }
- Object.keys(APPEARANCE_PRESETS).forEach(function(key){
-  var p=APPEARANCE_PRESETS[key];
-  presets.appendChild(el("button",{type:"button","class":"appearance-preset","data-preset":key,"aria-label":"ثيم "+p.name,title:p.name,style:"--preset-a:"+p.primary+";--preset-b:"+p.secondary+";--preset-c:"+p.warm,onclick:function(){
-   saved.preset=key;delete saved.color;delete saved.secondaryColor;delete saved.warmColor;
-   colorInputs.color.value=p.primary;colorInputs.secondaryColor.value=p.secondary;colorInputs.warmColor.value=p.warm;
-   updatePresets();saveAppearancePrefs();
-  }},[el("i",{"aria-hidden":"true"}),el("span",{text:p.name})]));
- });
- var reset=btn("استعادة مظهر المدونة الأصلي",null,function(){
+ advanced.appendChild(el("div",{"class":"appearance-colors"},[
+  customColor("color","اللون الرئيسي",APPEARANCE_PRESETS[saved.preset||"growth"].primary),
+  customColor("secondaryColor","اللون المساعد",APPEARANCE_PRESETS[saved.preset||"growth"].secondary),
+  customColor("warmColor","لون التمييز",APPEARANCE_PRESETS[saved.preset||"growth"].warm)
+ ]));
+ panel.appendChild(advanced);
+ var reset=btn("استعادة إعدادات المدونة الأصلية",null,function(){
   saved={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
   appearancePrefs=saved;store.set("prefs",saved);
-  mode.value="auto";font.value="بلكس";headFont.value="لاليزار";logoFont.value="لاليزار";
-  size.value="100";sizeValue.textContent="100%";line.value="1.9";background.value="grad";
-  colorInputs.color.value=APPEARANCE_PRESETS.growth.primary;
-  colorInputs.secondaryColor.value=APPEARANCE_PRESETS.growth.secondary;
-  colorInputs.warmColor.value=APPEARANCE_PRESETS.growth.warm;
-  updatePresets();applyAppearance();
+  headFont.value="لاليزار";logoFont.value="لاليزار";background.value="grad";
+  customColors.color.value=APPEARANCE_PRESETS.growth.primary;
+  customColors.secondaryColor.value=APPEARANCE_PRESETS.growth.secondary;
+  customColors.warmColor.value=APPEARANCE_PRESETS.growth.warm;
+  sizeValue.textContent="100%";applyAppearance();refreshChoices();
  });
- panel.appendChild(el("div",{"class":"appearance-panel-head"},[
-  el("strong",{text:"مظهر مركز الأدوات"}),
-  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
- ]));
- panel.appendChild(el("p",{"class":"appearance-help",text:"نفس ألوان وثيمات وخطوط المدونة. تُحفظ اختياراتك على هذا الجهاز وتُطبق في جميع صفحات المركز."}));
- panel.appendChild(field("الوضع",mode));
- panel.appendChild(el("div",{"class":"appearance-theme-group"},[el("b",{text:"الثيم اللوني"}),presets]));
- panel.appendChild(el("div",{"class":"appearance-colors"},[
-  color("color","اللون الرئيسي",APPEARANCE_PRESETS[saved.preset||"growth"].primary),
-  color("secondaryColor","اللون المساعد",APPEARANCE_PRESETS[saved.preset||"growth"].secondary),
-  color("warmColor","لون التمييز",APPEARANCE_PRESETS[saved.preset||"growth"].warm)
- ]));
- panel.appendChild(field("خط النصوص",font));
- panel.appendChild(field("خط العناوين",headFont));
- panel.appendChild(field("خط اسم المركز",logoFont));
- panel.appendChild(field("حجم الخط",el("div",{"class":"appearance-range"},[size,sizeValue])));
- panel.appendChild(field("تباعد الأسطر",line));
- panel.appendChild(field("خلفية الصفحات",background));
  panel.appendChild(el("div",{"class":"appearance-actions"},[reset]));
- D.body.appendChild(panel);updatePresets();applyAppearance();return panel;
+ D.body.appendChild(panel);refreshChoices();applyAppearance();return panel;
 }
 if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventListener("change",function(){if(readAppearancePrefs().mode==="auto")applyAppearance()});
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'أدوات الأعضاء',bu=blogUrl();
  var isHome=here==='index.html'||here==='',home=isHome?null:el('a',{'class':'btn',href:'./',text:'الرئيسية'});
+ var quickTheme=el('button',{type:'button','class':'btn',id:'quick-theme-btn',text:'الوضع الليلي',title:'التبديل بين الوضع الفاتح والليلي',onclick:function(){
+  var prefs=readAppearancePrefs(),active=H.getAttribute('data-theme')||'light';
+  prefs.mode=active==='dark'?'light':'dark';saveAppearancePrefs();
+ }});
  var theme=el('button',{type:'button','class':'btn',id:'appearance-btn',text:'المظهر',title:'تخصيص ألوان وخطوط الموقع',onclick:function(){var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;}});
  var acct=el('button',{type:'button','class':'btn',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),'دخول']);
  host.appendChild(el('header',{'class':'site-head'},[el('div',{'class':'wrap head-row'},[
   el('a',{'class':'site-name',href:'./',text:name}),
-  el('div',{'class':'head-acts'},[home,el('a',{'class':'btn',href:'about.html',text:'من أنا','aria-current':here==='about.html'?'page':null}),bu?el('a',{'class':'btn',href:bu,text:'← المدونة'}):null,theme,acct])])]));
+  el('div',{'class':'head-acts'},[home,el('a',{'class':'btn',href:'about.html',text:'من أنا','aria-current':here==='about.html'?'page':null}),bu?el('a',{'class':'btn',href:bu,text:'← المدونة'}):null,quickTheme,theme,acct])])]));
  var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap'},[bu?el('a',{href:bu,text:'العودة إلى المدونة'}):null,el('span',{text:' تُعالج الملفات محلياً؛ وعند اختيار الذكاء الاصطناعي تُرسل البيانات المطلوبة إلى Google Gemini.'})])]);
  D.body.appendChild(f)}
 
