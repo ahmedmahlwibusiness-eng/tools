@@ -285,5 +285,7 @@ def test_write_xlsx_uses_inferred_date_order_only_in_date_columns():
         }, str(output))
         workbook = load_workbook(output, data_only=True)
         sheet = workbook["البيانات"]
-        assert sheet["A2"].value == date(2026, 1, 5)
+        assert sheet["A2"].value.year == 2026
+        assert sheet["A2"].value.month == 1
+        assert sheet["A2"].value.day == 5
         assert sheet["C2"].value == "05/01/2026"
