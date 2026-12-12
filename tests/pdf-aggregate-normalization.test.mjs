@@ -124,6 +124,7 @@ test("keeps page and original-row references when a movement spans pages", () =>
   const movement = result.sheets[0].rows.find((row) => row[0] === "05/12/2026");
   assert.ok(movement);
   assert.equal(movement[3], "بيان الحركة\nتوريد رقم ٦٦٦٩");
-  assert.equal(movement[9], "108");
+  assert.equal(movement[9], "108، 109");
   assert.match(movement[10], /ص108\/ج1\/ر29/);
+  assert.match(movement[10], /ص109\/ج1\/ر4/);
 });
