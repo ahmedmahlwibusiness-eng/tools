@@ -198,7 +198,7 @@ function renderInternalUsers(){
   var meta=document.createElement('small');meta.className='muted';
   meta.textContent=internalRoleLabel(user.role)+(user.jobTitle?' · '+user.jobTitle:' · لم يحدد المسمى الوظيفي')+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
   row.appendChild(meta);
-  if(user.role!=='owner'){
+  if(user.role!=='owner'||adminContext&&adminContext.canManageMemberPermissions){
    var profile=document.createElement('div');profile.className='admin-grid';
    function profileField(labelText,value,maxLength){
     var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
@@ -206,7 +206,7 @@ function renderInternalUsers(){
    }
    var profileName=profileField('الاسم الظاهر',user.displayName||user.username,80);
    var profileTitle=profileField('المسمى الوظيفي',user.jobTitle||'',100);
-   var profileSave=document.createElement('button');profileSave.type='button';profileSave.className='btn';profileSave.textContent='حفظ بيانات الموظف';
+   var profileSave=document.createElement('button');profileSave.type='button';profileSave.className='btn';profileSave.textContent='حفظ بيانات الحساب';
    profileSave.addEventListener('click',function(){
     profileSave.disabled=true;
     request('/api/admin/internal-users/profile','POST',{username:user.username,displayName:profileName.value.trim(),jobTitle:profileTitle.value.trim()},adminToken)
