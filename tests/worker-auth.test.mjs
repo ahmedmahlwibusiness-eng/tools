@@ -697,6 +697,16 @@ if(approverSettingsGet.status!==200||
  approverSettingsBody.approvers.some(user=>user.username==='accountant1')) {
  throw new Error('owner approval settings must list active internal administrators only: '+JSON.stringify(approverSettingsBody));
 }
+const ownerApproverOption=approverSettingsBody.approvers.find(user=>user.username==='siteowner'&&user.role==='owner');
+if(!ownerApproverOption) throw new Error('the system owner was not included in the designated approver selector');
+const assignOwnerAsApprover=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({approverUsername:'siteowner'})
+}),env);
+const assignOwnerAsApproverBody=await assignOwnerAsApprover.json();
+if(assignOwnerAsApprover.status!==200||assignOwnerAsApproverBody.approverUsername!=='siteowner'||
+ assignOwnerAsApproverBody.approverDisplayName!=='مدير النظام الرئيسي') {
+ throw new Error('system owner could not explicitly appoint themselves as the budget approver: '+JSON.stringify(assignOwnerAsApproverBody));
+}
 const rejectRegularApprover=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  method:'PUT',headers:ownerHeaders,body:JSON.stringify({approverUsername:'accountant1'})
 }),env);

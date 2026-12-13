@@ -830,7 +830,7 @@ async function readBudgetApprovalSettings(env) {
   const username = String(saved && saved.approverUsername || "").trim().toLowerCase();
   if (!username) return { approverUsername: "", approverDisplayName: "" };
   const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
-  if (!user || user.enabled !== true || user.role !== "admin") {
+  if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) {
     return { approverUsername: "", approverDisplayName: "" };
   }
   return { approverUsername: username, approverDisplayName: user.displayName || username };
@@ -840,7 +840,7 @@ async function listBudgetApproverUsers(env) {
   const users = [];
   for (const item of keys) {
     const user = await env.ACCESS_KV.get(item.name, "json");
-    if (!user || user.enabled !== true || user.role !== "admin" || !user.username) continue;
+    if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role) || !user.username) continue;
     users.push({
       username: user.username,
       displayName: user.displayName || user.username,
@@ -2858,8 +2858,8 @@ export default {
         const username = String(body.approverUsername || "").trim().toLowerCase();
         if (username) {
           const account = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
-          if (!account || account.enabled !== true || account.role !== "admin") {
-            return json({ error: { message: "يجب اختيار حساب داخلي نشط بصلاحية مدير، ولا يمكن تعيين مستخدم عادي للاعتماد." } }, 400, cors);
+          if (!account || account.enabled !== true || !["owner", "admin"].includes(account.role)) {
+            return json({ error: { message: "يجب اختيار حساب داخلي نشط بصلاحية مالك النظام أو مدير، ولا يمكن تعيين مستخدم عادي للاعتماد." } }, 400, cors);
           }
         }
         await env.ACCESS_KV.put(BUDGET_APPROVAL_SETTINGS_KEY, JSON.stringify({
