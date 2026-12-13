@@ -709,7 +709,8 @@ async function exportVarianceReport(){
       ['اسم الميزانية',record.title,'الشركة',record.companyName],
       ['السنة المالية',record.fiscalYear,'العملة',record.currency],
       ['رقم التقرير',report.reportNumber,'حالة التقرير',varianceStatusLabel(report.status)],
-      ['النطاق',scope,'أساس المخصصات المعتمدة',report.baselineAt||''],
+      ['النطاق',scope,'الفترة',report.periodLabel||'إجمالي السنة المالية'],
+      ['أساس المخصصات المعتمدة',report.baselineAt||''],
       ['أعد التقرير',budgetActorLabel(report.createdBy),'تاريخ الإعداد',report.createdAt||''],
       ['أُرسل للاعتماد بواسطة',budgetActorLabel(report.submittedBy),'تاريخ الإرسال',report.submittedAt||''],
       ['اعتمد التقرير بواسطة',budgetActorLabel(report.approvedBy),'تاريخ الاعتماد',report.approvedAt||''],
@@ -1328,7 +1329,7 @@ async function init(){
       state.access.canManage?
       'لديك صلاحية إدارة الميزانيات ومشاركة الوصول، بينما الاعتماد والحذف محصوران بالصلاحيات المحددة.':
       'يمكنك إنشاء ميزانية وإرسالها للمراجعة، لكن لن تظهر لك أو لأي عضو آخر إلا بعد أن يمنحك المسؤول صلاحية صريحة للاطلاع أو التعديل.';
-    $('#budget-reports-link').hidden=!state.access.canManage;
+    $('#budget-reports-link').hidden=!state.access.canUse;
     $('#budget-list-heading').textContent=state.access.canManage?'كل الميزانيات — الإدارة والاعتماد':'الميزانيات التي يمكنك الوصول إليها';
     $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات ومراحل اعتمادها، وحدد المشاهدين والمحررين لكل ميزانية.':'تظهر هنا الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها؛ لا يحصل منشئ الميزانية على وصول تلقائي.';
     await loadApprovalSettings();
