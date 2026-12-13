@@ -48,7 +48,8 @@ test('sharing distinguishes read-only and edit permissions without duplicating t
   assert.match(js, /مشاهدة وتعديل/);
   assert.match(js, /viewers/);
   assert.match(js, /editors/);
-  assert.match(js, /createdBy\.key===userKey/);\n  assert.match(js, /تظهر له تلقائياً/);
+  assert.match(js, /createdBy\.key===userKey/);
+  assert.match(js, /تظهر له تلقائياً/);
   assert.match(js, /\/sharing/);
 });
 
@@ -60,7 +61,8 @@ test('dashboard and Excel export are present', () => {
   assert.match(js, /budget-kpis/);
 });
 
-\ntest('budget approval is limited to an owner-designated internal administrator', () => {
+
+test('budget approval is limited to an owner-designated internal administrator', () => {
   assert.match(html, /budget-approval-settings/);
   assert.match(html, /budget-approver-select/);
   assert.match(html, /save-budget-approver/);
