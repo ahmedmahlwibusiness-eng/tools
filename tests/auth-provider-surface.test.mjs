@@ -116,10 +116,11 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
   assert.ok(toolsCss.includes('backdrop-filter:blur(24px) saturate(150%)'));
   assert.ok(toolsCss.includes('html[data-theme=dark]{'));
-  assert.ok(appearanceCss.includes('background:var(--glass-panel-bg,var(--card))'));
-  assert.ok(appearanceCss.includes('background:var(--glass-panel-card-bg,var(--bg))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-bg,rgba(255,255,255,.72))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,rgba(255,255,255,.44))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,rgba(255,255,255,.68))'));
-  assert.ok(core.includes("reminders.js?v=8"));
+  assert.ok(appearanceCss.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card) 28%,transparent))'));
+  assert.ok(appearanceCss.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card) 16%,transparent))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 28%,transparent))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 16%,transparent))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 48%,transparent))'));
+  assert.ok(core.includes("reminders.js?v=9"));
+  assert.ok(core.includes("assets/appearance-panel.css?v=3"));
 });
