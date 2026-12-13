@@ -90,7 +90,8 @@ test('budget approval uses an owner-configured multi-stage internal workflow', (
   assert.match(admin, /\/api\/budgets\/settings/);
   assert.match(html, /budget-approval-mode-note/);
   assert.match(js, /data\.multiStageEnabled===true/);
-  assert.match(js, /select\.disabled=!multiStageEnabled/);
+  assert.match(js, /الاعتماد متعدد المراحل متوقف من إعدادات مركز الأدوات/);
+  assert.doesNotMatch(js, /select\.disabled=!multiStageEnabled/);
   assert.match(html, /budget-approval-settings/);
   for (const id of ['budget-approver-select','budget-approver-select-2','budget-approver-select-3','budget-approver-select-4','budget-approver-select-5']) assert.match(html,new RegExp('id="'+id+'"'));
   assert.match(html, /مسار اعتماد الميزانيات/);
