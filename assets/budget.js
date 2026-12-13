@@ -817,6 +817,7 @@ function showDashboard(record){
     approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> '+esc(record.approvalStatus==='returned'?'أعيدت للتعديل':('بانتظار المرحلة '+(Number(record.approvalStep||0)+1)))+'</span>',
     '<span><b>المصدر:</b> '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span>'
   ];
+  (record.approvalHistory||[]).forEach(item=>audit.push('<span><b>'+esc(item.stage||('مرحلة '+item.step))+':</b> '+esc(item.decision==='approve'?'اعتماد':'إعادة للتعديل')+' — '+esc(budgetActorLabel(item.actor))+(item.at?' · '+esc(new Date(item.at).toLocaleString('ar-YE')):'')+(item.note?' · '+esc(item.note):'')+'</span>'));
   $('#budget-audit-strip').innerHTML=audit.join('');
   setTheme(record.theme||{});
   const select=$('#budget-department-filter');
@@ -862,7 +863,7 @@ async function exportBudget(){
     const record=state.current,selected=$('#budget-department-filter').value||'all';
     const approved=(record.approvalStatus||'approved')==='approved';
     const baseMetadata=[
-      ['الميزانية التقديرية',record.title],['الشركة',record.companyName],['السنة المالية',record.fiscalYear],
+      ['الميزانية التقديرية',record.title],['الشركة',record.companyName],['نوع الميزانية',({operating:'تشغيلية',capital:'رأسمالية',cashflow:'نقدية',revenue:'إيرادات',project:'مشروعات',department:'إدارات'})[record.budgetType||'operating']],['السنة المالية',record.fiscalYear],
       ['الدورية',PERIODS[record.periodType]],['العملة',record.currency],
       ['أُعدّت بواسطة',budgetActorLabel(record.createdBy)],['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
       ['اعتمدها',approved?(budgetActorLabel(record.approvedBy)||'اعتماد سابق'):''],
@@ -1208,7 +1209,10 @@ async function loadApprovalSettings(){
 async function saveApprovalSettings(){
   const button=$('#save-budget-approver');button.disabled=true;
   try{
-    const approverUsernames=[1,2,3,4,5].map(i=>$('#budget-approver-select'+(i===1?'':'-'+i)).value).filter(Boolean);
+    const selectedStages=[1,2,3,4,5].map(i=>$('#budget-approver-select'+(i===1?'':'-'+i)).value);
+    const firstEmpty=selectedStages.indexOf('');
+    if(firstEmpty>=0&&selectedStages.slice(firstEmpty+1).some(Boolean))throw new Error('رتّب مراحل الاعتماد بالتتابع دون ترك مرحلة فارغة في الوسط.');
+    const approverUsernames=selectedStages.filter(Boolean);
     if(new Set(approverUsernames).size!==approverUsernames.length)throw new Error('لا يمكن اختيار المسؤول نفسه في أكثر من مرحلة.');
     const data=await api('/api/budgets/settings','PUT',{approverUsernames});
     message(data.approverUsernames&&data.approverUsernames.length?'تم حفظ مسار الاعتماد المكوّن من '+data.approverUsernames.length+' مراحل.':'تم إلغاء المراحل؛ يبقى الاعتماد النهائي لمالك النظام فقط.','good');
