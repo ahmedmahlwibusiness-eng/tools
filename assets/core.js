@@ -234,6 +234,20 @@ function allowedIds(){
    return r.json();
   }).then(function(j){
    if(!j||!j.tools)throw new Error('رد الصلاحيات غير صحيح');
+   if(session&&session.internal===true&&j.profile){
+    session.displayName=j.profile.displayName||session.displayName||session.username;
+    session.jobTitle=j.profile.jobTitle||'';
+    session.role=j.profile.role||session.role;
+    store.set('auth',session);
+    var accountPanel=$('#account-popover');
+    if(accountPanel){
+     var strong=accountPanel.querySelector('strong');
+     var small=accountPanel.querySelectorAll('small');
+     if(strong)strong.textContent=session.displayName;
+     if(small[0])small[0].textContent=session.jobTitle||session.email||session.username;
+     if(small[1])small[1].textContent=session.jobTitle&&session.email?session.email:'';
+    }
+   }
    return TOOLS.filter(function(t){return j.tools[t.id]===true}).map(function(t){return t.id});
   });
  }).catch(function(){return []});
@@ -579,7 +593,8 @@ function chrome(){
   var old=$('#account-popover');if(old){old.remove();return}
   var info=el('section',{'class':'account-popover',id:'account-popover','aria-label':'معلومات الحساب'},[
    el('strong',{text:session.displayName||session.username||'حسابي'}),
-   el('small',{text:session.email||session.username||'حساب داخلي'})
+   el('small',{text:session.jobTitle||session.email||session.username||'حساب داخلي'}),
+   el('small',{text:session.jobTitle&&session.email?session.email:''})
   ]);
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
@@ -681,7 +696,7 @@ function loginPage(){
     if(!username.value.trim()||!password.value){submit.disabled=false;return say(msg,'أدخل اسم المستخدم وكلمة المرور.','err')}
     say(msg,'جارٍ التحقق من بيانات الدخول…');
     api('/api/auth/internal/login',{username:username.value.trim(),password:password.value}).then(function(result){
-     session={internal:true,token:result.token,exp:result.expiresAt||Date.now()+(result.expiresIn||43200)*1000,username:result.user.username,displayName:result.user.displayName,role:result.user.role,uid:'internal:'+result.user.username,email:result.user.username+'@internal.tools',mustChangePassword:result.user.mustChangePassword===true};
+     session={internal:true,token:result.token,exp:result.expiresAt||Date.now()+(result.expiresIn||43200)*1000,username:result.user.username,displayName:result.user.displayName,jobTitle:result.user.jobTitle||'',role:result.user.role,uid:'internal:'+result.user.username,email:result.user.username+'@internal.tools',mustChangePassword:result.user.mustChangePassword===true};
      store.set('auth',session);paintAuth();password.value='';
      if(session.mustChangePassword)renderChangePassword();else{say(msg,'تم تسجيل الدخول بنجاح ✓','ok');setTimeout(goNext,450)}
     }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});

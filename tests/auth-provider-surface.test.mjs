@@ -61,7 +61,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=40'));
+  assert.ok(page.includes('assets/core.js?v=41'));
   assert.ok(page.includes('assets/tools.css?v=34'));
 });
 
@@ -92,7 +92,7 @@ test('the main owner can issue a one-time recovery code for the protected owner 
   assert.ok(core.includes("function canResetOwnerAccount(){return !(session&&session.internal===true&&session.role!=='owner')}"));
   assert.ok(core.includes("canResetOwnerAccount:canResetOwnerAccount"));
   assert.ok(admin.includes("var canResetOwner=window.TG&&typeof TG.canResetOwnerAccount==='function'&&TG.canResetOwnerAccount();"));
-  assert.ok(admin.includes("if(user.role!=='owner'||canResetOwner){"));
+  assert.ok(admin.includes("if((user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){"));
   assert.ok(worker.includes('if (user.role === "owner" && auth.internal === true && auth.role !== "owner")'));
 });
 
@@ -100,7 +100,7 @@ test('admin UI keeps owner replacement visible and explains permission state', a
   const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
   const page = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
   assert.ok(admin.includes("canReplaceOwner=result.canReplaceOwner===true;"));
-  assert.ok(admin.includes("$('owner-replacement-box').hidden=false;"));
+  assert.ok(admin.includes("$('owner-replacement-box').hidden=!(adminContext&&(adminContext.isOwner||canReplaceOwner));"));
   assert.ok(admin.includes("$('owner-replacement-locked').hidden=canReplaceOwner;"));
   assert.ok(admin.includes("request('/api/admin/internal-users/replace-owner','POST'"));
   assert.ok(page.includes('id="replacement-owner-current-username"'));
