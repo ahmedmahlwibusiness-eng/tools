@@ -830,11 +830,12 @@ function budgetActor(identity) {
     };
   }
   const email = String(identity && identity.email || "").trim().toLowerCase();
-  if (!email || !identity.claims || identity.claims.email_verified !== true ||
+  const uid = String(identity && identity.claims && identity.claims.sub || "").trim();
+  if (!email || !uid || !identity.claims || identity.claims.email_verified !== true ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("يجب تسجيل الدخول بحساب عضو موثّق لاستخدام الميزانيات.");
   }
-  return { key: "f:" + email, kind: "firebase", email, displayName: email };
+  return { key: "f:" + uid, kind: "firebase", uid, email, displayName: email };
 }
 function budgetAmount(value, label) {
   if (value === null || value === undefined || value === "") return null;
@@ -934,8 +935,9 @@ async function listBudgetShareUsers(env) {
         });
       } else {
         const email = String(user.email || "").trim().toLowerCase();
-        if (user.emailVerified !== true || user.isAdmin === true || !email) continue;
-        users.push({ key: "f:" + email, email, displayName: email, role: "member", internal: false });
+        const uid = String(user.uid || "").trim();
+        if (user.emailVerified !== true || user.isAdmin === true || !email || !uid) continue;
+        users.push({ key: "f:" + uid, uid, email, displayName: email, role: "member", internal: false });
       }
     }
     cursor = batch.nextPageToken || null;
@@ -1037,6 +1039,7 @@ async function listTrackedUsers(env, cursor) {
     const email = String(record.email).trim().toLowerCase();
     return {
       email,
+      uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
       createdAt: record.createdAt || "",
