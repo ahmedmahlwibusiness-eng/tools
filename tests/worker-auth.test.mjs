@@ -654,6 +654,113 @@ if(activeDirectoryResponse.status!==200||!listedAccount||listedAccount.activeSes
 const auditResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit',{headers:ownerHeaders}),env);
 const auditBody=await auditResponse.json();
 if(auditResponse.status!==200||!Array.isArray(auditBody.events)||!auditBody.events.some(event=>event.action==='user_created'&&event.target==='accountant1')) throw new Error('internal activity audit was not recorded or accessible');
+// Estimated budget isolation and per-user permissions.
+const budgetPayload={
+ title:'ميزانية التشغيل 2027',companyName:'شركة الاختبار',periodType:'monthly',
+ fiscalYear:2027,fiscalStartMonth:1,currency:'YER',logoData:'',
+ theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
+ accounts:[{code:'100100',name:'مصروفات التشغيل',parentCode:'100000',totalAmount:1200,
+  periodAmounts:[100,100,100,100,100,100,100,100,100,100,100,100]}]
+};
+const budgetCreateResponse=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:budgetPayload})
+}),env);
+const budgetCreated=await budgetCreateResponse.json();
+if(budgetCreateResponse.status!==201||!budgetCreated.id||budgetCreated.pendingSharing!==true) {
+ throw new Error('new budget was not saved privately: '+JSON.stringify(budgetCreated));
+}
+const creatorBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const creatorBudgetListBody=await creatorBudgetList.json();
+if(creatorBudgetList.status!==200||creatorBudgetListBody.budgets.length!==0) {
+ throw new Error('a budget creator should not automatically see the budget they created');
+}
+const creatorDirectBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+if(creatorDirectBudget.status!==403) throw new Error('creator could access a hidden budget by direct URL');
+const ownerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const ownerBudgetListBody=await ownerBudgetList.json();
+if(ownerBudgetList.status!==200||!ownerBudgetListBody.budgets.some(item=>item.id===budgetCreated.id&&item.permission==='manage')) {
+ throw new Error('system owner could not review an unshared budget');
+}
+const hiddenCreatorShare=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({viewers:['accountant1'],editors:[]})
+}),env);
+const hiddenCreatorShareBody=await hiddenCreatorShare.json();
+if(hiddenCreatorShare.status!==200||hiddenCreatorShareBody.viewers.length!==0) {
+ throw new Error('creator must remain hidden even when the manager tries to add them to the share list');
+}
+const secondUserCreate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ method:'POST',headers:ownerHeaders,
+ body:JSON.stringify({action:'create',username:'accountant2',displayName:'محاسب ثانٍ',password:'TemporaryPass2-2026!',role:'user'})
+}),env);
+if(secondUserCreate.status!==201) throw new Error('could not create a second member for budget permission tests');
+const secondUserLogin=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'accountant2',password:'TemporaryPass2-2026!'})
+}),env);
+const secondUserLoginBody=await secondUserLogin.json();
+const secondUserChange=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserLoginBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'SecondMemberPrivate-2026!'})
+}),env);
+const secondUserChangeBody=await secondUserChange.json();
+if(secondUserLogin.status!==200||secondUserChange.status!==200||!secondUserChangeBody.token) {
+ throw new Error('second member could not establish a valid internal session');
+}
+const shareViewer=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({viewers:['accountant2'],editors:[]})
+}),env);
+if(shareViewer.status!==200) throw new Error('manager could not grant view permission to selected member');
+const viewerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const viewerBudgetListBody=await viewerBudgetList.json();
+if(viewerBudgetList.status!==200||viewerBudgetListBody.budgets.length!==1) {
+ throw new Error('selected viewer did not receive the shared budget in their list');
+}
+const viewerBudgetDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const viewerBudgetDetailBody=await viewerBudgetDetail.json();
+if(viewerBudgetDetail.status!==200||viewerBudgetDetailBody.budget.permission!=='view') {
+ throw new Error('view-only member could not open the shared budget in read-only mode');
+}
+const viewerCannotEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:viewerBudgetDetailBody.budget})
+}),env);
+if(viewerCannotEdit.status!==403) throw new Error('view-only member was able to modify a budget');
+const shareEditor=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({viewers:[],editors:['accountant2']})
+}),env);
+if(shareEditor.status!==200) throw new Error('manager could not promote a member to budget editor');
+const editorBudgetDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const editorBudgetDetailBody=await editorBudgetDetail.json();
+const editorUpdatePayload={...editorBudgetDetailBody.budget,title:'ميزانية التشغيل بعد التعديل'};
+const editorCanEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:editorUpdatePayload})
+}),env);
+if(editorCanEdit.status!==200) throw new Error('editor with explicit permission could not update the budget');
+const creatorStillHidden=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const creatorStillHiddenBody=await creatorStillHidden.json();
+if(creatorStillHidden.status!==200||creatorStillHiddenBody.budgets.length!==0) {
+ throw new Error('granting access to another member accidentally revealed the budget to its creator');
+}
+
 const revokeSessionsResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',action:'revoke-sessions'})
 }),env);
