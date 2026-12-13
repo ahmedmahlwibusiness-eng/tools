@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
 const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
+const appearanceCss = await readFile(new URL('../assets/appearance-panel.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
 const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
@@ -58,7 +59,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=30'));
+  assert.ok(page.includes('assets/core.js?v=31'));
   assert.ok(page.includes('assets/tools.css?v=19'));
 });
 
@@ -113,6 +114,8 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
   assert.ok(toolsCss.includes('backdrop-filter:blur(24px) saturate(150%)'));
   assert.ok(toolsCss.includes('html[data-theme=dark]{'));
+  assert.ok(appearanceCss.includes('background:var(--glass-panel-bg,var(--card))'));
+  assert.ok(appearanceCss.includes('background:var(--glass-panel-card-bg,var(--bg))'));
   assert.ok(reminders.includes('background:var(--glass-panel-bg,rgba(255,255,255,.72))'));
   assert.ok(reminders.includes('background:var(--glass-panel-card-bg,rgba(255,255,255,.44))'));
   assert.ok(reminders.includes('background:var(--glass-panel-field-bg,rgba(255,255,255,.68))'));
