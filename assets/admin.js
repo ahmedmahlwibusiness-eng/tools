@@ -46,7 +46,7 @@ function renderDefaults(){
  var aiGroup=document.createElement('div');aiGroup.className='admin-default-group';
  var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
  var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';
- var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات';
+ var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية';
  var aiList=document.createElement('div');aiList.className='admin-default-list';
  var toolsList=document.createElement('div');toolsList.className='admin-default-list';
  Object.keys(labels).forEach(function(id){
@@ -376,7 +376,7 @@ function renderManagementPermissions(){
   var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';aiGroup.appendChild(aiTitle);
   var aiList=document.createElement('div');aiList.className='admin-default-list';
   var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
-  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات';toolsGroup.appendChild(toolsTitle);
+  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية';toolsGroup.appendChild(toolsTitle);
   var toolsList=document.createElement('div');toolsList.className='admin-default-list';
   Object.keys(labels).forEach(function(id){
    var control=makeCheck(labels[id],current[id]===true,function(value){
