@@ -250,7 +250,7 @@ function renderInternalUsers(){
      .finally(function(){revoke.disabled=false});
    });
    actions.appendChild(revoke);
-  }else{
+  }else if(user.role==='owner'){
    var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف من هذه القائمة.';actions.appendChild(ownerTag);
   }
   row.appendChild(actions);box.appendChild(row);
