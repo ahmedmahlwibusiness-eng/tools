@@ -3483,9 +3483,11 @@ export default {
         }
         const varianceReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
           .filter(report => report && report.status === "approved");
+        const publicBudget = budgetReportPublicRecord(record);
+        if (!canViewDetails) publicBudget.approvalHistory = [];
         return json({
           ok: true,
-          budget: budgetReportPublicRecord(record),
+          budget: publicBudget,
           summary: {
             annualAllocation: metrics.annualAllocation, trackedAllocation: metrics.trackedAllocation,
             actual: metrics.actual, variance: metrics.variance, executionRate: metrics.executionRate,
