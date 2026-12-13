@@ -113,3 +113,9 @@ test('budget keeps the provided model fields in the Worker and exports quarterly
   assert.match(html, /map-prior/);
   assert.match(html, /map-assumptions/);
 });
+
+test('deleting a filtered department line also removes it from the source general budget', () => {
+  assert.match(js, /target\.id==='budget-table-scroll'&&state\.current/);
+  assert.match(js, /state\.current\.accounts\.splice\(originalIndex,1\)/);
+  assert.match(js, /renderDashboardDetails\(state\.current\)/);
+});
