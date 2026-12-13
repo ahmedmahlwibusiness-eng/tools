@@ -201,3 +201,12 @@ test('floating settings panel opens on the left with the account/settings contro
   assert.ok(toolsCss.includes('left:.55rem!important;'));
   assert.ok(toolsCss.includes('right:.55rem!important;'));
 });
+
+
+test('settings panel has a high-specificity physical left anchor', () => {
+  assert.ok(toolsCss.includes('#appearance-panel.appearance-panel{'));
+  assert.ok(toolsCss.includes('left:12px!important;'));
+  assert.ok(toolsCss.includes('right:auto!important;'));
+  assert.ok(toolsCss.includes('inset-inline-start:auto!important;'));
+  assert.ok(toolsCss.includes('inset-inline-end:12px!important;'));
+});
