@@ -968,6 +968,7 @@ async function exportBudget(){
       makeSheet((record.accounts||[]).filter(a=>departmentOf(a)===selected),department==='جميع الإدارات'?'ميزانية الإدارة':department);
     }
     const allAccounts=record.accounts||[];
+    const reportAccounts=selected==='all'?allAccounts:allAccounts.filter(account=>departmentOf(account)===selected);
     const approvedReports=(state.varianceReports||[]).filter(item=>item.status==='approved').slice().sort((a,b)=>
       String(a.approvedAt||a.updatedAt||'').localeCompare(String(b.approvedAt||b.updatedAt||'')));
     const latestByPeriod=new Map();
@@ -977,8 +978,10 @@ async function exportBudget(){
       if(!old||String(report.approvedAt||report.updatedAt||'').localeCompare(String(old.approvedAt||old.updatedAt||''))>=0)latestByPeriod.set(key,report);
     });
     const chosenReports=[...latestByPeriod.values()];
-    const periodReports=chosenReports.some(report=>Number(report.periodIndex)>=0)
+    const scopedReports=chosenReports.some(report=>Number(report.periodIndex)>=0)
       ?chosenReports.filter(report=>Number(report.periodIndex)>=0):chosenReports;
+    const periodReports=scopedReports.map(report=>({...report,items:(report.items||[]).filter(item=>selected==='all'||item.department===selected)}))
+      .filter(report=>report.items.length>0);
     const executionAllocation=periodReports.reduce((sum,report)=>sum+(report.items||[]).reduce((v,item)=>v+(Number(item.allocationAmount)||0),0),0);
     const executionActual=periodReports.reduce((sum,report)=>sum+(report.items||[]).reduce((v,item)=>v+(item.actualAmount==null?0:Number(item.actualAmount)||0),0),0);
     const executionVariance=executionActual-executionAllocation;
@@ -987,7 +990,8 @@ async function exportBudget(){
       ['لوحة مؤشرات الميزانية والتقرير التنفيذي'],
       ['الميزانية',record.title,'الشركة',record.companyName],
       ['السنة المالية',record.fiscalYear,'العملة',record.currency,'الدورية',PERIODS[record.periodType]||record.periodType],
-      ['إجمالي المخصص السنوي',accountTotals(allAccounts)],
+      ['نطاق التقرير',selected==='all'?'جميع الإدارات':selected],
+      ['إجمالي المخصص السنوي',accountTotals(reportAccounts)],
       ['المخصصات المغطاة بتقارير تنفيذ معتمدة',executionAllocation],
       ['المصروف الفعلي المعتمد',executionActual],
       ['الانحراف في الفترات المعتمدة',executionVariance],
@@ -1015,6 +1019,8 @@ async function exportBudget(){
     });
     const dashboardSheet=XLSX.utils.aoa_to_sheet(dashboardRows);
     dashboardSheet['!cols']=[{wch:40},{wch:26},{wch:26},{wch:26},{wch:22},{wch:30},{wch:30}];
+    if(typeof dashboardRows[7][1]==='number'&&dashboardSheet.B8)dashboardSheet.B8.z='0.00%';
+    periodReports.forEach((_,index)=>{const cell=dashboardSheet[XLSX.utils.encode_cell({r:21+index,c:4})];if(cell&&typeof cell.v==='number')cell.z='0.00%'});
     XLSX.utils.book_append_sheet(wb,dashboardSheet,'لوحة المؤشرات');
 
     const approvalRows=[['نوع السجل','المرحلة / التقرير','القرار','منفذ الإجراء','التاريخ','الملاحظة']];
