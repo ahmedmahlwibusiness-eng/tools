@@ -511,6 +511,8 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
+ var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html'].indexOf(here)>=0;
+ var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{text:'العودة إلى الأدوات'})]):null;
  var about=el('a',{'class':'btn btn-nav-about',href:'about.html','aria-current':here==='about.html'?'page':null},[icon('info'),el('span',{text:'من أنا'})]);
  var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener'},[icon('book-open'),el('span',{text:'المدونة'})]):null;
  var theme=el('button',{type:'button','class':'btn btn-nav-theme',id:'appearance-btn',title:'تخصيص ألوان وخطوط الموقع',onclick:function(){var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;}},[icon('palette'),el('span',{text:'المظهر'})]);
@@ -520,7 +522,7 @@ function chrome(){
  var header=el('header',{'class':'site-head'},[
   el('div',{'class':'wrap head-row'},[
    brand,
-   el('div',{'class':'head-acts','aria-label':'الأزرار الرئيسية'},[about,blog,theme,acct])
+   el('div',{'class':'head-acts','aria-label':'الأزرار الرئيسية'},[backTools,about,blog,theme,acct])
   ])
  ]);
  host.appendChild(header);
