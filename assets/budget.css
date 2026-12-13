@@ -198,3 +198,43 @@
   #budget-accounts-section:fullscreen .budget-account-head-actions{display:flex;align-items:center;flex-wrap:wrap}
   #budget-accounts-section:fullscreen .budget-grid-zoom-controls{flex:1 1 100%;justify-content:center}
 }
+
+
+/* Budget execution and variance approval */
+.budget-variance-panel{display:grid;gap:.85rem}
+.budget-variance-review{align-items:center}
+.budget-variance-review .budget-variance-return-note{flex-basis:100%;color:#9b342d}
+.budget-variance-status{display:inline-flex;align-items:center;border-radius:999px;padding:.18rem .55rem;background:var(--bg);color:var(--text);font-size:.78rem}
+.budget-variance-status.pending{color:#9a5b00;background:color-mix(in srgb,#e6a23c 14%,var(--card))}
+.budget-variance-status.approved{color:#177245;background:color-mix(in srgb,#22945d 13%,var(--card))}
+.budget-variance-status.returned{color:#a12e28;background:color-mix(in srgb,#d64b43 13%,var(--card))}
+.budget-variance-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+.budget-variance-kpis .budget-kpi strong.over{color:#b42318}
+.budget-variance-kpis .budget-kpi strong.saving{color:#16804a}
+.budget-variance-kpis .budget-kpi strong.complete{color:#16804a}
+.budget-variance-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.budget-variance-table{min-width:1100px}
+.budget-variance-table th:nth-child(2){min-width:13rem}
+.budget-variance-table th:nth-child(5),
+.budget-variance-table th:nth-child(6),
+.budget-variance-table th:nth-child(7){min-width:9rem}
+.budget-variance-table th:last-child{min-width:18rem}
+.budget-variance-table td input{width:9rem!important;direction:ltr;text-align:end;font-variant-numeric:tabular-nums}
+.budget-variance-table td textarea{width:17rem;min-height:3rem;resize:vertical;padding:.48rem .58rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.8rem;line-height:1.5}
+.budget-variance-table td textarea:disabled{border-color:transparent;background:transparent;opacity:1}
+.budget-variance-table tr.over td:nth-child(6),
+.budget-variance-table tr.over td:nth-child(7){color:#b42318;font-weight:800}
+.budget-variance-table tr.saving td:nth-child(6),
+.budget-variance-table tr.saving td:nth-child(7){color:#16804a;font-weight:800}
+.budget-variance-history{display:grid;gap:.5rem}
+.budget-variance-history h4{margin:0;font-size:.9rem}
+.budget-variance-history-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.5rem}
+.budget-variance-history-list>div{display:grid;gap:.2rem;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.budget-variance-history-list span{font-size:.8rem;color:var(--muted)}
+.budget-variance-history-list small{font-size:.72rem;color:var(--muted)}
+@media(max-width:600px){
+  .budget-variance-actions{display:grid;grid-template-columns:1fr}
+  .budget-variance-actions .btn{width:100%}
+  .budget-variance-review{display:grid}
+  .budget-variance-table td textarea{width:13rem}
+}
