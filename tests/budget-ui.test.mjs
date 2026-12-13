@@ -120,12 +120,12 @@ test('deleting a filtered department line also removes it from the source genera
   assert.match(js, /renderDashboardDetails\(state\.current\)/);
 });
 
-test('Excel import detects the real header row when title and blank rows precede the table', () => {
+test('Excel import detects matching header rows across department worksheets', () => {
   assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
-  assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
-  assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
+  assert.match(js, /const headerIndex=sheetRows\.findIndex/);
+  assert.match(js, /sheetRows\.slice\(sheet\.headerIndex\+1\)/);
+  assert.match(js, /workbook\.SheetNames\.forEach/);
 });
-
 test('dashboard refreshes department totals and rows after moving a line or saving edits', () => {
   assert.match(js, /input\.dataset\.field==='department'&&state\.current/);
   assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
@@ -146,8 +146,49 @@ test('Excel template download is available before selecting an import file', () 
 
 test('Excel template adapts its period columns and has a separate instruction sheet', () => {
   assert.match(js, /periods=periodList\(type,year,startMonth\)/);
-  for (const periodHeader of ['Week ', "'Q'", "'H'", "['Annual']"]) assert.ok(js.includes(periodHeader), 'missing dynamic period header ' + periodHeader);
+  assert.match(js, /type==='weekly'/);
+  assert.match(js, /type==='quarterly'/);
+  assert.match(js, /type==='semiannual'/);
+  assert.match(js, /type==='annual'/);
+  assert.match(js, /الأسبوع/);
+  assert.match(js, /المخصص السنوي/);
   assert.match(js, /book_append_sheet\(wb,guide,'تعليمات'\)/);
   assert.match(js, /'رمز البند'/);
-  assert.match(js, /\['رمز البند','رقم الحساب'/);
+  assert.match(js, /\['رمز البند','الإدارة'/);
+});
+
+
+test('department workbook creates ten department tabs with automatic formulas for each fiscal period', () => {
+  assert.match(js, /DEPARTMENTS\.forEach\(department=>/);
+  assert.match(js, /book_append_sheet\(wb,ws,department\)/);
+  assert.match(js, /book_append_sheet\(wb,summarySheet,'ملخص الميزانية'\)/);
+  assert.match(js, /wb\.SheetNames\.unshift\(wb\.SheetNames\.pop\(\)\)/);
+  assert.match(js, /الإجمالي العام/);
+  assert.match(js, /type==='monthly'/);
+  assert.match(js, /إجمالي الربع/);
+  assert.match(js, /IF\(COUNT\(/);
+  assert.match(js, /SUM\(/);
+  assert.match(js, /fullCalcOnLoad:true/);
+  assert.match(js, /type==='weekly'/);
+  assert.match(js, /type==='quarterly'/);
+  assert.match(js, /type==='semiannual'/);
+  assert.match(js, /type==='annual'/);
+});
+
+test('Excel import reads all compatible department sheets and assigns each line to its sheet department', () => {
+  assert.match(js, /workbook\.SheetNames\.forEach/);
+  assert.match(js, /state\.rowDepartments/);
+  assert.match(js, /state\.importSheetNames/);
+  assert.match(js, /mapped\(row,'map-department'\)\|\|sheetDepartment/);
+  assert.match(js, /ترتيب الأعمدة مختلف في ورقة/);
+});
+
+test('manual budget entry supports native fullscreen with enlarged table controls', () => {
+  assert.match(html, /id="budget-accounts-section"/);
+  assert.match(html, /id="budget-grid-fullscreen"/);
+  assert.match(js, /section\.requestFullscreen/);
+  assert.match(js, /document\.exitFullscreen/);
+  assert.match(js, /fullscreenchange/);
+  assert.match(css, /#budget-accounts-section:fullscreen/);
+  assert.match(css, /budget-account-head-actions/);
 });
