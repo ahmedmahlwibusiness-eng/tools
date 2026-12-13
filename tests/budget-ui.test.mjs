@@ -261,5 +261,5 @@ test('variance workflow never changes the approved budget amounts', () => {
   assert.match(worker, /actualAmount - base\.allocationAmount/);
   assert.match(worker, /canApproveBudgets\(auth, env\)/);
   assert.match(worker, /يجب اعتماد الميزانية الأصلية أولاً/);
-  assert.match(html, /الميزانية المعتمدة فقط/);
+  assert.match(html, /لا تتغير أرقام الميزانية المعتمدة/);
 });
