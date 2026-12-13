@@ -92,3 +92,32 @@
  .appearance-section-content{padding:.1rem .65rem .7rem;gap:.65rem}
  .appearance-panel .appearance-colors{grid-template-columns:1fr 1fr}
 }
+
+
+/* Glass finish for the floating appearance window and its inner sections */
+.appearance-panel{
+ background:var(--glass-panel-bg,var(--card));
+ border-color:var(--glass-panel-border,var(--line));
+ -webkit-backdrop-filter:blur(24px) saturate(150%);
+ backdrop-filter:blur(24px) saturate(150%);
+}
+.appearance-help{
+ background:var(--glass-panel-card-bg,var(--bg));
+ border:1px solid color-mix(in srgb,var(--c1) 16%,var(--line));
+}
+.appearance-section{
+ background:var(--glass-panel-card-bg,var(--bg));
+ border-color:var(--glass-panel-border,var(--line));
+ -webkit-backdrop-filter:blur(10px);
+ backdrop-filter:blur(10px);
+}
+.appearance-section[open]{
+ border-color:var(--glass-panel-border,var(--c1));
+}
+.appearance-section-summary:hover{
+ background:color-mix(in srgb,var(--c1) 6%,transparent);
+}
+.appearance-section-chevron{
+ background:var(--glass-panel-bg,var(--card));
+ border-color:var(--glass-panel-border,var(--line));
+}
