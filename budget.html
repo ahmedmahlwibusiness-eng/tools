@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b57">
+<title>إنشاء ميزانية تقديرية - مركز الأدوات</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=34">
+<link rel="stylesheet" href="assets/budget.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap budget-wrap" id="budget-app">
+  <header class="budget-hero">
+    <div class="budget-hero-copy">
+      <span class="budget-kicker">مساحة عمل مالية</span>
+      <h1>إنشاء ميزانية تقديرية</h1>
+      <p>أنشئ الميزانية، استورد الحسابات من Excel، ووزّع المخصصات حسب الفترة، ثم شاركها مع الأعضاء الذين تختارهم الإدارة.</p>
+    </div>
+    <div class="budget-hero-mark" aria-hidden="true">▦</div>
+  </header>
+
+  <div id="budget-message" class="budget-message" role="status" aria-live="polite" hidden></div>
+  <div id="budget-access-note" class="budget-access-note" hidden></div>
+
+  <section id="budget-dashboard" class="budget-dashboard" hidden>
+    <div class="budget-section-head">
+      <div><span class="budget-kicker">نظرة عامة</span><h2 id="dashboard-title">لوحة الميزانية</h2></div>
+      <div class="budget-head-actions">
+        <button class="btn" id="budget-back-list" type="button">العودة إلى الميزانيات</button>
+        <button class="btn primary" id="budget-export" type="button">تصدير Excel</button>
+      </div>
+    </div>
+    <div class="budget-brand-banner" id="budget-brand-banner">
+      <div class="budget-brand-logo" id="budget-brand-logo">ش</div>
+      <div class="budget-brand-info"><strong id="budget-brand-company">اسم الشركة</strong><span id="budget-brand-meta">السنة المالية</span></div>
+      <span class="budget-brand-period" id="budget-brand-period">سنوية</span>
+    </div>
+    <div class="budget-kpis" id="budget-kpis"></div>
+    <section class="budget-panel">
+      <div class="budget-panel-head"><div><h3>توزيع المخصصات حسب الفترة</h3><p>إجمالي ما تم إدخاله لكل فترة.</p></div></div>
+      <div class="budget-period-chart" id="budget-period-chart"></div>
+    </section>
+    <section class="budget-panel">
+      <div class="budget-panel-head"><div><h3>تفاصيل الحسابات</h3><p id="budget-permission-label">بيانات الميزانية</p></div></div>
+      <div class="budget-table-scroll" id="budget-table-scroll"></div>
+      <div class="budget-editor-actions" id="budget-edit-actions" hidden>
+        <button class="btn primary" id="budget-save-edits" type="button">حفظ التعديلات</button>
+        <span class="budget-hint">سيتم تسجيل آخر تعديل واسم الحساب الذي أجراه.</span>
+      </div>
+    </section>
+  </section>
+
+  <section id="budget-workspace">
+    <div class="budget-tabs" role="tablist" aria-label="مساحة الميزانية">
+      <button class="budget-tab active" id="tab-create" type="button" role="tab" aria-selected="true">إنشاء ميزانية</button>
+      <button class="budget-tab" id="tab-list" type="button" role="tab" aria-selected="false">الميزانيات المتاحة <span id="budget-count" class="budget-tab-count">0</span></button>
+    </div>
+
+    <section id="create-panel" class="budget-panel">
+      <div class="budget-panel-head">
+        <div><span class="budget-kicker">الخطوة الأولى</span><h2>بيانات الميزانية والشركة</h2><p>أدخل بيانات الميزانية وارفع ملف الحسابات، سواء كان يحتوي على مبالغ أم لا.</p></div>
+      </div>
+      <div class="budget-form-grid">
+        <label>اسم الميزانية<input id="budget-title" type="text" maxlength="120" placeholder="مثال: الميزانية التشغيلية 2027" required></label>
+        <label>اسم الشركة<input id="budget-company" type="text" maxlength="120" placeholder="اسم الشركة أو المؤسسة" required></label>
+        <label>دورية الميزانية<select id="budget-period-type">
+          <option value="weekly">أسبوعية</option><option value="monthly" selected>شهرية</option><option value="quarterly">ربع سنوية</option><option value="semiannual">نصف سنوية</option><option value="annual">سنوية</option>
+        </select></label>
+        <label>السنة المالية<input id="budget-year" type="number" min="1900" max="2200" value="2027"></label>
+        <label>بداية السنة المالية<select id="budget-start-month">
+          <option value="1" selected>يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option>
+        </select></label>
+        <label>العملة<select id="budget-currency"><option value="YER">ريال يمني (YER)</option><option value="USD">دولار أمريكي (USD)</option><option value="SAR">ريال سعودي (SAR)</option><option value="EUR">يورو (EUR)</option><option value="AED">درهم إماراتي (AED)</option></select></label>
+      </div>
+
+      <div class="budget-brand-upload">
+        <div class="budget-brand-upload-copy"><strong>هوية الشركة البصرية</strong><span>ارفع شعار الشركة أو صورة تعبر عنها، وسيستخرج النظام ألواناً متناسقة لتخصيص لوحة الميزانية.</span></div>
+        <label class="budget-logo-picker" for="budget-logo-file"><span id="budget-logo-preview">＋</span><b id="budget-logo-label">رفع صورة الشركة</b><small>PNG أو JPG أو WEBP</small><input id="budget-logo-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <div class="budget-palette" id="budget-palette"><i></i><i></i><i></i><span>ألوان الهوية</span></div>
+      </div>
+
+      <div class="budget-import-block">
+        <div class="budget-panel-head"><div><span class="budget-kicker">الخطوة الثانية</span><h2>استيراد الحسابات من Excel</h2><p>يقبل النظام ملف حسابات فقط، أو ملف حسابات يحتوي على إجمالي المبالغ أو توزيعها على الفترات.</p></div></div>
+        <label class="budget-file-drop" for="budget-excel-file">
+          <span class="budget-file-icon">⇧</span><strong id="budget-file-label">اختر ملف Excel أو اسحبه إلى هنا</strong><small>يدعم XLSX وXLS وCSV — حتى 10 ميجابايت</small>
+          <input id="budget-excel-file" type="file" accept=".xlsx,.xls,.csv">
+        </label>
+        <div id="budget-import-mapping" class="budget-import-mapping" hidden>
+          <div class="budget-form-grid budget-map-grid">
+            <label>عمود رقم الحساب<select id="map-code"></select></label>
+            <label>عمود اسم الحساب<select id="map-name"></select></label>
+            <label>عمود الحساب الرئيسي (اختياري)<select id="map-parent"></select></label>
+            <label>عمود إجمالي المبلغ (اختياري)<select id="map-total"></select></label>
+          </div>
+          <label class="budget-check-row"><input id="import-amounts" type="checkbox" checked> استيراد المبالغ الموجودة في الملف أيضاً</label>
+          <div id="budget-period-mapping" class="budget-period-mapping"></div>
+          <div class="budget-import-actions"><button class="btn primary" id="apply-import" type="button">معاينة الحسابات المستوردة</button><button class="btn" id="download-template" type="button">تنزيل نموذج Excel</button></div>
+          <div id="budget-import-feedback" class="budget-hint" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <section class="budget-accounts-section">
+        <div class="budget-panel-head">
+          <div><span class="budget-kicker">الخطوة الثالثة</span><h2>جدول الحسابات والمخصصات</h2><p>أدخل المبالغ في الفترة المناسبة. يمكن إضافة الحسابات وتعديلها يدوياً.</p></div>
+          <button class="btn" id="add-budget-account" type="button">＋ إضافة حساب</button>
+        </div>
+        <div class="budget-grid-legend"><span>الإجمالي</span><span>المخصصات حسب الفترة</span><span id="period-count-label">12 فترة</span></div>
+        <div id="budget-account-grid" class="budget-table-scroll">
+          <div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>
+        </div>
+      </section>
+      <div class="budget-submit-row">
+        <p>بعد الحفظ، تبقى الميزانية مخفية عن منشئها. يراجعها مدير النظام ويختار الأعضاء المسموح لهم بالاطلاع أو التعديل.</p>
+        <button class="btn primary budget-save-button" id="submit-budget" type="button">حفظ الميزانية وإرسالها للمراجعة</button>
+      </div>
+    </section>
+
+    <section id="list-panel" class="budget-panel" hidden>
+      <div class="budget-panel-head"><div><span class="budget-kicker">المحفوظات</span><h2 id="budget-list-heading">الميزانيات التي يمكنك الوصول إليها</h2><p id="budget-list-description">تظهر هنا الميزانيات التي منحتك الإدارة صلاحية الاطلاع عليها.</p></div><button class="btn" id="refresh-budgets" type="button">تحديث القائمة</button></div>
+      <div id="budget-list" class="budget-list"><div class="budget-empty-state">جارٍ تحميل الميزانيات…</div></div>
+    </section>
+  </section>
+
+  <section id="budget-share-panel" class="budget-share-panel" hidden>
+    <div class="budget-share-backdrop" data-close-share></div>
+    <div class="budget-share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      <div class="budget-share-head"><div><span class="budget-kicker">صلاحيات الوصول</span><h2 id="share-title">إدارة مشاركة الميزانية</h2><p id="share-budget-name"></p></div><button class="btn icon" type="button" data-close-share aria-label="إغلاق">×</button></div>
+      <div class="budget-share-tools"><input id="share-search" type="search" placeholder="ابحث باسم العضو أو اسم المستخدم"><span id="share-user-count"></span></div>
+      <div id="share-users" class="budget-share-users"></div>
+      <div class="budget-share-footer"><p>لن تظهر الميزانية لمنشئها، حتى عند إضافة صلاحية له من القائمة. يحتفظ مدير النظام بصلاحية الإدارة.</p><button class="btn primary" id="save-budget-sharing" type="button">حفظ صلاحيات المشاركة</button></div>
+    </div>
+  </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=9"></script>
+<script src="assets/core.js?v=40"></script>
+<script src="assets/budget.js?v=1"></script>
+<script>TG.init()</script>
+</body>
+</html>
