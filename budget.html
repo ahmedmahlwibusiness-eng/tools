@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=5">
+<link rel="stylesheet" href="assets/budget.css?v=6">
 </head>
 <body>
 <div id="chrome"></div>
@@ -141,6 +141,12 @@
         <div class="budget-panel-head">
           <div><span class="budget-kicker">الخطوة الثالثة</span><h2>جدول بنود الميزانية حسب الإدارة</h2><p>أدخل بيانات البنود والمخصصات مباشرة. يمكنك تكبير مساحة العمل وفتحها بملء الشاشة لتسهيل الإدخال.</p></div>
           <div class="budget-account-head-actions">
+            <div class="budget-grid-zoom-controls" aria-label="أدوات تكبير وتصغير جدول البنود">
+              <button class="btn" id="budget-grid-zoom-out" type="button" aria-label="تصغير الجدول" title="تصغير">−</button>
+              <output id="budget-grid-zoom-level" aria-live="polite">100%</output>
+              <button class="btn" id="budget-grid-zoom-in" type="button" aria-label="تكبير الجدول" title="تكبير">＋</button>
+              <button class="btn" id="budget-grid-zoom-reset" type="button" title="إعادة الحجم إلى 100%">100%</button>
+            </div>
             <button class="btn" id="budget-grid-fullscreen" type="button" aria-pressed="false" title="اضغط Esc للخروج من ملء الشاشة">⛶ ملء الشاشة</button>
             <button class="btn primary" id="add-budget-account" type="button">＋ إضافة بند مصروف</button>
           </div>
@@ -177,7 +183,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=40"></script>
-<script src="assets/budget.js?v=5"></script>
+<script src="assets/budget.js?v=6"></script>
 <script>TG.init()</script>
 </body>
 </html>
