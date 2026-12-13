@@ -1067,3 +1067,41 @@ html[data-theme=dark]{
   background:var(--btn-glass-active);
   border-color:var(--btn-glass-border-strong);
 }
+
+
+/* ===== زجاجية النوافذ العائمة مع الحفاظ على وضوح المحتوى ===== */
+:root{
+  --glass-panel-bg:color-mix(in srgb,var(--card) 66%,transparent);
+  --glass-panel-card-bg:color-mix(in srgb,var(--card) 46%,transparent);
+  --glass-panel-field-bg:color-mix(in srgb,var(--card) 76%,transparent);
+  --glass-panel-border:color-mix(in srgb,var(--c1) 26%,var(--line));
+}
+html[data-theme=dark]{
+  --glass-panel-bg:color-mix(in srgb,var(--card) 74%,transparent);
+  --glass-panel-card-bg:color-mix(in srgb,var(--card) 56%,transparent);
+  --glass-panel-field-bg:color-mix(in srgb,var(--card) 82%,transparent);
+  --glass-panel-border:color-mix(in srgb,var(--c1) 38%,var(--line));
+}
+.appearance-panel{
+  background:var(--glass-panel-bg,var(--card));
+  border-color:var(--glass-panel-border,var(--line));
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+  backdrop-filter:blur(24px) saturate(150%);
+  box-shadow:0 18px 55px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.22);
+}
+.appearance-panel .appearance-field input[type=color],
+.appearance-panel .appearance-field select{
+  background:var(--glass-panel-field-bg,var(--bg));
+}
+.appearance-preset{
+  background:var(--glass-panel-card-bg,var(--btn-glass));
+}
+.appearance-preset[aria-pressed=true]{
+  background:var(--btn-glass-active);
+}
+.head-acts .tg-reminder-launcher{
+  background:var(--glass-panel-bg,var(--btn-glass));
+  border-color:var(--glass-panel-border,var(--btn-glass-border));
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
+}
