@@ -1216,6 +1216,12 @@ function budgetReportPublicRecord(record) {
     createdBy: record.createdBy || null, approvedBy: record.approvedBy || null,
     approvedAt: record.approvedAt || "", sourceName: record.sourceName || BUDGET_SOURCE_NAME,
     sourceMethod: record.sourceMethod || "غير محدد (سجل سابق)",
+    theme: {
+      primary: budgetColor(record.theme && record.theme.primary, "#173b57"),
+      secondary: budgetColor(record.theme && record.theme.secondary, "#2e7d73"),
+      accent: budgetColor(record.theme && record.theme.accent, "#d4a857"),
+      background: budgetColor(record.theme && record.theme.background, "#f2f5f8")
+    },
     approvalHistory: Array.isArray(record.approvalHistory) ? record.approvalHistory : []
   };
 }
