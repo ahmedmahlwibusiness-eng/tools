@@ -227,6 +227,7 @@ const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
+const BUDGET_TYPES = new Set(["operating", "capital", "cashflow", "revenue", "project", "department"]);
 const BUDGET_DEPARTMENTS = new Set(["مكتب المدير العام", "إدارة الشؤون المالية", "الإدارة الفنية", "إدارة الإنتاج", "الشؤون الإدارية", "الشؤون التجارية", "الصيانة", "مخازن التام", "المشاريع", "مخازن الحوش", "غير محددة"]);
 const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
@@ -887,6 +888,7 @@ async function listBudgetApproverUsers(env) {
   return users.sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"));
 }
 async function canApproveBudgets(identity, env, record) {
+  if (record && (record.approvalStatus || "approved") !== "pending") return false;
   if (isBudgetOwner(identity)) return true;
   if (!identity || identity.internal !== true || identity.role !== "admin" || !identity.username) return false;
   const username = String(identity.username).trim().toLowerCase();
@@ -945,6 +947,8 @@ function cleanBudgetFields(raw, existing) {
   const companyName = String(raw.companyName === undefined ? old.companyName || "" : raw.companyName).trim();
   if (!title || title.length > 120) throw new Error("اسم الميزانية مطلوب وبحد أقصى 120 حرفاً.");
   if (!companyName || companyName.length > 120) throw new Error("اسم الشركة مطلوب وبحد أقصى 120 حرفاً.");
+  const budgetType = String(raw.budgetType === undefined ? old.budgetType || "operating" : raw.budgetType);
+  if (!BUDGET_TYPES.has(budgetType)) throw new Error("نوع الميزانية غير صحيح.");
   const periodType = String(raw.periodType === undefined ? old.periodType || "" : raw.periodType);
   if (!BUDGET_PERIOD_TYPES.has(periodType)) throw new Error("دورية الميزانية غير صحيحة.");
   const fiscalYear = Number(raw.fiscalYear === undefined ? old.fiscalYear : raw.fiscalYear);
@@ -994,7 +998,7 @@ function cleanBudgetFields(raw, existing) {
     throw new Error("صورة الشركة غير صالحة أو يتجاوز حجمها الحد المسموح.");
   }
   const fields = {
-    title, companyName, periodType, fiscalYear, fiscalStartMonth, currency,
+    title, companyName, budgetType, periodType, fiscalYear, fiscalStartMonth, currency,
     logoData,
     theme: {
       primary: budgetColor(themeRaw.primary, "#173b57"),
