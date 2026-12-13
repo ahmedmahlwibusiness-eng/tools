@@ -114,7 +114,7 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 18%,transparent)'));
   assert.ok(toolsCss.includes('.appearance-panel{'));
   assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
-  assert.ok(toolsCss.includes('backdrop-filter:blur(2px) saturate(115%)'));
+  assert.ok(appearanceCss.includes('backdrop-filter:blur(2px) saturate(115%)'));
   assert.ok(toolsCss.includes('html[data-theme=dark]{'));
   assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 12%,transparent)!important'));
   assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 6%,transparent)!important'));
