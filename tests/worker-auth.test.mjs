@@ -725,7 +725,7 @@ const managerCannotCreateAdmin=await worker.fetch(new Request('https://worker.te
 }),env);
 if(managerCannotCreateAdmin.status!==403) throw new Error('appointed manager was allowed to appoint another manager');
 const managerProfileUpdate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/profile',{
- method:'POST',headers:managerHeaders,body:JSON.stringify({username:'accountant1',displayName:'محاسب أول',jobTitle:'محاسب أول'})
+ method:'POST',headers:managerHeaders,body:JSON.stringify({username:'accountant1',displayName:'مستخدم تجريبي',jobTitle:'محاسب أول'})
 }),env);
 if(managerProfileUpdate.status!==200) throw new Error('appointed manager could not update an employee job title');
 const managerOwnerProfile=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/profile',{
