@@ -1735,3 +1735,26 @@ html[data-theme=dark]{
  .head-reminders .tg-reminder-launcher{font-size:.66rem;padding:.28rem .34rem}
  .head-acts>.btn{min-width:2rem;padding:.28rem}
 }
+
+
+/* Anchor the floating settings panel to the top-right settings button */
+.appearance-panel{
+ top:calc(76px + .55rem);
+ right:max(1rem,calc((100vw - 1100px)/2));
+ left:auto;
+ inset-inline-end:auto;
+}
+.account-popover{
+ right:0;
+ left:auto;
+ inset-inline-end:auto;
+}
+@media(max-width:760px){
+ .appearance-panel{
+  top:calc(68px + .4rem);
+  right:.55rem;
+  left:.55rem;
+  width:auto;
+  max-height:calc(100vh - 4.8rem);
+ }
+}
