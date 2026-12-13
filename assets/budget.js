@@ -622,7 +622,7 @@ function renderVarianceWorkspace(){
   const canReview=state.varianceCapabilities.canApprove;
   if(!approved){
     $('#budget-variance-review').innerHTML='<b>لا يمكن إعداد انحرافات حالياً.</b> يجب اعتماد الميزانية الأصلية أولاً، ثم تبدأ مقارنة المخصصات بالمصروفات الفعلية.';
-    [newButton,saveButton,submitButton,approveButton,returnButton].forEach(button=>button.hidden=true);
+    [newButton,saveButton,submitButton,approveButton,returnButton,exportButton].forEach(button=>button.hidden=true);
     $('#budget-variance-table').innerHTML='<div class="budget-empty-state">تقرير الانحرافات مرتبط بنسخة الميزانية المعتمدة فقط.</div>';
     $('#budget-variance-kpis').innerHTML='';
     return;
@@ -694,12 +694,12 @@ async function exportVarianceReport(){
       summary.push([department,allocation,actual,variance,rate===null?'غير قابل للحساب':rate/100,rows.length,rows.length-rows.filter(item=>item.actualAmount!==null&&item.actualAmount!==undefined&&item.actualAmount!=='').length]);
     });
     const allocation=sumAllocation(items),actual=sumActual(items),variance=sumVariance(items),rate=rateFor(items);
-    summary.push(['الإجمالي العام',allocation,actual,variance,rate===null?'غير قابل للحساب':rate/100,items.length,items.length-entered.length]);
-    const headers=['رمز الحساب','رمز الحساب الرئيسي','بند المصروف','الإدارة','المخصص المعتمد','المصروف الفعلي','قيمة الانحراف','نسبة الانحراف','حالة الانحراف','سبب الزيادة أو النقصان'];
+    summary.push(['الإجمالي العام',allocation,actual,variance,rate===null?'غير قابل للحساب':rate,items.length,items.length-entered.length]);
+    const headers=['رمز الحساب','رمز الحساب الرئيسي','بند المصروف','الإدارة','المخصص المعتمد','المصروف الفعلي','قيمة الانحراف','نسبة الانحراف (%)','حالة الانحراف','سبب الزيادة أو النقصان'];
     const details=items.map(item=>{
       const amount=item.actualAmount==null?null:varianceAmount(item),rate=amount===null?null:varianceRate(item);
       return [item.code,item.parentCode||'',item.name,item.department,item.allocationAmount,item.actualAmount??'',
-        amount??'',rate===null?'غير قابل للحساب':rate/100,amount===null?'لم يُدخل الفعلي':amount>0?'زيادة':amount<0?'وفر':'مطابق',item.reason||''];
+        amount??'',rate===null?'غير قابل للحساب':rate,amount===null?'لم يُدخل الفعلي':amount>0?'زيادة':amount<0?'وفر':'مطابق',item.reason||''];
     });
     const wb=XLSX.utils.book_new();
     const summarySheet=XLSX.utils.aoa_to_sheet(summary);
