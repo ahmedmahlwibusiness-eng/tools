@@ -1079,8 +1079,9 @@ function budgetPermission(record, identity, env) {
 function budgetPeriodAllocation(account, periodIndex) {
   if (periodIndex === -1) return budgetAccountAllocation(account);
   const values = Array.isArray(account && account.periodAmounts) ? account.periodAmounts : [];
-  if (periodIndex < 0 || periodIndex >= values.length) {
-    throw new Error("لا يوجد توزيع مخصصات للفترة المختارة للحساب " + String(account && account.code || "") + ". أضف مخصصات هذه الفترة أو اختر إجمالي السنة.");
+  if (periodIndex < 0 || periodIndex >= values.length ||
+      (!values.some(value => value !== null && value !== undefined && value !== "") && Number(account && account.totalAmount) > 0)) {
+    throw new Error("لا يوجد توزيع مخصصات للفترة المختارة للحساب " + String(account && account.code || "") + ". أدخل المخصصات حسب الفترة أو اختر إجمالي السنة.");
   }
   const value = values[periodIndex];
   return value === null || value === undefined || value === "" ? 0 : budgetAmount(value, "مخصص الفترة للحساب " + String(account.code || ""));
@@ -1165,12 +1166,15 @@ function budgetReportMetrics(record) {
   }
   for (const account of accounts) {
     const department = String(account.department || "غير محددة");
-    const item = departmentMap.get(department) || { department, allocation: 0, actual: 0, variance: 0, accounts: 0 };
+    const item = departmentMap.get(department) || { department, allocation: 0, trackedAllocation: 0, actual: 0, variance: 0, accounts: 0 };
     item.allocation += budgetAccountAllocation(account) || 0;
     item.accounts += 1;
     const actualItem = accountActuals.get(department + "::" + String(account.code || ""));
-    if (actualItem) item.actual += actualItem.actual;
-    item.variance = item.actual - item.allocation;
+    if (actualItem) {
+      item.actual += actualItem.actual;
+      item.trackedAllocation += actualItem.allocation;
+    }
+    item.variance = item.actual - item.trackedAllocation;
     departmentMap.set(department, item);
   }
   const accountDetails = accounts.map(account => {
