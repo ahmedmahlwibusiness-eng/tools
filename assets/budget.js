@@ -994,7 +994,8 @@ async function exportBudget(){
       ['نسبة التنفيذ للفترات المعتمدة',executionAllocation>0?executionActual/executionAllocation:'غير قابلة للحساب'],
       ['عدد تقارير التنفيذ المعتمدة',periodReports.length],
       ['إعداد الميزانية بواسطة',budgetActorLabel(record.createdBy)],
-      ['إدخال آخر تنفيذ بواسطة',latestExecution?budgetActorLabel(latestExecution.createdBy):'لا يوجد تقرير تنفيذ معتمد'],
+      ['آخر مدخل/محدّث لبيانات التنفيذ',latestExecution?budgetActorLabel(latestExecution.enteredBy||latestExecution.createdBy):'لا يوجد تقرير تنفيذ معتمد'],
+      ['تاريخ آخر تحديث للتنفيذ',latestExecution?latestExecution.entryUpdatedAt||latestExecution.approvedAt||'':'—'],
       ['اعتماد آخر تقرير تنفيذ بواسطة',latestExecution?budgetActorLabel(latestExecution.approvedBy):'—'],
       ['اعتماد الميزانية بواسطة',approved?budgetActorLabel(record.approvedBy):'لم تعتمد بعد'],
       ['تاريخ اعتماد الميزانية',record.approvedAt||'—'],
@@ -1026,18 +1027,18 @@ async function exportBudget(){
     if(approvalRows.length>1)approvalSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:approvalRows.length-1,c:5}})};
     XLSX.utils.book_append_sheet(wb,approvalSheet,'سجل الاعتمادات');
 
-    const executionRows=[['رقم التقرير','الفترة','الحالة','رمز الحساب','رمز الحساب الرئيسي','الإدارة','بند المصروف','المخصص للفترة','المصروف الفعلي','الانحراف','نسبة الانحراف (%)','سبب الزيادة أو النقصان','أعدّه','أرسله','اعتمده','تاريخ الاعتماد']];
+    const executionRows=[['رقم التقرير','الفترة','الحالة','رمز الحساب','رمز الحساب الرئيسي','الإدارة','بند المصروف','المخصص للفترة','المصروف الفعلي','الانحراف','نسبة الانحراف (%)','سبب الزيادة أو النقصان','أعد التقرير','آخر مدخل/محدّث البيانات','أرسله','اعتمده','تاريخ آخر تحديث','تاريخ الاعتماد']];
     (state.varianceReports||[]).filter(report=>report.status==='approved').forEach(report=>{
       (report.items||[]).forEach(item=>{
         const variance=item.actualAmount==null?'':Number(item.actualAmount)-Number(item.allocationAmount||0);
         const rate=variance===''||!Number(item.allocationAmount)?'':variance/Number(item.allocationAmount)*100;
         executionRows.push([report.reportNumber||'',report.periodLabel||'إجمالي السنة المالية',report.status,item.code||'',item.parentCode||'',item.department||'',item.name||'',
-          item.allocationAmount??'',item.actualAmount??'',variance,rate,item.reason||'',budgetActorLabel(report.createdBy),budgetActorLabel(report.submittedBy),
-          budgetActorLabel(report.approvedBy),report.approvedAt||'']);
+          item.allocationAmount??'',item.actualAmount??'',variance,rate,item.reason||'',budgetActorLabel(report.createdBy),budgetActorLabel(report.updatedByActor||report.createdBy),
+          budgetActorLabel(report.submittedBy),budgetActorLabel(report.approvedBy),report.updatedAt||report.createdAt||'',report.approvedAt||'']);
       });
     });
     const executionSheet=XLSX.utils.aoa_to_sheet(executionRows);
-    executionSheet['!cols']=[{wch:15},{wch:24},{wch:18},{wch:18},{wch:18},{wch:26},{wch:34},{wch:20},{wch:20},{wch:20},{wch:20},{wch:50},{wch:30},{wch:30},{wch:30},{wch:24}];
+    executionSheet['!cols']=[{wch:15},{wch:24},{wch:18},{wch:18},{wch:18},{wch:26},{wch:34},{wch:20},{wch:20},{wch:20},{wch:20},{wch:50},{wch:30},{wch:30},{wch:30},{wch:30},{wch:24},{wch:24}];
     if(executionRows.length>1)executionSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:executionRows.length-1,c:executionRows[0].length-1}})};
     XLSX.utils.book_append_sheet(wb,executionSheet,'بيانات التنفيذ');
     wb.SheetNames=['لوحة المؤشرات',...wb.SheetNames.filter(name=>name!=='لوحة المؤشرات')];
