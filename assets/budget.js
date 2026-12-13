@@ -4,7 +4,8 @@
 const $=s=>document.querySelector(s);
 const state={
   access:null, budgets:[], users:[], accounts:[], periods:[], headers:[], rows:[],
-  periodColumns:[], logoData:'', theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
+  rowDepartments:[], importSheetNames:[], periodColumns:[], logoData:'',
+  theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
   current:null, currentPermission:'', sharingBudget:null, shareOptions:new Map(), importFileName:''
 };
 const PERIODS={
@@ -193,12 +194,28 @@ function renderGrid(target,accounts,editable){
 function updateGridTotalNote(){
   const label=$('#period-count-label');if(label)label.textContent=state.periods.length+' فترة — '+state.accounts.length+' حساب';
 }
+async function toggleBudgetFullscreen(){
+  const section=$('#budget-accounts-section');
+  if(!section)return;
+  try{
+    if(document.fullscreenElement===section)await document.exitFullscreen();
+    else if(section.requestFullscreen)await section.requestFullscreen({navigationUI:'hide'});
+    else throw new Error('المتصفح الحالي لا يدعم وضع ملء الشاشة.');
+  }catch(error){message(error.message||'تعذّر فتح وضع ملء الشاشة.','error')}
+}
+function syncBudgetFullscreenButton(){
+  const button=$('#budget-grid-fullscreen');
+  if(!button)return;
+  const active=document.fullscreenElement===$('#budget-accounts-section');
+  button.textContent=active?'⤢ إنهاء ملء الشاشة':'⛶ ملء الشاشة';
+  button.setAttribute('aria-pressed',String(active));
+}
 function addAccount(){
   state.accounts.push({code:'ITEM-'+Date.now().toString(36)+'-'+(state.accounts.length+1),name:'',parentCode:'',department:'',expenseCategory:'مصروفات أخرى',detail:'',quantity:'',priorHalfYearAmount:null,monthlyAverage:null,totalAmount:null,assumptions:'',linkCode:'',periodAmounts:state.periods.map(()=>null)});
   renderGrid($('#budget-account-grid'),state.accounts,true);
   const inputs=$('#budget-account-grid').querySelectorAll('tbody tr:last-child input');if(inputs[0])inputs[0].focus();
 }
-function normalizeHeader(v){return String(v||'').toLowerCase().replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\s_\-./\\]+/g,'').trim()}
+function normalizeHeader(v){return String(v||'').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/[ًٌٍَُِّْـ]/g,'').replace(/[\s_\-./\\]+/g,'').trim()}
 function detectColumn(headers,terms){
   const normalized=headers.map(normalizeHeader);
   for(const term of terms){const ix=normalized.findIndex(h=>h.includes(normalizeHeader(term)));if(ix>=0)return ix}
@@ -230,23 +247,47 @@ async function readExcel(file){
   if(file.size>10*1024*1024)throw new Error('حجم ملف Excel يتجاوز 10 ميجابايت.');
   await TG.lib('xlsx');
   const buffer=await file.arrayBuffer(),workbook=XLSX.read(buffer,{type:'array',cellDates:false});
-  const name=workbook.SheetNames[0];if(!name)throw new Error('لا توجد ورقة عمل في الملف.');
-  const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',raw:true,blankrows:false});
-  if(rows.length<2)throw new Error('الملف لا يحتوي على صفوف بيانات بعد العناوين.');
-  const headerHints=['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
-  const headerIndex=rows.findIndex(row=>{
-    const normalized=normalizeHeader(row.join(' '));
-    return headerHints.reduce((score,hint)=>score+(normalized.includes(normalizeHeader(hint))?1:0),0)>=4;
+  if(!workbook.SheetNames.length)throw new Error('لا توجد أوراق عمل في الملف.');
+  const headerHints=['فئة النفقة','بند المصروف','التفصيلي','الكميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
+  const matches=[];
+  workbook.SheetNames.forEach(sheetName=>{
+    const sheetRows=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',raw:true,blankrows:false});
+    if(!sheetRows.length)return;
+    const headerIndex=sheetRows.findIndex(row=>{
+      const normalized=normalizeHeader(row.join(' '));
+      return headerHints.reduce((score,hint)=>score+(normalized.includes(normalizeHeader(hint))?1:0),0)>=4;
+    });
+    if(headerIndex>=0)matches.push({sheetName,sheetRows,headerIndex});
   });
-  const actualHeaderIndex=headerIndex>=0?headerIndex:0;
-  state.headers=rows[actualHeaderIndex].map((v,i)=>String(v||('عمود '+(i+1))).trim());
-  state.rows=rows.slice(actualHeaderIndex+1).filter(row=>row.some(v=>String(v??'').trim()!==''));
-  if(!state.rows.length)throw new Error('لم يتم العثور على حسابات في الملف.');
+  // Preserve support for a simple one-sheet account workbook with non-standard headings.
+  if(!matches.length&&workbook.SheetNames.length===1){
+    const sheetName=workbook.SheetNames[0];
+    const sheetRows=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',raw:true,blankrows:false});
+    if(sheetRows.length>=2)matches.push({sheetName,sheetRows,headerIndex:0});
+  }
+  if(!matches.length)throw new Error('لم نعثر على أوراق ميزانية تحتوي على صف عناوين صالح. استخدم نموذج الإدارات أو راجع عناوين الأعمدة.');
+  state.headers=matches[0].sheetRows[matches[0].headerIndex].map((v,i)=>String(v||('عمود '+(i+1))).trim());
+  state.rows=[];state.rowDepartments=[];state.importSheetNames=[];
+  const normalizedHeaders=state.headers.map(normalizeHeader).join('|');
+  matches.forEach(sheet=>{
+    const headers=sheet.sheetRows[sheet.headerIndex].map((v,i)=>String(v||('عمود '+(i+1))).trim());
+    if(headers.map(normalizeHeader).join('|')!==normalizedHeaders){
+      throw new Error('ترتيب الأعمدة مختلف في ورقة «'+sheet.sheetName+'». يجب أن تستخدم أوراق الإدارات نفس عناوين وترتيب نموذج الميزانية.');
+    }
+    const departmentFromSheet=DEPARTMENTS.includes(sheet.sheetName)?sheet.sheetName:'';
+    const rows=sheet.sheetRows.slice(sheet.headerIndex+1).filter(row=>row.some(v=>String(v??'').trim()!==''));
+    state.importSheetNames.push(sheet.sheetName);
+    rows.forEach(row=>{
+      state.rows.push(row);
+      state.rowDepartments.push(departmentFromSheet);
+    });
+  });
+  if(!state.rows.length)throw new Error('لم يتم العثور على صفوف بيانات في أوراق الميزانية.');
   state.importFileName=file.name;
   const code=detectColumn(state.headers,['رمز البند','رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
   const nm=detectColumn(state.headers,['بند المصروف','اسم الحساب','الحساب','accountname','accounttitle','name','description']);
   const parent=detectColumn(state.headers,['الحساب الرئيسي','رقم الحساب الرئيسي','parentcode','parentaccount']);
-  const total=detectColumn(state.headers,['إجمالي المصروف السنوي','المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
+  const total=detectColumn(state.headers,['إجمالي المصروف السنوي','المخصص السنوي','المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
   const department=detectColumn(state.headers,['الإدارة','القسم','department','division']);
   const category=detectColumn(state.headers,['فئة النفقة','expensecategory','expensecategory']);
   const detail=detectColumn(state.headers,['التفصيلي','النفصيلي','التفصيل','detail']);
@@ -267,10 +308,11 @@ async function readExcel(file){
   fillSelect($('#map-average'),state.headers,average,true);
   fillSelect($('#map-assumptions'),state.headers,assumptions,true);
   fillSelect($('#map-link'),state.headers,link,true);
-  $('#budget-file-label').textContent=file.name+' — '+state.rows.length+' صف';
+  const enteredRows=nm>=0?state.rows.filter(row=>String(row[nm]??'').trim()).length:state.rows.length;
+  $('#budget-file-label').textContent=file.name+' — '+state.importSheetNames.length+' أوراق عمل / '+enteredRows+' بند مدخل';
   $('#budget-import-mapping').hidden=false;
   renderPeriodColumnMapping();
-  $('#budget-import-feedback').textContent='تمت قراءة الملف. راجع مطابقة الأعمدة ثم اعرض المعاينة.';
+  $('#budget-import-feedback').textContent='تمت قراءة '+state.importSheetNames.length+' أوراق عمل. ستُجمع بنود الإدارات العشر في جدول واحد للمراجعة.';
 }
 function renderPeriodColumnMapping(){
   const box=$('#budget-period-mapping');box.innerHTML='';
@@ -296,12 +338,14 @@ function applyImport(){
   const mapIndex=id=>$('#'+id)&&$('#'+id).value!==''?Number($('#'+id).value):-1;
   const importAmounts=$('#import-amounts').checked;
   const periods=state.periods,accounts=[];
-  const seen=new Set();let lastCategory='مصروفات أخرى';
+  const seen=new Set();let lastCategory='مصروفات أخرى',lastSheetDepartment='';
   const mapped=(row,id)=>{const index=mapIndex(id);return index<0?'':row[index]};
   state.rows.forEach((row,index)=>{
+    const sheetDepartment=state.rowDepartments[index]||'';
+    if(sheetDepartment!==lastSheetDepartment){lastCategory='مصروفات أخرى';lastSheetDepartment=sheetDepartment}
     const name=String(row[nameIndex]??'').trim();
     if(!name)return;
-    const department=String(mapped(row,'map-department')||'').trim();
+    const department=String(mapped(row,'map-department')||sheetDepartment||'').trim();
     const suppliedCode=codeIndex>=0?String(row[codeIndex]??'').trim():'';
     const code=suppliedCode||('IMP-'+Date.now().toString(36)+'-'+(index+1));
     const identity=(department||'')+'::'+code;
@@ -333,7 +377,8 @@ function applyImport(){
   message('تم استيراد '+accounts.length+' بنداً بنجاح. راجع الإدارة وفئة النفقة والتوزيع الشهري قبل الإرسال.','good');
 }
 function resetCreateForm(){
-  state.accounts=[];state.logoData='';state.theme={primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'};
+  state.accounts=[];state.rows=[];state.rowDepartments=[];state.importSheetNames=[];state.headers=[];state.periodColumns=[];
+  state.logoData='';state.theme={primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'};
   $('#budget-title').value='';$('#budget-company').value='';$('#budget-logo-file').value='';$('#budget-logo-preview').textContent='＋';$('#budget-logo-label').textContent='رفع صورة الشركة';
   $('#budget-excel-file').value='';$('#budget-file-label').textContent='اختر ملف Excel أو اسحبه إلى هنا';$('#budget-import-mapping').hidden=true;
   $('#budget-account-grid').innerHTML='<div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>';
@@ -566,49 +611,115 @@ async function downloadTemplate(){
     const year=Number($('#budget-year').value)||2027;
     const startMonth=Number($('#budget-start-month').value)||1;
     const periods=periodList(type,year,startMonth);
-    const periodHeaders=type==='weekly'?periods.map((_,i)=>'Week '+(i+1)):
-      type==='quarterly'?periods.map((_,i)=>'Q'+(i+1)):
-      type==='semiannual'?periods.map((_,i)=>'H'+(i+1)):
-      type==='annual'?['Annual']:periods.map(p=>p.label);
+    const dataRows=150;
+    const headerRow=4;
+    const firstDataRow=headerRow+1;
+    const lastDataRow=firstDataRow+dataRows-1;
+    const excelCol=index=>XLSX.utils.encode_col(index);
+    const excelCell=(column,row)=>excelCol(column)+(row+1);
     const headers=['رمز البند','الإدارة','فئة النفقة','بند المصروف','التفصيلي','الكميات',
-      'المصروف النصف سنوي لعام 2026','المتوسط الشهري',...periodHeaders,
-      'الافتراضات والمبررات','رمز الربط'];
-    const rows=[
-      ['نموذج إدخال بيانات الميزانية التقديرية'],
-      ['أدخل كل بند في صف مستقل أسفل العناوين. لا تحذف صف العناوين أو تغيّر أسماء الأعمدة.'],
-      ['الدورية',PERIODS[type]||type,'السنة المالية',year,'بداية السنة المالية',MONTHS[startMonth-1]],
-      headers
-    ];
-    const ws=XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols']=headers.map((header,i)=>({wch:
-      i===3||i===4?28:
-      header==='الافتراضات والمبررات'?32:
-      i===0||i===1||i===2||i===5||i===6||i===7?21:16
-    }));
-    ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3,c:headers.length-1}})};
+      'المصروف النصف سنوي لعام 2026','المتوسط الشهري'];
+    const periodColumns=[];
+    const quarterColumns=[];
+    if(type==='monthly'){
+      periods.forEach((period,index)=>{
+        periodColumns.push(headers.length);headers.push(period.label);
+        if((index+1)%3===0){
+          quarterColumns.push({label:'إجمالي الربع '+((index+1)/3),column:headers.length,months:periodColumns.slice(-3)});
+          headers.push('إجمالي الربع '+((index+1)/3));
+        }
+      });
+    }else if(type==='weekly'){
+      periods.forEach((period,index)=>{periodColumns.push(headers.length);headers.push('الأسبوع '+(index+1))});
+    }else if(type==='quarterly'){
+      periods.forEach((period,index)=>{periodColumns.push(headers.length);headers.push('الربع '+(index+1))});
+    }else if(type==='semiannual'){
+      periods.forEach((period,index)=>{periodColumns.push(headers.length);headers.push('النصف '+(index+1))});
+    }else{
+      periodColumns.push(headers.length);headers.push('المخصص السنوي');
+    }
+    const annualColumn=type==='annual'?-1:headers.length;
+    if(annualColumn>=0)headers.push('إجمالي المصروف السنوي');
+    const assumptionsColumn=headers.length;headers.push('الافتراضات والمبررات');
+    headers.push('رمز الربط');
+
+    const wb=XLSX.utils.book_new();
+    DEPARTMENTS.forEach(department=>{
+      const rows=[
+        ['نموذج الميزانية التقديرية — '+department],
+        ['أدخل كل بند في صف مستقل في هذه الورقة. الإدارة محددة تلقائياً، ولا تغيّر عناوين الأعمدة.'],
+        ['الدورية',PERIODS[type]||type,'السنة المالية',year,'بداية السنة المالية',MONTHS[startMonth-1]],
+        headers
+      ];
+      for(let index=0;index<dataRows;index++){
+        const row=Array(headers.length).fill('');
+        row[1]=department;
+        rows.push(row);
+      }
+      const totalRow=Array(headers.length).fill('');
+      totalRow[0]='إجمالي الإدارة';
+      rows.push(totalRow);
+      const ws=XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols']=headers.map((header,index)=>({
+        wch:index===3||index===4?29:
+          index===assumptionsColumn?34:
+          index===0||index===1||index===2||index===5||index===6||index===7?22:16
+      }));
+      ws['!rows']=[{hpt:28},{hpt:30},{hpt:22},{hpt:30}];
+      ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:headerRow-1,c:0},e:{r:lastDataRow-1,c:headers.length-1}})};
+
+      // Monthly quarterly subtotals and annual row totals are formulas, not manual fields.
+      for(let offset=0;offset<dataRows;offset++){
+        const rowNumber=firstDataRow+offset;
+        quarterColumns.forEach(group=>{
+          const refs=group.months.map(column=>excelCell(column,rowNumber-1));
+          const target=excelCell(group.column,rowNumber-1);
+          ws[target]={t:'n',f:'IF(COUNT('+refs.join(',')+')=0,"",SUM('+refs.join(',')+'))'};
+        });
+        if(annualColumn>=0){
+          const totalInputs=type==='monthly'?quarterColumns.map(group=>excelCell(group.column,rowNumber-1)):
+            periodColumns.map(column=>excelCell(column,rowNumber-1));
+          const target=excelCell(annualColumn,rowNumber-1);
+          ws[target]={t:'n',f:'IF(COUNT('+totalInputs.join(',')+')=0,"",SUM('+totalInputs.join(',')+'))'};
+        }
+      }
+
+      // Department footer: sum every period and subtotal automatically.
+      const totalRowNumber=lastDataRow+1;
+      const sumColumns=[...periodColumns,...quarterColumns.map(group=>group.column)];
+      if(annualColumn>=0)sumColumns.push(annualColumn);
+      sumColumns.forEach(column=>{
+        const target=excelCell(column,totalRowNumber-1);
+        ws[target]={t:'n',f:'SUM('+excelCell(column,firstDataRow-1)+':'+excelCell(column,lastDataRow-1)+')'};
+      });
+      // Give every department tab a distinct printable name and keep formula recalculation enabled.
+      XLSX.utils.book_append_sheet(wb,ws,department);
+    });
 
     const guideRows=[
       ['تعليمات تعبئة نموذج الميزانية'],
-      ['1. أدخل كل بند مصروف في صف مستقل أسفل صف العناوين في ورقة «نموذج الميزانية».'],
-      ['2. اختر إحدى الإدارات العشر لكل بند، ولا تترك خانة الإدارة فارغة.'],
-      ['3. اكتب فئة النفقة وبند المصروف والتفصيلي والكميات حسب الحاجة.'],
-      ['4. أدخل المخصصات في أعمدة الفترات الظاهرة في النموذج؛ فهي تتغير حسب دورية الميزانية المختارة.'],
-      ['5. رمز البند اختياري؛ اتركه فارغاً ليُنشئ النظام رمزاً تلقائياً، أو أدخل رمزاً فريداً لكل بند داخل إدارته.'],
-      ['6. الأعمدة الخاصة بالافتراضات والمبررات ورمز الربط اختيارية ويمكن تركها فارغة.'],
-      ['7. بعد التعبئة احفظ الملف بصيغة XLSX، ثم ارفعه من قسم «استيراد الحسابات من Excel».'],
-      ['مهم: لا تغيّر أسماء الأعمدة ولا تحذف صف العناوين.'],
-      ['الإدارات المعتمدة'],
+      ['1. يوجد في الملف ورقة مستقلة لكل إدارة من الإدارات العشر. عبّئ بنود كل إدارة في ورقتها فقط.'],
+      ['2. لا تنقل بنداً إلى ورقة إدارة أخرى؛ الإدارة مكتوبة تلقائياً في عمود الإدارة لكل صف.'],
+      ['3. أدخل رمز البند (اختياري)، فئة النفقة، بند المصروف، التفصيلي والكميات حسب الحاجة.'],
+      ['4. أدخل المخصص المالي في أعمدة الفترات المحددة في ورقة الإدارة.'],
+      ['5. في النموذج الشهري يحسب Excel إجمالي كل ربع تلقائياً ثم إجمالي السنة لكل بند.'],
+      ['6. في النماذج الأسبوعية والربع سنوية ونصف السنوية يحسب إجمالي السنة تلقائياً لكل بند.'],
+      ['7. في أسفل كل ورقة يظهر إجمالي الإدارة لكل فترة والإجمالي السنوي بمعادلات SUM.'],
+      ['8. المعادلات تتحدث عند فتح الملف في Excel أو برنامج متوافق، لذلك اترك أعمدة الإجماليات كما هي.'],
+      ['9. بعد التعبئة احفظ الملف بصيغة XLSX ثم ارفعه في «استيراد الحسابات من Excel». سيقرأ النظام أوراق الإدارات ويجمع البنود في معاينة واحدة.'],
+      ['10. لا تحذف صف العناوين أو تغيّر أسماء وترتيب الأعمدة.'],
+      ['الدورية',PERIODS[type]||type,'السنة المالية',year,'بداية السنة المالية',MONTHS[startMonth-1]],
+      ['الإدارات الموجودة في الملف'],
       ...DEPARTMENTS.map(department=>[department]),
-      ['فئات النفقة المعتمدة'],
+      ['فئات النفقة المقترحة'],
       ...EXPENSE_CATEGORIES.map(category=>[category])
     ];
     const guide=XLSX.utils.aoa_to_sheet(guideRows);
-    guide['!cols']=[{wch:92}];
-
-    const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,'نموذج الميزانية');
+    guide['!cols']=[{wch:108}];
     XLSX.utils.book_append_sheet(wb,guide,'تعليمات');
-    XLSX.writeFile(wb,'نموذج-الميزانية-'+type+'-'+year+'.xlsx');
+    wb.Workbook=wb.Workbook||{};
+    wb.Workbook.CalcPr={calcMode:'auto',fullCalcOnLoad:true,forceFullCalc:true};
+    XLSX.writeFile(wb,'نموذج-الميزانية-عشر-إدارات-'+type+'-'+year+'.xlsx');
   }catch(error){message(error.message||'تعذّر تنزيل نموذج Excel.','error')}
 }
 async function openSharing(id){
@@ -721,6 +832,8 @@ $('#budget-excel-file').addEventListener('change',e=>readExcel(e.target.files[0]
 $('#apply-import').addEventListener('click',()=>{try{applyImport()}catch(error){$('#budget-import-feedback').textContent=error.message;message(error.message,'error')}});
 $('#download-template').addEventListener('click',downloadTemplate);
 $('#add-budget-account').addEventListener('click',addAccount);
+$('#budget-grid-fullscreen').addEventListener('click',toggleBudgetFullscreen);
+document.addEventListener('fullscreenchange',syncBudgetFullscreenButton);
 $('#submit-budget').addEventListener('click',submitBudget);
 $('#tab-create').addEventListener('click',()=>showTab('create'));
 $('#tab-list').addEventListener('click',()=>showTab('list'));
