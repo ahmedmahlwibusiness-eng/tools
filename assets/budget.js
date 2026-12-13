@@ -232,8 +232,8 @@ async function readExcel(file){
   const total=detectColumn(state.headers,['إجمالي المصروف السنوي','المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
   const department=detectColumn(state.headers,['الإدارة','القسم','department','division']);
   const category=detectColumn(state.headers,['فئة النفقة','expensecategory','expensecategory']);
-  const detail=detectColumn(state.headers,['التفصيلي','التفصيل','detail']);
-  const quantity=detectColumn(state.headers,['الكميات','كمية','quantity']);
+  const detail=detectColumn(state.headers,['التفصيلي','النفصيلي','التفصيل','detail']);
+  const quantity=detectColumn(state.headers,['كميات','الكميات','كمية','quantity']);
   const prior=detectColumn(state.headers,['المصروف النصف سنوي لعام 2026','المصروف النصف سنوي','priorhalfyearamount']);
   const average=detectColumn(state.headers,['المتوسط الشهري','monthlyaverage']);
   const assumptions=detectColumn(state.headers,['الافتراضات والمبررات','المبررات','assumptions']);
@@ -279,7 +279,7 @@ function applyImport(){
   const mapIndex=id=>$('#'+id)&&$('#'+id).value!==''?Number($('#'+id).value):-1;
   const importAmounts=$('#import-amounts').checked;
   const periods=state.periods,accounts=[];
-  const seen=new Set();
+  const seen=new Set();let lastCategory='مصروفات أخرى';
   const mapped=(row,id)=>{const index=mapIndex(id);return index<0?'':row[index]};
   state.rows.forEach((row,index)=>{
     const name=String(row[nameIndex]??'').trim();
@@ -294,7 +294,9 @@ function applyImport(){
     if(importAmounts)state.periodColumns.forEach(item=>{
       if(item.select&&item.select.value!=='')periodAmounts[item.i]=numberValue(row[Number(item.select.value)]);
     });
-    const category=String(mapped(row,'map-category')||'مصروفات أخرى').trim();
+    const categoryValue=String(mapped(row,'map-category')||'').trim();
+    if(categoryValue)lastCategory=categoryValue;
+    const category=lastCategory;
     accounts.push({
       code,name,parentCode:parentIndex>=0?String(row[parentIndex]??'').trim():'',
       department,expenseCategory:category,detail:String(mapped(row,'map-detail')||'').trim(),
