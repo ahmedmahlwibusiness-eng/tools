@@ -495,7 +495,7 @@ async function loadApprovalSettings(){
   select.innerHTML='<option value="">لا يوجد مسؤول اعتماد محدد</option>';
   (data.approvers||[]).forEach(user=>{
     const option=document.createElement('option');option.value=user.username;
-    option.textContent=user.displayName+' ('+user.username+') — مدير';
+    option.textContent=user.displayName+' ('+user.username+') — '+(user.role==='owner'?'مالك النظام':'مدير');
     select.appendChild(option);
   });
   select.value=data.approverUsername||'';
