@@ -281,7 +281,7 @@ function gate(node,render){var tk=0;
 function blogUrl(){var u=(C['رابط المدونة']||'').trim();return /^https?:\/\//i.test(u)?u:''}
 var adminMenuBusy=false,adminMenuEmail='';
 function syncAdminMenu(){
- var acts=$('.head-acts'),current=loggedIn()?String(session.email||'').trim().toLowerCase():'';
+ var acts=$('.head-acts'),current=loggedIn()?String(session.email||session.username||session.uid||'').trim().toLowerCase():'';
  if(!acts)return;
  var existing=$('#admin-nav-link');
  if(!current){if(existing)existing.remove();adminMenuEmail='';return}
@@ -297,7 +297,7 @@ function syncAdminMenu(){
    return r.json();
   });
  }).then(function(data){
-  if(!data||data.isAdmin!==true||!loggedIn()||String(session.email||'').trim().toLowerCase()!==current)return;
+  if(!data||data.isAdmin!==true||!loggedIn()||String(session.email||session.username||session.uid||'').trim().toLowerCase()!==current)return;
   var link=el('a',{'class':'btn btn-admin-panel',id:'admin-nav-link',href:'admin.html',title:'لوحة الإدارة'},[icon('shield'),el('span',{'class':'btn-label',text:'لوحة الإدارة'})]);
   var settingsButton=$('#settings-btn');
   if(settingsButton&&settingsButton.parentNode===acts)acts.insertBefore(link,settingsButton.nextSibling);else acts.appendChild(link);
@@ -479,7 +479,7 @@ function appearancePanel(){
    el("strong",{text:"الإعدادات"}),
    el("small",{text:"إدارة الحساب وكلمة المرور وتخصيص مظهر المركز"})
   ]),
-  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
+  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true;var settingsButton=D.getElementById("settings-btn");if(settingsButton)settingsButton.setAttribute("aria-expanded","false")}})
  ]));
  var securityContent=[];
  var securityMessage=el("p",{"class":"settings-security-message",role:"status","aria-live":"polite"});
