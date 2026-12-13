@@ -61,7 +61,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
   assert.ok(page.includes('assets/core.js?v=36'));
-  assert.ok(page.includes('assets/tools.css?v=22'));
+  assert.ok(page.includes('assets/tools.css?v=23'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
