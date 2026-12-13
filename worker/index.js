@@ -1154,7 +1154,9 @@ function budgetReportMetrics(record) {
   const trackedAllocation = periods.reduce((sum, item) => sum + item.allocation, 0);
   const actual = periods.reduce((sum, item) => sum + item.actual, 0);
   const variance = actual - trackedAllocation;
-  const periodCount = ({ weekly: 53, monthly: 12, quarterly: 4, semiannual: 2, annual: 1 })[record.periodType] || 1;
+  const expectedPeriodCount = ({ weekly: 53, monthly: 12, quarterly: 4, semiannual: 2, annual: 1 })[record.periodType] || 1;
+  // A legacy/annual report is a single full-year report; period-specific reports must cover each planned period.
+  const periodCount = hasPeriodReports ? expectedPeriodCount : (periods.length ? 1 : expectedPeriodCount);
   const coveredPeriods = periods.length;
   const departmentMap = new Map();
   const accountActuals = new Map();
@@ -3424,6 +3426,10 @@ export default {
             return json({ error: { message: "لا يمكن إقفال سنة مالية قبل اعتماد الميزانية الأصلية." } }, 409, cors);
           }
           if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة بالفعل." } }, 409, cors);
+          const metrics = budgetReportMetrics(record);
+          if (metrics.coveredPeriods < metrics.periodCount) {
+            return json({ error: { message: "لا يمكن الإقفال النهائي قبل اكتمال تقارير التنفيذ المعتمدة. التقارير المغطاة: " + metrics.coveredPeriods + " من " + metrics.periodCount + "." } }, 409, cors);
+          }
           const openReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
             .filter(report => report && ["draft", "returned", "pending"].includes(report.status));
           if (openReports.length) {
@@ -3432,6 +3438,7 @@ export default {
           const now = new Date().toISOString();
           record.fiscalClosedAt = now;
           record.fiscalClosedBy = actor;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           record.updatedAt = now;
           appendBudgetReportEvent(record, actor, "fiscal_year_closed", "إقفال السنة المالية " + record.fiscalYear);
           await env.ACCESS_KV.put(key, JSON.stringify(record));
@@ -3454,6 +3461,7 @@ export default {
           record.fiscalReopenNote = note;
           record.fiscalClosedAt = "";
           record.fiscalClosedBy = null;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           record.updatedAt = now;
           appendBudgetReportEvent(record, actor, "fiscal_year_reopened", note);
           await env.ACCESS_KV.put(key, JSON.stringify(record));
