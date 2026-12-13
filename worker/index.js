@@ -3152,7 +3152,7 @@ export default {
           ...fields, id,
           createdBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "",
             displayName: actor.displayName },
-          createdAt: now, updatedAt: now, revision: 1,
+          createdAt: now, updatedAt: now, revision: 1, budgetVersion: 1,
           approvalStatus: "pending", approvalStep: 0,
           approvalWorkflow: approvalSettings.approvalStages,
           approvalHistory: [],
@@ -3460,13 +3460,14 @@ export default {
             const version = await env.ACCESS_KV.get(item.name, "json");
             if (!version) continue;
             versions.push({
-              revision: version.revision, versionCreatedAt: version.versionCreatedAt,
+              revision: version.budgetVersion || 1, budgetVersion: version.budgetVersion || 1,
+              versionCreatedAt: version.versionCreatedAt,
               versionCreatedBy: version.versionCreatedBy, versionReason: version.versionReason,
               title: version.title, fiscalYear: version.fiscalYear,
               approvalStatus: version.approvalStatus || "approved"
             });
           }
-          versions.sort((a, b) => Number(b.revision || 0) - Number(a.revision || 0));
+          versions.sort((a, b) => Number(b.budgetVersion || b.revision || 0) - Number(a.budgetVersion || a.revision || 0));
           return json({ versions }, 200, cors);
         }
 
@@ -3521,14 +3522,15 @@ export default {
           const fields = cleanBudgetFields(body.budget || body, record);
           const actor = budgetActor(auth);
           const now = new Date().toISOString();
-          const previousRevision = Math.max(1, Number(record.revision) || 1);
+          const previousBudgetVersion = Math.max(1, Number(record.budgetVersion) || 1);
           const versionSnapshot = {
             ...record,
+            budgetVersion: previousBudgetVersion,
             versionReason: reason,
             versionCreatedAt: now,
             versionCreatedBy: { key: actor.key, username: actor.username || "", displayName: actor.displayName }
           };
-          await env.ACCESS_KV.put(BUDGET_VERSION_PREFIX + id + ":" + String(previousRevision).padStart(6, "0"), JSON.stringify(versionSnapshot));
+          await env.ACCESS_KV.put(BUDGET_VERSION_PREFIX + id + ":" + String(previousBudgetVersion).padStart(6, "0"), JSON.stringify(versionSnapshot));
           const varianceReports = existingVarianceReports.map(report => {
             if (!["draft", "returned"].includes(report.status)) return report;
             return {
@@ -3544,11 +3546,12 @@ export default {
             updatedAt: now,
             updatedBy: actor.displayName || auth.username || auth.email || "member",
             updatedByActor: { key: actor.key, username: actor.username || "", displayName: actor.displayName },
-            revision: Math.max(1, Number(record.revision) || 1) + 1
+            revision: Math.max(1, Number(record.revision) || 1) + 1,
+            budgetVersion: previousBudgetVersion + 1
           };
           await env.ACCESS_KV.put(key, JSON.stringify(updated));
           await recordInternalAudit(env, auth, "budget_updated", id);
-          return json({ ok: true, id, revision: updated.revision, approvalStatus: updated.approvalStatus, message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وإرسال التعديل للاعتماد." }, 200, cors);
+          return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus, message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وإرسال التعديل للاعتماد." }, 200, cors);
         }
         if (request.method === "DELETE") {
           if (!isBudgetOwner(auth)) return json({ error: { message: "حذف الميزانية متاح لمالك النظام وحده." } }, 403, cors);
