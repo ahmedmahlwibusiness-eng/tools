@@ -113,3 +113,22 @@ test('budget keeps the provided model fields in the Worker and exports quarterly
   assert.match(html, /map-prior/);
   assert.match(html, /map-assumptions/);
 });
+
+test('deleting a filtered department line also removes it from the source general budget', () => {
+  assert.match(js, /target\.id==='budget-table-scroll'&&state\.current/);
+  assert.match(js, /state\.current\.accounts\.splice\(originalIndex,1\)/);
+  assert.match(js, /renderDashboardDetails\(state\.current\)/);
+});
+
+test('Excel import detects the real header row when title and blank rows precede the table', () => {
+  assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
+  assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
+  assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
+});
+
+test('dashboard refreshes department totals and rows after moving a line or saving edits', () => {
+  assert.match(js, /input\.dataset\.field==='department'&&state\.current/);
+  assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
+  assert.match(js, /approvalStatus:'pending',approvedBy:null,approvedAt:''/);
+  assert.match(js, /showDashboard\(state\.current\)/);
+});

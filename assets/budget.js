@@ -173,10 +173,21 @@ function renderGrid(target,accounts,editable){
       else if(input.dataset.field==='priorHalfYearAmount'||input.dataset.field==='monthlyAverage'||input.dataset.field==='totalAmount')a[input.dataset.field]=numberValue(input.value);
       else a[input.dataset.field]=input.value.trim();
       if(target.id==='budget-account-grid')updateGridTotalNote();
+      else if(target.id==='budget-table-scroll'&&input.dataset.field==='department'&&state.current){
+        renderDepartmentSummary(state.current);renderDashboardDetails(state.current);
+      }
     });
   });
   target.querySelectorAll('[data-remove]').forEach(button=>button.addEventListener('click',()=>{
-    accounts.splice(Number(button.dataset.remove),1);renderGrid(target,accounts,editable);
+    const index=Number(button.dataset.remove);
+    if(target.id==='budget-table-scroll'&&state.current){
+      const selectedAccount=accounts[index];
+      const originalIndex=(state.current.accounts||[]).indexOf(selectedAccount);
+      if(originalIndex>=0)state.current.accounts.splice(originalIndex,1);
+      renderDashboardDetails(state.current);
+      return;
+    }
+    accounts.splice(index,1);renderGrid(target,accounts,editable);
   }));
 }
 function updateGridTotalNote(){
@@ -222,8 +233,14 @@ async function readExcel(file){
   const name=workbook.SheetNames[0];if(!name)throw new Error('لا توجد ورقة عمل في الملف.');
   const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',raw:true,blankrows:false});
   if(rows.length<2)throw new Error('الملف لا يحتوي على صفوف بيانات بعد العناوين.');
-  state.headers=rows[0].map((v,i)=>String(v||('عمود '+(i+1))).trim());
-  state.rows=rows.slice(1).filter(row=>row.some(v=>String(v??'').trim()!==''));
+  const headerHints=['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
+  const headerIndex=rows.findIndex(row=>{
+    const normalized=normalizeHeader(row.join(' '));
+    return headerHints.reduce((score,hint)=>score+(normalized.includes(normalizeHeader(hint))?1:0),0)>=4;
+  });
+  const actualHeaderIndex=headerIndex>=0?headerIndex:0;
+  state.headers=rows[actualHeaderIndex].map((v,i)=>String(v||('عمود '+(i+1))).trim());
+  state.rows=rows.slice(actualHeaderIndex+1).filter(row=>row.some(v=>String(v??'').trim()!==''));
   if(!state.rows.length)throw new Error('لم يتم العثور على حسابات في الملف.');
   state.importFileName=file.name;
   const code=detectColumn(state.headers,['رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
@@ -473,12 +490,18 @@ function showDashboard(record){
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
-  const button=$('#budget-save-edits');button.disabled=true;
+  const button=$('#budget-save-edits'),selectedDepartment=$('#budget-department-filter').value||'all';
+  button.disabled=true;
   try{
     const payload={...record,accounts:record.accounts};
     delete payload.permission;
     await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload});
-    message('تم حفظ تعديلات الميزانية بنجاح.','good');await loadBudgets();
+    state.current={...record,...payload,approvalStatus:'pending',approvedBy:null,approvedAt:'',sourceName:'مركز أدوات - تطوير الذات'};
+    message('تم حفظ تعديلات الميزانية بنجاح. عادت الميزانية إلى انتظار الاعتماد بعد التعديل.','good');
+    await loadBudgets();
+    showDashboard(state.current);
+    $('#budget-department-filter').value=selectedDepartment;
+    renderDepartmentSummary(state.current);renderDashboardDetails(state.current);
   }catch(error){message(error.message,'error')}
   finally{button.disabled=false}
 }
