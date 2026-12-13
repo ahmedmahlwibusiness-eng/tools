@@ -157,3 +157,37 @@ html[data-theme=dark] .appearance-section,
 html[data-theme=dark] .appearance-help{
   background:color-mix(in srgb,var(--card) 10%,transparent)!important;
 }
+
+
+/* Account security section inside the shared floating settings panel */
+.settings-password-form,
+.settings-security-content{display:grid;gap:.65rem;min-width:0}
+.settings-security-message{
+ margin:0;
+ min-height:1.35rem;
+ color:var(--muted);
+ font-size:.8rem;
+ line-height:1.6;
+ overflow-wrap:anywhere;
+}
+.settings-security-message:not(:empty){padding:.45rem .6rem;border-radius:9px;background:color-mix(in srgb,var(--c1) 7%,transparent)}
+.appearance-panel .appearance-section-content .auth-note{
+ margin:0;
+ font-size:.78rem;
+ line-height:1.65;
+ color:var(--muted);
+}
+.appearance-panel .appearance-section-content input[type=password]{
+ width:100%;
+ min-width:0;
+ box-sizing:border-box;
+ padding:.65rem .75rem;
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:color-mix(in srgb,var(--card) 76%,transparent);
+ color:var(--text);
+ font:inherit;
+ direction:ltr;
+ text-align:left;
+}
+.appearance-panel .appearance-section-content .btn{justify-content:center}
