@@ -959,6 +959,29 @@ const secondUserChangeBody=await secondUserChange.json();
 if(secondUserLogin.status!==200||secondUserChange.status!==200||!secondUserChangeBody.token) {
  throw new Error('second member could not establish a valid internal session');
 }
+const secondMemberBudgetAccessBeforeGrant=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const secondMemberBudgetAccessBeforeGrantBody=await secondMemberBudgetAccessBeforeGrant.json();
+const secondMemberBudgetListBeforeGrant=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+if(secondMemberBudgetAccessBeforeGrant.status!==200||secondMemberBudgetAccessBeforeGrantBody.canUse!==false||
+ secondMemberBudgetListBeforeGrant.status!==403) {
+ throw new Error('new internal employee could use budgets before the manager granted the tool');
+}
+const managerGrantBudgetToSecondMember=await worker.fetch(new Request('https://worker.test/api/admin/management-permissions',{
+ method:'PUT',headers:managerHeaders,body:JSON.stringify({users:{
+  accountant1:{pdf:true,ocr:true,budget:true},accountant2:{budget:true}
+ }})
+}),env);
+if(managerGrantBudgetToSecondMember.status!==200) throw new Error('manager could not grant budget access to a second employee');
+const secondMemberBudgetAccessAfterGrant=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+if(secondMemberBudgetAccessAfterGrant.status!==200||(await secondMemberBudgetAccessAfterGrant.json()).canUse!==true) {
+ throw new Error('manager-granted budget tool did not become available to the employee');
+}
 const budgetShareDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/budgets/users',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
 }),env);
