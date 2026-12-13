@@ -617,7 +617,7 @@ function renderVarianceWorkspace(){
   panel.hidden=false;
   const approved=(record.approvalStatus||'approved')==='approved';
   const newButton=$('#variance-new-report'),saveButton=$('#variance-save-draft'),submitButton=$('#variance-submit');
-  const approveButton=$('#variance-approve'),returnButton=$('#variance-return');
+  const approveButton=$('#variance-approve'),returnButton=$('#variance-return'),exportButton=$('#variance-export');
   const canEdit=state.varianceCapabilities.canEdit;
   const canReview=state.varianceCapabilities.canApprove;
   if(!approved){
@@ -628,6 +628,7 @@ function renderVarianceWorkspace(){
     return;
   }
   const active=report&&['draft','returned'].includes(report.status);
+  exportButton.hidden=!report;
   newButton.hidden=!(canEdit&&(!report||['approved','cancelled'].includes(report.status)));
   saveButton.hidden=!(canEdit&&active);
   submitButton.hidden=!(canEdit&&active);
@@ -655,6 +656,67 @@ function renderVarianceWorkspace(){
     '<div><b>'+esc(item.title||('تقرير '+item.reportNumber))+'</b><span>'+esc(varianceStatusLabel(item.status))+'</span><small>'+esc(varianceDate(item.createdAt))+'</small></div>'
   ).join('')+'</div>':'';
 }
+
+async function exportVarianceReport(){
+  const report=state.currentVariance,record=state.current;
+  if(!report||!record)return;
+  const button=$('#variance-export');button.disabled=true;
+  try{
+    await TG.lib('xlsx');
+    const selected=$('#budget-department-filter').value||'all';
+    const items=varianceReportItems(report).filter(item=>selected==='all'||item.department===selected);
+    const departments=selected==='all'?DEPARTMENTS.concat(items.some(item=>item.department==='غير محددة')?['غير محددة']:[]):[selected];
+    const scope=selected==='all'?'جميع الإدارات':selected;
+    const entered=items.filter(item=>item.actualAmount!==null&&item.actualAmount!==undefined&&item.actualAmount!=='');
+    const sumAllocation=list=>list.reduce((sum,item)=>sum+(Number(item.allocationAmount)||0),0);
+    const sumActual=list=>list.reduce((sum,item)=>sum+(Number(item.actualAmount)||0),0);
+    const sumVariance=list=>list.reduce((sum,item)=>sum+(item.actualAmount==null?0:Number(varianceAmount(item))||0),0);
+    const rateFor=list=>{
+      const allocation=sumAllocation(list),variance=sumVariance(list);
+      return allocation===0?(variance===0?0:null):variance/allocation*100;
+    };
+    const summary=[
+      ['تقرير انحرافات الميزانية'],
+      ['اسم الميزانية',record.title,'الشركة',record.companyName],
+      ['السنة المالية',record.fiscalYear,'العملة',record.currency],
+      ['رقم التقرير',report.reportNumber,'حالة التقرير',varianceStatusLabel(report.status)],
+      ['النطاق',scope,'أساس المخصصات المعتمدة',report.baselineAt||''],
+      ['أعد التقرير',budgetActorLabel(report.createdBy),'تاريخ الإعداد',report.createdAt||''],
+      ['أُرسل للاعتماد بواسطة',budgetActorLabel(report.submittedBy),'تاريخ الإرسال',report.submittedAt||''],
+      ['اعتمد التقرير بواسطة',budgetActorLabel(report.approvedBy),'تاريخ الاعتماد',report.approvedAt||''],
+      [],
+      ['الإدارة','إجمالي المخصص المعتمد','المصروف الفعلي المسجل','قيمة الانحراف','نسبة الانحراف','عدد الحسابات','حسابات لم يسجل لها فعلي']
+    ];
+    departments.forEach(department=>{
+      const rows=items.filter(item=>item.department===department);
+      if(!rows.length)return;
+      const allocation=sumAllocation(rows),actual=sumActual(rows),variance=sumVariance(rows),rate=rateFor(rows);
+      summary.push([department,allocation,actual,variance,rate===null?'غير قابل للحساب':rate/100,rows.length,rows.length-rows.filter(item=>item.actualAmount!==null&&item.actualAmount!==undefined&&item.actualAmount!=='').length]);
+    });
+    const allocation=sumAllocation(items),actual=sumActual(items),variance=sumVariance(items),rate=rateFor(items);
+    summary.push(['الإجمالي العام',allocation,actual,variance,rate===null?'غير قابل للحساب':rate/100,items.length,items.length-entered.length]);
+    const headers=['رمز الحساب','رمز الحساب الرئيسي','بند المصروف','الإدارة','المخصص المعتمد','المصروف الفعلي','قيمة الانحراف','نسبة الانحراف','حالة الانحراف','سبب الزيادة أو النقصان'];
+    const details=items.map(item=>{
+      const amount=item.actualAmount==null?null:varianceAmount(item),rate=amount===null?null:varianceRate(item);
+      return [item.code,item.parentCode||'',item.name,item.department,item.allocationAmount,item.actualAmount??'',
+        amount??'',rate===null?'غير قابل للحساب':rate/100,amount===null?'لم يُدخل الفعلي':amount>0?'زيادة':amount<0?'وفر':'مطابق',item.reason||''];
+    });
+    const wb=XLSX.utils.book_new();
+    const summarySheet=XLSX.utils.aoa_to_sheet(summary);
+    summarySheet['!cols']=[{wch:31},{wch:22},{wch:22},{wch:22},{wch:20},{wch:16},{wch:22}];
+    const detailSheet=XLSX.utils.aoa_to_sheet([headers,...details]);
+    detailSheet['!cols']=[{wch:18},{wch:18},{wch:36},{wch:28},{wch:20},{wch:20},{wch:20},{wch:18},{wch:20},{wch:55}];
+    detailSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,details.length),c:headers.length-1}})};
+    XLSX.utils.book_append_sheet(wb,summarySheet,'ملخص الانحرافات');
+    XLSX.utils.book_append_sheet(wb,detailSheet,'تفاصيل الانحرافات');
+    wb.Workbook=wb.Workbook||{};
+    wb.Workbook.CalcPr={calcMode:'auto',fullCalcOnLoad:true,forceFullCalc:true};
+    XLSX.writeFile(wb,'تقرير-الانحرافات-'+record.fiscalYear+'-'+(report.reportNumber||'')+'.xlsx');
+    message('تم تصدير ملخص الانحرافات وتفاصيل الحسابات والأسباب إلى Excel.','good');
+  }catch(error){message(error.message||'تعذّر تصدير تقرير الانحرافات.','error')}
+  finally{button.disabled=false}
+}
+
 async function createVarianceReport(){
   if(!state.current||!state.varianceCapabilities.canEdit)return;
   const button=$('#variance-new-report');button.disabled=true;
@@ -1168,6 +1230,7 @@ $('#save-budget-approver').addEventListener('click',saveApprovalSettings);
 $('#variance-new-report').addEventListener('click',createVarianceReport);
 $('#variance-save-draft').addEventListener('click',saveVarianceDraft);
 $('#variance-submit').addEventListener('click',submitVarianceReport);
+$('#variance-export').addEventListener('click',exportVarianceReport);
 $('#variance-approve').addEventListener('click',()=>reviewVarianceReport('approve'));
 $('#variance-return').addEventListener('click',()=>reviewVarianceReport('return'));
 $('#share-search').addEventListener('input',renderShareUsers);
