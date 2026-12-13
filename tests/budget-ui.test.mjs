@@ -146,7 +146,12 @@ test('Excel template download is available before selecting an import file', () 
 
 test('Excel template adapts its period columns and has a separate instruction sheet', () => {
   assert.match(js, /periods=periodList\(type,year,startMonth\)/);
-  for (const periodHeader of ['Week ', "'Q'", "'H'", "['Annual']"]) assert.ok(js.includes(periodHeader), 'missing dynamic period header ' + periodHeader);
+  assert.match(js, /type==='weekly'/);
+  assert.match(js, /type==='quarterly'/);
+  assert.match(js, /type==='semiannual'/);
+  assert.match(js, /type==='annual'/);
+  assert.match(js, /الأسبوع/);
+  assert.match(js, /المخصص السنوي/);
   assert.match(js, /book_append_sheet\(wb,guide,'تعليمات'\)/);
   assert.match(js, /'رمز البند'/);
   assert.match(js, /\['رمز البند','رقم الحساب'/);
