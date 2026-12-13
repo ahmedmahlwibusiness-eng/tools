@@ -143,9 +143,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(!homePage.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>'));
   assert.ok(homePage.includes('class="wrap tools-home"'));
   assert.ok(toolsCss.includes('position:sticky'));
-  assert.match(toolsCss, /\.site-head \.head-row\{[\\s\\S]*?width:100%;[\\s\\S]*?max-width:none;/);
-  assert.match(toolsCss, /\.site-head \.head-row>\.head-acts\{[\\s\\S]*?grid-column:1;[\\s\\S]*?justify-self:start;/);
-  assert.match(toolsCss, /\.site-head \.head-row>\.head-reminders\{[\\s\\S]*?grid-column:3;[\\s\\S]*?justify-self:end;/);
+  assert.ok(toolsCss.includes('.site-head .head-row{\n width:100%;\n max-width:none;'));
+  assert.ok(toolsCss.includes('.site-head .head-row>.head-acts{\n grid-column:1;\n grid-row:1;\n justify-self:start;'));
+  assert.ok(toolsCss.includes('.site-head .head-row>.head-reminders{\n grid-column:3;\n grid-row:1;\n justify-self:end;'));
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
   assert.ok(toolsCss.includes('grid-area:right;'));
