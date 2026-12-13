@@ -831,8 +831,17 @@ const assignBudgetReviewer=await worker.fetch(new Request('https://worker.test/a
 }),env);
 const assignBudgetReviewerBody=await assignBudgetReviewer.json();
 if(assignBudgetReviewer.status!==200||assignBudgetReviewerBody.approverUsername!=='budgetreviewer'||
- assignBudgetReviewerBody.multiStageEnabled!==true||assignBudgetReviewerBody.approvalStages.length!==2) {
- throw new Error('owner could not designate and enable the selected two-stage internal approval workflow: '+JSON.stringify(assignBudgetReviewerBody));
+ assignBudgetReviewerBody.multiStageEnabled!==false||assignBudgetReviewerBody.approverUsernames.length!==2||
+ assignBudgetReviewerBody.approvalStages.length!==1) {
+ throw new Error('owner could not save two approver assignments while keeping multi-stage approval disabled: '+JSON.stringify(assignBudgetReviewerBody));
+}
+const enableMultiStage=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({multiStageEnabled:true})
+}),env);
+const enableMultiStageBody=await enableMultiStage.json();
+if(enableMultiStage.status!==200||enableMultiStageBody.multiStageEnabled!==true||
+ enableMultiStageBody.approverUsernames.length!==2||enableMultiStageBody.approvalStages.length!==2) {
+ throw new Error('enabling multi-stage approval did not activate the two configured stages: '+JSON.stringify(enableMultiStageBody));
 }
 const disableMultiStage=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  method:'PUT',headers:ownerHeaders,body:JSON.stringify({multiStageEnabled:false})
@@ -847,13 +856,13 @@ const managerCannotToggleMultiStage=await worker.fetch(new Request('https://work
  body:JSON.stringify({multiStageEnabled:true})
 }),env);
 if(managerCannotToggleMultiStage.status!==403) throw new Error('a department manager changed the system-wide multi-stage approval setting');
-const enableMultiStage=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+const restoreMultiStage=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  method:'PUT',headers:ownerHeaders,body:JSON.stringify({multiStageEnabled:true})
 }),env);
-const enableMultiStageBody=await enableMultiStage.json();
-if(enableMultiStage.status!==200||enableMultiStageBody.multiStageEnabled!==true||
- enableMultiStageBody.approverUsernames.length!==2||enableMultiStageBody.approvalStages.length!==2) {
- throw new Error('re-enabling multi-stage approval did not restore the complete configured workflow: '+JSON.stringify(enableMultiStageBody));
+const restoreMultiStageBody=await restoreMultiStage.json();
+if(restoreMultiStage.status!==200||restoreMultiStageBody.multiStageEnabled!==true||
+ restoreMultiStageBody.approvalStages.length!==2) {
+ throw new Error('re-enabling multi-stage approval did not restore the complete configured workflow: '+JSON.stringify(restoreMultiStageBody));
 }
 const ordinaryCannotChangeApprover=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
