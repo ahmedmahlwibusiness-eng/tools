@@ -690,7 +690,7 @@ if(ownerBudgetList.status!==200||!ownerBudgetListBody.budgets.some(item=>item.id
 }
 const hiddenCreatorShare=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
- body:JSON.stringify({viewers:['accountant1'],editors:[]})
+ body:JSON.stringify({viewers:['i:accountant1'],editors:[]})
 }),env);
 const hiddenCreatorShareBody=await hiddenCreatorShare.json();
 if(hiddenCreatorShare.status!==200||hiddenCreatorShareBody.viewers.length!==0) {
@@ -716,7 +716,7 @@ if(secondUserLogin.status!==200||secondUserChange.status!==200||!secondUserChang
 }
 const shareViewer=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
- body:JSON.stringify({viewers:['accountant2'],editors:[]})
+ body:JSON.stringify({viewers:['i:accountant2'],editors:[]})
 }),env);
 if(shareViewer.status!==200) throw new Error('manager could not grant view permission to selected member');
 const viewerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
@@ -740,7 +740,7 @@ const viewerCannotEdit=await worker.fetch(new Request('https://worker.test/api/b
 if(viewerCannotEdit.status!==403) throw new Error('view-only member was able to modify a budget');
 const shareEditor=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
- body:JSON.stringify({viewers:[],editors:['accountant2']})
+ body:JSON.stringify({viewers:[],editors:['i:accountant2']})
 }),env);
 if(shareEditor.status!==200) throw new Error('manager could not promote a member to budget editor');
 const editorBudgetDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
