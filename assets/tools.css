@@ -1533,7 +1533,7 @@ html[data-theme=dark]{
 .head-acts .btn-back-tools .ic{width:1.05rem;height:1.05rem}
 
 
-/* ===== Persistent three-zone header: reminders left, brand centered, account tools right ===== */
+/* ===== Persistent three-zone header: account tools left, brand centered, reminders right ===== */
 .site-head{
  position:sticky;
  top:0;
@@ -1547,7 +1547,7 @@ html[data-theme=dark]{
 .site-head .head-row{
  display:grid;
  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
- grid-template-areas:"left brand right";
+ grid-template-areas:"right brand left";
  align-items:center;
  gap:1rem;
  min-height:76px;
@@ -1556,8 +1556,8 @@ html[data-theme=dark]{
  flex-wrap:nowrap;
 }
 .head-reminders{
- grid-area:left;
- justify-self:start;
+ grid-area:right;
+ justify-self:end;
  display:flex;
  align-items:center;
  min-width:0;
@@ -1619,12 +1619,12 @@ html[data-theme=dark]{
 }
 .site-name-mark{width:2.15rem;height:2.15rem}
 .head-acts{
- grid-area:right;
- justify-self:end;
+ grid-area:left;
+ justify-self:start;
  position:relative;
  display:flex;
  align-items:center;
- justify-content:flex-end;
+ justify-content:flex-start;
  flex-wrap:nowrap;
  gap:.45rem;
  min-width:0;
