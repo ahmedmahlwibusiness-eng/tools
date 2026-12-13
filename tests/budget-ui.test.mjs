@@ -192,3 +192,38 @@ test('manual budget entry supports native fullscreen with enlarged table control
   assert.match(css, /#budget-accounts-section:fullscreen/);
   assert.match(css, /budget-account-head-actions/);
 });
+
+test('budget account catalog is preloaded into every department worksheet with parent account codes', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../assets/budget-accounts.json', import.meta.url), 'utf8'));
+  assert.equal(catalog.mainAccountCount, 64);
+  assert.equal(catalog.subAccountCount, 30);
+  assert.equal(catalog.accounts.length, 94);
+  assert.equal(new Set(catalog.accounts.map(account => account.code)).size, 94);
+  assert.ok(catalog.accounts.some(account => account.parentCode && account.detail.includes('حساب فرعي')));
+  assert.match(js, /loadBudgetAccountCatalog/);
+  assert.match(js, /accountCatalog\[index\]/);
+  assert.match(js, /row\[1\]=account\.parentCode/);
+  assert.match(js, /row\[4\]=account\.name/);
+  assert.match(js, /row\[2\]=department/);
+  assert.match(js, /رمز الحساب الرئيسي/);
+});
+
+test('budget export produces a separate account statement for every department with account codes', () => {
+  assert.match(js, /DEPARTMENTS\.forEach\(department=>/);
+  assert.match(js, /makeSheet\(all\.filter\(a=>departmentOf\(a\)===department\),department\)/);
+  assert.match(js, /رمز الحساب/);
+  assert.match(js, /رمز الحساب الرئيسي/);
+  assert.match(js, /ملخص الميزانية/);
+});
+
+test('fullscreen table zoom buttons support zoom in, zoom out, and reset without touch gestures', () => {
+  for (const id of ['budget-grid-zoom-in','budget-grid-zoom-out','budget-grid-zoom-reset','budget-grid-zoom-level']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(js, /setBudgetGridZoom/);
+  assert.match(js, /BUDGET_GRID_ZOOM_MIN=0\.6/);
+  assert.match(js, /BUDGET_GRID_ZOOM_MAX=1\.5/);
+  assert.match(js, /budget-grid-zoom-in.*setBudgetGridZoom/);
+  assert.match(css, /#budget-account-grid \.budget-table\{zoom:var\(--budget-grid-zoom,1\)\}/);
+  assert.match(css, /#budget-accounts-section:fullscreen \.budget-grid-zoom-controls/);
+});
