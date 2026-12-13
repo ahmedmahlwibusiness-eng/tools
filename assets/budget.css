@@ -132,3 +132,16 @@
 .budget-card-audit{display:grid;gap:.2rem;padding:.6rem .7rem;border-radius:10px;background:var(--bg);color:var(--muted);font-size:.72rem}
 .budget-card-actions .btn.danger{color:#b42318;border-color:#e5b9b5}
 @media(max-width:600px){.budget-approval-setting-controls{align-items:stretch;flex-direction:column}.budget-approval-setting-controls select,.budget-approval-setting-controls .btn{width:100%}.budget-audit-strip{display:grid;gap:.35rem}}
+
+.budget-table td select{min-width:10rem;max-width:15rem;padding:.4rem .48rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.8rem}
+.budget-table td select:disabled{border-color:transparent;background:transparent;opacity:1}
+.budget-departments-panel{display:grid;gap:.8rem}
+.budget-department-filter-label{display:grid;gap:.35rem;min-width:min(19rem,100%);font-size:.8rem;font-weight:700;color:var(--muted)}
+.budget-department-filter-label select{width:100%;padding:.62rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.budget-department-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr));gap:.55rem}
+.budget-dept-card{display:grid;gap:.25rem;min-width:0;text-align:start;padding:.75rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.budget-dept-card:hover,.budget-dept-card.active{border-color:var(--budget-primary);background:color-mix(in srgb,var(--budget-primary) 7%,var(--card))}
+.budget-dept-card span{font-size:.76rem;color:var(--muted);font-weight:700}
+.budget-dept-card strong{font-size:1rem;color:var(--budget-primary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.budget-dept-card small{font-size:.7rem;color:var(--muted)}
+@media(max-width:600px){.budget-department-filter-label{width:100%}.budget-department-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
