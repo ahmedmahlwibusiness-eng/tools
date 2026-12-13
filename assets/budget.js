@@ -5,6 +5,7 @@ const $=s=>document.querySelector(s);
 const state={
   access:null, budgets:[], users:[], accounts:[], periods:[], headers:[], rows:[],
   rowDepartments:[], importSheetNames:[], periodColumns:[], accountCatalog:null, gridZoom:1, logoData:'',
+  varianceReports:[], currentVariance:null, varianceCapabilities:{canEdit:false,canApprove:false},
   theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
   current:null, currentPermission:'', sharingBudget:null, shareOptions:new Map(), importFileName:''
 };
@@ -470,7 +471,9 @@ async function loadBudgets(){
 async function openBudget(id){
   try{
     const data=await api('/api/budgets/'+encodeURIComponent(id));state.current=data.budget;state.currentPermission=state.current.permission||'view';
+    state.varianceReports=[];state.currentVariance=null;state.varianceCapabilities={canEdit:false,canApprove:!!(state.access&&state.access.canApprove)};
     showDashboard(state.current);
+    await loadVarianceReports();
   }catch(error){message(error.message,'error');await loadBudgets()}
 }
 function departmentOf(account){
@@ -520,6 +523,198 @@ function renderDashboardDetails(record){
   $('#budget-edit-actions').hidden=!editable;
   $('#budget-export').textContent=selected==='all'?'تصدير الميزانية العامة Excel':'تصدير ميزانية الإدارة Excel';
 }
+
+function varianceAmount(item){
+  if(!item||item.actualAmount===null||item.actualAmount===undefined||item.actualAmount==='')return null;
+  return Math.round((Number(item.actualAmount)-Number(item.allocationAmount||0))*10000)/10000;
+}
+function varianceRate(item){
+  const value=varianceAmount(item),allocation=Number(item&&item.allocationAmount)||0;
+  if(value===null)return null;
+  if(allocation===0)return value===0?0:null;
+  return value/allocation*100;
+}
+function varianceStatusLabel(status){
+  return ({draft:'مسودة',pending:'بانتظار اعتماد الانحرافات',returned:'أُعيدت للتعديل',approved:'معتمدة'})[status]||'غير محدد';
+}
+function varianceDate(value){
+  return value?new Date(value).toLocaleString('ar-YE'):'—';
+}
+async function loadVarianceReports(){
+  if(!state.current)return;
+  try{
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances');
+    state.varianceReports=Array.isArray(data.reports)?data.reports:[];
+    state.varianceCapabilities={canEdit:!!data.canEdit,canApprove:!!data.canApprove};
+    state.currentVariance=state.varianceReports.length?state.varianceReports[state.varianceReports.length-1]:null;
+    renderVarianceWorkspace();
+  }catch(error){
+    $('#budget-variance-review').textContent=error.message;
+    $('#budget-variance-panel').hidden=false;
+  }
+}
+function varianceReportItems(report){
+  return report&&Array.isArray(report.items)?report.items:[];
+}
+function renderVarianceSummary(){
+  const report=state.currentVariance,items=varianceReportItems(report),box=$('#budget-variance-kpis');
+  if(!box)return;
+  const entered=items.filter(item=>item.actualAmount!==null&&item.actualAmount!==undefined&&item.actualAmount!=='');
+  const allocation=items.reduce((sum,item)=>sum+(Number(item.allocationAmount)||0),0);
+  const actual=entered.reduce((sum,item)=>sum+(Number(item.actualAmount)||0),0);
+  const variance=entered.reduce((sum,item)=>sum+(Number(varianceAmount(item))||0),0);
+  const rate=allocation===0?(variance===0?0:null):variance/allocation*100;
+  const ready=entered.length===items.length&&items.length>0;
+  const rateText=rate===null?'غير قابل للحساب (مخصص صفر)':new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(rate)+'%';
+  box.innerHTML=[
+    ['إجمالي المخصصات',money(allocation,state.current.currency)],
+    ['المصروف الفعلي المسجل',money(actual,state.current.currency)],
+    ['قيمة الانحراف المسجلة',money(variance,state.current.currency),variance>0?'over':variance<0?'saving':''],
+    ['نسبة الانحراف الإجمالية',rateText,variance>0?'over':variance<0?'saving':''],
+    ['الحسابات المدخلة',entered.length+' من '+items.length,ready?'complete':'']
+  ].map(item=>'<div class="budget-kpi"><span>'+esc(item[0])+'</span><strong class="'+esc(item[2]||'')+'">'+esc(item[1])+'</strong></div>').join('');
+}
+function renderVarianceTable(){
+  const box=$('#budget-variance-table'),report=state.currentVariance;
+  if(!box)return;
+  if(!report){box.innerHTML='<div class="budget-empty-state">لم يبدأ إعداد تقرير انحرافات لهذه الميزانية بعد.</div>';return}
+  const selected=$('#budget-department-filter').value||'all';
+  const items=varianceReportItems(report).filter(item=>selected==='all'||item.department===selected);
+  const canEdit=state.varianceCapabilities.canEdit&&['draft','returned'].includes(report.status);
+  if(!items.length){box.innerHTML='<div class="budget-empty-state">لا توجد حسابات في هذا النطاق.</div>';return}
+  let html='<table class="budget-table budget-variance-table"><thead><tr><th>رمز الحساب</th><th>بند المصروف</th><th>الإدارة</th><th>المخصص المعتمد</th><th>المصروف الفعلي</th><th>قيمة الانحراف</th><th>نسبة الانحراف</th><th>سبب الزيادة أو النقصان</th></tr></thead><tbody>';
+  items.forEach(item=>{
+    const amount=varianceAmount(item),rate=varianceRate(item),tone=amount>0?'over':amount<0?'saving':'';
+    const rateText=rate===null?(amount===null?'—':'غير قابل للحساب'):new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(rate)+'%';
+    html+='<tr data-variance-row="'+esc(item.accountKey)+'" class="'+tone+'">'+
+      '<td>'+esc(item.code)+'</td><td>'+esc(item.name)+'</td><td>'+esc(item.department)+'</td>'+
+      '<td>'+esc(money(item.allocationAmount,state.current.currency))+'</td>'+
+      '<td><input class="amount-input" type="number" min="0" step="0.0001" data-variance-actual="'+esc(item.accountKey)+'" value="'+(item.actualAmount===null||item.actualAmount===undefined?'':esc(item.actualAmount))+'" '+(canEdit?'':'disabled')+'></td>'+
+      '<td data-variance-amount>'+esc(amount===null?'—':money(amount,state.current.currency))+'</td>'+
+      '<td data-variance-rate>'+esc(rateText)+'</td>'+
+      '<td><textarea data-variance-reason="'+esc(item.accountKey)+'" rows="2" maxlength="1200" placeholder="وضح سبب الزيادة أو النقصان..." '+(canEdit?'':'disabled')+'>'+esc(item.reason||'')+'</textarea></td></tr>';
+  });
+  html+='</tbody></table>';box.innerHTML=html;
+  box.querySelectorAll('[data-variance-actual]').forEach(input=>input.addEventListener('input',()=>{
+    const item=items.find(row=>row.accountKey===input.dataset.varianceActual);if(!item)return;
+    const actual=numberValue(input.value);
+    if(actual!==null&&actual<0){input.setCustomValidity('لا يمكن أن يكون المصروف الفعلي سالباً.');input.reportValidity();return}
+    input.setCustomValidity('');
+    item.actualAmount=actual;
+    const amount=varianceAmount(item),rate=varianceRate(item),tr=input.closest('tr');
+    tr.classList.toggle('over',amount>0);tr.classList.toggle('saving',amount<0);
+    tr.querySelector('[data-variance-amount]').textContent=amount===null?'—':money(amount,state.current.currency);
+    tr.querySelector('[data-variance-rate]').textContent=rate===null?(amount===null?'—':'غير قابل للحساب'):new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(rate)+'%';
+    renderVarianceSummary();
+  }));
+  box.querySelectorAll('[data-variance-reason]').forEach(input=>input.addEventListener('input',()=>{
+    const item=items.find(row=>row.accountKey===input.dataset.varianceReason);if(item)item.reason=input.value;
+  }));
+}
+function renderVarianceWorkspace(){
+  const panel=$('#budget-variance-panel'),report=state.currentVariance,record=state.current;
+  if(!panel||!record)return;
+  panel.hidden=false;
+  const approved=(record.approvalStatus||'approved')==='approved';
+  const newButton=$('#variance-new-report'),saveButton=$('#variance-save-draft'),submitButton=$('#variance-submit');
+  const approveButton=$('#variance-approve'),returnButton=$('#variance-return');
+  const canEdit=state.varianceCapabilities.canEdit;
+  const canReview=state.varianceCapabilities.canApprove;
+  if(!approved){
+    $('#budget-variance-review').innerHTML='<b>لا يمكن إعداد انحرافات حالياً.</b> يجب اعتماد الميزانية الأصلية أولاً، ثم تبدأ مقارنة المخصصات بالمصروفات الفعلية.';
+    [newButton,saveButton,submitButton,approveButton,returnButton].forEach(button=>button.hidden=true);
+    $('#budget-variance-table').innerHTML='<div class="budget-empty-state">تقرير الانحرافات مرتبط بنسخة الميزانية المعتمدة فقط.</div>';
+    $('#budget-variance-kpis').innerHTML='';
+    return;
+  }
+  const active=report&&['draft','returned'].includes(report.status);
+  newButton.hidden=!(canEdit&&(!report||report.status==='approved'));
+  saveButton.hidden=!(canEdit&&active);
+  submitButton.hidden=!(canEdit&&active);
+  approveButton.hidden=!(canReview&&report&&report.status==='pending');
+  returnButton.hidden=!(canReview&&report&&report.status==='pending');
+  const details=[];
+  if(report){
+    details.push('<span><b>رقم التقرير:</b> '+esc(report.reportNumber||'—')+'</span>');
+    details.push('<span><b>الحالة:</b> <strong class="budget-variance-status '+esc(report.status||'')+'">'+esc(varianceStatusLabel(report.status))+'</strong></span>');
+    details.push('<span><b>أعدّه:</b> '+esc(budgetActorLabel(report.createdBy))+'</span>');
+    if(report.submittedAt)details.push('<span><b>أُرسل:</b> '+esc(varianceDate(report.submittedAt))+' بواسطة '+esc(budgetActorLabel(report.submittedBy))+'</span>');
+    if(report.approvedAt)details.push('<span><b>اعتمده:</b> '+esc(budgetActorLabel(report.approvedBy))+' · '+esc(varianceDate(report.approvedAt))+'</span>');
+    if(report.returnNote)details.push('<span class="budget-variance-return-note"><b>ملاحظة الإعادة:</b> '+esc(report.returnNote)+'</span>');
+    details.push('<span><b>أساس المقارنة:</b> نسخة الميزانية رقم '+esc(report.baseBudgetRevision||'—')+'</span>');
+  }else{
+    details.push('<span>لا يوجد تقرير انحرافات حتى الآن. ابدأ تقريراً جديداً بعد تسجيل المصروفات الفعلية.</span>');
+  }
+  $('#budget-variance-review').innerHTML=details.join('');
+  renderVarianceSummary();
+  renderVarianceTable();
+  const history=$('#budget-variance-history');
+  const oldReports=(state.varianceReports||[]).slice(0,-1);
+  history.innerHTML=oldReports.length?'<h4>سجل تقارير الانحرافات السابقة</h4><div class="budget-variance-history-list">'+oldReports.map(item=>
+    '<div><b>'+esc(item.title||('تقرير '+item.reportNumber))+'</b><span>'+esc(varianceStatusLabel(item.status))+'</span><small>'+esc(varianceDate(item.createdAt))+'</small></div>'
+  ).join('')+'</div>':'';
+}
+async function createVarianceReport(){
+  if(!state.current||!state.varianceCapabilities.canEdit)return;
+  const button=$('#variance-new-report');button.disabled=true;
+  try{
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances','POST',{});
+    state.currentVariance=data.report;state.varianceReports.push(data.report);
+    renderVarianceWorkspace();message('تم إنشاء مسودة تقرير الانحرافات. أدخل المصروف الفعلي لكل حساب ثم احفظ التقرير.','good');
+  }catch(error){message(error.message,'error')}
+  finally{button.disabled=false}
+}
+function variancePayloadItems(){
+  return varianceReportItems(state.currentVariance).map(item=>({
+    accountKey:item.accountKey,actualAmount:item.actualAmount,reason:item.reason||''
+  }));
+}
+function applyVarianceReport(report){
+  const index=state.varianceReports.findIndex(item=>item.id===report.id);
+  if(index<0)state.varianceReports.push(report);else state.varianceReports[index]=report;
+  state.currentVariance=report;
+  renderVarianceWorkspace();
+}
+async function saveVarianceDraft(){
+  const report=state.currentVariance;if(!report)return;
+  const button=$('#variance-save-draft');button.disabled=true;
+  try{
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances','POST',{
+      reportId:report.id,items:variancePayloadItems()
+    });
+    applyVarianceReport(data.report);message('تم حفظ مسودة الانحرافات. لم تُرسل للاعتماد بعد.','good');
+  }catch(error){message(error.message,'error')}
+  finally{button.disabled=false}
+}
+async function submitVarianceReport(){
+  const report=state.currentVariance;if(!report)return;
+  if(!window.confirm('سيتم إرسال مبالغ الانحرافات وأسبابها إلى مسؤول الاعتماد. هل راجعت جميع الحسابات؟'))return;
+  const button=$('#variance-submit');button.disabled=true;
+  try{
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances/submit','POST',{
+      reportId:report.id,items:variancePayloadItems()
+    });
+    applyVarianceReport(data.report);message(data.message||'تم إرسال تقرير الانحرافات للاعتماد.','good');
+  }catch(error){message(error.message,'error')}
+  finally{button.disabled=false}
+}
+async function reviewVarianceReport(decision){
+  const report=state.currentVariance;if(!report||!state.varianceCapabilities.canApprove)return;
+  let note='';
+  if(decision==='return'){
+    note=String(window.prompt('اكتب ملاحظة توضح ما يجب تعديله قبل إعادة التقرير:')||'').trim();
+    if(!note)return;
+  }else if(!window.confirm('هل تؤكد اعتماد تقرير الانحرافات بعد مراجعة المبالغ والأسباب؟'))return;
+  const button=decision==='approve'?$('#variance-approve'):$('#variance-return');button.disabled=true;
+  try{
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances/approval','POST',{
+      reportId:report.id,decision,note
+    });
+    applyVarianceReport(data.report);message(data.message||'تم تحديث حالة تقرير الانحرافات.','good');
+  }catch(error){message(error.message,'error')}
+  finally{button.disabled=false}
+}
+
 function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
   (record.accounts||[]).forEach(a=>{if(!a.department)a.department='غير محددة';if(!a.expenseCategory)a.expenseCategory='مصروفات أخرى'});
@@ -545,6 +740,7 @@ function showDashboard(record){
   select.value='all';
   renderDepartmentSummary(record);renderDashboardDetails(record);
   $('#budget-export').hidden=false;
+  renderVarianceWorkspace();
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
@@ -960,10 +1156,15 @@ $('#tab-list').addEventListener('click',()=>showTab('list'));
 $('#refresh-budgets').addEventListener('click',loadBudgets);
 $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
-$('#budget-department-filter').addEventListener('change',()=>{if(state.current){renderDepartmentSummary(state.current);renderDashboardDetails(state.current)}});
+$('#budget-department-filter').addEventListener('change',()=>{if(state.current){renderDepartmentSummary(state.current);renderDashboardDetails(state.current);renderVarianceTable()}});
 $('#budget-save-edits').addEventListener('click',saveBudgetEdits);
 $('#save-budget-sharing').addEventListener('click',saveSharing);
 $('#save-budget-approver').addEventListener('click',saveApprovalSettings);
+$('#variance-new-report').addEventListener('click',createVarianceReport);
+$('#variance-save-draft').addEventListener('click',saveVarianceDraft);
+$('#variance-submit').addEventListener('click',submitVarianceReport);
+$('#variance-approve').addEventListener('click',()=>reviewVarianceReport('approve'));
+$('#variance-return').addEventListener('click',()=>reviewVarianceReport('return'));
 $('#share-search').addEventListener('input',renderShareUsers);
 document.querySelectorAll('[data-close-share]').forEach(el=>el.addEventListener('click',closeSharing));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#budget-share-panel').hidden)closeSharing()});
