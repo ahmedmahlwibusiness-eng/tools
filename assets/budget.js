@@ -176,7 +176,15 @@ function renderGrid(target,accounts,editable){
     });
   });
   target.querySelectorAll('[data-remove]').forEach(button=>button.addEventListener('click',()=>{
-    accounts.splice(Number(button.dataset.remove),1);renderGrid(target,accounts,editable);
+    const index=Number(button.dataset.remove);
+    if(target.id==='budget-table-scroll'&&state.current){
+      const selectedAccount=accounts[index];
+      const originalIndex=(state.current.accounts||[]).indexOf(selectedAccount);
+      if(originalIndex>=0)state.current.accounts.splice(originalIndex,1);
+      renderDashboardDetails(state.current);
+      return;
+    }
+    accounts.splice(index,1);renderGrid(target,accounts,editable);
   }));
 }
 function updateGridTotalNote(){
