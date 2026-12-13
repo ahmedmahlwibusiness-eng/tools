@@ -1138,7 +1138,9 @@ function budgetReportMetrics(record) {
       allocation, actual, variance,
       executionRate: allocation > 0 ? actual / allocation * 100 : null,
       approvedAt: report.approvedAt || report.updatedAt || "",
-      enteredBy: report.createdBy || null,
+      preparedBy: report.createdBy || null,
+      enteredBy: report.updatedByActor || report.createdBy || null,
+      entryUpdatedAt: report.updatedAt || report.createdAt || "",
       submittedBy: report.submittedBy || null,
       approvedBy: report.approvedBy || null,
       status: report.status
@@ -3354,8 +3356,11 @@ export default {
           const isShared = !!share && share.view === true && (record.approvalStatus || "approved") === "approved";
           if (!manager && !isShared && !permission) continue;
           const metrics = budgetReportMetrics(record);
+          const publicRecord = budgetReportPublicRecord(record);
+          const canViewDetails = manager || !!permission || !!(share && share.canViewDetails === true);
+          if (!canViewDetails) publicRecord.approvalHistory = [];
           reports.push({
-            ...budgetReportPublicRecord(record),
+            ...publicRecord,
             summary: {
               annualAllocation: metrics.annualAllocation, trackedAllocation: metrics.trackedAllocation,
               actual: metrics.actual, variance: metrics.variance, executionRate: metrics.executionRate,
@@ -3473,6 +3478,8 @@ export default {
           const prior = (await listBudgetRecords(env)).find(item =>
             item.id !== record.id && String(item.companyName || "").trim().toLowerCase() === String(record.companyName || "").trim().toLowerCase() &&
             Number(item.fiscalYear) === Number(record.fiscalYear) - 1 && item.currency === record.currency &&
+            (item.budgetType || "operating") === (record.budgetType || "operating") &&
+            item.periodType === record.periodType &&
             (item.approvalStatus || "approved") === "approved");
           if (prior) {
             const priorMetrics = budgetReportMetrics(prior);
@@ -3607,6 +3614,7 @@ export default {
           }
           report.updatedAt = now;
           report.updatedBy = actor.displayName;
+          report.updatedByActor = actor;
           report.revision = Math.max(1, Number(report.revision) || 1) + 1;
           record.varianceReports = reports;
           record.updatedAt = now;
@@ -3643,6 +3651,7 @@ export default {
           report.submittedAt = now;
           report.updatedAt = now;
           report.updatedBy = actor.displayName;
+          report.updatedByActor = actor;
           report.revision = Math.max(1, Number(report.revision) || 1) + 1;
           record.varianceReports = reports;
           record.updatedAt = now;
@@ -3704,6 +3713,7 @@ export default {
         report.status = "draft";
         report.updatedAt = now;
         report.updatedBy = actor.displayName;
+        report.updatedByActor = actor;
         report.revision = Math.max(1, Number(report.revision) || 1) + 1;
         record.varianceReports = reports;
         record.updatedAt = now;
