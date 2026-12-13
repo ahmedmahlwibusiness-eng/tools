@@ -714,17 +714,25 @@ const secondUserChangeBody=await secondUserChange.json();
 if(secondUserLogin.status!==200||secondUserChange.status!==200||!secondUserChangeBody.token) {
  throw new Error('second member could not establish a valid internal session');
 }
+const budgetShareDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/budgets/users',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const budgetShareDirectory=await budgetShareDirectoryResponse.json();
+if(budgetShareDirectoryResponse.status!==200||!budgetShareDirectory.users.some(user=>user.key==='i:accountant2')) {
+ throw new Error('internal member missing from budget sharing selector: '+JSON.stringify(budgetShareDirectory));
+}
 const shareViewer=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({viewers:['i:accountant2'],editors:[]})
 }),env);
-if(shareViewer.status!==200) throw new Error('manager could not grant view permission to selected member');
+const shareViewerBody=await shareViewer.json();
+if(shareViewer.status!==200||!shareViewerBody.viewers.includes('i:accountant2')) throw new Error('manager could not grant view permission to selected member: '+JSON.stringify(shareViewerBody));
 const viewerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
 }),env);
 const viewerBudgetListBody=await viewerBudgetList.json();
 if(viewerBudgetList.status!==200||viewerBudgetListBody.budgets.length!==1) {
- throw new Error('selected viewer did not receive the shared budget in their list');
+ throw new Error('selected viewer did not receive the shared budget in their list: '+JSON.stringify(viewerBudgetListBody));
 }
 const viewerBudgetDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
