@@ -1962,3 +1962,31 @@ html[data-theme=dark]{
   width:auto!important;
  }
 }
+
+
+/* Definitive physical placement for the floating settings panel */
+#appearance-panel.appearance-panel{
+ position:fixed!important;
+ top:calc(76px + .55rem)!important;
+ left:12px!important;
+ right:auto!important;
+ inset-inline-start:auto!important;
+ inset-inline-end:12px!important;
+ width:min(23rem,calc(100vw - 24px))!important;
+ max-width:calc(100vw - 24px)!important;
+ margin:0!important;
+ transform:none!important;
+ z-index:10020!important;
+}
+@media(max-width:760px){
+ #appearance-panel.appearance-panel{
+  top:calc(68px + .4rem)!important;
+  left:10px!important;
+  right:auto!important;
+  inset-inline-start:auto!important;
+  inset-inline-end:10px!important;
+  width:min(23rem,calc(100vw - 20px))!important;
+  max-width:calc(100vw - 20px)!important;
+  max-height:calc(100vh - 4.8rem)!important;
+ }
+}
