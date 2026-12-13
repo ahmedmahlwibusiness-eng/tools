@@ -818,7 +818,7 @@ function showDashboard(record){
   state.periods=periodList(record.periodType,record.fiscalYear,record.fiscalStartMonth);
   const variancePeriod=$('#variance-period-select');
   if(variancePeriod){
-    variancePeriod.innerHTML='<option value="-1">إجمالي السنة المالية</option>'+state.periods.map((period,index)=>'<option value="'+index+'">'+esc(period.label)+'</option>').join('');
+    variancePeriod.innerHTML='<option value="-1">إجمالي السنة المالية</option>'+(record.periodType==='annual'?'':state.periods.map((period,index)=>'<option value="'+index+'">'+esc(period.label)+'</option>').join(''));
     variancePeriod.value='-1';
     variancePeriod.disabled=false;
   }
@@ -1009,14 +1009,14 @@ async function exportBudget(){
       ['الإصدار',record.budgetVersion||1,'رقم المراجعة',record.revision||1],
       ['حالة الميزانية',approved?'معتمدة':'قيد المراجعة'],
       [],
-      ['الفترة','المخصص المعتمد','المصروف الفعلي','الانحراف','نسبة التنفيذ','معد التقرير','المعتمد']
+      ['الفترة','المخصص المعتمد','المصروف الفعلي','الانحراف','نسبة التنفيذ','مدخل/محدّث التنفيذ','المعتمد']
     ];
     periodReports.forEach(report=>{
       const items=report.items||[],allocation=items.reduce((sum,item)=>sum+(Number(item.allocationAmount)||0),0);
       const actual=items.reduce((sum,item)=>sum+(item.actualAmount==null?0:Number(item.actualAmount)||0),0);
       const variance=actual-allocation;
       dashboardRows.push([report.periodLabel||'إجمالي السنة المالية',allocation,actual,variance,allocation>0?actual/allocation:'غير قابلة للحساب',
-        budgetActorLabel(report.createdBy),budgetActorLabel(report.approvedBy)]);
+        budgetActorLabel(report.updatedByActor||report.createdBy),budgetActorLabel(report.approvedBy)]);
     });
     const dashboardSheet=XLSX.utils.aoa_to_sheet(dashboardRows);
     dashboardSheet['!cols']=[{wch:40},{wch:26},{wch:26},{wch:26},{wch:22},{wch:30},{wch:30}];
