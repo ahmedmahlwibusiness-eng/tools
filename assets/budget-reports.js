@@ -137,6 +137,7 @@ function renderTimeline(budget,details){
   (budget.approvalHistory||[]).forEach(event=>items.push({title:(event.stage||'مرحلة اعتماد الميزانية')+' — '+(event.decision==='approve'?'اعتماد':'إعادة للتعديل'),actor:event.actor,at:event.at,note:event.note||''}));
   ((details&&details.varianceReports)||[]).forEach(report=>{
     items.push({title:'إنشاء تقرير تنفيذ '+(report.periodLabel||''),actor:report.createdBy,at:report.createdAt,note:'رقم التقرير '+(report.reportNumber||'—')});
+    if(report.updatedByActor)items.push({title:'آخر إدخال أو تحديث لبيانات التنفيذ',actor:report.updatedByActor,at:report.updatedAt,note:''});
     if(report.submittedBy)items.push({title:'إرسال تقرير التنفيذ للاعتماد',actor:report.submittedBy,at:report.submittedAt,note:''});
     (report.reviewHistory||[]).forEach(event=>items.push({title:event.decision==='approve'?'اعتماد تقرير التنفيذ':'إعادة تقرير التنفيذ للتعديل',actor:event.actor,at:event.at,note:event.note||''}));
   });
@@ -214,7 +215,7 @@ async function exportReport(){
       ['الفترات المغطاة',summary.coveredPeriods+' من '+summary.periodCount],
       ['تقارير التنفيذ المعتمدة',summary.reportCount],
       ['أعد الميزانية',actor(budget.createdBy),'تاريخ الإنشاء',budget.createdAt],
-      ['آخر مدخل تنفيذ',latest?actor(latest.enteredBy):'لا يوجد','تاريخ آخر اعتماد تنفيذ',latest?latest.approvedAt:''],
+      ['آخر مدخل/محدّث للتنفيذ',latest?actor(latest.enteredBy):'لا يوجد','تاريخ آخر تحديث',latest?latest.entryUpdatedAt||latest.approvedAt:''],
       ['آخر معتمد للتنفيذ',latest?actor(latest.approvedBy):'—'],
       ['اعتمد الميزانية',actor(budget.approvedBy),'تاريخ الاعتماد',budget.approvedAt],
       ['طريقة الإنشاء',budget.sourceMethod||'غير محددة'],
@@ -239,13 +240,14 @@ async function exportReport(){
       sheet['!cols']=[{wch:18},{wch:18},{wch:36},{wch:27},{wch:24},{wch:22},{wch:24},{wch:22}];
       if(rows.length>1)sheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:7}})};
       XLSX.utils.book_append_sheet(wb,sheet,'تفاصيل الحسابات');
-      const execution=[['رقم التقرير','الفترة','الحالة','رمز الحساب','بند المصروف','الإدارة','المخصص للفترة','الفعلي','الانحراف','السبب','أعد التقرير','أرسله','اعتمده','تاريخ الاعتماد']];
+      const execution=[['رقم التقرير','الفترة','الحالة','رمز الحساب','بند المصروف','الإدارة','المخصص للفترة','الفعلي','الانحراف','السبب','أعد التقرير','آخر مدخل/محدّث البيانات','أرسله','اعتمده','تاريخ آخر تحديث','تاريخ الاعتماد']];
       (details.varianceReports||[]).forEach(report=>(report.items||[]).forEach(item=>execution.push([
         report.reportNumber||'',report.periodLabel||'إجمالي السنة',report.status,item.code,item.name,item.department,item.allocationAmount,item.actualAmount??'',
-        item.varianceAmount??'',item.reason||'',actor(report.createdBy),actor(report.submittedBy),actor(report.approvedBy),report.approvedAt||''
+        item.varianceAmount??'',item.reason||'',actor(report.createdBy),actor(report.updatedByActor||report.createdBy),actor(report.submittedBy),
+        actor(report.approvedBy),report.updatedAt||report.createdAt||'',report.approvedAt||''
       ])));
       const executionSheet=XLSX.utils.aoa_to_sheet(execution);
-      executionSheet['!cols']=[{wch:14},{wch:24},{wch:16},{wch:18},{wch:32},{wch:26},{wch:20},{wch:20},{wch:20},{wch:48},{wch:28},{wch:28},{wch:28},{wch:24}];
+      executionSheet['!cols']=[{wch:14},{wch:24},{wch:16},{wch:18},{wch:32},{wch:26},{wch:20},{wch:20},{wch:20},{wch:48},{wch:28},{wch:30},{wch:28},{wch:28},{wch:24},{wch:24}];
       if(execution.length>1)executionSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:execution.length-1,c:13}})};
       XLSX.utils.book_append_sheet(wb,executionSheet,'بيانات التنفيذ');
     }
