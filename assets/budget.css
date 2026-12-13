@@ -122,3 +122,13 @@
 .budget-share-footer p{margin:0;color:var(--muted);font-size:.75rem;max-width:26rem}
 @media(max-width:850px){.budget-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.budget-map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.budget-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.budget-wrap{width:min(100% - 1rem,1320px);padding-top:.6rem}.budget-hero{border-radius:17px}.budget-hero-mark{width:3.5rem;height:3.5rem;font-size:2.5rem}.budget-brand-upload{align-items:flex-start;flex-wrap:wrap}.budget-brand-upload-copy{flex-basis:100%}.budget-form-grid,.budget-map-grid{grid-template-columns:1fr}.budget-panel-head,.budget-section-head{align-items:flex-start;flex-direction:column}.budget-head-actions{width:100%}.budget-head-actions .btn{flex:1}.budget-submit-row{align-items:stretch;flex-direction:column}.budget-save-button{width:100%}.budget-share-dialog{max-height:92vh}.budget-share-footer{align-items:stretch;flex-direction:column}.budget-share-footer .btn{width:100%}.budget-share-user{grid-template-columns:minmax(0,1fr) 7.4rem}.budget-grid-legend{font-size:.68rem}}
+
+.budget-approval-settings{display:grid;gap:.7rem}
+.budget-approval-setting-controls{display:flex;align-items:end;gap:.6rem;flex-wrap:wrap}
+.budget-approval-setting-controls label{display:grid;gap:.3rem;font-size:.8rem;color:var(--muted)}
+.budget-approval-setting-controls select{min-width:min(19rem,100%);padding:.55rem .7rem;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
+.budget-audit-strip{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;padding:.85rem 1rem;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--muted);font-size:.8rem}
+.budget-audit-strip b{color:var(--text)}
+.budget-card-audit{display:grid;gap:.2rem;padding:.6rem .7rem;border-radius:10px;background:var(--bg);color:var(--muted);font-size:.72rem}
+.budget-card-actions .btn.danger{color:#b42318;border-color:#e5b9b5}
+@media(max-width:600px){.budget-approval-setting-controls{align-items:stretch;flex-direction:column}.budget-approval-setting-controls select,.budget-approval-setting-controls .btn{width:100%}.budget-audit-strip{display:grid;gap:.35rem}}
