@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=2">
+<link rel="stylesheet" href="assets/budget.css?v=3">
 </head>
 <body>
 <div id="chrome"></div>
@@ -20,7 +20,7 @@
     <div class="budget-hero-copy">
       <span class="budget-kicker">مساحة عمل مالية</span>
       <h1>إنشاء ميزانية تقديرية</h1>
-      <p>أنشئ الميزانية، استورد الحسابات من Excel، ووزّع المخصصات حسب الفترة، ثم تُراجع وتعتمد إدارياً قبل مشاركتها.</p>
+      <p>أنشئ ميزانية عامة واحدة، وزّع كل بند على إدارته، ثم راجع إجمالي الإدارات وتفاصيل كل إدارة وصدّر تقاريرها إلى Excel.</p>
     </div>
     <div class="budget-hero-mark" aria-hidden="true">▦</div>
   </header>
@@ -52,6 +52,12 @@
       <span class="budget-brand-period" id="budget-brand-period">سنوية</span>
     </div>
     <div class="budget-audit-strip" id="budget-audit-strip" aria-label="بيانات إعداد واعتماد الميزانية"></div>
+    <section class="budget-panel budget-departments-panel">
+      <div class="budget-panel-head"><div><span class="budget-kicker">توزيع الإدارات</span><h3>الميزانية العامة وموازنات الإدارات</h3><p>الإجمالي العام يجمع الإدارات العشر، ويمكن اختيار إدارة لعرض بنودها وتصدير ملفها المستقل.</p></div>
+        <label class="budget-department-filter-label" for="budget-department-filter">عرض التفاصيل حسب الإدارة<select id="budget-department-filter"><option value="all">جميع الإدارات — الميزانية العامة</option></select></label>
+      </div>
+      <div id="budget-department-summary" class="budget-department-summary"></div>
+    </section>
     <div class="budget-kpis" id="budget-kpis"></div>
     <section class="budget-panel">
       <div class="budget-panel-head"><div><h3>توزيع المخصصات حسب الفترة</h3><p>إجمالي ما تم إدخاله لكل فترة.</p></div></div>
@@ -104,10 +110,18 @@
         </label>
         <div id="budget-import-mapping" class="budget-import-mapping" hidden>
           <div class="budget-form-grid budget-map-grid">
-            <label>عمود رقم الحساب<select id="map-code"></select></label>
-            <label>عمود اسم الحساب<select id="map-name"></select></label>
-            <label>عمود الحساب الرئيسي (اختياري)<select id="map-parent"></select></label>
+            <label>عمود رقم/رمز البند (اختياري)<select id="map-code"></select></label>
+            <label>عمود بند المصروف<select id="map-name"></select></label>
+            <label>عمود الإدارة (اختياري)<select id="map-department"></select></label>
+            <label>عمود فئة النفقة<select id="map-category"></select></label>
+            <label>عمود التفصيلي<select id="map-detail"></select></label>
+            <label>عمود الكميات<select id="map-quantity"></select></label>
+            <label>عمود المصروف النصف سنوي السابق<select id="map-prior"></select></label>
+            <label>عمود المتوسط الشهري<select id="map-average"></select></label>
             <label>عمود إجمالي المبلغ (اختياري)<select id="map-total"></select></label>
+            <label>عمود الافتراضات والمبررات<select id="map-assumptions"></select></label>
+            <label>عمود رمز الربط<select id="map-link"></select></label>
+            <label>عمود الحساب الرئيسي (اختياري)<select id="map-parent"></select></label>
           </div>
           <label class="budget-check-row"><input id="import-amounts" type="checkbox" checked> استيراد المبالغ الموجودة في الملف أيضاً</label>
           <div id="budget-period-mapping" class="budget-period-mapping"></div>
@@ -118,7 +132,7 @@
 
       <section class="budget-accounts-section">
         <div class="budget-panel-head">
-          <div><span class="budget-kicker">الخطوة الثالثة</span><h2>جدول الحسابات والمخصصات</h2><p>أدخل المبالغ في الفترة المناسبة. يمكن إضافة الحسابات وتعديلها يدوياً.</p></div>
+          <div><span class="budget-kicker">الخطوة الثالثة</span><h2>جدول بنود الميزانية حسب الإدارة</h2><p>حدد الإدارة وفئة النفقة لكل بند، ثم أدخل تفاصيله ومخصصاته الشهرية. فئة «المرتبات والأجور» متاحة ضمن الفئات.</p></div>
           <button class="btn" id="add-budget-account" type="button">＋ إضافة حساب</button>
         </div>
         <div class="budget-grid-legend"><span>الإجمالي</span><span>المخصصات حسب الفترة</span><span id="period-count-label">12 فترة</span></div>
@@ -127,7 +141,7 @@
         </div>
       </section>
       <div class="budget-submit-row">
-        <p>بعد الحفظ تظهر لك بحالة «بانتظار الاعتماد». يراجعها مسؤول الاعتماد الذي يحدده مالك النظام، ولا تظهر لبقية الأعضاء إلا بعد اعتمادها.</p>
+        <p>بعد الحفظ تظهر الميزانية العامة بحالة «بانتظار الاعتماد». تجمع الميزانية جميع الإدارات، وتُعرض تفاصيل كل إدارة منفصلة في لوحة التحكم.</p>
         <button class="btn primary budget-save-button" id="submit-budget" type="button">حفظ الميزانية وإرسالها للمراجعة</button>
       </div>
     </section>
@@ -152,7 +166,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=40"></script>
-<script src="assets/budget.js?v=2"></script>
+<script src="assets/budget.js?v=3"></script>
 <script>TG.init()</script>
 </body>
 </html>
