@@ -445,6 +445,7 @@ function renderDashboardDetails(record){
 }
 function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
+  (record.accounts||[]).forEach(a=>{if(!a.department)a.department='غير محددة';if(!a.expenseCategory)a.expenseCategory='مصروفات أخرى'});
   const permission=record.permission||state.currentPermission;
   state.periods=periodList(record.periodType,record.fiscalYear,record.fiscalStartMonth);
   $('#dashboard-title').textContent=record.title;
@@ -516,7 +517,7 @@ async function exportBudget(){
       headers=['م','الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
         ...state.periods.map(p=>p.label),'إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
       rows=accounts.map((a,index)=>[index+1,departmentOf(a),a.expenseCategory||'مصروفات أخرى',a.name,a.detail||'',a.quantity||'',
-        a.priorHalfYearAmount??'',a.monthlyAverage??',',
+        a.priorHalfYearAmount??'',a.monthlyAverage??'',
         ...(a.periodAmounts||[]),amountForAccount(a),a.assumptions||'',a.linkCode||'']);
     }
     const metadata=[
@@ -539,7 +540,7 @@ async function downloadTemplate(){
     const headers=['الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
       'يناير','فبراير','مارس','إجمالي Q1','أبريل','مايو','يونيو','إجمالي Q2','يوليو','أغسطس','سبتمبر','إجمالي Q3',
       'أكتوبر','نوفمبر','ديسمبر','إجمالي Q4','إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
-    const sample=['مكتب المدير العام','المرتبات والأجور','الرواتب الأساسية','',1,'','',...Array(12).fill(''),'', '', ''];
+    const sample=['مكتب المدير العام','المرتبات والأجور','الرواتب الأساسية','',1,'','', '', '', '',0, '', '', '',0, '', '', '',0, '', '', '',0,0,'',''];
     const ws=XLSX.utils.aoa_to_sheet([headers,sample]);ws['!cols']=headers.map((_,i)=>({wch:i===2||i===3||i===24?28:18}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'نموذج الميزانية');
     XLSX.writeFile(wb,'نموذج-الميزانية-حسب-الإدارات.xlsx');
