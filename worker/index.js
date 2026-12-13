@@ -1086,6 +1086,12 @@ function budgetPeriodAllocation(account, periodIndex) {
   const value = values[periodIndex];
   return value === null || value === undefined || value === "" ? 0 : budgetAmount(value, "مخصص الفترة للحساب " + String(account.code || ""));
 }
+function budgetReportPeriodIndex(report) {
+  const raw = report && report.periodIndex;
+  if (raw === undefined || raw === null || raw === "") return -1;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : -1;
+}
 function budgetReportShare(record, actor) {
   return (Array.isArray(record && record.reportShares) ? record.reportShares : [])
     .find(item => item && item.userKey === actor.key && item.view === true) || null;
@@ -1108,28 +1114,27 @@ function budgetReportMetrics(record) {
     .sort((a, b) => String(a.approvedAt || a.updatedAt || "").localeCompare(String(b.approvedAt || b.updatedAt || "")));
   const latestByPeriod = new Map();
   for (const report of approvedReports) {
-    const periodIndex = Number.isInteger(Number(report.periodIndex)) && report.periodIndex !== undefined
-      ? Number(report.periodIndex) : -1;
+    const periodIndex = budgetReportPeriodIndex(report);
     const previous = latestByPeriod.get(periodIndex);
     if (!previous || String(report.approvedAt || report.updatedAt || "").localeCompare(String(previous.approvedAt || previous.updatedAt || "")) >= 0) {
       latestByPeriod.set(periodIndex, report);
     }
   }
   const chosenReports = [...latestByPeriod.values()].sort((a, b) => {
-    const ai = Number.isInteger(Number(a.periodIndex)) && a.periodIndex !== undefined ? Number(a.periodIndex) : -1;
-    const bi = Number.isInteger(Number(b.periodIndex)) && b.periodIndex !== undefined ? Number(b.periodIndex) : -1;
+    const ai = budgetReportPeriodIndex(a);
+    const bi = budgetReportPeriodIndex(b);
     return ai - bi;
   });
   // A full-year report and period reports are alternative reporting bases; never double-count them.
-  const hasPeriodReports = chosenReports.some(report => Number(report.periodIndex) >= 0);
-  const effectiveReports = hasPeriodReports ? chosenReports.filter(report => Number(report.periodIndex) >= 0) : chosenReports;
+  const hasPeriodReports = chosenReports.some(report => budgetReportPeriodIndex(report) >= 0);
+  const effectiveReports = hasPeriodReports ? chosenReports.filter(report => budgetReportPeriodIndex(report) >= 0) : chosenReports;
   const annualAllocation = accounts.reduce((sum, account) => sum + (budgetAccountAllocation(account) || 0), 0);
   const periods = effectiveReports.map(report => {
     const items = Array.isArray(report.items) ? report.items : [];
     const allocation = items.reduce((sum, item) => sum + (Number(item.allocationAmount) || 0), 0);
     const actual = items.reduce((sum, item) => sum + (item.actualAmount === null || item.actualAmount === undefined || item.actualAmount === "" ? 0 : Number(item.actualAmount) || 0), 0);
     const variance = actual - allocation;
-    const periodIndex = Number.isInteger(Number(report.periodIndex)) && report.periodIndex !== undefined ? Number(report.periodIndex) : -1;
+    const periodIndex = budgetReportPeriodIndex(report);
     return {
       reportId: report.id || "",
       reportNumber: report.reportNumber || "",
@@ -3681,7 +3686,8 @@ export default {
           const active = reports.find(item => ["draft", "returned", "pending"].includes(item.status));
           if (active) return json({ error: { message: "يوجد تقرير انحرافات مفتوح بالفعل لهذه الميزانية. أكمل التقرير الحالي أولاً." } }, 409, cors);
           if (reports.length >= 100) return json({ error: { message: "وصل عدد تقارير الانحرافات إلى الحد المسموح." } }, 400, cors);
-          const requestedPeriodIndex = body.periodIndex === undefined ? -1 : Number(body.periodIndex);
+          const requestedPeriodIndex = body.periodIndex === undefined || body.periodIndex === null || body.periodIndex === ""
+            ? -1 : Number(body.periodIndex);
           const maximumPeriods = ({ weekly: 53, monthly: 12, quarterly: 4, semiannual: 2, annual: 1 })[record.periodType] || 1;
           if (!Number.isInteger(requestedPeriodIndex) || requestedPeriodIndex < -1 || requestedPeriodIndex >= maximumPeriods) {
             return json({ error: { message: "الفترة الزمنية المختارة غير صحيحة." } }, 400, cors);
