@@ -59,8 +59,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=31'));
-  assert.ok(page.includes('assets/tools.css?v=19'));
+  assert.ok(page.includes('assets/core.js?v=32'));
+  assert.ok(page.includes('assets/tools.css?v=20'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -109,7 +109,9 @@ test('admin UI keeps owner replacement visible and explains permission state', a
 
 
 test('floating appearance and reminder panels use shared theme-aware glass surfaces', () => {
-  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 66%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 28%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-card-bg:color-mix(in srgb,var(--card) 16%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 38%,transparent)'));
   assert.ok(toolsCss.includes('.appearance-panel{'));
   assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
   assert.ok(toolsCss.includes('backdrop-filter:blur(24px) saturate(150%)'));
