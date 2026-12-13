@@ -234,6 +234,20 @@ function allowedIds(){
    return r.json();
   }).then(function(j){
    if(!j||!j.tools)throw new Error('رد الصلاحيات غير صحيح');
+   if(session&&session.internal===true&&j.profile){
+    session.displayName=j.profile.displayName||session.displayName||session.username;
+    session.jobTitle=j.profile.jobTitle||'';
+    session.role=j.profile.role||session.role;
+    store.set('auth',session);
+    var accountPanel=$('#account-popover');
+    if(accountPanel){
+     var strong=accountPanel.querySelector('strong');
+     var small=accountPanel.querySelectorAll('small');
+     if(strong)strong.textContent=session.displayName;
+     if(small[0])small[0].textContent=session.jobTitle||session.email||session.username;
+     if(small[1])small[1].textContent=session.jobTitle&&session.email?session.email:'';
+    }
+   }
    return TOOLS.filter(function(t){return j.tools[t.id]===true}).map(function(t){return t.id});
   });
  }).catch(function(){return []});
