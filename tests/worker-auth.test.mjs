@@ -1071,6 +1071,13 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
+// Deactivate the temporary approver/admin accounts created by the budget tests so the legacy-owner recovery test can model a sole administrator.
+for (const username of ['budgetreviewer','backupadmin']) {
+ const disabled=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username,enabled:false})
+ }),env);
+ if(disabled.status!==200) throw new Error('could not deactivate temporary budget test administrator '+username);
+}
 // Simulate an older installation where the sole internal administrator was stored as role=admin.
 kvData.delete('internal-auth:bootstrap-complete');
 const oldOwnerStored=JSON.parse(kvData.get('internal-user:siteowner'));
