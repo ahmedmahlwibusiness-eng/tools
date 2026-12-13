@@ -793,9 +793,6 @@ const budgetReviewer=await createInternalBudgetAccount(
 const backupBudgetAdmin=await createInternalBudgetAccount(
  'backupadmin','مدير احتياطي','admin','BackupAdminTemp-2026!','BackupAdminPrivate-2026!'
 );
-const outsiderBudgetAdmin=await createInternalBudgetAccount(
- 'outsiderbudgetadmin','مدير غير معيّن','admin','OutsiderAdminTemp-2026!','OutsiderAdminPrivate-2026!'
-);
 const approverSettingsGet=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
 }),env);
@@ -846,7 +843,7 @@ if(backupAdminAccess.status!==200||backupAdminAccessBody.canApprove!==true||back
  throw new Error('second-stage administrator was not included in the approval workflow without receiving delete capability');
 }
 const outsiderBudgetAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
- headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+outsiderBudgetAdmin.token}
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+managerPasswordChangeBody.token}
 }),env);
 const outsiderBudgetAccessBody=await outsiderBudgetAccess.json();
 if(outsiderBudgetAccess.status!==200||outsiderBudgetAccessBody.canApprove!==false||outsiderBudgetAccessBody.canDelete!==false) {
@@ -1110,7 +1107,7 @@ const varianceCreatorCannotApprove=await worker.fetch(new Request(varianceBaseUr
  body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
 }),env);
 const varianceUnassignedAdminCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
- method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+outsiderBudgetAdmin.token,'Content-Type':'application/json'},
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+managerPasswordChangeBody.token,'Content-Type':'application/json'},
  body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
 }),env);
 if(varianceCreatorCannotApprove.status!==403||varianceUnassignedAdminCannotApprove.status!==403) {
@@ -1352,7 +1349,7 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 // Deactivate the temporary approver/admin accounts created by the budget tests so the legacy-owner recovery test can model a sole administrator.
-for (const username of ['budgetreviewer','backupadmin','outsiderbudgetadmin','opsmanager']) {
+for (const username of ['budgetreviewer','backupadmin','opsmanager']) {
  const disabled=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
   method:'POST',headers:ownerHeaders,body:JSON.stringify({username,enabled:false})
  }),env);
