@@ -151,3 +151,36 @@ test('Excel template adapts its period columns and has a separate instruction sh
   assert.match(js, /'رمز البند'/);
   assert.match(js, /\['رمز البند','رقم الحساب'/);
 });
+
+
+test('department workbook creates ten department tabs with automatic formulas for each fiscal period', () => {
+  assert.match(js, /DEPARTMENTS\.forEach\(department=>/);
+  assert.match(js, /book_append_sheet\(wb,ws,department\)/);
+  assert.match(js, /type==='monthly'/);
+  assert.match(js, /إجمالي الربع/);
+  assert.match(js, /IF\(COUNT\(/);
+  assert.match(js, /SUM\(/);
+  assert.match(js, /fullCalcOnLoad:true/);
+  assert.match(js, /type==='weekly'/);
+  assert.match(js, /type==='quarterly'/);
+  assert.match(js, /type==='semiannual'/);
+  assert.match(js, /type==='annual'/);
+});
+
+test('Excel import reads all compatible department sheets and assigns each line to its sheet department', () => {
+  assert.match(js, /workbook\.SheetNames\.forEach/);
+  assert.match(js, /state\.rowDepartments/);
+  assert.match(js, /state\.importSheetNames/);
+  assert.match(js, /mapped\(row,'map-department'\)\|\|sheetDepartment/);
+  assert.match(js, /ترتيب الأعمدة مختلف في ورقة/);
+});
+
+test('manual budget entry supports native fullscreen with enlarged table controls', () => {
+  assert.match(html, /id="budget-accounts-section"/);
+  assert.match(html, /id="budget-grid-fullscreen"/);
+  assert.match(js, /section\.requestFullscreen/);
+  assert.match(js, /document\.exitFullscreen/);
+  assert.match(js, /fullscreenchange/);
+  assert.match(css, /#budget-accounts-section:fullscreen/);
+  assert.match(css, /budget-account-head-actions/);
+});
