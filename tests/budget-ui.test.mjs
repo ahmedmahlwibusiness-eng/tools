@@ -243,6 +243,10 @@ test('approved budgets include isolated variance entry, calculated deviations, r
   assert.match(js, /createVarianceReport/);
   assert.match(js, /submitVarianceReport/);
   assert.match(js, /reviewVarianceReport/);
+  assert.match(js, /exportVarianceReport/);
+  assert.match(js, /XLSX\.utils\.aoa_to_sheet\(summary\)/);
+  assert.match(js, /تفاصيل الانحرافات/);
+  assert.match(html, /id="variance-export"/);
   assert.match(js, /\/variances\/submit/);
   assert.match(js, /\/variances\/approval/);
   assert.match(worker, /varianceReports/);
