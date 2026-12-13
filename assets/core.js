@@ -76,7 +76,9 @@ function icon(id){
 }
 function iconForLabel(label){
  var t=String(label||'').replace(/[\u200e\u200f]/g,'').trim();
- if(/عرض المنجزة|سجل|تاريخ/.test(t))return'history';\n if(/استعادة|الافتراضي|إعادة ضبط/.test(t))return'rotate-ccw';\n if(/إغلاق|إلغاء|مسح|حذف|إخفاء/.test(t))return'trash-2';
+ if(/عرض المنجزة|سجل|تاريخ/.test(t))return'history';
+ if(/استعادة|الافتراضي|إعادة ضبط/.test(t))return'rotate-ccw';
+ if(/إغلاق|إلغاء|مسح|حذف|إخفاء/.test(t))return'trash-2';
  if(/تشغيل|ابدأ|بدء|تنفيذ/.test(t))return'play';
  if(/تنزيل|تحميل|تصدير|Excel|TXT/.test(t))return'download';
  if(/نسخ/.test(t))return'copy';
