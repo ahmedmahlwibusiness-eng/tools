@@ -41,11 +41,20 @@ function makeCheck(labelText,checked,onChange,extraClass){
 }
 function renderDefaults(){
  var box=$('defaults');box.textContent='';
+ var aiGroup=document.createElement('div');aiGroup.className='admin-default-group';
+ var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
+ var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';
+ var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات';
+ var aiList=document.createElement('div');aiList.className='admin-default-list';
+ var toolsList=document.createElement('div');toolsList.className='admin-default-list';
  Object.keys(labels).forEach(function(id){
-  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check');
+  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check admin-default-check');
   control.querySelector('input').dataset.tool=id;
-  box.appendChild(control);
+  (aiIds.indexOf(id)>=0?aiList:toolsList).appendChild(control);
  });
+ aiGroup.appendChild(aiTitle);aiGroup.appendChild(aiList);
+ toolsGroup.appendChild(toolsTitle);toolsGroup.appendChild(toolsList);
+ box.appendChild(aiGroup);box.appendChild(toolsGroup);
 }
 function effective(email,id){
  var own=(access.users||{})[email]||{};
@@ -87,13 +96,19 @@ function renderDirectory(){
   var nameInput=document.createElement('input');nameInput.type='text';nameInput.maxLength=80;nameInput.value=(access.userNames||{})[email]||'';nameInput.placeholder='اسم العضو (اختياري)';nameInput.setAttribute('aria-label','اسم تعريفي لـ '+email);
   nameInput.addEventListener('input',function(){var value=nameInput.value.trim();if(value)access.userNames[email]=value;else delete access.userNames[email];markAccessDirty()});
   nameWrap.appendChild(nameInput);
+  var accessDetails=document.createElement('details');accessDetails.className='directory-access';
+  var accessSummary=document.createElement('summary');
+  var availableCount=Object.keys(labels).filter(function(id){return user.isAdmin===true||effective(email,id)}).length;
+  accessSummary.textContent=user.isAdmin===true?'صلاحيات المدير محمية':('صلاحيات الأدوات · '+availableCount+' من '+Object.keys(labels).length+' متاحة');
+  accessDetails.appendChild(accessSummary);
   var matrix=document.createElement('div');matrix.className='directory-permissions';matrix.setAttribute('aria-label','صلاحيات '+email);
   Object.keys(labels).forEach(function(id){
-   var control=makeCheck(labels[id],user.isAdmin===true||effective(email,id),function(value){setPermission(email,id,value)},'directory-permission');
+   var control=makeCheck(labels[id],user.isAdmin===true||effective(email,id),function(value){setPermission(email,id,value);});
    if(user.isAdmin===true){control.classList.add('admin-locked');control.querySelector('input').disabled=true}
    matrix.appendChild(control);
   });
-  row.appendChild(identity);row.appendChild(nameWrap);row.appendChild(matrix);box.appendChild(row);
+  accessDetails.appendChild(matrix);
+  row.appendChild(identity);row.appendChild(nameWrap);row.appendChild(accessDetails);box.appendChild(row);
  });
  $('load-more-users').hidden=!nextUserPage;
 }
