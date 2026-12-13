@@ -2483,7 +2483,13 @@ export default {
         for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
-        return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
+        return json({
+          tools, aiAllowed, isAdmin: admin,
+          profile: auth.internal === true ? {
+            username: auth.username, displayName: auth.displayName || auth.username,
+            jobTitle: auth.jobTitle || "", role: auth.role
+          } : null
+        }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر جلب الصلاحيات." } }, 401, cors); }
     }
 
@@ -2565,22 +2571,25 @@ export default {
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات والصلاحيات غير متاح." } }, 503, cors);
       try {
         if (request.method === "GET") {
-          const access = await readInternalAccess(env);
+          const savedAccess = await readInternalAccess(env);
           const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
           const users = [];
+          const visibleAccess = { schemaVersion: 1, users: {} };
           for (const item of page.keys || []) {
             const user = await env.ACCESS_KV.get(item.name, "json");
             if (!user || !user.username || user.role !== "user") continue;
+            const permissions = savedAccess.users[user.username] || {};
+            if (Object.keys(permissions).length) visibleAccess.users[user.username] = permissions;
             users.push({
               username: user.username,
               displayName: user.displayName || user.username,
               jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
               enabled: user.enabled === true,
-              permissions: access.users[user.username] || {}
+              permissions
             });
           }
           users.sort((a, b) => a.username.localeCompare(b.username));
-          return json({ access, users }, 200, cors);
+          return json({ access: visibleAccess, users }, 200, cors);
         }
         const access = cleanInternalAccessInput(await request.json());
         for (const username of Object.keys(access.users)) {
@@ -2655,10 +2664,10 @@ export default {
               lastLoginAt: user.lastLoginAt || "", activeSessions: activeSessions.get(user.username) || 0 });
           }
           users.sort((a, b) => a.username.localeCompare(b.username));
-          const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
+            const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
           const activeManagers = users.filter(user => user.enabled &&
             (user.role === "owner" || user.role === "admin"));
-          const canRecoverSoleLegacyAdmin = auth.internal === true && auth.role === "admin" &&
+          const canRecoverSoleLegacyAdmin = setupRequired && auth.internal === true && auth.role === "admin" &&
             activeManagers.length === 1 && activeManagers[0].role === "admin" &&
             activeManagers[0].username === auth.username;
           return json({ users, setupRequired, canBootstrap: setupRequired && auth.internal !== true,
@@ -2768,6 +2777,9 @@ export default {
         }
 
         const bootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json").catch(() => null);
+        if (auth.internal === true && auth.role === "admin" && bootstrap) {
+          return json({ error: { message: "مدير الإدارة المعيّن لا يستطيع استبدال مالك النظام أو ترقية نفسه. هذه الصلاحية لمالك النظام فقط." } }, 403, cors);
+        }
         const canRetireAdmin = auth.internal !== true;
         const isEligiblePrevious = user => !!(user && user.enabled === true &&
           (user.role === "owner" || (canRetireAdmin && user.role === "admin")));
@@ -2780,7 +2792,7 @@ export default {
           previousOwner = null;
         }
 
-        const internalAdminSelfRecovery = auth.internal === true && auth.role === "admin";
+        const internalAdminSelfRecovery = auth.internal === true && auth.role === "admin" && !bootstrap;
         if (internalAdminSelfRecovery) {
           // An internal admin may promote only its own account, and only when it is
           // the single enabled owner/admin account. It cannot retire another admin.
