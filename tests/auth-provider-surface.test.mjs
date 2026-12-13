@@ -143,7 +143,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(!homePage.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>'));
   assert.ok(homePage.includes('class="wrap tools-home"'));
   assert.ok(toolsCss.includes('position:sticky'));
-  assert.ok(toolsCss.includes('grid-template-areas:"right brand left"'));
+  assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
   assert.ok(toolsCss.includes('grid-area:right;'));
   assert.ok(toolsCss.includes('grid-area:left;'));
