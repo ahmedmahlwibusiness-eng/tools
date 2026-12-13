@@ -219,7 +219,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
@@ -511,7 +511,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true },
+    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false },
     users: {}, userNames: {}
   };
 }
@@ -534,7 +534,7 @@ async function readAccess(env) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
     const perms = {};
-    for (const id of ["pdf", "ocr", "rec"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of ["pdf", "ocr", "rec", "budget"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     for (const id of AI_TOOL_IDS) {
       if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
@@ -555,6 +555,11 @@ function isToolAllowed(email, id, access, env, identity, internalAccess) {
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
   return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
+}
+async function canUseBudgetTool(identity, env) {
+  const access = await readAccess(env);
+  const internalAccess = identity && identity.internal === true ? await readInternalAccess(env) : null;
+  return isToolAllowed(identity && identity.email || "", "budget", access, env, identity, internalAccess);
 }
 function bearer(request) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
@@ -1117,7 +1122,7 @@ function cleanAccessInput(data) {
   for (const id of TOOL_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = true;
+    else defaults[id] = id === "budget" ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
@@ -3053,12 +3058,17 @@ export default {
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح حالياً." } }, 503, cors);
-      return json({
-        ok: true, canUse: true, canManage: isBudgetManager(auth, env),
-        canDelete: isBudgetOwner(auth), canApprove: await canApproveBudgets(auth, env),
-        isOwner: isBudgetOwner(auth),
-        username: auth.username || auth.email, role: auth.role || "member"
-      }, 200, cors);
+      try {
+        const canUse = await canUseBudgetTool(auth, env);
+        return json({
+          ok: true, canUse, canManage: canUse && isBudgetManager(auth, env),
+          canDelete: canUse && isBudgetOwner(auth), canApprove: canUse && await canApproveBudgets(auth, env),
+          isOwner: isBudgetOwner(auth),
+          username: auth.username || auth.email, role: auth.role || "member"
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر التحقق من صلاحية الميزانية." } }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/budgets/settings" && (request.method === "GET" || request.method === "PUT")) {
@@ -3122,6 +3132,7 @@ export default {
       let auth, actor;
       try { auth = await authenticated(request, env); actor = budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات ACCESS_KV غير متاح." } }, 503, cors);
       try {
         if (request.method === "GET") {
@@ -3174,6 +3185,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
       const id = varianceRoute[1];
       const action = varianceRoute[2] || "";
@@ -3370,6 +3382,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
       const id = budgetRoute[1];
       const isSharingRoute = budgetRoute[2] === "sharing";
