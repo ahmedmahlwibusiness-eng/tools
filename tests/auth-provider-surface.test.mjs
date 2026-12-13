@@ -132,7 +132,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders'"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
-  assert.ok(core.includes("[acct,blog,settings,backTools]"));
+  assert.ok(core.includes("[acct,settings,backTools]"));
+  assert.ok(core.includes("blog?[blog]:[]"));
+  assert.ok(core.includes("المدونة والتذكيرات"));
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(core.includes("id:'acct-btn'"));
   assert.ok(core.includes("class':'footer-about'"));
@@ -152,6 +154,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('.site-head .head-row>.head-acts{\n grid-column:1;\n grid-row:1;\n justify-self:start;'));
   assert.ok(toolsCss.includes('.site-head .head-row>.head-reminders{\n grid-column:3;\n grid-row:1;\n justify-self:end;'));
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
+  assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog{"));
+  assert.ok(toolsCss.includes("direction:ltr!important;"));
+  assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog .btn-label{display:none}"));
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
   assert.ok(toolsCss.includes('grid-area:right;'));
   assert.ok(toolsCss.includes('grid-area:left;'));
