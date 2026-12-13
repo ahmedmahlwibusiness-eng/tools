@@ -194,3 +194,10 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("blog?[blog]:[]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
+
+
+test('floating settings panel opens on the left with the account/settings controls', () => {
+  assert.ok(toolsCss.includes('.appearance-panel{\n left:clamp(12px,2vw,32px)!important;\n right:auto!important;\n inset-inline-end:auto!important;'));
+  assert.ok(toolsCss.includes('left:.55rem!important;'));
+  assert.ok(toolsCss.includes('right:.55rem!important;'));
+});
