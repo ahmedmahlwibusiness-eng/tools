@@ -198,8 +198,8 @@ async function exportReport(){
   if(!data||!data.permissions||!data.permissions.canDownload)return;
   const button=$('#report-download');button.disabled=true;
   try{
-    await api('/api/budgets/'+encodeURIComponent(data.budget.id)+'/report/download','POST',{});
     await TG.lib('xlsx');
+    await api('/api/budgets/'+encodeURIComponent(data.budget.id)+'/report/download','POST',{});
     const budget=data.budget,summary=data.summary||{},periods=data.periods||[],details=data.details;
     const latest=periods.slice().sort((a,b)=>String(b.approvedAt||'').localeCompare(String(a.approvedAt||'')))[0];
     const dashboardRows=[
