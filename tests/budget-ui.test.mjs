@@ -25,7 +25,8 @@ test('budget is a grantable tool in both member and staff permission consoles', 
   assert.match(worker, /budget: false/);
   assert.match(worker, /async function canUseBudgetTool/);
   assert.match(worker, /canUse = await canUseBudgetTool\(auth, env\)/);
-  assert.match(core, /api\\/budgets\\/access/);
+  assert.ok(core.includes("'/api/budgets/access'"));
+  assert.ok(core.includes('budgetAccess.canUse===true'));
   assert.match(core, /budgetAccess\.canUse===true/);
 });
 
