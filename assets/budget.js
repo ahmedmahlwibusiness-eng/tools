@@ -414,7 +414,7 @@ async function submitBudget(){
   const button=$('#submit-budget');button.disabled=true;button.textContent='جارٍ حفظ الميزانية…';
   try{
     const result=await api('/api/budgets','POST',{budget:currentFormData()});
-    resetCreateForm();message(result.message||'تم حفظ الميزانية وإرسالها للمراجعة.', 'good');
+    resetCreateForm();message(result.message||'تم إنشاء الميزانية وإرسالها للاعتماد. تظل خاصة حتى يمنحك المسؤول صلاحية الاطلاع.', 'good');
     await loadBudgets();showTab('list');
   }catch(error){message(error.message,'error')}
   finally{button.disabled=false;button.textContent='حفظ الميزانية وإرسالها للمراجعة'}
@@ -437,7 +437,7 @@ function budgetActorLabel(actor){
 function renderBudgets(){
   const box=$('#budget-list');box.innerHTML='';
   $('#budget-count').textContent=String(state.budgets.length);
-  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد ميزانيات متاحة لحسابك حالياً. ستظهر هنا الميزانيات التي أنشأتها أو التي اعتمدت وشاركتها الإدارة معك.</div>';return}
+  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد ميزانيات متاحة لحسابك حالياً. ستظهر هنا فقط الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها.</div>';return}
   state.budgets.forEach(record=>{
     const summary=budgetSummary(record),card=document.createElement('article');card.className='budget-card';
     const logo=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
