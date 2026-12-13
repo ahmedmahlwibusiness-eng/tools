@@ -1071,15 +1071,15 @@ html[data-theme=dark]{
 
 /* ===== زجاجية النوافذ العائمة مع الحفاظ على وضوح المحتوى ===== */
 :root{
-  --glass-panel-bg:color-mix(in srgb,var(--card) 66%,transparent);
-  --glass-panel-card-bg:color-mix(in srgb,var(--card) 46%,transparent);
-  --glass-panel-field-bg:color-mix(in srgb,var(--card) 76%,transparent);
+  --glass-panel-bg:color-mix(in srgb,var(--card) 28%,transparent);
+  --glass-panel-card-bg:color-mix(in srgb,var(--card) 16%,transparent);
+  --glass-panel-field-bg:color-mix(in srgb,var(--card) 48%,transparent);
   --glass-panel-border:color-mix(in srgb,var(--c1) 26%,var(--line));
 }
 html[data-theme=dark]{
-  --glass-panel-bg:color-mix(in srgb,var(--card) 74%,transparent);
-  --glass-panel-card-bg:color-mix(in srgb,var(--card) 56%,transparent);
-  --glass-panel-field-bg:color-mix(in srgb,var(--card) 82%,transparent);
+  --glass-panel-bg:color-mix(in srgb,var(--card) 38%,transparent);
+  --glass-panel-card-bg:color-mix(in srgb,var(--card) 24%,transparent);
+  --glass-panel-field-bg:color-mix(in srgb,var(--card) 58%,transparent);
   --glass-panel-border:color-mix(in srgb,var(--c1) 38%,var(--line));
 }
 .appearance-panel{
