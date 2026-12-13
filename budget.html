@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=7">
+<link rel="stylesheet" href="assets/budget.css?v=8">
 </head>
 <body>
 <div id="chrome"></div>
@@ -29,13 +29,17 @@
   <div id="budget-access-note" class="budget-access-note" hidden></div>
   <section id="budget-approval-settings" class="budget-panel budget-approval-settings" hidden>
     <div class="budget-panel-head">
-      <div><span class="budget-kicker">إعدادات الاعتماد</span><h2>تعيين مسؤول اعتماد الميزانيات</h2><p>اختر حساباً داخلياً بصلاحية مدير. المستخدم العادي لا يمكنه اعتماد ميزانية.</p></div>
-      <div class="budget-approval-setting-controls">
-        <label for="budget-approver-select">المدير المعتمد</label>
-        <select id="budget-approver-select"><option value="">لا يوجد مسؤول محدد</option></select>
-        <button class="btn primary" id="save-budget-approver" type="button">حفظ مسؤول الاعتماد</button>
-      </div>
+      <div><span class="budget-kicker">إعدادات الاعتماد</span><h2>مسار اعتماد الميزانيات</h2><p>حدد حتى خمس مراحل متتابعة. لا تنتقل الميزانية إلى المرحلة التالية إلا بعد اعتماد المرحلة الحالية، ويمكن إعادتها مع كتابة السبب.</p></div>
     </div>
+    <div class="budget-approval-workflow-fields">
+      <label>المرحلة الأولى<select id="budget-approver-select"><option value="">مالك النظام فقط</option></select></label>
+      <label>المرحلة الثانية<select id="budget-approver-select-2"><option value="">بدون مرحلة</option></select></label>
+      <label>المرحلة الثالثة<select id="budget-approver-select-3"><option value="">بدون مرحلة</option></select></label>
+      <label>المرحلة الرابعة<select id="budget-approver-select-4"><option value="">بدون مرحلة</option></select></label>
+      <label>المرحلة الخامسة<select id="budget-approver-select-5"><option value="">بدون مرحلة</option></select></label>
+      <button class="btn primary" id="save-budget-approver" type="button">حفظ مسار الاعتماد</button>
+    </div>
+    <p class="budget-hint">يمكن اختيار مالك النظام أو مدير نظام نشط. تُحفظ المراحل الجديدة للميزانيات التي تُنشأ بعد هذا الإعداد، ولا تغيّر مسار ميزانية موجودة بالفعل.</p>
   </section>
 
   <section id="budget-dashboard" class="budget-dashboard" hidden>
@@ -52,6 +56,13 @@
       <span class="budget-brand-period" id="budget-brand-period">سنوية</span>
     </div>
     <div class="budget-audit-strip" id="budget-audit-strip" aria-label="بيانات إعداد واعتماد الميزانية"></div>
+    <section class="budget-panel budget-version-panel" id="budget-version-panel">
+      <div class="budget-panel-head">
+        <div><span class="budget-kicker">حفظ التعديلات</span><h3>سجل إصدارات الميزانية</h3><p>كل تعديل معتمد أو قيد المراجعة يحتفظ بصورة من الإصدار السابق وسبب التغيير وهوية منفذه.</p></div>
+        <button class="btn" id="budget-version-refresh" type="button">تحديث السجل</button>
+      </div>
+      <div id="budget-version-history" class="budget-version-history"><div class="budget-empty-state">جارٍ تحميل سجل الإصدارات…</div></div>
+    </section>
     <section class="budget-panel budget-departments-panel">
       <div class="budget-panel-head"><div><span class="budget-kicker">توزيع الإدارات</span><h3>الميزانية العامة وموازنات الإدارات</h3><p>الإجمالي العام يجمع الإدارات العشر، ويمكن اختيار إدارة لعرض بنودها وتصدير ملفها المستقل.</p></div>
         <label class="budget-department-filter-label" for="budget-department-filter">عرض التفاصيل حسب الإدارة<select id="budget-department-filter"><option value="all">جميع الإدارات — الميزانية العامة</option></select></label>
@@ -106,6 +117,14 @@
       <div class="budget-form-grid">
         <label>اسم الميزانية<input id="budget-title" type="text" maxlength="120" placeholder="مثال: الميزانية التشغيلية 2027" required></label>
         <label>اسم الشركة<input id="budget-company" type="text" maxlength="120" placeholder="اسم الشركة أو المؤسسة" required></label>
+        <label>نوع الميزانية<select id="budget-type">
+          <option value="operating" selected>ميزانية تشغيلية</option>
+          <option value="capital">ميزانية رأسمالية</option>
+          <option value="cashflow">ميزانية نقدية</option>
+          <option value="revenue">ميزانية إيرادات</option>
+          <option value="project">ميزانية مشروعات</option>
+          <option value="department">ميزانية إدارات</option>
+        </select></label>
         <label>دورية الميزانية<select id="budget-period-type">
           <option value="weekly">أسبوعية</option><option value="monthly" selected>شهرية</option><option value="quarterly">ربع سنوية</option><option value="semiannual">نصف سنوية</option><option value="annual">سنوية</option>
         </select></label>
@@ -195,7 +214,7 @@
       <div class="budget-share-head"><div><span class="budget-kicker">صلاحيات الوصول</span><h2 id="share-title">إدارة مشاركة الميزانية</h2><p id="share-budget-name"></p></div><button class="btn icon" type="button" data-close-share aria-label="إغلاق">×</button></div>
       <div class="budget-share-tools"><input id="share-search" type="search" placeholder="ابحث باسم العضو أو اسم المستخدم"><span id="share-user-count"></span></div>
       <div id="share-users" class="budget-share-users"></div>
-      <div class="budget-share-footer"><p>يظهر اسم منشئ الميزانية تلقائياً. لا يمكن اعتمادها إلا من مسؤول الاعتماد المحدد أو مالك النظام.</p><button class="btn primary" id="save-budget-sharing" type="button">حفظ صلاحيات المشاركة</button></div>
+      <div class="budget-share-footer"><p>لا يحصل منشئ الميزانية على صلاحية تلقائية. حدد له المشاهدة أو التعديل صراحةً مثل بقية الأعضاء، ولا تظهر الميزانية للمستفيدين قبل اعتمادها.</p><button class="btn primary" id="save-budget-sharing" type="button">حفظ صلاحيات المشاركة</button></div>
     </div>
   </section>
 </main>
@@ -203,7 +222,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=41"></script>
-<script src="assets/budget.js?v=7"></script>
+<script src="assets/budget.js?v=8"></script>
 <script>TG.init()</script>
 </body>
 </html>
