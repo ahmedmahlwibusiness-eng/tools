@@ -173,6 +173,9 @@ function renderGrid(target,accounts,editable){
       else if(input.dataset.field==='priorHalfYearAmount'||input.dataset.field==='monthlyAverage'||input.dataset.field==='totalAmount')a[input.dataset.field]=numberValue(input.value);
       else a[input.dataset.field]=input.value.trim();
       if(target.id==='budget-account-grid')updateGridTotalNote();
+      else if(target.id==='budget-table-scroll'&&input.dataset.field==='department'&&state.current){
+        renderDepartmentSummary(state.current);renderDashboardDetails(state.current);
+      }
     });
   });
   target.querySelectorAll('[data-remove]').forEach(button=>button.addEventListener('click',()=>{
@@ -487,12 +490,18 @@ function showDashboard(record){
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
-  const button=$('#budget-save-edits');button.disabled=true;
+  const button=$('#budget-save-edits'),selectedDepartment=$('#budget-department-filter').value||'all';
+  button.disabled=true;
   try{
     const payload={...record,accounts:record.accounts};
     delete payload.permission;
     await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload});
-    message('تم حفظ تعديلات الميزانية بنجاح.','good');await loadBudgets();
+    state.current={...record,...payload,approvalStatus:'pending',approvedBy:null,approvedAt:'',sourceName:'مركز أدوات - تطوير الذات'};
+    message('تم حفظ تعديلات الميزانية بنجاح. عادت الميزانية إلى انتظار الاعتماد بعد التعديل.','good');
+    await loadBudgets();
+    showDashboard(state.current);
+    $('#budget-department-filter').value=selectedDepartment;
+    renderDepartmentSummary(state.current);renderDashboardDetails(state.current);
   }catch(error){message(error.message,'error')}
   finally{button.disabled=false}
 }
