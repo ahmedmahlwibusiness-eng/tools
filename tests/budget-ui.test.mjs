@@ -154,13 +154,16 @@ test('Excel template adapts its period columns and has a separate instruction sh
   assert.match(js, /المخصص السنوي/);
   assert.match(js, /book_append_sheet\(wb,guide,'تعليمات'\)/);
   assert.match(js, /'رمز البند'/);
-  assert.match(js, /\['رمز البند','رقم الحساب'/);
+  assert.match(js, /\['رمز البند','الإدارة'/);
 });
 
 
 test('department workbook creates ten department tabs with automatic formulas for each fiscal period', () => {
   assert.match(js, /DEPARTMENTS\.forEach\(department=>/);
   assert.match(js, /book_append_sheet\(wb,ws,department\)/);
+  assert.match(js, /book_append_sheet\(wb,summarySheet,'ملخص الميزانية'\)/);
+  assert.match(js, /wb\.SheetNames\.unshift\(wb\.SheetNames\.pop\(\)\)/);
+  assert.match(js, /الإجمالي العام/);
   assert.match(js, /type==='monthly'/);
   assert.match(js, /إجمالي الربع/);
   assert.match(js, /IF\(COUNT\(/);
