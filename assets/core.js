@@ -579,7 +579,8 @@ function chrome(){
   var old=$('#account-popover');if(old){old.remove();return}
   var info=el('section',{'class':'account-popover',id:'account-popover','aria-label':'معلومات الحساب'},[
    el('strong',{text:session.displayName||session.username||'حسابي'}),
-   el('small',{text:session.email||session.username||'حساب داخلي'})
+   el('small',{text:session.jobTitle||session.email||session.username||'حساب داخلي'}),
+   el('small',{text:session.jobTitle&&session.email?session.email:''})
   ]);
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
@@ -681,7 +682,7 @@ function loginPage(){
     if(!username.value.trim()||!password.value){submit.disabled=false;return say(msg,'أدخل اسم المستخدم وكلمة المرور.','err')}
     say(msg,'جارٍ التحقق من بيانات الدخول…');
     api('/api/auth/internal/login',{username:username.value.trim(),password:password.value}).then(function(result){
-     session={internal:true,token:result.token,exp:result.expiresAt||Date.now()+(result.expiresIn||43200)*1000,username:result.user.username,displayName:result.user.displayName,role:result.user.role,uid:'internal:'+result.user.username,email:result.user.username+'@internal.tools',mustChangePassword:result.user.mustChangePassword===true};
+     session={internal:true,token:result.token,exp:result.expiresAt||Date.now()+(result.expiresIn||43200)*1000,username:result.user.username,displayName:result.user.displayName,jobTitle:result.user.jobTitle||'',role:result.user.role,uid:'internal:'+result.user.username,email:result.user.username+'@internal.tools',mustChangePassword:result.user.mustChangePassword===true};
      store.set('auth',session);paintAuth();password.value='';
      if(session.mustChangePassword)renderChangePassword();else{say(msg,'تم تسجيل الدخول بنجاح ✓','ok');setTimeout(goNext,450)}
     }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
