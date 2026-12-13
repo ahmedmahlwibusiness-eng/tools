@@ -882,6 +882,12 @@ function budgetAmount(value, label) {
   }
   return Math.round(number * 10000) / 10000;
 }
+function budgetAccountAllocation(account) {
+  const values = Array.isArray(account && account.periodAmounts) ? account.periodAmounts
+    .filter(value => value !== null && value !== undefined && value !== "")
+    .map(Number).filter(Number.isFinite) : [];
+  return Math.round((values.length ? values.reduce((sum, value) => sum + value, 0) : Number(account && account.totalAmount) || 0) * 10000) / 10000;
+}
 function budgetColor(value, fallback) {
   const color = String(value || "").trim();
   return /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : fallback;
@@ -2939,6 +2945,199 @@ export default {
           message: "تم حفظ الميزانية وإرسالها إلى مسؤول الاعتماد للمراجعة. ستظهر لك بحالة بانتظار الاعتماد." }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ الميزانية." } }, 400, cors);
+      }
+    }
+
+    const varianceRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)\/variances(?:\/(submit|approval))?$/.exec(url.pathname);
+    if (varianceRoute) {
+      let auth;
+      try { auth = await authenticated(request, env); budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
+      const id = varianceRoute[1];
+      const action = varianceRoute[2] || "";
+      try {
+        const key = BUDGET_PREFIX + id;
+        const record = await env.ACCESS_KV.get(key, "json");
+        if (!record) return json({ error: { message: "الميزانية غير موجودة." } }, 404, cors);
+        const permission = budgetPermission(record, auth, env);
+        if (request.method === "GET" && !action) {
+          if (!permission) return json({ error: { message: "لا تملك صلاحية الاطلاع على هذه الميزانية." } }, 403, cors);
+          return json({
+            reports: Array.isArray(record.varianceReports) ? record.varianceReports : [],
+            canEdit: permission === "edit" || permission === "manage",
+            canApprove: await canApproveBudgets(auth, env)
+          }, 200, cors);
+        }
+
+        const reports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
+        const actor = budgetActor(auth);
+        const now = new Date().toISOString();
+        const saveItems = (report, submittedItems) => {
+          if (!Array.isArray(submittedItems) || submittedItems.length !== report.items.length) {
+            throw new Error("يجب إدخال بيانات جميع حسابات الميزانية قبل حفظ التقرير.");
+          }
+          const supplied = new Map();
+          for (const item of submittedItems) {
+            const accountKey = String(item && item.accountKey || "");
+            if (!accountKey || supplied.has(accountKey)) throw new Error("يوجد حساب مكرر أو غير معرّف في تقرير الانحرافات.");
+            supplied.set(accountKey, item);
+          }
+          return report.items.map(base => {
+            const input = supplied.get(base.accountKey);
+            if (!input) throw new Error("تعذّر العثور على حساب " + base.code + " في بيانات التقرير.");
+            const actualAmount = budgetAmount(input.actualAmount, "المصروف الفعلي للحساب " + base.code);
+            if (actualAmount !== null && actualAmount < 0) {
+              throw new Error("المصروف الفعلي لا يمكن أن يكون سالباً للحساب " + base.code + ".");
+            }
+            const reason = String(input.reason || "").trim();
+            if (reason.length > 1200) throw new Error("سبب الانحراف للحساب " + base.code + " يتجاوز 1200 حرف.");
+            const varianceAmount = actualAmount === null ? null :
+              Math.round((actualAmount - base.allocationAmount) * 10000) / 10000;
+            const varianceRate = actualAmount === null || base.allocationAmount === 0 ?
+              (actualAmount === null ? null : (varianceAmount === 0 ? 0 : null)) :
+              Math.round((varianceAmount / base.allocationAmount) * 10000) / 100;
+            return { ...base, actualAmount, varianceAmount, varianceRate, reason };
+          });
+        };
+
+        if (action === "approval") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!(await canApproveBudgets(auth, env))) {
+            return json({ error: { message: "اعتماد الانحرافات متاح لمسؤول الاعتماد الذي عيّنه مالك النظام فقط." } }, 403, cors);
+          }
+          const body = await request.json();
+          const report = reports.find(item => item.id === String(body.reportId || ""));
+          if (!report) return json({ error: { message: "تقرير الانحرافات غير موجود." } }, 404, cors);
+          if (report.status !== "pending") return json({ error: { message: "هذا التقرير ليس بانتظار الاعتماد." } }, 409, cors);
+          const decision = String(body.decision || "");
+          const note = String(body.note || "").trim();
+          if (!["approve", "return"].includes(decision)) {
+            return json({ error: { message: "اختر اعتماد التقرير أو إعادته للتعديل." } }, 400, cors);
+          }
+          if (note.length > 1200) return json({ error: { message: "ملاحظة المراجعة تتجاوز 1200 حرف." } }, 400, cors);
+          if (decision === "return" && !note) {
+            return json({ error: { message: "اكتب ملاحظة توضح سبب إعادة التقرير للتعديل." } }, 400, cors);
+          }
+          if (!Array.isArray(report.reviewHistory)) report.reviewHistory = [];
+          const review = {
+            decision, note,
+            actor: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+            at: now
+          };
+          report.reviewHistory.push(review);
+          if (decision === "approve") {
+            report.status = "approved";
+            report.approvedBy = review.actor;
+            report.approvedAt = now;
+            report.returnNote = "";
+          } else {
+            report.status = "returned";
+            report.returnedBy = review.actor;
+            report.returnedAt = now;
+            report.returnNote = note;
+          }
+          report.updatedAt = now;
+          report.updatedBy = actor.displayName;
+          report.revision = Math.max(1, Number(report.revision) || 1) + 1;
+          record.varianceReports = reports;
+          record.updatedAt = now;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, decision === "approve" ? "budget_variance_approved" : "budget_variance_returned", id + ":" + report.id);
+          return json({
+            ok: true, report,
+            message: decision === "approve" ? "تم اعتماد تقرير الانحرافات وتسجيل بيانات المعتمد." : "أُعيد تقرير الانحرافات إلى الموظف مع ملاحظة المراجعة."
+          }, 200, cors);
+        }
+
+        if (action === "submit") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!permission || permission === "view") {
+            return json({ error: { message: "لا تملك صلاحية تعديل تقرير الانحرافات." } }, 403, cors);
+          }
+          if ((record.approvalStatus || "approved") !== "approved") {
+            return json({ error: { message: "يجب اعتماد الميزانية الأصلية أولاً قبل إرسال الانحرافات." } }, 409, cors);
+          }
+          const body = await request.json();
+          const report = reports.find(item => item.id === String(body.reportId || ""));
+          if (!report) return json({ error: { message: "تقرير الانحرافات غير موجود." } }, 404, cors);
+          if (!["draft", "returned"].includes(report.status)) {
+            return json({ error: { message: "لا يمكن إرسال هذا التقرير بحالته الحالية." } }, 409, cors);
+          }
+          report.items = saveItems(report, body.items);
+          const incomplete = report.items.find(item => item.actualAmount === null);
+          if (incomplete) return json({ error: { message: "أدخل المصروف الفعلي لجميع الحسابات قبل إرسال التقرير. الحساب الناقص: " + incomplete.code } }, 400, cors);
+          const missingReason = report.items.find(item => Math.abs(Number(item.varianceAmount) || 0) > 0.00005 && !String(item.reason || "").trim());
+          if (missingReason) return json({ error: { message: "اكتب سبب الزيادة أو النقصان للحساب: " + missingReason.code } }, 400, cors);
+          report.status = "pending";
+          report.submittedBy = { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName };
+          report.submittedAt = now;
+          report.updatedAt = now;
+          report.updatedBy = actor.displayName;
+          report.revision = Math.max(1, Number(report.revision) || 1) + 1;
+          record.varianceReports = reports;
+          record.updatedAt = now;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_variance_submitted", id + ":" + report.id);
+          return json({ ok: true, report, message: "تم إرسال تقرير الانحرافات إلى مسؤول الاعتماد." }, 200, cors);
+        }
+
+        if (action) return json({ error: { message: "مسار تقرير الانحرافات غير معروف." } }, 404, cors);
+        if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+        if (!permission || permission === "view") {
+          return json({ error: { message: "لا تملك صلاحية إعداد تقرير الانحرافات." } }, 403, cors);
+        }
+        if ((record.approvalStatus || "approved") !== "approved") {
+          return json({ error: { message: "يجب اعتماد الميزانية الأصلية أولاً قبل إعداد تقرير الانحرافات." } }, 409, cors);
+        }
+        const body = await request.json();
+        let report = body.reportId ? reports.find(item => item.id === String(body.reportId)) : null;
+        if (!report) {
+          const active = reports.find(item => ["draft", "returned", "pending"].includes(item.status));
+          if (active) return json({ error: { message: "يوجد تقرير انحرافات مفتوح بالفعل لهذه الميزانية. أكمل التقرير الحالي أولاً." } }, 409, cors);
+          if (reports.length >= 100) return json({ error: { message: "وصل عدد تقارير الانحرافات إلى الحد المسموح." } }, 400, cors);
+          const snapshot = (record.accounts || []).map(account => {
+            const department = String(account.department || "غير محددة");
+            const code = String(account.code || "");
+            return {
+              accountKey: department + "::" + code,
+              code, parentCode: String(account.parentCode || ""), name: String(account.name || ""),
+              department, allocationAmount: budgetAccountAllocation(account),
+              actualAmount: null, varianceAmount: null, varianceRate: null, reason: ""
+            };
+          });
+          report = {
+            id: Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(9))),
+            reportNumber: reports.length + 1,
+            title: "تقرير الانحرافات رقم " + (reports.length + 1),
+            status: "draft",
+            baseBudgetRevision: Math.max(1, Number(record.revision) || 1),
+            baselineAt: now,
+            createdBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+            createdAt: now, updatedAt: now, updatedBy: actor.displayName,
+            revision: 1, items: snapshot, reviewHistory: []
+          };
+          reports.push(report);
+        } else {
+          if (!["draft", "returned"].includes(report.status)) {
+            return json({ error: { message: "لا يمكن تعديل تقرير بانتظار الاعتماد أو معتمد." } }, 409, cors);
+          }
+        }
+        if (Array.isArray(body.items)) report.items = saveItems(report, body.items);
+        report.status = "draft";
+        report.updatedAt = now;
+        report.updatedBy = actor.displayName;
+        report.revision = Math.max(1, Number(report.revision) || 1) + 1;
+        record.varianceReports = reports;
+        record.updatedAt = now;
+        record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+        await env.ACCESS_KV.put(key, JSON.stringify(record));
+        await recordInternalAudit(env, auth, "budget_variance_saved", id + ":" + report.id);
+        return json({ ok: true, report, message: "تم حفظ مسودة تقرير الانحرافات." }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تنفيذ تقرير الانحرافات." } }, 400, cors);
       }
     }
 
