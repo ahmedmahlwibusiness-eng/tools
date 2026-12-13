@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
+const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
 const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
@@ -57,8 +58,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=29'));
-  assert.ok(page.includes('assets/tools.css?v=15'));
+  assert.ok(page.includes('assets/core.js?v=30'));
+  assert.ok(page.includes('assets/tools.css?v=19'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -103,4 +104,17 @@ test('admin UI keeps owner replacement visible and explains permission state', a
   assert.ok(page.includes('id="owner-replacement-locked"'));
   assert.ok(page.includes('value="مدير_النظام"'));
   assert.ok(page.includes('value="مدير النظام"'));
+});
+
+
+test('floating appearance and reminder panels use shared theme-aware glass surfaces', () => {
+  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 66%,transparent)'));
+  assert.ok(toolsCss.includes('.appearance-panel{'));
+  assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
+  assert.ok(toolsCss.includes('backdrop-filter:blur(24px) saturate(150%)'));
+  assert.ok(toolsCss.includes('html[data-theme=dark]{'));
+  assert.ok(reminders.includes('background:var(--glass-panel-bg,rgba(255,255,255,.72))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,rgba(255,255,255,.44))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,rgba(255,255,255,.68))'));
+  assert.ok(reminders.includes('reminders.js?v=8') === false, 'reminder cache version is owned by core.js');
 });
