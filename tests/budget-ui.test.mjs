@@ -125,3 +125,10 @@ test('Excel import detects the real header row when title and blank rows precede
   assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
   assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
 });
+
+test('dashboard refreshes department totals and rows after moving a line or saving edits', () => {
+  assert.match(js, /input\.dataset\.field==='department'&&state\.current/);
+  assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
+  assert.match(js, /approvalStatus:'pending',approvedBy:null,approvedAt:''/);
+  assert.match(js, /showDashboard\(state\.current\)/);
+});
