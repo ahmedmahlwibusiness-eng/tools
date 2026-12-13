@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=8">
+<link rel="stylesheet" href="assets/budget.css?v=9">
 </head>
 <body>
 <div id="chrome"></div>
@@ -21,6 +21,7 @@
       <span class="budget-kicker">مساحة عمل مالية</span>
       <h1>إنشاء ميزانية تقديرية</h1>
       <p>أنشئ ميزانية عامة واحدة، وزّع كل بند على إدارته، ثم راجع إجمالي الإدارات وتفاصيل كل إدارة وصدّر تقاريرها إلى Excel.</p>
+      <div class="budget-hero-actions"><a class="btn" id="budget-reports-link" href="budget-reports.html" hidden>▤ مركز تقارير الميزانية</a></div>
     </div>
     <div class="budget-hero-mark" aria-hidden="true">▦</div>
   </header>
@@ -89,6 +90,12 @@
         <button class="btn" id="variance-export" type="button" hidden>تصدير تقرير الانحرافات Excel</button>
         <button class="btn primary" id="variance-approve" type="button" hidden>اعتماد الانحرافات</button>
         <button class="btn danger" id="variance-return" type="button" hidden>إعادة للموظف للتعديل</button>
+      </div>
+      <div class="budget-period-picker">
+        <label for="variance-period-select">الفترة التي يغطيها تقرير التنفيذ
+          <select id="variance-period-select"><option value="-1">إجمالي السنة المالية</option></select>
+        </label>
+        <small>يحفظ التقرير مخصصات الفترة المختارة كمرجع ثابت، حتى تكون مقارنة التنفيذ واتجاه الفترات دقيقة.</small>
       </div>
       <div class="budget-hint">يجب إدخال المصروف الفعلي لكل حساب. وعند وجود زيادة أو نقص، يكون توضيح السبب إلزامياً. لا تتغير أرقام الميزانية المعتمدة عند إعداد تقرير الانحرافات.</div>
       <div class="budget-table-scroll" id="budget-variance-table"></div>
@@ -222,7 +229,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=41"></script>
-<script src="assets/budget.js?v=9"></script>
+<script src="assets/budget.js?v=10"></script>
 <script>TG.init()</script>
 </body>
 </html>
