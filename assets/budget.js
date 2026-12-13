@@ -410,19 +410,21 @@ async function openSharing(id){
 }
 function renderShareUsers(){
   const box=$('#share-users'),query=normalizeHeader($('#share-search').value);
-  const list=state.users.filter(user=>normalizeHeader(user.displayName+' '+user.username).includes(query));
+  const list=state.users.filter(user=>normalizeHeader((user.displayName||'')+' '+(user.username||'')+' '+(user.email||'')).includes(query));
   $('#share-user-count').textContent=list.length+' عضو';
   box.innerHTML='';
   if(!list.length){box.innerHTML='<div class="budget-empty-state">لا يوجد أعضاء مطابقون للبحث.</div>';return}
   list.forEach(user=>{
     const row=document.createElement('div');row.className='budget-share-user';
-    const isCreator=state.sharingBudget&&state.sharingBudget.hideFromCreator&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.username===user.username;
-    const role=state.shareOptions.get(user.username)||'none';
-    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(user.username)+(isCreator?' · منشئ الميزانية (محجوب تلقائياً)':' · '+esc(user.role))+'</small></div>'+
-      '<select data-user="'+esc(user.username)+'" '+(isCreator?'disabled':'')+'><option value="none">بدون صلاحية</option><option value="view">مشاهدة فقط</option><option value="edit">مشاهدة وتعديل</option></select>';
+    const userKey=String(user.key||'');
+    const isCreator=state.sharingBudget&&state.sharingBudget.hideFromCreator&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.key===userKey;
+    const role=state.shareOptions.get(userKey)||'none';
+    const identityLabel=user.username||user.email||'';
+    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(identityLabel)+(isCreator?' · منشئ الميزانية (محجوب تلقائياً)':' · '+esc(user.role))+'</small></div>'+
+      '<select data-user="'+esc(userKey)+'" '+(isCreator?'disabled':'')+'><option value="none">بدون صلاحية</option><option value="view">مشاهدة فقط</option><option value="edit">مشاهدة وتعديل</option></select>';
     box.appendChild(row);
     const select=row.querySelector('select');select.value=isCreator?'none':role;
-    select.addEventListener('change',()=>state.shareOptions.set(user.username,select.value));
+    select.addEventListener('change',()=>state.shareOptions.set(userKey,select.value));
   });
 }
 async function saveSharing(){
