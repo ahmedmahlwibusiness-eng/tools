@@ -227,3 +227,39 @@ test('fullscreen table zoom buttons support zoom in, zoom out, and reset without
   assert.match(css, /#budget-account-grid \.budget-table\{zoom:var\(--budget-grid-zoom,1\)\}/);
   assert.match(css, /#budget-accounts-section:fullscreen \.budget-grid-zoom-controls/);
 });
+
+
+test('approved budgets include isolated variance entry, calculated deviations, reasons, and return-to-approval flow', () => {
+  assert.match(html, /id="budget-variance-panel"/);
+  for (const id of ['variance-new-report','variance-save-draft','variance-submit','variance-approve','variance-return','budget-variance-review','budget-variance-kpis','budget-variance-table','budget-variance-history']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /قيمة الانحراف = المصروف الفعلي − المخصص المعتمد/);
+  assert.match(js, /function varianceAmount\(item\)/);
+  assert.match(js, /Number\(item\.actualAmount\)-Number\(item\.allocationAmount/);
+  assert.match(js, /function varianceRate\(item\)/);
+  assert.match(js, /سبب الزيادة أو النقصان/);
+  assert.match(js, /loadVarianceReports/);
+  assert.match(js, /createVarianceReport/);
+  assert.match(js, /submitVarianceReport/);
+  assert.match(js, /reviewVarianceReport/);
+  assert.match(js, /\/variances\/submit/);
+  assert.match(js, /\/variances\/approval/);
+  assert.match(worker, /varianceReports/);
+  assert.match(worker, /budget_variance_submitted/);
+  assert.match(worker, /budget_variance_approved/);
+  assert.match(worker, /يجب اعتماد الميزانية الأصلية أولاً/);
+  assert.match(worker, /سبب الزيادة أو النقصان/);
+  assert.match(css, /budget-variance-table/);
+  assert.match(css, /budget-variance-status/);
+});
+
+test('variance workflow never changes the approved budget amounts', () => {
+  assert.match(worker, /allocationAmount: budgetAccountAllocation\(account\)/);
+  assert.match(worker, /baseBudgetRevision/);
+  assert.match(worker, /report\.items = saveItems\(report, body\.items\)/);
+  assert.match(worker, /actualAmount - base\.allocationAmount/);
+  assert.match(worker, /canApproveBudgets\(auth, env\)/);
+  assert.match(js, /الميزانية المعتمدة عند إعداد تقرير الانحرافات/);
+  assert.match(html, /الميزانية المعتمدة فقط/);
+});
