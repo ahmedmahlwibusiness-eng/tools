@@ -1,0 +1,168 @@
+/* ============================================================
+   admin-compact.css — واجهة مختصرة للوحة الإعدادات
+   ============================================================ */
+
+.admin-fold{
+ padding:0;
+ gap:0;
+ overflow:hidden;
+}
+.admin-fold-summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:.8rem;
+ width:100%;
+ padding:1rem 1.1rem;
+ cursor:pointer;
+ list-style:none;
+ -webkit-tap-highlight-color:transparent;
+}
+.admin-fold-summary::-webkit-details-marker{display:none}
+.admin-fold-summary:focus-visible,
+.admin-subsection-summary:focus-visible{
+ outline:2px solid var(--c1);
+ outline-offset:-3px;
+ border-radius:14px;
+}
+.admin-fold-summary .section-icon{width:2.3rem;height:2.3rem}
+.admin-fold-summary h2{font-size:1.05rem;margin:0 0 .12rem}
+.admin-fold-summary p{font-size:.78rem;line-height:1.5}
+.admin-fold-summary:after{
+ content:"⌄";
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:1.8rem;
+ height:1.8rem;
+ border:1px solid var(--line);
+ border-radius:50%;
+ color:var(--muted);
+ background:var(--bg);
+ transition:transform .18s ease,color .18s ease;
+}
+.admin-fold[open]>.admin-fold-summary:after{
+ transform:rotate(180deg);
+ color:var(--c1);
+}
+.admin-fold[open]>.admin-fold-summary{border-bottom:1px solid var(--line)}
+.admin-fold>.directory-toolbar,
+.admin-fold>.directory-empty,
+.admin-fold>#directory-status,
+.admin-fold>#directory-list,
+.admin-fold>.directory-actions,
+.admin-fold>#defaults,
+.admin-fold>.defaults-note,
+.admin-fold>.admin-grid,
+.admin-fold>div:not(.section-head){margin-inline:clamp(.8rem,2vw,1.2rem)}
+.admin-fold>.directory-toolbar{margin-top:1rem}
+.admin-fold>.directory-actions{margin-bottom:1rem}
+.admin-fold>#defaults{margin-block:.9rem 1.1rem}
+.admin-fold>.admin-grid{margin-block:1rem}
+.admin-subsection{
+ min-width:0;
+ padding:.8rem;
+ gap:.75rem;
+ border:1px solid var(--line);
+ border-radius:14px;
+ background:var(--bg);
+}
+.admin-subsection-summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:.7rem;
+ cursor:pointer;
+ list-style:none;
+}
+.admin-subsection-summary::-webkit-details-marker{display:none}
+.admin-subsection-summary h3{margin:0;font-size:.96rem}
+.admin-subsection-summary p{margin:.15rem 0 0;font-size:.76rem;line-height:1.55;color:var(--muted)}
+.admin-subsection-summary:after{
+ content:"⌄";
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:1.65rem;
+ height:1.65rem;
+ border:1px solid var(--line);
+ border-radius:50%;
+ color:var(--muted);
+ background:var(--card);
+}
+.admin-subsection[open]>.admin-subsection-summary:after{transform:rotate(180deg);color:var(--c1)}
+.admin-audit-toolbar{justify-content:flex-start;margin-block:.5rem}
+.directory-access{
+ grid-column:1/-1;
+ min-width:0;
+ padding-top:.35rem;
+ border-top:1px solid var(--line);
+}
+.directory-access>summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:.6rem;
+ padding:.45rem .1rem .2rem;
+ cursor:pointer;
+ list-style:none;
+ color:var(--link);
+ font-size:.82rem;
+ font-weight:700;
+}
+.directory-access>summary::-webkit-details-marker{display:none}
+.directory-access>summary:after{content:"＋";font-size:.9rem;color:var(--muted)}
+.directory-access[open]>summary:after{content:"−"}
+.directory-access .directory-permissions{margin-top:.45rem}
+.directory-row{gap:.55rem;padding:.8rem}
+.directory-row>.directory-email{gap:.2rem}
+.directory-row>.directory-name{align-self:start}
+.admin-default-group{
+ display:grid;
+ gap:.55rem;
+ padding:.75rem;
+ border:1px solid var(--line);
+ border-radius:13px;
+ background:var(--bg);
+}
+.admin-default-group>strong{font-size:.84rem}
+.admin-default-list{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));
+ gap:.45rem;
+}
+.admin-default-check{
+ min-width:0;
+ padding:.5rem .6rem;
+ background:var(--card);
+ border-radius:10px;
+ font-size:.81rem;
+}
+.admin-default-check input{flex:none}
+.admin-hero{padding:1.25rem 1.4rem}
+.admin-hero .hero-copy h1{font-size:clamp(1.45rem,3vw,2rem)}
+.admin-hero .hero-copy p{font-size:.88rem}
+.save-bar{padding:.7rem .9rem}
+.save-bar>div strong{font-size:.9rem}
+.save-bar small{font-size:.75rem}
+@media(max-width:650px){
+ .admin-fold-summary{padding:.85rem .8rem;gap:.55rem}
+ .admin-fold-summary p{max-width:24rem}
+ .admin-fold-summary .directory-count{white-space:normal;text-align:left;font-size:.72rem}
+ .admin-fold>.directory-toolbar,
+ .admin-fold>.directory-empty,
+ .admin-fold>#directory-status,
+ .admin-fold>#directory-list,
+ .admin-fold>.directory-actions,
+ .admin-fold>#defaults,
+ .admin-fold>.defaults-note,
+ .admin-fold>.admin-grid,
+ .admin-fold>div:not(.section-head){margin-inline:.75rem}
+ .admin-subsection{padding:.7rem}
+ .admin-default-list{grid-template-columns:1fr 1fr}
+ .save-bar{bottom:6px}
+}
+@media(max-width:390px){
+ .admin-fold-summary .section-icon{display:none}
+ .admin-default-list{grid-template-columns:1fr}
+}
