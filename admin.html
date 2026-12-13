@@ -97,6 +97,7 @@
    <div class="admin-grid">
     <label class="admin-field">اسم المستخدم الرئيسي<input id="owner-username" type="text" minlength="3" maxlength="32" autocomplete="username" placeholder="مثال: manager" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="owner-display-name" type="text" maxlength="80" placeholder="اسم مدير النظام"></label>
+    <label class="admin-field">المسمى الوظيفي<input id="owner-job-title" type="text" maxlength="100" value="مالك النظام" placeholder="مثال: مالك النظام"></label>
     <label class="admin-field">كلمة المرور الأولية<input id="owner-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10 أحرف على الأقل"></label>
    </div>
    <button class="btn primary" id="bootstrap-owner" type="button">إنشاء مدير النظام الرئيسي</button>
@@ -105,6 +106,7 @@
    <div class="admin-grid">
     <label class="admin-field">اسم المستخدم<input id="internal-username" type="text" minlength="3" maxlength="32" autocomplete="username" placeholder="اسم فريد للدخول" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="internal-display-name" type="text" maxlength="80" placeholder="اسم الموظف أو المستخدم"></label>
+    <label class="admin-field">المسمى الوظيفي<input id="internal-job-title" type="text" maxlength="100" placeholder="مثال: محاسب، مسؤول موارد بشرية"></label>
     <label class="admin-field">كلمة المرور الأولية<input id="internal-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10 أحرف على الأقل"></label>
     <label class="admin-field" id="internal-role-field">نوع الحساب<select id="internal-role"><option value="user">مستخدم</option><option value="admin">مدير نظام</option></select></label>
    </div>
@@ -120,6 +122,7 @@
    <div class="admin-grid">
     <label class="admin-field">اسم المستخدم الجديد<input id="replacement-owner-username" type="text" minlength="3" maxlength="32" value="مدير_النظام" autocomplete="username" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="replacement-owner-display-name" type="text" maxlength="80" value="مدير النظام" dir="auto"></label>
+    <label class="admin-field">المسمى الوظيفي<input id="replacement-owner-job-title" type="text" maxlength="100" value="مالك النظام" dir="auto"></label>
     <label class="admin-field">الحساب الإداري السابق
      <select id="replacement-owner-current-username"><option value="">تحديد تلقائي عند وجود حساب واحد</option></select>
     </label>
@@ -169,7 +172,7 @@
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
-  <details class="admin-card admin-subsection" style="margin-top:1rem" aria-labelledby="internal-audit-title">
+  <details id="internal-audit-panel" class="admin-card admin-subsection" style="margin-top:1rem" aria-labelledby="internal-audit-title">
    <summary class="section-head admin-subsection-summary">
     <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عرض آخر عمليات الحسابات.</p></div>
    </summary>
@@ -180,7 +183,29 @@
    <div id="internal-audit-list" class="directory-list"></div>
   </details>
  </section>
- <details class="admin-card admin-fold" aria-labelledby="directory-title">
+
+ <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🧰</span>
+    <div><h2 id="management-permissions-title">صلاحيات موظفي الإدارة</h2>
+     <p>حدّد الأدوات التي يستطيع كل حساب داخلي عادي استخدامها. هذه الصلاحيات منفصلة عن صلاحيات الأعضاء المسجلين بالبريد.</p>
+    </div>
+   </div>
+   <span class="status-pill">حسابات الإدارة الداخلية فقط</span>
+  </div>
+  <div class="directory-empty" style="text-align:right">
+   المدير المعيّن يستطيع توزيع أدوات المركز على الموظفين العاديين الذين تنشئ حساباتهم من قسم حسابات الدخول الداخلية. لا تظهر هنا حسابات المديرين ولا الأعضاء المسجلين.
+  </div>
+  <div id="management-permissions-status" class="muted" aria-live="polite">جارٍ تحميل حسابات موظفي الإدارة…</div>
+  <div id="management-permissions-list" class="directory-list"></div>
+  <div class="directory-actions">
+   <small class="muted">تُحفظ الصلاحيات لكل موظف بشكل مستقل، ولا تغيّر الصلاحيات الافتراضية للأعضاء.</small>
+   <button class="btn primary" type="button" id="save-management-permissions">حفظ صلاحيات موظفي الإدارة</button>
+  </div>
+ </section>
+
+ <details id="member-permissions-panel" class="admin-card admin-fold" aria-labelledby="directory-title">
   <summary class="section-head admin-fold-summary">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">👥</span>
@@ -203,15 +228,15 @@
   </div>
  </details>
 
- <details class="admin-card admin-fold">
+ <details id="member-defaults-panel" class="admin-card admin-fold">
   <summary class="section-head admin-fold-summary">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأدوات</h2><p>تُستخدم للحسابات الجديدة، ما لم تخصص للعضو صلاحية مختلفة.</p></div></div>
+   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأعضاء</h2><p>تُستخدم للحسابات الجديدة، ما لم تخصص للعضو صلاحية مختلفة.</p></div></div>
   </summary>
   <p class="defaults-note">كل أداة مستقلة؛ صلاحية PDF وOCR مرتبطة بأداتها الرئيسية.</p>
   <div class="admin-grid" id="defaults"></div>
  </details>
 
-<details class="admin-card admin-fold" aria-labelledby="reminders-title">
+<details id="global-reminders-panel" class="admin-card admin-fold" aria-labelledby="reminders-title">
   <summary class="section-head admin-fold-summary">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🔔</span>
@@ -234,7 +259,7 @@
   <div id="reminders-list" class="directory-list"></div>
  </details>
 
- <div class="save-bar">
+ <div class="save-bar" id="member-permissions-save-bar">
   <div><strong>حفظ صلاحيات الأعضاء</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل اسم أو صلاحية.</small></div>
   <button class="btn primary" id="save-all" type="button">حفظ الصلاحيات</button>
  </div>
@@ -242,5 +267,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=40"></script><script src="assets/admin.js?v=21"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=41"></script><script src="assets/admin.js?v=22"></script>
 </body></html>
