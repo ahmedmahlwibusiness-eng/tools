@@ -9,6 +9,7 @@ const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] ||
 
 const ownerRecoveryPage=await readFile(new URL('../admin-recovery.html',import.meta.url),'utf8');
 const loginHtml=await readFile(new URL('../login.html',import.meta.url),'utf8');
+const homeHtml=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recovery.html',import.meta.url),'utf8');
 const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
@@ -44,6 +45,10 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
 }
 
 if(!loginCore.includes('function iconForLabel(label)') ||
+   !loginCore.includes('function paintNav(){return;}') ||
+   loginCore.includes("'class':'tools-nav','id':'tools-nav'") ||
+   !homeHtml.includes('class="wrap tools-home"') ||
+   homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
    !loginHtml.includes('assets/core.js?v=37') ||
    !loginHtml.includes('assets/tools.css?v=24') ||
