@@ -59,8 +59,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=32'));
-  assert.ok(page.includes('assets/tools.css?v=20'));
+  assert.ok(page.includes('assets/core.js?v=33'));
+  assert.ok(page.includes('assets/tools.css?v=21'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -109,18 +109,18 @@ test('admin UI keeps owner replacement visible and explains permission state', a
 
 
 test('floating appearance and reminder panels use shared theme-aware glass surfaces', () => {
-  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 28%,transparent)'));
-  assert.ok(toolsCss.includes('--glass-panel-card-bg:color-mix(in srgb,var(--card) 16%,transparent)'));
-  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 38%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 12%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-card-bg:color-mix(in srgb,var(--card) 6%,transparent)'));
+  assert.ok(toolsCss.includes('--glass-panel-bg:color-mix(in srgb,var(--card) 18%,transparent)'));
   assert.ok(toolsCss.includes('.appearance-panel{'));
   assert.ok(toolsCss.includes('background:var(--glass-panel-bg,var(--card))'));
-  assert.ok(toolsCss.includes('backdrop-filter:blur(24px) saturate(150%)'));
+  assert.ok(toolsCss.includes('backdrop-filter:blur(2px) saturate(115%)'));
   assert.ok(toolsCss.includes('html[data-theme=dark]{'));
-  assert.ok(appearanceCss.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card) 28%,transparent))'));
-  assert.ok(appearanceCss.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card) 16%,transparent))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 28%,transparent))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 16%,transparent))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 48%,transparent))'));
-  assert.ok(core.includes("reminders.js?v=9"));
-  assert.ok(core.includes("assets/appearance-panel.css?v=3"));
+  assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 12%,transparent)!important'));
+  assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 6%,transparent)!important'));
+  assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 12%,transparent))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 6%,transparent))'));
+  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 22%,transparent))'));
+  assert.ok(core.includes("reminders.js?v=10"));
+  assert.ok(core.includes("assets/appearance-panel.css?v=4"));
 });
