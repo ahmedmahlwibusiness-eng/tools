@@ -44,8 +44,8 @@ test('company image produces dashboard brand colors and remains part of the budg
 });
 
 test('sharing distinguishes read-only and edit permissions and keeps creator hidden', () => {
-  assert.match(html, /مشاهدة فقط/);
-  assert.match(html, /مشاهدة وتعديل/);
+  assert.match(js, /مشاهدة فقط/);
+  assert.match(js, /مشاهدة وتعديل/);
   assert.match(js, /viewers/);
   assert.match(js, /editors/);
   assert.match(js, /محجوب تلقائياً/);
