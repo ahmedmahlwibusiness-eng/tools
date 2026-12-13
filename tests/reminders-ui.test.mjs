@@ -204,4 +204,7 @@ if (!source.includes('document.querySelector("#chrome .head-reminders")') ||
     source.includes('var isHome = !!document.getElementById("tool-cards")')) {
   throw new Error("The reminder control must mount in the persistent left header area on every tools page.");
 }
-console.log("Reminder launcher mounts in the persistent left header area.");
+console.log("Reminder launcher mounts in the persistent right header area.");
+if (!source.includes("inset-inline-start:16px;inset-inline-end:auto;bottom:62px")) {
+  throw new Error("Reminder panel must open from the right side with its launcher.");
+}
