@@ -1413,3 +1413,34 @@ html[data-theme=dark]{
  .tool-group-grid .tool-card{min-height:unset}
  .tgt-row .btn{flex:1 1 100%}
 }
+
+
+/* Ensure the newer pill navigation wins over the legacy .tools-nav a rule */
+.tools-nav a.tools-nav-link{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:.42rem;
+ min-height:2.35rem;
+ padding:.38rem .72rem;
+ border:1px solid color-mix(in srgb,var(--c1) 17%,var(--line));
+ border-radius:12px;
+ background:var(--btn-glass);
+ color:var(--muted);
+ font-size:.82rem;
+ font-weight:700;
+ white-space:nowrap;
+}
+.tools-nav a.tools-nav-link:hover,
+.tools-nav a.tools-nav-link[aria-current=page],
+.tools-nav a.tools-nav-link.is-current{
+ background:var(--btn-glass-hover);
+ border-color:var(--btn-glass-border-strong);
+ color:var(--text);
+}
+.tools-nav a.tools-nav-link[aria-current=page],
+.tools-nav a.tools-nav-link.is-current{
+ background:var(--btn-glass-active);
+ border-color:var(--btn-glass-border-strong);
+ color:var(--link);
+}
