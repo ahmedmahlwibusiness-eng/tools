@@ -298,14 +298,15 @@ function syncAdminMenu(){
   });
  }).then(function(data){
   if(!data||data.isAdmin!==true||!loggedIn()||String(session.email||'').trim().toLowerCase()!==current)return;
-  var link=el('a',{'class':'btn',id:'admin-nav-link',href:'admin.html',text:'الإعدادات'});
-  var account=$('#acct-btn');
-  if(account&&account.parentNode===acts)acts.insertBefore(link,account);else acts.appendChild(link);
+  var link=el('a',{'class':'btn btn-admin-panel',id:'admin-nav-link',href:'admin.html',title:'لوحة الإدارة'},[icon('shield'),el('span',{'class':'btn-label',text:'لوحة الإدارة'})]);
+  var settingsButton=$('#settings-btn');
+  if(settingsButton&&settingsButton.parentNode===acts)acts.insertBefore(link,settingsButton.nextSibling);else acts.appendChild(link);
   adminMenuEmail=current;
  }).catch(function(){}).finally(function(){adminMenuBusy=false});
 }
 function paintAuth(){var is=loggedIn(),b=$('#acct-btn');
- if(b){var t=is?'خروج ('+(session.displayName||session.username||session.email||'')+')':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'خروج':'دخول'}
+ if(b){var t=is?'الحساب':'تسجيل الدخول';b.setAttribute('title',t);b.setAttribute('aria-label',t);b.lastChild.textContent=is?'الحساب':'دخول'}
+ var accountPanel=$('#account-popover');if(!is&&accountPanel)accountPanel.remove();
  syncAdminMenu()}
 /* ---------- ثيم مركز الأدوات: مطابق لهوية قالب المدونة ---------- */
 var APPEARANCE_FONTS={
@@ -393,7 +394,7 @@ function appearancePanel(){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
   styleLink.href="assets/appearance-panel.css?v=4";D.head.appendChild(styleLink);
  }
- var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مظهر مركز الأدوات"});
+ var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مركز الأدوات"});
  function field(title,control,help){
   var kids=[el("span",{text:title}),control];
   if(help)kids.push(el("small",{"class":"appearance-field-help",text:help}));
@@ -475,11 +476,49 @@ function appearancePanel(){
  });
  panel.appendChild(el("div",{"class":"appearance-panel-head"},[
   el("div",{"class":"appearance-panel-title"},[
-   el("strong",{text:"إعدادات المظهر"}),
-   el("small",{text:"خصص شكل مركز الأدوات بما يناسب طريقة استخدامك"})
+   el("strong",{text:"الإعدادات"}),
+   el("small",{text:"إدارة الحساب وكلمة المرور وتخصيص مظهر المركز"})
   ]),
-  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق إعدادات المظهر",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
+  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true}})
  ]));
+ var securityContent=[];
+ var securityMessage=el("p",{"class":"settings-security-message",role:"status","aria-live":"polite"});
+ if(!loggedIn()){
+  securityContent.push(el("p",{"class":"auth-note",text:"سجّل الدخول لإدارة كلمة مرور حسابك. يمكنك تخصيص المظهر دون تسجيل الدخول."}));
+  securityContent.push(btn("تسجيل الدخول","user",goLogin,"primary"));
+ }else if(session&&session.internal===true){
+  var internalPassword=el("input",{type:"password",minlength:"10",maxlength:"128",autocomplete:"new-password",placeholder:"كلمة المرور الجديدة",dir:"auto"});
+  var internalConfirm=el("input",{type:"password",minlength:"10",maxlength:"128",autocomplete:"new-password",placeholder:"تأكيد كلمة المرور الجديدة",dir:"auto"});
+  var internalSave=btn("حفظ كلمة المرور الجديدة","save",function(){
+   if(internalPassword.value.length<10){securityMessage.textContent="استخدم كلمة مرور لا تقل عن 10 أحرف.";return}
+   if(internalPassword.value!==internalConfirm.value){securityMessage.textContent="كلمتا المرور غير متطابقتين.";return}
+   internalSave.disabled=true;securityMessage.textContent="جارٍ تحديث كلمة المرور...";
+   getToken().then(function(token){
+    if(!token)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+    return fetch(workerBase()+"/api/auth/internal/change-password",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({newPassword:internalPassword.value})}).then(function(r){return r.json().catch(function(){return{}}).then(function(data){if(!r.ok)throw new Error(data.error&&data.error.message||"تعذّر تحديث كلمة المرور.");return data})});
+   }).then(function(result){
+    session.token=result.token||session.token;session.exp=result.expiresAt||Date.now()+(result.expiresIn||43200)*1000;session.mustChangePassword=false;store.set("auth",session);paintAuth();
+    internalPassword.value="";internalConfirm.value="";securityMessage.textContent="تم تغيير كلمة المرور بنجاح.";
+   }).catch(function(error){securityMessage.textContent=error.message||"تعذّر تحديث كلمة المرور."}).finally(function(){internalSave.disabled=false});
+  },"primary");
+  securityContent.push(el("p",{"class":"auth-note",text:"الحساب الداخلي: "+String(session.displayName||session.username||"مستخدم مسجل")+". اختر كلمة مرور جديدة لا تقل عن 10 أحرف."}));
+  securityContent.push(field("كلمة المرور الجديدة",internalPassword));
+  securityContent.push(field("تأكيد كلمة المرور",internalConfirm));
+  securityContent.push(internalSave,securityMessage);
+ }else{
+  var memberEmail=String(session.email||"").trim().toLowerCase();
+  var memberReset=btn("إرسال رابط إعادة تعيين كلمة المرور","mail",function(){
+   if(!memberEmail){securityMessage.textContent="تعذّر تحديد بريد الحساب. سجّل الخروج ثم ادخل مجدداً.";return}
+   memberReset.disabled=true;securityMessage.textContent="جارٍ إرسال رابط إعادة التعيين إلى "+memberEmail+"...";
+   authReady().then(function(auth){return auth.sendPasswordResetEmail(memberEmail)}).then(function(){
+    securityMessage.textContent="أُرسل رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني. افتح الرسالة واتبع التعليمات.";
+   }).catch(function(error){securityMessage.textContent=authErrorText(error)}).finally(function(){memberReset.disabled=false});
+  });
+  securityContent.push(el("p",{"class":"auth-note",text:"الحساب: "+(session.displayName||memberEmail||"عضو مسجل")}));
+  securityContent.push(el("p",{"class":"auth-note",text:"سنرسل رابطاً آمناً إلى بريدك الإلكتروني لتعيين كلمة مرور جديدة."}));
+  securityContent.push(memberReset,securityMessage);
+ }
+ panel.appendChild(section("الحساب وكلمة المرور","إعادة تعيين كلمة المرور وإدارة الحساب",securityContent,false));
  panel.appendChild(el("p",{"class":"appearance-help",text:"تُحفظ التغييرات تلقائياً على هذا الجهاز، وتُستخدم هنا نفس خيارات الثيمات والألوان والخطوط المعتمدة في المدونة."}));
  panel.appendChild(section("المظهر العام","الوضع وخلفية الصفحات",[
   field("وضع العرض",mode,"اختر الوضع الذي يناسب الإضاءة المحيطة."),
@@ -512,21 +551,32 @@ function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
  var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html'].indexOf(here)>=0;
- var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{text:'العودة إلى الأدوات'})]):null;
- var about=el('a',{'class':'btn btn-nav-about',href:'about.html','aria-current':here==='about.html'?'page':null},[icon('info'),el('span',{text:'من أنا'})]);
- var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener'},[icon('book-open'),el('span',{text:'المدونة'})]):null;
- var theme=el('button',{type:'button','class':'btn btn-nav-theme',id:'appearance-btn',title:'تخصيص ألوان وخطوط الموقع',onclick:function(){var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;}},[icon('palette'),el('span',{text:'المظهر'})]);
- var acct=el('button',{type:'button','class':'btn btn-nav-account',id:'acct-btn',onclick:function(){loggedIn()?signOut():goLogin()}},[icon('user'),el('span',{text:loggedIn()?'حسابي':'دخول'})]);
+ var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{'class':'btn-label',text:'العودة إلى الأدوات'})]):null;
+ var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener',title:'المدونة'},[icon('book-open'),el('span',{'class':'btn-label',text:'المدونة'})]):null;
+ var settings=el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
+  var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;settings.setAttribute('aria-expanded',String(!p.hidden));
+ }},[icon('settings'),el('span',{'class':'btn-label',text:'الإعدادات'})]);
+ var acct=el('button',{type:'button','class':'btn btn-nav-account',id:'acct-btn',title:loggedIn()?'الحساب':'تسجيل الدخول',onclick:function(){
+  if(!loggedIn()){goLogin();return}
+  var old=$('#account-popover');if(old){old.remove();return}
+  var info=el('section',{'class':'account-popover',id:'account-popover','aria-label':'معلومات الحساب'},[
+   el('strong',{text:session.displayName||session.username||'حسابي'}),
+   el('small',{text:session.email||session.username||'حساب داخلي'})
+  ]);
+  info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
+  acts.appendChild(info);
+ }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]);
+ var acts=el('div',{'class':'head-acts','aria-label':'الحساب والمدونة والإعدادات'},[acct,blog,settings,backTools]);
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'التذكيرات'});
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
-  el('div',{'class':'wrap head-row'},[
-   brand,
-   el('div',{'class':'head-acts','aria-label':'الأزرار الرئيسية'},[backTools,about,blog,theme,acct])
-  ])
+  el('div',{'class':'wrap head-row'},[reminderSide,brand,acts])
  ]);
  host.appendChild(header);
- var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap'},[bu?el('a',{href:bu,target:'_blank',rel:'noopener'},[icon('book-open'),el('span',{text:'العودة إلى المدونة'})]):null,el('span',{text:' تُعالج الملفات محلياً؛ وعند اختيار الذكاء الاصطناعي تُرسل البيانات المطلوبة إلى Google Gemini.'})])]);
+ var aboutFooter=el('a',{'class':'footer-about',href:'about.html'},[icon('info'),el('span',{text:'من أنا'})]);
+ var notice=el('span',{'class':'footer-notice',text:'تُعالج الملفات محلياً؛ وعند اختيار الذكاء الاصطناعي تُرسل البيانات المطلوبة إلى Google Gemini.'});
+ var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap site-foot-row'},[aboutFooter,notice])]);
  D.body.appendChild(f)
 }
 
