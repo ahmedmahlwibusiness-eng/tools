@@ -2651,25 +2651,28 @@ export default {
               activeSessions.set(active.username, (activeSessions.get(active.username) || 0) + 1);
             }
           }
-          const users = [];
+          const allUsers = [];
           for (const item of page.keys || []) {
             const user = await env.ACCESS_KV.get(item.name, "json");
             if (!user || !user.username) continue;
-            if (auth.internal === true && auth.role === "admin" && user.role !== "user") continue;
-            users.push({ username: user.username, displayName: user.displayName || user.username,
+            allUsers.push({ username: user.username, displayName: user.displayName || user.username,
               jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
               role: user.role || "user", enabled: user.enabled === true,
               mustChangePassword: user.mustChangePassword === true,
               createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
               lastLoginAt: user.lastLoginAt || "", activeSessions: activeSessions.get(user.username) || 0 });
           }
-          users.sort((a, b) => a.username.localeCompare(b.username));
-            const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
-          const activeManagers = users.filter(user => user.enabled &&
+          const setupRequired = !(await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY));
+          const activeManagers = allUsers.filter(user => user.enabled &&
             (user.role === "owner" || user.role === "admin"));
           const canRecoverSoleLegacyAdmin = setupRequired && auth.internal === true && auth.role === "admin" &&
             activeManagers.length === 1 && activeManagers[0].role === "admin" &&
             activeManagers[0].username === auth.username;
+          const users = auth.internal === true && auth.role === "admin"
+            ? allUsers.filter(user => user.role === "user" ||
+                (canRecoverSoleLegacyAdmin && user.username === auth.username))
+            : allUsers;
+          users.sort((a, b) => a.username.localeCompare(b.username));
           return json({ users, setupRequired, canBootstrap: setupRequired && auth.internal !== true,
             canCreateAdmins: auth.internal ? auth.role === "owner" : true,
             canReplaceOwner: auth.internal !== true || auth.role === "owner" || canRecoverSoleLegacyAdmin,
