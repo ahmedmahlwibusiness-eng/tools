@@ -121,7 +121,7 @@ test('deleting a filtered department line also removes it from the source genera
 });
 
 test('Excel import detects the real header row when title and blank rows precede the table', () => {
-  assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
+  assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
   assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
   assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
 });
@@ -131,4 +131,23 @@ test('dashboard refreshes department totals and rows after moving a line or savi
   assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
   assert.match(js, /approvalStatus:'pending',approvedBy:null,approvedAt:''/);
   assert.match(js, /showDashboard\(state\.current\)/);
+});
+
+
+test('Excel template download is available before selecting an import file', () => {
+  const buttonIndex = html.indexOf('id="download-template"');
+  const mappingIndex = html.indexOf('id="budget-import-mapping"');
+  assert.ok(buttonIndex >= 0, 'template download button is missing');
+  assert.ok(mappingIndex >= 0 && buttonIndex < mappingIndex, 'template button must be outside the hidden mapping panel');
+  assert.match(html, /تنزيل نموذج Excel للتعبئة/);
+  assert.match(css, /budget-template-actions/);
+  assert.match(js, /async function downloadTemplate/);
+});
+
+test('Excel template adapts its period columns and has a separate instruction sheet', () => {
+  assert.match(js, /periods=periodList\(type,year,startMonth\)/);
+  for (const periodHeader of ['Week ', "'Q'", "'H'", "['Annual']"]) assert.ok(js.includes(periodHeader), 'missing dynamic period header ' + periodHeader);
+  assert.match(js, /book_append_sheet\(wb,guide,'تعليمات'\)/);
+  assert.match(js, /'رمز البند'/);
+  assert.match(js, /\['رمز البند','رقم الحساب'/);
 });
