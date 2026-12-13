@@ -45,7 +45,7 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
 
 if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=35') ||
+   !loginHtml.includes('assets/core.js?v=36') ||
    !loginHtml.includes('assets/tools.css?v=22') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
