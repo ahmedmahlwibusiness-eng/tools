@@ -955,6 +955,11 @@ if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
  Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
  throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
 }
+const varianceBlockedBudgetEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:varianceCreatorHeaders,
+ body:JSON.stringify({budget:creatorAfterApprovalBody.budget})
+}),env);
+if(varianceBlockedBudgetEdit.status!==409) throw new Error('budget was editable while a variance report awaited approval');
 const varianceCreatorCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
  method:'POST',headers:varianceCreatorHeaders,
  body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
@@ -990,6 +995,29 @@ const varianceApproveBody=await varianceApprove.json();
 if(varianceApprove.status!==200||varianceApproveBody.report?.status!=='approved'||
  varianceApproveBody.report.approvedBy?.displayName!=='مسؤول اعتماد الميزانيات') {
  throw new Error('designated approver could not approve and identify the variance report');
+}
+const nextVarianceDraft=await worker.fetch(new Request(varianceBaseUrl,{
+ method:'POST',headers:varianceCreatorHeaders,body:'{}'
+}),env);
+const nextVarianceDraftBody=await nextVarianceDraft.json();
+if(nextVarianceDraft.status!==200||nextVarianceDraftBody.report?.status!=='draft') {
+ throw new Error('a new variance report could not be created after the previous one was approved');
+}
+const editableBudgetResponse=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const editableBudgetBody=await editableBudgetResponse.json();
+const updateAfterVarianceDraft=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:varianceCreatorHeaders,
+ body:JSON.stringify({budget:{...editableBudgetBody.budget,title:'ميزانية معدلة بعد المسودة'}})
+}),env);
+if(updateAfterVarianceDraft.status!==200) throw new Error('budget could not be revised when only a draft variance existed');
+const invalidatedVarianceRead=await worker.fetch(new Request(varianceBaseUrl,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const invalidatedVarianceBody=await invalidatedVarianceRead.json();
+if(invalidatedVarianceRead.status!==200||!invalidatedVarianceBody.reports.some(report=>report.id===nextVarianceDraftBody.report.id&&report.status==='cancelled')) {
+ throw new Error('draft variance report was not preserved as cancelled after its base budget changed');
 }
 const unchangedBudgetAfterVariance=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
