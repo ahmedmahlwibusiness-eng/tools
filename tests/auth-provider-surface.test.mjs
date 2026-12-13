@@ -147,9 +147,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
   assert.ok(toolsCss.includes('grid-area:right;'));
   assert.ok(toolsCss.includes('grid-area:left;'));
-  assert.ok(toolsCss.includes('.site-head .head-row>.head-acts{\\n grid-column:1'));
-  assert.ok(toolsCss.includes('.site-head .head-row>.head-brand-heading{') === false);
-  assert.ok(toolsCss.includes('.site-head .head-row>.head-reminders{\\n grid-column:3'));
+  assert.match(toolsCss, /\.site-head \.head-row>\.head-acts\{\s*grid-column:1;/);
+  assert.match(toolsCss, /\.site-head \.head-row>\.site-brand-heading\{\s*grid-column:2;/);
+  assert.match(toolsCss, /\.site-head \.head-row>\.head-reminders\{\s*grid-column:3;/);
   assert.ok(toolsCss.includes('.footer-about{'));
   assert.ok(toolsCss.includes('.appearance-panel{'));
   assert.ok(appearanceCss.includes('.settings-security-message{'));
