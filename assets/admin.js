@@ -198,7 +198,7 @@ function renderInternalUsers(){
   var meta=document.createElement('small');meta.className='muted';
   meta.textContent=internalRoleLabel(user.role)+(user.jobTitle?' · '+user.jobTitle:' · لم يحدد المسمى الوظيفي')+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
   row.appendChild(meta);
-  if(user.role!=='owner'||adminContext&&adminContext.canManageMemberPermissions){
+  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions){
    var profile=document.createElement('div');profile.className='admin-grid';
    function profileField(labelText,value,maxLength){
     var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
@@ -217,18 +217,19 @@ function renderInternalUsers(){
    profile.appendChild(profileSave);row.appendChild(profile);
   }
   var actions=document.createElement('div');actions.className='reminder-actions';
-  if(user.role!=='owner'||canResetOwner){
+  if((user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){
    var reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='إصدار رمز استرداد';
    reset.addEventListener('click',function(){
     reset.disabled=true;
     request('/api/admin/internal-users/reset-password','POST',{username:user.username},adminToken).then(function(result){
      var out=$('internal-reset-output');out.hidden=false;out.textContent='رمز استرداد حساب '+user.username+' صالح لمدة 30 دقيقة ويُستخدم مرة واحدة: '+result.resetCode+' — سلّمه للمستخدم عبر قناة آمنة. هذا الرمز ليس كلمة المرور الجديدة.';
-     $('internal-users-status').textContent='صدر رمز الاسترداد. لم يتم عرض كلمة مرور المستخدم أو إنشاؤها نيابة عنه.';loadInternalAudit();
+     $('internal-users-status').textContent='صدر رمز الاسترداد. لم يتم عرض كلمة مرور المستخدم أو إنشاؤها نيابة عنه.';
+     if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
     }).catch(function(error){$('internal-users-status').textContent='تعذّر إصدار رمز الاسترداد: '+error.message}).finally(function(){reset.disabled=false});
    });
    actions.appendChild(reset);
   }
-  if(user.role!=='owner'){
+  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions&&user.role==='admin'){
    var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=user.enabled?'إيقاف الحساب':'تفعيل الحساب';
    toggle.addEventListener('click',function(){
     toggle.disabled=true;
@@ -244,7 +245,7 @@ function renderInternalUsers(){
     if(!confirm('سيتم تسجيل خروج الحساب '+user.username+' من جميع الأجهزة. هل تريد المتابعة؟'))return;
     revoke.disabled=true;
     request('/api/admin/internal-users/status','POST',{username:user.username,action:'revoke-sessions'},adminToken)
-     .then(function(){return Promise.all([loadInternalUsers(),loadInternalAudit()])})
+     .then(function(){return adminContext&&adminContext.canManageGlobalSettings?Promise.all([loadInternalUsers(),loadInternalAudit()]):loadInternalUsers()})
      .catch(function(error){$('internal-users-status').textContent='تعذّر إنهاء الجلسات: '+error.message})
      .finally(function(){revoke.disabled=false});
    });
@@ -280,7 +281,7 @@ async function loadInternalUsers(){
   }
   $('internal-bootstrap-box').hidden=!result.canBootstrap;
   $('internal-create-box').hidden=internalSetupRequired;
-  $('owner-replacement-box').hidden=!(adminContext&&adminContext.isOwner);
+  $('owner-replacement-box').hidden=!(adminContext&&(adminContext.isOwner||canReplaceOwner));
    $('owner-replacement-locked').hidden=canReplaceOwner;
    $('replace-owner').disabled=!canReplaceOwner;
   $('internal-role-field').hidden=!canCreateAdmins;
