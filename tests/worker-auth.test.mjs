@@ -87,6 +87,8 @@ const adminUiHtml=await readFile(new URL('../admin.html',import.meta.url),'utf8'
 const adminUiScript=await readFile(new URL('../assets/admin.js',import.meta.url),'utf8');
 if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
    !adminUiHtml.includes('id="owner-replacement-locked"') ||
+   !adminUiHtml.includes('id="owner-job-title"') ||
+   !adminUiHtml.includes('id="replacement-owner-job-title"') ||
    !adminUiHtml.includes('id="management-permissions-panel"') ||
    !adminUiHtml.includes('id="internal-job-title"') ||
    !adminUiHtml.includes('id="member-permissions-panel"') ||
@@ -621,6 +623,13 @@ const ownerChangeResponse=await worker.fetch(new Request('https://worker.test/ap
 const ownerChange=await ownerChangeResponse.json();
 if(ownerChangeResponse.status!==200||!ownerChange.token) throw new Error('owner first-login password change failed: '+ownerChangeResponse.status+' '+JSON.stringify(ownerChange));
 const ownerHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'};
+const ownerProfileUpdate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/profile',{
+ method:'POST',headers:ownerHeaders,
+ body:JSON.stringify({username:'siteowner',displayName:'مدير النظام الرئيسي',jobTitle:'مالك النظام'})
+}),env);
+if(ownerProfileUpdate.status!==200||JSON.parse(kvData.get('internal-user:siteowner')).jobTitle!=='مالك النظام') {
+ throw new Error('system owner could not set or update their own job title');
+}
 const internalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:ownerHeaders}),env);
 const internalDirectory=await internalDirectoryResponse.json();
 if(internalDirectoryResponse.status!==200||internalDirectory.setupRequired!==false||internalDirectory.users.length!==1||internalDirectory.users[0].username!=='siteowner') throw new Error('internal directory failed after owner bootstrap');
@@ -702,6 +711,11 @@ const grantedInternalBody=await grantedInternalPermissions.json();
 if(grantedInternalPermissions.status!==200||grantedInternalBody.tools.pdf!==true||grantedInternalBody.tools.ocr!==true||grantedInternalBody.tools.rec!==false) {
  throw new Error('employee tool access did not follow the separate management grants: '+JSON.stringify(grantedInternalBody.tools));
 }
+const managerReplaceOwner=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
+ method:'POST',headers:managerHeaders,
+ body:JSON.stringify({username:'managerupgrade',displayName:'ترقية غير مصرح بها'})
+}),env);
+if(managerReplaceOwner.status!==403) throw new Error('appointed manager was allowed to replace or promote the system owner');
 const managerGrantToOwner=await worker.fetch(new Request('https://worker.test/api/admin/management-permissions',{
  method:'PUT',headers:managerHeaders,body:JSON.stringify({users:{siteowner:{pdf:true}}})
 }),env);
