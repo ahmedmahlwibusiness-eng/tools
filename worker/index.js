@@ -2607,7 +2607,8 @@ export default {
         const username = normalizeInternalUsername(data.username);
         const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
         if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
-        if (user.role === "owner" || (auth.internal === true && auth.role === "admin" && user.role !== "user")) {
+        if ((user.role === "owner" && !canManageMemberPermissions(auth, env)) ||
+            (auth.internal === true && auth.role === "admin" && user.role !== "user")) {
           return json({ error: { message: "مدير الإدارة يستطيع تعديل بيانات الموظفين العاديين فقط، ولا يمكن تعديل حساب مالك النظام أو المديرين." } }, 403, cors);
         }
         const displayName = String(data.displayName === undefined ? user.displayName : data.displayName).trim().slice(0, 80);
