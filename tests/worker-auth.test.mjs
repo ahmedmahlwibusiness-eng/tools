@@ -848,7 +848,7 @@ const creatorAfterApproval=await worker.fetch(new Request('https://worker.test/a
 }),env);
 const creatorAfterApprovalBody=await creatorAfterApproval.json();
 if(creatorAfterApproval.status!==200||creatorAfterApprovalBody.budget.approvalStatus!=='approved'||
- creatorAfterApprovalBody.budget.permission!=='view') {
+ creatorAfterApprovalBody.budget.permission!=='edit') {
  throw new Error('creator could not view their approved budget with the recorded approval status');
 }
 const viewerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
