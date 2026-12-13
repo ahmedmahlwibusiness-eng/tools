@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
+const toolScript = await readFile(new URL('../assets/tools.js', import.meta.url), 'utf8');
 const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
 const appearanceCss = await readFile(new URL('../assets/appearance-panel.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
@@ -59,8 +60,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=34'));
-  assert.ok(page.includes('assets/tools.css?v=21'));
+  assert.ok(page.includes('assets/core.js?v=35'));
+  assert.ok(page.includes('assets/tools.css?v=22'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -123,4 +124,24 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 22%,transparent))'));
   assert.ok(core.includes("reminders.js?v=11"));
   assert.ok(core.includes("assets/appearance-panel.css?v=4"));
+});
+
+
+test('tools center navigation, cards, and action buttons follow the blog visual system', () => {
+  assert.ok(core.includes('var ICON_SHAPES='));
+  assert.ok(core.includes('function iconForLabel(label)'));
+  assert.ok(core.includes('function decorateButtons(root)'));
+  assert.ok(core.includes('new MutationObserver(function(records)'));
+  assert.ok(core.includes("'class':'tools-nav','id':'tools-nav'"));
+  assert.ok(core.includes('function toolIconId(id)'));
+  assert.ok(core.includes('tool-group-'+group.id));
+  assert.ok(core.includes('tool-card-icon'));
+  assert.ok(core.includes('tool-card-cta'));
+  assert.ok(core.includes('function paintCards()'));
+  assert.ok(toolScript.includes('var button=btn(label,null,handler,kind||\'\')'));
+  assert.ok(toolsCss.includes('.tools-nav-link{'));
+  assert.ok(toolsCss.includes('.tool-group-head{'));
+  assert.ok(toolsCss.includes('.tool-card-icon{'));
+  assert.ok(toolsCss.includes('.btn.primary{'));
+  assert.ok(toolsCss.includes('.ai-controls,.ai-output-actions,.tgt-row'));
 });
