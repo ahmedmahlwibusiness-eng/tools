@@ -62,7 +62,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
   assert.ok(page.includes('assets/core.js?v=39'));
-  assert.ok(page.includes('assets/tools.css?v=28'));
+  assert.ok(page.includes('assets/tools.css?v=29'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -147,6 +147,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
   assert.ok(toolsCss.includes('grid-area:right;'));
   assert.ok(toolsCss.includes('grid-area:left;'));
+  assert.ok(toolsCss.includes('.site-head .head-row>.head-acts{\\n grid-column:1'));
+  assert.ok(toolsCss.includes('.site-head .head-row>.head-brand-heading{') === false);
+  assert.ok(toolsCss.includes('.site-head .head-row>.head-reminders{\\n grid-column:3'));
   assert.ok(toolsCss.includes('.footer-about{'));
   assert.ok(toolsCss.includes('.appearance-panel{'));
   assert.ok(appearanceCss.includes('.settings-security-message{'));
