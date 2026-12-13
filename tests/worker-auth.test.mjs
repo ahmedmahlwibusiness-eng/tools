@@ -43,8 +43,8 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
  throw new Error('Camelot local fallback or page-specific AI escalation is missing');
 }
 
-if(!loginHtml.includes('assets/core.js?v=34') ||
-   !loginHtml.includes('assets/tools.css?v=21') ||
+if(!loginHtml.includes('assets/core.js?v=35') ||
+   !loginHtml.includes('assets/tools.css?v=22') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
