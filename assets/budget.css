@@ -184,3 +184,17 @@
   #budget-accounts-section:fullscreen .budget-panel-head{align-items:stretch}
   #budget-accounts-section:fullscreen .budget-account-head-actions{width:100%}
 }
+
+/* أدوات تكبير وتصغير مساحة إدخال البنود عند استخدام ملء الشاشة */
+.budget-grid-zoom-controls{display:none;align-items:center;gap:.35rem}
+#budget-accounts-section:fullscreen .budget-grid-zoom-controls{display:flex}
+.budget-grid-zoom-controls output{min-width:3.6rem;text-align:center;font-variant-numeric:tabular-nums;font-size:.82rem;font-weight:800;color:var(--budget-primary)}
+.budget-grid-zoom-controls .btn{min-width:2.45rem;padding:.5rem .65rem;font-size:1rem}
+.budget-grid-zoom-controls .btn:disabled{opacity:.4;cursor:not-allowed}
+#budget-account-grid .budget-table{zoom:var(--budget-grid-zoom,1)}
+#budget-account-grid .budget-table th:nth-child(1),
+#budget-account-grid .budget-table th:nth-child(2){min-width:9rem}
+@media(max-width:650px){
+  #budget-accounts-section:fullscreen .budget-account-head-actions{display:flex;align-items:center;flex-wrap:wrap}
+  #budget-accounts-section:fullscreen .budget-grid-zoom-controls{flex:1 1 100%;justify-content:center}
+}
