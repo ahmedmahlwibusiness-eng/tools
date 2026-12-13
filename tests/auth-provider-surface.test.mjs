@@ -190,6 +190,7 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
-  assert.ok(core.includes("[acct,blog,settings,backTools]"));
+  assert.ok(core.includes("[acct,settings,backTools]"));
+  assert.ok(core.includes("blog?[blog]:[]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
