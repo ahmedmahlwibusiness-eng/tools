@@ -7,12 +7,26 @@ const js = await readFile(new URL('../assets/budget.js', import.meta.url), 'utf8
 const css = await readFile(new URL('../assets/budget.css', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 
 test('budget workspace is linked from the signed-in tools catalog', () => {
   assert.match(core, /api\/budgets\/access/);
   assert.match(core, /budget\.html/);
   assert.match(html, /assets\/budget\.js/);
   assert.match(html, /assets\/budget\.css/);
+});
+
+test('budget is a grantable tool in both member and staff permission consoles', () => {
+  assert.match(admin, /budget:'الميزانية التقديرية'/);
+  assert.match(admin, /budget:false/);
+  assert.match(admin, /managementAccess\.users/);
+  assert.match(admin, /Object\.keys\(labels\)\.forEach/);
+  assert.match(worker, /const TOOL_IDS = \[\.\.\.AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"\]/);
+  assert.match(worker, /budget: false/);
+  assert.match(worker, /async function canUseBudgetTool/);
+  assert.match(worker, /canUse = await canUseBudgetTool\(auth, env\)/);
+  assert.match(core, /api\\/budgets\\/access/);
+  assert.match(core, /budgetAccess\.canUse===true/);
 });
 
 test('budget supports all five fiscal periods and a configurable fiscal year start', () => {
