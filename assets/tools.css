@@ -1515,3 +1515,19 @@ html[data-theme=dark]{
  .head-acts{grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem}
  .head-acts>.btn,.head-acts>.tg-reminder-launcher{font-size:.8rem}
 }
+
+
+/* Return link: visible only on tool workspaces, matching the selected theme */
+.head-acts .btn-back-tools{
+ min-width:9.3rem;
+ border-color:color-mix(in srgb,var(--c1) 48%,var(--line));
+ background:color-mix(in srgb,var(--c1) 11%,transparent);
+ color:var(--link);
+ font-weight:800;
+}
+.head-acts .btn-back-tools:hover{
+ border-color:var(--c1);
+ background:color-mix(in srgb,var(--c1) 17%,transparent);
+ color:var(--text);
+}
+.head-acts .btn-back-tools .ic{width:1.05rem;height:1.05rem}
