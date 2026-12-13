@@ -1346,11 +1346,11 @@ if(!replacementOwner||replacementOwner.role!=='owner'||replacementOwner.enabled!
 const replacementBootstrap=JSON.parse(kvData.get('internal-auth:bootstrap-complete'));
 if(replacementBootstrap.username!=='مدير_النظام') throw new Error('bootstrap owner marker was not moved to the replacement account');
 const replacementOwnerLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
- method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.45'},
  body:JSON.stringify({username:'مدير_النظام',password:replaceOwnerBody.temporaryPassword})
 }),env);
 const replacementOwnerLogin=await replacementOwnerLoginResponse.json();
-if(replacementOwnerLoginResponse.status!==200||replacementOwnerLogin.user.role!=='owner'||replacementOwnerLogin.user.mustChangePassword!==true) throw new Error('replacement owner could not log in using the one-time temporary password');
+if(replacementOwnerLoginResponse.status!==200||replacementOwnerLogin.user.role!=='owner'||replacementOwnerLogin.user.mustChangePassword!==true) throw new Error('replacement owner could not log in using the one-time temporary password: '+replacementOwnerLoginResponse.status+' '+JSON.stringify(replacementOwnerLogin));
 const oldOwnerSessionResponse=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
 }),env);
