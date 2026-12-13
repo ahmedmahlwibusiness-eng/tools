@@ -50,6 +50,7 @@ test('report view, sharing, revocation and download events are audited', () => {
   assert.match(worker, /appendBudgetReportEvent\(record, actor, "download"/);
   assert.match(worker, /budget_report_downloaded/);
   assert.match(worker, /budget_report_sharing_updated/);
+  assert.match(worker, /updatedByActor/);
   assert.match(reportJs, /سجل الوصول/);
 });
 
@@ -58,7 +59,7 @@ test('variance reports capture a fixed fiscal period and old reports stay annual
   assert.match(budgetJs, /periodIndex,periodLabel/);
   assert.match(worker, /budgetPeriodAllocation\(account, requestedPeriodIndex\)/);
   assert.match(worker, /periodIndex: requestedPeriodIndex, periodLabel/);
-  assert.match(worker, /report\.periodIndex !== undefined/);
+  assert.match(worker, /budgetReportPeriodIndex\(report\)/);
   assert.match(budgetJs, /إجمالي السنة المالية/);
 });
 
@@ -78,8 +79,21 @@ test('a shared summary-only report does not receive account or approval-note det
   assert.match(reportJs, /لم يمنحك المدير صلاحية تفاصيل الحسابات والإدارات/);
 });
 
-test('previous-year comparison is only returned from a matching approved company and currency record', () => {
+test('previous-year comparison is only returned from a matching approved company, currency, budget type and cadence', () => {
   assert.match(worker, /Number\(item\.fiscalYear\) === Number\(record\.fiscalYear\) - 1/);
   assert.match(worker, /item\.currency === record\.currency/);
+  assert.match(worker, /item\.budgetType \|\| "operating"/);
+  assert.match(worker, /item\.periodType === record\.periodType/);
   assert.match(reportJs, /مقارنة السنة السابقة/);
+});
+
+test('fiscal closing requires complete approved periods and blocks subsequent edits', () => {
+  assert.match(worker, /fiscalClosedAt/);
+  assert.match(worker, /action === "close"/);
+  assert.match(worker, /action === "reopen"/);
+  assert.match(worker, /metrics\.coveredPeriods < metrics\.periodCount/);
+  assert.match(worker, /السنة المالية مقفلة/);
+  assert.match(reportJs, /report\/close/);
+  assert.match(reportJs, /report\/reopen/);
+  assert.match(reportJs, /غير مقفلة — بيانات أولية/);
 });
