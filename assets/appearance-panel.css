@@ -1,0 +1,94 @@
+/* ============================================================
+   appearance-panel.css — تقسيمات لوحة إعدادات مظهر مركز الأدوات
+   ============================================================ */
+
+.appearance-panel{
+ gap:.7rem;
+ padding:.9rem;
+}
+.appearance-panel-head{align-items:flex-start}
+.appearance-panel-title{display:grid;gap:.12rem;min-width:0}
+.appearance-panel-title strong{font-size:1.02rem}
+.appearance-panel-title small{color:var(--muted);font-size:.75rem;line-height:1.5}
+.appearance-help{
+ padding:.65rem .75rem;
+ border-radius:11px;
+ background:color-mix(in srgb,var(--c1) 5%,var(--card));
+ line-height:1.7;
+}
+.appearance-section{
+ min-width:0;
+ overflow:hidden;
+ border:1px solid var(--line);
+ border-radius:14px;
+ background:var(--bg);
+}
+.appearance-section[open]{border-color:color-mix(in srgb,var(--c1) 45%,var(--line))}
+.appearance-section-summary{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:.7rem;
+ min-height:3.6rem;
+ padding:.65rem .75rem;
+ cursor:pointer;
+ list-style:none;
+ -webkit-tap-highlight-color:transparent;
+}
+.appearance-section-summary::-webkit-details-marker{display:none}
+.appearance-section-summary:focus-visible{
+ outline:2px solid var(--c1);
+ outline-offset:-3px;
+ border-radius:12px;
+}
+.appearance-section-heading{display:grid;gap:.1rem;min-width:0}
+.appearance-section-heading strong{font-size:.88rem;color:var(--text)}
+.appearance-section-heading small{
+ font-size:.72rem;
+ line-height:1.45;
+ color:var(--muted);
+ font-weight:400;
+}
+.appearance-section-chevron{
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:1.8rem;
+ height:1.8rem;
+ border:1px solid var(--line);
+ border-radius:50%;
+ background:var(--card);
+ color:var(--muted);
+ font-size:1rem;
+ transition:transform .18s ease,color .18s ease,border-color .18s ease;
+}
+.appearance-section[open] .appearance-section-chevron{
+ transform:rotate(180deg);
+ color:var(--c1);
+ border-color:var(--c1);
+}
+.appearance-section-content{
+ display:grid;
+ gap:.75rem;
+ padding:.1rem .8rem .85rem;
+ border-top:1px solid var(--line);
+}
+.appearance-field{min-width:0;gap:.4rem}
+.appearance-field select{box-sizing:border-box;width:100%;min-width:0}
+.appearance-field-help{font-size:.72rem;line-height:1.55;color:var(--muted);font-weight:400}
+.appearance-panel .appearance-range{width:100%;min-width:0}
+.appearance-panel .appearance-range input{min-width:0}
+.appearance-panel .appearance-colors{gap:.55rem}
+.appearance-panel .appearance-theme-group{gap:.55rem}
+.appearance-panel .appearance-theme-group>b{font-size:.82rem}
+.appearance-panel .appearance-actions{padding-top:.1rem}
+@media(max-width:520px){
+ .appearance-panel{
+  inset-inline:.55rem;
+  padding:.75rem;
+  max-height:calc(100vh - 4.7rem);
+ }
+ .appearance-section-summary{min-height:3.35rem;padding:.55rem .65rem}
+ .appearance-section-content{padding:.1rem .65rem .7rem;gap:.65rem}
+ .appearance-panel .appearance-colors{grid-template-columns:1fr 1fr}
+}
