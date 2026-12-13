@@ -3010,6 +3010,9 @@ export default {
           const report = reports.find(item => item.id === String(body.reportId || ""));
           if (!report) return json({ error: { message: "تقرير الانحرافات غير موجود." } }, 404, cors);
           if (report.status !== "pending") return json({ error: { message: "هذا التقرير ليس بانتظار الاعتماد." } }, 409, cors);
+          if (report.submittedBy && report.submittedBy.key === actor.key) {
+            return json({ error: { message: "لا يجوز اعتماد تقرير الانحرافات الذي أرسلته بنفسك." } }, 403, cors);
+          }
           const decision = String(body.decision || "");
           const note = String(body.note || "").trim();
           if (!["approve", "return"].includes(decision)) {
@@ -3218,14 +3221,27 @@ export default {
           if (!permission || permission === "view") {
             return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
           }
+          const existingVarianceReports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
+          if (existingVarianceReports.some(report => report.status === "pending")) {
+            return json({ error: { message: "لا يمكن تعديل الميزانية بينما يوجد تقرير انحرافات بانتظار الاعتماد. انتظر قرار مسؤول الاعتماد أولاً." } }, 409, cors);
+          }
           const body = await request.json();
           const fields = cleanBudgetFields(body.budget || body, record);
           const actor = budgetActor(auth);
+          const now = new Date().toISOString();
+          const varianceReports = existingVarianceReports.map(report => {
+            if (!["draft", "returned"].includes(report.status)) return report;
+            return {
+              ...report, status: "cancelled", cancelledAt: now,
+              cancelledBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+              cancelReason: "تم تعديل بيانات الميزانية الأساسية؛ يجب إنشاء تقرير جديد على النسخة المعتمدة الجديدة."
+            };
+          });
           const updated = {
-            ...record, ...fields,
+            ...record, ...fields, varianceReports,
             approvalStatus: "pending", approvedBy: null, approvedAt: "",
             sourceName: BUDGET_SOURCE_NAME,
-            updatedAt: new Date().toISOString(),
+            updatedAt: now,
             updatedBy: actor.displayName || auth.username || auth.email || "member",
             updatedByActor: { key: actor.key, username: actor.username || "", displayName: actor.displayName },
             revision: Math.max(1, Number(record.revision) || 1) + 1
