@@ -39,6 +39,7 @@ jobs:
           node --check assets/reminders.js
           node --check assets/core.js
           node --check assets/budget.js
+          node --check assets/budget-reports.js
           node --check assets/admin.js
           node --check worker/index.js
           node --check sw.js
