@@ -70,6 +70,7 @@ test('budget approval is limited to an owner-designated internal administrator',
   assert.match(js, /\/approval/);
   assert.match(js, /approveBudget/);
   assert.match(js, /loadApprovalSettings/);
+  assert.match(js, /user\.role==='owner'\?'مالك النظام':'مدير'/);
   assert.match(js, /canDelete/);
   assert.match(js, /isOwner/);
 });
