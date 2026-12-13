@@ -1547,7 +1547,7 @@ html[data-theme=dark]{
 .site-head .head-row{
  display:grid;
  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
- grid-template-areas:"right brand left";
+ grid-template-areas:"left brand right";
  align-items:center;
  gap:1rem;
  min-height:76px;
