@@ -119,3 +119,9 @@ test('deleting a filtered department line also removes it from the source genera
   assert.match(js, /state\.current\.accounts\.splice\(originalIndex,1\)/);
   assert.match(js, /renderDashboardDetails\(state\.current\)/);
 });
+
+test('Excel import detects the real header row when title and blank rows precede the table', () => {
+  assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
+  assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
+  assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
+});
