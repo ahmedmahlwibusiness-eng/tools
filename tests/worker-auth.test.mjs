@@ -57,8 +57,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=39') ||
-   !loginHtml.includes('assets/tools.css?v=31') ||
+   !loginHtml.includes('assets/core.js?v=40') ||
+   !loginHtml.includes('assets/tools.css?v=32') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
