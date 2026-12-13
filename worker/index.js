@@ -219,13 +219,15 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const BUDGET_PREFIX = "budget-v1:";
+const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
+const BUDGET_TYPES = new Set(["operating", "capital", "cashflow", "revenue", "project", "department"]);
 const BUDGET_DEPARTMENTS = new Set(["مكتب المدير العام", "إدارة الشؤون المالية", "الإدارة الفنية", "إدارة الإنتاج", "الشؤون الإدارية", "الشؤون التجارية", "الصيانة", "مخازن التام", "المشاريع", "مخازن الحوش", "غير محددة"]);
 const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
@@ -509,7 +511,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true },
+    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false },
     users: {}, userNames: {}
   };
 }
@@ -532,7 +534,7 @@ async function readAccess(env) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
     const perms = {};
-    for (const id of ["pdf", "ocr", "rec"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of ["pdf", "ocr", "rec", "budget"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     for (const id of AI_TOOL_IDS) {
       if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
@@ -553,6 +555,11 @@ function isToolAllowed(email, id, access, env, identity, internalAccess) {
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
   return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
+}
+async function canUseBudgetTool(identity, env) {
+  const access = await readAccess(env);
+  const internalAccess = identity && identity.internal === true ? await readInternalAccess(env) : null;
+  return isToolAllowed(identity && identity.email || "", "budget", access, env, identity, internalAccess);
 }
 function bearer(request) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
@@ -844,13 +851,32 @@ function isBudgetOwner(identity) {
 }
 async function readBudgetApprovalSettings(env) {
   const saved = await env.ACCESS_KV.get(BUDGET_APPROVAL_SETTINGS_KEY, "json");
-  const username = String(saved && saved.approverUsername || "").trim().toLowerCase();
-  if (!username) return { approverUsername: "", approverDisplayName: "" };
-  const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
-  if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) {
-    return { approverUsername: "", approverDisplayName: "" };
+  const requested = Array.isArray(saved && saved.approverUsernames)
+    ? saved.approverUsernames
+    : (saved && saved.approverUsername ? [saved.approverUsername] : []);
+  const approverUsernames = [];
+  const approvalStages = [];
+  for (const rawUsername of requested.slice(0, 5)) {
+    const username = String(rawUsername || "").trim().toLowerCase();
+    if (!username || approverUsernames.includes(username)) continue;
+    const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+    if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) continue;
+    approverUsernames.push(username);
+    approvalStages.push({
+      step: approvalStages.length + 1,
+      username,
+      displayName: user.displayName || username,
+      role: user.role,
+      label: "مرحلة الاعتماد " + (approvalStages.length + 1)
+    });
   }
-  return { approverUsername: username, approverDisplayName: user.displayName || username };
+  const first = approvalStages[0] || null;
+  return {
+    approverUsername: first ? first.username : "",
+    approverDisplayName: first ? first.displayName : "",
+    approverUsernames,
+    approvalStages
+  };
 }
 async function listBudgetApproverUsers(env) {
   const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
@@ -866,11 +892,20 @@ async function listBudgetApproverUsers(env) {
   }
   return users.sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"));
 }
-async function canApproveBudgets(identity, env) {
+async function canApproveBudgets(identity, env, record) {
+  if (record && (record.approvalStatus || "approved") !== "pending") return false;
   if (isBudgetOwner(identity)) return true;
   if (!identity || identity.internal !== true || identity.role !== "admin" || !identity.username) return false;
-  const settings = await readBudgetApprovalSettings(env);
-  return settings.approverUsername === String(identity.username).toLowerCase();
+  const username = String(identity.username).trim().toLowerCase();
+  const workflow = record && Array.isArray(record.approvalWorkflow) && record.approvalWorkflow.length
+    ? record.approvalWorkflow
+    : (await readBudgetApprovalSettings(env)).approvalStages;
+  if (!workflow.length) return false;
+  if (!record) return workflow.some(stage => String(stage.username || "").toLowerCase() === username);
+  if ((record.approvalStatus || "approved") === "approved") return false;
+  const currentStep = Math.max(0, Number(record.approvalStep) || 0);
+  const currentStage = workflow[currentStep];
+  return !!currentStage && String(currentStage.username || "").toLowerCase() === username;
 }
 function budgetActor(identity) {
   if (identity && identity.internal === true && identity.username) {
@@ -917,6 +952,8 @@ function cleanBudgetFields(raw, existing) {
   const companyName = String(raw.companyName === undefined ? old.companyName || "" : raw.companyName).trim();
   if (!title || title.length > 120) throw new Error("اسم الميزانية مطلوب وبحد أقصى 120 حرفاً.");
   if (!companyName || companyName.length > 120) throw new Error("اسم الشركة مطلوب وبحد أقصى 120 حرفاً.");
+  const budgetType = String(raw.budgetType === undefined ? old.budgetType || "operating" : raw.budgetType);
+  if (!BUDGET_TYPES.has(budgetType)) throw new Error("نوع الميزانية غير صحيح.");
   const periodType = String(raw.periodType === undefined ? old.periodType || "" : raw.periodType);
   if (!BUDGET_PERIOD_TYPES.has(periodType)) throw new Error("دورية الميزانية غير صحيحة.");
   const fiscalYear = Number(raw.fiscalYear === undefined ? old.fiscalYear : raw.fiscalYear);
@@ -966,7 +1003,7 @@ function cleanBudgetFields(raw, existing) {
     throw new Error("صورة الشركة غير صالحة أو يتجاوز حجمها الحد المسموح.");
   }
   const fields = {
-    title, companyName, periodType, fiscalYear, fiscalStartMonth, currency,
+    title, companyName, budgetType, periodType, fiscalYear, fiscalStartMonth, currency,
     logoData,
     theme: {
       primary: budgetColor(themeRaw.primary, "#173b57"),
@@ -1016,11 +1053,20 @@ async function listBudgetShareUsers(env) {
 function budgetPermission(record, identity, env) {
   if (isBudgetManager(identity, env)) return "manage";
   const actor = budgetActor(identity);
-  const isCreator = !!(record.createdBy && record.createdBy.key === actor.key);
-  if (isCreator && record.hideFromCreator !== true) return "edit";
-  if ((record.approvalStatus || "approved") !== "approved") return "";
-  if ((record.editors || []).includes(actor.key)) return "edit";
-  if ((record.viewers || []).includes(actor.key)) return "view";
+  const status = record.approvalStatus || "approved";
+  const workflow = Array.isArray(record.approvalWorkflow) ? record.approvalWorkflow : [];
+  const currentStage = workflow[Math.max(0, Number(record.approvalStep) || 0)];
+  if (status !== "approved" && identity && identity.internal === true && currentStage &&
+      String(currentStage.username || "").toLowerCase() === String(identity.username || "").toLowerCase()) {
+    return "review";
+  }
+  const isEditor = (record.editors || []).includes(actor.key);
+  const isViewer = (record.viewers || []).includes(actor.key);
+  // Access is explicit: the creator receives no implicit visibility or editing right.
+  if (status === "pending") return isEditor ? "edit" : "";
+  if (status === "returned") return isEditor ? "edit" : (isViewer ? "view" : "");
+  if (isEditor) return "edit";
+  if (isViewer) return "view";
   return "";
 }
 function cleanRemindersInput(data) {
@@ -1076,7 +1122,7 @@ function cleanAccessInput(data) {
   for (const id of TOOL_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = true;
+    else defaults[id] = id === "budget" ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
@@ -3012,12 +3058,17 @@ export default {
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح حالياً." } }, 503, cors);
-      return json({
-        ok: true, canUse: true, canManage: isBudgetManager(auth, env),
-        canDelete: isBudgetOwner(auth), canApprove: await canApproveBudgets(auth, env),
-        isOwner: isBudgetOwner(auth),
-        username: auth.username || auth.email, role: auth.role || "member"
-      }, 200, cors);
+      try {
+        const canUse = await canUseBudgetTool(auth, env);
+        return json({
+          ok: true, canUse, canManage: canUse && isBudgetManager(auth, env),
+          canDelete: canUse && isBudgetOwner(auth), canApprove: canUse && await canApproveBudgets(auth, env),
+          isOwner: isBudgetOwner(auth),
+          username: auth.username || auth.email, role: auth.role || "member"
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر التحقق من صلاحية الميزانية." } }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/budgets/settings" && (request.method === "GET" || request.method === "PUT")) {
@@ -3034,19 +3085,26 @@ export default {
           return json({ ...settings, approvers }, 200, cors);
         }
         const body = await request.json();
-        const username = String(body.approverUsername || "").trim().toLowerCase();
-        if (username) {
+        const requested = Array.isArray(body.approverUsernames)
+          ? body.approverUsernames
+          : (body.approverUsername ? [body.approverUsername] : []);
+        if (requested.length > 5) {
+          return json({ error: { message: "يمكن تحديد خمس مراحل اعتماد كحد أقصى." } }, 400, cors);
+        }
+        const usernames = [...new Set(requested.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))];
+        for (const username of usernames) {
           const account = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
           if (!account || account.enabled !== true || !["owner", "admin"].includes(account.role)) {
-            return json({ error: { message: "يجب اختيار حساب داخلي نشط بصلاحية مالك النظام أو مدير، ولا يمكن تعيين مستخدم عادي للاعتماد." } }, 400, cors);
+            return json({ error: { message: "يجب اختيار حساب داخلي نشط بصلاحية مالك النظام أو مدير لكل مرحلة اعتماد." } }, 400, cors);
           }
         }
         await env.ACCESS_KV.put(BUDGET_APPROVAL_SETTINGS_KEY, JSON.stringify({
-          approverUsername: username,
+          approverUsername: usernames[0] || "",
+          approverUsernames: usernames,
           assignedBy: auth.username,
           assignedAt: new Date().toISOString()
         }));
-        await recordInternalAudit(env, auth, "budget_approver_assigned", username || "none");
+        await recordInternalAudit(env, auth, "budget_approval_workflow_updated", usernames.join(" -> ") || "none");
         const [settings, approvers] = await Promise.all([
           readBudgetApprovalSettings(env), listBudgetApproverUsers(env)
         ]);
@@ -3074,30 +3132,42 @@ export default {
       let auth, actor;
       try { auth = await authenticated(request, env); actor = budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات ACCESS_KV غير متاح." } }, 503, cors);
       try {
         if (request.method === "GET") {
           const records = await listBudgetRecords(env);
-          const visible = records.filter(record => !!budgetPermission(record, auth, env)).map(record => ({
-            ...record,
-            approvalStatus: record.approvalStatus || "approved",
-            sourceName: record.sourceName || BUDGET_SOURCE_NAME,
-            permission: budgetPermission(record, auth, env),
-            pendingApproval: (record.approvalStatus || "approved") !== "approved",
-            pendingSharing: !(record.viewers || []).length && !(record.editors || []).length
-          }));
+          const visible = [];
+          for (const record of records) {
+            let permission = budgetPermission(record, auth, env);
+            if (!permission && await canApproveBudgets(auth, env, record)) permission = "review";
+            if (!permission) continue;
+            visible.push({
+              ...record,
+              approvalStatus: record.approvalStatus || "approved",
+              sourceName: record.sourceName || BUDGET_SOURCE_NAME,
+              permission,
+              canApprove: permission === "review" || await canApproveBudgets(auth, env, record),
+              pendingApproval: (record.approvalStatus || "approved") !== "approved",
+              pendingSharing: !(record.viewers || []).length && !(record.editors || []).length
+            });
+          }
           return json({ budgets: visible }, 200, cors);
         }
         const body = await request.json();
         const fields = cleanBudgetFields(body.budget || body, null);
         const id = Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(9)));
         const now = new Date().toISOString();
+        const approvalSettings = await readBudgetApprovalSettings(env);
         const record = {
           ...fields, id,
           createdBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "",
             displayName: actor.displayName },
-          createdAt: now, updatedAt: now, revision: 1,
-          approvalStatus: "pending", approvedBy: null, approvedAt: "",
+          createdAt: now, updatedAt: now, revision: 1, budgetVersion: 1,
+          approvalStatus: "pending", approvalStep: 0,
+          approvalWorkflow: approvalSettings.approvalStages,
+          approvalHistory: [],
+          approvedBy: null, approvedAt: "",
           sourceName: BUDGET_SOURCE_NAME,
           viewers: [], editors: [], hideFromCreator: false
         };
@@ -3115,6 +3185,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
       const id = varianceRoute[1];
       const action = varianceRoute[2] || "";
@@ -3306,15 +3377,17 @@ export default {
       }
     }
 
-    const budgetRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)(?:\/(sharing|approval))?$/.exec(url.pathname);
+    const budgetRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)(?:\/(sharing|approval|versions))?$/.exec(url.pathname);
     if (budgetRoute) {
       let auth;
       try { auth = await authenticated(request, env); budgetActor(auth); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم يمنحك مدير النظام صلاحية استخدام أداة الميزانية التقديرية." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
       const id = budgetRoute[1];
       const isSharingRoute = budgetRoute[2] === "sharing";
       const isApprovalRoute = budgetRoute[2] === "approval";
+      const isVersionsRoute = budgetRoute[2] === "versions";
       try {
         const key = BUDGET_PREFIX + id;
         const record = await env.ACCESS_KV.get(key, "json");
@@ -3322,27 +3395,93 @@ export default {
 
         if (isApprovalRoute) {
           if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
-          if (!(await canApproveBudgets(auth, env))) {
-            return json({ error: { message: "اعتماد الميزانيات متاح لمسؤول الاعتماد الذي عيّنه مالك النظام فقط." } }, 403, cors);
-          }
           if ((record.approvalStatus || "approved") === "approved") {
             return json({ error: { message: "هذه الميزانية معتمدة بالفعل." } }, 409, cors);
           }
+          if (!(await canApproveBudgets(auth, env, record))) {
+            return json({ error: { message: "لا تملك صلاحية تنفيذ مرحلة الاعتماد الحالية لهذه الميزانية." } }, 403, cors);
+          }
+          const body = await request.json().catch(() => ({}));
+          const decision = String(body.decision || "approve");
+          const note = String(body.note || "").trim();
+          if (!["approve", "return"].includes(decision)) {
+            return json({ error: { message: "اختر اعتماد المرحلة أو إعادة الميزانية للتعديل." } }, 400, cors);
+          }
+          if (note.length > 1200) return json({ error: { message: "ملاحظة المراجعة تتجاوز 1200 حرف." } }, 400, cors);
+          if (decision === "return" && !note) {
+            return json({ error: { message: "اكتب سبب إعادة الميزانية للتعديل." } }, 400, cors);
+          }
           const actor = budgetActor(auth);
+          if (record.createdBy && record.createdBy.key === actor.key) {
+            return json({ error: { message: "لا يجوز اعتماد ميزانية أنشأتها بنفسك." } }, 403, cors);
+          }
           const now = new Date().toISOString();
-          record.approvalStatus = "approved";
-          record.approvedBy = {
-            key: actor.key, kind: actor.kind, username: actor.username || "",
-            email: actor.email || "", displayName: actor.displayName
+          const workflow = Array.isArray(record.approvalWorkflow) && record.approvalWorkflow.length
+            ? record.approvalWorkflow
+            : (await readBudgetApprovalSettings(env)).approvalStages;
+          const currentStep = Math.max(0, Number(record.approvalStep) || 0);
+          const currentStage = workflow[currentStep] || null;
+          if (!Array.isArray(record.approvalHistory)) record.approvalHistory = [];
+          const historyItem = {
+            decision, step: currentStep + 1,
+            stage: currentStage ? currentStage.label : "اعتماد إداري",
+            note,
+            actor: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+            at: now
           };
-          record.approvedAt = now;
-          record.hideFromCreator = false;
+          record.approvalHistory.push(historyItem);
+          if (decision === "return") {
+            record.approvalStatus = "returned";
+            record.returnedBy = historyItem.actor;
+            record.returnedAt = now;
+            record.returnNote = note;
+            record.approvedBy = null;
+            record.approvedAt = "";
+          } else if (currentStep + 1 < workflow.length) {
+            record.approvalStep = currentStep + 1;
+            record.approvalStatus = "pending";
+          } else {
+            record.approvalStatus = "approved";
+            record.approvedBy = historyItem.actor;
+            record.approvedAt = now;
+            record.returnNote = "";
+          }
           record.updatedAt = now;
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
-          await recordInternalAudit(env, auth, "budget_approved", id);
-          return json({ ok: true, id, approvalStatus: "approved", approvedBy: record.approvedBy,
-            approvedAt: now, message: "تم اعتماد الميزانية وتسجيل اسم المعتمد." }, 200, cors);
+          await recordInternalAudit(env, auth, decision === "return" ? "budget_returned_for_revision" :
+            record.approvalStatus === "approved" ? "budget_approved" : "budget_approval_stage_completed", id + ":stage-" + (currentStep + 1));
+          const nextStage = workflow[record.approvalStep || 0];
+          const message = decision === "return"
+            ? "أُعيدت الميزانية للتعديل مع تسجيل الملاحظة."
+            : record.approvalStatus === "approved"
+              ? "اكتملت جميع مراحل الاعتماد وأصبحت الميزانية معتمدة."
+              : "تم اعتماد المرحلة الحالية وإحالة الميزانية إلى " + (nextStage && nextStage.displayName || "المرحلة التالية") + ".";
+          return json({ ok: true, id, approvalStatus: record.approvalStatus,
+            approvalStep: record.approvalStep || 0, approvedBy: record.approvedBy,
+            approvedAt: record.approvedAt, approvalHistory: record.approvalHistory, message }, 200, cors);
+        }
+        if (isVersionsRoute) {
+          if (request.method !== "GET") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          let permission = budgetPermission(record, auth, env);
+          if (!permission && await canApproveBudgets(auth, env, record)) permission = "review";
+          if (!permission) return json({ error: { message: "لا تملك صلاحية الاطلاع على سجل إصدارات هذه الميزانية." } }, 403, cors);
+          const prefix = BUDGET_VERSION_PREFIX + id + ":";
+          const page = await listAllKvKeys(env.ACCESS_KV, prefix);
+          const versions = [];
+          for (const item of page.slice(0, 50)) {
+            const version = await env.ACCESS_KV.get(item.name, "json");
+            if (!version) continue;
+            versions.push({
+              revision: version.budgetVersion || 1, budgetVersion: version.budgetVersion || 1,
+              versionCreatedAt: version.versionCreatedAt,
+              versionCreatedBy: version.versionCreatedBy, versionReason: version.versionReason,
+              title: version.title, fiscalYear: version.fiscalYear,
+              approvalStatus: version.approvalStatus || "approved"
+            });
+          }
+          versions.sort((a, b) => Number(b.budgetVersion || b.revision || 0) - Number(a.budgetVersion || a.revision || 0));
+          return json({ versions }, 200, cors);
         }
 
         if (isSharingRoute) {
@@ -3355,8 +3494,7 @@ export default {
             return json({ error: { message: "عدد المستخدمين المختارين يتجاوز الحد المسموح." } }, 400, cors);
           }
           const allowedUsers = new Set((await listBudgetShareUsers(env)).map(user => user.key));
-          const cleanKeys = values => [...new Set(values.map(value => String(value || "").trim()).filter(userKey =>
-            allowedUsers.has(userKey) && !(record.createdBy && record.createdBy.key === userKey)))];
+          const cleanKeys = values => [...new Set(values.map(value => String(value || "").trim()).filter(userKey => allowedUsers.has(userKey)))];
           const editors = cleanKeys(requestedEditors);
           const editorSet = new Set(editors);
           const viewers = cleanKeys(requestedViewers).filter(userKey => !editorSet.has(userKey));
@@ -3371,16 +3509,18 @@ export default {
           return json({ ok: true, id, viewers, editors, pendingSharing: !viewers.length && !editors.length }, 200, cors);
         }
 
-        const permission = budgetPermission(record, auth, env);
+        let permission = budgetPermission(record, auth, env);
+        if (!permission && await canApproveBudgets(auth, env, record)) permission = "review";
         if (request.method === "GET") {
           if (!permission) return json({ error: { message: "لا تملك صلاحية الاطلاع على هذه الميزانية." } }, 403, cors);
           return json({ budget: {
             ...record, approvalStatus: record.approvalStatus || "approved",
-            sourceName: record.sourceName || BUDGET_SOURCE_NAME, permission
+            sourceName: record.sourceName || BUDGET_SOURCE_NAME, permission,
+            canApprove: permission === "review" || await canApproveBudgets(auth, env, record)
           } }, 200, cors);
         }
         if (request.method === "PUT") {
-          if (!permission || permission === "view") {
+          if (!["edit", "manage"].includes(permission)) {
             return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
           }
           const existingVarianceReports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
@@ -3388,9 +3528,22 @@ export default {
             return json({ error: { message: "لا يمكن تعديل الميزانية بينما يوجد تقرير انحرافات بانتظار الاعتماد. انتظر قرار مسؤول الاعتماد أولاً." } }, 409, cors);
           }
           const body = await request.json();
+          const reason = String(body.reason || "").trim();
+          if (reason.length < 5 || reason.length > 1200) {
+            return json({ error: { message: "سبب تعديل الميزانية مطلوب (من 5 إلى 1200 حرفاً) لحفظ سجل الإصدارات." } }, 400, cors);
+          }
           const fields = cleanBudgetFields(body.budget || body, record);
           const actor = budgetActor(auth);
           const now = new Date().toISOString();
+          const previousBudgetVersion = Math.max(1, Number(record.budgetVersion) || 1);
+          const versionSnapshot = {
+            ...record,
+            budgetVersion: previousBudgetVersion,
+            versionReason: reason,
+            versionCreatedAt: now,
+            versionCreatedBy: { key: actor.key, username: actor.username || "", displayName: actor.displayName }
+          };
+          await env.ACCESS_KV.put(BUDGET_VERSION_PREFIX + id + ":" + String(previousBudgetVersion).padStart(6, "0"), JSON.stringify(versionSnapshot));
           const varianceReports = existingVarianceReports.map(report => {
             if (!["draft", "returned"].includes(report.status)) return report;
             return {
@@ -3401,20 +3554,23 @@ export default {
           });
           const updated = {
             ...record, ...fields, varianceReports,
-            approvalStatus: "pending", approvedBy: null, approvedAt: "",
+            approvalStatus: "pending", approvalStep: 0, approvedBy: null, approvedAt: "",
             sourceName: BUDGET_SOURCE_NAME,
             updatedAt: now,
             updatedBy: actor.displayName || auth.username || auth.email || "member",
             updatedByActor: { key: actor.key, username: actor.username || "", displayName: actor.displayName },
-            revision: Math.max(1, Number(record.revision) || 1) + 1
+            revision: Math.max(1, Number(record.revision) || 1) + 1,
+            budgetVersion: previousBudgetVersion + 1
           };
           await env.ACCESS_KV.put(key, JSON.stringify(updated));
           await recordInternalAudit(env, auth, "budget_updated", id);
-          return json({ ok: true, id, revision: updated.revision }, 200, cors);
+          return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus, message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وإرسال التعديل للاعتماد." }, 200, cors);
         }
         if (request.method === "DELETE") {
           if (!isBudgetOwner(auth)) return json({ error: { message: "حذف الميزانية متاح لمالك النظام وحده." } }, 403, cors);
           await env.ACCESS_KV.delete(key);
+          const versionKeys = await listAllKvKeys(env.ACCESS_KV, BUDGET_VERSION_PREFIX + id + ":");
+          for (const versionKey of versionKeys) await env.ACCESS_KV.delete(versionKey.name);
           await recordInternalAudit(env, auth, "budget_deleted", id);
           return json({ ok: true, id }, 200, cors);
         }

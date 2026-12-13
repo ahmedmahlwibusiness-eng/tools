@@ -238,3 +238,18 @@
   .budget-variance-review{display:grid}
   .budget-variance-table td textarea{width:13rem}
 }
+
+
+/* ميزات مسار الاعتماد وسجل إصدارات الميزانية */
+.budget-approval-workflow-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.7rem;align-items:end}
+.budget-approval-workflow-fields label{display:grid;gap:.35rem;font-size:.82rem;font-weight:700;color:var(--muted)}
+.budget-approval-workflow-fields select{width:100%;min-width:0;padding:.65rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.budget-version-panel{display:grid;gap:.7rem}
+.budget-version-history{display:grid;gap:.45rem}
+.budget-version-row{display:grid;grid-template-columns:minmax(8rem,1fr) auto;gap:.2rem .8rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.budget-version-row strong{font-size:.86rem}
+.budget-version-row span{font-size:.76rem;color:var(--muted);justify-self:end}
+.budget-version-row small{grid-column:1/-1;color:var(--muted);font-size:.72rem}
+.budget-version-row p{grid-column:1/-1;margin:.1rem 0 0;font-size:.8rem;white-space:pre-wrap}
+.budget-version-row.current{border-color:var(--budget-secondary);background:color-mix(in srgb,var(--budget-secondary) 6%,var(--card))}
+@media(max-width:600px){.budget-version-row{grid-template-columns:minmax(0,1fr)}.budget-version-row span{justify-self:start}}

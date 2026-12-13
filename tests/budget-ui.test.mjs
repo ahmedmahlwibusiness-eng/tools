@@ -7,12 +7,27 @@ const js = await readFile(new URL('../assets/budget.js', import.meta.url), 'utf8
 const css = await readFile(new URL('../assets/budget.css', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 
 test('budget workspace is linked from the signed-in tools catalog', () => {
   assert.match(core, /api\/budgets\/access/);
   assert.match(core, /budget\.html/);
   assert.match(html, /assets\/budget\.js/);
   assert.match(html, /assets\/budget\.css/);
+});
+
+test('budget is a grantable tool in both member and staff permission consoles', () => {
+  assert.match(admin, /budget:'الميزانية التقديرية'/);
+  assert.match(admin, /budget:false/);
+  assert.match(admin, /managementAccess\.users/);
+  assert.match(admin, /Object\.keys\(labels\)\.forEach/);
+  assert.match(worker, /const TOOL_IDS = \[\.\.\.AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"\]/);
+  assert.match(worker, /budget: false/);
+  assert.match(worker, /async function canUseBudgetTool/);
+  assert.match(worker, /canUse = await canUseBudgetTool\(auth, env\)/);
+  assert.ok(core.includes("'/api/budgets/access'"));
+  assert.ok(core.includes('budgetAccess.canUse===true'));
+  assert.match(core, /budgetAccess\.canUse===true/);
 });
 
 test('budget supports all five fiscal periods and a configurable fiscal year start', () => {
@@ -44,13 +59,15 @@ test('company image produces dashboard brand colors and remains part of the budg
   assert.match(css, /budget-brand-banner/);
 });
 
-test('sharing distinguishes read-only and edit permissions without duplicating the creator', () => {
+test('budget privacy requires explicit creator and member grants with separate read/edit levels', () => {
   assert.match(js, /مشاهدة فقط/);
   assert.match(js, /مشاهدة وتعديل/);
   assert.match(js, /viewers/);
   assert.match(js, /editors/);
   assert.match(js, /createdBy\.key===userKey/);
-  assert.match(js, /تظهر له تلقائياً/);
+  assert.match(js, /لا يحصل منشئ الميزانية/);
+  assert.match(worker, /Access is explicit: the creator receives no implicit visibility or editing right/);
+  assert.match(worker, /allowedUsers\.has\(userKey\)/);
   assert.match(js, /\/sharing/);
 });
 
@@ -63,10 +80,17 @@ test('dashboard and Excel export are present', () => {
 });
 
 
-test('budget approval is limited to an owner-designated internal administrator', () => {
+test('budget approval uses an owner-configured multi-stage internal workflow', () => {
   assert.match(html, /budget-approval-settings/);
-  assert.match(html, /budget-approver-select/);
+  for (const id of ['budget-approver-select','budget-approver-select-2','budget-approver-select-3','budget-approver-select-4','budget-approver-select-5']) assert.match(html,new RegExp('id="'+id+'"'));
+  assert.match(html, /مسار اعتماد الميزانيات/);
   assert.match(html, /save-budget-approver/);
+  assert.match(js, /approverUsernames/);
+  assert.match(js, /returnBudget/);
+  assert.match(worker, /approvalWorkflow/);
+  assert.match(worker, /approvalStep/);
+  assert.match(worker, /مرحلة الاعتماد/);
+  assert.match(worker, /budget_approval_stage_completed/);
   assert.match(js, /canApprove/);
   assert.match(js, /\/approval/);
   assert.match(js, /approveBudget/);
@@ -74,6 +98,21 @@ test('budget approval is limited to an owner-designated internal administrator',
   assert.match(js, /user\.role==='owner'\?'مالك النظام':'مدير'/);
   assert.match(js, /canDelete/);
   assert.match(js, /isOwner/);
+});
+
+test('budget types and immutable revision history are supported', () => {
+  for (const [id,value] of [['budget-type','operating']]) assert.match(html,new RegExp('id="'+id+'"'));
+  for (const type of ['operating','capital','cashflow','revenue','project','department']) assert.match(html,new RegExp('value="'+type+'"'));
+  assert.match(js, /budgetType:\$\('#budget-type'\)\.value/);
+  assert.match(worker, /BUDGET_TYPES/);
+  assert.match(worker, /BUDGET_VERSION_PREFIX/);
+  assert.match(worker, /versionSnapshot/);
+  assert.match(worker, /budgetRoute.*sharing.*approval.*versions/);
+  assert.match(worker, /سبب تعديل الميزانية مطلوب/);
+  assert.match(html, /budget-version-history/);
+  assert.match(js, /loadBudgetVersions/);
+  assert.match(js, /versionReason/);
+  assert.match(js, /budget-version-refresh/);
 });
 
 test('budget audit identifies preparer, approver, and product source in dashboard and export', () => {
@@ -129,7 +168,7 @@ test('Excel import detects matching header rows across department worksheets', (
 test('dashboard refreshes department totals and rows after moving a line or saving edits', () => {
   assert.match(js, /input\.dataset\.field==='department'&&state\.current/);
   assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
-  assert.match(js, /approvalStatus:'pending',approvedBy:null,approvedAt:''/);
+  assert.match(js, /approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:''/);
   assert.match(js, /showDashboard\(state\.current\)/);
 });
 
