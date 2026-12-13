@@ -52,7 +52,7 @@ var ICON_SHAPES={
  sparkle:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
  'arrow-left':'<path d="M19 12H5M12 19l-7-7 7-7"/>',
  'arrow-right':'<path d="M5 12h14M12 5l7 7-7 7"/>',
- search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+ search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',\n 'message-square':'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>',\n history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
  printer:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
  'clipboard-check':'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4.5h6V2H9zM8 14l2.5 2.5L16 11"/>',
  'upload-cloud':'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M20 16.5a4.5 4.5 0 0 0-1.5-8.7A7 7 0 0 0 5 9a4 4 0 0 0 0 8h3"/>',
@@ -74,7 +74,7 @@ function icon(id){
 }
 function iconForLabel(label){
  var t=String(label||'').replace(/[\u200e\u200f]/g,'').trim();
- if(/إغلاق|إلغاء|مسح|حذف|إخفاء/.test(t))return'trash-2';
+ if(/عرض المنجزة|سجل|تاريخ/.test(t))return'history';\n if(/استعادة|الافتراضي|إعادة ضبط/.test(t))return'rotate-ccw';\n if(/إغلاق|إلغاء|مسح|حذف|إخفاء/.test(t))return'trash-2';
  if(/تشغيل|ابدأ|بدء|تنفيذ/.test(t))return'play';
  if(/تنزيل|تحميل|تصدير|Excel|TXT/.test(t))return'download';
  if(/نسخ/.test(t))return'copy';
@@ -279,6 +279,7 @@ function paintCards(){
    if(!group.items.length)return;
    var section=el('section',{'class':'tool-group tool-group-'+group.id});
    var title=el('div',{'class':'tool-group-head'},[
+    el('span',{'class':'tool-group-icon','aria-hidden':'true'},[icon(group.id==='ai'?'sparkle':'file-spreadsheet')]),
     el('div',{'class':'tool-group-copy'},[
      el('h2',{text:group.title}),
      el('p',{text:group.desc})
