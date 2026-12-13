@@ -1221,6 +1221,14 @@ const firebaseMemberTrack=await worker.fetch(new Request('https://worker.test/ap
  body:'{}'
 }),env);
 if(firebaseMemberTrack.status!==200) throw new Error('verified Firebase member could not be recorded in the member directory');
+const firebaseBudgetToolGrant=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({
+  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false},
+  users:{'member@example.com':{budget:true},'viewer@example.com':{budget:true}},
+  userNames:{}
+ })
+}),env);
+if(firebaseBudgetToolGrant.status!==200) throw new Error('owner could not explicitly grant the budget tool to Firebase members');
 const firebaseBudgetAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
 }),env);
