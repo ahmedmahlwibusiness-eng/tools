@@ -2681,8 +2681,8 @@ export default {
         }
         const user = await saveInternalAccount(env, username, { ...data, role, mustChangePassword: true });
         await recordInternalAudit(env, auth, "user_created", username);
-        return json({ ok: true, user: { username: user.username, displayName: user.displayName, role: user.role,
-          enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
+        return json({ ok: true, user: { username: user.username, displayName: user.displayName, jobTitle: user.jobTitle,
+          role: user.role, enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إنشاء الحساب." } }, 400, cors);
       }
@@ -2705,7 +2705,7 @@ export default {
         await env.ACCESS_KV.put(INTERNAL_BOOTSTRAP_KEY, JSON.stringify({ username, createdAt: user.createdAt }));
         await recordInternalAudit(env, auth, "owner_bootstrap", username);
         return json({ ok: true, user: { username: user.username, displayName: user.displayName,
-          role: user.role, mustChangePassword: true } }, 201, cors);
+          jobTitle: user.jobTitle, role: user.role, mustChangePassword: true } }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّرت تهيئة الحساب الرئيسي." } }, 400, cors);
       }
@@ -2761,6 +2761,7 @@ export default {
         const data = await request.json();
         const username = normalizeInternalUsername(data.username);
         const displayName = String(data.displayName || "مدير النظام").trim().slice(0, 80) || "مدير النظام";
+        const jobTitle = String(data.jobTitle || "مالك النظام").trim().slice(0, 100);
         if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
           return json({ error: { message: "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." } }, 409, cors);
         }
@@ -2863,7 +2864,7 @@ export default {
 
         const temporaryPassword = "Tmp-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(24))) + "9!";
         const newOwner = await saveInternalAccount(env, username, {
-          username, displayName, password: temporaryPassword,
+          username, displayName, jobTitle, password: temporaryPassword,
           role: "owner", mustChangePassword: true
         });
         const priorBootstrap = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY);
