@@ -919,7 +919,94 @@ if(sharedMemberAfterEdit.status!==403) throw new Error('a recipient retained acc
 const reapproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},body:'{}'
 }),env);
+
 if(reapproval.status!==200) throw new Error('designated approver could not approve a budget again after edits');
+
+// Budget variance reports snapshot the approved allocation, require reasons, and use a separate approval path.
+const varianceBaseUrl='https://worker.test/api/budgets/'+budgetCreated.id+'/variances';
+const varianceCreatorHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'};
+const varianceReviewerHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'};
+const varianceCreate=await worker.fetch(new Request(varianceBaseUrl,{
+ method:'POST',headers:varianceCreatorHeaders,body:'{}'
+}),env);
+const varianceCreateBody=await varianceCreate.json();
+if(varianceCreate.status!==200||varianceCreateBody.report?.status!=='draft'||
+ varianceCreateBody.report.items?.[0]?.allocationAmount!==1200) {
+ throw new Error('variance report did not snapshot the approved account allocation: '+JSON.stringify(varianceCreateBody));
+}
+const varianceReportId=varianceCreateBody.report.id;
+const varianceSaveWithoutReason=await worker.fetch(new Request(varianceBaseUrl,{
+ method:'POST',headers:varianceCreatorHeaders,
+ body:JSON.stringify({reportId:varianceReportId,items:[{accountKey:'إدارة الشؤون المالية::100100',actualAmount:1300,reason:''}]})
+}),env);
+if(varianceSaveWithoutReason.status!==200) throw new Error('employee could not save a variance draft');
+const varianceSubmitWithoutReason=await worker.fetch(new Request(varianceBaseUrl+'/submit',{
+ method:'POST',headers:varianceCreatorHeaders,
+ body:JSON.stringify({reportId:varianceReportId,items:[{accountKey:'إدارة الشؤون المالية::100100',actualAmount:1300,reason:''}]})
+}),env);
+if(varianceSubmitWithoutReason.status!==400) throw new Error('variance report was submitted without a required reason');
+const varianceSubmit=await worker.fetch(new Request(varianceBaseUrl+'/submit',{
+ method:'POST',headers:varianceCreatorHeaders,
+ body:JSON.stringify({reportId:varianceReportId,items:[{accountKey:'إدارة الشؤون المالية::100100',actualAmount:1300,reason:'زيادة تكلفة التشغيل عن التقدير بسبب ارتفاع أسعار المواد.'}]})
+}),env);
+const varianceSubmitBody=await varianceSubmit.json();
+if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
+ varianceSubmitBody.report.items[0].varianceAmount!==100||
+ Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
+ throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
+}
+const varianceCreatorCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
+ method:'POST',headers:varianceCreatorHeaders,
+ body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
+}),env);
+const varianceUnassignedAdminCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token,'Content-Type':'application/json'},
+ body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
+}),env);
+if(varianceCreatorCannotApprove.status!==403||varianceUnassignedAdminCannotApprove.status!==403) {
+ throw new Error('variance approval was not restricted to the designated approver');
+}
+const varianceReturn=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
+ method:'POST',headers:varianceReviewerHeaders,
+ body:JSON.stringify({reportId:varianceReportId,decision:'return',note:'يرجى توضيح سبب الزيادة وإرفاق ما يدعم المصروف.'})
+}),env);
+const varianceReturnBody=await varianceReturn.json();
+if(varianceReturn.status!==200||varianceReturnBody.report?.status!=='returned'||
+ !varianceReturnBody.report.returnNote) {
+ throw new Error('designated approver could not return a variance report with a review note');
+}
+const varianceResubmit=await worker.fetch(new Request(varianceBaseUrl+'/submit',{
+ method:'POST',headers:varianceCreatorHeaders,
+ body:JSON.stringify({reportId:varianceReportId,items:[{accountKey:'إدارة الشؤون المالية::100100',actualAmount:1100,reason:'تم تخفيض المصروف بعد إعادة التفاوض مع المورد.'}]})
+}),env);
+if(varianceResubmit.status!==200||(await varianceResubmit.json()).report?.status!=='pending') {
+ throw new Error('employee could not correct and resubmit a returned variance report');
+}
+const varianceApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
+ method:'POST',headers:varianceReviewerHeaders,
+ body:JSON.stringify({reportId:varianceReportId,decision:'approve',note:'تمت مراجعة التوضيح.'})
+}),env);
+const varianceApproveBody=await varianceApprove.json();
+if(varianceApprove.status!==200||varianceApproveBody.report?.status!=='approved'||
+ varianceApproveBody.report.approvedBy?.displayName!=='مسؤول اعتماد الميزانيات') {
+ throw new Error('designated approver could not approve and identify the variance report');
+}
+const unchangedBudgetAfterVariance=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const unchangedBudgetBody=await unchangedBudgetAfterVariance.json();
+if(unchangedBudgetAfterVariance.status!==200||unchangedBudgetBody.budget.accounts[0].totalAmount!==1200||
+ unchangedBudgetBody.budget.accounts[0].periodAmounts.reduce((sum,value)=>sum+value,0)!==1200) {
+ throw new Error('variance report modified the original approved budget allocations');
+}
+const varianceRead=await worker.fetch(new Request(varianceBaseUrl,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const varianceReadBody=await varianceRead.json();
+if(varianceRead.status!==200||varianceReadBody.reports?.[0]?.status!=='approved') {
+ throw new Error('approved variance report was not retained in the report history');
+}
+
 const adminCannotDelete=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  method:'DELETE',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
 }),env);
