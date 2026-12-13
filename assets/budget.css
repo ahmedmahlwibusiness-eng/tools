@@ -43,6 +43,11 @@
 .budget-file-drop small{color:var(--muted);font-size:.78rem}
 .budget-file-drop input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .budget-file-icon{font-size:2rem;color:var(--c1);line-height:1}
+.budget-template-actions{display:flex;align-items:center;justify-content:space-between;gap:.9rem;padding:.9rem 1rem;margin-top:.7rem;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--budget-primary) 5%,var(--card))}
+.budget-template-copy{display:grid;gap:.15rem;min-width:0}
+.budget-template-copy strong{font-size:.9rem;color:var(--text)}
+.budget-template-copy span{font-size:.78rem;color:var(--muted)}
+.budget-template-actions .btn{flex:none}
 .budget-import-mapping{padding:1rem;margin-top:.8rem;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
 .budget-map-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .budget-check-row{display:flex;align-items:center;gap:.55rem;margin-top:.85rem;font-size:.86rem;font-weight:700}
@@ -145,3 +150,5 @@
 .budget-dept-card strong{font-size:1rem;color:var(--budget-primary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .budget-dept-card small{font-size:.7rem;color:var(--muted)}
 @media(max-width:600px){.budget-department-filter-label{width:100%}.budget-department-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media(max-width:600px){.budget-template-actions{align-items:stretch;flex-direction:column}.budget-template-actions .btn{width:100%}}

@@ -233,7 +233,7 @@ async function readExcel(file){
   const name=workbook.SheetNames[0];if(!name)throw new Error('لا توجد ورقة عمل في الملف.');
   const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',raw:true,blankrows:false});
   if(rows.length<2)throw new Error('الملف لا يحتوي على صفوف بيانات بعد العناوين.');
-  const headerHints=['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
+  const headerHints=['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
   const headerIndex=rows.findIndex(row=>{
     const normalized=normalizeHeader(row.join(' '));
     return headerHints.reduce((score,hint)=>score+(normalized.includes(normalizeHeader(hint))?1:0),0)>=4;
@@ -243,7 +243,7 @@ async function readExcel(file){
   state.rows=rows.slice(actualHeaderIndex+1).filter(row=>row.some(v=>String(v??'').trim()!==''));
   if(!state.rows.length)throw new Error('لم يتم العثور على حسابات في الملف.');
   state.importFileName=file.name;
-  const code=detectColumn(state.headers,['رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
+  const code=detectColumn(state.headers,['رمز البند','رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
   const nm=detectColumn(state.headers,['بند المصروف','اسم الحساب','الحساب','accountname','accounttitle','name','description']);
   const parent=detectColumn(state.headers,['الحساب الرئيسي','رقم الحساب الرئيسي','parentcode','parentaccount']);
   const total=detectColumn(state.headers,['إجمالي المصروف السنوي','المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
@@ -562,14 +562,54 @@ async function exportBudget(){
 async function downloadTemplate(){
   try{
     await TG.lib('xlsx');
-    const headers=['الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
-      'يناير','فبراير','مارس','إجمالي Q1','أبريل','مايو','يونيو','إجمالي Q2','يوليو','أغسطس','سبتمبر','إجمالي Q3',
-      'أكتوبر','نوفمبر','ديسمبر','إجمالي Q4','إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
-    const sample=['مكتب المدير العام','المرتبات والأجور','الرواتب الأساسية','',1,'','', '', '', '',0, '', '', '',0, '', '', '',0, '', '', '',0,0,'',''];
-    const ws=XLSX.utils.aoa_to_sheet([headers,sample]);ws['!cols']=headers.map((_,i)=>({wch:i===2||i===3||i===24?28:18}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'نموذج الميزانية');
-    XLSX.writeFile(wb,'نموذج-الميزانية-حسب-الإدارات.xlsx');
-  }catch(error){message(error.message,'error')}
+    const type=$('#budget-period-type').value||'monthly';
+    const year=Number($('#budget-year').value)||2027;
+    const startMonth=Number($('#budget-start-month').value)||1;
+    const periods=periodList(type,year,startMonth);
+    const periodHeaders=type==='weekly'?periods.map((_,i)=>'Week '+(i+1)):
+      type==='quarterly'?periods.map((_,i)=>'Q'+(i+1)):
+      type==='semiannual'?periods.map((_,i)=>'H'+(i+1)):
+      type==='annual'?['Annual']:periods.map(p=>p.label);
+    const headers=['رمز البند','الإدارة','فئة النفقة','بند المصروف','التفصيلي','الكميات',
+      'المصروف النصف سنوي لعام 2026','المتوسط الشهري',...periodHeaders,
+      'الافتراضات والمبررات','رمز الربط'];
+    const rows=[
+      ['نموذج إدخال بيانات الميزانية التقديرية'],
+      ['أدخل كل بند في صف مستقل أسفل العناوين. لا تحذف صف العناوين أو تغيّر أسماء الأعمدة.'],
+      ['الدورية',PERIODS[type]||type,'السنة المالية',year,'بداية السنة المالية',MONTHS[startMonth-1]],
+      headers
+    ];
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=headers.map((header,i)=>({wch:
+      i===3||i===4?28:
+      header==='الافتراضات والمبررات'?32:
+      i===0||i===1||i===2||i===5||i===6||i===7?21:16
+    }));
+    ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3,c:headers.length-1}})};
+
+    const guideRows=[
+      ['تعليمات تعبئة نموذج الميزانية'],
+      ['1. أدخل كل بند مصروف في صف مستقل أسفل صف العناوين في ورقة «نموذج الميزانية».'],
+      ['2. اختر إحدى الإدارات العشر لكل بند، ولا تترك خانة الإدارة فارغة.'],
+      ['3. اكتب فئة النفقة وبند المصروف والتفصيلي والكميات حسب الحاجة.'],
+      ['4. أدخل المخصصات في أعمدة الفترات الظاهرة في النموذج؛ فهي تتغير حسب دورية الميزانية المختارة.'],
+      ['5. رمز البند اختياري؛ اتركه فارغاً ليُنشئ النظام رمزاً تلقائياً، أو أدخل رمزاً فريداً لكل بند داخل إدارته.'],
+      ['6. الأعمدة الخاصة بالافتراضات والمبررات ورمز الربط اختيارية ويمكن تركها فارغة.'],
+      ['7. بعد التعبئة احفظ الملف بصيغة XLSX، ثم ارفعه من قسم «استيراد الحسابات من Excel».'],
+      ['مهم: لا تغيّر أسماء الأعمدة ولا تحذف صف العناوين.'],
+      ['الإدارات المعتمدة'],
+      ...DEPARTMENTS.map(department=>[department]),
+      ['فئات النفقة المعتمدة'],
+      ...EXPENSE_CATEGORIES.map(category=>[category])
+    ];
+    const guide=XLSX.utils.aoa_to_sheet(guideRows);
+    guide['!cols']=[{wch:92}];
+
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'نموذج الميزانية');
+    XLSX.utils.book_append_sheet(wb,guide,'تعليمات');
+    XLSX.writeFile(wb,'نموذج-الميزانية-'+type+'-'+year+'.xlsx');
+  }catch(error){message(error.message||'تعذّر تنزيل نموذج Excel.','error')}
 }
 async function openSharing(id){
   if(!state.access.canManage)return;

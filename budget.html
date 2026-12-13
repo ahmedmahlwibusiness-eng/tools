@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=3">
+<link rel="stylesheet" href="assets/budget.css?v=4">
 </head>
 <body>
 <div id="chrome"></div>
@@ -108,6 +108,13 @@
           <span class="budget-file-icon">⇧</span><strong id="budget-file-label">اختر ملف Excel أو اسحبه إلى هنا</strong><small>يدعم XLSX وXLS وCSV — حتى 10 ميجابايت</small>
           <input id="budget-excel-file" type="file" accept=".xlsx,.xls,.csv">
         </label>
+        <div class="budget-template-actions">
+          <div class="budget-template-copy">
+            <strong>هل تريد البدء من نموذج جاهز؟</strong>
+            <span>نزّل نموذج Excel، املأ بيانات البنود والفترات، ثم ارفع الملف من المنطقة أعلاه.</span>
+          </div>
+          <button class="btn primary" id="download-template" type="button">تنزيل نموذج Excel للتعبئة</button>
+        </div>
         <div id="budget-import-mapping" class="budget-import-mapping" hidden>
           <div class="budget-form-grid budget-map-grid">
             <label>عمود رقم/رمز البند (اختياري)<select id="map-code"></select></label>
@@ -125,7 +132,7 @@
           </div>
           <label class="budget-check-row"><input id="import-amounts" type="checkbox" checked> استيراد المبالغ الموجودة في الملف أيضاً</label>
           <div id="budget-period-mapping" class="budget-period-mapping"></div>
-          <div class="budget-import-actions"><button class="btn primary" id="apply-import" type="button">معاينة الحسابات المستوردة</button><button class="btn" id="download-template" type="button">تنزيل نموذج Excel</button></div>
+          <div class="budget-import-actions"><button class="btn primary" id="apply-import" type="button">معاينة الحسابات المستوردة</button></div>
           <div id="budget-import-feedback" class="budget-hint" aria-live="polite"></div>
         </div>
       </div>
@@ -167,7 +174,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=40"></script>
-<script src="assets/budget.js?v=3"></script>
+<script src="assets/budget.js?v=4"></script>
 <script>TG.init()</script>
 </body>
 </html>
