@@ -143,6 +143,7 @@ test('tools center navigation, cards, and action buttons follow the blog visual 
   assert.ok(core.includes('function paintCards()'));
   assert.ok(toolScript.includes('var button=btn(label,null,handler,kind||\'\')'));
   assert.ok(toolsCss.includes('.tools-nav-link{'));
+  assert.ok(toolsCss.includes('.tools-nav a.tools-nav-link{'));
   assert.ok(toolsCss.includes('.tool-group-head{'));
   assert.ok(toolsCss.includes('.tool-card-icon{'));
   assert.ok(toolsCss.includes('.btn.primary{'));
