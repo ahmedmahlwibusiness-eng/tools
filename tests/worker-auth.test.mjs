@@ -654,7 +654,7 @@ if(activeDirectoryResponse.status!==200||!listedAccount||listedAccount.activeSes
 const auditResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit',{headers:ownerHeaders}),env);
 const auditBody=await auditResponse.json();
 if(auditResponse.status!==200||!Array.isArray(auditBody.events)||!auditBody.events.some(event=>event.action==='user_created'&&event.target==='accountant1')) throw new Error('internal activity audit was not recorded or accessible');
-// Estimated budget isolation and per-user permissions.
+// Budget approval workflow: the owner designates one active internal administrator.
 const budgetPayload={
  title:'ميزانية التشغيل 2027',companyName:'شركة الاختبار',periodType:'monthly',
  fiscalYear:2027,fiscalStartMonth:1,currency:'YER',logoData:'',
@@ -662,31 +662,128 @@ const budgetPayload={
  accounts:[{code:'100100',name:'مصروفات التشغيل',parentCode:'100000',totalAmount:1200,
   periodAmounts:[100,100,100,100,100,100,100,100,100,100,100,100]}]
 };
+async function createInternalBudgetAccount(username,displayName,role,temporaryPassword,permanentPassword){
+ const created=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+  method:'POST',headers:ownerHeaders,
+  body:JSON.stringify({action:'create',username,displayName,password:temporaryPassword,role})
+ }),env);
+ if(created.status!==201) throw new Error('could not create '+role+' budget test account: '+username);
+ const login=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+  body:JSON.stringify({username,password:temporaryPassword})
+ }),env);
+ const loginBody=await login.json();
+ if(login.status!==200||!loginBody.token) throw new Error('could not log in '+username);
+ const changed=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+loginBody.token,'Content-Type':'application/json'},
+  body:JSON.stringify({newPassword:permanentPassword})
+ }),env);
+ const changedBody=await changed.json();
+ if(changed.status!==200||!changedBody.token) throw new Error('could not finish first-login password change for '+username);
+ return changedBody;
+}
+const budgetReviewer=await createInternalBudgetAccount(
+ 'budgetreviewer','مسؤول اعتماد الميزانيات','admin','BudgetReviewerTemp-2026!','BudgetReviewerPrivate-2026!'
+);
+const backupBudgetAdmin=await createInternalBudgetAccount(
+ 'backupadmin','مدير احتياطي','admin','BackupAdminTemp-2026!','BackupAdminPrivate-2026!'
+);
+const approverSettingsGet=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const approverSettingsBody=await approverSettingsGet.json();
+if(approverSettingsGet.status!==200||
+ !approverSettingsBody.approvers.some(user=>user.username==='budgetreviewer'&&user.role==='admin')||
+ approverSettingsBody.approvers.some(user=>user.username==='accountant1')) {
+ throw new Error('owner approval settings must list active internal administrators only: '+JSON.stringify(approverSettingsBody));
+}
+const rejectRegularApprover=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({approverUsername:'accountant1'})
+}),env);
+if(rejectRegularApprover.status!==400) throw new Error('owner was allowed to designate an ordinary member as budget approver');
+const assignBudgetReviewer=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({approverUsername:'budgetreviewer'})
+}),env);
+const assignBudgetReviewerBody=await assignBudgetReviewer.json();
+if(assignBudgetReviewer.status!==200||assignBudgetReviewerBody.approverUsername!=='budgetreviewer') {
+ throw new Error('owner could not designate the selected internal administrator: '+JSON.stringify(assignBudgetReviewerBody));
+}
+const ordinaryCannotChangeApprover=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({approverUsername:'backupadmin'})
+}),env);
+if(ordinaryCannotChangeApprover.status!==403) throw new Error('ordinary member changed the assigned budget approver');
+const approverAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+const approverAccessBody=await approverAccess.json();
+const backupAdminAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+const backupAdminAccessBody=await backupAdminAccess.json();
+if(approverAccess.status!==200||approverAccessBody.canApprove!==true||approverAccessBody.canDelete!==false) {
+ throw new Error('designated internal administrator did not receive approval-only capability');
+}
+if(backupAdminAccess.status!==200||backupAdminAccessBody.canApprove!==false||backupAdminAccessBody.canDelete!==false) {
+ throw new Error('an administrator who was not designated received approval or delete capability');
+}
+const ownerBudgetAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const ownerBudgetAccessBody=await ownerBudgetAccess.json();
+if(ownerBudgetAccessBody.canDelete!==true||ownerBudgetAccessBody.isOwner!==true) {
+ throw new Error('system owner did not retain the exclusive budget deletion permission');
+}
+
 const budgetCreateResponse=await worker.fetch(new Request('https://worker.test/api/budgets',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({budget:budgetPayload})
 }),env);
 const budgetCreated=await budgetCreateResponse.json();
-if(budgetCreateResponse.status!==201||!budgetCreated.id||budgetCreated.pendingSharing!==true) {
- throw new Error('new budget was not saved privately: '+JSON.stringify(budgetCreated));
+if(budgetCreateResponse.status!==201||!budgetCreated.id||budgetCreated.pendingApproval!==true) {
+ throw new Error('new budget was not saved pending administrative approval: '+JSON.stringify(budgetCreated));
 }
 const creatorBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
 const creatorBudgetListBody=await creatorBudgetList.json();
-if(creatorBudgetList.status!==200||creatorBudgetListBody.budgets.length!==0) {
- throw new Error('a budget creator should not automatically see the budget they created');
+if(creatorBudgetList.status!==200||creatorBudgetListBody.budgets.length!==1||
+ creatorBudgetListBody.budgets[0].approvalStatus!=='pending') {
+ throw new Error('creator should see their own pending budget and its approval status: '+JSON.stringify(creatorBudgetListBody));
 }
 const creatorDirectBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
-if(creatorDirectBudget.status!==403) throw new Error('creator could access a hidden budget by direct URL');
+const creatorDirectBudgetBody=await creatorDirectBudget.json();
+if(creatorDirectBudget.status!==200||creatorDirectBudgetBody.budget.permission!=='edit'||
+ creatorDirectBudgetBody.budget.createdBy.displayName!=='مستخدم تجريبي'||
+ creatorDirectBudgetBody.budget.sourceName!=='مركز أدوات - تطوير الذات') {
+ throw new Error('creator name, pending edit permission, or source information was not stored correctly: '+JSON.stringify(creatorDirectBudgetBody));
+}
+const creatorCannotApprove=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},body:'{}'
+}),env);
+const backupAdminCannotApprove=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(creatorCannotApprove.status!==403||backupAdminCannotApprove.status!==403) {
+ throw new Error('ordinary user or non-designated administrator was able to approve a budget');
+}
+const ordinaryCannotDelete=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'DELETE',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const approverCannotDelete=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'DELETE',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+if(ordinaryCannotDelete.status!==403||approverCannotDelete.status!==403) {
+ throw new Error('a non-owner account was able to delete a budget');
+}
 const ownerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
 }),env);
 const ownerBudgetListBody=await ownerBudgetList.json();
 if(ownerBudgetList.status!==200||!ownerBudgetListBody.budgets.some(item=>item.id===budgetCreated.id&&item.permission==='manage')) {
- throw new Error('system owner could not review an unshared budget');
+ throw new Error('system owner could not review an unapproved budget');
 }
 const hiddenCreatorShare=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
@@ -694,7 +791,7 @@ const hiddenCreatorShare=await worker.fetch(new Request('https://worker.test/api
 }),env);
 const hiddenCreatorShareBody=await hiddenCreatorShare.json();
 if(hiddenCreatorShare.status!==200||hiddenCreatorShareBody.viewers.length!==0) {
- throw new Error('creator must remain hidden even when the manager tries to add them to the share list');
+ throw new Error('creator should not be duplicated in manual sharing permissions');
 }
 const secondUserCreate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  method:'POST',headers:ownerHeaders,
@@ -726,13 +823,40 @@ const shareViewer=await worker.fetch(new Request('https://worker.test/api/budget
  body:JSON.stringify({viewers:['i:accountant2'],editors:[]})
 }),env);
 const shareViewerBody=await shareViewer.json();
-if(shareViewer.status!==200||!shareViewerBody.viewers.includes('i:accountant2')) throw new Error('manager could not grant view permission to selected member: '+JSON.stringify(shareViewerBody));
+if(shareViewer.status!==200||!shareViewerBody.viewers.includes('i:accountant2')) throw new Error('manager could not configure a viewer before approval');
+const viewerCannotSeePending=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+if(viewerCannotSeePending.status!==403) throw new Error('a shared member could see a budget before its approval');
+const viewerPendingList=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const viewerPendingListBody=await viewerPendingList.json();
+if(viewerPendingList.status!==200||viewerPendingListBody.budgets.length!==0) {
+ throw new Error('unapproved budget appeared in the recipient budget list');
+}
+const reviewerApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},body:'{}'
+}),env);
+const reviewerApprovalBody=await reviewerApproval.json();
+if(reviewerApproval.status!==200||reviewerApprovalBody.approvalStatus!=='approved'||
+ reviewerApprovalBody.approvedBy.displayName!=='مسؤول اعتماد الميزانيات') {
+ throw new Error('designated administrator could not approve and identify the approver: '+JSON.stringify(reviewerApprovalBody));
+}
+const creatorAfterApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const creatorAfterApprovalBody=await creatorAfterApproval.json();
+if(creatorAfterApproval.status!==200||creatorAfterApprovalBody.budget.approvalStatus!=='approved'||
+ creatorAfterApprovalBody.budget.permission!=='view') {
+ throw new Error('creator could not view their approved budget with the recorded approval status');
+}
 const viewerBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
 }),env);
 const viewerBudgetListBody=await viewerBudgetList.json();
 if(viewerBudgetList.status!==200||viewerBudgetListBody.budgets.length!==1) {
- throw new Error('selected viewer did not receive the shared budget in their list: '+JSON.stringify(viewerBudgetListBody));
+ throw new Error('selected viewer did not receive the shared approved budget in their list: '+JSON.stringify(viewerBudgetListBody));
 }
 const viewerBudgetDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
@@ -761,15 +885,27 @@ const editorCanEdit=await worker.fetch(new Request('https://worker.test/api/budg
  body:JSON.stringify({budget:editorUpdatePayload})
 }),env);
 if(editorCanEdit.status!==200) throw new Error('editor with explicit permission could not update the budget');
-const creatorStillHidden=await worker.fetch(new Request('https://worker.test/api/budgets',{
+const creatorAfterEdit=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
-const creatorStillHiddenBody=await creatorStillHidden.json();
-if(creatorStillHidden.status!==200||creatorStillHiddenBody.budgets.length!==0) {
- throw new Error('granting access to another member accidentally revealed the budget to its creator');
+const creatorAfterEditBody=await creatorAfterEdit.json();
+if(creatorAfterEdit.status!==200||creatorAfterEditBody.budgets.length!==1||
+ creatorAfterEditBody.budgets[0].approvalStatus!=='pending') {
+ throw new Error('editing an approved budget did not return it to its creator as pending review');
 }
-
-// Verified Firebase members can also create and receive budget sharing without a duplicate internal account.
+const sharedMemberAfterEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+if(sharedMemberAfterEdit.status!==403) throw new Error('a recipient retained access after an edit invalidated the budget approval');
+const reapproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(reapproval.status!==200) throw new Error('designated approver could not approve a budget again after edits');
+const adminCannotDelete=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'DELETE',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+if(adminCannotDelete.status!==403) throw new Error('unassigned administrator was able to delete a budget');
+// Verified Firebase members can create a budget, but it remains pending until the designated internal administrator approves it.
 const firebaseMemberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
 const firebaseMemberTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken,'Content-Type':'application/json'},
@@ -780,24 +916,37 @@ const firebaseBudgetAccess=await worker.fetch(new Request('https://worker.test/a
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
 }),env);
 const firebaseBudgetAccessBody=await firebaseBudgetAccess.json();
-if(firebaseBudgetAccess.status!==200||firebaseBudgetAccessBody.canUse!==true) {
- throw new Error('verified Firebase member could not access the budget workspace');
+if(firebaseBudgetAccess.status!==200||firebaseBudgetAccessBody.canUse!==true||
+ firebaseBudgetAccessBody.canApprove!==false||firebaseBudgetAccessBody.canDelete!==false) {
+ throw new Error('verified Firebase member received incorrect budget capabilities');
 }
 const firebaseBudgetCreate=await worker.fetch(new Request('https://worker.test/api/budgets',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken,'Content-Type':'application/json'},
  body:JSON.stringify({budget:{...budgetPayload,title:'ميزانية عضو Firebase'}})
 }),env);
 const firebaseBudgetCreated=await firebaseBudgetCreate.json();
-if(firebaseBudgetCreate.status!==201||!firebaseBudgetCreated.id) {
- throw new Error('Firebase member could not create a private budget: '+JSON.stringify(firebaseBudgetCreated));
+if(firebaseBudgetCreate.status!==201||!firebaseBudgetCreated.id||firebaseBudgetCreated.pendingApproval!==true) {
+ throw new Error('Firebase member could not create a private pending budget: '+JSON.stringify(firebaseBudgetCreated));
 }
 const firebaseCreatorList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
 }),env);
 const firebaseCreatorListBody=await firebaseCreatorList.json();
-if(firebaseCreatorList.status!==200||firebaseCreatorListBody.budgets.length!==0) {
- throw new Error('Firebase budget creator should not automatically see their own budget');
+if(firebaseCreatorList.status!==200||firebaseCreatorListBody.budgets.length!==1||
+ firebaseCreatorListBody.budgets[0].approvalStatus!=='pending') {
+ throw new Error('Firebase creator should see their own budget while it awaits approval');
 }
+const firebaseCreatorDetail=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
+}),env);
+const firebaseCreatorDetailBody=await firebaseCreatorDetail.json();
+if(firebaseCreatorDetail.status!==200||firebaseCreatorDetailBody.budget.sourceName!=='مركز أدوات - تطوير الذات') {
+ throw new Error('Firebase-created budget did not retain its source attribution');
+}
+const firebaseCreatorCannotApprove=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(firebaseCreatorCannotApprove.status!==403) throw new Error('Firebase ordinary member could approve their own budget');
 const firebaseViewerToken=await makeFirebaseTokenFor('viewer@example.com','viewer-uid',true);
 const firebaseViewerTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseViewerToken,'Content-Type':'application/json'},
@@ -817,16 +966,34 @@ const firebaseBudgetShare=await worker.fetch(new Request('https://worker.test/ap
 }),env);
 const firebaseBudgetShareBody=await firebaseBudgetShare.json();
 if(firebaseBudgetShare.status!==200||!firebaseBudgetShareBody.viewers.includes('f:viewer-uid')) {
- throw new Error('owner could not share a budget with a different Firebase member: '+JSON.stringify(firebaseBudgetShareBody));
+ throw new Error('owner could not configure Firebase sharing while the budget awaits approval');
+}
+const firebaseViewerBeforeApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseViewerToken}
+}),env);
+if(firebaseViewerBeforeApproval.status!==403) throw new Error('Firebase viewer could see the unapproved budget');
+const firebaseBudgetApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id+'/approval',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},body:'{}'
+}),env);
+const firebaseBudgetApprovalBody=await firebaseBudgetApproval.json();
+if(firebaseBudgetApproval.status!==200||firebaseBudgetApprovalBody.approvedBy.displayName!=='مسؤول اعتماد الميزانيات') {
+ throw new Error('selected approver could not approve a Firebase-created budget');
 }
 const firebaseBudgetView=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseViewerToken}
 }),env);
 const firebaseBudgetViewBody=await firebaseBudgetView.json();
 if(firebaseBudgetView.status!==200||firebaseBudgetViewBody.budget.permission!=='view') {
- throw new Error('Firebase member did not receive view access after the owner shared the budget: '+JSON.stringify(firebaseBudgetViewBody));
+ throw new Error('Firebase member did not receive view access after the owner shared the approved budget: '+JSON.stringify(firebaseBudgetViewBody));
 }
-
+const ownerDeleteBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
+ method:'DELETE',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+if(ownerDeleteBudget.status!==200) throw new Error('system owner could not delete a budget');
+const deletedBudgetRead=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseViewerToken}
+}),env);
+if(deletedBudgetRead.status!==404) throw new Error('owner deletion did not remove the budget from storage');
 const revokeSessionsResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',action:'revoke-sessions'})
 }),env);
