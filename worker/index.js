@@ -984,11 +984,7 @@ function budgetPermission(record, identity, env) {
   if (isBudgetManager(identity, env)) return "manage";
   const actor = budgetActor(identity);
   const isCreator = !!(record.createdBy && record.createdBy.key === actor.key);
-  if (isCreator && record.hideFromCreator !== true) {
-    if ((record.approvalStatus || "approved") !== "approved") return "edit";
-    if ((record.editors || []).includes(actor.key)) return "edit";
-    return "view";
-  }
+  if (isCreator && record.hideFromCreator !== true) return "edit";
   if ((record.approvalStatus || "approved") !== "approved") return "";
   if ((record.editors || []).includes(actor.key)) return "edit";
   if ((record.viewers || []).includes(actor.key)) return "view";
