@@ -51,7 +51,7 @@ function renderList(){
     const meta=esc(report.companyName)+' · '+esc(report.fiscalYear)+' · '+esc(report.currency||'');
     item.innerHTML='<div class="report-card-head"><div><h3>'+esc(report.title)+'</h3><p>'+meta+'</p></div><span class="report-status '+esc(status)+'">'+esc(statusLabel(status))+'</span></div>'+
       '<div class="report-card-meta"><span>المصدر: '+esc(report.sourceMethod||'غير محدد')+'</span><span>الإصدار: '+esc(report.budgetVersion||1)+'</span>'+
-      '<span>إعداد: '+esc(actor(report.createdBy))+'</span></div>'+
+      '<span>إعداد: '+esc(actor(report.createdBy))+'</span><span>'+(report.fiscalClosedAt?'السنة مقفلة ونهائية':'السنة غير مقفلة')+'</span></div>'+
       '<div class="report-card-kpis"><span>المخصص السنوي<b>'+esc(money(summary.annualAllocation,report.currency))+'</b></span>'+
       '<span>المصروف المعتمد<b>'+esc(money(summary.actual,report.currency))+'</b></span>'+
       '<span>الانحراف<b>'+esc(money(summary.variance,report.currency))+'</b></span></div>'+
@@ -123,6 +123,8 @@ function renderComparison(previous,current,currency){
   const actualDifference=Number(current.actual)-Number(previous.actual);
   box.innerHTML=[
     ['السنة السابقة',String(previous.fiscalYear)],
+    ['حالة بيانات السنة السابقة',previous.isClosed?'مقفلة — بيانات نهائية':'غير مقفلة — بيانات أولية قابلة للتغيير'],
+    ['تاريخ إقفال السنة السابقة',previous.fiscalClosedAt?date(previous.fiscalClosedAt):'لم تُقفل بعد'],
     ['مخصص السنة السابقة',money(previous.allocation,currency)],
     ['المصروف المعتمد للسنة السابقة',money(previous.actual,currency)],
     ['مخصص السنة الحالية',money(current.annualAllocation,currency)],
@@ -164,14 +166,17 @@ function renderDetail(data){
   $('#report-company').textContent=budget.companyName||'—';
   $('#report-company-mark').textContent=(budget.companyName||'م')[0]||'م';
   $('#report-period-meta').textContent='السنة '+(budget.fiscalYear||'—')+' · '+(budget.periodType||'')+' · '+(budget.currency||'');
-  $('#report-status').textContent=statusLabel(budget.approvalStatus);
+  $('#report-status').textContent=statusLabel(budget.approvalStatus)+(budget.fiscalClosedAt?' · السنة مقفلة':'');
   $('#report-status').className='report-status '+esc(budget.approvalStatus||'');
+  $('#report-close-year').hidden=!permissions.canManageSharing||!!budget.fiscalClosedAt||(budget.approvalStatus||'approved')!=='approved';
+  $('#report-reopen-year').hidden=!permissions.canManageSharing||!budget.fiscalClosedAt;
   $('#report-audit-strip').innerHTML=[
     '<span><b>أعد الميزانية:</b> '+esc(actor(budget.createdBy))+'</span>',
     '<span><b>اعتماد الميزانية:</b> '+esc(actor(budget.approvedBy))+' · '+esc(date(budget.approvedAt))+'</span>',
     '<span><b>طريقة الإنشاء:</b> '+esc(budget.sourceMethod||'غير محددة')+'</span>',
     '<span><b>المصدر:</b> '+esc(budget.sourceName||'مركز الأدوات')+'</span>',
-    '<span><b>الإصدار:</b> '+esc(budget.budgetVersion||1)+' · <b>المراجعة:</b> '+esc(budget.revision||1)+'</span>'
+    '<span><b>الإصدار:</b> '+esc(budget.budgetVersion||1)+' · <b>المراجعة:</b> '+esc(budget.revision||1)+'</span>',
+    budget.fiscalClosedAt?'<span><b>إقفال السنة:</b> '+esc(actor(budget.fiscalClosedBy))+' · '+esc(date(budget.fiscalClosedAt))+'</span>':'<span><b>حالة السنة:</b> غير مقفلة؛ نتائج السنة السابقة تُعد أولية حتى إقفالها</span>'
   ].join('');
   renderKpis(summary,budget.currency);
   renderPeriods(data.periods,budget.currency);
@@ -226,8 +231,20 @@ async function exportReport(){
       ['طريقة الإنشاء',budget.sourceMethod||'غير محددة'],
       ['مصدر النظام',budget.sourceName||'مركز الأدوات'],
       ['الإصدار',budget.budgetVersion||1,'رقم المراجعة',budget.revision||1],
+      ['حالة إقفال السنة المالية',budget.fiscalClosedAt?'مقفلة ونهائية':'غير مقفلة — بيانات أولية'],
+      ['تاريخ إقفال السنة المالية',budget.fiscalClosedAt||'لم تُقفل بعد'],
+      ['المسؤول عن الإقفال',actor(budget.fiscalClosedBy)],
+      ['تاريخ إعادة الفتح السابقة',budget.fiscalReopenedAt||''],
+      ['المسؤول عن إعادة الفتح',actor(budget.fiscalReopenedBy)],
+      ['مبرر إعادة الفتح',budget.fiscalReopenNote||''],
       ['تاريخ إنشاء ملف التقرير',new Date().toISOString()]
     ];
+    if(data.previousYear){
+      dashboardRows.push(['السنة السابقة',data.previousYear.fiscalYear]);
+      dashboardRows.push(['حالة بيانات السنة السابقة',data.previousYear.isClosed?'نهائية — مقفلة':'أولية — غير مقفلة']);
+      dashboardRows.push(['مخصص السنة السابقة',data.previousYear.allocation]);
+      dashboardRows.push(['المصروف الفعلي للسنة السابقة',data.previousYear.actual]);
+    }
     const wb=XLSX.utils.book_new();
     const dashboard=XLSX.utils.aoa_to_sheet(dashboardRows);
     dashboard['!cols']=[{wch:42},{wch:28},{wch:26},{wch:28},{wch:18},{wch:20}];
@@ -276,6 +293,31 @@ async function exportReport(){
     XLSX.writeFile(wb,'تقرير-ميزانية-'+safe+'-'+budget.fiscalYear+'.xlsx');
     notify('تم إنشاء Excel متضمناً Dashboard وبيانات التنفيذ وسجل الاعتمادات.','good');
   }catch(error){notify(error.message||'تعذّر تصدير التقرير.','error')}
+  finally{button.disabled=false}
+}
+async function closeFiscalYear(){
+  if(!state.detail||!state.detail.permissions.canManageSharing)return;
+  const budget=state.detail.budget;
+  if(!window.confirm('سيتم إقفال السنة المالية '+budget.fiscalYear+' نهائياً. يجب أن تكون تقارير التنفيذ المعتمدة قد غطّت جميع الفترات، وألا توجد تقارير مفتوحة. بعد الإقفال لن يمكن تعديل الميزانية أو إضافة تنفيذ جديد حتى إعادة فتحها بسبب موثق. هل تؤكد؟'))return;
+  const button=$('#report-close-year');button.disabled=true;
+  try{
+    const result=await api('/api/budgets/'+encodeURIComponent(budget.id)+'/report/close','POST',{});
+    notify(result.message||'تم إقفال السنة المالية.','good');
+    await openReport(budget.id);await loadReports();
+  }catch(error){notify(error.message,'error')}
+  finally{button.disabled=false}
+}
+async function reopenFiscalYear(){
+  if(!state.detail||!state.detail.permissions.canManageSharing)return;
+  const budget=state.detail.budget;
+  const note=String(window.prompt('اكتب المبرر الذي يوضح سبب إعادة فتح السنة المالية (5 أحرف على الأقل):')||'').trim();
+  if(note.length<5){notify('يجب تسجيل مبرر واضح قبل إعادة فتح السنة.','error');return}
+  const button=$('#report-reopen-year');button.disabled=true;
+  try{
+    const result=await api('/api/budgets/'+encodeURIComponent(budget.id)+'/report/reopen','POST',{note});
+    notify(result.message||'تمت إعادة فتح السنة المالية.','good');
+    await openReport(budget.id);await loadReports();
+  }catch(error){notify(error.message,'error')}
   finally{button.disabled=false}
 }
 async function openShareDialog(){
@@ -344,6 +386,8 @@ $('#report-refresh').addEventListener('click',()=>loadReports().catch(error=>not
 $('#report-back').addEventListener('click',returnToList);
 $('#report-download').addEventListener('click',exportReport);
 $('#report-share-open').addEventListener('click',openShareDialog);
+$('#report-close-year').addEventListener('click',closeFiscalYear);
+$('#report-reopen-year').addEventListener('click',reopenFiscalYear);
 $('#report-share-save').addEventListener('click',saveSharing);
 $('#report-share-search').addEventListener('input',renderShareUsers);
 document.querySelectorAll('[data-close-report-share]').forEach(item=>item.addEventListener('click',closeShareDialog));
