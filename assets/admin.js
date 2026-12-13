@@ -11,10 +11,11 @@ var labels={
  ai_proofread:'المدقق اللغوي',
  pdf:'تحويل PDF إلى Excel',
  ocr:'استخراج النص من الصور',
- rec:'مطابقة الملفات'
+ rec:'مطابقة الملفات',
+ budget:'الميزانية التقديرية'
 };
 var aiIds=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
-var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false},users:{},userNames:{}};
 var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
@@ -570,7 +571,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   if(adminContext.canManageMemberPermissions){
    access=await request('/api/admin/permissions','GET',null,adminToken);
    if(!access.defaults)access.defaults={};if(!access.users)access.users={};if(!access.userNames)access.userNames={};
-   Object.keys(labels).forEach(function(id){if(typeof access.defaults[id]!=='boolean')access.defaults[id]=aiIds.indexOf(id)>=0?false:true});
+   Object.keys(labels).forEach(function(id){if(typeof access.defaults[id]!=='boolean')access.defaults[id]=aiIds.indexOf(id)>=0||id==='budget'?false:true});
    renderDefaults();renderDirectory();
   }
   say(adminContext.canManageMemberPermissions?'تم التحقق من صلاحيات مالك النظام.':'تم التحقق من صلاحيات مدير الإدارة.');
