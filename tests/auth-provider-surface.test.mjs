@@ -30,6 +30,9 @@ test('members and internal administrators have separate login methods', () => {
   assert.match(core, /هذا المسار مخصص لمدير النظام والمديرين الداخليين/);
   assert.match(core, /دخول الأعضاء/);
   assert.match(core, /دخول الإدارة/);
+  assert.ok(core.includes("loginQuery.get('mode')==='admin'"));
+  assert.ok(core.includes("loginQuery.get('next')==='admin'"));
+  assert.ok(core.includes('selectLoginMode(requestedLoginMode)'));
 });
 
 test('hidden recovery fields do not block the active admin form and connection errors are visible', () => {
@@ -54,7 +57,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=28'));
+  assert.ok(page.includes('assets/core.js?v=29'));
   assert.ok(page.includes('assets/tools.css?v=15'));
 });
 
