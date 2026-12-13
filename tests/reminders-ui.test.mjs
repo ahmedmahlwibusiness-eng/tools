@@ -196,3 +196,12 @@ if (!serviceWorker.includes("renotify: true")) {
   throw new Error("Recurring notifications should alert again when the same reminder is resent.");
 }
 console.log("Public/private repeat interval controls, account-scoped push subscriptions, pause controls, and one-minute Worker scheduling are present.");
+
+
+// The launcher belongs in the dedicated left header region on all pages.
+if (!source.includes('document.querySelector("#chrome .head-reminders")') ||
+    !source.includes('launcher.classList.toggle("tg-reminder-in-header", !!headerActions)') ||
+    source.includes('var isHome = !!document.getElementById("tool-cards")')) {
+  throw new Error("The reminder control must mount in the persistent left header area on every tools page.");
+}
+console.log("Reminder launcher mounts in the persistent left header area.");
