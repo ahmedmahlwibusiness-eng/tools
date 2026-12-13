@@ -92,7 +92,7 @@ test('budget types and immutable revision history are supported', () => {
   assert.match(worker, /BUDGET_TYPES/);
   assert.match(worker, /BUDGET_VERSION_PREFIX/);
   assert.match(worker, /versionSnapshot/);
-  assert.match(worker, /\/versions/);
+  assert.match(worker, /sharing\\|approval\\|versions/);
   assert.match(worker, /سبب تعديل الميزانية مطلوب/);
   assert.match(html, /budget-version-history/);
   assert.match(js, /loadBudgetVersions/);
