@@ -535,7 +535,7 @@ function varianceRate(item){
   return value/allocation*100;
 }
 function varianceStatusLabel(status){
-  return ({draft:'مسودة',pending:'بانتظار اعتماد الانحرافات',returned:'أُعيدت للتعديل',approved:'معتمدة'})[status]||'غير محدد';
+  return ({draft:'مسودة',pending:'بانتظار اعتماد الانحرافات',returned:'أُعيدت للتعديل',approved:'معتمدة',cancelled:'أُلغي بسبب تعديل الميزانية'})[status]||'غير محدد';
 }
 function varianceDate(value){
   return value?new Date(value).toLocaleString('ar-YE'):'—';
@@ -565,7 +565,7 @@ function renderVarianceSummary(){
   const variance=entered.reduce((sum,item)=>sum+(Number(varianceAmount(item))||0),0);
   const rate=allocation===0?(variance===0?0:null):variance/allocation*100;
   const ready=entered.length===items.length&&items.length>0;
-  const rateText=rate===null?'غير قابل للحساب (مخصص صفر)':new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(rate)+'%';
+  const rateText=!ready?'بانتظار اكتمال الإدخال':rate===null?'غير قابل للحساب (مخصص صفر)':new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(rate)+'%';
   box.innerHTML=[
     ['إجمالي المخصصات',money(allocation,state.current.currency)],
     ['المصروف الفعلي المسجل',money(actual,state.current.currency)],
@@ -598,7 +598,7 @@ function renderVarianceTable(){
   box.querySelectorAll('[data-variance-actual]').forEach(input=>input.addEventListener('input',()=>{
     const item=items.find(row=>row.accountKey===input.dataset.varianceActual);if(!item)return;
     const actual=numberValue(input.value);
-    if(actual!==null&&actual<0){input.setCustomValidity('لا يمكن أن يكون المصروف الفعلي سالباً.');input.reportValidity();return}
+    if(actual!==null&&actual<0){input.setCustomValidity('لا يمكن أن يكون المصروف الفعلي سالباً.');input.reportValidity();input.value=item.actualAmount==null?'':String(item.actualAmount);return}
     input.setCustomValidity('');
     item.actualAmount=actual;
     const amount=varianceAmount(item),rate=varianceRate(item),tr=input.closest('tr');
@@ -628,7 +628,7 @@ function renderVarianceWorkspace(){
     return;
   }
   const active=report&&['draft','returned'].includes(report.status);
-  newButton.hidden=!(canEdit&&(!report||report.status==='approved'));
+  newButton.hidden=!(canEdit&&(!report||['approved','cancelled'].includes(report.status)));
   saveButton.hidden=!(canEdit&&active);
   submitButton.hidden=!(canEdit&&active);
   approveButton.hidden=!(canReview&&report&&report.status==='pending');
@@ -641,6 +641,7 @@ function renderVarianceWorkspace(){
     if(report.submittedAt)details.push('<span><b>أُرسل:</b> '+esc(varianceDate(report.submittedAt))+' بواسطة '+esc(budgetActorLabel(report.submittedBy))+'</span>');
     if(report.approvedAt)details.push('<span><b>اعتمده:</b> '+esc(budgetActorLabel(report.approvedBy))+' · '+esc(varianceDate(report.approvedAt))+'</span>');
     if(report.returnNote)details.push('<span class="budget-variance-return-note"><b>ملاحظة الإعادة:</b> '+esc(report.returnNote)+'</span>');
+    if(report.cancelReason)details.push('<span class="budget-variance-return-note"><b>سبب إلغاء التقرير:</b> '+esc(report.cancelReason)+'</span>');
     details.push('<span><b>أساس المقارنة:</b> نسخة الميزانية رقم '+esc(report.baseBudgetRevision||'—')+'</span>');
   }else{
     details.push('<span>لا يوجد تقرير انحرافات حتى الآن. ابدأ تقريراً جديداً بعد تسجيل المصروفات الفعلية.</span>');
@@ -744,6 +745,10 @@ function showDashboard(record){
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
+  const pendingVariance=(state.varianceReports||[]).some(report=>report.status==='pending');
+  if(pendingVariance){message('لا يمكن تعديل الميزانية أثناء انتظار اعتماد تقرير الانحرافات. انتظر قرار مسؤول الاعتماد أولاً.','error');return}
+  const draftVariance=(state.varianceReports||[]).some(report=>['draft','returned'].includes(report.status));
+  if(draftVariance&&!window.confirm('تعديل الموازنة الأساسية سيُلغي مسودة أو تقرير الانحرافات المُعاد للتعديل؛ لأن المخصصات المرجعية ستتغير. هل تريد المتابعة؟'))return;
   const button=$('#budget-save-edits'),selectedDepartment=$('#budget-department-filter').value||'all';
   button.disabled=true;
   try{
@@ -751,7 +756,7 @@ async function saveBudgetEdits(){
     delete payload.permission;
     await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload});
     state.current={...record,...payload,approvalStatus:'pending',approvedBy:null,approvedAt:'',sourceName:'مركز أدوات - تطوير الذات'};
-    message('تم حفظ تعديلات الميزانية بنجاح. عادت الميزانية إلى انتظار الاعتماد بعد التعديل.','good');
+    message(draftVariance?'تم تعديل الميزانية وإلغاء تقرير الانحراف السابق لارتباطه بالمخصصات القديمة. أُعيدت الميزانية للاعتماد.':'تم حفظ تعديلات الميزانية بنجاح. عادت الميزانية إلى انتظار الاعتماد بعد التعديل.','good');
     await loadBudgets();
     showDashboard(state.current);
     $('#budget-department-filter').value=selectedDepartment;
