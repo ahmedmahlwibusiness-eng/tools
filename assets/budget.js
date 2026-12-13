@@ -1206,10 +1206,9 @@ async function loadApprovalSettings(){
   const stages=Array.isArray(data.approverUsernames)?data.approverUsernames:(data.approverUsername?[data.approverUsername]:[]);
   selects.forEach((select,index)=>{select.value=stages[index]||''});
   const multiStageEnabled=data.multiStageEnabled===true;
-  selects.slice(1).forEach(select=>{select.disabled=!multiStageEnabled});
   $('#budget-approval-mode-note').textContent=multiStageEnabled
-    ?'الاعتماد متعدد المراحل مفعّل من إعدادات النظام. يمكنك تحديد حتى خمس مراحل متتابعة.'
-    :'الاعتماد متعدد المراحل متوقف من إعدادات مركز الأدوات. فعّله من صفحة إعدادات مركز الأدوات لتمكين المراحل الثانية إلى الخامسة.';
+    ?'الاعتماد متعدد المراحل مفعّل من إعدادات النظام. ستُنفّذ المراحل المحددة بالتتابع، حتى خمس مراحل.'
+    :'الاعتماد متعدد المراحل متوقف من إعدادات مركز الأدوات. يمكنك تجهيز أسماء المسؤولين وحفظها الآن، ولن تُنفّذ إلا المرحلة الأولى حتى تفعيل الخيار.';
 }
 async function saveApprovalSettings(){
   const button=$('#save-budget-approver');button.disabled=true;
