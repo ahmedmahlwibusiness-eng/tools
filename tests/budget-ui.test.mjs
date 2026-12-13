@@ -73,7 +73,8 @@ test('budget approval is limited to an owner-designated internal administrator',
   assert.match(js, /canDelete/);
   assert.match(js, /isOwner/);
 });
-\ntest('budget audit identifies preparer, approver, and product source in dashboard and export', () => {
+
+test('budget audit identifies preparer, approver, and product source in dashboard and export', () => {
   assert.match(html, /budget-audit-strip/);
   assert.match(js, /أُعدّت بواسطة/);
   assert.match(js, /اعتمدها/);
