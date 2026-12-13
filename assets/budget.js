@@ -527,7 +527,7 @@ function renderDashboardDetails(record){
   const accounts=selected==='all'?all:all.filter(a=>departmentOf(a)===selected);
   const total=accountTotals(accounts);
   const totals=state.periods.map((_,i)=>accounts.reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
-  const editable=record.permission==='edit'||record.permission==='manage'||state.currentPermission==='edit'||state.currentPermission==='manage';
+  const editable=!record.fiscalClosedAt&&(record.permission==='edit'||record.permission==='manage'||state.currentPermission==='edit'||state.currentPermission==='manage');
   $('#budget-kpis').innerHTML=[
     ['إجمالي المخصصات',money(total,record.currency)],
     ['عدد البنود',String(accounts.length)],
@@ -641,7 +641,7 @@ function renderVarianceWorkspace(){
   const approved=(record.approvalStatus||'approved')==='approved';
   const newButton=$('#variance-new-report'),saveButton=$('#variance-save-draft'),submitButton=$('#variance-submit');
   const approveButton=$('#variance-approve'),returnButton=$('#variance-return'),exportButton=$('#variance-export');
-  const canEdit=state.varianceCapabilities.canEdit;
+  const canEdit=state.varianceCapabilities.canEdit&&!record.fiscalClosedAt;
   const canReview=state.varianceCapabilities.canApprove;
   if(!approved){
     $('#budget-variance-review').innerHTML='<b>لا يمكن إعداد انحرافات حالياً.</b> يجب اعتماد الميزانية الأصلية أولاً، ثم تبدأ مقارنة المخصصات بالمصروفات الفعلية.';
@@ -663,6 +663,7 @@ function renderVarianceWorkspace(){
   approveButton.hidden=!(canReview&&report&&report.status==='pending');
   returnButton.hidden=!(canReview&&report&&report.status==='pending');
   const details=[];
+  if(record.fiscalClosedAt)details.push('<span><b>إقفال السنة المالية:</b> '+esc(budgetActorLabel(record.fiscalClosedBy))+' · '+esc(new Date(record.fiscalClosedAt).toLocaleString('ar-YE'))+'</span>');
   if(report){
     details.push('<span><b>رقم التقرير:</b> '+esc(report.reportNumber||'—')+'</span>');
     details.push('<span><b>الحالة:</b> <strong class="budget-variance-status '+esc(report.status||'')+'">'+esc(varianceStatusLabel(report.status))+'</strong></span>');
