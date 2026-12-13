@@ -567,8 +567,8 @@ function chrome(){
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
  }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]);
- var acts=el('div',{'class':'head-acts','aria-label':'الحساب والمدونة والإعدادات'},[acct,blog,settings,backTools]);
- var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'التذكيرات'});
+ var acts=el('div',{'class':'head-acts','aria-label':'الحساب والإعدادات'},[acct,settings,backTools]);
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات'},blog?[blog]:[]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
