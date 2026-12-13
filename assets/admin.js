@@ -35,6 +35,34 @@ function request(path,method,data,token){
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'فشل الطلب ('+r.status+')');return j})});
 }
+function renderBudgetMultiStageSummary(settings){
+ var enabled=settings.multiStageEnabled===true;
+ var count=Array.isArray(settings.approverUsernames)?settings.approverUsernames.length:0;
+ $('budget-multi-stage-enabled').checked=enabled;
+ $('budget-multi-stage-summary').textContent=enabled
+  ?'الاعتماد متعدد المراحل مفعّل. عدد المسؤولين المحددين حالياً: '+count+' من 5.'
+  :'الاعتماد متعدد المراحل متوقف. ستُستخدم المرحلة الأولى فقط، مع الاحتفاظ ببقية المراحل المحفوظة.';
+}
+function loadBudgetMultiStageSetting(){
+ $('budget-multi-stage-status').textContent='جارٍ تحميل الإعداد…';
+ request('/api/budgets/settings','GET',null,adminToken).then(function(settings){
+  renderBudgetMultiStageSummary(settings);
+  $('budget-multi-stage-status').textContent='تم تحميل إعداد الاعتماد.';
+ }).catch(function(error){
+  $('budget-multi-stage-status').textContent='تعذّر تحميل الإعداد: '+error.message;
+ });
+}
+function saveBudgetMultiStageSetting(){
+ var button=$('save-budget-multi-stage');
+ button.disabled=true;
+ request('/api/budgets/settings','PUT',{multiStageEnabled:$('budget-multi-stage-enabled').checked},adminToken).then(function(settings){
+  renderBudgetMultiStageSummary(settings);
+  $('budget-multi-stage-status').textContent='تم حفظ إعداد الاعتماد بنجاح.';
+  say('تم حفظ إعداد الاعتماد متعدد المراحل.');
+ }).catch(function(error){
+  $('budget-multi-stage-status').textContent='تعذّر حفظ الإعداد: '+error.message;
+ }).finally(function(){button.disabled=false});
+}
 function makeEmpty(message){var div=document.createElement('div');div.className='directory-empty';div.textContent=message;return div}
 function makeCheck(labelText,checked,onChange,extraClass){
  var label=document.createElement('label');label.className=extraClass||'admin-check';
@@ -568,6 +596,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('global-reminders-panel').hidden=!adminContext.canManageGlobalSettings;
   $('internal-audit-panel').hidden=!adminContext.canManageGlobalSettings;
   $('management-permissions-panel').hidden=!adminContext.canManageInternalToolPermissions;
+  $('budget-approval-mode-panel').hidden=!(adminContext.isOwner===true&&adminContext.role==='owner');
   if(adminContext.canManageMemberPermissions){
    access=await request('/api/admin/permissions','GET',null,adminToken);
    if(!access.defaults)access.defaults={};if(!access.users)access.users={};if(!access.userNames)access.userNames={};
@@ -601,6 +630,10 @@ document.addEventListener('DOMContentLoaded',async function(){
  $('create-internal-user').addEventListener('click',createInternalUser);
  if(adminContext.canManageMemberPermissions)loadRegisteredUsers(true);
  loadInternalUsers();
+ if(adminContext.isOwner===true&&adminContext.role==='owner'){
+  $('save-budget-multi-stage').addEventListener('click',saveBudgetMultiStageSetting);
+  loadBudgetMultiStageSetting();
+ }
  if(adminContext.canManageGlobalSettings){
   loadInternalAudit();
   $('refresh-internal-audit').addEventListener('click',loadInternalAudit);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../budget.html', import.meta.url), 'utf8');
+const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 const js = await readFile(new URL('../assets/budget.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../assets/budget.css', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
@@ -81,6 +82,16 @@ test('dashboard and Excel export are present', () => {
 
 
 test('budget approval uses an owner-configured multi-stage internal workflow', () => {
+  assert.match(adminHtml, /budget-approval-mode-panel/);
+  assert.match(adminHtml, /budget-multi-stage-enabled/);
+  assert.match(adminHtml, /مدير النظام فقط/);
+  assert.match(admin, /adminContext\.isOwner===true&&adminContext\.role==='owner'/);
+  assert.match(admin, /saveBudgetMultiStageSetting/);
+  assert.match(admin, /\/api\/budgets\/settings/);
+  assert.match(html, /budget-approval-mode-note/);
+  assert.match(js, /data\.multiStageEnabled===true/);
+  assert.match(js, /الاعتماد متعدد المراحل متوقف من إعدادات مركز الأدوات/);
+  assert.doesNotMatch(js, /select\.disabled=!multiStageEnabled/);
   assert.match(html, /budget-approval-settings/);
   for (const id of ['budget-approver-select','budget-approver-select-2','budget-approver-select-3','budget-approver-select-4','budget-approver-select-5']) assert.match(html,new RegExp('id="'+id+'"'));
   assert.match(html, /مسار اعتماد الميزانيات/);

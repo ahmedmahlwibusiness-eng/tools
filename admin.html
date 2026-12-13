@@ -184,6 +184,29 @@
   </details>
  </section>
 
+ <section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🛡️</span>
+    <div>
+     <h2 id="budget-approval-mode-title">إعداد الاعتماد متعدد المراحل</h2>
+     <p>تحكم في تفعيل انتقال الميزانية عبر أكثر من مسؤول اعتماد. هذا الإعداد خاص بمدير النظام الرئيسي.</p>
+    </div>
+   </div>
+   <span class="status-pill">مدير النظام فقط</span>
+  </div>
+  <label class="admin-check">
+   <input id="budget-multi-stage-enabled" type="checkbox">
+   تفعيل الاعتماد متعدد المراحل
+  </label>
+  <p class="defaults-note">عند التفعيل، يمكنك تحديد حتى خمس مراحل ومسؤول مستقل لكل مرحلة من قسم «مسار اعتماد الميزانيات» داخل صفحة إنشاء الميزانية. عند الإيقاف، تُرسل الميزانية إلى المسؤول المحدد في المرحلة الأولى فقط، مع الاحتفاظ ببقية التعيينات لاستخدامها عند إعادة التفعيل.</p>
+  <div id="budget-multi-stage-summary" class="directory-empty" aria-live="polite">جارٍ تحميل إعداد الاعتماد…</div>
+  <div class="directory-actions">
+   <small id="budget-multi-stage-status" class="muted" role="status" aria-live="polite">لم يتم تحميل الإعداد بعد.</small>
+   <button class="btn primary" id="save-budget-multi-stage" type="button">حفظ إعداد الاعتماد</button>
+  </div>
+ </section>
+
  <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -267,5 +290,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=41"></script><script src="assets/admin.js?v=23"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=41"></script><script src="assets/admin.js?v=24"></script>
 </body></html>

@@ -855,23 +855,29 @@ async function readBudgetApprovalSettings(env) {
     ? saved.approverUsernames
     : (saved && saved.approverUsername ? [saved.approverUsername] : []);
   const approverUsernames = [];
-  const approvalStages = [];
+  const configuredStages = [];
   for (const rawUsername of requested.slice(0, 5)) {
     const username = String(rawUsername || "").trim().toLowerCase();
     if (!username || approverUsernames.includes(username)) continue;
     const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
     if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) continue;
     approverUsernames.push(username);
-    approvalStages.push({
-      step: approvalStages.length + 1,
+    configuredStages.push({
+      step: configuredStages.length + 1,
       username,
       displayName: user.displayName || username,
       role: user.role,
-      label: "مرحلة الاعتماد " + (approvalStages.length + 1)
+      label: "مرحلة الاعتماد " + (configuredStages.length + 1)
     });
   }
+  // Preserve previously configured multi-stage workflows when upgrading older settings.
+  const multiStageEnabled = typeof (saved && saved.multiStageEnabled) === "boolean"
+    ? saved.multiStageEnabled
+    : configuredStages.length > 1;
+  const approvalStages = multiStageEnabled ? configuredStages : configuredStages.slice(0, 1);
   const first = approvalStages[0] || null;
   return {
+    multiStageEnabled,
     approverUsername: first ? first.username : "",
     approverDisplayName: first ? first.displayName : "",
     approverUsernames,
@@ -3085,9 +3091,14 @@ export default {
           return json({ ...settings, approvers }, 200, cors);
         }
         const body = await request.json();
+        const previous = await env.ACCESS_KV.get(BUDGET_APPROVAL_SETTINGS_KEY, "json") || {};
         const requested = Array.isArray(body.approverUsernames)
           ? body.approverUsernames
-          : (body.approverUsername ? [body.approverUsername] : []);
+          : Object.prototype.hasOwnProperty.call(body, "approverUsername")
+            ? (body.approverUsername ? [body.approverUsername] : [])
+            : (Array.isArray(previous.approverUsernames)
+              ? previous.approverUsernames
+              : (previous.approverUsername ? [previous.approverUsername] : []));
         if (requested.length > 5) {
           return json({ error: { message: "يمكن تحديد خمس مراحل اعتماد كحد أقصى." } }, 400, cors);
         }
@@ -3098,13 +3109,18 @@ export default {
             return json({ error: { message: "يجب اختيار حساب داخلي نشط بصلاحية مالك النظام أو مدير لكل مرحلة اعتماد." } }, 400, cors);
           }
         }
+        const multiStageEnabled = typeof body.multiStageEnabled === "boolean"
+          ? body.multiStageEnabled
+          : (typeof previous.multiStageEnabled === "boolean" ? previous.multiStageEnabled : usernames.length > 1);
         await env.ACCESS_KV.put(BUDGET_APPROVAL_SETTINGS_KEY, JSON.stringify({
+          multiStageEnabled,
           approverUsername: usernames[0] || "",
           approverUsernames: usernames,
           assignedBy: auth.username,
           assignedAt: new Date().toISOString()
         }));
-        await recordInternalAudit(env, auth, "budget_approval_workflow_updated", usernames.join(" -> ") || "none");
+        await recordInternalAudit(env, auth, "budget_approval_workflow_updated",
+          (multiStageEnabled ? "multi-stage:on" : "multi-stage:off") + "; " + (usernames.join(" -> ") || "no approver"));
         const [settings, approvers] = await Promise.all([
           readBudgetApprovalSettings(env), listBudgetApproverUsers(env)
         ]);
