@@ -1776,3 +1776,29 @@ html[data-theme=dark]{
  grid-row:1;
  justify-self:end;
 }
+
+
+/* Let the sticky header span the full viewport so the side groups sit at the corners */
+.site-head .head-row{
+ width:100%;
+ max-width:none;
+ margin-inline:0;
+ padding-inline:clamp(1rem,2vw,2rem);
+ box-sizing:border-box;
+}
+.site-head .head-row>.head-acts{
+ justify-self:start;
+ margin-inline-start:0;
+}
+.site-head .head-row>.head-reminders{
+ justify-self:end;
+ margin-inline-end:0;
+}
+@media(max-width:560px){
+ .site-head .head-row{
+  width:100%;
+  max-width:none;
+  margin-inline:0;
+  padding-inline:.5rem;
+ }
+}
