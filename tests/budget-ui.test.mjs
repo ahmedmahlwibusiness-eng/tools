@@ -6,6 +6,7 @@ const html = await readFile(new URL('../budget.html', import.meta.url), 'utf8');
 const js = await readFile(new URL('../assets/budget.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../assets/budget.css', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 
 test('budget workspace is linked from the signed-in tools catalog', () => {
   assert.match(core, /api\/budgets\/access/);
@@ -83,4 +84,32 @@ test('budget audit identifies preparer, approver, and product source in dashboar
   assert.match(js, /approvedBy/);
   assert.match(js, /createdBy/);
   assert.match(js, /sourceName/);
+});
+
+test('budget assigns each line to one of the ten departments and includes payroll', () => {
+  const departments = [
+    'مكتب المدير العام','إدارة الشؤون المالية','الإدارة الفنية','إدارة الإنتاج',
+    'الشؤون الإدارية','الشؤون التجارية','الصيانة','مخازن التام','المشاريع','مخازن الحوش'
+  ];
+  for (const department of departments) assert.ok(js.includes(department), 'missing department: ' + department);
+  assert.match(js, /المرتبات والأجور/);
+  assert.match(html, /budget-department-filter/);
+  assert.match(html, /budget-department-summary/);
+  assert.match(js, /function renderDepartmentSummary/);
+  assert.match(js, /function renderDashboardDetails/);
+});
+
+test('budget keeps the provided model fields in the Worker and exports quarterly totals', () => {
+  for (const field of ['department','expenseCategory','detail','quantity','priorHalfYearAmount','monthlyAverage','assumptions','linkCode']) {
+    assert.ok(worker.includes(field), 'Worker does not preserve ' + field);
+    assert.ok(js.includes(field), 'UI does not support ' + field);
+  }
+  for (const heading of ['إجمالي Q1','إجمالي Q2','إجمالي Q3','إجمالي Q4','إجمالي المصروف السنوي']) {
+    assert.ok(js.includes(heading), 'missing export heading: ' + heading);
+  }
+  assert.match(js, /selected==='all'\?'جميع-الإدارات':selected/);
+  assert.match(html, /map-department/);
+  assert.match(html, /map-category/);
+  assert.match(html, /map-prior/);
+  assert.match(html, /map-assumptions/);
 });
