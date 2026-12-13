@@ -298,22 +298,38 @@ function budgetSummary(record){
   const total=accountTotals(record.accounts||[]);
   return {total,accounts:(record.accounts||[]).length};
 }
+function budgetActorLabel(actor){
+  if(!actor)return 'غير مسجل';
+  const name=String(actor.displayName||actor.username||actor.email||'غير مسجل');
+  const identifier=String(actor.username||actor.email||'');
+  return identifier&&identifier!==name?name+' ('+identifier+')':name;
+}
 function renderBudgets(){
   const box=$('#budget-list');box.innerHTML='';
   $('#budget-count').textContent=String(state.budgets.length);
-  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد ميزانيات متاحة لحسابك حالياً. ستظهر الميزانيات بعد منحك الإدارة صلاحية الاطلاع عليها.</div>';return}
+  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد ميزانيات متاحة لحسابك حالياً. ستظهر هنا الميزانيات التي أنشأتها أو التي اعتمدت وشاركتها الإدارة معك.</div>';return}
   state.budgets.forEach(record=>{
     const summary=budgetSummary(record),card=document.createElement('article');card.className='budget-card';
     const logo=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
-    const status=record.pendingSharing?'بانتظار المشاركة':record.permission==='manage'?'إدارة كاملة':record.permission==='edit'?'مشاهدة وتعديل':'مشاهدة فقط';
+    const approved=(record.approvalStatus||'approved')==='approved';
+    const status=!approved?'بانتظار الاعتماد':record.pendingSharing?'معتمدة — بانتظار المشاركة':record.permission==='manage'?'معتمدة — إدارة':record.permission==='edit'?'معتمدة — تعديل':'معتمدة';
+    const creator=budgetActorLabel(record.createdBy);
+    const approver=budgetActorLabel(record.approvedBy);
+    const audit='<div class="budget-card-audit"><span>أُعدّت بواسطة: '+esc(creator)+'</span>'+
+      (approved?'<span>اعتمدها: '+esc(approver||'اعتماد سابق')+'</span>':'<span>الاعتماد: بانتظار المراجعة الإدارية</span>')+
+      '<span>المصدر: '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span></div>';
     card.innerHTML='<div class="budget-card-head"><div class="budget-card-logo">'+logo+'</div><div class="budget-card-title"><strong>'+esc(record.title)+'</strong><small>'+esc(record.companyName)+'</small></div><span class="budget-card-status">'+status+'</span></div>'+
       '<div class="budget-card-meta"><span>'+esc(PERIODS[record.periodType]||record.periodType)+'</span><span>السنة '+esc(record.fiscalYear)+'</span><span>'+summary.accounts+' حساب</span><span>'+money(summary.total,record.currency)+'</span></div>'+
+      audit+
       '<div class="budget-card-actions"><button type="button" class="btn primary" data-open="'+esc(record.id)+'">فتح الميزانية</button>'+
-      (state.access.canManage?'<button type="button" class="btn" data-share="'+esc(record.id)+'">إدارة المشاركة</button><button type="button" class="btn" data-delete="'+esc(record.id)+'">حذف</button>':'')+
+      (state.access.canApprove&&!approved?'<button type="button" class="btn primary" data-approve="'+esc(record.id)+'">اعتماد سلامة الميزانية</button>':'')+
+      (state.access.canManage&&approved?'<button type="button" class="btn" data-share="'+esc(record.id)+'">إدارة المشاركة</button>':'')+
+      (state.access.canDelete?'<button type="button" class="btn danger" data-delete="'+esc(record.id)+'">حذف</button>':'')+
       '</div>';
     box.appendChild(card);
   });
   box.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openBudget(b.dataset.open)));
+  box.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>approveBudget(b.dataset.approve)));
   box.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>openSharing(b.dataset.share)));
   box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteBudget(b.dataset.delete)));
 }
@@ -339,6 +355,15 @@ function showDashboard(record){
   $('#budget-brand-meta').textContent='السنة المالية '+record.fiscalYear+' · '+(record.currency||'');
   $('#budget-brand-period').textContent=PERIODS[record.periodType]||record.periodType;
   $('#budget-brand-logo').innerHTML=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
+  const approved=(record.approvalStatus||'approved')==='approved';
+  const creator=budgetActorLabel(record.createdBy);
+  const approver=budgetActorLabel(record.approvedBy);
+  const audit=[
+    '<span><b>أُعدّت بواسطة:</b> '+esc(creator)+'</span>',
+    approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> بانتظار اعتماد المسؤول الإداري</span>',
+    '<span><b>المصدر:</b> '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span>'
+  ];
+  $('#budget-audit-strip').innerHTML=audit.join('');
   setTheme(record.theme||{});
   $('#budget-kpis').innerHTML=[
     ['إجمالي المخصصات',money(summary.total,record.currency)],
@@ -379,7 +404,16 @@ async function exportBudget(){
     await TG.lib('xlsx');
     const r=state.current,headers=['رقم الحساب','اسم الحساب','الحساب الرئيسي','الإجمالي',...state.periods.map(p=>p.label)];
     const rows=(r.accounts||[]).map(a=>[a.code,a.name,a.parentCode||'',amountForAccount(a),...state.periods.map((_,i)=>(a.periodAmounts||[])[i]??'')]);
-    const ws=XLSX.utils.aoa_to_sheet([['الميزانية التقديرية',r.title],['الشركة',r.companyName],['السنة المالية',r.fiscalYear],['الدورية',PERIODS[r.periodType]],['العملة',r.currency],[],headers,...rows]);
+    const approved=(r.approvalStatus||'approved')==='approved';
+    const ws=XLSX.utils.aoa_to_sheet([
+      ['الميزانية التقديرية',r.title],['الشركة',r.companyName],['السنة المالية',r.fiscalYear],
+      ['الدورية',PERIODS[r.periodType]],['العملة',r.currency],
+      ['أُعدّت بواسطة',budgetActorLabel(r.createdBy)],
+      ['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
+      ['اعتمدها',approved?(budgetActorLabel(r.approvedBy)||'اعتماد سابق'):''],
+      ['تاريخ الاعتماد',approved&&r.approvedAt||''],
+      ['المصدر',r.sourceName||'مركز أدوات - تطوير الذات'],[],headers,...rows
+    ]);
     ws['!cols']=headers.map((_,i)=>({wch:i<3?22:16}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الميزانية');
     XLSX.writeFile(wb,'ميزانية-'+String(r.companyName||'شركة').replace(/[\\/:*?"<>|]/g,'-')+'-'+r.fiscalYear+'.xlsx');
@@ -417,10 +451,10 @@ function renderShareUsers(){
   list.forEach(user=>{
     const row=document.createElement('div');row.className='budget-share-user';
     const userKey=String(user.key||'');
-    const isCreator=state.sharingBudget&&state.sharingBudget.hideFromCreator&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.key===userKey;
+    const isCreator=state.sharingBudget&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.key===userKey;
     const role=state.shareOptions.get(userKey)||'none';
     const identityLabel=user.username||user.email||'';
-    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(identityLabel)+(isCreator?' · منشئ الميزانية (محجوب تلقائياً)':' · '+esc(user.role))+'</small></div>'+
+    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(identityLabel)+(isCreator?' · منشئ الميزانية (تظهر له تلقائياً)':' · '+esc(user.role))+'</small></div>'+
       '<select data-user="'+esc(userKey)+'" '+(isCreator?'disabled':'')+'><option value="none">بدون صلاحية</option><option value="view">مشاهدة فقط</option><option value="edit">مشاهدة وتعديل</option></select>';
     box.appendChild(row);
     const select=row.querySelector('select');select.value=isCreator?'none':role;
@@ -439,11 +473,40 @@ async function saveSharing(){
   finally{button.disabled=false}
 }
 function closeSharing(){ $('#budget-share-panel').hidden=true;document.body.style.overflow='';state.sharingBudget=null; }
+async function approveBudget(id){
+  const record=state.budgets.find(x=>x.id===id);if(!record||!state.access.canApprove)return;
+  if(!window.confirm('هل راجعت الميزانية وتؤكد سلامة بياناتها واعتمادها؟'))return;
+  try{
+    await api('/api/budgets/'+encodeURIComponent(id)+'/approval','POST',{});
+    message('تم اعتماد الميزانية وتسجيل اسم المعتمد.','good');await loadBudgets();
+  }catch(error){message(error.message,'error')}
+}
 async function deleteBudget(id){
-  const record=state.budgets.find(x=>x.id===id);if(!record||!state.access.canManage)return;
+  const record=state.budgets.find(x=>x.id===id);if(!record||!state.access.canDelete)return;
   if(!window.confirm('هل تريد حذف الميزانية «'+record.title+'» نهائياً؟'))return;
   try{await api('/api/budgets/'+encodeURIComponent(id),'DELETE');message('تم حذف الميزانية.','good');await loadBudgets()}
   catch(error){message(error.message,'error')}
+}
+async function loadApprovalSettings(){
+  if(!state.access||!state.access.isOwner)return;
+  const panel=$('#budget-approval-settings'),select=$('#budget-approver-select');
+  panel.hidden=false;
+  const data=await api('/api/budgets/settings');
+  select.innerHTML='<option value="">لا يوجد مسؤول اعتماد محدد</option>';
+  (data.approvers||[]).forEach(user=>{
+    const option=document.createElement('option');option.value=user.username;
+    option.textContent=user.displayName+' ('+user.username+') — مدير';
+    select.appendChild(option);
+  });
+  select.value=data.approverUsername||'';
+}
+async function saveApprovalSettings(){
+  const button=$('#save-budget-approver');button.disabled=true;
+  try{
+    const data=await api('/api/budgets/settings','PUT',{approverUsername:$('#budget-approver-select').value});
+    message(data.approverUsername?'تم تعيين '+data.approverDisplayName+' مسؤولاً لاعتماد الميزانيات.':'تم إلغاء تعيين مسؤول الاعتماد.','good');
+  }catch(error){message(error.message,'error')}
+  finally{button.disabled=false}
 }
 async function init(){
   try{
@@ -451,11 +514,16 @@ async function init(){
     if(!token){TG.goLogin();return}
     state.access=await api('/api/budgets/access');
     $('#budget-access-note').hidden=false;
-    $('#budget-access-note').textContent=state.access.canManage?
-      'لديك صلاحية إدارة جميع الميزانيات ومشاركة كل ميزانية مع الأعضاء الذين تختارهم.':
-      'يمكنك إعداد ميزانية جديدة. بعد حفظها لن تظهر لك تلقائياً؛ يحدد مدير النظام الأعضاء المسموح لهم بمشاهدتها أو تعديلها.';
-    $('#budget-list-heading').textContent=state.access.canManage?'كل الميزانيات — إدارة ومراجعة':'الميزانيات التي يمكنك الوصول إليها';
-    $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات المرسلة، وافتحها، ثم اضبط صلاحيات المشاهدة والتعديل.':'لا تظهر هنا إلا الميزانيات التي منحتك الإدارة صلاحية الوصول إليها.';
+    $('#budget-access-note').textContent=state.access.isOwner?
+      'أنت مالك النظام: يمكنك حذف الميزانيات وتعيين مسؤول الاعتماد وإدارة المشاركات.':
+      state.access.canApprove?
+      'لديك صلاحية اعتماد الميزانيات بصفتك المدير الذي عيّنه مالك النظام. لا تملك صلاحية حذفها.':
+      state.access.canManage?
+      'لديك صلاحية إدارة الميزانيات ومشاركتها، لكن الاعتماد والحذف محصوران بالصلاحيات المحددة.':
+      'يمكنك إعداد الميزانية وإرسالها للمراجعة. ستظهر لك بحالة انتظار الاعتماد، ولا تظهر لبقية الأعضاء حتى يعتمدها المسؤول الإداري.';
+    $('#budget-list-heading').textContent=state.access.canManage?'كل الميزانيات — الإدارة والاعتماد':'الميزانيات التي يمكنك الوصول إليها';
+    $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات المرسلة، واعتمدها إذا كنت مسؤول الاعتماد، ثم أدر المشاركة.':'تظهر هنا الميزانيات التي أنشأتها أو التي اعتمدتها الإدارة وشاركتها معك.';
+    await loadApprovalSettings();
     await loadBudgets();
     showTab('create');
   }catch(error){
@@ -479,6 +547,7 @@ $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
 $('#budget-save-edits').addEventListener('click',saveBudgetEdits);
 $('#save-budget-sharing').addEventListener('click',saveSharing);
+$('#save-budget-approver').addEventListener('click',saveApprovalSettings);
 $('#share-search').addEventListener('input',renderShareUsers);
 document.querySelectorAll('[data-close-share]').forEach(el=>el.addEventListener('click',closeSharing));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#budget-share-panel').hidden)closeSharing()});
