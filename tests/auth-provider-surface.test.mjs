@@ -123,7 +123,7 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 12%,transparent))'));
   assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 6%,transparent))'));
   assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 22%,transparent))'));
-  assert.ok(core.includes("reminders.js?v=12"));
+  assert.ok(core.includes("reminders.js?v=13"));
   assert.ok(core.includes("assets/appearance-panel.css?v=5"));
 });
 
