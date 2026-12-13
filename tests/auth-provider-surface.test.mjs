@@ -61,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=37'));
-  assert.ok(page.includes('assets/tools.css?v=24'));
+  assert.ok(page.includes('assets/core.js?v=38'));
+  assert.ok(page.includes('assets/tools.css?v=25'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -147,3 +147,13 @@ test('tools center keeps the original card catalog and centers only the main hea
   assert.ok(toolScript.includes('var button=btn(label,null,handler,kind||\'\')'));
 });
 
+
+
+test('tool pages provide a visible return-to-tools link in the header', () => {
+  assert.ok(core.includes("var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
+  assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
+  assert.ok(core.includes("text:'العودة إلى الأدوات'"));
+  assert.ok(core.includes("[backTools,about,blog,theme,acct]"));
+  assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
+});
