@@ -1947,3 +1947,18 @@ html[data-theme=dark]{
  .head-reminders>.btn-nav-blog .btn-label{display:none}
  .head-reminders>.btn-nav-blog .ic{width:1rem;height:1rem}
 }
+
+
+/* Settings panel opens on the same LEFT side as the account/settings controls */
+.appearance-panel{
+ left:clamp(12px,2vw,32px)!important;
+ right:auto!important;
+ inset-inline-end:auto!important;
+}
+@media(max-width:760px){
+ .appearance-panel{
+  left:.55rem!important;
+  right:.55rem!important;
+  width:auto!important;
+ }
+}
