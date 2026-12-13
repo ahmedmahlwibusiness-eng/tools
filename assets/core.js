@@ -265,7 +265,7 @@ function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearanc
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
-  styleLink.href="assets/appearance-panel.css?v=3";D.head.appendChild(styleLink);
+  styleLink.href="assets/appearance-panel.css?v=4";D.head.appendChild(styleLink);
  }
  var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مظهر مركز الأدوات"});
  function field(title,control,help){
@@ -608,7 +608,7 @@ function loadRemindersWidget(){
  var s=D.createElement('script');
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
  var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
- s.src=new URL('reminders.js?v=9',base).href;s.async=true;
+ s.src=new URL('reminders.js?v=10',base).href;s.async=true;
  s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
