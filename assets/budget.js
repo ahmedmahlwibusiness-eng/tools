@@ -406,8 +406,10 @@ function currentFormData(){
   if(missing>=0)throw new Error('اختر الإدارة للبند رقم '+(missing+1)+' قبل حفظ الميزانية.');
   const unnamed=state.accounts.findIndex(a=>!String(a.name||'').trim());
   if(unnamed>=0)throw new Error('أدخل اسم بند المصروف في الصف '+(unnamed+1)+'.');
+  const importFile=$('#budget-excel-file').files&&$('#budget-excel-file').files[0];
   return {title,companyName,budgetType:$('#budget-type').value,periodType:$('#budget-period-type').value,fiscalYear:Number($('#budget-year').value),
     fiscalStartMonth:Number($('#budget-start-month').value),currency:$('#budget-currency').value,
+    sourceMethod:importFile?'استيراد ملف Excel: '+importFile.name:'إدخال يدوي من جدول الميزانية',
     logoData:state.logoData,theme:state.theme,accounts:state.accounts};
 }
 async function submitBudget(){
@@ -649,6 +651,11 @@ function renderVarianceWorkspace(){
     return;
   }
   const active=report&&['draft','returned'].includes(report.status);
+  const periodSelect=$('#variance-period-select');
+  if(periodSelect){
+    if(report)periodSelect.value=String(report.periodIndex===undefined?-1:report.periodIndex);
+    periodSelect.disabled=!!(report&&['draft','returned','pending'].includes(report.status));
+  }
   exportButton.hidden=!report;
   newButton.hidden=!(canEdit&&(!report||['approved','cancelled'].includes(report.status)));
   saveButton.hidden=!(canEdit&&active);
@@ -659,6 +666,7 @@ function renderVarianceWorkspace(){
   if(report){
     details.push('<span><b>رقم التقرير:</b> '+esc(report.reportNumber||'—')+'</span>');
     details.push('<span><b>الحالة:</b> <strong class="budget-variance-status '+esc(report.status||'')+'">'+esc(varianceStatusLabel(report.status))+'</strong></span>');
+    details.push('<span><b>الفترة:</b> '+esc(report.periodLabel||'إجمالي السنة المالية')+'</span>');
     details.push('<span><b>أعدّه:</b> '+esc(budgetActorLabel(report.createdBy))+'</span>');
     if(report.submittedAt)details.push('<span><b>أُرسل:</b> '+esc(varianceDate(report.submittedAt))+' بواسطة '+esc(budgetActorLabel(report.submittedBy))+'</span>');
     if(report.approvedAt)details.push('<span><b>اعتمده:</b> '+esc(budgetActorLabel(report.approvedBy))+' · '+esc(varianceDate(report.approvedAt))+'</span>');
@@ -742,7 +750,9 @@ async function createVarianceReport(){
   if(!state.current||!state.varianceCapabilities.canEdit)return;
   const button=$('#variance-new-report');button.disabled=true;
   try{
-    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances','POST',{});
+    const periodIndex=Number($('#variance-period-select').value||-1);
+    const periodLabel=periodIndex<0?'إجمالي السنة المالية':(state.periods[periodIndex]&&state.periods[periodIndex].label)||('الفترة '+(periodIndex+1));
+    const data=await api('/api/budgets/'+encodeURIComponent(state.current.id)+'/variances','POST',{periodIndex,periodLabel});
     state.currentVariance=data.report;state.varianceReports.push(data.report);
     renderVarianceWorkspace();message('تم إنشاء مسودة تقرير الانحرافات. أدخل المصروف الفعلي لكل حساب ثم احفظ التقرير.','good');
   }catch(error){message(error.message,'error')}
@@ -804,6 +814,12 @@ function showDashboard(record){
   (record.accounts||[]).forEach(a=>{if(!a.department)a.department='غير محددة';if(!a.expenseCategory)a.expenseCategory='مصروفات أخرى'});
   const permission=record.permission||state.currentPermission;
   state.periods=periodList(record.periodType,record.fiscalYear,record.fiscalStartMonth);
+  const variancePeriod=$('#variance-period-select');
+  if(variancePeriod){
+    variancePeriod.innerHTML='<option value="-1">إجمالي السنة المالية</option>'+state.periods.map((period,index)=>'<option value="'+index+'">'+esc(period.label)+'</option>').join('');
+    variancePeriod.value='-1';
+    variancePeriod.disabled=false;
+  }
   $('#dashboard-title').textContent=record.title;
   $('#budget-brand-company').textContent=record.companyName;
   const budgetTypes={operating:'تشغيلية',capital:'رأسمالية',cashflow:'نقدية',revenue:'إيرادات',project:'مشروعات',department:'إدارات'};
@@ -867,7 +883,8 @@ async function exportBudget(){
       ['الدورية',PERIODS[record.periodType]],['العملة',record.currency],
       ['أُعدّت بواسطة',budgetActorLabel(record.createdBy)],['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
       ['اعتمدها',approved?(budgetActorLabel(record.approvedBy)||'اعتماد سابق'):''],
-      ['تاريخ الاعتماد',approved&&record.approvedAt||''],['المصدر',record.sourceName||'مركز أدوات - تطوير الذات'],[]
+      ['تاريخ الاعتماد',approved&&record.approvedAt||''],['المصدر',record.sourceName||'مركز أدوات - تطوير الذات'],
+      ['طريقة الإنشاء',record.sourceMethod||'غير محددة'],['الإصدار',record.budgetVersion||1],[]
     ];
     const buildRows=accounts=>{
       let headers,rows;
@@ -949,6 +966,81 @@ async function exportBudget(){
       const department=selected==='all'?'جميع الإدارات':selected;
       makeSheet((record.accounts||[]).filter(a=>departmentOf(a)===selected),department==='جميع الإدارات'?'ميزانية الإدارة':department);
     }
+    const allAccounts=record.accounts||[];
+    const approvedReports=(state.varianceReports||[]).filter(item=>item.status==='approved').slice().sort((a,b)=>
+      String(a.approvedAt||a.updatedAt||'').localeCompare(String(b.approvedAt||b.updatedAt||'')));
+    const latestByPeriod=new Map();
+    approvedReports.forEach(report=>{
+      const key=report.periodIndex===undefined?-1:Number(report.periodIndex);
+      const old=latestByPeriod.get(key);
+      if(!old||String(report.approvedAt||report.updatedAt||'').localeCompare(String(old.approvedAt||old.updatedAt||''))>=0)latestByPeriod.set(key,report);
+    });
+    const chosenReports=[...latestByPeriod.values()];
+    const periodReports=chosenReports.some(report=>Number(report.periodIndex)>=0)
+      ?chosenReports.filter(report=>Number(report.periodIndex)>=0):chosenReports;
+    const executionAllocation=periodReports.reduce((sum,report)=>sum+(report.items||[]).reduce((v,item)=>v+(Number(item.allocationAmount)||0),0),0);
+    const executionActual=periodReports.reduce((sum,report)=>sum+(report.items||[]).reduce((v,item)=>v+(item.actualAmount==null?0:Number(item.actualAmount)||0),0),0);
+    const executionVariance=executionActual-executionAllocation;
+    const latestExecution=periodReports.slice().sort((a,b)=>String(b.approvedAt||b.updatedAt||'').localeCompare(String(a.approvedAt||a.updatedAt||'')))[0];
+    const dashboardRows=[
+      ['لوحة مؤشرات الميزانية والتقرير التنفيذي'],
+      ['الميزانية',record.title,'الشركة',record.companyName],
+      ['السنة المالية',record.fiscalYear,'العملة',record.currency,'الدورية',PERIODS[record.periodType]||record.periodType],
+      ['إجمالي المخصص السنوي',accountTotals(allAccounts)],
+      ['المخصصات المغطاة بتقارير تنفيذ معتمدة',executionAllocation],
+      ['المصروف الفعلي المعتمد',executionActual],
+      ['الانحراف في الفترات المعتمدة',executionVariance],
+      ['نسبة التنفيذ للفترات المعتمدة',executionAllocation>0?executionActual/executionAllocation:'غير قابلة للحساب'],
+      ['عدد تقارير التنفيذ المعتمدة',periodReports.length],
+      ['إعداد الميزانية بواسطة',budgetActorLabel(record.createdBy)],
+      ['إدخال آخر تنفيذ بواسطة',latestExecution?budgetActorLabel(latestExecution.createdBy):'لا يوجد تقرير تنفيذ معتمد'],
+      ['اعتماد آخر تقرير تنفيذ بواسطة',latestExecution?budgetActorLabel(latestExecution.approvedBy):'—'],
+      ['اعتماد الميزانية بواسطة',approved?budgetActorLabel(record.approvedBy):'لم تعتمد بعد'],
+      ['تاريخ اعتماد الميزانية',record.approvedAt||'—'],
+      ['طريقة إنشاء الميزانية',record.sourceMethod||'غير محددة'],
+      ['مصدر النظام',record.sourceName||'مركز أدوات - تطوير الذات'],
+      ['الإصدار',record.budgetVersion||1,'رقم المراجعة',record.revision||1],
+      ['حالة الميزانية',approved?'معتمدة':'قيد المراجعة'],
+      [],
+      ['الفترة','المخصص المعتمد','المصروف الفعلي','الانحراف','نسبة التنفيذ','معد التقرير','المعتمد']
+    ];
+    periodReports.forEach(report=>{
+      const items=report.items||[],allocation=items.reduce((sum,item)=>sum+(Number(item.allocationAmount)||0),0);
+      const actual=items.reduce((sum,item)=>sum+(item.actualAmount==null?0:Number(item.actualAmount)||0),0);
+      const variance=actual-allocation;
+      dashboardRows.push([report.periodLabel||'إجمالي السنة المالية',allocation,actual,variance,allocation>0?actual/allocation:'غير قابلة للحساب',
+        budgetActorLabel(report.createdBy),budgetActorLabel(report.approvedBy)]);
+    });
+    const dashboardSheet=XLSX.utils.aoa_to_sheet(dashboardRows);
+    dashboardSheet['!cols']=[{wch:40},{wch:26},{wch:26},{wch:26},{wch:22},{wch:30},{wch:30}];
+    XLSX.utils.book_append_sheet(wb,dashboardSheet,'لوحة المؤشرات');
+
+    const approvalRows=[['نوع السجل','المرحلة / التقرير','القرار','منفذ الإجراء','التاريخ','الملاحظة']];
+    (record.approvalHistory||[]).forEach(item=>approvalRows.push(['اعتماد الميزانية',item.stage||('مرحلة '+(item.step||'')),item.decision==='approve'?'اعتماد':'إعادة للتعديل',budgetActorLabel(item.actor),item.at||'',item.note||'']));
+    (state.varianceReports||[]).forEach(report=>{
+      (report.reviewHistory||[]).forEach(item=>approvalRows.push(['اعتماد تنفيذ',report.title||('تقرير '+report.reportNumber),item.decision==='approve'?'اعتماد':'إعادة للتعديل',budgetActorLabel(item.actor),item.at||'',item.note||'']));
+    });
+    const approvalSheet=XLSX.utils.aoa_to_sheet(approvalRows);
+    approvalSheet['!cols']=[{wch:22},{wch:28},{wch:20},{wch:30},{wch:24},{wch:55}];
+    if(approvalRows.length>1)approvalSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:approvalRows.length-1,c:5}})};
+    XLSX.utils.book_append_sheet(wb,approvalSheet,'سجل الاعتمادات');
+
+    const executionRows=[['رقم التقرير','الفترة','الحالة','رمز الحساب','رمز الحساب الرئيسي','الإدارة','بند المصروف','المخصص للفترة','المصروف الفعلي','الانحراف','نسبة الانحراف (%)','سبب الزيادة أو النقصان','أعدّه','أرسله','اعتمده','تاريخ الاعتماد']];
+    (state.varianceReports||[]).filter(report=>report.status==='approved').forEach(report=>{
+      (report.items||[]).forEach(item=>{
+        const variance=item.actualAmount==null?'':Number(item.actualAmount)-Number(item.allocationAmount||0);
+        const rate=variance===''||!Number(item.allocationAmount)?'':variance/Number(item.allocationAmount)*100;
+        executionRows.push([report.reportNumber||'',report.periodLabel||'إجمالي السنة المالية',report.status,item.code||'',item.parentCode||'',item.department||'',item.name||'',
+          item.allocationAmount??'',item.actualAmount??'',variance,rate,item.reason||'',budgetActorLabel(report.createdBy),budgetActorLabel(report.submittedBy),
+          budgetActorLabel(report.approvedBy),report.approvedAt||'']);
+      });
+    });
+    const executionSheet=XLSX.utils.aoa_to_sheet(executionRows);
+    executionSheet['!cols']=[{wch:15},{wch:24},{wch:18},{wch:18},{wch:18},{wch:26},{wch:34},{wch:20},{wch:20},{wch:20},{wch:20},{wch:50},{wch:30},{wch:30},{wch:30},{wch:24}];
+    if(executionRows.length>1)executionSheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:executionRows.length-1,c:executionRows[0].length-1}})};
+    XLSX.utils.book_append_sheet(wb,executionSheet,'بيانات التنفيذ');
+    wb.SheetNames=['لوحة المؤشرات',...wb.SheetNames.filter(name=>name!=='لوحة المؤشرات')];
+
     const safe=String(selected==='all'?'جميع-الإدارات':selected).replace(/[\\/:*?"<>|]/g,'-');
     XLSX.writeFile(wb,'ميزانية-'+String(record.companyName||'شركة').replace(/[\\/:*?"<>|]/g,'-')+'-'+safe+'-'+record.fiscalYear+'.xlsx');
   }catch(error){message(error.message||'تعذّر تصدير Excel.','error')}
@@ -1236,6 +1328,7 @@ async function init(){
       state.access.canManage?
       'لديك صلاحية إدارة الميزانيات ومشاركة الوصول، بينما الاعتماد والحذف محصوران بالصلاحيات المحددة.':
       'يمكنك إنشاء ميزانية وإرسالها للمراجعة، لكن لن تظهر لك أو لأي عضو آخر إلا بعد أن يمنحك المسؤول صلاحية صريحة للاطلاع أو التعديل.';
+    $('#budget-reports-link').hidden=!state.access.canManage;
     $('#budget-list-heading').textContent=state.access.canManage?'كل الميزانيات — الإدارة والاعتماد':'الميزانيات التي يمكنك الوصول إليها';
     $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات ومراحل اعتمادها، وحدد المشاهدين والمحررين لكل ميزانية.':'تظهر هنا الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها؛ لا يحصل منشئ الميزانية على وصول تلقائي.';
     await loadApprovalSettings();
