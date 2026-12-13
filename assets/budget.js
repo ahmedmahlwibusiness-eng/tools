@@ -230,8 +230,14 @@ async function readExcel(file){
   const name=workbook.SheetNames[0];if(!name)throw new Error('لا توجد ورقة عمل في الملف.');
   const rows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',raw:true,blankrows:false});
   if(rows.length<2)throw new Error('الملف لا يحتوي على صفوف بيانات بعد العناوين.');
-  state.headers=rows[0].map((v,i)=>String(v||('عمود '+(i+1))).trim());
-  state.rows=rows.slice(1).filter(row=>row.some(v=>String(v??'').trim()!==''));
+  const headerHints=['فئة النفقة','بند المصروف','النفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
+  const headerIndex=rows.findIndex(row=>{
+    const normalized=normalizeHeader(row.join(' '));
+    return headerHints.reduce((score,hint)=>score+(normalized.includes(normalizeHeader(hint))?1:0),0)>=4;
+  });
+  const actualHeaderIndex=headerIndex>=0?headerIndex:0;
+  state.headers=rows[actualHeaderIndex].map((v,i)=>String(v||('عمود '+(i+1))).trim());
+  state.rows=rows.slice(actualHeaderIndex+1).filter(row=>row.some(v=>String(v??'').trim()!==''));
   if(!state.rows.length)throw new Error('لم يتم العثور على حسابات في الملف.');
   state.importFileName=file.name;
   const code=detectColumn(state.headers,['رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
