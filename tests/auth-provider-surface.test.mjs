@@ -129,6 +129,8 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
 
 test('tools center navigation, cards, and action buttons follow the blog visual system', () => {
   assert.ok(core.includes('var ICON_SHAPES='));
+  assert.ok(core.includes("'message-square':'<path"));
+  assert.ok(core.includes("'file-spreadsheet':'<path"));
   assert.ok(core.includes('function iconForLabel(label)'));
   assert.ok(core.includes('function decorateButtons(root)'));
   assert.ok(core.includes('new MutationObserver(function(records)'));
