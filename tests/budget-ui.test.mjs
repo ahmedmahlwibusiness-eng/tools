@@ -154,7 +154,7 @@ test('Excel template adapts its period columns and has a separate instruction sh
   assert.match(js, /المخصص السنوي/);
   assert.match(js, /book_append_sheet\(wb,guide,'تعليمات'\)/);
   assert.match(js, /'رمز البند'/);
-  assert.match(js, /\['رمز البند','الإدارة'/);
+  assert.match(js, /\['رمز الحساب','رمز الحساب الرئيسي','الإدارة'/);
 });
 
 
