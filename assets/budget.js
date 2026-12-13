@@ -445,10 +445,10 @@ function renderShareUsers(){
   list.forEach(user=>{
     const row=document.createElement('div');row.className='budget-share-user';
     const userKey=String(user.key||'');
-    const isCreator=state.sharingBudget&&state.sharingBudget.hideFromCreator&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.key===userKey;
+    const isCreator=state.sharingBudget&&state.sharingBudget.createdBy&&state.sharingBudget.createdBy.key===userKey;
     const role=state.shareOptions.get(userKey)||'none';
     const identityLabel=user.username||user.email||'';
-    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(identityLabel)+(isCreator?' · منشئ الميزانية (محجوب تلقائياً)':' · '+esc(user.role))+'</small></div>'+
+    row.innerHTML='<div><strong>'+esc(user.displayName)+'</strong><small>'+esc(identityLabel)+(isCreator?' · منشئ الميزانية (تظهر له تلقائياً)':' · '+esc(user.role))+'</small></div>'+
       '<select data-user="'+esc(userKey)+'" '+(isCreator?'disabled':'')+'><option value="none">بدون صلاحية</option><option value="view">مشاهدة فقط</option><option value="edit">مشاهدة وتعديل</option></select>';
     box.appendChild(row);
     const select=row.querySelector('select');select.value=isCreator?'none':role;
