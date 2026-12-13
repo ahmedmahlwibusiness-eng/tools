@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=6">
+<link rel="stylesheet" href="assets/budget.css?v=7">
 </head>
 <body>
 <div id="chrome"></div>
@@ -59,9 +59,24 @@
       <div id="budget-department-summary" class="budget-department-summary"></div>
     </section>
     <div class="budget-kpis" id="budget-kpis"></div>
-    <section class="budget-panel">
-      <div class="budget-panel-head"><div><h3>توزيع المخصصات حسب الفترة</h3><p>إجمالي ما تم إدخاله لكل فترة.</p></div></div>
-      <div class="budget-period-chart" id="budget-period-chart"></div>
+    <section class="budget-panel budget-variance-panel" id="budget-variance-panel">
+      <div class="budget-panel-head">
+        <div><span class="budget-kicker">متابعة التنفيذ</span><h3>مقارنة المخصصات بالمصروف الفعلي والانحرافات</h3>
+          <p>قيمة الانحراف = المصروف الفعلي − المخصص المعتمد. القيمة الموجبة زيادة، والسالبة وفر. اكتب سبب كل زيادة أو نقص قبل الإرسال للاعتماد.</p>
+        </div>
+      </div>
+      <div class="budget-audit-strip budget-variance-review" id="budget-variance-review"></div>
+      <div class="budget-kpis budget-variance-kpis" id="budget-variance-kpis"></div>
+      <div class="budget-variance-actions">
+        <button class="btn" id="variance-new-report" type="button" hidden>＋ بدء تقرير انحراف جديد</button>
+        <button class="btn" id="variance-save-draft" type="button" hidden>حفظ المسودة</button>
+        <button class="btn primary" id="variance-submit" type="button" hidden>إرسال الانحرافات للاعتماد</button>
+        <button class="btn primary" id="variance-approve" type="button" hidden>اعتماد الانحرافات</button>
+        <button class="btn danger" id="variance-return" type="button" hidden>إعادة للموظف للتعديل</button>
+      </div>
+      <div class="budget-hint">يجب إدخال المصروف الفعلي لكل حساب. وعند وجود زيادة أو نقص، يكون توضيح السبب إلزامياً. لا تتغير أرقام الميزانية المعتمدة عند إعداد تقرير الانحرافات.</div>
+      <div class="budget-table-scroll" id="budget-variance-table"></div>
+      <div id="budget-variance-history" class="budget-variance-history"></div>
     </section>
     <section class="budget-panel">
       <div class="budget-panel-head"><div><h3>تفاصيل الحسابات</h3><p id="budget-permission-label">بيانات الميزانية</p></div></div>
@@ -183,7 +198,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=40"></script>
-<script src="assets/budget.js?v=6"></script>
+<script src="assets/budget.js?v=7"></script>
 <script>TG.init()</script>
 </body>
 </html>
