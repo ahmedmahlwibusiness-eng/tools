@@ -120,12 +120,12 @@ test('deleting a filtered department line also removes it from the source genera
   assert.match(js, /renderDashboardDetails\(state\.current\)/);
 });
 
-test('Excel import detects the real header row when title and blank rows precede the table', () => {
+test('Excel import detects matching header rows across department worksheets', () => {
   assert.match(js, /const headerHints=\['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'\]/);
-  assert.match(js, /const actualHeaderIndex=headerIndex>=0\?headerIndex:0/);
-  assert.match(js, /rows\.slice\(actualHeaderIndex\+1\)/);
+  assert.match(js, /const headerIndex=sheetRows\.findIndex/);
+  assert.match(js, /sheetRows\.slice\(sheet\.headerIndex\+1\)/);
+  assert.match(js, /workbook\.SheetNames\.forEach/);
 });
-
 test('dashboard refreshes department totals and rows after moving a line or saving edits', () => {
   assert.match(js, /input\.dataset\.field==='department'&&state\.current/);
   assert.match(js, /renderDepartmentSummary\(state\.current\);renderDashboardDetails\(state\.current\)/);
