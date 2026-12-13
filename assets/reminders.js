@@ -514,8 +514,7 @@
         render();
       });
     }
-    var isHome = !!document.getElementById("tool-cards");
-    var headerActions = isHome && document.querySelector("#chrome .head-acts");
+    var headerActions = document.querySelector("#chrome .head-reminders");
     launcher.classList.toggle("tg-reminder-in-header", !!headerActions);
     (headerActions || document.body).appendChild(launcher);
 
