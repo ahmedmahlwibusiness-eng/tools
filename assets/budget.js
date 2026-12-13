@@ -395,7 +395,7 @@ function resetCreateForm(){
   $('#budget-title').value='';$('#budget-company').value='';$('#budget-logo-file').value='';$('#budget-logo-preview').textContent='＋';$('#budget-logo-label').textContent='رفع صورة الشركة';
   $('#budget-excel-file').value='';$('#budget-file-label').textContent='اختر ملف Excel أو اسحبه إلى هنا';$('#budget-import-mapping').hidden=true;
   $('#budget-account-grid').innerHTML='<div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>';
-  setTheme(state.theme);selectedPeriods();setBudgetGridZoom(1);$('#budget-title').focus();
+  setTheme(state.theme);selectedPeriods();setBudgetGridZoom(1);setBudgetGridZoom(1);$('#budget-title').focus();
 }
 function currentFormData(){
   const title=$('#budget-title').value.trim(),companyName=$('#budget-company').value.trim();
