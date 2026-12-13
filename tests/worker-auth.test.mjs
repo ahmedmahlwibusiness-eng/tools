@@ -761,6 +761,55 @@ if(creatorStillHidden.status!==200||creatorStillHiddenBody.budgets.length!==0) {
  throw new Error('granting access to another member accidentally revealed the budget to its creator');
 }
 
+// Verified Firebase members can also create and receive budget sharing without a duplicate internal account.
+const firebaseMemberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
+const firebaseMemberTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken,'Content-Type':'application/json'},
+ body:'{}'
+}),env);
+if(firebaseMemberTrack.status!==200) throw new Error('verified Firebase member could not be recorded in the member directory');
+const firebaseBudgetAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
+}),env);
+const firebaseBudgetAccessBody=await firebaseBudgetAccess.json();
+if(firebaseBudgetAccess.status!==200||firebaseBudgetAccessBody.canUse!==true) {
+ throw new Error('verified Firebase member could not access the budget workspace');
+}
+const firebaseBudgetCreate=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:{...budgetPayload,title:'ميزانية عضو Firebase'}})
+}),env);
+const firebaseBudgetCreated=await firebaseBudgetCreate.json();
+if(firebaseBudgetCreate.status!==201||!firebaseBudgetCreated.id) {
+ throw new Error('Firebase member could not create a private budget: '+JSON.stringify(firebaseBudgetCreated));
+}
+const firebaseCreatorList=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
+}),env);
+const firebaseCreatorListBody=await firebaseCreatorList.json();
+if(firebaseCreatorList.status!==200||firebaseCreatorListBody.budgets.length!==0) {
+ throw new Error('Firebase budget creator should not automatically see their own budget');
+}
+const firebaseShareUsers=await worker.fetch(new Request('https://worker.test/api/budgets/users',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
+}),env);
+const firebaseShareUsersBody=await firebaseShareUsers.json();
+if(firebaseShareUsers.status!==200||!firebaseShareUsersBody.users.some(user=>user.key==='f:member@example.com')) {
+ throw new Error('owner could not find verified Firebase members in the budget sharing selector');
+}
+const firebaseBudgetShare=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id+'/sharing',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({viewers:['f:member@example.com'],editors:[]})
+}),env);
+if(firebaseBudgetShare.status!==200) throw new Error('owner could not share a budget with a Firebase member');
+const firebaseBudgetView=await worker.fetch(new Request('https://worker.test/api/budgets/'+firebaseBudgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+firebaseMemberToken}
+}),env);
+const firebaseBudgetViewBody=await firebaseBudgetView.json();
+if(firebaseBudgetView.status!==200||firebaseBudgetViewBody.budget.permission!=='view') {
+ throw new Error('Firebase member did not receive view access after the owner shared the budget');
+}
+
 const revokeSessionsResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'accountant1',action:'revoke-sessions'})
 }),env);
