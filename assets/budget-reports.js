@@ -153,6 +153,11 @@ function renderAccessLog(log){
 function renderDetail(data){
   const budget=data.budget||{},summary=data.summary||{},permissions=data.permissions||{},details=data.details;
   state.detail=data;state.current=budget;
+  const theme=budget.theme||{},root=document.documentElement;
+  if(/^#[0-9a-f]{6}$/i.test(theme.primary||''))root.style.setProperty('--c1',theme.primary);
+  if(/^#[0-9a-f]{6}$/i.test(theme.secondary||''))root.style.setProperty('--c2',theme.secondary);
+  if(/^#[0-9a-f]{6}$/i.test(theme.accent||''))root.style.setProperty('--c3',theme.accent);
+  if(/^#[0-9a-f]{6}$/i.test(theme.background||''))root.style.setProperty('--bg',theme.background);
   $('#report-list-view').hidden=true;$('#report-detail-view').hidden=false;
   $('#report-title').textContent=budget.title||'تقرير الميزانية';
   $('#report-subtitle').textContent=(budget.companyName||'')+' · السنة المالية '+(budget.fiscalYear||'—')+' · '+(budget.currency||'');
@@ -226,12 +231,14 @@ async function exportReport(){
     const wb=XLSX.utils.book_new();
     const dashboard=XLSX.utils.aoa_to_sheet(dashboardRows);
     dashboard['!cols']=[{wch:42},{wch:28},{wch:26},{wch:28},{wch:18},{wch:20}];
+    if(typeof dashboardRows[7][1]==='number'&&dashboard.B8)dashboard.B8.z='0.00%';
     XLSX.utils.book_append_sheet(wb,dashboard,'لوحة المؤشرات');
     const periodRows=[['الفترة','المخصص المعتمد','المصروف الفعلي','الانحراف','نسبة التنفيذ','مدخل التنفيذ','المعتمد','تاريخ الاعتماد']];
     periods.forEach(item=>periodRows.push([item.periodLabel,item.allocation,item.actual,item.variance,item.executionRate===null?'':item.executionRate/100,
       actor(item.enteredBy),actor(item.approvedBy),item.approvedAt||'']));
     const periodSheet=XLSX.utils.aoa_to_sheet(periodRows);
     periodSheet['!cols']=[{wch:24},{wch:22},{wch:22},{wch:22},{wch:18},{wch:30},{wch:30},{wch:24}];
+    for(let row=1;row<periodRows.length;row++){const cell=periodSheet['E'+(row+1)];if(cell&&typeof cell.v==='number')cell.z='0.00%'}
     XLSX.utils.book_append_sheet(wb,periodSheet,'مقارنة الفترات');
     if(details&&Array.isArray(details.accounts)){
       const rows=[['رمز الحساب','الحساب الرئيسي','بند المصروف','الإدارة','الفئة','المخصص السنوي','المصروف الفعلي المعتمد','الانحراف المسجل']];
