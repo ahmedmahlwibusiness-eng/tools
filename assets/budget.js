@@ -332,8 +332,8 @@ function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
   const permission=record.permission||state.currentPermission;
   const editable=permission==='edit'||permission==='manage';
-  const summary=budgetSummary(record),totals=state.periods.map((_,i)=>(record.accounts||[]).reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
   state.periods=periodList(record.periodType,record.fiscalYear,record.fiscalStartMonth);
+  const summary=budgetSummary(record),totals=state.periods.map((_,i)=>(record.accounts||[]).reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
   $('#dashboard-title').textContent=record.title;
   $('#budget-brand-company').textContent=record.companyName;
   $('#budget-brand-meta').textContent='السنة المالية '+record.fiscalYear+' · '+(record.currency||'');
