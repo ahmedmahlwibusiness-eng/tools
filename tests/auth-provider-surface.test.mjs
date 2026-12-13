@@ -61,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=38'));
-  assert.ok(page.includes('assets/tools.css?v=25'));
+  assert.ok(page.includes('assets/core.js?v=39'));
+  assert.ok(page.includes('assets/tools.css?v=26'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -123,29 +123,45 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 12%,transparent))'));
   assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 6%,transparent))'));
   assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 22%,transparent))'));
-  assert.ok(core.includes("reminders.js?v=11"));
-  assert.ok(core.includes("assets/appearance-panel.css?v=4"));
+  assert.ok(core.includes("reminders.js?v=12"));
+  assert.ok(core.includes("assets/appearance-panel.css?v=5"));
 });
 
 
-test('tools center keeps the original card catalog and centers only the main header actions', () => {
-  assert.ok(core.includes('var ICON_SHAPES='));
-  assert.ok(core.includes('function iconForLabel(label)'));
-  assert.ok(core.includes('function decorateButtons(root)'));
-  assert.ok(core.includes('function paintNav(){return;}'));
-  assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
-  assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:t.u});"));
-  assert.ok(core.includes("a.innerHTML=TI[t.id]||'';"));
+test('persistent header separates reminders, centered brand, and account controls', () => {
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders'"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
-  assert.ok(core.includes("text:'الإعدادات'"));
+  assert.ok(core.includes("[reminderSide,brand,acts]"));
+  assert.ok(core.includes("[acct,blog,settings,backTools]"));
+  assert.ok(core.includes("id:'settings-btn'"));
+  assert.ok(core.includes("id:'acct-btn'"));
+  assert.ok(core.includes("class':'footer-about'"));
+  assert.ok(core.includes("class':'site-foot-row'"));
+  assert.ok(core.includes("function paintNav(){return;}"));
+  assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:t.u});"));
+  assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
   assert.ok(!homePage.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>'));
   assert.ok(homePage.includes('class="wrap tools-home"'));
-  assert.ok(toolsCss.includes('.site-head .head-row{'));
-  assert.ok(toolsCss.includes('justify-content:space-evenly'));
-  assert.ok(toolsCss.includes('.head-acts{'));
-  assert.ok(toolsCss.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
-  assert.ok(toolScript.includes('var button=btn(label,null,handler,kind||\'\')'));
+  assert.ok(toolsCss.includes('position:sticky'));
+  assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
+  assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
+  assert.ok(toolsCss.includes('.footer-about{'));
+  assert.ok(toolsCss.includes('.appearance-panel{'));
+  assert.ok(appearanceCss.includes('.settings-security-message{'));
+  assert.ok(reminders.includes('document.querySelector("#chrome .head-reminders")'));
+  assert.ok(!reminders.includes('var isHome = !!document.getElementById("tool-cards")'));
 });
+test('floating settings combine member password reset, internal password change, and appearance', () => {
+  assert.ok(core.includes('section("الحساب وكلمة المرور"'));
+  assert.ok(core.includes('auth.sendPasswordResetEmail(memberEmail)'));
+  assert.ok(core.includes('/api/auth/internal/change-password'));
+  assert.ok(core.includes('id:"appearance-panel"'));
+  assert.ok(core.includes('text:"الإعدادات"'));
+  assert.ok(core.includes('appearance-panel.css?v=5'));
+  assert.ok(core.includes("id:'settings-btn'"));
+  assert.ok(toolsCss.includes('.appearance-panel{'));
+});
+
 
 
 
@@ -154,6 +170,6 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
-  assert.ok(core.includes("[backTools,about,blog,theme,acct]"));
+  assert.ok(core.includes("[acct,blog,settings,backTools]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
