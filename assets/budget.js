@@ -12,6 +12,8 @@ const PERIODS={
 };
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const EN_MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const DEPARTMENTS=['مكتب المدير العام','إدارة الشؤون المالية','الإدارة الفنية','إدارة الإنتاج','الشؤون الإدارية','الشؤون التجارية','الصيانة','مخازن التام','المشاريع','مخازن الحوش'];
+const EXPENSE_CATEGORIES=['المرتبات والأجور','مصاريف التشغيل والمجال الفني المباشر','العلاج ومصاريف الزكاه','المصاريف الإدارية والعمومية','مصاريف التسويق والمبيعات','مصاريف أخرى'];
 function workerBase(){return String(window.TGC&&TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\/$/,'')}
 async function api(path,method='GET',body){
   const token=await TG.getIdToken();
@@ -131,28 +133,44 @@ function amountForAccount(account){
 function accountTotals(accounts){
   return accounts.reduce((sum,a)=>sum+amountForAccount(a),0);
 }
+function selectOptions(items, selected, placeholder){
+  let html=placeholder?'<option value="">'+esc(placeholder)+'</option>':'';
+  items.forEach(item=>{html+='<option value="'+esc(item)+'" '+(item===selected?'selected':'')+'>'+esc(item)+'</option>'});
+  return html;
+}
 function renderGrid(target,accounts,editable){
-  if(!accounts.length){target.innerHTML='<div class="budget-empty-state">لا توجد حسابات في هذه الميزانية.</div>';return}
-  let html='<table class="budget-table"><thead><tr><th>رقم الحساب</th><th>اسم الحساب</th><th>الحساب الرئيسي</th><th>الإجمالي</th>';
+  if(!accounts.length){target.innerHTML='<div class="budget-empty-state">لا توجد بنود في هذه الإدارة أو الميزانية.</div>';return}
+  let html='<table class="budget-table"><thead><tr>'+
+    '<th>الإدارة</th><th>فئة النفقة</th><th>بند المصروف</th><th>التفصيلي</th><th>الكميات</th>'+
+    '<th>المصروف النصف سنوي لعام 2026</th><th>المتوسط الشهري</th><th>الإجمالي اليدوي</th>';
   state.periods.forEach(p=>html+='<th>'+esc(p.label)+'</th>');
-  html+='<th>إجراء</th></tr></thead><tbody>';
+  html+='<th>الافتراضات والمبررات</th><th>رمز الربط</th><th>إجراء</th></tr></thead><tbody>';
   accounts.forEach((a,i)=>{
-    html+='<tr data-index="'+i+'"><td><input data-field="code" value="'+esc(a.code)+'" '+(editable?'':'disabled')+'></td>'+
+    const departments=DEPARTMENTS.concat((a.department&&!DEPARTMENTS.includes(a.department))?['غير محددة']:[]);
+    const categories=EXPENSE_CATEGORIES.concat((a.expenseCategory&&!EXPENSE_CATEGORIES.includes(a.expenseCategory))?[a.expenseCategory]:[]);
+    html+='<tr data-index="'+i+'">'+
+      '<td><select data-field="department" '+(editable?'':'disabled')+'>'+selectOptions(departments,a.department||'','اختر الإدارة')+'</select></td>'+
+      '<td><select data-field="expenseCategory" '+(editable?'':'disabled')+'>'+selectOptions(categories,a.expenseCategory||'مصروفات أخرى','اختر الفئة')+'</select></td>'+
       '<td><input data-field="name" value="'+esc(a.name)+'" '+(editable?'':'disabled')+'></td>'+
-      '<td><input data-field="parentCode" value="'+esc(a.parentCode||'')+'" '+(editable?'':'disabled')+'></td>'+
+      '<td><input data-field="detail" value="'+esc(a.detail||'')+'" '+(editable?'':'disabled')+'></td>'+
+      '<td><input data-field="quantity" value="'+esc(a.quantity||'')+'" '+(editable?'':'disabled')+'></td>'+
+      '<td><input class="amount-input" data-field="priorHalfYearAmount" type="number" step="0.0001" value="'+(a.priorHalfYearAmount==null?'':esc(a.priorHalfYearAmount))+'" '+(editable?'':'disabled')+'></td>'+
+      '<td><input class="amount-input" data-field="monthlyAverage" type="number" step="0.0001" value="'+(a.monthlyAverage==null?'':esc(a.monthlyAverage))+'" '+(editable?'':'disabled')+'></td>'+
       '<td><input class="amount-input" data-field="totalAmount" type="number" step="0.0001" value="'+(a.totalAmount==null?'':esc(a.totalAmount))+'" '+(editable?'':'disabled')+'></td>';
     state.periods.forEach((p,j)=>{
       const v=Array.isArray(a.periodAmounts)?a.periodAmounts[j]:null;
       html+='<td><input class="amount-input" data-period="'+j+'" type="number" step="0.0001" value="'+(v==null?'':esc(v))+'" '+(editable?'':'disabled')+'></td>';
     });
-    html+='<td class="budget-actions-cell">'+(editable?'<button class="budget-remove-row" type="button" data-remove="'+i+'" aria-label="حذف الحساب">حذف</button>':'—')+'</td></tr>';
+    html+='<td><input data-field="assumptions" value="'+esc(a.assumptions||'')+'" '+(editable?'':'disabled')+'></td>'+
+      '<td><input data-field="linkCode" value="'+esc(a.linkCode||'')+'" '+(editable?'':'disabled')+'></td>'+
+      '<td class="budget-actions-cell">'+(editable?'<button class="budget-remove-row" type="button" data-remove="'+i+'" aria-label="حذف البند">حذف</button>':'—')+'</td></tr>';
   });
   html+='</tbody></table>';target.innerHTML=html;
-  target.querySelectorAll('input[data-field],input[data-period]').forEach(input=>{
+  target.querySelectorAll('input[data-field],select[data-field],input[data-period]').forEach(input=>{
     input.addEventListener('change',()=>{
       const tr=input.closest('tr'),index=Number(tr.dataset.index),a=accounts[index];
       if(input.hasAttribute('data-period')){const j=Number(input.dataset.period);a.periodAmounts[j]=numberValue(input.value)}
-      else if(input.dataset.field==='totalAmount')a.totalAmount=numberValue(input.value);
+      else if(input.dataset.field==='priorHalfYearAmount'||input.dataset.field==='monthlyAverage'||input.dataset.field==='totalAmount')a[input.dataset.field]=numberValue(input.value);
       else a[input.dataset.field]=input.value.trim();
       if(target.id==='budget-account-grid')updateGridTotalNote();
     });
@@ -165,7 +183,7 @@ function updateGridTotalNote(){
   const label=$('#period-count-label');if(label)label.textContent=state.periods.length+' فترة — '+state.accounts.length+' حساب';
 }
 function addAccount(){
-  state.accounts.push({code:'',name:'',parentCode:'',totalAmount:null,periodAmounts:state.periods.map(()=>null)});
+  state.accounts.push({code:'ITEM-'+Date.now().toString(36)+'-'+(state.accounts.length+1),name:'',parentCode:'',department:'',expenseCategory:'مصروفات أخرى',detail:'',quantity:'',priorHalfYearAmount:null,monthlyAverage:null,totalAmount:null,assumptions:'',linkCode:'',periodAmounts:state.periods.map(()=>null)});
   renderGrid($('#budget-account-grid'),state.accounts,true);
   const inputs=$('#budget-account-grid').querySelectorAll('tbody tr:last-child input');if(inputs[0])inputs[0].focus();
 }
@@ -208,14 +226,30 @@ async function readExcel(file){
   state.rows=rows.slice(1).filter(row=>row.some(v=>String(v??'').trim()!==''));
   if(!state.rows.length)throw new Error('لم يتم العثور على حسابات في الملف.');
   state.importFileName=file.name;
-  const code=detectColumn(state.headers,['رقم الحساب','كود الحساب','رمز الحساب','accountcode','accountnumber','accno','code']);
-  const nm=detectColumn(state.headers,['اسم الحساب','الحساب','accountname','accounttitle','name','description']);
+  const code=detectColumn(state.headers,['رقم الحساب','كود الحساب','accountcode','accountnumber','accno','code']);
+  const nm=detectColumn(state.headers,['بند المصروف','اسم الحساب','الحساب','accountname','accounttitle','name','description']);
   const parent=detectColumn(state.headers,['الحساب الرئيسي','رقم الحساب الرئيسي','parentcode','parentaccount']);
-  const total=detectColumn(state.headers,['المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
-  fillSelect($('#map-code'),state.headers,code>=0?code:0,false);
+  const total=detectColumn(state.headers,['إجمالي المصروف السنوي','المبلغ التقديري','إجمالي المبلغ','المبلغ','الميزانية','budgetamount','amount','budget']);
+  const department=detectColumn(state.headers,['الإدارة','القسم','department','division']);
+  const category=detectColumn(state.headers,['فئة النفقة','expensecategory','expensecategory']);
+  const detail=detectColumn(state.headers,['التفصيلي','التفصيل','detail']);
+  const quantity=detectColumn(state.headers,['الكميات','كمية','quantity']);
+  const prior=detectColumn(state.headers,['المصروف النصف سنوي لعام 2026','المصروف النصف سنوي','priorhalfyearamount']);
+  const average=detectColumn(state.headers,['المتوسط الشهري','monthlyaverage']);
+  const assumptions=detectColumn(state.headers,['الافتراضات والمبررات','المبررات','assumptions']);
+  const link=detectColumn(state.headers,['رمز الربط','linkcode']);
+  fillSelect($('#map-code'),state.headers,code,true);
   fillSelect($('#map-name'),state.headers,nm>=0?nm:Math.min(1,state.headers.length-1),false);
   fillSelect($('#map-parent'),state.headers,parent,true);
   fillSelect($('#map-total'),state.headers,total,true);
+  fillSelect($('#map-department'),state.headers,department,true);
+  fillSelect($('#map-category'),state.headers,category,true);
+  fillSelect($('#map-detail'),state.headers,detail,true);
+  fillSelect($('#map-quantity'),state.headers,quantity,true);
+  fillSelect($('#map-prior'),state.headers,prior,true);
+  fillSelect($('#map-average'),state.headers,average,true);
+  fillSelect($('#map-assumptions'),state.headers,assumptions,true);
+  fillSelect($('#map-link'),state.headers,link,true);
   $('#budget-file-label').textContent=file.name+' — '+state.rows.length+' صف';
   $('#budget-import-mapping').hidden=false;
   renderPeriodColumnMapping();
@@ -238,32 +272,46 @@ function renderPeriodColumnMapping(){
   });
 }
 function applyImport(){
-  const codeIndex=Number($('#map-code').value),nameIndex=Number($('#map-name').value);
+  const codeIndex=$('#map-code').value===''?-1:Number($('#map-code').value);
+  const nameIndex=Number($('#map-name').value);
   const parentIndex=$('#map-parent').value===''?-1:Number($('#map-parent').value);
   const totalIndex=$('#map-total').value===''?-1:Number($('#map-total').value);
+  const mapIndex=id=>$('#'+id)&&$('#'+id).value!==''?Number($('#'+id).value):-1;
   const importAmounts=$('#import-amounts').checked;
-  const periods=state.periods;
-  const accounts=[];
+  const periods=state.periods,accounts=[];
+  const seen=new Set();
+  const mapped=(row,id)=>{const index=mapIndex(id);return index<0?'':row[index]};
   state.rows.forEach((row,index)=>{
-    const code=String(row[codeIndex]??'').trim(),name=String(row[nameIndex]??'').trim();
-    if(!code&&!name)return;
-    if(!code||!name)throw new Error('يوجد صف ناقص رقم الحساب أو اسمه عند السطر '+(index+2)+'.');
+    const name=String(row[nameIndex]??'').trim();
+    if(!name)return;
+    const department=String(mapped(row,'map-department')||'').trim();
+    const suppliedCode=codeIndex>=0?String(row[codeIndex]??'').trim():'';
+    const code=suppliedCode||('IMP-'+Date.now().toString(36)+'-'+(index+1));
+    const identity=(department||'')+'::'+code;
+    if(seen.has(identity))throw new Error('رمز البند مكرر داخل الإدارة في السطر '+(index+2)+': '+code);
+    seen.add(identity);
     const periodAmounts=periods.map(()=>null);
     if(importAmounts)state.periodColumns.forEach(item=>{
       if(item.select&&item.select.value!=='')periodAmounts[item.i]=numberValue(row[Number(item.select.value)]);
     });
+    const category=String(mapped(row,'map-category')||'مصروفات أخرى').trim();
     accounts.push({
       code,name,parentCode:parentIndex>=0?String(row[parentIndex]??'').trim():'',
+      department,expenseCategory:category,detail:String(mapped(row,'map-detail')||'').trim(),
+      quantity:String(mapped(row,'map-quantity')||'').trim(),
+      priorHalfYearAmount:importAmounts?numberValue(mapped(row,'map-prior')):null,
+      monthlyAverage:importAmounts?numberValue(mapped(row,'map-average')):null,
       totalAmount:importAmounts&&totalIndex>=0?numberValue(row[totalIndex]):null,
+      assumptions:String(mapped(row,'map-assumptions')||'').trim(),
+      linkCode:String(mapped(row,'map-link')||'').trim(),
       periodAmounts
     });
   });
-  if(!accounts.length)throw new Error('لم يتم استيراد حسابات. تحقق من الأعمدة المحددة.');
-  const seen=new Set();
-  accounts.forEach(a=>{if(seen.has(a.code))throw new Error('رقم الحساب مكرر داخل الملف: '+a.code);seen.add(a.code)});
+  if(!accounts.length)throw new Error('لم يتم استيراد بنود. تحقق من عمود «بند المصروف».');
   state.accounts=accounts;renderGrid($('#budget-account-grid'),state.accounts,true);updateGridTotalNote();
-  $('#budget-import-feedback').textContent='تمت معاينة '+accounts.length+' حساباً. راجع الأرقام والتوزيع قبل الحفظ.';
-  message('تم استيراد '+accounts.length+' حساباً بنجاح. يمكنك تعديل البيانات والمبالغ قبل إرسال الميزانية.','good');
+  const missing=accounts.filter(a=>!DEPARTMENTS.includes(a.department)).length;
+  $('#budget-import-feedback').textContent='تمت معاينة '+accounts.length+' بنداً.'+(missing?' عيّن الإدارة لكل بند قبل الحفظ.':'');
+  message('تم استيراد '+accounts.length+' بنداً بنجاح. راجع الإدارة وفئة النفقة والتوزيع الشهري قبل الإرسال.','good');
 }
 function resetCreateForm(){
   state.accounts=[];state.logoData='';state.theme={primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'};
@@ -275,7 +323,11 @@ function resetCreateForm(){
 function currentFormData(){
   const title=$('#budget-title').value.trim(),companyName=$('#budget-company').value.trim();
   if(!title||!companyName)throw new Error('أدخل اسم الميزانية واسم الشركة.');
-  if(!state.accounts.length)throw new Error('استورد حسابات Excel أو أضف حساباً واحداً على الأقل.');
+  if(!state.accounts.length)throw new Error('استورد بنود Excel أو أضف بنداً واحداً على الأقل.');
+  const missing=state.accounts.findIndex(a=>!DEPARTMENTS.includes(a.department));
+  if(missing>=0)throw new Error('اختر الإدارة للبند رقم '+(missing+1)+' قبل حفظ الميزانية.');
+  const unnamed=state.accounts.findIndex(a=>!String(a.name||'').trim());
+  if(unnamed>=0)throw new Error('أدخل اسم بند المصروف في الصف '+(unnamed+1)+'.');
   return {title,companyName,periodType:$('#budget-period-type').value,fiscalYear:Number($('#budget-year').value),
     fiscalStartMonth:Number($('#budget-start-month').value),currency:$('#budget-currency').value,
     logoData:state.logoData,theme:state.theme,accounts:state.accounts};
@@ -344,20 +396,64 @@ async function openBudget(id){
     showDashboard(state.current);
   }catch(error){message(error.message,'error');await loadBudgets()}
 }
+function departmentOf(account){
+  return DEPARTMENTS.includes(account.department)?account.department:'غير محددة';
+}
+function renderDepartmentSummary(record){
+  const box=$('#budget-department-summary');
+  if(!box)return;
+  const all=record.accounts||[];
+  const totals=DEPARTMENTS.map(department=>{
+    const accounts=all.filter(a=>departmentOf(a)===department);
+    return {department,total:accountTotals(accounts),count:accounts.length};
+  });
+  const unassigned=all.filter(a=>departmentOf(a)==='غير محددة');
+  if(unassigned.length)totals.push({department:'غير محددة',total:accountTotals(unassigned),count:unassigned.length});
+  const grand=accountTotals(all);
+  const selected=$('#budget-department-filter').value||'all';
+  box.innerHTML='<button type="button" class="budget-dept-card '+(selected==='all'?'active':'')+'" data-department="all"><span>الميزانية العامة · جميع الإدارات</span><strong>'+esc(money(grand,record.currency))+'</strong><small>'+all.length+' بند</small></button>'+
+    totals.map(item=>'<button type="button" class="budget-dept-card '+(selected===item.department?'active':'')+'" data-department="'+esc(item.department)+'"><span>'+esc(item.department)+'</span><strong>'+esc(money(item.total,record.currency))+'</strong><small>'+item.count+' بند</small></button>').join('');
+  box.querySelectorAll('[data-department]').forEach(button=>button.addEventListener('click',()=>{
+    $('#budget-department-filter').value=button.dataset.department;
+    renderDepartmentSummary(record);renderDashboardDetails(record);
+  }));
+}
+function renderDashboardDetails(record){
+  const selected=$('#budget-department-filter').value||'all';
+  const all=record.accounts||[];
+  const accounts=selected==='all'?all:all.filter(a=>departmentOf(a)===selected);
+  const total=accountTotals(accounts);
+  const totals=state.periods.map((_,i)=>accounts.reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
+  const editable=record.permission==='edit'||record.permission==='manage'||state.currentPermission==='edit'||state.currentPermission==='manage';
+  $('#budget-kpis').innerHTML=[
+    ['إجمالي المخصصات',money(total,record.currency)],
+    ['عدد البنود',String(accounts.length)],
+    ['عدد الفترات',String(state.periods.length)],
+    ['النطاق',selected==='all'?'جميع الإدارات':selected]
+  ].map(x=>'<div class="budget-kpi"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong></div>').join('');
+  const chart=$('#budget-period-chart'),maximum=Math.max(1,...totals);chart.innerHTML='';
+  if(!totals.some(x=>x!==0))chart.innerHTML='<div class="budget-empty-state">لا توجد مخصصات موزعة على فترات هذا النطاق بعد.</div>';
+  else state.periods.forEach((period,i)=>{
+    const value=totals[i],bar=document.createElement('div');bar.className='budget-period-bar';
+    bar.innerHTML='<b>'+esc(money(value,record.currency))+'</b><i style="--bar-height:'+Math.max(4,Math.round(value/maximum*110))+'px"></i><small>'+esc(period.label)+'</small>';
+    chart.appendChild(bar);
+  });
+  $('#budget-permission-label').textContent=(editable?'لديك صلاحية تعديل هذه الميزانية. ':'هذه الميزانية للعرض فقط. ')+(selected==='all'?'يعرض الجدول البنود من جميع الإدارات.':'يعرض الجدول بنود '+selected+' فقط.');
+  renderGrid($('#budget-table-scroll'),accounts,editable);
+  $('#budget-edit-actions').hidden=!editable;
+  $('#budget-export').textContent=selected==='all'?'تصدير الميزانية العامة Excel':'تصدير ميزانية الإدارة Excel';
+}
 function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
   const permission=record.permission||state.currentPermission;
-  const editable=permission==='edit'||permission==='manage';
   state.periods=periodList(record.periodType,record.fiscalYear,record.fiscalStartMonth);
-  const summary=budgetSummary(record),totals=state.periods.map((_,i)=>(record.accounts||[]).reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
   $('#dashboard-title').textContent=record.title;
   $('#budget-brand-company').textContent=record.companyName;
   $('#budget-brand-meta').textContent='السنة المالية '+record.fiscalYear+' · '+(record.currency||'');
   $('#budget-brand-period').textContent=PERIODS[record.periodType]||record.periodType;
   $('#budget-brand-logo').innerHTML=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
   const approved=(record.approvalStatus||'approved')==='approved';
-  const creator=budgetActorLabel(record.createdBy);
-  const approver=budgetActorLabel(record.approvedBy);
+  const creator=budgetActorLabel(record.createdBy),approver=budgetActorLabel(record.approvedBy);
   const audit=[
     '<span><b>أُعدّت بواسطة:</b> '+esc(creator)+'</span>',
     approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> بانتظار اعتماد المسؤول الإداري</span>',
@@ -365,22 +461,11 @@ function showDashboard(record){
   ];
   $('#budget-audit-strip').innerHTML=audit.join('');
   setTheme(record.theme||{});
-  $('#budget-kpis').innerHTML=[
-    ['إجمالي المخصصات',money(summary.total,record.currency)],
-    ['عدد الحسابات',String(summary.accounts)],
-    ['عدد الفترات',String(state.periods.length)],
-    ['نوع الميزانية',PERIODS[record.periodType]||record.periodType]
-  ].map(x=>'<div class="budget-kpi"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong></div>').join('');
-  const chart=$('#budget-period-chart'),maximum=Math.max(1,...totals);chart.innerHTML='';
-  if(!totals.some(x=>x!==0))chart.innerHTML='<div class="budget-empty-state">لم يتم توزيع المبالغ على الفترات بعد. يظهر إجمالي الحسابات في بطاقة المخصصات.</div>';
-  else state.periods.forEach((period,i)=>{
-    const value=totals[i],bar=document.createElement('div');bar.className='budget-period-bar';
-    bar.innerHTML='<b>'+esc(money(value,record.currency))+'</b><i style="--bar-height:'+Math.max(4,Math.round(value/maximum*110))+'px"></i><small>'+esc(period.label)+'</small>';
-    chart.appendChild(bar);
-  });
-  $('#budget-permission-label').textContent=editable?'لديك صلاحية تعديل هذه الميزانية.':'هذه الميزانية للعرض فقط.';
-  renderGrid($('#budget-table-scroll'),record.accounts||[],editable);
-  $('#budget-edit-actions').hidden=!editable;
+  const select=$('#budget-department-filter');
+  select.innerHTML='<option value="all">جميع الإدارات — الميزانية العامة</option>'+DEPARTMENTS.map(d=>'<option value="'+esc(d)+'">'+esc(d)+'</option>').join('');
+  if((record.accounts||[]).some(a=>departmentOf(a)==='غير محددة'))select.innerHTML+='<option value="غير محددة">بنود غير مصنفة</option>';
+  select.value='all';
+  renderDepartmentSummary(record);renderDashboardDetails(record);
   $('#budget-export').hidden=false;
 }
 async function saveBudgetEdits(){
@@ -402,31 +487,62 @@ async function exportBudget(){
   if(!state.current)return;
   try{
     await TG.lib('xlsx');
-    const r=state.current,headers=['رقم الحساب','اسم الحساب','الحساب الرئيسي','الإجمالي',...state.periods.map(p=>p.label)];
-    const rows=(r.accounts||[]).map(a=>[a.code,a.name,a.parentCode||'',amountForAccount(a),...state.periods.map((_,i)=>(a.periodAmounts||[])[i]??'')]);
+    const r=state.current,selected=$('#budget-department-filter').value||'all';
+    const accounts=(r.accounts||[]).filter(a=>selected==='all'||departmentOf(a)===selected);
     const approved=(r.approvalStatus||'approved')==='approved';
-    const ws=XLSX.utils.aoa_to_sheet([
+    const departmentLabel=selected==='all'?'جميع الإدارات':selected;
+    let headers,rows;
+    if(r.periodType==='monthly'){
+      headers=['م','الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
+        'يناير','فبراير','مارس','إجمالي Q1','أبريل','مايو','يونيو','إجمالي Q2',
+        'يوليو','أغسطس','سبتمبر','إجمالي Q3','أكتوبر','نوفمبر','ديسمبر','إجمالي Q4',
+        'إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
+      rows=accounts.map((a,index)=>{
+        const months=Array(12).fill(null);
+        state.periods.forEach((period,i)=>{
+          const monthIndex=new Date(period.start+'T00:00:00Z').getUTCMonth();
+          months[monthIndex]=(a.periodAmounts||[])[i]??null;
+        });
+        const amount=m=>Number(months[m])||0;
+        const q1=amount(0)+amount(1)+amount(2),q2=amount(3)+amount(4)+amount(5);
+        const q3=amount(6)+amount(7)+amount(8),q4=amount(9)+amount(10)+amount(11);
+        const annual=months.some(v=>v!==null&&v!==undefined)?months.reduce((sum,v)=>sum+(Number(v)||0),0):Number(a.totalAmount)||0;
+        return [index+1,departmentOf(a),a.expenseCategory||'مصروفات أخرى',a.name,a.detail||'',a.quantity||'',
+          a.priorHalfYearAmount??'',a.monthlyAverage??'',months[0]??'',months[1]??'',months[2]??'',q1,
+          months[3]??'',months[4]??'',months[5]??'',q2,months[6]??'',months[7]??'',months[8]??'',q3,
+          months[9]??'',months[10]??'',months[11]??'',q4,annual,a.assumptions||'',a.linkCode||''];
+      });
+    }else{
+      headers=['م','الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
+        ...state.periods.map(p=>p.label),'إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
+      rows=accounts.map((a,index)=>[index+1,departmentOf(a),a.expenseCategory||'مصروفات أخرى',a.name,a.detail||'',a.quantity||'',
+        a.priorHalfYearAmount??'',a.monthlyAverage??',',
+        ...(a.periodAmounts||[]),amountForAccount(a),a.assumptions||'',a.linkCode||'']);
+    }
+    const metadata=[
       ['الميزانية التقديرية',r.title],['الشركة',r.companyName],['السنة المالية',r.fiscalYear],
-      ['الدورية',PERIODS[r.periodType]],['العملة',r.currency],
-      ['أُعدّت بواسطة',budgetActorLabel(r.createdBy)],
-      ['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
+      ['النطاق',departmentLabel],['الدورية',PERIODS[r.periodType]],['العملة',r.currency],
+      ['أُعدّت بواسطة',budgetActorLabel(r.createdBy)],['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
       ['اعتمدها',approved?(budgetActorLabel(r.approvedBy)||'اعتماد سابق'):''],
-      ['تاريخ الاعتماد',approved&&r.approvedAt||''],
-      ['المصدر',r.sourceName||'مركز أدوات - تطوير الذات'],[],headers,...rows
-    ]);
-    ws['!cols']=headers.map((_,i)=>({wch:i<3?22:16}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الميزانية');
-    XLSX.writeFile(wb,'ميزانية-'+String(r.companyName||'شركة').replace(/[\\/:*?"<>|]/g,'-')+'-'+r.fiscalYear+'.xlsx');
+      ['تاريخ الاعتماد',approved&&r.approvedAt||''],['المصدر',r.sourceName||'مركز أدوات - تطوير الذات'],[]
+    ];
+    const ws=XLSX.utils.aoa_to_sheet([...metadata,headers,...rows]);
+    ws['!cols']=headers.map((_,i)=>({wch:i===3||i===4||i===25?28:(i<8?20:15)}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,selected==='all'?'الميزانية العامة':'ميزانية الإدارة');
+    const safe=String(selected==='all'?'جميع-الإدارات':selected).replace(/[\\/:*?"<>|]/g,'-');
+    XLSX.writeFile(wb,'ميزانية-'+String(r.companyName||'شركة').replace(/[\\/:*?"<>|]/g,'-')+'-'+safe+'-'+r.fiscalYear+'.xlsx');
   }catch(error){message(error.message||'تعذّر تصدير Excel.','error')}
 }
 async function downloadTemplate(){
   try{
     await TG.lib('xlsx');
-    const headers=['رقم الحساب','اسم الحساب','رقم الحساب الرئيسي','إجمالي المبلغ',...state.periods.map(p=>p.label)];
-    const sample=['100100','مصروفات التشغيل','100000',0,...state.periods.map(()=> '')];
-    const ws=XLSX.utils.aoa_to_sheet([headers,sample]);ws['!cols']=headers.map(()=>({wch:20}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الحسابات والميزانية');
-    XLSX.writeFile(wb,'نموذج-استيراد-الميزانية.xlsx');
+    const headers=['الإدارة','فئة النفقة','بند المصروف','التفصيلي','كميات','المصروف النصف سنوي لعام 2026','المتوسط الشهري',
+      'يناير','فبراير','مارس','إجمالي Q1','أبريل','مايو','يونيو','إجمالي Q2','يوليو','أغسطس','سبتمبر','إجمالي Q3',
+      'أكتوبر','نوفمبر','ديسمبر','إجمالي Q4','إجمالي المصروف السنوي','الافتراضات والمبررات','رمز الربط'];
+    const sample=['مكتب المدير العام','المرتبات والأجور','الرواتب الأساسية','',1,'','',...Array(12).fill(''),'', '', ''];
+    const ws=XLSX.utils.aoa_to_sheet([headers,sample]);ws['!cols']=headers.map((_,i)=>({wch:i===2||i===3||i===24?28:18}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'نموذج الميزانية');
+    XLSX.writeFile(wb,'نموذج-الميزانية-حسب-الإدارات.xlsx');
   }catch(error){message(error.message,'error')}
 }
 async function openSharing(id){
@@ -545,6 +661,7 @@ $('#tab-list').addEventListener('click',()=>showTab('list'));
 $('#refresh-budgets').addEventListener('click',loadBudgets);
 $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
+$('#budget-department-filter').addEventListener('change',()=>{if(state.current){renderDepartmentSummary(state.current);renderDashboardDetails(state.current)}});
 $('#budget-save-edits').addEventListener('click',saveBudgetEdits);
 $('#save-budget-sharing').addEventListener('click',saveSharing);
 $('#save-budget-approver').addEventListener('click',saveApprovalSettings);
