@@ -659,8 +659,10 @@ const budgetPayload={
  title:'ميزانية التشغيل 2027',companyName:'شركة الاختبار',periodType:'monthly',
  fiscalYear:2027,fiscalStartMonth:1,currency:'YER',logoData:'',
  theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
- accounts:[{code:'100100',name:'مصروفات التشغيل',parentCode:'100000',totalAmount:1200,
-  periodAmounts:[100,100,100,100,100,100,100,100,100,100,100,100]}]
+ accounts:[{code:'100100',name:'مصروفات التشغيل',parentCode:'100000',department:'إدارة الشؤون المالية',
+  expenseCategory:'المرتبات والأجور',detail:'الرواتب الأساسية',quantity:'5 موظفين',
+  priorHalfYearAmount:600,monthlyAverage:100,assumptions:'حسب كشف الموارد البشرية',linkCode:'PAY-01',
+  totalAmount:1200,periodAmounts:[100,100,100,100,100,100,100,100,100,100,100,100]}]
 };
 async function createInternalBudgetAccount(username,displayName,role,temporaryPassword,permanentPassword){
  const created=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
@@ -769,6 +771,13 @@ if(creatorDirectBudget.status!==200||creatorDirectBudgetBody.budget.permission!=
  creatorDirectBudgetBody.budget.createdBy.displayName!=='مستخدم تجريبي'||
  creatorDirectBudgetBody.budget.sourceName!=='مركز أدوات - تطوير الذات') {
  throw new Error('creator name, pending edit permission, or source information was not stored correctly: '+JSON.stringify(creatorDirectBudgetBody));
+}
+const savedBudgetLine=creatorDirectBudgetBody.budget.accounts[0];
+if(savedBudgetLine.department!=='إدارة الشؤون المالية'||savedBudgetLine.expenseCategory!=='المرتبات والأجور'||
+ savedBudgetLine.detail!=='الرواتب الأساسية'||savedBudgetLine.quantity!=='5 موظفين'||
+ savedBudgetLine.priorHalfYearAmount!==600||savedBudgetLine.monthlyAverage!==100||
+ savedBudgetLine.assumptions!=='حسب كشف الموارد البشرية'||savedBudgetLine.linkCode!=='PAY-01') {
+ throw new Error('the department and source-model budget line fields were not preserved by Worker storage: '+JSON.stringify(savedBudgetLine));
 }
 const creatorCannotApprove=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},body:'{}'

@@ -225,6 +225,7 @@ const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
+const BUDGET_DEPARTMENTS = new Set(["مكتب المدير العام", "إدارة الشؤون المالية", "الإدارة الفنية", "إدارة الإنتاج", "الشؤون الإدارية", "الشؤون التجارية", "الصيانة", "مخازن التام", "المشاريع", "مخازن الحوش", "غير محددة"]);
 const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
 const BUDGET_SOURCE_NAME = "مركز أدوات - تطوير الذات";
@@ -912,19 +913,29 @@ function cleanBudgetFields(raw, existing) {
   }
   const seen = new Set();
   const accounts = sourceAccounts.map((item, index) => {
-    if (!item || typeof item !== "object") throw new Error("بيانات الحساب رقم " + (index + 1) + " غير صحيحة.");
+    if (!item || typeof item !== "object") throw new Error("بيانات البند رقم " + (index + 1) + " غير صحيحة.");
     const code = String(item.code || "").trim().slice(0, 80);
     const name = String(item.name || "").trim().slice(0, 180);
     const parentCode = String(item.parentCode || "").trim().slice(0, 80);
-    if (!code || !name) throw new Error("رقم واسم الحساب مطلوبان في الصف " + (index + 1) + ".");
-    if (seen.has(code)) throw new Error("رقم الحساب مكرر: " + code + ".");
-    seen.add(code);
+    const department = String(item.department || "غير محددة").trim();
+    const expenseCategory = String(item.expenseCategory || "مصروفات أخرى").trim().slice(0, 120);
+    const detail = String(item.detail || "").trim().slice(0, 500);
+    const quantity = String(item.quantity || "").trim().slice(0, 120);
+    const assumptions = String(item.assumptions || "").trim().slice(0, 1500);
+    const linkCode = String(item.linkCode || "").trim().slice(0, 120);
+    if (!code || !name) throw new Error("معرّف واسم البند مطلوبان في الصف " + (index + 1) + ".");
+    if (!BUDGET_DEPARTMENTS.has(department)) throw new Error("الإدارة المحددة في الصف " + (index + 1) + " غير موجودة في قائمة الإدارات المعتمدة.");
+    const uniqueCode = department + "\u0000" + code;
+    if (seen.has(uniqueCode)) throw new Error("معرّف البند مكرر داخل إدارة " + department + ": " + code + ".");
+    seen.add(uniqueCode);
     const values = Array.isArray(item.periodAmounts) ? item.periodAmounts : [];
-    if (values.length > 53) throw new Error("عدد الفترات في الحساب " + code + " يتجاوز الحد المسموح.");
+    if (values.length > 53) throw new Error("عدد الفترات في البند " + code + " يتجاوز الحد المسموح.");
     return {
-      code, name, parentCode,
-      totalAmount: budgetAmount(item.totalAmount, "إجمالي الحساب " + code),
-      periodAmounts: values.map((value, periodIndex) => budgetAmount(value, "الفترة " + (periodIndex + 1) + " للحساب " + code))
+      code, name, parentCode, department, expenseCategory, detail, quantity, assumptions, linkCode,
+      priorHalfYearAmount: budgetAmount(item.priorHalfYearAmount, "المصروف النصف سنوي السابق للبند " + code),
+      monthlyAverage: budgetAmount(item.monthlyAverage, "المتوسط الشهري للبند " + code),
+      totalAmount: budgetAmount(item.totalAmount, "إجمالي البند " + code),
+      periodAmounts: values.map((value, periodIndex) => budgetAmount(value, "الفترة " + (periodIndex + 1) + " للبند " + code))
     };
   });
   const themeRaw = raw.theme && typeof raw.theme === "object" ? raw.theme : old.theme || {};
