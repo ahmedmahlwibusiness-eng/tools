@@ -262,6 +262,7 @@ function paintNav(){
   TOOLS.forEach(function(t){
    if(ids.indexOf(t.id)<0)return;
    var path=t.u.split('?')[0],active=path===here;
+   if(active&&t.u.indexOf('?')>=0){var targetQuery=new URLSearchParams(t.u.split('?')[1]);var targetTool=targetQuery.get('tool');if(targetTool)active=(new URLSearchParams(location.search)).get('tool')===targetTool;}
    var a=el('a',{'class':'tools-nav-link'+(active?' is-current':''),href:t.u},[icon(toolIconId(t.id)),el('span',{text:t.t})]);
    if(active)a.setAttribute('aria-current','page');
    n.appendChild(a);
