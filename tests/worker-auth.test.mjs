@@ -951,7 +951,7 @@ if(budgetShareDirectoryResponse.status!==200||!budgetShareDirectory.users.some(u
 }
 const shareViewer=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/sharing',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
- body:JSON.stringify({viewers:['i:accountant2'],editors:[]})
+ body:JSON.stringify({viewers:['i:accountant2'],editors:['i:accountant1']})
 }),env);
 const shareViewerBody=await shareViewer.json();
 if(shareViewer.status!==200||!shareViewerBody.viewers.includes('i:accountant2')) throw new Error('manager could not configure a viewer before approval');
