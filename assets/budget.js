@@ -248,7 +248,7 @@ async function readExcel(file){
   await TG.lib('xlsx');
   const buffer=await file.arrayBuffer(),workbook=XLSX.read(buffer,{type:'array',cellDates:false});
   if(!workbook.SheetNames.length)throw new Error('لا توجد أوراق عمل في الملف.');
-  const headerHints=['فئة النفقة','بند المصروف','التفصيلي','الكميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
+  const headerHints=['فئة النفقة','بند المصروف','التفصيلي','كميات','المتوسط الشهري','يناير','إجمالي المصروف السنوي'];
   const matches=[];
   workbook.SheetNames.forEach(sheetName=>{
     const sheetRows=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',raw:true,blankrows:false});
@@ -727,7 +727,7 @@ async function downloadTemplate(){
       const last=excelCell(column,summaryFirstRow+DEPARTMENTS.length-2);
       summarySheet[destination]={t:'n',f:'SUM('+first+':'+last+')'};
     });
-    summarySheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3,c:summaryHeaders.length-1}})};
+    summarySheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3+DEPARTMENTS.length,c:summaryHeaders.length-1}})};
     XLSX.utils.book_append_sheet(wb,summarySheet,'ملخص الميزانية');
     // Put the general summary first so it is visible as soon as the workbook opens.
     wb.SheetNames.unshift(wb.SheetNames.pop());
