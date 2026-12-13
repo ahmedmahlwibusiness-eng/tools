@@ -116,7 +116,7 @@
    <summary class="section-head admin-subsection-summary">
     <div><h3>استبدال المدير الرئيسي</h3><p>إنشاء مدير جديد واستبدال الحساب السابق.</p></div>
     <span class="status-pill">إجراء حساس</span>
-   </div>
+   </summary>
    <div class="admin-grid">
     <label class="admin-field">اسم المستخدم الجديد<input id="replacement-owner-username" type="text" minlength="3" maxlength="32" value="مدير_النظام" autocomplete="username" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="replacement-owner-display-name" type="text" maxlength="80" value="مدير النظام" dir="auto"></label>
@@ -136,11 +136,11 @@
    </div>
    </details>
   </div>
-  <section id="owner-recovery-email-panel" class="admin-card" hidden style="margin-top:1rem" aria-labelledby="owner-recovery-email-title">
-   <div class="section-head">
+  <details id="owner-recovery-email-panel" class="admin-card admin-subsection" hidden style="margin-top:1rem" aria-labelledby="owner-recovery-email-title">
+   <summary class="section-head admin-subsection-summary">
     <div><h3 id="owner-recovery-email-title">بريد استرداد مدير النظام</h3><p>سجّل بريداً موثّقاً لتغيير كلمة مرور المدير الرئيسي عند نسيانها.</p></div>
     <span class="status-pill">للمدير الرئيسي فقط</span>
-   </div>
+   </summary>
    <p id="owner-recovery-email-state" class="directory-empty" aria-live="polite">جارٍ فحص إعداد البريد…</p>
    <div class="admin-grid">
     <label class="admin-field">البريد الإلكتروني لاسترداد الحساب<input id="owner-recovery-email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" dir="ltr"></label>
@@ -164,16 +164,18 @@
     <button class="btn" id="owner-recovery-confirm-code" type="button" hidden>تأكيد البريد وحفظه</button>
    </div>
    <p id="owner-recovery-email-status" class="muted" role="status" aria-live="polite"></p>
-   <p class="defaults-note">يتطلب التفعيل إعداد وسيط Gmail مرة واحدة في Cloudflare وGoogle Apps Script. <a href="https://github.com/ahmedmahlwibusiness-eng/tools/blob/main/docs/GMAIL-RECOVERY-SETUP.md" target="_blank" rel="noopener">افتح دليل الإعداد</a></p>
-  </section>
+   <p class="defaults-note">يتطلب ربط Gmail مرة واحدة. <a href="https://github.com/ahmedmahlwibusiness-eng/tools/blob/main/docs/GMAIL-RECOVERY-SETUP.md" target="_blank" rel="noopener">دليل الإعداد</a></p>
+  </details>
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
   <details class="admin-card admin-subsection" style="margin-top:1rem" aria-labelledby="internal-audit-title">
    <summary class="section-head admin-subsection-summary">
     <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عرض آخر عمليات الحسابات.</p></div>
-    <button class="btn" id="refresh-internal-audit" type="button">تحديث</button>
    </summary>
+   <div class="directory-toolbar admin-audit-toolbar">
+    <button class="btn" id="refresh-internal-audit" type="button">تحديث السجل</button>
+   </div>
    <div id="internal-audit-status" class="muted" aria-live="polite">جارٍ تحميل سجل النشاط…</div>
    <div id="internal-audit-list" class="directory-list"></div>
   </details>
