@@ -199,7 +199,8 @@ var TI={
  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
  ocr:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>',
- rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>'};
+ rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+ budget:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M7 7h4v4H7zM13 7h4M13 10h4M7 14h10M7 17h10"/></svg>'};
 var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
@@ -241,28 +242,44 @@ function deniedCard(){return el('div',{'class':'auth-card'},[el('h2',{text:'هذ
 /* التنقل الفردي لكل أداة أُلغي؛ تبقى الأدوات في بطاقات الصفحة الرئيسية. */
 function paintNav(){return;}
 function paintCards(){
- var box=$('#tool-cards');if(!box)return;
- allowedIds().then(function(ids){
-  box.textContent='';
-  box.classList.remove('tool-catalog');
-  box.classList.add('tool-cards');
-  var any=0;
-  TOOLS.forEach(function(t){
-   if(ids.indexOf(t.id)<0)return;
-   any=1;
-   var a=el('a',{'class':'tool-card',href:t.u});
-   a.innerHTML=TI[t.id]||'';
-   a.appendChild(el('h2',{text:t.t}));
-   a.appendChild(el('p',{text:t.d}));
-   box.appendChild(a);
+  var box=$('#tool-cards');if(!box)return;
+  var base=workerBase();
+  Promise.all([
+   allowedIds(),
+   getToken().then(function(token){
+    if(!token||!base)return null;
+    return fetch(base+'/api/budgets/access',{headers:{'Authorization':'Bearer '+token},cache:'no-store'})
+     .then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+   })
+  ]).then(function(results){
+   var ids=results[0]||[],budgetAccess=results[1];
+   box.textContent='';
+   box.classList.remove('tool-catalog');
+   box.classList.add('tool-cards');
+   var any=0;
+   TOOLS.forEach(function(t){
+    if(ids.indexOf(t.id)<0)return;
+    any=1;
+    var a=el('a',{'class':'tool-card',href:t.u});
+    a.innerHTML=TI[t.id]||'';
+    a.appendChild(el('h2',{text:t.t}));
+    a.appendChild(el('p',{text:t.d}));
+    box.appendChild(a);
+   });
+   if(budgetAccess&&budgetAccess.canUse===true){
+    any=1;
+    var budgetCard=el('a',{'class':'tool-card budget-tool-card',href:'budget.html'});
+    budgetCard.innerHTML=TI.budget;
+    budgetCard.appendChild(el('h2',{text:'إنشاء ميزانية تقديرية'}));
+    budgetCard.appendChild(el('p',{text:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.'}));
+    box.appendChild(budgetCard);
+   }
+   if(!any)box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات متاحة لحسابك حالياً.'}));
+  }).catch(function(){
+   box.textContent='';
+   box.appendChild(el('p',{'class':'page-lead',text:'تعذّر تحميل الأدوات. حدّث الصفحة وحاول مجدداً.'}));
   });
-  if(!any)box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات متاحة لحسابك حالياً.'}));
- }).catch(function(){
-  box.textContent='';
-  box.appendChild(el('p',{'class':'page-lead',text:'تعذّر تحميل الأدوات. حدّث الصفحة وحاول مجدداً.'}));
- });
-}
-
+ }
 /* ---------- بوابة الأعضاء ---------- */
 function syncEmail(j){var u=j&&j.users&&j.users[0];if(u&&u.email&&session&&u.email!==session.email){session.email=u.email;store.set('auth',session);paintAuth();paintNav();paintCards()}}
 function lockCard(){return el('div',{'class':'members-lock tgt-lock'},[el('b',{text:'هذه الأداة متاحة للحسابات المصرّح بها فقط'}),el('span',{text:'استخدم اسم المستخدم المخصص لك، أو تواصل مع مدير النظام لإنشاء حساب.'}),btn('تسجيل الدخول','user',goLogin,'primary')])}

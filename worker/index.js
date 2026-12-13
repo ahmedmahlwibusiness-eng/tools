@@ -223,6 +223,9 @@ const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
+const BUDGET_PREFIX = "budget-v1:";
+const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
+const BUDGET_MAX_BYTES = 900000;
 
 const REMINDER_PUSH_PREFIX = "reminder-push:";
 const REMINDER_REPEAT_INTERVALS = new Set([5, 10, 15, 30, 60, 180, 360, 720, 1440]);
@@ -814,6 +817,141 @@ function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
 }
+function isBudgetManager(identity, env) {
+  return !!(identity && isAdmin(identity.email, env, identity));
+}
+function budgetActor(identity) {
+  if (identity && identity.internal === true && identity.username) {
+    const username = normalizeInternalUsername(identity.username);
+    return {
+      key: "i:" + username, kind: "internal", username,
+      email: internalUserEmail(username),
+      displayName: String(identity.displayName || username).slice(0, 80)
+    };
+  }
+  const email = String(identity && identity.email || "").trim().toLowerCase();
+  const uid = String(identity && identity.claims && identity.claims.sub || "").trim();
+  if (!email || !uid || !identity.claims || identity.claims.email_verified !== true ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("يجب تسجيل الدخول بحساب عضو موثّق لاستخدام الميزانيات.");
+  }
+  return { key: "f:" + uid, kind: "firebase", uid, email, displayName: email };
+}
+function budgetAmount(value, label) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || Math.abs(number) > 1e15) {
+    throw new Error("قيمة غير صحيحة في " + label + ".");
+  }
+  return Math.round(number * 10000) / 10000;
+}
+function budgetColor(value, fallback) {
+  const color = String(value || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(color) ? color.toLowerCase() : fallback;
+}
+function cleanBudgetFields(raw, existing) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("بيانات الميزانية غير صحيحة.");
+  }
+  const old = existing || {};
+  const title = String(raw.title === undefined ? old.title || "" : raw.title).trim();
+  const companyName = String(raw.companyName === undefined ? old.companyName || "" : raw.companyName).trim();
+  if (!title || title.length > 120) throw new Error("اسم الميزانية مطلوب وبحد أقصى 120 حرفاً.");
+  if (!companyName || companyName.length > 120) throw new Error("اسم الشركة مطلوب وبحد أقصى 120 حرفاً.");
+  const periodType = String(raw.periodType === undefined ? old.periodType || "" : raw.periodType);
+  if (!BUDGET_PERIOD_TYPES.has(periodType)) throw new Error("دورية الميزانية غير صحيحة.");
+  const fiscalYear = Number(raw.fiscalYear === undefined ? old.fiscalYear : raw.fiscalYear);
+  if (!Number.isInteger(fiscalYear) || fiscalYear < 1900 || fiscalYear > 2200) {
+    throw new Error("السنة المالية يجب أن تكون بين 1900 و2200.");
+  }
+  const fiscalStartMonth = Number(raw.fiscalStartMonth === undefined ? old.fiscalStartMonth || 1 : raw.fiscalStartMonth);
+  if (!Number.isInteger(fiscalStartMonth) || fiscalStartMonth < 1 || fiscalStartMonth > 12) {
+    throw new Error("شهر بداية السنة المالية غير صحيح.");
+  }
+  const currency = String(raw.currency === undefined ? old.currency || "YER" : raw.currency).trim().toUpperCase();
+  if (!/^[A-Z]{3,8}$/.test(currency)) throw new Error("رمز العملة غير صحيح.");
+  const sourceAccounts = Array.isArray(raw.accounts) ? raw.accounts : old.accounts;
+  if (!Array.isArray(sourceAccounts) || sourceAccounts.length < 1 || sourceAccounts.length > 1000) {
+    throw new Error("يجب أن تحتوي الميزانية على حساب واحد على الأقل، وبحد أقصى 1000 حساب.");
+  }
+  const seen = new Set();
+  const accounts = sourceAccounts.map((item, index) => {
+    if (!item || typeof item !== "object") throw new Error("بيانات الحساب رقم " + (index + 1) + " غير صحيحة.");
+    const code = String(item.code || "").trim().slice(0, 80);
+    const name = String(item.name || "").trim().slice(0, 180);
+    const parentCode = String(item.parentCode || "").trim().slice(0, 80);
+    if (!code || !name) throw new Error("رقم واسم الحساب مطلوبان في الصف " + (index + 1) + ".");
+    if (seen.has(code)) throw new Error("رقم الحساب مكرر: " + code + ".");
+    seen.add(code);
+    const values = Array.isArray(item.periodAmounts) ? item.periodAmounts : [];
+    if (values.length > 53) throw new Error("عدد الفترات في الحساب " + code + " يتجاوز الحد المسموح.");
+    return {
+      code, name, parentCode,
+      totalAmount: budgetAmount(item.totalAmount, "إجمالي الحساب " + code),
+      periodAmounts: values.map((value, periodIndex) => budgetAmount(value, "الفترة " + (periodIndex + 1) + " للحساب " + code))
+    };
+  });
+  const themeRaw = raw.theme && typeof raw.theme === "object" ? raw.theme : old.theme || {};
+  const logoData = String(raw.logoData === undefined ? old.logoData || "" : raw.logoData);
+  if (logoData && (logoData.length > 280000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoData))) {
+    throw new Error("صورة الشركة غير صالحة أو يتجاوز حجمها الحد المسموح.");
+  }
+  const fields = {
+    title, companyName, periodType, fiscalYear, fiscalStartMonth, currency,
+    logoData,
+    theme: {
+      primary: budgetColor(themeRaw.primary, "#173b57"),
+      secondary: budgetColor(themeRaw.secondary, "#2e7d73"),
+      accent: budgetColor(themeRaw.accent, "#d4a857"),
+      background: budgetColor(themeRaw.background, "#f2f5f8")
+    },
+    accounts
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(fields)).length;
+  if (bytes > BUDGET_MAX_BYTES) throw new Error("حجم بيانات الميزانية كبير جداً. قلّل عدد الحسابات أو حجم صورة الشركة.");
+  return fields;
+}
+async function listBudgetRecords(env) {
+  const keys = await listAllKvKeys(env.ACCESS_KV, BUDGET_PREFIX);
+  if (keys.length > 1000) throw new Error("عدد الميزانيات تجاوز الحد الآمن للعرض.");
+  const records = [];
+  for (const item of keys) {
+    const record = await env.ACCESS_KV.get(item.name, "json");
+    if (record && record.id) records.push(record);
+  }
+  return records.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+}
+async function listBudgetShareUsers(env) {
+  const users = [];
+  let cursor = null;
+  do {
+    const batch = await listTrackedUsers(env, cursor);
+    for (const user of batch.users || []) {
+      if (user.internal === true) {
+        if (user.enabled !== true || user.isAdmin === true || !user.username) continue;
+        users.push({
+          key: "i:" + user.username, username: user.username, email: user.email,
+          displayName: user.displayName || user.username, role: user.role || "user", internal: true
+        });
+      } else {
+        const email = String(user.email || "").trim().toLowerCase();
+        const uid = String(user.uid || "").trim();
+        if (user.emailVerified !== true || user.isAdmin === true || !email || !uid) continue;
+        users.push({ key: "f:" + uid, uid, email, displayName: email, role: "member", internal: false });
+      }
+    }
+    cursor = batch.nextPageToken || null;
+  } while (cursor);
+  return users.sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"));
+}
+function budgetPermission(record, identity, env) {
+  if (isBudgetManager(identity, env)) return "manage";
+  const actor = budgetActor(identity);
+  if (record.hideFromCreator === true && record.createdBy && record.createdBy.key === actor.key) return "";
+  if ((record.editors || []).includes(actor.key)) return "edit";
+  if ((record.viewers || []).includes(actor.key)) return "view";
+  return "";
+}
 function cleanRemindersInput(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.reminders)) {
     throw new Error("قائمة التذكيرات غير صحيحة.");
@@ -901,6 +1039,7 @@ async function listTrackedUsers(env, cursor) {
     const email = String(record.email).trim().toLowerCase();
     return {
       email,
+      uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
       createdAt: record.createdAt || "",
@@ -2647,6 +2786,134 @@ export default {
         await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
         return json({ ok: true, access }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الصلاحيات." } }, 400, cors); }
+    }
+
+    // Estimated budgets are private by default and can be shared with either
+    // verified Firebase members or internal accounts created by the system owner.
+    if (url.pathname === "/api/budgets/access" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح حالياً." } }, 503, cors);
+      return json({ ok: true, canUse: true, canManage: isBudgetManager(auth, env),
+        username: auth.username || auth.email, role: auth.role || "member" }, 200, cors);
+    }
+
+    if (url.pathname === "/api/budgets/users" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isBudgetManager(auth, env)) return json({ error: { message: "إدارة مشاركة الميزانيات متاحة لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات غير متاح." } }, 503, cors);
+      try {
+        const users = await listBudgetShareUsers(env);
+        return json({ users }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل قائمة الأعضاء." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/budgets" && (request.method === "GET" || request.method === "POST")) {
+      let auth, actor;
+      try { auth = await authenticated(request, env); actor = budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام الميزانيات." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات ACCESS_KV غير متاح." } }, 503, cors);
+      try {
+        if (request.method === "GET") {
+          const records = await listBudgetRecords(env);
+          const visible = records.filter(record => !!budgetPermission(record, auth, env)).map(record => ({
+            ...record, permission: budgetPermission(record, auth, env),
+            pendingSharing: !(record.viewers || []).length && !(record.editors || []).length
+          }));
+          return json({ budgets: visible }, 200, cors);
+        }
+        const body = await request.json();
+        const fields = cleanBudgetFields(body.budget || body, null);
+        const id = Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(9)));
+        const now = new Date().toISOString();
+        const record = {
+          ...fields, id,
+          createdBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "",
+            displayName: actor.displayName },
+          createdAt: now, updatedAt: now, revision: 1,
+          viewers: [], editors: [], hideFromCreator: true
+        };
+        await env.ACCESS_KV.put(BUDGET_PREFIX + id, JSON.stringify(record));
+        await recordInternalAudit(env, auth, "budget_created_pending_sharing", id);
+        return json({ ok: true, id, pendingSharing: true,
+          message: "تم حفظ الميزانية وإرسالها إلى قائمة مراجعة مدير النظام. لن تظهر لمنشئها حتى يمنح المدير صلاحية الاطلاع." }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ الميزانية." } }, 400, cors);
+      }
+    }
+
+    const budgetRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)(?:\/(sharing))?$/.exec(url.pathname);
+    if (budgetRoute) {
+      let auth;
+      try { auth = await authenticated(request, env); budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
+      const id = budgetRoute[1];
+      const isSharingRoute = budgetRoute[2] === "sharing";
+      try {
+        const key = BUDGET_PREFIX + id;
+        const record = await env.ACCESS_KV.get(key, "json");
+        if (!record) return json({ error: { message: "الميزانية غير موجودة." } }, 404, cors);
+
+        if (isSharingRoute) {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!isBudgetManager(auth, env)) return json({ error: { message: "إدارة مشاركة الميزانية متاحة لمدير النظام فقط." } }, 403, cors);
+          const body = await request.json();
+          const requestedViewers = Array.isArray(body.viewers) ? body.viewers : [];
+          const requestedEditors = Array.isArray(body.editors) ? body.editors : [];
+          if (requestedViewers.length > 200 || requestedEditors.length > 200) {
+            return json({ error: { message: "عدد المستخدمين المختارين يتجاوز الحد المسموح." } }, 400, cors);
+          }
+          const allowedUsers = new Set((await listBudgetShareUsers(env)).map(user => user.key));
+          const cleanKeys = values => [...new Set(values.map(value => String(value || "").trim()).filter(userKey =>
+            allowedUsers.has(userKey) && !(record.hideFromCreator === true && record.createdBy && record.createdBy.key === userKey)))];
+          const editors = cleanKeys(requestedEditors);
+          const editorSet = new Set(editors);
+          const viewers = cleanKeys(requestedViewers).filter(userKey => !editorSet.has(userKey));
+          record.viewers = viewers;
+          record.editors = editors;
+          record.updatedAt = new Date().toISOString();
+          record.sharingUpdatedBy = auth.username || auth.email || "admin";
+          record.sharingUpdatedAt = record.updatedAt;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_sharing_updated", id);
+          return json({ ok: true, id, viewers, editors, pendingSharing: !viewers.length && !editors.length }, 200, cors);
+        }
+
+        const permission = budgetPermission(record, auth, env);
+        if (request.method === "GET") {
+          if (!permission) return json({ error: { message: "لا تملك صلاحية الاطلاع على هذه الميزانية." } }, 403, cors);
+          return json({ budget: { ...record, permission } }, 200, cors);
+        }
+        if (request.method === "PUT") {
+          if (!permission || permission === "view") {
+            return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
+          }
+          const body = await request.json();
+          const fields = cleanBudgetFields(body.budget || body, record);
+          const updated = { ...record, ...fields, updatedAt: new Date().toISOString(),
+            updatedBy: auth.username || auth.email || "member",
+            revision: Math.max(1, Number(record.revision) || 1) + 1 };
+          await env.ACCESS_KV.put(key, JSON.stringify(updated));
+          await recordInternalAudit(env, auth, "budget_updated", id);
+          return json({ ok: true, id, revision: updated.revision }, 200, cors);
+        }
+        if (request.method === "DELETE") {
+          if (!isBudgetManager(auth, env)) return json({ error: { message: "حذف الميزانية متاح لمدير النظام فقط." } }, 403, cors);
+          await env.ACCESS_KV.delete(key);
+          await recordInternalAudit(env, auth, "budget_deleted", id);
+          return json({ ok: true, id }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تنفيذ عملية الميزانية." } }, 400, cors);
+      }
     }
 
     if (url.pathname === "/api/admin/python/capabilities" && request.method === "GET") {
