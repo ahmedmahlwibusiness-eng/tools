@@ -1221,6 +1221,11 @@ function budgetReportPublicRecord(record) {
     createdBy: record.createdBy || null, approvedBy: record.approvedBy || null,
     approvedAt: record.approvedAt || "", sourceName: record.sourceName || BUDGET_SOURCE_NAME,
     sourceMethod: record.sourceMethod || "غير محدد (سجل سابق)",
+    fiscalClosedAt: record.fiscalClosedAt || "",
+    fiscalClosedBy: record.fiscalClosedBy || null,
+    fiscalReopenedAt: record.fiscalReopenedAt || "",
+    fiscalReopenedBy: record.fiscalReopenedBy || null,
+    fiscalReopenNote: record.fiscalReopenNote || "",
     theme: {
       primary: budgetColor(record.theme && record.theme.primary, "#173b57"),
       secondary: budgetColor(record.theme && record.theme.secondary, "#2e7d73"),
@@ -3394,7 +3399,7 @@ export default {
       }
     }
 
-    const budgetReportRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)\/report(?:\/(sharing|download))?$/.exec(url.pathname);
+    const budgetReportRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)\/report(?:\/(sharing|download|close|reopen))?$/.exec(url.pathname);
     if (budgetReportRoute) {
       let auth, actor;
       try { auth = await authenticated(request, env); actor = budgetActor(auth); }
@@ -3411,6 +3416,50 @@ export default {
         const share = budgetReportShare(record, actor);
         const budgetAccess = budgetPermission(record, auth, env);
         const isShared = !!share && share.view === true && (record.approvalStatus || "approved") === "approved";
+
+        if (action === "close") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager) return json({ error: { message: "إقفال السنة المالية متاح لمدير النظام فقط." } }, 403, cors);
+          if ((record.approvalStatus || "approved") !== "approved") {
+            return json({ error: { message: "لا يمكن إقفال سنة مالية قبل اعتماد الميزانية الأصلية." } }, 409, cors);
+          }
+          if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة بالفعل." } }, 409, cors);
+          const openReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
+            .filter(report => report && ["draft", "returned", "pending"].includes(report.status));
+          if (openReports.length) {
+            return json({ error: { message: "لا يمكن إقفال السنة قبل إكمال تقارير التنفيذ المفتوحة أو اعتمادها. عدد التقارير المفتوحة: " + openReports.length } }, 409, cors);
+          }
+          const now = new Date().toISOString();
+          record.fiscalClosedAt = now;
+          record.fiscalClosedBy = actor;
+          record.updatedAt = now;
+          appendBudgetReportEvent(record, actor, "fiscal_year_closed", "إقفال السنة المالية " + record.fiscalYear);
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_fiscal_year_closed", id);
+          return json({ ok: true, fiscalClosedAt: now, fiscalClosedBy: actor, message: "تم إقفال السنة المالية. أصبحت بياناتها مرجعاً نهائياً، وأُوقفت التعديلات وتقارير التنفيذ الجديدة." }, 200, cors);
+        }
+
+        if (action === "reopen") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager) return json({ error: { message: "إعادة فتح السنة المالية متاحة لمدير النظام فقط." } }, 403, cors);
+          if (!record.fiscalClosedAt) return json({ error: { message: "السنة المالية غير مقفلة." } }, 409, cors);
+          const body = await request.json().catch(() => ({}));
+          const note = String(body.note || "").trim();
+          if (note.length < 5 || note.length > 1200) {
+            return json({ error: { message: "اكتب مبرراً واضحاً لإعادة فتح السنة المالية (من 5 إلى 1200 حرفاً)." } }, 400, cors);
+          }
+          const now = new Date().toISOString();
+          record.fiscalReopenedAt = now;
+          record.fiscalReopenedBy = actor;
+          record.fiscalReopenNote = note;
+          record.fiscalClosedAt = "";
+          record.fiscalClosedBy = null;
+          record.updatedAt = now;
+          appendBudgetReportEvent(record, actor, "fiscal_year_reopened", note);
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_fiscal_year_reopened", id);
+          return json({ ok: true, fiscalReopenedAt: now, fiscalReopenedBy: actor, message: "تمت إعادة فتح السنة المالية مع تسجيل مبرر الإجراء. يمكن الآن متابعة التعديلات وتقارير التنفيذ." }, 200, cors);
+        }
 
         if (action === "sharing") {
           if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
@@ -3496,7 +3545,8 @@ export default {
             const priorMetrics = budgetReportMetrics(prior);
             previousYear = { fiscalYear: prior.fiscalYear, currency: prior.currency, allocation: priorMetrics.annualAllocation,
               actual: priorMetrics.actual, variance: priorMetrics.variance, reportCount: priorMetrics.reportCount,
-              coveredPeriods: priorMetrics.coveredPeriods, sourceTitle: prior.title };
+              coveredPeriods: priorMetrics.coveredPeriods, sourceTitle: prior.title,
+              isClosed: !!prior.fiscalClosedAt, fiscalClosedAt: prior.fiscalClosedAt || "", closedBy: prior.fiscalClosedBy || null };
           }
         }
         const varianceReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
@@ -3554,6 +3604,9 @@ export default {
         }
 
         const reports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
+        if (request.method === "POST" && record.fiscalClosedAt) {
+          return json({ error: { message: "السنة المالية مقفلة. لا يمكن إضافة أو تعديل تقارير التنفيذ حتى يعيد مدير النظام فتحها بسبب موثق." } }, 409, cors);
+        }
         const actor = budgetActor(auth);
         const now = new Date().toISOString();
         const saveItems = (report, submittedItems) => {
@@ -3881,6 +3934,7 @@ export default {
           } }, 200, cors);
         }
         if (request.method === "PUT") {
+          if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة. اطلب من مدير النظام إعادة فتحها بسبب موثق قبل أي تعديل." } }, 409, cors);
           if (!["edit", "manage"].includes(permission)) {
             return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
           }
