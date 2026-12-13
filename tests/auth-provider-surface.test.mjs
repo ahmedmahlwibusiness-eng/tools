@@ -8,6 +8,7 @@ const toolScript = await readFile(new URL('../assets/tools.js', import.meta.url)
 const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
 const appearanceCss = await readFile(new URL('../assets/appearance-panel.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
+const homePage = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 const adminScript = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
@@ -60,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=36'));
-  assert.ok(page.includes('assets/tools.css?v=23'));
+  assert.ok(page.includes('assets/core.js?v=37'));
+  assert.ok(page.includes('assets/tools.css?v=24'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -127,25 +128,22 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
 });
 
 
-test('tools center navigation, cards, and action buttons follow the blog visual system', () => {
+test('tools center keeps the original card catalog and centers only the main header actions', () => {
   assert.ok(core.includes('var ICON_SHAPES='));
-  assert.ok(core.includes("'message-square':'<path"));
-  assert.ok(core.includes("'file-spreadsheet':'<path"));
   assert.ok(core.includes('function iconForLabel(label)'));
   assert.ok(core.includes('function decorateButtons(root)'));
-  assert.ok(core.includes('new MutationObserver(function(records)'));
-  assert.ok(core.includes("'class':'tools-nav','id':'tools-nav'"));
-  assert.ok(core.includes('function toolIconId(id)'));
-  assert.ok(core.includes("{id:'ai',title:'أدوات الذكاء الاصطناعي'"));
-  assert.ok(core.includes("{id:'files',title:'أدوات الملفات والمستندات'"));
-  assert.ok(core.includes('tool-card-icon'));
-  assert.ok(core.includes('tool-card-cta'));
-  assert.ok(core.includes('function paintCards()'));
+  assert.ok(core.includes('function paintNav(){return;}'));
+  assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
+  assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:t.u});"));
+  assert.ok(core.includes("a.innerHTML=TI[t.id]||'';"));
+  assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
+  assert.ok(core.includes("text:'الإعدادات'"));
+  assert.ok(!homePage.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>'));
+  assert.ok(homePage.includes('class="wrap tools-home"'));
+  assert.ok(toolsCss.includes('.site-head .head-row{'));
+  assert.ok(toolsCss.includes('justify-content:space-evenly'));
+  assert.ok(toolsCss.includes('.head-acts{'));
+  assert.ok(toolsCss.includes('grid-template-columns:repeat(3,minmax(0,1fr))'));
   assert.ok(toolScript.includes('var button=btn(label,null,handler,kind||\'\')'));
-  assert.ok(toolsCss.includes('.tools-nav-link{'));
-  assert.ok(toolsCss.includes('.tools-nav a.tools-nav-link{'));
-  assert.ok(toolsCss.includes('.tool-group-head{'));
-  assert.ok(toolsCss.includes('.tool-card-icon{'));
-  assert.ok(toolsCss.includes('.btn.primary{'));
-  assert.ok(toolsCss.includes('.ai-controls,.ai-output-actions,.tgt-row'));
 });
+
