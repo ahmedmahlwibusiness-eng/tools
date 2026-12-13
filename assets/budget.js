@@ -493,7 +493,7 @@ async function loadBudgetVersions(){
 function renderBudgetVersions(){
   const box=$('#budget-version-history');if(!box||!state.current)return;
   const current=state.current;
-  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.revision||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+'</small></div>';
+  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.budgetVersion||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+'</small></div>';
   const rows=(state.versions||[]).map(version=>'<div class="budget-version-row"><strong>الإصدار V'+esc(version.revision)+'</strong><span>'+esc(version.approvalStatus==='approved'?'معتمد':version.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>بواسطة '+esc(budgetActorLabel(version.versionCreatedBy))+' · '+esc(version.versionCreatedAt?new Date(version.versionCreatedAt).toLocaleString('ar-YE'):'—')+'</small><p>'+esc(version.versionReason||'لم يسجل سبب للتعديل')+'</p></div>').join('');
   box.innerHTML=currentRow+(rows||'<div class="budget-empty-state">لا توجد إصدارات سابقة. سيظهر هنا كل إصدار سابق عند تعديل الميزانية.</div>');
 }
@@ -842,7 +842,7 @@ async function saveBudgetEdits(){
     const payload={...record,accounts:record.accounts};
     delete payload.permission;delete payload.canApprove;
     const result=await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload,reason});
-    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات'};
+    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),budgetVersion:result.budgetVersion||((Number(record.budgetVersion)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات'};
     message(result.message||'تم حفظ إصدار جديد وإرساله للاعتماد.','good');
     await loadBudgets();
     showDashboard(state.current);
