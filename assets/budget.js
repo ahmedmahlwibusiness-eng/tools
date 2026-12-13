@@ -1019,8 +1019,12 @@ async function exportBudget(){
     });
     const dashboardSheet=XLSX.utils.aoa_to_sheet(dashboardRows);
     dashboardSheet['!cols']=[{wch:40},{wch:26},{wch:26},{wch:26},{wch:22},{wch:30},{wch:30}];
-    if(typeof dashboardRows[7][1]==='number'&&dashboardSheet.B8)dashboardSheet.B8.z='0.00%';
-    periodReports.forEach((_,index)=>{const cell=dashboardSheet[XLSX.utils.encode_cell({r:21+index,c:4})];if(cell&&typeof cell.v==='number')cell.z='0.00%'});
+    const rateRow=dashboardRows.findIndex(row=>row[0]==='نسبة التنفيذ للفترات المعتمدة');
+    if(rateRow>=0&&typeof dashboardRows[rateRow][1]==='number'){
+      const cell=dashboardSheet[XLSX.utils.encode_cell({r:rateRow,c:1})];if(cell)cell.z='0.00%';
+    }
+    const periodHeaderRow=dashboardRows.findIndex(row=>row[0]==='الفترة');
+    periodReports.forEach((_,index)=>{const cell=dashboardSheet[XLSX.utils.encode_cell({r:periodHeaderRow+1+index,c:4})];if(cell&&typeof cell.v==='number')cell.z='0.00%'});
     XLSX.utils.book_append_sheet(wb,dashboardSheet,'لوحة المؤشرات');
 
     const approvalRows=[['نوع السجل','المرحلة / التقرير','القرار','منفذ الإجراء','التاريخ','الملاحظة']];
@@ -1035,7 +1039,7 @@ async function exportBudget(){
 
     const executionRows=[['رقم التقرير','الفترة','الحالة','رمز الحساب','رمز الحساب الرئيسي','الإدارة','بند المصروف','المخصص للفترة','المصروف الفعلي','الانحراف','نسبة الانحراف (%)','سبب الزيادة أو النقصان','أعد التقرير','آخر مدخل/محدّث البيانات','أرسله','اعتمده','تاريخ آخر تحديث','تاريخ الاعتماد']];
     (state.varianceReports||[]).filter(report=>report.status==='approved').forEach(report=>{
-      (report.items||[]).forEach(item=>{
+      (report.items||[]).filter(item=>selected==='all'||item.department===selected).forEach(item=>{
         const variance=item.actualAmount==null?'':Number(item.actualAmount)-Number(item.allocationAmount||0);
         const rate=variance===''||!Number(item.allocationAmount)?'':variance/Number(item.allocationAmount)*100;
         executionRows.push([report.reportNumber||'',report.periodLabel||'إجمالي السنة المالية',report.status,item.code||'',item.parentCode||'',item.department||'',item.name||'',
