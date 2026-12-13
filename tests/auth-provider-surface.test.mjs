@@ -136,7 +136,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(core.includes("id:'acct-btn'"));
   assert.ok(core.includes("class':'footer-about'"));
-  assert.ok(core.includes("class':'site-foot-row'"));
+  assert.ok(core.includes("class':'wrap site-foot-row'"));
   assert.ok(core.includes("function paintNav(){return;}"));
   assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:t.u});"));
   assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
