@@ -397,6 +397,15 @@ function chrome(){
 /* ---------- صفحة تسجيل الدخول ---------- */
 function loginPage(){
  var slot=$('#login-slot');if(!slot)return;slot.textContent='';
+ var requestedLoginMode='member';
+ try{
+  var loginQuery=new URLSearchParams(location.search);
+  if(loginQuery.get('mode')==='admin')requestedLoginMode='admin';
+  if(loginQuery.get('next')==='admin'){
+   var adminPath=location.pathname.replace(/login(?:\\.html)?$/,'admin.html');
+   if(adminPath!==location.pathname)store.set('next',location.origin+adminPath);
+  }
+ }catch(e){}
  function api(path,data,token){
   var base=workerBase();if(!base)return Promise.reject(new Error('رابط خادم الحسابات غير مضبوط.'));
   return fetch(base+path,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(data||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر إكمال الطلب ('+r.status+').');return j})}).catch(function(error){if(error&&error.name==='TypeError')throw new Error('تعذّر الاتصال بخادم تسجيل الدخول. تحقق من اتصال الإنترنت أو رابط الخادم ثم أعد المحاولة.');throw error});
@@ -552,7 +561,7 @@ function loginPage(){
    el('p',{'class':'auth-note',text:'اختر نوع الحساب للمتابعة.'}),
    modeTabs,memberPanel,form
   ]);
-  selectLoginMode('member');
+  selectLoginMode(requestedLoginMode);
   if(session&&session.refresh&&session.refresh!==SDK_SESSION){
    loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب قديم مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب القديم أو تسجيل الدخول بحساب العضوية أو الإدارة.'}),btn('متابعة بالحساب القديم',null,goNext),btn('تسجيل الخروج من الحساب القديم',null,function(){saveSession(null);loginPage()})]),modeTabs);
   }else if(session&&session.refresh===SDK_SESSION){
