@@ -658,9 +658,7 @@ function pdfTool(node){
     audit();paint();
   }
   function addAction(label,handler,kind){
-    var button=document.createElement('button');
-    button.type='button';button.className='btn'+(kind?' '+kind:'');
-    button.textContent=label;button.addEventListener('click',handler);
+    var button=btn(label,null,handler,kind||'');
     return button;
   }
   function paint(){
