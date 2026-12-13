@@ -98,12 +98,16 @@ function renderDirectory(){
   nameWrap.appendChild(nameInput);
   var accessDetails=document.createElement('details');accessDetails.className='directory-access';
   var accessSummary=document.createElement('summary');
-  var availableCount=Object.keys(labels).filter(function(id){return user.isAdmin===true||effective(email,id)}).length;
-  accessSummary.textContent=user.isAdmin===true?'صلاحيات المدير محمية':('صلاحيات الأدوات · '+availableCount+' من '+Object.keys(labels).length+' متاحة');
-  accessDetails.appendChild(accessSummary);
+  function updateAccessSummary(){
+   var count=Object.keys(labels).filter(function(id){return user.isAdmin===true||effective(email,id)}).length;
+   accessSummary.textContent=user.isAdmin===true?'صلاحيات المدير محمية':('صلاحيات الأدوات · '+count+' من '+Object.keys(labels).length+' متاحة');
+  }
+  updateAccessSummary();accessDetails.appendChild(accessSummary);
   var matrix=document.createElement('div');matrix.className='directory-permissions';matrix.setAttribute('aria-label','صلاحيات '+email);
   Object.keys(labels).forEach(function(id){
-   var control=makeCheck(labels[id],user.isAdmin===true||effective(email,id),function(value){setPermission(email,id,value);});
+   var control=makeCheck(labels[id],user.isAdmin===true||effective(email,id),function(value){
+    setPermission(email,id,value);updateAccessSummary();
+   },'directory-permission');
    if(user.isAdmin===true){control.classList.add('admin-locked');control.querySelector('input').disabled=true}
    matrix.appendChild(control);
   });
