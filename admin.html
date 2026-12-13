@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <meta name="robots" content="noindex"><title>إعدادات مركز الأدوات</title>
-<link rel="stylesheet" href="assets/tools.css?v=15">
+<link rel="stylesheet" href="assets/tools.css?v=15"><link rel="stylesheet" href="assets/admin-compact.css?v=1">
 <style>
 :root{--admin-radius:20px}
 .admin-shell{width:min(1120px,100% - 2rem);margin:0 auto;padding:2rem 0 4rem;display:grid;gap:1.15rem}
@@ -72,7 +72,7 @@
  <div class="hero-copy">
   <span class="hero-tag">⚙ لوحة المدير الرئيسية</span>
   <h1>إعدادات مركز الأدوات</h1>
-  <p>إدارة الأعضاء وتحديد صلاحية كل أداة لكل حساب من لوحة واحدة.</p>
+  <p>إدارة الحسابات والصلاحيات والتذكيرات من مكان واحد.</p>
  </div>
  <a class="btn" href="./">العودة إلى مركز الأدوات ←</a>
 </header>
@@ -85,7 +85,7 @@
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🔐</span>
-    <div><h2 id="internal-users-title">حسابات الدخول الداخلية</h2><p>إنشاء حسابات باسم مستخدم وكلمة مرور مستقلة عن تسجيل الدخول بالبريد الإلكتروني.</p></div>
+    <div><h2 id="internal-users-title">حسابات الدخول الداخلية</h2><p>إنشاء حسابات داخلية وإدارة دخولها.</p></div>
    </div>
    <span class="status-pill">نظام دخول داخلي</span>
   </div>
@@ -112,8 +112,9 @@
    <button class="btn primary" id="create-internal-user" type="button">إنشاء الحساب</button>
   </div>
   <div id="owner-replacement-box" class="admin-card" hidden style="margin-top:1rem">
-   <div class="section-head">
-    <div><h3>استبدال المدير الرئيسي</h3><p>ينشئ حساب مدير رئيسي جديداً، ثم يعطّل الحساب السابق وينهي جلساته ويحذفه. ستظهر كلمة مرور مؤقتة مرة واحدة فقط.</p></div>
+   <details class="admin-subsection">
+   <summary class="section-head admin-subsection-summary">
+    <div><h3>استبدال المدير الرئيسي</h3><p>إنشاء مدير جديد واستبدال الحساب السابق.</p></div>
     <span class="status-pill">إجراء حساس</span>
    </div>
    <div class="admin-grid">
@@ -123,7 +124,7 @@
      <select id="replacement-owner-current-username"><option value="">تحديد تلقائي عند وجود حساب واحد</option></select>
     </label>
    </div>
-   <p class="defaults-note">المسافة غير مسموحة في اسم المستخدم؛ لذلك استُخدم «مدير_النظام» كاسم دخول، و«مدير النظام» كاسم ظاهر. سيُطلب تغيير كلمة المرور المؤقتة فور أول دخول.</p>
+   <p class="defaults-note">سيُطلب تغيير كلمة المرور المؤقتة عند أول دخول.</p>
    <div id="owner-replacement-locked" class="directory-empty" hidden aria-live="polite">جلسة الدخول الحالية لا تملك صلاحية استبدال المدير الرئيسي. يُسمح بالاسترداد الذاتي فقط عندما يكون حساب المدير الداخلي هو الحساب الإداري النشط الوحيد؛ وإلا استخدم جلسة مدير الموقع الموثّق أو المدير الرئيسي الحالي.</div>
    <button class="btn primary" id="replace-owner" type="button">إنشاء المدير الجديد وحذف السابق</button>
    <div id="owner-replacement-output" class="directory-empty" hidden aria-live="polite">
@@ -133,6 +134,7 @@
     <button class="btn" id="copy-owner-temp-password" type="button">نسخ كلمة المرور المؤقتة</button>
     <p class="defaults-note">احفظها الآن في مكان آمن؛ لن نعرضها مرة أخرى. غيّرها فور تسجيل الدخول.</p>
    </div>
+   </details>
   </div>
   <section id="owner-recovery-email-panel" class="admin-card" hidden style="margin-top:1rem" aria-labelledby="owner-recovery-email-title">
    <div class="section-head">
@@ -167,31 +169,29 @@
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
-  <div class="admin-card" style="margin-top:1rem" aria-labelledby="internal-audit-title">
-   <div class="section-head">
-    <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عمليات إنشاء الحسابات وتغيير كلمات المرور وإيقاف الحسابات والجلسات.</p></div>
-    <button class="btn" id="refresh-internal-audit" type="button">تحديث السجل</button>
-   </div>
+  <details class="admin-card admin-subsection" style="margin-top:1rem" aria-labelledby="internal-audit-title">
+   <summary class="section-head admin-subsection-summary">
+    <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عرض آخر عمليات الحسابات.</p></div>
+    <button class="btn" id="refresh-internal-audit" type="button">تحديث</button>
+   </summary>
    <div id="internal-audit-status" class="muted" aria-live="polite">جارٍ تحميل سجل النشاط…</div>
    <div id="internal-audit-list" class="directory-list"></div>
-  </div>
+  </details>
  </section>
- <section class="admin-card" aria-labelledby="directory-title">
-  <div class="section-head">
+ <details class="admin-card admin-fold" aria-labelledby="directory-title">
+  <summary class="section-head admin-fold-summary">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">👥</span>
-    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>تظهر الحسابات المسجلة تلقائياً. بجوار كل بريد ستجد مربعات مستقلة للأدوات العشر؛ فعّل المربع للإتاحة وألغِه للمنع.</p></div>
+    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>ابحث عن عضو، ثم افتح صلاحياته لتحديد الأدوات المتاحة.</p></div>
    </div>
    <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
-  </div>
+  </summary>
   <div class="directory-toolbar">
    <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم…" aria-label="البحث في الأعضاء">
    <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
   </div>
   <div class="directory-empty" style="text-align:right">
-   <strong>مزامنة الأعضاء مجانية</strong><br>
-   تُضاف الحسابات تلقائياً إلى القائمة عند تسجيل الدخول إلى مركز الأدوات، وتُحفظ في مساحة Cloudflare KV الحالية.
-   الحسابات التي لم تدخل بعد تضاف عند أول تسجيل دخول لها بعد تفعيل هذه الميزة. لا يلزم إنشاء حساب خدمة أو إضافة مفتاح JSON.
+   <strong>تظهر الحسابات تلقائياً بعد أول تسجيل دخول.</strong> الاسم التعريفي اختياري ولا يغيّر حساب العضو.
   </div>
   <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
   <div id="directory-list" class="directory-list"></div>
@@ -199,24 +199,24 @@
    <small class="muted">الأسماء اختيارية، وتُحفظ داخل إعدادات الموقع فقط ولا تغيّر بيانات حساب Firebase.</small>
    <button class="btn" type="button" id="load-more-users" hidden>تحميل المزيد</button>
   </div>
- </section>
+ </details>
 
- <section class="admin-card">
-  <div class="section-head">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأدوات</h2><p>هذه الإعدادات تطبق على الأعضاء الجدد، وعلى كل حساب لم تخصص له صلاحية مختلفة.</p></div></div>
-  </div>
-  <p class="defaults-note">أدوات الذكاء الاصطناعي مستقلة. تفعيل أداة لا يفعّل بقية الأدوات. وتبقى صلاحية قراءة PDF وOCR محكومة بصلاحية أداتها الرئيسية.</p>
+ <details class="admin-card admin-fold">
+  <summary class="section-head admin-fold-summary">
+   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأدوات</h2><p>تُستخدم للحسابات الجديدة، ما لم تخصص للعضو صلاحية مختلفة.</p></div></div>
+  </summary>
+  <p class="defaults-note">كل أداة مستقلة؛ صلاحية PDF وOCR مرتبطة بأداتها الرئيسية.</p>
   <div class="admin-grid" id="defaults"></div>
- </section>
+ </details>
 
-<section class="admin-card" aria-labelledby="reminders-title">
-  <div class="section-head">
+<details class="admin-card admin-fold" aria-labelledby="reminders-title">
+  <summary class="section-head admin-fold-summary">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🔔</span>
-    <div><h2 id="reminders-title">التذكيرات العامة</h2><p>تظهر التذكيرات النشطة لجميع زوار المدونة وبوابة الأدوات. تبقى عند كل زائر حتى يضغط «تم»، ويمكنه تفعيل إشعار سطح المكتب.</p></div>
+    <div><h2 id="reminders-title">التذكيرات العامة</h2><p>انشر تنبيهاً يظهر لزوار المدونة ومركز الأدوات.</p></div>
    </div>
    <span class="status-pill">مشتركة مع المدونة والأدوات</span>
-  </div>
+  </summary>
   <div class="admin-grid">
    <label class="admin-field">عنوان التذكير<input id="rem-title" type="text" maxlength="120" placeholder="مثال: تنبيه مهم للزوار"></label>
    <label class="admin-field">تاريخ انتهاء التذكير (اختياري)<input id="rem-expires" type="datetime-local"></label>
@@ -227,14 +227,14 @@
    <label class="admin-check"><input id="rem-important" type="checkbox"> تذكير مهم</label>
    <button class="btn primary" id="rem-save" type="button">نشر التذكير</button>
    <button class="btn" id="rem-cancel" type="button" hidden>إلغاء التعديل</button>
-   <small id="reminders-msg" class="muted" aria-live="polite">التذكيرات التي تنشرها هنا تظهر في الموقعين.</small>
+   <small id="reminders-msg" class="muted" aria-live="polite">يظهر في المدونة ومركز الأدوات.</small>
   </div>
   <div id="reminders-list" class="directory-list"></div>
- </section>
+ </details>
 
  <div class="save-bar">
-  <div><strong>حفظ التغييرات</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل الصلاحيات أو الأسماء.</small></div>
-  <button class="btn primary" id="save-all" type="button">حفظ جميع الإعدادات ✓</button>
+  <div><strong>حفظ صلاحيات الأعضاء</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل اسم أو صلاحية.</small></div>
+  <button class="btn primary" id="save-all" type="button">حفظ الصلاحيات</button>
  </div>
 </section>
 </main>
