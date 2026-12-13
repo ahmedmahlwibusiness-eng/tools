@@ -96,13 +96,13 @@
 
 /* Glass finish for the floating appearance window and its inner sections */
 .appearance-panel{
- background:var(--glass-panel-bg,var(--card));
+ background:var(--glass-panel-bg,color-mix(in srgb,var(--card) 28%,transparent));
  border-color:var(--glass-panel-border,var(--line));
- -webkit-backdrop-filter:blur(24px) saturate(150%);
- backdrop-filter:blur(24px) saturate(150%);
+ -webkit-backdrop-filter:blur(30px) saturate(175%);
+ backdrop-filter:blur(30px) saturate(175%);
 }
 .appearance-help{
- background:var(--glass-panel-card-bg,var(--bg));
+ background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card) 16%,transparent));
  border:1px solid color-mix(in srgb,var(--c1) 16%,var(--line));
 }
 .appearance-section{
@@ -120,4 +120,16 @@
 .appearance-section-chevron{
  background:var(--glass-panel-bg,var(--card));
  border-color:var(--glass-panel-border,var(--line));
+}
+
+/* Keep the full panel translucent even when inner sections overlap */
+.appearance-section,
+.appearance-help{
+ background:color-mix(in srgb,var(--card) 16%,transparent);
+}
+.appearance-section-chevron{
+ background:color-mix(in srgb,var(--card) 30%,transparent);
+}
+.appearance-field select{
+ background:color-mix(in srgb,var(--card) 58%,transparent);
 }
