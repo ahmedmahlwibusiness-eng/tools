@@ -316,12 +316,12 @@ if(directoryResponse.status!==200||!directoryBody.users.some(u=>u.email==='admin
 const sameOriginPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:{Authorization:'Bearer '+adminToken}}),env);
 if(sameOriginPermissions.status!==200) throw new Error('same-origin GET without Origin was rejected: '+sameOriginPermissions.status);
 console.log('sameOriginPermissionsWithoutOrigin='+sameOriginPermissions.status);
-const putResp=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({defaults:{ai:false,pdf:false,ocr:false,rec:false},users:{'member@example.com':{pdf:false,rec:true}},userNames:{'member@example.com':'مستخدم تجريبي'},aiMode:'selected',aiUsers:[]})}),env);
+const putResp=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({defaults:{ai:false,pdf:false,ocr:false,rec:false,budget:false},users:{'member@example.com':{pdf:false,rec:true,budget:false}},userNames:{'member@example.com':'مستخدم تجريبي'},aiMode:'selected',aiUsers:[]})}),env);
 const putBody=await putResp.json();
 if(putResp.status!==200||!putBody.access.users['member@example.com']||putBody.access.userNames['member@example.com']!=='مستخدم تجريبي') throw new Error('admin permission save or email regex failed: '+JSON.stringify(putBody));
 const permissions=await worker.fetch(new Request('https://worker.test/api/permissions',{method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}}),env);
 const permissionBody=await permissions.json();
-if(permissions.status!==200||!['ai','pdf','ocr','rec'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
+if(permissions.status!==200||!['ai','pdf','ocr','rec','budget'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
 console.log('adminPermissionsStatus='+putResp.status+', adminTools='+JSON.stringify(permissionBody.tools));
 const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
 
@@ -418,8 +418,18 @@ if(deniedAdminReminderRead.status!==403) throw new Error('non-admin was allowed 
 console.log('privateReminderSave=passed, deletionTombstone=passed, accountIsolation=passed, publicReminderFiltering=passed, adminOnlyPublishing=passed');
 const memberPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
 const memberBody=await memberPermissions.json();
-if(memberPermissions.status!==200||memberBody.tools.ai!==false||memberBody.tools.pdf!==false||memberBody.tools.ocr!==false||memberBody.tools.rec!==true||memberBody.aiAllowed!==false) throw new Error('per-user tool permissions were not applied: '+JSON.stringify(memberBody));
+if(memberPermissions.status!==200||memberBody.tools.ai!==false||memberBody.tools.pdf!==false||memberBody.tools.ocr!==false||memberBody.tools.rec!==true||memberBody.tools.budget!==false||memberBody.aiAllowed!==false) throw new Error('per-user tool permissions were not applied: '+JSON.stringify(memberBody));
 console.log('memberPermissionsStatus='+memberPermissions.status+', memberTools='+JSON.stringify(memberBody.tools)+', aiAllowed='+memberBody.aiAllowed+', expiredTicketStatus='+expired.status);
+const memberBudgetAccess=await worker.fetch(new Request('https://worker.test/api/budgets/access',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+const memberBudgetAccessBody=await memberBudgetAccess.json();
+const memberBudgetDirect=await worker.fetch(new Request('https://worker.test/api/budgets',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+if(memberBudgetAccess.status!==200||memberBudgetAccessBody.canUse!==false||memberBudgetDirect.status!==403) {
+ throw new Error('budget tool was visible or callable without an explicit manager grant');
+}
 
 // AI selection mode also controls visibility, not only server-side execution.
 const selectedModeToken=await makeFirebaseTokenFor('not-selected@example.com','not-selected-uid',true);
@@ -545,7 +555,7 @@ const independentPut=await worker.fetch(new Request('https://worker.test/api/adm
  body:JSON.stringify({
   schemaVersion:2,
   defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
-  users:{'member@example.com':{ai_writer:true,pdf:false,ocr:false}},
+  users:{'member@example.com':{ai_writer:true,pdf:false,ocr:false,budget:true}},
   userNames:{'member@example.com':'مستخدم تجريبي'}
  })
 }),env);
@@ -554,7 +564,7 @@ const independentPermissions=await worker.fetch(new Request('https://worker.test
  method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
 }),env);
 const independentBody=await independentPermissions.json();
-if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true) {
+if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true||independentBody.tools.budget!==true) {
  throw new Error('independent permissions were not preserved: '+JSON.stringify(independentBody.tools));
 }
 const deniedAssistant=await worker.fetch(new Request('https://worker.test/api/ai',{
@@ -703,12 +713,12 @@ if(managerPermissionsGet.status!==200||!managerPermissionsGetBody.users.some(u=>
  throw new Error('appointed manager could not see employee-only tool permissions: '+JSON.stringify(managerPermissionsGetBody));
 }
 const managerPermissionSave=await worker.fetch(new Request('https://worker.test/api/admin/management-permissions',{
- method:'PUT',headers:managerHeaders,body:JSON.stringify({users:{accountant1:{pdf:true,ocr:true}}})
+ method:'PUT',headers:managerHeaders,body:JSON.stringify({users:{accountant1:{pdf:true,ocr:true,budget:true}}})
 }),env);
 if(managerPermissionSave.status!==200) throw new Error('appointed manager could not assign tools to an employee: '+JSON.stringify(await managerPermissionSave.json()));
 const grantedInternalPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}}),env);
 const grantedInternalBody=await grantedInternalPermissions.json();
-if(grantedInternalPermissions.status!==200||grantedInternalBody.tools.pdf!==true||grantedInternalBody.tools.ocr!==true||grantedInternalBody.tools.rec!==false) {
+if(grantedInternalPermissions.status!==200||grantedInternalBody.tools.pdf!==true||grantedInternalBody.tools.ocr!==true||grantedInternalBody.tools.budget!==true||grantedInternalBody.tools.rec!==false) {
  throw new Error('employee tool access did not follow the separate management grants: '+JSON.stringify(grantedInternalBody.tools));
 }
 const managerReplaceOwner=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/replace-owner',{
