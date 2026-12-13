@@ -696,6 +696,42 @@ async function downloadTemplate(){
       XLSX.utils.book_append_sheet(wb,ws,department);
     });
 
+    // General summary sheet: each department total is linked to its worksheet footer,
+    // and the final line sums all ten departments automatically.
+    const financialColumns=[...periodColumns,...quarterColumns.map(group=>group.column),...(annualColumn>=0?[annualColumn]:[])].sort((a,b)=>a-b);
+    const summaryHeaders=['الإدارة',...financialColumns.map(column=>headers[column])];
+    const summaryRows=[
+      ['ملخص الميزانية العامة لجميع الإدارات'],
+      ['هذه الورقة تجمع إجماليات أوراق الإدارات تلقائياً. أدخل التفاصيل في ورقة الإدارة المختصة.'],
+      ['الدورية',PERIODS[type]||type,'السنة المالية',year,'بداية السنة المالية',MONTHS[startMonth-1]],
+      summaryHeaders,
+      ...DEPARTMENTS.map(department=>[department,...financialColumns.map(()=> '')]),
+      ['الإجمالي العام',...financialColumns.map(()=> '')]
+    ];
+    const summarySheet=XLSX.utils.aoa_to_sheet(summaryRows);
+    summarySheet['!cols']=[{wch:28},...financialColumns.map(()=>({wch:20}))];
+    summarySheet['!rows']=[{hpt:28},{hpt:30},{hpt:22},{hpt:30}];
+    const summaryFirstRow=5;
+    DEPARTMENTS.forEach((department,index)=>{
+      financialColumns.forEach((sourceColumn,columnIndex)=>{
+        const destination=excelCell(columnIndex+1,summaryFirstRow+index-1);
+        const source=excelCell(sourceColumn,totalRowNumber-1);
+        summarySheet[destination]={t:'n',f:"'"+department+"'!"+source};
+      });
+    });
+    const summaryTotalRow=summaryFirstRow+DEPARTMENTS.length;
+    financialColumns.forEach((_,columnIndex)=>{
+      const column=columnIndex+1;
+      const destination=excelCell(column,summaryTotalRow-1);
+      const first=excelCell(column,summaryFirstRow-1);
+      const last=excelCell(column,summaryFirstRow+DEPARTMENTS.length-2);
+      summarySheet[destination]={t:'n',f:'SUM('+first+':'+last+')'};
+    });
+    summarySheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:3,c:summaryHeaders.length-1}})};
+    XLSX.utils.book_append_sheet(wb,summarySheet,'ملخص الميزانية');
+    // Put the general summary first so it is visible as soon as the workbook opens.
+    wb.SheetNames.unshift(wb.SheetNames.pop());
+
     const guideRows=[
       ['تعليمات تعبئة نموذج الميزانية'],
       ['1. يوجد في الملف ورقة مستقلة لكل إدارة من الإدارات العشر. عبّئ بنود كل إدارة في ورقتها فقط.'],
