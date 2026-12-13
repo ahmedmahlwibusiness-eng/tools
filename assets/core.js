@@ -265,7 +265,7 @@ function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearanc
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
-  styleLink.href="assets/appearance-panel.css?v=1";D.head.appendChild(styleLink);
+  styleLink.href="assets/appearance-panel.css?v=2";D.head.appendChild(styleLink);
  }
  var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مظهر مركز الأدوات"});
  function field(title,control,help){
