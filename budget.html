@@ -39,7 +39,7 @@
       <label>المرحلة الخامسة<select id="budget-approver-select-5"><option value="">بدون مرحلة</option></select></label>
       <button class="btn primary" id="save-budget-approver" type="button">حفظ مسار الاعتماد</button>
     </div>
-    <p class="budget-hint">يمكن اختيار مالك النظام أو مدير نظام نشط. تُحفظ المراحل الجديدة للميزانيات التي تُنشأ بعد هذا الإعداد، ولا تغيّر مسار ميزانية موجودة بالفعل.</p>
+    <p class="budget-hint" id="budget-approval-mode-note">يمكن اختيار مالك النظام أو مدير نظام نشط. تُحفظ المراحل الجديدة للميزانيات التي تُنشأ بعد هذا الإعداد، ولا تغيّر مسار ميزانية موجودة بالفعل.</p>
   </section>
 
   <section id="budget-dashboard" class="budget-dashboard" hidden>
@@ -222,7 +222,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=41"></script>
-<script src="assets/budget.js?v=8"></script>
+<script src="assets/budget.js?v=9"></script>
 <script>TG.init()</script>
 </body>
 </html>
