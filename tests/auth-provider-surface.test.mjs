@@ -116,5 +116,5 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(reminders.includes('background:var(--glass-panel-bg,rgba(255,255,255,.72))'));
   assert.ok(reminders.includes('background:var(--glass-panel-card-bg,rgba(255,255,255,.44))'));
   assert.ok(reminders.includes('background:var(--glass-panel-field-bg,rgba(255,255,255,.68))'));
-  assert.ok(reminders.includes('reminders.js?v=8') === false, 'reminder cache version is owned by core.js');
+  assert.ok(core.includes("reminders.js?v=8"));
 });
