@@ -392,7 +392,7 @@ function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearanc
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
-  styleLink.href="assets/appearance-panel.css?v=4";D.head.appendChild(styleLink);
+  styleLink.href="assets/appearance-panel.css?v=5";D.head.appendChild(styleLink);
  }
  var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مركز الأدوات"});
  function field(title,control,help){
@@ -495,7 +495,8 @@ function appearancePanel(){
    internalSave.disabled=true;securityMessage.textContent="جارٍ تحديث كلمة المرور...";
    getToken().then(function(token){
     if(!token)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
-    return fetch(workerBase()+"/api/auth/internal/change-password",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({newPassword:internalPassword.value})}).then(function(r){return r.json().catch(function(){return{}}).then(function(data){if(!r.ok)throw new Error(data.error&&data.error.message||"تعذّر تحديث كلمة المرور.");return data})});
+    var base=workerBase();if(!base)throw new Error("رابط خادم الحسابات غير مضبوط.");
+    return fetch(base+"/api/auth/internal/change-password",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({newPassword:internalPassword.value})}).then(function(r){return r.json().catch(function(){return{}}).then(function(data){if(!r.ok)throw new Error(data.error&&data.error.message||"تعذّر تحديث كلمة المرور.");return data})});
    }).then(function(result){
     session.token=result.token||session.token;session.exp=result.expiresAt||Date.now()+(result.expiresIn||43200)*1000;session.mustChangePassword=false;store.set("auth",session);paintAuth();
     internalPassword.value="";internalConfirm.value="";securityMessage.textContent="تم تغيير كلمة المرور بنجاح.";
@@ -794,7 +795,7 @@ function loadRemindersWidget(){
  var s=D.createElement('script');
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
  var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
- s.src=new URL('reminders.js?v=11',base).href;s.async=true;
+ s.src=new URL('reminders.js?v=12',base).href;s.async=true;
  s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
