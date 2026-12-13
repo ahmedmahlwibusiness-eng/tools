@@ -615,6 +615,7 @@ async function downloadTemplate(){
     const headerRow=4;
     const firstDataRow=headerRow+1;
     const lastDataRow=firstDataRow+dataRows-1;
+    const totalRowNumber=lastDataRow+1;
     const excelCol=index=>XLSX.utils.encode_col(index);
     const excelCell=(column,row)=>excelCol(column)+(row+1);
     const headers=['رمز البند','الإدارة','فئة النفقة','بند المصروف','التفصيلي','الكميات',
@@ -685,7 +686,6 @@ async function downloadTemplate(){
       }
 
       // Department footer: sum every period and subtotal automatically.
-      const totalRowNumber=lastDataRow+1;
       const sumColumns=[...periodColumns,...quarterColumns.map(group=>group.column)];
       if(annualColumn>=0)sumColumns.push(annualColumn);
       sumColumns.forEach(column=>{
