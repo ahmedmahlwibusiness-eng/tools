@@ -45,6 +45,11 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
 }
 
 if(!loginCore.includes('function iconForLabel(label)') ||
+   !loginCore.includes("var reminderSide=el('div',{'class':'head-reminders'") ||
+   !loginCore.includes("id:'settings-btn'") ||
+   !loginCore.includes("section(\"الحساب وكلمة المرور\"") ||
+   !loginCore.includes('auth.sendPasswordResetEmail(memberEmail)') ||
+   !loginCore.includes('footer-about') ||
    !loginCore.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'") ||
    !loginCore.includes("text:'العودة إلى الأدوات'") ||
    !loginCore.includes('function paintNav(){return;}') ||
@@ -52,8 +57,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=38') ||
-   !loginHtml.includes('assets/tools.css?v=25') ||
+   !loginHtml.includes('assets/core.js?v=39') ||
+   !loginHtml.includes('assets/tools.css?v=26') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
