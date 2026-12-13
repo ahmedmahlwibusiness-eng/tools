@@ -37,8 +37,10 @@ if (!source.includes('document.addEventListener("touchmove", handlePanelTouchMov
 }
 
 const dockRule = source.match(/\.tg-reminder-dock\{([^}]*)\}/);
-if (!dockRule || !dockRule[1].includes("pointer-events:none") || !dockRule[1].includes("background:rgba(255,255,255,.72)")) {
-  throw new Error("The fixed reminder overlay must remain translucent and click-through.");
+if (!dockRule || !dockRule[1].includes("pointer-events:none") ||
+    !dockRule[1].includes("background:var(--glass-panel-bg") ||
+    !dockRule[1].includes("backdrop-filter:blur(2px) saturate(115%)")) {
+  throw new Error("The fixed reminder overlay must remain theme-aware, genuinely translucent, lightly blurred, and click-through.");
 }
 if (!source.includes(".tg-reminder-dock button,.tg-reminder-dock input,.tg-reminder-dock textarea,.tg-reminder-dock select{pointer-events:auto;cursor:pointer}")) {
   throw new Error("Reminder panel controls must remain interactive over the click-through overlay.");
