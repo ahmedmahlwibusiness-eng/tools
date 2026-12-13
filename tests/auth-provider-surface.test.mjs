@@ -134,7 +134,8 @@ test('tools center navigation, cards, and action buttons follow the blog visual 
   assert.ok(core.includes('new MutationObserver(function(records)'));
   assert.ok(core.includes("'class':'tools-nav','id':'tools-nav'"));
   assert.ok(core.includes('function toolIconId(id)'));
-  assert.ok(core.includes('tool-group-'+group.id));
+  assert.ok(core.includes("{id:'ai',title:'أدوات الذكاء الاصطناعي'"));
+  assert.ok(core.includes("{id:'files',title:'أدوات الملفات والمستندات'"));
   assert.ok(core.includes('tool-card-icon'));
   assert.ok(core.includes('tool-card-cta'));
   assert.ok(core.includes('function paintCards()'));
