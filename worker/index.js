@@ -200,6 +200,7 @@ function parseAllowlist(value) {
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
 const INTERNAL_USER_PREFIX = "internal-user:";
+const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
@@ -543,7 +544,12 @@ async function readAccess(env) {
   return { schemaVersion: 2, defaults, users,
     userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {} };
 }
-function isToolAllowed(email, id, access, env, identity) {
+function isToolAllowed(email, id, access, env, identity, internalAccess) {
+  if (identity && identity.internal === true) {
+    if (identity.role === "owner" || identity.role === "admin") return true;
+    const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
+    return ownInternal[id] === true;
+  }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
   return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
@@ -630,6 +636,7 @@ async function readInternalSession(token, env, request) {
     claims: { sub: "internal:" + user.username, email: internalUserEmail(user.username), email_verified: true },
     email: internalUserEmail(user.username), internal: true,
     username: user.username, displayName: user.displayName || user.username,
+    jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
     role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : "user",
     mustChangePassword: user.mustChangePassword === true
   };
@@ -643,6 +650,7 @@ async function saveInternalAccount(env, username, data) {
   const now = new Date().toISOString();
   const user = {
     username, displayName: String(data.displayName || username).trim().slice(0, 80) || username,
+    jobTitle: String(data.jobTitle || "").trim().slice(0, 100),
     role: data.role === "owner" ? "owner" : data.role === "admin" ? "admin" : "user",
     enabled: true, mustChangePassword: data.mustChangePassword !== false,
     password: await createInternalPasswordRecord(data.password),
@@ -819,6 +827,14 @@ async function authenticated(request, env) {
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
+}
+function canManageMemberPermissions(identity, env) {
+  return !!(identity && (identity.internal === true
+    ? identity.role === "owner"
+    : isAdmin(identity.email, env, identity)));
+}
+function canManageInternalToolPermissions(identity, env) {
+  return !!(identity && isAdmin(identity.email, env, identity));
 }
 function isBudgetManager(identity, env) {
   return !!(identity && isAdmin(identity.email, env, identity));
@@ -1065,7 +1081,7 @@ function cleanAccessInput(data) {
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
     const email = String(rawEmail).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith("@internal.tools")) continue;
     const perms = {};
     for (const id of TOOL_IDS) {
       if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
@@ -1081,6 +1097,40 @@ function cleanAccessInput(data) {
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && name) userNames[email] = name;
   }
   return { schemaVersion: 2, defaults, users, userNames };
+}
+function defaultInternalAccess() {
+  return { schemaVersion: 1, users: {} };
+}
+async function readInternalAccess(env) {
+  if (!env.ACCESS_KV) throw new Error("مخزن صلاحيات موظفي الإدارة ACCESS_KV غير متاح.");
+  const saved = await env.ACCESS_KV.get(INTERNAL_ACCESS_KEY, "json");
+  if (!saved || typeof saved !== "object") return defaultInternalAccess();
+  const users = {};
+  for (const [rawUsername, rawPerms] of Object.entries(saved.users || {})) {
+    let username;
+    try { username = normalizeInternalUsername(rawUsername); } catch { continue; }
+    if (!rawPerms || typeof rawPerms !== "object" || Array.isArray(rawPerms)) continue;
+    const perms = {};
+    for (const id of TOOL_IDS) if (rawPerms[id] === true) perms[id] = true;
+    if (Object.keys(perms).length) users[username] = perms;
+  }
+  return { schemaVersion: 1, users };
+}
+function cleanInternalAccessInput(data) {
+  if (!data || typeof data !== "object" || !data.users || typeof data.users !== "object" || Array.isArray(data.users)) {
+    throw new Error("بيانات صلاحيات موظفي الإدارة غير صحيحة.");
+  }
+  const users = {};
+  for (const [rawUsername, rawPerms] of Object.entries(data.users)) {
+    const username = normalizeInternalUsername(rawUsername);
+    if (!rawPerms || typeof rawPerms !== "object" || Array.isArray(rawPerms)) {
+      throw new Error("صلاحيات أحد الحسابات غير صحيحة.");
+    }
+    const perms = {};
+    for (const id of TOOL_IDS) if (rawPerms[id] === true) perms[id] = true;
+    if (Object.keys(perms).length) users[username] = perms;
+  }
+  return { schemaVersion: 1, users };
 }
 
 async function listTrackedUsers(env, cursor) {
@@ -1298,10 +1348,12 @@ async function handlePdfToExcelAI(request, env, cors) {
   try { auth = await authenticated(request, env); }
   catch (error) { return json({ error: { message: error.message || "سجّل الدخول لاستخدام أداة التحويل." } }, 401, cors); }
 
-  let access;
-  try { access = await readAccess(env); }
-  catch { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors); }
-  if (!isToolAllowed(auth.email, "pdf", access, env, auth)) {
+  let access, internalAccess = null;
+  try {
+    access = await readAccess(env);
+    if (auth.internal === true) internalAccess = await readInternalAccess(env);
+  } catch { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب حالياً." } }, 503, cors); }
+  if (!isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess)) {
     return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
   }
   try {
@@ -2247,6 +2299,7 @@ export default {
         return json({
           token: issued.token, expiresIn: issued.expiresIn, expiresAt: issued.expiresAt,
           user: { username: user.username, displayName: user.displayName || user.username,
+            jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
             role: user.role || "user", mustChangePassword: user.mustChangePassword === true }
         }, 200, cors);
       } catch (error) {
@@ -2424,9 +2477,10 @@ export default {
         const auth = await authenticated(request, env);
         const email = auth.email;
         const access = await readAccess(env);
+        const internalAccess = auth.internal === true ? await readInternalAccess(env) : null;
         const admin = isAdmin(email, env, auth);
         const tools = {};
-        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth);
+        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({ tools, aiAllowed, isAdmin: admin }, 200, cors);
@@ -2437,7 +2491,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "إدارة التذكيرات مخصصة لمدير النظام." } }, 403, cors);
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "إدارة التذكيرات العامة متاحة لمالك النظام فقط." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن التذكيرات ACCESS_KV غير متاح." } }, 503, cors);
       if (request.method === "GET") {
         try {
@@ -2475,7 +2529,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "سجل النشاط متاح لمالك النظام فقط." } }, 403, cors);
       try {
         const page = await env.ACCESS_KV.list({ prefix: INTERNAL_AUDIT_PREFIX, limit: 100 });
         const events = await Promise.all((page.keys || []).map(item => env.ACCESS_KV.get(item.name, "json")));
@@ -2484,6 +2538,89 @@ export default {
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل سجل النشاط." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/context" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية." } }, 403, cors);
+      return json({
+        role: auth.role || "admin",
+        isOwner: auth.internal === true ? auth.role === "owner" : true,
+        canManageMemberPermissions: canManageMemberPermissions(auth, env),
+        canManageInternalToolPermissions: canManageInternalToolPermissions(auth, env),
+        canManageGlobalSettings: canManageMemberPermissions(auth, env)
+      }, 200, cors);
+    }
+
+    if (url.pathname === "/api/admin/management-permissions" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageInternalToolPermissions(auth, env)) {
+        return json({ error: { message: "إدارة صلاحيات موظفي الإدارة مخصصة لمدير الإدارة أو مالك النظام." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات والصلاحيات غير متاح." } }, 503, cors);
+      try {
+        if (request.method === "GET") {
+          const access = await readInternalAccess(env);
+          const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
+          const users = [];
+          for (const item of page.keys || []) {
+            const user = await env.ACCESS_KV.get(item.name, "json");
+            if (!user || !user.username || user.role !== "user") continue;
+            users.push({
+              username: user.username,
+              displayName: user.displayName || user.username,
+              jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
+              enabled: user.enabled === true,
+              permissions: access.users[user.username] || {}
+            });
+          }
+          users.sort((a, b) => a.username.localeCompare(b.username));
+          return json({ access, users }, 200, cors);
+        }
+        const access = cleanInternalAccessInput(await request.json());
+        for (const username of Object.keys(access.users)) {
+          const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+          if (!user || user.role !== "user") {
+            return json({ error: { message: "يمكن منح الأدوات لحسابات الموظفين العاديين فقط. الحساب غير موجود أو لديه دور إداري." } }, 400, cors);
+          }
+        }
+        await env.ACCESS_KV.put(INTERNAL_ACCESS_KEY, JSON.stringify(access));
+        await recordInternalAudit(env, auth, "management_permissions_updated", "internal-users");
+        return json({ ok: true, access }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ صلاحيات موظفي الإدارة." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/internal-users/profile" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "تعديل ملفات الحسابات مخصص للإدارة." } }, 403, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
+        if (user.role === "owner" || (auth.internal === true && auth.role === "admin" && user.role !== "user")) {
+          return json({ error: { message: "مدير الإدارة يستطيع تعديل بيانات الموظفين العاديين فقط، ولا يمكن تعديل حساب مالك النظام أو المديرين." } }, 403, cors);
+        }
+        const displayName = String(data.displayName === undefined ? user.displayName : data.displayName).trim().slice(0, 80);
+        const jobTitle = String(data.jobTitle === undefined ? user.jobTitle || "" : data.jobTitle).trim().slice(0, 100);
+        if (!displayName) return json({ error: { message: "الاسم الظاهر مطلوب." } }, 400, cors);
+        user.displayName = displayName;
+        user.jobTitle = jobTitle;
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        await recordInternalAudit(env, auth, "profile_updated", username);
+        return json({ ok: true, user: { username, displayName, jobTitle, role: user.role } }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحديث بيانات الحساب." } }, 400, cors);
       }
     }
 
@@ -2508,7 +2645,9 @@ export default {
           for (const item of page.keys || []) {
             const user = await env.ACCESS_KV.get(item.name, "json");
             if (!user || !user.username) continue;
+            if (auth.internal === true && auth.role === "admin" && user.role !== "user") continue;
             users.push({ username: user.username, displayName: user.displayName || user.username,
+              jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
               role: user.role || "user", enabled: user.enabled === true,
               mustChangePassword: user.mustChangePassword === true,
               createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
@@ -2582,6 +2721,9 @@ export default {
         const username = normalizeInternalUsername(data.username);
         const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
         if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
+        if (auth.internal === true && auth.role === "admin" && user.role !== "user") {
+          return json({ error: { message: "مدير الإدارة يستطيع إدارة حسابات الموظفين العاديين فقط." } }, 403, cors);
+        }
         if (user.role === "owner" && auth.internal === true && auth.role !== "owner") {
           return json({ error: { message: "لا يمكن إعادة تعيين كلمة مرور مدير النظام الرئيسي من هذا الحساب." } }, 403, cors);
         }
@@ -2792,6 +2934,9 @@ export default {
         const username = normalizeInternalUsername(data.username);
         const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
         if (!user) return json({ error: { message: "الحساب غير موجود." } }, 404, cors);
+        if (auth.internal === true && auth.role === "admin" && user.role !== "user") {
+          return json({ error: { message: "مدير الإدارة يستطيع إدارة حسابات الموظفين العاديين فقط." } }, 403, cors);
+        }
         if (data.action === "revoke-sessions") {
           if (user.role === "owner") return json({ error: { message: "لا يمكن إنهاء جلسات الحساب الرئيسي من هذه القائمة." } }, 403, cors);
           await revokeInternalSessions(env, username);
@@ -2816,7 +2961,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "إدارة الأعضاء المسجلين متاحة لمالك النظام فقط." } }, 403, cors);
       try {
         const pageToken = url.searchParams.get("pageToken") || "";
         return json(await listTrackedUsers(env, pageToken), 200, cors);
@@ -2829,7 +2974,7 @@ export default {
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "هذه الصفحة مخصصة لمدير النظام." } }, 403, cors);
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "صلاحيات الأعضاء المسجلين متاحة لمالك النظام فقط." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "لم يتم ربط مساحة الصلاحيات ACCESS_KV بعد." } }, 503, cors);
       if (request.method === "GET") {
         try { return json(await readAccess(env), 200, cors); }
@@ -3312,12 +3457,14 @@ export default {
         return json({ error: { message: error.message || "سجّل الدخول لاستخدام أداة التحويل." } }, 401, cors);
       }
 
-      let access;
-      try { access = await readAccess(env); }
-      catch {
-        return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين حالياً." } }, 503, cors);
+      let access, internalAccess = null;
+      try {
+        access = await readAccess(env);
+        if (auth.internal === true) internalAccess = await readInternalAccess(env);
+      } catch {
+        return json({ error: { message: "تعذّر قراءة صلاحيات الحساب حالياً." } }, 503, cors);
       }
-      if (!isToolAllowed(auth.email, "pdf", access, env, auth)) {
+      if (!isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess)) {
         return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
       }
       if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
@@ -3393,10 +3540,12 @@ export default {
     if (isPdfPageReview && (toolId !== "pdf" || data.task !== "pdf-page-review")) {
       return json({ error: { message: "طلب مراجعة PDF غير صحيح." } }, 400, cors);
     }
-    let access;
-    try { access = await readAccess(env); }
-    catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات المستخدمين. تأكد من ربط ACCESS_KV." } }, 503, cors); }
-    if (!isToolAllowed(email, toolId, access, env, auth)) {
+    let access, internalAccess = null;
+    try {
+      access = await readAccess(env);
+      if (auth.internal === true) internalAccess = await readInternalAccess(env);
+    } catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب. تأكد من ربط ACCESS_KV." } }, 503, cors); }
+    if (!isToolAllowed(email, toolId, access, env, auth, internalAccess)) {
       return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
     }
 
