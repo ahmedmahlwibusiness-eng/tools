@@ -31,6 +31,7 @@ jobs:
           node --check assets/reader.js
           node --check assets/ai-studio.js
           node --check assets/admin.js
+          node --check assets/budget.js
           node --check assets/reminders.js
           node --check assets/engine-recon.js
           node --check assets/engine-ocr.js
