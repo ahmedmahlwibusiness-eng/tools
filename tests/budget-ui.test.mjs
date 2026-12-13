@@ -43,12 +43,12 @@ test('company image produces dashboard brand colors and remains part of the budg
   assert.match(css, /budget-brand-banner/);
 });
 
-test('sharing distinguishes read-only and edit permissions and keeps creator hidden', () => {
+test('sharing distinguishes read-only and edit permissions without duplicating the creator', () => {
   assert.match(js, /مشاهدة فقط/);
   assert.match(js, /مشاهدة وتعديل/);
   assert.match(js, /viewers/);
   assert.match(js, /editors/);
-  assert.match(js, /محجوب تلقائياً/);
+  assert.match(js, /createdBy\.key===userKey/);\n  assert.match(js, /تظهر له تلقائياً/);
   assert.match(js, /\/sharing/);
 });
 
@@ -58,4 +58,25 @@ test('dashboard and Excel export are present', () => {
   assert.match(html, /budget-export/);
   assert.match(js, /XLSX\.writeFile/);
   assert.match(js, /budget-kpis/);
+});
+
+\ntest('budget approval is limited to an owner-designated internal administrator', () => {
+  assert.match(html, /budget-approval-settings/);
+  assert.match(html, /budget-approver-select/);
+  assert.match(html, /save-budget-approver/);
+  assert.match(js, /canApprove/);
+  assert.match(js, /\/approval/);
+  assert.match(js, /approveBudget/);
+  assert.match(js, /loadApprovalSettings/);
+  assert.match(js, /canDelete/);
+  assert.match(js, /isOwner/);
+});
+\ntest('budget audit identifies preparer, approver, and product source in dashboard and export', () => {
+  assert.match(html, /budget-audit-strip/);
+  assert.match(js, /أُعدّت بواسطة/);
+  assert.match(js, /اعتمدها/);
+  assert.match(js, /مركز أدوات - تطوير الذات/);
+  assert.match(js, /approvedBy/);
+  assert.match(js, /createdBy/);
+  assert.match(js, /sourceName/);
 });
