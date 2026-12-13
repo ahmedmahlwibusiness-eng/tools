@@ -298,6 +298,12 @@ function budgetSummary(record){
   const total=accountTotals(record.accounts||[]);
   return {total,accounts:(record.accounts||[]).length};
 }
+function budgetActorLabel(actor){
+  if(!actor)return 'غير مسجل';
+  const name=String(actor.displayName||actor.username||actor.email||'غير مسجل');
+  const identifier=String(actor.username||actor.email||'');
+  return identifier&&identifier!==name?name+' ('+identifier+')':name;
+}
 function renderBudgets(){
   const box=$('#budget-list');box.innerHTML='';
   $('#budget-count').textContent=String(state.budgets.length);
@@ -307,8 +313,8 @@ function renderBudgets(){
     const logo=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
     const approved=(record.approvalStatus||'approved')==='approved';
     const status=!approved?'بانتظار الاعتماد':record.pendingSharing?'معتمدة — بانتظار المشاركة':record.permission==='manage'?'معتمدة — إدارة':record.permission==='edit'?'معتمدة — تعديل':'معتمدة';
-    const creator=record.createdBy&&record.createdBy.displayName||'غير مسجل';
-    const approver=record.approvedBy&&record.approvedBy.displayName||'';
+    const creator=budgetActorLabel(record.createdBy);
+    const approver=budgetActorLabel(record.approvedBy);
     const audit='<div class="budget-card-audit"><span>أُعدّت بواسطة: '+esc(creator)+'</span>'+
       (approved?'<span>اعتمدها: '+esc(approver||'اعتماد سابق')+'</span>':'<span>الاعتماد: بانتظار المراجعة الإدارية</span>')+
       '<span>المصدر: '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span></div>';
@@ -350,8 +356,8 @@ function showDashboard(record){
   $('#budget-brand-period').textContent=PERIODS[record.periodType]||record.periodType;
   $('#budget-brand-logo').innerHTML=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
   const approved=(record.approvalStatus||'approved')==='approved';
-  const creator=record.createdBy&&record.createdBy.displayName||'غير مسجل';
-  const approver=record.approvedBy&&record.approvedBy.displayName||'';
+  const creator=budgetActorLabel(record.createdBy);
+  const approver=budgetActorLabel(record.approvedBy);
   const audit=[
     '<span><b>أُعدّت بواسطة:</b> '+esc(creator)+'</span>',
     approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> بانتظار اعتماد المسؤول الإداري</span>',
@@ -402,9 +408,9 @@ async function exportBudget(){
     const ws=XLSX.utils.aoa_to_sheet([
       ['الميزانية التقديرية',r.title],['الشركة',r.companyName],['السنة المالية',r.fiscalYear],
       ['الدورية',PERIODS[r.periodType]],['العملة',r.currency],
-      ['أُعدّت بواسطة',r.createdBy&&r.createdBy.displayName||'غير مسجل'],
+      ['أُعدّت بواسطة',budgetActorLabel(r.createdBy)],
       ['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
-      ['اعتمدها',approved?(r.approvedBy&&r.approvedBy.displayName||'اعتماد سابق'):''],
+      ['اعتمدها',approved?(budgetActorLabel(r.approvedBy)||'اعتماد سابق'):''],
       ['تاريخ الاعتماد',approved&&r.approvedAt||''],
       ['المصدر',r.sourceName||'مركز أدوات - تطوير الذات'],[],headers,...rows
     ]);
