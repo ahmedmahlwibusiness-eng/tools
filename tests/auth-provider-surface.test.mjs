@@ -129,7 +129,7 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
 
 
 test('persistent header separates reminders, centered brand, and account controls', () => {
-  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders'"));
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,communications,notifications])"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
   assert.ok(core.includes("[acct,settings,backTools]"));
