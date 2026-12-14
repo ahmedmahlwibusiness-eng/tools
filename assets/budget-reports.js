@@ -72,7 +72,9 @@ async function loadReports(){
     renderList();
   }catch(error){$('#report-list').innerHTML='<div class="report-empty">'+esc(error.message)+'</div>';throw error}
 }
-function renderKpis(summary,currency){
+function renderKpis(summary,currency,periods){
+  const periodReports=(periods||[]).filter(item=>Number(item.periodIndex)>=0);
+  const forecast=periodReports.length?(Number(summary.actual)||0)/periodReports.length*(Number(summary.periodCount)||0):null;
   const items=[
     ['إجمالي المخصص السنوي',money(summary.annualAllocation,currency),''],
     ['المخصص للفترات المعتمدة',money(summary.trackedAllocation,currency),''],
@@ -80,10 +82,29 @@ function renderKpis(summary,currency){
     ['الانحراف في الفترات المعتمدة',money(summary.variance,currency),Number(summary.variance)>0?'over':Number(summary.variance)<0?'saving':''],
     ['نسبة التنفيذ',percent(summary.executionRate),''],
     ['تغطية الفترات',number(summary.coveredPeriods||0)+' من '+number(summary.periodCount||0),''],
+    ['تقدير سنوي خطي',forecast===null?'لا توجد فترات معتمدة':money(forecast,currency),''],
     ['تقارير بانتظار الاعتماد',number(summary.pendingReports||0),''],
     ['تقارير معادة للتعديل',number(summary.returnedReports||0),'']
   ];
-  $('#report-kpis').innerHTML=items.map(item=>'<div class="report-kpi"><span>'+esc(item[0])+'</span><strong class="'+esc(item[2])+'">'+esc(item[1])+'</strong></div>').join('');
+  $('#report-kpis').innerHTML=items.map(item=>'<div class="report-kpi"><span>'+esc(item[0])+'</span><strong class="'+esc(item[2])+'">'+esc(item[1])+'</strong>'+(item[0]==='تقدير سنوي خطي'?'<small>تقدير أولي من متوسط الفترات المعتمدة، وليس التزاماً أو توقعاً مؤكداً.</small>':'')+'</div>').join('');
+}
+function renderAlerts(summary,previousYear,periods){
+  const alerts=[];
+  const covered=Number(summary.coveredPeriods)||0,total=Number(summary.periodCount)||0;
+  if(total>covered)alerts.push({type:'warning',title:'فترات لم يكتمل اعتمادها',text:'المعتمد '+covered+' من '+total+' فترة؛ المتبقي '+(total-covered)+'.'});
+  if(Number(summary.pendingReports)>0)alerts.push({type:'warning',title:'تقارير تنفيذ معلّقة',text:'هناك '+number(summary.pendingReports)+' تقرير بانتظار قرار مسؤول الاعتماد.'});
+  if(Number(summary.returnedReports)>0)alerts.push({type:'warning',title:'تقارير تحتاج معالجة',text:'هناك '+number(summary.returnedReports)+' تقرير معاد للموظف للتعديل.'});
+  if(Number(summary.variance)>0)alerts.push({type:'danger',title:'تجاوز المخصص للفترات المعتمدة',text:'المصروف تجاوز المخصص المعتمد بمقدار '+money(summary.variance, state.detail&&state.detail.budget.currency)+'.'});
+  const periodReports=(periods||[]).filter(item=>Number(item.periodIndex)>=0);
+  if(periodReports.length&&Number(summary.periodCount)>periodReports.length){
+    const projection=(Number(summary.actual)||0)/periodReports.length*Number(summary.periodCount);
+    if(projection>Number(summary.annualAllocation||0)){
+      alerts.push({type:'danger',title:'مؤشر توقع تجاوز الموازنة',text:'التقدير الخطي يقارب '+money(projection,state.detail&&state.detail.budget.currency)+'، أعلى من المخصص السنوي. هذا مؤشر أولي يعتمد على متوسط الفترات المسجلة.'});
+    }
+  }
+  if(previousYear&&!previousYear.isClosed)alerts.push({type:'warning',title:'بيانات السنة السابقة أولية',text:'السنة '+previousYear.fiscalYear+' لم تُقفل بعد؛ قد تتغير نتائجها قبل الإقفال النهائي.'});
+  if(!alerts.length)alerts.push({type:'good',title:'لا توجد تنبيهات حالية',text:'لا تظهر تجاوزات أو تقارير معلّقة أو فترات ناقصة ضمن البيانات المعتمدة المتاحة.'});
+  $('#report-alerts').innerHTML=alerts.map(item=>'<div class="report-alert '+item.type+'"><strong>'+esc(item.title)+'</strong>'+esc(item.text)+'</div>').join('');
 }
 function renderPeriods(periods,currency){
   const chart=$('#report-period-chart'),table=$('#report-period-table');
@@ -178,7 +199,8 @@ function renderDetail(data){
     '<span><b>الإصدار:</b> '+esc(budget.budgetVersion||1)+' · <b>المراجعة:</b> '+esc(budget.revision||1)+'</span>',
     budget.fiscalClosedAt?'<span><b>إقفال السنة:</b> '+esc(actor(budget.fiscalClosedBy))+' · '+esc(date(budget.fiscalClosedAt))+'</span>':'<span><b>حالة السنة:</b> غير مقفلة؛ نتائج السنة السابقة تُعد أولية حتى إقفالها</span>'
   ].join('');
-  renderKpis(summary,budget.currency);
+  renderKpis(summary,budget.currency,data.periods);
+  renderAlerts(summary,data.previousYear,data.periods);
   renderPeriods(data.periods,budget.currency);
   renderComparison(data.previousYear,summary,budget.currency);
   $('#report-departments-panel').hidden=!permissions.canViewDetails;
