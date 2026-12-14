@@ -3019,6 +3019,25 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/presence/count" && request.method === "GET") {
+      try {
+        await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن حالة الاتصال غير متاح." } }, 503, cors);
+        const keys = await listAllKvKeys(env.ACCESS_KV, ONLINE_PRESENCE_PREFIX);
+        const now = Date.now();
+        const records = await Promise.all(keys.map(item => env.ACCESS_KV.get(item.name, "json")));
+        const count = records.filter(record => {
+          const seen = Date.parse(String(record && record.lastSeenAt || ""));
+          return record && typeof record.key === "string" && record.key.length <= 180 &&
+            record.displayName && Number.isFinite(seen) && now - seen >= -30000 &&
+            now - seen <= ONLINE_PRESENCE_ACTIVE_MS;
+        }).length;
+        return json({ count, serverTime: new Date(now).toISOString() }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل عدد المستخدمين المتصلين." } }, 401, cors);
+      }
+    }
+
     if (url.pathname === "/api/presence/online" && request.method === "GET") {
       try {
         await authenticated(request, env);
