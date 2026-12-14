@@ -614,8 +614,8 @@ function chrome(){
  host.appendChild(header);
  if(loggedIn())startChatInboxWatch();
  var aboutFooter=el('a',{'class':'footer-about',href:'about.html'},[icon('info'),el('span',{text:'من أنا'})]);
- var notice=el('span',{'class':'footer-notice',text:'تُعالج الملفات محلياً؛ وعند اختيار الذكاء الاصطناعي تُرسل البيانات المطلوبة إلى Google Gemini.'});
- var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap site-foot-row'},[aboutFooter,notice])]);
+ var copyright=el('span',{'class':'footer-copyright',text:'جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات'});
+ var f=el('footer',{'class':'site-foot'},[el('div',{'class':'wrap site-foot-row'},[aboutFooter,copyright])]);
  D.body.appendChild(f)
 }
 
