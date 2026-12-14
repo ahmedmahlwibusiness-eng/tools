@@ -820,10 +820,10 @@ function loginPage(){
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
 var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceUsers=[],presenceVisibilityBound=false,presenceStopping=false,presenceHeartbeatPromise=null;
 function paintOnlineUsersPanel(){
- var list=$('#online-users-list');if(!list)return;
- list.textContent='';
  var count=$('#online-user-count');if(count){count.textContent=presenceUsers.length>99?'99+':String(presenceUsers.length);count.hidden=presenceUsers.length===0}
  var summary=$('#online-users-summary');if(summary)summary.textContent=presenceUsers.length+' مستخدم متصل الآن';
+ var list=$('#online-users-list');if(!list)return;
+ list.textContent='';
  if(!presenceUsers.length){list.appendChild(el('div',{'class':'online-users-empty',text:'لا يوجد مستخدمون متصلون الآن.'}));return}
  presenceUsers.forEach(function(user){
   var row=el('div',{'class':'online-user-row'},[
@@ -892,7 +892,7 @@ function startPresenceMonitor(){
  if(presenceHeartbeatTimer){sendPresenceHeartbeat();refreshOnlineUsers();return}
  sendPresenceHeartbeat();refreshOnlineUsers();
  presenceHeartbeatTimer=setInterval(sendPresenceHeartbeat,30000);
- presenceRefreshTimer=setInterval(refreshOnlineUsers,15000);
+ presenceRefreshTimer=setInterval(refreshOnlineUsers,10000);
  if(!presenceVisibilityBound){
   document.addEventListener('visibilitychange',function(){
    if(document.visibilityState==='visible'&&loggedIn()){sendPresenceHeartbeat();refreshOnlineUsers()}
