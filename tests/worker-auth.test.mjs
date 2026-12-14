@@ -1708,3 +1708,100 @@ const blockedOldFirebaseAdmin=await worker.fetch(new Request('https://worker.tes
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
 }),env);
 if(blockedOldFirebaseAdmin.status!==401) throw new Error('legacy Firebase admin was not blocked after primary owner recovery');
+
+
+// Internal communications integration: shared direct chat, protected attachment download,
+// and denial of access to users who are not conversation participants.
+const ownerResetLoginBody = await ownerResetLogin.json();
+if (!ownerResetLoginBody.token) throw new Error("owner login did not return a session token for communications tests");
+const chatOwnerHeaders = {
+  Origin: env.TOOLS_ORIGIN,
+  Authorization: "Bearer " + ownerResetLoginBody.token,
+  "Content-Type": "application/json"
+};
+const chatMemberToken = await makeFirebaseTokenFor("member@example.com", "member-uid", true);
+const chatMemberHeaders = {
+  Origin: env.TOOLS_ORIGIN,
+  Authorization: "Bearer " + chatMemberToken,
+  "Content-Type": "application/json"
+};
+const chatDirectoryResponse = await worker.fetch(new Request("https://worker.test/api/chat/directory", {
+  headers: chatOwnerHeaders
+}), env);
+const chatDirectory = await chatDirectoryResponse.json();
+if (chatDirectoryResponse.status !== 200 ||
+    !chatDirectory.users.some(user => user.key === "f:member-uid")) {
+  throw new Error("communications directory did not return a verified member");
+}
+const chatCreateResponse = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  method: "POST",
+  headers: chatOwnerHeaders,
+  body: JSON.stringify({ type: "direct", participantKeys: ["f:member-uid"] })
+}), env);
+const chatCreated = await chatCreateResponse.json();
+if (chatCreateResponse.status !== 200 || !chatCreated.conversation || !chatCreated.conversation.id) {
+  throw new Error("could not create a direct communications conversation: " + JSON.stringify(chatCreated));
+}
+const chatConversationId = chatCreated.conversation.id;
+const chatSendResponse = await worker.fetch(new Request("https://worker.test/api/chat/messages", {
+  method: "POST",
+  headers: chatOwnerHeaders,
+  body: JSON.stringify({
+    conversationId: chatConversationId,
+    text: "اختبار رسالة داخلية",
+    attachment: { name: "chat-test.csv", data: "SGVsbG8sd29ybGQK", size: 12 }
+  })
+}), env);
+const chatSent = await chatSendResponse.json();
+if (chatSendResponse.status !== 201 || !chatSent.message || !chatSent.message.attachment) {
+  throw new Error("could not send a chat message with a small CSV attachment: " + JSON.stringify(chatSent));
+}
+const chatMemberMessagesResponse = await worker.fetch(new Request(
+  "https://worker.test/api/chat/conversations/" + chatConversationId + "/messages",
+  { headers: chatMemberHeaders }
+), env);
+const chatMemberMessages = await chatMemberMessagesResponse.json();
+if (chatMemberMessagesResponse.status !== 200 ||
+    !chatMemberMessages.messages.some(message => message.id === chatSent.message.id)) {
+  throw new Error("conversation participant could not read the shared message");
+}
+const chatFileResponse = await worker.fetch(new Request(
+  "https://worker.test/api/chat/files/" + chatSent.message.attachment.id,
+  { headers: chatMemberHeaders }
+), env);
+if (chatFileResponse.status !== 200 || await chatFileResponse.text() !== "Hello,world\n") {
+  throw new Error("conversation participant could not download the shared attachment");
+}
+const chatOutsiderToken = await makeFirebaseTokenFor("outsider@example.com", "outsider-uid", true);
+const chatOutsiderResponse = await worker.fetch(new Request(
+  "https://worker.test/api/chat/conversations/" + chatConversationId + "/messages",
+  { headers: { Origin: env.TOOLS_ORIGIN, Authorization: "Bearer " + chatOutsiderToken } }
+), env);
+if (chatOutsiderResponse.status !== 403) {
+  throw new Error("a user outside the conversation could read private messages");
+}
+const chatVideoDisabledResponse = await worker.fetch(new Request("https://worker.test/api/chat/meetings/token", {
+  method: "POST",
+  headers: chatOwnerHeaders,
+  body: JSON.stringify({ conversationId: chatConversationId, start: true })
+}), env);
+if (chatVideoDisabledResponse.status !== 503) {
+  throw new Error("video meeting did not fail safely when LiveKit credentials were absent");
+}
+console.log("communications=passed, directConversation=passed, participantMessageRead=passed, attachmentDownload=passed, outsiderDenied=passed, videoConfigGuard=passed");
+
+const chatPreviewOrigin = "https://8a90ae0b-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const chatPreviewResponse = await worker.fetch(new Request(chatPreviewOrigin + "/api/chat/directory", {
+  method: "OPTIONS",
+  headers: {
+    Origin: chatPreviewOrigin,
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "Authorization"
+  }
+}), env);
+if (chatPreviewResponse.status !== 204 ||
+    chatPreviewResponse.headers.get("Access-Control-Allow-Origin") !== chatPreviewOrigin) {
+  throw new Error("the unique Cloudflare communications preview origin was not accepted by CORS: " +
+    chatPreviewResponse.status + " " + chatPreviewResponse.headers.get("Access-Control-Allow-Origin"));
+}
+console.log("communicationsPreviewOrigin=passed");

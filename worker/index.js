@@ -88,6 +88,16 @@ function allowedOrigins(env) {
     .split(",").map(x => x.trim()).filter(Boolean);
 }
 
+function isToolsWorkerPreviewOrigin(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    return parsed.protocol === "https:" && !parsed.port &&
+      /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\.ahmedmahlwibusiness\.workers\.dev$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function corsFor(request, env) {
   // Same-origin Preview page requests may omit Origin on GET; trust only
   // browser-marked same-origin requests and still enforce the Preview allowlist.
@@ -98,8 +108,9 @@ function corsFor(request, env) {
   // Keep the exact branch Preview origin available if Preview vars were not attached to this deployment.
   let workerOrigin = "";
   try { workerOrigin = new URL(request.url).origin; } catch {}
-  if (workerOrigin === PREVIEW_WORKER_ORIGIN && !allowed.includes(PREVIEW_WORKER_ORIGIN)) {
-    allowed.push(PREVIEW_WORKER_ORIGIN);
+  if ((workerOrigin === PREVIEW_WORKER_ORIGIN || isToolsWorkerPreviewOrigin(workerOrigin)) &&
+      !allowed.includes(workerOrigin)) {
+    allowed.push(workerOrigin);
   }
   if (!origin) {
     // Same-origin GET requests may omit Origin. Permit them only when the
@@ -203,6 +214,12 @@ const INTERNAL_USER_PREFIX = "internal-user:";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
 const APP_NOTIFICATION_PREFIX = "app-notifications:";
+const CHAT_CONVERSATION_PREFIX = "chat-conversation:";
+const CHAT_MEMBERSHIP_PREFIX = "chat-membership:";
+const CHAT_MESSAGE_PREFIX = "chat-message:";
+const CHAT_FILE_PREFIX = "chat-file:";
+const CHAT_MEETING_PREFIX = "chat-meeting:";
+
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
 const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
@@ -1004,6 +1021,165 @@ async function notifyBudgetApprovers(env, record, input, allStages) {
   return sent;
 }
 
+
+function chatRandomId(prefix) {
+  return prefix + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+}
+function chatActor(identity) {
+  if (identity && identity.internal === true && identity.username) {
+    const username = normalizeInternalUsername(identity.username);
+    return {
+      key: "i:" + username, kind: "internal", username,
+      displayName: String(identity.displayName || username).trim().slice(0, 80) || username,
+      jobTitle: String(identity.jobTitle || "").trim().slice(0, 100)
+    };
+  }
+  const uid = String(identity && identity.claims && identity.claims.sub || "").trim();
+  const email = String(identity && identity.email || "").trim().toLowerCase();
+  if (!uid || !email || identity.claims.email_verified !== true) {
+    throw new Error("يجب استخدام حساب موثّق للمراسلة.");
+  }
+  return {
+    key: "f:" + uid, kind: "member", uid, email,
+    displayName: String(identity.claims.name || identity.claims.displayName || email.split("@")[0] || email).trim().slice(0, 80)
+  };
+}
+async function chatDirectoryData(env, identity) {
+  const actor = chatActor(identity);
+  const tracked = await listTrackedUsers(env, null);
+  const users = [];
+  for (const user of tracked.users || []) {
+    if (user.internal === true) {
+      if (user.enabled !== true || !user.username) continue;
+      users.push({
+        key: "i:" + String(user.username).toLowerCase(),
+        kind: "internal",
+        displayName: String(user.displayName || user.username).slice(0, 80),
+        jobTitle: String(user.jobTitle || "").slice(0, 100),
+        role: String(user.role || "user")
+      });
+      continue;
+    }
+    if (user.emailVerified !== true || !user.uid) continue;
+    users.push({
+      key: "f:" + String(user.uid),
+      kind: "member",
+      displayName: String(user.displayName || String(user.email || "").split("@")[0] || "عضو").slice(0, 80)
+    });
+  }
+  if (!users.some(user => user.key === actor.key)) {
+    users.push({
+      key: actor.key, kind: actor.kind, displayName: actor.displayName,
+      jobTitle: actor.jobTitle || ""
+    });
+  }
+  const unique = new Map();
+  for (const user of users) if (user.key && user.key !== actor.key) unique.set(user.key, user);
+  return {
+    me: { key: actor.key, kind: actor.kind, displayName: actor.displayName, jobTitle: actor.jobTitle || "" },
+    users: [...unique.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"))
+  };
+}
+async function chatConversation(env, conversationId) {
+  const conversation = await env.ACCESS_KV.get(CHAT_CONVERSATION_PREFIX + conversationId, "json");
+  if (!conversation || conversation.id !== conversationId || !Array.isArray(conversation.participants)) {
+    throw new Error("المحادثة غير موجودة أو لم تعد متاحة.");
+  }
+  return conversation;
+}
+function chatRequireMember(conversation, actorKey) {
+  if (!conversation.participants.some(person => person && person.key === actorKey)) {
+    throw new Error("ليس لديك صلاحية الوصول إلى هذه المحادثة.");
+  }
+}
+async function chatMembershipKey(actorKey, conversationId) {
+  return CHAT_MEMBERSHIP_PREFIX + await sha256Hex(actorKey) + ":" + conversationId;
+}
+async function chatWriteMemberships(env, conversation, senderKey, preview, at) {
+  await Promise.all(conversation.participants.map(async person => {
+    const key = await chatMembershipKey(person.key, conversation.id);
+    const prior = await env.ACCESS_KV.get(key, "json");
+    await env.ACCESS_KV.put(key, JSON.stringify({
+      conversationId: conversation.id,
+      updatedAt: at,
+      lastMessageAt: at,
+      lastMessagePreview: String(preview || "").slice(0, 180),
+      readAt: person.key === senderKey ? at : String(prior && prior.readAt || "")
+    }));
+  }));
+}
+async function chatStoreMessage(env, conversation, message) {
+  const stamp = Date.now().toString().padStart(13, "0");
+  await env.ACCESS_KV.put(
+    CHAT_MESSAGE_PREFIX + conversation.id + ":" + stamp + ":" + message.id,
+    JSON.stringify(message)
+  );
+  const preview = message.type === "attachment"
+    ? "📎 " + String(message.attachment && message.attachment.name || "مرفق")
+    : message.type === "audio" ? "🎤 رسالة صوتية"
+    : message.type === "meeting" ? "📹 اجتماع مرئي"
+    : String(message.text || "");
+  conversation.updatedAt = message.createdAt;
+  conversation.lastMessagePreview = preview.slice(0, 180);
+  conversation.lastMessageAt = message.createdAt;
+  await env.ACCESS_KV.put(CHAT_CONVERSATION_PREFIX + conversation.id, JSON.stringify(conversation));
+  await chatWriteMemberships(env, conversation, message.senderKey, preview, message.createdAt);
+}
+function chatAttachmentType(name) {
+  const match = /\.([a-z0-9]{1,8})$/i.exec(String(name || ""));
+  const extension = match ? match[1].toLowerCase() : "";
+  const types = {
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    xls: "application/vnd.ms-excel",
+    csv: "text/csv",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+    gif: "image/gif",
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    m4a: "audio/mp4",
+    aac: "audio/aac",
+    ogg: "audio/ogg",
+    opus: "audio/ogg",
+    webm: "audio/webm"
+  };
+  return types[extension] || "";
+}
+async function mintLiveKitChatToken(env, actor, roomName) {
+  const apiKey = String(env.LIVEKIT_API_KEY || "").trim();
+  const apiSecret = String(env.LIVEKIT_API_SECRET || "").trim();
+  let serverUrl = String(env.LIVEKIT_URL || "").trim();
+  if (!apiKey || !apiSecret || !serverUrl) {
+    throw new Error("الاتصال المرئي غير مفعّل بعد. يلزم إعداد عنوان خادم LiveKit ومفتاح API والسر في Cloudflare.");
+  }
+  if (/^https:\/\//i.test(serverUrl)) serverUrl = "wss://" + serverUrl.slice(8);
+  if (!/^wss:\/\//i.test(serverUrl)) throw new Error("عنوان خادم الاجتماعات يجب أن يبدأ بـ wss://.");
+  const now = Math.floor(Date.now() / 1000);
+  const identityHash = await sha256Hex(actor.key);
+  const header = b64urlEncode(enc.encode(JSON.stringify({ typ: "JWT", alg: "HS256" })));
+  const payload = b64urlEncode(enc.encode(JSON.stringify({
+    iss: apiKey,
+    sub: "chat_" + identityHash.slice(0, 32),
+    name: actor.displayName,
+    nbf: now - 5,
+    iat: now,
+    exp: now + 3600,
+    jti: chatRandomId("lk_"),
+    video: {
+      roomJoin: true, room: roomName,
+      canPublish: true, canSubscribe: true, canPublishData: true
+    }
+  })));
+  const unsigned = header + "." + payload;
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(apiSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(unsigned)));
+  return { url: serverUrl, token: unsigned + "." + b64urlEncode(signature) };
+}
+
 function budgetAmount(value, label) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
@@ -1435,6 +1611,7 @@ async function listTrackedUsers(env, cursor) {
     const email = String(record.email).trim().toLowerCase();
     return {
       email,
+      displayName: String(record.displayName || email.split("@")[0] || email).slice(0, 80),
       uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
@@ -2038,6 +2215,7 @@ export default {
     const toolsOrigins = new Set([
       String(env.TOOLS_ORIGIN || "").trim(),
       url.origin === PREVIEW_WORKER_ORIGIN ? PREVIEW_WORKER_ORIGIN : "",
+      isToolsWorkerPreviewOrigin(url.origin) ? url.origin : "",
       url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN ? PDF_PYODIDE_PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
@@ -2752,6 +2930,7 @@ export default {
         const record = {
           uid,
           email,
+          displayName: String(claims.name || claims.displayName || email.split("@")[0] || email).trim().slice(0, 80),
           emailVerified: claims.email_verified === true,
           createdAt: previous && previous.createdAt ? previous.createdAt : now,
           lastLoginAt: now
@@ -2760,6 +2939,298 @@ export default {
         return json({ ok: true }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تسجيل العضو." } }, 401, cors);
+      }
+    }
+
+
+    // Private internal communications: only verified members of a conversation can read its messages or files.
+    if (url.pathname === "/api/chat/directory" && request.method === "GET") {
+      try {
+        const auth = await authenticated(request, env);
+        const directory = await chatDirectoryData(env, auth);
+        return json(directory, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل دليل أعضاء التواصل." } }, 401, cors);
+      }
+    }
+
+    if (url.pathname === "/api/chat/conversations" && request.method === "GET") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        const actor = chatActor(auth);
+        const userHash = await sha256Hex(actor.key);
+        const page = await env.ACCESS_KV.list({ prefix: CHAT_MEMBERSHIP_PREFIX + userHash + ":", limit: 1000 });
+        const conversations = [];
+        for (const item of page.keys || []) {
+          const membership = await env.ACCESS_KV.get(item.name, "json");
+          if (!membership || !membership.conversationId) continue;
+          const conversation = await env.ACCESS_KV.get(CHAT_CONVERSATION_PREFIX + membership.conversationId, "json");
+          if (!conversation || !Array.isArray(conversation.participants) ||
+              !conversation.participants.some(person => person && person.key === actor.key)) continue;
+          const lastAt = String(membership.lastMessageAt || conversation.lastMessageAt || "");
+          const readAt = String(membership.readAt || "");
+          conversations.push({
+            id: conversation.id,
+            type: conversation.type === "group" ? "group" : "direct",
+            title: String(conversation.title || ""),
+            participants: conversation.participants.map(person => ({
+              key: person.key, displayName: person.displayName, kind: person.kind
+            })),
+            lastMessagePreview: String(membership.lastMessagePreview || conversation.lastMessagePreview || ""),
+            lastMessageAt: lastAt,
+            updatedAt: String(membership.updatedAt || conversation.updatedAt || ""),
+            unread: Boolean(lastAt && (!readAt || Date.parse(lastAt) > Date.parse(readAt)))
+          });
+        }
+        conversations.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+        return json({ conversations: conversations.slice(0, 200) }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل المحادثات." } }, 401, cors);
+      }
+    }
+
+    if (url.pathname === "/api/chat/conversations" && request.method === "POST") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        const actor = chatActor(auth);
+        const data = await request.json();
+        const requestedKeys = Array.isArray(data.participantKeys)
+          ? [...new Set(data.participantKeys.map(value => String(value || "").trim()).filter(Boolean))]
+          : [];
+        if (!requestedKeys.length || requestedKeys.length > 19 ||
+            requestedKeys.some(key => key === actor.key || key.length > 180)) {
+          return json({ error: { message: "اختر عضواً واحداً على الأقل، وبحد أقصى 19 عضواً إضافياً." } }, 400, cors);
+        }
+        const directory = await chatDirectoryData(env, auth);
+        const byKey = new Map(directory.users.map(user => [user.key, user]));
+        const selected = requestedKeys.map(key => byKey.get(key)).filter(Boolean);
+        if (selected.length !== requestedKeys.length) {
+          return json({ error: { message: "تعذّر العثور على أحد الأعضاء المختارين أو أن حسابه غير مفعّل." } }, 400, cors);
+        }
+        const type = data.type === "group" ? "group" : "direct";
+        if (type === "direct" && selected.length !== 1) {
+          return json({ error: { message: "المحادثة الفردية تتطلب اختيار عضو واحد فقط." } }, 400, cors);
+        }
+        const title = String(data.title || "").trim().slice(0, 80);
+        if (type === "group" && !title) {
+          return json({ error: { message: "اكتب اسماً للمجموعة." } }, 400, cors);
+        }
+        const participants = [
+          { key: actor.key, kind: actor.kind, displayName: actor.displayName },
+          ...selected.map(user => ({ key: user.key, kind: user.kind, displayName: user.displayName }))
+        ];
+        const conversationId = type === "direct"
+          ? "c_" + (await sha256Hex(participants.map(person => person.key).sort().join("|"))).slice(0, 48)
+          : chatRandomId("c_");
+        let conversation = await env.ACCESS_KV.get(CHAT_CONVERSATION_PREFIX + conversationId, "json");
+        if (!conversation) {
+          const now = new Date().toISOString();
+          conversation = {
+            id: conversationId, type, title,
+            participants,
+            createdBy: actor.key,
+            createdAt: now, updatedAt: now,
+            lastMessagePreview: "", lastMessageAt: ""
+          };
+          await env.ACCESS_KV.put(CHAT_CONVERSATION_PREFIX + conversationId, JSON.stringify(conversation));
+          await chatWriteMemberships(env, conversation, actor.key, "", now);
+        }
+        chatRequireMember(conversation, actor.key);
+        return json({ conversation }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنشاء المحادثة." } }, 400, cors);
+      }
+    }
+
+    const chatMessagesMatch = url.pathname.match(/^\/api\/chat\/conversations\/([A-Za-z0-9_-]{16,100})\/messages$/);
+    if (chatMessagesMatch && request.method === "GET") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        const actor = chatActor(auth);
+        const conversationId = chatMessagesMatch[1];
+        const conversation = await chatConversation(env, conversationId);
+        chatRequireMember(conversation, actor.key);
+        const page = await env.ACCESS_KV.list({ prefix: CHAT_MESSAGE_PREFIX + conversationId + ":", limit: 1000 });
+        const messages = [];
+        for (const item of page.keys || []) {
+          const message = await env.ACCESS_KV.get(item.name, "json");
+          if (message && message.id) messages.push(message);
+        }
+        messages.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        const membershipKey = await chatMembershipKey(actor.key, conversationId);
+        const membership = await env.ACCESS_KV.get(membershipKey, "json");
+        const now = new Date().toISOString();
+        await env.ACCESS_KV.put(membershipKey, JSON.stringify({
+          ...(membership || { conversationId }),
+          readAt: now, updatedAt: String(membership && membership.updatedAt || conversation.updatedAt || now)
+        }));
+        return json({
+          conversation: {
+            id: conversation.id, type: conversation.type, title: conversation.title,
+            participants: conversation.participants
+          },
+          messages: messages.slice(-200)
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل الرسائل." } }, 403, cors);
+      }
+    }
+
+    if (url.pathname === "/api/chat/messages" && request.method === "POST") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        const actor = chatActor(auth);
+        const data = await request.json();
+        const conversationId = String(data.conversationId || "").trim();
+        if (!/^c_[A-Za-z0-9_-]{16,100}$/.test(conversationId)) {
+          return json({ error: { message: "معرّف المحادثة غير صالح." } }, 400, cors);
+        }
+        const conversation = await chatConversation(env, conversationId);
+        chatRequireMember(conversation, actor.key);
+        const messageText = String(data.text || "").trim().slice(0, 4000);
+        let attachment = null;
+        const rawFile = data.attachment;
+        if (rawFile && typeof rawFile === "object") {
+          const name = String(rawFile.name || "مرفق").replace(/[\/\\\u0000-\u001f]/g, "_").slice(0, 160);
+          const type = chatAttachmentType(name);
+          const encoded = String(rawFile.data || "").replace(/^data:[^,]*;base64,/i, "").replace(/\s/g, "");
+          if (!type || !encoded || encoded.length > 3000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+            return json({ error: { message: "نوع الملف غير مسموح أو أن بياناته غير صالحة." } }, 400, cors);
+          }
+          let bytes;
+          try { bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0)); }
+          catch { return json({ error: { message: "تعذّر قراءة الملف المرفق." } }, 400, cors); }
+          if (!bytes.length || bytes.length > 2 * 1024 * 1024 ||
+              (Number(rawFile.size) > 0 && Number(rawFile.size) !== bytes.length)) {
+            return json({ error: { message: "حجم المرفق يجب ألا يتجاوز 2 ميجابايت." } }, 400, cors);
+          }
+          const fileId = chatRandomId("f_");
+          await env.ACCESS_KV.put(CHAT_FILE_PREFIX + fileId, JSON.stringify({
+            id: fileId, conversationId, name, type, size: bytes.length,
+            data: encoded, uploadedBy: actor.key, createdAt: new Date().toISOString()
+          }));
+          attachment = { id: fileId, name, type, size: bytes.length };
+        }
+        if (!messageText && !attachment) {
+          return json({ error: { message: "اكتب رسالة أو أرفق ملفاً قبل الإرسال." } }, 400, cors);
+        }
+        const message = {
+          id: chatRandomId("m_"),
+          conversationId,
+          senderKey: actor.key,
+          senderName: actor.displayName,
+          type: attachment ? (attachment.type.startsWith("audio/") ? "audio" : "attachment") : "text",
+          text: messageText,
+          attachment,
+          createdAt: new Date().toISOString()
+        };
+        await chatStoreMessage(env, conversation, message);
+        return json({ ok: true, message }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إرسال الرسالة." } }, 400, cors);
+      }
+    }
+
+    const chatFileMatch = url.pathname.match(/^\/api\/chat\/files\/(f_[A-Za-z0-9_-]{16,80})$/);
+    if (chatFileMatch && request.method === "GET") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن المرفقات غير متاح حالياً." } }, 503, cors);
+        const actor = chatActor(auth);
+        const file = await env.ACCESS_KV.get(CHAT_FILE_PREFIX + chatFileMatch[1], "json");
+        if (!file || !file.conversationId || !file.data) return json({ error: { message: "المرفق غير موجود." } }, 404, cors);
+        const conversation = await chatConversation(env, file.conversationId);
+        chatRequireMember(conversation, actor.key);
+        const bytes = Uint8Array.from(atob(file.data), character => character.charCodeAt(0));
+        const headers = new Headers(cors || {});
+        headers.set("Content-Type", file.type || "application/octet-stream");
+        headers.set("Content-Length", String(bytes.length));
+        headers.set("Content-Disposition", (file.type && file.type.startsWith("image/")) || (file.type && file.type.startsWith("audio/"))
+          ? "inline; filename*=UTF-8''" + encodeURIComponent(file.name || "attachment")
+          : "attachment; filename*=UTF-8''" + encodeURIComponent(file.name || "attachment"));
+        headers.set("Cache-Control", "private, no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(bytes, { status: 200, headers });
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تنزيل المرفق." } }, 403, cors);
+      }
+    }
+
+    if (url.pathname === "/api/chat/meetings/token" && request.method === "POST") {
+      try {
+        const auth = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        if (!String(env.LIVEKIT_URL || "").trim() || !String(env.LIVEKIT_API_KEY || "").trim() || !String(env.LIVEKIT_API_SECRET || "").trim()) {
+          return json({ error: { message: "الاتصال المرئي غير مفعّل بعد. يلزم إعداد خادم LiveKit ومفاتيحه في Cloudflare." } }, 503, cors);
+        }
+        const actor = chatActor(auth);
+        const data = await request.json();
+        const conversationId = String(data.conversationId || "").trim();
+        const conversation = await chatConversation(env, conversationId);
+        chatRequireMember(conversation, actor.key);
+        let meeting = await env.ACCESS_KV.get(CHAT_MEETING_PREFIX + conversationId, "json");
+        if (data.start === true) {
+          const now = new Date().toISOString();
+          const meetingId = chatRandomId("mt_");
+          meeting = {
+            id: meetingId,
+            conversationId,
+            roomName: "tools_" + conversationId + "_" + meetingId,
+            startedBy: actor.key,
+            startedByName: actor.displayName,
+            startedAt: now,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            active: true
+          };
+          await env.ACCESS_KV.put(CHAT_MEETING_PREFIX + conversationId, JSON.stringify(meeting));
+          await chatStoreMessage(env, conversation, {
+            id: chatRandomId("m_"), conversationId, senderKey: actor.key,
+            senderName: actor.displayName, type: "meeting",
+            text: "بدأ اجتماعاً مرئياً. اضغط للانضمام.",
+            meetingId, createdAt: now
+          });
+        } else if (!meeting || meeting.active !== true ||
+                   Date.parse(meeting.expiresAt || "") <= Date.now() ||
+                   (data.meetingId && data.meetingId !== meeting.id)) {
+          return json({ error: { message: "هذا الاجتماع انتهى أو لم يعد متاحاً." } }, 410, cors);
+        }
+        const livekit = await mintLiveKitChatToken(env, actor, meeting.roomName);
+        return json({ ...livekit, meetingId: meeting.id, roomName: meeting.roomName }, 200, cors);
+      } catch (error) {
+        const status = /انتهت جلسة|سجّل الدخول|موثّق/.test(error.message || "") ? 401 :
+          /غير مفعّل|عنوان خادم/.test(error.message || "") ? 503 : 400;
+        return json({ error: { message: error.message || "تعذّر بدء الاجتماع المرئي." } }, status, cors);
+      }
+    }
+
+    if (url.pathname === "/api/chat/meetings/end" && request.method === "POST") {
+      try {
+        const auth = await authenticated(request, env);
+        const actor = chatActor(auth);
+        const data = await request.json();
+        const conversationId = String(data.conversationId || "").trim();
+        const conversation = await chatConversation(env, conversationId);
+        chatRequireMember(conversation, actor.key);
+        const key = CHAT_MEETING_PREFIX + conversationId;
+        const meeting = await env.ACCESS_KV.get(key, "json");
+        if (!meeting || meeting.id !== data.meetingId || meeting.startedBy !== actor.key) {
+          return json({ error: { message: "إنهاء الاجتماع متاح لمنشئه فقط." } }, 403, cors);
+        }
+        meeting.active = false;
+        meeting.endedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(key, JSON.stringify(meeting));
+        await chatStoreMessage(env, conversation, {
+          id: chatRandomId("m_"), conversationId, senderKey: actor.key,
+          senderName: actor.displayName, type: "system",
+          text: "انتهى الاجتماع المرئي.", createdAt: meeting.endedAt
+        });
+        return json({ ok: true }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنهاء الاجتماع." } }, 400, cors);
       }
     }
 
