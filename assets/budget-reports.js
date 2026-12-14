@@ -113,8 +113,8 @@ function renderAccounts(details,currency){
   const box=$('#report-accounts');
   const accounts=details&&Array.isArray(details.accounts)?details.accounts:[];
   if(!accounts.length){box.innerHTML='<div class="report-empty">لا توجد تفاصيل حسابات في التقرير.</div>';return}
-  const rows=accounts.map(item=>'<tr><td>'+esc(item.code)+'</td><td>'+esc(item.name)+'</td><td>'+esc(item.department)+'</td><td class="number">'+esc(money(item.allocationAmount,currency))+'</td><td class="number">'+esc(item.actualAmount===null?'—':money(item.actualAmount,currency))+'</td><td class="number">'+esc(item.varianceAmount===null?'—':money(item.varianceAmount,currency))+'</td></tr>').join('');
-  box.innerHTML='<table class="report-table"><thead><tr><th>رمز الحساب</th><th>بند المصروف</th><th>الإدارة</th><th>المخصص السنوي</th><th>المصروف الفعلي</th><th>الانحراف المسجل</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  const rows=accounts.map(item=>'<tr><td>'+esc(item.code)+'</td><td>'+esc(item.name)+'</td><td>'+esc(item.department)+'</td><td class="number">'+esc(money(item.allocationAmount,currency))+'</td><td class="number">'+esc(money(item.trackedAllocationAmount,currency))+'</td><td class="number">'+esc(item.actualAmount===null?'—':money(item.actualAmount,currency))+'</td><td class="number">'+esc(item.varianceAmount===null?'—':money(item.varianceAmount,currency))+'</td></tr>').join('');
+  box.innerHTML='<table class="report-table"><thead><tr><th>رمز الحساب</th><th>بند المصروف</th><th>الإدارة</th><th>المخصص السنوي</th><th>المخصص للفترات المعتمدة</th><th>المصروف الفعلي</th><th>الانحراف مقابل الفترات</th></tr></thead><tbody>'+rows+'</tbody></table>';
 }
 function renderComparison(previous,current,currency){
   const box=$('#report-year-comparison-content');
@@ -258,11 +258,11 @@ async function exportReport(){
     for(let row=1;row<periodRows.length;row++){const cell=periodSheet['E'+(row+1)];if(cell&&typeof cell.v==='number')cell.z='0.00%'}
     XLSX.utils.book_append_sheet(wb,periodSheet,'مقارنة الفترات');
     if(details&&Array.isArray(details.accounts)){
-      const rows=[['رمز الحساب','الحساب الرئيسي','بند المصروف','الإدارة','الفئة','المخصص السنوي','المصروف الفعلي المعتمد','الانحراف المسجل']];
-      details.accounts.forEach(item=>rows.push([item.code,item.parentCode,item.name,item.department,item.expenseCategory,item.allocationAmount,item.actualAmount??'',item.varianceAmount??'']));
+      const rows=[['رمز الحساب','الحساب الرئيسي','بند المصروف','الإدارة','الفئة','المخصص السنوي','المخصص للفترات المعتمدة','المصروف الفعلي المعتمد','الانحراف مقابل الفترات']];
+      details.accounts.forEach(item=>rows.push([item.code,item.parentCode,item.name,item.department,item.expenseCategory,item.allocationAmount,item.trackedAllocationAmount,item.actualAmount??'',item.varianceAmount??'']));
       const sheet=XLSX.utils.aoa_to_sheet(rows);
-      sheet['!cols']=[{wch:18},{wch:18},{wch:36},{wch:27},{wch:24},{wch:22},{wch:24},{wch:22}];
-      if(rows.length>1)sheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:7}})};
+      sheet['!cols']=[{wch:18},{wch:18},{wch:36},{wch:27},{wch:24},{wch:22},{wch:24},{wch:24},{wch:22}];
+      if(rows.length>1)sheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:8}})};
       XLSX.utils.book_append_sheet(wb,sheet,'تفاصيل الحسابات');
       const execution=[['رقم التقرير','الفترة','الحالة','رمز الحساب','بند المصروف','الإدارة','المخصص للفترة','الفعلي','الانحراف','السبب','أعد التقرير','آخر مدخل/محدّث البيانات','أرسله','اعتمده','تاريخ آخر تحديث','تاريخ الاعتماد']];
       (details.varianceReports||[]).forEach(report=>(report.items||[]).forEach(item=>execution.push([
