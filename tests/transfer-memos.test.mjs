@@ -117,7 +117,8 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
   assert.ok(script.includes('data-hijri-part="day"'));
   assert.ok(script.includes('function memoPageFields'));
-  assert.ok(script.includes('memoBox(463.683,624,120.207,37'));
+  assert.ok(script.includes('memoBox(pos.x,624,pos.w,37'));
+  assert.ok(script.includes('accounts:{x:463.683,y:663.4,w:120.207}'));
   assert.ok(styles.includes('aspect-ratio:595.636 / 842.073'));
   assert.ok(styles.includes('@page{size:A4 portrait;margin:0}'));
   assert.ok(styles.includes('.memo-print-root{display:none}'));
