@@ -39,7 +39,7 @@ function appShell(){
  '<div class="memo-app">'+
   '<header class="memo-app-head">'+
    '<div class="memo-app-title"><h1>مذكرات التحويل</h1><p>إعداد المذكرات المفردة والمتعددة ومتابعة التوقيعات.</p></div>'+
-   '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-list-btn">سجل المذكرات</button><button class="memo-btn primary" type="button" id="memo-new-btn">＋ مذكرة جديدة</button></div>'+
+   '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-list-btn">سجل المذكرات</button><button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button></div>'+
   '</header>'+
   '<div id="memo-status" class="memo-status" hidden role="status" aria-live="polite"></div>'+
   '<section id="memo-screen"></section>'+

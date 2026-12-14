@@ -1672,13 +1672,20 @@ function transferMemoActor(identity) {
     isAdmin: true
   };
 }
-async function canUseTransferMemos(identity, env) {
+async function canCreateTransferMemos(identity, env) {
   if (!identity) return false;
   if (isAdmin(identity.email, env, identity)) return true;
   if (identity.internal !== true || !identity.username) return false;
   const access = await readInternalAccess(env);
   const own = access.users[identity.username] || {};
-  return own.transfer_memos === true || MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);
+  return own.transfer_memos === true;
+}
+async function canUseTransferMemos(identity, env) {
+  if (await canCreateTransferMemos(identity, env)) return true;
+  if (!identity || identity.internal !== true || !identity.username) return false;
+  const access = await readInternalAccess(env);
+  const own = access.users[identity.username] || {};
+  return MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);
 }
 async function transferMemoSignPermissions(identity, env) {
   const result = { accounts: false, audit: false, finance: false, management: false };
@@ -3605,6 +3612,7 @@ export default {
         }
         const actor = transferMemoActor(auth);
         const admin = isAdmin(auth.email, env, auth);
+        const canCreate = await canCreateTransferMemos(auth, env);
         const signStages = await transferMemoSignPermissions(auth, env);
         const path = url.pathname;
         if (path === "/api/transfer-memos" && request.method === "GET") {
@@ -3615,10 +3623,11 @@ export default {
           ).slice(0, 500);
           return json({
             memos,
-            permissions: { signStages, isAdmin: admin, actor }
+            permissions: { signStages, isAdmin: admin, canCreate, actor }
           }, 200, cors);
         }
         if (path === "/api/transfer-memos" && request.method === "POST") {
+          if (!canCreate) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors);
           const body = await request.json();
           const data = await attachMemoBeneficiaryKeys(body);
           const result = await transferMemoStoreCommand(env, { command: "create", data, actor });
@@ -3626,6 +3635,7 @@ export default {
           return json({ ok: true, memo: result.memo }, 201, cors);
         }
         if (path === "/api/transfer-memos/beneficiaries" && request.method === "GET") {
+          if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors);
           const q = String(url.searchParams.get("q") || "").slice(0, 100);
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
@@ -3645,8 +3655,8 @@ export default {
             memo: record,
             permissions: {
               signStages, isAdmin: admin,
-              canEdit: (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
-              canSubmit: (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               currentStage: stage, canSign: !!stage && signStages[stage] === true
             }
           }, 200, cors);
@@ -3654,7 +3664,7 @@ export default {
         if (!action && request.method === "PUT") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!admin && found.memo.createdBy?.key !== actor.key) return json({ error: { message: "تعديل المذكرة متاح لمنشئها أو للإدارة فقط." } }, 403, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) return json({ error: { message: "تعديل المذكرة متاح لمنشئها الذي يملك صلاحية الإنشاء أو للإدارة فقط." } }, 403, cors);
           const body = await request.json();
           const data = await attachMemoBeneficiaryKeys(body);
           const result = await transferMemoStoreCommand(env, { command: "update", id: memoId, data, actor });
@@ -3664,7 +3674,7 @@ export default {
         if (action === "submit" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!admin && found.memo.createdBy?.key !== actor.key) return json({ error: { message: "إرسال المذكرة متاح لمنشئها أو للإدارة فقط." } }, 403, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) return json({ error: { message: "إرسال المذكرة متاح لمنشئها الذي يملك صلاحية الإنشاء أو للإدارة فقط." } }, 403, cors);
           const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
           await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
           await notifyTransferMemoStage(env, result.memo, "accounts", actor);
