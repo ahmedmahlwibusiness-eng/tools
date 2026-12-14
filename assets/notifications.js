@@ -5,7 +5,8 @@ var T=window.TG,D=document;
 if(!T||!D.getElementById('app-notifications-toggle'))return;
 var button=D.getElementById('app-notifications-toggle');
 var badge=D.getElementById('app-notification-badge');
-var base=String(button.closest('[data-worker]')&&button.closest('[data-worker]').dataset.worker||T.C&&T.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
+var loader=D.querySelector('script[data-tg-notification-loader]');
+var base=String(loader&&loader.dataset.worker||T.C&&T.C['رابط خادم الذكاء الاصطناعي']||T.C&&T.C['رابط خادم الأدوات']||'').replace(/\/+$/,'');
 var panel=null,items=[],unread=0,busy=false,timer=null;
 function safeUrl(value){
   try{
@@ -177,6 +178,6 @@ D.addEventListener('keydown',function(event){
 load(false);
 timer=window.setInterval(function(){
   if(D.visibilityState!=='hidden')load(false);
-},60000);
+},30000);
 window.addEventListener('beforeunload',function(){if(timer)window.clearInterval(timer)});
 })();
