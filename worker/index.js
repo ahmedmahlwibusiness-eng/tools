@@ -2264,7 +2264,7 @@ export default {
           const encodedName = request.headers.get("X-File-Name") || "";
           let fileName = "";
           try { fileName = decodeURIComponent(encodedName); } catch { fileName = encodedName; }
-          fileName = fileName.replace(/[\\\\/\\0-\\x1f\\x7f]/g, "_").trim().slice(0, 180);
+          fileName = fileName.replace(/[\/\\]/g, "_").replace(/[\x00-\x1f\x7f]/g, "_").trim().slice(0, 180);
           if (!fileName) return json({ error: { message: "اسم الملف غير صالح." } }, 400, cors);
           const extension = (fileName.split(".").pop() || "").toLowerCase();
           if (!COMMS_ALLOWED_EXTENSIONS.has(extension)) return json({ error: { message: "نوع الملف غير مسموح به." } }, 415, cors);
@@ -2296,7 +2296,7 @@ export default {
         }
       }
 
-      const fileMatch = /^\\/api\\/comms\\/files\\/([A-Za-z0-9_-]{12,80})$/.exec(url.pathname);
+      const fileMatch = /^\/api\/comms\/files\/([A-Za-z0-9_-]{12,80})$/.exec(url.pathname);
       if (fileMatch && request.method === "GET") {
         try {
           const identity = await authenticated(request, env);
