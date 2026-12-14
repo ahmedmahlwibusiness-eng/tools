@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4338ca">
+<title>مصمم الشهادات - مركز الأدوات</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=41">
+<link rel="stylesheet" href="assets/brand-kit.css?v=1">
+<link rel="stylesheet" href="assets/certificate.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap cert-wrap" id="certificate-root">
+  <header class="cert-hero">
+    <div><span class="cert-kicker">استوديو التصميم والإصدار</span><h1>مصمم الشهادات</h1><p>صمّم شهادات شكر ومشاركة وإتمام دورات، واجعلها متناسقة مع شعار شركتك، ثم صدّرها للطباعة أو جهّز دفعة أسماء كاملة.</p></div>
+    <div class="cert-hero-mark" aria-hidden="true">✦</div>
+  </header>
+  <div id="cert-access" class="cert-access" hidden></div>
+  <section class="cert-workspace" data-brand-scope>
+    <aside class="cert-sidebar">
+      <section class="cert-panel">
+        <div class="cert-panel-heading"><div><span class="cert-step">01</span><h2>بيانات الشهادة</h2></div><small>تتحدث المعاينة تلقائيًا</small></div>
+        <div class="cert-fields">
+          <label>اسم الشركة أو الجهة<input id="cert-company" maxlength="100" value="اسم الشركة"></label>
+          <label>اسم المستفيد<input id="cert-recipient" maxlength="100" value="اسم المستفيد"></label>
+          <label>عنوان الشهادة<input id="cert-title" maxlength="100" value="شهادة شكر وتقدير"></label>
+          <label>نص الشهادة<textarea id="cert-description" rows="3" maxlength="400">تقديرًا لجهوده المتميزة وعطائه القيّم، نتمنى له دوام التوفيق والنجاح.</textarea></label>
+          <label>اسم الدورة أو المناسبة<input id="cert-course" maxlength="140" value="التميز والإنجاز"></label>
+          <div class="cert-fields-two"><label>تاريخ الإصدار<input id="cert-date" type="date"></label><label>اسم المسؤول<input id="cert-issuer" maxlength="80" value="مدير المؤسسة"></label></div>
+          <label>الرقم التسلسلي<input id="cert-serial" maxlength="50"></label>
+        </div>
+      </section>
+      <section class="cert-panel">
+        <div class="cert-panel-heading"><div><span class="cert-step">02</span><h2>شكل الشهادة</h2></div></div>
+        <div class="cert-fields">
+          <label>القالب<select id="cert-template"><option value="modern">عصري أنيق</option><option value="classic">كلاسيكي فاخر</option><option value="minimal">بسيط حديث</option></select></label>
+          <label>اتجاه الصفحة<select id="cert-orientation"><option value="landscape">أفقي – A4</option><option value="portrait">رأسي – A4</option></select></label>
+          <label>لون إضافي<input id="cert-accent" type="color" value="#c69b4c"></label>
+        </div>
+        <div class="cert-actions"><button class="btn" id="cert-new-number" type="button">إنشاء رقم جديد</button><button class="btn" id="cert-save" type="button">حفظ التصميم</button></div>
+      </section>
+      <div id="cert-brand-kit"></div>
+      <section class="cert-panel">
+        <div class="cert-panel-heading"><div><span class="cert-step">03</span><h2>تصميماتي المحفوظة</h2></div></div>
+        <select id="cert-projects" aria-label="اختيار تصميم محفوظ"><option value="">اختر تصميمًا محفوظًا</option></select>
+        <div class="cert-actions"><button class="btn" id="cert-load" type="button">فتح</button><button class="btn" id="cert-delete" type="button">حذف</button></div>
+        <small id="cert-save-status" class="cert-muted" role="status">يحفظ التصميم في هذا الجهاز.</small>
+      </section>
+      <section class="cert-panel cert-batch-panel">
+        <div class="cert-panel-heading"><div><span class="cert-step">04</span><h2>إصدار جماعي</h2></div></div>
+        <p>ارفع ملف CSV يحتوي على أسماء المستفيدين، ويمكن إضافة اسم الدورة والتاريخ لكل شخص. تُجهّز الشهادات للطباعة في ملف PDF متعدد الصفحات.</p>
+        <label class="cert-file-button">رفع ملف CSV<input id="cert-csv" type="file" accept=".csv,text/csv"></label>
+        <small id="cert-batch-status" class="cert-muted">لم يتم استيراد قائمة بعد.</small>
+        <button class="btn primary" id="cert-batch-print" type="button" disabled>طباعة الشهادات الجماعية</button>
+        <small class="cert-muted">يُستخدم القالب الحالي والهوية البصرية المعتمدة.</small>
+      </section>
+    </aside>
+    <section class="cert-preview-panel">
+      <div class="cert-preview-toolbar"><div><strong>معاينة الشهادة</strong><small id="cert-preview-size">A4 أفقي</small></div>
+        <div class="cert-actions"><button class="btn" id="cert-export-svg" type="button">تنزيل SVG</button><button class="btn" id="cert-export-png" type="button">تنزيل PNG</button><button class="btn primary" id="cert-print" type="button">طباعة / حفظ PDF</button></div>
+      </div>
+      <div class="cert-preview-stage"><svg id="cert-preview" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1123 794" role="img" aria-label="معاينة الشهادة"></svg></div>
+      <div class="cert-preview-note"><span>تظهر الشهادة بالشعار والألوان المعتمدة.</span><span id="cert-brand-status">لم يتم اختيار هوية بصرية بعد.</span></div>
+    </section>
+  </section>
+</main>
+<div id="cert-print-area" class="cert-print-area" aria-hidden="true"></div>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=51"></script>
+<script>TG.init()</script>
+<script src="assets/brand-kit.js?v=1"></script>
+<script src="assets/certificate.js?v=1"></script>
+</body>
+</html>
