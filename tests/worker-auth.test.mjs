@@ -1240,7 +1240,7 @@ const editableBudgetResponse=await worker.fetch(new Request('https://worker.test
 }),env);
 const editableBudgetBody=await editableBudgetResponse.json();
 const updateAfterVarianceDraft=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
- method:'PUT',headers:varianceCreatorHeaders,
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({budget:{...editableBudgetBody.budget,title:'ميزانية معدلة بعد المسودة'},reason:'تعديل عنوان وبنود الميزانية بعد مراجعة المسودة'})
 }),env);
 if(updateAfterVarianceDraft.status!==200) throw new Error('budget could not be revised when only a draft variance existed');
