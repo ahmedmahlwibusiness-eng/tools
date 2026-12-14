@@ -1045,7 +1045,7 @@ async function exportBudget(){
         const rate=variance===''||!Number(item.allocationAmount)?'':variance/Number(item.allocationAmount)*100;
         executionRows.push([report.reportNumber||'',report.periodLabel||'إجمالي السنة المالية',report.status,item.code||'',item.parentCode||'',item.department||'',item.name||'',
           item.allocationAmount??'',item.actualAmount??'',variance,rate,item.reason||'',budgetActorLabel(report.createdBy),budgetActorLabel(report.updatedByActor||report.createdBy),
-          budgetActorLabel(report.submittedBy),budgetActorLabel(report.approvedBy),report.updatedAt||report.createdAt||'',report.approvedAt||'']);
+          budgetActorLabel(report.submittedBy),budgetActorLabel(report.approvedBy),report.entryUpdatedAt||report.createdAt||'',report.approvedAt||'']);
       });
     });
     const executionSheet=XLSX.utils.aoa_to_sheet(executionRows);
