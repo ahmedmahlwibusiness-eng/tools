@@ -5655,7 +5655,7 @@ export class TransferMemoStore {
             const phone = String(row.phone || "")
               .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
               .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-              .replace(/\\D/g, "");
+              .replace(/\D/g, "");
             return phone.length < 7 || phone.length > 15;
           });
           if (!record.toDepartment || !record.subject || !record.rows?.length ||
