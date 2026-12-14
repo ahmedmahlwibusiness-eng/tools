@@ -27,10 +27,19 @@
 .memo-sheet{
  width:min(100%,794px);min-height:1123px;margin:0 auto;box-sizing:border-box;position:relative;
  padding:148px 58px 94px;
- background:#fff url("transfer-memo-letterhead.jpg") center top/100% 100% no-repeat;
+ background:#fff;
  color:#15293b;box-shadow:0 10px 35px rgba(20,30,50,.13);
  font-family:"IBM Plex Sans Arabic",Arial,sans-serif;display:flex;flex-direction:column;gap:10px;
 }
+.memo-sheet>*:not(.memo-letterhead){position:relative;z-index:1}
+.memo-letterhead{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none}
+.memo-hijri-date{font-size:.8rem;color:#203d53}
+.memo-print-root{display:none}
+.memo-col-recall{width:34px}
+.memo-row-recall,.memo-row-remove{border:0;border-radius:5px;padding:2px 4px;background:rgba(17,54,75,.08);color:#173c55;font:inherit;cursor:pointer}
+.memo-print-single{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;font-size:.82rem;line-height:1.8}
+.memo-print-single .wide{grid-column:1/-1}
+.memo-print-notes{font-size:.78rem;line-height:1.7;color:#203448}
 .memo-doc-title{display:flex;align-items:center;justify-content:space-between;gap:.8rem;border-bottom:1px solid rgba(17,54,75,.24);padding-bottom:7px}
 .memo-doc-title h2{margin:0;font-size:1.3rem;color:#102d45}
 .memo-doc-number{font-size:.92rem;font-weight:800;white-space:nowrap}
@@ -111,14 +120,15 @@
  @page{size:A4 portrait;margin:0}
  html,body{margin:0!important;padding:0!important;background:#fff!important}
  body{print-color-adjust:exact;-webkit-print-color-adjust:exact}
- #chrome,.memo-app-head,.memo-editor-toolbar,.memo-form-below,.memo-no-print,.memo-event-log,.memo-status{display:none!important}
- .memo-page{display:block!important;width:210mm!important;max-width:none!important;margin:0!important;padding:0!important}
- .memo-app,.memo-editor,.memo-sheet-wrap{display:block!important;margin:0!important;padding:0!important}
- .memo-sheet{display:flex!important;width:210mm!important;height:297mm!important;min-height:297mm!important;max-width:none!important;margin:0!important;padding:39mm 15mm 25mm!important;box-shadow:none!important;break-after:page;page-break-after:always;background-image:url("transfer-memo-letterhead.jpg")!important;background-size:100% 100%!important}
+ body>*{display:none!important}
+ body>.memo-print-root{display:block!important}
+ .memo-print-root .memo-sheet{display:flex!important;width:210mm!important;height:297mm!important;min-height:297mm!important;max-width:none!important;margin:0!important;padding:39mm 15mm 25mm!important;box-sizing:border-box!important;box-shadow:none!important;break-after:page;page-break-after:always;background:#fff!important;overflow:hidden}
+ .memo-print-root .memo-sheet:last-child{break-after:auto;page-break-after:auto}
  .memo-field input,.memo-field textarea,.memo-field select,.memo-multi-table input,.memo-multi-table select{border:0!important;background:transparent!important;color:#172f42!important;box-shadow:none!important;resize:none!important}
- .memo-kind-switch .memo-kind-btn:not(.active){display:none!important}
- .memo-sign-button{display:none!important}
+ .memo-multi-table th,.memo-multi-table td{font-size:10pt!important;padding:4px!important}
  .memo-multi-table tr{break-inside:avoid;page-break-inside:avoid}
  .memo-signatures{break-inside:avoid;page-break-inside:avoid}
- .memo-signature-box{background:rgba(255,255,255,.52)!important}
+ .memo-signature-box{background:rgba(255,255,255,.52)!important;min-height:27mm}
+ .memo-letterhead{display:block!important}
+ .memo-signature-image{height:12mm}
 }
