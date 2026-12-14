@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,hideMeta:false,beneficiaryRow:0,searchTimer:null};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -39,7 +39,7 @@ function appShell(){
  '<div class="memo-app">'+
   '<header class="memo-app-head">'+
    '<div class="memo-app-title"><h1>مذكرات التحويل</h1><p>إعداد المذكرات المفردة والمتعددة ومتابعة التوقيعات.</p></div>'+
-   '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-list-btn">سجل المذكرات</button><button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button></div>'+
+   '<div class="memo-actions"><button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button></div>'+
   '</header>'+
   '<div id="memo-status" class="memo-status" hidden role="status" aria-live="polite"></div>'+
   '<section id="memo-screen"></section>'+
@@ -58,7 +58,6 @@ function appShell(){
   '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-beneficiary-close">إغلاق</button></div>'+
  '</div></div>';
  $('#memo-new-btn').addEventListener('click',function(){openNew()});
- $('#memo-list-btn').addEventListener('click',function(){loadList()});
  $('#memo-sign-cancel').addEventListener('click',closeSignModal);
  $('#memo-sign-clear').addEventListener('click',clearSignature);
  $('#memo-sign-save').addEventListener('click',saveSignature);
@@ -68,6 +67,7 @@ function appShell(){
  $('#memo-beneficiary-search').addEventListener('input',searchBeneficiaries);
 }
 function renderList(){
+ var app=$('.memo-app');if(app)app.classList.remove('is-editing');
  var screen=$('#memo-screen');
  var items=state.memos||[];
  var html='<div class="memo-list-tools memo-no-print"><input id="memo-filter" type="search" placeholder="ابحث برقم المذكرة أو اسم المستفيد أو المدخل..."><button class="memo-btn" id="memo-refresh" type="button">تحديث</button></div>';
@@ -156,24 +156,6 @@ function memoMultiSelect(index,value){
 }
 
 function memoText(value,cls){return '<span class="'+(cls||'memo-pdf-text')+'">'+esc(value==null?'':value)+'</span>'}
-function memoSvg(kind){
- var paths={
-  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path d="m4 4 16 16"/>',
-  sequence:'<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/><path d="M12 8v4l3 2"/>',
-  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><path d="M12 14v3"/>',
-  copy:'<rect x="8" y="3" width="12" height="15" rx="1.5"/><path d="M16 21H5a2 2 0 0 1-2-2V7"/><path d="M12 7h4M12 11h4"/>',
-  save:'<path d="M4 3h14l3 3v15H3V3Z"/><path d="M7 3v6h9V3M7 21v-8h10v8"/>',
-  print:'<path d="M6 9V3h12v6"/><path d="M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
-  plus:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="3"/>',
-  list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'
- };
- return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[kind]||paths.copy)+'</svg>';
-}
-function memoControl(id,label,icon,disabled){
- return memoBox(id==='memo-hide-meta'?168:id==='memo-new-sequence'?228:id==='memo-set-number'?288:id==='memo-add-from'?348:408,74,50,56,
-  'memo-pdf-control memo-no-print',
-  '<button type="button" id="'+id+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+(disabled?'disabled':'')+'><span class="memo-control-caption">'+esc(label)+'</span><span class="memo-control-icon">'+memoSvg(icon)+'</span></button>');
-}
 function getHijriParts(dateValue){
  var date=new Date(String(dateValue||dateNow())+'T00:00:00');
  try{
@@ -219,13 +201,6 @@ function memoHeader(m,editable,pageIndex){
  html+=memoBox(96,101.1,22,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="day" class="memo-date-edit memo-f14" value="'+esc(greg.day)+'" aria-label="اليوم الميلادي">':memoText(greg.day,'memo-f14 memo-center'));
  html+=memoBox(44,101.1,46,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="month" class="memo-date-edit memo-f14" value="'+esc(greg.month)+'" aria-label="الشهر الميلادي">':memoText(greg.month,'memo-f14 memo-center'));
  html+=memoBox(14,101.1,26,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="year" class="memo-date-edit memo-f14" value="'+esc(greg.year)+'" aria-label="السنة الميلادية">':memoText(greg.year,'memo-f14 memo-center'));
- if(pageIndex===0){
-  html+=memoControl('memo-hide-meta',state.hideMeta?'إظهار بيانات المدخل والمعدّل':'إخفاء بيانات المدخل والمعدّل','eye',false);
-  html+=memoControl('memo-new-sequence','إنشاء مذكرة جديدة بنفس البيانات','sequence',!editable);
-  html+=memoControl('memo-set-number','الرقم متسلسل تلقائيًا ومحمي','lock',true);
-  html+=memoControl('memo-add-from','نسخ بيانات مذكرة سابقة','copy',!editable);
-  html+=memoControl('memo-save-top','حفظ المذكرة','save',!editable);
- }
  // Original two yellow/red mode choices and radio circles.
  html+=memoBox(467.5,92.3,52.1,19.2,'memo-pdf-position memo-kind-caption',memoText('تحويل مفرد','memo-f14 memo-red memo-strong'));
  html+=memoBox(464.7,112.1,54.3,19.2,'memo-pdf-position memo-kind-caption',memoText('تحويل متعدد','memo-f14 memo-red memo-strong'));
@@ -253,7 +228,7 @@ function memoSignatureMarkup(m,permissions,printMode){
    html+=memoBox(pos.x,624,pos.w,37,'memo-pdf-position memo-sign-area memo-no-print',
     '<button type="button" data-sign-stage="'+stage.id+'" class="memo-sign-spot">✍ توقيع واعتماد</button>');
   }
-  html+=memoBox(pos.x,pos.y,pos.w,22.5,'memo-pdf-position memo-sign-label',memoText(stage.title==='audit'?'المراجعه والتدقيق':stage.title==='management'?'الادارة':stage.title==='finance'?'الادارة المالية':'الحسابات المالية','memo-f18 memo-strong memo-center'));
+  html+=memoBox(pos.x,pos.y,pos.w,22.5,'memo-pdf-position memo-sign-label',memoText(stage.title,'memo-f18 memo-strong memo-center));
  });
  return html;
 }
@@ -337,12 +312,13 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+=memoBox(490.194,525.8,61.974,22.5,'memo-pdf-position memo-note-label',memoText('ملاحظة:','memo-f18 memo-red memo-strong'));
   html+=memoBox(16.549,512.8,474.458,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="notes" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(m.notes||'')+'</textarea>':memoText(m.notes,'memo-f18 memo-blue'));
   html+=memoBox(237.715,598.9,120.206,22.5,'memo-pdf-position memo-thanks',memoText('شاكرين تعاونكم.','memo-f18 memo-strong memo-center'));
-  if(!state.hideMeta||printMode)html+=memoAuditMarkup(m);
+  html+=memoAuditMarkup(m);
   html+=memoSignatureMarkup(m,permissions,printMode);
  }
- return '<article class="memo-sheet '+(state.hideMeta&&!printMode?'memo-hide-meta':'')+'" data-memo-page="'+pageIndex+'"><img class="memo-background" src="assets/transfer-memo-background.webp" alt="">'+html+'</article>';
+ return '<article class="memo-sheet" data-memo-page="'+pageIndex+'"><img class="memo-background" src="assets/transfer-memo-background.webp" alt="">'+html+'</article>';
 }
 function renderEditor(){
+ var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
  var editable=permissions.canEdit!==false&&['draft','returned'].includes(m.status);
  var screen=$('#memo-screen');
@@ -355,9 +331,10 @@ function renderEditor(){
  }
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · لم تحفظ بعد</span>';
  var tools='<div class="memo-screen-actions memo-no-print">'+
-  '<div class="memo-actions"><button class="memo-btn" id="memo-back" type="button">← سجل المذكرات</button>'+statusHtml+'<button class="memo-btn" id="memo-print" type="button">طباعة / حفظ PDF</button></div>'+
-  '<div class="memo-actions">'+
-   (editable?'<button class="memo-btn" id="memo-recall" type="button">استرجاع مستفيد</button>'+(m.kind==='multiple'?'<button class="memo-btn" id="memo-add-row" type="button">إضافة صفحة مستفيدين</button>':'')+'<button class="memo-btn" id="memo-save" type="button">حفظ المسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتمادات</button>':'')+
+  '<div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">العودة للسجل</button>'+statusHtml+'</div>'+
+  '<div class="memo-toolbar-actions">'+
+   '<button class="memo-btn" id="memo-print" type="button">طباعة PDF</button>'+
+   (editable?((m.kind==='single'?'<button class="memo-btn" id="memo-recall" type="button">استرجاع مستفيد</button>':'')+'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة</button>'+(m.kind==='multiple'?'<button class="memo-btn" id="memo-add-row" type="button">إضافة صفحة</button>':'')+'<button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>'):'')+
    (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
  var history='<details class="memo-event-log memo-no-print"><summary>سجل المذكرة والتعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
@@ -367,10 +344,8 @@ function renderEditor(){
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
- var saveTop=$('#memo-save-top');if(saveTop)saveTop.addEventListener('click',saveDraft);
- var hideMeta=$('#memo-hide-meta');if(hideMeta)hideMeta.addEventListener('click',function(){state.hideMeta=!state.hideMeta;renderEditor()});
- var newSeq=$('#memo-new-sequence');if(newSeq)newSeq.addEventListener('click',newSequence);
- var copy=$('#memo-add-from');if(copy)copy.addEventListener('click',openCopyPicker);
+ var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
+ var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
  var kindButtons=$$('[data-kind]');
  kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);renderEditor()})});
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){
@@ -547,14 +522,6 @@ function searchBeneficiaries(){
 }
 function modalClose(){$('#memo-beneficiary-modal').hidden=true}
 
-async function newSequence(){
- if(!state.detailPermissions||!state.detailPermissions.canEdit){notify('لا تملك صلاحية إنشاء مذكرة جديدة.',true);return}
- var data=readFormData();
- state.memo=Object.assign(blankMemo(),data,{id:'',number:'',status:'draft',revision:1,signatures:{accounts:null,audit:null,finance:null,management:null},events:[],versions:[],createdBy:state.actor,updatedBy:state.actor,createdAt:'',updatedAt:''});
- state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
- notify('تم تجهيز مذكرة جديدة بالبيانات نفسها. سيُخصص لها رقم جديد عند الحفظ.');
- renderEditor();
-}
 async function openCopyPicker(){
  try{
   var data=await request('/api/transfer-memos','GET');

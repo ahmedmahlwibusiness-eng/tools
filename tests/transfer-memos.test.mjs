@@ -108,7 +108,7 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
     readFile(new URL('../assets/transfer-memo-background.webp',import.meta.url))
   ]);
   assert.ok(page.includes('transfer-memos.js?v=4'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=3'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=4'));
   assert.ok(background.length > 4000, 'original corporate PDF background image is present');
   assert.ok(script.includes('assets/transfer-memo-background.webp'));
   assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636,MEMO_PAGE_HEIGHT=842.073'));
@@ -143,6 +143,20 @@ test('new memo button reaches the sole PDF-aligned editor and current form reade
   assert.ok(memoUiSource.includes('state.memo=blankMemo();'));
   assert.ok(memoUiSource.includes('function memoPageFields'));
   assert.ok(!memoUiSource.includes('renderSignatureBoxes('), 'removed stale renderer must not call the missing legacy signature helper');
+});
+
+test('transfer memo editor removes duplicate controls, keeps one toolbar, and labels all approval stages correctly', () => {
+  assert.ok(!memoUiSource.includes('function memoControl('));
+  assert.ok(!memoUiSource.includes('memo-new-sequence'));
+  assert.ok(!memoUiSource.includes('memo-hide-meta'));
+  assert.ok(memoUiSource.includes('memo-toolbar-context'));
+  assert.ok(memoUiSource.includes('memo-toolbar-actions'));
+  assert.ok(memoUiSource.includes("var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker)"));
+  assert.ok(memoUiSource.includes("memoText(stage.title,'memo-f18 memo-strong memo-center')"));
+  assert.ok(memoUiSource.includes("app.classList.add('is-editing')"));
+  assert.ok(memoUiSource.includes("app.classList.remove('is-editing')"));
+  assert.ok(styles.includes('.memo-app.is-editing>.memo-app-head{display:none}'));
+  assert.ok(styles.includes('.memo-toolbar-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}'));
 });
 
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
