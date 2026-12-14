@@ -1749,7 +1749,7 @@ const chatSendResponse = await worker.fetch(new Request("https://worker.test/api
   body: JSON.stringify({
     conversationId: chatConversationId,
     text: "اختبار رسالة داخلية",
-    attachment: { name: "chat-test.csv", data: "SGVsbG8sV29ybGQK", size: 12 }
+    attachment: { name: "chat-test.csv", data: "SGVsbG8sd29ybGQK", size: 12 }
   })
 }), env);
 const chatSent = await chatSendResponse.json();
