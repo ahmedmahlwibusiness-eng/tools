@@ -166,3 +166,34 @@
  .admin-fold-summary .section-icon{display:none}
  .admin-default-list{grid-template-columns:1fr}
 }
+
+/* Fixed square tiles for internal staff tool permissions only */
+#management-permissions-panel .admin-default-list{
+ grid-template-columns:repeat(auto-fill,104px);
+ grid-auto-rows:104px;
+ justify-content:start;
+ align-content:start;
+}
+#management-permissions-panel .admin-default-check{
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:.42rem;
+ width:104px;
+ height:104px;
+ min-width:104px;
+ max-width:104px;
+ min-height:104px;
+ max-height:104px;
+ box-sizing:border-box;
+ padding:.5rem .38rem;
+ text-align:center;
+ line-height:1.3;
+ overflow:hidden;
+ overflow-wrap:anywhere;
+}
+#management-permissions-panel .admin-default-check input{
+ flex:none;
+ margin:0;
+}

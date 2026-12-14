@@ -8,6 +8,7 @@ const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8
 const chatCss = await readFile(new URL('../assets/chat.css', import.meta.url), 'utf8');
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
 const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
+const adminCompactCss = await readFile(new URL('../assets/admin-compact.css', import.meta.url), 'utf8');
 
 test('only managers can assign chat group creation access to active employees', () => {
   assert.ok(worker.includes('const CHAT_GROUP_MANAGERS_KEY = "chat-group-managers-v1"'));
@@ -87,4 +88,16 @@ test('individual member tool permissions use fixed square selectable tiles on de
   assert.ok(adminHtml.includes('box-sizing:border-box'));
   assert.ok(!adminHtml.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
   assert.ok(adminHtml.includes('.directory-permission:has(input:checked)'));
+});
+
+ 
+test('internal staff tool permissions render as fixed square tiles on desktop and mobile', () => {
+  assert.ok(adminHtml.includes('id="management-permissions-panel"'));
+  assert.ok(adminCompactCss.includes('#management-permissions-panel .admin-default-list'));
+  assert.ok(adminCompactCss.includes('grid-template-columns:repeat(auto-fill,104px)'));
+  assert.ok(adminCompactCss.includes('grid-auto-rows:104px'));
+  assert.ok(adminCompactCss.includes('#management-permissions-panel .admin-default-check'));
+  assert.ok(adminCompactCss.includes('width:104px;'));
+  assert.ok(adminCompactCss.includes('height:104px;'));
+  assert.ok(adminCompactCss.includes('box-sizing:border-box'));
 });
