@@ -147,6 +147,14 @@ function memoSelect(name,value,opts){
  opts=opts||{};
  return '<select class="memo-pdf-input memo-currency-input '+(opts.className||'')+'" data-memo-field="'+esc(name)+'" '+(opts.disabled?'disabled':'')+'>'+currencyOptions(value||'YER')+'</select>';
 }
+function memoMultiInput(index,fieldName,value,opts){
+ opts=opts||{};
+ return '<input class="memo-pdf-input '+(opts.className||'')+'" data-memo-row="'+index+'" data-row-field="'+fieldName+'" type="'+esc(opts.type||'text')+'" value="'+esc(value==null?'':value)+'">';
+}
+function memoMultiSelect(index,value){
+ return '<select class="memo-pdf-input memo-currency-input memo-f14 memo-red" data-memo-row="'+index+'" data-row-field="currency">'+currencyOptions(value||'YER')+'</select>';
+}
+
 function memoText(value,cls){return '<span class="'+(cls||'memo-pdf-text')+'">'+esc(value==null?'':value)+'</span>'}
 function memoSvg(kind){
  var paths={
@@ -306,10 +314,10 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   var rowYs=[271.4,298.2,325.0,351.8,378.7];
   for(var slot=0;slot<5;slot++){
    var idx=pageIndex*5+slot,rr=pageRows&&pageRows[slot]||blankRow(),y=rowYs[slot];
-   html+=memoBox(235.134,y-0.4,254.892,22.5,'memo-pdf-position memo-multi-name',editable?memoInput('multi-name-'+idx,rr.name,{className:'memo-f18 memo-blue','dataRow':idx}):memoText(rr.name,'memo-f18 memo-blue'));
-   html+=memoBox(168.3,y,64.5,22.5,'memo-pdf-position memo-multi-phone',editable?memoInput('multi-phone-'+idx,rr.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(rr.phone,'memo-f18 memo-blue memo-center'));
-   html+=memoBox(80.5,y,87,22.5,'memo-pdf-position memo-multi-amount',editable?memoInput('multi-amount-'+idx,rr.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(rr.amount,'memo-f18 memo-blue memo-center'));
-   html+=memoBox(35.9,y+0.2,43.6,20,'memo-pdf-position memo-multi-currency',editable?memoSelect('multi-currency-'+idx,rr.currency,{className:'memo-f14 memo-red'}):memoText(currencyLabel(rr.currency),'memo-f14 memo-red memo-center'));
+   html+=memoBox(235.134,y-0.4,254.892,22.5,'memo-pdf-position memo-multi-name',editable?memoMultiInput(idx,'name',rr.name,{className:'memo-f18 memo-blue'}):memoText(rr.name,'memo-f18 memo-blue'));
+   html+=memoBox(168.3,y,64.5,22.5,'memo-pdf-position memo-multi-phone',editable?memoMultiInput(idx,'phone',rr.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(rr.phone,'memo-f18 memo-blue memo-center'));
+   html+=memoBox(80.5,y,87,22.5,'memo-pdf-position memo-multi-amount',editable?memoMultiInput(idx,'amount',rr.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(rr.amount,'memo-f18 memo-blue memo-center'));
+   html+=memoBox(35.9,y+0.2,43.6,20,'memo-pdf-position memo-multi-currency',editable?memoMultiSelect(idx,rr.currency):memoText(currencyLabel(rr.currency),'memo-f14 memo-red memo-center'));
    html+=memoBox(492.4,y-0.6,26.2,22.5,'memo-pdf-position memo-multi-diamond',memoText('♦','memo-f14 memo-black'));
    if(editable){
     html+=memoBox(14, y+1, 11, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-recall-row="'+idx+'" title="استرجاع مستفيد سابق">↶</button>');
@@ -372,8 +380,10 @@ function renderEditor(){
  });
  $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){
   var data=readFormData(),idx=Number(btn.dataset.removeRow);
-  data.rows.splice(idx,1);if(!data.rows.length)data.rows=[blankRow()];
-  state.memo=Object.assign({},m,{...data});renderEditor();
+  data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});
+  data.rows.forEach(function(row){delete row._sourceIndex});
+  if(!data.rows.length)data.rows=[blankRow()];
+  state.memo=Object.assign({},m,data);renderEditor();
  })});
  $$('[data-recall-row]').forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
  $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
@@ -395,9 +405,14 @@ function readFormData(){
   rows:[]};
  if(common.kind==='multiple'){
   var statement=($('[data-memo-field="multi-statement"]',screen)||{}).value||'';
-  $$('[data-memo-row]',screen).forEach(function(rowNode){
-   var get=function(k){var el=rowNode.querySelector('[data-row-field="'+k+'"]');return el?el.value:''};
-   var row={id:'',name:get('name'),phone:get('phone'),amount:get('amount'),currency:get('currency')||'YER',statement:statement,amountWords:''};
+  var rowsByIndex={};
+  $('[data-memo-row][data-row-field]',screen).forEach(function(input){
+   var index=Number(input.dataset.memoRow),fieldName=input.dataset.rowField;
+   if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',statement:statement,amountWords:'',_sourceIndex:index};
+   rowsByIndex[index][fieldName]=input.value;
+  });
+  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){
+   var row=rowsByIndex[index];row.statement=statement;
    if(row.name||row.phone||Number(row.amount)>0||row.statement)common.rows.push(row);
   });
  }else{
@@ -658,11 +673,14 @@ function startEditFromForm(){}
 function applyBeneficiary(item){
  if(!item)return;
  var data=readFormData();
- var row=data.rows[state.beneficiaryRow]||data.rows[0]||blankRow();
+ var rowIndex=data.rows.findIndex(function(r){return r._sourceIndex===state.beneficiaryRow});
+ if(rowIndex<0)rowIndex=data.rows.length?0: -1;
+ var row=rowIndex>=0?data.rows[rowIndex]:blankRow();
  row.name=item.name||row.name;row.phone=item.phone||row.phone;
  row.currency=item.currency||row.currency;row.amount=item.amount||row.amount;
  row.amountWords=item.amountWords||row.amountWords;row.statement=item.statement||row.statement;
- data.rows[state.beneficiaryRow]=row;
+ if(rowIndex>=0)data.rows[rowIndex]=row;else data.rows.push(row);
+ data.rows.forEach(function(r){delete r._sourceIndex});
  state.memo=Object.assign({},state.memo,data);
  renderEditor();
 }
