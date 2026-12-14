@@ -22,7 +22,7 @@ test('budget is a grantable tool in both member and staff permission consoles', 
   assert.match(admin, /budget:false/);
   assert.match(admin, /managementAccess\.users/);
   assert.match(admin, /Object\.keys\(labels\)\.forEach/);
-  assert.match(worker, /const TOOL_IDS = \[\.\.\.AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"\]/);
+  assert.match(worker, /const TOOL_IDS = \[\.\.\.AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates"\]/);
   assert.match(worker, /budget: false/);
   assert.match(worker, /async function canUseBudgetTool/);
   assert.match(worker, /canUse = await canUseBudgetTool\(auth, env\)/);
