@@ -512,7 +512,7 @@ async function loadBudgetVersions(){
 function renderBudgetVersions(){
   const box=$('#budget-version-history');if(!box||!state.current)return;
   const current=state.current;
-  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.budgetVersion||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+'</small></div>';
+  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.budgetVersion||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+' · آخر تعديل بواسطة '+esc(budgetActorLabel(current.changeReasonBy||current.updatedByActor))+'</small>'+(current.changeReason?'<p>سبب التعديل: '+esc(current.changeReason)+'</p>':'')+'</div>';
   const rows=(state.versions||[]).map(version=>'<div class="budget-version-row"><strong>الإصدار V'+esc(version.revision)+'</strong><span>'+esc(version.approvalStatus==='approved'?'معتمد':version.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>بواسطة '+esc(budgetActorLabel(version.versionCreatedBy))+' · '+esc(version.versionCreatedAt?new Date(version.versionCreatedAt).toLocaleString('ar-YE'):'—')+'</small><p>'+esc(version.versionReason||'لم يسجل سبب للتعديل')+'</p></div>').join('');
   box.innerHTML=currentRow+(rows||'<div class="budget-empty-state">لا توجد إصدارات سابقة. سيظهر هنا كل إصدار سابق عند تعديل الميزانية.</div>');
 }
@@ -1102,7 +1102,11 @@ async function exportBudget(){
       ['أُعدّت بواسطة',budgetActorLabel(record.createdBy)],['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
       ['اعتمدها',approved?(budgetActorLabel(record.approvedBy)||'اعتماد سابق'):''],
       ['تاريخ الاعتماد',approved&&record.approvedAt||''],['المصدر',record.sourceName||'مركز أدوات - تطوير الذات'],
-      ['طريقة الإنشاء',record.sourceMethod||'غير محددة'],['الإصدار',record.budgetVersion||1],[]
+      ['طريقة الإنشاء',record.sourceMethod||'غير محددة'],
+      ['آخر من عدّل المخصصات',budgetActorLabel(record.changeReasonBy||record.updatedByActor)],
+      ['تاريخ آخر تعديل للمخصصات',record.changeReasonAt||record.updatedAt||''],
+      ['سبب تعديل المخصصات',record.changeReason||'لا يوجد تعديل موثق على الإصدار الحالي'],
+      ['الإصدار',record.budgetVersion||1],[]
     ];
     const buildRows=accounts=>{
       let headers,rows;
