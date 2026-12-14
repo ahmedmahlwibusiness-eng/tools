@@ -1589,6 +1589,16 @@ async function init(){
     $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات ومراحل اعتمادها، وحدد المشاهدين والمحررين لكل ميزانية.':'تظهر هنا الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها؛ لا يحصل منشئ الميزانية على وصول تلقائي.';
     await loadApprovalSettings();
     await loadBudgets();
+    const params=new URLSearchParams(window.location.search);
+    const requestedBudget=params.get('budgetId');
+    if(requestedBudget){
+      await openBudget(requestedBudget);
+      if(params.get('section')==='variance'){
+        const variancePanel=$('#budget-variance-panel');
+        if(variancePanel)window.setTimeout(()=>variancePanel.scrollIntoView({behavior:'smooth',block:'start'}),120);
+      }
+      return;
+    }
     showTab('create');
   }catch(error){
     message(error.message,'error');
