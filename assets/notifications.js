@@ -100,6 +100,21 @@ function render(){
   list.scrollTop=old;
   updateBadge();
 }
+function positionPanel(){
+  if(!panel||panel.hidden)return;
+  var rect=button.getBoundingClientRect();
+  var viewportWidth=Math.max(D.documentElement.clientWidth,window.innerWidth||0);
+  var viewportHeight=Math.max(D.documentElement.clientHeight,window.innerHeight||0);
+  var panelWidth=Math.max(1,Math.min(432,viewportWidth-16));
+  var right=Math.max(8,Math.min(viewportWidth-rect.right,viewportWidth-panelWidth-8));
+  var top=Math.max(8,Math.min(rect.bottom+8,viewportHeight-180));
+  var availableHeight=Math.max(160,viewportHeight-top-8);
+  panel.style.left='auto';
+  panel.style.right=right+'px';
+  panel.style.top=top+'px';
+  panel.style.width=panelWidth+'px';
+  panel.style.maxHeight=Math.min(Math.round(viewportHeight*.72),availableHeight,592)+'px';
+}
 function ensurePanel(){
   if(panel)return panel;
   panel=node('section','app-notifications-panel');
@@ -126,7 +141,7 @@ function ensurePanel(){
   var markAll=node('button','btn app-notification-mark-all','تحديد الكل كمقروء');
   markAll.type='button';markAll.addEventListener('click',markAllRead);
   footer.appendChild(markAll);panel.appendChild(footer);
-  button.parentNode.appendChild(panel);
+  D.body.appendChild(panel);
   return panel;
 }
 function load(showError){
@@ -162,9 +177,16 @@ function togglePanel(){
   ensurePanel();
   panel.hidden=!panel.hidden;
   button.setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden)load(true);
+  if(!panel.hidden){
+    positionPanel();
+    load(true);
+  }
 }
 button.addEventListener('click',togglePanel);
+window.addEventListener('resize',positionPanel);
+window.addEventListener('scroll',function(){
+  if(panel&&!panel.hidden)positionPanel();
+},{passive:true});
 D.addEventListener('click',function(event){
   if(panel&&!panel.hidden&&!panel.contains(event.target)&&!button.contains(event.target)){
     panel.hidden=true;button.setAttribute('aria-expanded','false');
