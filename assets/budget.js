@@ -7,7 +7,8 @@ const state={
   rowDepartments:[], importSheetNames:[], periodColumns:[], accountCatalog:null, gridZoom:1, logoData:'',
   varianceReports:[], currentVariance:null, varianceCapabilities:{canEdit:false,canApprove:false},
   theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
-  current:null, currentPermission:'', sharingBudget:null, shareOptions:new Map(), importFileName:''
+  current:null, currentPermission:'', editingBudgetId:null, editingBudgetRecord:null,
+  sharingBudget:null, shareOptions:new Map(), importFileName:''
 };
 const PERIODS={
   weekly:'أسبوعية',monthly:'شهرية',quarterly:'ربع سنوية',semiannual:'نصف سنوية',annual:'سنوية'
@@ -393,6 +394,11 @@ function applyImport(){
 function resetCreateForm(){
   state.accounts=[];state.rows=[];state.rowDepartments=[];state.importSheetNames=[];state.headers=[];state.periodColumns=[];
   state.logoData='';state.theme={primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'};
+  state.editingBudgetId=null;state.editingBudgetRecord=null;
+  $('#budget-create-heading').textContent='بيانات الميزانية والشركة';
+  $('#submit-budget').textContent='حفظ الميزانية وإرسالها للمراجعة';
+  $('#budget-submit-note').textContent='بعد الحفظ تظهر الميزانية العامة بحالة «بانتظار الاعتماد». تجمع الميزانية جميع الإدارات، وتُعرض تفاصيل كل إدارة منفصلة في لوحة التحكم.';
+  $('#cancel-budget-revision').hidden=true;
   $('#budget-title').value='';$('#budget-company').value='';$('#budget-type').value='operating';$('#budget-logo-file').value='';$('#budget-logo-preview').textContent='＋';$('#budget-logo-label').textContent='رفع صورة الشركة';
   $('#budget-excel-file').value='';$('#budget-file-label').textContent='اختر ملف Excel أو اسحبه إلى هنا';$('#budget-import-mapping').hidden=true;
   $('#budget-account-grid').innerHTML='<div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>';
@@ -409,17 +415,28 @@ function currentFormData(){
   const importFile=$('#budget-excel-file').files&&$('#budget-excel-file').files[0];
   return {title,companyName,budgetType:$('#budget-type').value,periodType:$('#budget-period-type').value,fiscalYear:Number($('#budget-year').value),
     fiscalStartMonth:Number($('#budget-start-month').value),currency:$('#budget-currency').value,
-    sourceMethod:importFile?'استيراد ملف Excel: '+importFile.name:'إدخال يدوي من جدول الميزانية',
+    sourceMethod:importFile?'استيراد ملف Excel: '+importFile.name:
+      (state.editingBudgetId&&state.editingBudgetRecord?state.editingBudgetRecord.sourceMethod||'إعادة إعداد عبر نموذج الميزانية':'إدخال يدوي من جدول الميزانية'),
     logoData:state.logoData,theme:state.theme,accounts:state.accounts};
 }
 async function submitBudget(){
-  const button=$('#submit-budget');button.disabled=true;button.textContent='جارٍ حفظ الميزانية…';
+  const button=$('#submit-budget'),originalText=button.textContent,editingId=state.editingBudgetId;
+  button.disabled=true;button.textContent='جارٍ حفظ الميزانية…';
   try{
-    const result=await api('/api/budgets','POST',{budget:currentFormData()});
-    resetCreateForm();message(result.message||'تم إنشاء الميزانية وإرسالها للاعتماد. تظل خاصة حتى يمنحك المسؤول صلاحية الاطلاع.', 'good');
-    await loadBudgets();showTab('list');
+    const budget=currentFormData();
+    let result;
+    if(editingId){
+      const reason=String(window.prompt('اكتب سبب تعديل الميزانية بعد إعادتها من المدير (مطلوب، 5 أحرف على الأقل):')||'').trim();
+      if(reason.length<5)throw new Error('يجب كتابة سبب واضح للتعديل لا يقل عن 5 أحرف. لم يتم حفظ الإصدار.');
+      result=await api('/api/budgets/'+encodeURIComponent(editingId),'PUT',{budget,reason});
+      message(result.message||'تم حفظ إصدار معدل وإرساله إلى مسار الاعتماد من جديد.','good');
+    }else{
+      result=await api('/api/budgets','POST',{budget});
+      message(result.message||'تم إنشاء الميزانية وإرسالها للاعتماد. تظل خاصة حتى يمنحك المسؤول صلاحية الاطلاع.','good');
+    }
+    resetCreateForm();await loadBudgets();showTab('list');
   }catch(error){message(error.message,'error')}
-  finally{button.disabled=false;button.textContent='حفظ الميزانية وإرسالها للمراجعة'}
+  finally{button.disabled=false;button.textContent=state.editingBudgetId?originalText:'حفظ الميزانية وإرسالها للمراجعة'}
 }
 function showTab(tab){
   const create=tab==='create';$('#create-panel').hidden=!create;$('#list-panel').hidden=create;
@@ -458,6 +475,7 @@ function renderBudgets(){
       '<div class="budget-card-actions"><button type="button" class="btn primary" data-open="'+esc(record.id)+'">فتح الميزانية</button>'+
       (record.canApprove&&!approved&&record.approvalStatus!=='returned'?'<button type="button" class="btn primary" data-approve="'+esc(record.id)+'">اعتماد المرحلة</button>':'')+
       (record.canApprove&&!approved&&record.approvalStatus!=='returned'?'<button type="button" class="btn" data-return="'+esc(record.id)+'">إعادة للتعديل</button>':'')+
+      (state.access.canManage&&approved?'<button type="button" class="btn" data-reopen="'+esc(record.id)+'">إعادة للموظف للتعديل</button>':'')+
       (state.access.canManage?'<button type="button" class="btn" data-share="'+esc(record.id)+'">إدارة المشاركة</button>':'')+
       (state.access.canDelete?'<button type="button" class="btn danger" data-delete="'+esc(record.id)+'">حذف</button>':'')+
       '</div>';
@@ -466,6 +484,7 @@ function renderBudgets(){
   box.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openBudget(b.dataset.open)));
   box.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>approveBudget(b.dataset.approve)));
   box.querySelectorAll('[data-return]').forEach(b=>b.addEventListener('click',()=>returnBudget(b.dataset.return)));
+  box.querySelectorAll('[data-reopen]').forEach(b=>b.addEventListener('click',()=>reopenBudgetForRevision(b.dataset.reopen)));
   box.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>openSharing(b.dataset.share)));
   box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteBudget(b.dataset.delete)));
 }
@@ -495,7 +514,7 @@ async function loadBudgetVersions(){
 function renderBudgetVersions(){
   const box=$('#budget-version-history');if(!box||!state.current)return;
   const current=state.current;
-  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.budgetVersion||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+'</small></div>';
+  const currentRow='<div class="budget-version-row current"><strong>الإصدار الحالي V'+esc(current.budgetVersion||1)+'</strong><span>'+esc(current.approvalStatus==='approved'?'معتمد':current.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>'+esc(current.updatedAt?new Date(current.updatedAt).toLocaleString('ar-YE'):'—')+' · آخر تعديل بواسطة '+esc(budgetActorLabel(current.changeReasonBy||current.updatedByActor))+'</small>'+(current.changeReason?'<p>سبب التعديل: '+esc(current.changeReason)+'</p>':'')+'</div>';
   const rows=(state.versions||[]).map(version=>'<div class="budget-version-row"><strong>الإصدار V'+esc(version.revision)+'</strong><span>'+esc(version.approvalStatus==='approved'?'معتمد':version.approvalStatus==='returned'?'معاد للتعديل':'قيد المراجعة')+'</span><small>بواسطة '+esc(budgetActorLabel(version.versionCreatedBy))+' · '+esc(version.versionCreatedAt?new Date(version.versionCreatedAt).toLocaleString('ar-YE'):'—')+'</small><p>'+esc(version.versionReason||'لم يسجل سبب للتعديل')+'</p></div>').join('');
   box.innerHTML=currentRow+(rows||'<div class="budget-empty-state">لا توجد إصدارات سابقة. سيظهر هنا كل إصدار سابق عند تعديل الميزانية.</div>');
 }
@@ -527,7 +546,7 @@ function renderDashboardDetails(record){
   const accounts=selected==='all'?all:all.filter(a=>departmentOf(a)===selected);
   const total=accountTotals(accounts);
   const totals=state.periods.map((_,i)=>accounts.reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
-  const editable=!record.fiscalClosedAt&&(record.permission==='edit'||record.permission==='manage'||state.currentPermission==='edit'||state.currentPermission==='manage');
+  const editable=!record.fiscalClosedAt&&state.access&&state.access.canManage===true;
   $('#budget-kpis').innerHTML=[
     ['إجمالي المخصصات',money(total,record.currency)],
     ['عدد البنود',String(accounts.length)],
@@ -541,9 +560,14 @@ function renderDashboardDetails(record){
     bar.innerHTML='<b>'+esc(money(value,record.currency))+'</b><i style="--bar-height:'+Math.max(4,Math.round(value/maximum*110))+'px"></i><small>'+esc(period.label)+'</small>';
     chart.appendChild(bar);
   });
-  $('#budget-permission-label').textContent=(editable?'لديك صلاحية تعديل هذه الميزانية. ':'هذه الميزانية للعرض فقط. ')+(selected==='all'?'يعرض الجدول البنود من جميع الإدارات.':'يعرض الجدول بنود '+selected+' فقط.');
+  const returnedForEmployee=record.approvalStatus==='returned'&&state.currentPermission==='edit'&&
+    !(state.access&&state.access.canManage)&&!record.fiscalClosedAt;
+  $('#budget-permission-label').textContent=(editable?'تعديل المخصصات متاح لمدير النظام فقط. ':
+    (returnedForEmployee?'تمت إعادة الميزانية لك؛ استخدم زر إعادة الإعداد الأول لتعديلها وإرسال إصدار جديد. ':'جدول المخصصات للعرض فقط ضمن صلاحياتك. '))+
+    (selected==='all'?'يعرض الجدول البنود من جميع الإدارات.':'يعرض الجدول بنود '+selected+' فقط.');
   renderGrid($('#budget-table-scroll'),accounts,editable);
   $('#budget-edit-actions').hidden=!editable;
+  $('#budget-returned-actions').hidden=!returnedForEmployee;
   $('#budget-export').textContent=selected==='all'?'تصدير الميزانية العامة Excel':'تصدير ميزانية الإدارة Excel';
 }
 
@@ -641,11 +665,12 @@ function renderVarianceWorkspace(){
   const approved=(record.approvalStatus||'approved')==='approved';
   const newButton=$('#variance-new-report'),saveButton=$('#variance-save-draft'),submitButton=$('#variance-submit');
   const approveButton=$('#variance-approve'),returnButton=$('#variance-return'),exportButton=$('#variance-export');
+  const downloadTemplateButton=$('#variance-download-template'),uploadFileLabel=$('#variance-upload-label');
   const canEdit=state.varianceCapabilities.canEdit&&!record.fiscalClosedAt;
   const canReview=state.varianceCapabilities.canApprove;
   if(!approved){
     $('#budget-variance-review').innerHTML='<b>لا يمكن إعداد انحرافات حالياً.</b> يجب اعتماد الميزانية الأصلية أولاً، ثم تبدأ مقارنة المخصصات بالمصروفات الفعلية.';
-    [newButton,saveButton,submitButton,approveButton,returnButton,exportButton].forEach(button=>button.hidden=true);
+    [newButton,saveButton,submitButton,approveButton,returnButton,exportButton,downloadTemplateButton,uploadFileLabel].forEach(button=>button.hidden=true);
     $('#budget-variance-table').innerHTML='<div class="budget-empty-state">تقرير الانحرافات مرتبط بنسخة الميزانية المعتمدة فقط.</div>';
     $('#budget-variance-kpis').innerHTML='';
     return;
@@ -658,12 +683,15 @@ function renderVarianceWorkspace(){
   }
   exportButton.hidden=!report;
   newButton.hidden=!(canEdit&&(!report||['approved','cancelled'].includes(report.status)));
+  downloadTemplateButton.hidden=!(canEdit&&active);
+  uploadFileLabel.hidden=!(canEdit&&active);
   saveButton.hidden=!(canEdit&&active);
   submitButton.hidden=!(canEdit&&active);
   approveButton.hidden=!(canReview&&report&&report.status==='pending');
   returnButton.hidden=!(canReview&&report&&report.status==='pending');
   const details=[];
   if(record.fiscalClosedAt)details.push('<span><b>إقفال السنة المالية:</b> '+esc(budgetActorLabel(record.fiscalClosedBy))+' · '+esc(new Date(record.fiscalClosedAt).toLocaleString('ar-YE'))+'</span>');
+  details.push('<span><b>مخصصات الميزانية:</b> للقراءة فقط في شاشة الانحرافات، ولا يستطيع الموظف تعديلها من هنا.</span>');
   if(report){
     details.push('<span><b>رقم التقرير:</b> '+esc(report.reportNumber||'—')+'</span>');
     details.push('<span><b>الحالة:</b> <strong class="budget-variance-status '+esc(report.status||'')+'">'+esc(varianceStatusLabel(report.status))+'</strong></span>');
@@ -748,6 +776,158 @@ async function exportVarianceReport(){
   finally{button.disabled=false}
 }
 
+function downloadExcelBuffer(buffer,fileName){
+  const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function downloadVarianceInputTemplate(){
+  const report=state.currentVariance,record=state.current;
+  if(!report||!record||!state.varianceCapabilities.canEdit||!['draft','returned'].includes(report.status))return;
+  const button=$('#variance-download-template');button.disabled=true;
+  try{
+    await TG.lib('exc');
+    const ExcelJS=window.ExcelJS;
+    if(!ExcelJS||!ExcelJS.Workbook)throw new Error('مكتبة Excel المتقدمة غير متاحة. أعد المحاولة بعد تحديث الصفحة.');
+    const items=varianceReportItems(report);
+    const workbook=new ExcelJS.Workbook();
+    workbook.creator='مركز أدوات - تطوير الذات';
+    workbook.subject='نموذج إدخال القيم الفعلية لتقرير الانحرافات';
+    workbook.title='نموذج القيم الفعلية';
+    workbook.created=new Date();
+    const sheet=workbook.addWorksheet('تعبئة القيم الفعلية',{views:[{rightToLeft:true,state:'frozen',ySplit:5,showGridLines:false}]});
+    sheet.mergeCells('A1:E1');
+    sheet.getCell('A1').value='نموذج إدخال القيم الفعلية — تقرير الانحرافات';
+    sheet.getCell('A1').font={name:'Arial',size:15,bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.getCell('A1').fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF173B57'}};
+    sheet.getCell('A1').alignment={horizontal:'center',vertical:'middle'};
+    sheet.getRow(1).height=30;
+    sheet.mergeCells('A2:E2');
+    sheet.getCell('A2').value='تنبيه: جميع الخلايا مقفلة ما عدا عمود «مبلغ القيمة الفعلية». لا تغيّر أسماء الحسابات أو المخصصات أو الأعمدة.';
+    sheet.getCell('A2').font={name:'Arial',size:10,bold:true,color:{argb:'FF8A3B16'}};
+    sheet.getCell('A2').alignment={horizontal:'right',vertical:'middle',wrapText:true};
+    sheet.getRow(2).height=30;
+    sheet.getCell('A3').value='الميزانية: '+String(record.title||'');
+    sheet.getCell('C3').value='السنة: '+String(record.fiscalYear||'');
+    sheet.getCell('D3').value='الفترة: '+String(report.periodLabel||'إجمالي السنة المالية');
+    sheet.getCell('E3').value='العملة: '+String(record.currency||'');
+    sheet.getRow(4).height=8;
+    const headers=['رمز الحساب','بند المصروف','الإدارة','المخصص المعتمد','مبلغ القيمة الفعلية','مفتاح الحساب الداخلي'];
+    headers.forEach((value,index)=>{
+      const cell=sheet.getCell(5,index+1);cell.value=value;
+      cell.font={name:'Arial',bold:true,color:{argb:'FFFFFFFF'}};
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF2E7D73'}};
+      cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      cell.protection={locked:true};
+    });
+    sheet.getRow(5).height=34;
+    items.forEach((item,index)=>{
+      const row=index+6;
+      const values=[String(item.code||''),String(item.name||''),String(item.department||''),Number(item.allocationAmount)||0,
+        item.actualAmount===null||item.actualAmount===undefined||item.actualAmount===''?null:Number(item.actualAmount),String(item.accountKey||'')];
+      values.forEach((value,column)=>{
+        const cell=sheet.getCell(row,column+1);cell.value=value;
+        cell.protection={locked:column!==4};
+        cell.alignment={horizontal:column===4||column===3?'right':'left',vertical:'middle'};
+        if(column===3||column===4)cell.numFmt='#,##0.0000;[Red]-#,##0.0000;–';
+      });
+      sheet.getCell(row,5).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEAF5FF'}};
+      sheet.getCell(row,5).font={name:'Arial',bold:true,color:{argb:'FF173B57'}};
+      if(index%2===1)for(let column=1;column<=4;column++)sheet.getCell(row,column).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF5F8FA'}};
+    });
+    sheet.getColumn(1).width=18;sheet.getColumn(2).width=38;sheet.getColumn(3).width=27;
+    sheet.getColumn(4).width=22;sheet.getColumn(5).width=24;sheet.getColumn(6).width=4;sheet.getColumn(6).hidden=true;
+    sheet.autoFilter={from:{row:5,column:1},to:{row:Math.max(5,items.length+5),column:5}};
+    await sheet.protect('TGC-ACTUAL-ONLY',{selectLockedCells:false,selectUnlockedCells:true,formatCells:false,formatColumns:false,
+      formatRows:false,insertColumns:false,insertRows:false,insertHyperlinks:false,deleteColumns:false,deleteRows:false,
+      sort:false,autoFilter:true,pivotTables:false,objects:true,scenarios:true,spinCount:1000});
+    const metadata=workbook.addWorksheet('بيانات داخلية');
+    metadata.state='veryHidden';
+    const metaRows=[
+      ['TGC_VARIANCE_INPUT_V1'],
+      ['budgetId',record.id],
+      ['reportId',report.id],
+      ['baseBudgetRevision',Number(report.baseBudgetRevision)||0],
+      ['periodIndex',report.periodIndex===undefined?-1:Number(report.periodIndex)],
+      ['reportRevision',Number(report.revision)||1],
+      ['itemCount',items.length],
+      ['accountKeys'],
+      ...items.map(item=>[String(item.accountKey||'')])
+    ];
+    metaRows.forEach((row,index)=>row.forEach((value,column)=>metadata.getCell(index+1,column+1).value=value));
+    await metadata.protect('TGC-METADATA-LOCK',{selectLockedCells:false,selectUnlockedCells:false,formatCells:false,
+      formatColumns:false,formatRows:false,insertColumns:false,insertRows:false,deleteColumns:false,deleteRows:false,spinCount:1000});
+    const buffer=await workbook.xlsx.writeBuffer();
+    const safe=String(record.title||'الميزانية').replace(/[\\/:*?"<>|]/g,'-');
+    downloadExcelBuffer(buffer,'نموذج-القيم-الفعلية-'+safe+'-'+(report.reportNumber||'')+'.xlsx');
+    message('تم تنزيل نموذج Excel محمي. الخلية الوحيدة المفتوحة للتعديل هي مبلغ القيمة الفعلية لكل حساب.','good');
+  }catch(error){message(error.message||'تعذّر إنشاء نموذج Excel.','error')}
+  finally{button.disabled=false}
+}
+async function importVarianceInputTemplate(file){
+  const report=state.currentVariance,record=state.current;
+  if(!file||!report||!record||!state.varianceCapabilities.canEdit||!['draft','returned'].includes(report.status))return;
+  if(file.size>10*1024*1024)throw new Error('حجم ملف Excel يتجاوز 10 ميجابايت.');
+  await TG.lib('xlsx');
+  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false,cellFormula:true});
+  const dataSheet=workbook.Sheets['تعبئة القيم الفعلية'],metaSheet=workbook.Sheets['بيانات داخلية'];
+  if(!dataSheet||!metaSheet)throw new Error('هذا الملف ليس نموذج إدخال القيم الفعلية الصادر من تقرير الانحرافات.');
+  const metaRows=XLSX.utils.sheet_to_json(metaSheet,{header:1,defval:'',raw:true,blankrows:false});
+  if(!metaRows.length||String(metaRows[0][0]||'')!=='TGC_VARIANCE_INPUT_V1')throw new Error('إصدار نموذج Excel غير صحيح.');
+  const metadata=new Map(metaRows.slice(1,7).map(row=>[String(row[0]||''),row[1]]));
+  if(String(metadata.get('budgetId')||'')!==String(record.id)||
+    String(metadata.get('reportId')||'')!==String(report.id))throw new Error('هذا الملف لا يخص الميزانية أو تقرير الانحراف المفتوح حالياً.');
+  if(Number(metadata.get('baseBudgetRevision'))!==Number(report.baseBudgetRevision)||
+    Number(metadata.get('periodIndex'))!==(report.periodIndex===undefined?-1:Number(report.periodIndex))||
+    Number(metadata.get('reportRevision'))!==Number(report.revision||1))throw new Error('هذا النموذج قديم أو تم تعديل التقرير بعد تنزيله. نزّل نموذجاً جديداً قبل الرفع.');
+  const items=varianceReportItems(report);
+  if(Number(metadata.get('itemCount'))!==items.length)throw new Error('عدد الحسابات في بيانات النموذج لا يطابق التقرير الحالي.');
+  const metadataKeys=metaRows.slice(8).map(row=>String(row[0]||''));
+  const expectedKeys=items.map(item=>String(item.accountKey||''));
+  if(metadataKeys.length!==expectedKeys.length||new Set(metadataKeys).size!==metadataKeys.length||
+    expectedKeys.some(key=>!metadataKeys.includes(key)))throw new Error('قائمة الحسابات الداخلية في الملف غير مطابقة للتقرير.');
+  const rows=XLSX.utils.sheet_to_json(dataSheet,{header:1,range:4,defval:'',raw:true,blankrows:false});
+  const headers=['رمز الحساب','بند المصروف','الإدارة','المخصص المعتمد','مبلغ القيمة الفعلية','مفتاح الحساب الداخلي'];
+  if(!rows.length||headers.some((value,index)=>String(rows[0][index]||'').trim()!==value))throw new Error('تم تغيير عناوين أعمدة النموذج. استخدم النموذج كما تم تنزيله.');
+  const dataRows=rows.slice(1);
+  if(dataRows.length!==items.length)throw new Error('عدد صفوف الحسابات في الملف تغيّر. يجب رفع جميع الصفوف دون حذف أو إضافة.');
+  const mapped=new Map();
+  dataRows.forEach((row,index)=>{
+    const key=String(row[5]||'');
+    if(!key||mapped.has(key)||!expectedKeys.includes(key))throw new Error('يوجد حساب مكرر أو مفتاح حساب غير صالح في الصف '+(index+6)+'.');
+    const base=items.find(item=>String(item.accountKey)===key);
+    const allocation=numberValue(row[3]);
+    if(!base||String(row[0]||'').trim()!==String(base.code||'')||
+      String(row[1]||'').trim()!==String(base.name||'')||
+      String(row[2]||'').trim()!==String(base.department||'')||
+      allocation===null||Math.abs(allocation-Number(base.allocationAmount||0))>0.00005){
+      throw new Error('تم تعديل خلية مقفلة في بيانات الحساب أو المخصص في الصف '+(index+6)+'. نزّل نموذجاً جديداً ولا تغيّر الأعمدة الثابتة.');
+    }
+    const address=XLSX.utils.encode_cell({r:index+5,c:4});
+    const actualCell=dataSheet[address];
+    if(actualCell&&actualCell.f)throw new Error('لا تقبل المعادلات في مبلغ القيمة الفعلية. أدخل رقماً ثابتاً في الصف '+(index+6)+'.');
+    const raw=row[4],actual=numberValue(raw);
+    if(raw!==''&&raw!==null&&raw!==undefined&&actual===null)throw new Error('قيمة فعلية غير رقمية في الصف '+(index+6)+'.');
+    if(actual!==null&&actual<0)throw new Error('لا يمكن أن تكون القيمة الفعلية سالبة في الصف '+(index+6)+'.');
+    mapped.set(key,actual);
+  });
+  const payload=items.map(item=>({
+    accountKey:item.accountKey,actualAmount:mapped.get(String(item.accountKey)),
+    reason:item.reason||''
+  }));
+  const result=await api('/api/budgets/'+encodeURIComponent(record.id)+'/variances','POST',{reportId:report.id,items:payload});
+  applyVarianceReport(result.report);
+  message('تم رفع '+payload.filter(item=>item.actualAmount!==null).length+' قيمة فعلية من Excel وحفظها كمسودة. اكتب أسباب الانحراف في الجدول ثم أرسلها للاعتماد.','good');
+}
+async function handleVarianceExcelUpload(){
+  const input=$('#variance-upload-file'),file=input.files&&input.files[0];
+  if(!file)return;
+  const label=$('#variance-upload-label');label.textContent='جارٍ قراءة ملف Excel…';label.style.pointerEvents='none';
+  try{await importVarianceInputTemplate(file)}
+  catch(error){message(error.message||'تعذّر استيراد ملف Excel.','error')}
+  finally{input.value='';label.textContent='رفع ملف القيم الفعلية';label.style.pointerEvents=''}
+}
 async function createVarianceReport(){
   if(!state.current||!state.varianceCapabilities.canEdit)return;
   const button=$('#variance-new-report');button.disabled=true;
@@ -811,6 +991,46 @@ async function reviewVarianceReport(decision){
   finally{button.disabled=false}
 }
 
+function prepareReturnedBudgetRevision(){
+  const record=state.current;
+  if(!record||state.access&&state.access.canManage||state.currentPermission!=='edit'||
+    record.approvalStatus!=='returned'||record.fiscalClosedAt){
+    message('إعادة إعداد الميزانية متاحة للموظف بعد أن يعيدها المدير للتعديل.','error');return;
+  }
+  resetCreateForm();
+  state.editingBudgetId=record.id;state.editingBudgetRecord=record;
+  $('#budget-title').value=record.title||'';
+  $('#budget-company').value=record.companyName||'';
+  $('#budget-type').value=record.budgetType||'operating';
+  $('#budget-period-type').value=record.periodType||'monthly';
+  $('#budget-year').value=record.fiscalYear||new Date().getFullYear();
+  $('#budget-start-month').value=String(record.fiscalStartMonth||1);
+  $('#budget-currency').value=record.currency||'YER';
+  $('#budget-excel-file').value='';
+  $('#budget-file-label').textContent='يمكنك رفع ملف Excel بديل أو متابعة تعديل البنود الحالية';
+  state.logoData=record.logoData||'';
+  state.theme={...state.theme,...(record.theme||{})};
+  state.accounts=(record.accounts||[]).map(item=>({...item,periodAmounts:Array.isArray(item.periodAmounts)?item.periodAmounts.slice():[]}));
+  selectedPeriods();
+  setTheme(state.theme);
+  $('#budget-logo-preview').innerHTML=state.logoData?'<img alt="" src="'+state.logoData+'">':'＋';
+  $('#budget-logo-label').textContent=state.logoData?'صورة الشركة الحالية':'رفع صورة الشركة';
+  renderGrid($('#budget-account-grid'),state.accounts,true);updateGridTotalNote();
+  $('#budget-import-feedback').textContent='تم تحميل الإصدار المعاد للتعديل. راجع بيانات الشركة وجميع البنود والفترات ثم أرسل الإصدار الجديد.';
+  $('#budget-import-mapping').hidden=true;
+  $('#budget-create-heading').textContent='إعادة إعداد الميزانية المعادة للتعديل';
+  $('#submit-budget').textContent='حفظ الإصدار المعدل وإرساله للاعتماد';
+  $('#budget-submit-note').textContent='سيُحفظ هذا التعديل كإصدار جديد مع حفظ اسم المعدّل وسبب التعديل، ثم يعود إلى مسار الاعتماد من البداية.';
+  $('#cancel-budget-revision').hidden=false;
+  $('#budget-workspace').hidden=false;$('#budget-dashboard').hidden=true;showTab('create');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function cancelReturnedBudgetRevision(){
+  const record=state.current;
+  resetCreateForm();
+  if(record){$('#budget-dashboard').hidden=false;$('#budget-workspace').hidden=true;showDashboard(record)}
+  else showTab('list');
+}
 function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
   (record.accounts||[]).forEach(a=>{if(!a.department)a.department='غير محددة';if(!a.expenseCategory)a.expenseCategory='مصروفات أخرى'});
@@ -835,6 +1055,10 @@ function showDashboard(record){
     approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> '+esc(record.approvalStatus==='returned'?'أعيدت للتعديل':('بانتظار المرحلة '+(Number(record.approvalStep||0)+1)))+'</span>',
     '<span><b>المصدر:</b> '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span>'
   ];
+  if(record.updatedByActor||record.changeReasonBy){
+    audit.push('<span><b>آخر تعديل للمخصصات بواسطة:</b> '+esc(budgetActorLabel(record.changeReasonBy||record.updatedByActor))+(record.changeReasonAt?' · '+esc(new Date(record.changeReasonAt).toLocaleString('ar-YE')):'')+'</span>');
+    if(record.changeReason)audit.push('<span><b>سبب تعديل المخصصات:</b> '+esc(record.changeReason)+'</span>');
+  }
   (record.approvalHistory||[]).forEach(item=>audit.push('<span><b>'+esc(item.stage||('مرحلة '+item.step))+':</b> '+esc(item.decision==='approve'?'اعتماد':'إعادة للتعديل')+' — '+esc(budgetActorLabel(item.actor))+(item.at?' · '+esc(new Date(item.at).toLocaleString('ar-YE')):'')+(item.note?' · '+esc(item.note):'')+'</span>'));
   $('#budget-audit-strip').innerHTML=audit.join('');
   setTheme(record.theme||{});
@@ -848,6 +1072,7 @@ function showDashboard(record){
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
+  if(!state.access||state.access.canManage!==true){message('تعديل المخصصات في لوحة المتابعة متاح لمدير النظام فقط.','error');return}
   const pendingVariance=(state.varianceReports||[]).some(report=>report.status==='pending');
   if(pendingVariance){message('لا يمكن تعديل الميزانية أثناء انتظار اعتماد تقرير الانحرافات. انتظر قرار مسؤول الاعتماد أولاً.','error');return}
   const draftVariance=(state.varianceReports||[]).some(report=>['draft','returned'].includes(report.status));
@@ -860,7 +1085,8 @@ async function saveBudgetEdits(){
     const payload={...record,accounts:record.accounts};
     delete payload.permission;delete payload.canApprove;
     const result=await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload,reason});
-    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),budgetVersion:result.budgetVersion||((Number(record.budgetVersion)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات'};
+    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),budgetVersion:result.budgetVersion||((Number(record.budgetVersion)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات',
+      updatedByActor:result.updatedByActor||record.updatedByActor,changeReason:result.changeReason||reason,changeReasonBy:result.changeReasonBy||record.changeReasonBy,changeReasonAt:result.changeReasonAt||new Date().toISOString()};
     message(result.message||'تم حفظ إصدار جديد وإرساله للاعتماد.','good');
     await loadBudgets();
     showDashboard(state.current);
@@ -886,7 +1112,11 @@ async function exportBudget(){
       ['أُعدّت بواسطة',budgetActorLabel(record.createdBy)],['حالة الاعتماد',approved?'معتمدة':'بانتظار الاعتماد'],
       ['اعتمدها',approved?(budgetActorLabel(record.approvedBy)||'اعتماد سابق'):''],
       ['تاريخ الاعتماد',approved&&record.approvedAt||''],['المصدر',record.sourceName||'مركز أدوات - تطوير الذات'],
-      ['طريقة الإنشاء',record.sourceMethod||'غير محددة'],['الإصدار',record.budgetVersion||1],[]
+      ['طريقة الإنشاء',record.sourceMethod||'غير محددة'],
+      ['آخر من عدّل المخصصات',budgetActorLabel(record.changeReasonBy||record.updatedByActor)],
+      ['تاريخ آخر تعديل للمخصصات',record.changeReasonAt||record.updatedAt||''],
+      ['سبب تعديل المخصصات',record.changeReason||'لا يوجد تعديل موثق على الإصدار الحالي'],
+      ['الإصدار',record.budgetVersion||1],[]
     ];
     const buildRows=accounts=>{
       let headers,rows;
@@ -1294,6 +1524,19 @@ async function returnBudget(id){
     message(result.message||'أعيدت الميزانية للتعديل.','good');await loadBudgets();
   }catch(error){message(error.message,'error')}
 }
+async function reopenBudgetForRevision(id){
+  const record=state.budgets.find(item=>item.id===id);
+  if(!record||!state.access||!state.access.canManage)return;
+  if(!Array.isArray(record.editors)||!record.editors.length){
+    message('امنح الموظف صلاحية «مشاهدة وتعديل» من إدارة المشاركة أولاً، ثم أعد الميزانية إليه.','error');return;
+  }
+  const note=String(window.prompt('اكتب سبب إعادة الميزانية المعتمدة للموظف لإعادة إعدادها من البداية (إلزامي):')||'').trim();
+  if(note.length<5){message('يجب كتابة سبب واضح لا يقل عن 5 أحرف. لم تتم إعادة الميزانية.','error');return}
+  try{
+    const result=await api('/api/budgets/'+encodeURIComponent(id)+'/reopen','POST',{note});
+    message(result.message||'أُعيدت الميزانية للموظف لإعادة إعدادها.','good');await loadBudgets();
+  }catch(error){message(error.message,'error')}
+}
 async function deleteBudget(id){
   const record=state.budgets.find(x=>x.id===id);if(!record||!state.access.canDelete)return;
   if(!window.confirm('هل تريد حذف الميزانية «'+record.title+'» نهائياً؟'))return;
@@ -1373,6 +1616,10 @@ $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
 $('#budget-department-filter').addEventListener('change',()=>{if(state.current){renderDepartmentSummary(state.current);renderDashboardDetails(state.current);renderVarianceTable()}});
 $('#budget-save-edits').addEventListener('click',saveBudgetEdits);
+$('#budget-return-to-setup').addEventListener('click',prepareReturnedBudgetRevision);
+$('#cancel-budget-revision').addEventListener('click',cancelReturnedBudgetRevision);
+$('#variance-download-template').addEventListener('click',downloadVarianceInputTemplate);
+$('#variance-upload-file').addEventListener('change',handleVarianceExcelUpload);
 $('#save-budget-sharing').addEventListener('click',saveSharing);
 $('#save-budget-approver').addEventListener('click',saveApprovalSettings);
 $('#budget-version-refresh').addEventListener('click',loadBudgetVersions);

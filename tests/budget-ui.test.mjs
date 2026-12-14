@@ -308,6 +308,52 @@ test('approved budgets include isolated variance entry, calculated deviations, r
   assert.match(css, /budget-variance-status/);
 });
 
+test('only managers may edit budget allocations from the dashboard table', () => {
+  assert.match(js, /editable=!record\.fiscalClosedAt&&state\.access&&state\.access\.canManage===true/);
+  assert.match(js, /تعديل المخصصات في لوحة المتابعة متاح لمدير النظام فقط/);
+  assert.match(worker, /!isBudgetManager\(auth, env\) && record\.approvalStatus !== "returned"/);
+  assert.match(worker, /لا يمكن للموظف تعديل المخصصات من شاشة المتابعة/);
+});
+
+test('returned employee budgets are revised through the initial preparation form and resubmitted with a reason', () => {
+  assert.match(html, /budget-return-to-setup/);
+  assert.match(html, /cancel-budget-revision/);
+  assert.match(js, /function prepareReturnedBudgetRevision/);
+  assert.match(js, /record\.approvalStatus!=='returned'/);
+  assert.match(js, /state\.editingBudgetId/);
+  assert.match(js, /api\('\/api\/budgets\/'\+encodeURIComponent\(editingId\),'PUT'/);
+  assert.match(js, /سبب تعديل الميزانية بعد إعادتها من المدير/);
+  assert.match(worker, /changeReasonBy/);
+  assert.match(worker, /changeReasonAt/);
+  assert.match(worker, /updatedByActor/);
+});
+
+test('variance Excel template unlocks only actual values and validates immutable rows on upload', () => {
+  assert.match(html, /variance-download-template/);
+  assert.match(html, /variance-upload-file/);
+  assert.match(js, /await TG\.lib\('exc'\)/);
+  assert.match(js, /sheet\.protect/);
+  assert.match(js, /cell\.protection=\{locked:column!==4\}/);
+  assert.match(js, /column===4/);
+  assert.match(js, /TGC_VARIANCE_INPUT_V1/);
+  assert.match(js, /async function importVarianceInputTemplate/);
+  assert.match(js, /تم تعديل خلية مقفلة/);
+  assert.match(js, /actualCell&&actualCell\.f/);
+  assert.match(js, /payload=items\.map\(item=>\(\{/);
+  assert.match(js, /actualAmount:mapped\.get\(String\(item\.accountKey\)\)/);
+  assert.match(js, /reason:item\.reason\|\|''/);
+});
+
+test('manager can send an approved budget back to an explicitly assigned employee', () => {
+  assert.match(js, /data-reopen/);
+  assert.match(js, /reopenBudgetForRevision/);
+  assert.match(worker, /isReopenRoute/);
+  assert.match(worker, /\(record\.approvalStatus \|\| "approved"\) !== "approved"/);
+  assert.match(worker, /لا يوجد موظف لديه صلاحية تعديل صريحة/);
+  assert.match(worker, /budget_reopened_for_employee_revision/);
+  assert.match(worker, /record\.approvalStatus = "returned"/);
+});
+
 test('variance workflow never changes the approved budget amounts', () => {
   assert.match(worker, /allocationAmount: budgetAccountAllocation\(account\)/);
   assert.match(worker, /baseBudgetRevision/);

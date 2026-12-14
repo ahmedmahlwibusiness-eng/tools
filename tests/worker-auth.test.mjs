@@ -1090,11 +1090,32 @@ const editorBudgetDetail=await worker.fetch(new Request('https://worker.test/api
 }),env);
 const editorBudgetDetailBody=await editorBudgetDetail.json();
 const editorUpdatePayload={...editorBudgetDetailBody.budget,title:'ميزانية التشغيل بعد التعديل'};
+const editorCannotEditApproved=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:editorUpdatePayload,reason:'محاولة تعديل قبل إعادة المدير للميزانية'})
+}),env);
+if(editorCannotEditApproved.status!==403) throw new Error('employee editor modified an approved budget without manager return');
+const managerReopen=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/reopen',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({note:'إعادة الميزانية للموظف لتحديث المخصصات بناءً على مراجعة المدير'})
+}),env);
+const managerReopenBody=await managerReopen.json();
+if(managerReopen.status!==200||managerReopenBody.approvalStatus!=='returned') {
+ throw new Error('manager could not return an approved budget to the employee: '+JSON.stringify(managerReopenBody));
+}
+const editorReturnedBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const editorReturnedBudgetBody=await editorReturnedBudget.json();
+if(editorReturnedBudget.status!==200||editorReturnedBudgetBody.budget.approvalStatus!=='returned'||editorReturnedBudgetBody.budget.permission!=='edit') {
+ throw new Error('explicit editor did not receive the returned budget to prepare a new version');
+}
+const editorReturnedPayload={...editorReturnedBudgetBody.budget,title:'ميزانية التشغيل بعد التعديل'};
 const editorCanEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
- body:JSON.stringify({budget:editorUpdatePayload,reason:'تعديل مخصصات البند بناءً على مراجعة الإدارة المالية'})
+ body:JSON.stringify({budget:editorReturnedPayload,reason:'تعديل مخصصات البند بناءً على مراجعة الإدارة المالية'})
 }),env);
-if(editorCanEdit.status!==200) throw new Error('editor with explicit permission could not update the budget');
+if(editorCanEdit.status!==200) throw new Error('employee editor could not submit a new budget revision after manager return');
 const creatorAfterEdit=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
@@ -1161,11 +1182,16 @@ if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
  Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
  throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
 }
-const varianceBlockedBudgetEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
- method:'PUT',headers:varianceCreatorHeaders,
- body:JSON.stringify({budget:creatorAfterApprovalBody.budget})
+const varianceBlockedManagerEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:creatorAfterApprovalBody.budget,reason:'تعديل إداري أثناء انتظار اعتماد الانحراف'})
 }),env);
-if(varianceBlockedBudgetEdit.status!==409) throw new Error('budget was editable while a variance report awaited approval');
+if(varianceBlockedManagerEdit.status!==409) throw new Error('manager changed the budget while a variance report awaited approval');
+const varianceCreatorCannotEditApproved=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:varianceCreatorHeaders,
+ body:JSON.stringify({budget:creatorAfterApprovalBody.budget,reason:'محاولة تعديل الموظف للموازنة المعتمدة'})
+}),env);
+if(varianceCreatorCannotEditApproved.status!==403) throw new Error('employee modified approved budget allocations through the API');
 const varianceCreatorCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
  method:'POST',headers:varianceCreatorHeaders,
  body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
@@ -1214,7 +1240,7 @@ const editableBudgetResponse=await worker.fetch(new Request('https://worker.test
 }),env);
 const editableBudgetBody=await editableBudgetResponse.json();
 const updateAfterVarianceDraft=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
- method:'PUT',headers:varianceCreatorHeaders,
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({budget:{...editableBudgetBody.budget,title:'ميزانية معدلة بعد المسودة'},reason:'تعديل عنوان وبنود الميزانية بعد مراجعة المسودة'})
 }),env);
 if(updateAfterVarianceDraft.status!==200) throw new Error('budget could not be revised when only a draft variance existed');
