@@ -139,7 +139,7 @@ function renderTimeline(budget,details){
   (budget.approvalHistory||[]).forEach(event=>items.push({title:(event.stage||'مرحلة اعتماد الميزانية')+' — '+(event.decision==='approve'?'اعتماد':'إعادة للتعديل'),actor:event.actor,at:event.at,note:event.note||''}));
   ((details&&details.varianceReports)||[]).forEach(report=>{
     items.push({title:'إنشاء تقرير تنفيذ '+(report.periodLabel||''),actor:report.createdBy,at:report.createdAt,note:'رقم التقرير '+(report.reportNumber||'—')});
-    if(report.updatedByActor)items.push({title:'آخر إدخال أو تحديث لبيانات التنفيذ',actor:report.updatedByActor,at:report.updatedAt,note:''});
+    if(report.updatedByActor)items.push({title:'آخر إدخال أو تحديث لبيانات التنفيذ',actor:report.updatedByActor,at:report.entryUpdatedAt||report.createdAt,note:''});
     if(report.submittedBy)items.push({title:'إرسال تقرير التنفيذ للاعتماد',actor:report.submittedBy,at:report.submittedAt,note:''});
     (report.reviewHistory||[]).forEach(event=>items.push({title:event.decision==='approve'?'اعتماد تقرير التنفيذ':'إعادة تقرير التنفيذ للتعديل',actor:event.actor,at:event.at,note:event.note||''}));
   });
@@ -268,7 +268,7 @@ async function exportReport(){
       (details.varianceReports||[]).forEach(report=>(report.items||[]).forEach(item=>execution.push([
         report.reportNumber||'',report.periodLabel||'إجمالي السنة',report.status,item.code,item.name,item.department,item.allocationAmount,item.actualAmount??'',
         item.varianceAmount??'',item.reason||'',actor(report.createdBy),actor(report.updatedByActor||report.createdBy),actor(report.submittedBy),
-        actor(report.approvedBy),report.updatedAt||report.createdAt||'',report.approvedAt||''
+        actor(report.approvedBy),report.entryUpdatedAt||report.createdAt||'',report.approvedAt||''
       ])));
       const executionSheet=XLSX.utils.aoa_to_sheet(execution);
       executionSheet['!cols']=[{wch:14},{wch:24},{wch:16},{wch:18},{wch:32},{wch:26},{wch:20},{wch:20},{wch:20},{wch:48},{wch:28},{wch:30},{wch:28},{wch:28},{wch:24},{wch:24}];
