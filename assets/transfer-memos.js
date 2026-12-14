@@ -104,13 +104,14 @@ function renderRows(m,editable){
  var rows=m.rows||[blankRow()];
  if(m.kind==='multiple'){
   var html='<div class="memo-toolbar memo-no-print"><strong class="memo-label">بيانات المستفيدين</strong><button class="memo-btn" id="memo-add-row" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>استرجاع بيانات سابقة</button></div>';
-  html+='<table class="memo-multi-table"><thead><tr><th>#</th><th class="memo-col-name">الاسم</th><th class="memo-col-phone">رقم الجوال</th><th class="memo-col-amount">المبلغ</th><th class="memo-col-currency">العملة</th><th class="memo-col-statement">البيان</th><th class="memo-col-remove"></th></tr></thead><tbody>';
+  html+='<table class="memo-multi-table"><thead><tr><th>#</th><th class="memo-col-name">الاسم</th><th class="memo-col-phone">رقم الجوال</th><th class="memo-col-amount">المبلغ</th><th class="memo-col-currency">العملة</th><th class="memo-col-statement">البيان</th><th class="memo-col-recall"></th><th class="memo-col-remove"></th></tr></thead><tbody>';
   rows.forEach(function(row,i){html+='<tr data-memo-row="'+i+'"><td>'+(i+1)+'</td>'+
    '<td><input data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
    '<td><input data-row-field="phone" value="'+esc(row.phone)+'" placeholder="الجوال" '+(editable?'':'disabled')+'></td>'+
    '<td><input data-row-field="amount" type="number" min="0" step="0.01" value="'+esc(row.amount)+'" placeholder="0" '+(editable?'':'disabled')+'></td>'+
    '<td><select data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
    '<td><input data-row-field="statement" value="'+esc(row.statement)+'" placeholder="البيان" '+(editable?'':'disabled')+'></td>'+
+   '<td class="memo-no-print">'+(editable?'<button class="memo-row-recall" type="button" data-recall-row="'+i+'" aria-label="استرجاع بيانات سابقة">↶</button>':'')+'</td>'+
    '<td class="memo-no-print">'+(editable?'<button class="memo-row-remove" type="button" data-remove-row="'+i+'" aria-label="حذف المستفيد">×</button>':'')+'</td></tr>'});
   html+='</tbody></table>';
   html+='<div class="memo-total" id="memo-totals"></div>';
@@ -147,6 +148,92 @@ function formatDateTime(value){
  try{return new Intl.DateTimeFormat('ar',{dateStyle:'short',timeStyle:'short'}).format(d)}catch(e){return d.toLocaleString()}
 }
 function currentStageFromStatus(status){var map={pending_accounts:'accounts',pending_audit:'audit',pending_finance:'finance',pending_management:'management'};return map[status]||''}
+function printMemo(){
+ var m=Object.assign({},state.memo||blankMemo(),readFormData());
+ m.number=(state.memo&&state.memo.number)||'يحدد عند الحفظ';
+ m.signatures=(state.memo&&state.memo.signatures)||{};
+ m.createdBy=(state.memo&&state.memo.createdBy)||state.actor;
+ m.updatedBy=(state.memo&&state.memo.updatedBy)||state.actor;
+ m.createdAt=(state.memo&&state.memo.createdAt)||'';
+ m.updatedAt=(state.memo&&state.memo.updatedAt)||'';
+ var rows=Array.isArray(m.rows)?m.rows:[];
+ var chunks=[];
+ if(m.kind==='multiple'){
+  for(var i=0;i<rows.length;i+=8)chunks.push(rows.slice(i,i+8));
+  if(!chunks.length)chunks=[[]];
+ }else chunks=[rows.slice(0,1)];
+ var totals={};
+ rows.forEach(function(row){var key=row.currency||'YER';totals[key]=(totals[key]||0)+(Number(row.amount)||0)});
+ var totalsHtml=Object.keys(totals).sort().map(function(key){
+  return '<span>إجمالي '+esc(currencyLabel(key))+': '+totals[key].toLocaleString('en-US',{maximumFractionDigits:2})+'</span>';
+ }).join('');
+ var printRoot=document.createElement('div');
+ printRoot.className='memo-print-root';printRoot.id='memo-print-root';
+ chunks.forEach(function(pageRows,pageIndex){
+  var first=pageIndex===0,last=pageIndex===chunks.length-1;
+  var html='<article class="memo-sheet memo-print-sheet">'+
+   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.jpg" alt="">'+
+   '<div class="memo-doc-title"><h2>مذكرة تحويل'+(first?'':' - تكملة')+'</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number)+'</div></div>'+
+   '<div class="memo-doc-meta"><div><strong>التاريخ:</strong> '+esc(m.date||'')+'</div>'+
+   '<div><strong>الموافق:</strong> '+esc(m.correspondingDate||hijriDate(m.date))+'</div>'+
+   '<div><strong>نوع التحويل:</strong> '+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</div>'+
+   '<div><strong>الصفحة:</strong> '+(pageIndex+1)+' / '+chunks.length+'</div></div>';
+  if(first){
+   html+='<div class="memo-doc-to"><strong>الإخوة/</strong><span>'+esc(m.toDepartment||'الإدارة العامة')+'</span><strong>المحترمين</strong></div>'+
+    '<p class="memo-doc-paragraph">'+esc(m.greeting||'تحية طيبة وبعد ...')+'</p>'+
+    '<div class="memo-doc-subject"><strong>الموضوع/</strong><span>'+esc(m.subject||'طلب تحويل')+'</span></div>'+
+    '<p class="memo-doc-paragraph">'+esc(m.introduction||'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:')+'</p>';
+  }else{
+   html+='<p class="memo-doc-paragraph">تكملة بيانات المستفيدين في مذكرة التحويل رقم '+esc(m.number)+'.</p>';
+  }
+  if(m.kind==='multiple'){
+   html+='<table class="memo-multi-table"><thead><tr><th>#</th><th>الاسم</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th></tr></thead><tbody>';
+   pageRows.forEach(function(row,offset){
+    html+='<tr><td>'+(pageIndex*8+offset+1)+'</td><td>'+esc(row.name)+'</td><td>'+esc(row.phone)+'</td>'+
+     '<td>'+esc(Number(row.amount||0).toLocaleString('en-US',{maximumFractionDigits:2}))+'</td>'+
+     '<td>'+esc(currencyLabel(row.currency))+'</td><td>'+esc(row.statement)+'</td></tr>';
+   });
+   html+='</tbody></table>';
+  }else{
+   var row=pageRows[0]||blankRow();
+   html+='<div class="memo-single-fields memo-print-single">'+
+    '<div><strong>الاسم:</strong> '+esc(row.name)+'</div><div><strong>رقم الجوال:</strong> '+esc(row.phone)+'</div>'+
+    '<div><strong>المبلغ:</strong> '+esc(Number(row.amount||0).toLocaleString('en-US',{maximumFractionDigits:2}))+' '+esc(currencyLabel(row.currency))+'</div>'+
+    '<div><strong>المبلغ كتابةً:</strong> '+esc(row.amountWords)+'</div>'+
+    '<div class="wide"><strong>البيان:</strong> '+esc(row.statement)+'</div></div>';
+  }
+  if(last){
+   if(m.kind==='multiple')html+='<div class="memo-total">'+totalsHtml+'</div>';
+   if(m.notes)html+='<div class="memo-print-notes"><strong>ملاحظة / ملاحظات:</strong> '+esc(m.notes)+'</div>';
+   html+='<p class="memo-doc-paragraph">شاكرين تعاونكم.</p>'+
+    '<div class="memo-audit-line"><span>مدخل السجل: '+esc(actorName(m.createdBy))+'</span>'+
+    '<span>تاريخ الإدخال: '+esc(m.createdAt?formatDateTime(m.createdAt):'—')+'</span>'+
+    '<span>المعدّل: '+esc(actorName(m.updatedBy))+'</span>'+
+    '<span>تاريخ التعديل: '+esc(m.updatedAt?formatDateTime(m.updatedAt):'—')+'</span></div>'+
+    '<div class="memo-signatures">';
+   STAGES.forEach(function(stage){
+    var sig=m.signatures&&m.signatures[stage.id];
+    html+='<div class="memo-signature-box"><div class="memo-signature-title">'+esc(stage.title)+'</div>'+
+     (sig&&sig.data
+      ? '<img class="memo-signature-image" src="'+sig.data+'" alt="توقيع '+esc(sig.displayName)+'"><div class="memo-signature-name">'+esc(sig.displayName)+'</div><div class="memo-signature-date">'+esc(formatDateTime(sig.signedAt))+'</div>'
+      : '<div class="memo-signature-placeholder">بانتظار الاعتماد</div>')+
+     '</div>';
+   });
+   html+='</div>';
+  }
+  html+='<div class="memo-sheet-bottom"><span>جميع الحقوق محفوظة · عالم الصلب للصناعات الحديدية</span>'+
+   '<span>مذكرة رقم: '+esc(m.number)+'</span></div></article>';
+  printRoot.insertAdjacentHTML('beforeend',html);
+ });
+ document.body.appendChild(printRoot);
+ var cleanup=function(){
+  if(printRoot&&printRoot.parentNode)printRoot.remove();
+  window.removeEventListener('afterprint',cleanup);
+ };
+ window.addEventListener('afterprint',cleanup);
+ window.setTimeout(function(){window.print();window.setTimeout(cleanup,60000)},150);
+}
+
 function updateTotals(){
  var area=$('#memo-totals');if(!area)return;
  var sums={};
@@ -203,6 +290,7 @@ function renderEditor(){
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()});
  $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData();data.rows.splice(Number(btn.dataset.removeRow),1);if(!data.rows.length)data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()})});
  $$('[data-row-field="amount"],[data-row-field="currency"]').forEach(function(input){input.addEventListener('input',updateTotals);input.addEventListener('change',updateTotals)});
+ $('[data-recall-row]').forEach(function(button){button.addEventListener('click',function(){state.beneficiaryRow=Number(button.dataset.recallRow)||0;openBeneficiaryPicker()})});
  $('[data-recall-row]').forEach(function(button){button.addEventListener('click',function(){state.beneficiaryRow=Number(button.dataset.recallRow)||0;openBeneficiaryPicker()})});
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
  var dateInput=$('[data-memo-field="date"]');if(dateInput)dateInput.addEventListener('change',function(){var label=$('#memo-hijri-date');if(label)label.textContent=hijriDate(dateInput.value)});
