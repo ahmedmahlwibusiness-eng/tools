@@ -57,7 +57,7 @@ if (!source.includes("requireInteraction: true")) {
 
 console.log("Reminder panel remains translucent, persistent while pending, interactive only on controls, and scrollable with click-through.");
 
-if (!source.includes('fetch(worker + "/api/push/public-key"')) ||
+if (!source.includes('fetch(worker + "/api/push/public-key"') ||
     !source.includes("pushSubscribed = !!subscription;") ||
     !source.includes('keyData.enabled !== true || !keyData.publicKey') ||
     !source.includes('pushSubscribed ? "إزالة اشتراك الإشعارات"')) {
