@@ -1062,6 +1062,7 @@ function showDashboard(record){
 }
 async function saveBudgetEdits(){
   const record=state.current;if(!record)return;
+  if(!state.access||state.access.canManage!==true){message('تعديل المخصصات في لوحة المتابعة متاح لمدير النظام فقط.','error');return}
   const pendingVariance=(state.varianceReports||[]).some(report=>report.status==='pending');
   if(pendingVariance){message('لا يمكن تعديل الميزانية أثناء انتظار اعتماد تقرير الانحرافات. انتظر قرار مسؤول الاعتماد أولاً.','error');return}
   const draftVariance=(state.varianceReports||[]).some(report=>['draft','returned'].includes(report.status));
@@ -1074,7 +1075,8 @@ async function saveBudgetEdits(){
     const payload={...record,accounts:record.accounts};
     delete payload.permission;delete payload.canApprove;
     const result=await api('/api/budgets/'+encodeURIComponent(record.id),'PUT',{budget:payload,reason});
-    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),budgetVersion:result.budgetVersion||((Number(record.budgetVersion)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات'};
+    state.current={...record,...payload,revision:result.revision||((Number(record.revision)||1)+1),budgetVersion:result.budgetVersion||((Number(record.budgetVersion)||1)+1),approvalStatus:'pending',approvalStep:0,approvedBy:null,approvedAt:'',permission:record.permission||state.currentPermission,sourceName:'مركز أدوات - تطوير الذات',
+      updatedByActor:result.updatedByActor||record.updatedByActor,changeReason:result.changeReason||reason,changeReasonBy:result.changeReasonBy||record.changeReasonBy,changeReasonAt:result.changeReasonAt||new Date().toISOString()};
     message(result.message||'تم حفظ إصدار جديد وإرساله للاعتماد.','good');
     await loadBudgets();
     showDashboard(state.current);
@@ -1587,6 +1589,10 @@ $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
 $('#budget-department-filter').addEventListener('change',()=>{if(state.current){renderDepartmentSummary(state.current);renderDashboardDetails(state.current);renderVarianceTable()}});
 $('#budget-save-edits').addEventListener('click',saveBudgetEdits);
+$('#budget-return-to-setup').addEventListener('click',prepareReturnedBudgetRevision);
+$('#cancel-budget-revision').addEventListener('click',cancelReturnedBudgetRevision);
+$('#variance-download-template').addEventListener('click',downloadVarianceInputTemplate);
+$('#variance-upload-file').addEventListener('change',handleVarianceExcelUpload);
 $('#save-budget-sharing').addEventListener('click',saveSharing);
 $('#save-budget-approver').addEventListener('click',saveApprovalSettings);
 $('#budget-version-refresh').addEventListener('click',loadBudgetVersions);
