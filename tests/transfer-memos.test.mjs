@@ -106,10 +106,16 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=2'));
+  assert.ok(page.includes('transfer-memos.js?v=3'));
   assert.ok(page.includes('assets/tools.css?v=43'));
   assert.ok(styles.includes('size:A4 portrait'));
-  assert.ok(script.includes('assets/transfer-memo-letterhead.webp'));
+  assert.ok(script.includes('assets/transfer-memo-background.webp'));
+  assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636'));
+  assert.ok(script.includes('MEMO_PAGE_HEIGHT=842.073'));
+  assert.ok(styles.includes('aspect-ratio:595.636 / 842.073'));
+  assert.ok(styles.includes('@page{size:A4 portrait;margin:0}'));
+  assert.ok(script.includes('memoBox(463.683,624,120.207,37'));
+
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
   assert.ok(script.includes('data-sign-stage'));
   assert.ok(script.includes('تحويل متعدد'));

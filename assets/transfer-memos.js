@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,hideMeta:false,beneficiaryRow:0,searchTimer:null};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -49,6 +49,9 @@ function appShell(){
   '<canvas id="memo-sign-canvas" class="memo-sign-canvas" width="1200" height="360"></canvas>'+
   '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-sign-clear">مسح التوقيع</button><button class="memo-btn" type="button" id="memo-sign-cancel">إلغاء</button><button class="memo-btn primary" type="button" id="memo-sign-save">اعتماد التوقيع</button></div>'+
  '</div></div>'+
+ '<div class="memo-modal-backdrop" id="memo-copy-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-copy-title">'+
+  '<h3 id="memo-copy-title">نسخ بيانات مذكرة سابقة</h3><input id="memo-copy-search" type="search" placeholder="ابحث برقم المذكرة أو الموضوع أو المستفيد..." autocomplete="off">'+
+  '<div id="memo-copy-results" class="memo-beneficiary-results"></div><div class="memo-actions"><button class="memo-btn" type="button" id="memo-copy-close">إغلاق</button></div></div></div>'+
  '<div class="memo-modal-backdrop" id="memo-beneficiary-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-beneficiary-title">'+
   '<h3 id="memo-beneficiary-title">استرجاع بيانات مستفيد سابق</h3><input id="memo-beneficiary-search" type="search" placeholder="ابحث بالاسم أو رقم الجوال..." autocomplete="off">'+
   '<div id="memo-beneficiary-results" class="memo-beneficiary-results"></div>'+
@@ -60,6 +63,8 @@ function appShell(){
  $('#memo-sign-clear').addEventListener('click',clearSignature);
  $('#memo-sign-save').addEventListener('click',saveSignature);
  $('#memo-beneficiary-close').addEventListener('click',function(){$('#memo-beneficiary-modal').hidden=true});
+ $('#memo-copy-close').addEventListener('click',function(){$('#memo-copy-modal').hidden=true});
+ $('#memo-copy-search').addEventListener('input',renderCopyPickerResults);
  $('#memo-beneficiary-search').addEventListener('input',searchBeneficiaries);
 }
 function renderList(){
@@ -98,7 +103,7 @@ function field(label,name,value,opts){
  '</label>';
 }
 function currencyOptions(value){
- return [['YER','ريال يمني'],['SAR','ريال سعودي'],['USD','دولار أمريكي'],['AED','درهم إماراتي'],['EUR','يورو']].map(function(pair){return '<option value="'+pair[0]+'" '+(value===pair[0]?'selected':'')+'>'+pair[1]+'</option>'}).join('');
+ return [['YER','ريال يمني'],['SAR','ريال سعودي'],['USD','دولار امريكي'],['AED','درهم اماراتي']].map(function(pair){return '<option value="'+pair[0]+'" '+(value===pair[0]?'selected':'')+'>'+pair[1]+'</option>'}).join('');
 }
 function renderRows(m,editable){
  var rows=m.rows||[blankRow()];
@@ -128,21 +133,281 @@ function renderRows(m,editable){
   field('البيان','row-statement',row.statement,{disabled:!editable,wide:true,textarea:true})+
   '</div>';
 }
-function renderSignatureBoxes(m,permissions){
- var current=permissions.currentStage||currentStageFromStatus(m.status);
- var signatures=m.signatures||{};
- var html='<div class="memo-signatures">';
- STAGES.forEach(function(stage){
-  var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id);
-  html+='<div class="memo-signature-box"><div class="memo-signature-title">'+esc(stage.title)+'</div>';
-  if(sig&&sig.data)html+='<img class="memo-signature-image" src="'+sig.data+'" alt="توقيع '+esc(sig.displayName)+'"><div class="memo-signature-name">'+esc(sig.displayName)+'</div><div class="memo-signature-date">'+esc(formatDateTime(sig.signedAt))+'</div>';
-  else if(canSign)html+='<div class="memo-signature-placeholder">بانتظار التوقيع</div><button class="memo-sign-button memo-no-print" type="button" data-sign-stage="'+stage.id+'">✍ توقيع واعتماد</button>';
-  else html+='<div class="memo-signature-placeholder">'+(current===stage.id?'بانتظار اعتماد المسؤول':'لم يتم الاعتماد بعد')+'</div>';
-  html+='</div>';
- });
- html+='</div>';
+
+var MEMO_PAGE_WIDTH=595.636,MEMO_PAGE_HEIGHT=842.073;
+function memoPercent(value,total){return (Number(value)/total*100).toFixed(4)+'%'}
+function memoBox(x,y,w,h,cls,html,extra){
+ return '<div class="'+cls+'" style="left:'+memoPercent(x,MEMO_PAGE_WIDTH)+';top:'+memoPercent(y,MEMO_PAGE_HEIGHT)+';width:'+memoPercent(w,MEMO_PAGE_WIDTH)+';height:'+memoPercent(h,MEMO_PAGE_HEIGHT)+';'+(extra||'')+'">'+html+'</div>';
+}
+function memoInput(name,value,opts){
+ opts=opts||{};
+ return '<input class="memo-pdf-input '+(opts.className||'')+'" data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value==null?'':value)+'" '+(opts.readOnly?'readonly':'')+' '+(opts.disabled?'disabled':'')+' '+(opts.placeholder?'placeholder="'+esc(opts.placeholder)+'"':'')+'>';
+}
+function memoSelect(name,value,opts){
+ opts=opts||{};
+ return '<select class="memo-pdf-input memo-currency-input '+(opts.className||'')+'" data-memo-field="'+esc(name)+'" '+(opts.disabled?'disabled':'')+'>'+currencyOptions(value||'YER')+'</select>';
+}
+function memoText(value,cls){return '<span class="'+(cls||'memo-pdf-text')+'">'+esc(value==null?'':value)+'</span>'}
+function memoSvg(kind){
+ var paths={
+  eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path d="m4 4 16 16"/>',
+  sequence:'<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/><path d="M12 8v4l3 2"/>',
+  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><path d="M12 14v3"/>',
+  copy:'<rect x="8" y="3" width="12" height="15" rx="1.5"/><path d="M16 21H5a2 2 0 0 1-2-2V7"/><path d="M12 7h4M12 11h4"/>',
+  save:'<path d="M4 3h14l3 3v15H3V3Z"/><path d="M7 3v6h9V3M7 21v-8h10v8"/>',
+  print:'<path d="M6 9V3h12v6"/><path d="M6 17H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="3"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>'
+ };
+ return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[kind]||paths.copy)+'</svg>';
+}
+function memoControl(id,label,icon,disabled){
+ return memoBox(id==='memo-hide-meta'?168:id==='memo-new-sequence'?228:id==='memo-set-number'?288:id==='memo-add-from'?348:408,74,50,56,
+  'memo-pdf-control memo-no-print',
+  '<button type="button" id="'+id+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" '+(disabled?'disabled':'')+'><span class="memo-control-caption">'+esc(label)+'</span><span class="memo-control-icon">'+memoSvg(icon)+'</span></button>');
+}
+function getHijriParts(dateValue){
+ var date=new Date(String(dateValue||dateNow())+'T00:00:00');
+ try{
+  var parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'2-digit',month:'long',year:'numeric'}).formatToParts(date),o={};
+  parts.forEach(function(p){if(p.type!=='literal')o[p.type]=p.value});
+  return {day:o.day||'',month:o.month||'',year:o.year||''};
+ }catch(e){return {day:'',month:'',year:''}}
+}
+function getGregorianParts(dateValue){
+ var date=new Date(String(dateValue||dateNow())+'T00:00:00');
+ return {
+  day:new Intl.DateTimeFormat('ar',{day:'2-digit'}).format(date),
+  month:new Intl.DateTimeFormat('ar',{month:'long'}).format(date),
+  year:new Intl.DateTimeFormat('en',{year:'numeric'}).format(date)
+ };
+}
+function parseGregorianParts(rootNode,fallback){
+ var day=$('[data-greg-part="day"]',rootNode),month=$('[data-greg-part="month"]',rootNode),year=$('[data-greg-part="year"]',rootNode);
+ if(!day||!month||!year)return fallback||dateNow();
+ var months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+ var mi=months.indexOf(month.value.trim());
+ if(mi<0){
+  var date=new Date(String(fallback||dateNow())+'T00:00:00');
+  mi=date.getMonth();
+ }
+ var y=Number(String(year.value).replace(/[^\d]/g,'')),d=Number(String(day.value).replace(/[^\d]/g,''));
+ if(!y||y<1900||y>2200||!d||d<1||d>31)return fallback||dateNow();
+ var candidate=new Date(y,mi,d);
+ if(candidate.getFullYear()!==y||candidate.getMonth()!==mi||candidate.getDate()!==d)return fallback||dateNow();
+ return y+'-'+String(mi+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function memoHeader(m,editable,pageIndex){
+ var hijri=getHijriParts(m.date),greg=getGregorianParts(m.date),number=m.number||'يحدد عند الحفظ';
+ var html='';
+ html+=memoBox(517.827,66.6,44.112,22.5,'memo-pdf-position memo-number-label',memoText('مذكرة رقم','memo-f14 memo-strong'));
+ html+=memoBox(486.492,67.3,31.34,22.0,'memo-pdf-position memo-number-value',memoText(number,'memo-f18 memo-red memo-strong memo-center'));
+ // The original template places Hijri on the first row and Gregorian on the second.
+ html+=memoBox(121.235,84.7,25.951,15.5,'memo-pdf-position memo-date-caption',memoText('التاريخ','memo-f14 memo-strong'));
+ html+=memoBox(96,85.1,22,15,'memo-pdf-position memo-date-part',memoText(hijri.day,'memo-f14 memo-center'));
+ html+=memoBox(44,85.1,46,15,'memo-pdf-position memo-date-part',memoText(hijri.month,'memo-f14 memo-center'));
+ html+=memoBox(14,85.1,26,15,'memo-pdf-position memo-date-part',memoText(hijri.year,'memo-f14 memo-center'));
+ html+=memoBox(121.839,101.1,25.951,15.5,'memo-pdf-position memo-date-caption',memoText('الموافق','memo-f14 memo-strong'));
+ html+=memoBox(96,101.1,22,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="day" class="memo-date-edit memo-f14" value="'+esc(greg.day)+'" aria-label="اليوم الميلادي">':memoText(greg.day,'memo-f14 memo-center'));
+ html+=memoBox(44,101.1,46,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="month" class="memo-date-edit memo-f14" value="'+esc(greg.month)+'" aria-label="الشهر الميلادي">':memoText(greg.month,'memo-f14 memo-center'));
+ html+=memoBox(14,101.1,26,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="year" class="memo-date-edit memo-f14" value="'+esc(greg.year)+'" aria-label="السنة الميلادية">':memoText(greg.year,'memo-f14 memo-center'));
+ if(pageIndex===0){
+  html+=memoControl('memo-hide-meta',state.hideMeta?'إظهار بيانات المدخل والمعدّل':'إخفاء بيانات المدخل والمعدّل','eye',false);
+  html+=memoControl('memo-new-sequence','إنشاء مذكرة جديدة بنفس البيانات','sequence',!editable);
+  html+=memoControl('memo-set-number','الرقم متسلسل تلقائيًا ومحمي','lock',true);
+  html+=memoControl('memo-add-from','نسخ بيانات مذكرة سابقة','copy',!editable);
+  html+=memoControl('memo-save-top','حفظ المذكرة','save',!editable);
+ }
+ // Original two yellow/red mode choices and radio circles.
+ html+=memoBox(467.5,92.3,52.1,19.2,'memo-pdf-position memo-kind-caption',memoText('تحويل مفرد','memo-f14 memo-red memo-strong'));
+ html+=memoBox(464.7,112.1,54.3,19.2,'memo-pdf-position memo-kind-caption',memoText('تحويل متعدد','memo-f14 memo-red memo-strong'));
+ html+=memoBox(520.362,91.8,18,18,'memo-pdf-position memo-kind-radio',
+   '<input type="radio" name="memo-kind" data-kind="single" aria-label="تحويل مفرد" '+(m.kind==='single'?'checked':'')+' '+(editable?'':'disabled')+'>');
+ html+=memoBox(520.9,111,18,18,'memo-pdf-position memo-kind-radio',
+   '<input type="radio" name="memo-kind" data-kind="multiple" aria-label="تحويل متعدد" '+(m.kind==='multiple'?'checked':'')+' '+(editable?'':'disabled')+'>');
  return html;
 }
+function memoSignatureMarkup(m,permissions,printMode){
+ var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
+ var positions={
+  management:{x:11.746,y:663.4,w:120.207},
+  finance:{x:162.392,y:663.4,w:120.207},
+  audit:{x:313.037,y:663.4,w:120.207},
+  accounts:{x:463.683,y:663.4,w:120.207}
+ };
+ var html='';
+ STAGES.forEach(function(stage){
+  var pos=positions[stage.id],sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
+  if(sig&&sig.data){
+   html+=memoBox(pos.x,624,pos.w,37,'memo-pdf-position memo-signed-area',
+    '<img class="memo-signed-image" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName)+'"><span class="memo-sign-meta">'+esc(sig.displayName)+' · '+esc(formatDateTime(sig.signedAt))+'</span>');
+  }else if(canSign&&!printMode){
+   html+=memoBox(pos.x,624,pos.w,37,'memo-pdf-position memo-sign-area memo-no-print',
+    '<button type="button" data-sign-stage="'+stage.id+'" class="memo-sign-spot">✍ توقيع واعتماد</button>');
+  }
+  html+=memoBox(pos.x,pos.y,pos.w,22.5,'memo-pdf-position memo-sign-label',memoText(stage.title==='audit'?'المراجعه والتدقيق':stage.title==='management'?'الادارة':stage.title==='finance'?'الادارة المالية':'الحسابات المالية','memo-f18 memo-strong memo-center'));
+ });
+ return html;
+}
+function memoAuditMarkup(m){
+ var created=actorName(m.createdBy||state.actor),updated=actorName(m.updatedBy||state.actor);
+ var createdAt=m.createdAt?formatDateTime(m.createdAt):'—',updatedAt=m.updatedAt?formatDateTime(m.updatedAt):'—';
+ var html='';
+ html+=memoBox(14,696.1,286,12,'memo-pdf-position memo-savepath memo-no-print',memoText('حفظ مركزي - مركز الأدوات','memo-f7 memo-muted'));
+ html+=memoBox(304,696.1,121,12,'memo-pdf-position memo-savepath memo-no-print',memoText('مسار الحفظ (لا يطبع):','memo-f7 memo-muted'));
+ // Row 1: creator and creation time, using the exact source template positions.
+ html+=memoBox(314,714.1,60,14,'memo-pdf-position memo-audit-label',memoText('المدخل','memo-f8'));
+ html+=memoBox(196,714.1,118,14,'memo-pdf-position memo-audit-value',memoText(created,'memo-f8 memo-blue'));
+ html+=memoBox(130,714.1,66,14,'memo-pdf-position memo-audit-label',memoText('تاريخ الإدخال','memo-f8'));
+ html+=memoBox(20,714.1,110,14,'memo-pdf-position memo-audit-value',memoText(createdAt,'memo-f8 memo-blue'));
+ // Row 2: modifier and last edit time.
+ html+=memoBox(314,728.1,60,14,'memo-pdf-position memo-audit-label',memoText('المعدّل','memo-f8'));
+ html+=memoBox(196,728.1,118,14,'memo-pdf-position memo-audit-value',memoText(updated,'memo-f8 memo-blue'));
+ html+=memoBox(130,728.1,66,14,'memo-pdf-position memo-audit-label',memoText('تاريخ التعديل','memo-f8'));
+ html+=memoBox(20,728.1,110,14,'memo-pdf-position memo-audit-value',memoText(updatedAt,'memo-f8 memo-blue'));
+ return html;
+}
+function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode){
+ var html='',isFirst=pageIndex===0,isLast=pageIndex===pageCount-1;
+ html+=memoHeader(m,editable,pageIndex);
+ if(isFirst){
+  html+=memoBox(519.861,133.8,39.494,22.5,'memo-pdf-position memo-to-caption',memoText('الإخوة/','memo-f18 memo-strong'));
+  html+=memoBox(334.932,133.9,185.211,22.5,'memo-pdf-position memo-to-value',editable?memoInput('toDepartment',m.toDepartment,{className:'memo-f18 memo-blue'}):memoText(m.toDepartment,'memo-f18 memo-blue'));
+  html+=memoBox(36.278,134.6,50.869,22.5,'memo-pdf-position memo-to-end',memoText('المحترمين','memo-f18 memo-strong'));
+  html+=memoBox(402.125,161.4,120.207,22.5,'memo-pdf-position memo-greeting',memoText(m.greeting||'تحية طيبة وبعد ...','memo-f18 memo-strong'));
+  html+=memoBox(209.275,190.4,177.086,22.5,'memo-pdf-position memo-subject',editable?memoInput('subject',m.subject,{className:'memo-f18 memo-black'}):memoText(m.subject||'الموضوع/طلب تحويل','memo-f18 memo-strong'));
+  html+=memoBox(103.586,220.9,454.297,22.5,'memo-pdf-position memo-introduction',memoText(m.introduction||'للإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:','memo-f18 memo-strong'));
+ }else{
+  html+=memoBox(103.586,220.9,454.297,22.5,'memo-pdf-position memo-introduction',memoText('تكملة بيانات المستفيدين - الصفحة '+(pageIndex+1)+' من '+pageCount,'memo-f18 memo-strong'));
+ }
+ if(m.kind==='single'){
+  var row=(pageRows&&pageRows[0])||m.rows[0]||blankRow();
+  html+=memoBox(525.294,270.4,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
+  html+=memoBox(489.504,270.8,35.198,22.5,'memo-pdf-position memo-field-label',memoText('الاسم:','memo-f18 memo-strong'));
+  html+=memoBox(234.608,271.3,254.892,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-name',row.name,{className:'memo-f18 memo-blue'}):memoText(row.name,'memo-f18 memo-blue'));
+  html+=memoBox(525.294,308.3,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
+  html+=memoBox(461.794,308.3,61.974,22.5,'memo-pdf-position memo-field-label',memoText('رقم الجوال:','memo-f18 memo-strong'));
+  html+=memoBox(398.176,308.3,64.431,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-phone',row.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(row.phone,'memo-f18 memo-blue'));
+  html+=memoBox(525.261,343.5,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
+  html+=memoBox(492.8,343.5,30.9,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ:','memo-f18 memo-strong'));
+  html+=memoBox(405.501,343.5,87.03,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-amount',row.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(row.amount,'memo-f18 memo-blue memo-center'));
+  html+=memoBox(361.629,345.2,43.62,20,'memo-pdf-position memo-currency',editable?memoSelect('row-currency',row.currency,{className:'memo-f18 memo-red'}):memoText(currencyLabel(row.currency),'memo-f14 memo-red memo-center'));
+  html+=memoBox(525.494,388.3,26.264,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
+  html+=memoBox(461.995,388.3,61.974,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ كتابتاً:','memo-f18 memo-strong'));
+  html+=memoBox(14.726,375.3,448.082,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="row-amountWords" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(row.amountWords||'')+'</textarea>':memoText(row.amountWords,'memo-f18 memo-blue'));
+  html+=memoBox(526.061,457.7,26.264,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
+  html+=memoBox(491.135,457.7,33.401,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
+  html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="row-statement" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(row.statement||'')+'</textarea>':memoText(row.statement,'memo-f18 memo-blue'));
+ }else{
+  // The source PDF uses five recipient rows with fixed columns: name, phone, amount and currency.
+  html+=memoBox(340.9,247.3,43.4,22.5,'memo-pdf-position memo-table-heading',memoText('الاسماء:','memo-f18 memo-strong memo-center'));
+  html+=memoBox(169.6,247.1,62,22.5,'memo-pdf-position memo-table-heading',memoText('الارقام:','memo-f18 memo-strong memo-center'));
+  html+=memoBox(107.2,247.1,33.7,22.5,'memo-pdf-position memo-table-heading',memoText('المبالغ:','memo-f18 memo-strong memo-center'));
+  var rowYs=[271.4,298.2,325.0,351.8,378.7];
+  for(var slot=0;slot<5;slot++){
+   var idx=pageIndex*5+slot,rr=pageRows&&pageRows[slot]||blankRow(),y=rowYs[slot];
+   html+=memoBox(235.134,y-0.4,254.892,22.5,'memo-pdf-position memo-multi-name',editable?memoInput('multi-name-'+idx,rr.name,{className:'memo-f18 memo-blue','dataRow':idx}):memoText(rr.name,'memo-f18 memo-blue'));
+   html+=memoBox(168.3,y,64.5,22.5,'memo-pdf-position memo-multi-phone',editable?memoInput('multi-phone-'+idx,rr.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(rr.phone,'memo-f18 memo-blue memo-center'));
+   html+=memoBox(80.5,y,87,22.5,'memo-pdf-position memo-multi-amount',editable?memoInput('multi-amount-'+idx,rr.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(rr.amount,'memo-f18 memo-blue memo-center'));
+   html+=memoBox(35.9,y+0.2,43.6,20,'memo-pdf-position memo-multi-currency',editable?memoSelect('multi-currency-'+idx,rr.currency,{className:'memo-f14 memo-red'}):memoText(currencyLabel(rr.currency),'memo-f14 memo-red memo-center'));
+   html+=memoBox(492.4,y-0.6,26.2,22.5,'memo-pdf-position memo-multi-diamond',memoText('♦','memo-f14 memo-black'));
+   if(editable){
+    html+=memoBox(14, y+1, 11, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-recall-row="'+idx+'" title="استرجاع مستفيد سابق">↶</button>');
+    html+=memoBox(25, y+1, 10, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-remove-row="'+idx+'" title="حذف المستفيد">×</button>');
+   }
+  }
+  html+=memoBox(236.6,419.8,33.4,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
+  var sharedStatement=(m.rows&&m.rows[0]&&m.rows[0].statement)||'';
+  if(isFirst&&editable){
+   html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input', '<textarea data-memo-field="multi-statement" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(sharedStatement)+'</textarea>');
+  }else{
+   html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input',memoText(sharedStatement,'memo-f18 memo-blue'));
+  }
+ }
+ // Notes, thanks, audit details and approval captions remain in the same original positions.
+ if(isLast){
+  html+=memoBox(490.194,525.8,61.974,22.5,'memo-pdf-position memo-note-label',memoText('ملاحظة:','memo-f18 memo-red memo-strong'));
+  html+=memoBox(16.549,512.8,474.458,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="notes" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(m.notes||'')+'</textarea>':memoText(m.notes,'memo-f18 memo-blue'));
+  html+=memoBox(237.715,598.9,120.206,22.5,'memo-pdf-position memo-thanks',memoText('شاكرين تعاونكم.','memo-f18 memo-strong memo-center'));
+  if(!state.hideMeta||printMode)html+=memoAuditMarkup(m);
+  html+=memoSignatureMarkup(m,permissions,printMode);
+ }
+ return '<article class="memo-sheet '+(state.hideMeta&&!printMode?'memo-hide-meta':'')+'" data-memo-page="'+pageIndex+'"><img class="memo-background" src="assets/transfer-memo-background.webp" alt="">'+html+'</article>';
+}
+function renderEditor(){
+ var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
+ var editable=permissions.canEdit!==false&&['draft','returned'].includes(m.status);
+ var screen=$('#memo-screen');
+ var allRows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
+ var pageCount=m.kind==='multiple'?Math.max(1,Math.ceil(Math.max(5,allRows.length)/5)):1;
+ var pages='';
+ for(var pageIndex=0;pageIndex<pageCount;pageIndex++){
+  var chunk=m.kind==='multiple'?allRows.slice(pageIndex*5,pageIndex*5+5):[allRows[0]||blankRow()];
+  pages+=memoPageFields(m,editable,pageIndex,pageCount,chunk,permissions,false);
+ }
+ var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · لم تحفظ بعد</span>';
+ var tools='<div class="memo-screen-actions memo-no-print">'+
+  '<div class="memo-actions"><button class="memo-btn" id="memo-back" type="button">← سجل المذكرات</button>'+statusHtml+'<button class="memo-btn" id="memo-print" type="button">طباعة / حفظ PDF</button></div>'+
+  '<div class="memo-actions">'+
+   (editable?'<button class="memo-btn" id="memo-recall" type="button">استرجاع مستفيد</button>'+(m.kind==='multiple'?'<button class="memo-btn" id="memo-add-row" type="button">إضافة صفحة مستفيدين</button>':'')+'<button class="memo-btn" id="memo-save" type="button">حفظ المسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتمادات</button>':'')+
+   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
+  '</div></div>';
+ var history='<details class="memo-event-log memo-no-print"><summary>سجل المذكرة والتعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
+ screen.innerHTML=tools+'<div class="memo-sheet-wrap">'+pages+'</div>'+history;
+ var back=$('#memo-back');if(back)back.addEventListener('click',loadList);
+ var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
+ var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
+ var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
+ var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
+ var saveTop=$('#memo-save-top');if(saveTop)saveTop.addEventListener('click',saveDraft);
+ var hideMeta=$('#memo-hide-meta');if(hideMeta)hideMeta.addEventListener('click',function(){state.hideMeta=!state.hideMeta;renderEditor()});
+ var newSeq=$('#memo-new-sequence');if(newSeq)newSeq.addEventListener('click',newSequence);
+ var copy=$('#memo-add-from');if(copy)copy.addEventListener('click',openCopyPicker);
+ var kindButtons=$$('[data-kind]');
+ kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);renderEditor()})});
+ var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){
+  var data=readFormData(),used=data.rows.filter(function(r){return r.name||r.phone||Number(r.amount)>0}).length;
+  if(used<5){notify('يوفر النموذج الأصلي خمسة صفوف في كل صفحة. أكمل الصفوف الظاهرة أولاً.');return}
+  data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor();
+ });
+ $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){
+  var data=readFormData(),idx=Number(btn.dataset.removeRow);
+  data.rows.splice(idx,1);if(!data.rows.length)data.rows=[blankRow()];
+  state.memo=Object.assign({},m,{...data});renderEditor();
+ })});
+ $$('[data-recall-row]').forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
+ $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
+ $$('[data-greg-part]').forEach(function(input){input.addEventListener('change',function(){
+  var next=parseGregorianParts(screen,m.date);
+  var parts=getHijriParts(next);
+  var hijri=$('[data-hijri-date]',screen);if(hijri)hijri.textContent=parts.day+' / '+parts.month+' / '+parts.year;
+ })});
+}
+function readFormData(){
+ var m=state.memo||blankMemo();
+ var screen=$('#memo-screen')||root;
+ var date=parseGregorianParts(screen,m.date);
+ var common={kind:m.kind||'single',date:date,correspondingDate:hijriDate(date),
+  toDepartment:( $('[data-memo-field="toDepartment"]',screen)||{}).value||m.toDepartment,
+  subject:( $('[data-memo-field="subject"]',screen)||{}).value||m.subject,
+  greeting:m.greeting,introduction:m.introduction,
+  notes:( $('[data-memo-field="notes"]',screen)||{}).value||'',
+  rows:[]};
+ if(common.kind==='multiple'){
+  var statement=($('[data-memo-field="multi-statement"]',screen)||{}).value||'';
+  $$('[data-memo-row]',screen).forEach(function(rowNode){
+   var get=function(k){var el=rowNode.querySelector('[data-row-field="'+k+'"]');return el?el.value:''};
+   var row={id:'',name:get('name'),phone:get('phone'),amount:get('amount'),currency:get('currency')||'YER',statement:statement,amountWords:''};
+   if(row.name||row.phone||Number(row.amount)>0||row.statement)common.rows.push(row);
+  });
+ }else{
+  var getSingle=function(name){var el=$('[data-memo-field="'+name+'"]',screen);return el?el.value:''};
+  common.rows=[{id:'',name:getSingle('row-name'),phone:getSingle('row-phone'),amount:getSingle('row-amount'),currency:getSingle('row-currency')||'YER',amountWords:getSingle('row-amountWords'),statement:getSingle('row-statement')}];
+ }
+ if(!common.rows.length)common.rows=[blankRow()];
+ return common;
+}
+
 function formatDateTime(value){
  if(!value)return '—';var d=new Date(value);if(Number.isNaN(d.getTime()))return String(value);
  try{return new Intl.DateTimeFormat('ar',{dateStyle:'short',timeStyle:'short'}).format(d)}catch(e){return d.toLocaleString()}
@@ -156,75 +421,15 @@ function printMemo(){
  m.updatedBy=(state.memo&&state.memo.updatedBy)||state.actor;
  m.createdAt=(state.memo&&state.memo.createdAt)||'';
  m.updatedAt=(state.memo&&state.memo.updatedAt)||'';
- var rows=Array.isArray(m.rows)?m.rows:[];
- var chunks=[];
- if(m.kind==='multiple'){
-  for(var i=0;i<rows.length;i+=8)chunks.push(rows.slice(i,i+8));
-  if(!chunks.length)chunks=[[]];
- }else chunks=[rows.slice(0,1)];
- var totals={};
- rows.forEach(function(row){var key=row.currency||'YER';totals[key]=(totals[key]||0)+(Number(row.amount)||0)});
- var totalsHtml=Object.keys(totals).sort().map(function(key){
-  return '<span>إجمالي '+esc(currencyLabel(key))+': '+totals[key].toLocaleString('en-US',{maximumFractionDigits:2})+'</span>';
- }).join('');
+ var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
+ var pages=m.kind==='multiple'?Math.max(1,Math.ceil(Math.max(5,rows.length)/5)):1;
  var printRoot=document.createElement('div');
  printRoot.className='memo-print-root';printRoot.id='memo-print-root';
- chunks.forEach(function(pageRows,pageIndex){
-  var first=pageIndex===0,last=pageIndex===chunks.length-1;
-  var html='<article class="memo-sheet memo-print-sheet">'+
-   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.webp" alt="">'+
-   '<div class="memo-doc-title"><h2>مذكرة تحويل'+(first?'':' - تكملة')+'</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number)+'</div></div>'+
-   '<div class="memo-doc-meta"><div><strong>التاريخ:</strong> '+esc(m.date||'')+'</div>'+
-   '<div><strong>الموافق:</strong> '+esc(m.correspondingDate||hijriDate(m.date))+'</div>'+
-   '<div><strong>نوع التحويل:</strong> '+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</div>'+
-   '<div><strong>الصفحة:</strong> '+(pageIndex+1)+' / '+chunks.length+'</div></div>';
-  if(first){
-   html+='<div class="memo-doc-to"><strong>الإخوة/</strong><span>'+esc(m.toDepartment||'الإدارة العامة')+'</span><strong>المحترمين</strong></div>'+
-    '<p class="memo-doc-paragraph">'+esc(m.greeting||'تحية طيبة وبعد ...')+'</p>'+
-    '<div class="memo-doc-subject"><strong>الموضوع/</strong><span>'+esc(m.subject||'طلب تحويل')+'</span></div>'+
-    '<p class="memo-doc-paragraph">'+esc(m.introduction||'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:')+'</p>';
-  }else{
-   html+='<p class="memo-doc-paragraph">تكملة بيانات المستفيدين في مذكرة التحويل رقم '+esc(m.number)+'.</p>';
-  }
-  if(m.kind==='multiple'){
-   html+='<table class="memo-multi-table"><thead><tr><th>#</th><th>الاسم</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th></tr></thead><tbody>';
-   pageRows.forEach(function(row,offset){
-    html+='<tr><td>'+(pageIndex*8+offset+1)+'</td><td>'+esc(row.name)+'</td><td>'+esc(row.phone)+'</td>'+
-     '<td>'+esc(Number(row.amount||0).toLocaleString('en-US',{maximumFractionDigits:2}))+'</td>'+
-     '<td>'+esc(currencyLabel(row.currency))+'</td><td>'+esc(row.statement)+'</td></tr>';
-   });
-   html+='</tbody></table>';
-  }else{
-   var row=pageRows[0]||blankRow();
-   html+='<div class="memo-single-fields memo-print-single">'+
-    '<div><strong>الاسم:</strong> '+esc(row.name)+'</div><div><strong>رقم الجوال:</strong> '+esc(row.phone)+'</div>'+
-    '<div><strong>المبلغ:</strong> '+esc(Number(row.amount||0).toLocaleString('en-US',{maximumFractionDigits:2}))+' '+esc(currencyLabel(row.currency))+'</div>'+
-    '<div><strong>المبلغ كتابةً:</strong> '+esc(row.amountWords)+'</div>'+
-    '<div class="wide"><strong>البيان:</strong> '+esc(row.statement)+'</div></div>';
-  }
-  if(last){
-   if(m.kind==='multiple')html+='<div class="memo-total">'+totalsHtml+'</div>';
-   if(m.notes)html+='<div class="memo-print-notes"><strong>ملاحظة / ملاحظات:</strong> '+esc(m.notes)+'</div>';
-   html+='<p class="memo-doc-paragraph">شاكرين تعاونكم.</p>'+
-    '<div class="memo-audit-line"><span>مدخل السجل: '+esc(actorName(m.createdBy))+'</span>'+
-    '<span>تاريخ الإدخال: '+esc(m.createdAt?formatDateTime(m.createdAt):'—')+'</span>'+
-    '<span>المعدّل: '+esc(actorName(m.updatedBy))+'</span>'+
-    '<span>تاريخ التعديل: '+esc(m.updatedAt?formatDateTime(m.updatedAt):'—')+'</span></div>'+
-    '<div class="memo-signatures">';
-   STAGES.forEach(function(stage){
-    var sig=m.signatures&&m.signatures[stage.id];
-    html+='<div class="memo-signature-box"><div class="memo-signature-title">'+esc(stage.title)+'</div>'+
-     (sig&&sig.data
-      ? '<img class="memo-signature-image" src="'+sig.data+'" alt="توقيع '+esc(sig.displayName)+'"><div class="memo-signature-name">'+esc(sig.displayName)+'</div><div class="memo-signature-date">'+esc(formatDateTime(sig.signedAt))+'</div>'
-      : '<div class="memo-signature-placeholder">بانتظار الاعتماد</div>')+
-     '</div>';
-   });
-   html+='</div>';
-  }
-  html+='<div class="memo-sheet-bottom"><span>جميع الحقوق محفوظة · عالم الصلب للصناعات الحديدية</span>'+
-   '<span>مذكرة رقم: '+esc(m.number)+'</span></div></article>';
-  printRoot.insertAdjacentHTML('beforeend',html);
- });
+ var permissions={signStages:{},currentStage:'',isAdmin:false};
+ for(var i=0;i<pages;i++){
+  var chunk=m.kind==='multiple'?rows.slice(i*5,i*5+5):[rows[0]];
+  printRoot.insertAdjacentHTML('beforeend',memoPageFields(m,false,i,pages,chunk,permissions,true));
+ }
  document.body.appendChild(printRoot);
  var cleanup=function(){
   if(printRoot&&printRoot.parentNode)printRoot.remove();
@@ -399,6 +604,57 @@ function searchBeneficiaries(){
  },250);
 }
 function modalClose(){$('#memo-beneficiary-modal').hidden=true}
+
+async function newSequence(){
+ if(!state.detailPermissions||!state.detailPermissions.canEdit){notify('لا تملك صلاحية إنشاء مذكرة جديدة.',true);return}
+ var data=readFormData();
+ state.memo=Object.assign(blankMemo(),data,{id:'',number:'',status:'draft',revision:1,signatures:{accounts:null,audit:null,finance:null,management:null},events:[],versions:[],createdBy:state.actor,updatedBy:state.actor,createdAt:'',updatedAt:''});
+ state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
+ notify('تم تجهيز مذكرة جديدة بالبيانات نفسها. سيُخصص لها رقم جديد عند الحفظ.');
+ renderEditor();
+}
+async function openCopyPicker(){
+ try{
+  var data=await request('/api/transfer-memos','GET');
+  state.memos=data.memos||state.memos||[];
+  $('#memo-copy-modal').hidden=false;
+  $('#memo-copy-search').value='';
+  renderCopyPickerResults();
+ }catch(error){notify(error.message,true)}
+}
+function renderCopyPickerResults(){
+ var q=($('#memo-copy-search').value||'').trim().toLocaleLowerCase('ar');
+ var box=$('#memo-copy-results');if(!box)return;
+ var items=(state.memos||[]).filter(function(m){
+  var text=[m.number,m.subject].concat((m.rows||[]).map(function(r){return r.name})).join(' ').toLocaleLowerCase('ar');
+  return !q||text.includes(q);
+ }).slice(0,40);
+ if(!items.length){box.innerHTML='<div class="memo-muted">لا توجد مذكرات مطابقة.</div>';return}
+ box.innerHTML=items.map(function(m,i){
+  return '<button class="memo-beneficiary-item" type="button" data-copy-index="'+i+'"><span><strong>مذكرة رقم '+esc(m.number)+'</strong><br><small>'+esc(m.subject||'')+' · '+esc((m.rows||[]).slice(0,2).map(function(r){return r.name}).join('، '))+'</small></span><span>نسخ</span></button>';
+ }).join('');
+ $('[data-copy-index]',box).forEach(function(btn){btn.addEventListener('click',async function(){
+  var memo=items[Number(btn.dataset.copyIndex)];if(!memo)return;
+  try{
+   var full=await request('/api/transfer-memos/'+encodeURIComponent(memo.id),'GET');
+   var source=full.memo;
+   state.memo=Object.assign(blankMemo(),{
+    kind:source.kind||'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),
+    toDepartment:source.toDepartment||'الإدارة العامة',subject:source.subject||'طلب تحويل',
+    greeting:source.greeting||'تحية طيبة وبعد ...',introduction:source.introduction||'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',
+    notes:source.notes||'',rows:(source.rows||[]).map(function(r){return {id:'',name:r.name||'',phone:r.phone||'',amount:'',currency:r.currency||'YER',amountWords:'',statement:r.statement||''}}),
+    id:'',number:'',status:'draft',revision:1,signatures:{accounts:null,audit:null,finance:null,management:null},events:[],versions:[],
+    createdBy:state.actor,updatedBy:state.actor,createdAt:'',updatedAt:''
+   });
+   state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
+   $('#memo-copy-modal').hidden=true;
+   notify('تم نسخ بيانات المذكرة السابقة. سيُخصص رقم جديد عند الحفظ.');
+   renderEditor();
+  }catch(error){notify(error.message,true)}
+ })});
+}
+function startEditFromForm(){}
+
 function applyBeneficiary(item){
  if(!item)return;
  var data=readFormData();
