@@ -3376,7 +3376,11 @@ export default {
           const metrics = budgetReportMetrics(record);
           const publicRecord = budgetReportPublicRecord(record);
           const canViewDetails = manager || !!permission || !!(share && share.canViewDetails === true);
-          if (!canViewDetails) publicRecord.approvalHistory = [];
+          if (!canViewDetails) {
+            publicRecord.approvalHistory = [];
+            publicRecord.fiscalReopenedBy = null;
+            publicRecord.fiscalReopenNote = "";
+          }
           reports.push({
             ...publicRecord,
             summary: {
@@ -3548,6 +3552,7 @@ export default {
             Number(item.fiscalYear) === Number(record.fiscalYear) - 1 && item.currency === record.currency &&
             (item.budgetType || "operating") === (record.budgetType || "operating") &&
             item.periodType === record.periodType &&
+            Number(item.fiscalStartMonth || 1) === Number(record.fiscalStartMonth || 1) &&
             (item.approvalStatus || "approved") === "approved");
           if (prior) {
             const priorMetrics = budgetReportMetrics(prior);
@@ -3560,7 +3565,11 @@ export default {
         const varianceReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
           .filter(report => report && report.status === "approved");
         const publicBudget = budgetReportPublicRecord(record);
-        if (!canViewDetails) publicBudget.approvalHistory = [];
+        if (!canViewDetails) {
+          publicBudget.approvalHistory = [];
+          publicBudget.fiscalReopenedBy = null;
+          publicBudget.fiscalReopenNote = "";
+        }
         return json({
           ok: true,
           budget: publicBudget,
