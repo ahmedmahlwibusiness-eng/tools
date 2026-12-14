@@ -4080,6 +4080,42 @@ export default {
           await recordInternalAudit(env, auth, decision === "return" ? "budget_returned_for_revision" :
             record.approvalStatus === "approved" ? "budget_approved" : "budget_approval_stage_completed", id + ":stage-" + (currentStep + 1));
           const nextStage = workflow[record.approvalStep || 0];
+          if (decision === "return") {
+            await notifyBudgetEditors(env, record, {
+              title: "أُعيدت الميزانية للتعديل",
+              message: "أعاد " + actor.displayName + " الميزانية «" + record.title + "» للتعديل. السبب: " + note,
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":approval-returned:" + String(record.revision),
+              actor, excludeKey: actor.key
+            });
+          } else if (record.approvalStatus === "approved") {
+            await notifyBudgetEditors(env, record, {
+              title: "تم اعتماد الميزانية نهائياً",
+              message: "اكتملت مراحل اعتماد الميزانية «" + record.title + "» بواسطة " + actor.displayName + ".",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":approved:" + String(record.revision),
+              actor, excludeKey: actor.key
+            });
+          } else {
+            await notifyBudgetApprovers(env, record, {
+              title: "طلب اعتماد بانتظار مرحلتك",
+              message: "اعتمد " + actor.displayName + " المرحلة السابقة للميزانية «" + record.title + "». مطلوب اعتمادك للمرحلة التالية.",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":stage:" + String(record.approvalStep) + ":" + String(record.revision),
+              actor
+            }, false);
+            await notifyBudgetEditors(env, record, {
+              title: "تقدم اعتماد الميزانية",
+              message: "اعتمدت المرحلة " + (currentStep + 1) + " من الميزانية «" + record.title + "» وانتقلت إلى المرحلة التالية.",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":stage-progress:" + String(record.approvalStep),
+              actor, excludeKey: actor.key
+            });
+          }
           const message = decision === "return"
             ? "أُعيدت الميزانية للتعديل مع تسجيل الملاحظة."
             : record.approvalStatus === "approved"
