@@ -84,7 +84,7 @@ test('previous-year comparison is only returned from a matching approved company
   assert.match(worker, /item\.currency === record\.currency/);
   assert.match(worker, /item\.budgetType \|\| "operating"/);
   assert.match(worker, /item\.periodType === record\.periodType/);
-  assert.match(reportJs, /مقارنة السنة السابقة/);
+  assert.match(reportJs, /function renderComparison/);
 });
 
 test('fiscal closing requires complete approved periods and blocks subsequent edits', () => {
