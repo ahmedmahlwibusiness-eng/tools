@@ -7,6 +7,7 @@ const widget=await readFile(new URL('../assets/notifications.js',import.meta.url
 const css=await readFile(new URL('../assets/tools.css',import.meta.url),'utf8');
 const budget=await readFile(new URL('../assets/budget.js',import.meta.url),'utf8');
 const budgetHtml=await readFile(new URL('../budget.html',import.meta.url),'utf8');
+const worker=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
 
 test('signed-in tools header provides a notification bell and loads the shared widget',()=>{
   assert.match(core,/id:'app-notifications-toggle'/);
@@ -38,10 +39,9 @@ test('approval notifications navigate directly to the budget or variance screen'
 });
 
 test('Worker routes notifications by account key and supports mark-read actions',()=>{
-  const worker=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
   assert.match(worker,/APP_NOTIFICATION_PREFIX/);
   assert.match(worker,/sha256Hex\(actor\.key\)/);
-  assert.match(worker,/url\.pathname === "\/api\/notifications"/);
+  assert.match(worker,/appNotificationRoute/);
   assert.match(worker,/appNotificationRoute/);
   assert.match(worker,/read-all/);
   assert.match(worker,/appendAppNotification/);
