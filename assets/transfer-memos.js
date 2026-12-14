@@ -121,6 +121,7 @@ function scheduleMemoAutoSave(){
  state.autoSaveTimer=setTimeout(runMemoAutoSave,1400);
 }
 async function runMemoAutoSave(){
+ state.autoSaveTimer=null;
  if(state.autoSaveInFlight){state.autoSaveAgain=true;return}
  state.autoSaveInFlight=true;state.autoSaveAgain=false;var sequence=state.formChangeSeq;
  state.autoSavePromise=saveDraft({silent:true,sequence:sequence});
@@ -437,7 +438,7 @@ function renderEditor(){
   '</div></div>';
  var history='<details class="memo-event-log memo-no-print"><summary>سجل المذكرة والتعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
  screen.innerHTML=tools+memoSummaryMarkup(m)+'<div class="memo-sheet-wrap">'+pages+'</div>'+history;
- var back=$('#memo-back');if(back)back.addEventListener('click',function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);loadList()});
+ var back=$('#memo-back');if(back)back.addEventListener('click',async function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise;loadList()});
  var preview=$('#memo-preview');if(preview)preview.addEventListener('click',enterMemoPreview);
  var edit=$('#memo-edit');if(edit)edit.addEventListener('click',leaveMemoPreview);
  var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
