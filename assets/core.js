@@ -582,7 +582,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
- var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html'].indexOf(here)>=0;
+ var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html'].indexOf(here)>=0;
  var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{'class':'btn-label',text:'العودة إلى الأدوات'})]):null;
  var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener',title:'المدونة'},[icon('book-open'),el('span',{'class':'btn-label',text:'المدونة'})]):null;
  var settings=el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
@@ -600,7 +600,10 @@ function chrome(){
   acts.appendChild(info);
  }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]);
  var acts=el('div',{'class':'head-acts','aria-label':'الحساب والإعدادات'},[acct,settings,backTools]);
- var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات'},blog?[blog]:[]);
+ var notifications=loggedIn()?el('button',{type:'button','class':'btn btn-nav-notifications',id:'app-notifications-toggle',title:'الإشعارات وطلبات الاعتماد','aria-label':'الإشعارات وطلبات الاعتماد','aria-haspopup':'dialog','aria-expanded':'false'},[
+  icon('bell'),el('span',{'class':'btn-label',text:'الإشعارات'}),el('span',{'class':'app-notification-badge',id:'app-notification-badge',hidden:true,text:'0'})
+ ]):null;
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,notifications]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
@@ -822,6 +825,15 @@ function ocrWorker(lang,logger,opt){var lg=function(m){if(logger)logger(m)};
   return Tesseract.createWorker(lang,1,{logger:lg,langPath:BEST_LANG}).catch(function(){if(logger)logger({status:'loading fallback model'});return Tesseract.createWorker(lang,1,{logger:lg})})})}
 function dl(blob,name){var a=D.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;D.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
 
+function loadNotificationsWidget(){
+ if(D.querySelector('script[data-tg-notification-loader]'))return;
+ var s=D.createElement('script');
+ var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
+ var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
+ s.src=new URL('notifications.js?v=1',base).href;s.async=true;
+ s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
+ s.setAttribute('data-tg-notification-loader','');D.head.appendChild(s)
+}
 function loadRemindersWidget(){
  if(D.querySelector('script[data-tg-reminder-loader]'))return;
  var s=D.createElement('script');
@@ -836,7 +848,7 @@ function init(){
  applyAppearance();
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
- chrome();paintNav();paintCards();authSubs.push(paintNav,paintCards);decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
+ chrome();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards);decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 
 window.TG={D:D,H:H,B:B,$:$,$:$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();

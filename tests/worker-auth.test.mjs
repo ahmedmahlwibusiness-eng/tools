@@ -46,6 +46,8 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
 
 if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("var reminderSide=el('div',{'class':'head-reminders'") ||
+   !loginCore.includes("id:'app-notifications-toggle'") ||
+   !loginCore.includes("notifications.js?v=1") ||
    !loginCore.includes("id:'settings-btn'") ||
    !loginCore.includes("section(\"الحساب وكلمة المرور\"") ||
    !loginCore.includes('auth.sendPasswordResetEmail(memberEmail)') ||
@@ -57,8 +59,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=41') ||
-   !loginHtml.includes('assets/tools.css?v=34') ||
+   !loginHtml.includes('assets/core.js?v=42') ||
+   !loginHtml.includes('assets/tools.css?v=35') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
@@ -906,6 +908,34 @@ const budgetCreated=await budgetCreateResponse.json();
 if(budgetCreateResponse.status!==201||!budgetCreated.id||budgetCreated.pendingApproval!==true) {
  throw new Error('new budget was not saved pending administrative approval: '+JSON.stringify(budgetCreated));
 }
+const firstStageNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+const firstStageNotificationsBody=await firstStageNotifications.json();
+if(firstStageNotifications.status!==200||!firstStageNotificationsBody.notifications.some(item=>
+ item.eventKey==='budget:'+budgetCreated.id+':approval:1'&&item.sourceLabel==='شاشة إنشاء الميزانية'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the designated first-stage approver did not receive a direct budget approval notification: '+JSON.stringify(firstStageNotificationsBody));
+}
+const secondStageNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+const secondStageNotificationsBody=await secondStageNotifications.json();
+if(secondStageNotifications.status!==200||secondStageNotificationsBody.notifications.some(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1')) {
+ throw new Error('a future-stage approver was notified before the current stage');
+}
+const creatorNotificationsBeforeDecision=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+if(creatorNotificationsBeforeDecision.status!==200||(await creatorNotificationsBeforeDecision.json()).notifications.some(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1')) {
+ throw new Error('approval notifications were visible to a different account');
+}
+const readFirstStageNotice=await worker.fetch(new Request('https://worker.test/api/notifications/read',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},
+ body:JSON.stringify({id:firstStageNotificationsBody.notifications.find(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1').id})
+}),env);
+if(readFirstStageNotice.status!==200||(await readFirstStageNotice.json()).unreadCount!==0) {
+ throw new Error('notification read state was not stored for the recipient');
+}
 const creatorBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
@@ -1045,6 +1075,14 @@ if(reviewerApproval.status!==200||reviewerApprovalBody.approvalStatus!=='pending
  reviewerApprovalBody.approvalStep!==1) {
  throw new Error('first approval did not advance the budget to its next configured stage: '+JSON.stringify(reviewerApprovalBody));
 }
+const secondStageApprovalNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+const secondStageApprovalNoticeBody=await secondStageApprovalNotice.json();
+if(secondStageApprovalNotice.status!==200||!secondStageApprovalNoticeBody.notifications.some(item=>
+ item.title==='طلب اعتماد بانتظار مرحلتك'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the next approver did not receive a notification after the prior stage was approved');
+}
 const secondStageApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token,'Content-Type':'application/json'},body:'{}'
 }),env);
@@ -1103,6 +1141,14 @@ const managerReopenBody=await managerReopen.json();
 if(managerReopen.status!==200||managerReopenBody.approvalStatus!=='returned') {
  throw new Error('manager could not return an approved budget to the employee: '+JSON.stringify(managerReopenBody));
 }
+const employeeReopenNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const employeeReopenNoticeBody=await employeeReopenNotice.json();
+if(employeeReopenNotice.status!==200||!employeeReopenNoticeBody.notifications.some(item=>
+ item.title==='الميزانية أُعيدت إليك للتعديل'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('employee did not receive a notification when manager returned the budget for re-preparation');
+}
 const editorReturnedBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
 }),env);
@@ -1148,6 +1194,14 @@ const reapprovalSecondStageBody=await reapprovalSecondStage.json();
 if(reapproval.status!==200||reapprovalSecondStage.status!==200||reapprovalSecondStageBody.approvalStatus!=='approved') {
  throw new Error('all approval stages could not approve the revised budget');
 }
+const employeeApprovalNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const employeeApprovalNoticeBody=await employeeApprovalNotice.json();
+if(employeeApprovalNotice.status!==200||!employeeApprovalNoticeBody.notifications.some(item=>
+ item.title==='تم اعتماد الميزانية نهائياً'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the employee did not receive the final budget approval notification');
+}
 
 // Budget variance reports snapshot the approved allocation, require reasons, and use a separate approval path.
 const varianceBaseUrl='https://worker.test/api/budgets/'+budgetCreated.id+'/variances';
@@ -1182,6 +1236,15 @@ if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
  Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
  throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
 }
+const varianceApproverNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+const varianceApproverNotificationsBody=await varianceApproverNotifications.json();
+if(varianceApproverNotifications.status!==200||!varianceApproverNotificationsBody.notifications.some(item=>
+ item.eventKey==='variance:'+budgetCreated.id+':'+varianceReportId+':submitted:'+String(varianceSubmitBody.report.revision)&&
+ item.sourceLabel==='شاشة الانحرافات'&&item.url.includes('section=variance'))) {
+ throw new Error('the variance submission did not notify its approval recipients with a direct link');
+}
 const varianceBlockedManagerEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
  body:JSON.stringify({budget:creatorAfterApprovalBody.budget,reason:'تعديل إداري أثناء انتظار اعتماد الانحراف'})
@@ -1211,6 +1274,14 @@ const varianceReturnBody=await varianceReturn.json();
 if(varianceReturn.status!==200||varianceReturnBody.report?.status!=='returned'||
  !varianceReturnBody.report.returnNote) {
  throw new Error('designated approver could not return a variance report with a review note');
+}
+const employeeVarianceReturnNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const employeeVarianceReturnNoticeBody=await employeeVarianceReturnNotice.json();
+if(employeeVarianceReturnNotice.status!==200||!employeeVarianceReturnNoticeBody.notifications.some(item=>
+ item.title==='أُعيد تقرير الانحرافات للتعديل'&&item.sourceLabel==='شاشة الانحرافات')) {
+ throw new Error('employee did not receive a variance revision notification');
 }
 const varianceResubmit=await worker.fetch(new Request(varianceBaseUrl+'/submit',{
  method:'POST',headers:varianceCreatorHeaders,

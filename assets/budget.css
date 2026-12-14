@@ -268,3 +268,30 @@
 .budget-excel-locked-note{font-size:.76rem;color:var(--muted);padding:.55rem .7rem;border:1px dashed var(--line);border-radius:9px}
 #budget-returned-actions{border:1px solid color-mix(in srgb,#d49a28 55%,var(--line));border-radius:12px;padding:.7rem .8rem;background:color-mix(in srgb,#d49a28 7%,var(--card))}
 #budget-returned-actions .budget-hint{flex-basis:100%}
+
+/* Prominent entry point to the independent budget reporting dashboard */
+.budget-hero-actions{display:flex;align-items:center;gap:.7rem;margin-top:1rem}
+.budget-reports-cta{
+ display:flex!important;align-items:center;justify-content:space-between;gap:.85rem;
+ width:min(100%,34rem);min-height:4.1rem;padding:.72rem 1rem!important;
+ border:1px solid color-mix(in srgb,var(--budget-primary,var(--c1)) 45%,var(--line))!important;
+ background:linear-gradient(125deg,var(--budget-primary,var(--c1)),color-mix(in srgb,var(--budget-secondary,var(--c2)) 78%,var(--budget-primary,var(--c1))))!important;
+ color:#fff!important;border-radius:15px!important;
+ box-shadow:0 8px 22px color-mix(in srgb,var(--budget-primary,var(--c1)) 22%,transparent);
+ text-decoration:none!important
+}
+.budget-reports-cta:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 11px 26px color-mix(in srgb,var(--budget-primary,var(--c1)) 28%,transparent)}
+.budget-reports-cta-icon{display:grid;place-items:center;flex:none;width:2.55rem;height:2.55rem;border-radius:11px;background:#ffffff20;font-size:1.45rem;font-weight:900}
+.budget-reports-cta-copy{display:grid;gap:.18rem;flex:1;min-width:0;text-align:right}
+.budget-reports-cta-copy strong{font-size:.98rem;line-height:1.35}
+.budget-reports-cta-copy small{font-size:.72rem;line-height:1.5;color:#ffffffd9;font-weight:500}
+.budget-reports-cta-arrow{font-size:1.35rem;font-weight:900;opacity:.9}
+@media(max-width:520px){
+ .budget-hero-actions{width:100%}
+ .budget-reports-cta{width:100%;gap:.55rem;padding:.62rem .72rem!important}
+ .budget-reports-cta-copy strong{font-size:.88rem}
+ .budget-reports-cta-copy small{font-size:.65rem}
+ .budget-reports-cta-icon{width:2.25rem;height:2.25rem}
+}
+
+.budget-reports-cta[hidden]{display:none!important}

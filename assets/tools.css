@@ -1990,3 +1990,75 @@ html[data-theme=dark]{
   max-height:calc(100vh - 4.8rem)!important;
  }
 }
+
+/* In-app approval notifications */
+.head-reminders{position:relative}
+.head-reminders>.btn-nav-notifications{
+ position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.42rem;
+ min-height:2.55rem;padding:.45rem .72rem;border:1px solid var(--btn-glass-border,var(--line));
+ border-radius:13px;background:var(--btn-glass,var(--card));color:var(--text);
+ font:inherit;font-size:.84rem;font-weight:800;white-space:nowrap;cursor:pointer
+}
+.head-reminders>.btn-nav-notifications:hover,
+.head-reminders>.btn-nav-notifications[aria-expanded=true]{
+ border-color:var(--c1);background:var(--btn-glass-hover,var(--card))
+}
+.head-reminders>.btn-nav-notifications.has-unread{border-color:color-mix(in srgb,#d94b43 48%,var(--line))}
+.app-notification-badge{
+ display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 4px;
+ border-radius:99px;background:#c83e3e;color:#fff;font-size:.68rem;font-weight:900
+}
+.app-notification-badge[hidden]{display:none}
+.app-notifications-panel{
+ position:absolute;z-index:10003;top:calc(100% + .7rem);inset-inline-end:0;
+ width:min(27rem,calc(100vw - 1.2rem));max-height:min(72vh,37rem);
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+ border:1px solid var(--line);border-radius:16px;
+ background:var(--card);color:var(--text);
+ box-shadow:0 18px 50px rgba(10,18,35,.2);
+ text-align:right;direction:rtl
+}
+.app-notifications-panel[hidden]{display:none}
+.app-notifications-head{
+ display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+ padding:.8rem .9rem;border-bottom:1px solid var(--line);background:var(--card)
+}
+.app-notifications-head>div:first-child{display:grid;gap:.15rem;min-width:0}
+.app-notifications-head strong{font-size:.98rem}
+.app-notifications-head small{font-size:.72rem;color:var(--muted)}
+.app-notifications-head-actions{display:flex;align-items:center;gap:.35rem}
+.app-notifications-head-actions .btn{min-height:2rem;padding:.28rem .52rem;font-size:.74rem}
+.app-notification-list{overflow:auto;overscroll-behavior:contain;padding:.5rem;display:grid;gap:.48rem}
+.app-notification-empty{padding:1.3rem .8rem;text-align:center;color:var(--muted);font-size:.82rem;line-height:1.8}
+.app-notification-item{
+ display:grid;gap:.45rem;padding:.72rem .75rem;border:1px solid var(--line);
+ border-radius:12px;background:var(--bg);min-width:0
+}
+.app-notification-item.unread{
+ border-inline-start:4px solid var(--c1);
+ background:color-mix(in srgb,var(--c1) 6%,var(--card))
+}
+.app-notification-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}
+.app-notification-item-top strong{font-size:.83rem;line-height:1.55}
+.app-notification-item-top small{flex:none;font-size:.65rem;color:var(--muted);direction:rtl}
+.app-notification-item p{margin:0;font-size:.78rem;line-height:1.75;overflow-wrap:anywhere}
+.app-notification-meta{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;color:var(--muted);font-size:.68rem}
+.app-notification-source{font-weight:800;color:var(--link)}
+.app-notification-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.app-notification-actions .btn{min-height:2rem;padding:.28rem .62rem;font-size:.73rem}
+.app-notifications-footer{padding:.55rem .7rem;border-top:1px solid var(--line);display:flex;justify-content:flex-start}
+.app-notification-mark-all{font-size:.74rem;min-height:2rem;padding:.3rem .65rem}
+@media(max-width:560px){
+ .head-reminders>.btn-nav-notifications{min-width:2.2rem;min-height:2.2rem;padding:.3rem .42rem;font-size:.7rem;gap:.2rem}
+ .head-reminders>.btn-nav-notifications .btn-label{display:none}
+ .app-notifications-panel{position:fixed;top:4.35rem;inset-inline:.55rem;width:auto;max-height:min(72vh,36rem)}
+}
+@media(max-width:380px){
+ .head-reminders>.btn-nav-notifications{min-width:1.9rem;padding:.25rem}
+ .app-notification-badge{min-width:16px;height:16px;font-size:.6rem}
+}
+
+.head-reminders{gap:.32rem}
+@media(max-width:380px){
+ .site-head .head-row>.head-reminders{max-width:calc(50vw - 62px)!important}
+}

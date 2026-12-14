@@ -202,6 +202,7 @@ const MEMBER_PREFIX = "member-directory:";
 const INTERNAL_USER_PREFIX = "internal-user:";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
+const APP_NOTIFICATION_PREFIX = "app-notifications:";
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
 const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
@@ -931,6 +932,78 @@ function budgetActor(identity) {
   const displayName = String(identity.claims.name || identity.claims.displayName || email).trim().slice(0, 80) || email;
   return { key: "f:" + uid, kind: "firebase", uid, email, displayName };
 }
+
+async function appendAppNotification(env, recipientKey, input) {
+  const targetKey = String(recipientKey || "").trim();
+  if (!env.ACCESS_KV || !/^(i:.+|f:.+)$/.test(targetKey)) return false;
+  try {
+    const storageKey = APP_NOTIFICATION_PREFIX + await sha256Hex(targetKey);
+    const stored = await env.ACCESS_KV.get(storageKey, "json");
+    const notifications = Array.isArray(stored && stored.notifications) ? stored.notifications : [];
+    const eventKey = String(input && input.eventKey || "").slice(0, 180);
+    if (eventKey && notifications.some(item => item && item.eventKey === eventKey)) return false;
+    const item = {
+      id: Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(8))),
+      eventKey,
+      title: String(input && input.title || "إشعار جديد").slice(0, 120),
+      message: String(input && input.message || "").slice(0, 360),
+      sourceLabel: String(input && input.sourceLabel || "مركز الأدوات").slice(0, 80),
+      url: String(input && input.url || "./").slice(0, 500),
+      createdAt: new Date().toISOString(),
+      readAt: "",
+      actor: input && input.actor ? {
+        key: String(input.actor.key || "").slice(0, 180),
+        displayName: String(input.actor.displayName || "").slice(0, 120),
+        username: String(input.actor.username || "").slice(0, 100)
+      } : null
+    };
+    notifications.unshift(item);
+    await env.ACCESS_KV.put(storageKey, JSON.stringify({
+      notifications: notifications.slice(0, 100),
+      updatedAt: item.createdAt
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function notifyAppActor(env, actor, input) {
+  return appendAppNotification(env, actor && actor.key, input);
+}
+async function notifyBudgetEditors(env, record, input) {
+  const recipients = new Set();
+  if (record && record.createdBy && record.createdBy.key) recipients.add(record.createdBy.key);
+  for (const key of Array.isArray(record && record.editors) ? record.editors : []) {
+    if (key) recipients.add(String(key));
+  }
+  let sent = 0;
+  for (const key of recipients) {
+    if (input && input.excludeKey && key === input.excludeKey) continue;
+    if (await appendAppNotification(env, key, input)) sent++;
+  }
+  return sent;
+}
+async function budgetApprovalNotificationTargets(env, record, allStages) {
+  const workflow = Array.isArray(record && record.approvalWorkflow) && record.approvalWorkflow.length
+    ? record.approvalWorkflow
+    : (await readBudgetApprovalSettings(env)).approvalStages;
+  const stages = allStages ? workflow : [workflow[Math.max(0, Number(record && record.approvalStep) || 0)]].filter(Boolean);
+  if (stages.length) return [...new Set(stages.map(item => String(item.username || "").trim().toLowerCase()).filter(Boolean))];
+  const owners = (await listBudgetApproverUsers(env)).filter(user => user.role === "owner");
+  return owners.map(user => String(user.username || "").trim().toLowerCase()).filter(Boolean);
+}
+async function notifyBudgetApprovers(env, record, input, allStages) {
+  const usernames = await budgetApprovalNotificationTargets(env, record, allStages);
+  let sent = 0;
+  for (const username of usernames) {
+    const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+    if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) continue;
+    const notification = { ...input, actor: input.actor };
+    if (await appendAppNotification(env, "i:" + username, notification)) sent++;
+  }
+  return sent;
+}
+
 function budgetAmount(value, label) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
@@ -3223,6 +3296,47 @@ export default {
       } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الصلاحيات." } }, 400, cors); }
     }
 
+    const appNotificationRoute = /^\/api\/notifications(?:\/(read|read-all))?$/.exec(url.pathname);
+    if (appNotificationRoute) {
+      let auth, actor;
+      try { auth = await authenticated(request, env); actor = budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الإشعارات غير متاح." } }, 503, cors);
+      try {
+        const storageKey = APP_NOTIFICATION_PREFIX + await sha256Hex(actor.key);
+        const stored = await env.ACCESS_KV.get(storageKey, "json");
+        const notifications = Array.isArray(stored && stored.notifications) ? stored.notifications : [];
+        const action = appNotificationRoute[1] || "";
+        if (request.method === "GET" && !action) {
+          return json({
+            notifications: notifications.slice(0, 100),
+            unreadCount: notifications.filter(item => item && !item.readAt).length
+          }, 200, cors);
+        }
+        if (request.method !== "POST" || !["read", "read-all"].includes(action)) {
+          return json({ error: { message: "مسار الإشعارات غير معروف." } }, 404, cors);
+        }
+        const now = new Date().toISOString();
+        if (action === "read-all") {
+          notifications.forEach(item => { if (item && !item.readAt) item.readAt = now; });
+        } else {
+          const body = await request.json().catch(() => ({}));
+          const id = String(body.id || "").trim();
+          if (!id) return json({ error: { message: "معرّف الإشعار مطلوب." } }, 400, cors);
+          const item = notifications.find(entry => entry && entry.id === id);
+          if (!item) return json({ error: { message: "الإشعار غير موجود في حسابك." } }, 404, cors);
+          item.readAt = item.readAt || now;
+        }
+        await env.ACCESS_KV.put(storageKey, JSON.stringify({ notifications, updatedAt: now }));
+        return json({
+          ok: true, notifications: notifications.slice(0, 100),
+          unreadCount: notifications.filter(item => item && !item.readAt).length
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل الإشعارات." } }, 500, cors);
+      }
+    }
+
     // Estimated budgets are private by default and can be shared with either
     // verified Firebase members or internal accounts created by the system owner.
     if (url.pathname === "/api/budgets/access" && request.method === "GET") {
@@ -3355,6 +3469,13 @@ export default {
         };
         await env.ACCESS_KV.put(BUDGET_PREFIX + id, JSON.stringify(record));
         await recordInternalAudit(env, auth, "budget_created_pending_approval", id);
+        await notifyBudgetApprovers(env, record, {
+          title: "طلب اعتماد ميزانية جديد",
+          message: actor.displayName + " أرسل الميزانية «" + record.title + "» لاعتمادها.",
+          sourceLabel: "شاشة إنشاء الميزانية",
+          url: "budget.html?budgetId=" + encodeURIComponent(id),
+          eventKey: "budget:" + id + ":approval:" + String(record.revision)
+        }, false);
         return json({ ok: true, id, pendingApproval: true, pendingSharing: true,
           message: "تم حفظ الميزانية وإرسالها إلى مسؤول الاعتماد للمراجعة. ستظهر لك بحالة بانتظار الاعتماد." }, 201, cors);
       } catch (error) {
@@ -3705,6 +3826,15 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, decision === "approve" ? "budget_variance_approved" : "budget_variance_returned", id + ":" + report.id);
+          if (report.submittedBy && report.submittedBy.key) {
+            await notifyAppActor(env, report.submittedBy, {
+              title: decision === "approve" ? "تم اعتماد تقرير الانحرافات" : "أُعيد تقرير الانحرافات للتعديل",
+              message: "قام " + actor.displayName + (decision === "approve" ? " باعتماد تقرير " : " بإعادة تقرير ") + "«" + record.title + "» لفترة " + report.periodLabel + "." + (note ? " الملاحظة: " + note : ""),
+              sourceLabel: "شاشة الانحرافات",
+              url: "budget.html?budgetId=" + encodeURIComponent(id) + "&section=variance#budget-variance-panel",
+              eventKey: "variance:" + id + ":" + report.id + ":review:" + String(report.revision)
+            });
+          }
           return json({
             ok: true, report,
             message: decision === "approve" ? "تم اعتماد تقرير الانحرافات وتسجيل بيانات المعتمد." : "أُعيد تقرير الانحرافات إلى الموظف مع ملاحظة المراجعة."
@@ -3743,7 +3873,14 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, "budget_variance_submitted", id + ":" + report.id);
-          return json({ ok: true, report, message: "تم إرسال تقرير الانحرافات إلى مسؤول الاعتماد." }, 200, cors);
+          await notifyBudgetApprovers(env, record, {
+            title: "طلب اعتماد انحرافات جديد",
+            message: actor.displayName + " أرسل تقرير انحرافات «" + record.title + "» لفترة " + report.periodLabel + " للاعتماد.",
+            sourceLabel: "شاشة الانحرافات",
+            url: "budget.html?budgetId=" + encodeURIComponent(id) + "&section=variance#budget-variance-panel",
+            eventKey: "variance:" + id + ":" + report.id + ":submitted:" + String(report.revision)
+          }, true);
+          return json({ ok: true, report, message: "تم إرسال تقرير الانحرافات إلى مسؤول الاعتماد، وأُرسل إشعار إلى مسؤولي الاعتماد." }, 200, cors);
         }
 
         if (action) return json({ error: { message: "مسار تقرير الانحرافات غير معروف." } }, 404, cors);
@@ -3869,6 +4006,14 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, "budget_reopened_for_employee_revision", id);
+          await notifyBudgetEditors(env, record, {
+            title: "الميزانية أُعيدت إليك للتعديل",
+            message: "أعاد " + actor.displayName + " الميزانية «" + record.title + "» لإعادة إعدادها من البداية. السبب: " + note,
+            sourceLabel: "شاشة إعداد الميزانية",
+            url: "budget.html?budgetId=" + encodeURIComponent(id),
+            eventKey: "budget:" + id + ":returned-for-revision:" + String(record.revision),
+            actor
+          });
           return json({
             ok: true, id, approvalStatus: record.approvalStatus, returnedBy: actor,
             returnedAt: now, returnNote: note,
@@ -3935,6 +4080,42 @@ export default {
           await recordInternalAudit(env, auth, decision === "return" ? "budget_returned_for_revision" :
             record.approvalStatus === "approved" ? "budget_approved" : "budget_approval_stage_completed", id + ":stage-" + (currentStep + 1));
           const nextStage = workflow[record.approvalStep || 0];
+          if (decision === "return") {
+            await notifyBudgetEditors(env, record, {
+              title: "أُعيدت الميزانية للتعديل",
+              message: "أعاد " + actor.displayName + " الميزانية «" + record.title + "» للتعديل. السبب: " + note,
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":approval-returned:" + String(record.revision),
+              actor, excludeKey: actor.key
+            });
+          } else if (record.approvalStatus === "approved") {
+            await notifyBudgetEditors(env, record, {
+              title: "تم اعتماد الميزانية نهائياً",
+              message: "اكتملت مراحل اعتماد الميزانية «" + record.title + "» بواسطة " + actor.displayName + ".",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":approved:" + String(record.revision),
+              actor, excludeKey: actor.key
+            });
+          } else {
+            await notifyBudgetApprovers(env, record, {
+              title: "طلب اعتماد بانتظار مرحلتك",
+              message: "اعتمد " + actor.displayName + " المرحلة السابقة للميزانية «" + record.title + "». مطلوب اعتمادك للمرحلة التالية.",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":stage:" + String(record.approvalStep) + ":" + String(record.revision),
+              actor
+            }, false);
+            await notifyBudgetEditors(env, record, {
+              title: "تقدم اعتماد الميزانية",
+              message: "اعتمدت المرحلة " + (currentStep + 1) + " من الميزانية «" + record.title + "» وانتقلت إلى المرحلة التالية.",
+              sourceLabel: "شاشة اعتماد الميزانية",
+              url: "budget.html?budgetId=" + encodeURIComponent(id),
+              eventKey: "budget:" + id + ":stage-progress:" + String(record.approvalStep),
+              actor, excludeKey: actor.key
+            });
+          }
           const message = decision === "return"
             ? "أُعيدت الميزانية للتعديل مع تسجيل الملاحظة."
             : record.approvalStatus === "approved"
@@ -4054,6 +4235,14 @@ export default {
           };
           await env.ACCESS_KV.put(key, JSON.stringify(updated));
           await recordInternalAudit(env, auth, "budget_updated", id);
+          await notifyBudgetApprovers(env, updated, {
+            title: "ميزانية معدلة بانتظار الاعتماد",
+            message: actor.displayName + " أرسل إصداراً جديداً من الميزانية «" + updated.title + "» لاعتماده. السبب: " + reason,
+            sourceLabel: "شاشة إعداد الميزانية",
+            url: "budget.html?budgetId=" + encodeURIComponent(id),
+            eventKey: "budget:" + id + ":revision:" + String(updated.budgetVersion) + ":approval",
+            actor
+          }, false);
           return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus,
             updatedByActor: updated.updatedByActor, changeReason: updated.changeReason, changeReasonBy: updated.changeReasonBy, changeReasonAt: updated.changeReasonAt,
             message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وتوثيق اسم المعدّل وسبب التعديل وإرسال النسخة للاعتماد من جديد." }, 200, cors);
