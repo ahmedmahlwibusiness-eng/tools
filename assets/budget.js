@@ -894,6 +894,14 @@ async function importVarianceInputTemplate(file){
   dataRows.forEach((row,index)=>{
     const key=String(row[5]||'');
     if(!key||mapped.has(key)||!expectedKeys.includes(key))throw new Error('يوجد حساب مكرر أو مفتاح حساب غير صالح في الصف '+(index+6)+'.');
+    const base=items.find(item=>String(item.accountKey)===key);
+    const allocation=numberValue(row[3]);
+    if(!base||String(row[0]||'').trim()!==String(base.code||'')||
+      String(row[1]||'').trim()!==String(base.name||'')||
+      String(row[2]||'').trim()!==String(base.department||'')||
+      allocation===null||Math.abs(allocation-Number(base.allocationAmount||0))>0.00005){
+      throw new Error('تم تعديل خلية مقفلة في بيانات الحساب أو المخصص في الصف '+(index+6)+'. نزّل نموذجاً جديداً ولا تغيّر الأعمدة الثابتة.');
+    }
     const address=XLSX.utils.encode_cell({r:index+5,c:4});
     const actualCell=dataSheet[address];
     if(actualCell&&actualCell.f)throw new Error('لا تقبل المعادلات في مبلغ القيمة الفعلية. أدخل رقماً ثابتاً في الصف '+(index+6)+'.');
