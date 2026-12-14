@@ -145,7 +145,7 @@ function renderConversationFrame(conversation){
  const main=$('#chat-main');if(!main)return;main.textContent='';
  const top=document.createElement('div');top.className='chat-topbar';
  const identity=document.createElement('div');identity.className='chat-topbar-identity';
- const back=document.createElement('button');back.type='button';back.className='btn chat-mobile-back';back.textContent='‹';back.title='العودة إلى المحادثات';back.addEventListener('click',()=>{$('#chat-shell').classList.remove('has-active');state.activeId='';if(state.poll)clearInterval(state.poll)});
+ const back=document.createElement('button');back.type='button';back.className='btn chat-mobile-back';back.textContent='‹';back.title='العودة إلى المحادثات';back.addEventListener('click',()=>{$('#chat-shell').classList.remove('has-active');state.activeId=''});
  const avatar=document.createElement('span');avatar.className='chat-avatar';avatar.textContent=initials(conversationTitle(conversation));
  const copy=document.createElement('div');const name=document.createElement('h2');name.textContent=conversationTitle(conversation);const sub=document.createElement('p');sub.textContent=conversationSubtitle(conversation);copy.append(name,sub);identity.append(back,avatar,copy);
  const actions=document.createElement('div');actions.className='chat-topbar-actions';
