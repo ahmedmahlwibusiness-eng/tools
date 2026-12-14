@@ -74,8 +74,16 @@ function render(){
       var actions=node('div','app-notification-actions');
       var open=node('a','btn primary app-notification-open','فتح الشاشة');
       open.href=safeUrl(item.url);
-      open.addEventListener('click',function(){
-        if(!item.readAt)api('/api/notifications/read',{id:item.id}).catch(function(){});
+      open.addEventListener('click',function(event){
+        var href=open.href;
+        event.preventDefault();
+        var navigate=function(){location.href=href};
+        if(item.readAt){navigate();return}
+        api('/api/notifications/read',{id:item.id}).then(function(data){
+          items=Array.isArray(data.notifications)?data.notifications:items;
+          unread=Number(data.unreadCount)||0;
+          navigate();
+        }).catch(navigate);
       });
       actions.appendChild(open);
       if(!item.readAt){
