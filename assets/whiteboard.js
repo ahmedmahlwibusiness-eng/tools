@@ -165,7 +165,7 @@
       remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
       selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
     };
-    if (state.nodes.length) saveProject(true).then(begin); else begin();
+    if (state.nodes.length) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
   });
   $("wb-project-name").addEventListener("input", function () { state.name = this.value.slice(0,100); $("wb-board-caption").textContent = state.name; scheduleSave(); });
   function scheduleSave() {
@@ -174,8 +174,8 @@
   }
   function saveProject(silent) {
     state.name = $("wb-project-name").value.trim() || "لوحة بدون اسم";
-    return BK.saveProject("whiteboard", clone(state)).then(function () { msg("تم الحفظ تلقائيًا على هذا الجهاز."); return refreshProjects(); })
-      .catch(function (error) { msg(error.message || "تعذّر الحفظ المحلي.", true); });
+    return BK.saveProject("whiteboard", clone(state)).then(function () { msg("تم الحفظ تلقائيًا على هذا الجهاز."); return refreshProjects(); }).then(function () { return true; })
+      .catch(function (error) { msg(error.message || "تعذّر الحفظ المحلي.", true); return false; });
   }
   $("wb-save").addEventListener("click", function () { saveProject(false).then(function () { msg("تم حفظ المشروع."); }); });
   function refreshProjects() {
