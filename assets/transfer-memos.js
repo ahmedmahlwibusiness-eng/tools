@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -34,6 +34,101 @@ function blankRow(){return {id:'',name:'',phone:'',amount:'',currency:'YER',amou
 function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
 function actorName(actor){return actor&&actor.displayName||actor&&actor.username||actor&&actor.email||'—'}
 function statusBadge(status){return '<span class="memo-state">'+esc(STATUS[status]||status||'—')+'</span>'}
+function normalizePhoneDigits(value){
+ var text=String(value==null?'':value).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))}).replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))});
+ return text.replace(/\D/g,'');
+}
+function underThousandWords(value){
+ var n=Math.max(0,Math.floor(Number(value)||0)),parts=[];
+ var hundreds=Math.floor(n/100),rest=n%100;
+ var h=['','مائة','مائتان','ثلاثمائة','أربعمائة','خمسمائة','ستمائة','سبعمائة','ثمانمائة','تسعمائة'];
+ if(hundreds)parts.push(h[hundreds]);
+ if(rest){
+  var ones=['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'];
+  var teens=['عشرة','أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
+  var tens=['','','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
+  if(rest<10)parts.push(ones[rest]);
+  else if(rest<20)parts.push(teens[rest-10]);
+  else{var one=rest%10,ten=Math.floor(rest/10);parts.push(one?ones[one]+' و'+tens[ten]:tens[ten])}
+ }
+ return parts.join(' و');
+}
+function integerToArabicWords(value){
+ var n=Math.floor(Number(value)||0);if(n===0)return 'صفر';
+ var scales=[
+  {singular:'ألف',dual:'ألفان',plural:'آلاف',accusative:'ألفاً'},
+  {singular:'مليون',dual:'مليونان',plural:'ملايين',accusative:'مليوناً'},
+  {singular:'مليار',dual:'ملياران',plural:'مليارات',accusative:'ملياراً'}
+ ];
+ var groups=[];while(n>0){groups.push(n%1000);n=Math.floor(n/1000)}
+ var parts=[];
+ for(var i=groups.length-1;i>=0;i--){
+  var group=groups[i];if(!group)continue;var words;
+  if(i===0)words=underThousandWords(group);
+  else{var scale=scales[i-1];if(group===1)words=scale.singular;else if(group===2)words=scale.dual;else if(group<=10)words=underThousandWords(group)+' '+scale.plural;else words=underThousandWords(group)+' '+scale.accusative}
+  parts.push(words);
+ }
+ return parts.join(' و');
+}
+function amountInArabicWords(amount,currency){
+ var value=Number(amount);if(!Number.isFinite(value)||value<=0)return '';
+ var cents=Math.round(value*100),whole=Math.floor(cents/100),fraction=cents%100;
+ var result=integerToArabicWords(whole);
+ if(fraction)result+=' و'+integerToArabicWords(fraction)+' جزءاً من مائة';
+ var names={YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'};
+ return 'فقط '+result+' '+(names[currency]||names.YER)+' لا غير';
+}
+function formatMemoAmount(value){var n=Number(value)||0;try{return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n)}catch(e){return String(n)}}
+function memoTotalsByCurrency(rows){
+ var totals=Object.create(null);
+ (rows||[]).forEach(function(row){var amount=Number(row&&row.amount)||0,currency=String(row&&row.currency||'YER').toUpperCase();if(amount>0)totals[currency]=(totals[currency]||0)+amount});
+ return Object.keys(totals).sort().map(function(currency){return {currency:currency,amount:totals[currency]}});
+}
+function memoTotalText(rows){return memoTotalsByCurrency(rows).map(function(item){return formatMemoAmount(item.amount)+' '+currencyLabel(item.currency)}).join(' | ')}
+function memoSummaryMarkup(m){
+ var rows=(m&&m.rows)||[],used=rows.filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0});
+ return '<div class="memo-summary-bar memo-no-print" id="memo-live-summary"><span><small>عدد المستفيدين</small><strong>'+used.length+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span class="memo-summary-amount"><small>إجمالي التحويل</small><strong>'+(memoTotalText(rows)||'—')+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span><small>نوع المذكرة</small><strong>'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</strong></span></div>';
+}
+function validateMemoData(data,requireComplete){
+ var rows=(data.rows||[]).filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0||String(row.statement||'').trim()});
+ if(requireComplete&&!rows.length)return {error:'أدخل بيانات مستفيد واحد على الأقل قبل إرسال المذكرة.'};
+ for(var i=0;i<rows.length;i++){
+  var row=rows[i],name=String(row.name||'').trim(),phone=normalizePhoneDigits(row.phone),amount=Number(row.amount);
+  if(phone&&(phone.length<7||phone.length>15))return {error:'رقم الجوال للمستفيد رقم '+(i+1)+' غير صحيح. أدخل من 7 إلى 15 رقماً.'};
+  if(requireComplete&&(!name||!phone||!Number.isFinite(amount)||amount<=0))return {error:'أكمل الاسم ورقم الجوال والمبلغ الصحيح للمستفيد رقم '+(i+1)+' قبل الإرسال.'};
+  if(requireComplete&&amount>999999999999)return {error:'مبلغ المستفيد رقم '+(i+1)+' يتجاوز الحد المسموح.'};
+ }
+ var seen=Object.create(null),duplicates=[];
+ rows.forEach(function(row,index){var phone=normalizePhoneDigits(row.phone);if(phone){if(seen[phone]!==undefined)duplicates.push({phone:phone,first:seen[phone]+1,again:index+1});else seen[phone]=index}});
+ return {duplicates:duplicates};
+}
+function hasReadyRecipient(data){return (data.rows||[]).some(function(row){var phone=normalizePhoneDigits(row.phone);return String(row.name||'').trim()&&phone.length>=7&&phone.length<=15&&Number(row.amount)>0})}
+function setMemoStatus(message,bad,toast){
+ var status=$('#memo-status');if(status){status.hidden=false;status.textContent=message;status.className='memo-status'+(bad?' bad':' good')}
+ if(toast!==false&&TG&&TG.toast)TG.toast(message);
+}
+function markFormDirty(){state.formDirty=true;state.formChangeSeq++;refreshLiveSummary();scheduleMemoAutoSave()}
+function refreshLiveSummary(){
+ var summary=$('#memo-live-summary'),data=readFormData(),merged=Object.assign({},state.memo||blankMemo(),data);
+ if(summary)summary.outerHTML=memoSummaryMarkup(merged);
+ var total=$('.memo-total-print .memo-pdf-text');if(total)total.textContent='إجمالي التحويل: '+(memoTotalText(data.rows)||'—');
+}
+function scheduleMemoAutoSave(){
+ if(state.previewMode)return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+ var data=readFormData();
+ if(!state.memo.id&&!hasReadyRecipient(data)){setMemoStatus('التعديلات غير محفوظة بعد. يبدأ الحفظ التلقائي عند اكتمال أول مستفيد.',false,false);return}
+ setMemoStatus('توجد تعديلات؛ جارٍ تجهيز الحفظ التلقائي…',false,false);
+ state.autoSaveTimer=setTimeout(runMemoAutoSave,1400);
+}
+async function runMemoAutoSave(){
+ if(state.autoSaveInFlight){state.autoSaveAgain=true;return}
+ state.autoSaveInFlight=true;state.autoSaveAgain=false;var sequence=state.formChangeSeq;
+ state.autoSavePromise=saveDraft({silent:true,sequence:sequence});
+ try{await state.autoSavePromise}finally{
+  state.autoSaveInFlight=false;state.autoSavePromise=null;
+  if(state.autoSaveAgain||state.formChangeSeq!==sequence){state.autoSaveAgain=false;if(state.memo&&state.memo.id)scheduleMemoAutoSave()}
+ }
+}
 function appShell(){
  root.innerHTML=
  '<div class="memo-app">'+
@@ -103,7 +198,7 @@ function field(label,name,value,opts){
  '</label>';
 }
 function currencyOptions(value){
- return [['YER','ريال يمني'],['SAR','ريال سعودي'],['USD','دولار امريكي'],['AED','درهم اماراتي']].map(function(pair){return '<option value="'+pair[0]+'" '+(value===pair[0]?'selected':'')+'>'+pair[1]+'</option>'}).join('');
+ return [['YER','ريال يمني'],['SAR','ريال سعودي'],['USD','دولار أمريكي'],['AED','درهم إماراتي'],['EUR','يورو']].map(function(pair){return '<option value="'+pair[0]+'" '+(value===pair[0]?'selected':'')+'>'+pair[1]+'</option>'}).join('');
 }
 function renderRows(m,editable){
  var rows=m.rows||[blankRow()];
@@ -299,6 +394,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
     html+=memoBox(25, y+1, 10, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-remove-row="'+idx+'" title="حذف المستفيد">×</button>');
    }
   }
+  html+=memoBox(16,402.0,540,14,'memo-pdf-position memo-total-print',memoText('إجمالي التحويل: '+(memoTotalText(m.rows)||'—'),'memo-f8 memo-strong'));
   html+=memoBox(236.6,419.8,33.4,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
   var sharedStatement=(m.rows&&m.rows[0]&&m.rows[0].statement)||'';
   if(isFirst&&editable){
@@ -320,7 +416,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
 function renderEditor(){
  var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
- var editable=permissions.canEdit!==false&&['draft','returned'].includes(m.status);
+ var editable=!state.previewMode&&permissions.canEdit!==false&&['draft','returned'].includes(m.status);
  var screen=$('#memo-screen');
  var allRows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
  var pageCount=m.kind==='multiple'?Math.max(1,Math.ceil(Math.max(5,allRows.length)/5)):1;
@@ -330,35 +426,42 @@ function renderEditor(){
   pages+=memoPageFields(m,editable,pageIndex,pageCount,chunk,permissions,false);
  }
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · لم تحفظ بعد</span>';
+ if(state.previewMode)statusHtml='<span class="memo-state">معاينة قبل الطباعة</span>';
+ var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة قبل الطباعة</button>';
  var tools='<div class="memo-screen-actions memo-no-print">'+
   '<div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">العودة للسجل</button>'+statusHtml+'</div>'+
-  '<div class="memo-toolbar-actions">'+
+  '<div class="memo-toolbar-actions">'+previewButton+
    '<button class="memo-btn" id="memo-print" type="button">طباعة PDF</button>'+
    (editable?((m.kind==='single'?'<button class="memo-btn" id="memo-recall" type="button">استرجاع مستفيد</button>':'')+'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة</button>'+(m.kind==='multiple'?'<button class="memo-btn" id="memo-add-row" type="button">إضافة صفحة</button>':'')+'<button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>'):'')+
    (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
  var history='<details class="memo-event-log memo-no-print"><summary>سجل المذكرة والتعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
- screen.innerHTML=tools+'<div class="memo-sheet-wrap">'+pages+'</div>'+history;
- var back=$('#memo-back');if(back)back.addEventListener('click',loadList);
+ screen.innerHTML=tools+memoSummaryMarkup(m)+'<div class="memo-sheet-wrap">'+pages+'</div>'+history;
+ var back=$('#memo-back');if(back)back.addEventListener('click',function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);loadList()});
+ var preview=$('#memo-preview');if(preview)preview.addEventListener('click',enterMemoPreview);
+ var edit=$('#memo-edit');if(edit)edit.addEventListener('click',leaveMemoPreview);
  var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
  var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
- var kindButtons=$$('[data-kind]');
- kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);renderEditor()})});
+ var kindButtons=$('[data-kind]');
+ kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor()})});
+ screen.addEventListener('input',handleMemoFormChange);
+ screen.addEventListener('change',handleMemoFormChange);
+ initializeAmountWords(screen,m);
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){
   var data=readFormData(),used=data.rows.filter(function(r){return r.name||r.phone||Number(r.amount)>0}).length;
   if(used<5){notify('يوفر النموذج الأصلي خمسة صفوف في كل صفحة. أكمل الصفوف الظاهرة أولاً.');return}
-  data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor();
+  data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor();
  });
  $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){
   var data=readFormData(),idx=Number(btn.dataset.removeRow);
   data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});
   data.rows.forEach(function(row){delete row._sourceIndex});
   if(!data.rows.length)data.rows=[blankRow()];
-  state.memo=Object.assign({},m,data);renderEditor();
+  state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor();
  })});
  $$('[data-recall-row]').forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
  $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
@@ -399,12 +502,39 @@ function readFormData(){
  return common;
 }
 
+function initializeAmountWords(screen,m){
+ if(!screen||!m||m.kind!=='single')return;
+ var amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
+ if(!amount||!words)return;
+ var generated=amountInArabicWords(amount.value,currency&&currency.value||'YER');
+ words.dataset.manual=words.value&&words.value.trim()!==generated?'true':'false';
+ if(!words.value&&generated){words.value=generated;words.dataset.manual='false'}
+}
+function handleMemoFormChange(event){
+ var target=event&&event.target;if(!target)return;
+ var isMemoField=target.hasAttribute('data-memo-field')||target.hasAttribute('data-row-field')||target.hasAttribute('data-greg-part')||target.hasAttribute('data-hijri-part');
+ if(!isMemoField)return;
+ if(target.getAttribute('data-memo-field')==='row-amountWords')target.dataset.manual='true';
+ var screen=$('#memo-screen'),amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
+ if(amount&&words&&target!==words&&(target===amount||target===currency)&&words.dataset.manual!=='true'){
+  words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');words.dataset.manual='false';
+ }
+ markFormDirty();
+}
+async function enterMemoPreview(){
+ if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+ if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
+ state.memo=Object.assign({},state.memo||blankMemo(),readFormData());state.previewMode=true;renderEditor();
+}
+function leaveMemoPreview(){state.previewMode=false;renderEditor()}
 function formatDateTime(value){
  if(!value)return '—';var d=new Date(value);if(Number.isNaN(d.getTime()))return String(value);
  try{return new Intl.DateTimeFormat('ar',{dateStyle:'short',timeStyle:'short'}).format(d)}catch(e){return d.toLocaleString()}
 }
 function currentStageFromStatus(status){var map={pending_accounts:'accounts',pending_audit:'audit',pending_finance:'finance',pending_management:'management'};return map[status]||''}
-function printMemo(){
+async function printMemo(){
+ if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+ if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
  var m=Object.assign({},state.memo||blankMemo(),readFormData());
  m.number=(state.memo&&state.memo.number)||'يحدد عند الحفظ';
  m.signatures=(state.memo&&state.memo.signatures)||{};
@@ -431,9 +561,12 @@ function printMemo(){
 }
 
 function currencyLabel(code){return ({YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'})[code]||code}
-async function saveDraft(){
+async function saveDraft(options){
+ options=options||{};
  try{
-  var data=readFormData(),result;
+  var data=readFormData(),result,validation=validateMemoData(data,false);
+  if(validation.error)throw new Error(validation.error);
+  var savedSequence=options.sequence===undefined?state.formChangeSeq:options.sequence;
   if(data.kind==='multiple'){
    data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0||row.statement})
     .map(function(row){var clean={};Object.keys(row).forEach(function(key){if(key!=='_sourceIndex')clean[key]=row[key]});return clean});
@@ -443,12 +576,23 @@ async function saveDraft(){
   else result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
   state.memo=result.memo;
   state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
+  state.formDirty=state.formChangeSeq!==savedSequence;
+  if(options.silent){setMemoStatus('تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
   notify('تم حفظ المذكرة رقم '+state.memo.number+' بنجاح.');
   renderEditor();return true;
- }catch(error){notify(error.message,true);return false}
+ }catch(error){if(options.silent)setMemoStatus('تعذر الحفظ التلقائي: '+error.message,true,false);else notify(error.message,true);return false}
 }
 async function submitMemo(){
  try{
+  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+  if(state.autoSavePromise)await state.autoSavePromise;
+  var draftData=readFormData(),validation=validateMemoData(draftData,true);
+  if(validation.error){notify(validation.error,true);return}
+  if(validation.duplicates&&validation.duplicates.length){
+   var duplicateLines=validation.duplicates.map(function(item){return 'المستفيد '+item.again+' يكرر رقم '+item.phone+' المستخدم للمستفيد '+item.first}).join('\\n');
+   if(!window.confirm('تنبيه: توجد أرقام جوال مكررة في المذكرة.\\n'+duplicateLines+'\\nهل تريد المتابعة؟'))return;
+  }
+  if(state.formDirty||!state.memo.id){var preSaved=await saveDraft({silent:true});if(!preSaved)return}
   if(['draft','returned'].includes(state.memo.status)){
    var saved=await saveDraft();if(!saved)return;
   }else if(!state.memo.id)return;
@@ -464,11 +608,13 @@ async function loadMemoPermissions(){
  return {signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin,canEdit:false,canSubmit:false};
 }
 async function openNew(){
+ if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);state.previewMode=false;state.formDirty=false;state.formChangeSeq=0;
  state.memo=blankMemo();state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
  renderEditor();
 }
 async function openMemo(id){
  try{
+  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);state.previewMode=false;state.formDirty=false;state.formChangeSeq=0;
   var data=await request('/api/transfer-memos/'+encodeURIComponent(id),'GET');
   state.memo=data.memo;state.detailPermissions=data.permissions;renderEditor();
  }catch(error){notify(error.message,true)}
