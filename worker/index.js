@@ -2016,7 +2016,7 @@ const COMMS_FILE_META_PREFIX = "comms-file-meta:";
 const COMMS_FILE_BYTES_PREFIX = "comms-file-bytes:";
 const COMMS_READ_PREFIX = "comms-read:";
 const COMMS_FILE_TTL_SECONDS = 30 * 24 * 60 * 60;
-const COMMS_MAX_FILE_BYTES = 8 * 1024 * 1024;
+const COMMS_MAX_FILE_BYTES = 7 * 1024 * 1024;
 const COMMS_ALLOWED_EXTENSIONS = new Set([
   "xlsx", "xls", "csv", "png", "jpg", "jpeg", "webp", "gif",
   "mp3", "m4a", "wav", "ogg", "webm"
@@ -2319,7 +2319,7 @@ export default {
           const actor = commsActor(identity);
           const conversationId = url.searchParams.get("conversation") || "";
           await readCommsConversation(env, conversationId, actor.key);
-          const roomResponse = await commsRoomStub(env, conversationId).fetch("https://room.internal/file/" + fileMatch[1]);
+          const roomResponse = await commsRoomStub(env, conversationId).fetch("https://room.internal/file/" + fileMatch[1], { headers: { "X-Comms-Room-Id": conversationId } });
           if (!roomResponse.ok) {
             const result = await roomResponse.json().catch(() => ({}));
             return json({ error: { message: result.error || "المرفق غير موجود أو انتهت صلاحيته." } }, roomResponse.status, cors);
