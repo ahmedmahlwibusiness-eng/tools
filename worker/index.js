@@ -92,7 +92,7 @@ function isToolsWorkerPreviewOrigin(value) {
   try {
     const parsed = new URL(String(value || ""));
     return parsed.protocol === "https:" && !parsed.port &&
-      /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\\.ahmedmahlwibusiness\\.workers\\.dev$/i.test(parsed.hostname);
+      /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\.ahmedmahlwibusiness\.workers\.dev$/i.test(parsed.hostname);
   } catch {
     return false;
   }
