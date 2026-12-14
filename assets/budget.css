@@ -293,3 +293,5 @@
  .budget-reports-cta-copy small{font-size:.65rem}
  .budget-reports-cta-icon{width:2.25rem;height:2.25rem}
 }
+
+.budget-reports-cta[hidden]{display:none!important}
