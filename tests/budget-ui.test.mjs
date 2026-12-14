@@ -17,8 +17,14 @@ test('budget workspace is linked from the signed-in tools catalog', () => {
   assert.match(html, /assets\/budget\.css/);
 });
 
+test('budget tool name is displayed as موازنة تقديرية in the tools center and module', () => {
+  assert.ok(core.includes('إنشاء موازنة تقديرية'));
+  assert.ok(html.includes('<title>إنشاء موازنة تقديرية - مركز الأدوات</title>'));
+  assert.ok(html.includes('<h1>إنشاء موازنة تقديرية</h1>'));
+  assert.ok(admin.includes("budget:'الموازنة التقديرية'"));
+});
 test('budget is a grantable tool in both member and staff permission consoles', () => {
-  assert.match(admin, /budget:'الميزانية التقديرية'/);
+  assert.match(admin, /budget:'الموازنة التقديرية'/);
   assert.match(admin, /budget:false/);
   assert.match(admin, /managementAccess\.users/);
   assert.match(admin, /Object\.keys\(labels\)\.forEach/);
