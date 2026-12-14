@@ -332,7 +332,7 @@ test('variance Excel template unlocks only actual values and validates immutable
   assert.match(html, /variance-download-template/);
   assert.match(html, /variance-upload-file/);
   assert.match(js, /await TG\.lib\('exc'\)/);
-  assert.match(js, /worksheet\.protect/);
+  assert.match(js, /sheet\.protect/);
   assert.match(js, /cell\.protection=\{locked:column!==4\}/);
   assert.match(js, /column===4/);
   assert.match(js, /TGC_VARIANCE_INPUT_V1/);
