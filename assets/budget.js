@@ -774,6 +774,150 @@ async function exportVarianceReport(){
   finally{button.disabled=false}
 }
 
+function downloadExcelBuffer(buffer,fileName){
+  const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function downloadVarianceInputTemplate(){
+  const report=state.currentVariance,record=state.current;
+  if(!report||!record||!state.varianceCapabilities.canEdit||!['draft','returned'].includes(report.status))return;
+  const button=$('#variance-download-template');button.disabled=true;
+  try{
+    await TG.lib('exc');
+    const ExcelJS=window.ExcelJS;
+    if(!ExcelJS||!ExcelJS.Workbook)throw new Error('مكتبة Excel المتقدمة غير متاحة. أعد المحاولة بعد تحديث الصفحة.');
+    const items=varianceReportItems(report);
+    const workbook=new ExcelJS.Workbook();
+    workbook.creator='مركز أدوات - تطوير الذات';
+    workbook.subject='نموذج إدخال القيم الفعلية لتقرير الانحرافات';
+    workbook.title='نموذج القيم الفعلية';
+    workbook.created=new Date();
+    const sheet=workbook.addWorksheet('تعبئة القيم الفعلية',{views:[{rightToLeft:true,state:'frozen',ySplit:5,showGridLines:false}]});
+    sheet.mergeCells('A1:E1');
+    sheet.getCell('A1').value='نموذج إدخال القيم الفعلية — تقرير الانحرافات';
+    sheet.getCell('A1').font={name:'Arial',size:15,bold:true,color:{argb:'FFFFFFFF'}};
+    sheet.getCell('A1').fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF173B57'}};
+    sheet.getCell('A1').alignment={horizontal:'center',vertical:'middle'};
+    sheet.getRow(1).height=30;
+    sheet.mergeCells('A2:E2');
+    sheet.getCell('A2').value='تنبيه: جميع الخلايا مقفلة ما عدا عمود «مبلغ القيمة الفعلية». لا تغيّر أسماء الحسابات أو المخصصات أو الأعمدة.';
+    sheet.getCell('A2').font={name:'Arial',size:10,bold:true,color:{argb:'FF8A3B16'}};
+    sheet.getCell('A2').alignment={horizontal:'right',vertical:'middle',wrapText:true};
+    sheet.getRow(2).height=30;
+    sheet.getCell('A3').value='الميزانية: '+String(record.title||'');
+    sheet.getCell('C3').value='السنة: '+String(record.fiscalYear||'');
+    sheet.getCell('D3').value='الفترة: '+String(report.periodLabel||'إجمالي السنة المالية');
+    sheet.getCell('E3').value='العملة: '+String(record.currency||'');
+    sheet.getRow(4).height=8;
+    const headers=['رمز الحساب','بند المصروف','الإدارة','المخصص المعتمد','مبلغ القيمة الفعلية','مفتاح الحساب الداخلي'];
+    headers.forEach((value,index)=>{
+      const cell=sheet.getCell(5,index+1);cell.value=value;
+      cell.font={name:'Arial',bold:true,color:{argb:'FFFFFFFF'}};
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF2E7D73'}};
+      cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      cell.protection={locked:true};
+    });
+    sheet.getRow(5).height=34;
+    items.forEach((item,index)=>{
+      const row=index+6;
+      const values=[String(item.code||''),String(item.name||''),String(item.department||''),Number(item.allocationAmount)||0,
+        item.actualAmount===null||item.actualAmount===undefined||item.actualAmount===''?null:Number(item.actualAmount),String(item.accountKey||'')];
+      values.forEach((value,column)=>{
+        const cell=sheet.getCell(row,column+1);cell.value=value;
+        cell.protection={locked:column!==4};
+        cell.alignment={horizontal:column===4||column===3?'right':'left',vertical:'middle'};
+        if(column===3||column===4)cell.numFmt='#,##0.0000;[Red]-#,##0.0000;–';
+      });
+      sheet.getCell(row,5).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEAF5FF'}};
+      sheet.getCell(row,5).font={name:'Arial',bold:true,color:{argb:'FF173B57'}};
+      if(index%2===1)for(let column=1;column<=4;column++)sheet.getCell(row,column).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF5F8FA'}};
+    });
+    sheet.getColumn(1).width=18;sheet.getColumn(2).width=38;sheet.getColumn(3).width=27;
+    sheet.getColumn(4).width=22;sheet.getColumn(5).width=24;sheet.getColumn(6).width=4;sheet.getColumn(6).hidden=true;
+    sheet.autoFilter={from:{row:5,column:1},to:{row:Math.max(5,items.length+5),column:5}};
+    await sheet.protect('TGC-ACTUAL-ONLY',{selectLockedCells:false,selectUnlockedCells:true,formatCells:false,formatColumns:false,
+      formatRows:false,insertColumns:false,insertRows:false,insertHyperlinks:false,deleteColumns:false,deleteRows:false,
+      sort:false,autoFilter:true,pivotTables:false,objects:true,scenarios:true,spinCount:1000});
+    const metadata=workbook.addWorksheet('بيانات داخلية');
+    metadata.state='veryHidden';
+    const metaRows=[
+      ['TGC_VARIANCE_INPUT_V1'],
+      ['budgetId',record.id],
+      ['reportId',report.id],
+      ['baseBudgetRevision',Number(report.baseBudgetRevision)||0],
+      ['periodIndex',report.periodIndex===undefined?-1:Number(report.periodIndex)],
+      ['reportRevision',Number(report.revision)||1],
+      ['itemCount',items.length],
+      ['accountKeys'],
+      ...items.map(item=>[String(item.accountKey||'')])
+    ];
+    metaRows.forEach((row,index)=>row.forEach((value,column)=>metadata.getCell(index+1,column+1).value=value));
+    await metadata.protect('TGC-METADATA-LOCK',{selectLockedCells:false,selectUnlockedCells:false,formatCells:false,
+      formatColumns:false,formatRows:false,insertColumns:false,insertRows:false,deleteColumns:false,deleteRows:false,spinCount:1000});
+    const buffer=await workbook.xlsx.writeBuffer();
+    const safe=String(record.title||'الميزانية').replace(/[\\/:*?"<>|]/g,'-');
+    downloadExcelBuffer(buffer,'نموذج-القيم-الفعلية-'+safe+'-'+(report.reportNumber||'')+'.xlsx');
+    message('تم تنزيل نموذج Excel محمي. الخلية الوحيدة المفتوحة للتعديل هي مبلغ القيمة الفعلية لكل حساب.','good');
+  }catch(error){message(error.message||'تعذّر إنشاء نموذج Excel.','error')}
+  finally{button.disabled=false}
+}
+async function importVarianceInputTemplate(file){
+  const report=state.currentVariance,record=state.current;
+  if(!file||!report||!record||!state.varianceCapabilities.canEdit||!['draft','returned'].includes(report.status))return;
+  if(file.size>10*1024*1024)throw new Error('حجم ملف Excel يتجاوز 10 ميجابايت.');
+  await TG.lib('xlsx');
+  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false,cellFormula:true});
+  const dataSheet=workbook.Sheets['تعبئة القيم الفعلية'],metaSheet=workbook.Sheets['بيانات داخلية'];
+  if(!dataSheet||!metaSheet)throw new Error('هذا الملف ليس نموذج إدخال القيم الفعلية الصادر من تقرير الانحرافات.');
+  const metaRows=XLSX.utils.sheet_to_json(metaSheet,{header:1,defval:'',raw:true,blankrows:false});
+  if(!metaRows.length||String(metaRows[0][0]||'')!=='TGC_VARIANCE_INPUT_V1')throw new Error('إصدار نموذج Excel غير صحيح.');
+  const metadata=new Map(metaRows.slice(1,7).map(row=>[String(row[0]||''),row[1]]));
+  if(String(metadata.get('budgetId')||'')!==String(record.id)||
+    String(metadata.get('reportId')||'')!==String(report.id))throw new Error('هذا الملف لا يخص الميزانية أو تقرير الانحراف المفتوح حالياً.');
+  if(Number(metadata.get('baseBudgetRevision'))!==Number(report.baseBudgetRevision)||
+    Number(metadata.get('periodIndex'))!==(report.periodIndex===undefined?-1:Number(report.periodIndex))||
+    Number(metadata.get('reportRevision'))!==Number(report.revision||1))throw new Error('هذا النموذج قديم أو تم تعديل التقرير بعد تنزيله. نزّل نموذجاً جديداً قبل الرفع.');
+  const items=varianceReportItems(report);
+  if(Number(metadata.get('itemCount'))!==items.length)throw new Error('عدد الحسابات في بيانات النموذج لا يطابق التقرير الحالي.');
+  const metadataKeys=metaRows.slice(8).map(row=>String(row[0]||''));
+  const expectedKeys=items.map(item=>String(item.accountKey||''));
+  if(metadataKeys.length!==expectedKeys.length||new Set(metadataKeys).size!==metadataKeys.length||
+    expectedKeys.some(key=>!metadataKeys.includes(key)))throw new Error('قائمة الحسابات الداخلية في الملف غير مطابقة للتقرير.');
+  const rows=XLSX.utils.sheet_to_json(dataSheet,{header:1,range:4,defval:'',raw:true,blankrows:false});
+  const headers=['رمز الحساب','بند المصروف','الإدارة','المخصص المعتمد','مبلغ القيمة الفعلية','مفتاح الحساب الداخلي'];
+  if(!rows.length||headers.some((value,index)=>String(rows[0][index]||'').trim()!==value))throw new Error('تم تغيير عناوين أعمدة النموذج. استخدم النموذج كما تم تنزيله.');
+  const dataRows=rows.slice(1);
+  if(dataRows.length!==items.length)throw new Error('عدد صفوف الحسابات في الملف تغيّر. يجب رفع جميع الصفوف دون حذف أو إضافة.');
+  const mapped=new Map();
+  dataRows.forEach((row,index)=>{
+    const key=String(row[5]||'');
+    if(!key||mapped.has(key)||!expectedKeys.includes(key))throw new Error('يوجد حساب مكرر أو مفتاح حساب غير صالح في الصف '+(index+6)+'.');
+    const address=XLSX.utils.encode_cell({r:index+5,c:4});
+    const actualCell=dataSheet[address];
+    if(actualCell&&actualCell.f)throw new Error('لا تقبل المعادلات في مبلغ القيمة الفعلية. أدخل رقماً ثابتاً في الصف '+(index+6)+'.');
+    const raw=row[4],actual=numberValue(raw);
+    if(raw!==''&&raw!==null&&raw!==undefined&&actual===null)throw new Error('قيمة فعلية غير رقمية في الصف '+(index+6)+'.');
+    if(actual!==null&&actual<0)throw new Error('لا يمكن أن تكون القيمة الفعلية سالبة في الصف '+(index+6)+'.');
+    mapped.set(key,actual);
+  });
+  const payload=items.map(item=>({
+    accountKey:item.accountKey,actualAmount:mapped.get(String(item.accountKey)),
+    reason:item.reason||''
+  }));
+  const result=await api('/api/budgets/'+encodeURIComponent(record.id)+'/variances','POST',{reportId:report.id,items:payload});
+  applyVarianceReport(result.report);
+  message('تم رفع '+payload.filter(item=>item.actualAmount!==null).length+' قيمة فعلية من Excel وحفظها كمسودة. اكتب أسباب الانحراف في الجدول ثم أرسلها للاعتماد.','good');
+}
+async function handleVarianceExcelUpload(){
+  const input=$('#variance-upload-file'),file=input.files&&input.files[0];
+  if(!file)return;
+  const label=$('#variance-upload-label');label.textContent='جارٍ قراءة ملف Excel…';label.style.pointerEvents='none';
+  try{await importVarianceInputTemplate(file)}
+  catch(error){message(error.message||'تعذّر استيراد ملف Excel.','error')}
+  finally{input.value='';label.textContent='رفع ملف القيم الفعلية';label.style.pointerEvents=''}
+}
 async function createVarianceReport(){
   if(!state.current||!state.varianceCapabilities.canEdit)return;
   const button=$('#variance-new-report');button.disabled=true;
