@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { TransferMemoStore } from '../worker/index.js';
+const workerSource = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 
 class MemoryStorage {
   constructor(){this.values=new Map();this.tail=Promise.resolve()}
@@ -104,7 +105,7 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=1'));
+  assert.ok(page.includes('transfer-memos.js?v=2'));
   assert.ok(page.includes('assets/tools.css?v=43'));
   assert.ok(styles.includes('size:A4 portrait'));
   assert.ok(styles.includes('transfer-memo-letterhead.jpg'));
@@ -113,4 +114,11 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(script.includes('تحويل متعدد'));
   assert.ok(core.includes("id:'transfer_memos'"));
   assert.ok(admin.includes("memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'"));
+});
+ 
+test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
+  assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
+  assert.ok(workerSource.includes('own.transfer_memos === true || MEMO_SIGN_PERMISSION_IDS.some'));
+  assert.ok(workerSource.includes('TRANSFER_MEMO_STAGE_CONFIG'));
+  assert.ok(workerSource.includes('await notifyTransferMemoStage(env, result.memo, "accounts", actor)'));
 });
