@@ -90,7 +90,7 @@ function memoSummaryMarkup(m){
  return '<div class="memo-summary-bar memo-no-print" id="memo-live-summary"><span><small>عدد المستفيدين</small><strong>'+used.length+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span class="memo-summary-amount"><small>إجمالي التحويل</small><strong>'+(memoTotalText(rows)||'—')+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span><small>نوع المذكرة</small><strong>'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</strong></span></div>';
 }
 function validateMemoData(data,requireComplete){
- var rows=(data.rows||[]).filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0||String(row.statement||'').trim()});
+ var rows=(data.rows||[]).filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0});
  if(requireComplete&&!rows.length)return {error:'أدخل بيانات مستفيد واحد على الأقل قبل إرسال المذكرة.'};
  for(var i=0;i<rows.length;i++){
   var row=rows[i],name=String(row.name||'').trim(),phone=normalizePhoneDigits(row.phone),amount=Number(row.amount);
@@ -236,7 +236,7 @@ function memoBox(x,y,w,h,cls,html,extra){
 }
 function memoInput(name,value,opts){
  opts=opts||{};
- return '<input class="memo-pdf-input '+(opts.className||'')+'" data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value==null?'':value)+'" '+(opts.readOnly?'readonly':'')+' '+(opts.disabled?'disabled':'')+' '+(opts.placeholder?'placeholder="'+esc(opts.placeholder)+'"':'')+'>';
+ return '<input class="memo-pdf-input '+(opts.className||'')+'" data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value==null?'':value)+'" '+(opts.step?'step="'+esc(opts.step)+'"':'')+' '+(opts.min!==undefined?'min="'+esc(opts.min)+'"':'')+' '+(opts.readOnly?'readonly':'')+' '+(opts.disabled?'disabled':'')+' '+(opts.placeholder?'placeholder="'+esc(opts.placeholder)+'"':'')+'>';
 }
 function memoSelect(name,value,opts){
  opts=opts||{};
@@ -368,7 +368,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+=memoBox(398.176,308.3,64.431,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-phone',row.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(row.phone,'memo-f18 memo-blue'));
   html+=memoBox(525.261,343.5,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
   html+=memoBox(492.8,343.5,30.9,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ:','memo-f18 memo-strong'));
-  html+=memoBox(405.501,343.5,87.03,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-amount',row.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(row.amount,'memo-f18 memo-blue memo-center'));
+  html+=memoBox(405.501,343.5,87.03,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-amount',row.amount,{type:'number',step:'0.01',min:'0',className:'memo-f18 memo-blue memo-center'}):memoText(row.amount,'memo-f18 memo-blue memo-center'));
   html+=memoBox(361.629,345.2,43.62,20,'memo-pdf-position memo-currency',editable?memoSelect('row-currency',row.currency,{className:'memo-f18 memo-red'}):memoText(currencyLabel(row.currency),'memo-f14 memo-red memo-center'));
   html+=memoBox(525.494,388.3,26.264,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
   html+=memoBox(461.995,388.3,61.974,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ كتابتاً:','memo-f18 memo-strong'));
@@ -394,7 +394,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
     html+=memoBox(25, y+1, 10, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-remove-row="'+idx+'" title="حذف المستفيد">×</button>');
    }
   }
-  html+=memoBox(16,402.0,540,14,'memo-pdf-position memo-total-print',memoText('إجمالي التحويل: '+(memoTotalText(m.rows)||'—'),'memo-f8 memo-strong'));
+  if(isLast)html+=memoBox(16,402.0,540,14,'memo-pdf-position memo-total-print',memoText('إجمالي التحويل: '+(memoTotalText(m.rows)||'—'),'memo-f8 memo-strong'));
   html+=memoBox(236.6,419.8,33.4,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
   var sharedStatement=(m.rows&&m.rows[0]&&m.rows[0].statement)||'';
   if(isFirst&&editable){
@@ -514,7 +514,7 @@ function handleMemoFormChange(event){
  var target=event&&event.target;if(!target)return;
  var isMemoField=target.hasAttribute('data-memo-field')||target.hasAttribute('data-row-field')||target.hasAttribute('data-greg-part')||target.hasAttribute('data-hijri-part');
  if(!isMemoField)return;
- if(target.getAttribute('data-memo-field')==='row-amountWords')target.dataset.manual='true';
+ if(target.getAttribute('data-memo-field')==='row-amountWords')target.dataset.manual=target.value.trim()?'true':'false';
  var screen=$('#memo-screen'),amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
  if(amount&&words&&target!==words&&(target===amount||target===currency)&&words.dataset.manual!=='true'){
   words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');words.dataset.manual='false';
@@ -568,7 +568,7 @@ async function saveDraft(options){
   if(validation.error)throw new Error(validation.error);
   var savedSequence=options.sequence===undefined?state.formChangeSeq:options.sequence;
   if(data.kind==='multiple'){
-   data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0||row.statement})
+   data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0})
     .map(function(row){var clean={};Object.keys(row).forEach(function(key){if(key!=='_sourceIndex')clean[key]=row[key]});return clean});
    if(!data.rows.length)data.rows=[blankRow()];
   }
@@ -577,8 +577,9 @@ async function saveDraft(options){
   state.memo=result.memo;
   state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
   state.formDirty=state.formChangeSeq!==savedSequence;
-  if(options.silent){setMemoStatus('تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
+  if(options.silent){var numberNode=$('.memo-number-value .memo-pdf-text');if(numberNode)numberNode.textContent=state.memo.number;setMemoStatus('تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
   notify('تم حفظ المذكرة رقم '+state.memo.number+' بنجاح.');
+  if(state.formDirty){scheduleMemoAutoSave();return true}
   renderEditor();return true;
  }catch(error){if(options.silent)setMemoStatus('تعذر الحفظ التلقائي: '+error.message,true,false);else notify(error.message,true);return false}
 }
@@ -594,7 +595,7 @@ async function submitMemo(){
   }
   if(state.formDirty||!state.memo.id){var preSaved=await saveDraft({silent:true});if(!preSaved)return}
   if(['draft','returned'].includes(state.memo.status)){
-   var saved=await saveDraft();if(!saved)return;
+   if(!state.memo.id||!state.memo.number)return;
   }else if(!state.memo.id)return;
   var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/submit','POST',{});
   state.memo=result.memo;state.detailPermissions=await loadMemoPermissions();
