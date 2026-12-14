@@ -5,7 +5,7 @@
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
   var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
-  var selected = "", connectMode = false, connectFirst = "", drag = null, history = [], future = [], saveTimer = null;
+  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null;
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
   function msg(text, bad) { $("wb-save-status").textContent = text; $("wb-save-status").style.color = bad ? "#b42318" : ""; }
@@ -53,7 +53,29 @@
     return el;
   }
   function center(node) { return { x: node.x + node.w / 2, y: node.y + node.h / 2 }; }
+  function updateViewBox() {
+    var width = 1600 / viewport.zoom, height = 1000 / viewport.zoom;
+    svg.setAttribute("viewBox", [viewport.x, viewport.y, width, height].join(" "));
+    state.view = { zoom: viewport.zoom, x: viewport.x, y: viewport.y };
+    $("wb-zoom-value").textContent = Math.round(viewport.zoom * 100) + "%";
+  }
+  function restoreViewport(saved) {
+    viewport = saved && Number.isFinite(saved.zoom) && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+      ? { zoom: Math.max(0.5, Math.min(3, saved.zoom)), x: saved.x, y: saved.y }
+      : { zoom: 1, x: 0, y: 0 };
+    updateViewBox();
+  }
+  function setZoom(next) {
+    var oldWidth = 1600 / viewport.zoom, oldHeight = 1000 / viewport.zoom;
+    var centerX = viewport.x + oldWidth / 2, centerY = viewport.y + oldHeight / 2;
+    viewport.zoom = Math.max(0.5, Math.min(3, next));
+    viewport.x = centerX - (1600 / viewport.zoom) / 2;
+    viewport.y = centerY - (1000 / viewport.zoom) / 2;
+    updateViewBox(); scheduleSave();
+  }
   function draw() {
+    if (state.view) restoreViewport(state.view);
+    else updateViewBox();
     svg.innerHTML = "";
     var defs = svgEl("defs");
     var marker = svgEl("marker", { id: "wb-arrow", markerWidth: "10", markerHeight: "10", refX: "8", refY: "3", orient: "auto", markerUnits: "strokeWidth" });
@@ -61,8 +83,8 @@
     var grid = svgEl("pattern", { id: "wb-grid", width: "24", height: "24", patternUnits: "userSpaceOnUse" });
     grid.appendChild(svgEl("path", { d: "M24 0H0V24", fill: "none", stroke: "#e6ebf3", "stroke-width": "1" }));
     defs.appendChild(grid); svg.appendChild(defs);
-    svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 1600, height: 1000, fill: "#ffffff", rx: 0 }));
-    svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 1600, height: 1000, fill: "url(#wb-grid)" }));
+    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: "#ffffff", rx: 0 }));
+    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: "url(#wb-grid)" }));
     state.edges.forEach(function (edge) {
       var a = nodeById(edge.from), b = nodeById(edge.to); if (!a || !b) return;
       var ca = center(a), cb = center(b);
@@ -105,7 +127,15 @@
   }
   svg.addEventListener("pointerdown", function (event) {
     var group = event.target.closest && event.target.closest("[data-node-id]");
-    if (!group) { selected = ""; draw(); return; }
+    if (!group) {
+      selected = ""; draw();
+      if (!connectMode) {
+        pan = { clientX: event.clientX, clientY: event.clientY, x: viewport.x, y: viewport.y,
+          width: 1600 / viewport.zoom, height: 1000 / viewport.zoom };
+        try { svg.setPointerCapture(event.pointerId); } catch (_) {}
+      }
+      return;
+    }
     var id = group.getAttribute("data-node-id"), node = nodeById(id); if (!node) return;
     if (connectMode) {
       if (!connectFirst) { connectFirst = id; selected = id; msg("اختر العنصر الثاني لإتمام الربط."); draw(); }
@@ -118,12 +148,19 @@
     draw();
   });
   window.addEventListener("pointermove", function (event) {
+    if (pan) {
+      var rect = svg.getBoundingClientRect();
+      viewport.x = pan.x - (event.clientX - pan.clientX) * pan.width / Math.max(1, rect.width);
+      viewport.y = pan.y - (event.clientY - pan.clientY) * pan.height / Math.max(1, rect.height);
+      updateViewBox(); return;
+    }
     if (!drag) return;
     var p = point(event), node = nodeById(drag.id); if (!node) return;
-    node.x = Math.max(0, Math.min(1600-node.w, p.x-drag.dx)); node.y = Math.max(0, Math.min(1000-node.h, p.y-drag.dy));
+    node.x = Math.max(-9500, Math.min(9500-node.w, p.x-drag.dx)); node.y = Math.max(-9500, Math.min(9500-node.h, p.y-drag.dy));
     draw();
   });
   function stopDrag() {
+    if (pan) { pan = null; state.view = { zoom: viewport.zoom, x: viewport.x, y: viewport.y }; scheduleSave(); return; }
     if (!drag) return;
     var changed = JSON.stringify(drag.before) !== JSON.stringify(state);
     if (changed) { history.push(drag.before); if (history.length>40)history.shift(); future=[]; updateHistoryButtons(); scheduleSave(); }
@@ -137,12 +174,15 @@
   });
   function addNode(type) {
     remember();
-    var count = state.nodes.length, x = 570 + (count % 4) * 35, y = 330 + (count % 5) * 25;
+    var count = state.nodes.length, x = viewport.x + (1600 / viewport.zoom) / 2 - 140 + (count % 4) * 35, y = viewport.y + (1000 / viewport.zoom) / 2 - 60 + (count % 5) * 25;
     var colors = colorSet(), color = type === "sticky" ? "#f5d982" : colors[count % colors.length];
     var node = newNode(type === "sticky" ? "ملاحظة جديدة" : type === "circle" ? "موضوع" : type === "text" ? "اكتب نصًا" : "عنصر جديد", type, x, y, color);
     state.nodes.push(node); selected = node.id; draw(); $("wb-node-text").focus(); scheduleSave();
   }
   root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add); }); });
+  $("wb-zoom-in").addEventListener("click", function () { setZoom(viewport.zoom * 1.2); });
+  $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
+  $("wb-zoom-reset").addEventListener("click", function () { viewport = { zoom: 1, x: 0, y: 0 }; updateViewBox(); scheduleSave(); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
   var textEditBefore = null;
   $("wb-node-text").addEventListener("focus", function () { textEditBefore = clone(state); });
@@ -162,8 +202,8 @@
   $("wb-new").addEventListener("click", function () {
     if (state.nodes.length && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ اللوحة الحالية أولاً في مشاريعك.")) return;
     var begin = function () {
-      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
-      selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
+      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], view: { zoom: 1, x: 0, y: 0 } };
+      viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
     };
     if (state.nodes.length) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
   });
@@ -190,7 +230,7 @@
   $("wb-load-project").addEventListener("click", function () {
     var id = $("wb-projects").value; if (!id) return;
     BK.getProject("whiteboard", id).then(function (item) {
-      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[] };
+      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0} };
       selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
     });
   });
@@ -215,7 +255,7 @@
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
     var reader=new FileReader();
-    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
+    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges,view:data.view||{zoom:1,x:0,y:0}};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
     reader.readAsText(file,"utf-8");this.value="";
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
