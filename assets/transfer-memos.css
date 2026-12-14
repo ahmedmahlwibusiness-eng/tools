@@ -127,3 +127,16 @@
  .memo-background{display:block!important}
  .memo-savepath{display:none!important}
 }
+
+/* Compact live totals and clear edit/preview controls */
+.memo-summary-bar{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;padding:.6rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
+.memo-summary-bar>span:not(.memo-summary-separator){display:grid;gap:.08rem;min-width:5rem}
+.memo-summary-bar small{font-size:.68rem;color:var(--muted)}
+.memo-summary-bar strong{font-size:.86rem;font-weight:800}
+.memo-summary-bar .memo-summary-amount{flex:1 1 15rem}
+.memo-summary-separator{width:1px;height:1.8rem;background:var(--line)}
+.memo-total-print{justify-content:flex-start;white-space:nowrap;overflow:hidden}
+.memo-total-print .memo-pdf-text{font-size:clamp(6px,1.1vw,9px);font-weight:800;white-space:nowrap;text-align:right}
+.memo-screen-actions{position:sticky;top:calc(var(--chrome-h,0px) + .35rem);z-index:5}
+@media(max-width:600px){.memo-summary-bar{gap:.5rem;padding:.5rem}.memo-summary-bar .memo-summary-amount{flex-basis:100%}.memo-summary-separator{display:none}}
+@media print{.memo-summary-bar{display:none!important}.memo-total-print .memo-pdf-text{font-size:8pt!important;color:#111!important}}
