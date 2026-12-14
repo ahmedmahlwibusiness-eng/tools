@@ -2129,3 +2129,34 @@ body>#app-notifications-panel .app-notification-actions .btn{
  body>#app-notifications-panel .app-notifications-head{padding:.65rem .7rem}
  body>#app-notifications-panel .app-notification-item{padding:.62rem}
 }
+
+
+/* Compact communication shortcut beside the blog button */
+.head-reminders>.btn-nav-communications{
+ display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
+ min-height:2.15rem;padding:.32rem .55rem;
+ border:1px solid color-mix(in srgb,var(--c2) 34%,var(--line));
+ border-radius:11px;background:color-mix(in srgb,var(--c2) 8%,transparent);
+ color:var(--text);font:inherit;font-size:.75rem;font-weight:800;
+ text-decoration:none;white-space:nowrap;direction:rtl;
+}
+.head-reminders>.btn-nav-communications:hover{
+ background:color-mix(in srgb,var(--c2) 15%,transparent);
+ border-color:color-mix(in srgb,var(--c2) 58%,var(--line));
+ color:var(--link);
+}
+.head-reminders>.btn-nav-communications .ic{width:.95rem;height:.95rem}
+@media(max-width:900px){
+ .head-reminders>.btn-nav-communications{min-height:2.1rem;padding:.3rem .48rem;font-size:.72rem}
+}
+@media(max-width:560px){
+ .head-reminders>.btn-nav-communications{
+  width:2.15rem;min-width:2.15rem;height:2.15rem;min-height:2.15rem;
+  padding:.25rem;border-radius:10px;
+ }
+ .head-reminders>.btn-nav-communications .btn-label{display:none}
+ .head-reminders>.btn-nav-communications .ic{width:1rem;height:1rem}
+}
+@media(max-width:380px){
+ .head-reminders>.btn-nav-communications{width:1.9rem;min-width:1.9rem;height:2rem;min-height:2rem;padding:.2rem}
+}
