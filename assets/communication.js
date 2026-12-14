@@ -3,7 +3,7 @@
 var root=document.getElementById("communication-root");
 if(!root)return;
 var TG=window.TG;
-var state={self:null,users:[],conversations:[],active:null,messages:[],socket:null,tab:"chats",search:"",recording:null,recorder:null,recordChunks:[],call:null,localStream:null,peers:{},remoteStreams:{},screenStream:null,callId:null};
+var state={self:null,users:[],conversations:[],active:null,messages:[],socket:null,tab:"chats",search:"",recording:null,recorder:null,recordChunks:[],call:null,localStream:null,peers:{},remoteStreams:{},screenStream:null,callId:null,pendingCandidates:{}};
 var allowedExt=["xlsx","xls","csv","png","jpg","jpeg","webp","gif","mp3","m4a","wav","ogg","webm"];
 var $=function(s,c){return(c||root).querySelector(s)};
 function node(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
@@ -139,15 +139,16 @@ function renderAttachment(parent,file){
  var isImage=["png","jpg","jpeg","webp","gif"].includes(ext),isAudio=["mp3","m4a","wav","ogg","webm"].includes(ext);
  card.appendChild(node("span","comms-attachment-icon",isImage?"▧":isAudio?"♫":"▤"));
  var info=node("span","comms-attachment-info");info.appendChild(node("strong","",file.name||"مرفق"));info.appendChild(node("small","",sizeLabel(file.size)));card.appendChild(info);
- if(isAudio){var audio=node("audio");audio.controls=true;audio.preload="none";loadAttachment(file.id).then(function(url){audio.src=url}).catch(function(){});card.appendChild(audio)}
- var download=button("↓","comms-icon-btn",function(){loadAttachment(file.id).then(function(url){var a=node("a");a.href=url;a.download=file.name||"attachment";a.click()}).catch(function(e){toast(e.message)})});download.title="تنزيل المرفق";card.appendChild(download);
+ if(isAudio){var audio=node("audio");audio.controls=true;audio.preload="none";loadAttachment(file.id,state.active&&state.active.id).then(function(url){audio.src=url}).catch(function(){});card.appendChild(audio)}
+ var download=button("↓","comms-icon-btn",function(){loadAttachment(file.id,state.active&&state.active.id).then(function(url){var a=node("a");a.href=url;a.download=file.name||"attachment";a.click()}).catch(function(e){toast(e.message)})});download.title="تنزيل المرفق";card.appendChild(download);
  parent.appendChild(card);
- if(isImage){loadAttachment(file.id).then(function(url){var img=node("img","comms-image-preview");img.src=url;img.alt=file.name||"صورة مرفقة";parent.appendChild(img)}).catch(function(){})}
+ if(isImage){loadAttachment(file.id,state.active&&state.active.id).then(function(url){var img=node("img","comms-image-preview");img.src=url;img.alt=file.name||"صورة مرفقة";parent.appendChild(img)}).catch(function(){})}
 }
 var objectUrls={};
-function loadAttachment(id){
+function loadAttachment(id,conversationId){
  if(objectUrls[id])return Promise.resolve(objectUrls[id]);
- return api("/files/"+encodeURIComponent(id)+"?conversation="+encodeURIComponent(state.active.id),{raw:true}).then(function(r){return r.blob()}).then(function(blob){var url=URL.createObjectURL(blob);objectUrls[id]=url;return url});
+ var roomId=conversationId||(state.active&&state.active.id)||"";
+ return api("/files/"+encodeURIComponent(id)+"?conversation="+encodeURIComponent(roomId),{raw:true}).then(function(r){return r.blob()}).then(function(blob){var url=URL.createObjectURL(blob);objectUrls[id]=url;return url});
 }
 function markRead(){if(!state.active)return;api("/read",{method:"POST",json:{conversationId:state.active.id}}).then(function(){var item=state.conversations.find(function(c){return c.id===state.active.id});if(item)item.unread=false;drawList()}).catch(function(){});}
 function connectSocket(id){
@@ -198,7 +199,7 @@ function toggleRecording(){
   recorder.ondataavailable=function(e){if(e.data&&e.data.size)state.recordChunks.push(e.data)};
   recorder.onstop=function(){
    stream.getTracks().forEach(function(t){t.stop()});
-   var type=recorder.mimeType||"audio/webm";var blob=new Blob(state.recordChunks,{type:type});var ext=type.indexOf("ogg")>=0?"ogg":"webm";
+   var type=recorder.mimeType||"audio/webm";var blob=new Blob(state.recordChunks,{type:type});var ext=type.indexOf("ogg")>=0?"ogg":(type.indexOf("mp4")>=0?"m4a":"webm");
    var file=new File([blob],"رسالة صوتية."+ext,{type:type,lastModified:Date.now()});uploadFile(file);state.recorder=null;var b=$("#comms-voice");if(b)b.textContent="🎙";
   };
   recorder.start();var b=$("#comms-voice");if(b)b.textContent="■";setStatus("جارٍ تسجيل الرسالة الصوتية… اضغط زر التسجيل للإيقاف.");
@@ -244,12 +245,12 @@ function joinCall(){
 function syncPeers(participants){
  var keys=(participants||[]).map(function(p){return p.key}).filter(function(k){return k&&k!==state.self.key});
  keys.forEach(function(key){if(!state.peers[key])createPeer(key,participants.find(function(p){return p.key===key})||{})});
- Object.keys(state.peers).forEach(function(key){if(keys.indexOf(key)<0){try{state.peers[key].close()}catch(e){}delete state.peers[key];delete state.remoteStreams[key]}});
+ Object.keys(state.peers).forEach(function(key){if(keys.indexOf(key)<0){try{state.peers[key].close()}catch(e){}delete state.peers[key];delete state.remoteStreams[key];delete state.pendingCandidates[key]}});
  renderCallTiles();
 }
 function sendRtc(target,signal){socketSend({type:"rtc-signal",callId:state.callId,target:target,signal:signal})}
 function createPeer(remoteKey,person){
- var pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});state.peers[remoteKey]=pc;
+ var pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});state.peers[remoteKey]=pc;state.pendingCandidates[remoteKey]=[];
  if(state.localStream)state.localStream.getTracks().forEach(function(track){pc.addTrack(track,state.localStream)});
  pc.onicecandidate=function(e){if(e.candidate)sendRtc(remoteKey,{candidate:e.candidate})};
  pc.ontrack=function(e){var stream=e.streams&&e.streams[0];if(stream){state.remoteStreams[remoteKey]={stream:stream,name:person.name||"مشارك"};renderCallTiles()}};
@@ -264,8 +265,14 @@ function handleRtcSignal(data){
  var pc=state.peers[data.from]||createPeer(data.from,{name:data.fromName||"مشارك"});var signal=data.signal||{};
  if(signal.description){
   var desc=new RTCSessionDescription(signal.description);
-  pc.setRemoteDescription(desc).then(function(){if(desc.type==="offer")return pc.createAnswer().then(function(answer){return pc.setLocalDescription(answer)}).then(function(){sendRtc(data.from,{description:pc.localDescription})})}).catch(function(){});
- }else if(signal.candidate){pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(function(){});}
+  pc.setRemoteDescription(desc).then(function(){
+   var queued=state.pendingCandidates[data.from]||[];state.pendingCandidates[data.from]=[];
+   return queued.reduce(function(chain,candidate){return chain.then(function(){return pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(function(){})})},Promise.resolve());
+  }).then(function(){if(desc.type==="offer")return pc.createAnswer().then(function(answer){return pc.setLocalDescription(answer)}).then(function(){sendRtc(data.from,{description:pc.localDescription})})}).catch(function(){});
+ }else if(signal.candidate){
+  if(pc.remoteDescription&&pc.remoteDescription.type)pc.addIceCandidate(new RTCIceCandidate(signal.candidate)).catch(function(){});
+  else{state.pendingCandidates[data.from]=state.pendingCandidates[data.from]||[];state.pendingCandidates[data.from].push(signal.candidate)}
+ }
 }
 function toggleMute(){
  if(!state.localStream)return;
