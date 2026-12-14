@@ -114,6 +114,11 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
   assert.ok(script.includes('data-hijri-part="day"'));
+
+  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
+  assert.ok(script.includes('function memoMultiSelect(index,value)'));
+  assert.ok(script.includes('data-hijri-part="day"'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(styles.includes('.memo-print-root{display:none}'));
 

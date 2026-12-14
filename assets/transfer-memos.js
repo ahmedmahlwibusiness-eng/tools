@@ -407,7 +407,7 @@ function readFormData(){
  if(common.kind==='multiple'){
   var statement=($('[data-memo-field="multi-statement"]',screen)||{}).value||'';
   var rowsByIndex={};
-  $('[data-memo-row][data-row-field]',screen).forEach(function(input){
+  $$('[data-memo-row][data-row-field]',screen).forEach(function(input){
    var index=Number(input.dataset.memoRow),fieldName=input.dataset.rowField;
    if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',statement:statement,amountWords:'',_sourceIndex:index};
    rowsByIndex[index][fieldName]=input.value;
