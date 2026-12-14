@@ -241,7 +241,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates"];
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
@@ -533,7 +533,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false },
     users: {}, userNames: {}
   };
 }
@@ -556,7 +556,7 @@ async function readAccess(env) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
     const perms = {};
-    for (const id of ["pdf", "ocr", "rec", "budget"]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of TOOL_IDS.filter(id => !AI_TOOL_IDS.includes(id))) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     for (const id of AI_TOOL_IDS) {
       if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
@@ -1583,7 +1583,7 @@ function cleanAccessInput(data) {
   for (const id of TOOL_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = id === "budget" ? false : true;
+    else defaults[id] = ["budget", "whiteboard", "certificates"].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
