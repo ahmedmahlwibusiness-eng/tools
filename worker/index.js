@@ -1010,6 +1010,7 @@ function cleanBudgetFields(raw, existing) {
   }
   const fields = {
     title, companyName, budgetType, periodType, fiscalYear, fiscalStartMonth, currency,
+    sourceMethod: String(raw.sourceMethod === undefined ? old.sourceMethod || "غير محدد (سجل سابق)" : raw.sourceMethod).trim().slice(0, 160),
     logoData,
     theme: {
       primary: budgetColor(themeRaw.primary, "#173b57"),
@@ -1074,6 +1075,168 @@ function budgetPermission(record, identity, env) {
   if (isEditor) return "edit";
   if (isViewer) return "view";
   return "";
+}
+function budgetPeriodAllocation(account, periodIndex) {
+  if (periodIndex === -1) return budgetAccountAllocation(account);
+  const values = Array.isArray(account && account.periodAmounts) ? account.periodAmounts : [];
+  if (periodIndex < 0 || periodIndex >= values.length ||
+      (!values.some(value => value !== null && value !== undefined && value !== "") && Number(account && account.totalAmount) > 0)) {
+    throw new Error("لا يوجد توزيع مخصصات للفترة المختارة للحساب " + String(account && account.code || "") + ". أدخل المخصصات حسب الفترة أو اختر إجمالي السنة.");
+  }
+  const value = values[periodIndex];
+  return value === null || value === undefined || value === "" ? 0 : budgetAmount(value, "مخصص الفترة للحساب " + String(account.code || ""));
+}
+function budgetReportPeriodIndex(report) {
+  const raw = report && report.periodIndex;
+  if (raw === undefined || raw === null || raw === "") return -1;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : -1;
+}
+function budgetReportShare(record, actor) {
+  return (Array.isArray(record && record.reportShares) ? record.reportShares : [])
+    .find(item => item && item.userKey === actor.key && item.view === true) || null;
+}
+function appendBudgetReportEvent(record, actor, action, detail) {
+  if (!Array.isArray(record.reportAccessLog)) record.reportAccessLog = [];
+  record.reportAccessLog.push({
+    action: String(action || "view").slice(0, 60),
+    detail: String(detail || "").slice(0, 240),
+    actor: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+    at: new Date().toISOString()
+  });
+  if (record.reportAccessLog.length > 500) record.reportAccessLog = record.reportAccessLog.slice(-500);
+}
+function budgetReportMetrics(record) {
+  const accounts = Array.isArray(record && record.accounts) ? record.accounts : [];
+  const approvedReports = (Array.isArray(record && record.varianceReports) ? record.varianceReports : [])
+    .filter(report => report && report.status === "approved")
+    .slice()
+    .sort((a, b) => String(a.approvedAt || a.updatedAt || "").localeCompare(String(b.approvedAt || b.updatedAt || "")));
+  const latestByPeriod = new Map();
+  for (const report of approvedReports) {
+    const periodIndex = budgetReportPeriodIndex(report);
+    const previous = latestByPeriod.get(periodIndex);
+    if (!previous || String(report.approvedAt || report.updatedAt || "").localeCompare(String(previous.approvedAt || previous.updatedAt || "")) >= 0) {
+      latestByPeriod.set(periodIndex, report);
+    }
+  }
+  const chosenReports = [...latestByPeriod.values()].sort((a, b) => {
+    const ai = budgetReportPeriodIndex(a);
+    const bi = budgetReportPeriodIndex(b);
+    return ai - bi;
+  });
+  // A full-year report and period reports are alternative reporting bases; never double-count them.
+  const hasPeriodReports = chosenReports.some(report => budgetReportPeriodIndex(report) >= 0);
+  const effectiveReports = hasPeriodReports ? chosenReports.filter(report => budgetReportPeriodIndex(report) >= 0) : chosenReports;
+  const annualAllocation = accounts.reduce((sum, account) => sum + (budgetAccountAllocation(account) || 0), 0);
+  const periods = effectiveReports.map(report => {
+    const items = Array.isArray(report.items) ? report.items : [];
+    const allocation = items.reduce((sum, item) => sum + (Number(item.allocationAmount) || 0), 0);
+    const actual = items.reduce((sum, item) => sum + (item.actualAmount === null || item.actualAmount === undefined || item.actualAmount === "" ? 0 : Number(item.actualAmount) || 0), 0);
+    const variance = actual - allocation;
+    const periodIndex = budgetReportPeriodIndex(report);
+    return {
+      reportId: report.id || "",
+      reportNumber: report.reportNumber || "",
+      periodIndex,
+      periodLabel: String(report.periodLabel || (periodIndex < 0 ? "إجمالي السنة المالية" : "الفترة " + (periodIndex + 1))),
+      allocation, actual, variance,
+      executionRate: allocation > 0 ? actual / allocation * 100 : null,
+      approvedAt: report.approvedAt || report.updatedAt || "",
+      preparedBy: report.createdBy || null,
+      enteredBy: report.updatedByActor || report.createdBy || null,
+      entryUpdatedAt: report.entryUpdatedAt || report.createdAt || report.updatedAt || "",
+      submittedBy: report.submittedBy || null,
+      approvedBy: report.approvedBy || null,
+      status: report.status
+    };
+  });
+  const trackedAllocation = periods.reduce((sum, item) => sum + item.allocation, 0);
+  const actual = periods.reduce((sum, item) => sum + item.actual, 0);
+  const variance = actual - trackedAllocation;
+  const expectedPeriodCount = ({ weekly: 53, monthly: 12, quarterly: 4, semiannual: 2, annual: 1 })[record.periodType] || 1;
+  // A legacy/annual report is a single full-year report; period-specific reports must cover each planned period.
+  const periodCount = hasPeriodReports ? expectedPeriodCount : (periods.length ? 1 : expectedPeriodCount);
+  const coveredPeriods = periods.length;
+  const departmentMap = new Map();
+  const accountActuals = new Map();
+  for (const report of effectiveReports) {
+    for (const item of Array.isArray(report.items) ? report.items : []) {
+      const department = String(item.department || "غير محددة");
+      const key = department + "::" + String(item.code || "");
+      const current = accountActuals.get(key) || { actual: 0, allocation: 0, hasActual: false };
+      if (item.actualAmount !== null && item.actualAmount !== undefined && item.actualAmount !== "") {
+        current.actual += Number(item.actualAmount) || 0;
+        current.hasActual = true;
+      }
+      current.allocation += Number(item.allocationAmount) || 0;
+      accountActuals.set(key, current);
+    }
+  }
+  for (const account of accounts) {
+    const department = String(account.department || "غير محددة");
+    const item = departmentMap.get(department) || { department, allocation: 0, trackedAllocation: 0, actual: 0, variance: 0, accounts: 0 };
+    item.allocation += budgetAccountAllocation(account) || 0;
+    item.accounts += 1;
+    const actualItem = accountActuals.get(department + "::" + String(account.code || ""));
+    if (actualItem) {
+      item.actual += actualItem.actual;
+      item.trackedAllocation += actualItem.allocation;
+    }
+    item.variance = item.actual - item.trackedAllocation;
+    departmentMap.set(department, item);
+  }
+  const accountDetails = accounts.map(account => {
+    const department = String(account.department || "غير محددة");
+    const actualItem = accountActuals.get(department + "::" + String(account.code || "")) || { actual: 0, allocation: 0, hasActual: false };
+    return {
+      code: account.code || "", parentCode: account.parentCode || "", name: account.name || "",
+      department, expenseCategory: account.expenseCategory || "", detail: account.detail || "",
+      allocationAmount: budgetAccountAllocation(account) || 0,
+      trackedAllocationAmount: actualItem.allocation || 0,
+      actualAmount: actualItem.hasActual ? actualItem.actual : null,
+      varianceAmount: actualItem.hasActual ? actualItem.actual - actualItem.allocation : null,
+      periodAmounts: Array.isArray(account.periodAmounts) ? account.periodAmounts : []
+    };
+  });
+  const pendingReports = (Array.isArray(record && record.varianceReports) ? record.varianceReports : []).filter(report => report && report.status === "pending").length;
+  const returnedReports = (Array.isArray(record && record.varianceReports) ? record.varianceReports : []).filter(report => report && report.status === "returned").length;
+  return {
+    annualAllocation, trackedAllocation, actual, variance,
+    executionRate: trackedAllocation > 0 ? actual / trackedAllocation * 100 : null,
+    varianceRate: trackedAllocation > 0 ? variance / trackedAllocation * 100 : null,
+    reportCount: effectiveReports.length, coveredPeriods, periodCount,
+    periodCoverageRate: periodCount ? coveredPeriods / periodCount * 100 : 0,
+    pendingReports, returnedReports, periods,
+    departments: [...departmentMap.values()].sort((a, b) => a.department.localeCompare(b.department, "ar")),
+    accountDetails,
+    approvedReports: effectiveReports
+  };
+}
+function budgetReportPublicRecord(record) {
+  return {
+    id: record.id, title: record.title, companyName: record.companyName,
+    budgetType: record.budgetType || "operating", periodType: record.periodType,
+    fiscalYear: record.fiscalYear, fiscalStartMonth: record.fiscalStartMonth || 1,
+    currency: record.currency, approvalStatus: record.approvalStatus || "approved",
+    budgetVersion: record.budgetVersion || 1, revision: record.revision || 1,
+    createdAt: record.createdAt || "", updatedAt: record.updatedAt || "",
+    createdBy: record.createdBy || null, approvedBy: record.approvedBy || null,
+    approvedAt: record.approvedAt || "", sourceName: record.sourceName || BUDGET_SOURCE_NAME,
+    sourceMethod: record.sourceMethod || "غير محدد (سجل سابق)",
+    fiscalClosedAt: record.fiscalClosedAt || "",
+    fiscalClosedBy: record.fiscalClosedBy || null,
+    fiscalReopenedAt: record.fiscalReopenedAt || "",
+    fiscalReopenedBy: record.fiscalReopenedBy || null,
+    fiscalReopenNote: record.fiscalReopenNote || "",
+    theme: {
+      primary: budgetColor(record.theme && record.theme.primary, "#173b57"),
+      secondary: budgetColor(record.theme && record.theme.secondary, "#2e7d73"),
+      accent: budgetColor(record.theme && record.theme.accent, "#d4a857"),
+      background: budgetColor(record.theme && record.theme.background, "#f2f5f8")
+    },
+    approvalHistory: Array.isArray(record.approvalHistory) ? record.approvalHistory : []
+  };
 }
 function cleanRemindersInput(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.reminders)) {
@@ -3196,6 +3359,245 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/budgets/reports" && request.method === "GET") {
+      let auth, actor;
+      try { auth = await authenticated(request, env); actor = budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم تمنحك صلاحية استخدام أداة الميزانية." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
+      try {
+        const manager = isBudgetManager(auth, env);
+        const records = await listBudgetRecords(env);
+        const reports = [];
+        for (const record of records) {
+          const share = budgetReportShare(record, actor);
+          const permission = budgetPermission(record, auth, env);
+          const isShared = !!share && share.view === true && (record.approvalStatus || "approved") === "approved";
+          if (!manager && !isShared && !permission) continue;
+          const metrics = budgetReportMetrics(record);
+          const publicRecord = budgetReportPublicRecord(record);
+          const canViewDetails = manager || !!permission || !!(share && share.canViewDetails === true);
+          if (!canViewDetails) {
+            publicRecord.approvalHistory = [];
+            publicRecord.fiscalReopenedBy = null;
+            publicRecord.fiscalReopenNote = "";
+          }
+          reports.push({
+            ...publicRecord,
+            summary: {
+              annualAllocation: metrics.annualAllocation, trackedAllocation: metrics.trackedAllocation,
+              actual: metrics.actual, variance: metrics.variance, executionRate: metrics.executionRate,
+              reportCount: metrics.reportCount, coveredPeriods: metrics.coveredPeriods,
+              periodCount: metrics.periodCount, pendingReports: metrics.pendingReports,
+              returnedReports: metrics.returnedReports
+            },
+            permissions: {
+              canView: true,
+              canViewDetails: manager || !!permission || !!(share && share.canViewDetails),
+              canDownload: manager || !!(share && share.canDownload),
+              canManageSharing: manager
+            },
+            reportShareCount: manager ? (Array.isArray(record.reportShares) ? record.reportShares.length : 0) : undefined
+          });
+        }
+        return json({ reports, isManager: manager }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل مركز تقارير الميزانية." } }, 500, cors);
+      }
+    }
+
+    const budgetReportRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)\/report(?:\/(sharing|download|close|reopen))?$/.exec(url.pathname);
+    if (budgetReportRoute) {
+      let auth, actor;
+      try { auth = await authenticated(request, env); actor = budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!(await canUseBudgetTool(auth, env))) return json({ error: { message: "لم تمنحك صلاحية استخدام أداة الميزانية." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الميزانيات غير متاح." } }, 503, cors);
+      const id = budgetReportRoute[1];
+      const action = budgetReportRoute[2] || "";
+      try {
+        const key = BUDGET_PREFIX + id;
+        const record = await env.ACCESS_KV.get(key, "json");
+        if (!record) return json({ error: { message: "الميزانية غير موجودة." } }, 404, cors);
+        const manager = isBudgetManager(auth, env);
+        const share = budgetReportShare(record, actor);
+        const budgetAccess = budgetPermission(record, auth, env);
+        const isShared = !!share && share.view === true && (record.approvalStatus || "approved") === "approved";
+
+        if (action === "close") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager) return json({ error: { message: "إقفال السنة المالية متاح لمدير النظام فقط." } }, 403, cors);
+          if ((record.approvalStatus || "approved") !== "approved") {
+            return json({ error: { message: "لا يمكن إقفال سنة مالية قبل اعتماد الميزانية الأصلية." } }, 409, cors);
+          }
+          if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة بالفعل." } }, 409, cors);
+          const metrics = budgetReportMetrics(record);
+          if (metrics.coveredPeriods < metrics.periodCount) {
+            return json({ error: { message: "لا يمكن الإقفال النهائي قبل اكتمال تقارير التنفيذ المعتمدة. التقارير المغطاة: " + metrics.coveredPeriods + " من " + metrics.periodCount + "." } }, 409, cors);
+          }
+          const openReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
+            .filter(report => report && ["draft", "returned", "pending"].includes(report.status));
+          if (openReports.length) {
+            return json({ error: { message: "لا يمكن إقفال السنة قبل إكمال تقارير التنفيذ المفتوحة أو اعتمادها. عدد التقارير المفتوحة: " + openReports.length } }, 409, cors);
+          }
+          const now = new Date().toISOString();
+          record.fiscalClosedAt = now;
+          record.fiscalClosedBy = actor;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          record.updatedAt = now;
+          appendBudgetReportEvent(record, actor, "fiscal_year_closed", "إقفال السنة المالية " + record.fiscalYear);
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_fiscal_year_closed", id);
+          return json({ ok: true, fiscalClosedAt: now, fiscalClosedBy: actor, message: "تم إقفال السنة المالية. أصبحت بياناتها مرجعاً نهائياً، وأُوقفت التعديلات وتقارير التنفيذ الجديدة." }, 200, cors);
+        }
+
+        if (action === "reopen") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager) return json({ error: { message: "إعادة فتح السنة المالية متاحة لمدير النظام فقط." } }, 403, cors);
+          if (!record.fiscalClosedAt) return json({ error: { message: "السنة المالية غير مقفلة." } }, 409, cors);
+          const body = await request.json().catch(() => ({}));
+          const note = String(body.note || "").trim();
+          if (note.length < 5 || note.length > 1200) {
+            return json({ error: { message: "اكتب مبرراً واضحاً لإعادة فتح السنة المالية (من 5 إلى 1200 حرفاً)." } }, 400, cors);
+          }
+          const now = new Date().toISOString();
+          record.fiscalReopenedAt = now;
+          record.fiscalReopenedBy = actor;
+          record.fiscalReopenNote = note;
+          record.fiscalClosedAt = "";
+          record.fiscalClosedBy = null;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          record.updatedAt = now;
+          appendBudgetReportEvent(record, actor, "fiscal_year_reopened", note);
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_fiscal_year_reopened", id);
+          return json({ ok: true, fiscalReopenedAt: now, fiscalReopenedBy: actor, message: "تمت إعادة فتح السنة المالية مع تسجيل مبرر الإجراء. يمكن الآن متابعة التعديلات وتقارير التنفيذ." }, 200, cors);
+        }
+
+        if (action === "sharing") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager) return json({ error: { message: "مشاركة تقارير الميزانية متاحة لمدير النظام فقط." } }, 403, cors);
+          if ((record.approvalStatus || "approved") !== "approved") {
+            return json({ error: { message: "لا يمكن مشاركة التقرير قبل اعتماد الميزانية الأصلية." } }, 409, cors);
+          }
+          const body = await request.json().catch(() => ({}));
+          if (!Array.isArray(body.shares) || body.shares.length > 200) {
+            return json({ error: { message: "قائمة المشاركة غير صحيحة أو تتجاوز 200 عضو." } }, 400, cors);
+          }
+          const allowedUsers = new Map((await listBudgetShareUsers(env)).map(user => [user.key, user]));
+          const next = [];
+          const seen = new Set();
+          for (const item of body.shares) {
+            const userKey = String(item && item.userKey || "").trim();
+            if (!userKey || seen.has(userKey)) continue;
+            seen.add(userKey);
+            const user = allowedUsers.get(userKey);
+            if (!user) return json({ error: { message: "يوجد عضو غير نشط أو غير مؤهل للمشاركة." } }, 400, cors);
+            const view = item.view === true;
+            if (!view) continue;
+            next.push({
+              userKey, displayName: String(user.displayName || user.username || user.email || "").slice(0, 120),
+              username: String(user.username || "").slice(0, 100), email: String(user.email || "").slice(0, 160),
+              view: true, canViewDetails: item.canViewDetails === true,
+              canDownload: item.canDownload === true,
+              grantedBy: actor, grantedAt: new Date().toISOString()
+            });
+          }
+          const previous = Array.isArray(record.reportShares) ? record.reportShares : [];
+          const previousMap = new Map(previous.map(item => [item.userKey, item]));
+          const nextMap = new Map(next.map(item => [item.userKey, item]));
+          const now = new Date().toISOString();
+          for (const [userKey, oldShare] of previousMap) {
+            if (!nextMap.has(userKey)) appendBudgetReportEvent(record, actor, "share_revoked", userKey + " — " + (oldShare.displayName || ""));
+          }
+          for (const [userKey, newShare] of nextMap) {
+            const oldShare = previousMap.get(userKey);
+            const changed = !oldShare || oldShare.canViewDetails !== newShare.canViewDetails || oldShare.canDownload !== newShare.canDownload;
+            if (changed) appendBudgetReportEvent(record, actor, oldShare ? "share_permissions_updated" : "share_granted",
+              userKey + " — " + newShare.displayName + " — details:" + newShare.canViewDetails + " — download:" + newShare.canDownload);
+          }
+          record.reportShares = next.map(item => ({ ...item, grantedAt: previousMap.has(item.userKey) ? previousMap.get(item.userKey).grantedAt : item.grantedAt }));
+          record.reportSharingUpdatedBy = actor;
+          record.reportSharingUpdatedAt = now;
+          record.updatedAt = now;
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_report_sharing_updated", id + ":shares=" + next.length);
+          return json({ ok: true, shares: record.reportShares, message: "تم حفظ صلاحيات مشاركة التقرير. لا تمنح المشاركة صلاحية تعديل الميزانية أو اعتمادها." }, 200, cors);
+        }
+
+        if (action === "download") {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!manager && !(share && share.canDownload === true && isShared)) {
+            return json({ error: { message: "لم يمنحك المدير صلاحية تنزيل ملف Excel لهذا التقرير." } }, 403, cors);
+          }
+          appendBudgetReportEvent(record, actor, "download", "تنزيل تقرير Excel");
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_report_downloaded", id);
+          return json({ ok: true, message: "تم تسجيل عملية تنزيل التقرير." }, 200, cors);
+        }
+
+        if (request.method !== "GET") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+        if (!manager && !budgetAccess && !isShared) {
+          return json({ error: { message: "لا تملك صلاحية الاطلاع على هذا التقرير." } }, 403, cors);
+        }
+        const canViewDetails = manager || !!budgetAccess || !!(share && share.canViewDetails === true && isShared);
+        const canDownload = manager || !!(share && share.canDownload === true && isShared);
+        const metrics = budgetReportMetrics(record);
+        appendBudgetReportEvent(record, actor, canViewDetails ? "details_viewed" : "summary_viewed", "عرض لوحة التقرير");
+        await env.ACCESS_KV.put(key, JSON.stringify(record));
+        await recordInternalAudit(env, auth, "budget_report_viewed", id + (canViewDetails ? ":details" : ":summary"));
+        let previousYear = null;
+        if (manager) {
+          const prior = (await listBudgetRecords(env)).find(item =>
+            item.id !== record.id && String(item.companyName || "").trim().toLowerCase() === String(record.companyName || "").trim().toLowerCase() &&
+            Number(item.fiscalYear) === Number(record.fiscalYear) - 1 && item.currency === record.currency &&
+            (item.budgetType || "operating") === (record.budgetType || "operating") &&
+            item.periodType === record.periodType &&
+            Number(item.fiscalStartMonth || 1) === Number(record.fiscalStartMonth || 1) &&
+            (item.approvalStatus || "approved") === "approved");
+          if (prior) {
+            const priorMetrics = budgetReportMetrics(prior);
+            previousYear = { fiscalYear: prior.fiscalYear, currency: prior.currency, allocation: priorMetrics.annualAllocation,
+              actual: priorMetrics.actual, variance: priorMetrics.variance, reportCount: priorMetrics.reportCount,
+              coveredPeriods: priorMetrics.coveredPeriods, sourceTitle: prior.title,
+              isClosed: !!prior.fiscalClosedAt, fiscalClosedAt: prior.fiscalClosedAt || "", closedBy: prior.fiscalClosedBy || null };
+          }
+        }
+        const varianceReports = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
+          .filter(report => report && report.status === "approved");
+        const publicBudget = budgetReportPublicRecord(record);
+        if (!canViewDetails) {
+          publicBudget.approvalHistory = [];
+          publicBudget.fiscalReopenedBy = null;
+          publicBudget.fiscalReopenNote = "";
+        }
+        return json({
+          ok: true,
+          budget: publicBudget,
+          summary: {
+            annualAllocation: metrics.annualAllocation, trackedAllocation: metrics.trackedAllocation,
+            actual: metrics.actual, variance: metrics.variance, executionRate: metrics.executionRate,
+            varianceRate: metrics.varianceRate, reportCount: metrics.reportCount,
+            coveredPeriods: metrics.coveredPeriods, periodCount: metrics.periodCount,
+            periodCoverageRate: metrics.periodCoverageRate, pendingReports: metrics.pendingReports,
+            returnedReports: metrics.returnedReports
+          },
+          periods: metrics.periods,
+          departments: canViewDetails ? metrics.departments : [],
+          details: canViewDetails ? {
+            accounts: metrics.accountDetails,
+            varianceReports
+          } : null,
+          previousYear,
+          permissions: { canView: true, canViewDetails, canDownload, canManageSharing: manager },
+          reportShares: manager ? (Array.isArray(record.reportShares) ? record.reportShares : []) : [],
+          reportAccessLog: manager ? (Array.isArray(record.reportAccessLog) ? record.reportAccessLog.slice(-100).reverse() : []) : []
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل التقرير." } }, 500, cors);
+      }
+    }
+
     const varianceRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)\/variances(?:\/(submit|approval))?$/.exec(url.pathname);
     if (varianceRoute) {
       let auth;
@@ -3220,6 +3622,9 @@ export default {
         }
 
         const reports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
+        if (request.method === "POST" && record.fiscalClosedAt) {
+          return json({ error: { message: "السنة المالية مقفلة. لا يمكن إضافة أو تعديل تقارير التنفيذ حتى يعيد مدير النظام فتحها بسبب موثق." } }, 409, cors);
+        }
         const actor = budgetActor(auth);
         const now = new Date().toISOString();
         const saveItems = (report, submittedItems) => {
@@ -3327,6 +3732,8 @@ export default {
           report.submittedAt = now;
           report.updatedAt = now;
           report.updatedBy = actor.displayName;
+          report.entryUpdatedAt = now;
+          report.updatedByActor = actor;
           report.revision = Math.max(1, Number(report.revision) || 1) + 1;
           record.varianceReports = reports;
           record.updatedAt = now;
@@ -3350,13 +3757,20 @@ export default {
           const active = reports.find(item => ["draft", "returned", "pending"].includes(item.status));
           if (active) return json({ error: { message: "يوجد تقرير انحرافات مفتوح بالفعل لهذه الميزانية. أكمل التقرير الحالي أولاً." } }, 409, cors);
           if (reports.length >= 100) return json({ error: { message: "وصل عدد تقارير الانحرافات إلى الحد المسموح." } }, 400, cors);
+          const requestedPeriodIndex = body.periodIndex === undefined || body.periodIndex === null || body.periodIndex === ""
+            ? -1 : Number(body.periodIndex);
+          const maximumPeriods = ({ weekly: 53, monthly: 12, quarterly: 4, semiannual: 2, annual: 1 })[record.periodType] || 1;
+          if (!Number.isInteger(requestedPeriodIndex) || requestedPeriodIndex < -1 || requestedPeriodIndex >= maximumPeriods) {
+            return json({ error: { message: "الفترة الزمنية المختارة غير صحيحة." } }, 400, cors);
+          }
+          const periodLabel = String(body.periodLabel || (requestedPeriodIndex < 0 ? "إجمالي السنة المالية" : "الفترة " + (requestedPeriodIndex + 1))).trim().slice(0, 80);
           const snapshot = (record.accounts || []).map(account => {
             const department = String(account.department || "غير محددة");
             const code = String(account.code || "");
             return {
               accountKey: department + "::" + code,
               code, parentCode: String(account.parentCode || ""), name: String(account.name || ""),
-              department, allocationAmount: budgetAccountAllocation(account),
+              department, allocationAmount: budgetPeriodAllocation(account, requestedPeriodIndex),
               actualAmount: null, varianceAmount: null, varianceRate: null, reason: ""
             };
           });
@@ -3365,6 +3779,7 @@ export default {
             reportNumber: reports.length + 1,
             title: "تقرير الانحرافات رقم " + (reports.length + 1),
             status: "draft",
+            periodIndex: requestedPeriodIndex, periodLabel,
             baseBudgetRevision: Math.max(1, Number(record.revision) || 1),
             baselineAt: now,
             createdBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
@@ -3377,7 +3792,11 @@ export default {
             return json({ error: { message: "لا يمكن تعديل تقرير بانتظار الاعتماد أو معتمد." } }, 409, cors);
           }
         }
-        if (Array.isArray(body.items)) report.items = saveItems(report, body.items);
+        if (Array.isArray(body.items)) {
+          report.items = saveItems(report, body.items);
+          report.entryUpdatedAt = now;
+          report.updatedByActor = actor;
+        }
         report.status = "draft";
         report.updatedAt = now;
         report.updatedBy = actor.displayName;
@@ -3536,6 +3955,7 @@ export default {
           } }, 200, cors);
         }
         if (request.method === "PUT") {
+          if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة. اطلب من مدير النظام إعادة فتحها بسبب موثق قبل أي تعديل." } }, 409, cors);
           if (!["edit", "manage"].includes(permission)) {
             return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
           }

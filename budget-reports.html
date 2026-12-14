@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b57">
+<title>مركز تقارير الميزانية - مركز الأدوات</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=34">
+<link rel="stylesheet" href="assets/budget-reports.css?v=3">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap report-wrap">
+  <header class="report-hero">
+    <div>
+      <span class="report-kicker">إدارة الأداء المالي</span>
+      <h1>مركز تقارير الميزانية</h1>
+      <p>لوحة مستقلة لمتابعة الاعتمادات والتنفيذ والانحرافات، مع مشاركة التقرير للموظفين بصلاحيات محددة وتصدير ملف Excel موثق.</p>
+    </div>
+    <a class="btn" href="budget.html">العودة إلى مساحة الميزانية</a>
+  </header>
+
+  <div id="report-message" class="report-message" role="status" aria-live="polite" hidden></div>
+
+  <section id="report-list-view" class="report-panel">
+    <div class="report-section-head">
+      <div><span class="report-kicker">التقارير المتاحة</span><h2 id="report-list-title">تقارير الميزانيات</h2><p id="report-list-subtitle">تظهر هنا التقارير التي تملك صلاحية الاطلاع عليها فقط.</p></div>
+      <button class="btn" id="report-refresh" type="button">تحديث التقارير</button>
+    </div>
+    <div id="report-list" class="report-list"><div class="report-empty">جارٍ تحميل التقارير…</div></div>
+  </section>
+
+  <section id="report-detail-view" hidden>
+    <div class="report-detail-head">
+      <div><span class="report-kicker">لوحة التقرير التنفيذي</span><h2 id="report-title">—</h2><p id="report-subtitle">—</p></div>
+      <div class="report-detail-actions">
+        <button class="btn" id="report-back" type="button">كل التقارير</button>
+        <button class="btn" id="report-share-open" type="button" hidden>مشاركة التقرير</button>
+        <button class="btn" id="report-close-year" type="button" hidden>إقفال السنة المالية</button>
+        <button class="btn" id="report-reopen-year" type="button" hidden>إعادة فتح السنة المالية</button>
+        <button class="btn primary" id="report-download" type="button" hidden>تنزيل Excel مع Dashboard</button>
+      </div>
+    </div>
+
+    <section class="report-panel">
+      <div class="report-company-banner">
+        <div class="report-company-mark" id="report-company-mark">م</div>
+        <div><strong id="report-company">—</strong><span id="report-period-meta">—</span></div>
+        <span class="report-status" id="report-status">—</span>
+      </div>
+      <div id="report-audit-strip" class="report-audit-strip"></div>
+    </section>
+
+    <section class="report-kpis" id="report-kpis"></section>
+    <section id="report-alerts" class="report-alerts" aria-live="polite"></section>
+
+    <section class="report-panel">
+      <div class="report-section-head"><div><span class="report-kicker">متابعة زمنية</span><h3>اتجاه التنفيذ حسب الفترات</h3><p>تعرض اللوحة المخصص والمصروف للفترات التي أُعد لها تقرير تنفيذ واعتمد رسمياً.</p></div></div>
+      <div id="report-period-chart" class="report-period-chart"></div>
+      <div id="report-period-table" class="report-table-wrap"></div>
+    </section>
+
+    <section class="report-panel" id="report-year-comparison">
+      <div class="report-section-head"><div><span class="report-kicker">مقارنة سنوية</span><h3>مقارنة السنة السابقة</h3><p id="report-year-comparison-note">تُعرض المقارنة عندما تتوفر ميزانية معتمدة للسنة السابقة للشركة والعملة نفسيهما.</p></div></div>
+      <div id="report-year-comparison-content" class="report-comparison-content"></div>
+    </section>
+
+    <section class="report-panel" id="report-departments-panel">
+      <div class="report-section-head"><div><span class="report-kicker">التحليل الإداري</span><h3>الأداء حسب الإدارة</h3><p>يقارن المخصص السنوي بمخصصات الفترات التي اعتمد تنفيذها، حتى لا تُعرض الفترة غير المسجلة على أنها منفذة.</p></div></div>
+      <div id="report-departments" class="report-table-wrap"></div>
+    </section>
+
+    <section class="report-panel" id="report-accounts-panel">
+      <div class="report-section-head"><div><span class="report-kicker">تفاصيل الحسابات</span><h3>تحليل البنود والانحرافات</h3><p>تظهر التفاصيل بناءً على الصلاحية التي حددها مدير التقرير.</p></div></div>
+      <div id="report-accounts" class="report-table-wrap"></div>
+    </section>
+
+    <section class="report-panel">
+      <div class="report-section-head"><div><span class="report-kicker">التوثيق</span><h3>سجل الاعتمادات والتنفيذ</h3><p>يوضح من أعد الميزانية، ومن أدخل بيانات التنفيذ، ومن اعتمدها ومتى.</p></div></div>
+      <div id="report-approvals" class="report-timeline"></div>
+    </section>
+
+    <section class="report-panel" id="report-access-panel" hidden>
+      <div class="report-section-head"><div><span class="report-kicker">سجل التدقيق</span><h3>المشاهدة والمشاركة والتنزيل</h3><p>يظهر هذا السجل لمدير النظام، ويحتفظ بآخر 100 حدث للتقرير.</p></div></div>
+      <div id="report-access-log" class="report-timeline"></div>
+    </section>
+  </section>
+</main>
+
+<section id="report-share-panel" class="report-share-panel" hidden>
+  <div class="report-share-backdrop" data-close-report-share></div>
+  <div class="report-share-dialog" role="dialog" aria-modal="true" aria-labelledby="report-share-title">
+    <div class="report-share-head">
+      <div><span class="report-kicker">صلاحيات التقرير فقط</span><h2 id="report-share-title">مشاركة التقرير</h2><p id="report-share-name"></p></div>
+      <button class="btn icon" type="button" data-close-report-share aria-label="إغلاق">×</button>
+    </div>
+    <div class="report-share-intro">مشاهدة الملخص هي الصلاحية الأساسية. تفاصيل الحسابات والتنزيل صلاحيتان منفصلتان وغير مفعّلتين افتراضياً. المشاركة لا تمنح تعديل الميزانية أو اعتمادها.</div>
+    <div class="report-share-tools"><input id="report-share-search" type="search" placeholder="ابحث باسم الموظف أو اسم المستخدم"><span id="report-share-count"></span></div>
+    <div id="report-share-users" class="report-share-users"><div class="report-empty">جارٍ تحميل الأعضاء…</div></div>
+    <div class="report-share-footer"><span>إزالة علامة «مشاهدة الملخص» تسحب المشاركة بالكامل.</span><button class="btn primary" id="report-share-save" type="button">حفظ الصلاحيات</button></div>
+  </div>
+</section>
+
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=9"></script>
+<script src="assets/core.js?v=41"></script>
+<script src="assets/budget-reports.js?v=3"></script>
+</body>
+</html>
