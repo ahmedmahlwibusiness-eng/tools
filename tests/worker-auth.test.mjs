@@ -1791,14 +1791,17 @@ if (chatVideoDisabledResponse.status !== 503) {
 console.log("communications=passed, directConversation=passed, participantMessageRead=passed, attachmentDownload=passed, outsiderDenied=passed, videoConfigGuard=passed");
 
 const chatPreviewOrigin = "https://8a90ae0b-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
-const chatPreviewResponse = await worker.fetch(new Request(chatPreviewOrigin + "/api/permissions", {
+const chatPreviewResponse = await worker.fetch(new Request(chatPreviewOrigin + "/api/chat/directory", {
+  method: "OPTIONS",
   headers: {
     Origin: chatPreviewOrigin,
-    Authorization: "Bearer " + ownerResetLoginBody.token
+    "Access-Control-Request-Method": "GET",
+    "Access-Control-Request-Headers": "Authorization"
   }
 }), env);
-if (chatPreviewResponse.status !== 200 ||
+if (chatPreviewResponse.status !== 204 ||
     chatPreviewResponse.headers.get("Access-Control-Allow-Origin") !== chatPreviewOrigin) {
-  throw new Error("the unique Cloudflare communications preview origin was not accepted by CORS");
+  throw new Error("the unique Cloudflare communications preview origin was not accepted by CORS: " +
+    chatPreviewResponse.status + " " + chatPreviewResponse.headers.get("Access-Control-Allow-Origin"));
 }
 console.log("communicationsPreviewOrigin=passed");
