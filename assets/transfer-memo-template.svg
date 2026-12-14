@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+<defs>
+ <linearGradient id="navy" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f2f45"/><stop offset="1" stop-color="#19475f"/></linearGradient>
+ <linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#86131d"/><stop offset="1" stop-color="#ad202a"/></linearGradient>
+ <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#d8e1e8"/></pattern>
+</defs>
+<rect width="794" height="1123" fill="#fff"/>
+<!-- Corporate letterhead: the original Steel World logo geometry and colors are retained. -->
+<g>
+ <path d="M0 60H145L180 75H0Z" fill="#8b1018"/><path d="M0 69H145L180 83H0Z" fill="#13374d"/>
+ <path d="M0 85H92L128 101H0Z" fill="#153a50"/>
+ <path d="M56 103L130 18H190L118 103Z" fill="#12374e"/>
+ <path d="M116 103L190 18H257L183 103Z" fill="#94141c"/>
+ <path d="M158 103L232 18H273L199 103Z" fill="#fff"/>
+ <path d="M190 63H297L323 79H190Z" fill="#12374e"/>
+ <path d="M195 81H324" stroke="#12374e" stroke-width="5"/>
+</g>
+<g fill="#102c55" text-anchor="middle" font-family="IBM Plex Sans Arabic,Arial,sans-serif">
+ <text x="390" y="57" font-size="15" font-weight="700" direction="rtl">عالم الصلب للصناعات الحديدية</text>
+</g>
+<text x="390" y="82" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#8d1c25">STEEL WORLD FOR STEEL INDUSTRIES</text>
+<g transform="translate(558 17)">
+ <path d="M10 52L36 18L53 18L79 52L65 52L45 28L27 52Z" fill="#14264e"/>
+ <path d="M40 52L57 18L75 18L98 52L82 52L66 29L54 52Z" fill="#14264e"/>
+ <path d="M12 15L75 2" stroke="#8e141c" stroke-width="6" stroke-linecap="round"/>
+ <path d="M23 9L9 2M38 7L28 0M53 5L44 -2" stroke="#8e141c" stroke-width="4" stroke-linecap="round"/>
+ <path d="M3 30L98 72" stroke="#17384d" stroke-width="3" opacity=".75"/>
+</g>
+<path d="M24 119H770" stroke="#dce4eb" stroke-width="2"/>
+<path d="M24 119H185" stroke="#8f1720" stroke-width="4"/>
+<!-- Document title strip -->
+<rect x="24" y="132" width="746" height="47" rx="10" fill="url(#navy)"/>
+<path d="M24 142V169" stroke="#a51c27" stroke-width="6" stroke-linecap="round"/>
+<text x="397" y="163" text-anchor="middle" font-family="IBM Plex Sans Arabic,Arial,sans-serif" font-size="25" font-weight="700" fill="#fff" direction="rtl">مذكرة طلب تحويل</text>
+<!-- Memo metadata -->
+<rect x="24" y="190" width="746" height="83" rx="9" fill="#f5f8fa" stroke="#d7e0e7" stroke-width="1.4"/>
+<path d="M24 231H770" stroke="#e1e8ed" stroke-width="1"/>
+<circle cx="750" cy="211" r="3" fill="#9b1924"/>
+<!-- Recipient and purpose -->
+<rect x="24" y="285" width="746" height="37" rx="7" fill="#fbfcfd" stroke="#d8e1e8" stroke-width="1.2"/>
+<rect x="24" y="285" width="5" height="37" rx="2" fill="#16384e"/>
+<path d="M24 332H770" stroke="#e3e9ee" stroke-width="1"/>
+<rect x="24" y="342" width="746" height="42" rx="7" fill="#fbfcfd" stroke="#d8e1e8" stroke-width="1.2"/>
+<rect x="24" y="342" width="5" height="42" rx="2" fill="#971923"/>
+<rect x="24" y="393" width="746" height="34" rx="6" fill="#f5f8fa"/>
+<!-- Main section title -->
+<rect x="24" y="438" width="746" height="32" rx="6" fill="#eaf0f4"/>
+<rect x="24" y="438" width="6" height="32" rx="2" fill="#9b1924"/>
+<text x="744" y="459" text-anchor="end" font-family="IBM Plex Sans Arabic,Arial,sans-serif" font-size="15" font-weight="700" fill="#15394f" direction="rtl">تفاصيل التحويل</text>
+<!-- Single-transfer layout surfaces -->
+<g fill="#fff" stroke="#d5dfe6" stroke-width="1.1">
+ <rect x="24" y="482" width="746" height="40" rx="6"/>
+ <rect x="24" y="532" width="746" height="40" rx="6"/>
+ <rect x="24" y="582" width="746" height="62" rx="6"/>
+ <rect x="24" y="654" width="746" height="72" rx="6"/>
+</g>
+<g stroke="#e3e9ee" stroke-width="1">
+ <path d="M397 482V522M397 532V572"/>
+</g>
+<!-- Multiple-transfer table layout, used instead of the single fields when multiple is selected -->
+<g>
+ <rect x="24" y="482" width="746" height="260" rx="7" fill="#fff" stroke="#cfdbe4" stroke-width="1.2"/>
+ <path d="M24 482H770V516H24Z" fill="#e8eff4"/>
+ <path d="M24 516H770" stroke="#cfdbe4" stroke-width="1.1"/>
+ <path d="M55 482V742M225 482V742M345 482V742M459 482V742M559 482V742" stroke="#dbe4ea" stroke-width="1"/>
+ <path d="M24 548H770M24 580H770M24 612H770M24 644H770M24 676H770M24 708H770" stroke="#e5ebef" stroke-width="1"/>
+ <rect x="24" y="482" width="746" height="260" rx="7" fill="url(#dots)" opacity=".12"/>
+</g>
+<!-- Total and notes -->
+<rect x="24" y="750" width="746" height="31" rx="6" fill="#f4f7f9" stroke="#d7e0e7" stroke-width="1"/>
+<rect x="24" y="791" width="746" height="57" rx="7" fill="#fff" stroke="#d5dfe6" stroke-width="1.1"/>
+<rect x="24" y="791" width="5" height="57" rx="2" fill="#9b1924"/>
+<text x="744" y="813" text-anchor="end" font-family="IBM Plex Sans Arabic,Arial,sans-serif" font-size="13" font-weight="700" fill="#8d1721" direction="rtl">ملاحظات</text>
+<!-- A very light central watermark, preserving the same company symbol -->
+<g opacity=".035" transform="translate(180 500)">
+ <path d="M100 180L180 45H245L320 180L285 180L213 74L160 180Z" fill="#182950"/>
+ <path d="M220 180L298 45H365L440 180L404 180L333 74L280 180Z" fill="#182950"/>
+ <path d="M85 34L430 210" stroke="#9a1d27" stroke-width="20" stroke-linecap="round"/>
+</g>
+<!-- Approvals -->
+<rect x="24" y="860" width="746" height="27" rx="6" fill="#eaf0f4"/>
+<rect x="24" y="860" width="6" height="27" rx="2" fill="#16384e"/>
+<text x="744" y="879" text-anchor="end" font-family="IBM Plex Sans Arabic,Arial,sans-serif" font-size="14" font-weight="700" fill="#15394f" direction="rtl">الاعتمادات</text>
+<g fill="#fff" stroke="#cfd9e1" stroke-width="1.2">
+ <rect x="24" y="895" width="180" height="105" rx="7"/>
+ <rect x="212" y="895" width="180" height="105" rx="7"/>
+ <rect x="400" y="895" width="180" height="105" rx="7"/>
+ <rect x="588" y="895" width="182" height="105" rx="7"/>
+</g>
+<g fill="#f1f5f7">
+ <path d="M31 895H197V919H31Z"/><path d="M219 895H385V919H219Z"/>
+ <path d="M407 895H573V919H407Z"/><path d="M595 895H763V919H595Z"/>
+</g>
+<g stroke="#e0e7ec" stroke-width="1">
+ <path d="M24 919H204M212 919H392M400 919H580M588 919H770"/>
+ <path d="M24 974H204M212 974H392M400 974H580M588 974H770"/>
+</g>
+<!-- Audit strip -->
+<rect x="24" y="1008" width="746" height="25" rx="5" fill="#f5f8fa" stroke="#dce4ea" stroke-width="1"/>
+<!-- Bottom corporate footer -->
+<g transform="translate(0 1043)">
+ <rect width="794" height="80" fill="#12374d"/>
+ <path d="M570 0H794V49H570Z" fill="#8d121b"/>
+ <path d="M604 0H674L754 80H684Z" fill="#8e1822"/>
+ <path d="M655 0H721L794 80H728Z" fill="#fff"/>
+ <path d="M692 0H752L794 50V80Z" fill="#12374d"/>
+ <text x="34" y="48" font-family="Arial,sans-serif" font-size="19" fill="#fff">780807370　780807371　780807372</text>
+ <text x="430" y="48" font-family="IBM Plex Sans Arabic,Arial,sans-serif" font-size="19" fill="#fff" font-weight="700" direction="rtl">الحديدة -</text>
+</g>
+</svg>
