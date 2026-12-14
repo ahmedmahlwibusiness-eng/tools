@@ -1090,11 +1090,32 @@ const editorBudgetDetail=await worker.fetch(new Request('https://worker.test/api
 }),env);
 const editorBudgetDetailBody=await editorBudgetDetail.json();
 const editorUpdatePayload={...editorBudgetDetailBody.budget,title:'ميزانية التشغيل بعد التعديل'};
+const editorCannotEditApproved=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:editorUpdatePayload,reason:'محاولة تعديل قبل إعادة المدير للميزانية'})
+}),env);
+if(editorCannotEditApproved.status!==403) throw new Error('employee editor modified an approved budget without manager return');
+const managerReopen=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/reopen',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({note:'إعادة الميزانية للموظف لتحديث المخصصات بناءً على مراجعة المدير'})
+}),env);
+const managerReopenBody=await managerReopen.json();
+if(managerReopen.status!==200||managerReopenBody.approvalStatus!=='returned') {
+ throw new Error('manager could not return an approved budget to the employee: '+JSON.stringify(managerReopenBody));
+}
+const editorReturnedBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const editorReturnedBudgetBody=await editorReturnedBudget.json();
+if(editorReturnedBudget.status!==200||editorReturnedBudgetBody.budget.approvalStatus!=='returned'||editorReturnedBudgetBody.budget.permission!=='edit') {
+ throw new Error('explicit editor did not receive the returned budget to prepare a new version');
+}
+const editorReturnedPayload={...editorReturnedBudgetBody.budget,title:'ميزانية التشغيل بعد التعديل'};
 const editorCanEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token,'Content-Type':'application/json'},
- body:JSON.stringify({budget:editorUpdatePayload,reason:'تعديل مخصصات البند بناءً على مراجعة الإدارة المالية'})
+ body:JSON.stringify({budget:editorReturnedPayload,reason:'تعديل مخصصات البند بناءً على مراجعة الإدارة المالية'})
 }),env);
-if(editorCanEdit.status!==200) throw new Error('editor with explicit permission could not update the budget');
+if(editorCanEdit.status!==200) throw new Error('employee editor could not submit a new budget revision after manager return');
 const creatorAfterEdit=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
