@@ -2062,3 +2062,70 @@ html[data-theme=dark]{
 @media(max-width:380px){
  .site-head .head-row>.head-reminders{max-width:calc(50vw - 62px)!important}
 }
+
+/* Final notification panel placement: fixed to the viewport, never clipped by the header */
+body>#app-notifications-panel.app-notifications-panel{
+ position:fixed!important;
+ inset:auto!important;
+ top:var(--app-notifications-top,8rem);
+ right:var(--app-notifications-right,8px);
+ left:auto;
+ width:min(27rem,calc(100vw - 16px));
+ max-width:calc(100vw - 16px);
+ max-height:min(72vh,37rem);
+ box-sizing:border-box;
+ z-index:11050;
+ overflow:hidden;
+}
+body>#app-notifications-panel,
+body>#app-notifications-panel *{box-sizing:border-box}
+body>#app-notifications-panel .app-notifications-head{
+ min-width:0;
+ flex-wrap:wrap;
+}
+body>#app-notifications-panel .app-notifications-head>div:first-child{
+ flex:1 1 8rem;
+ min-width:0;
+}
+body>#app-notifications-panel .app-notifications-head-actions{
+ flex:0 0 auto;
+}
+body>#app-notifications-panel .app-notification-list{
+ min-height:0;
+ min-width:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+}
+body>#app-notifications-panel .app-notification-item,
+body>#app-notifications-panel .app-notification-item-top,
+body>#app-notifications-panel .app-notification-item p,
+body>#app-notifications-panel .app-notification-meta{
+ min-width:0;
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+body>#app-notifications-panel .app-notification-item-top{
+ flex-wrap:wrap;
+}
+body>#app-notifications-panel .app-notification-item-top strong{
+ flex:1 1 10rem;
+ min-width:0;
+}
+body>#app-notifications-panel .app-notification-actions{
+ min-width:0;
+}
+body>#app-notifications-panel .app-notification-actions .btn{
+ max-width:100%;
+ white-space:normal;
+}
+@media(max-width:560px){
+ body>#app-notifications-panel.app-notifications-panel{
+  width:calc(100vw - 16px);
+  max-width:calc(100vw - 16px);
+  max-height:calc(100dvh - var(--app-notifications-top,5rem) - 8px);
+  border-radius:14px;
+ }
+ body>#app-notifications-panel .app-notifications-head{padding:.65rem .7rem}
+ body>#app-notifications-panel .app-notification-item{padding:.62rem}
+}
