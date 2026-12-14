@@ -141,7 +141,9 @@
     });
   }
   function getBrand(id) {
-    return transact("brands", "readonly", function (store) { return store.get(id); });
+    return transact("brands", "readonly", function (store) { return store.get(id); }).then(function (brand) {
+      return brand && brand.ownerKey === ownerKey() ? brand : null;
+    });
   }
   function removeBrand(id) {
     return transact("brands", "readwrite", function (store) { return store.delete(id); });
