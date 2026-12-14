@@ -451,7 +451,7 @@ async function boot(container){
   if(!state.users.length){const list=$('#chat-conversation-list');if(list&&!state.conversations.length)list.innerHTML='<div class="chat-status">لا توجد حسابات أعضاء أو موظفين مفعّلة في دليل التواصل حتى الآن.</div>'}
   if(state.conversations.length)await openConversation(state.conversations[0].id);
   state.poll=setInterval(async()=>{await refreshConversations();if(state.activeId)await refreshMessages(false)},5000);
-  state.presencePoll=setInterval(refreshOnlineUsers,15000);
+  state.presencePoll=setInterval(refreshOnlineUsers,10000);
   window.addEventListener('beforeunload',()=>{if(state.poll)clearInterval(state.poll);if(state.presencePoll)clearInterval(state.presencePoll);state.fileUrls.forEach(url=>URL.revokeObjectURL(url))});
  }catch(error){container.innerHTML='<div class="auth-card"><h2>تعذّر فتح مركز التواصل</h2><p class="chat-error"></p><a class="btn" href="./">العودة إلى الأدوات</a></div>';const p=container.querySelector('p');if(p)p.textContent=error.message}
 }
