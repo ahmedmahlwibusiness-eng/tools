@@ -212,9 +212,9 @@ function memoHeader(m,editable,pageIndex){
  html+=memoBox(486.492,67.3,31.34,22.0,'memo-pdf-position memo-number-value',memoText(number,'memo-f18 memo-red memo-strong memo-center'));
  // The original template places Hijri on the first row and Gregorian on the second.
  html+=memoBox(121.235,84.7,25.951,15.5,'memo-pdf-position memo-date-caption',memoText('التاريخ','memo-f14 memo-strong'));
- html+=memoBox(96,85.1,22,15,'memo-pdf-position memo-date-part',memoText(hijri.day,'memo-f14 memo-center'));
- html+=memoBox(44,85.1,46,15,'memo-pdf-position memo-date-part',memoText(hijri.month,'memo-f14 memo-center'));
- html+=memoBox(14,85.1,26,15,'memo-pdf-position memo-date-part',memoText(hijri.year,'memo-f14 memo-center'));
+ html+=memoBox(96,85.1,22,15,'memo-pdf-position memo-date-part',editable?'<input data-hijri-part="day" class="memo-date-edit memo-f14" value="'+esc(hijri.day)+'" aria-label="اليوم الهجري">':memoText(hijri.day,'memo-f14 memo-center'));
+ html+=memoBox(44,85.1,46,15,'memo-pdf-position memo-date-part',editable?'<input data-hijri-part="month" class="memo-date-edit memo-f14" value="'+esc(hijri.month)+'" aria-label="الشهر الهجري">':memoText(hijri.month,'memo-f14 memo-center'));
+ html+=memoBox(14,85.1,26,15,'memo-pdf-position memo-date-part',editable?'<input data-hijri-part="year" class="memo-date-edit memo-f14" value="'+esc(hijri.year)+'" aria-label="السنة الهجرية">':memoText(hijri.year,'memo-f14 memo-center'));
  html+=memoBox(121.839,101.1,25.951,15.5,'memo-pdf-position memo-date-caption',memoText('الموافق','memo-f14 memo-strong'));
  html+=memoBox(96,101.1,22,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="day" class="memo-date-edit memo-f14" value="'+esc(greg.day)+'" aria-label="اليوم الميلادي">':memoText(greg.day,'memo-f14 memo-center'));
  html+=memoBox(44,101.1,46,16,'memo-pdf-position memo-date-part',editable?'<input data-greg-part="month" class="memo-date-edit memo-f14" value="'+esc(greg.month)+'" aria-label="الشهر الميلادي">':memoText(greg.month,'memo-f14 memo-center'));
@@ -387,17 +387,18 @@ function renderEditor(){
  })});
  $$('[data-recall-row]').forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
  $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
- $$('[data-greg-part]').forEach(function(input){input.addEventListener('change',function(){
-  var next=parseGregorianParts(screen,m.date);
-  var parts=getHijriParts(next);
-  var hijri=$('[data-hijri-date]',screen);if(hijri)hijri.textContent=parts.day+' / '+parts.month+' / '+parts.year;
+ $('[data-greg-part]').forEach(function(input){input.addEventListener('change',function(){
+  var next=parseGregorianParts(screen,m.date),parts=getHijriParts(next);
+  $('[data-hijri-part]').forEach(function(part){var key=part.dataset.hijriPart;if(parts[key])part.value=parts[key]});
  })});
 }
 function readFormData(){
  var m=state.memo||blankMemo();
  var screen=$('#memo-screen')||root;
  var date=parseGregorianParts(screen,m.date);
- var common={kind:m.kind||'single',date:date,correspondingDate:hijriDate(date),
+ var hijriDay=$('[data-hijri-part="day"]',screen),hijriMonth=$('[data-hijri-part="month"]',screen),hijriYear=$('[data-hijri-part="year"]',screen);
+ var correspondingDate=(hijriDay&&hijriMonth&&hijriYear)?[hijriDay.value.trim(),hijriMonth.value.trim(),hijriYear.value.trim()].filter(Boolean).join(' '):hijriDate(date);
+ var common={kind:m.kind||'single',date:date,correspondingDate:correspondingDate,
   toDepartment:( $('[data-memo-field="toDepartment"]',screen)||{}).value||m.toDepartment,
   subject:( $('[data-memo-field="subject"]',screen)||{}).value||m.subject,
   greeting:m.greeting,introduction:m.introduction,
@@ -413,7 +414,7 @@ function readFormData(){
   });
   Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){
    var row=rowsByIndex[index];row.statement=statement;
-   if(row.name||row.phone||Number(row.amount)>0||row.statement)common.rows.push(row);
+   common.rows.push(row);
   });
  }else{
   var getSingle=function(name){var el=$('[data-memo-field="'+name+'"]',screen);return el?el.value:''};
@@ -457,9 +458,11 @@ function printMemo(){
 function updateTotals(){
  var area=$('#memo-totals');if(!area)return;
  var sums={};
- $$('[data-memo-row]').forEach(function(row){
-  var amount=Number(row.querySelector('[data-row-field="amount"]').value)||0;
-  var currency=row.querySelector('[data-row-field="currency"]').value||'YER';
+ $('[data-memo-row][data-row-field="amount"]').forEach(function(amountInput){
+  var index=amountInput.dataset.memoRow;
+  var currencyInput=$('[data-memo-row="'+index+'"][data-row-field="currency"]');
+  var amount=Number(amountInput.value)||0;
+  var currency=currencyInput&&currencyInput.value||'YER';
   sums[currency]=(sums[currency]||0)+amount;
  });
  area.innerHTML=Object.keys(sums).sort().map(function(k){return '<span>الإجمالي '+currencyLabel(k)+': '+sums[k].toLocaleString('en-US',{maximumFractionDigits:2})+'</span>'}).join('');
@@ -509,7 +512,7 @@ function renderEditor(){
  $$('[data-kind]').forEach(function(btn){btn.addEventListener('click',function(){if(!editable)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);renderEditor()})});
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()});
  $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData();data.rows.splice(Number(btn.dataset.removeRow),1);if(!data.rows.length)data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()})});
- $$('[data-row-field="amount"],[data-row-field="currency"]').forEach(function(input){input.addEventListener('input',updateTotals);input.addEventListener('change',updateTotals)});
+ $('[data-row-field="amount"],[data-row-field="currency"]').forEach(function(input){input.addEventListener('input',updateTotals);input.addEventListener('change',updateTotals)});
  $('[data-recall-row]').forEach(function(button){button.addEventListener('click',function(){state.beneficiaryRow=Number(button.dataset.recallRow)||0;openBeneficiaryPicker()})});
  $('[data-recall-row]').forEach(function(button){button.addEventListener('click',function(){state.beneficiaryRow=Number(button.dataset.recallRow)||0;openBeneficiaryPicker()})});
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
@@ -537,6 +540,11 @@ function readFormData(){
 async function saveDraft(){
  try{
   var data=readFormData(),result;
+  if(data.kind==='multiple'){
+   data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0||row.statement})
+    .map(function(row){var clean={};Object.keys(row).forEach(function(key){if(key!=='_sourceIndex')clean[key]=row[key]});return clean});
+   if(!data.rows.length)data.rows=[blankRow()];
+  }
   if(!state.memo.id)result=await request('/api/transfer-memos','POST',data);
   else result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
   state.memo=result.memo;

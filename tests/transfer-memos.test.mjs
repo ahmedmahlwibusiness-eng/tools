@@ -110,6 +110,11 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(page.includes('assets/tools.css?v=43'));
   assert.ok(styles.includes('size:A4 portrait'));
   assert.ok(script.includes('assets/transfer-memo-background.webp'));
+  assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
+  assert.ok(script.includes('function memoMultiSelect(index,value)'));
+  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes('data-hijri-part="day"'));
+  assert.ok(script.includes("data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0||row.statement}"));
   assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636'));
   assert.ok(script.includes('MEMO_PAGE_HEIGHT=842.073'));
   assert.ok(styles.includes('aspect-ratio:595.636 / 842.073'));
