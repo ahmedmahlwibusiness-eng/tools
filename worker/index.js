@@ -3524,6 +3524,10 @@ export default {
         const admin = isAdmin(email, env, auth);
         const tools = {};
         for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
+        if (auth.internal === true && !tools.transfer_memos) {
+          const assigned = internalAccess && internalAccess.users && internalAccess.users[auth.username] || {};
+          tools.transfer_memos = MEMO_SIGN_PERMISSION_IDS.some(id => assigned[id] === true);
+        }
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({
@@ -5609,7 +5613,7 @@ export class TransferMemoStore {
           record.versions = Array.isArray(record.versions) ? record.versions : [];
           record.versions.push({
             revision: record.revision, at: record.updatedAt, by: record.updatedBy,
-            data: { kind: record.kind, date: record.date, toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting, introduction: record.introduction, notes: record.notes, rows: record.rows }
+            data: { kind: record.kind, date: record.date, correspondingDate: record.correspondingDate, toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting, introduction: record.introduction, notes: record.notes, rows: record.rows }
           });
           if (record.versions.length > 20) record.versions = record.versions.slice(-20);
           Object.assign(record, data);
