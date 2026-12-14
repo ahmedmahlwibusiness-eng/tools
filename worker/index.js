@@ -1221,7 +1221,10 @@ function budgetReportPublicRecord(record) {
     currency: record.currency, approvalStatus: record.approvalStatus || "approved",
     budgetVersion: record.budgetVersion || 1, revision: record.revision || 1,
     createdAt: record.createdAt || "", updatedAt: record.updatedAt || "",
-    createdBy: record.createdBy || null, approvedBy: record.approvedBy || null,
+    createdBy: record.createdBy || null, updatedByActor: record.updatedByActor || null,
+    changeReason: record.changeReason || "", changeReasonBy: record.changeReasonBy || null,
+    changeReasonAt: record.changeReasonAt || "",
+    approvedBy: record.approvedBy || null,
     approvedAt: record.approvedAt || "", sourceName: record.sourceName || BUDGET_SOURCE_NAME,
     sourceMethod: record.sourceMethod || "غير محدد (سجل سابق)",
     fiscalClosedAt: record.fiscalClosedAt || "",
@@ -3959,6 +3962,9 @@ export default {
           if (!["edit", "manage"].includes(permission)) {
             return json({ error: { message: "لا تملك صلاحية تعديل هذه الميزانية." } }, 403, cors);
           }
+          if (!isBudgetManager(auth, env) && record.approvalStatus !== "returned") {
+            return json({ error: { message: "لا يمكن للموظف تعديل المخصصات من شاشة المتابعة. يجب أن يعيد مدير النظام الميزانية للتعديل أولاً، ثم تُعاد صياغتها من شاشة إعداد الميزانية وتُرسل للاعتماد من جديد." } }, 403, cors);
+          }
           const existingVarianceReports = Array.isArray(record.varianceReports) ? record.varianceReports : [];
           if (existingVarianceReports.some(report => report.status === "pending")) {
             return json({ error: { message: "لا يمكن تعديل الميزانية بينما يوجد تقرير انحرافات بانتظار الاعتماد. انتظر قرار مسؤول الاعتماد أولاً." } }, 409, cors);
@@ -3994,13 +4000,18 @@ export default {
             sourceName: BUDGET_SOURCE_NAME,
             updatedAt: now,
             updatedBy: actor.displayName || auth.username || auth.email || "member",
-            updatedByActor: { key: actor.key, username: actor.username || "", displayName: actor.displayName },
+            updatedByActor: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+            changeReason: reason,
+            changeReasonBy: { key: actor.key, kind: actor.kind, username: actor.username || "", email: actor.email || "", displayName: actor.displayName },
+            changeReasonAt: now,
             revision: Math.max(1, Number(record.revision) || 1) + 1,
             budgetVersion: previousBudgetVersion + 1
           };
           await env.ACCESS_KV.put(key, JSON.stringify(updated));
           await recordInternalAudit(env, auth, "budget_updated", id);
-          return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus, message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وإرسال التعديل للاعتماد." }, 200, cors);
+          return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus,
+            updatedByActor: updated.updatedByActor, changeReason: updated.changeReason, changeReasonBy: updated.changeReasonBy, changeReasonAt: updated.changeReasonAt,
+            message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وتوثيق اسم المعدّل وسبب التعديل وإرسال النسخة للاعتماد من جديد." }, 200, cors);
         }
         if (request.method === "DELETE") {
           if (!isBudgetOwner(auth)) return json({ error: { message: "حذف الميزانية متاح لمالك النظام وحده." } }, 403, cors);
