@@ -88,6 +88,16 @@ function allowedOrigins(env) {
     .split(",").map(x => x.trim()).filter(Boolean);
 }
 
+function isToolsWorkerPreviewOrigin(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    return parsed.protocol === "https:" && !parsed.port &&
+      /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\\.ahmedmahlwibusiness\\.workers\\.dev$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function corsFor(request, env) {
   // Same-origin Preview page requests may omit Origin on GET; trust only
   // browser-marked same-origin requests and still enforce the Preview allowlist.
@@ -98,8 +108,9 @@ function corsFor(request, env) {
   // Keep the exact branch Preview origin available if Preview vars were not attached to this deployment.
   let workerOrigin = "";
   try { workerOrigin = new URL(request.url).origin; } catch {}
-  if (workerOrigin === PREVIEW_WORKER_ORIGIN && !allowed.includes(PREVIEW_WORKER_ORIGIN)) {
-    allowed.push(PREVIEW_WORKER_ORIGIN);
+  if ((workerOrigin === PREVIEW_WORKER_ORIGIN || isToolsWorkerPreviewOrigin(workerOrigin)) &&
+      !allowed.includes(workerOrigin)) {
+    allowed.push(workerOrigin);
   }
   if (!origin) {
     // Same-origin GET requests may omit Origin. Permit them only when the
@@ -2204,6 +2215,7 @@ export default {
     const toolsOrigins = new Set([
       String(env.TOOLS_ORIGIN || "").trim(),
       url.origin === PREVIEW_WORKER_ORIGIN ? PREVIEW_WORKER_ORIGIN : "",
+      isToolsWorkerPreviewOrigin(url.origin) ? url.origin : "",
       url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN ? PDF_PYODIDE_PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
