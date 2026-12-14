@@ -27,6 +27,13 @@ test('group access may be delegated to one employee and revoked by the manager',
   assert.ok(chat.includes("إدارة صلاحيات المجموعات متاحة للمدير فقط."));
 });
 
+test('the global communication shortcut matches header buttons while remaining visually distinct and labeled on mobile', () => {
+  assert.ok(toolsCss.includes('min-height:2.55rem;padding:.48rem .78rem'));
+  assert.ok(toolsCss.includes('background:color-mix(in srgb,var(--c2) 22%,var(--card))'));
+  assert.ok(toolsCss.includes('.head-reminders>.btn-nav-communications .btn-label{display:inline-block}'));
+  assert.ok(core.includes("text:'التواصل'"));
+});
+
 test('incoming messages expose per-conversation unread counts and clear them after reading', () => {
   assert.ok(worker.includes('unreadCount: !hasMessage || person.key === senderKey ? 0 : priorUnread + 1'));
   assert.ok(worker.includes('lastMessageSenderKey: hasMessage ? senderKey'));
