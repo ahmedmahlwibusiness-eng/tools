@@ -164,7 +164,12 @@
   }
 
   function applyTo(root, brand) {
-    if (!root || !brand) return;
+    if (!root) return;
+    if (!brand) {
+      ["--brand-primary","--brand-secondary","--brand-accent","--brand-pale","--brand-ink","--brand-logo"].forEach(function (key) { root.style.removeProperty(key); });
+      if (root.dataset) delete root.dataset.brandId;
+      return;
+    }
     var colors = (brand.palette || []).slice();
     var primary = brand.primary || colors[0] || "#315b86";
     var secondary = brand.secondary || colors[1] || "#2f8b83";
@@ -261,7 +266,7 @@
       if (!saved.value) return;
       getBrand(saved.value).then(function (brand) {
         if (!brand) return;
-        fill(brand); statusText("تم تحميل الهوية المحفوظة.");
+        fill(brand); setActive(brand); applyTo(host.closest("[data-brand-scope]") || host, brand); statusText("تم تحميل الهوية المحفوظة.");
       });
     });
     host.querySelector(".bk-save").addEventListener("click", function () {
