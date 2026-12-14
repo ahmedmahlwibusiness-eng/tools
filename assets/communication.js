@@ -112,7 +112,7 @@ function openConversation(id){
  var input=node("textarea","comms-input");input.id="comms-message-input";input.rows=1;input.maxLength=4000;input.placeholder="اكتب رسالتك هنا…";row.appendChild(input);
  var send=button("➤","comms-send-btn",sendMessage);send.title="إرسال الرسالة";row.appendChild(send);
  composer.appendChild(row);
- var hint=node("div","comms-hint","المرفقات المسموحة: Excel وCSV والصور والصوت · الحد الأقصى للملف 8 ميجابايت.");composer.appendChild(hint);
+ var hint=node("div","comms-hint","المرفقات المسموحة: Excel وCSV والصور والصوت · الحد الأقصى للملف 7 ميجابايت.");composer.appendChild(hint);
  var fileInput=node("input");fileInput.type="file";fileInput.id="comms-file-input";fileInput.hidden=true;fileInput.accept=".xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.gif,.mp3,.m4a,.wav,.ogg,.webm";fileInput.addEventListener("change",function(){if(fileInput.files&&fileInput.files[0])uploadFile(fileInput.files[0]);fileInput.value=""});composer.appendChild(fileInput);
  input.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage()}});
  content.appendChild(composer);
@@ -183,7 +183,7 @@ function uploadFile(file){
  if(!file||!state.active)return;
  var ext=(file.name.split(".").pop()||"").toLowerCase();
  if(allowedExt.indexOf(ext)<0){toast("نوع الملف غير مسموح به.");return}
- if(file.size>8*1024*1024){toast("الحد الأقصى لحجم الملف 8 ميجابايت.");return}
+ if(file.size>7*1024*1024){toast("الحد الأقصى لحجم الملف 7 ميجابايت.");return}
  setStatus("جارٍ رفع "+file.name+"…");
  authToken().then(function(token){return fetch(workerBase()+"/api/comms/files?conversation="+encodeURIComponent(state.active.id),{method:"POST",headers:{"Authorization":"Bearer "+token,"X-File-Name":encodeURIComponent(file.name),"Content-Type":file.type||"application/octet-stream"},body:file})})
  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||"تعذّر رفع الملف.");return j})})
