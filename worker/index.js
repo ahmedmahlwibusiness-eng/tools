@@ -2008,6 +2008,95 @@ async function proxyToolsSite(request, url, env) {
   });
 }
 
+
+
+/* ---------- مركز التواصل الداخلي ---------- */
+const COMMS_CONVERSATION_PREFIX = "comms-conversation:";
+const COMMS_FILE_META_PREFIX = "comms-file-meta:";
+const COMMS_FILE_BYTES_PREFIX = "comms-file-bytes:";
+const COMMS_READ_PREFIX = "comms-read:";
+const COMMS_FILE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const COMMS_MAX_FILE_BYTES = 8 * 1024 * 1024;
+const COMMS_ALLOWED_EXTENSIONS = new Set([
+  "xlsx", "xls", "csv", "png", "jpg", "jpeg", "webp", "gif",
+  "mp3", "m4a", "wav", "ogg", "webm"
+]);
+function commsActor(identity) {
+  if (identity && identity.internal === true) {
+    return {
+      key: "i:" + String(identity.username || "").toLowerCase(),
+      name: String(identity.displayName || identity.username || "عضو").slice(0, 80),
+      username: String(identity.username || ""),
+      kind: "internal"
+    };
+  }
+  const claims = identity && identity.claims || {};
+  const uid = String(claims.sub || "");
+  const email = String(identity && identity.email || claims.email || "");
+  return {
+    key: "f:" + uid,
+    name: String(claims.name || claims.displayName || email.split("@")[0] || "عضو").slice(0, 80),
+    email,
+    kind: "firebase"
+  };
+}
+async function commsDirectory(env, identity) {
+  if (!env.ACCESS_KV) throw new Error("مخزن الحسابات غير متاح حالياً.");
+  const users = new Map();
+  const internalPage = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
+  for (const item of internalPage.keys || []) {
+    const user = await env.ACCESS_KV.get(item.name, "json");
+    if (!user || !user.username || user.enabled !== true) continue;
+    const username = String(user.username).toLowerCase();
+    users.set("i:" + username, {
+      key: "i:" + username,
+      displayName: String(user.displayName || username).slice(0, 80),
+      jobTitle: String(user.jobTitle || "").slice(0, 100),
+      role: user.role || "user",
+      kind: "internal"
+    });
+  }
+  const legacyPage = await env.ACCESS_KV.list({ prefix: MEMBER_PREFIX, limit: 1000 });
+  for (const item of legacyPage.keys || []) {
+    const record = await env.ACCESS_KV.get(item.name, "json");
+    if (!record || record.emailVerified !== true || !record.uid || !record.email) continue;
+    const email = String(record.email).trim().toLowerCase();
+    const key = "f:" + String(record.uid);
+    users.set(key, {
+      key,
+      displayName: String(record.displayName || email.split("@")[0] || "عضو").slice(0, 80),
+      jobTitle: String(record.jobTitle || "").slice(0, 100),
+      kind: "firebase"
+    });
+  }
+  const self = commsActor(identity);
+  if (self.key && !users.has(self.key)) {
+    users.set(self.key, {
+      key: self.key,
+      displayName: self.name,
+      jobTitle: String(identity && identity.jobTitle || "").slice(0, 100),
+      role: identity && identity.role || "user",
+      kind: self.kind
+    });
+  }
+  return { self, users: [...users.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, "ar")) };
+}
+function commsRoomStub(env, conversationId) {
+  if (!env.COMMUNICATION_ROOMS) throw new Error("خدمة المحادثات غير مفعّلة في Cloudflare Worker بعد.");
+  const id = env.COMMUNICATION_ROOMS.idFromName(conversationId);
+  return env.COMMUNICATION_ROOMS.get(id);
+}
+async function readCommsConversation(env, conversationId, actorKey) {
+  if (!/^(?:d|g)_[A-Za-z0-9_-]{12,80}$/.test(String(conversationId || ""))) {
+    throw new Error("معرّف المحادثة غير صالح.");
+  }
+  const record = await env.ACCESS_KV.get(COMMS_CONVERSATION_PREFIX + conversationId, "json");
+  if (!record || !Array.isArray(record.memberKeys) || !record.memberKeys.includes(actorKey)) {
+    throw new Error("لا تملك صلاحية الوصول إلى هذه المحادثة.");
+  }
+  return record;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2041,6 +2130,223 @@ export default {
       url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN ? PDF_PYODIDE_PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
+
+
+    /* مركز التواصل: جميع المسارات تتطلب جلسة عضو صالحة. */
+    if (url.pathname.startsWith("/api/comms/")) {
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+      if (url.pathname === "/api/comms/users" && request.method === "GET") {
+        try {
+          const identity = await authenticated(request, env);
+          const directory = await commsDirectory(env, identity);
+          return json({
+            self: directory.self,
+            users: directory.users.filter(user => user.key !== directory.self.key)
+          }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل قائمة الأعضاء." } }, 401, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/conversations" && request.method === "GET") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const page = await env.ACCESS_KV.list({ prefix: COMMS_CONVERSATION_PREFIX, limit: 1000 });
+          const records = [];
+          for (const item of page.keys || []) {
+            const record = await env.ACCESS_KV.get(item.name, "json");
+            if (record && Array.isArray(record.memberKeys) && record.memberKeys.includes(actor.key)) records.push(record);
+          }
+          const conversations = await Promise.all(records.slice(0, 100).map(async record => {
+            let summary = {};
+            try {
+              const response = await commsRoomStub(env, record.id).fetch("https://room.internal/summary");
+              if (response.ok) summary = await response.json();
+            } catch {}
+            const readKey = COMMS_READ_PREFIX + await sha256Hex(record.id + "|" + actor.key);
+            const readRecord = await env.ACCESS_KV.get(readKey, "json");
+            const lastMessage = summary && summary.lastMessage || null;
+            return {
+              id: record.id, type: record.type, title: record.title,
+              membersCount: record.memberKeys.length,
+              preview: lastMessage ? (lastMessage.text || (lastMessage.attachment && lastMessage.attachment.name) || "مرفق") : "ابدأ المحادثة",
+              lastAt: summary && summary.updatedAt || record.createdAt,
+              unread: !!(lastMessage && lastMessage.senderKey !== actor.key &&
+                (!readRecord || Date.parse(lastMessage.createdAt || "") > Date.parse(readRecord.readAt || "")))
+            };
+          }));
+          conversations.sort((a, b) => Date.parse(b.lastAt || 0) - Date.parse(a.lastAt || 0));
+          return json({ conversations }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل المحادثات." } }, 401, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/conversations" && request.method === "POST") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const data = await request.json();
+          const requested = Array.isArray(data.members) ? data.members : [];
+          if (requested.length > 19) return json({ error: { message: "الحد الأعلى للمجموعة 20 عضواً." } }, 400, cors);
+          const directory = await commsDirectory(env, identity);
+          const memberKeys = [...new Set([actor.key, ...requested.map(value => String(value || "").trim())])];
+          if (memberKeys.some(key => !directory.users.has(key))) {
+            return json({ error: { message: "أحد الأعضاء المحددين غير موجود أو حسابه موقوف." } }, 400, cors);
+          }
+          const type = data.type === "group" ? "group" : "direct";
+          if (type === "direct" && memberKeys.length !== 2) return json({ error: { message: "المحادثة الفردية تحتاج عضواً واحداً آخر." } }, 400, cors);
+          if (type === "group" && memberKeys.length < 2) return json({ error: { message: "أضف عضواً واحداً على الأقل إلى المجموعة." } }, 400, cors);
+          const sortedKeys = [...memberKeys].sort();
+          const id = type === "direct"
+            ? "d_" + (await sha256Hex(sortedKeys.join("|"))).slice(0, 32)
+            : "g_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          let record = await env.ACCESS_KV.get(COMMS_CONVERSATION_PREFIX + id, "json");
+          if (!record) {
+            const memberNames = memberKeys.map(key => {
+              const user = directory.users.get(key);
+              return { key, displayName: user.displayName, jobTitle: user.jobTitle || "" };
+            });
+            const other = memberNames.find(user => user.key !== actor.key);
+            record = {
+              id, type,
+              title: type === "group" ? String(data.title || "").trim().slice(0, 70) : (other && other.displayName || "محادثة"),
+              createdAt: new Date().toISOString(),
+              createdBy: actor.key,
+              memberKeys,
+              members: memberNames
+            };
+            if (type === "group" && !record.title) return json({ error: { message: "اكتب اسماً للمجموعة." } }, 400, cors);
+            await env.ACCESS_KV.put(COMMS_CONVERSATION_PREFIX + id, JSON.stringify(record));
+          }
+          return json({ ok: true, conversation: { id: record.id, type: record.type, title: record.title } }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر إنشاء المحادثة." } }, 400, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/history" && request.method === "GET") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const conversationId = url.searchParams.get("conversation") || "";
+          await readCommsConversation(env, conversationId, actor.key);
+          const response = await commsRoomStub(env, conversationId).fetch("https://room.internal/history");
+          if (!response.ok) return json({ error: { message: "تعذّر قراءة سجل المحادثة." } }, 503, cors);
+          return json(await response.json(), 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل الرسائل." } }, 403, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/read" && request.method === "POST") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const data = await request.json();
+          const conversationId = String(data.conversationId || "");
+          await readCommsConversation(env, conversationId, actor.key);
+          const key = COMMS_READ_PREFIX + await sha256Hex(conversationId + "|" + actor.key);
+          await env.ACCESS_KV.put(key, JSON.stringify({ readAt: new Date().toISOString() }), { expirationTtl: 180 * 24 * 60 * 60 });
+          return json({ ok: true }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحديث حالة القراءة." } }, 403, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/files" && request.method === "POST") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const conversationId = url.searchParams.get("conversation") || "";
+          await readCommsConversation(env, conversationId, actor.key);
+          const encodedName = request.headers.get("X-File-Name") || "";
+          let fileName = "";
+          try { fileName = decodeURIComponent(encodedName); } catch { fileName = encodedName; }
+          fileName = fileName.replace(/[\\\\/\\0-\\x1f\\x7f]/g, "_").trim().slice(0, 180);
+          if (!fileName) return json({ error: { message: "اسم الملف غير صالح." } }, 400, cors);
+          const extension = (fileName.split(".").pop() || "").toLowerCase();
+          if (!COMMS_ALLOWED_EXTENSIONS.has(extension)) return json({ error: { message: "نوع الملف غير مسموح به." } }, 415, cors);
+          const advertisedSize = Number(request.headers.get("Content-Length") || 0);
+          if (advertisedSize > COMMS_MAX_FILE_BYTES) return json({ error: { message: "الحد الأقصى لحجم الملف 8 ميجابايت." } }, 413, cors);
+          const bytes = await request.arrayBuffer();
+          if (!bytes.byteLength || bytes.byteLength > COMMS_MAX_FILE_BYTES) return json({ error: { message: "الملف فارغ أو تجاوز 8 ميجابايت." } }, 413, cors);
+          const mimeByExt = {
+            xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            xls: "application/vnd.ms-excel", csv: "text/csv",
+            png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+            webp: "image/webp", gif: "image/gif",
+            mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav",
+            ogg: "audio/ogg", webm: "audio/webm"
+          };
+          const contentType = mimeByExt[extension];
+          const fileId = "f_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const meta = {
+            id: fileId, conversationId, name: fileName,
+            size: bytes.byteLength, type: contentType,
+            uploadedBy: actor.key, uploadedByName: actor.name,
+            createdAt: new Date().toISOString()
+          };
+          await env.ACCESS_KV.put(COMMS_FILE_BYTES_PREFIX + fileId, bytes, { expirationTtl: COMMS_FILE_TTL_SECONDS });
+          await env.ACCESS_KV.put(COMMS_FILE_META_PREFIX + fileId, JSON.stringify(meta), { expirationTtl: COMMS_FILE_TTL_SECONDS });
+          return json({ ok: true, file: { id: fileId, name: fileName, size: meta.size, type: contentType } }, 201, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر رفع المرفق." } }, 400, cors);
+        }
+      }
+
+      const fileMatch = /^\\/api\\/comms\\/files\\/([A-Za-z0-9_-]{12,80})$/.exec(url.pathname);
+      if (fileMatch && request.method === "GET") {
+        try {
+          const identity = await authenticated(request, env);
+          const actor = commsActor(identity);
+          const conversationId = url.searchParams.get("conversation") || "";
+          await readCommsConversation(env, conversationId, actor.key);
+          const fileId = fileMatch[1];
+          const meta = await env.ACCESS_KV.get(COMMS_FILE_META_PREFIX + fileId, "json");
+          if (!meta || meta.conversationId !== conversationId) return json({ error: { message: "المرفق غير موجود أو غير متاح لهذه المحادثة." } }, 404, cors);
+          const bytes = await env.ACCESS_KV.get(COMMS_FILE_BYTES_PREFIX + fileId, { type: "arrayBuffer" });
+          if (!bytes) return json({ error: { message: "انتهت صلاحية هذا المرفق أو لم يعد متاحاً." } }, 404, cors);
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              ...cors,
+              "Content-Type": meta.type || "application/octet-stream",
+              "Content-Length": String(meta.size || bytes.byteLength),
+              "Content-Disposition": "inline; filename*=UTF-8''" + encodeURIComponent(meta.name || "attachment"),
+              "X-Content-Type-Options": "nosniff",
+              "Cache-Control": "private, no-store"
+            }
+          });
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تنزيل المرفق." } }, 403, cors);
+        }
+      }
+
+      if (url.pathname === "/api/comms/socket" && request.method === "GET") {
+        try {
+          if (request.headers.get("Upgrade") !== "websocket") return json({ error: { message: "يلزم اتصال WebSocket." } }, 426, cors);
+          const protocols = String(request.headers.get("Sec-WebSocket-Protocol") || "").split(",").map(value => value.trim()).filter(Boolean);
+          const authProtocol = protocols.find(value => value.startsWith("auth."));
+          if (!authProtocol) return json({ error: { message: "جلسة الاتصال غير موجودة." } }, 401, cors);
+          const token = authProtocol.slice(5);
+          const authRequest = new Request(request.url, { headers: { "Authorization": "Bearer " + token } });
+          const identity = await authenticated(authRequest, env);
+          const actor = commsActor(identity);
+          const conversationId = url.searchParams.get("conversation") || "";
+          await readCommsConversation(env, conversationId, actor.key);
+          const headers = new Headers(request.headers);
+          headers.set("Sec-WebSocket-Protocol", "comms.v1");
+          headers.set("X-Comms-User-Key", actor.key);
+          headers.set("X-Comms-User-Name", actor.name);
+          headers.set("X-Comms-Room-Id", conversationId);
+          return commsRoomStub(env, conversationId).fetch(new Request(request, { headers }));
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر بدء الاتصال الفوري." } }, 401, cors);
+        }
+      }
+    }
 
     // Public VAPID key and guest-safe endpoint registration for background reminders.
     if (url.pathname === "/api/push/public-key" && request.method === "GET") {
@@ -2752,6 +3058,7 @@ export default {
         const record = {
           uid,
           email,
+          displayName: String(claims.name || claims.displayName || email.split("@")[0]).slice(0, 80),
           emailVerified: claims.email_verified === true,
           createdAt: previous && previous.createdAt ? previous.createdAt : now,
           lastLoginAt: now
@@ -2772,6 +3079,7 @@ export default {
         const admin = isAdmin(email, env, auth);
         const tools = {};
         for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
+        tools.comms = true; // متاح لكل حساب مسجّل؛ لا يحتاج صلاحية أداة منفصلة.
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({
@@ -4581,3 +4889,227 @@ export class TransferTicketStore {
     if (nextAlarm !== null) await this.ctx.storage.setAlarm(nextAlarm + 1000);
   }
 }
+
+
+/* Durable Object للمحادثة: حفظ الرسائل، البث الفوري، وإشارات WebRTC. */
+export class CommunicationRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  safeSend(socket, data) {
+    try { socket.send(JSON.stringify(data)); return true; } catch { return false; }
+  }
+
+  sockets() {
+    return this.ctx.getWebSockets();
+  }
+
+  presenceList() {
+    const unique = new Map();
+    for (const socket of this.sockets()) {
+      const attachment = socket.deserializeAttachment() || {};
+      if (attachment.userKey) unique.set(attachment.userKey, {
+        key: attachment.userKey, name: attachment.userName || "عضو"
+      });
+    }
+    return [...unique.values()];
+  }
+
+  broadcast(data) {
+    const serialized = JSON.stringify(data);
+    for (const socket of this.sockets()) {
+      try { socket.send(serialized); } catch {}
+    }
+  }
+
+  async broadcastPresence() {
+    this.broadcast({ type: "presence", users: this.presenceList() });
+  }
+
+  async readCall() {
+    return await this.ctx.storage.get("active-call") || null;
+  }
+
+  async sendCallState(call) {
+    this.broadcast({ type: "call-state", call });
+  }
+
+  async cleanupCallUser(userKey) {
+    const call = await this.readCall();
+    if (!call || !Array.isArray(call.participants)) return;
+    const stillConnected = this.sockets().some(socket => {
+      const attachment = socket.deserializeAttachment() || {};
+      return attachment.userKey === userKey;
+    });
+    if (stillConnected) return;
+    call.participants = call.participants.filter(item => item.key !== userKey);
+    if (call.participants.length < 2) {
+      await this.ctx.storage.delete("active-call");
+      this.broadcast({ type: "call-ended", reason: "انتهى الاجتماع." });
+    } else {
+      await this.ctx.storage.put("active-call", call);
+      await this.sendCallState(call);
+    }
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/summary" && request.method === "GET") {
+      const summary = await this.ctx.storage.get("summary") || {};
+      return Response.json(summary, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/history" && request.method === "GET") {
+      const entries = await this.ctx.storage.list({ prefix: "message:", reverse: true, limit: 100 });
+      const messages = [...entries.values()].reverse();
+      return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/socket" && request.method === "GET" &&
+        String(request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
+      const userKey = String(request.headers.get("X-Comms-User-Key") || "");
+      const userName = String(request.headers.get("X-Comms-User-Name") || "عضو");
+      const roomId = String(request.headers.get("X-Comms-Room-Id") || "");
+      if (!userKey || !roomId) return new Response("Unauthorized", { status: 401 });
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ userKey, userName, roomId, connectedAt: Date.now() });
+      this.safeSend(server, { type: "ready" });
+      const call = await this.readCall();
+      if (call) this.safeSend(server, { type: "call-state", call });
+      await this.broadcastPresence();
+      return new Response(null, {
+        status: 101,
+        webSocket: client,
+        headers: { "Sec-WebSocket-Protocol": "comms.v1" }
+      });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+
+  async webSocketMessage(socket, rawMessage) {
+    const attachment = socket.deserializeAttachment() || {};
+    const userKey = String(attachment.userKey || "");
+    const userName = String(attachment.userName || "عضو");
+    if (!userKey || typeof rawMessage !== "string" || rawMessage.length > 20000) {
+      this.safeSend(socket, { type: "error", message: "رسالة غير صالحة أو كبيرة جداً." });
+      return;
+    }
+    let data;
+    try { data = JSON.parse(rawMessage); }
+    catch { this.safeSend(socket, { type: "error", message: "تعذّر قراءة الرسالة." }); return; }
+
+    if (data.type === "message") {
+      const text = String(data.text || "").trim().slice(0, 4000);
+      const rawFile = data.attachment && typeof data.attachment === "object" ? data.attachment : null;
+      let file = null;
+      if (rawFile && /^f_[A-Za-z0-9_-]{12,80}$/.test(String(rawFile.id || ""))) {
+        file = {
+          id: String(rawFile.id),
+          name: String(rawFile.name || "مرفق").slice(0, 180),
+          size: Math.max(0, Number(rawFile.size) || 0),
+          type: String(rawFile.type || "").slice(0, 100)
+        };
+      }
+      if (!text && !file) return;
+      const createdAt = new Date().toISOString();
+      const id = Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(9)));
+      const message = {
+        id, senderKey: userKey, senderName: userName,
+        text, attachment: file, createdAt
+      };
+      const key = "message:" + String(Date.now()).padStart(13, "0") + ":" + id;
+      await this.ctx.storage.put(key, message);
+      const entries = await this.ctx.storage.list({ prefix: "message:", reverse: true, limit: 501 });
+      const keys = [...entries.keys()];
+      for (const oldKey of keys.slice(500)) await this.ctx.storage.delete(oldKey);
+      await this.ctx.storage.put("summary", { lastMessage: message, updatedAt: createdAt });
+      this.broadcast({ type: "message", message });
+      return;
+    }
+
+    if (data.type === "call-start") {
+      const current = await this.readCall();
+      if (current && Array.isArray(current.participants) && current.participants.length) {
+        this.safeSend(socket, { type: "error", message: "يوجد اجتماع جارٍ في هذه المحادثة." });
+        return;
+      }
+      const callId = String(data.callId || "").slice(0, 80);
+      if (!/^[A-Za-z0-9_-]{8,80}$/.test(callId)) return;
+      const call = {
+        id: callId, startedAt: new Date().toISOString(),
+        participants: [{ key: userKey, name: userName }]
+      };
+      await this.ctx.storage.put("active-call", call);
+      await this.sendCallState(call);
+      return;
+    }
+
+    if (data.type === "call-join") {
+      const call = await this.readCall();
+      if (!call || String(data.callId || "") !== call.id) {
+        this.safeSend(socket, { type: "error", message: "الاجتماع لم يعد متاحاً." });
+        return;
+      }
+      if (!call.participants.some(item => item.key === userKey)) {
+        if (call.participants.length >= 4) {
+          this.safeSend(socket, { type: "error", message: "وصل الاجتماع إلى الحد الأقصى وهو 4 مشاركين." });
+          return;
+        }
+        call.participants.push({ key: userKey, name: userName });
+      }
+      await this.ctx.storage.put("active-call", call);
+      await this.sendCallState(call);
+      return;
+    }
+
+    if (data.type === "call-leave") {
+      const call = await this.readCall();
+      if (!call || String(data.callId || "") !== call.id) return;
+      call.participants = call.participants.filter(item => item.key !== userKey);
+      if (call.participants.length < 2) {
+        await this.ctx.storage.delete("active-call");
+        this.broadcast({ type: "call-ended", reason: "انتهى الاجتماع." });
+      } else {
+        await this.ctx.storage.put("active-call", call);
+        await this.sendCallState(call);
+      }
+      return;
+    }
+
+    if (data.type === "rtc-signal") {
+      const call = await this.readCall();
+      const target = String(data.target || "");
+      if (!call || String(data.callId || "") !== call.id ||
+          !call.participants.some(item => item.key === userKey) ||
+          !call.participants.some(item => item.key === target) ||
+          !data.signal || typeof data.signal !== "object") return;
+      const targetName = call.participants.find(item => item.key === target)?.name || "";
+      for (const peer of this.sockets()) {
+        const peerData = peer.deserializeAttachment() || {};
+        if (peerData.userKey === target) {
+          this.safeSend(peer, {
+            type: "rtc-signal", callId: call.id,
+            from: userKey, fromName: userName, signal: data.signal,
+            targetName
+          });
+        }
+      }
+    }
+  }
+
+  async webSocketClose(socket) {
+    const attachment = socket.deserializeAttachment() || {};
+    if (attachment.userKey) await this.cleanupCallUser(String(attachment.userKey));
+    await this.broadcastPresence();
+  }
+
+  async webSocketError(socket) {
+    const attachment = socket.deserializeAttachment() || {};
+    if (attachment.userKey) await this.cleanupCallUser(String(attachment.userKey));
+    await this.broadcastPresence();
+  }
+}
+
