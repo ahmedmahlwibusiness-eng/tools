@@ -3004,6 +3004,21 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/presence/heartbeat" && request.method === "DELETE") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لإنهاء حالة الاتصال." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن حالة الاتصال غير متاح." } }, 503, cors);
+      try {
+        const actor = chatActor(auth);
+        const key = ONLINE_PRESENCE_PREFIX + await sha256Hex(actor.key);
+        await env.ACCESS_KV.delete(key);
+        return json({ ok: true, offline: true }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنهاء حالة الاتصال." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/presence/online" && request.method === "GET") {
       try {
         await authenticated(request, env);
