@@ -1182,11 +1182,16 @@ if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
  Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
  throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
 }
-const varianceBlockedBudgetEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
- method:'PUT',headers:varianceCreatorHeaders,
- body:JSON.stringify({budget:creatorAfterApprovalBody.budget})
+const varianceBlockedManagerEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
+ body:JSON.stringify({budget:creatorAfterApprovalBody.budget,reason:'تعديل إداري أثناء انتظار اعتماد الانحراف'})
 }),env);
-if(varianceBlockedBudgetEdit.status!==409) throw new Error('budget was editable while a variance report awaited approval');
+if(varianceBlockedManagerEdit.status!==409) throw new Error('manager changed the budget while a variance report awaited approval');
+const varianceCreatorCannotEditApproved=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
+ method:'PUT',headers:varianceCreatorHeaders,
+ body:JSON.stringify({budget:creatorAfterApprovalBody.budget,reason:'محاولة تعديل الموظف للموازنة المعتمدة'})
+}),env);
+if(varianceCreatorCannotEditApproved.status!==403) throw new Error('employee modified approved budget allocations through the API');
 const varianceCreatorCannotApprove=await worker.fetch(new Request(varianceBaseUrl+'/approval',{
  method:'POST',headers:varianceCreatorHeaders,
  body:JSON.stringify({reportId:varianceReportId,decision:'approve'})
