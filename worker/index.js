@@ -3826,6 +3826,15 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, decision === "approve" ? "budget_variance_approved" : "budget_variance_returned", id + ":" + report.id);
+          if (report.submittedBy && report.submittedBy.key) {
+            await notifyAppActor(env, report.submittedBy, {
+              title: decision === "approve" ? "تم اعتماد تقرير الانحرافات" : "أُعيد تقرير الانحرافات للتعديل",
+              message: "قام " + actor.displayName + (decision === "approve" ? " باعتماد تقرير " : " بإعادة تقرير ") + "«" + record.title + "» لفترة " + report.periodLabel + "." + (note ? " الملاحظة: " + note : ""),
+              sourceLabel: "شاشة الانحرافات",
+              url: "budget.html?budgetId=" + encodeURIComponent(id) + "&section=variance#budget-variance-panel",
+              eventKey: "variance:" + id + ":" + report.id + ":review:" + String(report.revision)
+            });
+          }
           return json({
             ok: true, report,
             message: decision === "approve" ? "تم اعتماد تقرير الانحرافات وتسجيل بيانات المعتمد." : "أُعيد تقرير الانحرافات إلى الموظف مع ملاحظة المراجعة."
