@@ -3296,6 +3296,47 @@ export default {
       } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الصلاحيات." } }, 400, cors); }
     }
 
+    const appNotificationRoute = /^\/api\/notifications(?:\/(read|read-all))?$/.exec(url.pathname);
+    if (appNotificationRoute) {
+      let auth, actor;
+      try { auth = await authenticated(request, env); actor = budgetActor(auth); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الإشعارات غير متاح." } }, 503, cors);
+      try {
+        const storageKey = APP_NOTIFICATION_PREFIX + await sha256Hex(actor.key);
+        const stored = await env.ACCESS_KV.get(storageKey, "json");
+        const notifications = Array.isArray(stored && stored.notifications) ? stored.notifications : [];
+        const action = appNotificationRoute[1] || "";
+        if (request.method === "GET" && !action) {
+          return json({
+            notifications: notifications.slice(0, 100),
+            unreadCount: notifications.filter(item => item && !item.readAt).length
+          }, 200, cors);
+        }
+        if (request.method !== "POST" || !["read", "read-all"].includes(action)) {
+          return json({ error: { message: "مسار الإشعارات غير معروف." } }, 404, cors);
+        }
+        const now = new Date().toISOString();
+        if (action === "read-all") {
+          notifications.forEach(item => { if (item && !item.readAt) item.readAt = now; });
+        } else {
+          const body = await request.json().catch(() => ({}));
+          const id = String(body.id || "").trim();
+          if (!id) return json({ error: { message: "معرّف الإشعار مطلوب." } }, 400, cors);
+          const item = notifications.find(entry => entry && entry.id === id);
+          if (!item) return json({ error: { message: "الإشعار غير موجود في حسابك." } }, 404, cors);
+          item.readAt = item.readAt || now;
+        }
+        await env.ACCESS_KV.put(storageKey, JSON.stringify({ notifications, updatedAt: now }));
+        return json({
+          ok: true, notifications: notifications.slice(0, 100),
+          unreadCount: notifications.filter(item => item && !item.readAt).length
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل الإشعارات." } }, 500, cors);
+      }
+    }
+
     // Estimated budgets are private by default and can be shared with either
     // verified Firebase members or internal accounts created by the system owner.
     if (url.pathname === "/api/budgets/access" && request.method === "GET") {
