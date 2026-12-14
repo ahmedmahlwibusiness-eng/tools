@@ -1193,6 +1193,7 @@ function budgetReportMetrics(record) {
       code: account.code || "", parentCode: account.parentCode || "", name: account.name || "",
       department, expenseCategory: account.expenseCategory || "", detail: account.detail || "",
       allocationAmount: budgetAccountAllocation(account) || 0,
+      trackedAllocationAmount: actualItem.allocation || 0,
       actualAmount: actualItem.hasActual ? actualItem.actual : null,
       varianceAmount: actualItem.hasActual ? actualItem.actual - actualItem.allocation : null,
       periodAmounts: Array.isArray(account.periodAmounts) ? account.periodAmounts : []
