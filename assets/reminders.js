@@ -31,7 +31,7 @@
     "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
   ];
   var PUSH_SCOPE = "/tools/";
-  var pushEnabled = false, pushAvailable = false, pushBusy = false;
+  var pushEnabled = false, pushSubscribed = false, pushAvailable = false, pushBusy = false;
 
   function readArraySet(key) {
     try {
@@ -221,20 +221,33 @@
   }
   async function refreshPushState() {
     pushAvailable = isPushSite() && ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
-    if (!pushAvailable) { pushEnabled = false; return; }
+    if (!pushAvailable) { pushEnabled = false; pushSubscribed = false; return; }
+    pushEnabled = false;
     try {
       var registration = await pushRegistration();
       var subscription = registration && await registration.pushManager.getSubscription();
-      pushEnabled = !!subscription;
-      if (subscription) {
-        var who = await identity();
-        if (who.token && who.uid) {
-          try { await setPrivatePushSubscription("POST", subscription.toJSON(), who.token); } catch (privateError) {
-            statusText = "الإشعارات العامة مفعّلة، لكن تعذّر ربط إشعارات التذكيرات الخاصة بهذا الحساب.";
-          }
+      pushSubscribed = !!subscription;
+      if (!subscription) return;
+      // A browser subscription alone is not proof that the Worker can still send.
+      // Verify the live VAPID configuration before suppressing the local fallback.
+      var keyResponse = await fetch(worker + "/api/push/public-key", { cache: "no-store" });
+      var keyData = await keyResponse.json().catch(function () { return {}; });
+      if (!keyResponse.ok || keyData.enabled !== true || !keyData.publicKey) {
+        statusText = "يوجد اشتراك إشعارات على هذا الجهاز، لكن خدمة الإرسال بالخادم غير جاهزة. ستعمل التنبيهات المحلية عند تشغيل الصفحة.";
+        return;
+      }
+      pushSubscribed = true;
+      pushEnabled = true;
+      var who = await identity();
+      if (who.token && who.uid) {
+        try { await setPrivatePushSubscription("POST", subscription.toJSON(), who.token); } catch (privateError) {
+          statusText = "الإشعارات العامة مفعّلة، لكن تعذّر ربط إشعارات التذكيرات الخاصة بهذا الحساب.";
         }
       }
-    } catch (e) { pushEnabled = false; }
+    } catch (e) {
+      pushEnabled = false;
+      if (pushSubscribed) statusText = "تعذّر التحقق من خدمة إشعارات الخلفية؛ ستُستخدم التنبيهات المحلية أثناء تشغيل الموقع.";
+    }
   }
   async function setPushSubscription(method, body) {
     var response = await fetch(worker + "/api/push/subscribe", {
@@ -309,15 +322,24 @@
       var registration = await pushRegistration();
       var subscription = registration && await registration.pushManager.getSubscription();
       if (subscription) {
-        await setPushSubscription("DELETE", { endpoint: subscription.endpoint });
+        // Always remove the browser subscription, even if server cleanup is temporarily unavailable.
+        var cleanupFailed = false;
+        try { await setPushSubscription("DELETE", { endpoint: subscription.endpoint }); } catch (publicCleanupError) { cleanupFailed = true; }
         var who = await identity();
         if (who.token && who.uid) {
-          try { await setPrivatePushSubscription("DELETE", { endpoint: subscription.endpoint }, who.token); } catch (privateError) {}
+          try { await setPrivatePushSubscription("DELETE", { endpoint: subscription.endpoint }, who.token); } catch (privateError) { cleanupFailed = true; }
         }
         await subscription.unsubscribe();
+        pushSubscribed = false;
+        pushEnabled = false;
+        statusText = cleanupFailed
+          ? "تم إيقاف الإشعارات على هذا الجهاز، لكن تعذّر تنظيف الاشتراك القديم بالكامل من الخادم."
+          : "تم إيقاف إشعارات الخلفية لهذا المتصفح.";
+      } else {
+        pushSubscribed = false;
+        pushEnabled = false;
+        statusText = "لا يوجد اشتراك إشعارات نشط على هذا الجهاز.";
       }
-      pushEnabled = false;
-      statusText = "تم إيقاف إشعارات الخلفية لهذا المتصفح.";
     } catch (e) {
       statusText = e && e.message ? e.message : "تعذّر إيقاف إشعارات الخلفية.";
     } finally {
@@ -721,8 +743,10 @@
     }
     if (statusText) host.appendChild(el("div", "tg-reminder-status", statusText));
     if (pushAvailable) {
-      host.appendChild(actionButton(pushBusy ? "جارٍ تحديث الإعداد..." : (pushEnabled ? "إيقاف إشعارات الخلفية" : "تفعيل إشعارات الخلفية"), "tg-reminder-push", function () {
-        if (pushEnabled) disableBackgroundPush(); else enableBackgroundPush();
+      var pushLabel = pushBusy ? "جارٍ تحديث الإعداد..." :
+        (pushEnabled ? "إيقاف إشعارات الخلفية" : (pushSubscribed ? "إزالة اشتراك الإشعارات" : "تفعيل إشعارات الخلفية"));
+      host.appendChild(actionButton(pushLabel, "tg-reminder-push", function () {
+        if (pushSubscribed) disableBackgroundPush(); else enableBackgroundPush();
       }));
     }
     if ((!isPushSite() || !pushEnabled) && "Notification" in window && Notification.permission === "default") {
@@ -819,7 +843,9 @@
     bindPanelGestures();
     ensureUi();
     await identity();
-    await Promise.all([refreshPublic(), refreshPrivate(), refreshPushState()]);
+    // Resolve the actual server push state before reminder polling to avoid duplicate notifications on startup.
+    await refreshPushState();
+    await Promise.all([refreshPublic(), refreshPrivate()]);
     if (!hasAutoOpened) { panelOpen = pendingPublic().length > 0 || pendingPrivate().length > 0; hasAutoOpened = true; }
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(function () { checkLocalPrivateRepeats(); refreshPublic(); refreshPrivate(); }, 30000);

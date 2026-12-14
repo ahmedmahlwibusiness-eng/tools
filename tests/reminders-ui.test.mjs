@@ -57,6 +57,23 @@ if (!source.includes("requireInteraction: true")) {
 
 console.log("Reminder panel remains translucent, persistent while pending, interactive only on controls, and scrollable with click-through.");
 
+if (!source.includes('fetch(worker + "/api/push/public-key"') ||
+    !source.includes("pushSubscribed = !!subscription;") ||
+    !source.includes('keyData.enabled !== true || !keyData.publicKey') ||
+    !source.includes('pushSubscribed ? "إزالة اشتراك الإشعارات"')) {
+  throw new Error("Background push must verify live Worker readiness and expose removal for stale browser subscriptions.");
+}
+const initStart = source.indexOf("  async function init() {");
+const initEnd = source.indexOf("\n  window.TGReminders", initStart);
+const initSource = source.slice(initStart, initEnd);
+if (initStart < 0 || initEnd < 0 ||
+    !initSource.includes("await refreshPushState();") ||
+    initSource.indexOf("await refreshPushState();") > initSource.indexOf("await Promise.all([refreshPublic(), refreshPrivate()]);")) {
+  throw new Error("Reminder notification checks must wait for the real background push state to prevent duplicate startup alerts.");
+}
+console.log("Background push verifies the live VAPID endpoint before disabling local fallback and resolves state before initial reminder polling.");
+
+
 const productionOrigin = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const previewOrigin = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 if (!source.includes('"' + productionOrigin + '"')) {
