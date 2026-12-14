@@ -5651,9 +5651,18 @@ export class TransferMemoStore {
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
           if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("المذكرة ليست في حالة تسمح بالإرسال."), { status: 409 });
           if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("إرسال المذكرة متاح لمنشئها أو للإدارة فقط."), { status: 403 });
+          const invalidPhone = record.rows?.find(row => {
+            const phone = String(row.phone || "")
+              .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+              .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+              .replace(/\\D/g, "");
+            return phone.length < 7 || phone.length > 15;
+          });
           if (!record.toDepartment || !record.subject || !record.rows?.length ||
-              record.rows.some(row => !row.name || !(Number(row.amount) > 0))) {
-            throw Object.assign(new Error("أكمل الجهة والموضوع واسم كل مستفيد ومبلغًا أكبر من صفر قبل الإرسال."), { status: 400 });
+              record.rows.some(row => !row.name || !(Number(row.amount) > 0)) || invalidPhone) {
+            throw Object.assign(new Error(invalidPhone
+              ? "أدخل رقم جوال صحيحاً لكل مستفيد (من 7 إلى 15 رقماً) قبل الإرسال."
+              : "أكمل الجهة والموضوع واسم كل مستفيد ومبلغاً أكبر من صفر قبل الإرسال."), { status: 400 });
           }
           record.status = "pending_accounts";
           record.submittedAt = new Date().toISOString();
