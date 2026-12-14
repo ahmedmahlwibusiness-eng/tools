@@ -172,7 +172,7 @@ function printMemo(){
  chunks.forEach(function(pageRows,pageIndex){
   var first=pageIndex===0,last=pageIndex===chunks.length-1;
   var html='<article class="memo-sheet memo-print-sheet">'+
-   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.svg" alt="">'+
+   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.webp" alt="">'+
    '<div class="memo-doc-title"><h2>مذكرة تحويل'+(first?'':' - تكملة')+'</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number)+'</div></div>'+
    '<div class="memo-doc-meta"><div><strong>التاريخ:</strong> '+esc(m.date||'')+'</div>'+
    '<div><strong>الموافق:</strong> '+esc(m.correspondingDate||hijriDate(m.date))+'</div>'+
@@ -267,7 +267,7 @@ function renderEditor(){
     (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
    '</div></div>'+
   '<div class="memo-sheet-wrap"><article class="memo-sheet" id="memo-sheet">'+
-   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.svg" alt="" aria-hidden="true"><div class="memo-doc-title"><h2>مذكرة تحويل</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number||'يحدد عند الحفظ')+'</div></div>'+
+   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.webp" alt="" aria-hidden="true"><div class="memo-doc-title"><h2>مذكرة تحويل</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number||'يحدد عند الحفظ')+'</div></div>'+
    '<div class="memo-doc-meta">'+
     '<label class="memo-field"><span>التاريخ</span><input data-memo-field="date" type="date" value="'+esc(m.date||dateNow())+'" '+(editable?'':'disabled')+'></label>'+
     '<div class="memo-field"><span>الموافق</span><strong id="memo-hijri-date" class="memo-hijri-date">'+esc(m.correspondingDate||hijriDate(m.date))+'</strong></div>'+

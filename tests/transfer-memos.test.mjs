@@ -108,7 +108,7 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(page.includes('transfer-memos.js?v=2'));
   assert.ok(page.includes('assets/tools.css?v=43'));
   assert.ok(styles.includes('size:A4 portrait'));
-  assert.ok(styles.includes('transfer-memo-letterhead.svg'));
+  assert.ok(styles.includes('transfer-memo-letterhead.webp'));
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
   assert.ok(script.includes('data-sign-stage'));
   assert.ok(script.includes('تحويل متعدد'));
