@@ -107,7 +107,7 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memo-background.webp',import.meta.url))
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=3'));
+  assert.ok(page.includes('transfer-memos.js?v=4'));
   assert.ok(page.includes('assets/transfer-memos.css?v=3'));
   assert.ok(background.length > 4000, 'original corporate PDF background image is present');
   assert.ok(script.includes('assets/transfer-memo-background.webp'));
@@ -132,6 +132,17 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
   assert.ok(!memberLabels.includes('memo_sign_accounts:'));
   assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
   assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
+});
+
+test('new memo button reaches the sole PDF-aligned editor and current form reader', () => {
+  const declarations = name => (memoUiSource.match(new RegExp('^\\s*(?:async\\s+)?function\\s+' + name + '\\s*\\(', 'gm')) || []).length;
+  assert.equal(declarations('renderEditor'), 1, 'only the PDF-aligned renderer may exist');
+  assert.equal(declarations('readFormData'), 1, 'only the PDF-positioned form reader may exist');
+  assert.ok(memoUiSource.includes("$('#memo-new-btn').addEventListener('click',function(){openNew()})"));
+  assert.ok(memoUiSource.includes('function openNew()'));
+  assert.ok(memoUiSource.includes('state.memo=blankMemo();'));
+  assert.ok(memoUiSource.includes('function memoPageFields'));
+  assert.ok(!memoUiSource.includes('renderSignatureBoxes('), 'removed stale renderer must not call the missing legacy signature helper');
 });
 
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
