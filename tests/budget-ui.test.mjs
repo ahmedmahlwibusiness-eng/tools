@@ -348,7 +348,7 @@ test('manager can send an approved budget back to an explicitly assigned employe
   assert.match(js, /data-reopen/);
   assert.match(js, /reopenBudgetForRevision/);
   assert.match(worker, /isReopenRoute/);
-  assert.match(worker, /record\.approvalStatus !== "approved"/);
+  assert.match(worker, /\(record\.approvalStatus \|\| "approved"\) !== "approved"/);
   assert.match(worker, /لا يوجد موظف لديه صلاحية تعديل صريحة/);
   assert.match(worker, /budget_reopened_for_employee_revision/);
   assert.match(worker, /record\.approvalStatus = "returned"/);
