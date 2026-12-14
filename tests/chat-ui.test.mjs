@@ -53,3 +53,22 @@ test('the global tools header checks for new chat messages and offers browser al
   assert.ok(chatCss.includes('.chat-total-unread{'));
   assert.ok(toolsCss.includes('.chat-header-unread{'));
 });
+
+test('authenticated system presence drives an online users list and green messaging status', () => {
+  assert.ok(worker.includes('const ONLINE_PRESENCE_PREFIX = "online-presence:"'));
+  assert.ok(worker.includes('const ONLINE_PRESENCE_TTL_SECONDS = 180'));
+  assert.ok(worker.includes('const ONLINE_PRESENCE_ACTIVE_MS = 120000'));
+  assert.ok(worker.includes('url.pathname === "/api/presence/heartbeat"'));
+  assert.ok(worker.includes('url.pathname === "/api/presence/online"'));
+  assert.ok(core.includes('function sendPresenceHeartbeat()'));
+  assert.ok(core.includes("fetch(base+'/api/presence/heartbeat'"));
+  assert.ok(core.includes('function startPresenceMonitor()'));
+  assert.ok(core.includes("id:'online-users-toggle'"));
+  assert.ok(chat.includes('المستخدمون المتصلون الآن'));
+  assert.ok(chat.includes("badge.textContent=online?'متصل':'غير متصل'"));
+  assert.ok(chat.includes('function renderOnlineUsers()'));
+  assert.ok(chat.includes('state.presencePoll=setInterval(refreshOnlineUsers,15000)'));
+  assert.ok(chatCss.includes('.chat-presence-badge.online{color:#15803d'));
+  assert.ok(toolsCss.includes('.head-reminders>.btn-nav-online'));
+  assert.ok(toolsCss.includes('.online-users-popover'));
+});

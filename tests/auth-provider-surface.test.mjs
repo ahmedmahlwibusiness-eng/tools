@@ -61,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=47'));
-  assert.ok(page.includes('assets/tools.css?v=39'));
+  assert.ok(page.includes('assets/core.js?v=48'));
+  assert.ok(page.includes('assets/tools.css?v=40'));
 });
 
 test('homepage omits the processing/account notice and global footer shows blog copyright', () => {
@@ -137,14 +137,14 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
 
 
 test('persistent header separates reminders, centered brand, and account controls', () => {
-  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,communications,notifications])"));
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والمتصلون والتذكيرات والإشعارات'},[blog,communications,onlineButton,notifications])"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("blog,communications,notifications"));
+  assert.ok(core.includes("blog,communications,onlineButton,notifications"));
   assert.ok(core.includes("id:'app-notifications-toggle'"));
   assert.ok(core.includes("notifications.js?v=2"));
-  assert.ok(core.includes("المدونة والتذكيرات"));
+  assert.ok(core.includes("المدونة والمتصلون والتذكيرات"));
   assert.ok(!core.includes("[acct,blog,settings,backTools]"));
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(core.includes("id:'acct-btn'"));
@@ -167,7 +167,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog{"));
   assert.ok(core.includes("var communications=loggedIn()?el('a'"));
-  assert.ok(core.includes("[blog,communications,notifications]"));
+  assert.ok(core.includes("[blog,communications,onlineButton,notifications]"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-communications{"));
   assert.ok(toolsCss.includes("direction:ltr!important;"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog .btn-label{display:none}"));
@@ -204,7 +204,7 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
   assert.ok(core.includes("'chat.html'"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("[blog,communications,notifications]"));
+  assert.ok(core.includes("[blog,communications,onlineButton,notifications]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
 

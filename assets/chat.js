@@ -2,7 +2,7 @@
 'use strict';
 const TG=window.TG,root=document.getElementById('chat-app');
 if(!TG||!root)return;
-const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null,groupAccess:{isManager:false,canCreateGroups:false,employees:[]},totalUnread:0};
+const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,presencePoll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null,groupAccess:{isManager:false,canCreateGroups:false,employees:[]},onlineUsers:[],onlineByKey:new Map(),totalUnread:0};
 const $=(selector,scope)=> (scope||root).querySelector(selector);
 const esc=(value)=>String(value==null?'':value);
 const apiBase=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
@@ -32,6 +32,57 @@ function conversationSubtitle(conversation){
  const other=(conversation.participants||[]).find(person=>person.key!==state.me.key);
  return other&&other.kind==='internal'?'حساب موظف داخلي':'عضو';
 }
+function isOnline(key){return !!(key&&state.onlineByKey.has(key))}
+function presenceBadge(key){
+ const online=isOnline(key),badge=document.createElement('span');
+ badge.className='chat-presence-badge '+(online?'online':'offline');
+ badge.textContent=online?'متصل':'غير متصل';
+ badge.setAttribute('aria-label',online?'المستخدم متصل الآن':'المستخدم غير متصل');
+ return badge;
+}
+async function refreshOnlineUsers(){
+ try{
+  const data=await request('/api/presence/online');
+  state.onlineUsers=Array.isArray(data.users)?data.users:[];
+  state.onlineByKey=new Map(state.onlineUsers.map(user=>[user.key,user]));
+  renderOnlineUsers();renderConversations();paintActivePresence();
+ }catch(error){}
+}
+function renderOnlineUsers(){
+ const list=$('#chat-online-list'),count=$('#chat-online-count');if(!list)return;
+ const users=state.onlineUsers.slice();
+ if(count)count.textContent=String(users.length);
+ list.textContent='';
+ if(!users.length){const empty=document.createElement('div');empty.className='chat-online-empty';empty.textContent='لا يوجد مستخدمون متصلون الآن.';list.appendChild(empty);return}
+ users.forEach(user=>{
+  const self=state.me&&user.key===state.me.key;
+  const button=document.createElement('button');button.type='button';button.className='chat-online-person';button.disabled=self;
+  const dot=document.createElement('span');dot.className='chat-online-dot';
+  const copy=document.createElement('span');copy.className='chat-online-copy';
+  const name=document.createElement('strong');name.textContent=String(user.displayName||'مستخدم')+(self?' (أنت)':'');
+  const sub=document.createElement('small');sub.textContent=self?'أنت متصل الآن':(user.kind==='internal'?(user.jobTitle||'موظف داخلي'):'عضو');
+  const status=document.createElement('span');status.className='chat-presence-badge online';status.textContent='متصل';
+  copy.append(name,sub);button.append(dot,copy,status);
+  if(!self)button.addEventListener('click',()=>openDirectWith(user));
+  list.appendChild(button);
+ });
+}
+async function openDirectWith(user){
+ if(!user||!user.key)return;
+ try{
+  const data=await request('/api/chat/conversations',{method:'POST',body:{type:'direct',participantKeys:[user.key]}});
+  await refreshConversations();await openConversation(data.conversation.id);
+ }catch(error){notify(error.message)}
+}
+function paintActivePresence(){
+ const conversation=activeConversation(),badge=$('#chat-active-presence');
+ if(!badge||!conversation||conversation.type!=='direct')return;
+ const other=(conversation.participants||[]).find(person=>person.key!==state.me.key);
+ const online=!!(other&&isOnline(other.key));
+ badge.className='chat-presence-badge '+(online?'online':'offline');
+ badge.textContent=online?'متصل':'غير متصل';
+ badge.setAttribute('aria-label',online?'المستخدم متصل الآن':'المستخدم غير متصل');
+}
 function buildShell(){
  root.textContent='';
  const shell=document.createElement('div');shell.className='chat-shell';shell.id='chat-shell';
@@ -42,6 +93,10 @@ function buildShell(){
    '<div class="chat-actions"><button class="btn primary" type="button" id="chat-new">محادثة جديدة</button><button class="btn" type="button" id="chat-group" hidden>إنشاء مجموعة</button><button class="btn" type="button" id="chat-group-permissions" hidden>صلاحيات المجموعات</button><button class="btn" type="button" id="chat-enable-notifications">تفعيل التنبيهات</button></div>'+
    '<input class="chat-search" id="chat-search" type="search" placeholder="ابحث في المحادثات…" aria-label="البحث في المحادثات">'+
   '</div>'+
+  '<section class="chat-online-section" aria-label="المستخدمون المتصلون">'+
+   '<div class="chat-online-heading"><strong>المستخدمون المتصلون الآن</strong><span id="chat-online-count">0</span></div>'+
+   '<div class="chat-online-list" id="chat-online-list"><div class="chat-online-empty">جارٍ تحميل القائمة…</div></div>'+
+  '</section>'+
   '<div class="chat-conversation-list" id="chat-conversation-list"><div class="chat-status">جارٍ تحميل المحادثات…</div></div>'+
  '</aside>'+
  '<section class="chat-main" id="chat-main">'+
@@ -98,8 +153,9 @@ function renderConversations(){
   const copy=document.createElement('span');copy.className='chat-conversation-copy';
   const top=document.createElement('span');top.className='chat-conversation-top';
   const name=document.createElement('span');name.className='chat-conversation-name';name.textContent=conversationTitle(conversation);
+  const other=conversation.type==='direct'?(conversation.participants||[]).find(person=>person.key!==state.me.key):null;
   const time=document.createElement('span');time.className='chat-conversation-time';time.textContent=formatDate(conversation.lastMessageAt||conversation.updatedAt);
-  top.append(name,time);
+  top.append(name);if(other)top.appendChild(presenceBadge(other.key));top.appendChild(time);
   const bottom=document.createElement('span');bottom.className='chat-conversation-top';
   const preview=document.createElement('span');preview.className='chat-conversation-preview';preview.textContent=conversation.lastMessagePreview||conversationSubtitle(conversation);
   bottom.appendChild(preview);
@@ -189,7 +245,7 @@ async function openPicker(mode){
    });
    const avatar=document.createElement('span');avatar.className='chat-avatar';avatar.textContent=initials(user.displayName);
    const info=document.createElement('span');const strong=document.createElement('strong');strong.textContent=user.displayName;const small=document.createElement('small');small.textContent=user.kind==='internal'?(user.jobTitle||'موظف داخلي'):'عضو';
-   info.append(strong,small);label.append(input,avatar,info);list.appendChild(label);
+   info.append(strong,small);if(user.key)info.appendChild(presenceBadge(user.key));label.append(input,avatar,info);list.appendChild(label);
   });
  }
  search.addEventListener('input',paintContacts);paintContacts();
@@ -220,7 +276,7 @@ function renderConversationFrame(conversation){
  const identity=document.createElement('div');identity.className='chat-topbar-identity';
  const back=document.createElement('button');back.type='button';back.className='btn chat-mobile-back';back.textContent='‹';back.title='العودة إلى المحادثات';back.addEventListener('click',()=>{$('#chat-shell').classList.remove('has-active');state.activeId=''});
  const avatar=document.createElement('span');avatar.className='chat-avatar';avatar.textContent=initials(conversationTitle(conversation));
- const copy=document.createElement('div');const name=document.createElement('h2');name.textContent=conversationTitle(conversation);const sub=document.createElement('p');sub.textContent=conversationSubtitle(conversation);copy.append(name,sub);identity.append(back,avatar,copy);
+ const copy=document.createElement('div');const name=document.createElement('h2');name.textContent=conversationTitle(conversation);const sub=document.createElement('p');sub.textContent=conversationSubtitle(conversation);copy.append(name,sub);if(conversation.type==='direct'){const status=presenceBadge((conversation.participants||[]).find(person=>person.key!==state.me.key)?.key);status.id='chat-active-presence';copy.appendChild(status)}identity.append(back,avatar,copy);
  const actions=document.createElement('div');actions.className='chat-topbar-actions';
  const call=document.createElement('button');call.type='button';call.className='btn primary';call.textContent='📹 اجتماع';call.addEventListener('click',()=>startMeeting(true));
  const details=document.createElement('button');details.type='button';details.className='btn';details.textContent='الأعضاء';details.addEventListener('click',()=>showMembers(conversation));
@@ -259,7 +315,7 @@ function renderMessages(scrollBottom){
  state.messages.forEach(message=>{
   const row=document.createElement('article');row.className='chat-message-row'+(message.type==='system'?' system':message.senderKey===state.me.key?' own':'');
   if(message.type!=='system'&&message.senderKey!==state.me.key&&activeConversation()&&activeConversation().type==='group'){
-   const sender=document.createElement('div');sender.className='chat-message-sender';sender.textContent=message.senderName||'عضو';row.appendChild(sender);
+   const sender=document.createElement('div');sender.className='chat-message-sender';sender.textContent=message.senderName||'عضو';row.appendChild(sender);if(isOnline(message.senderKey))row.appendChild(presenceBadge(message.senderKey));
   }
   const bubble=document.createElement('div');bubble.className='chat-bubble';
   if(message.text){const text=document.createElement('div');text.className='chat-message-text';text.textContent=message.text;bubble.appendChild(text)}
@@ -391,11 +447,12 @@ async function leaveMeeting(){
 async function boot(container){
  try{
   if(!apiBase)throw new Error('عنوان خادم مركز الأدوات غير مضبوط.');
-  buildShell();await refreshDirectory();await refreshConversations();
+  buildShell();await refreshDirectory();await refreshOnlineUsers();await refreshConversations();
   if(!state.users.length){const list=$('#chat-conversation-list');if(list&&!state.conversations.length)list.innerHTML='<div class="chat-status">لا توجد حسابات أعضاء أو موظفين مفعّلة في دليل التواصل حتى الآن.</div>'}
   if(state.conversations.length)await openConversation(state.conversations[0].id);
   state.poll=setInterval(async()=>{await refreshConversations();if(state.activeId)await refreshMessages(false)},5000);
-  window.addEventListener('beforeunload',()=>{if(state.poll)clearInterval(state.poll);state.fileUrls.forEach(url=>URL.revokeObjectURL(url))});
+  state.presencePoll=setInterval(refreshOnlineUsers,15000);
+  window.addEventListener('beforeunload',()=>{if(state.poll)clearInterval(state.poll);if(state.presencePoll)clearInterval(state.presencePoll);state.fileUrls.forEach(url=>URL.revokeObjectURL(url))});
  }catch(error){container.innerHTML='<div class="auth-card"><h2>تعذّر فتح مركز التواصل</h2><p class="chat-error"></p><a class="btn" href="./">العودة إلى الأدوات</a></div>';const p=container.querySelector('p');if(p)p.textContent=error.message}
 }
 TG.gate(root,boot);
