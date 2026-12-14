@@ -140,8 +140,13 @@
   }
   root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add); }); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
+  var textEditBefore = null;
+  $("wb-node-text").addEventListener("focus", function () { textEditBefore = clone(state); });
   $("wb-node-text").addEventListener("input", function () { var node = nodeById(selected); if (!node) return; node.text = this.value; draw(); scheduleSave(); });
-  $("wb-node-text").addEventListener("change", function () { remember(); });
+  $("wb-node-text").addEventListener("change", function () {
+    if (textEditBefore) { history.push(textEditBefore); if (history.length > 40) history.shift(); future = []; updateHistoryButtons(); }
+    textEditBefore = null;
+  });
   $("wb-node-color").addEventListener("change", function () { var node = nodeById(selected); if (!node) return; remember(); node.color = this.value; draw(); scheduleSave(); });
   $("wb-delete").addEventListener("click", function () { if (!selected) return; remember(); state.nodes = state.nodes.filter(function (node) { return node.id !== selected; }); state.edges = state.edges.filter(function (edge) { return edge.from !== selected && edge.to !== selected; }); selected = ""; draw(); scheduleSave(); });
   $("wb-duplicate").addEventListener("click", function () { var node = nodeById(selected); if (!node) return; remember(); var copy = clone(node); copy.id = BK.randomId("n_"); copy.x += 35; copy.y += 35; copy.text += " - نسخة"; state.nodes.push(copy); selected = copy.id; draw(); scheduleSave(); });
