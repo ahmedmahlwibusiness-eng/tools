@@ -2079,7 +2079,7 @@ async function commsDirectory(env, identity) {
       kind: self.kind
     });
   }
-  return { self, users: [...users.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, "ar")) };
+  return { self, users, list: [...users.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, "ar")) };
 }
 function commsRoomStub(env, conversationId) {
   if (!env.COMMUNICATION_ROOMS) throw new Error("خدمة المحادثات غير مفعّلة في Cloudflare Worker بعد.");
@@ -2141,7 +2141,7 @@ export default {
           const directory = await commsDirectory(env, identity);
           return json({
             self: directory.self,
-            users: directory.users.filter(user => user.key !== directory.self.key)
+            users: directory.list.filter(user => user.key !== directory.self.key)
           }, 200, cors);
         } catch (error) {
           return json({ error: { message: error.message || "تعذّر تحميل قائمة الأعضاء." } }, 401, cors);
