@@ -3,7 +3,7 @@
    ============================================================ */
 const previewWorkerHost = "integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const pdfPythonPreviewWorkerHost = "pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
-const isBuildPreviewHost = /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\\.ahmedmahlwibusiness\\.workers\\.dev$/i.test(location.hostname);
+const isBuildPreviewHost = /^[a-z0-9][a-z0-9-]*-blogger-tools-gemini\.ahmedmahlwibusiness\.workers\.dev$/i.test(location.hostname);
 const workerApiOrigin = location.hostname === previewWorkerHost || location.hostname === pdfPythonPreviewWorkerHost || isBuildPreviewHost
   ? location.origin
   : "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
