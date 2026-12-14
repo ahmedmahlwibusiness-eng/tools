@@ -61,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=42'));
-  assert.ok(page.includes('assets/tools.css?v=35'));
+  assert.ok(page.includes('assets/core.js?v=44'));
+  assert.ok(page.includes('assets/tools.css?v=37'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -133,11 +133,11 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("blog,notifications"));
+  assert.ok(core.includes("blog,communications,notifications"));
   assert.ok(core.includes("id:'app-notifications-toggle'"));
   assert.ok(core.includes("notifications.js?v=2"));
   assert.ok(core.includes("المدونة والتذكيرات"));
-  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,notifications])"));
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders' ,'aria-label':'المدونة والتذكيرات والإشعارات'},[blog,communications,notifications])"));
   assert.ok(!core.includes("[acct,blog,settings,backTools]"));
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(core.includes("id:'acct-btn'"));
@@ -159,6 +159,9 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('.site-head .head-row>.head-reminders{\n grid-column:3;\n grid-row:1;\n justify-self:end;'));
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog{"));
+  assert.ok(core.includes("var communications=loggedIn()?el('a'"));
+  assert.ok(core.includes("[blog,communications,notifications]"));
+  assert.ok(toolsCss.includes(".head-reminders>.btn-nav-communications{"));
   assert.ok(toolsCss.includes("direction:ltr!important;"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog .btn-label{display:none}"));
   assert.ok(toolsCss.includes('.head-reminders .tg-reminder-launcher{'));
