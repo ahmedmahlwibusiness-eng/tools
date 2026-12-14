@@ -3469,6 +3469,13 @@ export default {
         };
         await env.ACCESS_KV.put(BUDGET_PREFIX + id, JSON.stringify(record));
         await recordInternalAudit(env, auth, "budget_created_pending_approval", id);
+        await notifyBudgetApprovers(env, record, {
+          title: "طلب اعتماد ميزانية جديد",
+          message: actor.displayName + " أرسل الميزانية «" + record.title + "» لاعتمادها.",
+          sourceLabel: "شاشة إنشاء الميزانية",
+          url: "budget.html?budgetId=" + encodeURIComponent(id),
+          eventKey: "budget:" + id + ":approval:" + String(record.revision)
+        }, false);
         return json({ ok: true, id, pendingApproval: true, pendingSharing: true,
           message: "تم حفظ الميزانية وإرسالها إلى مسؤول الاعتماد للمراجعة. ستظهر لك بحالة بانتظار الاعتماد." }, 201, cors);
       } catch (error) {
