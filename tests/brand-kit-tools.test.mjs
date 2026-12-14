@@ -44,6 +44,9 @@ test('brand kit analyzes logos in the browser and persists brands/projects local
   assert.match(js, /image\/svg\+xml/);
   assert.match(js, /function saveBrand/);
   assert.match(js, /function saveProject/);
+  assert.match(js, /function ownerKey/);
+  assert.match(js, /ownerKey: scope/);
+  assert.match(js, /item.ownerKey === ownerKey\(\)/);
   assert.match(js, /تُحلّل الصورة داخل المتصفح فقط/);
   assert.equal(js.includes('fetch('), false, 'logo processing must not upload the image');
 });
