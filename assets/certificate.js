@@ -35,7 +35,7 @@
     }
     var textStyle='font-family:IBM Plex Sans Arabic,Tahoma,sans-serif;direction:rtl;unicode-bidi:plaintext;';
     function wrapLines(value, limit, maxLines) {
-      var words=String(value||"").trim().split(/\\s+/).filter(Boolean),lines=[],line="";
+      var words=String(value||"").trim().split(/\s+/).filter(Boolean),lines=[],line="";
       words.forEach(function(word){
         if(word.length>limit){
           if(line){lines.push(line);line="";}
