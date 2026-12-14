@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=9">
+<link rel="stylesheet" href="assets/budget.css?v=10">
 </head>
 <body>
 <div id="chrome"></div>
@@ -87,6 +87,9 @@
         <button class="btn" id="variance-new-report" type="button" hidden>＋ بدء تقرير انحراف جديد</button>
         <button class="btn" id="variance-save-draft" type="button" hidden>حفظ المسودة</button>
         <button class="btn primary" id="variance-submit" type="button" hidden>إرسال الانحرافات للاعتماد</button>
+        <button class="btn" id="variance-download-template" type="button" hidden>تنزيل نموذج Excel للتعبئة</button>
+        <label class="btn" id="variance-upload-label" for="variance-upload-file" hidden>رفع ملف القيم الفعلية</label>
+        <input id="variance-upload-file" type="file" accept=".xlsx" hidden>
         <button class="btn" id="variance-export" type="button" hidden>تصدير تقرير الانحرافات Excel</button>
         <button class="btn primary" id="variance-approve" type="button" hidden>اعتماد الانحرافات</button>
         <button class="btn danger" id="variance-return" type="button" hidden>إعادة للموظف للتعديل</button>
@@ -105,8 +108,12 @@
       <div class="budget-panel-head"><div><h3>تفاصيل الحسابات</h3><p id="budget-permission-label">بيانات الميزانية</p></div></div>
       <div class="budget-table-scroll" id="budget-table-scroll"></div>
       <div class="budget-editor-actions" id="budget-edit-actions" hidden>
-        <button class="btn primary" id="budget-save-edits" type="button">حفظ التعديلات</button>
-        <span class="budget-hint">كل تعديل بعد الاعتماد يعيد الميزانية إلى انتظار المراجعة لحماية صحة البيانات المعتمدة.</span>
+        <button class="btn primary" id="budget-save-edits" type="button">حفظ تعديلات المدير</button>
+        <span class="budget-hint">تعديل المدير ينشئ إصداراً جديداً بسبب موثق ويعيد الميزانية إلى مسار الاعتماد.</span>
+      </div>
+      <div class="budget-editor-actions" id="budget-returned-actions" hidden>
+        <button class="btn primary" id="budget-return-to-setup" type="button">إعادة إعداد الميزانية من البداية</button>
+        <span class="budget-hint">للموظف: لا تعدّل المخصصات في جدول المتابعة. عند إعادة الميزانية إليك، أعد إعدادها من النموذج الأول ثم أرسل إصداراً جديداً للمراجعة.</span>
       </div>
     </section>
   </section>
@@ -119,7 +126,7 @@
 
     <section id="create-panel" class="budget-panel">
       <div class="budget-panel-head">
-        <div><span class="budget-kicker">الخطوة الأولى</span><h2>بيانات الميزانية والشركة</h2><p>أدخل بيانات الميزانية وارفع ملف الحسابات، سواء كان يحتوي على مبالغ أم لا.</p></div>
+        <div><span class="budget-kicker">الخطوة الأولى</span><h2 id="budget-create-heading">بيانات الميزانية والشركة</h2><p>أدخل بيانات الميزانية وارفع ملف الحسابات، سواء كان يحتوي على مبالغ أم لا.</p></div>
       </div>
       <div class="budget-form-grid">
         <label>اسم الميزانية<input id="budget-title" type="text" maxlength="120" placeholder="مثال: الميزانية التشغيلية 2027" required></label>
@@ -204,7 +211,8 @@
         </div>
       </section>
       <div class="budget-submit-row">
-        <p>بعد الحفظ تظهر الميزانية العامة بحالة «بانتظار الاعتماد». تجمع الميزانية جميع الإدارات، وتُعرض تفاصيل كل إدارة منفصلة في لوحة التحكم.</p>
+        <p id="budget-submit-note">بعد الحفظ تظهر الميزانية العامة بحالة «بانتظار الاعتماد». تجمع الميزانية جميع الإدارات، وتُعرض تفاصيل كل إدارة منفصلة في لوحة التحكم.</p>
+        <button class="btn" id="cancel-budget-revision" type="button" hidden>إلغاء إعادة الإعداد</button>
         <button class="btn primary budget-save-button" id="submit-budget" type="button">حفظ الميزانية وإرسالها للمراجعة</button>
       </div>
     </section>
@@ -229,7 +237,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=41"></script>
-<script src="assets/budget.js?v=10"></script>
+<script src="assets/budget.js?v=11"></script>
 <script>TG.init()</script>
 </body>
 </html>
