@@ -158,6 +158,9 @@ function renderComparison(previous,current,currency){
 function renderTimeline(budget,details){
   const items=[];
   (budget.approvalHistory||[]).forEach(event=>items.push({title:(event.stage||'مرحلة اعتماد الميزانية')+' — '+(event.decision==='approve'?'اعتماد':'إعادة للتعديل'),actor:event.actor,at:event.at,note:event.note||''}));
+  if(budget.updatedByActor||budget.changeReasonBy){
+    items.push({title:'آخر تعديل للمخصصات',actor:budget.changeReasonBy||budget.updatedByActor,at:budget.changeReasonAt||budget.updatedAt,note:budget.changeReason||'لم يسجل سبب التعديل'});
+  }
   ((details&&details.varianceReports)||[]).forEach(report=>{
     items.push({title:'إنشاء تقرير تنفيذ '+(report.periodLabel||''),actor:report.createdBy,at:report.createdAt,note:'رقم التقرير '+(report.reportNumber||'—')});
     if(report.updatedByActor)items.push({title:'آخر إدخال أو تحديث لبيانات التنفيذ',actor:report.updatedByActor,at:report.entryUpdatedAt||report.createdAt,note:''});
@@ -197,6 +200,8 @@ function renderDetail(data){
     '<span><b>طريقة الإنشاء:</b> '+esc(budget.sourceMethod||'غير محددة')+'</span>',
     '<span><b>المصدر:</b> '+esc(budget.sourceName||'مركز الأدوات')+'</span>',
     '<span><b>الإصدار:</b> '+esc(budget.budgetVersion||1)+' · <b>المراجعة:</b> '+esc(budget.revision||1)+'</span>',
+    (budget.changeReasonBy||budget.updatedByActor)?'<span><b>آخر من عدّل المخصصات:</b> '+esc(actor(budget.changeReasonBy||budget.updatedByActor))+' · '+esc(date(budget.changeReasonAt||budget.updatedAt))+'</span>':'',
+    budget.changeReason?'<span><b>سبب التعديل:</b> '+esc(budget.changeReason)+'</span>':'',
     budget.fiscalClosedAt?'<span><b>إقفال السنة:</b> '+esc(actor(budget.fiscalClosedBy))+' · '+esc(date(budget.fiscalClosedAt))+'</span>':'<span><b>حالة السنة:</b> غير مقفلة؛ نتائج السنة السابقة تُعد أولية حتى إقفالها</span>'
   ].join('');
   renderKpis(summary,budget.currency,data.periods);
@@ -251,6 +256,9 @@ async function exportReport(){
       ['آخر معتمد للتنفيذ',latest?actor(latest.approvedBy):'—'],
       ['اعتمد الميزانية',actor(budget.approvedBy),'تاريخ الاعتماد',budget.approvedAt],
       ['طريقة الإنشاء',budget.sourceMethod||'غير محددة'],
+      ['آخر من عدّل المخصصات',actor(budget.changeReasonBy||budget.updatedByActor)],
+      ['تاريخ آخر تعديل',budget.changeReasonAt||budget.updatedAt||''],
+      ['سبب تعديل المخصصات',budget.changeReason||'لا يوجد تعديل موثق على النسخة الحالية'],
       ['مصدر النظام',budget.sourceName||'مركز الأدوات'],
       ['الإصدار',budget.budgetVersion||1,'رقم المراجعة',budget.revision||1],
       ['حالة إقفال السنة المالية',budget.fiscalClosedAt?'مقفلة ونهائية':'غير مقفلة — بيانات أولية'],
