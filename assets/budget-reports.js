@@ -150,7 +150,7 @@ function renderTimeline(budget,details){
 function renderAccessLog(log){
   const box=$('#report-access-log');
   if(!log||!log.length){box.innerHTML='<div class="report-empty">لا توجد أحداث وصول مسجلة لهذا التقرير حتى الآن.</div>';return}
-  box.innerHTML=log.map(item=>'<div class="report-timeline-item"><strong>'+esc(({summary_viewed:'عرض الملخص',details_viewed:'عرض التفاصيل',download:'تنزيل Excel',share_granted:'منح مشاركة',share_revoked:'سحب مشاركة',share_permissions_updated:'تعديل صلاحيات مشاركة'}[item.action]||item.action))+'</strong><span>'+esc(actor(item.actor))+'</span><small>'+esc(date(item.at))+(item.detail?' · '+esc(item.detail):'')+'</small></div>').join('');
+  box.innerHTML=log.map(item=>'<div class="report-timeline-item"><strong>'+esc(({summary_viewed:'عرض الملخص',details_viewed:'عرض التفاصيل',download:'تنزيل Excel',share_granted:'منح مشاركة',share_revoked:'سحب مشاركة',share_permissions_updated:'تعديل صلاحيات مشاركة',fiscal_year_closed:'إقفال السنة المالية',fiscal_year_reopened:'إعادة فتح السنة المالية'}[item.action]||item.action))+'</strong><span>'+esc(actor(item.actor))+'</span><small>'+esc(date(item.at))+(item.detail?' · '+esc(item.detail):'')+'</small></div>').join('');
 }
 function renderDetail(data){
   const budget=data.budget||{},summary=data.summary||{},permissions=data.permissions||{},details=data.details;
@@ -159,7 +159,7 @@ function renderDetail(data){
   if(/^#[0-9a-f]{6}$/i.test(theme.primary||''))root.style.setProperty('--c1',theme.primary);
   if(/^#[0-9a-f]{6}$/i.test(theme.secondary||''))root.style.setProperty('--c2',theme.secondary);
   if(/^#[0-9a-f]{6}$/i.test(theme.accent||''))root.style.setProperty('--c3',theme.accent);
-  if(/^#[0-9a-f]{6}$/i.test(theme.background||''))root.style.setProperty('--bg',theme.background);
+
   $('#report-list-view').hidden=true;$('#report-detail-view').hidden=false;
   $('#report-title').textContent=budget.title||'تقرير الميزانية';
   $('#report-subtitle').textContent=(budget.companyName||'')+' · السنة المالية '+(budget.fiscalYear||'—')+' · '+(budget.currency||'');
