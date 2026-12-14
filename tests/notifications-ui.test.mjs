@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const core=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
 const widget=await readFile(new URL('../assets/notifications.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../assets/tools.css',import.meta.url),'utf8');
+const budgetCss=await readFile(new URL('../assets/budget.css',import.meta.url),'utf8');
 const budget=await readFile(new URL('../assets/budget.js',import.meta.url),'utf8');
 const budgetHtml=await readFile(new URL('../budget.html',import.meta.url),'utf8');
 const worker=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
@@ -35,13 +36,12 @@ test('approval notifications navigate directly to the budget or variance screen'
   assert.match(budget,/openBudget\(requestedBudget\)/);
   assert.match(budgetHtml,/budget-reports-cta/);
   assert.match(budgetHtml,/مركز تقارير الميزانية/);
-  assert.match(css,/\.budget-reports-cta/);
+  assert.match(budgetCss,/\.budget-reports-cta/);
 });
 
 test('Worker routes notifications by account key and supports mark-read actions',()=>{
   assert.match(worker,/APP_NOTIFICATION_PREFIX/);
   assert.match(worker,/sha256Hex\(actor\.key\)/);
-  assert.match(worker,/appNotificationRoute/);
   assert.match(worker,/appNotificationRoute/);
   assert.match(worker,/read-all/);
   assert.match(worker,/appendAppNotification/);
