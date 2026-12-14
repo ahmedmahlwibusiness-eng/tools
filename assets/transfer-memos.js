@@ -228,7 +228,7 @@ function memoSignatureMarkup(m,permissions,printMode){
    html+=memoBox(pos.x,624,pos.w,37,'memo-pdf-position memo-sign-area memo-no-print',
     '<button type="button" data-sign-stage="'+stage.id+'" class="memo-sign-spot">✍ توقيع واعتماد</button>');
   }
-  html+=memoBox(pos.x,pos.y,pos.w,22.5,'memo-pdf-position memo-sign-label',memoText(stage.title,'memo-f18 memo-strong memo-center));
+  html+=memoBox(pos.x,pos.y,pos.w,22.5,'memo-pdf-position memo-sign-label',memoText(stage.title,'memo-f18 memo-strong memo-center'));
  });
  return html;
 }
