@@ -112,7 +112,7 @@ function corsFor(request, env) {
   return {
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-File-Name",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
@@ -5067,7 +5067,8 @@ export class CommunicationRoom {
 
     if (data.type === "call-leave") {
       const call = await this.readCall();
-      if (!call || String(data.callId || "") !== call.id) return;
+      if (!call || String(data.callId || "") !== call.id ||
+          !call.participants.some(item => item.key === userKey)) return;
       call.participants = call.participants.filter(item => item.key !== userKey);
       if (call.participants.length < 2) {
         await this.ctx.storage.delete("active-call");
