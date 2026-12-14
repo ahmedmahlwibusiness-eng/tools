@@ -3071,9 +3071,6 @@ export default {
       try {
         const auth = await authenticated(request, env);
         if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
-        if (!String(env.LIVEKIT_URL || "").trim() || !String(env.LIVEKIT_API_KEY || "").trim() || !String(env.LIVEKIT_API_SECRET || "").trim()) {
-          return json({ error: { message: "الاتصال المرئي غير مفعّل بعد. يلزم إعداد خادم LiveKit ومفاتيحه في Cloudflare." } }, 503, cors);
-        }
         const actor = chatActor(auth);
         const data = await request.json();
         const conversationId = String(data.conversationId || "").trim();
@@ -3155,6 +3152,9 @@ export default {
       try {
         const auth = await authenticated(request, env);
         if (!env.ACCESS_KV) return json({ error: { message: "مخزن التواصل غير متاح حالياً." } }, 503, cors);
+        if (!String(env.LIVEKIT_URL || "").trim() || !String(env.LIVEKIT_API_KEY || "").trim() || !String(env.LIVEKIT_API_SECRET || "").trim()) {
+          return json({ error: { message: "الاتصال المرئي غير مفعّل بعد. يلزم إعداد خادم LiveKit ومفاتيحه في Cloudflare." } }, 503, cors);
+        }
         const actor = chatActor(auth);
         const data = await request.json();
         const conversationId = String(data.conversationId || "").trim();
