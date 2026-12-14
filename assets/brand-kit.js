@@ -39,6 +39,15 @@
     });
   }
 
+  function ownerKey() {
+    try {
+      var auth = window.TG && window.TG.store && window.TG.store.get("auth", null);
+      var identity = auth && (auth.uid || auth.username || auth.email);
+      return "member-" + encodeURIComponent(String(identity || "guest"));
+    } catch (_) { return "member-guest"; }
+  }
+  function activeStorageKey() { return ACTIVE_KEY + ":" + ownerKey(); }
+
   function randomId(prefix) {
     var bytes = new Uint8Array(12);
     crypto.getRandomValues(bytes);
@@ -120,12 +129,15 @@
   }
 
   function saveBrand(brand) {
-    var item = Object.assign({}, brand, { id: brand.id || randomId("brand_"), updatedAt: new Date().toISOString() });
+    var scope = ownerKey();
+    var rawId = brand.id && String(brand.id).indexOf(scope + ":") === 0 ? String(brand.id).slice(scope.length + 1) : (brand.id || randomId("brand_"));
+    var item = Object.assign({}, brand, { id: scope + ":" + rawId, ownerKey: scope, updatedAt: new Date().toISOString() });
     return transact("brands", "readwrite", function (store) { return store.put(item); }).then(function () { return item; });
   }
   function listBrands() {
     return transact("brands", "readonly", function (store) { return store.getAll(); }).then(function (items) {
-      return (items || []).sort(function (a, b) { return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
+      return (items || []).filter(function (item) { return item.ownerKey === ownerKey(); })
+        .sort(function (a, b) { return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
     });
   }
   function getBrand(id) {
@@ -135,10 +147,10 @@
     return transact("brands", "readwrite", function (store) { return store.delete(id); });
   }
   function activeId() {
-    try { return localStorage.getItem(ACTIVE_KEY) || ""; } catch (_) { return ""; }
+    try { return localStorage.getItem(activeStorageKey()) || ""; } catch (_) { return ""; }
   }
   function setActive(brand) {
-    try { localStorage.setItem(ACTIVE_KEY, brand && brand.id ? brand.id : ""); } catch (_) {}
+    try { localStorage.setItem(activeStorageKey(), brand && brand.id ? brand.id : ""); } catch (_) {}
     return brand;
   }
   function getActive() {
@@ -147,20 +159,21 @@
   }
 
   function saveProject(app, project) {
-    var item = Object.assign({}, project, { key: app + ":" + project.id, app: app, updatedAt: new Date().toISOString() });
+    var scope = ownerKey();
+    var item = Object.assign({}, project, { key: app + ":" + scope + ":" + project.id, app: app, ownerKey: scope, updatedAt: new Date().toISOString() });
     return transact("projects", "readwrite", function (store) { return store.put(item); }).then(function () { return item; });
   }
   function listProjects(app) {
     return transact("projects", "readonly", function (store) { return store.getAll(); }).then(function (items) {
-      return (items || []).filter(function (item) { return item.app === app; })
+      return (items || []).filter(function (item) { return item.app === app && item.ownerKey === ownerKey(); })
         .sort(function (a, b) { return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
     });
   }
   function getProject(app, id) {
-    return transact("projects", "readonly", function (store) { return store.get(app + ":" + id); });
+    return transact("projects", "readonly", function (store) { return store.get(app + ":" + ownerKey() + ":" + id); });
   }
   function deleteProject(app, id) {
-    return transact("projects", "readwrite", function (store) { return store.delete(app + ":" + id); });
+    return transact("projects", "readwrite", function (store) { return store.delete(app + ":" + ownerKey() + ":" + id); });
   }
 
   function applyTo(root, brand) {
