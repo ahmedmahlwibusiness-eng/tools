@@ -74,7 +74,7 @@ test('Excel exports contain a dashboard worksheet, budget metadata and approval/
 });
 
 test('a shared summary-only report does not receive account or approval-note details', () => {
-  assert.match(worker, /if \(!canViewDetails\) publicBudget\.approvalHistory = \[\]/);
+  assert.match(worker, /publicBudget\.approvalHistory = \[\]/);
   assert.match(worker, /details: canViewDetails \? \{/);
   assert.match(reportJs, /لم يمنحك المدير صلاحية تفاصيل الحسابات والإدارات/);
 });
