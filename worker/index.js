@@ -1145,7 +1145,7 @@ function budgetReportMetrics(record) {
       approvedAt: report.approvedAt || report.updatedAt || "",
       preparedBy: report.createdBy || null,
       enteredBy: report.updatedByActor || report.createdBy || null,
-      entryUpdatedAt: report.updatedAt || report.createdAt || "",
+      entryUpdatedAt: report.entryUpdatedAt || report.createdAt || report.updatedAt || "",
       submittedBy: report.submittedBy || null,
       approvedBy: report.approvedBy || null,
       status: report.status
@@ -3696,7 +3696,6 @@ export default {
           }
           report.updatedAt = now;
           report.updatedBy = actor.displayName;
-          report.updatedByActor = actor;
           report.revision = Math.max(1, Number(report.revision) || 1) + 1;
           record.varianceReports = reports;
           record.updatedAt = now;
@@ -3733,6 +3732,7 @@ export default {
           report.submittedAt = now;
           report.updatedAt = now;
           report.updatedBy = actor.displayName;
+          report.entryUpdatedAt = now;
           report.updatedByActor = actor;
           report.revision = Math.max(1, Number(report.revision) || 1) + 1;
           record.varianceReports = reports;
@@ -3792,11 +3792,14 @@ export default {
             return json({ error: { message: "لا يمكن تعديل تقرير بانتظار الاعتماد أو معتمد." } }, 409, cors);
           }
         }
-        if (Array.isArray(body.items)) report.items = saveItems(report, body.items);
+        if (Array.isArray(body.items)) {
+          report.items = saveItems(report, body.items);
+          report.entryUpdatedAt = now;
+          report.updatedByActor = actor;
+        }
         report.status = "draft";
         report.updatedAt = now;
         report.updatedBy = actor.displayName;
-        report.updatedByActor = actor;
         report.revision = Math.max(1, Number(report.revision) || 1) + 1;
         record.varianceReports = reports;
         record.updatedAt = now;
