@@ -120,8 +120,8 @@
     TG.allowedIds().then(function(ids){
       if(ids.indexOf("certificates")<0){var gate=$("cert-access");gate.hidden=false;gate.appendChild(TG.deniedCard());root.querySelector(".cert-workspace").hidden=true;return;}
       $("cert-date").value=new Date().toISOString().slice(0,10);$("cert-serial").value=randomSerial();
-      BK.mount($("cert-brand-kit"),{onApply:function(value){brand=value;if(value&&(!val("company")||val("company")==="اسم الشركة"))$("cert-company").value=value.name||"";render();}});
-      BK.getActive().then(function(value){brand=value;if(value){BK.applyTo(root.querySelector(".cert-workspace"),value);if(!val("company")||val("company")==="اسم الشركة")$("cert-company").value=value.name||"";}render();});
+      BK.mount($("cert-brand-kit"),{onApply:function(value){brand=value;if(value){$("cert-accent").value=value.accent||((value.palette||[])[2])||$("cert-accent").value;if(!val("company")||val("company")==="اسم الشركة")$("cert-company").value=value.name||"";}render();}});
+      BK.getActive().then(function(value){brand=value;if(value){BK.applyTo(root.querySelector(".cert-workspace"),value);$("cert-accent").value=value.accent||((value.palette||[])[2])||$("cert-accent").value;if(!val("company")||val("company")==="اسم الشركة")$("cert-company").value=value.name||"";}render();});
       refreshProjects();render();
     });
   }
