@@ -1677,7 +1677,8 @@ async function canUseTransferMemos(identity, env) {
   if (isAdmin(identity.email, env, identity)) return true;
   if (identity.internal !== true || !identity.username) return false;
   const access = await readInternalAccess(env);
-  return !!(access.users[identity.username] && access.users[identity.username].transfer_memos === true);
+  const own = access.users[identity.username] || {};
+  return own.transfer_memos === true || MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);
 }
 async function transferMemoSignPermissions(identity, env) {
   const result = { accounts: false, audit: false, finance: false, management: false };
@@ -1723,6 +1724,36 @@ async function attachMemoBeneficiaryKeys(data) {
     return copy;
   }));
   return normalized;
+}
+async function notifyTransferMemoStage(env, memo, stage, actor) {
+  if (!env.ACCESS_KV || !memo || !stage) return 0;
+  const config = TRANSFER_MEMO_STAGE_CONFIG.find(item => item.id === stage);
+  if (!config) return 0;
+  try {
+    const access = await readInternalAccess(env);
+    const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+    const recipients = [];
+    for (const item of keys) {
+      const username = String(item.name || "").slice(INTERNAL_USER_PREFIX.length).toLowerCase();
+      const user = await env.ACCESS_KV.get(item.name, "json");
+      if (!user || user.enabled !== true) continue;
+      const allowed = user.role === "owner" || user.role === "admin" ||
+        !!(access.users[username] && access.users[username][config.permission] === true);
+      if (allowed && username !== String(actor && actor.username || "").toLowerCase()) recipients.push(username);
+    }
+    let sent = 0;
+    for (const username of recipients) {
+      if (await appendAppNotification(env, "i:" + username, {
+        eventKey: "transfer-memo:" + memo.id + ":" + stage + ":r" + memo.revision,
+        title: "مذكرة تحويل بانتظار اعتمادك",
+        message: "مذكرة رقم " + memo.number + " بانتظار توقيع مرحلة " + config.label + ".",
+        sourceLabel: "مذكرات التحويل",
+        url: "./transfer-memos.html?memo=" + encodeURIComponent(memo.id),
+        actor: { key: actor && actor.key, displayName: actor && actor.displayName, username: actor && actor.username }
+      })) sent++;
+    }
+    return sent;
+  } catch { return 0; }
 }
 
 async function listTrackedUsers(env, cursor) {
@@ -3632,6 +3663,7 @@ export default {
           if (!admin && found.memo.createdBy?.key !== actor.key) return json({ error: { message: "إرسال المذكرة متاح لمنشئها أو للإدارة فقط." } }, 403, cors);
           const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
           await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
+          await notifyTransferMemoStage(env, result.memo, "accounts", actor);
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "sign" && request.method === "POST") {
@@ -3645,6 +3677,15 @@ export default {
             command: "sign", id: memoId, stage, signatureData: body.signatureData, actor
           });
           await recordInternalAudit(env, auth, "transfer_memo_signed_" + stage, String(result.memo.number || ""));
+          const nextStage = transferMemoCurrentStage(result.memo);
+          if (nextStage) await notifyTransferMemoStage(env, result.memo, nextStage, actor);
+          else await notifyAppActor(env, result.memo.createdBy, {
+            eventKey: "transfer-memo:" + memoId + ":approved:r" + result.memo.revision,
+            title: "تم اعتماد مذكرة التحويل",
+            message: "اكتمل اعتماد مذكرة التحويل رقم " + result.memo.number + ".",
+            sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+            actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+          });
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "return" && request.method === "POST") {
@@ -3657,6 +3698,13 @@ export default {
             command: "return", id: memoId, stage, reason: body.reason, actor
           });
           await recordInternalAudit(env, auth, "transfer_memo_returned", String(result.memo.number || ""));
+          await notifyAppActor(env, result.memo.createdBy, {
+            eventKey: "transfer-memo:" + memoId + ":returned:r" + result.memo.revision + ":" + Date.now(),
+            title: "أعيدت مذكرة التحويل للتعديل",
+            message: "مذكرة رقم " + result.memo.number + " أعيدت مع السبب: " + String(result.memo.returnReason || "").slice(0, 180),
+            sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+            actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+          });
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
@@ -5456,6 +5504,7 @@ export class TransferMemoStore {
       toDepartment: String(data.toDepartment || "الإدارة العامة").trim().slice(0, 140),
       subject: String(data.subject || "طلب تحويل").trim().slice(0, 180),
       greeting: String(data.greeting || "تحية طيبة وبعد ...").trim().slice(0, 180),
+      correspondingDate: String(data.correspondingDate || "").trim().slice(0, 80),
       introduction: String(data.introduction || "بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:").trim().slice(0, 300),
       notes: String(data.notes || "").trim().slice(0, 1000),
       rows
