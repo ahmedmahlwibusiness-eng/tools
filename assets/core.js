@@ -310,7 +310,7 @@ function paintCards(){
     any=1;
     var budgetCard=el('a',{'class':'tool-card budget-tool-card',href:'budget.html'});
     budgetCard.innerHTML=TI.budget;
-    budgetCard.appendChild(el('h2',{text:'إنشاء ميزانية تقديرية'}));
+    budgetCard.appendChild(el('h2',{text:'إنشاء موازنة تقديرية'}));
     budgetCard.appendChild(el('p',{text:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.'}));
     box.appendChild(budgetCard);
    }
