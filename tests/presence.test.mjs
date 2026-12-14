@@ -88,6 +88,8 @@ try {
 
   const unauthenticated = await call('/api/presence/online', '');
   assert.equal(unauthenticated.status, 401, 'presence directory must require authentication');
+  const unauthenticatedCount = await call('/api/presence/count', '');
+  assert.equal(unauthenticatedCount.status, 401, 'presence count must require authentication');
 
   const unverifiedToken = await tokenFor('unverified@example.com', 'presence-unverified', false);
   const unverified = await call('/api/presence/heartbeat', unverifiedToken, 'POST');
@@ -120,6 +122,10 @@ try {
   assert.ok(onlineBody.users.some(user => user.key === 'f:presence-user-1' && user.kind === 'member'));
   assert.ok(onlineBody.users.some(user => user.key === 'f:presence-user-2'));
 
+  const onlineCountResponse = await call('/api/presence/count', firstToken);
+  assert.equal(onlineCountResponse.status, 200);
+  assert.equal((await onlineCountResponse.json()).count, 2, 'count endpoint must return the live online count without user details');
+
   const unauthenticatedOffline = await call('/api/presence/heartbeat', '', 'DELETE');
   assert.equal(unauthenticatedOffline.status, 401, 'only the authenticated user may clear presence');
   const offlineResponse = await call('/api/presence/heartbeat', firstToken, 'DELETE');
@@ -131,6 +137,8 @@ try {
   assert.equal(afterLogoutBody.users.length, 1);
   assert.ok(!afterLogoutBody.users.some(user => user.key === 'f:presence-user-1'));
   assert.ok(afterLogoutBody.users.some(user => user.key === 'f:presence-user-2'));
+  const countAfterLogout = await call('/api/presence/count', secondToken);
+  assert.equal((await countAfterLogout.json()).count, 1, 'count must drop immediately after logout');
 
   // Old heartbeat records must not appear as online, even if a test KV retains them.
   const oldKey = 'online-presence:old-record';
@@ -144,6 +152,7 @@ try {
   const afterExpiryBody = await afterExpiry.json();
   assert.equal(afterExpiryBody.users.length, 1);
   assert.ok(!afterExpiryBody.users.some(user => user.key === 'f:old-user'));
+  assert.equal((await (await call('/api/presence/count', firstToken)).json()).count, 1, 'stale records must not increase the online count');
 
   console.log('Authenticated presence heartbeat, automatic expiry, duplicate refresh, online listing, and stale-record filtering passed.');
 } finally {
