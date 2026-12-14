@@ -57,3 +57,5 @@ jobs:
         run: node tests/web-push-crypto.test.mjs
       - name: Run Worker authentication and proxy tests
         run: node tests/worker-auth.test.mjs
+      - name: Run authenticated online presence lifecycle tests
+        run: node tests/presence.test.mjs
