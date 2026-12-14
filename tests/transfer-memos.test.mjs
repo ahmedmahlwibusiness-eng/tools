@@ -107,8 +107,8 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memo-background.webp',import.meta.url))
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=4'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=4'));
+  assert.ok(page.includes('transfer-memos.js?v=5'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=5'));
   assert.ok(background.length > 4000, 'original corporate PDF background image is present');
   assert.ok(script.includes('assets/transfer-memo-background.webp'));
   assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636,MEMO_PAGE_HEIGHT=842.073'));
@@ -170,4 +170,20 @@ test('employees with a signing-stage permission can access the memo workspace wi
   assert.ok(workerSource.includes('return MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_STAGE_CONFIG'));
   assert.ok(workerSource.includes('await notifyTransferMemoStage(env, result.memo, "accounts", actor)'));
+});
+
+test('transfer memo requires a valid mobile number before submission',async()=>{
+  const {store}=makeStore();
+  const missing=await call(store,{command:'create',data:{...memoData,rows:[{name:'بدون جوال',phone:'',amount:100,currency:'YER'}]},actor});
+  const missingSubmit=await call(store,{command:'submit',id:missing.body.memo.id,actor});
+  assert.equal(missingSubmit.status,400);
+  assert.match(missingSubmit.body.error,/رقم جوال صحيح/);
+  const invalid=await call(store,{command:'create',data:{...memoData,rows:[{name:'جوال قصير',phone:'12345',amount:100,currency:'YER'}]},actor});
+  const invalidSubmit=await call(store,{command:'submit',id:invalid.body.memo.id,actor});
+  assert.equal(invalidSubmit.status,400);
+});
+test('transfer memo UI provides preview, automatic amount words, live totals, and autosaved drafts',()=>{
+  for(const snippet of ['function amountInArabicWords','function memoTotalsByCurrency','function enterMemoPreview','function scheduleMemoAutoSave','id="memo-preview"','id="memo-edit"','memo-total-print','validateMemoData']) {
+    assert.ok(memoUiSource.includes(snippet),'missing implementation: '+snippet);
+  }
 });
