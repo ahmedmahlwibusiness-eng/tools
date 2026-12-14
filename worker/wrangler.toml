@@ -61,9 +61,17 @@ id = "5876ed26be0b4ae8b7a2279365ae9685"
 name = "AUTH_TRANSFER_TICKETS"
 class_name = "TransferTicketStore"
 
+[[durable_objects.bindings]]
+name = "COMMUNICATION_ROOMS"
+class_name = "CommunicationRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CommunicationRoom"]
 
 [previews.vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
@@ -115,6 +123,10 @@ period = 60
 [[previews.durable_objects.bindings]]
 name = "AUTH_TRANSFER_TICKETS"
 class_name = "TransferTicketStore"
+
+[[previews.durable_objects.bindings]]
+name = "COMMUNICATION_ROOMS"
+class_name = "CommunicationRoom"
 
 [assets]
 directory = "../"
