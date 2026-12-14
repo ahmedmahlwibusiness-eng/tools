@@ -196,7 +196,7 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
   assert.ok(core.includes("'chat.html'"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("[blog,notifications]"));
+  assert.ok(core.includes("[blog,communications,notifications]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
 
