@@ -475,6 +475,7 @@ function renderBudgets(){
       '<div class="budget-card-actions"><button type="button" class="btn primary" data-open="'+esc(record.id)+'">فتح الميزانية</button>'+
       (record.canApprove&&!approved&&record.approvalStatus!=='returned'?'<button type="button" class="btn primary" data-approve="'+esc(record.id)+'">اعتماد المرحلة</button>':'')+
       (record.canApprove&&!approved&&record.approvalStatus!=='returned'?'<button type="button" class="btn" data-return="'+esc(record.id)+'">إعادة للتعديل</button>':'')+
+      (state.access.canManage&&approved?'<button type="button" class="btn" data-reopen="'+esc(record.id)+'">إعادة للموظف للتعديل</button>':'')+
       (state.access.canManage?'<button type="button" class="btn" data-share="'+esc(record.id)+'">إدارة المشاركة</button>':'')+
       (state.access.canDelete?'<button type="button" class="btn danger" data-delete="'+esc(record.id)+'">حذف</button>':'')+
       '</div>';
@@ -483,6 +484,7 @@ function renderBudgets(){
   box.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openBudget(b.dataset.open)));
   box.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>approveBudget(b.dataset.approve)));
   box.querySelectorAll('[data-return]').forEach(b=>b.addEventListener('click',()=>returnBudget(b.dataset.return)));
+  box.querySelectorAll('[data-reopen]').forEach(b=>b.addEventListener('click',()=>reopenBudgetForRevision(b.dataset.reopen)));
   box.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>openSharing(b.dataset.share)));
   box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteBudget(b.dataset.delete)));
 }
@@ -1520,6 +1522,19 @@ async function returnBudget(id){
   try{
     const result=await api('/api/budgets/'+encodeURIComponent(id)+'/approval','POST',{decision:'return',note});
     message(result.message||'أعيدت الميزانية للتعديل.','good');await loadBudgets();
+  }catch(error){message(error.message,'error')}
+}
+async function reopenBudgetForRevision(id){
+  const record=state.budgets.find(item=>item.id===id);
+  if(!record||!state.access||!state.access.canManage)return;
+  if(!Array.isArray(record.editors)||!record.editors.length){
+    message('امنح الموظف صلاحية «مشاهدة وتعديل» من إدارة المشاركة أولاً، ثم أعد الميزانية إليه.','error');return;
+  }
+  const note=String(window.prompt('اكتب سبب إعادة الميزانية المعتمدة للموظف لإعادة إعدادها من البداية (إلزامي):')||'').trim();
+  if(note.length<5){message('يجب كتابة سبب واضح لا يقل عن 5 أحرف. لم تتم إعادة الميزانية.','error');return}
+  try{
+    const result=await api('/api/budgets/'+encodeURIComponent(id)+'/reopen','POST',{note});
+    message(result.message||'أُعيدت الميزانية للموظف لإعادة إعدادها.','good');await loadBudgets();
   }catch(error){message(error.message,'error')}
 }
 async function deleteBudget(id){
