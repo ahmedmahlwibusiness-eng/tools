@@ -2,7 +2,7 @@
 'use strict';
 const TG=window.TG,root=document.getElementById('chat-app');
 if(!TG||!root)return;
-const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null};
+const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null,groupAccess:{isManager:false,canCreateGroups:false,employees:[]},totalUnread:0};
 const $=(selector,scope)=> (scope||root).querySelector(selector);
 const esc=(value)=>String(value==null?'':value);
 const apiBase=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
@@ -38,8 +38,8 @@ function buildShell(){
  shell.innerHTML=
  '<aside class="chat-sidebar">'+
   '<div class="chat-side-head">'+
-   '<div class="chat-side-title"><h2>المحادثات</h2><span class="chat-status-dot" aria-label="الاتصال يعمل">●</span></div>'+
-   '<div class="chat-actions"><button class="btn primary" type="button" id="chat-new">محادثة جديدة</button><button class="btn" type="button" id="chat-group">مجموعة جديدة</button></div>'+
+   '<div class="chat-side-title"><h2>المحادثات <span id="chat-total-unread" class="chat-total-unread" hidden>0</span></h2><span class="chat-status-dot" aria-label="الاتصال يعمل">●</span></div>'+
+   '<div class="chat-actions"><button class="btn primary" type="button" id="chat-new">محادثة جديدة</button><button class="btn" type="button" id="chat-group" hidden>إنشاء مجموعة</button><button class="btn" type="button" id="chat-group-permissions" hidden>صلاحيات المجموعات</button><button class="btn" type="button" id="chat-enable-notifications">تفعيل التنبيهات</button></div>'+
    '<input class="chat-search" id="chat-search" type="search" placeholder="ابحث في المحادثات…" aria-label="البحث في المحادثات">'+
   '</div>'+
   '<div class="chat-conversation-list" id="chat-conversation-list"><div class="chat-status">جارٍ تحميل المحادثات…</div></div>'+
@@ -50,15 +50,39 @@ function buildShell(){
  root.appendChild(shell);
  $('#chat-new').addEventListener('click',()=>openPicker('direct'));
  $('#chat-group').addEventListener('click',()=>openPicker('group'));
+ $('#chat-group-permissions').addEventListener('click',openGroupPermissions);
+ $('#chat-enable-notifications').addEventListener('click',async()=>{
+  const button=$('#chat-enable-notifications');button.disabled=true;
+  try{
+   const result=TG.enableChatAlerts?await TG.enableChatAlerts():{permission:'unsupported'};
+   button.textContent=result.permission==='granted'?'التنبيهات مفعّلة ✓':'جرّب التنبيهات أثناء فتح المركز';
+   notify(result.permission==='granted'?'تم تفعيل تنبيهات الرسائل على هذا المتصفح.':'تم تفعيل التنبيه داخل المركز؛ اسمح بإشعارات المتصفح لظهورها خارجه.');
+  }catch(error){notify(error.message)}
+  finally{button.disabled=false}
+ });
  $('#chat-search').addEventListener('input',renderConversations);
 }
 async function refreshDirectory(){
- const data=await request('/api/chat/directory');
+ const results=await Promise.all([request('/api/chat/directory'),request('/api/chat/group-permissions')]);
+ const data=results[0],permissions=results[1]||{};
  state.me=data.me;state.users=Array.isArray(data.users)?data.users:[];
+ state.groupAccess={
+  isManager:permissions.isManager===true,
+  canCreateGroups:permissions.canCreateGroups===true,
+  employees:Array.isArray(permissions.employees)?permissions.employees:[]
+ };
+ const groupButton=$('#chat-group'),permissionButton=$('#chat-group-permissions');
+ if(groupButton)groupButton.hidden=!state.groupAccess.canCreateGroups;
+ if(permissionButton)permissionButton.hidden=!state.groupAccess.isManager;
 }
 async function refreshConversations(){
  if(state.refreshBusy)return;state.refreshBusy=true;
- try{const data=await request('/api/chat/conversations');state.conversations=Array.isArray(data.conversations)?data.conversations:[];renderConversations()}
+ try{
+  const data=await request('/api/chat/conversations');
+  state.conversations=Array.isArray(data.conversations)?data.conversations:[];
+  state.totalUnread=Number(data.totalUnread)||state.conversations.reduce((sum,item)=>sum+(Number(item.unreadCount)||0),0);
+  updateUnreadSummary();renderConversations();
+ }
  catch(error){const list=$('#chat-conversation-list');if(list&&!state.conversations.length)list.innerHTML='<div class="chat-status chat-error"></div>';const err=$('#chat-conversation-list .chat-status');if(err)err.textContent=error.message}
  finally{state.refreshBusy=false}
 }
@@ -79,14 +103,63 @@ function renderConversations(){
   const bottom=document.createElement('span');bottom.className='chat-conversation-top';
   const preview=document.createElement('span');preview.className='chat-conversation-preview';preview.textContent=conversation.lastMessagePreview||conversationSubtitle(conversation);
   bottom.appendChild(preview);
-  if(conversation.unread){const unread=document.createElement('span');unread.className='chat-unread';unread.textContent='جديد';bottom.appendChild(unread)}
+  if(Number(conversation.unreadCount)>0){const unread=document.createElement('span');unread.className='chat-unread';unread.textContent=conversation.unreadCount>99?'99+':String(conversation.unreadCount);unread.setAttribute('aria-label',conversation.unreadCount+' رسائل غير مقروءة');bottom.appendChild(unread)}
   copy.append(top,bottom);button.append(avatar,copy);button.addEventListener('click',()=>openConversation(conversation.id));list.appendChild(button);
  });
 }
+function updateUnreadSummary(){
+ const badge=$('#chat-total-unread');if(!badge)return;
+ badge.textContent=state.totalUnread>99?'99+':String(state.totalUnread);
+ badge.hidden=state.totalUnread<1;
+}
+async function openGroupPermissions(){
+ if(!state.groupAccess.isManager){notify('إدارة صلاحيات المجموعات متاحة للمدير فقط.');return}
+ try{
+  const data=await request('/api/chat/group-permissions');
+  state.groupAccess=data;
+  const dialog=document.createElement('dialog');dialog.className='chat-picker chat-group-permissions-dialog';
+  const head=document.createElement('div');head.className='chat-picker-head';
+  const title=document.createElement('h2');title.textContent='صلاحيات إنشاء المجموعات';
+  const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='إغلاق';close.addEventListener('click',()=>dialog.close());
+  head.append(title,close);
+  const body=document.createElement('div');body.className='chat-picker-body';
+  const note=document.createElement('p');note.className='chat-permissions-note';note.textContent='المدير يملك الصلاحية دائماً. حدّد الموظفين الذين تسمح لهم بإنشاء مجموعات عمل وإضافة المشاركين. يمكنك سحب الصلاحية في أي وقت.';
+  body.appendChild(note);
+  const list=document.createElement('div');list.className='chat-contact-list';
+  const employees=Array.isArray(data.employees)?data.employees:[];
+  if(!employees.length){const empty=document.createElement('p');empty.className='chat-status';empty.textContent='لا توجد حسابات موظفين نشطة لمنحها الصلاحية.';list.appendChild(empty)}
+  const selected=new Set(Array.isArray(data.usernames)?data.usernames:[]);
+  employees.forEach(user=>{
+   const label=document.createElement('label');label.className='chat-contact';
+   const input=document.createElement('input');input.type='checkbox';input.value=user.username;input.checked=selected.has(user.username);
+   const avatar=document.createElement('span');avatar.className='chat-avatar';avatar.textContent=initials(user.displayName);
+   const info=document.createElement('span');const name=document.createElement('strong');name.textContent=user.displayName;
+   const detail=document.createElement('small');detail.textContent=(user.jobTitle||'موظف')+' · '+user.username;
+   info.append(name,detail);label.append(input,avatar,info);list.appendChild(label);
+  });
+  body.appendChild(list);
+  const actions=document.createElement('div');actions.className='chat-picker-actions';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='إلغاء';cancel.addEventListener('click',()=>dialog.close());
+  const save=document.createElement('button');save.type='button';save.className='btn primary';save.textContent='حفظ الصلاحيات';
+  save.addEventListener('click',async()=>{
+   const usernames=Array.from(list.querySelectorAll('input[type=checkbox]:checked')).map(input=>input.value);
+   save.disabled=true;save.textContent='جارٍ الحفظ…';
+   try{
+    await request('/api/chat/group-permissions',{method:'PUT',body:{usernames}});
+    await refreshDirectory();notify('تم تحديث صلاحيات إنشاء المجموعات.');
+    dialog.close();
+   }catch(error){notify(error.message);save.disabled=false;save.textContent='حفظ الصلاحيات'}
+  });
+  actions.append(cancel,save);body.appendChild(actions);
+  dialog.append(head,body);document.body.appendChild(dialog);
+  dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();
+ }catch(error){notify(error.message)}
+}
 async function openPicker(mode){
+ const group=mode==='group';
+ if(group&&!state.groupAccess.canCreateGroups){notify('إنشاء المجموعات متاح للمدير أو الموظف المفوّض فقط.');return}
  if(state.picker){state.picker.close();state.picker.remove()}
  const dialog=document.createElement('dialog');dialog.className='chat-picker';state.picker=dialog;
- const group=mode==='group';
  const head=document.createElement('div');head.className='chat-picker-head';
  const title=document.createElement('h2');title.textContent=group?'إنشاء مجموعة عمل':'بدء محادثة جديدة';
  const close=document.createElement('button');close.className='btn';close.type='button';close.textContent='إغلاق';close.addEventListener('click',()=>dialog.close());

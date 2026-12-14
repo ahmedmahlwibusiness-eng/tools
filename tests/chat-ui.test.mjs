@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const chat = await readFile(new URL('../assets/chat.js', import.meta.url), 'utf8');
+const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const chatCss = await readFile(new URL('../assets/chat.css', import.meta.url), 'utf8');
+const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
+
+test('only managers can assign chat group creation access to active employees', () => {
+  assert.ok(worker.includes('const CHAT_GROUP_MANAGERS_KEY = "chat-group-managers-v1"'));
+  assert.ok(worker.includes('async function chatCanManageGroups(env, identity)'));
+  assert.ok(worker.includes('if (!isAdmin(auth.email, env, auth))'));
+  assert.ok(worker.includes('user.role !== "user" || user.enabled !== true'));
+  assert.ok(worker.includes('if (type === "group" && !(await chatCanManageGroups(env, auth)))'));
+  assert.ok(chat.includes("state.groupAccess.canCreateGroups"));
+  assert.ok(chat.includes("state.groupAccess.isManager"));
+  assert.ok(chat.includes("request('/api/chat/group-permissions',{method:'PUT'"));
+});
+
+test('group access may be delegated to one employee and revoked by the manager', () => {
+  assert.ok(worker.includes('return Array.isArray(settings && settings.usernames) && settings.usernames.includes(username)'));
+  assert.ok(worker.includes('usernames, updatedAt: now'));
+  assert.ok(chat.includes("const selected=new Set(Array.isArray(data.usernames)?data.usernames:[])"));
+  assert.ok(chat.includes("map(input=>input.value)"));
+  assert.ok(chat.includes("إدارة صلاحيات المجموعات متاحة للمدير فقط."));
+});
+
+test('incoming messages expose per-conversation unread counts and clear them after reading', () => {
+  assert.ok(worker.includes('unreadCount: !hasMessage || person.key === senderKey ? 0 : priorUnread + 1'));
+  assert.ok(worker.includes('lastMessageSenderKey: hasMessage ? senderKey'));
+  assert.ok(worker.includes('unreadCount: 0,'));
+  assert.ok(worker.includes('totalUnread, conversations: visibleConversations'));
+  assert.ok(chat.includes('conversation.unreadCount'));
+  assert.ok(chat.includes('chat-total-unread'));
+});
+
+test('the global tools header checks for new chat messages and offers browser alerts', () => {
+  assert.ok(core.includes("fetch(base+'/api/chat/conversations'"));
+  assert.ok(core.includes('function alertChatInbox(fresh)'));
+  assert.ok(core.includes('new Notification(title'));
+  assert.ok(core.includes('function enableChatAlerts()'));
+  assert.ok(core.includes('id:\'chat-header-unread\''));
+  assert.ok(chat.includes('TG.enableChatAlerts'));
+  assert.ok(chatCss.includes('.chat-total-unread{'));
+  assert.ok(toolsCss.includes('.chat-header-unread{'));
+});

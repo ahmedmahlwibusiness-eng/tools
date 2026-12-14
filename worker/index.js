@@ -219,6 +219,7 @@ const CHAT_MEMBERSHIP_PREFIX = "chat-membership:";
 const CHAT_MESSAGE_PREFIX = "chat-message:";
 const CHAT_FILE_PREFIX = "chat-file:";
 const CHAT_MEETING_PREFIX = "chat-meeting:";
+const CHAT_GROUP_MANAGERS_KEY = "chat-group-managers-v1";
 
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
@@ -1044,6 +1045,36 @@ function chatActor(identity) {
     displayName: String(identity.claims.name || identity.claims.displayName || email.split("@")[0] || email).trim().slice(0, 80)
   };
 }
+async function chatCanManageGroups(env, identity) {
+  if (isAdmin(identity && identity.email, env, identity)) return true;
+  if (!identity || identity.internal !== true || !identity.username || !env.ACCESS_KV) return false;
+  const username = normalizeInternalUsername(identity.username);
+  const settings = await env.ACCESS_KV.get(CHAT_GROUP_MANAGERS_KEY, "json");
+  return Array.isArray(settings && settings.usernames) && settings.usernames.includes(username);
+}
+async function chatGroupPermissionData(env, identity) {
+  const isManager = isAdmin(identity && identity.email, env, identity);
+  const settings = await env.ACCESS_KV.get(CHAT_GROUP_MANAGERS_KEY, "json");
+  const usernames = Array.isArray(settings && settings.usernames) ? settings.usernames : [];
+  const canCreateGroups = isManager || (identity && identity.internal === true &&
+    usernames.includes(normalizeInternalUsername(identity.username || "")));
+  const employees = [];
+  if (isManager) {
+    const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
+    for (const item of page.keys || []) {
+      const user = await env.ACCESS_KV.get(item.name, "json");
+      if (!user || user.role !== "user" || user.enabled !== true || !user.username) continue;
+      employees.push({
+        username: user.username,
+        displayName: String(user.displayName || user.username).slice(0, 80),
+        jobTitle: String(user.jobTitle || "").slice(0, 100),
+        allowed: usernames.includes(user.username)
+      });
+    }
+    employees.sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"));
+  }
+  return { isManager, canCreateGroups, usernames: isManager ? usernames : [], employees };
+}
 async function chatDirectoryData(env, identity) {
   const actor = chatActor(identity);
   const tracked = await listTrackedUsers(env, null);
@@ -1096,15 +1127,21 @@ async function chatMembershipKey(actorKey, conversationId) {
   return CHAT_MEMBERSHIP_PREFIX + await sha256Hex(actorKey) + ":" + conversationId;
 }
 async function chatWriteMemberships(env, conversation, senderKey, preview, at) {
+  const hasMessage = Boolean(String(preview || "").trim());
   await Promise.all(conversation.participants.map(async person => {
     const key = await chatMembershipKey(person.key, conversation.id);
     const prior = await env.ACCESS_KV.get(key, "json");
+    const priorUnread = prior && typeof prior.unreadCount === "number"
+      ? Math.max(0, Math.floor(prior.unreadCount))
+      : (prior && prior.lastMessageAt && (!prior.readAt || Date.parse(prior.lastMessageAt) > Date.parse(prior.readAt)) ? 1 : 0);
     await env.ACCESS_KV.put(key, JSON.stringify({
       conversationId: conversation.id,
       updatedAt: at,
       lastMessageAt: at,
       lastMessagePreview: String(preview || "").slice(0, 180),
-      readAt: person.key === senderKey ? at : String(prior && prior.readAt || "")
+      lastMessageSenderKey: hasMessage ? senderKey : String(prior && prior.lastMessageSenderKey || ""),
+      unreadCount: !hasMessage || person.key === senderKey ? 0 : priorUnread + 1,
+      readAt: person.key === senderKey || !hasMessage ? at : String(prior && prior.readAt || "")
     }));
   }));
 }
@@ -2954,6 +2991,42 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/chat/group-permissions" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن صلاحيات المجموعات غير متاح." } }, 503, cors);
+      if (request.method === "GET") {
+        try { return json(await chatGroupPermissionData(env, auth), 200, cors); }
+        catch (error) { return json({ error: { message: error.message || "تعذّر تحميل صلاحيات المجموعات." } }, 400, cors); }
+      }
+      if (!isAdmin(auth.email, env, auth)) {
+        return json({ error: { message: "تعيين صلاحيات إنشاء المجموعات متاح للمدير فقط." } }, 403, cors);
+      }
+      try {
+        const data = await request.json();
+        if (!Array.isArray(data.usernames) || data.usernames.length > 200) {
+          return json({ error: { message: "قائمة الموظفين المصرّح لهم غير صحيحة." } }, 400, cors);
+        }
+        const usernames = [...new Set(data.usernames.map(value => normalizeInternalUsername(value)))];
+        for (const username of usernames) {
+          const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+          if (!user || user.role !== "user" || user.enabled !== true) {
+            return json({ error: { message: "يمكن منح صلاحية المجموعات للموظفين النشطين فقط. راجع الحساب: " + username } }, 400, cors);
+          }
+        }
+        const now = new Date().toISOString();
+        await env.ACCESS_KV.put(CHAT_GROUP_MANAGERS_KEY, JSON.stringify({
+          usernames, updatedAt: now,
+          updatedBy: auth.internal === true ? auth.username : String(auth.email || "").toLowerCase()
+        }));
+        await recordInternalAudit(env, auth, "chat_group_permissions_updated", usernames.join(","));
+        return json({ ok: true, usernames, updatedAt: now }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ صلاحيات المجموعات." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/chat/conversations" && request.method === "GET") {
       try {
         const auth = await authenticated(request, env);
@@ -2979,12 +3052,18 @@ export default {
             })),
             lastMessagePreview: String(membership.lastMessagePreview || conversation.lastMessagePreview || ""),
             lastMessageAt: lastAt,
+            lastMessageSenderKey: String(membership.lastMessageSenderKey || ""),
             updatedAt: String(membership.updatedAt || conversation.updatedAt || ""),
-            unread: Boolean(lastAt && (!readAt || Date.parse(lastAt) > Date.parse(readAt)))
+            unread: Boolean(lastAt && (!readAt || Date.parse(lastAt) > Date.parse(readAt))),
+            unreadCount: typeof membership.unreadCount === "number"
+              ? Math.max(0, Math.floor(membership.unreadCount))
+              : (lastAt && (!readAt || Date.parse(lastAt) > Date.parse(readAt)) ? 1 : 0)
           });
         }
         conversations.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-        return json({ conversations: conversations.slice(0, 200) }, 200, cors);
+        const visibleConversations = conversations.slice(0, 200);
+        const totalUnread = visibleConversations.reduce((sum, item) => sum + item.unreadCount, 0);
+        return json({ meKey: actor.key, totalUnread, conversations: visibleConversations }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل المحادثات." } }, 401, cors);
       }
@@ -3010,6 +3089,9 @@ export default {
           return json({ error: { message: "تعذّر العثور على أحد الأعضاء المختارين أو أن حسابه غير مفعّل." } }, 400, cors);
         }
         const type = data.type === "group" ? "group" : "direct";
+        if (type === "group" && !(await chatCanManageGroups(env, auth))) {
+          return json({ error: { message: "إنشاء مجموعات العمل متاح للمدير أو الموظف الذي منحه المدير هذه الصلاحية." } }, 403, cors);
+        }
         if (type === "direct" && selected.length !== 1) {
           return json({ error: { message: "المحادثة الفردية تتطلب اختيار عضو واحد فقط." } }, 400, cors);
         }
@@ -3065,7 +3147,8 @@ export default {
         const now = new Date().toISOString();
         await env.ACCESS_KV.put(membershipKey, JSON.stringify({
           ...(membership || { conversationId }),
-          readAt: now, updatedAt: String(membership && membership.updatedAt || conversation.updatedAt || now)
+          readAt: now, unreadCount: 0,
+          updatedAt: String(membership && membership.updatedAt || conversation.updatedAt || now)
         }));
         return json({
           conversation: {
