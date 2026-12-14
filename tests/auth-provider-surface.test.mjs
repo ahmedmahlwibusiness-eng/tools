@@ -61,8 +61,16 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=45'));
+  assert.ok(page.includes('assets/core.js?v=46'));
   assert.ok(page.includes('assets/tools.css?v=39'));
+});
+
+test('homepage omits the processing/account notice and global footer shows blog copyright', () => {
+  assert.ok(!homePage.includes('معظم المعالجة تتم داخل متصفحك'));
+  assert.ok(core.includes("text:'جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات'"));
+  assert.ok(!core.includes('footer-notice'));
+  assert.ok(toolsCss.includes('.footer-copyright{'));
+  assert.ok(toolsCss.includes('.footer-copyright{grid-column:1;grid-row:2;max-width:100%;font-size:.78rem}'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
