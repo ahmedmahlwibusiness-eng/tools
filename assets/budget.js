@@ -974,7 +974,7 @@ async function exportBudget(){
       String(a.approvedAt||a.updatedAt||'').localeCompare(String(b.approvedAt||b.updatedAt||'')));
     const latestByPeriod=new Map();
     approvedReports.forEach(report=>{
-      const key=report.periodIndex===undefined?-1:Number(report.periodIndex);
+      const key=report.periodIndex===undefined||report.periodIndex===null||report.periodIndex===''?-1:Number(report.periodIndex);
       const old=latestByPeriod.get(key);
       if(!old||String(report.approvedAt||report.updatedAt||'').localeCompare(String(old.approvedAt||old.updatedAt||''))>=0)latestByPeriod.set(key,report);
     });
