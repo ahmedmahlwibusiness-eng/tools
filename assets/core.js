@@ -818,9 +818,8 @@ function loginPage(){
 }
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
-var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceUsers=[],presenceVisibilityBound=false,presenceStopping=false,presenceHeartbeatPromise=null;
+var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceCountBusy=false,presenceUsers=[],presenceVisibilityBound=false,presenceStopping=false,presenceHeartbeatPromise=null;
 function paintOnlineUsersPanel(){
- var count=$('#online-user-count');if(count){count.textContent=presenceUsers.length>99?'99+':String(presenceUsers.length);count.hidden=presenceUsers.length===0}
  var summary=$('#online-users-summary');if(summary)summary.textContent=presenceUsers.length+' مستخدم متصل الآن';
  var list=$('#online-users-list');if(!list)return;
  list.textContent='';
@@ -848,6 +847,27 @@ function toggleOnlineUsersPanel(button){
  var list=el('div',{'class':'online-users-list',id:'online-users-list'});
  panel.append(head,list);var host=$('#head-reminders');if(host)host.appendChild(panel);
  button.setAttribute('aria-expanded','true');paintOnlineUsersPanel();refreshOnlineUsers();
+}
+function updateOnlineUserCount(value){
+ var badge=$('#online-user-count');if(!badge)return;
+ var count=Math.max(0,Number(value)||0);
+ badge.textContent=count>99?'99+':String(count);
+ badge.hidden=count===0;
+ badge.setAttribute('aria-label',count+' مستخدم متصل الآن');
+}
+function refreshOnlineCount(){
+ if(presenceCountBusy||!loggedIn())return;
+ var base=workerBase();if(!base)return;
+ presenceCountBusy=true;
+ getToken().then(function(token){
+  if(!token)throw new Error('no token');
+  return fetch(base+'/api/presence/count',{headers:{'Authorization':'Bearer '+token,'Accept':'application/json'},cache:'no-store'});
+ }).then(function(response){if(!response.ok)throw new Error('presence count unavailable');return response.json()})
+ .then(function(data){
+  updateOnlineUserCount(data.count);
+  if($('#online-users-popover'))refreshOnlineUsers();
+ }).catch(function(){})
+ .finally(function(){presenceCountBusy=false});
 }
 function refreshOnlineUsers(){
  if(presenceListBusy||!loggedIn())return;
@@ -889,13 +909,13 @@ function clearPresence(){
 function startPresenceMonitor(){
  if(!loggedIn()){stopPresenceMonitor();return}
  presenceStopping=false;
- if(presenceHeartbeatTimer){sendPresenceHeartbeat();refreshOnlineUsers();return}
- sendPresenceHeartbeat();refreshOnlineUsers();
+ if(presenceHeartbeatTimer){sendPresenceHeartbeat();refreshOnlineCount();if($('#online-users-popover'))refreshOnlineUsers();return}
+ sendPresenceHeartbeat();refreshOnlineCount();
  presenceHeartbeatTimer=setInterval(sendPresenceHeartbeat,30000);
- presenceRefreshTimer=setInterval(refreshOnlineUsers,10000);
+ presenceRefreshTimer=setInterval(refreshOnlineCount,5000);
  if(!presenceVisibilityBound){
   document.addEventListener('visibilitychange',function(){
-   if(document.visibilityState==='visible'&&loggedIn()){sendPresenceHeartbeat();refreshOnlineUsers()}
+   if(document.visibilityState==='visible'&&loggedIn()){sendPresenceHeartbeat();refreshOnlineCount();if($('#online-users-popover'))refreshOnlineUsers()}
   });
   presenceVisibilityBound=true;
  }
@@ -907,7 +927,7 @@ function stopPresenceMonitor(){
  presenceHeartbeatTimer=null;presenceRefreshTimer=null;presenceUsers=[];
  var panel=$('#online-users-popover');if(panel)panel.remove();
  var button=$('#online-users-toggle');if(button)button.setAttribute('aria-expanded','false');
- var count=$('#online-user-count');if(count){count.textContent='0';count.hidden=true}
+ updateOnlineUserCount(0)
 }
 var chatInboxTimer=null,chatInboxBusy=false,chatInboxKnown=false,chatInboxLastSeen=Object.create(null),chatAudioContext=null;
 function updateChatHeaderUnread(total){
