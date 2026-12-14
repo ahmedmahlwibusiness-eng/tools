@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4338ca">
+<title>السبورة الذكية - مركز الأدوات</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=41">
+<link rel="stylesheet" href="assets/brand-kit.css?v=1">
+<link rel="stylesheet" href="assets/whiteboard.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap wb-wrap" id="whiteboard-root">
+  <header class="wb-hero">
+    <div><span class="wb-kicker">مساحة الإبداع والتنظيم</span><h1>السبورة الذكية</h1><p>حوّل أفكارك إلى خرائط ذهنية وهياكل إدارية ومخططات واضحة. اسحب العناصر ورتّبها واحفظ عملك محليًا.</p></div>
+    <div class="wb-hero-mark" aria-hidden="true">✧</div>
+  </header>
+  <div id="wb-access" class="wb-access" hidden></div>
+  <section class="wb-shell" data-brand-scope>
+    <aside class="wb-sidebar">
+      <div class="wb-panel">
+        <h2>مساحة العمل</h2>
+        <label class="wb-field">اسم اللوحة<input id="wb-project-name" maxlength="100" value="لوحة جديدة"></label>
+        <label class="wb-field">نوع المخطط<select id="wb-template"><option value="blank">لوحة فارغة</option><option value="mindmap">خريطة ذهنية</option><option value="org">هيكل إداري</option><option value="flow">مخطط انسيابي</option><option value="swot">تحليل SWOT</option></select></label>
+        <div class="wb-actions"><button class="btn primary" id="wb-apply-template" type="button">تحميل القالب</button><button class="btn" id="wb-new" type="button">لوحة جديدة</button></div>
+      </div>
+      <div class="wb-panel">
+        <div class="wb-panel-title"><h2>خصائص العنصر</h2><small id="wb-selection-hint">حدد عنصرًا لتعديله</small></div>
+        <label class="wb-field">النص<textarea id="wb-node-text" rows="3" disabled placeholder="اختر عنصرًا من اللوحة"></textarea></label>
+        <label class="wb-field">لون العنصر<input id="wb-node-color" type="color" value="#315b86" disabled></label>
+        <div class="wb-actions"><button class="btn" id="wb-duplicate" type="button" disabled>تكرار</button><button class="btn danger" id="wb-delete" type="button" disabled>حذف</button></div>
+      </div>
+      <div class="wb-panel">
+        <div class="wb-panel-title"><h2>مشاريعي المحفوظة</h2><button class="btn icon" id="wb-refresh-projects" type="button" aria-label="تحديث المشاريع">↻</button></div>
+        <select id="wb-projects" aria-label="اختيار مشروع محفوظ"><option value="">لا توجد مشاريع محفوظه</option></select>
+        <div class="wb-actions"><button class="btn" id="wb-load-project" type="button">فتح</button><button class="btn" id="wb-delete-project" type="button">حذف</button></div>
+        <small class="wb-muted" id="wb-save-status" role="status">الحفظ محلي في هذا الجهاز.</small>
+      </div>
+      <div id="wb-brand-kit" class="wb-brand-kit"></div>
+    </aside>
+    <section class="wb-editor">
+      <div class="wb-toolbar" role="toolbar" aria-label="أدوات السبورة">
+        <div class="wb-tool-group">
+          <button class="btn" data-add="box" type="button">＋ بطاقة</button>
+          <button class="btn" data-add="sticky" type="button">＋ ملاحظة</button>
+          <button class="btn" data-add="circle" type="button">＋ دائرة</button>
+          <button class="btn" data-add="text" type="button">＋ نص</button>
+          <button class="btn" id="wb-connect" type="button" aria-pressed="false">ربط عنصرين</button>
+        </div>
+        <div class="wb-tool-group">
+          <button class="btn icon" id="wb-undo" type="button" aria-label="تراجع" title="تراجع">↶</button>
+          <button class="btn icon" id="wb-redo" type="button" aria-label="إعادة" title="إعادة">↷</button>
+          <button class="btn" id="wb-save" type="button">حفظ</button>
+          <button class="btn" id="wb-export-svg" type="button">SVG</button>
+          <button class="btn" id="wb-export-png" type="button">PNG</button>
+          <button class="btn" id="wb-print" type="button">طباعة / PDF</button>
+          <button class="btn" id="wb-export-json" type="button">نسخة مشروع</button>
+          <label class="btn wb-import-label">استيراد<input id="wb-import-json" type="file" accept=".json,application/json"></label>
+        </div>
+      </div>
+      <div class="wb-canvas-head"><span id="wb-board-caption">لوحة جديدة</span><span class="wb-hint">اسحب البطاقات بالماوس أو باللمس · انقر مرتين على العنصر لتحرير نصه</span></div>
+      <div class="wb-stage" id="wb-stage">
+        <svg id="wb-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="مساحة رسم السبورة الذكية"></svg>
+      </div>
+      <div class="wb-footer"><span>المشاريع والهوية محفوظة داخل متصفحك فقط.</span><span>يمكنك تصدير الرسم لمشاركته مع الآخرين.</span></div>
+    </section>
+  </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=51"></script>
+<script>TG.init()</script>
+<script src="assets/brand-kit.js?v=1"></script>
+<script src="assets/whiteboard.js?v=1"></script>
+</body>
+</html>
