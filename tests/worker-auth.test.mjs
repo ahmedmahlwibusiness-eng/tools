@@ -1788,7 +1788,101 @@ const chatVideoDisabledResponse = await worker.fetch(new Request("https://worker
 if (chatVideoDisabledResponse.status !== 503) {
   throw new Error("video meeting did not fail safely when LiveKit credentials were absent");
 }
-console.log("communications=passed, directConversation=passed, participantMessageRead=passed, attachmentDownload=passed, outsiderDenied=passed, videoConfigGuard=passed");
+
+// Group creation is manager-only unless a manager explicitly delegates it to an active employee.
+const chatEmployeeHeaders = {
+  Origin: env.TOOLS_ORIGIN,
+  Authorization: "Bearer " + reenabledLogin.token,
+  "Content-Type": "application/json"
+};
+const groupPermissionsOwnerResponse = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  headers: chatOwnerHeaders
+}), env);
+const groupPermissionsOwner = await groupPermissionsOwnerResponse.json();
+if (groupPermissionsOwnerResponse.status !== 200 || groupPermissionsOwner.isManager !== true ||
+    groupPermissionsOwner.canCreateGroups !== true ||
+    !groupPermissionsOwner.employees.some(user => user.username === "accountant1" && user.allowed === false)) {
+  throw new Error("manager could not inspect the employee group-creation permissions: " + JSON.stringify(groupPermissionsOwner));
+}
+const employeeGroupPermissionsBefore = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  headers: chatEmployeeHeaders
+}), env);
+const employeeGroupPermissionsBeforeBody = await employeeGroupPermissionsBefore.json();
+if (employeeGroupPermissionsBefore.status !== 200 || employeeGroupPermissionsBeforeBody.isManager !== false ||
+    employeeGroupPermissionsBeforeBody.canCreateGroups !== false) {
+  throw new Error("employee received group-creation privileges before delegation");
+}
+const employeeGroupDenied = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  method: "POST", headers: chatEmployeeHeaders,
+  body: JSON.stringify({ type: "group", title: "مجموعة غير مصرح بها", participantKeys: ["f:member-uid"] })
+}), env);
+if (employeeGroupDenied.status !== 403) throw new Error("employee created a group without manager approval");
+const delegateGroupPermission = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  method: "PUT", headers: chatOwnerHeaders,
+  body: JSON.stringify({ usernames: ["accountant1"] })
+}), env);
+if (delegateGroupPermission.status !== 200) throw new Error("manager could not delegate group creation to a selected employee");
+const employeeGroupPermissionsAfter = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  headers: chatEmployeeHeaders
+}), env);
+const employeeGroupPermissionsAfterBody = await employeeGroupPermissionsAfter.json();
+if (employeeGroupPermissionsAfter.status !== 200 || employeeGroupPermissionsAfterBody.isManager !== false ||
+    employeeGroupPermissionsAfterBody.canCreateGroups !== true) {
+  throw new Error("delegated employee did not receive group-creation access");
+}
+const delegatedGroupCreate = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  method: "POST", headers: chatEmployeeHeaders,
+  body: JSON.stringify({ type: "group", title: "مجموعة المحاسبة", participantKeys: ["f:member-uid"] })
+}), env);
+const delegatedGroupBody = await delegatedGroupCreate.json();
+if (delegatedGroupCreate.status !== 200 || delegatedGroupBody.conversation.type !== "group") {
+  throw new Error("delegated employee could not create a work group: " + JSON.stringify(delegatedGroupBody));
+}
+const delegatedCannotGrant = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  method: "PUT", headers: chatEmployeeHeaders,
+  body: JSON.stringify({ usernames: [] })
+}), env);
+if (delegatedCannotGrant.status !== 403) throw new Error("delegated employee was allowed to grant group permissions to others");
+const revokeGroupPermission = await worker.fetch(new Request("https://worker.test/api/chat/group-permissions", {
+  method: "PUT", headers: chatOwnerHeaders, body: JSON.stringify({ usernames: [] })
+}), env);
+if (revokeGroupPermission.status !== 200) throw new Error("manager could not revoke delegated group access");
+const employeeGroupDeniedAfterRevoke = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  method: "POST", headers: chatEmployeeHeaders,
+  body: JSON.stringify({ type: "group", title: "مجموعة بعد السحب", participantKeys: ["f:member-uid"] })
+}), env);
+if (employeeGroupDeniedAfterRevoke.status !== 403) throw new Error("revoked employee group permission remained active");
+
+// Unread message counters increment for other participants and reset only after reading the conversation.
+const unreadSendResponse = await worker.fetch(new Request("https://worker.test/api/chat/messages", {
+  method: "POST", headers: chatOwnerHeaders,
+  body: JSON.stringify({ conversationId: chatConversationId, text: "رسالة جديدة لاختبار التنبيه" })
+}), env);
+if (unreadSendResponse.status !== 201) throw new Error("could not send a message for unread counter validation");
+const memberUnreadResponse = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  headers: chatMemberHeaders
+}), env);
+const memberUnread = await memberUnreadResponse.json();
+const unreadConversation = (memberUnread.conversations || []).find(item => item.id === chatConversationId);
+if (memberUnreadResponse.status !== 200 || memberUnread.totalUnread !== 1 ||
+    !unreadConversation || unreadConversation.unreadCount !== 1 || !unreadConversation.lastMessageSenderKey) {
+  throw new Error("incoming message did not increment the participant's unread message counter: " + JSON.stringify(memberUnread));
+}
+const readUnreadResponse = await worker.fetch(new Request(
+  "https://worker.test/api/chat/conversations/" + chatConversationId + "/messages",
+  { headers: chatMemberHeaders }
+), env);
+if (readUnreadResponse.status !== 200) throw new Error("participant could not open their unread conversation");
+const unreadClearedResponse = await worker.fetch(new Request("https://worker.test/api/chat/conversations", {
+  headers: chatMemberHeaders
+}), env);
+const unreadCleared = await unreadClearedResponse.json();
+const clearedConversation = (unreadCleared.conversations || []).find(item => item.id === chatConversationId);
+if (unreadClearedResponse.status !== 200 || unreadCleared.totalUnread !== 0 ||
+    !clearedConversation || clearedConversation.unreadCount !== 0) {
+  throw new Error("reading the conversation did not clear its unread count: " + JSON.stringify(unreadCleared));
+}
+console.log("communications=passed, directConversation=passed, groupManagerOnly=passed, groupPermissionDelegation=passed, groupPermissionRevocation=passed, unreadCounter=passed, unreadReadReset=passed, participantMessageRead=passed, attachmentDownload=passed, outsiderDenied=passed, videoConfigGuard=passed");
 
 const chatPreviewOrigin = "https://8a90ae0b-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
 const chatPreviewResponse = await worker.fetch(new Request(chatPreviewOrigin + "/api/chat/directory", {
