@@ -4235,6 +4235,14 @@ export default {
           };
           await env.ACCESS_KV.put(key, JSON.stringify(updated));
           await recordInternalAudit(env, auth, "budget_updated", id);
+          await notifyBudgetApprovers(env, updated, {
+            title: "ميزانية معدلة بانتظار الاعتماد",
+            message: actor.displayName + " أرسل إصداراً جديداً من الميزانية «" + updated.title + "» لاعتماده. السبب: " + reason,
+            sourceLabel: "شاشة إعداد الميزانية",
+            url: "budget.html?budgetId=" + encodeURIComponent(id),
+            eventKey: "budget:" + id + ":revision:" + String(updated.budgetVersion) + ":approval",
+            actor
+          }, false);
           return json({ ok: true, id, revision: updated.revision, budgetVersion: updated.budgetVersion, approvalStatus: updated.approvalStatus,
             updatedByActor: updated.updatedByActor, changeReason: updated.changeReason, changeReasonBy: updated.changeReasonBy, changeReasonAt: updated.changeReasonAt,
             message: "تم حفظ إصدار جديد مع الاحتفاظ بالإصدار السابق وتوثيق اسم المعدّل وسبب التعديل وإرسال النسخة للاعتماد من جديد." }, 200, cors);
