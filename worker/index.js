@@ -220,6 +220,9 @@ const CHAT_MESSAGE_PREFIX = "chat-message:";
 const CHAT_FILE_PREFIX = "chat-file:";
 const CHAT_MEETING_PREFIX = "chat-meeting:";
 const CHAT_GROUP_MANAGERS_KEY = "chat-group-managers-v1";
+const ONLINE_PRESENCE_PREFIX = "online-presence:";
+const ONLINE_PRESENCE_TTL_SECONDS = 180;
+const ONLINE_PRESENCE_ACTIVE_MS = 120000;
 
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
@@ -2981,6 +2984,51 @@ export default {
 
 
     // Private internal communications: only verified members of a conversation can read its messages or files.
+    // Shared online presence for every authenticated page in the tools system.
+    if (url.pathname === "/api/presence/heartbeat" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول لتحديث حالة الاتصال." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن حالة الاتصال غير متاح." } }, 503, cors);
+      try {
+        const actor = chatActor(auth);
+        const now = new Date().toISOString();
+        const key = ONLINE_PRESENCE_PREFIX + await sha256Hex(actor.key);
+        await env.ACCESS_KV.put(key, JSON.stringify({
+          key: actor.key, kind: actor.kind, displayName: actor.displayName,
+          jobTitle: String(actor.jobTitle || "").slice(0, 100), lastSeenAt: now
+        }), { expirationTtl: ONLINE_PRESENCE_TTL_SECONDS });
+        return json({ ok: true, lastSeenAt: now, expiresIn: ONLINE_PRESENCE_TTL_SECONDS }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحديث حالة الاتصال." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/presence/online" && request.method === "GET") {
+      try {
+        await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "مخزن حالة الاتصال غير متاح." } }, 503, cors);
+        const keys = await listAllKvKeys(env.ACCESS_KV, ONLINE_PRESENCE_PREFIX);
+        const now = Date.now();
+        const records = await Promise.all(keys.map(item => env.ACCESS_KV.get(item.name, "json")));
+        const users = records.filter(record => {
+          const seen = Date.parse(String(record && record.lastSeenAt || ""));
+          return record && typeof record.key === "string" && record.key.length <= 180 &&
+            record.displayName && Number.isFinite(seen) && now - seen >= -30000 &&
+            now - seen <= ONLINE_PRESENCE_ACTIVE_MS;
+        }).map(record => ({
+          key: record.key,
+          kind: record.kind === "internal" ? "internal" : "member",
+          displayName: String(record.displayName || "").slice(0, 80),
+          jobTitle: String(record.jobTitle || "").slice(0, 100),
+          lastSeenAt: String(record.lastSeenAt || "")
+        })).sort((a, b) => String(b.lastSeenAt).localeCompare(String(a.lastSeenAt)));
+        return json({ users: users.slice(0, 300), serverTime: new Date(now).toISOString() }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل المستخدمين المتصلين." } }, 401, cors);
+      }
+    }
+
     if (url.pathname === "/api/chat/directory" && request.method === "GET") {
       try {
         const auth = await authenticated(request, env);
