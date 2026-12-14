@@ -2231,3 +2231,20 @@ body>#app-notifications-panel .app-notification-actions .btn{
  .online-user-badge{min-width:15px;height:15px;padding:0 3px;font-size:.58rem}
  .online-users-popover{inset-inline-end:-4rem;width:min(19rem,calc(100vw - .8rem))}
 }
+
+/* Employee home: keep the actual tool cards square instead of stretching to the page height */
+main.wrap.tools-home>#tool-cards.tool-cards{
+ align-content:start;
+ align-items:start;
+ grid-auto-rows:max-content;
+}
+main.wrap.tools-home>#tool-cards.tool-cards>.tool-card{
+ width:100%;
+ min-width:0;
+ min-height:0;
+ height:auto;
+ max-height:none;
+ aspect-ratio:1 / 1;
+ align-self:start;
+ box-sizing:border-box;
+}
