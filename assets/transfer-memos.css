@@ -23,6 +23,7 @@
 .memo-list-main small,.memo-list-meta{color:var(--muted);font-size:.75rem}
 .memo-state{display:inline-flex;align-items:center;justify-content:center;padding:.25rem .55rem;border-radius:99px;background:color-mix(in srgb,var(--c1) 9%,var(--card));font-size:.72rem;font-weight:800;white-space:nowrap}
 .memo-sheet-wrap{display:grid;gap:1rem;justify-items:center;overflow:visible}
+.memo-print-root{display:none}
 .memo-sheet{
  width:min(210mm,100%);aspect-ratio:595.636 / 842.073;height:auto;position:relative;
  box-sizing:border-box;overflow:hidden;margin:0 auto;background:#fff;box-shadow:0 9px 28px rgba(10,20,35,.16);
