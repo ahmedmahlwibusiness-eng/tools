@@ -1600,6 +1600,7 @@ async function listTrackedUsers(env, cursor) {
     const email = String(record.email).trim().toLowerCase();
     return {
       email,
+      displayName: String(record.displayName || email.split("@")[0] || email).slice(0, 80),
       uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
