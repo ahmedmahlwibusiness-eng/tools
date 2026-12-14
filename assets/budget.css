@@ -261,3 +261,10 @@
 .budget-period-picker select{min-width:13rem;padding:.5rem .65rem;border:1px solid var(--budget-line);border-radius:9px;background:var(--budget-bg);color:var(--budget-text);font:inherit}
 .budget-period-picker small{font-size:.74rem;color:var(--budget-muted);max-width:38rem}
 @media(max-width:600px){.budget-period-picker{align-items:stretch}.budget-period-picker label{align-items:stretch;flex-direction:column}.budget-period-picker select{width:100%}}
+
+#variance-upload-label{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+#variance-upload-label[hidden]{display:none}
+#variance-upload-file{display:none}
+.budget-excel-locked-note{font-size:.76rem;color:var(--muted);padding:.55rem .7rem;border:1px dashed var(--line);border-radius:9px}
+#budget-returned-actions{border:1px solid color-mix(in srgb,#d49a28 55%,var(--line));border-radius:12px;padding:.7rem .8rem;background:color-mix(in srgb,#d49a28 7%,var(--card))}
+#budget-returned-actions .budget-hint{flex-basis:100%}
