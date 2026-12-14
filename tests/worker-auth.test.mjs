@@ -906,6 +906,34 @@ const budgetCreated=await budgetCreateResponse.json();
 if(budgetCreateResponse.status!==201||!budgetCreated.id||budgetCreated.pendingApproval!==true) {
  throw new Error('new budget was not saved pending administrative approval: '+JSON.stringify(budgetCreated));
 }
+const firstStageNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+const firstStageNotificationsBody=await firstStageNotifications.json();
+if(firstStageNotifications.status!==200||!firstStageNotificationsBody.notifications.some(item=>
+ item.eventKey==='budget:'+budgetCreated.id+':approval:1'&&item.sourceLabel==='شاشة إنشاء الميزانية'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the designated first-stage approver did not receive a direct budget approval notification: '+JSON.stringify(firstStageNotificationsBody));
+}
+const secondStageNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+const secondStageNotificationsBody=await secondStageNotifications.json();
+if(secondStageNotifications.status!==200||secondStageNotificationsBody.notifications.some(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1')) {
+ throw new Error('a future-stage approver was notified before the current stage');
+}
+const creatorNotificationsBeforeDecision=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+if(creatorNotificationsBeforeDecision.status!==200||(await creatorNotificationsBeforeDecision.json()).notifications.some(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1')) {
+ throw new Error('approval notifications were visible to a different account');
+}
+const readFirstStageNotice=await worker.fetch(new Request('https://worker.test/api/notifications/read',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token,'Content-Type':'application/json'},
+ body:JSON.stringify({id:firstStageNotificationsBody.notifications.find(item=>item.eventKey==='budget:'+budgetCreated.id+':approval:1').id})
+}),env);
+if(readFirstStageNotice.status!==200||(await readFirstStageNotice.json()).unreadCount!==0) {
+ throw new Error('notification read state was not stored for the recipient');
+}
 const creatorBudgetList=await worker.fetch(new Request('https://worker.test/api/budgets',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
@@ -1045,6 +1073,14 @@ if(reviewerApproval.status!==200||reviewerApprovalBody.approvalStatus!=='pending
  reviewerApprovalBody.approvalStep!==1) {
  throw new Error('first approval did not advance the budget to its next configured stage: '+JSON.stringify(reviewerApprovalBody));
 }
+const secondStageApprovalNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token}
+}),env);
+const secondStageApprovalNoticeBody=await secondStageApprovalNotice.json();
+if(secondStageApprovalNotice.status!==200||!secondStageApprovalNoticeBody.notifications.some(item=>
+ item.title==='طلب اعتماد بانتظار مرحلتك'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the next approver did not receive a notification after the prior stage was approved');
+}
 const secondStageApproval=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id+'/approval',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+backupBudgetAdmin.token,'Content-Type':'application/json'},body:'{}'
 }),env);
@@ -1148,6 +1184,14 @@ const reapprovalSecondStageBody=await reapprovalSecondStage.json();
 if(reapproval.status!==200||reapprovalSecondStage.status!==200||reapprovalSecondStageBody.approvalStatus!=='approved') {
  throw new Error('all approval stages could not approve the revised budget');
 }
+const employeeApprovalNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const employeeApprovalNoticeBody=await employeeApprovalNotice.json();
+if(employeeApprovalNotice.status!==200||!employeeApprovalNoticeBody.notifications.some(item=>
+ item.title==='تم اعتماد الميزانية نهائياً'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('the employee did not receive the final budget approval notification');
+}
 
 // Budget variance reports snapshot the approved allocation, require reasons, and use a separate approval path.
 const varianceBaseUrl='https://worker.test/api/budgets/'+budgetCreated.id+'/variances';
@@ -1181,6 +1225,15 @@ if(varianceSubmit.status!==200||varianceSubmitBody.report?.status!=='pending'||
  varianceSubmitBody.report.items[0].varianceAmount!==100||
  Math.abs(varianceSubmitBody.report.items[0].varianceRate-8.3333)>0.01) {
  throw new Error('variance amount, percentage, or submission status was calculated incorrectly: '+JSON.stringify(varianceSubmitBody));
+}
+const varianceApproverNotifications=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+budgetReviewer.token}
+}),env);
+const varianceApproverNotificationsBody=await varianceApproverNotifications.json();
+if(varianceApproverNotifications.status!==200||!varianceApproverNotificationsBody.notifications.some(item=>
+ item.eventKey==='variance:'+budgetCreated.id+':'+varianceReportId+':submitted:'+String(varianceSubmitBody.report.revision)&&
+ item.sourceLabel==='شاشة الانحرافات'&&item.url.includes('section=variance'))) {
+ throw new Error('the variance submission did not notify its approval recipients with a direct link');
 }
 const varianceBlockedManagerEdit=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token,'Content-Type':'application/json'},
