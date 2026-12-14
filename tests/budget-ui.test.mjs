@@ -344,6 +344,16 @@ test('variance Excel template unlocks only actual values and validates immutable
   assert.match(js, /reason:item\.reason\|\|''/);
 });
 
+test('manager can send an approved budget back to an explicitly assigned employee', () => {
+  assert.match(js, /data-reopen/);
+  assert.match(js, /reopenBudgetForRevision/);
+  assert.match(worker, /isReopenRoute/);
+  assert.match(worker, /record\.approvalStatus !== "approved"/);
+  assert.match(worker, /لا يوجد موظف لديه صلاحية تعديل صريحة/);
+  assert.match(worker, /budget_reopened_for_employee_revision/);
+  assert.match(worker, /record\.approvalStatus = "returned"/);
+});
+
 test('variance workflow never changes the approved budget amounts', () => {
   assert.match(worker, /allocationAmount: budgetAccountAllocation\(account\)/);
   assert.match(worker, /baseBudgetRevision/);
