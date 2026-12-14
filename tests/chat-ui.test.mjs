@@ -64,7 +64,11 @@ test('authenticated system presence drives an online users list and green messag
   assert.ok(core.includes("fetch(base+'/api/presence/heartbeat'"));
   assert.ok(core.includes('function startPresenceMonitor()'));
   assert.ok(core.includes("id:'online-users-toggle'"));
-  assert.ok(core.includes("var count=$('#online-user-count');if(count){count.textContent=presenceUsers.length>99?'99+':String(presenceUsers.length);count.hidden=presenceUsers.length===0}"));
+  assert.ok(worker.includes('url.pathname === "/api/presence/count"'));
+  assert.ok(core.includes("fetch(base+'/api/presence/count'"));
+  assert.ok(core.includes('function updateOnlineUserCount(value)'));
+  assert.ok(core.includes('presenceRefreshTimer=setInterval(refreshOnlineCount,5000)'));
+  assert.ok(core.includes("if($('#online-users-popover'))refreshOnlineUsers()"));
   assert.ok(chat.includes('المستخدمون المتصلون الآن'));
   assert.ok(chat.includes("badge.textContent=online?'متصل':'غير متصل'"));
   assert.ok(chat.includes('function renderOnlineUsers()'));
