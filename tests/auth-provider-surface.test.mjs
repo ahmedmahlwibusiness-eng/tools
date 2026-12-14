@@ -61,8 +61,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=41'));
-  assert.ok(page.includes('assets/tools.css?v=34'));
+  assert.ok(page.includes('assets/core.js?v=42'));
+  assert.ok(page.includes('assets/tools.css?v=35'));
 });
 
 test('tools appearance matches Blogger theme palettes, typography, and saved preferences', () => {
@@ -133,9 +133,11 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("blog?[blog]:[]"));
+  assert.ok(core.includes("blog,notifications"));
+  assert.ok(core.includes("id:'app-notifications-toggle'"));
+  assert.ok(core.includes("notifications.js?v=1"));
   assert.ok(core.includes("المدونة والتذكيرات"));
-  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات'},blog?[blog]:[])"));
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,notifications])"));
   assert.ok(!core.includes("[acct,blog,settings,backTools]"));
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(core.includes("id:'acct-btn'"));
@@ -186,12 +188,12 @@ test('floating settings combine member password reset, internal password change,
 
 
 test('tool pages provide a visible return-to-tools link in the header', () => {
-  assert.ok(core.includes("var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'budget.html','budget-reports.html'].indexOf(here)>=0;"));
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("blog?[blog]:[]"));
+  assert.ok(core.includes("[blog,notifications]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
 
