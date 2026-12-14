@@ -18,6 +18,7 @@ var STATUS={
 function $(s,scope){return (scope||root).querySelector(s)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function dateNow(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function hijriDate(value){try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date(String(value||dateNow())+'T00:00:00'))}catch(e){return ''}}
 function notify(message,bad){TG.toast(message);var status=$('#memo-status');if(status){status.hidden=false;status.textContent=message;status.className='memo-status'+(bad?' bad':' good')}}
 async function request(path,method,data){
  if(!base)throw new Error('رابط خادم مركز الأدوات غير مضبوط.');
@@ -30,7 +31,7 @@ async function request(path,method,data){
  return payload;
 }
 function blankRow(){return {id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:''}}
-function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
+function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
 function actorName(actor){return actor&&actor.displayName||actor&&actor.username||actor&&actor.email||'—'}
 function statusBadge(status){return '<span class="memo-state">'+esc(STATUS[status]||status||'—')+'</span>'}
 function appShell(){
@@ -179,9 +180,10 @@ function renderEditor(){
     (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
    '</div></div>'+
   '<div class="memo-sheet-wrap"><article class="memo-sheet" id="memo-sheet">'+
-   '<div class="memo-doc-title"><h2>مذكرة تحويل</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number||'يحدد عند الحفظ')+'</div></div>'+
+   '<img class="memo-letterhead" src="assets/transfer-memo-letterhead.jpg" alt="" aria-hidden="true"><div class="memo-doc-title"><h2>مذكرة تحويل</h2><div class="memo-doc-number">مذكرة رقم: '+esc(m.number||'يحدد عند الحفظ')+'</div></div>'+
    '<div class="memo-doc-meta">'+
     '<label class="memo-field"><span>التاريخ</span><input data-memo-field="date" type="date" value="'+esc(m.date||dateNow())+'" '+(editable?'':'disabled')+'></label>'+
+    '<div class="memo-field"><span>الموافق</span><strong id="memo-hijri-date" class="memo-hijri-date">'+esc(m.correspondingDate||hijriDate(m.date))+'</strong></div>'+
     '<div class="memo-field"><span>نوع التحويل</span><div class="memo-kind-switch memo-no-print"><button class="memo-kind-btn '+(m.kind==='single'?'active':'')+'" data-kind="single" type="button" '+(editable?'':'disabled')+'>تحويل مفرد</button><button class="memo-kind-btn '+(m.kind==='multiple'?'active':'')+'" data-kind="multiple" type="button" '+(editable?'':'disabled')+'>تحويل متعدد</button></div><div class="memo-only-print">'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</div></div>'+
    '</div>'+
    '<div class="memo-doc-to"><strong>الإخوة/</strong>'+field('الإدارة','toDepartment',m.toDepartment,{disabled:!editable})+'<strong>المحترمين</strong></div>'+
@@ -196,12 +198,14 @@ function renderEditor(){
   '</article></div>'+history+
  '</div>';
  $('#memo-back').addEventListener('click',loadList);
- var print=$('#memo-print');print.addEventListener('click',function(){window.print()});
+ var print=$('#memo-print');print.addEventListener('click',printMemo);
  $$('[data-kind]').forEach(function(btn){btn.addEventListener('click',function(){if(!editable)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);renderEditor()})});
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()});
  $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData();data.rows.splice(Number(btn.dataset.removeRow),1);if(!data.rows.length)data.rows.push(blankRow());state.memo=Object.assign({},m,data);renderEditor()})});
  $$('[data-row-field="amount"],[data-row-field="currency"]').forEach(function(input){input.addEventListener('input',updateTotals);input.addEventListener('change',updateTotals)});
+ $('[data-recall-row]').forEach(function(button){button.addEventListener('click',function(){state.beneficiaryRow=Number(button.dataset.recallRow)||0;openBeneficiaryPicker()})});
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
+ var dateInput=$('[data-memo-field="date"]');if(dateInput)dateInput.addEventListener('change',function(){var label=$('#memo-hijri-date');if(label)label.textContent=hijriDate(dateInput.value)});
  $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
@@ -211,7 +215,8 @@ function renderEditor(){
 function readFormData(){
  var m=state.memo||blankMemo();
  function value(name){var el=$('[data-memo-field="'+name+'"]');return el?el.value:''}
- var data={kind:m.kind||'single',date:value('date')||m.date,toDepartment:value('toDepartment')||m.toDepartment,subject:value('subject')||m.subject,greeting:m.greeting,introduction:m.introduction,notes:value('notes'),rows:[]};
+ var currentDate=value('date')||m.date;
+ var data={kind:m.kind||'single',date:currentDate,correspondingDate:hijriDate(currentDate),toDepartment:value('toDepartment')||m.toDepartment,subject:value('subject')||m.subject,greeting:m.greeting,introduction:m.introduction,notes:value('notes'),rows:[]};
  if(data.kind==='multiple'){
   $$('[data-memo-row]').forEach(function(row){var get=function(k){var el=row.querySelector('[data-row-field="'+k+'"]');return el?el.value:''};
    data.rows.push({id:'',name:get('name'),phone:get('phone'),amount:get('amount'),currency:get('currency'),statement:get('statement'),amountWords:''});
@@ -229,22 +234,14 @@ async function saveDraft(){
   state.memo=result.memo;
   state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
   notify('تم حفظ المذكرة رقم '+state.memo.number+' بنجاح.');
-  renderEditor();
- }catch(error){notify(error.message,true)}
+  renderEditor();return true;
+ }catch(error){notify(error.message,true);return false}
 }
 async function submitMemo(){
  try{
-  if(!state.memo.id)await saveDraft();
-  if(!state.memo.id)return;
-  if(state.memo.status==='returned'||state.memo.status==='draft'){
-   var data=readFormData();
-   if(state.memo.status==='returned')await saveDraft();
-   else{
-    // Persist any last keystrokes before submitting.
-    var updated=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
-    state.memo=updated.memo;
-   }
-  }
+  if(['draft','returned'].includes(state.memo.status)){
+   var saved=await saveDraft();if(!saved)return;
+  }else if(!state.memo.id)return;
   var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/submit','POST',{});
   state.memo=result.memo;state.detailPermissions=await loadMemoPermissions();
   notify('أُرسلت المذكرة إلى الحسابات المالية للمراجعة.');
@@ -291,7 +288,7 @@ async function saveSignature(){
 async function returnMemo(){
  var reason=window.prompt('اكتب سبب إعادة المذكرة للمنشئ:','يرجى مراجعة بيانات التحويل.');
  if(!reason)return;
- try{var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/return','POST',{reason:reason});state.memo=result.memo;notify('تم إرجاع المذكرة للمنشئ مع تسجيل السبب.');renderEditor()}
+ try{var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/return','POST',{reason:reason});state.memo=result.memo;if(state.detailPermissions)state.detailPermissions.currentStage='';notify('تم إرجاع المذكرة للمنشئ مع تسجيل السبب.');renderEditor()}
  catch(error){notify(error.message,true)}
 }
 function openBeneficiaryPicker(){
@@ -332,7 +329,9 @@ async function boot(){
   if(!access.tools||access.tools.transfer_memos!==true){root.innerHTML='<div class="auth-card"><h2>مذكرات التحويل غير متاحة لحسابك</h2><p>اطلب من مدير النظام منحك صلاحية استخدام الأداة.</p><a class="memo-btn" href="./">العودة للأدوات</a></div>';return}
   var data=await request('/api/transfer-memos','GET');
   state.permissions=data.permissions||{signStages:{},isAdmin:false};state.actor=state.permissions.actor;state.memos=data.memos||[];
-  appShell();renderList();
+  appShell();
+  var memoId=new URLSearchParams(window.location.search).get('memo');
+  if(memoId)await openMemo(memoId);else renderList();
  }catch(error){root.innerHTML='<div class="auth-card"><h2>تعذّر فتح مذكرات التحويل</h2><p>'+esc(error.message)+'</p><a class="memo-btn" href="./">العودة للأدوات</a></div>'}
 }
 TG.gate(root,boot);
