@@ -34,15 +34,36 @@
       decor='<path d="M22 125 Q'+(w*.5)+' 25 '+(w-22)+' 125" fill="none" stroke="'+accent+'" stroke-width="6"/><circle cx="60" cy="60" r="15" fill="'+secondary+'" opacity=".22"/><circle cx="'+(w-60)+'" cy="'+(h-60)+'" r="22" fill="'+accent+'" opacity=".18"/>';
     }
     var textStyle='font-family:IBM Plex Sans Arabic,Tahoma,sans-serif;direction:rtl;unicode-bidi:plaintext;';
+    function wrapLines(value, limit, maxLines) {
+      var words=String(value||"").trim().split(/\\s+/).filter(Boolean),lines=[],line="";
+      words.forEach(function(word){
+        if(word.length>limit){
+          if(line){lines.push(line);line="";}
+          for(var p=0;p<word.length;p+=limit)lines.push(word.slice(p,p+limit));
+        }else if(!line)line=word;
+        else if(line.length+1+word.length<=limit)line+=" "+word;
+        else{lines.push(line);line=word;}
+      });
+      if(line)lines.push(line);
+      if(!lines.length)lines=[""];
+      if(lines.length>maxLines){lines=lines.slice(0,maxLines);var last=lines[maxLines-1];lines[maxLines-1]=last.length>limit-1?last.slice(0,limit-1)+"…":last+"…";}
+      return lines;
+    }
+    function textBlock(value,x,y,limit,maxLines,size,fill,weight,lineHeight) {
+      var lines=wrapLines(value,limit,maxLines),spans=lines.map(function(line,index){
+        return '<tspan x="'+x+'" dy="'+(index===0?0:lineHeight)+'">'+esc(line)+'</tspan>';
+      }).join("");
+      return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+size+'" font-weight="'+(weight||500)+'" fill="'+fill+'" style="'+textStyle+'">'+spans+'</text>';
+    }
     return '<svg xmlns="'+ns+'" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'"><defs><linearGradient id="cert-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f9fafc"/></linearGradient></defs><rect width="'+w+'" height="'+h+'" fill="url(#cert-bg)"/>'+border+decor+
       logo+
-      '<text x="'+(w/2)+'" y="'+(h*.245)+'" text-anchor="middle" font-size="'+(32*scale)+'" font-weight="700" fill="'+primary+'" style="'+textStyle+'">'+esc(company||"اسم الشركة")+'</text>'+
-      '<text x="'+(w/2)+'" y="'+titleY+'" text-anchor="middle" font-size="'+(45*scale)+'" font-weight="700" fill="'+primary+'" style="'+textStyle+'">'+esc(data.title||"شهادة شكر وتقدير")+'</text>'+
-      '<path d="M'+(w*.38)+' '+(titleY+22*scale)+' H'+(w*.62)+'" stroke="'+accent+'" stroke-width="'+(3*scale)+'" stroke-linecap="round"/>'+
+      textBlock(company||"اسم الشركة",w/2,h*.245,34,1,29*scale,primary,700,32*scale)+
+      textBlock(data.title||"شهادة شكر وتقدير",w/2,titleY,31,2,41*scale,primary,700,44*scale)+
+      '<path d="M'+(w*.38)+' '+(titleY+55*scale)+' H'+(w*.62)+'" stroke="'+accent+'" stroke-width="'+(3*scale)+'" stroke-linecap="round"/>'+
       '<text x="'+(w/2)+'" y="'+(recipientY-50*scale)+'" text-anchor="middle" font-size="'+(22*scale)+'" fill="#64748b" style="'+textStyle+'">تُمنح هذه الشهادة إلى</text>'+
-      '<text x="'+(w/2)+'" y="'+recipientY+'" text-anchor="middle" font-size="'+(42*scale)+'" font-weight="700" fill="'+accent+'" style="'+textStyle+'">'+esc(recipient||"اسم المستفيد")+'</text>'+
-      '<text x="'+(w/2)+'" y="'+descY+'" text-anchor="middle" font-size="'+(20*scale)+'" fill="#475569" style="'+textStyle+'">'+esc(data.description||"تقديرًا للجهود والإنجازات المتميزة.")+'</text>'+
-      '<text x="'+(w/2)+'" y="'+courseY+'" text-anchor="middle" font-size="'+(22*scale)+'" font-weight="700" fill="'+secondary+'" style="'+textStyle+'">'+esc(course||"اسم الدورة أو المناسبة")+'</text>'+
+      textBlock(recipient||"اسم المستفيد",w/2,recipientY,22,2,38*scale,accent,700,40*scale)+
+      textBlock(data.description||"تقديرًا للجهود والإنجازات المتميزة.",w/2,descY,62,3,18*scale,"#475569",500,23*scale)+
+      textBlock(course||"اسم الدورة أو المناسبة",w/2,courseY,35,1,20*scale,secondary,700,24*scale)+
       '<path d="M'+(w*.18)+' '+footerY+' H'+(w*.36)+' M'+(w*.64)+' '+footerY+' H'+(w*.82)+'" stroke="'+primary+'" stroke-width="1.4"/>'+
       '<text x="'+(w*.27)+'" y="'+(footerY+28*scale)+'" text-anchor="middle" font-size="'+(17*scale)+'" fill="#475569" style="'+textStyle+'">'+esc(date||"تاريخ الإصدار")+'</text>'+
       '<text x="'+(w*.73)+'" y="'+(footerY+28*scale)+'" text-anchor="middle" font-size="'+(17*scale)+'" fill="#475569" style="'+textStyle+'">'+esc(data.issuer||"المسؤول")+'</text>'+
