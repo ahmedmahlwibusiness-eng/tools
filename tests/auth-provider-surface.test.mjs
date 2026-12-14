@@ -62,7 +62,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
   assert.ok(page.includes('assets/core.js?v=48'));
-  assert.ok(page.includes('assets/tools.css?v=39'));
+  assert.ok(page.includes('assets/tools.css?v=40'));
 });
 
 test('homepage omits the processing/account notice and global footer shows blog copyright', () => {
