@@ -145,7 +145,8 @@ test('new memo button reaches the sole PDF-aligned editor and current form reade
   assert.ok(!memoUiSource.includes('renderSignatureBoxes('), 'removed stale renderer must not call the missing legacy signature helper');
 });
 
-test('transfer memo editor removes duplicate controls, keeps one toolbar, and labels all approval stages correctly', () => {
+test('transfer memo editor removes duplicate controls, keeps one toolbar, and labels all approval stages correctly', async () => {
+  const styles = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');
   assert.ok(!memoUiSource.includes('function memoControl('));
   assert.ok(!memoUiSource.includes('memo-new-sequence'));
   assert.ok(!memoUiSource.includes('memo-hide-meta'));
