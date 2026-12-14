@@ -2160,3 +2160,14 @@ body>#app-notifications-panel .app-notification-actions .btn{
 @media(max-width:380px){
  .head-reminders>.btn-nav-communications{width:1.9rem;min-width:1.9rem;height:2rem;min-height:2rem;padding:.2rem}
 }
+
+
+/* Chat inbox count in the global header */
+.head-reminders>.btn-nav-communications{position:relative}
+.chat-header-unread{
+ position:absolute;top:-.42rem;inset-inline-start:-.38rem;
+ display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;
+ border:2px solid var(--card);border-radius:99px;background:#c83e3e;color:#fff;
+ font-size:.62rem;font-weight:900;line-height:1;box-shadow:0 2px 7px rgba(0,0,0,.16)
+}
+.chat-header-unread[hidden]{display:none!important}
