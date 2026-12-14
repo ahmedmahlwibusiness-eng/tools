@@ -4006,6 +4006,14 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, "budget_reopened_for_employee_revision", id);
+          await notifyBudgetEditors(env, record, {
+            title: "الميزانية أُعيدت إليك للتعديل",
+            message: "أعاد " + actor.displayName + " الميزانية «" + record.title + "» لإعادة إعدادها من البداية. السبب: " + note,
+            sourceLabel: "شاشة إعداد الميزانية",
+            url: "budget.html?budgetId=" + encodeURIComponent(id),
+            eventKey: "budget:" + id + ":returned-for-revision:" + String(record.revision),
+            actor
+          });
           return json({
             ok: true, id, approvalStatus: record.approvalStatus, returnedBy: actor,
             returnedAt: now, returnNote: note,
