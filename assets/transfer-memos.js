@@ -523,6 +523,7 @@ function handleMemoFormChange(event){
 }
 async function enterMemoPreview(){
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+ if(state.autoSavePromise)await state.autoSavePromise;
  if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
  state.memo=Object.assign({},state.memo||blankMemo(),readFormData());state.previewMode=true;renderEditor();
 }
@@ -534,6 +535,7 @@ function formatDateTime(value){
 function currentStageFromStatus(status){var map={pending_accounts:'accounts',pending_audit:'audit',pending_finance:'finance',pending_management:'management'};return map[status]||''}
 async function printMemo(){
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+ if(state.autoSavePromise)await state.autoSavePromise;
  if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
  var m=Object.assign({},state.memo||blankMemo(),readFormData());
  m.number=(state.memo&&state.memo.number)||'يحدد عند الحفظ';
@@ -563,6 +565,7 @@ async function printMemo(){
 function currencyLabel(code){return ({YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'})[code]||code}
 async function saveDraft(options){
  options=options||{};
+ if(!options.silent){if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise}
  try{
   var data=readFormData(),result,validation=validateMemoData(data,false);
   if(validation.error)throw new Error(validation.error);
@@ -577,7 +580,7 @@ async function saveDraft(options){
   state.memo=result.memo;
   state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
   state.formDirty=state.formChangeSeq!==savedSequence;
-  if(options.silent){var numberNode=$('.memo-number-value .memo-pdf-text');if(numberNode)numberNode.textContent=state.memo.number;setMemoStatus('تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
+  if(options.silent){var numberNode=$('.memo-number-value .memo-pdf-text');if(numberNode)numberNode.textContent=state.memo.number;setMemoStatus(state.formDirty?'حُفظت النسخة السابقة؛ توجد تعديلات أحدث قيد الحفظ.':'تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
   notify('تم حفظ المذكرة رقم '+state.memo.number+' بنجاح.');
   if(state.formDirty){scheduleMemoAutoSave();return true}
   renderEditor();return true;
@@ -590,8 +593,8 @@ async function submitMemo(){
   var draftData=readFormData(),validation=validateMemoData(draftData,true);
   if(validation.error){notify(validation.error,true);return}
   if(validation.duplicates&&validation.duplicates.length){
-   var duplicateLines=validation.duplicates.map(function(item){return 'المستفيد '+item.again+' يكرر رقم '+item.phone+' المستخدم للمستفيد '+item.first}).join('\\n');
-   if(!window.confirm('تنبيه: توجد أرقام جوال مكررة في المذكرة.\\n'+duplicateLines+'\\nهل تريد المتابعة؟'))return;
+   var duplicateLines=validation.duplicates.map(function(item){return 'المستفيد '+item.again+' يكرر رقم '+item.phone+' المستخدم للمستفيد '+item.first}).join('\n');
+   if(!window.confirm('تنبيه: توجد أرقام جوال مكررة في المذكرة.\n'+duplicateLines+'\nهل تريد المتابعة؟'))return;
   }
   if(state.formDirty||!state.memo.id){var preSaved=await saveDraft({silent:true});if(!preSaved)return}
   if(['draft','returned'].includes(state.memo.status)){
