@@ -202,6 +202,7 @@ const MEMBER_PREFIX = "member-directory:";
 const INTERNAL_USER_PREFIX = "internal-user:";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
+const APP_NOTIFICATION_PREFIX = "app-notifications:";
 const INTERNAL_SESSION_PREFIX = "internal-session:";
 const INTERNAL_BOOTSTRAP_KEY = "internal-auth:bootstrap-complete";
 const INTERNAL_LEGACY_REVOKED_PREFIX = "internal-auth:legacy-revoked:";
@@ -931,6 +932,78 @@ function budgetActor(identity) {
   const displayName = String(identity.claims.name || identity.claims.displayName || email).trim().slice(0, 80) || email;
   return { key: "f:" + uid, kind: "firebase", uid, email, displayName };
 }
+
+async function appendAppNotification(env, recipientKey, input) {
+  const targetKey = String(recipientKey || "").trim();
+  if (!env.ACCESS_KV || !/^(i:.+|f:.+)$/.test(targetKey)) return false;
+  try {
+    const storageKey = APP_NOTIFICATION_PREFIX + await sha256Hex(targetKey);
+    const stored = await env.ACCESS_KV.get(storageKey, "json");
+    const notifications = Array.isArray(stored && stored.notifications) ? stored.notifications : [];
+    const eventKey = String(input && input.eventKey || "").slice(0, 180);
+    if (eventKey && notifications.some(item => item && item.eventKey === eventKey)) return false;
+    const item = {
+      id: Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(8))),
+      eventKey,
+      title: String(input && input.title || "إشعار جديد").slice(0, 120),
+      message: String(input && input.message || "").slice(0, 360),
+      sourceLabel: String(input && input.sourceLabel || "مركز الأدوات").slice(0, 80),
+      url: String(input && input.url || "./").slice(0, 500),
+      createdAt: new Date().toISOString(),
+      readAt: "",
+      actor: input && input.actor ? {
+        key: String(input.actor.key || "").slice(0, 180),
+        displayName: String(input.actor.displayName || "").slice(0, 120),
+        username: String(input.actor.username || "").slice(0, 100)
+      } : null
+    };
+    notifications.unshift(item);
+    await env.ACCESS_KV.put(storageKey, JSON.stringify({
+      notifications: notifications.slice(0, 100),
+      updatedAt: item.createdAt
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function notifyAppActor(env, actor, input) {
+  return appendAppNotification(env, actor && actor.key, input);
+}
+async function notifyBudgetEditors(env, record, input) {
+  const recipients = new Set();
+  if (record && record.createdBy && record.createdBy.key) recipients.add(record.createdBy.key);
+  for (const key of Array.isArray(record && record.editors) ? record.editors : []) {
+    if (key) recipients.add(String(key));
+  }
+  let sent = 0;
+  for (const key of recipients) {
+    if (input && input.excludeKey && key === input.excludeKey) continue;
+    if (await appendAppNotification(env, key, input)) sent++;
+  }
+  return sent;
+}
+async function budgetApprovalNotificationTargets(env, record, allStages) {
+  const workflow = Array.isArray(record && record.approvalWorkflow) && record.approvalWorkflow.length
+    ? record.approvalWorkflow
+    : (await readBudgetApprovalSettings(env)).approvalStages;
+  const stages = allStages ? workflow : [workflow[Math.max(0, Number(record && record.approvalStep) || 0)]].filter(Boolean);
+  if (stages.length) return [...new Set(stages.map(item => String(item.username || "").trim().toLowerCase()).filter(Boolean))];
+  const owners = (await listBudgetApproverUsers(env)).filter(user => user.role === "owner");
+  return owners.map(user => String(user.username || "").trim().toLowerCase()).filter(Boolean);
+}
+async function notifyBudgetApprovers(env, record, input, allStages) {
+  const usernames = await budgetApprovalNotificationTargets(env, record, allStages);
+  let sent = 0;
+  for (const username of usernames) {
+    const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+    if (!user || user.enabled !== true || !["owner", "admin"].includes(user.role)) continue;
+    const notification = { ...input, actor: input.actor };
+    if (await appendAppNotification(env, "i:" + username, notification)) sent++;
+  }
+  return sent;
+}
+
 function budgetAmount(value, label) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
