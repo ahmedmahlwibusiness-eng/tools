@@ -7,6 +7,7 @@ const chat = await readFile(new URL('../assets/chat.js', import.meta.url), 'utf8
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const chatCss = await readFile(new URL('../assets/chat.css', import.meta.url), 'utf8');
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
+const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 
 test('only managers can assign chat group creation access to active employees', () => {
   assert.ok(worker.includes('const CHAT_GROUP_MANAGERS_KEY = "chat-group-managers-v1"'));
@@ -54,7 +55,7 @@ test('the global tools header checks for new chat messages and offers browser al
   assert.ok(toolsCss.includes('.chat-header-unread{'));
 });
 
-test('authenticated system presence drives an online users list and green messaging status', () => {
+test('authenticated presence shows online state inside conversations without a duplicate online-users list', () => {
   assert.ok(worker.includes('const ONLINE_PRESENCE_PREFIX = "online-presence:"'));
   assert.ok(worker.includes('const ONLINE_PRESENCE_TTL_SECONDS = 180'));
   assert.ok(worker.includes('const ONLINE_PRESENCE_ACTIVE_MS = 120000'));
@@ -69,11 +70,19 @@ test('authenticated system presence drives an online users list and green messag
   assert.ok(core.includes('function updateOnlineUserCount(value)'));
   assert.ok(core.includes('presenceRefreshTimer=setInterval(refreshOnlineCount,5000)'));
   assert.ok(core.includes("if($('#online-users-popover'))refreshOnlineUsers()"));
-  assert.ok(chat.includes('المستخدمون المتصلون الآن'));
+  assert.ok(!chat.includes('المستخدمون المتصلون الآن'));
+  assert.ok(!chat.includes('renderOnlineUsers'));
+  assert.ok(chat.includes('function refreshPresenceStatuses()'));
   assert.ok(chat.includes("badge.textContent=online?'متصل':'غير متصل'"));
-  assert.ok(chat.includes('function renderOnlineUsers()'));
-  assert.ok(chat.includes('state.presencePoll=setInterval(refreshOnlineUsers,10000)'));
+  assert.ok(chat.includes('state.presencePoll=setInterval(refreshPresenceStatuses,10000)'));
   assert.ok(chatCss.includes('.chat-presence-badge.online{color:#15803d'));
   assert.ok(toolsCss.includes('.head-reminders>.btn-nav-online'));
   assert.ok(toolsCss.includes('.online-users-popover'));
+});
+
+test('individual member tool permissions are displayed as square selectable tiles', () => {
+  assert.ok(adminHtml.includes('grid-template-columns:repeat(auto-fit,minmax(112px,1fr))'));
+  assert.ok(adminHtml.includes('aspect-ratio:1/1'));
+  assert.ok(adminHtml.includes('flex-direction:column'));
+  assert.ok(adminHtml.includes('.directory-permission:has(input:checked)'));
 });

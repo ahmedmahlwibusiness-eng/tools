@@ -2,7 +2,7 @@
 'use strict';
 const TG=window.TG,root=document.getElementById('chat-app');
 if(!TG||!root)return;
-const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,presencePoll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null,groupAccess:{isManager:false,canCreateGroups:false,employees:[]},onlineUsers:[],onlineByKey:new Map(),totalUnread:0};
+const state={me:null,users:[],conversations:[],activeId:'',messages:[],poll:null,presencePoll:null,refreshBusy:false,messageBusy:false,pendingFile:null,recorder:null,recordChunks:[],meeting:null,fileUrls:new Map(),picker:null,groupAccess:{isManager:false,canCreateGroups:false,employees:[]},onlineByKey:new Map(),totalUnread:0};
 const $=(selector,scope)=> (scope||root).querySelector(selector);
 const esc=(value)=>String(value==null?'':value);
 const apiBase=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
@@ -40,39 +40,13 @@ function presenceBadge(key){
  badge.setAttribute('aria-label',online?'المستخدم متصل الآن':'المستخدم غير متصل');
  return badge;
 }
-async function refreshOnlineUsers(){
+async function refreshPresenceStatuses(){
  try{
   const data=await request('/api/presence/online');
-  state.onlineUsers=Array.isArray(data.users)?data.users:[];
-  state.onlineByKey=new Map(state.onlineUsers.map(user=>[user.key,user]));
-  renderOnlineUsers();renderConversations();paintActivePresence();
+  const users=Array.isArray(data.users)?data.users:[];
+  state.onlineByKey=new Map(users.map(user=>[user.key,user]));
+  renderConversations();paintActivePresence();
  }catch(error){}
-}
-function renderOnlineUsers(){
- const list=$('#chat-online-list'),count=$('#chat-online-count');if(!list)return;
- const users=state.onlineUsers.slice();
- if(count)count.textContent=String(users.length);
- list.textContent='';
- if(!users.length){const empty=document.createElement('div');empty.className='chat-online-empty';empty.textContent='لا يوجد مستخدمون متصلون الآن.';list.appendChild(empty);return}
- users.forEach(user=>{
-  const self=state.me&&user.key===state.me.key;
-  const button=document.createElement('button');button.type='button';button.className='chat-online-person';button.disabled=self;
-  const dot=document.createElement('span');dot.className='chat-online-dot';
-  const copy=document.createElement('span');copy.className='chat-online-copy';
-  const name=document.createElement('strong');name.textContent=String(user.displayName||'مستخدم')+(self?' (أنت)':'');
-  const sub=document.createElement('small');sub.textContent=self?'أنت متصل الآن':(user.kind==='internal'?(user.jobTitle||'موظف داخلي'):'عضو');
-  const status=document.createElement('span');status.className='chat-presence-badge online';status.textContent='متصل';
-  copy.append(name,sub);button.append(dot,copy,status);
-  if(!self)button.addEventListener('click',()=>openDirectWith(user));
-  list.appendChild(button);
- });
-}
-async function openDirectWith(user){
- if(!user||!user.key)return;
- try{
-  const data=await request('/api/chat/conversations',{method:'POST',body:{type:'direct',participantKeys:[user.key]}});
-  await refreshConversations();await openConversation(data.conversation.id);
- }catch(error){notify(error.message)}
 }
 function paintActivePresence(){
  const conversation=activeConversation(),badge=$('#chat-active-presence');
@@ -93,10 +67,6 @@ function buildShell(){
    '<div class="chat-actions"><button class="btn primary" type="button" id="chat-new">محادثة جديدة</button><button class="btn" type="button" id="chat-group" hidden>إنشاء مجموعة</button><button class="btn" type="button" id="chat-group-permissions" hidden>صلاحيات المجموعات</button><button class="btn" type="button" id="chat-enable-notifications">تفعيل التنبيهات</button></div>'+
    '<input class="chat-search" id="chat-search" type="search" placeholder="ابحث في المحادثات…" aria-label="البحث في المحادثات">'+
   '</div>'+
-  '<section class="chat-online-section" aria-label="المستخدمون المتصلون">'+
-   '<div class="chat-online-heading"><strong>المستخدمون المتصلون الآن</strong><span id="chat-online-count">0</span></div>'+
-   '<div class="chat-online-list" id="chat-online-list"><div class="chat-online-empty">جارٍ تحميل القائمة…</div></div>'+
-  '</section>'+
   '<div class="chat-conversation-list" id="chat-conversation-list"><div class="chat-status">جارٍ تحميل المحادثات…</div></div>'+
  '</aside>'+
  '<section class="chat-main" id="chat-main">'+
@@ -447,11 +417,11 @@ async function leaveMeeting(){
 async function boot(container){
  try{
   if(!apiBase)throw new Error('عنوان خادم مركز الأدوات غير مضبوط.');
-  buildShell();await refreshDirectory();await refreshOnlineUsers();await refreshConversations();
+  buildShell();await refreshDirectory();await refreshPresenceStatuses();await refreshConversations();
   if(!state.users.length){const list=$('#chat-conversation-list');if(list&&!state.conversations.length)list.innerHTML='<div class="chat-status">لا توجد حسابات أعضاء أو موظفين مفعّلة في دليل التواصل حتى الآن.</div>'}
   if(state.conversations.length)await openConversation(state.conversations[0].id);
   state.poll=setInterval(async()=>{await refreshConversations();if(state.activeId)await refreshMessages(false)},5000);
-  state.presencePoll=setInterval(refreshOnlineUsers,10000);
+  state.presencePoll=setInterval(refreshPresenceStatuses,10000);
   window.addEventListener('beforeunload',()=>{if(state.poll)clearInterval(state.poll);if(state.presencePoll)clearInterval(state.presencePoll);state.fileUrls.forEach(url=>URL.revokeObjectURL(url))});
  }catch(error){container.innerHTML='<div class="auth-card"><h2>تعذّر فتح مركز التواصل</h2><p class="chat-error"></p><a class="btn" href="./">العودة إلى الأدوات</a></div>';const p=container.querySelector('p');if(p)p.textContent=error.message}
 }
