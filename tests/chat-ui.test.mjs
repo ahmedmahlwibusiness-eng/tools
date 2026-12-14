@@ -80,9 +80,11 @@ test('authenticated presence shows online state inside conversations without a d
   assert.ok(toolsCss.includes('.online-users-popover'));
 });
 
-test('individual member tool permissions are displayed as square selectable tiles', () => {
-  assert.ok(adminHtml.includes('grid-template-columns:repeat(auto-fit,minmax(112px,1fr))'));
-  assert.ok(adminHtml.includes('aspect-ratio:1/1'));
-  assert.ok(adminHtml.includes('flex-direction:column'));
+test('individual member tool permissions use fixed square selectable tiles on desktop and mobile', () => {
+  assert.ok(adminHtml.includes('grid-template-columns:repeat(auto-fill,104px)'));
+  assert.ok(adminHtml.includes('grid-auto-rows:104px'));
+  assert.ok(adminHtml.includes('width:104px;height:104px;min-height:104px;max-height:104px;min-width:104px'));
+  assert.ok(adminHtml.includes('box-sizing:border-box'));
+  assert.ok(!adminHtml.includes('grid-template-columns:repeat(2,minmax(0,1fr))'));
   assert.ok(adminHtml.includes('.directory-permission:has(input:checked)'));
 });
