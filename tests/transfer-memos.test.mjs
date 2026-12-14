@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { TransferMemoStore } from '../worker/index.js';
 const workerSource = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const memoUiSource = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
 
 class MemoryStorage {
   constructor(){this.values=new Map();this.tail=Promise.resolve()}
@@ -127,7 +128,7 @@ test('employees with a signing-stage permission can access the memo workspace wi
   assert.ok(workerSource.includes('async function canCreateTransferMemos(identity, env)'));
   assert.ok(workerSource.includes('if (!canCreate) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors)'));
   assert.ok(workerSource.includes('if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors)'));
-  assert.ok(script.includes("id=\"memo-new-btn\" '+(state.permissions&&state.permissions.canCreate?'':'hidden')"));
+  assert.ok(memoUiSource.includes("id=\"memo-new-btn\" '+(state.permissions&&state.permissions.canCreate?'':'hidden')"));
   assert.ok(workerSource.includes('own.transfer_memos === true || MEMO_SIGN_PERMISSION_IDS.some'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_STAGE_CONFIG'));
   assert.ok(workerSource.includes('await notifyTransferMemoStage(env, result.memo, "accounts", actor)'));
