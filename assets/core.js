@@ -288,14 +288,7 @@ function paintCards(){
     budgetCard.appendChild(el('p',{text:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.'}));
     box.appendChild(budgetCard);
    }
-   if(loggedIn()){
-    any=1;
-    var communicationsCard=el('a',{'class':'tool-card communications-tool-card',href:'chat.html','aria-label':'فتح مركز التواصل'});
-    communicationsCard.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-4-.9L3 21l1.9-5.5a8.4 8.4 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8v.5z"/><path d="M8 12h8M8 8.5h5"/></svg>';
-    communicationsCard.appendChild(el('h2',{text:'مركز التواصل'}));
-    communicationsCard.appendChild(el('p',{text:'تواصل مع الأعضاء والموظفين، وأرسل الملفات والصوت، وابدأ الاجتماعات المرئية.'}));
-    box.appendChild(communicationsCard);
-   }
+   if(loggedIn())any=1;
    if(!any)box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات متاحة لحسابك حالياً.'}));
   }).catch(function(){
    box.textContent='';
@@ -611,7 +604,8 @@ function chrome(){
  var notifications=loggedIn()?el('button',{type:'button','class':'btn btn-nav-notifications',id:'app-notifications-toggle',title:'الإشعارات وطلبات الاعتماد','aria-label':'الإشعارات وطلبات الاعتماد','aria-haspopup':'dialog','aria-expanded':'false'},[
   icon('bell'),el('span',{'class':'btn-label',text:'الإشعارات'}),el('span',{'class':'app-notification-badge',id:'app-notification-badge',hidden:true,text:'0'})
  ]):null;
- var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,notifications]);
+ var communications=loggedIn()?el('a',{'class':'btn btn-nav-communications',href:'chat.html',title:'مركز التواصل','aria-label':'مركز التواصل'},[icon('message-square'),el('span',{'class':'btn-label',text:'التواصل'})]):null;
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والتذكيرات والإشعارات'},[blog,communications,notifications]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
