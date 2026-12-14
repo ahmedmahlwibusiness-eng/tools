@@ -57,12 +57,16 @@
     svg.innerHTML = "";
     var defs = svgEl("defs");
     var marker = svgEl("marker", { id: "wb-arrow", markerWidth: "10", markerHeight: "10", refX: "8", refY: "3", orient: "auto", markerUnits: "strokeWidth" });
-    marker.appendChild(svgEl("path", { d: "M0,0 L0,6 L9,3 z", fill: colorSet()[0] })); defs.appendChild(marker); svg.appendChild(defs);
+    marker.appendChild(svgEl("path", { d: "M0,0 L0,6 L9,3 z", fill: colorSet()[0] })); defs.appendChild(marker);
+    var grid = svgEl("pattern", { id: "wb-grid", width: "24", height: "24", patternUnits: "userSpaceOnUse" });
+    grid.appendChild(svgEl("path", { d: "M24 0H0V24", fill: "none", stroke: "#e6ebf3", "stroke-width": "1" }));
+    defs.appendChild(grid); svg.appendChild(defs);
     svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 1600, height: 1000, fill: "#ffffff", rx: 0 }));
+    svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 1600, height: 1000, fill: "url(#wb-grid)" }));
     state.edges.forEach(function (edge) {
       var a = nodeById(edge.from), b = nodeById(edge.to); if (!a || !b) return;
       var ca = center(a), cb = center(b);
-      svg.appendChild(svgEl("line", { x1: ca.x, y1: ca.y, x2: cb.x, y2: cb.y, class: "wb-edge", "marker-end": "url(#wb-arrow)" }));
+      svg.appendChild(svgEl("line", { x1: ca.x, y1: ca.y, x2: cb.x, y2: cb.y, class: "wb-edge", stroke: colorSet()[1], "marker-end": "url(#wb-arrow)" }));
     });
     state.nodes.forEach(function (node) {
       var group = svgEl("g", { class: "wb-node" + (selected === node.id ? " selected" : ""), "data-node-id": node.id, transform: "translate(" + node.x + " " + node.y + ")" });
@@ -156,8 +160,12 @@
     remember(); applyTemplate(type); msg("تم تحميل القالب. أضف العناصر وعدّلها كما تريد.");
   });
   $("wb-new").addEventListener("click", function () {
-    if (state.nodes.length && !window.confirm("إنشاء لوحة جديدة؟ ستبقى اللوحة الحالية ضمن مشاريعك فقط بعد حفظها.")) return;
-    remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
+    if (state.nodes.length && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ اللوحة الحالية أولاً في مشاريعك.")) return;
+    var begin = function () {
+      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
+      selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
+    };
+    if (state.nodes.length) saveProject(true).then(begin); else begin();
   });
   $("wb-project-name").addEventListener("input", function () { state.name = this.value.slice(0,100); $("wb-board-caption").textContent = state.name; scheduleSave(); });
   function scheduleSave() {
