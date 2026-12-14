@@ -2131,34 +2131,38 @@ body>#app-notifications-panel .app-notification-actions .btn{
 }
 
 
-/* Compact communication shortcut beside the blog button */
+/* Communication shortcut: same dimensions as the site buttons, with a clear teal identity */
 .head-reminders>.btn-nav-communications{
- display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
- min-height:2.15rem;padding:.32rem .55rem;
- border:1px solid color-mix(in srgb,var(--c2) 34%,var(--line));
- border-radius:11px;background:color-mix(in srgb,var(--c2) 8%,transparent);
- color:var(--text);font:inherit;font-size:.75rem;font-weight:800;
+ display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+ min-height:2.55rem;padding:.48rem .78rem;
+ border:1px solid color-mix(in srgb,var(--c2) 68%,var(--line));
+ border-radius:13px;
+ background:color-mix(in srgb,var(--c2) 22%,var(--card));
+ color:var(--text);font:inherit;font-size:.86rem;font-weight:900;
  text-decoration:none;white-space:nowrap;direction:rtl;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c2) 12%,transparent),0 3px 10px color-mix(in srgb,var(--c2) 13%,transparent);
 }
-.head-reminders>.btn-nav-communications:hover{
- background:color-mix(in srgb,var(--c2) 15%,transparent);
- border-color:color-mix(in srgb,var(--c2) 58%,var(--line));
- color:var(--link);
+.head-reminders>.btn-nav-communications:hover,
+.head-reminders>.btn-nav-communications:focus-visible{
+ background:color-mix(in srgb,var(--c2) 32%,var(--card));
+ border-color:color-mix(in srgb,var(--c2) 82%,var(--line));
+ color:var(--text);
 }
-.head-reminders>.btn-nav-communications .ic{width:.95rem;height:.95rem}
+.head-reminders>.btn-nav-communications .ic{width:1.05rem;height:1.05rem}
 @media(max-width:900px){
- .head-reminders>.btn-nav-communications{min-height:2.1rem;padding:.3rem .48rem;font-size:.72rem}
+ .head-reminders>.btn-nav-communications{min-height:2.4rem;padding:.4rem .6rem;font-size:.8rem}
 }
 @media(max-width:560px){
  .head-reminders>.btn-nav-communications{
-  width:2.15rem;min-width:2.15rem;height:2.15rem;min-height:2.15rem;
-  padding:.25rem;border-radius:10px;
+  min-height:2.2rem;padding:.34rem .52rem;border-radius:10px;
+  font-size:.75rem;gap:.28rem;
  }
- .head-reminders>.btn-nav-communications .btn-label{display:none}
- .head-reminders>.btn-nav-communications .ic{width:1rem;height:1rem}
+ .head-reminders>.btn-nav-communications .btn-label{display:inline-block}
+ .head-reminders>.btn-nav-communications .ic{width:.95rem;height:.95rem}
 }
 @media(max-width:380px){
- .head-reminders>.btn-nav-communications{width:1.9rem;min-width:1.9rem;height:2rem;min-height:2rem;padding:.2rem}
+ .head-reminders>.btn-nav-communications{min-height:2.05rem;padding:.25rem .38rem;font-size:.68rem;gap:.22rem}
+ .head-reminders>.btn-nav-communications .ic{width:.85rem;height:.85rem}
 }
 
 
