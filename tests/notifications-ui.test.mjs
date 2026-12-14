@@ -14,10 +14,13 @@ test('signed-in tools header provides a notification bell and loads the shared w
   assert.match(core,/id:'app-notifications-toggle'/);
   assert.match(core,/app-notification-badge/);
   assert.match(core,/loadNotificationsWidget\(\)/);
-  assert.match(core,/notifications\.js\?v=1/);
+  assert.match(core,/notifications\.js\?v=2/);
   assert.match(core,/budget-reports\.html/);
   assert.match(css,/\.app-notifications-panel/);
   assert.match(css,/\.app-notification-badge/);
+  assert.match(css,/body>#app-notifications-panel\.app-notifications-panel/);
+  assert.match(css,/position:fixed!important/);
+  assert.match(css,/overflow-y:auto/);
 });
 
 test('notification inbox displays unread counts, source labels and direct screen navigation',()=>{
@@ -28,6 +31,11 @@ test('notification inbox displays unread counts, source labels and direct screen
   assert.match(widget,/فتح الشاشة/);
   assert.match(widget,/تحديد الكل كمقروء/);
   assert.match(widget,/setInterval/);
+  assert.match(widget,/function positionPanel/);
+  assert.match(widget,/getBoundingClientRect\(\)/);
+  assert.match(widget,/viewportWidth-panelWidth-8/);
+  assert.match(widget,/D\.body\.appendChild\(panel\)/);
+  assert.match(widget,/window\.addEventListener\('resize',positionPanel\)/);
 });
 
 test('approval notifications navigate directly to the budget or variance screen',()=>{
