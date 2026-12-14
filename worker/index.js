@@ -241,7 +241,19 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos"];
+const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
+const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
+const TRANSFER_MEMO_STAGE_CONFIG = [
+  { id: "accounts", label: "الحسابات المالية", permission: "memo_sign_accounts", next: "audit" },
+  { id: "audit", label: "المراجعة والتدقيق", permission: "memo_sign_audit", next: "finance" },
+  { id: "finance", label: "الإدارة المالية", permission: "memo_sign_finance", next: "management" },
+  { id: "management", label: "الإدارة", permission: "memo_sign_management", next: null }
+];
+const TRANSFER_MEMO_PENDING_STATUS = {
+  accounts: "pending_accounts", audit: "pending_audit",
+  finance: "pending_finance", management: "pending_management"
+};
 const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
@@ -533,7 +545,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false },
     users: {}, userNames: {}
   };
 }
@@ -1618,7 +1630,7 @@ async function readInternalAccess(env) {
     try { username = normalizeInternalUsername(rawUsername); } catch { continue; }
     if (!rawPerms || typeof rawPerms !== "object" || Array.isArray(rawPerms)) continue;
     const perms = {};
-    for (const id of TOOL_IDS) if (rawPerms[id] === true) perms[id] = true;
+    for (const id of INTERNAL_PERMISSION_IDS) if (rawPerms[id] === true) perms[id] = true;
     if (Object.keys(perms).length) users[username] = perms;
   }
   return { schemaVersion: 1, users };
@@ -1634,10 +1646,121 @@ function cleanInternalAccessInput(data) {
       throw new Error("صلاحيات أحد الحسابات غير صحيحة.");
     }
     const perms = {};
-    for (const id of TOOL_IDS) if (rawPerms[id] === true) perms[id] = true;
+    for (const id of INTERNAL_PERMISSION_IDS) if (rawPerms[id] === true) perms[id] = true;
     if (Object.keys(perms).length) users[username] = perms;
   }
   return { schemaVersion: 1, users };
+}
+
+function transferMemoActor(identity) {
+  if (identity && identity.internal === true && identity.username) {
+    return {
+      key: "i:" + String(identity.username).toLowerCase(),
+      username: String(identity.username).toLowerCase(),
+      email: "",
+      displayName: String(identity.displayName || identity.username).trim().slice(0, 80),
+      isAdmin: identity.role === "owner" || identity.role === "admin"
+    };
+  }
+  const uid = String(identity && identity.claims && identity.claims.sub || "");
+  const email = String(identity && identity.email || "").trim().toLowerCase();
+  return {
+    key: "f:" + (uid || email),
+    username: "",
+    email,
+    displayName: String(identity && identity.claims && (identity.claims.name || identity.claims.displayName) || email).trim().slice(0, 80),
+    isAdmin: true
+  };
+}
+async function canCreateTransferMemos(identity, env) {
+  if (!identity) return false;
+  if (isAdmin(identity.email, env, identity)) return true;
+  if (identity.internal !== true || !identity.username) return false;
+  const access = await readInternalAccess(env);
+  const own = access.users[identity.username] || {};
+  return own.transfer_memos === true;
+}
+async function canUseTransferMemos(identity, env) {
+  if (await canCreateTransferMemos(identity, env)) return true;
+  if (!identity || identity.internal !== true || !identity.username) return false;
+  const access = await readInternalAccess(env);
+  const own = access.users[identity.username] || {};
+  return MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);
+}
+async function transferMemoSignPermissions(identity, env) {
+  const result = { accounts: false, audit: false, finance: false, management: false };
+  if (!identity) return result;
+  if (isAdmin(identity.email, env, identity)) {
+    Object.keys(result).forEach(stage => { result[stage] = true; });
+    return result;
+  }
+  if (identity.internal !== true || !identity.username) return result;
+  const access = await readInternalAccess(env);
+  const own = access.users[identity.username] || {};
+  TRANSFER_MEMO_STAGE_CONFIG.forEach(stage => { result[stage.id] = own[stage.permission] === true; });
+  return result;
+}
+function transferMemoCurrentStage(record) {
+  if (!record) return "";
+  const entry = TRANSFER_MEMO_STAGE_CONFIG.find(stage => TRANSFER_MEMO_PENDING_STATUS[stage.id] === record.status);
+  return entry ? entry.id : "";
+}
+async function transferMemoStoreCommand(env, payload) {
+  if (!env.TRANSFER_MEMO_STORE) throw new Error("مخزن مذكرات التحويل غير مربوط بخادم الأدوات.");
+  const id = env.TRANSFER_MEMO_STORE.idFromName("central-transfer-memos-v1");
+  const stub = env.TRANSFER_MEMO_STORE.get(id);
+  const response = await stub.fetch("https://transfer-memos.internal/command", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload || {})
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "تعذّر تنفيذ عملية مذكرة التحويل.");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+async function attachMemoBeneficiaryKeys(data) {
+  const normalized = { ...(data || {}) };
+  normalized.rows = await Promise.all((Array.isArray(data && data.rows) ? data.rows : []).map(async row => {
+    const copy = { ...(row || {}) };
+    const phone = String(copy.phone || "").replace(/[^0-9+]/g, "");
+    const name = String(copy.name || "").normalize("NFKC").trim().toLocaleLowerCase("ar");
+    const keySource = phone || name;
+    copy.beneficiaryKey = keySource ? await sha256Hex(keySource) : "";
+    return copy;
+  }));
+  return normalized;
+}
+async function notifyTransferMemoStage(env, memo, stage, actor) {
+  if (!env.ACCESS_KV || !memo || !stage) return 0;
+  const config = TRANSFER_MEMO_STAGE_CONFIG.find(item => item.id === stage);
+  if (!config) return 0;
+  try {
+    const access = await readInternalAccess(env);
+    const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+    const recipients = [];
+    for (const item of keys) {
+      const username = String(item.name || "").slice(INTERNAL_USER_PREFIX.length).toLowerCase();
+      const user = await env.ACCESS_KV.get(item.name, "json");
+      if (!user || user.enabled !== true) continue;
+      const allowed = user.role === "owner" || user.role === "admin" ||
+        !!(access.users[username] && access.users[username][config.permission] === true);
+      if (allowed && username !== String(actor && actor.username || "").toLowerCase()) recipients.push(username);
+    }
+    let sent = 0;
+    for (const username of recipients) {
+      if (await appendAppNotification(env, "i:" + username, {
+        eventKey: "transfer-memo:" + memo.id + ":" + stage + ":r" + memo.revision,
+        title: "مذكرة تحويل بانتظار اعتمادك",
+        message: "مذكرة رقم " + memo.number + " بانتظار توقيع مرحلة " + config.label + ".",
+        sourceLabel: "مذكرات التحويل",
+        url: "./transfer-memos.html?memo=" + encodeURIComponent(memo.id),
+        actor: { key: actor && actor.key, displayName: actor && actor.displayName, username: actor && actor.username }
+      })) sent++;
+    }
+    return sent;
+  } catch { return 0; }
 }
 
 async function listTrackedUsers(env, cursor) {
@@ -3408,6 +3531,10 @@ export default {
         const admin = isAdmin(email, env, auth);
         const tools = {};
         for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
+        if (auth.internal === true && !tools.transfer_memos) {
+          const assigned = internalAccess && internalAccess.users && internalAccess.users[auth.username] || {};
+          tools.transfer_memos = MEMO_SIGN_PERMISSION_IDS.some(id => assigned[id] === true);
+        }
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({
@@ -3471,6 +3598,132 @@ export default {
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل سجل النشاط." } }, 503, cors);
+      }
+    }
+
+
+    if (url.pathname === "/api/transfer-memos" || url.pathname.startsWith("/api/transfer-memos/")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      try {
+        if (!(await canUseTransferMemos(auth, env))) {
+          return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام أداة مذكرات التحويل." } }, 403, cors);
+        }
+        const actor = transferMemoActor(auth);
+        const admin = isAdmin(auth.email, env, auth);
+        const canCreate = await canCreateTransferMemos(auth, env);
+        const signStages = await transferMemoSignPermissions(auth, env);
+        const path = url.pathname;
+        if (path === "/api/transfer-memos" && request.method === "GET") {
+          const result = await transferMemoStoreCommand(env, { command: "list" });
+          const memos = (result.memos || []).filter(record =>
+            admin || record.createdBy?.key === actor.key ||
+            (!!transferMemoCurrentStage(record) && signStages[transferMemoCurrentStage(record)] === true)
+          ).slice(0, 500);
+          return json({
+            memos,
+            permissions: { signStages, isAdmin: admin, canCreate, actor }
+          }, 200, cors);
+        }
+        if (path === "/api/transfer-memos" && request.method === "POST") {
+          if (!canCreate) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors);
+          const body = await request.json();
+          const data = await attachMemoBeneficiaryKeys(body);
+          const result = await transferMemoStoreCommand(env, { command: "create", data, actor });
+          await recordInternalAudit(env, auth, "transfer_memo_created", String(result.memo.number || ""));
+          return json({ ok: true, memo: result.memo }, 201, cors);
+        }
+        if (path === "/api/transfer-memos/beneficiaries" && request.method === "GET") {
+          if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors);
+          const q = String(url.searchParams.get("q") || "").slice(0, 100);
+          const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
+          return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
+        }
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return))?$/.exec(path);
+        if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
+        const memoId = decodeURIComponent(match[1]);
+        const action = match[2] || "";
+        if (!action && request.method === "GET") {
+          const result = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          const record = result.memo;
+          if (!record) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          const stage = transferMemoCurrentStage(record);
+          const canRead = admin || record.createdBy?.key === actor.key || (!!stage && signStages[stage] === true);
+          if (!canRead) return json({ error: { message: "ليس لديك صلاحية عرض هذه المذكرة." } }, 403, cors);
+          return json({
+            memo: record,
+            permissions: {
+              signStages, isAdmin: admin,
+              canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              currentStage: stage, canSign: !!stage && signStages[stage] === true
+            }
+          }, 200, cors);
+        }
+        if (!action && request.method === "PUT") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) return json({ error: { message: "تعديل المذكرة متاح لمنشئها الذي يملك صلاحية الإنشاء أو للإدارة فقط." } }, 403, cors);
+          const body = await request.json();
+          const data = await attachMemoBeneficiaryKeys(body);
+          const result = await transferMemoStoreCommand(env, { command: "update", id: memoId, data, actor });
+          await recordInternalAudit(env, auth, "transfer_memo_updated", String(result.memo.number || ""));
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "submit" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) return json({ error: { message: "إرسال المذكرة متاح لمنشئها الذي يملك صلاحية الإنشاء أو للإدارة فقط." } }, 403, cors);
+          const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
+          await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
+          await notifyTransferMemoStage(env, result.memo, "accounts", actor);
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "sign" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          const stage = transferMemoCurrentStage(found.memo);
+          if (!stage) return json({ error: { message: "لا توجد مرحلة اعتماد تنتظر التوقيع حالياً." } }, 409, cors);
+          if (!signStages[stage]) return json({ error: { message: "لا تملك صلاحية التوقيع في خانة " + (TRANSFER_MEMO_STAGE_CONFIG.find(x => x.id === stage)?.label || stage) + "." } }, 403, cors);
+          const body = await request.json();
+          const result = await transferMemoStoreCommand(env, {
+            command: "sign", id: memoId, stage, signatureData: body.signatureData, actor
+          });
+          await recordInternalAudit(env, auth, "transfer_memo_signed_" + stage, String(result.memo.number || ""));
+          const nextStage = transferMemoCurrentStage(result.memo);
+          if (nextStage) await notifyTransferMemoStage(env, result.memo, nextStage, actor);
+          else await notifyAppActor(env, result.memo.createdBy, {
+            eventKey: "transfer-memo:" + memoId + ":approved:r" + result.memo.revision,
+            title: "تم اعتماد مذكرة التحويل",
+            message: "اكتمل اعتماد مذكرة التحويل رقم " + result.memo.number + ".",
+            sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+            actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+          });
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "return" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          const stage = transferMemoCurrentStage(found.memo);
+          if (!stage || !signStages[stage]) return json({ error: { message: "لا تملك صلاحية إرجاع هذه المذكرة من المرحلة الحالية." } }, 403, cors);
+          const body = await request.json();
+          const result = await transferMemoStoreCommand(env, {
+            command: "return", id: memoId, stage, reason: body.reason, actor
+          });
+          await recordInternalAudit(env, auth, "transfer_memo_returned", String(result.memo.number || ""));
+          await notifyAppActor(env, result.memo.createdBy, {
+            eventKey: "transfer-memo:" + memoId + ":returned:r" + result.memo.revision + ":" + Date.now(),
+            title: "أعيدت مذكرة التحويل للتعديل",
+            message: "مذكرة رقم " + result.memo.number + " أعيدت مع السبب: " + String(result.memo.returnReason || "").slice(0, 180),
+            sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+            actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+          });
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تنفيذ عملية مذكرة التحويل." } }, error.status || 400, cors);
       }
     }
 
@@ -5215,5 +5468,278 @@ export class TransferTicketStore {
       else if (nextAlarm === null || expiresAt < nextAlarm) nextAlarm = expiresAt;
     }
     if (nextAlarm !== null) await this.ctx.storage.setAlarm(nextAlarm + 1000);
+  }
+}
+
+
+/* قاعدة بيانات مذكرات التحويل. كائن مركزي واحد يخصص الرقم داخل معاملة ذرية. */
+export class TransferMemoStore {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  response(data, status = 200) {
+    return new Response(JSON.stringify(data), {
+      status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+    });
+  }
+
+  cleanData(input) {
+    const data = input && typeof input === "object" ? input : {};
+    const kind = data.kind === "multiple" ? "multiple" : "single";
+    const sourceRows = Array.isArray(data.rows) ? data.rows : [];
+    if (!sourceRows.length || sourceRows.length > 300 || (kind === "single" && sourceRows.length !== 1)) {
+      throw Object.assign(new Error("أدخل بيانات تحويل واحدة، أو أضف المستفيدين في التحويل المتعدد."), { status: 400 });
+    }
+    const allowedCurrencies = new Set(["YER", "SAR", "USD", "AED", "EUR"]);
+    const rows = sourceRows.map((raw, index) => {
+      const row = raw && typeof raw === "object" ? raw : {};
+      const amount = Number(row.amount || 0);
+      const currency = String(row.currency || "YER").toUpperCase();
+      if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999 ||
+          !allowedCurrencies.has(currency)) {
+        throw Object.assign(new Error("قيمة مبلغ أو عملة غير صحيحة في المستفيد رقم " + (index + 1) + "."), { status: 400 });
+      }
+      const beneficiaryKey = /^[a-f0-9]{64}$/.test(String(row.beneficiaryKey || "")) ? String(row.beneficiaryKey) : "";
+      return {
+        id: String(row.id || ("row-" + (index + 1))).slice(0, 80),
+        name: String(row.name || "").trim().slice(0, 140),
+        phone: String(row.phone || "").trim().slice(0, 40),
+        amount, currency,
+        amountWords: String(row.amountWords || "").trim().slice(0, 180),
+        statement: String(row.statement || "").trim().slice(0, 300),
+        beneficiaryKey
+      };
+    });
+    return {
+      kind,
+      date: String(data.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
+      toDepartment: String(data.toDepartment || "الإدارة العامة").trim().slice(0, 140),
+      subject: String(data.subject || "طلب تحويل").trim().slice(0, 180),
+      greeting: String(data.greeting || "تحية طيبة وبعد ...").trim().slice(0, 180),
+      correspondingDate: String(data.correspondingDate || "").trim().slice(0, 80),
+      introduction: String(data.introduction || "بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:").trim().slice(0, 300),
+      notes: String(data.notes || "").trim().slice(0, 1000),
+      rows
+    };
+  }
+
+  cleanActor(input) {
+    const actor = input && typeof input === "object" ? input : {};
+    const key = String(actor.key || "");
+    if (!key || key.length > 180) throw Object.assign(new Error("تعذّر تحديد حساب منشئ المذكرة."), { status: 400 });
+    return {
+      key,
+      username: String(actor.username || "").slice(0, 40),
+      email: String(actor.email || "").slice(0, 180),
+      displayName: String(actor.displayName || actor.username || actor.email || "مستخدم").slice(0, 100),
+      isAdmin: actor.isAdmin === true
+    };
+  }
+
+  addEvent(record, action, actor, details = "") {
+    record.events = Array.isArray(record.events) ? record.events : [];
+    record.events.push({
+      action, at: new Date().toISOString(),
+      actor: actor.displayName, actorKey: actor.key,
+      details: String(details || "").slice(0, 240)
+    });
+    if (record.events.length > 120) record.events = record.events.slice(-120);
+  }
+
+  async saveBeneficiaries(rows, at) {
+    for (const row of rows || []) {
+      if (!row.beneficiaryKey || (!row.name && !row.phone)) continue;
+      const key = "memo:beneficiary:" + row.beneficiaryKey;
+      const previous = await this.ctx.storage.get(key) || {};
+      await this.ctx.storage.put(key, {
+        key: row.beneficiaryKey,
+        name: row.name || previous.name || "",
+        phone: row.phone || previous.phone || "",
+        currency: row.currency || previous.currency || "YER",
+        amount: row.amount > 0 ? row.amount : (previous.amount || 0),
+        amountWords: row.amountWords || previous.amountWords || "",
+        statement: row.statement || previous.statement || "",
+        updatedAt: at,
+        useCount: (Number(previous.useCount) || 0) + 1
+      });
+    }
+  }
+
+  async fetch(request) {
+    if (request.method !== "POST") return this.response({ error: "Method not allowed" }, 405);
+    let input;
+    try { input = await request.json(); }
+    catch { return this.response({ error: "Bad JSON" }, 400); }
+    const command = String(input.command || "");
+    try {
+      if (command === "create") {
+        const data = this.cleanData(input.data);
+        const actor = this.cleanActor(input.actor);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const previousNumber = Number(await this.ctx.storage.get("memo:counter:global")) || 1484;
+          const number = previousNumber + 1;
+          const now = new Date().toISOString();
+          const record = {
+            id: "memo-" + number, number: String(number),
+            ...data, status: "draft", revision: 1,
+            createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now,
+            signatures: { accounts: null, audit: null, finance: null, management: null },
+            versions: [], events: []
+          };
+          this.addEvent(record, "created", actor, "إنشاء المذكرة");
+          await this.ctx.storage.put("memo:counter:global", number);
+          await this.ctx.storage.put("memo:record:" + record.id, record);
+          await this.saveBeneficiaries(record.rows, now);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "list") {
+        const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 1000 });
+        const memos = Array.from(entries.values()).sort((a, b) => Number(b.number) - Number(a.number));
+        return this.response({ memos });
+      }
+
+      if (command === "get") {
+        const id = String(input.id || "");
+        if (!/^memo-\d{1,12}$/.test(id)) return this.response({ error: "رقم المذكرة غير صالح." }, 400);
+        const memo = await this.ctx.storage.get("memo:record:" + id);
+        return memo ? this.response({ memo }) : this.response({ error: "المذكرة غير موجودة." }, 404);
+      }
+
+      if (command === "update") {
+        const id = String(input.id || "");
+        const data = this.cleanData(input.data);
+        const actor = this.cleanActor(input.actor);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("لا يمكن تعديل مذكرة دخلت مراحل الاعتماد أو تم اعتمادها."), { status: 409 });
+          if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("التعديل متاح لمنشئ المذكرة أو للإدارة فقط."), { status: 403 });
+          record.versions = Array.isArray(record.versions) ? record.versions : [];
+          record.versions.push({
+            revision: record.revision, at: record.updatedAt, by: record.updatedBy,
+            data: { kind: record.kind, date: record.date, correspondingDate: record.correspondingDate, toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting, introduction: record.introduction, notes: record.notes, rows: record.rows }
+          });
+          if (record.versions.length > 20) record.versions = record.versions.slice(-20);
+          Object.assign(record, data);
+          record.status = "draft";
+          record.signatures = { accounts: null, audit: null, finance: null, management: null };
+          record.returnReason = "";
+          record.returnedStage = "";
+          record.revision = (Number(record.revision) || 1) + 1;
+          record.updatedBy = actor;
+          record.updatedAt = new Date().toISOString();
+          this.addEvent(record, "updated", actor, "تعديل بيانات المذكرة وإعادة دورة الاعتماد");
+          await this.ctx.storage.put(key, record);
+          await this.saveBeneficiaries(record.rows, record.updatedAt);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "submit") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("المذكرة ليست في حالة تسمح بالإرسال."), { status: 409 });
+          if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("إرسال المذكرة متاح لمنشئها أو للإدارة فقط."), { status: 403 });
+          if (!record.toDepartment || !record.subject || !record.rows?.length ||
+              record.rows.some(row => !row.name || !(Number(row.amount) > 0))) {
+            throw Object.assign(new Error("أكمل الجهة والموضوع واسم كل مستفيد ومبلغًا أكبر من صفر قبل الإرسال."), { status: 400 });
+          }
+          record.status = "pending_accounts";
+          record.submittedAt = new Date().toISOString();
+          record.updatedBy = actor;
+          record.updatedAt = record.submittedAt;
+          this.addEvent(record, "submitted", actor, "أُرسلت إلى الحسابات المالية");
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "sign") {
+        const id = String(input.id || "");
+        const stage = String(input.stage || "");
+        const actor = this.cleanActor(input.actor);
+        const signatureData = String(input.signatureData || "");
+        if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signatureData) || signatureData.length > 450000) {
+          return this.response({ error: "صورة التوقيع غير صالحة أو كبيرة جداً." }, 400);
+        }
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          const config = TRANSFER_MEMO_STAGE_CONFIG.find(item => item.id === stage);
+          if (!config || record.status !== TRANSFER_MEMO_PENDING_STATUS[stage]) {
+            throw Object.assign(new Error("المذكرة لم تصل إلى مرحلة التوقيع هذه أو تم اعتماد المرحلة مسبقاً."), { status: 409 });
+          }
+          const signedAt = new Date().toISOString();
+          record.signatures = record.signatures || {};
+          if (record.signatures[stage]) throw Object.assign(new Error("هذه الخانة معتمدة بالفعل."), { status: 409 });
+          record.signatures[stage] = {
+            data: signatureData, displayName: actor.displayName, username: actor.username,
+            email: actor.email, actorKey: actor.key, signedAt
+          };
+          record.status = config.next ? TRANSFER_MEMO_PENDING_STATUS[config.next] : "approved";
+          record.updatedBy = actor;
+          record.updatedAt = signedAt;
+          this.addEvent(record, "signed_" + stage, actor, config.label);
+          if (record.status === "approved") record.approvedAt = signedAt;
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "return") {
+        const id = String(input.id || "");
+        const stage = String(input.stage || "");
+        const actor = this.cleanActor(input.actor);
+        const reason = String(input.reason || "").trim().slice(0, 500);
+        if (reason.length < 3) return this.response({ error: "اكتب سبب الإرجاع قبل إعادة المذكرة." }, 400);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!TRANSFER_MEMO_STAGE_CONFIG.some(item => item.id === stage) ||
+              record.status !== TRANSFER_MEMO_PENDING_STATUS[stage]) {
+            throw Object.assign(new Error("لا يمكن إرجاع المذكرة من هذه المرحلة."), { status: 409 });
+          }
+          record.status = "returned";
+          record.returnReason = reason;
+          record.returnedStage = stage;
+          record.returnedAt = new Date().toISOString();
+          record.updatedBy = actor;
+          record.updatedAt = record.returnedAt;
+          this.addEvent(record, "returned", actor, reason);
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "beneficiaries") {
+        const query = String(input.query || "").trim().toLocaleLowerCase("ar");
+        const entries = await this.ctx.storage.list({ prefix: "memo:beneficiary:", limit: 1000 });
+        const values = Array.from(entries.values());
+        const filtered = values.filter(item => {
+          if (!query) return true;
+          return [item.name, item.phone].some(value => String(value || "").toLocaleLowerCase("ar").includes(query));
+        }).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""))).slice(0, 30);
+        return this.response({ beneficiaries: filtered });
+      }
+      return this.response({ error: "Unknown command" }, 404);
+    } catch (error) {
+      return this.response({ error: error.message || "Memo store error" }, error.status || 400);
+    }
   }
 }

@@ -14,9 +14,17 @@ var labels={
  rec:'مطابقة الملفات',
  budget:'الميزانية التقديرية',
  whiteboard:'السبورة الذكية',
- certificates:'مصمم الشهادات'
+ certificates:'مصمم الشهادات',
+};
+var internalToolLabels={transfer_memos:'مذكرات التحويل'};
+var memoSignLabels={
+ memo_sign_accounts:'توقيع: الحسابات المالية',
+ memo_sign_audit:'توقيع: المراجعة والتدقيق',
+ memo_sign_finance:'توقيع: الإدارة المالية',
+ memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'
 };
 var aiIds=['ai_assistant','ai_writer','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
+var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false},users:{},userNames:{}};
 var registeredUsers=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
@@ -406,20 +414,26 @@ function renderManagementPermissions(){
   var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';aiGroup.appendChild(aiTitle);
   var aiList=document.createElement('div');aiList.className='admin-default-list';
   var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
-  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية';toolsGroup.appendChild(toolsTitle);
+  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتحويلات';toolsGroup.appendChild(toolsTitle);
   var toolsList=document.createElement('div');toolsList.className='admin-default-list';
-  Object.keys(labels).forEach(function(id){
-   var control=makeCheck(labels[id],current[id]===true,function(value){
+  var signGroup=document.createElement('div');signGroup.className='admin-default-group';
+  var signTitle=document.createElement('strong');signTitle.textContent='اعتمادات مذكرات التحويل';signGroup.appendChild(signTitle);
+  var signList=document.createElement('div');signList.className='admin-default-list';
+  Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds).forEach(function(id){
+   var label=labels[id]||internalToolLabels[id]||memoSignLabels[id];
+    var control=makeCheck(label,current[id]===true,function(value){
     if(!managementAccess.users[user.username])managementAccess.users[user.username]={};
     if(value)managementAccess.users[user.username][id]=true;
     else delete managementAccess.users[user.username][id];
     if(!Object.keys(managementAccess.users[user.username]).length)delete managementAccess.users[user.username];
     markManagementDirty();
    },'admin-check admin-default-check');
-   (aiIds.indexOf(id)>=0?aiList:toolsList).appendChild(control);
+   if(aiIds.indexOf(id)>=0)aiList.appendChild(control);
+   else if(memoSignIds.indexOf(id)>=0)signList.appendChild(control);
+   else toolsList.appendChild(control);
   });
-  aiGroup.appendChild(aiList);toolsGroup.appendChild(toolsList);
-  row.appendChild(aiGroup);row.appendChild(toolsGroup);box.appendChild(row);
+  aiGroup.appendChild(aiList);toolsGroup.appendChild(toolsList);signGroup.appendChild(signList);
+  row.appendChild(aiGroup);row.appendChild(toolsGroup);row.appendChild(signGroup);box.appendChild(row);
  });
 }
 async function loadManagementPermissions(){
