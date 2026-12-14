@@ -1789,3 +1789,16 @@ if (chatVideoDisabledResponse.status !== 503) {
   throw new Error("video meeting did not fail safely when LiveKit credentials were absent");
 }
 console.log("communications=passed, directConversation=passed, participantMessageRead=passed, attachmentDownload=passed, outsiderDenied=passed, videoConfigGuard=passed");
+
+const chatPreviewOrigin = "https://8a90ae0b-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const chatPreviewResponse = await worker.fetch(new Request(chatPreviewOrigin + "/api/permissions", {
+  headers: {
+    Origin: chatPreviewOrigin,
+    Authorization: "Bearer " + ownerResetLoginBody.token
+  }
+}), env);
+if (chatPreviewResponse.status !== 200 ||
+    chatPreviewResponse.headers.get("Access-Control-Allow-Origin") !== chatPreviewOrigin) {
+  throw new Error("the unique Cloudflare communications preview origin was not accepted by CORS");
+}
+console.log("communicationsPreviewOrigin=passed");
