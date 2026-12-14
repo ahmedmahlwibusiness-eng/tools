@@ -3815,7 +3815,7 @@ export default {
       }
     }
 
-    const budgetRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)(?:\/(sharing|approval|versions))?$/.exec(url.pathname);
+    const budgetRoute = /^\/api\/budgets\/([A-Za-z0-9_-]+)(?:\/(sharing|approval|versions|reopen))?$/.exec(url.pathname);
     if (budgetRoute) {
       let auth;
       try { auth = await authenticated(request, env); budgetActor(auth); }
@@ -3826,10 +3826,55 @@ export default {
       const isSharingRoute = budgetRoute[2] === "sharing";
       const isApprovalRoute = budgetRoute[2] === "approval";
       const isVersionsRoute = budgetRoute[2] === "versions";
+      const isReopenRoute = budgetRoute[2] === "reopen";
       try {
         const key = BUDGET_PREFIX + id;
         const record = await env.ACCESS_KV.get(key, "json");
         if (!record) return json({ error: { message: "الميزانية غير موجودة." } }, 404, cors);
+
+        if (isReopenRoute) {
+          if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+          if (!isBudgetManager(auth, env)) return json({ error: { message: "إعادة الميزانية المعتمدة للموظف متاحة لمدير النظام فقط." } }, 403, cors);
+          if ((record.approvalStatus || "approved") !== "approved") {
+            return json({ error: { message: "إعادة الفتح متاحة للميزانية المعتمدة فقط؛ استخدم مسار الاعتماد المعتاد للميزانية قيد المراجعة." } }, 409, cors);
+          }
+          if (record.fiscalClosedAt) return json({ error: { message: "السنة المالية مقفلة. أعد فتح السنة بسبب موثق أولاً." } }, 409, cors);
+          if (!Array.isArray(record.editors) || !record.editors.length) {
+            return json({ error: { message: "لا يوجد موظف لديه صلاحية تعديل صريحة لهذه الميزانية. امنح الموظف صلاحية «مشاهدة وتعديل» أولاً ثم أعدها إليه." } }, 409, cors);
+          }
+          const openVariance = (Array.isArray(record.varianceReports) ? record.varianceReports : [])
+            .find(report => report && report.status === "pending");
+          if (openVariance) return json({ error: { message: "لا يمكن إعادة الميزانية بينما يوجد تقرير انحرافات بانتظار الاعتماد. أكمل اعتماد تقرير التنفيذ أولاً." } }, 409, cors);
+          const body = await request.json().catch(() => ({}));
+          const note = String(body.note || "").trim();
+          if (note.length < 5 || note.length > 1200) {
+            return json({ error: { message: "اكتب سبب إعادة الميزانية للتعديل (من 5 إلى 1200 حرفاً)." } }, 400, cors);
+          }
+          const actor = budgetActor(auth), now = new Date().toISOString();
+          if (!Array.isArray(record.approvalHistory)) record.approvalHistory = [];
+          const historyItem = {
+            decision: "return", step: Math.max(1, Number(record.approvalStep) + 1 || 1),
+            stage: "إعادة فتح ميزانية معتمدة للتعديل",
+            note, actor, at: now
+          };
+          record.approvalHistory.push(historyItem);
+          record.approvalStatus = "returned";
+          record.approvalStep = 0;
+          record.returnedBy = actor;
+          record.returnedAt = now;
+          record.returnNote = note;
+          record.approvedBy = null;
+          record.approvedAt = "";
+          record.updatedAt = now;
+          record.revision = Math.max(1, Number(record.revision) || 1) + 1;
+          await env.ACCESS_KV.put(key, JSON.stringify(record));
+          await recordInternalAudit(env, auth, "budget_reopened_for_employee_revision", id);
+          return json({
+            ok: true, id, approvalStatus: record.approvalStatus, returnedBy: actor,
+            returnedAt: now, returnNote: note,
+            message: "أُعيدت الميزانية المعتمدة للموظفين الممنوحين صلاحية التعديل. أعد إعدادها من الشاشة الأولى وأرسل إصداراً جديداً للاعتماد."
+          }, 200, cors);
+        }
 
         if (isApprovalRoute) {
           if (request.method !== "POST") return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
