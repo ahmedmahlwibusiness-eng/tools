@@ -3864,7 +3864,14 @@ export default {
           record.revision = Math.max(1, Number(record.revision) || 1) + 1;
           await env.ACCESS_KV.put(key, JSON.stringify(record));
           await recordInternalAudit(env, auth, "budget_variance_submitted", id + ":" + report.id);
-          return json({ ok: true, report, message: "تم إرسال تقرير الانحرافات إلى مسؤول الاعتماد." }, 200, cors);
+          await notifyBudgetApprovers(env, record, {
+            title: "طلب اعتماد انحرافات جديد",
+            message: actor.displayName + " أرسل تقرير انحرافات «" + record.title + "» لفترة " + report.periodLabel + " للاعتماد.",
+            sourceLabel: "شاشة الانحرافات",
+            url: "budget.html?budgetId=" + encodeURIComponent(id) + "&section=variance#budget-variance-panel",
+            eventKey: "variance:" + id + ":" + report.id + ":submitted:" + String(report.revision)
+          }, true);
+          return json({ ok: true, report, message: "تم إرسال تقرير الانحرافات إلى مسؤول الاعتماد، وأُرسل إشعار إلى مسؤولي الاعتماد." }, 200, cors);
         }
 
         if (action) return json({ error: { message: "مسار تقرير الانحرافات غير معروف." } }, 404, cors);
