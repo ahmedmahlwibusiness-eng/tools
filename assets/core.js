@@ -194,7 +194,26 @@ function trackCurrentMember(){
 function onLoginPage(){return /(^|\/)login(\.html)?$/.test(location.pathname.replace(/\/$/,''))}
 function goLogin(){if(!onLoginPage())store.set('next',location.href);location.href=LOGIN_URL}
 function goNext(){var n=store.get('next','');store.set('next','');location.href=n&&n.indexOf(location.origin+'/')===0?n:'./'}
-function signOut(){var finish=function(){saveSession(null);location.href=LOGIN_URL};try{if(session&&session.internal===true){var current=session,base=workerBase();fetch(base+'/api/auth/internal/logout',{method:'POST',headers:{'Authorization':'Bearer '+current.token}}).catch(function(){}).finally(function(){if(authInstance)authInstance.signOut().catch(function(){});finish()});return}if(session&&session.refresh===SDK_SESSION){authReady().then(function(a){return a.signOut()}).then(finish,finish)}else if(window.firebase&&firebase.auth&&authInstance){authInstance.signOut().then(finish,finish)}else finish()}catch(e){finish()}}
+function signOut(){
+ var finish=function(){saveSession(null);location.href=LOGIN_URL};
+ var release=clearPresence();
+ try{
+  if(session&&session.internal===true){
+   var current=session,base=workerBase();
+   release.then(function(){return fetch(base+'/api/auth/internal/logout',{method:'POST',headers:{'Authorization':'Bearer '+current.token}})}).catch(function(){}).then(function(){if(authInstance)authInstance.signOut().catch(function(){})}).finally(finish);
+   return;
+  }
+  if(session&&session.refresh===SDK_SESSION){
+   release.then(function(){return authReady().then(function(a){return a.signOut()})}).then(finish,finish);
+   return;
+  }
+  if(window.firebase&&firebase.auth&&authInstance){
+   release.then(function(){return authInstance.signOut()}).then(finish,finish);
+   return;
+  }
+  release.then(finish,finish);
+ }catch(e){Promise.resolve(release).finally(finish)}
+}
 var TI={
  ai:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
@@ -799,7 +818,7 @@ function loginPage(){
 }
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
-var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceUsers=[],presenceVisibilityBound=false;
+var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceUsers=[],presenceVisibilityBound=false,presenceStopping=false,presenceHeartbeatPromise=null;
 function paintOnlineUsersPanel(){
  var list=$('#online-users-list');if(!list)return;
  list.textContent='';
@@ -845,18 +864,31 @@ function refreshOnlineUsers(){
  .finally(function(){presenceListBusy=false});
 }
 function sendPresenceHeartbeat(){
- if(presenceBusy||!loggedIn())return;
- var base=workerBase();if(!base)return;
+ if(presenceBusy||presenceStopping||!loggedIn())return presenceHeartbeatPromise||Promise.resolve();
+ var base=workerBase();if(!base)return Promise.resolve();
  presenceBusy=true;
- getToken().then(function(token){
-  if(!token)throw new Error('no token');
+ presenceHeartbeatPromise=getToken().then(function(token){
+  if(!token||presenceStopping)throw new Error('presence stopped');
   return fetch(base+'/api/presence/heartbeat',{method:'POST',headers:{'Authorization':'Bearer '+token,'Accept':'application/json'},cache:'no-store'});
  }).then(function(response){if(!response.ok)throw new Error('presence heartbeat failed')})
  .catch(function(){})
- .finally(function(){presenceBusy=false});
+ .finally(function(){presenceBusy=false;presenceHeartbeatPromise=null});
+ return presenceHeartbeatPromise;
+}
+function clearPresence(){
+ presenceStopping=true;
+ var pending=presenceHeartbeatPromise||Promise.resolve();
+ return Promise.resolve(pending).catch(function(){}).then(function(){
+  var base=workerBase();if(!base)return;
+  return getToken().then(function(token){
+   if(!token)return;
+   return fetch(base+'/api/presence/heartbeat',{method:'DELETE',headers:{'Authorization':'Bearer '+token,'Accept':'application/json'},cache:'no-store'}).then(function(response){if(!response.ok)throw new Error('presence release failed')});
+  });
+ }).catch(function(){});
 }
 function startPresenceMonitor(){
  if(!loggedIn()){stopPresenceMonitor();return}
+ presenceStopping=false;
  if(presenceHeartbeatTimer){sendPresenceHeartbeat();refreshOnlineUsers();return}
  sendPresenceHeartbeat();refreshOnlineUsers();
  presenceHeartbeatTimer=setInterval(sendPresenceHeartbeat,30000);
@@ -869,6 +901,7 @@ function startPresenceMonitor(){
  }
 }
 function stopPresenceMonitor(){
+ presenceStopping=true;
  if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
  if(presenceRefreshTimer)clearInterval(presenceRefreshTimer);
  presenceHeartbeatTimer=null;presenceRefreshTimer=null;presenceUsers=[];
