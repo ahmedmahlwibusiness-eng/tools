@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { TransferMemoStore } from '../worker/index.js';
+
+class MemoryStorage {
+  constructor(){this.values=new Map();this.tail=Promise.resolve()}
+  async get(key){return this.values.has(key)?structuredClone(this.values.get(key)):undefined}
+  async put(key,value){this.values.set(key,structuredClone(value))}
+  async delete(key){return this.values.delete(key)}
+  async list({prefix='',limit=1000}={}){return new Map([...this.values.entries()].filter(([k])=>k.startsWith(prefix)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]))}
+  async transaction(callback){
+    const previous=this.tail;let release;
+    this.tail=new Promise(resolve=>{release=resolve});
+    await previous;
+    try{return await callback()}finally{release()}
+  }
+}
+function makeStore(){
+  const storage=new MemoryStorage();
+  const store=new TransferMemoStore({storage},{});
+  return {storage,store};
+}
+async function call(store,body){
+  const response=await store.fetch(new Request('https://memo.test/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+  return {status:response.status,body:await response.json()};
+}
+const actor={key:'i:employee',username:'employee',displayName:'موظف الاختبار',isAdmin:false};
+const memoData={kind:'multiple',date:'2026-12-14',toDepartment:'الإدارة العامة',subject:'طلب تحويل',rows:[
+  {name:'مستفيد أول',phone:'770000001',amount:100,currency:'YER',statement:'دفعة أولى'},
+  {name:'مستفيد ثان',phone:'770000002',amount:250,currency:'YER',statement:'دفعة ثانية'}
+]};
+const signature='data:image/png;base64,aGVsbG8=';
+
+test('memo numbers are allocated atomically and never repeat during simultaneous creations',async()=>{
+  const {store}=makeStore();
+  const created=await Promise.all(Array.from({length:12},()=>call(store,{command:'create',data:memoData,actor})));
+  assert.ok(created.every(x=>x.status===200));
+  const numbers=created.map(x=>Number(x.body.memo.number)).sort((a,b)=>a-b);
+  assert.deepEqual(numbers,Array.from({length:12},(_,i)=>1485+i));
+  assert.equal(new Set(numbers).size,12);
+});
+
+test('multiple transfer records preserve each beneficiary and save reusable beneficiary data',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(created.body.memo.kind,'multiple');
+  assert.equal(created.body.memo.rows.length,2);
+  const found=await call(store,{command:'beneficiaries',query:'770000002'});
+  assert.equal(found.body.beneficiaries.length,1);
+  assert.equal(found.body.beneficiaries[0].name,'مستفيد ثان');
+});
+
+test('approval stages can only be signed in the approved order and store signer details',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const submitted=await call(store,{command:'submit',id,actor});
+  assert.equal(submitted.body.memo.status,'pending_accounts');
+  const wrong=await call(store,{command:'sign',id,stage:'finance',signatureData:signature,actor});
+  assert.equal(wrong.status,409);
+  const accounts=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
+  assert.equal(accounts.body.memo.status,'pending_audit');
+  assert.equal(accounts.body.memo.signatures.accounts.displayName,actor.displayName);
+  const audit=await call(store,{command:'sign',id,stage:'audit',signatureData:signature,actor});
+  assert.equal(audit.body.memo.status,'pending_finance');
+  const finance=await call(store,{command:'sign',id,stage:'finance',signatureData:signature,actor});
+  assert.equal(finance.body.memo.status,'pending_management');
+  const management=await call(store,{command:'sign',id,stage:'management',signatureData:signature,actor});
+  assert.equal(management.body.memo.status,'approved');
+});
+
+test('returned memo updates keep history and clear old approvals before resubmission',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  await call(store,{command:'submit',id,actor});
+  await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
+  const returned=await call(store,{command:'return',id,stage:'audit',reason:'راجع بيانات المستفيد',actor});
+  assert.equal(returned.body.memo.status,'returned');
+  const revised={...memoData,rows:[...memoData.rows,{name:'مستفيد ثالث',phone:'770000003',amount:30,currency:'YER'}]};
+  const updated=await call(store,{command:'update',id,data:revised,actor});
+  assert.equal(updated.body.memo.status,'draft');
+  assert.equal(updated.body.memo.rows.length,3);
+  assert.equal(updated.body.memo.signatures.accounts,null);
+  assert.equal(updated.body.memo.versions.length,1);
+  assert.ok(updated.body.memo.events.some(e=>e.action==='updated'));
+});
+
+test('submission refuses incomplete beneficiary rows and invalid signature images',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:{...memoData,rows:[{name:'',amount:0,currency:'YER'}]},actor});
+  const invalidSubmit=await call(store,{command:'submit',id:created.body.memo.id,actor});
+  assert.equal(invalidSubmit.status,400);
+  const invalidSignature=await call(store,{command:'sign',id:created.body.memo.id,stage:'accounts',signatureData:'not-an-image',actor});
+  assert.equal(invalidSignature.status,400);
+});
+
+test('transfer memo UI, catalog, employee approval permissions and A4 brand print rules are connected',async()=>{
+  const [page,script,styles,core,admin]=await Promise.all([
+    readFile(new URL('../transfer-memos.html',import.meta.url),'utf8'),
+    readFile(new URL('../assets/transfer-memos.js',import.meta.url),'utf8'),
+    readFile(new URL('../assets/transfer-memos.css',import.meta.url),'utf8'),
+    readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
+    readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
+  ]);
+  assert.ok(page.includes('transfer-memos.js?v=1'));
+  assert.ok(page.includes('assets/tools.css?v=43'));
+  assert.ok(styles.includes('size:A4 portrait'));
+  assert.ok(styles.includes('transfer-memo-letterhead.jpg'));
+  assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
+  assert.ok(script.includes('data-sign-stage'));
+  assert.ok(script.includes('تحويل متعدد'));
+  assert.ok(core.includes("id:'transfer_memos'"));
+  assert.ok(admin.includes("memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'"));
+});
