@@ -10,7 +10,7 @@ var panel=null,items=[],unread=0,busy=false,timer=null;
 function safeUrl(value){
   try{
     var url=new URL(String(value||'./'),location.href);
-    if(url.origin!==location.origin||url.protocol!=='https:')return './';
+    if(url.origin!==location.origin)return './';
     if(!/\.html$/.test(url.pathname))return './';
     return url.pathname.split('/').pop()+url.search+url.hash;
   }catch(e){return './'}
