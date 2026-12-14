@@ -1139,6 +1139,14 @@ const managerReopenBody=await managerReopen.json();
 if(managerReopen.status!==200||managerReopenBody.approvalStatus!=='returned') {
  throw new Error('manager could not return an approved budget to the employee: '+JSON.stringify(managerReopenBody));
 }
+const employeeReopenNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
+}),env);
+const employeeReopenNoticeBody=await employeeReopenNotice.json();
+if(employeeReopenNotice.status!==200||!employeeReopenNoticeBody.notifications.some(item=>
+ item.title==='الميزانية أُعيدت إليك للتعديل'&&item.url.includes('budgetId='+budgetCreated.id))) {
+ throw new Error('employee did not receive a notification when manager returned the budget for re-preparation');
+}
 const editorReturnedBudget=await worker.fetch(new Request('https://worker.test/api/budgets/'+budgetCreated.id,{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+secondUserChangeBody.token}
 }),env);
@@ -1264,6 +1272,14 @@ const varianceReturnBody=await varianceReturn.json();
 if(varianceReturn.status!==200||varianceReturnBody.report?.status!=='returned'||
  !varianceReturnBody.report.returnNote) {
  throw new Error('designated approver could not return a variance report with a review note');
+}
+const employeeVarianceReturnNotice=await worker.fetch(new Request('https://worker.test/api/notifications',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
+}),env);
+const employeeVarianceReturnNoticeBody=await employeeVarianceReturnNotice.json();
+if(employeeVarianceReturnNotice.status!==200||!employeeVarianceReturnNoticeBody.notifications.some(item=>
+ item.title==='أُعيد تقرير الانحرافات للتعديل'&&item.sourceLabel==='شاشة الانحرافات')) {
+ throw new Error('employee did not receive a variance revision notification');
 }
 const varianceResubmit=await worker.fetch(new Request(varianceBaseUrl+'/submit',{
  method:'POST',headers:varianceCreatorHeaders,
