@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="assets/tools.css?v=34">
-<link rel="stylesheet" href="assets/budget.css?v=10">
+<link rel="stylesheet" href="assets/tools.css?v=35">
+<link rel="stylesheet" href="assets/budget.css?v=11">
 </head>
 <body>
 <div id="chrome"></div>
@@ -21,7 +21,13 @@
       <span class="budget-kicker">مساحة عمل مالية</span>
       <h1>إنشاء ميزانية تقديرية</h1>
       <p>أنشئ ميزانية عامة واحدة، وزّع كل بند على إدارته، ثم راجع إجمالي الإدارات وتفاصيل كل إدارة وصدّر تقاريرها إلى Excel.</p>
-      <div class="budget-hero-actions"><a class="btn" id="budget-reports-link" href="budget-reports.html" hidden>▤ مركز تقارير الميزانية</a></div>
+      <div class="budget-hero-actions">
+        <a class="btn primary budget-reports-cta" id="budget-reports-link" href="budget-reports.html" aria-label="فتح مركز تقارير الميزانية ولوحة المؤشرات" hidden>
+          <span class="budget-reports-cta-icon" aria-hidden="true">▤</span>
+          <span class="budget-reports-cta-copy"><strong>مركز تقارير الميزانية</strong><small>لوحة المؤشرات والتحليل ومشاركة التقارير وتنزيل Excel</small></span>
+          <span class="budget-reports-cta-arrow" aria-hidden="true">←</span>
+        </a>
+      </div>
     </div>
     <div class="budget-hero-mark" aria-hidden="true">▦</div>
   </header>
@@ -236,8 +242,8 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
-<script src="assets/core.js?v=41"></script>
-<script src="assets/budget.js?v=11"></script>
+<script src="assets/core.js?v=42"></script>
+<script src="assets/budget.js?v=12"></script>
 <script>TG.init()</script>
 </body>
 </html>
