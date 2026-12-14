@@ -15,7 +15,9 @@ var labels={
  budget:'الميزانية التقديرية',
  whiteboard:'السبورة الذكية',
  certificates:'مصمم الشهادات',
- transfer_memos:'مذكرات التحويل',
+};
+var internalToolLabels={transfer_memos:'مذكرات التحويل'};
+var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
  memo_sign_audit:'توقيع: المراجعة والتدقيق',
  memo_sign_finance:'توقيع: الإدارة المالية',
@@ -417,8 +419,9 @@ function renderManagementPermissions(){
   var signGroup=document.createElement('div');signGroup.className='admin-default-group';
   var signTitle=document.createElement('strong');signTitle.textContent='اعتمادات مذكرات التحويل';signGroup.appendChild(signTitle);
   var signList=document.createElement('div');signList.className='admin-default-list';
-  Object.keys(labels).forEach(function(id){
-   var control=makeCheck(labels[id],current[id]===true,function(value){
+  Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds).forEach(function(id){
+   var label=labels[id]||internalToolLabels[id]||memoSignLabels[id];
+    var control=makeCheck(label,current[id]===true,function(value){
     if(!managementAccess.users[user.username])managementAccess.users[user.username]={};
     if(value)managementAccess.users[user.username][id]=true;
     else delete managementAccess.users[user.username][id];

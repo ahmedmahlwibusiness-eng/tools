@@ -114,6 +114,12 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(script.includes('تحويل متعدد'));
   assert.ok(core.includes("id:'transfer_memos'"));
   assert.ok(admin.includes("memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'"));
+  const memberLabels = admin.match(/var labels=\{([\s\S]*?)\n\};/)?.[1] || '';
+  assert.ok(!memberLabels.includes('transfer_memos:'));
+  assert.ok(!memberLabels.includes('memo_sign_accounts:'));
+  assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
+  assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
+
 });
  
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
