@@ -120,6 +120,18 @@ try {
   assert.ok(onlineBody.users.some(user => user.key === 'f:presence-user-1' && user.kind === 'member'));
   assert.ok(onlineBody.users.some(user => user.key === 'f:presence-user-2'));
 
+  const unauthenticatedOffline = await call('/api/presence/heartbeat', '', 'DELETE');
+  assert.equal(unauthenticatedOffline.status, 401, 'only the authenticated user may clear presence');
+  const offlineResponse = await call('/api/presence/heartbeat', firstToken, 'DELETE');
+  assert.equal(offlineResponse.status, 200);
+  assert.deepEqual(await offlineResponse.json(), { ok: true, offline: true });
+  assert.ok(!values.has(presenceKeys[0]), 'logout must remove the server-side presence record immediately');
+  const afterLogout = await call('/api/presence/online', secondToken);
+  const afterLogoutBody = await afterLogout.json();
+  assert.equal(afterLogoutBody.users.length, 1);
+  assert.ok(!afterLogoutBody.users.some(user => user.key === 'f:presence-user-1'));
+  assert.ok(afterLogoutBody.users.some(user => user.key === 'f:presence-user-2'));
+
   // Old heartbeat records must not appear as online, even if a test KV retains them.
   const oldKey = 'online-presence:old-record';
   values.set(oldKey, JSON.stringify({
@@ -130,7 +142,7 @@ try {
   }));
   const afterExpiry = await call('/api/presence/online', firstToken);
   const afterExpiryBody = await afterExpiry.json();
-  assert.equal(afterExpiryBody.users.length, 2);
+  assert.equal(afterExpiryBody.users.length, 1);
   assert.ok(!afterExpiryBody.users.some(user => user.key === 'f:old-user'));
 
   console.log('Authenticated presence heartbeat, automatic expiry, duplicate refresh, online listing, and stale-record filtering passed.');
