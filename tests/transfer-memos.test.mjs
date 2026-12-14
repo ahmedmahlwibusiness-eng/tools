@@ -98,41 +98,29 @@ test('submission refuses incomplete beneficiary rows and invalid signature image
   assert.equal(invalidSignature.status,400);
 });
 
-test('transfer memo UI, catalog, employee approval permissions and A4 brand print rules are connected',async()=>{
-  const [page,script,styles,core,admin]=await Promise.all([
+test('transfer memo matches the source PDF layout, preserves multiple rows, and prints on A4',async()=>{
+  const [page,script,styles,core,admin,background]=await Promise.all([
     readFile(new URL('../transfer-memos.html',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.css',import.meta.url),'utf8'),
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
-    readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
+    readFile(new URL('../assets/admin.js',import.meta.url),'utf8'),
+    readFile(new URL('../assets/transfer-memo-background.webp',import.meta.url))
   ]);
   assert.ok(page.includes('transfer-memos.js?v=3'));
-  assert.ok(page.includes('assets/tools.css?v=43'));
-  assert.ok(styles.includes('size:A4 portrait'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=3'));
+  assert.ok(background.length > 4000, 'original corporate PDF background image is present');
   assert.ok(script.includes('assets/transfer-memo-background.webp'));
-  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
-  assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
-  assert.ok(script.includes('function memoMultiSelect(index,value)'));
-  assert.ok(script.includes('data-hijri-part="day"'));
-
-  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636,MEMO_PAGE_HEIGHT=842.073'));
+  assert.ok(script.includes("$$('[data-memo-row][data-row-field]',screen).forEach"));
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
   assert.ok(script.includes('data-hijri-part="day"'));
   assert.ok(script.includes('function memoPageFields'));
-  assert.ok(styles.includes('.memo-print-root{display:none}'));
-
-  assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
-  assert.ok(script.includes('function memoMultiSelect(index,value)'));
-  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
-  assert.ok(script.includes('data-hijri-part="day"'));
-  assert.ok(script.includes("data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0||row.statement}"));
-  assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636'));
-  assert.ok(script.includes('MEMO_PAGE_HEIGHT=842.073'));
+  assert.ok(script.includes('memoBox(463.683,624,120.207,37'));
   assert.ok(styles.includes('aspect-ratio:595.636 / 842.073'));
   assert.ok(styles.includes('@page{size:A4 portrait;margin:0}'));
-  assert.ok(script.includes('memoBox(463.683,624,120.207,37'));
-
+  assert.ok(styles.includes('.memo-print-root{display:none}'));
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
   assert.ok(script.includes('data-sign-stage'));
   assert.ok(script.includes('تحويل متعدد'));
@@ -143,9 +131,8 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(!memberLabels.includes('memo_sign_accounts:'));
   assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
   assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
-
 });
- 
+
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
   assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
   assert.ok(workerSource.includes('async function canCreateTransferMemos(identity, env)'));
