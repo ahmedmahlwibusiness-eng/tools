@@ -2057,3 +2057,8 @@ html[data-theme=dark]{
  .head-reminders>.btn-nav-notifications{min-width:1.9rem;padding:.25rem}
  .app-notification-badge{min-width:16px;height:16px;font-size:.6rem}
 }
+
+.head-reminders{gap:.32rem}
+@media(max-width:380px){
+ .site-head .head-row>.head-reminders{max-width:calc(50vw - 62px)!important}
+}
