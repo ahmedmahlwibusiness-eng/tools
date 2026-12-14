@@ -29,7 +29,7 @@ async function call(store,body){
 const actor={key:'i:employee',username:'employee',displayName:'موظف الاختبار',isAdmin:false};
 const memoData={kind:'multiple',date:'2026-12-14',toDepartment:'الإدارة العامة',subject:'طلب تحويل',rows:[
   {name:'مستفيد أول',phone:'770000001',amount:100,currency:'YER',statement:'دفعة أولى'},
-  {name:'مستفيد ثان',phone:'770000002',amount:250,currency:'YER',statement:'دفعة ثانية'}
+  {name:'مستفيد ثان',phone:'770000002',amount:250,currency:'YER',statement:'دفعة ثانية',beneficiaryKey:'b'.repeat(64)}
 ]};
 const signature='data:image/png;base64,aGVsbG8=';
 
@@ -108,7 +108,7 @@ test('transfer memo UI, catalog, employee approval permissions and A4 brand prin
   assert.ok(page.includes('transfer-memos.js?v=2'));
   assert.ok(page.includes('assets/tools.css?v=43'));
   assert.ok(styles.includes('size:A4 portrait'));
-  assert.ok(styles.includes('transfer-memo-letterhead.webp'));
+  assert.ok(script.includes('assets/transfer-memo-letterhead.webp'));
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
   assert.ok(script.includes('data-sign-stage'));
   assert.ok(script.includes('تحويل متعدد'));
