@@ -7,7 +7,8 @@ const state={
   rowDepartments:[], importSheetNames:[], periodColumns:[], accountCatalog:null, gridZoom:1, logoData:'',
   varianceReports:[], currentVariance:null, varianceCapabilities:{canEdit:false,canApprove:false},
   theme:{primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'},
-  current:null, currentPermission:'', sharingBudget:null, shareOptions:new Map(), importFileName:''
+  current:null, currentPermission:'', editingBudgetId:null, editingBudgetRecord:null,
+  sharingBudget:null, shareOptions:new Map(), importFileName:''
 };
 const PERIODS={
   weekly:'أسبوعية',monthly:'شهرية',quarterly:'ربع سنوية',semiannual:'نصف سنوية',annual:'سنوية'
@@ -393,6 +394,11 @@ function applyImport(){
 function resetCreateForm(){
   state.accounts=[];state.rows=[];state.rowDepartments=[];state.importSheetNames=[];state.headers=[];state.periodColumns=[];
   state.logoData='';state.theme={primary:'#173b57',secondary:'#2e7d73',accent:'#d4a857',background:'#f2f5f8'};
+  state.editingBudgetId=null;state.editingBudgetRecord=null;
+  $('#budget-create-heading').textContent='بيانات الميزانية والشركة';
+  $('#submit-budget').textContent='حفظ الميزانية وإرسالها للمراجعة';
+  $('#budget-submit-note').textContent='بعد الحفظ تظهر الميزانية العامة بحالة «بانتظار الاعتماد». تجمع الميزانية جميع الإدارات، وتُعرض تفاصيل كل إدارة منفصلة في لوحة التحكم.';
+  $('#cancel-budget-revision').hidden=true;
   $('#budget-title').value='';$('#budget-company').value='';$('#budget-type').value='operating';$('#budget-logo-file').value='';$('#budget-logo-preview').textContent='＋';$('#budget-logo-label').textContent='رفع صورة الشركة';
   $('#budget-excel-file').value='';$('#budget-file-label').textContent='اختر ملف Excel أو اسحبه إلى هنا';$('#budget-import-mapping').hidden=true;
   $('#budget-account-grid').innerHTML='<div class="budget-empty-state">ارفع ملف الحسابات أو أضف حساباً جديداً لبدء إعداد الميزانية.</div>';
@@ -409,17 +415,28 @@ function currentFormData(){
   const importFile=$('#budget-excel-file').files&&$('#budget-excel-file').files[0];
   return {title,companyName,budgetType:$('#budget-type').value,periodType:$('#budget-period-type').value,fiscalYear:Number($('#budget-year').value),
     fiscalStartMonth:Number($('#budget-start-month').value),currency:$('#budget-currency').value,
-    sourceMethod:importFile?'استيراد ملف Excel: '+importFile.name:'إدخال يدوي من جدول الميزانية',
+    sourceMethod:importFile?'استيراد ملف Excel: '+importFile.name:
+      (state.editingBudgetId&&state.editingBudgetRecord?state.editingBudgetRecord.sourceMethod||'إعادة إعداد عبر نموذج الميزانية':'إدخال يدوي من جدول الميزانية'),
     logoData:state.logoData,theme:state.theme,accounts:state.accounts};
 }
 async function submitBudget(){
-  const button=$('#submit-budget');button.disabled=true;button.textContent='جارٍ حفظ الميزانية…';
+  const button=$('#submit-budget'),originalText=button.textContent,editingId=state.editingBudgetId;
+  button.disabled=true;button.textContent='جارٍ حفظ الميزانية…';
   try{
-    const result=await api('/api/budgets','POST',{budget:currentFormData()});
-    resetCreateForm();message(result.message||'تم إنشاء الميزانية وإرسالها للاعتماد. تظل خاصة حتى يمنحك المسؤول صلاحية الاطلاع.', 'good');
-    await loadBudgets();showTab('list');
+    const budget=currentFormData();
+    let result;
+    if(editingId){
+      const reason=String(window.prompt('اكتب سبب تعديل الميزانية بعد إعادتها من المدير (مطلوب، 5 أحرف على الأقل):')||'').trim();
+      if(reason.length<5)throw new Error('يجب كتابة سبب واضح للتعديل لا يقل عن 5 أحرف. لم يتم حفظ الإصدار.');
+      result=await api('/api/budgets/'+encodeURIComponent(editingId),'PUT',{budget,reason});
+      message(result.message||'تم حفظ إصدار معدل وإرساله إلى مسار الاعتماد من جديد.','good');
+    }else{
+      result=await api('/api/budgets','POST',{budget});
+      message(result.message||'تم إنشاء الميزانية وإرسالها للاعتماد. تظل خاصة حتى يمنحك المسؤول صلاحية الاطلاع.','good');
+    }
+    resetCreateForm();await loadBudgets();showTab('list');
   }catch(error){message(error.message,'error')}
-  finally{button.disabled=false;button.textContent='حفظ الميزانية وإرسالها للمراجعة'}
+  finally{button.disabled=false;button.textContent=state.editingBudgetId?originalText:'حفظ الميزانية وإرسالها للمراجعة'}
 }
 function showTab(tab){
   const create=tab==='create';$('#create-panel').hidden=!create;$('#list-panel').hidden=create;
@@ -527,7 +544,7 @@ function renderDashboardDetails(record){
   const accounts=selected==='all'?all:all.filter(a=>departmentOf(a)===selected);
   const total=accountTotals(accounts);
   const totals=state.periods.map((_,i)=>accounts.reduce((sum,a)=>sum+(Number((a.periodAmounts||[])[i])||0),0));
-  const editable=!record.fiscalClosedAt&&(record.permission==='edit'||record.permission==='manage'||state.currentPermission==='edit'||state.currentPermission==='manage');
+  const editable=!record.fiscalClosedAt&&state.access&&state.access.canManage===true;
   $('#budget-kpis').innerHTML=[
     ['إجمالي المخصصات',money(total,record.currency)],
     ['عدد البنود',String(accounts.length)],
@@ -541,9 +558,14 @@ function renderDashboardDetails(record){
     bar.innerHTML='<b>'+esc(money(value,record.currency))+'</b><i style="--bar-height:'+Math.max(4,Math.round(value/maximum*110))+'px"></i><small>'+esc(period.label)+'</small>';
     chart.appendChild(bar);
   });
-  $('#budget-permission-label').textContent=(editable?'لديك صلاحية تعديل هذه الميزانية. ':'هذه الميزانية للعرض فقط. ')+(selected==='all'?'يعرض الجدول البنود من جميع الإدارات.':'يعرض الجدول بنود '+selected+' فقط.');
+  const returnedForEmployee=record.approvalStatus==='returned'&&state.currentPermission==='edit'&&
+    !(state.access&&state.access.canManage)&&!record.fiscalClosedAt;
+  $('#budget-permission-label').textContent=(editable?'تعديل المخصصات متاح لمدير النظام فقط. ':
+    (returnedForEmployee?'تمت إعادة الميزانية لك؛ استخدم زر إعادة الإعداد الأول لتعديلها وإرسال إصدار جديد. ':'جدول المخصصات للعرض فقط ضمن صلاحياتك. '))+
+    (selected==='all'?'يعرض الجدول البنود من جميع الإدارات.':'يعرض الجدول بنود '+selected+' فقط.');
   renderGrid($('#budget-table-scroll'),accounts,editable);
   $('#budget-edit-actions').hidden=!editable;
+  $('#budget-returned-actions').hidden=!returnedForEmployee;
   $('#budget-export').textContent=selected==='all'?'تصدير الميزانية العامة Excel':'تصدير ميزانية الإدارة Excel';
 }
 
@@ -641,11 +663,12 @@ function renderVarianceWorkspace(){
   const approved=(record.approvalStatus||'approved')==='approved';
   const newButton=$('#variance-new-report'),saveButton=$('#variance-save-draft'),submitButton=$('#variance-submit');
   const approveButton=$('#variance-approve'),returnButton=$('#variance-return'),exportButton=$('#variance-export');
+  const downloadTemplateButton=$('#variance-download-template'),uploadFileLabel=$('#variance-upload-label');
   const canEdit=state.varianceCapabilities.canEdit&&!record.fiscalClosedAt;
   const canReview=state.varianceCapabilities.canApprove;
   if(!approved){
     $('#budget-variance-review').innerHTML='<b>لا يمكن إعداد انحرافات حالياً.</b> يجب اعتماد الميزانية الأصلية أولاً، ثم تبدأ مقارنة المخصصات بالمصروفات الفعلية.';
-    [newButton,saveButton,submitButton,approveButton,returnButton,exportButton].forEach(button=>button.hidden=true);
+    [newButton,saveButton,submitButton,approveButton,returnButton,exportButton,downloadTemplateButton,uploadFileLabel].forEach(button=>button.hidden=true);
     $('#budget-variance-table').innerHTML='<div class="budget-empty-state">تقرير الانحرافات مرتبط بنسخة الميزانية المعتمدة فقط.</div>';
     $('#budget-variance-kpis').innerHTML='';
     return;
@@ -658,12 +681,15 @@ function renderVarianceWorkspace(){
   }
   exportButton.hidden=!report;
   newButton.hidden=!(canEdit&&(!report||['approved','cancelled'].includes(report.status)));
+  downloadTemplateButton.hidden=!(canEdit&&active);
+  uploadFileLabel.hidden=!(canEdit&&active);
   saveButton.hidden=!(canEdit&&active);
   submitButton.hidden=!(canEdit&&active);
   approveButton.hidden=!(canReview&&report&&report.status==='pending');
   returnButton.hidden=!(canReview&&report&&report.status==='pending');
   const details=[];
   if(record.fiscalClosedAt)details.push('<span><b>إقفال السنة المالية:</b> '+esc(budgetActorLabel(record.fiscalClosedBy))+' · '+esc(new Date(record.fiscalClosedAt).toLocaleString('ar-YE'))+'</span>');
+  details.push('<span><b>مخصصات الميزانية:</b> للقراءة فقط في شاشة الانحرافات، ولا يستطيع الموظف تعديلها من هنا.</span>');
   if(report){
     details.push('<span><b>رقم التقرير:</b> '+esc(report.reportNumber||'—')+'</span>');
     details.push('<span><b>الحالة:</b> <strong class="budget-variance-status '+esc(report.status||'')+'">'+esc(varianceStatusLabel(report.status))+'</strong></span>');
@@ -811,6 +837,46 @@ async function reviewVarianceReport(decision){
   finally{button.disabled=false}
 }
 
+function prepareReturnedBudgetRevision(){
+  const record=state.current;
+  if(!record||state.access&&state.access.canManage||state.currentPermission!=='edit'||
+    record.approvalStatus!=='returned'||record.fiscalClosedAt){
+    message('إعادة إعداد الميزانية متاحة للموظف بعد أن يعيدها المدير للتعديل.','error');return;
+  }
+  resetCreateForm();
+  state.editingBudgetId=record.id;state.editingBudgetRecord=record;
+  $('#budget-title').value=record.title||'';
+  $('#budget-company').value=record.companyName||'';
+  $('#budget-type').value=record.budgetType||'operating';
+  $('#budget-period-type').value=record.periodType||'monthly';
+  $('#budget-year').value=record.fiscalYear||new Date().getFullYear();
+  $('#budget-start-month').value=String(record.fiscalStartMonth||1);
+  $('#budget-currency').value=record.currency||'YER';
+  $('#budget-excel-file').value='';
+  $('#budget-file-label').textContent='يمكنك رفع ملف Excel بديل أو متابعة تعديل البنود الحالية';
+  state.logoData=record.logoData||'';
+  state.theme={...state.theme,...(record.theme||{})};
+  state.accounts=(record.accounts||[]).map(item=>({...item,periodAmounts:Array.isArray(item.periodAmounts)?item.periodAmounts.slice():[]}));
+  selectedPeriods();
+  setTheme(state.theme);
+  $('#budget-logo-preview').innerHTML=state.logoData?'<img alt="" src="'+state.logoData+'">':'＋';
+  $('#budget-logo-label').textContent=state.logoData?'صورة الشركة الحالية':'رفع صورة الشركة';
+  renderGrid($('#budget-account-grid'),state.accounts,true);updateGridTotalNote();
+  $('#budget-import-feedback').textContent='تم تحميل الإصدار المعاد للتعديل. راجع بيانات الشركة وجميع البنود والفترات ثم أرسل الإصدار الجديد.';
+  $('#budget-import-mapping').hidden=true;
+  $('#budget-create-heading').textContent='إعادة إعداد الميزانية المعادة للتعديل';
+  $('#submit-budget').textContent='حفظ الإصدار المعدل وإرساله للاعتماد';
+  $('#budget-submit-note').textContent='سيُحفظ هذا التعديل كإصدار جديد مع حفظ اسم المعدّل وسبب التعديل، ثم يعود إلى مسار الاعتماد من البداية.';
+  $('#cancel-budget-revision').hidden=false;
+  $('#budget-workspace').hidden=false;$('#budget-dashboard').hidden=true;showTab('create');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function cancelReturnedBudgetRevision(){
+  const record=state.current;
+  resetCreateForm();
+  if(record){$('#budget-dashboard').hidden=false;$('#budget-workspace').hidden=true;showDashboard(record)}
+  else showTab('list');
+}
 function showDashboard(record){
   $('#budget-workspace').hidden=true;$('#budget-dashboard').hidden=false;
   (record.accounts||[]).forEach(a=>{if(!a.department)a.department='غير محددة';if(!a.expenseCategory)a.expenseCategory='مصروفات أخرى'});
@@ -835,6 +901,10 @@ function showDashboard(record){
     approved?'<span><b>اعتمدها:</b> '+esc(approver||'اعتماد سابق')+(record.approvedAt?' · '+esc(new Date(record.approvedAt).toLocaleString('ar-YE')):'')+'</span>':'<span><b>حالة الاعتماد:</b> '+esc(record.approvalStatus==='returned'?'أعيدت للتعديل':('بانتظار المرحلة '+(Number(record.approvalStep||0)+1)))+'</span>',
     '<span><b>المصدر:</b> '+esc(record.sourceName||'مركز أدوات - تطوير الذات')+'</span>'
   ];
+  if(record.updatedByActor||record.changeReasonBy){
+    audit.push('<span><b>آخر تعديل للمخصصات بواسطة:</b> '+esc(budgetActorLabel(record.changeReasonBy||record.updatedByActor))+(record.changeReasonAt?' · '+esc(new Date(record.changeReasonAt).toLocaleString('ar-YE')):'')+'</span>');
+    if(record.changeReason)audit.push('<span><b>سبب تعديل المخصصات:</b> '+esc(record.changeReason)+'</span>');
+  }
   (record.approvalHistory||[]).forEach(item=>audit.push('<span><b>'+esc(item.stage||('مرحلة '+item.step))+':</b> '+esc(item.decision==='approve'?'اعتماد':'إعادة للتعديل')+' — '+esc(budgetActorLabel(item.actor))+(item.at?' · '+esc(new Date(item.at).toLocaleString('ar-YE')):'')+(item.note?' · '+esc(item.note):'')+'</span>'));
   $('#budget-audit-strip').innerHTML=audit.join('');
   setTheme(record.theme||{});
