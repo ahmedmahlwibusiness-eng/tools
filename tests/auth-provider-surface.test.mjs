@@ -167,7 +167,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog{"));
   assert.ok(core.includes("var communications=loggedIn()?el('a'"));
-  assert.ok(core.includes("[blog,communications,notifications]"));
+  assert.ok(core.includes("[blog,communications,onlineButton,notifications]"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-communications{"));
   assert.ok(toolsCss.includes("direction:ltr!important;"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog .btn-label{display:none}"));
@@ -204,7 +204,7 @@ test('tool pages provide a visible return-to-tools link in the header', () => {
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
   assert.ok(core.includes("'chat.html'"));
   assert.ok(core.includes("[acct,settings,backTools]"));
-  assert.ok(core.includes("[blog,communications,notifications]"));
+  assert.ok(core.includes("[blog,communications,onlineButton,notifications]"));
   assert.ok(toolsCss.includes('.head-acts .btn-back-tools{'));
 });
 
