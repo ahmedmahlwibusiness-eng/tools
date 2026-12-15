@@ -231,8 +231,36 @@ function refreshLiveSummary(){
   var rows=memoFlattenRows(memoBeneficiariesForMemo(merged)),pageChunks=memoPageChunks(merged,rows),pages=pageChunks.length,html='';
   for(var i=0;i<pages;i++){var page=pageChunks[i];html+=memoPageFields(merged,true,i,pages,page.rows,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false,page.start)}
   preview.innerHTML=html;
-  $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
+  fitMemoPreviewToAvailableWidth();
+  $('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
   var count=$('.memo-preview-heading small');if(count)count.textContent='A4 · '+pages+' صفحة';
+ }
+}
+function fitMemoPreviewToAvailableWidth(){
+ var pages=$('.memo-preview-pages');
+ if(!pages)return;
+ var papers=$('.memo-paper',pages);
+ if(!papers.length)return;
+ // Reset first so the measured page width is always its native 210 mm A4 width.
+ papers.forEach(function(paper){paper.style.zoom='1'});
+ var pageStyle=window.getComputedStyle(pages);
+ var horizontalPadding=(parseFloat(pageStyle.paddingLeft)||0)+(parseFloat(pageStyle.paddingRight)||0);
+ var available=Math.max(0,pages.clientWidth-horizontalPadding);
+ var nativeWidth=papers[0].offsetWidth||papers[0].getBoundingClientRect().width;
+ if(!available||!nativeWidth)return;
+ var scale=Math.min(1,available/nativeWidth);
+ papers.forEach(function(paper){paper.style.zoom=String(Number(scale.toFixed(4)))});
+}
+function observeMemoPreviewFit(){
+ var panel=$('.memo-preview-panel');
+ if(state.memoPreviewResizeObserver){
+  state.memoPreviewResizeObserver.disconnect();
+  state.memoPreviewResizeObserver=null;
+ }
+ fitMemoPreviewToAvailableWidth();
+ if(panel&&typeof ResizeObserver!=='undefined'){
+  state.memoPreviewResizeObserver=new ResizeObserver(function(){fitMemoPreviewToAvailableWidth()});
+  state.memoPreviewResizeObserver.observe(panel);
  }
 }
 function scheduleMemoAutoSave(){
@@ -832,6 +860,7 @@ function renderEditor(){
  var previewPanel='<aside class="memo-preview-panel"><div class="memo-preview-heading"><div><span class="memo-kicker">معاينة مباشرة</span><strong>شكل المستند عند الطباعة</strong></div><small>A4 · '+pageCount+' صفحة</small></div><div class="memo-preview-pages">'+preview+'</div></aside>';
  var history='<details class="memo-event-log memo-no-print"><summary>سجل التعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
  screen.innerHTML=tools+memoSummaryMarkup(m)+memoApprovalControlMarkup(m,permissions)+'<div class="memo-workspace-grid '+(state.previewMode?'preview-mode':'')+'">'+editor+previewPanel+'</div>'+history;
+ observeMemoPreviewFit();
  var back=$('#memo-back');if(back)back.addEventListener('click',async function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise;loadList()});
  var previewBtn=$('#memo-preview');if(previewBtn)previewBtn.addEventListener('click',enterMemoPreview);
  var editBtn=$('#memo-edit');if(editBtn)editBtn.addEventListener('click',leaveMemoPreview);
