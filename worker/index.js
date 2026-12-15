@@ -210,6 +210,7 @@ function parseAllowlist(value) {
 
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
+const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
@@ -3140,6 +3141,56 @@ export default {
 
     // Private internal communications: only verified members of a conversation can read its messages or files.
     // Shared online presence for every authenticated page in the tools system.
+    // Each authenticated account owns a separate appearance profile shared across devices.
+    if (url.pathname === "/api/account/appearance" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن إعدادات الحساب غير متاح حالياً." } }, 503, cors);
+      const accountKey = identity.internal === true
+        ? "internal:" + String(identity.username || "").trim().toLowerCase()
+        : "firebase:" + String(identity.claims && identity.claims.sub || "").trim();
+      if (!accountKey || accountKey === "internal:" || accountKey === "firebase:") {
+        return json({ error: { message: "تعذّر تحديد هوية الحساب." } }, 400, cors);
+      }
+      const storageKey = ACCOUNT_APPEARANCE_PREFIX + await sha256Hex(accountKey);
+      if (request.method === "GET") {
+        const saved = await env.ACCESS_KV.get(storageKey, "json");
+        return json({ prefs: saved && saved.prefs && typeof saved.prefs === "object" ? saved.prefs : null,
+          updatedAt: saved && saved.updatedAt || null }, 200, cors);
+      }
+      try {
+        const raw = await request.text();
+        if (raw.length > 12000) return json({ error: { message: "إعدادات المظهر أكبر من الحجم المسموح." } }, 413, cors);
+        const body = JSON.parse(raw || "{}");
+        const source = body && body.prefs;
+        if (!source || typeof source !== "object" || Array.isArray(source)) {
+          return json({ error: { message: "بيانات إعدادات المظهر غير صحيحة." } }, 400, cors);
+        }
+        const allowedFonts = new Set(["بلكس", "تجوال", "القاهرة", "المراعي", "كوفي", "أميري", "لاليزار", "الإسكندرية", "ريم", "مركزي", "المسيري", "تشانغا"]);
+        const allowedPresets = new Set(["growth", "emerald", "sand", "royal", "rose", "ocean"]);
+        const prefs = {
+          mode: ["light", "dark", "sepia", "auto"].includes(source.mode) ? source.mode : "auto",
+          preset: allowedPresets.has(source.preset) ? source.preset : "growth",
+          font: allowedFonts.has(source.font) ? source.font : "بلكس",
+          headFont: allowedFonts.has(source.headFont) ? source.headFont : "لاليزار",
+          logoFont: allowedFonts.has(source.logoFont) ? source.logoFont : "لاليزار",
+          size: Math.min(150, Math.max(85, Math.round((Number(source.size) || 100) / 5) * 5)),
+          lh: ["1.6", "1.9", "2.3"].includes(String(source.lh)) ? String(source.lh) : "1.9",
+          backgroundMode: ["grad", "plain"].includes(source.backgroundMode) ? source.backgroundMode : "grad"
+        };
+        for (const key of ["color", "secondaryColor", "warmColor", "lightBg", "lightText"]) {
+          const value = String(source[key] || "");
+          if (/^#[0-9a-f]{6}$/i.test(value)) prefs[key] = value.toLowerCase();
+        }
+        const updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(storageKey, JSON.stringify({ prefs, updatedAt }));
+        return json({ ok: true, prefs, updatedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ إعدادات المظهر." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/presence/heartbeat" && request.method === "POST") {
       let auth;
       try { auth = await authenticated(request, env); }
