@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { TransferMemoStore } from '../worker/index.js';
 const workerSource = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const memoUiSource = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
@@ -106,8 +107,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=7'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=7'));
+  assert.ok(page.includes('transfer-memos.js?v=8'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=8'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -197,6 +198,41 @@ test('transfer memo requires a valid mobile number before submission',async()=>{
   const invalidSubmit=await call(store,{command:'submit',id:invalid.body.memo.id,actor});
   assert.equal(invalidSubmit.status,400);
 });
+test('memo amount input groups thousands, keeps two decimals, and writes amounts using the selected currency',()=>{
+  const start=memoUiSource.indexOf('function underThousandWords');
+  const end=memoUiSource.indexOf('function memoTotalsByCurrency',start);
+  assert.ok(start>=0&&end>start,'amount conversion helpers are present');
+  const context={};
+  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.amountHelpers={normalizeAmountValue,formatMemoInputAmount,formatMemoAmount,amountInArabicWords};',context);
+  const helpers=context.amountHelpers;
+  assert.equal(helpers.normalizeAmountValue('١٢٣٬٤٥٦٫٧٥'),'123456.75');
+  assert.equal(helpers.formatMemoInputAmount('123456.7'),'123,456.70');
+  assert.equal(helpers.formatMemoAmount('123456.7'),'123,456.70');
+  assert.match(helpers.amountInArabicWords('125.50','USD'),/دولار/);
+  assert.match(helpers.amountInArabicWords('125.50','USD'),/سنت/);
+  assert.match(helpers.amountInArabicWords('10.25','SAR'),/هللة/);
+  assert.match(helpers.amountInArabicWords('10.25','YER'),/فلس/);
+  assert.ok(memoUiSource.includes('data-amount-input="true"'));
+  assert.ok(memoUiSource.includes('memo-doc-amount-words'));
+});
+
+test('official signatures are private to each account and approval uses the authenticated user saved signature',()=>{
+  assert.ok(workerSource.includes('TRANSFER_MEMO_SIGNATURE_PREFIX = "transfer-memo-signature-v1:"'));
+  assert.ok(workerSource.includes('/api/transfer-memo-signature-settings'));
+  assert.ok(workerSource.includes('const settingsKey = TRANSFER_MEMO_SIGNATURE_PREFIX + await sha256Hex(actor.key)'));
+  const signStart=workerSource.indexOf('if (action === "sign" && request.method === "POST")');
+  const signEnd=workerSource.indexOf('if (action === "return" && request.method === "POST")',signStart);
+  assert.ok(signStart>=0&&signEnd>signStart,'approval route exists');
+  const signRoute=workerSource.slice(signStart,signEnd);
+  assert.ok(signRoute.includes('savedSignature.signatureData'));
+  assert.ok(!signRoute.includes('body.signatureData'),'approval cannot inject a client-supplied signature');
+  assert.ok(memoUiSource.includes('async function processSignatureImage'));
+  assert.ok(memoUiSource.includes('sourceContext.getImageData'));
+  assert.ok(memoUiSource.includes('/api/transfer-memo-signature-settings'));
+  assert.ok(memoUiSource.includes('اعتماد بتوقيعي الرسمي'));
+  assert.ok(!memoUiSource.includes('memo-sign-canvas'),'freehand signing modal has been replaced by the saved account signature');
+});
+
 test('transfer memo UI provides preview, automatic amount words, live totals, and autosaved drafts',()=>{
   for(const snippet of ['function amountInArabicWords','function memoTotalsByCurrency','function enterMemoPreview','function scheduleMemoAutoSave','id="memo-preview"','id="memo-edit"','memo-doc-total','validateMemoData']) {
     assert.ok(memoUiSource.includes(snippet),'missing implementation: '+snippet);
