@@ -98,30 +98,38 @@ test('submission refuses incomplete beneficiary rows and invalid signature image
   assert.equal(invalidSignature.status,400);
 });
 
-test('transfer memo matches the source PDF layout, preserves multiple rows, and prints on A4',async()=>{
-  const [page,script,styles,core,admin,background]=await Promise.all([
+test('transfer memo renders a responsive A4 document over a full-page letterhead and preserves multiple recipients',async()=>{
+  const [page,script,styles,core,admin,letterhead]=await Promise.all([
     readFile(new URL('../transfer-memos.html',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.css',import.meta.url),'utf8'),
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8'),
-    readFile(new URL('../assets/transfer-memo-background.webp',import.meta.url))
+    readFile(new URL('../assets/transfer-memo-letterhead.svg',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=5'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=5'));
-  assert.ok(background.length > 4000, 'original corporate PDF background image is present');
-  assert.ok(script.includes('assets/transfer-memo-background.webp'));
-  assert.ok(script.includes('MEMO_PAGE_WIDTH=595.636,MEMO_PAGE_HEIGHT=842.073'));
+  assert.ok(page.includes('transfer-memos.js?v=6'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=6'));
+  assert.match(letterhead,/<svg[^>]*width="794"[^>]*height="1123"/);
+  assert.ok(script.includes("assets/transfer-memo-letterhead.svg"));
+  assert.ok(script.includes('function memoPageFields'));
+  assert.ok(script.includes('memo-letterhead-image'));
+  assert.ok(script.includes('memo-doc-table'));
+  assert.ok(script.includes('memo-approval-grid'));
   assert.ok(script.includes("$$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes('function memoTotalsByCurrency'));
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
-  assert.ok(script.includes('data-hijri-part="day"'));
-  assert.ok(script.includes('function memoPageFields'));
-  assert.ok(script.includes('memoBox(pos.x,624,pos.w,37'));
-  assert.ok(script.includes('accounts:{x:463.683,y:663.4,w:120.207}'));
-  assert.ok(styles.includes('aspect-ratio:595.636 / 842.073'));
+  assert.ok(script.includes('function memoApprovalMarkup'));
+  assert.ok(script.includes("id:'accounts',title:'الحسابات المالية'"));
+  assert.ok(script.includes("id:'audit',title:'المراجعة والتدقيق'"));
+  assert.ok(script.includes("id:'finance',title:'الإدارة المالية'"));
+  assert.ok(script.includes("id:'management',title:'الإدارة'"));
+  assert.ok(styles.includes('aspect-ratio:210/297'));
   assert.ok(styles.includes('@page{size:A4 portrait;margin:0}'));
-  assert.ok(styles.includes('.memo-print-root{display:none}'));
+  assert.ok(styles.includes('.memo-paper{'));
+  assert.ok(styles.includes('.memo-letterhead-image{'));
+  assert.ok(styles.includes('width:210mm!important;height:297mm!important'));
+  assert.ok(styles.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
   assert.ok(script.includes('data-sign-stage'));
   assert.ok(script.includes('تحويل متعدد'));
@@ -133,7 +141,6 @@ test('transfer memo matches the source PDF layout, preserves multiple rows, and 
   assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
   assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
 });
-
 test('new memo button reaches the sole PDF-aligned editor and current form reader', () => {
   const declarations = name => (memoUiSource.match(new RegExp('^\\s*(?:async\\s+)?function\\s+' + name + '\\s*\\(', 'gm')) || []).length;
   assert.equal(declarations('renderEditor'), 1, 'only the PDF-aligned renderer may exist');
@@ -145,21 +152,25 @@ test('new memo button reaches the sole PDF-aligned editor and current form reade
   assert.ok(!memoUiSource.includes('renderSignatureBoxes('), 'removed stale renderer must not call the missing legacy signature helper');
 });
 
-test('transfer memo editor removes duplicate controls, keeps one toolbar, and labels all approval stages correctly', async () => {
+test('transfer memo editor contains one streamlined toolbar and a dedicated edit/preview workspace', async () => {
   const styles = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');
+  const declarations = name => (memoUiSource.match(new RegExp('^\\\\s*(?:async\\\\s+)?function\\\\s+' + name + '\\\\s*\\\\(', 'gm')) || []).length;
+  assert.equal(declarations('renderEditor'),1);
+  assert.equal(declarations('readFormData'),1);
   assert.ok(!memoUiSource.includes('function memoControl('));
   assert.ok(!memoUiSource.includes('memo-new-sequence'));
   assert.ok(!memoUiSource.includes('memo-hide-meta'));
   assert.ok(memoUiSource.includes('memo-toolbar-context'));
   assert.ok(memoUiSource.includes('memo-toolbar-actions'));
   assert.ok(memoUiSource.includes("var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker)"));
-  assert.ok(memoUiSource.includes("memoText(stage.title,'memo-f18 memo-strong memo-center')"));
   assert.ok(memoUiSource.includes("app.classList.add('is-editing')"));
   assert.ok(memoUiSource.includes("app.classList.remove('is-editing')"));
+  assert.ok(memoUiSource.includes('memo-workspace-grid'));
+  assert.ok(memoUiSource.includes('memo-preview-pages'));
   assert.ok(styles.includes('.memo-app.is-editing>.memo-app-head{display:none}'));
-  assert.ok(styles.includes('.memo-toolbar-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}'));
+  assert.ok(styles.includes('.memo-workspace-grid.preview-mode .memo-editor-panel{display:none}'));
+  assert.ok(styles.includes('.memo-toolbar-actions{width:100%}'));
 });
-
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
   assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
   assert.ok(workerSource.includes('async function canCreateTransferMemos(identity, env)'));
@@ -182,8 +193,24 @@ test('transfer memo requires a valid mobile number before submission',async()=>{
   const invalidSubmit=await call(store,{command:'submit',id:invalid.body.memo.id,actor});
   assert.equal(invalidSubmit.status,400);
 });
+undefined
 test('transfer memo UI provides preview, automatic amount words, live totals, and autosaved drafts',()=>{
-  for(const snippet of ['function amountInArabicWords','function memoTotalsByCurrency','function enterMemoPreview','function scheduleMemoAutoSave','id="memo-preview"','id="memo-edit"','memo-total-print','validateMemoData']) {
+  for(const snippet of ['function amountInArabicWords','function memoTotalsByCurrency','function enterMemoPreview','function scheduleMemoAutoSave','id="memo-preview"','id="memo-edit"','memo-doc-total','validateMemoData']) {
     assert.ok(memoUiSource.includes(snippet),'missing implementation: '+snippet);
   }
+  assert.ok(memoUiSource.includes('function refreshLiveSummary'));
+  assert.ok(memoUiSource.includes("state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave()"));
+});
+test('A4 letterhead upload is owner-managed, validated, compressed and stored through the Worker API',()=>{
+  assert.ok(memoUiSource.includes("id=\\\"memo-letterhead-btn\\\" '+(state.settings&&state.settings.canManage?'':'hidden')"));
+  assert.ok(memoUiSource.includes('async function handleLetterheadFile(event)'));
+  assert.ok(memoUiSource.includes('210/297'));
+  assert.ok(memoUiSource.includes('2480;canvas.height=3508'));
+  assert.ok(memoUiSource.includes("blobFromCanvas(canvas,'image/webp'"));
+  assert.ok(memoUiSource.includes('/api/transfer-memo-settings'));
+  assert.ok(workerSource.includes('TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1"'));
+  assert.ok(workerSource.includes('url.pathname === "/api/transfer-memo-settings"'));
+  assert.ok(workerSource.includes('canManageMemberPermissions(auth, env)'));
+  assert.ok(workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
+  assert.ok(workerSource.includes('data:image\\\\/webp;base64'));
 });
