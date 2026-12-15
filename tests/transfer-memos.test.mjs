@@ -1022,7 +1022,7 @@ test('live preview uses the same physical A4 size and print layout for single an
   assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--single .memo-paper-inner'));
-  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-paper-inner'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple.has-letterhead .memo-paper-inner'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--single .memo-doc-audit'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-audit'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-transfer-table'));
