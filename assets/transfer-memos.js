@@ -771,6 +771,7 @@ function renderEditor(){
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
   '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
   (isMemoAdmin&&hasSavedMemo?'<button class="memo-btn memo-renumber" id="memo-renumber" type="button">إعادة الترقيم</button>':'')+
+  (hasSavedMemo&&permissions.canRevokeApproval===true?'<button class="memo-btn danger" id="memo-revoke-approval" type="button">إلغاء التعميد للتعديل</button>':'')+
   (canCancelAction?'<button class="memo-btn danger" id="memo-cancel" type="button">'+(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')+'</button>':'')+
   (isMemoAdmin?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button" '+(hasSavedMemo?'':'disabled title="يصبح الحذف النهائي متاحاً بعد حفظ المذكرة"')+'>حذف نهائي</button>':'')+
   (!hasSavedMemo?'<button class="memo-btn" id="memo-clear-draft" type="button">مسح البيانات</button>':'')+
@@ -808,6 +809,7 @@ function renderEditor(){
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var paperApprove=$('#memo-paper-approve');if(paperApprove)paperApprove.addEventListener('click',paperApproveMemo);
+ var revokeApproval=$('#memo-revoke-approval');if(revokeApproval)revokeApproval.addEventListener('click',revokeApprovalForEditing);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
  var cancel=$('#memo-cancel');if(cancel)cancel.addEventListener('click',cancelMemo);
  var clearDraft=$('#memo-clear-draft');if(clearDraft)clearDraft.addEventListener('click',clearMemoDraft);
@@ -1052,6 +1054,41 @@ async function paperApproveMemo(){
   notify('تم تحويل المذكرة إلى مسار الاعتماد الورقي. اطبعها لاستكمال التوقيعات يدوياً.');
   renderEditor();
  }catch(error){notify(error.message,true)}
+}
+async function revokeApprovalForEditing(){
+ if(!state.memo||!state.memo.id)return;
+ var reason=window.prompt(
+  'سبب إلغاء التعميد وإعادة المذكرة للتعديل (إجباري):',
+  'الحاجة إلى تعديل بيانات السند.'
+ );
+ if(reason===null)return;
+ reason=String(reason||'').trim();
+ if(reason.length<3){notify('سبب إلغاء التعميد إلزامي. اكتب سبباً واضحاً لا يقل عن 3 أحرف.',true);return}
+ if(!window.confirm(
+  'سيُلغى مسار الاعتماد الحالي وتُعاد المذكرة إلى مسودة قابلة للتحرير. ستُحفظ التوقيعات والاعتمادات السابقة في سجل المراجعات ولن تُحذف. هل تريد المتابعة؟'
+ ))return;
+ var button=$('#memo-revoke-approval');
+ if(button)button.disabled=true;
+ try{
+  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+  if(state.autoSavePromise)await state.autoSavePromise;
+  var result=await request(
+   '/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/revoke-approval',
+   'POST',{reason:reason}
+  );
+  var detail=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'GET');
+  state.memo=detail.memo||result.memo;
+  state.detailPermissions=detail.permissions;
+  state.memos=(state.memos||[]).map(function(item){return item.id===state.memo.id?state.memo:item});
+  state.formDirty=false;
+  state.formChangeSeq=0;
+  state.previewMode=false;
+  notify('أُلغي التعميد وأُعيدت المذكرة إلى المسودة للتعديل. حُفظ سجل التعميد السابق.');
+  renderEditor();
+ }catch(error){
+  notify(error.message,true);
+  if(button)button.disabled=false;
+ }
 }
 async function loadMemoPermissions(){
  var data=await request('/api/transfer-memos','GET');
