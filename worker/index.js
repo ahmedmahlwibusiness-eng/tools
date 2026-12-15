@@ -6240,6 +6240,29 @@ export class TransferMemoStore {
     };
   }
 
+  validateApprovalData(record) {
+    const invalidPhone = record.rows?.find(row => {
+      const phone = String(row.phone || "")
+        .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+        .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+        .replace(/\D/g, "");
+      return phone.length < 7 || phone.length > 15;
+    });
+    if (!record.toDepartment || !record.rows?.length ||
+        record.rows.some(row => !row.name || !(Number(row.amount) > 0))) {
+      throw Object.assign(
+        new Error("أكمل الجهة واسم كل مستفيد ومبلغاً أكبر من صفر قبل المتابعة."),
+        { status: 400 }
+      );
+    }
+    if (invalidPhone) {
+      throw Object.assign(
+        new Error("أدخل رقم جوال صحيحاً لكل مستفيد (من 7 إلى 15 رقماً) قبل المتابعة."),
+        { status: 400 }
+      );
+    }
+  }
+
   cleanActor(input) {
     const actor = input && typeof input === "object" ? input : {};
     const key = String(actor.key || "");
@@ -6375,6 +6398,9 @@ export class TransferMemoStore {
           if (record.versions.length > 20) record.versions = record.versions.slice(-20);
           Object.assign(record, data);
           record.status = "draft";
+          record.approvalMode = "";
+          record.paperApprovalAt = null;
+          record.paperApprovalBy = null;
           record.signatures = { accounts: null, audit: null, finance: null, management: null };
           record.returnReason = "";
           record.returnedStage = "";
@@ -6398,24 +6424,50 @@ export class TransferMemoStore {
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
           if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("المذكرة ليست في حالة تسمح بالإرسال."), { status: 409 });
           if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("إرسال المذكرة متاح لمنشئها أو للإدارة فقط."), { status: 403 });
-          const invalidPhone = record.rows?.find(row => {
-            const phone = String(row.phone || "")
-              .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-              .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-              .replace(/\D/g, "");
-            return phone.length < 7 || phone.length > 15;
-          });
-          if (!record.toDepartment || !record.subject || !record.rows?.length ||
-              record.rows.some(row => !row.name || !(Number(row.amount) > 0)) || invalidPhone) {
-            throw Object.assign(new Error(invalidPhone
-              ? "أدخل رقم جوال صحيحاً لكل مستفيد (من 7 إلى 15 رقماً) قبل الإرسال."
-              : "أكمل الجهة والموضوع واسم كل مستفيد ومبلغاً أكبر من صفر قبل الإرسال."), { status: 400 });
-          }
+          this.validateApprovalData(record);
+          record.approvalMode = "electronic";
+          record.paperApprovalAt = null;
+          record.paperApprovalBy = null;
           record.status = "pending_accounts";
           record.submittedAt = new Date().toISOString();
           record.updatedBy = actor;
           record.updatedAt = record.submittedAt;
           this.addEvent(record, "submitted", actor, "أُرسلت إلى الحسابات المالية");
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "paperApprove") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!["draft", "returned"].includes(record.status)) {
+            throw Object.assign(new Error("لا يمكن اختيار الاعتماد الورقي لهذه المذكرة في حالتها الحالية."), { status: 409 });
+          }
+          if (!actor.isAdmin && record.createdBy.key !== actor.key) {
+            throw Object.assign(new Error("اختيار الاعتماد الورقي متاح لمنشئ المذكرة أو للإدارة فقط."), { status: 403 });
+          }
+          this.validateApprovalData(record);
+          const preparedAt = new Date().toISOString();
+          record.status = "paper_approval";
+          record.approvalMode = "paper";
+          record.paperApprovalAt = preparedAt;
+          record.paperApprovalBy = {
+            key: actor.key, displayName: actor.displayName,
+            username: actor.username, email: actor.email
+          };
+          record.signatures = { accounts: null, audit: null, finance: null, management: null };
+          record.updatedBy = actor;
+          record.updatedAt = preparedAt;
+          this.addEvent(
+            record, "paper_approval_selected", actor,
+            "تم اختيار مسار الاعتماد الورقي؛ تُستكمل التوقيعات يدوياً على النسخة المطبوعة."
+          );
           await this.ctx.storage.put(key, record);
           return record;
         });
