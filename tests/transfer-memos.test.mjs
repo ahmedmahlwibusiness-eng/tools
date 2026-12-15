@@ -130,7 +130,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=41'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=41'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=42'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -535,6 +535,12 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
   assert.ok(memoUiSource.includes('transferMarkers[(firstRowIndex+index)%transferMarkers.length]'));
   assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper--single.has-letterhead .memo-paper-inner{'));
+  assert.ok(cssSource.includes('inset:27mm 10mm 52mm!important;gap:2.2mm!important'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-notes p{'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-audit{'));
+  const longSingleRows=shortRows.slice(0,3).map(row=>({...row,amountWords:'مبلغ مكتوب بالتفصيل '.repeat(4),statement:'شرح تحويل طويل '.repeat(4)}));
+  assert.equal(helpers.memoPageChunks({kind:'single'},longSingleRows).length,1,'a typical single beneficiary with three detailed currencies remains on one A4 page');
   assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
   assert.ok(memoUiSource.includes('memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst)'));
   assert.ok(cssSource.includes('.memo-single-transfer-card'));
