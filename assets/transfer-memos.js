@@ -455,6 +455,7 @@ function memoApprovalMarkup(m,permissions,printMode){
  return '<section class="memo-doc-approvals"><div class="memo-doc-section-title"><span>الاعتمادات</span><small>تسلسل الاعتماد الإداري</small></div><div class="memo-approval-grid">'+STAGES.map(function(stage){
   var sig=signatures[stage.id],content='';
   if(sig&&sig.data)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
+  else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>توقفت المرحلة بسبب إلغاء المذكرة</small>';
   else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
   return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
  }).join('')+'</div></section>';
@@ -465,6 +466,7 @@ function memoApprovalControlMarkup(m,permissions){
   var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
   var content='';
   if(sig&&sig.data)content='<div class="memo-approval-person-sign"><img style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"><span class="memo-signature-saved">تم الاعتماد</span></div><strong>'+esc(sig.displayName||'المعتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
+  else if(m.status==='cancelled')content='<div class="memo-approval-awaiting">أُلغيت المذكرة</div><small>توقفت دورة الاعتماد بسبب الإلغاء</small>';
   else if(canSign)content='<div class="memo-approval-awaiting">دورك للاعتماد</div><button class="memo-btn primary" type="button" data-sign-stage="'+stage.id+'">'+(state.signatureSettings&&state.signatureSettings.signatureData?'اعتماد بتوقيعي الرسمي':'إعداد توقيعي ثم الاعتماد')+'</button><small>'+(state.signatureSettings&&state.signatureSettings.signatureData?'سيُدرج توقيعك المحفوظ تلقائياً':'ارفع توقيعك مرة واحدة قبل الاعتماد')+'</small>';
   else content='<div class="memo-approval-awaiting">'+(current===stage.id?'بانتظار المعتمد':'بانتظار المرحلة السابقة')+'</div><small>لم يتم الاعتماد بعد</small>';
   return '<article class="memo-approval-management-card '+(sig?'is-signed':(canSign?'is-current':''))+'"><div class="memo-approval-management-title"><strong>'+esc(stage.title)+'</strong><span>'+(sig?'معتمد':(canSign?'مطلوب منك':'قيد الانتظار'))+'</span></div><div class="memo-approval-management-content">'+content+'</div></article>';
