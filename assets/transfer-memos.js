@@ -613,6 +613,35 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
  html+='<div class="memo-doc-page-number">صفحة '+(pageIndex+1)+' / '+pageCount+'</div></div></article>';
  return html;
 }
+
+function memoBeneficiaryCardMarkup(person,index,editable,multiple,totalBeneficiaries){
+ person=person||blankBeneficiary();
+ var transfers=Array.isArray(person.transfers)&&person.transfers.length?person.transfers:[blankTransfer()];
+ var buttons='<div class="memo-beneficiary-card-actions">'+
+  '<button class="memo-btn" type="button" data-recall-beneficiary="'+index+'" '+(editable?'':'disabled')+'>استرجاع بيانات سابقة</button>'+
+  (multiple&&totalBeneficiaries>1&&editable?'<button class="memo-btn danger" type="button" data-remove-beneficiary="'+index+'">حذف المستفيد</button>':'')+
+  '</div>';
+ var html='<section class="memo-beneficiary-card" data-beneficiary-card="'+index+'">'+
+  '<header class="memo-beneficiary-card-head"><div><span class="memo-kicker">'+(multiple?'المستفيد رقم '+(index+1):'بيانات المستفيد')+'</span><strong>'+(multiple?'بيانات المستفيد':'مستفيد التحويل')+'</strong></div>'+buttons+'</header>'+
+  '<div class="memo-beneficiary-identity">'+
+   field('اسم المستفيد','beneficiary-name-'+index,person.name,{disabled:!editable,placeholder:'الاسم الكامل للمستفيد',attrs:'data-beneficiary-index="'+index+'" data-beneficiary-field="name"'})+
+   field('رقم الجوال','beneficiary-phone-'+index,person.phone,{disabled:!editable,type:'tel',placeholder:'رقم التواصل',attrs:'data-beneficiary-index="'+index+'" data-beneficiary-field="phone"'})+
+  '</div>'+
+  '<div class="memo-transfer-head"><div><strong>حوالات المستفيد</strong><small>أضف سطرًا لكل عملة؛ تبقى بيانات المستفيد مرة واحدة.</small></div>'+
+   '<button class="memo-btn primary" type="button" data-add-transfer="'+index+'" '+(editable?'':'disabled')+'>＋ إضافة عملة</button></div>'+
+  '<div class="memo-transfer-list"><table class="memo-transfer-edit-table"><thead><tr><th>#</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان</th><th></th></tr></thead><tbody>';
+ transfers.forEach(function(item,transferIndex){
+  item=item||blankTransfer();
+  html+='<tr><td>'+(transferIndex+1)+'</td>'+
+   '<td><input data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(item.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'></td>'+
+   '<td><select data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(item.currency||'YER')+'</select></td>'+
+   '<td><small class="memo-transfer-amount-words" data-transfer-amount-words="'+index+'-'+transferIndex+'">'+esc(item.amountWords||amountInArabicWords(item.amount,item.currency||'YER')||'—')+'</small></td>'+
+   '<td><input data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="statement" value="'+esc(item.statement||'')+'" placeholder="سبب أو بيان الحوالة" '+(editable?'':'disabled')+'></td>'+
+   '<td class="memo-row-actions">'+(editable?'<button type="button" data-remove-transfer="'+index+'" data-transfer-index="'+transferIndex+'" aria-label="حذف الحوالة">×</button>':'')+'</td></tr>';
+ });
+ html+='</tbody></table></div></section>';
+ return html;
+}
 function renderEditor(){
  var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
@@ -620,31 +649,11 @@ function renderEditor(){
  var canCancelMemo=m.status!=='cancelled'&&(permissions.canCancel===true||permissions.isAdmin===true||!!(state.actor&&m.createdBy&&state.actor.key===m.createdBy.key));
  var editable=!state.previewMode&&permissions.canEdit!==false&&['draft','returned'].includes(m.status);
  var screen=$('#memo-screen');
- var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
- var recipientFields='';
- if(m.kind==='multiple'){
-  recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>قائمة المستفيدين</h3><p>أضف مستفيداً لكل سطر، ويمكنك إدخال عدة تحويلات في مذكرة واحدة.</p></div>'+
-   '<div class="memo-recipient-actions"><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>استرجاع مستفيد</button><button class="memo-btn primary" id="memo-add-row" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button></div></div>'+
-   '<div class="memo-table-wrap"><table class="memo-edit-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th><th></th></tr></thead><tbody>'+
-   rows.map(function(row,i){return '<tr><td>'+(i+1)+'</td><td><input data-memo-row="'+i+'" data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
-    '<td><input data-memo-row="'+i+'" data-row-field="phone" value="'+esc(row.phone)+'" placeholder="رقم الجوال" '+(editable?'':'disabled')+'></td>'+
-    '<td><div class="memo-edit-amount"><input data-memo-row="'+i+'" data-row-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(row.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'><small class="memo-amount-words-live" data-row-amount-words="'+i+'">'+esc(amountInArabicWords(row.amount,row.currency||'YER'))+'</small></div></td>'+
-    '<td><select data-memo-row="'+i+'" data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
-    '<td><input data-memo-row="'+i+'" data-row-field="statement" value="'+esc(row.statement)+'" placeholder="سبب التحويل أو البيان" '+(editable?'':'disabled')+'></td>'+
-    '<td class="memo-row-actions">'+(editable?'<button type="button" data-recall-row="'+i+'" aria-label="استرجاع مستفيد">↶</button><button type="button" data-remove-row="'+i+'" aria-label="حذف المستفيد">×</button>':'')+'</td></tr>'}).join('')+
-   '</tbody></table></div>';
- }else{
-  var row=rows[0]||blankRow();
-  recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>المستفيد والمبلغ</h3><p>أدخل بيانات المستفيد وحدد العملة والمبلغ والبيان.</p></div><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>↶ استرجاع مستفيد سابق</button></div>'+
-   '<div class="memo-form-grid memo-recipient-grid">'+
-    field('اسم المستفيد','row-name',row.name,{disabled:!editable,placeholder:'الاسم الكامل للمستفيد'})+
-    field('رقم الجوال','row-phone',row.phone,{disabled:!editable,type:'tel',placeholder:'رقم التواصل'})+
-    field('المبلغ رقمًا','row-amount',formatMemoInputAmount(row.amount),{disabled:!editable,type:'text',amount:true,placeholder:'0.00'})+
-    '<label class="memo-field"><span>العملة</span><select data-memo-field="row-currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></label>'+
-    field('المبلغ كتابةً','row-amountWords',amountInArabicWords(row.amount,row.currency||'YER'),{disabled:!editable,readonly:true,wide:true,placeholder:'يُحوّل المبلغ إلى كلمات تلقائياً حسب العملة'})+
-    field('البيان','row-statement',row.statement,{disabled:!editable,wide:true,textarea:true,placeholder:'تفاصيل أو سبب التحويل'})+
-   '</div>';
- }
+ var beneficiaries=memoBeneficiariesForMemo(m);
+ var rows=memoFlattenRows(beneficiaries);
+ var recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>'+(m.kind==='multiple'?'المستفيدون والحوالات':'المستفيد وحوالاته')+'</h3><p>'+(m.kind==='multiple'?'أضف كل مستفيد مرة واحدة، ثم أضف تحته عملة أو أكثر.':'مستفيد واحد يمكن أن تكون له حوالة بعملة واحدة أو عدة عملات.')+'</p></div>'+
+  (m.kind==='multiple'?'<button class="memo-btn primary" id="memo-add-beneficiary" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button>':'')+
+  '</div><div class="memo-beneficiary-list">'+beneficiaries.map(function(person,index){return memoBeneficiaryCardMarkup(person,index,editable,m.kind==='multiple',beneficiaries.length)}).join('')+'</div>';
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · غير محفوظة</span>';
  var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
@@ -692,14 +701,16 @@ function renderEditor(){
  var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
  var kindButtons=$$('[data-kind]',screen);
- kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.beneficiaries=data.beneficiaries.slice(0,1);else if(!data.beneficiaries.length)data.beneficiaries=[blankBeneficiary()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
  screen.addEventListener('input',handleMemoFormChange);
  screen.addEventListener('change',handleMemoFormChange);
  screen.addEventListener('focusout',function(event){if(event.target&&event.target.hasAttribute('data-amount-input'))formatAmountInputElement(event.target,true)});
  initializeAmountWords(screen,m);
- var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
- $$('[data-remove-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),idx=Number(btn.dataset.removeRow);data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});data.rows.forEach(function(row){delete row._sourceIndex});if(!data.rows.length)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
- $$('[data-recall-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
+ var addBeneficiary=$('#memo-add-beneficiary');if(addBeneficiary)addBeneficiary.addEventListener('click',function(){var data=readFormData();data.beneficiaries.push(blankBeneficiary());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
+ $('[data-add-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.addTransfer);if(!data.beneficiaries[index])return;data.beneficiaries[index].transfers.push(blankTransfer());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $('[data-remove-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeTransfer),transferIndex=Number(btn.dataset.transferIndex),person=data.beneficiaries[index];if(!person)return;person.transfers=person.transfers.filter(function(item,i){return i!==transferIndex});if(!person.transfers.length)person.transfers=[blankTransfer()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $('[data-remove-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeBeneficiary);data.beneficiaries=data.beneficiaries.filter(function(person,i){return i!==index});if(!data.beneficiaries.length)data.beneficiaries=[blankBeneficiary()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $('[data-recall-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallBeneficiary)||0;openBeneficiaryPicker()})});
  $$('[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
 }
 function readFormData(){
