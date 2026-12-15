@@ -520,3 +520,151 @@
     word-break:normal!important
   }
 }
+
+/* Live preview uses A4-relative units equivalent to the physical print measurements. */
+/* The preview and the PDF are the same A4 page; only the preview is scaled to its panel width. */
+.memo-preview-pages .memo-paper .memo-paper-inner{
+  box-sizing:border-box!important;
+}
+.memo-preview-pages .memo-paper.has-letterhead .memo-paper-inner{
+  inset:9.09% 4.76% 8.08%!important;
+  gap:.69cqw!important;
+}
+.memo-preview-pages .memo-paper--single.has-letterhead .memo-paper-inner{
+  inset:9.09% 4.76% 14.48%!important;
+  gap:1.05cqw!important;
+}
+.memo-preview-pages .memo-paper--single.no-letterhead .memo-paper-inner{
+  inset:6.06% 4.76% 5.72%!important;
+  gap:1.90cqw!important;
+}
+.memo-preview-pages .memo-paper.no-letterhead:not(.memo-paper--single) .memo-paper-inner{
+  inset:9.09% 4.76% 8.08%!important;
+  gap:.69cqw!important;
+}
+
+/* Header, date and addressee dimensions converted from the printed mm/pt values. */
+.memo-preview-pages .memo-paper .memo-doc-head h2{font-size:2.69cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-eyebrow{font-size:1.18cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-identity-card{
+  min-height:7.14cqw!important;padding:.71cqw 1.19cqw!important
+}
+.memo-preview-pages .memo-paper .memo-doc-number-row{gap:.57cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-date{gap:.17cqw .48cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-date-hijri,
+.memo-preview-pages .memo-paper .memo-doc-date-gregorian{font-size:1.48cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-date-label,
+.memo-preview-pages .memo-paper .memo-doc-date-gregorian-label{font-size:1.23cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-meta{padding:.86cqw 1.14cqw!important;gap:.71cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-meta>span:first-child small{font-size:1.24cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-meta>span:first-child strong{font-size:1.51cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-routing>.memo-doc-address{
+  min-height:4.29cqw!important;gap:1.90cqw!important;padding:.86cqw 1.43cqw!important;
+  border-width:.14cqw!important;border-right-width:.52cqw!important
+}
+.memo-preview-pages .memo-paper .memo-doc-routing>.memo-doc-address>strong:first-child{font-size:1.76cqw!important}
+.memo-preview-pages .memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{font-size:1.60cqw!important}
+
+/* First-page introduction and single-beneficiary detail blocks. */
+.memo-preview-pages .memo-paper--single .memo-paper-inner>.memo-doc-greeting{
+  font-size:1.78cqw!important;line-height:1.4!important;margin-bottom:-.86cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-paper-inner>.memo-doc-introduction{
+  font-size:1.68cqw!important;line-height:1.4!important
+}
+.memo-preview-pages .memo-paper--single .memo-doc-section-title span{font-size:1.59cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-recipient{
+  min-height:6.67cqw!important;gap:.57cqw!important;padding:.95cqw 1.24cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-single-recipient-title{font-size:1.51cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-recipient-fields{gap:.33cqw 1.19cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-info-row{
+  min-height:2.95cqw!important;gap:.48cqw!important;padding:.48cqw .67cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-single-info-row small{font-size:1.31cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-info-row strong{font-size:1.51cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-list{gap:.81cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-card{
+  min-height:14.76cqw!important;gap:.57cqw!important;padding:.90cqw 1.14cqw!important;
+  border-top-width:.52cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-head{padding-bottom:.43cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-head strong{font-size:1.48cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-fields{gap:.48cqw .67cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-field{gap:.29cqw!important;padding:.33cqw .52cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-field small{font-size:1.26cqw!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-field p{font-size:1.38cqw!important;line-height:1.38!important}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-field--amount strong,
+.memo-preview-pages .memo-paper--single .memo-doc-amount-number{
+  padding:.29cqw .57cqw!important;font-size:1.65cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-single-transfer-field--currency strong{font-size:1.46cqw!important}
+
+/* Currency summary, notes, approval boxes and audit footer share print proportions. */
+.memo-preview-pages .memo-paper--single .memo-doc-currency-summary{
+  min-height:6.19cqw!important;padding:.90cqw 1.14cqw!important;gap:.52cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-doc-summary-head>strong{font-size:1.50cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-summary-head>span{font-size:1.29cqw!important}
+.memo-preview-pages .memo-paper--single .memo-currency-total-grid{gap:.52cqw!important}
+.memo-preview-pages .memo-paper--single .memo-currency-total-card{
+  min-height:3.33cqw!important;padding:.43cqw .62cqw!important;gap:.52cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-currency-total-card small{font-size:1.19cqw!important}
+.memo-preview-pages .memo-paper--single .memo-currency-total-card strong{font-size:1.45cqw!important}
+.memo-preview-pages .memo-paper--single .memo-currency-total-card span{font-size:1.28cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-notes{
+  min-height:7.14cqw!important;padding:1.10cqw 1.33cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-doc-notes>strong{font-size:1.45cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-notes p{font-size:1.43cqw!important;line-height:1.4!important}
+.memo-preview-pages .memo-paper--single .memo-doc-thanks{font-size:1.55cqw!important;line-height:1.25!important}
+
+.memo-preview-pages .memo-paper--single .memo-doc-approvals{gap:.33cqw!important}
+.memo-preview-pages .memo-paper--single .memo-approval-grid{gap:.48cqw!important}
+.memo-preview-pages .memo-paper--single .memo-approval-card{min-height:7.24cqw!important}
+.memo-preview-pages .memo-paper--single .memo-approval-title{
+  min-height:2.29cqw!important;padding:.29cqw .17cqw!important;font-size:1.18cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-approval-step{
+  width:1.57cqw!important;height:1.57cqw!important;flex-basis:1.57cqw!important;font-size:1.01cqw!important
+}
+.memo-preview-pages .memo-paper--single .memo-approval-body{gap:.29cqw!important;padding:.31cqw .17cqw!important}
+.memo-preview-pages .memo-paper--single .memo-approval-state{font-size:1.04cqw!important;line-height:1.2!important}
+.memo-preview-pages .memo-paper--single .memo-doc-signature-area{height:3.24cqw!important;min-height:3.24cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-sign-line{height:2.14cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-audit{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:.67cqw!important;min-height:4.29cqw!important;padding:.67cqw .48cqw .29cqw!important;
+  margin:0!important;background:#f4f7f9!important;border-top:.17cqw solid #cbd8e0!important
+}
+.memo-preview-pages .memo-paper--single .memo-doc-audit>span{display:grid!important;gap:.31cqw!important}
+.memo-preview-pages .memo-paper--single .memo-doc-audit>span small{font-size:1.24cqw!important;line-height:1.25!important;color:#526a79!important}
+.memo-preview-pages .memo-paper--single .memo-doc-audit>span strong{font-size:1.34cqw!important;line-height:1.3!important;color:#173e56!important}
+.memo-preview-pages .memo-paper--single .memo-doc-page-number{font-size:1.09cqw!important;margin-top:.24cqw!important}
+
+/* Multiple-transfer tables and approval footer keep the printed 4-column signature layout. */
+.memo-preview-pages .memo-paper--multiple .memo-doc-greeting,
+.memo-preview-pages .memo-paper--multiple .memo-doc-introduction,
+.memo-preview-pages .memo-paper--multiple .memo-doc-continuation{font-size:1.60cqw!important;line-height:1.65!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-section-title span{font-size:1.60cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-table{font-size:1.51cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-table th{font-size:1.43cqw!important;padding:.86cqw .48cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-table td{font-size:1.38cqw!important;padding:.76cqw .43cqw!important;line-height:1.32!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-notes p{font-size:1.31cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-approvals{gap:.57cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-approval-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.71cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-approval-card{min-height:8.10cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-approval-title{min-height:2.38cqw!important;font-size:1.31cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-approval-step{
+  width:1.67cqw!important;height:1.67cqw!important;flex-basis:1.67cqw!important;font-size:1.09cqw!important
+}
+.memo-preview-pages .memo-paper--multiple .memo-approval-state{font-size:1.14cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-signature-area{height:3.81cqw!important;min-height:3.81cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-sign-line{height:2.62cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:.48cqw!important;padding-top:.48cqw!important
+}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit>span small{font-size:1.13cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit>span strong{font-size:1.21cqw!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-page-number{font-size:1.09cqw!important}
