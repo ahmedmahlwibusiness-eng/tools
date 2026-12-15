@@ -3977,7 +3977,10 @@ export default {
         for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
         if (auth.internal === true && !tools.transfer_memos) {
           const assigned = internalAccess && internalAccess.users && internalAccess.users[auth.username] || {};
-          tools.transfer_memos = MEMO_SIGN_PERMISSION_IDS.some(id => assigned[id] === true);
+          const memoSettings = await readTransferMemoAdminSettings(env);
+          const memoActions = transferMemoActionPermissionsForUser(auth.username, assigned, memoSettings);
+          tools.transfer_memos = memoActions.view === true || memoActions.create === true ||
+            memoActions.postApprovalEdit === true || MEMO_SIGN_PERMISSION_IDS.some(id => assigned[id] === true);
         }
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
@@ -4158,6 +4161,7 @@ export default {
           }, 200, cors);
         }
 
+        if (!canEditOwn) return json({ error: { message: "لا تملك صلاحية إعداد التوقيع الرسمي. اطلب منحها لك من مدير النظام." } }, 403, cors);
         if (!canEditOwn) return json({ error: { message: "لا تملك صلاحية إعداد التوقيع الرسمي. اطلب منحها لك من مدير النظام." } }, 403, cors);
         const body = await request.json();
         const signatureData = String(body.signatureData || "");
