@@ -1870,12 +1870,11 @@ async function readTransferMemoAdminSettings(env) {
   };
 }
 function isTransferMemoPostApprovalEditor(actor, settings) {
-  return !!(
-    settings && settings.options && settings.options.allowPostApprovalEdit === true &&
-    actor && actor.username &&
-    Array.isArray(settings.postApprovalEditors) &&
-    settings.postApprovalEditors.includes(String(actor.username).toLowerCase())
-  );
+  if (!(settings && settings.options && settings.options.allowPostApprovalEdit === true && actor && actor.username)) return false;
+  const username = String(actor.username).toLowerCase();
+  const assigned = settings.userPermissions && settings.userPermissions[username];
+  if (assigned && assigned.postApprovalEdit === true) return true;
+  return Array.isArray(settings.postApprovalEditors) && settings.postApprovalEditors.includes(username);
 }
 function canEditTransferMemoAfterApproval(record, actor, admin, settings) {
   if (!record || !["approved", "paper_approval"].includes(record.status)) return false;
@@ -4294,15 +4293,25 @@ export default {
         }
         const actor = transferMemoActor(auth);
         const admin = isAdmin(auth.email, env, auth);
-        const canCreate = await canCreateTransferMemos(auth, env);
-        const signStages = await transferMemoSignPermissions(auth, env);
         const memoAdminSettings = await readTransferMemoAdminSettings(env);
-        const canEditApprovedForActor = memoAdminSettings.options.allowPostApprovalEdit === true && (admin || isTransferMemoPostApprovalEditor(actor, memoAdminSettings));
+        const actionPermissions = await getTransferMemoActionPermissions(auth, actor, admin, env, memoAdminSettings);
+        const canCreate = admin || actionPermissions.create === true;
+        const signStages = {
+          accounts: admin || actionPermissions.signAccounts === true,
+          audit: admin || actionPermissions.signAudit === true,
+          finance: admin || actionPermissions.signFinance === true,
+          management: admin || actionPermissions.signManagement === true
+        };
+        const canEditApprovedForActor = memoAdminSettings.options.allowPostApprovalEdit === true &&
+          (admin || actionPermissions.postApprovalEdit === true || isTransferMemoPostApprovalEditor(actor, memoAdminSettings));
         const path = url.pathname;
         if (path === "/api/transfer-memos" && request.method === "GET") {
+          if (!admin && actionPermissions.view !== true && !Object.values(signStages).some(Boolean)) {
+            return json({ error: { message: "لا تملك صلاحية عرض سجل مذكرات التحويل." } }, 403, cors);
+          }
           const result = await transferMemoStoreCommand(env, { command: "list" });
           const memos = (result.memos || []).filter(record =>
-            admin || record.createdBy?.key === actor.key ||
+            admin || actionPermissions.view === true || record.createdBy?.key === actor.key ||
             (!!transferMemoCurrentStage(record) && signStages[transferMemoCurrentStage(record)] === true) ||
             (canEditApprovedForActor && ["approved", "paper_approval"].includes(record.status)) ||
             canContinueTransferMemoPostApprovalEdit(record, actor, memoAdminSettings) ||
@@ -4311,11 +4320,11 @@ export default {
           ).slice(0, 500);
           return json({
             memos,
-            permissions: { signStages, isAdmin: admin, canCreate, actor }
+            permissions: { signStages, actionPermissions, isAdmin: admin, canCreate, actor }
           }, 200, cors);
         }
         if (path === "/api/transfer-memos" && request.method === "POST") {
-          if (!canCreate) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors);
+          if (!admin && actionPermissions.create !== true) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors);
           const body = await request.json();
           const data = await attachMemoBeneficiaryKeys(body);
           const result = await transferMemoStoreCommand(env, { command: "create", data, actor });
@@ -4323,7 +4332,7 @@ export default {
           return json({ ok: true, memo: result.memo }, 201, cors);
         }
         if (path === "/api/transfer-memos/beneficiaries" && request.method === "GET") {
-          if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors);
+          if (!admin && actionPermissions.manageRecipients !== true) return json({ error: { message: "لا تملك صلاحية إدارة أو استرجاع بيانات المستفيدين." } }, 403, cors);
           const q = String(url.searchParams.get("q") || "").slice(0, 100);
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
@@ -4341,7 +4350,7 @@ export default {
           const canContinueApprovedEdit = canContinueTransferMemoPostApprovalEdit(record, actor, memoAdminSettings);
           const canEditDraft = ["draft", "returned"].includes(record.status) &&
             canEditTransferMemoDraft(record, actor, admin, canCreate, memoAdminSettings);
-          const canRead = admin || record.createdBy?.key === actor.key ||
+          const canRead = admin || actionPermissions.view === true ||
             (!!stage && signStages[stage] === true) || canEditApproved || canContinueApprovedEdit ||
             (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item =>
               TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus && signStages[item.id] === true));
@@ -4349,14 +4358,15 @@ export default {
           return json({
             memo: record,
             permissions: {
-              signStages, isAdmin: admin,
-              canEdit: canEditDraft || canEditApproved,
+              signStages, actionPermissions, isAdmin: admin,
+              canEdit: (admin || actionPermissions.edit === true) && (canEditDraft || canEditApproved),
               canEditAfterApproval: canEditApproved,
-              canSubmit: canEditDraft,
-              canRevokeApproval: (admin || (canCreate && record.createdBy?.key === actor.key)) &&
+              canSubmit: (admin || actionPermissions.submit === true) && (canEditDraft || canContinueApprovedEdit),
+              canRevokeApproval: (admin || actionPermissions.revokeApproval === true) &&
                 ["pending_accounts", "pending_audit", "pending_finance", "pending_management", "approved", "paper_approval"].includes(record.status),
-              canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
-              canDelete: admin, canRenumber: admin,
+              canCancel: record.status !== "cancelled" && (admin || actionPermissions.cancel === true),
+              canDelete: admin || actionPermissions.delete === true,
+              canRenumber: admin || actionPermissions.renumber === true,
               currentStage: stage, canSign: !!stage && signStages[stage] === true
             }
           }, 200, cors);
@@ -4368,6 +4378,7 @@ export default {
           const finalStatus = ["approved", "paper_approval"].includes(existing.status);
           const canEditFinal = finalStatus && canEditApprovedForActor;
           const canEditDraft = ["draft", "returned"].includes(existing.status) &&
+            (admin || actionPermissions.edit === true) &&
             canEditTransferMemoDraft(existing, actor, admin, canCreate, memoAdminSettings);
           if (!canEditDraft && !canEditFinal) {
             return json({ error: { message: "تعديل هذه المذكرة غير متاح لحسابك أو أن حالتها لا تسمح بالتعديل." } }, 403, cors);
@@ -4388,7 +4399,10 @@ export default {
         if (action === "submit" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!canEditTransferMemoDraft(found.memo, actor, admin, canCreate, memoAdminSettings)) return json({ error: { message: "إرسال المذكرة متاح لمنشئها أو للمستخدم المخول بمتابعة تعديلها." } }, 403, cors);
+          if ((!admin && actionPermissions.submit !== true) ||
+              !canEditTransferMemoDraft(found.memo, actor, admin, canCreate, memoAdminSettings)) {
+            return json({ error: { message: "لا تملك صلاحية إرسال هذه المذكرة للاعتماد." } }, 403, cors);
+          }
           const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
           await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
           await notifyTransferMemoStage(env, result.memo, "accounts", actor);
@@ -4397,8 +4411,9 @@ export default {
         if (action === "paper-approve" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!canEditTransferMemoDraft(found.memo, actor, admin, canCreate, memoAdminSettings)) {
-            return json({ error: { message: "اختيار الاعتماد الورقي متاح لمنشئ المذكرة أو للمستخدم المخول بمتابعة تعديلها." } }, 403, cors);
+          if ((!admin && actionPermissions.paperApprove !== true) ||
+              !canEditTransferMemoDraft(found.memo, actor, admin, canCreate, memoAdminSettings)) {
+            return json({ error: { message: "لا تملك صلاحية اختيار مسار الاعتماد الورقي لهذه المذكرة." } }, 403, cors);
           }
           const result = await transferMemoStoreCommand(env, { command: "paperApprove", id: memoId, actor });
           await recordInternalAudit(env, auth, "transfer_memo_paper_approval_selected", String(result.memo.number || ""));
@@ -4417,8 +4432,8 @@ export default {
         if (action === "revoke-approval" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) {
-            return json({ error: { message: "إلغاء التعميد للتعديل متاح لمنشئ المذكرة الذي يملك صلاحية الإنشاء أو لمدير النظام فقط." } }, 403, cors);
+          if (!admin && actionPermissions.revokeApproval !== true) {
+            return json({ error: { message: "لا تملك صلاحية إلغاء التعميد للتعديل." } }, 403, cors);
           }
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
@@ -4445,7 +4460,7 @@ export default {
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
           const stage = transferMemoCurrentStage(found.memo);
           if (!stage) return json({ error: { message: "لا توجد مرحلة اعتماد تنتظر التوقيع حالياً." } }, 409, cors);
-          if (!signStages[stage]) return json({ error: { message: "لا تملك صلاحية التوقيع في خانة " + (TRANSFER_MEMO_STAGE_CONFIG.find(x => x.id === stage)?.label || stage) + "." } }, 403, cors);
+          if (!admin && !signStages[stage]) return json({ error: { message: "لا تملك صلاحية التوقيع في خانة " + (TRANSFER_MEMO_STAGE_CONFIG.find(x => x.id === stage)?.label || stage) + "." } }, 403, cors);
           if (memoAdminSettings.options.separationOfDuties === true && found.memo.createdBy?.key === actor.key) {
             return json({ error: { message: "منعاً لتعارض المصالح، لا يستطيع منشئ المذكرة اعتماد المذكرة التي أنشأها." } }, 403, cors);
           }
@@ -4483,8 +4498,8 @@ export default {
         if (action === "cancel" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
-          if (!admin && found.memo.createdBy?.key !== actor.key) {
-            return json({ error: { message: "إلغاء المذكرة متاح لمنشئها أو لمدير النظام فقط." } }, 403, cors);
+          if (!admin && actionPermissions.cancel !== true) {
+            return json({ error: { message: "لا تملك صلاحية إلغاء المذكرة." } }, 403, cors);
           }
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
@@ -4503,7 +4518,7 @@ export default {
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "renumber" && request.method === "POST") {
-          if (!admin) return json({ error: { message: "إعادة ترقيم المذكرات متاحة لمدير النظام فقط." } }, 403, cors);
+          if (!admin && actionPermissions.renumber !== true) return json({ error: { message: "لا تملك صلاحية إعادة ترقيم المذكرات." } }, 403, cors);
           const result = await transferMemoStoreCommand(env, { command: "renumber", id: memoId, actor });
           const lastChange = (result.memo.numberHistory || []).slice(-1)[0];
           await recordInternalAudit(
@@ -4513,7 +4528,7 @@ export default {
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "delete" && request.method === "POST") {
-          if (!admin) return json({ error: { message: "الحذف النهائي مخصص لمدير النظام فقط." } }, 403, cors);
+          if (!admin && actionPermissions.delete !== true) return json({ error: { message: "لا تملك صلاحية الحذف النهائي للمذكرة." } }, 403, cors);
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة أو سبق حذفها." } }, 404, cors);
           const body = await request.json();
@@ -4540,7 +4555,7 @@ export default {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
           if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
           const stage = transferMemoCurrentStage(found.memo);
-          if (!stage || !signStages[stage]) return json({ error: { message: "لا تملك صلاحية إرجاع هذه المذكرة من المرحلة الحالية." } }, 403, cors);
+          if (!stage || (!admin && (!signStages[stage] || actionPermissions.return !== true))) return json({ error: { message: "لا تملك صلاحية إرجاع هذه المذكرة من المرحلة الحالية." } }, 403, cors);
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
             command: "return", id: memoId, stage, reason: body.reason, actor
