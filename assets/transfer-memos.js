@@ -388,15 +388,17 @@ function renderList(){
   var memoPeople=memoBeneficiariesForMemo(m);
   var names=memoPeople.slice(0,2).map(function(person){return person.name}).filter(Boolean).join('، ');
   var extra=memoPeople.length>2?' +'+(memoPeople.length-2):'';
-  var saved=!!(m.id&&m.number),isAdmin=!!(state.permissions&&state.permissions.isAdmin);
-  var isOwner=!!(state.actor&&m.createdBy&&state.actor.key===m.createdBy.key);
-  var canCancel=saved&&m.status!=='cancelled'&&(isAdmin||isOwner);
+  var saved=!!(m.id&&m.number);
+  var canCancel=saved&&m.status!=='cancelled'&&memoActionAllowed('cancel');
+  var canRenumber=saved&&memoActionAllowed('renumber');
+  var canDelete=saved&&memoActionAllowed('delete');
   html+='<article class="memo-list-row"><div class="memo-list-number"><span>رقم المذكرة</span><strong>'+esc(m.number||'—')+'</strong></div>'+
    '<div class="memo-list-main"><strong>'+esc(m.subject||'طلب تحويل')+'</strong><small>'+esc(names||'لم يحدد مستفيد بعد')+esc(extra)+'</small></div>'+
    '<div class="memo-list-meta"><span>'+esc(m.date||'')+'</span><span>'+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
    '<div class="memo-list-status">'+statusBadge(m.status)+'</div>'+(m.status==='cancelled'?'<div class="memo-list-cancel-reason">سبب الإلغاء: '+esc(m.cancelReason||'—')+'</div>':'')+'<button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button>'+
    (canCancel?'<button class="memo-btn danger" type="button" data-cancel-memo="'+esc(m.id)+'">إلغاء المذكرة</button>':'')+
-   (isAdmin&&saved?'<button class="memo-btn memo-renumber" type="button" data-renumber-memo="'+esc(m.id)+'">إعادة الترقيم</button><button class="memo-btn danger memo-delete-final" type="button" data-delete-memo="'+esc(m.id)+'">حذف نهائي</button>':'')+'</article>';
+   (canRenumber?'<button class="memo-btn memo-renumber" type="button" data-renumber-memo="'+esc(m.id)+'">إعادة الترقيم</button>':'')+
+   (canDelete?'<button class="memo-btn danger memo-delete-final" type="button" data-delete-memo="'+esc(m.id)+'">حذف نهائي</button>':'')+'</article>';
  });
  html+='</div>';
  screen.innerHTML=html;
