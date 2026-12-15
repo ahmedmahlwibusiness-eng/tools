@@ -223,3 +223,196 @@
 }
 
 /* v2 regression coverage: compact routing header, clearer text, and highlighted key values. */
+
+/* Single-transfer maximum-data layout: use the A4 free space and make key values easy to scan. */
+/* Give the single-beneficiary document more vertical rhythm without moving the letterhead or approval footer. */
+.memo-paper.memo-paper--single .memo-paper-inner{
+  gap:2.9mm!important
+}
+.memo-paper.memo-paper--single .memo-doc-transfer-group{
+  gap:1.8mm!important;padding:2.1mm!important
+}
+.memo-paper.memo-paper--single .memo-single-recipient{
+  min-height:14mm!important;box-sizing:border-box!important;
+  gap:1.3mm!important;padding:2.1mm 2.7mm!important;
+  border:1px solid #cbdce6!important;border-right:1.2mm solid #173e56!important;
+  border-radius:1.5mm!important;background:#edf4f8!important
+}
+.memo-paper.memo-paper--single .memo-single-recipient-title{
+  font-size:9.4pt!important;font-weight:900!important;color:#173e56!important
+}
+.memo-paper.memo-paper--single .memo-single-recipient-fields{gap:1.2mm 2.2mm!important}
+.memo-paper.memo-paper--single .memo-single-info-row{
+  min-height:6.5mm!important;box-sizing:border-box!important;
+  gap:1.2mm!important;padding:1.1mm 1.6mm!important;
+  border:1px solid #d2e0e8!important;border-radius:1mm!important;
+  background:#fff!important
+}
+.memo-paper.memo-paper--single .memo-single-info-row small{
+  font-size:8pt!important;color:#526a79!important;font-weight:800!important
+}
+.memo-paper.memo-paper--single .memo-single-info-row strong{
+  font-size:9.2pt!important;color:#173e56!important;font-weight:900!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-list{gap:1.7mm!important}
+.memo-paper.memo-paper--single .memo-single-transfer-card{
+  min-height:31mm!important;box-sizing:border-box!important;
+  gap:1.25mm!important;padding:2mm 2.5mm!important;
+  border:1px solid #cbd9e2!important;border-top:1.15mm solid #9a1e28!important;
+  border-radius:1.7mm!important;background:#fff!important;
+  box-shadow:0 .45mm 1.5mm rgba(25,48,65,.06)!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-head{
+  padding-bottom:1mm!important;border-bottom:1px solid #e2e9ee!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-head strong{
+  font-size:9.1pt!important;font-weight:900!important;color:#81232c!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-fields{
+  gap:1.05mm 1.5mm!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field{
+  min-width:0!important;box-sizing:border-box!important;
+  gap:.6mm!important;padding:.75mm 1.25mm!important;
+  border:1px solid #e0e8ed!important;border-radius:1mm!important;
+  background:#f8fafb!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field small{
+  font-size:7.7pt!important;color:#526a79!important;font-weight:800!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field p{
+  font-size:8.4pt!important;line-height:1.42!important;color:#263f50!important;
+  overflow-wrap:anywhere!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field--amount{
+  border-color:#bfd4e1!important;background:#e8f2f8!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field--amount strong,
+.memo-paper.memo-paper--single .memo-doc-amount-number{
+  padding:.7mm 1.3mm!important;border-radius:.9mm!important;
+  background:#d5e7f1!important;color:#103d59!important;
+  font-size:10pt!important;font-weight:900!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field--currency{
+  border-color:#d0dfe7!important;background:#eef4f7!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field--currency strong{
+  font-size:8.9pt!important;color:#1d485f!important;font-weight:900!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field:nth-child(3){
+  border-color:#e7dfc8!important;background:#faf7ed!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-field:nth-child(4){
+  border-color:#dce5dc!important;background:#f2f7f1!important
+}
+.memo-paper.memo-paper--single .memo-doc-currency-summary{
+  min-height:13mm!important;box-sizing:border-box!important;
+  gap:1.2mm!important;padding:2mm 2.5mm!important;
+  border:1px solid #cad9e2!important;border-radius:1.5mm!important;
+  background:#f0f5f8!important
+}
+.memo-paper.memo-paper--single .memo-doc-summary-head>strong{
+  font-size:9pt!important;color:#173e56!important
+}
+.memo-paper.memo-paper--single .memo-doc-summary-head>span{
+  font-size:7.7pt!important;color:#435969!important
+}
+.memo-paper.memo-paper--single .memo-currency-total-grid{gap:1.1mm!important}
+.memo-paper.memo-paper--single .memo-currency-total-card{
+  min-height:7mm!important;box-sizing:border-box!important;
+  padding:1mm 1.5mm!important;gap:1.2mm!important;
+  border:1px solid #cbdce6!important;border-radius:1mm!important;
+  background:#e7f0f5!important
+}
+.memo-paper.memo-paper--single .memo-currency-total-card small{font-size:7.2pt!important;color:#506879!important}
+.memo-paper.memo-paper--single .memo-currency-total-card strong{font-size:8.8pt!important;color:#123e58!important;font-weight:900!important}
+.memo-paper.memo-paper--single .memo-currency-total-card span{font-size:7.8pt!important;color:#244d63!important}
+.memo-paper.memo-paper--single .memo-doc-notes{
+  min-height:15mm!important;box-sizing:border-box!important;
+  gap:1mm!important;padding:2.5mm 3mm!important;
+  border:1px solid #e3d9bd!important;border-right:1.2mm solid #9a7b37!important;
+  border-radius:1.5mm!important;background:#faf7ed!important
+}
+.memo-paper.memo-paper--single .memo-doc-notes>strong{
+  font-size:8.8pt!important;color:#755d27!important
+}
+.memo-paper.memo-paper--single .memo-doc-notes p{
+  font-size:8.7pt!important;line-height:1.45!important;color:#3e3a2f!important
+}
+
+/* Keep the same treatment in the generated A4 PDF, with a fixed letterhead-safe area. */
+@media print{
+  .memo-print-root .memo-paper.memo-paper--single.has-letterhead .memo-paper-inner{
+    inset:27mm 10mm 52mm!important;gap:3mm!important;overflow:hidden!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-transfer-group{
+    gap:1.8mm!important;padding:2mm!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-recipient{
+    min-height:14mm!important;padding:2mm 2.6mm!important;gap:1.2mm!important;
+    border:.25mm solid #cbdce6!important;border-right:1.1mm solid #173e56!important;
+    background:#edf4f8!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-recipient-title{font-size:9pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-info-row{
+    min-height:6.2mm!important;padding:1mm 1.4mm!important;
+    border:.25mm solid #d2e0e8!important;background:#fff!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-info-row small{font-size:7.8pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-info-row strong{font-size:9pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-list{gap:1.7mm!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card{
+    min-height:31mm!important;padding:1.9mm 2.4mm!important;gap:1.2mm!important;
+    border:.25mm solid #cbd9e2!important;border-top:1.1mm solid #9a1e28!important;
+    background:#fff!important;box-shadow:0 .4mm 1.3mm rgba(25,48,65,.06)!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-head{
+    padding-bottom:.9mm!important;border-bottom:.25mm solid #e2e9ee!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-head strong{font-size:8.8pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-fields{gap:1mm 1.4mm!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field{
+    padding:.7mm 1.1mm!important;border:.25mm solid #e0e8ed!important;
+    background:#f8fafb!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field small{font-size:7.5pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field p{
+    font-size:8.2pt!important;line-height:1.38!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field--amount{
+    border-color:#bfd4e1!important;background:#e8f2f8!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field--amount strong,
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-amount-number{
+    padding:.6mm 1.2mm!important;background:#d5e7f1!important;
+    color:#103d59!important;font-size:9.8pt!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field--currency{
+    border-color:#d0dfe7!important;background:#eef4f7!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field--currency strong{font-size:8.7pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field:nth-child(3){
+    border-color:#e7dfc8!important;background:#faf7ed!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-field:nth-child(4){
+    border-color:#dce5dc!important;background:#f2f7f1!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-currency-summary{
+    min-height:13mm!important;padding:1.9mm 2.4mm!important;gap:1.1mm!important;
+    border:.25mm solid #cad9e2!important;background:#f0f5f8!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-currency-total-card{
+    min-height:7mm!important;padding:.9mm 1.3mm!important;gap:1.1mm!important;
+    border:.25mm solid #cbdce6!important;background:#e7f0f5!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-currency-total-card small{font-size:7.1pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-currency-total-card strong{font-size:8.6pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-currency-total-card span{font-size:7.6pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-notes{
+    min-height:15mm!important;padding:2.3mm 2.8mm!important;
+    border:.25mm solid #e3d9bd!important;border-right:1.1mm solid #9a7b37!important;
+    background:#faf7ed!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-notes>strong{font-size:8.6pt!important}
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-notes p{font-size:8.5pt!important;line-height:1.4!important}
+}
