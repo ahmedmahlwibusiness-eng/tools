@@ -107,8 +107,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=8'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=8'));
+  assert.ok(page.includes('transfer-memos.js?v=9'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=9'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -214,6 +214,32 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   assert.match(helpers.amountInArabicWords('10.25','YER'),/فلس/);
   assert.ok(memoUiSource.includes('data-amount-input="true"'));
   assert.ok(memoUiSource.includes('memo-doc-amount-words'));
+});
+
+test('approval records persist and clamp the signer-specific signature position and scale',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  await call(store,{command:'submit',id,actor});
+  const signed=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,signatureLayout:{x:99,y:-90,scale:3},actor});
+  assert.equal(signed.status,200);
+  assert.deepEqual(signed.body.memo.signatures.accounts.layout,{x:35,y:-35,scale:1.6});
+});
+
+test('approval controls are independent of the A4 page and signature image can be moved, scaled and background-cleaned',()=>{
+  assert.ok(memoUiSource.includes('function memoApprovalControlMarkup'));
+  assert.ok(memoUiSource.includes('memo-approval-management-grid'));
+  assert.ok(memoUiSource.includes("var kindButtons=$('[data-kind]',screen)"));
+  assert.ok(memoUiSource.includes("$('[data-copy-index]',box)"));
+  assert.ok(memoUiSource.includes('function beginSignatureDrag'));
+  assert.ok(memoUiSource.includes('function moveSignatureDrag'));
+  assert.ok(memoUiSource.includes('function handleSignatureLayoutChange'));
+  assert.ok(memoUiSource.includes('function handleSignatureToleranceChange'));
+  assert.ok(memoUiSource.includes('sourceContext.putImageData(imageData,0,0)'));
+  assert.ok(memoUiSource.includes('backgroundTolerance:state.pendingSignatureTolerance'));
+  assert.ok(memoUiSource.includes('layout:layout'));
+  assert.ok(workerSource.includes('signatureLayout, actor'));
+  assert.ok(workerSource.includes('layout: signatureLayout'));
 });
 
 test('official signatures are private to each account and approval uses the authenticated user saved signature',()=>{
