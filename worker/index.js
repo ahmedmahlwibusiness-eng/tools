@@ -3232,7 +3232,6 @@ export default {
         const identities = claims.firebase && claims.firebase.identities && typeof claims.firebase.identities === "object"
           ? claims.firebase.identities : {};
         const linkedProviders = [...new Set([
-          ...(Array.isArray(previous && previous.linkedProviders) ? previous.linkedProviders : []),
           ...Object.keys(identities),
           String(claims.firebase && claims.firebase.sign_in_provider || "")
         ].filter(value => ["password", "google.com"].includes(value)))];
@@ -3303,8 +3302,8 @@ export default {
         if (application && application.status === "pending" && application.emailVerified !== true) {
           application.emailVerified = true;
           application.linkedProviders = [...new Set([
-            ...(Array.isArray(application.linkedProviders) ? application.linkedProviders : []),
-            ...Object.keys(claims.firebase && claims.firebase.identities || {})
+            ...Object.keys(claims.firebase && claims.firebase.identities || {}),
+            String(claims.firebase && claims.firebase.sign_in_provider || "")
           ].filter(value => ["password", "google.com"].includes(value)))];
           application.updatedAt = new Date().toISOString();
           await env.ACCESS_KV.put(MEMBER_REQUEST_PREFIX + uid, JSON.stringify(application));
