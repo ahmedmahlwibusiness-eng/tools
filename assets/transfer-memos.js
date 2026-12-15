@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canManage:false},pendingLetterheadData:null,pendingLetterheadName:''};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -111,7 +111,14 @@ function markFormDirty(){state.formDirty=true;state.formChangeSeq++;refreshLiveS
 function refreshLiveSummary(){
  var summary=$('#memo-live-summary'),data=readFormData(),merged=Object.assign({},state.memo||blankMemo(),data);
  if(summary)summary.outerHTML=memoSummaryMarkup(merged);
- var total=$('.memo-total-print .memo-pdf-text');if(total)total.textContent='إجمالي التحويل: '+(memoTotalText(data.rows)||'—');
+ var preview=$('.memo-preview-pages');
+ if(preview){
+  var rows=merged.rows&&merged.rows.length?merged.rows:[blankRow()],pages=merged.kind==='multiple'?Math.max(1,Math.ceil(rows.length/6)):1,html='';
+  for(var i=0;i<pages;i++){var chunk=merged.kind==='multiple'?rows.slice(i*6,i*6+6):[rows[0]];html+=memoPageFields(merged,true,i,pages,chunk,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false)}
+  preview.innerHTML=html;
+  $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
+  var count=$('.memo-preview-heading small');if(count)count.textContent='A4 · '+pages+' صفحة';
+ }
 }
 function scheduleMemoAutoSave(){
  if(state.previewMode)return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
@@ -134,45 +141,65 @@ function appShell(){
  root.innerHTML=
  '<div class="memo-app">'+
   '<header class="memo-app-head">'+
-   '<div class="memo-app-title"><h1>مذكرات التحويل</h1><p>إعداد المذكرات المفردة والمتعددة ومتابعة التوقيعات.</p></div>'+
-   '<div class="memo-actions"><button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button></div>'+
+   '<div class="memo-app-title"><span class="memo-kicker">المستندات المالية</span><h1>مذكرات التحويل</h1><p>أنشئ مذكرة واضحة، راجع تفاصيلها، ثم أرسلها للاعتمادات بالتسلسل.</p></div>'+
+   '<div class="memo-head-actions">'+
+    '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canManage?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
+    '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button>'+
+   '</div>'+
   '</header>'+
   '<div id="memo-status" class="memo-status" hidden role="status" aria-live="polite"></div>'+
   '<section id="memo-screen"></section>'+
  '</div>'+
  '<div class="memo-modal-backdrop" id="memo-sign-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-sign-title">'+
-  '<h3 id="memo-sign-title">التوقيع الإلكتروني</h3><p class="memo-muted">ارسم توقيعك داخل المربع باستخدام الماوس أو إصبعك أو القلم الإلكتروني.</p>'+
+  '<div class="memo-modal-head"><div><span class="memo-kicker">اعتماد إلكتروني</span><h3 id="memo-sign-title">التوقيع على المذكرة</h3></div><button class="memo-icon-btn" type="button" id="memo-sign-cancel" aria-label="إغلاق">×</button></div>'+
+  '<p class="memo-muted">ارسم توقيعك داخل المساحة باستخدام الماوس أو إصبعك أو القلم الإلكتروني.</p>'+
   '<canvas id="memo-sign-canvas" class="memo-sign-canvas" width="1200" height="360"></canvas>'+
-  '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-sign-clear">مسح التوقيع</button><button class="memo-btn" type="button" id="memo-sign-cancel">إلغاء</button><button class="memo-btn primary" type="button" id="memo-sign-save">اعتماد التوقيع</button></div>'+
+  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-sign-clear">مسح التوقيع</button><button class="memo-btn primary" type="button" id="memo-sign-save">اعتماد التوقيع</button></div>'+
  '</div></div>'+
  '<div class="memo-modal-backdrop" id="memo-copy-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-copy-title">'+
-  '<h3 id="memo-copy-title">نسخ بيانات مذكرة سابقة</h3><input id="memo-copy-search" type="search" placeholder="ابحث برقم المذكرة أو الموضوع أو المستفيد..." autocomplete="off">'+
-  '<div id="memo-copy-results" class="memo-beneficiary-results"></div><div class="memo-actions"><button class="memo-btn" type="button" id="memo-copy-close">إغلاق</button></div></div></div>'+
+  '<div class="memo-modal-head"><div><span class="memo-kicker">تسريع الإدخال</span><h3 id="memo-copy-title">نسخ بيانات مذكرة سابقة</h3></div><button class="memo-icon-btn" type="button" id="memo-copy-close" aria-label="إغلاق">×</button></div>'+
+  '<input id="memo-copy-search" type="search" placeholder="ابحث برقم المذكرة أو الموضوع أو المستفيد..." autocomplete="off"><div id="memo-copy-results" class="memo-beneficiary-results"></div>'+
+ '</div></div>'+
  '<div class="memo-modal-backdrop" id="memo-beneficiary-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-beneficiary-title">'+
-  '<h3 id="memo-beneficiary-title">استرجاع بيانات مستفيد سابق</h3><input id="memo-beneficiary-search" type="search" placeholder="ابحث بالاسم أو رقم الجوال..." autocomplete="off">'+
-  '<div id="memo-beneficiary-results" class="memo-beneficiary-results"></div>'+
-  '<div class="memo-actions"><button class="memo-btn" type="button" id="memo-beneficiary-close">إغلاق</button></div>'+
+  '<div class="memo-modal-head"><div><span class="memo-kicker">قاعدة المستفيدين</span><h3 id="memo-beneficiary-title">استرجاع بيانات مستفيد سابق</h3></div><button class="memo-icon-btn" type="button" id="memo-beneficiary-close" aria-label="إغلاق">×</button></div>'+
+  '<input id="memo-beneficiary-search" type="search" placeholder="ابحث بالاسم أو رقم الجوال..." autocomplete="off"><div id="memo-beneficiary-results" class="memo-beneficiary-results"></div>'+
+ '</div></div>'+
+ '<div class="memo-modal-backdrop" id="memo-letterhead-modal" hidden><div class="memo-modal memo-letterhead-modal" role="dialog" aria-modal="true" aria-labelledby="memo-letterhead-title">'+
+  '<div class="memo-modal-head"><div><span class="memo-kicker">هوية المستند</span><h3 id="memo-letterhead-title">الترويسة الرسمية</h3></div><button class="memo-icon-btn" type="button" id="memo-letterhead-close" aria-label="إغلاق">×</button></div>'+
+  '<p class="memo-muted">ارفع صورة صفحة A4 كاملة بالطول، تشمل الترويسة والشعار والخلفية والتذييل. ستُحفظ مركزياً وتظهر في معاينة وطباعة جميع المذكرات.</p>'+
+  '<div class="memo-letterhead-preview"><img id="memo-letterhead-preview" src="'+esc(state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg')+'" alt="معاينة الترويسة الرسمية"></div>'+
+  '<div class="memo-letterhead-meta" id="memo-letterhead-meta">'+esc(state.settings&&state.settings.fileName||'الترويسة الافتراضية')+'</div>'+
+  '<label class="memo-btn memo-file-label" for="memo-letterhead-file">اختيار صورة A4</label><input id="memo-letterhead-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
+  '<div class="memo-letterhead-help">المقاس المطلوب: A4 طولي بنسبة 210 × 297، دون قص أو هوامش إضافية. الصيغ المدعومة: PNG أو JPG أو WebP.</div>'+
+  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-letterhead-reset">العودة للترويسة الافتراضية</button><button class="memo-btn primary" type="button" id="memo-letterhead-save" disabled>حفظ الترويسة</button></div>'+
  '</div></div>';
  $('#memo-new-btn').addEventListener('click',function(){openNew()});
+ $('#memo-letterhead-btn').addEventListener('click',openLetterheadSettings);
  $('#memo-sign-cancel').addEventListener('click',closeSignModal);
  $('#memo-sign-clear').addEventListener('click',clearSignature);
  $('#memo-sign-save').addEventListener('click',saveSignature);
  $('#memo-beneficiary-close').addEventListener('click',function(){$('#memo-beneficiary-modal').hidden=true});
  $('#memo-copy-close').addEventListener('click',function(){$('#memo-copy-modal').hidden=true});
+ $('#memo-letterhead-close').addEventListener('click',function(){$('#memo-letterhead-modal').hidden=true});
  $('#memo-copy-search').addEventListener('input',renderCopyPickerResults);
  $('#memo-beneficiary-search').addEventListener('input',searchBeneficiaries);
+ $('#memo-letterhead-file').addEventListener('change',handleLetterheadFile);
+ $('#memo-letterhead-save').addEventListener('click',function(){saveLetterheadSettings(false)});
+ $('#memo-letterhead-reset').addEventListener('click',function(){saveLetterheadSettings(true)});
 }
 function renderList(){
  var app=$('.memo-app');if(app)app.classList.remove('is-editing');
- var screen=$('#memo-screen');
- var items=state.memos||[];
- var html='<div class="memo-list-tools memo-no-print"><input id="memo-filter" type="search" placeholder="ابحث برقم المذكرة أو اسم المستفيد أو المدخل..."><button class="memo-btn" id="memo-refresh" type="button">تحديث</button></div>';
+ var screen=$('#memo-screen'),items=state.memos||[];
+ var html='<section class="memo-list-intro"><div><span class="memo-kicker">سجل المستندات</span><h2>متابعة مذكرات التحويل</h2><p>اعرض المسودات والمذكرات المرسلة للاعتماد، وافتح أي مذكرة لمراجعة تفاصيلها.</p></div><div class="memo-list-tools"><input id="memo-filter" type="search" placeholder="بحث برقم المذكرة أو المستفيد أو الموضوع"><button class="memo-btn" id="memo-refresh" type="button">تحديث السجل</button></div></section>';
  html+='<div class="memo-list" id="memo-list-items">';
- if(!items.length)html+='<div class="auth-card">لا توجد مذكرات محفوظة حتى الآن. ابدأ بإنشاء مذكرة جديدة.</div>';
+ if(!items.length)html+='<div class="memo-empty"><div class="memo-empty-icon">▤</div><strong>لا توجد مذكرات بعد</strong><p>ابدأ بمذكرة جديدة، وسيظهر سجلها هنا بعد حفظها.</p></div>';
  items.forEach(function(m){
   var names=(m.rows||[]).slice(0,2).map(function(r){return r.name}).filter(Boolean).join('، ');
-  var extra=(m.rows||[]).length>2?' +' + ((m.rows||[]).length-2):'';
-  html+='<article class="memo-list-row"><div class="memo-list-main"><strong>مذكرة رقم '+esc(m.number)+'</strong><small>'+esc(m.subject)+' · '+esc(names||'بدون اسم مستفيد')+esc(extra)+'</small></div><div class="memo-list-meta">'+esc(m.date||'')+' · '+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</div>'+statusBadge(m.status)+'<button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح</button></article>';
+  var extra=(m.rows||[]).length>2?' +'+((m.rows||[]).length-2):'';
+  html+='<article class="memo-list-row"><div class="memo-list-number"><span>رقم المذكرة</span><strong>'+esc(m.number||'—')+'</strong></div>'+
+   '<div class="memo-list-main"><strong>'+esc(m.subject||'طلب تحويل')+'</strong><small>'+esc(names||'لم يحدد مستفيد بعد')+esc(extra)+'</small></div>'+
+   '<div class="memo-list-meta"><span>'+esc(m.date||'')+'</span><span>'+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
+   '<div class="memo-list-status">'+statusBadge(m.status)+'</div><button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button></article>';
  });
  html+='</div>';
  screen.innerHTML=html;
@@ -346,163 +373,150 @@ function memoAuditMarkup(m){
  html+=memoBox(20,728.1,110,14,'memo-pdf-position memo-audit-value',memoText(updatedAt,'memo-f8 memo-blue'));
  return html;
 }
+function memoApprovalMarkup(m,permissions,printMode){
+ var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
+ return '<section class="memo-doc-approvals"><div class="memo-doc-section-title"><span>الاعتمادات</span><small>تسلسل الاعتماد الإداري</small></div><div class="memo-approval-grid">'+STAGES.map(function(stage){
+  var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
+  var content='';
+  if(sig&&sig.data)content='<img class="memo-doc-signature" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
+  else if(canSign&&!printMode)content='<button type="button" class="memo-doc-sign-btn" data-sign-stage="'+stage.id+'">✍ توقيع واعتماد</button><small>بانتظار توقيعك</small>';
+  else content='<div class="memo-doc-sign-line"></div><small>'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
+  return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
+ }).join('')+'</div></section>';
+}
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode){
- var html='',isFirst=pageIndex===0,isLast=pageIndex===pageCount-1;
- html+=memoHeader(m,editable,pageIndex);
+ var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1;
+ var head=state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg';
+ var html='<article class="memo-paper"><img class="memo-letterhead-image" src="'+esc(head)+'" alt="">'+
+  '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
+  '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span><small>التاريخ</small><strong>'+esc(m.date||'')+'</strong></span></div></header>';
  if(isFirst){
-  html+=memoBox(519.861,133.8,39.494,22.5,'memo-pdf-position memo-to-caption',memoText('الإخوة/','memo-f18 memo-strong'));
-  html+=memoBox(334.932,133.9,185.211,22.5,'memo-pdf-position memo-to-value',editable?memoInput('toDepartment',m.toDepartment,{className:'memo-f18 memo-blue'}):memoText(m.toDepartment,'memo-f18 memo-blue'));
-  html+=memoBox(36.278,134.6,50.869,22.5,'memo-pdf-position memo-to-end',memoText('المحترمين','memo-f18 memo-strong'));
-  html+=memoBox(402.125,161.4,120.207,22.5,'memo-pdf-position memo-greeting',memoText(m.greeting||'تحية طيبة وبعد ...','memo-f18 memo-strong'));
-  html+=memoBox(209.275,190.4,177.086,22.5,'memo-pdf-position memo-subject',editable?memoInput('subject',m.subject,{className:'memo-f18 memo-black'}):memoText(m.subject||'الموضوع/طلب تحويل','memo-f18 memo-strong'));
-  html+=memoBox(103.586,220.9,454.297,22.5,'memo-pdf-position memo-introduction',memoText(m.introduction||'للإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:','memo-f18 memo-strong'));
- }else{
-  html+=memoBox(103.586,220.9,454.297,22.5,'memo-pdf-position memo-introduction',memoText('تكملة بيانات المستفيدين - الصفحة '+(pageIndex+1)+' من '+pageCount,'memo-f18 memo-strong'));
- }
- if(m.kind==='single'){
-  var row=(pageRows&&pageRows[0])||m.rows[0]||blankRow();
-  html+=memoBox(525.294,270.4,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
-  html+=memoBox(489.504,270.8,35.198,22.5,'memo-pdf-position memo-field-label',memoText('الاسم:','memo-f18 memo-strong'));
-  html+=memoBox(234.608,271.3,254.892,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-name',row.name,{className:'memo-f18 memo-blue'}):memoText(row.name,'memo-f18 memo-blue'));
-  html+=memoBox(525.294,308.3,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
-  html+=memoBox(461.794,308.3,61.974,22.5,'memo-pdf-position memo-field-label',memoText('رقم الجوال:','memo-f18 memo-strong'));
-  html+=memoBox(398.176,308.3,64.431,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-phone',row.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(row.phone,'memo-f18 memo-blue'));
-  html+=memoBox(525.261,343.5,26.263,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
-  html+=memoBox(492.8,343.5,30.9,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ:','memo-f18 memo-strong'));
-  html+=memoBox(405.501,343.5,87.03,22.5,'memo-pdf-position memo-field-input',editable?memoInput('row-amount',row.amount,{type:'number',step:'0.01',min:'0',className:'memo-f18 memo-blue memo-center'}):memoText(row.amount,'memo-f18 memo-blue memo-center'));
-  html+=memoBox(361.629,345.2,43.62,20,'memo-pdf-position memo-currency',editable?memoSelect('row-currency',row.currency,{className:'memo-f18 memo-red'}):memoText(currencyLabel(row.currency),'memo-f14 memo-red memo-center'));
-  html+=memoBox(525.494,388.3,26.264,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
-  html+=memoBox(461.995,388.3,61.974,22.5,'memo-pdf-position memo-field-label',memoText('المبلغ كتابتاً:','memo-f18 memo-strong'));
-  html+=memoBox(14.726,375.3,448.082,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="row-amountWords" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(row.amountWords||'')+'</textarea>':memoText(row.amountWords,'memo-f18 memo-blue'));
-  html+=memoBox(526.061,457.7,26.264,22.5,'memo-pdf-position memo-diamond',memoText('♦','memo-f14 memo-black'));
-  html+=memoBox(491.135,457.7,33.401,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
-  html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="row-statement" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(row.statement||'')+'</textarea>':memoText(row.statement,'memo-f18 memo-blue'));
- }else{
-  // The source PDF uses five recipient rows with fixed columns: name, phone, amount and currency.
-  html+=memoBox(340.9,247.3,43.4,22.5,'memo-pdf-position memo-table-heading',memoText('الاسماء:','memo-f18 memo-strong memo-center'));
-  html+=memoBox(169.6,247.1,62,22.5,'memo-pdf-position memo-table-heading',memoText('الارقام:','memo-f18 memo-strong memo-center'));
-  html+=memoBox(107.2,247.1,33.7,22.5,'memo-pdf-position memo-table-heading',memoText('المبالغ:','memo-f18 memo-strong memo-center'));
-  var rowYs=[271.4,298.2,325.0,351.8,378.7];
-  for(var slot=0;slot<5;slot++){
-   var idx=pageIndex*5+slot,rr=pageRows&&pageRows[slot]||blankRow(),y=rowYs[slot];
-   html+=memoBox(235.134,y-0.4,254.892,22.5,'memo-pdf-position memo-multi-name',editable?memoMultiInput(idx,'name',rr.name,{className:'memo-f18 memo-blue'}):memoText(rr.name,'memo-f18 memo-blue'));
-   html+=memoBox(168.3,y,64.5,22.5,'memo-pdf-position memo-multi-phone',editable?memoMultiInput(idx,'phone',rr.phone,{type:'tel',className:'memo-f18 memo-blue'}):memoText(rr.phone,'memo-f18 memo-blue memo-center'));
-   html+=memoBox(80.5,y,87,22.5,'memo-pdf-position memo-multi-amount',editable?memoMultiInput(idx,'amount',rr.amount,{type:'number',className:'memo-f18 memo-blue memo-center'}):memoText(rr.amount,'memo-f18 memo-blue memo-center'));
-   html+=memoBox(35.9,y+0.2,43.6,20,'memo-pdf-position memo-multi-currency',editable?memoMultiSelect(idx,rr.currency):memoText(currencyLabel(rr.currency),'memo-f14 memo-red memo-center'));
-   html+=memoBox(492.4,y-0.6,26.2,22.5,'memo-pdf-position memo-multi-diamond',memoText('♦','memo-f14 memo-black'));
-   if(editable){
-    html+=memoBox(14, y+1, 11, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-recall-row="'+idx+'" title="استرجاع مستفيد سابق">↶</button>');
-    html+=memoBox(25, y+1, 10, 20,'memo-pdf-position memo-row-tools memo-no-print','<button type="button" data-remove-row="'+idx+'" title="حذف المستفيد">×</button>');
-   }
-  }
-  if(isLast)html+=memoBox(16,402.0,540,14,'memo-pdf-position memo-total-print',memoText('إجمالي التحويل: '+(memoTotalText(m.rows)||'—'),'memo-f8 memo-strong'));
-  html+=memoBox(236.6,419.8,33.4,22.5,'memo-pdf-position memo-field-label',memoText('البيان:','memo-f18 memo-strong'));
-  var sharedStatement=(m.rows&&m.rows[0]&&m.rows[0].statement)||'';
-  if(isFirst&&editable){
-   html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input', '<textarea data-memo-field="multi-statement" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(sharedStatement)+'</textarea>');
-  }else{
-   html+=memoBox(15.293,444.7,476.106,64,'memo-pdf-position memo-large-input',memoText(sharedStatement,'memo-f18 memo-blue'));
-  }
- }
- // Notes, thanks, audit details and approval captions remain in the same original positions.
+  html+='<section class="memo-doc-routing"><div><small>إلى</small><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong></div><div><small>الموضوع</small><strong>'+esc(m.subject||'طلب تحويل')+'</strong></div></section>'+
+   '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.')+'</p>';
+ }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
+ html+='<div class="memo-doc-section-title"><span>تفاصيل المستفيدين والتحويل</span><small>صفحة '+(pageIndex+1)+' من '+pageCount+'</small></div>'+
+  '<table class="memo-doc-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th></tr></thead><tbody>';
+ if(!rows.length)html+='<tr><td colspan="6">لا توجد بيانات مستفيدين.</td></tr>';
+ rows.forEach(function(row,index){
+  html+='<tr><td>'+(pageIndex*6+index+1)+'</td><td>'+esc(row.name||'—')+'</td><td dir="ltr">'+esc(row.phone||'—')+'</td><td dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
+ });
+ html+='</tbody></table>';
  if(isLast){
-  html+=memoBox(490.194,525.8,61.974,22.5,'memo-pdf-position memo-note-label',memoText('ملاحظة:','memo-f18 memo-red memo-strong'));
-  html+=memoBox(16.549,512.8,474.458,64,'memo-pdf-position memo-large-input',editable?'<textarea data-memo-field="notes" class="memo-pdf-textarea memo-f18 memo-blue">'+esc(m.notes||'')+'</textarea>':memoText(m.notes,'memo-f18 memo-blue'));
-  html+=memoBox(237.715,598.9,120.206,22.5,'memo-pdf-position memo-thanks',memoText('شاكرين تعاونكم.','memo-f18 memo-strong memo-center'));
-  html+=memoAuditMarkup(m);
-  html+=memoSignatureMarkup(m,permissions,printMode);
+  html+='<div class="memo-doc-total"><span>عدد المستفيدين: <strong>'+((m.rows||[]).filter(function(r){return String(r.name||'').trim()||Number(r.amount)>0}).length)+'</strong></span><span>إجمالي التحويل: <strong>'+esc(memoTotalText(m.rows)||'—')+'</strong></span></div>';
+  if(m.kind==='single'&&m.rows&&m.rows[0]&&m.rows[0].amountWords)html+='<div class="memo-doc-words"><small>المبلغ كتابةً</small><strong>'+esc(m.rows[0].amountWords)+'</strong></div>';
+  if(m.notes)html+='<section class="memo-doc-notes"><strong>ملاحظات</strong><p>'+esc(m.notes)+'</p></section>';
+  html+='<p class="memo-doc-thanks">شاكرين تعاونكم.</p>';
+  html+=memoApprovalMarkup(m,permissions,printMode);
+  html+='<footer class="memo-doc-audit"><span>أُعدّت بواسطة: '+esc(actorName(m.createdBy||state.actor))+'</span><span>تاريخ الإدخال: '+esc(formatDateTime(m.createdAt))+'</span><span>آخر تعديل: '+esc(formatDateTime(m.updatedAt))+'</span></footer>';
  }
- return '<article class="memo-sheet" data-memo-page="'+pageIndex+'"><img class="memo-background" src="assets/transfer-memo-background.webp" alt="">'+html+'</article>';
+ html+='<div class="memo-doc-page-number">صفحة '+(pageIndex+1)+' / '+pageCount+'</div></div></article>';
+ return html;
 }
 function renderEditor(){
  var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
  var editable=!state.previewMode&&permissions.canEdit!==false&&['draft','returned'].includes(m.status);
  var screen=$('#memo-screen');
- var allRows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
- var pageCount=m.kind==='multiple'?Math.max(1,Math.ceil(Math.max(5,allRows.length)/5)):1;
- var pages='';
- for(var pageIndex=0;pageIndex<pageCount;pageIndex++){
-  var chunk=m.kind==='multiple'?allRows.slice(pageIndex*5,pageIndex*5+5):[allRows[0]||blankRow()];
-  pages+=memoPageFields(m,editable,pageIndex,pageCount,chunk,permissions,false);
+ var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
+ var recipientFields='';
+ if(m.kind==='multiple'){
+  recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>قائمة المستفيدين</h3><p>أضف مستفيداً لكل سطر، ويمكنك إدخال عدة تحويلات في مذكرة واحدة.</p></div>'+
+   '<div class="memo-recipient-actions"><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>استرجاع مستفيد</button><button class="memo-btn primary" id="memo-add-row" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button></div></div>'+
+   '<div class="memo-table-wrap"><table class="memo-edit-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th><th></th></tr></thead><tbody>'+
+   rows.map(function(row,i){return '<tr><td>'+(i+1)+'</td><td><input data-memo-row="'+i+'" data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
+    '<td><input data-memo-row="'+i+'" data-row-field="phone" value="'+esc(row.phone)+'" placeholder="رقم الجوال" '+(editable?'':'disabled')+'></td>'+
+    '<td><input data-memo-row="'+i+'" data-row-field="amount" type="number" min="0" step="0.01" value="'+esc(row.amount)+'" placeholder="0.00" '+(editable?'':'disabled')+'></td>'+
+    '<td><select data-memo-row="'+i+'" data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
+    '<td><input data-memo-row="'+i+'" data-row-field="statement" value="'+esc(row.statement)+'" placeholder="سبب التحويل أو البيان" '+(editable?'':'disabled')+'></td>'+
+    '<td class="memo-row-actions">'+(editable?'<button type="button" data-recall-row="'+i+'" aria-label="استرجاع مستفيد">↶</button><button type="button" data-remove-row="'+i+'" aria-label="حذف المستفيد">×</button>':'')+'</td></tr>'}).join('')+
+   '</tbody></table></div>';
+ }else{
+  var row=rows[0]||blankRow();
+  recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>المستفيد والمبلغ</h3><p>أدخل بيانات المستفيد وحدد العملة والمبلغ والبيان.</p></div><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>↶ استرجاع مستفيد سابق</button></div>'+
+   '<div class="memo-form-grid memo-recipient-grid">'+
+    field('اسم المستفيد','row-name',row.name,{disabled:!editable,placeholder:'الاسم الكامل للمستفيد'})+
+    field('رقم الجوال','row-phone',row.phone,{disabled:!editable,type:'tel',placeholder:'رقم التواصل'})+
+    field('المبلغ رقمًا','row-amount',row.amount,{disabled:!editable,type:'number',placeholder:'0.00'})+
+    '<label class="memo-field"><span>العملة</span><select data-memo-field="row-currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></label>'+
+    field('المبلغ كتابةً','row-amountWords',row.amountWords,{disabled:!editable,wide:true,placeholder:'يُحوّل المبلغ إلى كلمات تلقائياً ويمكن تعديله'})+
+    field('البيان','row-statement',row.statement,{disabled:!editable,wide:true,textarea:true,placeholder:'تفاصيل أو سبب التحويل'})+
+   '</div>';
  }
- var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · لم تحفظ بعد</span>';
- if(state.previewMode)statusHtml='<span class="memo-state">معاينة قبل الطباعة</span>';
- var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة قبل الطباعة</button>';
- var tools='<div class="memo-screen-actions memo-no-print">'+
-  '<div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">العودة للسجل</button>'+statusHtml+'</div>'+
-  '<div class="memo-toolbar-actions">'+previewButton+
-   '<button class="memo-btn" id="memo-print" type="button">طباعة PDF</button>'+
-   (editable?((m.kind==='single'?'<button class="memo-btn" id="memo-recall" type="button">استرجاع مستفيد</button>':'')+'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة</button>'+(m.kind==='multiple'?'<button class="memo-btn" id="memo-add-row" type="button">إضافة صفحة</button>':'')+'<button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>'):'')+
-   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
+ var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · غير محفوظة</span>';
+ var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
+ var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
+  '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
+  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>':'')+
+  (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
- var history='<details class="memo-event-log memo-no-print"><summary>سجل المذكرة والتعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
- screen.innerHTML=tools+memoSummaryMarkup(m)+'<div class="memo-sheet-wrap">'+pages+'</div>'+history;
+ var dateValue=m.date||dateNow();
+ var editor='<section class="memo-editor-panel">'+
+  '<div class="memo-panel-heading"><span class="memo-kicker">الخطوة 1</span><h2>بيانات المذكرة</h2><p>أدخل بيانات المستند الأساسية. يحفظ النظام التعديلات تلقائياً بعد اكتمال أول مستفيد.</p></div>'+
+  '<div class="memo-form-grid">'+
+   '<label class="memo-field"><span>تاريخ المذكرة</span><input data-memo-field="date" type="date" value="'+esc(dateValue)+'" '+(editable?'':'disabled')+'></label>'+
+   field('الجهة الموجّه إليها','toDepartment',m.toDepartment,{disabled:!editable,placeholder:'الإدارة أو القسم المستلم'})+
+   field('موضوع المذكرة','subject',m.subject,{disabled:!editable,wide:true,placeholder:'مثال: طلب تحويل مستحقات'})+
+   field('التحية','greeting',m.greeting,{disabled:!editable,wide:true})+
+   field('نص الطلب','introduction',m.introduction,{disabled:!editable,wide:true,textarea:true})+
+  '</div>'+
+  '<div class="memo-kind-switch"><strong>نوع التحويل</strong><label><input type="radio" name="memo-kind" data-kind="single" '+(m.kind==='single'?'checked':'')+' '+(editable?'':'disabled')+'><span>تحويل مفرد</span></label><label><input type="radio" name="memo-kind" data-kind="multiple" '+(m.kind==='multiple'?'checked':'')+' '+(editable?'':'disabled')+'><span>تحويل متعدد</span></label></div>'+
+  '<section class="memo-recipient-section">'+recipientFields+'</section>'+
+  '<div class="memo-form-grid memo-notes-grid">'+field('ملاحظات إضافية','notes',m.notes,{disabled:!editable,wide:true,textarea:true,placeholder:'أي توضيحات أو تعليمات خاصة...'})+'</div>'+
+  (editable?'<div class="memo-editor-footnote"><span class="memo-save-dot"></span> الحفظ التلقائي نشط — لا تغلق الصفحة أثناء ظهور حالة «جارٍ الحفظ».</div>':'')+
+ '</section>';
+ var allRows=rows.length?rows:[blankRow()];
+ var pageCount=m.kind==='multiple'?Math.max(1,Math.ceil(allRows.length/6)):1;
+ var preview='';
+ for(var pageIndex=0;pageIndex<pageCount;pageIndex++){
+  var chunk=m.kind==='multiple'?allRows.slice(pageIndex*6,pageIndex*6+6):[allRows[0]];
+  preview+=memoPageFields(m,editable,pageIndex,pageCount,chunk,permissions,false);
+ }
+ var previewPanel='<aside class="memo-preview-panel"><div class="memo-preview-heading"><div><span class="memo-kicker">معاينة مباشرة</span><strong>شكل المستند عند الطباعة</strong></div><small>A4 · '+pageCount+' صفحة</small></div><div class="memo-preview-pages">'+preview+'</div></aside>';
+ var history='<details class="memo-event-log memo-no-print"><summary>سجل التعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
+ screen.innerHTML=tools+memoSummaryMarkup(m)+'<div class="memo-workspace-grid '+(state.previewMode?'preview-mode':'')+'">'+editor+previewPanel+'</div>'+history;
  var back=$('#memo-back');if(back)back.addEventListener('click',async function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise;loadList()});
- var preview=$('#memo-preview');if(preview)preview.addEventListener('click',enterMemoPreview);
- var edit=$('#memo-edit');if(edit)edit.addEventListener('click',leaveMemoPreview);
+ var previewBtn=$('#memo-preview');if(previewBtn)previewBtn.addEventListener('click',enterMemoPreview);
+ var editBtn=$('#memo-edit');if(editBtn)editBtn.addEventListener('click',leaveMemoPreview);
  var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
  var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
- var kindButtons=$('[data-kind]');
- kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor()})});
+ var kindButtons=$('[data-kind]',screen);
+ kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
  screen.addEventListener('input',handleMemoFormChange);
  screen.addEventListener('change',handleMemoFormChange);
  initializeAmountWords(screen,m);
- var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){
-  var data=readFormData(),used=data.rows.filter(function(r){return r.name||r.phone||Number(r.amount)>0}).length;
-  if(used<5){notify('يوفر النموذج الأصلي خمسة صفوف في كل صفحة. أكمل الصفوف الظاهرة أولاً.');return}
-  data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor();
- });
- $$('[data-remove-row]').forEach(function(btn){btn.addEventListener('click',function(){
-  var data=readFormData(),idx=Number(btn.dataset.removeRow);
-  data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});
-  data.rows.forEach(function(row){delete row._sourceIndex});
-  if(!data.rows.length)data.rows=[blankRow()];
-  state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();renderEditor();
- })});
- $$('[data-recall-row]').forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
- $$('[data-sign-stage]').forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
- $('[data-greg-part]').forEach(function(input){input.addEventListener('change',function(){
-  var next=parseGregorianParts(screen,m.date),parts=getHijriParts(next);
-  $('[data-hijri-part]').forEach(function(part){var key=part.dataset.hijriPart;if(parts[key])part.value=parts[key]});
- })});
+ var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
+ $$('[data-remove-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),idx=Number(btn.dataset.removeRow);data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});data.rows.forEach(function(row){delete row._sourceIndex});if(!data.rows.length)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $$('[data-recall-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
+ $$('[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
 }
 function readFormData(){
- var m=state.memo||blankMemo();
- var screen=$('#memo-screen')||root;
- var date=parseGregorianParts(screen,m.date);
- var hijriDay=$('[data-hijri-part="day"]',screen),hijriMonth=$('[data-hijri-part="month"]',screen),hijriYear=$('[data-hijri-part="year"]',screen);
- var correspondingDate=(hijriDay&&hijriMonth&&hijriYear)?[hijriDay.value.trim(),hijriMonth.value.trim(),hijriYear.value.trim()].filter(Boolean).join(' '):hijriDate(date);
- var common={kind:m.kind||'single',date:date,correspondingDate:correspondingDate,
-  toDepartment:( $('[data-memo-field="toDepartment"]',screen)||{}).value||m.toDepartment,
-  subject:( $('[data-memo-field="subject"]',screen)||{}).value||m.subject,
-  greeting:m.greeting,introduction:m.introduction,
-  notes:( $('[data-memo-field="notes"]',screen)||{}).value||'',
-  rows:[]};
+ var m=state.memo||blankMemo(),screen=$('#memo-screen')||root;
+ var get=function(name){var el=$('[data-memo-field="'+name+'"]',screen);return el?el.value:''};
+ var date=get('date')||m.date||dateNow();
+ var common={kind:m.kind||'single',date:date,correspondingDate:hijriDate(date),
+  toDepartment:get('toDepartment')||m.toDepartment||'الإدارة العامة',
+  subject:get('subject')||m.subject||'طلب تحويل',
+  greeting:get('greeting')||m.greeting||'تحية طيبة وبعد',
+  introduction:get('introduction')||m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.',
+  notes:get('notes'),rows:[]};
  if(common.kind==='multiple'){
-  var statement=($('[data-memo-field="multi-statement"]',screen)||{}).value||'';
   var rowsByIndex={};
   $$('[data-memo-row][data-row-field]',screen).forEach(function(input){
    var index=Number(input.dataset.memoRow),fieldName=input.dataset.rowField;
-   if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',statement:statement,amountWords:'',_sourceIndex:index};
+   if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:'',_sourceIndex:index};
    rowsByIndex[index][fieldName]=input.value;
   });
-  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){
-   var row=rowsByIndex[index];row.statement=statement;
-   common.rows.push(row);
-  });
+  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){common.rows.push(rowsByIndex[index])});
  }else{
-  var getSingle=function(name){var el=$('[data-memo-field="'+name+'"]',screen);return el?el.value:''};
-  common.rows=[{id:'',name:getSingle('row-name'),phone:getSingle('row-phone'),amount:getSingle('row-amount'),currency:getSingle('row-currency')||'YER',amountWords:getSingle('row-amountWords'),statement:getSingle('row-statement')}];
+  common.rows=[{id:'',name:get('row-name'),phone:get('row-phone'),amount:get('row-amount'),currency:get('row-currency')||'YER',amountWords:get('row-amountWords'),statement:get('row-statement')}];
  }
  if(!common.rows.length)common.rows=[blankRow()];
  return common;
 }
-
 function initializeAmountWords(screen,m){
  if(!screen||!m||m.kind!=='single')return;
  var amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
@@ -525,8 +539,9 @@ function handleMemoFormChange(event){
 async function enterMemoPreview(){
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
  if(state.autoSavePromise)await state.autoSavePromise;
- if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
- state.memo=Object.assign({},state.memo||blankMemo(),readFormData());state.previewMode=true;renderEditor();
+ var data=readFormData();
+ if((state.memo&&state.memo.id&&state.formDirty)||(!state.memo.id&&hasReadyRecipient(data))){var saved=await saveDraft({silent:true});if(!saved)return}
+ state.memo=Object.assign({},state.memo||blankMemo(),data);state.previewMode=true;renderEditor();
 }
 function leaveMemoPreview(){state.previewMode=false;renderEditor()}
 function formatDateTime(value){
@@ -537,7 +552,9 @@ function currentStageFromStatus(status){var map={pending_accounts:'accounts',pen
 async function printMemo(){
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
  if(state.autoSavePromise)await state.autoSavePromise;
- if(state.memo&&state.memo.id&&state.formDirty){var saved=await saveDraft({silent:true});if(!saved)return}
+ var data=readFormData(),validation=validateMemoData(data,true);
+ if(validation.error){notify(validation.error,true);return}
+ if((!state.memo.id||state.formDirty)&&!(await saveDraft({silent:true})))return;
  var m=Object.assign({},state.memo||blankMemo(),readFormData());
  m.number=(state.memo&&state.memo.number)||'يحدد عند الحفظ';
  m.signatures=(state.memo&&state.memo.signatures)||{};
@@ -546,21 +563,17 @@ async function printMemo(){
  m.createdAt=(state.memo&&state.memo.createdAt)||'';
  m.updatedAt=(state.memo&&state.memo.updatedAt)||'';
  var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
- var pages=m.kind==='multiple'?Math.max(1,Math.ceil(Math.max(5,rows.length)/5)):1;
- var printRoot=document.createElement('div');
- printRoot.className='memo-print-root';printRoot.id='memo-print-root';
- var permissions={signStages:{},currentStage:'',isAdmin:false};
+ var pages=m.kind==='multiple'?Math.max(1,Math.ceil(rows.length/6)):1;
+ var printRoot=document.createElement('div');printRoot.className='memo-print-root';printRoot.id='memo-print-root';
+ var permissions=state.detailPermissions||{signStages:{},currentStage:'',isAdmin:false};
  for(var i=0;i<pages;i++){
-  var chunk=m.kind==='multiple'?rows.slice(i*5,i*5+5):[rows[0]];
+  var chunk=m.kind==='multiple'?rows.slice(i*6,i*6+6):[rows[0]];
   printRoot.insertAdjacentHTML('beforeend',memoPageFields(m,false,i,pages,chunk,permissions,true));
  }
  document.body.appendChild(printRoot);
- var cleanup=function(){
-  if(printRoot&&printRoot.parentNode)printRoot.remove();
-  window.removeEventListener('afterprint',cleanup);
- };
+ var cleanup=function(){if(printRoot&&printRoot.parentNode)printRoot.remove();window.removeEventListener('afterprint',cleanup)};
  window.addEventListener('afterprint',cleanup);
- window.setTimeout(function(){window.print();window.setTimeout(cleanup,60000)},150);
+ window.setTimeout(function(){window.print();window.setTimeout(cleanup,60000)},180);
 }
 
 function currencyLabel(code){return ({YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'})[code]||code}
@@ -729,6 +742,65 @@ function applyBeneficiary(item){
  state.memo=Object.assign({},state.memo,data);
  renderEditor();
 }
+async function openLetterheadSettings(){
+ var modal=$('#memo-letterhead-modal'),preview=$('#memo-letterhead-preview'),meta=$('#memo-letterhead-meta');
+ state.pendingLetterheadData=null;state.pendingLetterheadName='';
+ if(preview)preview.src=state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg';
+ if(meta)meta.textContent=state.settings&&state.settings.fileName||'الترويسة الافتراضية';
+ $('#memo-letterhead-save').disabled=true;$('#memo-letterhead-file').value='';
+ modal.hidden=false;
+}
+function readFileAsDataUrl(blob){
+ return new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(String(reader.result||''))};reader.onerror=function(){reject(new Error('تعذرت قراءة ملف الصورة.'))};reader.readAsDataURL(blob)});
+}
+function blobFromCanvas(canvas,type,quality){
+ return new Promise(function(resolve,reject){canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error('تعذر تجهيز صورة الترويسة.'))},type,quality)});
+}
+async function handleLetterheadFile(event){
+ var file=event.target.files&&event.target.files[0];if(!file)return;
+ try{
+  if(!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة بصيغة PNG أو JPG أو WebP.');
+  if(file.size>15*1024*1024)throw new Error('حجم الصورة الأصلي أكبر من 15 ميجابايت.');
+  var url=URL.createObjectURL(file),img=new Image();
+  await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=function(){reject(new Error('تعذر فتح الصورة المختارة.'))};img.src=url});
+  var ratio=img.width/img.height,expected=210/297;
+  if(Math.abs(ratio-expected)>0.025){URL.revokeObjectURL(url);throw new Error('الصورة ليست بمقاس A4 طولي. استخدم صورة بنسبة 210 × 297 دون قص.')};
+  var canvas=document.createElement('canvas');canvas.width=2480;canvas.height=3508;
+  var ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);
+  var blob=await blobFromCanvas(canvas,'image/webp',0.9);
+  if(blob.size>3.4*1024*1024)blob=await blobFromCanvas(canvas,'image/webp',0.82);
+  if(blob.size>3.4*1024*1024)blob=await blobFromCanvas(canvas,'image/webp',0.72);
+  if(blob.size>3.4*1024*1024)throw new Error('الصورة ما زالت كبيرة بعد ضغطها. قلل دقتها أو حجمها ثم أعد المحاولة.');
+  state.pendingLetterheadData=await readFileAsDataUrl(blob);state.pendingLetterheadName=file.name||'letterhead.webp';
+  $('#memo-letterhead-preview').src=state.pendingLetterheadData;$('#memo-letterhead-meta').textContent=state.pendingLetterheadName+' · '+Math.round(blob.size/1024)+' KB · A4';
+  $('#memo-letterhead-save').disabled=false;
+ }catch(error){notify(error.message,true);event.target.value=''}
+}
+async function saveLetterheadSettings(reset){
+ var button=$('#memo-letterhead-save'),resetButton=$('#memo-letterhead-reset');
+ if(!state.settings||!state.settings.canManage){notify('رفع الترويسة متاح لمالك النظام فقط.',true);return}
+ if(!reset&&!state.pendingLetterheadData){notify('اختر صورة A4 أولاً.',true);return}
+ button.disabled=true;resetButton.disabled=true;
+ try{
+  var result=await request('/api/transfer-memo-settings','PUT',{
+   letterheadData:reset?'':state.pendingLetterheadData,
+   fileName:reset?'':state.pendingLetterheadName
+  });
+  state.settings=result.settings||{letterheadData:reset?'':state.pendingLetterheadData,fileName:reset?'':state.pendingLetterheadName,canManage:true};
+  state.settings.canManage=true;state.pendingLetterheadData=null;state.pendingLetterheadName='';
+  $('#memo-letterhead-modal').hidden=true;
+  if(state.memo)renderEditor();
+  notify(reset?'تمت إعادة الترويسة الافتراضية.':'تم حفظ الترويسة الرسمية وإتاحتها للمستخدمين المصرح لهم.');
+ }catch(error){notify(error.message,true)}
+ finally{button.disabled=!state.pendingLetterheadData;resetButton.disabled=false}
+}
+async function loadLetterheadSettings(){
+ try{
+  var result=await request('/api/transfer-memo-settings','GET');
+  state.settings=Object.assign({letterheadData:'',fileName:'',canManage:false},result.settings||{});
+  state.settings.canManage=result.canManage===true;
+ }catch(error){state.settings={letterheadData:'',fileName:'',canManage:false};}
+}
 async function boot(){
  if(!base){root.innerHTML='<div class="auth-card">عنوان خادم مركز الأدوات غير مضبوط.</div>';return}
  try{
@@ -736,10 +808,12 @@ async function boot(){
   if(!access.tools||access.tools.transfer_memos!==true){root.innerHTML='<div class="auth-card"><h2>مذكرات التحويل غير متاحة لحسابك</h2><p>اطلب من مدير النظام منحك صلاحية استخدام الأداة.</p><a class="memo-btn" href="./">العودة للأدوات</a></div>';return}
   var data=await request('/api/transfer-memos','GET');
   state.permissions=data.permissions||{signStages:{},isAdmin:false};state.actor=state.permissions.actor;state.memos=data.memos||[];
+  await loadLetterheadSettings();
   appShell();
   var memoId=new URLSearchParams(window.location.search).get('memo');
   if(memoId)await openMemo(memoId);else renderList();
  }catch(error){root.innerHTML='<div class="auth-card"><h2>تعذّر فتح مذكرات التحويل</h2><p>'+esc(error.message)+'</p><a class="memo-btn" href="./">العودة للأدوات</a></div>'}
 }
+TG.gate(root,boot);
 TG.gate(root,boot);
 })();
