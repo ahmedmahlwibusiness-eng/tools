@@ -680,3 +680,8 @@ test('printed memo uses larger text and a stronger A4 document frame',()=>{
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:8.5pt!important}'));
   assert.ok(cssSource.includes('border:1.5px solid #526a80!important'));
 });
+
+test('add-currency action is attached to every beneficiary card',()=>{
+  assert.ok(memoUiSource.includes("$$('[data-add-transfer]',screen).forEach"));
+  assert.ok(!memoUiSource.includes("$('[data-add-transfer]',screen).forEach"));
+});
