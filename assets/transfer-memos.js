@@ -171,7 +171,7 @@ function appShell(){
   '<div class="memo-letterhead-meta" id="memo-letterhead-meta">'+esc(state.settings&&state.settings.fileName||'لا توجد ترويسة محفوظة لهذا الحساب')+'</div>'+
   '<label class="memo-btn memo-file-label" for="memo-letterhead-file">اختيار صورة A4</label><input id="memo-letterhead-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
   '<div class="memo-letterhead-help">المقاس المطلوب: A4 طولي بنسبة 210 × 297، دون قص أو هوامش إضافية. الصيغ المدعومة: PNG أو JPG أو WebP.</div>'+
-  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-letterhead-reset">العودة للترويسة الافتراضية</button><button class="memo-btn primary" type="button" id="memo-letterhead-save" disabled>حفظ الترويسة</button></div>'+
+  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-letterhead-reset">إزالة ترويستي والعودة للصفحة البيضاء</button><button class="memo-btn primary" type="button" id="memo-letterhead-save" disabled>حفظ الترويسة</button></div>'+
  '</div></div>';
  $('#memo-new-btn').addEventListener('click',function(){openNew()});
  $('#memo-letterhead-btn').addEventListener('click',openLetterheadSettings);
@@ -384,9 +384,15 @@ function memoApprovalMarkup(m,permissions,printMode){
   return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
  }).join('')+'</div></section>';
 }
+function letterheadForMemo(m){
+ var creatorKey=m&&m.createdBy&&m.createdBy.key||'';
+ var currentKey=state.actor&&state.actor.key||'';
+ if(!creatorKey|| (currentKey&&creatorKey===currentKey))return state.settings&&state.settings.letterheadData||'';
+ return typeof (m&&m.letterheadData)==='string'?m.letterheadData:'';
+}
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode){
  var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1;
- var head=state.settings&&state.settings.letterheadData||'';
+ var head=letterheadForMemo(m);
  var html='<article class="memo-paper '+(head?'has-letterhead':'no-letterhead')+'">'+
   (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
   '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
