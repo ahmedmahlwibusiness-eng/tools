@@ -138,3 +138,87 @@
   .memo-print-root .memo-paper--multiple .memo-doc-table th,
   .memo-print-root .memo-paper--multiple .memo-doc-table td{padding:1.8mm 1.2mm!important}
 }
+
+/* Final print hierarchy: stronger selectors override legacy compact rules without changing page geometry. */
+/* Compact recipient destination: leave a clean central zone available for the company logo. */
+.memo-paper .memo-doc-routing>.memo-doc-address{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  width:100%!important;min-height:0!important;gap:1.2cqw!important;
+  padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important
+}
+.memo-paper .memo-doc-routing>.memo-doc-address>strong:first-child{
+  flex:0 1 auto!important;width:max-content!important;max-width:42%!important;
+  box-sizing:border-box!important;padding:.68cqw 1.2cqw!important;
+  border:1px solid #cbdbe5!important;border-right:.42cqw solid #173e56!important;
+  border-radius:.48cqw!important;background:#edf4f8!important;color:#173c55!important;
+  font-size:1.42cqw!important;line-height:1.35!important;font-weight:900!important
+}
+.memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{
+  flex:0 0 auto!important;margin-inline-start:auto!important;padding:.4cqw .78cqw!important;
+  border:1px solid #f0d9d7!important;border-radius:.4cqw!important;
+  background:#fbf1ef!important;color:#8b2029!important;
+  font-size:1.18cqw!important;line-height:1.35!important;font-weight:900!important;
+  white-space:nowrap!important
+}
+
+/* Slightly larger document copy and clearer hierarchy. */
+.memo-paper .memo-doc-greeting{font-size:1.42cqw!important;line-height:1.42!important}
+.memo-paper .memo-doc-introduction{font-size:1.32cqw!important;line-height:1.45!important}
+.memo-paper .memo-doc-section-title span{font-size:1.24cqw!important}
+.memo-paper .memo-single-recipient-title{font-size:1.12cqw!important}
+.memo-paper .memo-single-info-row small{font-size:.98cqw!important;font-weight:800!important}
+.memo-paper .memo-single-info-row strong{font-size:1.18cqw!important}
+.memo-paper .memo-single-transfer-head strong{font-size:1.16cqw!important}
+.memo-paper .memo-single-transfer-field small{font-size:.96cqw!important}
+.memo-paper .memo-single-transfer-field p{font-size:1.12cqw!important;line-height:1.38!important}
+.memo-paper .memo-single-transfer-field--amount strong,
+.memo-paper .memo-doc-amount-number{font-size:1.24cqw!important;font-weight:900!important}
+
+/* Print rules use matching specificity to beat the older A4 compact overrides. */
+@media print{
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address{
+    display:flex!important;align-items:center!important;justify-content:space-between!important;
+    width:100%!important;min-height:0!important;gap:5mm!important;
+    padding:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important
+  }
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address>strong:first-child{
+    flex:0 1 auto!important;width:max-content!important;max-width:42%!important;
+    box-sizing:border-box!important;padding:1.8mm 3mm!important;
+    border:.3mm solid #cbdbe5!important;border-right:1.1mm solid #173e56!important;
+    border-radius:1.2mm!important;background:#edf4f8!important;color:#173c55!important;
+    font-size:11pt!important;line-height:1.3!important;font-weight:900!important;
+    overflow-wrap:anywhere!important
+  }
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{
+    flex:0 0 auto!important;margin-inline-start:auto!important;padding:1mm 1.8mm!important;
+    border:.25mm solid #f0d9d7!important;border-radius:1mm!important;
+    background:#fbf1ef!important;color:#8b2029!important;
+    font-size:10pt!important;line-height:1.3!important;font-weight:900!important;
+    white-space:nowrap!important
+  }
+  .memo-print-root .memo-paper--single .memo-paper-inner>.memo-doc-greeting{
+    font-size:10.6pt!important;line-height:1.4!important
+  }
+  .memo-print-root .memo-paper--single .memo-paper-inner>.memo-doc-introduction{
+    font-size:10pt!important;line-height:1.4!important
+  }
+  .memo-print-root .memo-paper--single .memo-doc-section-title span{font-size:10pt!important}
+  .memo-print-root .memo-paper--single .memo-single-recipient-title{font-size:9.2pt!important}
+  .memo-print-root .memo-paper--single .memo-single-info-row small{font-size:8.1pt!important}
+  .memo-print-root .memo-paper--single .memo-single-info-row strong{font-size:9.2pt!important}
+  .memo-print-root .memo-paper--single .memo-single-transfer-head strong{font-size:8.9pt!important}
+  .memo-print-root .memo-paper--single .memo-single-transfer-field small{font-size:7.9pt!important}
+  .memo-print-root .memo-paper--single .memo-single-transfer-field p{font-size:8.6pt!important;line-height:1.3!important}
+  .memo-print-root .memo-paper--single .memo-single-transfer-field--amount strong,
+  .memo-print-root .memo-paper--single .memo-doc-amount-number{font-size:9.6pt!important}
+  .memo-print-root .memo-paper--single .memo-single-transfer-field--currency strong{font-size:8.8pt!important}
+  .memo-print-root .memo-paper--single .memo-doc-summary-head>strong{font-size:8.9pt!important}
+  .memo-print-root .memo-paper--single .memo-currency-total-card small{font-size:7.3pt!important}
+  .memo-print-root .memo-paper--single .memo-currency-total-card strong{font-size:8.9pt!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-table{font-size:9.3pt!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-table th{font-size:8.5pt!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-table td{font-size:8.2pt!important}
+}
+
