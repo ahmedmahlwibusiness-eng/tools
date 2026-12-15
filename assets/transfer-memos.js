@@ -815,7 +815,7 @@ function memoBeneficiaryCardMarkup(person,index,editable,multiple,totalBeneficia
  });
  var buttons='<div class="memo-beneficiary-card-actions">'+
   (memoActionAllowed('manageRecipients')?'<button class="memo-btn" type="button" data-recall-beneficiary="'+index+'" '+(editable?'':'disabled')+'>استرجاع بيانات سابقة</button>':'')+
-  (multiple&&totalBeneficiaries>1&&editable?'<button class="memo-btn danger" type="button" data-remove-beneficiary="'+index+'">حذف المستفيد</button>':'')+
+  (multiple&&totalBeneficiaries>1&&editable&&memoActionAllowed('manageRecipients')?'<button class="memo-btn danger" type="button" data-remove-beneficiary="'+index+'">حذف المستفيد</button>':'')+
   '</div>';
  var html='<section class="memo-beneficiary-card" data-beneficiary-card="'+index+'">'+
   '<header class="memo-beneficiary-card-head"><div><span class="memo-kicker">'+(multiple?'المستفيد رقم '+(index+1):'بيانات المستفيد')+'</span><strong>'+(multiple?'بيانات المستفيد':'مستفيد التحويل')+'</strong></div>'+buttons+'</header>'+
@@ -858,7 +858,7 @@ function renderEditor(){
  var beneficiaries=memoBeneficiariesForMemo(m);
  var rows=memoFlattenRows(beneficiaries);
  var recipientFields='<div class="memo-recipients-head"><div><span class="memo-kicker">بيانات التحويل</span><h3>'+(m.kind==='multiple'?'المستفيدون والحوالات':'المستفيد وحوالاته')+'</h3><p>'+(m.kind==='multiple'?'أضف كل مستفيد مرة واحدة، ثم أضف تحته عملة أو أكثر.':'مستفيد واحد يمكن أن تكون له حوالة بعملة واحدة أو عدة عملات.')+'</p></div>'+
-  (m.kind==='multiple'?'<button class="memo-btn primary" id="memo-add-beneficiary" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button>':'')+
+  (m.kind==='multiple'&&memoActionAllowed('manageRecipients',permissions)?'<button class="memo-btn primary" id="memo-add-beneficiary" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button>':'')+
   '</div><div class="memo-beneficiary-list">'+beneficiaries.map(function(person,index){return memoBeneficiaryCardMarkup(person,index,editable,m.kind==='multiple',beneficiaries.length)}).join('')+'</div>';
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · غير محفوظة</span>';
  var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للمذكرة</button>':(canPreview?'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>':'');
@@ -1571,7 +1571,7 @@ function renderTransferMemoAdminSettings(){
    option('allowPostApprovalEdit','السماح بالتعديل بعد الاعتماد','يظهر خيار التعديل فقط للمستخدمين الذين تمنحهم صلاحية التعديل بعد الاعتماد أدناه. كل تعديل يحفظ الاعتماد السابق ويعيد النسخة الجديدة إلى دورة الاعتماد.')+
   '</section>'+
   '<section class="memo-admin-settings-section memo-admin-editor-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">صلاحيات المستخدمين</span><h4>تحديد صلاحيات كل زر وإجراء</h4></div><small>'+users.length+' مستخدم</small></div>'+
-   '<p class="memo-muted">افتح اسم المستخدم وحدد الأزرار المسموح له باستخدامها. الحسابات الجديدة لا تحصل تلقائياً على هذه الصلاحيات. المستخدم الذي لا تمنحه صلاحية لن يظهر له الزر ولن يقبل الخادم تنفيذ الإجراء.</p>'+
+   '<p class="memo-muted">افتح اسم المستخدم وحدد الأزرار المسموح له باستخدامها. يجب منح «عرض سجل المذكرات» للوصول إلى الشاشة؛ وبقية الصلاحيات مستقلة. الحسابات الجديدة لا تحصل تلقائياً على صلاحيات، والخادم يتحقق من كل إجراء.</p>'+
    '<div class="memo-admin-users">'+userMarkup+'</div>'+
   '</section>'+
   '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">إضافات مستقبلية اختيارية</span><h4>حدد الإضافات التي ترغب بتجهيزها</h4></div></div>'+
