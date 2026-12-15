@@ -213,7 +213,7 @@ function appShell(){
  '</div></div>'+
  '<div class="memo-modal-backdrop" id="memo-signature-modal" hidden><div class="memo-modal memo-signature-modal" role="dialog" aria-modal="true" aria-labelledby="memo-signature-title">'+
   '<div class="memo-modal-head"><div><span class="memo-kicker">اعتماد باسم الحساب</span><h3 id="memo-signature-title">توقيعي الرسمي</h3></div><button class="memo-icon-btn" type="button" id="memo-signature-close" aria-label="إغلاق">×</button></div>'+
-  '<p class="memo-muted">ارفع صورة توقيعك مرة واحدة. سيزيل النظام الخلفية تلقائياً ويُبقي أثر التوقيع فقط، ثم يحفظه لحسابك ولا يستخدمه إلا عند اعتمادك للمذكرة.</p>'+
+  '<p class="memo-muted">اسحب التوقيع داخل المعاينة لتحريكه، أو استخدم أشرطة التحريك والحجم. يمكنك ضبط حساسية إزالة الخلفية قبل الحفظ.</p>'+
   '<div class="memo-signature-stage" id="memo-signature-preview"><span>لا يوجد توقيع محفوظ</span></div>'+
   '<div class="memo-letterhead-meta" id="memo-signature-meta">'+esc(state.signatureSettings&&state.signatureSettings.fileName||'لا يوجد توقيع محفوظ لهذا الحساب')+'</div>'+
   '<div class="memo-signature-controls">'+
