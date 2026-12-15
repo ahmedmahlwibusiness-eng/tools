@@ -245,6 +245,12 @@ const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
+const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
+  "view", "create", "edit", "preview", "print", "copy", "manageRecipients",
+  "submit", "paperApprove", "signAccounts", "signAudit", "signFinance", "signManagement",
+  "return", "cancel", "revokeApproval", "delete", "renumber",
+  "postApprovalEdit", "letterheadSettings", "signatureSettings"
+];
 const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
 const TRANSFER_MEMO_STAGE_CONFIG = [
   { id: "accounts", label: "الحسابات المالية", permission: "memo_sign_accounts", next: "audit" },
@@ -1729,18 +1735,78 @@ async function canCreateTransferMemos(identity, env) {
   const own = access.users[identity.username] || {};
   return own.transfer_memos === true;
 }
+async function getTransferMemoActionPermissions(identity, actor, admin, env, settings) {
+  if (admin) return Object.fromEntries(TRANSFER_MEMO_ACTION_PERMISSION_IDS.map(id => [id, true]));
+  if (!identity || identity.internal !== true || !identity.username) return defaultTransferMemoActionPermissions();
+  const access = await readInternalAccess(env);
+  return transferMemoActionPermissionsForUser(identity.username, access.users[identity.username] || {}, settings);
+}
 async function canUseTransferMemos(identity, env) {
-  if (await canCreateTransferMemos(identity, env)) return true;
-  if (!identity || identity.internal !== true || !identity.username) return false;
+  if (!identity) return false;
+  if (isAdmin(identity.email, env, identity)) return true;
+  if (identity.internal !== true || !identity.username) return false;
   const access = await readInternalAccess(env);
   const own = access.users[identity.username] || {};
-  if (MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)) return true;
   const memoSettings = await readTransferMemoAdminSettings(env);
-  return isTransferMemoPostApprovalEditor(transferMemoActor(identity), memoSettings);
+  const permissions = transferMemoActionPermissionsForUser(identity.username, own, memoSettings);
+  return permissions.view === true || MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true) ||
+    permissions.create === true || permissions.postApprovalEdit === true;
+}
+function defaultTransferMemoActionPermissions() {
+  return Object.fromEntries(TRANSFER_MEMO_ACTION_PERMISSION_IDS.map(id => [id, false]));
+}
+function cleanTransferMemoActionPermissions(input) {
+  const permissions = defaultTransferMemoActionPermissions();
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    for (const id of TRANSFER_MEMO_ACTION_PERMISSION_IDS) permissions[id] = input[id] === true;
+  }
+  return permissions;
+}
+function legacyTransferMemoActionPermissions(username, internalPermissions, settings) {
+  const own = internalPermissions && typeof internalPermissions === "object" ? internalPermissions : {};
+  const permissions = defaultTransferMemoActionPermissions();
+  const hasMemoTool = own.transfer_memos === true;
+  const stages = {
+    signAccounts: own.memo_sign_accounts === true,
+    signAudit: own.memo_sign_audit === true,
+    signFinance: own.memo_sign_finance === true,
+    signManagement: own.memo_sign_management === true
+  };
+  const hasStage = Object.values(stages).some(Boolean);
+  if (hasMemoTool) {
+    ["view", "create", "edit", "preview", "copy", "manageRecipients", "submit", "paperApprove",
+      "cancel", "revokeApproval", "letterheadSettings", "signatureSettings"].forEach(id => { permissions[id] = true; });
+  }
+  if (hasStage) {
+    permissions.view = true;
+    permissions.preview = true;
+    permissions.signatureSettings = true;
+    permissions.return = true;
+    Object.assign(permissions, stages);
+  }
+  const postApproval = !!(
+    settings && settings.options && settings.options.allowPostApprovalEdit === true &&
+    Array.isArray(settings.postApprovalEditors) &&
+    settings.postApprovalEditors.includes(String(username || "").toLowerCase())
+  );
+  if (postApproval) {
+    permissions.view = true;
+    permissions.postApprovalEdit = true;
+    permissions.edit = true;
+    permissions.preview = true;
+  }
+  return permissions;
+}
+function transferMemoActionPermissionsForUser(username, internalPermissions, settings) {
+  const key = String(username || "").toLowerCase();
+  const saved = settings && settings.userPermissions && Object.prototype.hasOwnProperty.call(settings.userPermissions, key)
+    ? settings.userPermissions[key] : null;
+  if (saved) return cleanTransferMemoActionPermissions(saved);
+  return legacyTransferMemoActionPermissions(key, internalPermissions, settings);
 }
 function defaultTransferMemoAdminSettings() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     options: {
       separationOfDuties: false,
       allowPostApprovalEdit: false
@@ -1755,6 +1821,7 @@ function defaultTransferMemoAdminSettings() {
       beneficiaryPrivacy: false
     },
     postApprovalEditors: [],
+    userPermissions: {},
     updatedAt: "",
     updatedBy: ""
   };
@@ -1773,8 +1840,16 @@ async function readTransferMemoAdminSettings(env) {
       if (!editors.includes(username)) editors.push(username);
     } catch {}
   }
+  const userPermissions = {};
+  for (const [rawUsername, rawPermissions] of Object.entries(saved.userPermissions || {})) {
+    try {
+      const username = normalizeInternalUsername(rawUsername);
+      userPermissions[username] = cleanTransferMemoActionPermissions(rawPermissions);
+      if (userPermissions[username].postApprovalEdit && !editors.includes(username)) editors.push(username);
+    } catch {}
+  }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     options: {
       separationOfDuties: options.separationOfDuties === true,
       allowPostApprovalEdit: options.allowPostApprovalEdit === true
@@ -1789,6 +1864,7 @@ async function readTransferMemoAdminSettings(env) {
       beneficiaryPrivacy: planned.beneficiaryPrivacy === true
     },
     postApprovalEditors: editors,
+    userPermissions,
     updatedAt: String(saved.updatedAt || "").slice(0, 40),
     updatedBy: String(saved.updatedBy || "").slice(0, 100)
   };
