@@ -262,3 +262,23 @@
 .memo-letterhead-preview .memo-letterhead-blank strong{font-size:.95rem;color:#596773}
 .memo-letterhead-preview .memo-letterhead-blank small{font-size:.72rem;line-height:1.6;color:#8a949c}
 .memo-letterhead-preview img{width:min(100%,320px);max-height:42vh;object-fit:contain}
+
+
+/* Numeric amount fields: grouped thousands, explicit decimal precision and live words. */
+.memo-edit-amount{display:grid;gap:.2rem;min-width:100px}
+.memo-edit-amount input{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.memo-amount-words-live{display:block;max-width:240px;color:var(--muted);font-size:.65rem;line-height:1.5;direction:rtl;text-align:right;white-space:normal}
+.memo-doc-amount-number{font-variant-numeric:tabular-nums;white-space:nowrap}
+.memo-doc-amount-words{display:block;direction:rtl;text-align:right;margin-top:.15cqw;font-size:.68cqw;line-height:1.35;white-space:normal}
+.memo-signature-preview{
+ display:grid;place-items:center;min-height:170px;max-height:260px;overflow:hidden;
+ padding:1rem;border:1px solid var(--line);border-radius:12px;color:var(--muted);
+ background-color:#fff;
+ background-image:linear-gradient(45deg,#e8edf1 25%,transparent 25%),linear-gradient(-45deg,#e8edf1 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf1 75%),linear-gradient(-45deg,transparent 75%,#e8edf1 75%);
+ background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0
+}
+.memo-signature-preview img{display:block;max-width:100%;max-height:210px;width:auto;height:auto;object-fit:contain}
+.memo-signature-modal{width:min(680px,100%)}
+@media print{
+ .memo-doc-amount-words{font-size:5.8pt!important;line-height:1.25!important;margin-top:.4mm!important}
+}
