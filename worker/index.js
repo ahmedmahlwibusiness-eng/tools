@@ -4517,7 +4517,7 @@ export default {
           }
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
-            command: "cancel", id: memoId, reason: body.reason, actor
+            command: "cancel", id: memoId, reason: body.reason, actor: { ...actor, canCancel: admin || actionPermissions.cancel === true }
           });
           await recordInternalAudit(env, auth, "transfer_memo_cancelled", String(result.memo.number || "") + " — " + String(result.memo.cancelReason || ""));
           if (actor.key !== result.memo.createdBy?.key) {
@@ -4533,7 +4533,7 @@ export default {
         }
         if (action === "renumber" && request.method === "POST") {
           if (!admin && actionPermissions.renumber !== true) return json({ error: { message: "لا تملك صلاحية إعادة ترقيم المذكرات." } }, 403, cors);
-          const result = await transferMemoStoreCommand(env, { command: "renumber", id: memoId, actor });
+          const result = await transferMemoStoreCommand(env, { command: "renumber", id: memoId, actor: { ...actor, canRenumber: admin || actionPermissions.renumber === true } });
           const lastChange = (result.memo.numberHistory || []).slice(-1)[0];
           await recordInternalAudit(
             env, auth, "transfer_memo_renumbered",
@@ -4548,7 +4548,7 @@ export default {
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
             command: "delete", id: memoId, confirmationNumber: body.confirmationNumber,
-            adminAuthorized: true, actor
+            adminAuthorized: true, actor: { ...actor, canDelete: admin || actionPermissions.delete === true }
           });
           await recordInternalAudit(
             env, auth, "transfer_memo_permanently_deleted",
