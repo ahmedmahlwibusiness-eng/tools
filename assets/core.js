@@ -139,7 +139,7 @@ var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.fi
 var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
 var session=store.get('auth',null),authSubs=[],loginFlowInProgress=false;
 function loggedIn(){return !!(session&&((session.internal===true&&session.token)||session.refresh))}
-function saveSession(s){var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
+function saveSession(s){var was=loggedIn(),previousAppearanceAccount=appearanceIdentity();session=s;store.set('auth',s);paintAuth();var nextAppearanceAccount=appearanceIdentity();if(!nextAppearanceAccount)resetAppearanceForGuest();else if(previousAppearanceAccount!==nextAppearanceAccount)loadAccountAppearance(true);if(loggedIn()&&!onLoginPage())loadRemindersWidget();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
 function authClient(){
  if(authInstance)return authInstance;
  if(!window.firebase||!firebase.auth)throw new Error('تعذّر تحميل مكتبة تسجيل الدخول الآمن. حدّث الصفحة أو تحقق من الاتصال.');
@@ -153,7 +153,7 @@ function authClient(){
  return authInstance;
 }
 function authReady(){var a=authClient();return(authReadyPromise||Promise.resolve()).then(function(){return a})}
-function saveSdkSession(user){if(session&&session.internal===true)return Promise.resolve(session.token);return user.getIdToken().then(function(id){var s={email:user.email||'',uid:user.uid,refresh:SDK_SESSION,exp:Date.now()+50*60*1000};var was=loggedIn();session=s;store.set('auth',s);paintAuth();if(!was)authSubs.slice().forEach(function(f){try{f()}catch(e){}});return id})}
+function saveSdkSession(user){if(session&&session.internal===true)return Promise.resolve(session.token);return user.getIdToken().then(function(id){var previousAppearanceAccount=appearanceIdentity(),s={email:user.email||'',uid:user.uid,refresh:SDK_SESSION,exp:Date.now()+50*60*1000},was=loggedIn();session=s;store.set('auth',s);paintAuth();if(previousAppearanceAccount!==appearanceIdentity())loadAccountAppearance(true);if(!onLoginPage())loadRemindersWidget();if(!was)authSubs.slice().forEach(function(f){try{f()}catch(e){}});return id})}
 function completePendingLink(user){if(!pendingAuthCredential)return Promise.resolve(user);var credential=pendingAuthCredential;pendingAuthCredential=null;return user.linkWithCredential(credential).then(function(r){return r.user}).catch(function(e){pendingAuthCredential=credential;throw e})}
 function authErrorText(error){var code=String(error&&error.code||'').replace(/^auth\//,'');var map={'popup-closed-by-user':'تم إغلاق نافذة تسجيل الدخول قبل اكتمال العملية.','cancelled-popup-request':'هناك محاولة تسجيل دخول أخرى قيد التنفيذ.','invalid-credential':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','invalid-login-credentials':'البريد الإلكتروني أو كلمة المرور غير صحيحة.','user-disabled':'تم تعطيل هذا الحساب.','network-request-failed':'تعذّر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت وحاول مجدداً.','account-exists-with-different-credential':'هذا البريد مرتبط بطريقة دخول أخرى. سجّل الدخول بالطريقة السابقة أولاً، ثم أعد محاولة ربط الطريقة الجديدة.','credential-already-in-use':'طريقة الدخول هذه مرتبطة بحساب Firebase آخر. لم ندمج الحسابات تلقائياً.','provider-already-linked':'طريقة الدخول هذه مرتبطة بحسابك بالفعل.','email-already-in-use':'هذا البريد مرتبط بحساب آخر.','invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','wrong-password':'كلمة المرور غير صحيحة.','user-not-found':'لا يوجد حساب بهذه البيانات.','weak-password':'كلمة المرور ضعيفة (6 أحرف على الأقل).','too-many-requests':'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.','operation-not-allowed':'طريقة تسجيل الدخول غير مفعّلة في Firebase.'};return map[code]||'تعذّر إكمال تسجيل الدخول. تحقق من إعدادات Firebase وحاول مجدداً.'}
 function providerLogin(){return authReady().then(function(a){var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});var current=a.currentUser;var operation=current?current.linkWithPopup(provider):a.signInWithPopup(provider);return operation.then(function(result){return completePendingLink(result.user)}).catch(function(error){if(error.code==='auth/account-exists-with-different-credential'){pendingAuthCredential=firebase.auth.GoogleAuthProvider.credentialFromError(error)}throw error})})}
@@ -389,29 +389,89 @@ var APPEARANCE_PRESETS={
  rose:{name:"ورد",primary:"#be123c",secondary:"#7c3aed",warm:"#fb923c",top:"#831843"},
  ocean:{name:"محيط",primary:"#1d4ed8",secondary:"#0891b2",warm:"#f97316",top:"#0c4a6e"}
 };
-var appearancePrefs=null,appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+var DEFAULT_APPEARANCE={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
+var appearancePrefs=null,appearancePrefsAccount="",appearancePrefsLoaded=false,appearanceSaveTimer=null,appearanceLoadSequence=0;
+var appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
+function defaultAppearance(){return Object.assign({},DEFAULT_APPEARANCE)}
+function appearanceIdentity(){
+ if(!loggedIn()||!session)return "";
+ if(session.internal===true)return "internal:"+String(session.username||"").trim().toLowerCase();
+ return "firebase:"+String(session.uid||session.email||"").trim().toLowerCase();
+}
+function resetAppearanceForGuest(){
+ if(appearanceSaveTimer){clearTimeout(appearanceSaveTimer);appearanceSaveTimer=null}
+ appearanceLoadSequence++;
+ appearancePrefs=defaultAppearance();appearancePrefsAccount="";appearancePrefsLoaded=false;
+ applyAppearance();
+}
 function readAppearancePrefs(){
- if(appearancePrefs)return appearancePrefs;
- var saved=store.get("prefs",null);
- if(saved&&typeof saved==="object")appearancePrefs=saved;
- else{
-  var old=store.get("appearance",{})||{},oldMode=store.get("mode",null),oldFont=old.font||"IBM Plex Sans Arabic";
-  var reverseFont={"IBM Plex Sans Arabic":"بلكس","Cairo":"القاهرة","Tajawal":"تجوال","Almarai":"المراعي","Noto Sans Arabic":"كوفي","Noto Kufi Arabic":"كوفي","Lalezar":"لاليزار"};
-  appearancePrefs={
-   mode:["light","dark","sepia","auto"].includes(oldMode)?oldMode:"auto",
-   preset:"growth",font:reverseFont[oldFont]||"بلكس",headFont:"لاليزار",logoFont:"لاليزار",
-   size:old.size?Math.min(150,Math.max(85,Math.round(Number(old.size)/16*100))):100,
-   lh:"1.9",backgroundMode:"grad"
-  };
-  if(old.primary)appearancePrefs.color=old.primary;
-  if(old.secondary)appearancePrefs.secondaryColor=old.secondary;
-  if(old.background)appearancePrefs.lightBg=old.background;
-  if(old.text)appearancePrefs.lightText=old.text;
-  store.set("prefs",appearancePrefs);
+ var account=appearanceIdentity();
+ if(!account){
+  if(appearancePrefsAccount||!appearancePrefs){appearancePrefs=defaultAppearance();appearancePrefsAccount="";appearancePrefsLoaded=false}
+  return appearancePrefs;
  }
- if(!appearancePrefs.mode)appearancePrefs.mode="auto";
- if(!appearancePrefs.preset||!APPEARANCE_PRESETS[appearancePrefs.preset])appearancePrefs.preset="growth";
+ if(!appearancePrefs||appearancePrefsAccount!==account){
+  appearancePrefs=defaultAppearance();appearancePrefsAccount=account;appearancePrefsLoaded=false;
+ }
  return appearancePrefs;
+}
+function mergeAppearancePrefs(source){
+ var result=defaultAppearance();
+ if(!source||typeof source!=="object"||Array.isArray(source))return result;
+ var allowed=["mode","preset","font","headFont","logoFont","size","lh","backgroundMode","color","secondaryColor","warmColor","lightBg","lightText"];
+ allowed.forEach(function(key){if(Object.prototype.hasOwnProperty.call(source,key))result[key]=source[key]});
+ if(!["light","dark","sepia","auto"].includes(result.mode))result.mode="auto";
+ if(!APPEARANCE_PRESETS[result.preset])result.preset="growth";
+ ["font","headFont","logoFont"].forEach(function(key){if(!APPEARANCE_FONTS[result[key]])result[key]=key==="font"?"بلكس":"لاليزار"});
+ result.size=Math.min(150,Math.max(85,Number(result.size)||100));
+ if(!["1.6","1.9","2.3"].includes(String(result.lh)))result.lh="1.9";
+ if(!["grad","plain"].includes(result.backgroundMode))result.backgroundMode="grad";
+ ["color","secondaryColor","warmColor","lightBg","lightText"].forEach(function(key){if(result[key]&&!/^#[0-9a-f]{6}$/i.test(String(result[key])))delete result[key]});
+ return result;
+}
+function loadAccountAppearance(force){
+ var account=appearanceIdentity();
+ if(!account){resetAppearanceForGuest();return Promise.resolve(false)}
+ if(!force&&appearancePrefsLoaded&&appearancePrefsAccount===account)return Promise.resolve(true);
+ var sequence=++appearanceLoadSequence;
+ appearancePrefs=defaultAppearance();appearancePrefsAccount=account;appearancePrefsLoaded=false;applyAppearance();
+ var base=workerBase();
+ if(!base){appearancePrefsLoaded=true;return Promise.resolve(false)}
+ return getToken().then(function(token){
+  if(!token)throw new Error("لا توجد جلسة موثقة لتحميل إعدادات المظهر.");
+  return fetch(base+"/api/account/appearance",{method:"GET",headers:{"Authorization":"Bearer "+token,"Accept":"application/json"},cache:"no-store"});
+ }).then(function(response){
+  return response.json().catch(function(){return{}}).then(function(data){
+   if(!response.ok)throw new Error(data.error&&data.error.message||"تعذّر تحميل إعدادات المظهر.");
+   if(sequence!==appearanceLoadSequence||account!==appearanceIdentity())return false;
+   appearancePrefs=mergeAppearancePrefs(data.prefs);appearancePrefsAccount=account;appearancePrefsLoaded=true;applyAppearance();
+   return true;
+  });
+ }).catch(function(error){
+  if(sequence===appearanceLoadSequence&&account===appearanceIdentity()){
+   appearancePrefs=defaultAppearance();appearancePrefsAccount=account;appearancePrefsLoaded=true;applyAppearance();
+   if(window.console)console.warn("Appearance preferences could not be loaded:",error);
+  }
+  return false;
+ });
+}
+function persistAccountAppearance(account,prefs){
+ if(!account||account!==appearanceIdentity())return Promise.resolve(false);
+ var base=workerBase();
+ if(!base)return Promise.resolve(false);
+ return getToken().then(function(token){
+  if(!token||account!==appearanceIdentity())throw new Error("انتهت جلسة الحساب قبل حفظ إعدادات المظهر.");
+  return fetch(base+"/api/account/appearance",{method:"PUT",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({prefs:prefs}),cache:"no-store"});
+ }).then(function(response){
+  return response.json().catch(function(){return{}}).then(function(data){
+   if(!response.ok)throw new Error(data.error&&data.error.message||"تعذّر حفظ إعدادات المظهر.");
+   return true;
+  });
+ }).catch(function(error){
+  if(window.console)console.warn("Appearance preferences could not be saved:",error);
+  if(account===appearanceIdentity())toast("تعذّر مزامنة إعدادات المظهر مع الحساب. تحقق من الاتصال.");
+  return false;
+ });
 }
 function loadAppearanceFont(name,variable){
  var item=APPEARANCE_FONTS[name]||APPEARANCE_FONTS["بلكس"];
@@ -446,7 +506,7 @@ function applyAppearance(){
  loadAppearanceFont(a.logoFont||a.headFont||"لاليزار","--logo");
  if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
 }
-function saveAppearancePrefs(){store.set("prefs",appearancePrefs);applyAppearance()}
+function saveAppearancePrefs(){var account=appearanceIdentity();appearancePrefs=mergeAppearancePrefs(appearancePrefs);appearancePrefsLoaded=!!account;applyAppearance();if(!account)return;if(appearanceSaveTimer)clearTimeout(appearanceSaveTimer);var snapshot=Object.assign({},appearancePrefs);appearanceSaveTimer=setTimeout(function(){appearanceSaveTimer=null;persistAccountAppearance(account,snapshot)},350)}
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
@@ -523,7 +583,7 @@ function appearancePanel(){
  });
  var reset=btn("استعادة إعدادات المدونة الافتراضية",null,function(){
   saved={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
-  appearancePrefs=saved;store.set("prefs",saved);
+  appearancePrefs=mergeAppearancePrefs(saved);appearancePrefsAccount=appearanceIdentity();appearancePrefsLoaded=true;saveAppearancePrefs();
   mode.value="auto";background.value="grad";font.value="بلكس";
   headFont.value="لاليزار";logoFont.value="لاليزار";
   size.value="100";sizeValue.textContent="100%";line.value="1.9";
@@ -578,7 +638,7 @@ function appearancePanel(){
   securityContent.push(memberReset,securityMessage);
  }
  panel.appendChild(section("الحساب وكلمة المرور","إعادة تعيين كلمة المرور وإدارة الحساب",securityContent,false));
- panel.appendChild(el("p",{"class":"appearance-help",text:"تُحفظ التغييرات تلقائياً على هذا الجهاز، وتُستخدم هنا نفس خيارات الثيمات والألوان والخطوط المعتمدة في المدونة."}));
+ panel.appendChild(el("p",{"class":"appearance-help",text:"تُحفظ التغييرات تلقائياً في حسابك، وتظهر عند تسجيل الدخول من أي جهاز."}));
  panel.appendChild(section("المظهر العام","الوضع وخلفية الصفحات",[
   field("وضع العرض",mode,"اختر الوضع الذي يناسب الإضاءة المحيطة."),
   field("خلفية الصفحات",background,"يمكنك استخدام التدرج اللوني أو الخلفية السادة.")
@@ -612,10 +672,10 @@ function chrome(){
  var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html'].indexOf(here)>=0;
  var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{'class':'btn-label',text:'العودة إلى الأدوات'})]):null;
  var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener',title:'المدونة'},[icon('book-open'),el('span',{'class':'btn-label',text:'المدونة'})]):null;
- var settings=el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
-  var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;settings.setAttribute('aria-expanded',String(!p.hidden));
- }},[icon('settings'),el('span',{'class':'btn-label',text:'الإعدادات'})]);
- var acct=el('button',{type:'button','class':'btn btn-nav-account',id:'acct-btn',title:loggedIn()?'الحساب':'تسجيل الدخول',onclick:function(){
+ var settings=loggedIn()?el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
+  var openPanel=function(){var p=D.getElementById('appearance-panel')||appearancePanel();p.hidden=!p.hidden;settings.setAttribute('aria-expanded',String(!p.hidden))};if(!appearancePrefsLoaded)loadAccountAppearance().then(openPanel);else openPanel();
+ }},[icon('settings'),el('span',{'class':'btn-label',text:'الإعدادات'})]):null;
+ var acct=(loggedIn()||!onLoginPage())?el('button',{type:'button','class':'btn btn-nav-account',id:'acct-btn',title:loggedIn()?'الحساب':'تسجيل الدخول',onclick:function(){
   if(!loggedIn()){goLogin();return}
   var old=$('#account-popover');if(old){old.remove();return}
   var info=el('section',{'class':'account-popover',id:'account-popover','aria-label':'معلومات الحساب'},[
@@ -625,7 +685,7 @@ function chrome(){
   ]);
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
- }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]);
+ }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]):null;
  var acts=el('div',{'class':'head-acts','aria-label':'الحساب والإعدادات'},[acct,settings,backTools]);
  var notifications=loggedIn()?el('button',{type:'button','class':'btn btn-nav-notifications',id:'app-notifications-toggle',title:'الإشعارات وطلبات الاعتماد','aria-label':'الإشعارات وطلبات الاعتماد','aria-haspopup':'dialog','aria-expanded':'false'},[
   icon('bell'),el('span',{'class':'btn-label',text:'الإشعارات'}),el('span',{'class':'app-notification-badge',id:'app-notification-badge',hidden:true,text:'0'})
@@ -1059,6 +1119,7 @@ function loadNotificationsWidget(){
  s.setAttribute('data-tg-notification-loader','');D.head.appendChild(s)
 }
 function loadRemindersWidget(){
+ if(!loggedIn()||onLoginPage())return;
  if(D.querySelector('script[data-tg-reminder-loader]'))return;
  var s=D.createElement('script');
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
@@ -1068,10 +1129,11 @@ function loadRemindersWidget(){
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
 function init(){
- loadRemindersWidget();
  applyAppearance();
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
+ if(loggedIn())loadAccountAppearance(true);
+ if(loggedIn()&&!onLoginPage())loadRemindersWidget();
  chrome();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 
 window.TG={D:D,H:H,B:B,$:$,$:$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
