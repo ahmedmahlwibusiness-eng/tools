@@ -482,8 +482,8 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
   assert.ok(memoUiSource.includes('memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst)'));
   assert.ok(cssSource.includes('.memo-single-transfer-card'));
-  assert.ok(cssSource.includes('.memo-single-info-row strong[dir="ltr"]{direction:ltr;text-align:right!important}'));
-  assert.ok(cssSource.includes('.memo-print-root .memo-single-transfer-field strong[dir="ltr"]{direction:ltr!important;text-align:right!important}'));
+  assert.ok(cssSource.includes('.memo-single-info-row strong[dir="ltr"],.memo-single-transfer-field strong[dir="ltr"]{direction:ltr;text-align:right!important}'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-single-info-row strong[dir="ltr"],.memo-print-root .memo-single-transfer-field strong[dir="ltr"]{direction:ltr!important;text-align:right!important}'));
   assert.ok(cssSource.includes('.memo-single-transfer-list{display:grid;gap:.55cqw}'));
   assert.ok(cssSource.includes('.memo-single-info-row'));
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
