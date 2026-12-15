@@ -28,10 +28,13 @@ test('members and internal administrators have separate login methods', () => {
   assert.ok(core.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})"));
   assert.ok(core.includes("sendPasswordResetEmail(email)"));
   assert.ok(core.includes("البريد الإلكتروني غير مؤكد"));
+  assert.ok(core.includes("createUserWithEmailAndPassword(email,memberRegisterPassword.value)"));
+  assert.ok(core.includes("/api/member/request"));
+  assert.ok(core.includes("/api/member/track"));
   assert.ok(core.includes("/api/auth/internal/login"));
   assert.ok(core.includes("/api/auth/internal/reset"));
   assert.ok(core.includes("/api/auth/internal/change-password"));
-  assert.match(core, /هذا المسار مخصص لمدير النظام والمديرين الداخليين/);
+  assert.match(core, /هذا المسار مخصص للمستخدمين الداخليين/);
   assert.match(core, /التسجيل بالبريد/);
   assert.match(core, /التسجيل المحلي/);
   assert.ok(core.includes("loginQuery.get('mode')==='admin'"));
@@ -61,7 +64,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=54'));
+  assert.ok(page.includes('assets/core.js?v=55'));
   assert.ok(page.includes('assets/tools.css?v=44'));
 });
 
