@@ -601,15 +601,9 @@ function memoTextLineCount(value,charactersPerLine){
  },0);
 }
 function memoRowPageUnits(row){
- row=row||{};
- var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
- var lines=Math.max(
-  memoTextLineCount(row.name,27),
-  memoTextLineCount(row.phone,20),
-  memoTextLineCount(words,18),
-  memoTextLineCount(row.statement,29)
- );
- return 1+Math.max(0,lines-1)*.42;
+ // The multiple-transfer print table keeps each transfer on one compact line.
+ // Long values are clipped visually, while full values remain saved in the editor.
+ return .65;
 }
 function memoSingleRowPageUnits(row){
  row=row||{};
@@ -727,17 +721,16 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
  if(m.kind==='single'){
   html+=memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst);
  }else{
-  html+='<table class="memo-doc-table memo-doc-transfer-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان</th></tr></thead><tbody>';
-  if(!rows.length)html+='<tr><td colspan="7">لا توجد بيانات مستفيدين.</td></tr>';
+  html+='<table class="memo-doc-table memo-doc-transfer-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th></tr></thead><tbody>';
+  if(!rows.length)html+='<tr><td colspan="6">لا توجد بيانات مستفيدين.</td></tr>';
   rows.forEach(function(row,index){
    var firstForPerson=index===0||rows[index-1].beneficiaryIndex!==row.beneficiaryIndex;
    var personSpan=1;
    if(firstForPerson){for(var spanIndex=index+1;spanIndex<rows.length&&rows[spanIndex].beneficiaryIndex===row.beneficiaryIndex;spanIndex++)personSpan++}
    var amountCell='<span class="memo-doc-amount-number">'+esc(formatMemoAmount(row.amount)||'—')+'</span>';
-   var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
    html+='<tr><td>'+(firstRowIndex+index+1)+'</td>'+
-    (firstForPerson?'<td class="memo-doc-recipient-cell" rowspan="'+personSpan+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr">'+esc(row.phone||'—')+'</td>':'')+
-    '<td dir="ltr">'+amountCell+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td class="memo-doc-amount-words-cell">'+esc(words||'—')+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
+    (firstForPerson?'<td class="memo-doc-recipient-cell" rowspan="'+personSpan+'" title="'+esc(row.name||'—')+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr" title="'+esc(row.phone||'—')+'">'+esc(row.phone||'—')+'</td>':'')+
+    '<td dir="ltr" title="'+esc(formatMemoAmount(row.amount)||'—')+'">'+amountCell+'</td><td title="'+esc(currencyLabel(row.currency||'YER'))+'">'+esc(currencyLabel(row.currency||'YER'))+'</td><td title="'+esc(row.statement||'—')+'">'+esc(row.statement||'—')+'</td></tr>';
   });
   html+='</tbody></table>';
  }
