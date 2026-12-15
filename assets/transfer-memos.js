@@ -77,7 +77,7 @@ function normalizeAmountValue(value){
   .replace(/[٬,\\s]/g,'').replace(/٫/g,'.').replace(/[^0-9.]/g,'');
  var dot=text.indexOf('.');
  if(dot<0)return text;
- return text.slice(0,dot)+'.'+text.slice(dot+1).replace(/\\./g,'').slice(0,2);
+ return text.slice(0,dot)+'.'+text.slice(dot+1).replace(/\./g,'').slice(0,2);
 }
 function formatAmountInput(value,fixed){
  var raw=normalizeAmountValue(value);if(!raw)return '';
@@ -428,7 +428,10 @@ function memoApprovalMarkup(m,permissions,printMode){
   var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
   var content='';
   if(sig&&sig.data)content='<img class="memo-doc-signature" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
-  else if(canSign&&!printMode)content='<button type="button" class="memo-doc-sign-btn" data-sign-stage="'+stage.id+'">✍ توقيع واعتماد</button><small>بانتظار توقيعك</small>';
+  else if(canSign&&!printMode){
+   var hasOwnSignature=!!(state.signatureSettings&&state.signatureSettings.signatureData);
+   content='<button type="button" class="memo-doc-sign-btn" data-sign-stage="'+stage.id+'">'+(hasOwnSignature?'✍ اعتماد بتوقيعي الرسمي':'✍ إعداد توقيعي ثم الاعتماد')+'</button><small>'+(hasOwnSignature?'سيُدرج توقيع حسابك عند الضغط':'ارفع توقيعك مرة واحدة ليصبح جاهزاً للاعتماد')+'</small>';
+  }
   else content='<div class="memo-doc-sign-line"></div><small>'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
   return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
  }).join('')+'</div></section>';
@@ -454,7 +457,9 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   '<table class="memo-doc-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th></tr></thead><tbody>';
  if(!rows.length)html+='<tr><td colspan="6">لا توجد بيانات مستفيدين.</td></tr>';
  rows.forEach(function(row,index){
-  html+='<tr><td>'+(pageIndex*6+index+1)+'</td><td>'+esc(row.name||'—')+'</td><td dir="ltr">'+esc(row.phone||'—')+'</td><td dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
+  var amountCell='<span class="memo-doc-amount-number">'+esc(formatMemoAmount(row.amount)||'—')+'</span>';
+  if(m.kind==='multiple'&&row.amount)amountCell+='<small class="memo-doc-amount-words">'+esc(row.amountWords||amountInArabicWords(row.amount,row.currency||'YER'))+'</small>';
+  html+='<tr><td>'+(pageIndex*6+index+1)+'</td><td>'+esc(row.name||'—')+'</td><td dir="ltr">'+esc(row.phone||'—')+'</td><td dir="ltr">'+amountCell+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
  });
  html+='</tbody></table>';
  if(isLast){
@@ -543,6 +548,7 @@ function renderEditor(){
  kindButtons.forEach(function(btn){btn.addEventListener('change',function(){if(!editable||!btn.checked)return;var data=readFormData();data.kind=btn.dataset.kind;if(data.kind==='single')data.rows=[data.rows[0]||blankRow()];else if(data.rows.length<1)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
  screen.addEventListener('input',handleMemoFormChange);
  screen.addEventListener('change',handleMemoFormChange);
+ screen.addEventListener('focusout',function(event){if(event.target&&event.target.hasAttribute('data-amount-input'))formatAmountInputElement(event.target,true)});
  initializeAmountWords(screen,m);
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
  $$('[data-remove-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),idx=Number(btn.dataset.removeRow);data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});data.rows.forEach(function(row){delete row._sourceIndex});if(!data.rows.length)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
@@ -966,11 +972,11 @@ async function processSignatureImage(file){
 async function handleSignatureFile(event){
  var file=event.target.files&&event.target.files[0];if(!file)return;
  try{
-  if(!/^image\\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة توقيع بصيغة PNG أو JPG أو WebP.');
+  if(!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة توقيع بصيغة PNG أو JPG أو WebP.');
   if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
   var button=$('#memo-signature-save');button.disabled=true;
   var result=await processSignatureImage(file);
-  state.pendingSignatureData=result;state.pendingSignatureName=(file.name||'signature').replace(/\\.[^.]+$/,'')+'-transparent.png';
+  state.pendingSignatureData=result;state.pendingSignatureName=(file.name||'signature').replace(/\.[^.]+$/,'')+'-transparent.png';
   renderSignaturePreview(result,'');
   $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت إزالة الخلفية تلقائياً';
   button.disabled=false;
