@@ -314,6 +314,16 @@ env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
 await kv.put('member-directory:admin-uid',JSON.stringify({email:'admin@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
 await kv.put('member-directory:member-uid',JSON.stringify({email:'member@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+for (const [uid,email] of [
+ ['appearance-other-uid','other@example.com'],
+ ['other-reminder-uid','other@example.com'],
+ ['not-selected-uid','not-selected@example.com'],
+ ['other-uid','other@example.com'],
+ ['viewer-uid','viewer@example.com'],
+ ['outsider-uid','outsider@example.com']
+]) {
+ await kv.put('member-directory:'+uid,JSON.stringify({uid,email,emailVerified:true,createdAt:now,lastLoginAt:now}));
+}
 const directoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/users',{
  method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
 }),env);
@@ -662,6 +672,59 @@ const ownerProfileUpdate=await worker.fetch(new Request('https://worker.test/api
 if(ownerProfileUpdate.status!==200||JSON.parse(kvData.get('internal-user:siteowner')).jobTitle!=='مالك النظام') {
  throw new Error('system owner could not set or update their own job title');
 }
+// New Firebase accounts remain blocked until an owner approves their membership request.
+const applicantUnverifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',false);
+const applicantRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantUnverifiedToken,'Content-Type':'application/json'},
+ body:JSON.stringify({displayName:'متقدم جديد'})
+}),env);
+if(applicantRequest.status!==202||JSON.parse(kvData.get('member-request:applicant-uid')).status!=='pending') {
+ throw new Error('new email registration did not create a pending application');
+}
+const applicantVerifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',true);
+const applicantTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(applicantTrack.status!==202) throw new Error('unapproved applicant was not kept in the approval queue');
+const applicantBlocked=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
+}),env);
+if(applicantBlocked.status!==401) throw new Error('unapproved applicant accessed protected tools');
+const applicantQueue=await worker.fetch(new Request('https://worker.test/api/admin/member-requests',{headers:ownerHeaders}),env);
+const applicantQueueBody=await applicantQueue.json();
+if(applicantQueue.status!==200||!applicantQueueBody.requests.some(item=>item.uid==='applicant-uid'&&item.emailVerified===true)) {
+ throw new Error('system owner could not review the pending member application');
+}
+const earlyApplicantApproval=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/approve',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب'})
+}),env);
+if(earlyApplicantApproval.status!==200) throw new Error('verified pending membership could not be approved');
+const applicantAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
+}),env);
+if(applicantAccess.status!==200) throw new Error('approved member was not allowed to access protected tools');
+const applicantProfileUpdate=await worker.fetch(new Request('https://worker.test/api/admin/users/profile',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'المحاسب الجديد',jobTitle:'محاسب أول'})
+}),env);
+const applicantStored=JSON.parse(kvData.get('member-directory:applicant-uid'));
+if(applicantProfileUpdate.status!==200||applicantStored.displayName!=='المحاسب الجديد'||applicantStored.jobTitle!=='محاسب أول') {
+ throw new Error('owner could not edit the email-linked member profile and job title');
+}
+const rejectedToken=await makeFirebaseTokenFor('rejected@example.com','rejected-uid',true);
+const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+rejectedToken,'Content-Type':'application/json'},
+ body:JSON.stringify({displayName:'طلب مرفوض'})
+}),env);
+if(rejectedRequest.status!==202) throw new Error('rejected-user test application was not created');
+const rejectedDecision=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/reject',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'rejected-uid'})
+}),env);
+const rejectedAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+rejectedToken}
+}),env);
+if(rejectedDecision.status!==200||rejectedAccess.status!==401) throw new Error('rejected member retained access to protected tools');
+console.log('memberApprovalWorkflow=passed, memberProfileAndJobTitle=passed, rejectedMemberBlocked=passed');
+
 const internalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:ownerHeaders}),env);
 const internalDirectory=await internalDirectoryResponse.json();
 if(internalDirectoryResponse.status!==200||internalDirectory.setupRequired!==false||internalDirectory.users.length!==1||internalDirectory.users[0].username!=='siteowner') throw new Error('internal directory failed after owner bootstrap');
