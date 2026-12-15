@@ -463,13 +463,14 @@ function memoGregorianDateMarkup(dateValue){
   var parts=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'2-digit',month:'long',year:'numeric',numberingSystem:'latn'}).formatToParts(date),o={};
   parts.forEach(function(part){if(part.type!=='literal')o[part.type]=part.value});
   if(!o.day||!o.month||!o.year)throw new Error('Incomplete Gregorian date');
-  return '<bdi class="memo-gregorian-day" dir="ltr">'+o.day+'</bdi>'+
+  return '<bdi class="memo-gregorian-year" dir="ltr">'+o.year+'</bdi>'+
    '<span class="memo-gregorian-separator" aria-hidden="true">/</span>'+
    '<bdi class="memo-gregorian-month" dir="rtl">'+o.month+'</bdi>'+
    '<span class="memo-gregorian-separator" aria-hidden="true">/</span>'+
-   '<bdi class="memo-gregorian-year" dir="ltr">'+o.year+'</bdi>';
+   '<bdi class="memo-gregorian-day" dir="ltr">'+o.day+'</bdi>';
  }catch(e){return String(dateValue||'')}
 }
+
 function parseGregorianParts(rootNode,fallback){
  var day=$('[data-greg-part="day"]',rootNode),month=$('[data-greg-part="month"]',rootNode),year=$('[data-greg-part="year"]',rootNode);
  if(!day||!month||!year)return fallback||dateNow();
@@ -562,7 +563,7 @@ function signatureImageStyle(signature){
 }
 function memoApprovalMarkup(m,permissions,printMode){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
- return '<section class="memo-doc-approvals"><header class="memo-doc-approval-heading"><strong>الاعتمادات الإدارية</strong><small>مسار الاعتماد والتوقيع</small></header><div class="memo-approval-grid">'+STAGES.map(function(stage,index){
+ return '<section class="memo-doc-approvals" aria-label="الاعتمادات الإدارية"><div class="memo-approval-grid">'+STAGES.map(function(stage,index){
   var sig=signatures[stage.id],signed=!!(sig&&sig.data),stateClass=signed?'is-signed':(m.status==='cancelled'?'is-cancelled':(current===stage.id?'is-current':'is-waiting')),content='';
   if(signed)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small class="memo-approval-state is-signed">معتمد · '+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-cancelled">توقفت المرحلة بسبب إلغاء المذكرة</small>';
@@ -723,7 +724,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
    '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(introduction)+'</p>';
  }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
  var memoBeneficiaries=memoBeneficiariesForMemo(m),allTransferRows=memoFlattenRows(memoBeneficiaries),recipientCount=memoRecipientCount(memoBeneficiaries);
- html+='<div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span></div>';
+ html+='<section class="memo-doc-transfer-group"><div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span></div>';
  if(m.kind==='single'){
   html+=memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst);
  }else{
@@ -741,14 +742,15 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   });
   html+='</tbody></table>';
  }
+ if(isLast&&allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount);
+ html+='</section>';
  if(isLast){
-  if(allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount);
   if(m.notes)html+='<section class="memo-doc-notes"><strong>ملاحظات</strong><p>'+esc(m.notes)+'</p></section>';
   html+='<p class="memo-doc-thanks">شاكرين تعاونكم.</p>';
   html+=memoApprovalMarkup(m,permissions,printMode);
   html+='<footer class="memo-doc-audit"><span><small>أُعدّت بواسطة</small><strong>'+esc(actorName(m.createdBy||state.actor))+'</strong></span><span><small>تاريخ الإدخال</small><strong>'+esc(formatDateTime(m.createdAt))+'</strong></span><span><small>آخر تعديل</small><strong>'+esc(formatDateTime(m.updatedAt))+'</strong></span></footer>';
  }
- html+='<div class="memo-doc-page-number">صفحة '+(pageIndex+1)+' / '+pageCount+'</div></div></article>';
+ html+='</div><div class="memo-doc-page-number" aria-label="صفحة '+(pageIndex+1)+' من '+pageCount+'">صفحة '+(pageIndex+1)+' / '+pageCount+'</div></article>';
  return html;
 }
 
