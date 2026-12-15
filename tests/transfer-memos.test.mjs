@@ -291,7 +291,7 @@ test('employees with a signing-stage permission can access the memo workspace wi
   assert.ok(workerSource.includes('if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors)'));
   assert.ok(memoUiSource.includes("id=\"memo-new-btn\" '+(state.permissions&&state.permissions.canCreate?'':'hidden')"));
   assert.ok(workerSource.includes('return own.transfer_memos === true;'));
-  assert.ok(workerSource.includes('return MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);'));
+  assert.ok(workerSource.includes('if (MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)) return true;'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_STAGE_CONFIG'));
   assert.ok(workerSource.includes('await notifyTransferMemoStage(env, result.memo, "accounts", actor)'));
 });
@@ -1181,6 +1181,6 @@ test('transfer memo admin options are protected and default to preserving curren
   assert.ok(memoUiSource.includes('function beginPostApprovalMemoEdit()'));
   assert.ok(memoUiSource.includes('data.postApprovalEditReason=state.postApprovalEditReason'));
   assert.ok(memoUiSource.includes('permissions.canEditAfterApproval===true'));
-  assert.ok(memoPrintClarityCssSource.includes('/* System-administrator memo settings and approved-revision controls. */'));
+  assert.ok(cssSource.includes('/* System-administrator memo settings and approved-revision controls. */'));
 });
 
