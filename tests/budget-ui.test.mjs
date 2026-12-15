@@ -19,9 +19,12 @@ test('budget workspace is linked from the signed-in tools catalog', () => {
 
 test('budget tool name is displayed as موازنة تقديرية in the tools center and module', () => {
   assert.ok(core.includes('إنشاء موازنة تقديرية'));
-  assert.ok(html.includes('<title>إنشاء موازنة تقديرية - مركز الأدوات</title>'));
-  assert.ok(html.includes('<h1>إنشاء موازنة تقديرية</h1>'));
+  assert.ok(html.includes('<title>الموازنة التقديرية - مركز الأدوات</title>'));
+  assert.ok(html.includes('<h1>الموازنة التقديرية</h1>'));
   assert.ok(admin.includes("budget:'الموازنة التقديرية'"));
+  assert.match(html, /id="budget-overview-panel"/);
+  assert.match(html, /id="tab-overview"/);
+  assert.match(js, /function renderBudgetOverview\(\)/);
 });
 test('budget is a grantable tool in both member and staff permission consoles', () => {
   assert.match(admin, /budget:'الموازنة التقديرية'/);
