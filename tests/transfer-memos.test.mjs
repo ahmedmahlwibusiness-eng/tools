@@ -1017,7 +1017,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=8'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=9'));
   assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
   assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
