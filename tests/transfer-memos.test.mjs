@@ -514,6 +514,7 @@ test('single-transfer document stacks beneficiary and currency details verticall
   assert.ok(start>=0&&end>start);
   const context={
     memoBeneficiariesForMemo:m=>m.beneficiaries,
+    memoFlattenRows:people=>people.flatMap(person=>person.transfers||[]),
     blankBeneficiary:()=>({name:'',phone:''}),
     esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
     currencyLabel:code=>({YER:'ريال يمني',USD:'دولار أمريكي'}[code]||code),
@@ -845,7 +846,7 @@ test('single currency uses a plain transfer-details heading and multiple currenc
     formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
     amountInArabicWords:()=> ''
   };
-  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
   const oneMemo={kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[
     {amount:1000,currency:'YER',statement:'تحويل واحد'}
   ]}]};
