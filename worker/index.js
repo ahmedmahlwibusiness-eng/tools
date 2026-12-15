@@ -4420,7 +4420,7 @@ export default {
               !["draft", "returned"].includes(found.memo.status)) {
             return json({ error: { message: "لا تملك صلاحية إرسال هذه المذكرة للاعتماد أو أن حالتها لا تسمح بالإرسال." } }, 403, cors);
           }
-          const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
+          const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor: { ...actor, canSubmit: admin || actionPermissions.submit === true } });
           await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
           await notifyTransferMemoStage(env, result.memo, "accounts", actor);
           return json({ ok: true, memo: result.memo }, 200, cors);
@@ -4432,7 +4432,7 @@ export default {
               !["draft", "returned"].includes(found.memo.status)) {
             return json({ error: { message: "لا تملك صلاحية اختيار مسار الاعتماد الورقي لهذه المذكرة أو أن حالتها لا تسمح بذلك." } }, 403, cors);
           }
-          const result = await transferMemoStoreCommand(env, { command: "paperApprove", id: memoId, actor });
+          const result = await transferMemoStoreCommand(env, { command: "paperApprove", id: memoId, actor: { ...actor, canPaperApprove: admin || actionPermissions.paperApprove === true } });
           await recordInternalAudit(env, auth, "transfer_memo_paper_approval_selected", String(result.memo.number || ""));
           if (actor.key !== result.memo.createdBy?.key) {
             await notifyAppActor(env, result.memo.createdBy, {
@@ -4454,7 +4454,7 @@ export default {
           }
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
-            command: "revokeApproval", id: memoId, reason: body.reason, actor
+            command: "revokeApproval", id: memoId, reason: body.reason, actor: { ...actor, canRevokeApproval: admin || actionPermissions.revokeApproval === true }
           });
           await recordInternalAudit(
             env, auth, "transfer_memo_approval_revoked_for_editing",
@@ -4575,7 +4575,7 @@ export default {
           if (!stage || (!admin && (!signStages[stage] || actionPermissions.return !== true))) return json({ error: { message: "لا تملك صلاحية إرجاع هذه المذكرة من المرحلة الحالية." } }, 403, cors);
           const body = await request.json();
           const result = await transferMemoStoreCommand(env, {
-            command: "return", id: memoId, stage, reason: body.reason, actor
+            command: "return", id: memoId, stage, reason: body.reason, actor: { ...actor, canReturn: admin || actionPermissions.return === true }
           });
           await recordInternalAudit(env, auth, "transfer_memo_returned", String(result.memo.number || ""));
           await notifyAppActor(env, result.memo.createdBy, {
@@ -6634,7 +6634,11 @@ export class TransferMemoStore {
       canEditMemo: actor.canEditMemo === true,
       canCancel: actor.canCancel === true,
       canDelete: actor.canDelete === true,
-      canRenumber: actor.canRenumber === true
+      canRenumber: actor.canRenumber === true,
+      canSubmit: actor.canSubmit === true,
+      canPaperApprove: actor.canPaperApprove === true,
+      canRevokeApproval: actor.canRevokeApproval === true,
+      canReturn: actor.canReturn === true
     };
   }
 
@@ -6828,7 +6832,7 @@ export class TransferMemoStore {
           const record = await this.ctx.storage.get(key);
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
           if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("المذكرة ليست في حالة تسمح بالإرسال."), { status: 409 });
-          if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("إرسال المذكرة متاح لمنشئها أو للإدارة فقط."), { status: 403 });
+          if (!actor.isAdmin && !actor.canSubmit && record.createdBy.key !== actor.key) throw Object.assign(new Error("إرسال المذكرة متاح للمخولين فقط."), { status: 403 });
           this.validateApprovalData(record);
           record.approvalMode = "electronic";
           record.paperApprovalAt = null;
@@ -6854,8 +6858,8 @@ export class TransferMemoStore {
           if (!["draft", "returned"].includes(record.status)) {
             throw Object.assign(new Error("لا يمكن اختيار الاعتماد الورقي لهذه المذكرة في حالتها الحالية."), { status: 409 });
           }
-          if (!actor.isAdmin && record.createdBy.key !== actor.key) {
-            throw Object.assign(new Error("اختيار الاعتماد الورقي متاح لمنشئ المذكرة أو للإدارة فقط."), { status: 403 });
+          if (!actor.isAdmin && !actor.canPaperApprove && record.createdBy.key !== actor.key) {
+            throw Object.assign(new Error("اختيار الاعتماد الورقي متاح للمخولين فقط."), { status: 403 });
           }
           this.validateApprovalData(record);
           const preparedAt = new Date().toISOString();
@@ -6890,8 +6894,8 @@ export class TransferMemoStore {
           const key = "memo:record:" + id;
           const record = await this.ctx.storage.get(key);
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
-          if (!actor.isAdmin && record.createdBy?.key !== actor.key) {
-            throw Object.assign(new Error("إلغاء التعميد للتعديل متاح لمنشئ المذكرة أو لمدير النظام فقط."), { status: 403 });
+          if (!actor.isAdmin && !actor.canRevokeApproval && record.createdBy?.key !== actor.key) {
+            throw Object.assign(new Error("إلغاء التعميد للتعديل متاح للمخولين فقط."), { status: 403 });
           }
           const revocableStatuses = [
             "pending_accounts", "pending_audit", "pending_finance",
@@ -6997,6 +7001,9 @@ export class TransferMemoStore {
           if (!TRANSFER_MEMO_STAGE_CONFIG.some(item => item.id === stage) ||
               record.status !== TRANSFER_MEMO_PENDING_STATUS[stage]) {
             throw Object.assign(new Error("لا يمكن إرجاع المذكرة من هذه المرحلة."), { status: 409 });
+          }
+          if (!actor.isAdmin && !actor.canReturn) {
+            throw Object.assign(new Error("لا تملك صلاحية إرجاع المذكرة."), { status: 403 });
           }
           record.status = "returned";
           record.returnReason = reason;
