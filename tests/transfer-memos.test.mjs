@@ -225,7 +225,7 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   const end=memoUiSource.indexOf('function memoTotalsByCurrency',start);
   assert.ok(start>=0&&end>start,'amount conversion helpers are present');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
+  runInNewContext(memoUiSource.slice(start,end)+String.fromCharCode(10)+'globalThis.amountHelpers={normalizeAmountValue,formatMemoInputAmount,formatMemoAmount,amountInArabicWords};',context);
   const helpers=context.amountHelpers;
   assert.equal(helpers.normalizeAmountValue('١٢٣٬٤٥٦٫٧٥'),'123456.75');
   assert.equal(helpers.formatMemoInputAmount('123456.7'),'123,456.70');
