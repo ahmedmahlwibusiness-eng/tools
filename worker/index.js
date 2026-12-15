@@ -4248,9 +4248,9 @@ export default {
             memo: record,
             permissions: {
               signStages, isAdmin: admin,
-              canEdit: canEditDraft || canEditApproved || canContinueApprovedEdit,
+              canEdit: canEditDraft || canEditApproved,
               canEditAfterApproval: canEditApproved,
-              canSubmit: canEditDraft || canContinueApprovedEdit,
+              canSubmit: canEditDraft,
               canRevokeApproval: (admin || (canCreate && record.createdBy?.key === actor.key)) &&
                 ["pending_accounts", "pending_audit", "pending_finance", "pending_management", "approved", "paper_approval"].includes(record.status),
               canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
