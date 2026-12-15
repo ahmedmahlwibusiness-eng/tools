@@ -259,6 +259,9 @@ test('approval records persist and clamp the signer-specific signature position 
 test('cancelled memo status, reason and creator/admin-only cancellation are exposed by the API and UI',()=>{
   assert.ok(workerSource.includes('(submit|sign|return|cancel)'));
   assert.ok(workerSource.includes('canCancel: record.status !== "cancelled"'));
+  assert.ok(workerSource.includes('TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus'));
+  assert.ok(memoUiSource.includes('توقفت المرحلة بسبب إلغاء المذكرة'));
+  assert.ok(memoUiSource.includes('توقفت دورة الاعتماد بسبب الإلغاء'));
   assert.ok(workerSource.includes('transfer_memo_cancelled'));
   assert.ok(memoUiSource.includes("cancelled:'ملغية'"));
   assert.ok(memoUiSource.includes('async function cancelMemo()'));
