@@ -446,7 +446,7 @@ function signatureLayoutValues(signature){
 }
 function signatureImageStyle(signature){
  var layout=signatureLayoutValues(signature);
- return 'left:'+(50+layout.x)+'%;top:'+(50+layout.y)+'%;width:'+(80*layout.scale)+'%';
+ return 'left:'+(50+layout.x)+'%;top:'+(50+layout.y)+'%;width:80%;height:80%;transform:translate(-50%,-50%) scale('+layout.scale+')';
 }
 function memoApprovalMarkup(m,permissions,printMode){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
@@ -462,7 +462,7 @@ function memoApprovalControlMarkup(m,permissions){
  return '<section class="memo-approval-management memo-no-print"><div class="memo-approval-management-head"><div><span class="memo-kicker">مساحة مستقلة للاعتمادات</span><h3>اعتمادات المذكرة</h3><p>تظهر هنا توقيعات المعتمدين كلٌّ في خانته، ويمكن للمعتمد ضبط توقيعه قبل حفظه.</p></div><span class="memo-approval-count">'+STAGES.filter(function(stage){return !!(signatures[stage.id]&&signatures[stage.id].data)}).length+' / '+STAGES.length+' اعتمادات</span></div><div class="memo-approval-management-grid">'+STAGES.map(function(stage){
   var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
   var content='';
-  if(sig&&sig.data)content='<div class="memo-approval-person-sign"><img src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"><span class="memo-signature-saved">تم الاعتماد</span></div><strong>'+esc(sig.displayName||'المعتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
+  if(sig&&sig.data)content='<div class="memo-approval-person-sign"><img style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"><span class="memo-signature-saved">تم الاعتماد</span></div><strong>'+esc(sig.displayName||'المعتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(canSign)content='<div class="memo-approval-awaiting">دورك للاعتماد</div><button class="memo-btn primary" type="button" data-sign-stage="'+stage.id+'">'+(state.signatureSettings&&state.signatureSettings.signatureData?'اعتماد بتوقيعي الرسمي':'إعداد توقيعي ثم الاعتماد')+'</button><small>'+(state.signatureSettings&&state.signatureSettings.signatureData?'سيُدرج توقيعك المحفوظ تلقائياً':'ارفع توقيعك مرة واحدة قبل الاعتماد')+'</small>';
   else content='<div class="memo-approval-awaiting">'+(current===stage.id?'بانتظار المعتمد':'بانتظار المرحلة السابقة')+'</div><small>لم يتم الاعتماد بعد</small>';
   return '<article class="memo-approval-management-card '+(sig?'is-signed':(canSign?'is-current':''))+'"><div class="memo-approval-management-title"><strong>'+esc(stage.title)+'</strong><span>'+(sig?'معتمد':(canSign?'مطلوب منك':'قيد الانتظار'))+'</span></div><div class="memo-approval-management-content">'+content+'</div></article>';
@@ -566,7 +566,7 @@ function renderEditor(){
  }
  var previewPanel='<aside class="memo-preview-panel"><div class="memo-preview-heading"><div><span class="memo-kicker">معاينة مباشرة</span><strong>شكل المستند عند الطباعة</strong></div><small>A4 · '+pageCount+' صفحة</small></div><div class="memo-preview-pages">'+preview+'</div></aside>';
  var history='<details class="memo-event-log memo-no-print"><summary>سجل التعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
- screen.innerHTML=tools+memoSummaryMarkup(m)+'<div class="memo-workspace-grid '+(state.previewMode?'preview-mode':'')+'">'+editor+previewPanel+'</div>'+memoApprovalControlMarkup(m,permissions)+history;
+ screen.innerHTML=tools+memoSummaryMarkup(m)+memoApprovalControlMarkup(m,permissions)+'<div class="memo-workspace-grid '+(state.previewMode?'preview-mode':'')+'">'+editor+previewPanel+'</div>'+history;
  var back=$('#memo-back');if(back)back.addEventListener('click',async function(){if(state.formDirty&&!window.confirm('توجد تعديلات غير محفوظة. هل تريد العودة إلى السجل؟'))return;if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise;loadList()});
  var previewBtn=$('#memo-preview');if(previewBtn)previewBtn.addEventListener('click',enterMemoPreview);
  var editBtn=$('#memo-edit');if(editBtn)editBtn.addEventListener('click',leaveMemoPreview);
@@ -946,7 +946,9 @@ function applySignaturePreviewLayout(){
  var layout=currentSignatureLayout();
  img.style.left=(50+layout.x)+'%';
  img.style.top=(50+layout.y)+'%';
- img.style.width=(80*layout.scale)+'%';
+ img.style.width='80%';
+ img.style.height='80%';
+ img.style.transform='translate(-50%,-50%) scale('+layout.scale+')';
 }
 function renderSignaturePreview(data,emptyMessage){
  var preview=$('#memo-signature-preview');if(!preview)return;
@@ -1043,31 +1045,40 @@ async function processSignatureImage(file,tolerance){
   if(bitmap&&bitmap.close){bitmap.close();bitmap=null}
   if(url){URL.revokeObjectURL(url);url=''}
   var imageData=sourceContext.getImageData(0,0,width,height),pixels=imageData.data,samples=[];
-  var patch=Math.max(2,Math.floor(Math.min(width,height)*.035));
-  [[0,0],[width-patch,0],[0,height-patch],[width-patch,height-patch]].forEach(function(point){
-   for(var y=point[1];y<point[1]+patch;y+=Math.max(1,Math.floor(patch/8))){
-    for(var x=point[0];x<point[0]+patch;x+=Math.max(1,Math.floor(patch/8))){
-     var i=(y*width+x)*4;if(pixels[i+3]>180)samples.push([pixels[i],pixels[i+1],pixels[i+2]]);
-    }
-   }
-  });
+  // Estimate paper/background color from the complete image perimeter, not four small corners.
+  // This stays reliable even when a signature crosses one or two corners.
+  var edgeStep=Math.max(1,Math.floor(Math.min(width,height)/220));
+  function addBackgroundSample(x,y){
+   var i=(y*width+x)*4;
+   if(pixels[i+3]>150)samples.push([pixels[i],pixels[i+1],pixels[i+2]]);
+  }
+  for(var x=0;x<width;x+=edgeStep){addBackgroundSample(x,0);addBackgroundSample(x,height-1)}
+  for(var y=0;y<height;y+=edgeStep){addBackgroundSample(0,y);addBackgroundSample(width-1,y)}
   function median(values){values.sort(function(a,b){return a-b});return values.length?values[Math.floor(values.length/2)]:255}
-  var background=[median(samples.map(function(p){return p[0]})),median(samples.map(function(p){return p[1]})),median(samples.map(function(p){return p[2]}))];
-  var cutoff=Math.max(5,Math.min(80,Number(tolerance)||20));
+  var background=[
+   median(samples.map(function(p){return p[0]})),
+   median(samples.map(function(p){return p[1]})),
+   median(samples.map(function(p){return p[2]}))
+  ];
+  var sensitivity=Math.max(5,Math.min(80,Number(tolerance)||20));
+  // Higher sensitivity means more aggressive background removal, matching the slider label.
+  var cutoff=85-sensitivity,feather=55;
   var minX=width,minY=height,maxX=-1,maxY=-1;
   for(var y=0;y<height;y++)for(var x=0;x<width;x++){
    var i=(y*width+x)*4,sourceAlpha=pixels[i+3];
    if(sourceAlpha===0)continue;
-   var differences=[Math.abs(background[0]-pixels[i]),Math.abs(background[1]-pixels[i+1]),Math.abs(background[2]-pixels[i+2])];
-   var strength=Math.max(differences[0],differences[1],differences[2]);
-   if(strength<=cutoff){pixels[i+3]=0;continue}
-   var opacity=Math.min(1,(strength-cutoff)/(255-cutoff));
+   var dr=background[0]-pixels[i],dg=background[1]-pixels[i+1],db=background[2]-pixels[i+2];
+   var distance=Math.sqrt(dr*dr+dg*dg+db*db);
+   if(distance<=cutoff){pixels[i+3]=0;continue}
+   var opacity=Math.max(0,Math.min(1,(distance-cutoff)/feather));
    var alpha=Math.min(255,Math.round(opacity*sourceAlpha));
    if(alpha<2){pixels[i+3]=0;continue}
    var a=alpha/255;
-   for(var channel=0;channel<3;channel++){
-    var foreground=(pixels[i+channel]-(1-a)*background[channel])/Math.max(a,.001);
-    pixels[i+channel]=Math.max(0,Math.min(255,Math.round(foreground)));
+   // Undo the original paper color in anti-aliased edge pixels to avoid a pale halo.
+   if(a<.995){
+    pixels[i]=Math.max(0,Math.min(255,Math.round((pixels[i]-(1-a)*background[0])/Math.max(a,.001))));
+    pixels[i+1]=Math.max(0,Math.min(255,Math.round((pixels[i+1]-(1-a)*background[1])/Math.max(a,.001))));
+    pixels[i+2]=Math.max(0,Math.min(255,Math.round((pixels[i+2]-(1-a)*background[2])/Math.max(a,.001))));
    }
    pixels[i+3]=alpha;
    if(alpha>10){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
