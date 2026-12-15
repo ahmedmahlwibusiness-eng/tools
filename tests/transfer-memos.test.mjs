@@ -98,24 +98,26 @@ test('submission refuses incomplete beneficiary rows and invalid signature image
   assert.equal(invalidSignature.status,400);
 });
 
-test('transfer memo renders a responsive A4 document over a full-page letterhead and preserves multiple recipients',async()=>{
-  const [page,script,styles,core,admin,letterhead]=await Promise.all([
+test('transfer memo renders a responsive A4 document with a blank default sheet and optional personal letterhead',async()=>{
+  const [page,script,styles,core,admin]=await Promise.all([
     readFile(new URL('../transfer-memos.html',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/transfer-memos.css',import.meta.url),'utf8'),
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
-    readFile(new URL('../assets/admin.js',import.meta.url),'utf8'),
-    readFile(new URL('../assets/transfer-memo-letterhead.svg',import.meta.url),'utf8')
+    readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=6'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=6'));
-  assert.match(letterhead,/<svg[^>]*width="794"[^>]*height="1123"/);
-  assert.ok(script.includes("assets/transfer-memo-letterhead.svg"));
+  assert.ok(page.includes('transfer-memos.js?v=7'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=7'));
   assert.ok(script.includes('function memoPageFields'));
+  assert.ok(script.includes('function letterheadForMemo'));
+  assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
+  assert.ok(script.includes("head?'has-letterhead':'no-letterhead'"));
+  assert.ok(!script.includes('assets/transfer-memo-letterhead.svg'));
   assert.ok(script.includes('memo-letterhead-image'));
+  assert.ok(script.includes('صفحة A4 بيضاء'));
   assert.ok(script.includes('memo-doc-table'));
   assert.ok(script.includes('memo-approval-grid'));
-  assert.ok(script.includes("$$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
   assert.ok(script.includes('function memoTotalsByCurrency'));
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
@@ -128,6 +130,8 @@ test('transfer memo renders a responsive A4 document over a full-page letterhead
   assert.ok(styles.includes('@page{size:A4 portrait;margin:0}'));
   assert.ok(styles.includes('.memo-paper{'));
   assert.ok(styles.includes('.memo-letterhead-image{'));
+  assert.ok(styles.includes('.memo-paper.no-letterhead .memo-paper-inner'));
+  assert.ok(styles.includes('.memo-letterhead-blank'));
   assert.ok(styles.includes('width:210mm!important;height:297mm!important'));
   assert.ok(styles.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
   assert.ok(script.includes('/api/transfer-memos/beneficiaries'));
@@ -200,16 +204,21 @@ test('transfer memo UI provides preview, automatic amount words, live totals, an
   assert.ok(memoUiSource.includes('function refreshLiveSummary'));
   assert.ok(memoUiSource.includes("state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave()"));
 });
-test('A4 letterhead upload is owner-managed, validated, compressed and stored through the Worker API',()=>{
+test('A4 letterheads default to white and are saved privately for each memo creator account',()=>{
   assert.ok(memoUiSource.includes('memo-letterhead-btn'));
-  assert.ok(memoUiSource.includes('state.settings&&state.settings.canManage'));
+  assert.ok(memoUiSource.includes('state.settings&&state.settings.canEditOwn'));
+  assert.ok(memoUiSource.includes('إزالة ترويستي والعودة للصفحة البيضاء'));
+  assert.ok(memoUiSource.includes('letterheadForMemo'));
   assert.ok(memoUiSource.includes('210/297'));
   assert.ok(memoUiSource.includes('2480;canvas.height=3508'));
   assert.ok(memoUiSource.includes("blobFromCanvas(canvas,'image/webp'"));
   assert.ok(memoUiSource.includes('/api/transfer-memo-settings'));
-  assert.ok(workerSource.includes('TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1"'));
-  assert.ok(workerSource.includes('url.pathname === "/api/transfer-memo-settings"'));
-  assert.ok(workerSource.includes('canManageMemberPermissions(auth, env)'));
-  assert.ok(workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
+  assert.ok(workerSource.includes('TRANSFER_MEMO_SETTINGS_PREFIX = "transfer-memo-settings-v2:"'));
+  assert.ok(workerSource.includes('const settingsKey = TRANSFER_MEMO_SETTINGS_PREFIX + await sha256Hex(actor.key)'));
+  assert.ok(workerSource.includes('const canEditOwn = await canCreateTransferMemos(auth, env)'));
+  assert.ok(workerSource.includes('ACCESS_KV.put(settingsKey, JSON.stringify(settings))'));
+  assert.ok(workerSource.includes('attachTransferMemoLetterhead(result.memo, env)'));
+  assert.ok(workerSource.includes('await env.ACCESS_KV.get(settingsKey, "json")'));
   assert.ok(workerSource.includes('base64,[A-Za-z0-9+/]+={0,2}'));
+  assert.ok(!workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
 });
