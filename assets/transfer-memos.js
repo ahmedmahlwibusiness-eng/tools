@@ -575,15 +575,39 @@ function memoRowPageUnits(row){
 function memoSingleRowPageUnits(row){
  row=row||{};
  var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
- var lines=Math.max(memoTextLineCount(words,72),memoTextLineCount(row.statement,90));
- return 1.7+Math.max(0,lines-1)*.18;
+ var lines=Math.max(memoTextLineCount(words,48),memoTextLineCount(row.statement,55));
+ return 1.55+Math.max(0,lines-1)*.2;
 }
 function memoPageChunks(m,rows){
  rows=Array.isArray(rows)&&rows.length?rows:[blankRow()];
  if(!m)return [{rows:[rows[0]],start:0}];
  var chunks=[],single=m.kind==='single';
- var units=rows.map(single?memoSingleRowPageUnits:memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
  var finalPageCapacity=7.15;
+ if(single){
+  var cardUnits=rows.map(memoSingleRowPageUnits),pairUnits=[];
+  for(var pairIndex=0;pairIndex<cardUnits.length;pairIndex+=2){
+   pairUnits.push(Math.max(cardUnits[pairIndex],cardUnits[pairIndex+1]||0)+.18);
+  }
+  var pairStart=0,remainingPairs=pairUnits.reduce(function(sum,value){return sum+value},0);
+  while(pairStart<pairUnits.length){
+   if(remainingPairs<=finalPageCapacity||pairStart===pairUnits.length-1){
+    var finalStart=pairStart*2;
+    chunks.push({rows:rows.slice(finalStart),start:finalStart});
+    break;
+   }
+   var pairCapacity=chunks.length===0?8.6:11.8,pairEnd=pairStart,pairUsed=0;
+   while(pairEnd<pairUnits.length-1&&pairUsed+pairUnits[pairEnd]<=pairCapacity){
+    pairUsed+=pairUnits[pairEnd];pairEnd++;
+   }
+   if(pairEnd===pairStart){pairUsed=pairUnits[pairStart];pairEnd=pairStart+1}
+   var rowStart=pairStart*2,rowEnd=Math.min(pairEnd*2,rows.length);
+   chunks.push({rows:rows.slice(rowStart,rowEnd),start:rowStart});
+   for(var p=pairStart;p<pairEnd;p++)remainingPairs-=pairUnits[p];
+   pairStart=pairEnd;
+  }
+  return chunks;
+ }
+ var units=rows.map(memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
  while(start<rows.length){
   if(remainingUnits<=finalPageCapacity||start===rows.length-1){
    chunks.push({rows:rows.slice(start),start:start});
