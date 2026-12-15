@@ -1801,12 +1801,14 @@ function isTransferMemoPostApprovalEditor(actor, settings) {
 }
 function canEditTransferMemoAfterApproval(record, actor, admin, settings) {
   if (!record || !["approved", "paper_approval"].includes(record.status)) return false;
+  if (!(settings && settings.options && settings.options.allowPostApprovalEdit === true)) return false;
   return !!(admin || isTransferMemoPostApprovalEditor(actor, settings));
 }
 function canContinueTransferMemoPostApprovalEdit(record, actor, settings) {
   return !!(
+    settings && settings.options && settings.options.allowPostApprovalEdit === true &&
     record && actor && record.postApprovalEditBy && record.postApprovalEditBy.key === actor.key &&
-    isTransferMemoPostApprovalEditor(actor, settings)
+    (actor.isAdmin === true || isTransferMemoPostApprovalEditor(actor, settings))
   );
 }
 function canEditTransferMemoDraft(record, actor, admin, canCreate, settings) {
@@ -4195,7 +4197,7 @@ export default {
         const canCreate = await canCreateTransferMemos(auth, env);
         const signStages = await transferMemoSignPermissions(auth, env);
         const memoAdminSettings = await readTransferMemoAdminSettings(env);
-        const canEditApprovedForActor = admin || isTransferMemoPostApprovalEditor(actor, memoAdminSettings);
+        const canEditApprovedForActor = memoAdminSettings.options.allowPostApprovalEdit === true && (admin || isTransferMemoPostApprovalEditor(actor, memoAdminSettings));
         const path = url.pathname;
         if (path === "/api/transfer-memos" && request.method === "GET") {
           const result = await transferMemoStoreCommand(env, { command: "list" });
