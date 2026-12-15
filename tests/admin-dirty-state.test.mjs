@@ -11,11 +11,12 @@ test("admin warns before leaving with unsaved access changes", async () => {
   assert.match(source, /accessDirty=false;\$\('save-msg'\)\.textContent='تم حفظ صلاحيات الأعضاء والأسماء بنجاح/);
 });
 
-test("admin marks default, member permission, and display-name edits as dirty", async () => {
+test("admin marks default and member permission edits as dirty and saves member profile fields directly", async () => {
   const source = await readFile(new URL("../assets/admin.js", import.meta.url), "utf8");
   assert.match(source, /access\.defaults\[id\]=value;markAccessDirty\(\)/);
   assert.match(source, /markAccessDirty\(\);\s*\}/);
-  assert.match(source, /delete access\.userNames\[email\];markAccessDirty\(\)/);
+  assert.match(source, /request\('\/api\/admin\/users\/profile','POST'/);
+  assert.match(source, /jobTitle:jobTitleInput\.value\.trim\(\)/);
 });
 
 test("admin blocks recurring public reminders that expire before the first notification", async () => {
