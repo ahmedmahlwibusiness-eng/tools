@@ -880,6 +880,10 @@ async function authenticated(request, env) {
       }
       throw new Error("طلب عضويتك قيد مراجعة الإدارة. ستتمكن من الدخول بعد الموافقة.");
     }
+    const accountStatus = String(member.accountStatus || "active");
+    if (accountStatus !== "active") {
+      throw new Error("تم إيقاف عضويتك مؤقتاً. تواصل مع إدارة مركز الأدوات.");
+    }
     const approvalStatus = String(member.approvalStatus || "approved");
     if (approvalStatus !== "approved") {
       throw new Error(approvalStatus === "rejected"
@@ -1829,11 +1833,14 @@ async function listTrackedUsers(env, cursor) {
       email,
       displayName: String(record.displayName || email.split("@")[0] || email).slice(0, 80),
       jobTitle: String(record.jobTitle || "").slice(0, 100),
+      department: String(record.department || "").slice(0, 100),
       uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
       approvalStatus: String(record.approvalStatus || "approved"),
+      accountStatus: String(record.accountStatus || "active"),
       signInProvider: String(record.signInProvider || ""),
+      linkedProviders: Array.isArray(record.linkedProviders) ? record.linkedProviders.slice(0, 8) : [],
       createdAt: record.createdAt || "",
       lastLoginAt: record.lastLoginAt || ""
     };
@@ -1869,8 +1876,10 @@ async function listPendingMemberRequests(env) {
       uid: String(record.uid || String(item.name).slice(MEMBER_REQUEST_PREFIX.length)),
       email: String(record.email || "").trim().toLowerCase(),
       displayName: String(record.displayName || "").slice(0, 80),
+      department: String(record.department || "").slice(0, 100),
       emailVerified: record.emailVerified === true,
       signInProvider: String(record.signInProvider || ""),
+      linkedProviders: Array.isArray(record.linkedProviders) ? record.linkedProviders.slice(0, 8) : [],
       createdAt: record.createdAt || "",
       lastLoginAt: record.lastLoginAt || ""
     };
@@ -3173,10 +3182,18 @@ export default {
         const body = await request.json().catch(() => ({}));
         const now = new Date().toISOString();
         const requestedName = String(body.displayName || claims.name || claims.displayName || email.split("@")[0] || email).trim().slice(0, 80);
+        const identities = claims.firebase && claims.firebase.identities && typeof claims.firebase.identities === "object"
+          ? claims.firebase.identities : {};
+        const linkedProviders = [...new Set([
+          ...Object.keys(identities),
+          String(claims.firebase && claims.firebase.sign_in_provider || "")
+        ].filter(value => ["password", "google.com"].includes(value)))];
         const record = {
           uid, email, displayName: requestedName,
+          department: String(body.department || previous && previous.department || "").trim().slice(0, 100),
           emailVerified: claims.email_verified === true,
           signInProvider: String(claims.firebase && claims.firebase.sign_in_provider || ""),
+          linkedProviders,
           status: "pending",
           createdAt: previous && previous.createdAt || now,
           updatedAt: now,
@@ -3201,12 +3218,20 @@ export default {
         const now = new Date().toISOString();
         const key = MEMBER_PREFIX + uid;
         const previous = await env.ACCESS_KV.get(key, "json");
+        const identities = claims.firebase && claims.firebase.identities && typeof claims.firebase.identities === "object"
+          ? claims.firebase.identities : {};
+        const linkedProviders = [...new Set([
+          ...(Array.isArray(previous && previous.linkedProviders) ? previous.linkedProviders : []),
+          ...Object.keys(identities),
+          String(claims.firebase && claims.firebase.sign_in_provider || "")
+        ].filter(value => ["password", "google.com"].includes(value)))];
         if (previous && String(previous.approvalStatus || "approved") === "approved") {
           const record = {
             ...previous,
             uid, email,
             emailVerified: claims.email_verified === true,
             signInProvider: String(claims.firebase && claims.firebase.sign_in_provider || previous.signInProvider || ""),
+            linkedProviders,
             lastLoginAt: now
           };
           await env.ACCESS_KV.put(key, JSON.stringify(record));
@@ -3219,13 +3244,16 @@ export default {
         const pending = application || {
           uid, email,
           displayName: String(claims.name || claims.displayName || email.split("@")[0] || email).trim().slice(0, 80),
+          department: "",
           emailVerified: claims.email_verified === true,
           signInProvider: String(claims.firebase && claims.firebase.sign_in_provider || ""),
+          linkedProviders,
           status: "pending", createdAt: now
         };
         pending.email = email;
         pending.emailVerified = claims.email_verified === true;
         pending.signInProvider = String(claims.firebase && claims.firebase.sign_in_provider || pending.signInProvider || "");
+        pending.linkedProviders = linkedProviders;
         pending.lastLoginAt = now;
         pending.updatedAt = now;
         await env.ACCESS_KV.put(MEMBER_REQUEST_PREFIX + uid, JSON.stringify(pending));
@@ -3238,6 +3266,62 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/member/status" && request.method === "POST") {
+      try {
+        const token = bearer(request);
+        if (!token) return json({ error: { message: "سجّل الدخول أولاً للتحقق من حالة الطلب." } }, 401, cors);
+        const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
+        const uid = String(claims.sub || "").trim();
+        const email = String(claims.email || "").trim().toLowerCase();
+        if (!uid || !email) return json({ error: { message: "تعذّر تحديد حسابك." } }, 400, cors);
+        if (!env.ACCESS_KV) return json({ error: { message: "خدمة حالة العضوية غير متاحة حالياً." } }, 503, cors);
+        const member = await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json");
+        const application = await env.ACCESS_KV.get(MEMBER_REQUEST_PREFIX + uid, "json");
+        if (claims.email_verified !== true) {
+          return json({
+            status: "verify_email", email, emailVerified: false,
+            displayName: String(application && application.displayName || claims.name || email.split("@")[0]),
+            createdAt: application && application.createdAt || "",
+            message: "أكد بريدك الإلكتروني أولاً، ثم أعد التحقق من حالة طلبك."
+          }, 200, cors);
+        }
+        if (member && String(member.approvalStatus || "approved") === "approved") {
+          const suspended = String(member.accountStatus || "active") !== "active";
+          return json({
+            status: suspended ? "suspended" : "approved",
+            email, emailVerified: true,
+            displayName: String(member.displayName || ""),
+            jobTitle: String(member.jobTitle || ""),
+            department: String(member.department || ""),
+            accountStatus: String(member.accountStatus || "active"),
+            approvedAt: member.approvedAt || "",
+            message: suspended ? "عضويتك معتمدة ولكنها موقوفة مؤقتاً. تواصل مع إدارة المركز." : "تم اعتماد عضويتك. يمكنك تسجيل الدخول إلى مركز الأدوات."
+          }, 200, cors);
+        }
+        if (application && application.status === "rejected") {
+          return json({
+            status: "rejected", email, emailVerified: true,
+            displayName: String(application.displayName || ""),
+            rejectionReason: String(application.rejectionReason || ""),
+            decidedAt: application.decidedAt || "",
+            message: "تم رفض طلب عضويتك. يمكنك التواصل مع إدارة مركز الأدوات لمراجعة القرار."
+          }, 200, cors);
+        }
+        if (application && application.status === "pending") {
+          return json({
+            status: "pending", email, emailVerified: true,
+            displayName: String(application.displayName || ""),
+            createdAt: application.createdAt || "",
+            updatedAt: application.updatedAt || "",
+            message: "طلب عضويتك قيد مراجعة الإدارة. ستصلك إمكانية الدخول بعد الموافقة."
+          }, 200, cors);
+        }
+        return json({ status: "not_submitted", email, emailVerified: true, message: "لا يوجد طلب عضوية لهذا الحساب. يمكنك العودة وإرسال طلب جديد." }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر التحقق من حالة العضوية." } }, 401, cors);
+      }
+    }
 
     // Private internal communications: only verified members of a conversation can read its messages or files.
     // Shared online presence for every authenticated page in the tools system.
@@ -4592,11 +4676,13 @@ export default {
           }
           const displayName = String(data.displayName || application.displayName || application.email.split("@")[0]).trim().slice(0, 80);
           const jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+          const department = String(data.department || application.department || "").trim().slice(0, 100);
           const member = {
             uid: application.uid, email: application.email,
-            displayName, jobTitle, emailVerified: true,
-            approvalStatus: "approved",
+            displayName, jobTitle, department, emailVerified: true,
+            approvalStatus: "approved", accountStatus: "active",
             signInProvider: String(application.signInProvider || ""),
+            linkedProviders: Array.isArray(application.linkedProviders) ? application.linkedProviders.slice(0, 8) : [],
             createdAt: application.createdAt || now,
             approvedAt: now, approvedBy: actor,
             lastLoginAt: application.lastLoginAt || now
@@ -4605,6 +4691,7 @@ export default {
           application.status = "approved";
           application.displayName = displayName;
           application.jobTitle = jobTitle;
+          application.department = department;
           application.decidedAt = now;
           application.decidedBy = actor;
           await env.ACCESS_KV.put(key, JSON.stringify(application));
@@ -4646,6 +4733,7 @@ export default {
         }
         member.displayName = String(data.displayName || "").trim().slice(0, 80);
         member.jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+        member.department = String(data.department || "").trim().slice(0, 100);
         member.updatedAt = new Date().toISOString();
         await env.ACCESS_KV.put(key, JSON.stringify(member));
         const access = await readAccess(env);
@@ -4654,9 +4742,34 @@ export default {
         else delete access.userNames[member.email];
         await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
         await recordInternalAudit(env, auth, "member_profile_updated", member.email);
-        return json({ ok: true, member: { uid, email: member.email, displayName: member.displayName, jobTitle: member.jobTitle } }, 200, cors);
+        return json({ ok: true, member: { uid, email: member.email, displayName: member.displayName, jobTitle: member.jobTitle, department: member.department } }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحديث بيانات العضو." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/users/status" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "إدارة حالة الأعضاء متاحة لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مساحة الأعضاء ACCESS_KV غير متاحة." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const uid = String(data.uid || "").trim();
+        if (!uid || uid.length > 160) return json({ error: { message: "معرّف العضو غير صالح." } }, 400, cors);
+        const member = await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json");
+        if (!member || String(member.approvalStatus || "approved") !== "approved") {
+          return json({ error: { message: "العضو المعتمد غير موجود." } }, 404, cors);
+        }
+        member.accountStatus = data.enabled === true ? "active" : "suspended";
+        member.updatedAt = new Date().toISOString();
+        member.statusUpdatedBy = String(auth.username || auth.email || "system").slice(0, 120);
+        await env.ACCESS_KV.put(MEMBER_PREFIX + uid, JSON.stringify(member));
+        await recordInternalAudit(env, auth, member.accountStatus === "active" ? "member_reactivated" : "member_suspended", member.email);
+        return json({ ok: true, accountStatus: member.accountStatus }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحديث حالة العضو." } }, 400, cors);
       }
     }
 
