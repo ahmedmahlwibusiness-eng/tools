@@ -1489,7 +1489,7 @@ function defaultTransferMemoAdminSettingsClient(){
  return {
   options:{separationOfDuties:false,allowPostApprovalEdit:false},
   plannedAddons:{executionTracking:false,bankDetails:false,attachments:false,immutableArchive:false,advancedReports:false,strictMoneyPrecision:false,beneficiaryPrivacy:false},
-  postApprovalEditors:[]
+  postApprovalEditors:[],userPermissions:{}
  };
 }
 async function loadTransferMemoAdminSettings(){
@@ -1501,6 +1501,17 @@ async function loadTransferMemoAdminSettings(){
   state.adminMemoSettings={settings:defaultTransferMemoAdminSettingsClient(),users:[],loaded:false,error:error.message};
  }
 }
+var TRANSFER_MEMO_PERMISSION_GROUPS=[
+ {title:'الوصول والإعداد',items:[
+  ['view','عرض سجل المذكرات'],['create','إنشاء مذكرة جديدة'],['edit','تعديل وحفظ المسودات'],['preview','معاينة المستند'],['print','طباعة / PDF بعد الاعتماد'],['copy','نسخ مذكرة سابقة'],['manageRecipients','إضافة واسترجاع المستفيدين'],['letterheadSettings','إعداد الترويسة الخاصة بالحساب'],['signatureSettings','إعداد التوقيع الخاص بالحساب']
+ ]},
+ {title:'الإرسال والاعتماد',items:[
+  ['submit','إرسال للاعتماد الإلكتروني'],['paperApprove','اختيار الاعتماد الورقي'],['signAccounts','اعتماد الحسابات المالية'],['signAudit','اعتماد المراجعة والتدقيق'],['signFinance','اعتماد الإدارة المالية'],['signManagement','اعتماد الإدارة'],['return','إرجاع المذكرة للتعديل']
+ ]},
+ {title:'إدارة المذكرة',items:[
+  ['cancel','إلغاء المذكرة'],['revokeApproval','إلغاء التعميد وإعادة المذكرة للتعديل'],['delete','الحذف النهائي'],['renumber','إعادة ترقيم المذكرة'],['postApprovalEdit','التعديل بعد الاعتماد']
+ ]}
+];
 function renderTransferMemoAdminSettings(){
  var host=$('#memo-admin-settings-content');if(!host)return;
  var bundle=state.adminMemoSettings||{},settings=bundle.settings||defaultTransferMemoAdminSettingsClient();
@@ -1513,22 +1524,29 @@ function renderTransferMemoAdminSettings(){
   var checked=planned[key]===true?' checked':'';
   return '<label class="memo-admin-option memo-admin-addon"><input type="checkbox" data-memo-admin-addon="'+key+'"'+checked+'><span><strong>'+title+'</strong><small>'+description+'</small></span><em>إضافة اختيارية</em></label>';
  }
- var editors=Array.isArray(settings.postApprovalEditors)?settings.postApprovalEditors:[];
  var userMarkup=users.length?users.map(function(user){
-  var checked=editors.includes(user.username)?' checked':'';
-  return '<label class="memo-admin-user"><input type="checkbox" data-memo-post-approval-user="'+esc(user.username)+'"'+checked+'><span><strong>'+esc(user.displayName||user.username)+'</strong><small dir="ltr">@'+esc(user.username)+'</small>'+(user.jobTitle?'<small>'+esc(user.jobTitle)+'</small>':'')+'</span></label>';
- }).join(''):'<div class="memo-admin-empty">لا توجد حسابات موظفين داخلية نشطة لمنحها هذه الصلاحية.</div>';
+  var permissions=user.permissions||settings.userPermissions&&settings.userPermissions[user.username]||{};
+  var allowed=TRANSFER_MEMO_PERMISSION_GROUPS.reduce(function(count,group){
+   return count+group.items.filter(function(item){return permissions[item[0]]===true}).length;
+  },0);
+  var groups=TRANSFER_MEMO_PERMISSION_GROUPS.map(function(group){
+   return '<section class="memo-admin-permission-group"><h5>'+group.title+'</h5><div class="memo-admin-permission-grid">'+group.items.map(function(item){
+    return '<label class="memo-admin-permission"><input type="checkbox" data-memo-user-permission="'+esc(user.username)+'" data-memo-user-action="'+item[0]+'"'+(permissions[item[0]]===true?' checked':'')+'><span>'+item[1]+'</span></label>';
+   }).join('')+'</div></section>';
+  }).join('');
+  return '<details class="memo-admin-user-card"><summary><span class="memo-admin-user-name"><strong>'+esc(user.displayName||user.username)+'</strong><small dir="ltr">@'+esc(user.username)+'</small></span><span class="memo-admin-user-count">'+allowed+' صلاحية مفعّلة</span></summary>'+groups+'</details>';
+ }).join(''):'<div class="memo-admin-empty">لا توجد حسابات موظفين داخلية نشطة لمنحها الصلاحيات.</div>';
  host.innerHTML=
   '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">الرقابة والاعتمادات</span><h4>خيارات تشغيلية</h4></div><small>تُطبق فور الحفظ</small></div>'+
    option('separationOfDuties','منع المنشئ من اعتماد مذكرته','عند التفعيل، لا يستطيع منشئ المذكرة توقيع أي مرحلة اعتماد عليها.')+
-   option('allowPostApprovalEdit','السماح بالتعديل بعد الاعتماد','يسمح للمستخدمين الذين تحددهم أدناه بتعديل المذكرة بعد الاعتماد الورقي أو الإلكتروني. كل تعديل يحفظ الاعتماد السابق ويعيد النسخة الجديدة إلى دورة الاعتماد.')+
+   option('allowPostApprovalEdit','السماح بالتعديل بعد الاعتماد','يظهر خيار التعديل فقط للمستخدمين الذين تمنحهم صلاحية التعديل بعد الاعتماد أدناه. كل تعديل يحفظ الاعتماد السابق ويعيد النسخة الجديدة إلى دورة الاعتماد.')+
   '</section>'+
-  '<section class="memo-admin-settings-section memo-admin-editor-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">تحديد المستخدمين</span><h4>المخولون بالتعديل بعد الاعتماد</h4></div><small>'+editors.length+' مستخدم</small></div>'+
-   '<p class="memo-muted">اختر الحسابات الداخلية النشطة التي ستحصل على الصلاحية. لا يكفي تفعيل الخيار وحده لمنح أي مستخدم حق التعديل.</p>'+
+  '<section class="memo-admin-settings-section memo-admin-editor-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">صلاحيات المستخدمين</span><h4>تحديد صلاحيات كل زر وإجراء</h4></div><small>'+users.length+' مستخدم</small></div>'+
+   '<p class="memo-muted">افتح اسم المستخدم وحدد الأزرار المسموح له باستخدامها. الحسابات الجديدة لا تحصل تلقائياً على هذه الصلاحيات. المستخدم الذي لا تمنحه صلاحية لن يظهر له الزر ولن يقبل الخادم تنفيذ الإجراء.</p>'+
    '<div class="memo-admin-users">'+userMarkup+'</div>'+
   '</section>'+
   '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">إضافات مستقبلية اختيارية</span><h4>حدد الإضافات التي ترغب بتجهيزها</h4></div></div>'+
-   '<p class="memo-admin-planned-note">اختيارات هذا القسم تحفظ تفضيل مدير النظام فقط، ولا تغير دورة العمل الحالية. يتم تشغيل كل إضافة بعد استكمال واجهتها وربطها واختبارها، حتى لا تتأثر الوظائف الموجودة.</p>'+
+   '<p class="memo-admin-planned-note">اختيارات هذا القسم تحفظ تفضيل مدير النظام فقط، ولا تغير دورة العمل الحالية. يتم تشغيل كل إضافة بعد استكمال واجهتها وربطها واختبارها.</p>'+
    addon('executionTracking','متابعة التنفيذ الفعلي','تسجيل التنفيذ الكامل أو الجزئي ورقم مرجع البنك وإثبات التحويل.')+
    addon('bankDetails','بيانات البنك والاستلام','إظهار بيانات البنك أو الصرافة والحساب عند الحاجة.')+
    addon('attachments','المرفقات المؤيدة','إرفاق طلبات التحويل والموافقات وإشعارات التنفيذ.')+
@@ -1557,17 +1575,27 @@ async function saveTransferMemoAdminSettings(){
  if(!state.permissions||state.permissions.isAdmin!==true){notify('لا تملك صلاحية تعديل إعدادات المذكرة.',true);return}
  var host=$('#memo-admin-settings-content'),button=$('#memo-admin-settings-save');
  if(!host)return;
- var options={},plannedAddons={},postApprovalEditors=[];
+ var options={},plannedAddons={},userPermissions={};
  $('[data-memo-admin-option]',host).forEach(function(input){options[input.dataset.memoAdminOption]=input.checked});
  $('[data-memo-admin-addon]',host).forEach(function(input){plannedAddons[input.dataset.memoAdminAddon]=input.checked});
- $('[data-memo-post-approval-user]:checked',host).forEach(function(input){postApprovalEditors.push(input.dataset.memoPostApprovalUser)});
+ $('[data-memo-user-permission]',host).forEach(function(input){
+  var username=input.dataset.memoUserPermission,permission=input.dataset.memoUserAction;
+  if(!userPermissions[username])userPermissions[username]={};
+  if(input.checked)userPermissions[username][permission]=true;
+ });
+ if(options.allowPostApprovalEdit!==true){
+  Object.keys(userPermissions).forEach(function(username){userPermissions[username].postApprovalEdit=false});
+ }
  if(button)button.disabled=true;
  try{
-  var result=await request('/api/transfer-memo-admin-settings','PUT',{options:options,plannedAddons:plannedAddons,postApprovalEditors:postApprovalEditors});
+  var result=await request('/api/transfer-memo-admin-settings','PUT',{options:options,plannedAddons:plannedAddons,userPermissions:userPermissions});
   state.adminMemoSettings.settings=result.settings||defaultTransferMemoAdminSettingsClient();
+  state.adminMemoSettings.users=(state.adminMemoSettings.users||[]).map(function(user){
+   return Object.assign({},user,{permissions:state.adminMemoSettings.settings.userPermissions&&state.adminMemoSettings.settings.userPermissions[user.username]||{}});
+  });
   state.adminMemoSettings.loaded=true;
   renderTransferMemoAdminSettings();
-  notify('تم حفظ إعدادات مذكرات التحويل وصلاحيات المستخدمين.');
+  notify('تم حفظ إعدادات مذكرات التحويل وصلاحيات الأزرار لكل مستخدم.');
  }catch(error){notify(error.message,true)}
  finally{if(button)button.disabled=false}
 }
