@@ -5761,10 +5761,18 @@ export class TransferMemoStore {
     };
     const cleanBeneficiary = (raw, index) => {
       const person = raw && typeof raw === "object" ? raw : {};
-      const transfersInput = Array.isArray(person.transfers) ? person.transfers : [];
-      if (!transfersInput.length || transfersInput.length > 100) {
+      const providedTransfers = Array.isArray(person.transfers) ? person.transfers : [];
+      if (!providedTransfers.length || providedTransfers.length > 100) {
         throw Object.assign(new Error("أضف حوالة واحدة على الأقل للمستفيد رقم " + (index + 1) + "."), { status: 400 });
       }
+      // Ignore unused blank currency rows while retaining a deliberately selected currency or amount.
+      const populatedTransfers = providedTransfers.filter(item => {
+        const transfer = item && typeof item === "object" ? item : {};
+        return String(transfer.amount == null ? "" : transfer.amount).trim() !== "" ||
+          String(transfer.statement || "").trim() ||
+          String(transfer.currency || "YER").toUpperCase() !== "YER";
+      });
+      const transfersInput = populatedTransfers.length ? populatedTransfers : [providedTransfers[0]];
       return {
         id: String(person.id || ("beneficiary-" + (index + 1))).slice(0, 80),
         beneficiaryKey: /^[a-f0-9]{64}$/.test(String(person.beneficiaryKey || "")) ? String(person.beneficiaryKey) : "",
@@ -5779,6 +5787,14 @@ export class TransferMemoStore {
         throw Object.assign(new Error("أدخل مستفيداً واحداً على الأقل، وبحد أقصى 100 مستفيد."), { status: 400 });
       }
       beneficiaries = data.beneficiaries.map(cleanBeneficiary);
+      if (kind === "multiple") {
+        const populatedBeneficiaries = beneficiaries.filter(person =>
+          !!person.name || !!person.phone || person.transfers.some(transfer =>
+            Number(transfer.amount) > 0 || !!transfer.statement || transfer.currency !== "YER"
+          )
+        );
+        if (populatedBeneficiaries.length) beneficiaries = populatedBeneficiaries;
+      }
     } else {
       // Backward compatibility: older memos stored one currency transfer per row.
       const sourceRows = Array.isArray(data.rows) ? data.rows : [];
