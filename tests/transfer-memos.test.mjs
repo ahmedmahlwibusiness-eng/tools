@@ -36,13 +36,34 @@ const memoData={kind:'multiple',date:'2026-12-14',toDepartment:'الإدارة �
 ]};
 const signature='data:image/png;base64,aGVsbG8=';
 
-test('memo numbers are allocated atomically and never repeat during simultaneous creations',async()=>{
+test('memo numbers are allocated atomically within the current calendar year',async()=>{
   const {store}=makeStore();
   const created=await Promise.all(Array.from({length:12},()=>call(store,{command:'create',data:memoData,actor})));
   assert.ok(created.every(x=>x.status===200));
-  const numbers=created.map(x=>Number(x.body.memo.number)).sort((a,b)=>a-b);
-  assert.deepEqual(numbers,Array.from({length:12},(_,i)=>1485+i));
+  const year=new Date().getUTCFullYear();
+  const numbers=created.map(x=>x.body.memo.number).sort();
+  assert.deepEqual(numbers,Array.from({length:12},(_,i)=>year+'/'+String(i+1).padStart(4,'0')).sort());
+  assert.ok(created.every(x=>x.body.memo.id.startsWith('memo-'+year+'-')));
   assert.equal(new Set(numbers).size,12);
+});
+
+test('memo annual sequence resets automatically when the calendar year changes',async()=>{
+  const {store}=makeStore();
+  const RealDate=globalThis.Date;
+  let mockTime=RealDate.parse('2026-12-31T23:59:59.000Z');
+  class MemoClock extends RealDate{
+    constructor(...args){if(args.length)super(...args);else super(mockTime)}
+    static now(){return mockTime}
+  }
+  globalThis.Date=MemoClock;
+  try{
+    const before=await call(store,{command:'create',data:memoData,actor});
+    assert.equal(before.body.memo.number,'2026/0001');
+    mockTime=RealDate.parse('2027-01-01T00:00:01.000Z');
+    const after=await call(store,{command:'create',data:memoData,actor});
+    assert.equal(after.body.memo.number,'2027/0001');
+    assert.equal(after.body.memo.numberYear,2027);
+  }finally{globalThis.Date=RealDate}
 });
 
 test('multiple transfer records preserve each beneficiary and save reusable beneficiary data',async()=>{
@@ -217,6 +238,27 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   assert.ok(memoUiSource.includes('memo-doc-amount-words'));
 });
 
+test('admin can renumber a memo in any status while preserving its ID and old number history',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id,oldNumber=created.body.memo.number;
+  const denied=await call(store,{command:'renumber',id,actor});
+  assert.equal(denied.status,403);
+  await call(store,{command:'submit',id,actor});
+  const admin={key:'i:system-admin',username:'admin',displayName:'مدير النظام',isAdmin:true};
+  const renumbered=await call(store,{command:'renumber',id,actor:admin});
+  assert.equal(renumbered.status,200);
+  assert.equal(renumbered.body.memo.id,id);
+  assert.notEqual(renumbered.body.memo.number,oldNumber);
+  assert.match(renumbered.body.memo.number,/^\\d{4}\\/\\d{4}$/);
+  assert.equal(renumbered.body.memo.status,'pending_accounts');
+  assert.equal(renumbered.body.memo.numberHistory.at(-1).previousNumber,oldNumber);
+  assert.equal(renumbered.body.memo.numberHistory.at(-1).newNumber,renumbered.body.memo.number);
+  assert.ok(renumbered.body.memo.events.some(event=>event.action==='renumbered'));
+  const next=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(Number(next.body.memo.number.split('/')[1]),Number(renumbered.body.memo.number.split('/')[1])+1);
+});
+
 test('memo cancellation requires a reason, is restricted to its creator or admin, and is final',async()=>{
   const {store}=makeStore();
   const created=await call(store,{command:'create',data:memoData,actor});
@@ -276,6 +318,18 @@ test('memo detail shows cancellation to creator even when an older worker omits 
   assert.ok(workerSource.includes('adminAuthorized: true'));
   assert.ok(workerSource.includes('confirmationNumber: body.confirmationNumber'));
   assert.ok(workerSource.includes('transfer_memo_permanently_deleted'));
+});
+
+test('annual memo numbering and admin renumber controls are available in list and detail views',()=>{
+  assert.ok(workerSource.includes('memo:counter:year:'));
+  assert.ok(workerSource.includes('numberYear: year, numberSequence: sequence'));
+  assert.ok(workerSource.includes('if (command === "renumber")'));
+  assert.ok(workerSource.includes('canRenumber: admin'));
+  assert.ok(workerSource.includes('if (action === "renumber" && request.method === "POST")'));
+  assert.ok(memoUiSource.includes('id="memo-renumber"'));
+  assert.ok(memoUiSource.includes('data-renumber-memo'));
+  assert.ok(memoUiSource.includes('async function renumberMemo'));
+  assert.ok(memoUiSource.includes('لن تتغير حالة المذكرة أو اعتماداتها'));
 });
 
 test('approval records persist and clamp the signer-specific signature position and scale',async()=>{
