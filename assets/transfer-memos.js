@@ -635,8 +635,8 @@ function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
  var people=memoBeneficiariesForMemo(m),person=people[0]||blankBeneficiary(),html='';
  if(isFirst){
   html+='<section class="memo-single-recipient"><div class="memo-single-recipient-title">بيانات المستفيد</div><div class="memo-single-recipient-fields">'+
-   '<div class="memo-single-info-row"><small>اسم المستفيد</small><strong>'+esc(person.name||'—')+'</strong></div>'+
-   '<div class="memo-single-info-row"><small>رقم الجوال</small><strong dir="ltr">'+esc(person.phone||'—')+'</strong></div>'+
+   '<div class="memo-single-info-row"><small>اسم المستفيد :</small><strong>'+esc(person.name||'—')+'</strong></div>'+
+   '<div class="memo-single-info-row"><small>رقم الجوال :</small><strong dir="ltr">'+esc(person.phone||'—')+'</strong></div>'+
    '</div></section>';
  }
  html+='<div class="memo-single-transfer-list">';
@@ -644,10 +644,10 @@ function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
   var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
   html+='<article class="memo-single-transfer-card"><header class="memo-single-transfer-head"><strong>الحوالة رقم '+(firstRowIndex+index+1)+'</strong></header>'+
    '<div class="memo-single-transfer-fields">'+
-    '<div class="memo-single-transfer-field"><small>المبلغ</small><strong dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
-    '<div class="memo-single-transfer-field"><small>العملة</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
-    '<div class="memo-single-transfer-field"><small>المبلغ كتابةً</small><p>'+esc(words||'—')+'</p></div>'+
-    '<div class="memo-single-transfer-field"><small>البيان</small><p>'+esc(row.statement||'—')+'</p></div>'+
+    '<div class="memo-single-transfer-field"><small>المبلغ :</small><strong dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
+    '<div class="memo-single-transfer-field"><small>العملة :</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
+    '<div class="memo-single-transfer-field"><small>المبلغ كتابةً :</small><p>'+esc(words||'—')+'</p></div>'+
+    '<div class="memo-single-transfer-field"><small>البيان :</small><p>'+esc(row.statement||'—')+'</p></div>'+
    '</div></article>';
  });
  html+='</div>';
@@ -676,7 +676,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
  if(isFirst){
   var subjectMarkup=memoSubjectMarkup(m.subject);
   var introduction=memoIntroductionText(m.introduction);
-  html+='<section class="memo-doc-routing '+(subjectMarkup?'':'memo-doc-routing--single')+'"><div><small>إلى</small><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong></div>'+subjectMarkup+'</section>'+
+  html+='<section class="memo-doc-routing '+(subjectMarkup?'':'memo-doc-routing--single')+'"><div class="memo-doc-address"><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong><strong class="memo-doc-honorific">المحترمين</strong></div>'+subjectMarkup+'</section>'+
    '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(introduction)+'</p>';
  }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
  var allTransferRows=memoFlattenRows(memoBeneficiariesForMemo(m));
