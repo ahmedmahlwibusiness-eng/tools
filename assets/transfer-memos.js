@@ -637,6 +637,8 @@ function memoPageChunks(m,rows){
 }
 function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
  var people=memoBeneficiariesForMemo(m),person=people[0]||blankBeneficiary(),html='';
+ var totalTransfers=memoFlattenRows(people).length;
+ var transferMarkers=['◆','✦','◈','✧','●','⬟','◇','✺'];
  if(isFirst){
   html+='<section class="memo-single-recipient"><div class="memo-single-recipient-title">بيانات المستفيد</div><div class="memo-single-recipient-fields">'+
    '<div class="memo-single-info-row"><small>اسم المستفيد :</small><strong>'+esc(person.name||'—')+'</strong></div>'+
@@ -646,7 +648,9 @@ function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
  html+='<div class="memo-single-transfer-list">';
  (rows||[]).forEach(function(row,index){
   var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
-  html+='<article class="memo-single-transfer-card"><header class="memo-single-transfer-head"><strong>الحوالة رقم '+(firstRowIndex+index+1)+'</strong></header>'+
+  var marker=transferMarkers[(firstRowIndex+index)%transferMarkers.length];
+  var title=totalTransfers===1?'بيانات الحوالة':'<span class="memo-single-transfer-marker" aria-hidden="true">'+marker+'</span> بيانات الحوالة';
+  html+='<article class="memo-single-transfer-card"><header class="memo-single-transfer-head"><strong>'+title+'</strong></header>'+
    '<div class="memo-single-transfer-fields">'+
     '<div class="memo-single-transfer-field"><small>المبلغ :</small><strong dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
     '<div class="memo-single-transfer-field"><small>العملة :</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
