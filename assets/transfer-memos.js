@@ -1573,7 +1573,7 @@ function renderTransferMemoAdminSettings(){
    option('allowPostApprovalEdit','السماح بالتعديل بعد الاعتماد','يظهر خيار التعديل فقط للمستخدمين الذين تمنحهم صلاحية التعديل بعد الاعتماد أدناه. كل تعديل يحفظ الاعتماد السابق ويعيد النسخة الجديدة إلى دورة الاعتماد.')+
   '</section>'+
   '<section class="memo-admin-settings-section memo-admin-editor-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">صلاحيات المستخدمين</span><h4>تحديد صلاحيات كل زر وإجراء</h4></div><small>'+users.length+' مستخدم</small></div>'+
-   '<p class="memo-muted">افتح اسم المستخدم وحدد الأزرار المسموح له باستخدامها. يجب منح «عرض سجل المذكرات» للوصول إلى الشاشة؛ وبقية الصلاحيات مستقلة. الحسابات الجديدة لا تحصل تلقائياً على صلاحيات، والخادم يتحقق من كل إجراء.</p>'+
+   '<p class="memo-muted">افتح اسم المستخدم وحدد الأزرار المسموح له باستخدامها. يجب منح «عرض سجل المذكرات» للوصول إلى الشاشة. لإنشاء مذكرة وتعبئتها امنح: عرض + إنشاء + تعديل، ثم امنح الإرسال أو الاعتماد الورقي حسب الحاجة. وللطباعة امنح عرض + طباعة. الحسابات الجديدة لا تحصل تلقائياً على صلاحيات، والخادم يتحقق من كل إجراء.</p>'+
    '<div class="memo-admin-users">'+userMarkup+'</div>'+
   '</section>'+
   '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">إضافات مستقبلية اختيارية</span><h4>حدد الإضافات التي ترغب بتجهيزها</h4></div></div>'+
