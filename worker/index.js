@@ -267,6 +267,7 @@ const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
 const TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1"; // Legacy shared key; never read for active user settings.
 const TRANSFER_MEMO_SETTINGS_PREFIX = "transfer-memo-settings-v2:";
+const TRANSFER_MEMO_SIGNATURE_PREFIX = "transfer-memo-signature-v1:";
 const BUDGET_SOURCE_NAME = "مركز أدوات - تطوير الذات";
 
 const REMINDER_PUSH_PREFIX = "reminder-push:";
@@ -3686,6 +3687,66 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/transfer-memo-signature-settings" &&
+        (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "انتهت جلسة الدخول." } }, 401, cors); }
+
+      try {
+        if (!(await canUseTransferMemos(auth, env))) {
+          return json({ error: { message: "إعداد التوقيع الرسمي غير متاح لحسابك." } }, 403, cors);
+        }
+        if (!env.ACCESS_KV) {
+          return json({ error: { message: "مخزن التوقيعات ACCESS_KV غير مضبوط." } }, 503, cors);
+        }
+
+        const actor = transferMemoActor(auth);
+        const settingsKey = TRANSFER_MEMO_SIGNATURE_PREFIX + await sha256Hex(actor.key);
+
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(settingsKey, "json");
+          const settings = saved && typeof saved === "object" ? saved : {};
+          return json({
+            settings: {
+              signatureData: typeof settings.signatureData === "string" ? settings.signatureData : "",
+              fileName: typeof settings.fileName === "string" ? settings.fileName : "",
+              updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : ""
+            },
+            canEditOwn: true
+          }, 200, cors);
+        }
+
+        const body = await request.json();
+        const signatureData = String(body.signatureData || "");
+        const fileName = String(body.fileName || "")
+          .replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120);
+
+        if (signatureData && (
+          signatureData.length > 800000 ||
+          !/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureData)
+        )) {
+          return json({ error: { message: "صورة التوقيع غير صالحة أو كبيرة جداً. ارفع صورة واضحة بخلفية فاتحة." } }, 413, cors);
+        }
+
+        const settings = {
+          signatureData,
+          fileName: signatureData ? (fileName || "official-signature.png") : "",
+          updatedAt: new Date().toISOString()
+        };
+        await env.ACCESS_KV.put(settingsKey, JSON.stringify(settings));
+        await recordInternalAudit(
+          env, auth,
+          signatureData ? "transfer_memo_personal_signature_updated" : "transfer_memo_personal_signature_reset",
+          settings.fileName || "signature-removed"
+        );
+
+        return json({ ok: true, settings, canEditOwn: true }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ التوقيع الرسمي الخاص بالحساب." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/transfer-memos" || url.pathname.startsWith("/api/transfer-memos/")) {
       let auth;
       try { auth = await authenticated(request, env); }
@@ -3770,9 +3831,18 @@ export default {
           const stage = transferMemoCurrentStage(found.memo);
           if (!stage) return json({ error: { message: "لا توجد مرحلة اعتماد تنتظر التوقيع حالياً." } }, 409, cors);
           if (!signStages[stage]) return json({ error: { message: "لا تملك صلاحية التوقيع في خانة " + (TRANSFER_MEMO_STAGE_CONFIG.find(x => x.id === stage)?.label || stage) + "." } }, 403, cors);
-          const body = await request.json();
+          if (!env.ACCESS_KV) {
+            return json({ error: { message: "مخزن التوقيعات غير مضبوط. تعذّر تحميل توقيعك الرسمي." } }, 503, cors);
+          }
+          const signatureKey = TRANSFER_MEMO_SIGNATURE_PREFIX + await sha256Hex(actor.key);
+          const savedSignature = await env.ACCESS_KV.get(signatureKey, "json");
+          const signatureData = savedSignature && typeof savedSignature.signatureData === "string"
+            ? savedSignature.signatureData : "";
+          if (!signatureData) {
+            return json({ error: { message: "لم تحفظ توقيعك الرسمي بعد. افتح إعداد التوقيع وارفع صورتك أولاً." } }, 409, cors);
+          }
           const result = await transferMemoStoreCommand(env, {
-            command: "sign", id: memoId, stage, signatureData: body.signatureData, actor
+            command: "sign", id: memoId, stage, signatureData, actor
           });
           await recordInternalAudit(env, auth, "transfer_memo_signed_" + stage, String(result.memo.number || ""));
           const nextStage = transferMemoCurrentStage(result.memo);
