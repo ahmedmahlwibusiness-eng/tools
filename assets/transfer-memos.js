@@ -923,25 +923,106 @@ async function loadLetterheadSettings(){
   state.settings.canEditOwn=result.canEditOwn===true;
  }catch(error){state.settings={letterheadData:'',fileName:'',canEditOwn:false};}
 }
+function currentSignatureLayout(){
+ var layout=state.pendingSignatureLayout||state.signatureSettings&&state.signatureSettings.layout||{};
+ return {
+  x:Math.max(-35,Math.min(35,Number(layout.x)||0)),
+  y:Math.max(-35,Math.min(35,Number(layout.y)||0)),
+  scale:Math.max(.5,Math.min(1.6,Number(layout.scale)||1))
+ };
+}
+function syncSignatureControls(){
+ var layout=currentSignatureLayout();
+ var tolerance=Math.max(5,Math.min(80,Number(state.pendingSignatureTolerance)||20));
+ [['x',layout.x],['y',layout.y],['scale',Math.round(layout.scale*100)],['tolerance',tolerance]].forEach(function(pair){
+  var input=$('#memo-signature-'+pair[0]),output=$('#memo-signature-'+pair[0]+'-value');
+  if(input)input.value=pair[1];
+  if(output)output.textContent=pair[0]==='scale'?pair[1]+'%':String(pair[1]);
+ });
+}
+function applySignaturePreviewLayout(){
+ var preview=$('#memo-signature-preview'),img=preview&&$('img',preview);
+ if(!img)return;
+ var layout=currentSignatureLayout();
+ img.style.left=(50+layout.x)+'%';
+ img.style.top=(50+layout.y)+'%';
+ img.style.width=(80*layout.scale)+'%';
+}
 function renderSignaturePreview(data,emptyMessage){
  var preview=$('#memo-signature-preview');if(!preview)return;
- if(data)preview.innerHTML='<img alt="التوقيع الرسمي بخلفية شفافة" src="'+esc(data)+'">';
- else preview.innerHTML='<span>'+esc(emptyMessage||'لا يوجد توقيع محفوظ')+'</span>';
+ preview.innerHTML=data?'<img alt="التوقيع الرسمي بخلفية شفافة" src="'+esc(data)+'" draggable="false">':'<span>'+esc(emptyMessage||'لا يوجد توقيع محفوظ')+'</span>';
+ preview.classList.toggle('has-signature',!!data);
+ applySignaturePreviewLayout();
+ syncSignatureControls();
+}
+function handleSignatureLayoutChange(){
+ state.pendingSignatureLayout={
+  x:Math.max(-35,Math.min(35,Number($('#memo-signature-x').value)||0)),
+  y:Math.max(-35,Math.min(35,Number($('#memo-signature-y').value)||0)),
+  scale:Math.max(.5,Math.min(1.6,(Number($('#memo-signature-scale').value)||100)/100))
+ };
+ syncSignatureControls();applySignaturePreviewLayout();
+}
+function resetSignatureLayout(){
+ state.pendingSignatureLayout={x:0,y:0,scale:1};
+ syncSignatureControls();applySignaturePreviewLayout();
+}
+function beginSignatureDrag(event){
+ var preview=$('#memo-signature-preview');
+ if(!preview||!$('img',preview))return;
+ event.preventDefault();
+ var layout=currentSignatureLayout(),rect=preview.getBoundingClientRect();
+ state.signatureDrag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,baseX:layout.x,baseY:layout.y,width:Math.max(1,rect.width),height:Math.max(1,rect.height)};
+ try{preview.setPointerCapture(event.pointerId)}catch(e){}
+}
+function moveSignatureDrag(event){
+ var drag=state.signatureDrag;if(!drag||event.pointerId!==drag.pointerId)return;
+ state.pendingSignatureLayout={
+  x:Math.max(-35,Math.min(35,drag.baseX+(event.clientX-drag.startX)/drag.width*100)),
+  y:Math.max(-35,Math.min(35,drag.baseY+(event.clientY-drag.startY)/drag.height*100)),
+  scale:currentSignatureLayout().scale
+ };
+ syncSignatureControls();applySignaturePreviewLayout();
+}
+function endSignatureDrag(event){
+ if(state.signatureDrag&&(!event||event.pointerId===state.signatureDrag.pointerId))state.signatureDrag=null;
+}
+function handleSignatureToleranceChange(){
+ state.pendingSignatureTolerance=Math.max(5,Math.min(80,Number($('#memo-signature-tolerance').value)||20));
+ syncSignatureControls();
+ if(!state.pendingSignatureFile)return;
+ var sequence=++state.signatureProcessSeq,file=state.pendingSignatureFile,tolerance=state.pendingSignatureTolerance;
+ if(state.signatureProcessTimer)clearTimeout(state.signatureProcessTimer);
+ state.signatureProcessTimer=setTimeout(async function(){
+  try{
+   var data=await processSignatureImage(file,tolerance);
+   if(sequence!==state.signatureProcessSeq)return;
+   state.pendingSignatureData=data;renderSignaturePreview(data,'');
+   $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت معاينة إزالة الخلفية بدرجة '+tolerance;
+   $('#memo-signature-save').disabled=false;
+  }catch(error){if(sequence===state.signatureProcessSeq)notify(error.message,true)}
+ },180);
 }
 function openSignatureSettings(){
  if(!state.signatureSettings||!state.signatureSettings.canEditOwn){notify('لا تتوفر صلاحية إعداد التوقيع لهذا الحساب.',true);return}
- state.pendingSignatureData=null;state.pendingSignatureName='';
- renderSignaturePreview(state.signatureSettings.signatureData,'ارفع صورة توقيعك الرسمي');
+ state.pendingSignatureData=state.signatureSettings.signatureData||null;
+ state.pendingSignatureName=state.signatureSettings.fileName||'';
+ state.pendingSignatureFile=null;
+ state.pendingSignatureLayout=Object.assign({x:0,y:0,scale:1},state.signatureSettings.layout||{});
+ state.pendingSignatureTolerance=Number(state.signatureSettings.backgroundTolerance)||20;
+ state.signatureDrag=null;
+ renderSignaturePreview(state.pendingSignatureData,'ارفع صورة توقيعك الرسمي');
  var meta=$('#memo-signature-meta');
  if(meta)meta.textContent=state.signatureSettings.fileName||'لا يوجد توقيع محفوظ لهذا الحساب';
- $('#memo-signature-save').disabled=true;$('#memo-signature-file').value='';
+ $('#memo-signature-save').disabled=!state.pendingSignatureData;
+ $('#memo-signature-file').value='';
  $('#memo-signature-modal').hidden=false;
 }
 function closeSignatureSettings(){
  var modal=$('#memo-signature-modal');if(modal)modal.hidden=true;
- state.signatureStage='';
+ state.signatureStage='';state.signatureDrag=null;
 }
-async function processSignatureImage(file){
+async function processSignatureImage(file,tolerance){
  var bitmap=null,url='',img=null;
  try{
   if(window.createImageBitmap)bitmap=await createImageBitmap(file);
@@ -956,7 +1037,8 @@ async function processSignatureImage(file){
   var source=document.createElement('canvas');source.width=width;source.height=height;
   var sourceContext=source.getContext('2d',{willReadFrequently:true});
   sourceContext.drawImage(bitmap||img,0,0,width,height);
-  if(bitmap&&bitmap.close)bitmap.close();if(url)URL.revokeObjectURL(url);
+  if(bitmap&&bitmap.close){bitmap.close();bitmap=null}
+  if(url){URL.revokeObjectURL(url);url=''}
   var imageData=sourceContext.getImageData(0,0,width,height),pixels=imageData.data,samples=[];
   var patch=Math.max(2,Math.floor(Math.min(width,height)*.035));
   [[0,0],[width-patch,0],[0,height-patch],[width-patch,height-patch]].forEach(function(point){
@@ -968,14 +1050,18 @@ async function processSignatureImage(file){
   });
   function median(values){values.sort(function(a,b){return a-b});return values.length?values[Math.floor(values.length/2)]:255}
   var background=[median(samples.map(function(p){return p[0]})),median(samples.map(function(p){return p[1]})),median(samples.map(function(p){return p[2]}))];
+  var cutoff=Math.max(5,Math.min(80,Number(tolerance)||20));
   var minX=width,minY=height,maxX=-1,maxY=-1;
   for(var y=0;y<height;y++)for(var x=0;x<width;x++){
    var i=(y*width+x)*4,sourceAlpha=pixels[i+3];
    if(sourceAlpha===0)continue;
-   var differences=[Math.max(0,background[0]-pixels[i]),Math.max(0,background[1]-pixels[i+1]),Math.max(0,background[2]-pixels[i+2])];
+   var differences=[Math.abs(background[0]-pixels[i]),Math.abs(background[1]-pixels[i+1]),Math.abs(background[2]-pixels[i+2])];
    var strength=Math.max(differences[0],differences[1],differences[2]);
-   if(strength<14){pixels[i+3]=0;continue}
-   var alpha=Math.min(255,Math.round(strength*sourceAlpha/255)),a=alpha/255;
+   if(strength<=cutoff){pixels[i+3]=0;continue}
+   var opacity=Math.min(1,(strength-cutoff)/(255-cutoff));
+   var alpha=Math.min(255,Math.round(opacity*sourceAlpha));
+   if(alpha<2){pixels[i+3]=0;continue}
+   var a=alpha/255;
    for(var channel=0;channel<3;channel++){
     var foreground=(pixels[i+channel]-(1-a)*background[channel])/Math.max(a,.001);
     pixels[i+channel]=Math.max(0,Math.min(255,Math.round(foreground)));
@@ -983,7 +1069,7 @@ async function processSignatureImage(file){
    pixels[i+3]=alpha;
    if(alpha>10){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
   }
-  if(maxX<minX||maxY<minY)throw new Error('لم أجد أثراً واضحاً للتوقيع. اختر صورة يظهر فيها التوقيع بوضوح.');
+  if(maxX<minX||maxY<minY)throw new Error('لم أجد أثراً واضحاً للتوقيع. قلّل حساسية الإزالة أو اختر صورة يظهر فيها التوقيع بوضوح.');
   var pad=Math.max(10,Math.round(Math.min(maxX-minX+1,maxY-minY+1)*.06));
   var cropX=Math.max(0,minX-pad),cropY=Math.max(0,minY-pad),cropW=Math.min(width-cropX,maxX-minX+1+pad*2),cropH=Math.min(height-cropY,maxY-minY+1+pad*2);
   var cropped=sourceContext.getImageData(cropX,cropY,cropW,cropH);
@@ -1008,13 +1094,14 @@ async function handleSignatureFile(event){
  try{
   if(!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة توقيع بصيغة PNG أو JPG أو WebP.');
   if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
+  state.pendingSignatureFile=file;state.pendingSignatureName=(file.name||'signature').replace(/\.[^.]+$/,'')+'-transparent.png';
+  state.signatureProcessSeq++;
   var button=$('#memo-signature-save');button.disabled=true;
-  var result=await processSignatureImage(file);
-  state.pendingSignatureData=result;state.pendingSignatureName=(file.name||'signature').replace(/\.[^.]+$/,'')+'-transparent.png';
-  renderSignaturePreview(result,'');
+  var data=await processSignatureImage(file,state.pendingSignatureTolerance);
+  state.pendingSignatureData=data;renderSignaturePreview(data,'');
   $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت إزالة الخلفية تلقائياً';
   button.disabled=false;
- }catch(error){notify(error.message,true);event.target.value='';$('#memo-signature-save').disabled=true}
+ }catch(error){notify(error.message,true);event.target.value='';$('#memo-signature-save').disabled=!state.signatureSettings.signatureData}
 }
 async function saveSignatureSettings(reset){
  var button=$('#memo-signature-save'),resetButton=$('#memo-signature-reset');
@@ -1022,17 +1109,20 @@ async function saveSignatureSettings(reset){
  if(!reset&&!state.pendingSignatureData){notify('اختر صورة التوقيع أولاً.',true);return}
  button.disabled=true;resetButton.disabled=true;
  try{
+  var layout=currentSignatureLayout();
   var result=await request('/api/transfer-memo-signature-settings','PUT',{
    signatureData:reset?'':state.pendingSignatureData,
-   fileName:reset?'':state.pendingSignatureName
+   fileName:reset?'':state.pendingSignatureName,
+   layout:layout,
+   backgroundTolerance:state.pendingSignatureTolerance
   });
-  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:true},result.settings||{});
+  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:true,layout:layout,backgroundTolerance:state.pendingSignatureTolerance},result.settings||{});
   state.signatureSettings.canEditOwn=result.canEditOwn===true;
-  state.pendingSignatureData=null;state.pendingSignatureName='';
+  state.pendingSignatureData=null;state.pendingSignatureName='';state.pendingSignatureFile=null;
   var stage=state.signatureStage;
   $('#memo-signature-modal').hidden=true;state.signatureStage='';
   if(state.memo)renderEditor();
-  notify(reset?'تمت إزالة توقيعك الرسمي من حسابك.':'تم حفظ توقيعك الرسمي الخاص بهذا الحساب.');
+  notify(reset?'تمت إزالة توقيعك الرسمي من حسابك.':'تم حفظ توقيعك الرسمي وإعدادات موضعه وحجمه.');
   if(stage&&!reset)await signWithSavedSignature(stage);
  }catch(error){notify(error.message,true)}
  finally{button.disabled=!state.pendingSignatureData;resetButton.disabled=false}
@@ -1040,9 +1130,10 @@ async function saveSignatureSettings(reset){
 async function loadSignatureSettings(){
  try{
   var result=await request('/api/transfer-memo-signature-settings','GET');
-  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:false},result.settings||{});
+  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:false,layout:{x:0,y:0,scale:1},backgroundTolerance:20},result.settings||{});
+  state.signatureSettings.layout=Object.assign({x:0,y:0,scale:1},state.signatureSettings.layout||{});
   state.signatureSettings.canEditOwn=result.canEditOwn===true;
- }catch(error){state.signatureSettings={signatureData:'',fileName:'',canEditOwn:false};}
+ }catch(error){state.signatureSettings={signatureData:'',fileName:'',canEditOwn:false,layout:{x:0,y:0,scale:1},backgroundTolerance:20};}
 }
 async function boot(){
  if(!base){root.innerHTML='<div class="auth-card">عنوان خادم مركز الأدوات غير مضبوط.</div>';return}
