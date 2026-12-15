@@ -300,10 +300,10 @@ function appShell(){
   '<header class="memo-app-head">'+
    '<div class="memo-app-title"><span class="memo-kicker">المستندات المالية</span><h1>مذكرات التحويل</h1><p>أنشئ مذكرة واضحة، راجع تفاصيلها، ثم أرسلها للاعتمادات بالتسلسل.</p></div>'+
    '<div class="memo-head-actions">'+
-    '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canEditOwn?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
-    '<button class="memo-btn" type="button" id="memo-signature-settings-btn" '+(state.signatureSettings&&state.signatureSettings.canEditOwn?'':'hidden')+'>✍ توقيعي الرسمي</button>'+
+    '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canEditOwn&&memoActionAllowed('letterheadSettings')?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
+    '<button class="memo-btn" type="button" id="memo-signature-settings-btn" '+(state.signatureSettings&&state.signatureSettings.canEditOwn&&memoActionAllowed('signatureSettings')?'':'hidden')+'>✍ توقيعي الرسمي</button>'+
     '<button class="memo-btn" type="button" id="memo-admin-settings-btn" '+(state.permissions&&state.permissions.isAdmin?'':'hidden')+'>⚙ الإعدادات</button>'+
-    '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button>'+
+    '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate&&memoActionAllowed('create')?'':'hidden')+'>＋ مذكرة جديدة</button>'+
    '</div>'+
   '</header>'+
   '<div id="memo-status" class="memo-status" hidden role="status" aria-live="polite"></div>'+
@@ -410,7 +410,13 @@ function renderList(){
  });
  $$('[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
 }
-function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+function memoActionAllowed(id,detailPermissions){
+ var detail=detailPermissions||state.detailPermissions||{};
+ if(detail.isAdmin===true||state.permissions&&state.permissions.isAdmin===true)return true;
+ var permissions=detail.actionPermissions||state.permissions&&state.permissions.actionPermissions||{};
+ return permissions[id]===true;
+}
 async function loadList(){
  try{
   var data=await request('/api/transfer-memos','GET');
@@ -841,11 +847,13 @@ function renderEditor(){
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
  var isMemoAdmin=permissions.isAdmin===true||!!(state.permissions&&state.permissions.isAdmin===true);
  var hasSavedMemo=!!(m.id&&m.number);
- var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'&&(permissions.canCancel===true||permissions.isAdmin===true||!!(state.actor&&m.createdBy&&state.actor.key===m.createdBy.key));
- var canCancelAction=canCancelMemo||(!hasSavedMemo&&!!state.actor);
  var isApprovedMemo=['approved','paper_approval'].includes(m.status);
- var canStartApprovedEdit=isApprovedMemo&&permissions.canEditAfterApproval===true;
- var editable=!state.previewMode&&((['draft','returned'].includes(m.status)&&permissions.canEdit===true)||(canStartApprovedEdit&&state.postApprovalEditUnlocked===true));
+ var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'&&permissions.canCancel===true&&memoActionAllowed('cancel',permissions);
+ var canCancelAction=canCancelMemo||(!hasSavedMemo&&memoActionAllowed('cancel',permissions));
+ var canStartApprovedEdit=isApprovedMemo&&permissions.canEditAfterApproval===true&&memoActionAllowed('postApprovalEdit',permissions);
+ var editable=!state.previewMode&&((['draft','returned'].includes(m.status)&&permissions.canEdit===true&&memoActionAllowed('edit',permissions))||(canStartApprovedEdit&&state.postApprovalEditUnlocked===true));
+ var canPreview=memoActionAllowed('preview',permissions);
+ var canPrint=hasSavedMemo&&isApprovedMemo&&memoActionAllowed('print',permissions);
  var screen=$('#memo-screen');
  var beneficiaries=memoBeneficiariesForMemo(m);
  var rows=memoFlattenRows(beneficiaries);
@@ -853,19 +861,31 @@ function renderEditor(){
   (m.kind==='multiple'?'<button class="memo-btn primary" id="memo-add-beneficiary" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button>':'')+
   '</div><div class="memo-beneficiary-list">'+beneficiaries.map(function(person,index){return memoBeneficiaryCardMarkup(person,index,editable,m.kind==='multiple',beneficiaries.length)}).join('')+'</div>';
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · غير محفوظة</span>';
- var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
+ var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للمذكرة</button>':(canPreview?'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>':'');
  var startApprovedEditButton=canStartApprovedEdit&&!state.postApprovalEditUnlocked?'<button class="memo-btn primary" id="memo-start-approved-edit" type="button">بدء تعديل بعد الاعتماد</button>':'';
+ var canDelete=hasSavedMemo&&(permissions.canDelete===true||memoActionAllowed('delete',permissions));
+ var canRenumber=hasSavedMemo&&(permissions.canRenumber===true||memoActionAllowed('renumber',permissions));
+ var canRevoke=hasSavedMemo&&permissions.canRevokeApproval===true&&memoActionAllowed('revokeApproval',permissions);
+ var canSave=editable&&memoActionAllowed('edit',permissions);
+ var canCopy=editable&&memoActionAllowed('copy',permissions);
+ var canSubmit=editable&&permissions.canSubmit===true&&memoActionAllowed('submit',permissions);
+ var canPaperApprove=editable&&memoActionAllowed('paperApprove',permissions);
+ var canReturn=!!(m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]&&memoActionAllowed('return',permissions));
+ var canClearDraft=!hasSavedMemo&&memoActionAllowed('edit',permissions);
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+startApprovedEditButton+previewButton+
-  '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
-  (isMemoAdmin&&hasSavedMemo?'<button class="memo-btn memo-renumber" id="memo-renumber" type="button">إعادة الترقيم</button>':'')+
-  (hasSavedMemo&&permissions.canRevokeApproval===true?'<button class="memo-btn danger" id="memo-revoke-approval" type="button">إلغاء التعميد للتعديل</button>':'')+
+  (canPrint?'<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>':'')+
+  (canRenumber?'<button class="memo-btn memo-renumber" id="memo-renumber" type="button">إعادة الترقيم</button>':'')+
+  (canRevoke?'<button class="memo-btn danger" id="memo-revoke-approval" type="button">إلغاء التعميد للتعديل</button>':'')+
   (canCancelAction?'<button class="memo-btn danger" id="memo-cancel" type="button">'+(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')+'</button>':'')+
-  (isMemoAdmin?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button" '+(hasSavedMemo?'':'disabled title="يصبح الحذف النهائي متاحاً بعد حفظ المذكرة"')+'>حذف نهائي</button>':'')+
-  (!hasSavedMemo?'<button class="memo-btn" id="memo-clear-draft" type="button">مسح البيانات</button>':'')+
-  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">'+(state.postApprovalEditUnlocked?'حفظ التعديل وإعادة دورة الاعتماد':'حفظ مسودة')+'</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد الإلكتروني</button><button class="memo-btn" id="memo-paper-approve" type="button">اعتماد ورقي</button>':'')+
-  (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
+  (canDelete?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button">حذف نهائي</button>':'')+
+  (canClearDraft?'<button class="memo-btn" id="memo-clear-draft" type="button">مسح البيانات</button>':'')+
+  (canCopy?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button>':'')+
+  (canSave?'<button class="memo-btn" id="memo-save" type="button">'+(state.postApprovalEditUnlocked?'حفظ التعديل وإعادة دورة الاعتماد':'حفظ مسودة')+'</button>':'')+
+  (canSubmit?'<button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد الإلكتروني</button>':'')+
+  (canPaperApprove?'<button class="memo-btn" id="memo-paper-approve" type="button">اعتماد ورقي</button>':'')+
+  (canReturn?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
- var dateValue=m.date||dateNow();
+var dateValue=m.date||dateNow();
  var editor='<section class="memo-editor-panel">'+
   '<div class="memo-panel-heading"><span class="memo-kicker">الخطوة 1</span><h2>بيانات المذكرة</h2><p>أدخل بيانات المستند الأساسية. يحفظ النظام التعديلات تلقائياً بعد اكتمال أول مستفيد.</p></div>'+
   (isApprovedMemo&&state.postApprovalEditUnlocked?'<div class="memo-post-approval-edit-banner"><strong>تعديل نسخة معتمدة</strong><p>سيتم حفظ الاعتماد السابق وتوقيعاته في سجل الإصدارات، ثم تعود النسخة المعدلة إلى المسودة لإعادة دورة الاعتماد.</p><small>سبب التعديل: '+esc(state.postApprovalEditReason||'—')+'</small></div>':'')+
