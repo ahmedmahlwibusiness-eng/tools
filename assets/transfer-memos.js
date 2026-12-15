@@ -1600,9 +1600,9 @@ async function saveTransferMemoAdminSettings(){
  var host=$('#memo-admin-settings-content'),button=$('#memo-admin-settings-save');
  if(!host)return;
  var options={},plannedAddons={},userPermissions={};
- $('[data-memo-admin-option]',host).forEach(function(input){options[input.dataset.memoAdminOption]=input.checked});
- $('[data-memo-admin-addon]',host).forEach(function(input){plannedAddons[input.dataset.memoAdminAddon]=input.checked});
- $('[data-memo-user-permission]',host).forEach(function(input){
+ $$('[data-memo-admin-option]',host).forEach(function(input){options[input.dataset.memoAdminOption]=input.checked});
+ $$('[data-memo-admin-addon]',host).forEach(function(input){plannedAddons[input.dataset.memoAdminAddon]=input.checked});
+ $$('[data-memo-user-permission]',host).forEach(function(input){
   var username=input.dataset.memoUserPermission,permission=input.dataset.memoUserAction;
   if(!userPermissions[username])userPermissions[username]={};
   if(input.checked)userPermissions[username][permission]=true;
