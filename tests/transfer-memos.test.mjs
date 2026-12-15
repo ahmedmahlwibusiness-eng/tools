@@ -130,7 +130,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=29'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=27'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=28'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -821,4 +821,11 @@ test('revoke approval control is exposed only for creator or admin on revocable 
   assert.ok(memoUiSource.includes("async function revokeApprovalForEditing()"));
   assert.ok(memoUiSource.includes("'/revoke-approval'"));
   assert.ok(workerSource.includes('approvalSnapshot'));
+});
+
+test('long memo notes justify each completed line and wrap naturally in the remaining width',()=>{
+  assert.ok(cssSource.includes('.memo-field textarea[data-memo-field="notes"]{'));
+  assert.ok(cssSource.includes('direction:rtl;text-align:justify;text-align-last:right;text-justify:inter-word;'));
+  assert.ok(cssSource.includes('.memo-doc-notes p{text-align:justify;text-align-last:right;text-justify:inter-word}'));
+  assert.ok(cssSource.includes('text-align:justify!important;text-align-last:right!important;text-justify:inter-word!important'));
 });
