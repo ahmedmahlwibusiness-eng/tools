@@ -4063,8 +4063,10 @@ export default {
         // Use the authenticated account's stable actor key. Hash it so raw UIDs/usernames
         // never appear in KV key names and each account remains isolated from the others.
         const actor = transferMemoActor(auth);
+        const memoAdminSettings = await readTransferMemoAdminSettings(env);
+        const actionPermissions = await getTransferMemoActionPermissions(auth, actor, isAdmin(auth.email, env, auth), env, memoAdminSettings);
+        const canEditOwn = isAdmin(auth.email, env, auth) || actionPermissions.letterheadSettings === true;
         const settingsKey = TRANSFER_MEMO_SETTINGS_PREFIX + await sha256Hex(actor.key);
-        const canEditOwn = await canCreateTransferMemos(auth, env);
 
         if (request.method === "GET") {
           const saved = await env.ACCESS_KV.get(settingsKey, "json");
@@ -4080,7 +4082,7 @@ export default {
         }
 
         if (!canEditOwn) {
-          return json({ error: { message: "يمكن لكل حساب يملك صلاحية إنشاء المذكرات إعداد ترويسته الخاصة فقط." } }, 403, cors);
+          return json({ error: { message: "إعداد الترويسة متاح للحسابات التي منحها مدير النظام صلاحية إعداد الترويسة." } }, 403, cors);
         }
 
         const body = await request.json();
@@ -4132,6 +4134,9 @@ export default {
         }
 
         const actor = transferMemoActor(auth);
+        const memoAdminSettings = await readTransferMemoAdminSettings(env);
+        const actionPermissions = await getTransferMemoActionPermissions(auth, actor, isAdmin(auth.email, env, auth), env, memoAdminSettings);
+        const canEditOwn = isAdmin(auth.email, env, auth) || actionPermissions.signatureSettings === true;
         const settingsKey = TRANSFER_MEMO_SIGNATURE_PREFIX + await sha256Hex(actor.key);
 
         if (request.method === "GET") {
@@ -4149,10 +4154,11 @@ export default {
               backgroundTolerance: Math.max(5, Math.min(80, Number(settings.backgroundTolerance) || 20)),
               updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : ""
             },
-            canEditOwn: true
+            canEditOwn
           }, 200, cors);
         }
 
+        if (!canEditOwn) return json({ error: { message: "لا تملك صلاحية إعداد التوقيع الرسمي. اطلب منحها لك من مدير النظام." } }, 403, cors);
         const body = await request.json();
         const signatureData = String(body.signatureData || "");
         const fileName = String(body.fileName || "")
@@ -4186,7 +4192,7 @@ export default {
           settings.fileName || "signature-removed"
         );
 
-        return json({ ok: true, settings, canEditOwn: true }, 200, cors);
+        return json({ ok: true, settings, canEditOwn }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ التوقيع الرسمي الخاص بالحساب." } }, 400, cors);
       }
