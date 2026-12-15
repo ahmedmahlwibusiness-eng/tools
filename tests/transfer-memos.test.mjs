@@ -321,7 +321,8 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   assert.match(helpers.amountInArabicWords('10.25','SAR'),/هللة/);
   assert.match(helpers.amountInArabicWords('10.25','YER'),/فلس/);
   assert.ok(memoUiSource.includes('data-amount-input="true"'));
-  assert.ok(memoUiSource.includes('memo-doc-amount-words'));
+  assert.ok(memoUiSource.includes('memo-transfer-amount-words'),'amount in words remains available in the editing form');
+  assert.ok(memoUiSource.includes('function amountInArabicWords'),'amount in words continues to be calculated and saved');
 });
 
 test('admin can renumber a memo in any status while preserving its ID and old number history',async()=>{
