@@ -131,8 +131,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=43'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=42'));
+  assert.ok(page.includes('transfer-memos.js?v=44'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=43'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -1017,7 +1017,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=43'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=44'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1095,3 +1095,92 @@ test('transfer memo print clarity keeps the recipient label compact and importan
   assert.ok(memoPrintClarityCssSource.includes('background:#faf7ed!important'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:9pt!important}'));
 });
+
+test('unauthorized users cannot edit an electronically approved transfer memo',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  await call(store,{command:'submit',id,actor});
+  for(const stage of ['accounts','audit','finance','management']){
+    const signed=await call(store,{command:'sign',id,stage,signatureData:signature,actor});
+    assert.equal(signed.status,200);
+  }
+  const approved=(await call(store,{command:'get',id})).body.memo;
+  assert.equal(approved.status,'approved');
+  const unauthorized={key:'i:unassigned',username:'unassigned',displayName:'مستخدم غير مخول',isAdmin:false};
+  const denied=await call(store,{command:'update',id,data:memoData,editReason:'محاولة تعديل',actor:unauthorized});
+  assert.equal(denied.status,409);
+  const missingReason=await call(store,{command:'update',id,data:memoData,editReason:'',actor:{...unauthorized,canEditApproved:true}});
+  assert.equal(missingReason.status,400);
+});
+
+test('authorized post-approval editing preserves the electronic approval snapshot and starts a new revision',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  await call(store,{command:'submit',id,actor});
+  for(const stage of ['accounts','audit','finance','management']){
+    const signed=await call(store,{command:'sign',id,stage,signatureData:signature,actor});
+    assert.equal(signed.status,200);
+  }
+  const editor={key:'i:memo.editor',username:'memo.editor',displayName:'محرر المذكرات',isAdmin:false,canEditApproved:true};
+  const revisedData={...memoData,rows:[{...memoData.rows[0],amount:125},{...memoData.rows[1],amount:250}]};
+  const revised=await call(store,{
+    command:'update',id,data:revisedData,editReason:'تصحيح مبلغ الحوالة الأولى بعد الاعتماد.',actor:editor
+  });
+  assert.equal(revised.status,200);
+  const memo=revised.body.memo;
+  assert.equal(memo.status,'draft');
+  assert.equal(memo.revision,2);
+  assert.equal(memo.postApprovalEditBy.key,editor.key);
+  assert.equal(memo.postApprovalEditReason,'تصحيح مبلغ الحوالة الأولى بعد الاعتماد.');
+  assert.equal(memo.versions.length,1);
+  assert.equal(memo.versions[0].approvalSnapshot.status,'approved');
+  assert.equal(memo.versions[0].approvalSnapshot.signatures.accounts.data,signature);
+  assert.equal(memo.versions[0].approvalSnapshot.signatures.management.data,signature);
+  assert.equal(memo.versions[0].revisionReason,'تصحيح مبلغ الحوالة الأولى بعد الاعتماد.');
+  assert.equal(memo.signatures.accounts,null);
+  assert.equal(memo.events.at(-1).action,'updated_after_approval');
+  const continued=await call(store,{command:'update',id,data:memoData,actor:editor});
+  assert.equal(continued.status,200);
+  assert.equal(continued.body.memo.status,'draft');
+  assert.equal(continued.body.memo.versions.length,2);
+  assert.equal(continued.body.memo.versions[1].approvalSnapshot.status,'draft');
+  assert.equal(continued.body.memo.events.at(-1).action,'continued_post_approval_edit');
+});
+
+test('authorized post-approval editing preserves the paper-approval selection snapshot',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const paper=await call(store,{command:'paperApprove',id,actor});
+  assert.equal(paper.body.memo.status,'paper_approval');
+  const editor={key:'i:paper.editor',username:'paper.editor',displayName:'محرر الاعتماد الورقي',isAdmin:false,canEditApproved:true};
+  const result=await call(store,{
+    command:'update',id,data:memoData,editReason:'تحديث بيانات قبل إعادة إصدار النسخة الورقية.',actor:editor
+  });
+  assert.equal(result.status,200);
+  assert.equal(result.body.memo.status,'draft');
+  assert.equal(result.body.memo.versions[0].approvalSnapshot.status,'paper_approval');
+  assert.equal(result.body.memo.versions[0].approvalSnapshot.paperApprovalBy.key,actor.key);
+  assert.equal(result.body.memo.versions[0].revisionReason,'تحديث بيانات قبل إعادة إصدار النسخة الورقية.');
+});
+
+test('transfer memo admin options are protected and default to preserving current workflow',()=>{
+  assert.ok(workerSource.includes('const TRANSFER_MEMO_ADMIN_SETTINGS_KEY = "transfer-memo-admin-settings-v1"'));
+  assert.ok(workerSource.includes('function defaultTransferMemoAdminSettings()'));
+  assert.ok(workerSource.includes('separationOfDuties: false'));
+  assert.ok(workerSource.includes('allowPostApprovalEdit: false'));
+  assert.ok(workerSource.includes('if (!isAdmin(auth.email, env, auth))'));
+  assert.ok(workerSource.includes('إعدادات مذكرات التحويل مخصصة لمدير النظام فقط'));
+  assert.ok(workerSource.includes('function isTransferMemoPostApprovalEditor(actor, settings)'));
+  assert.ok(workerSource.includes('return isTransferMemoPostApprovalEditor(transferMemoActor(identity), memoSettings)'));
+  assert.ok(memoUiSource.includes('id="memo-admin-settings-btn"'));
+  assert.ok(memoUiSource.includes('id="memo-admin-settings-modal"'));
+  assert.ok(memoUiSource.includes('data-memo-post-approval-user'));
+  assert.ok(memoUiSource.includes('function beginPostApprovalMemoEdit()'));
+  assert.ok(memoUiSource.includes('data.postApprovalEditReason=state.postApprovalEditReason'));
+  assert.ok(memoUiSource.includes('permissions.canEditAfterApproval===true'));
+  assert.ok(memoPrintClarityCssSource.includes('/* System-administrator memo settings and approved-revision controls. */'));
+});
+
