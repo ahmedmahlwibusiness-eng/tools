@@ -469,3 +469,54 @@
     font-weight:900!important;white-space:nowrap!important
   }
 }
+
+/* Restore the audit footer below approvals and keep all three metadata fields readable on A4. */
+/* Give the single-page memo enough usable height for the audit information row. */
+@media print{
+  .memo-print-root .memo-paper.memo-paper--single.has-letterhead .memo-paper-inner{
+    inset:27mm 10mm 43mm!important;
+    gap:2.2mm!important;
+    overflow:hidden!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-audit{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    align-items:start!important;
+    gap:1.4mm!important;
+    min-height:9mm!important;
+    box-sizing:border-box!important;
+    margin:0!important;
+    padding:1.4mm 1mm .6mm!important;
+    border-top:.35mm solid #cbd8e0!important;
+    border-radius:1mm!important;
+    background:#f4f7f9!important;
+    overflow:visible!important;
+    flex-wrap:nowrap!important;
+    break-inside:avoid!important;
+    page-break-inside:avoid!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-audit>span{
+    display:grid!important;
+    min-width:0!important;
+    gap:.65mm!important;
+    text-align:center!important;
+    align-content:start!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-audit>span small{
+    display:block!important;
+    color:#526a79!important;
+    font-size:7.4pt!important;
+    font-weight:800!important;
+    line-height:1.25!important;
+    white-space:normal!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-doc-audit>span strong{
+    display:block!important;
+    color:#173e56!important;
+    font-size:8pt!important;
+    font-weight:900!important;
+    line-height:1.3!important;
+    overflow-wrap:anywhere!important;
+    word-break:normal!important
+  }
+}
