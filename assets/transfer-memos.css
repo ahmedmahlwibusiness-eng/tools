@@ -924,3 +924,45 @@
   direction:ltr!important;unicode-bidi:isolate
  }
 }
+
+/* Put each calendar caption beside its matching date value. */
+.memo-paper .memo-doc-meta .memo-doc-date{
+ width:100%;gap:.5cqw!important;justify-items:stretch!important
+}
+.memo-paper .memo-doc-date-row{
+ display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;
+ align-items:center!important;justify-items:stretch!important;gap:.5cqw!important;
+ width:100%;min-width:0
+}
+.memo-paper .memo-doc-date-label,
+.memo-paper .memo-doc-date-gregorian-label{
+ display:block!important;white-space:nowrap!important;
+ color:#526979!important;font-size:.9cqw!important;font-weight:800!important
+}
+.memo-paper .memo-doc-date-gregorian-label{
+ text-align:right;direction:rtl
+}
+.memo-paper .memo-doc-date-row .memo-doc-date-hijri{
+ width:100%;min-width:0;text-align:right;white-space:nowrap
+}
+.memo-paper .memo-doc-date-row .memo-doc-date-gregorian{
+ width:100%;min-width:0;justify-content:flex-end!important
+}
+@media print{
+ .memo-print-root .memo-doc-meta .memo-doc-date{gap:1.1mm!important}
+ .memo-print-root .memo-doc-date-row{
+  display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;
+  align-items:center!important;gap:1.2mm!important;width:100%!important
+ }
+ .memo-print-root .memo-doc-date-label,
+ .memo-print-root .memo-doc-date-gregorian-label{
+  display:block!important;font-size:7.7pt!important;white-space:nowrap!important
+ }
+ .memo-print-root .memo-doc-date-row .memo-doc-date-hijri{
+  width:100%!important;white-space:nowrap!important;font-size:8.5pt!important
+ }
+ .memo-print-root .memo-doc-date-row .memo-doc-date-gregorian{
+  width:100%!important;display:flex!important;justify-content:flex-end!important;
+  gap:.5mm!important;white-space:nowrap!important;font-size:7.4pt!important
+ }
+}
