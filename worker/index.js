@@ -3170,7 +3170,7 @@ export default {
         const allowedFonts = new Set(["بلكس", "تجوال", "القاهرة", "المراعي", "كوفي", "أميري", "لاليزار", "الإسكندرية", "ريم", "مركزي", "المسيري", "تشانغا"]);
         const allowedPresets = new Set(["growth", "emerald", "sand", "royal", "rose", "ocean"]);
         const prefs = {
-          mode: ["light", "dark", "sepia", "auto"].includes(source.mode) ? source.mode : "auto",
+          mode: ["light", "dark", "sepia", "auto"].includes(source.mode) ? source.mode : "light",
           preset: allowedPresets.has(source.preset) ? source.preset : "growth",
           font: allowedFonts.has(source.font) ? source.font : "بلكس",
           headFont: allowedFonts.has(source.headFont) ? source.headFont : "لاليزار",
