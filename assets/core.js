@@ -805,7 +805,7 @@ function loginPage(){
      submit.textContent='دخول';toggle.textContent='نسيت كلمة المرور؟';say(msg,'تم تعيين كلمة المرور. سجّل الدخول بها الآن.','ok');
     }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
    }
-  }},[el('h2',{text:'التسجيل المحلي'}),el('p',{'class':'auth-note',text:'هذا المسار مخصص لمدير النظام والمديرين الداخليين. استخدم اسم المستخدم وكلمة المرور.'}),loginFields,resetPanel,msg,submit,toggle]);
+  }},[el('h2',{text:'التسجيل المحلي'}),el('p',{'class':'auth-note',text:'هذا المسار مخصص للمستخدمين الداخليين. استخدم اسم المستخدم وكلمة المرور.'}),loginFields,resetPanel,msg,submit,toggle]);
 
   var memberEmail=el('input',{type:'email',required:'required',autocomplete:'email',placeholder:'name@example.com',dir:'ltr',inputmode:'email'});
   var memberPassword=el('input',{type:'password',required:'required',autocomplete:'current-password',placeholder:'كلمة المرور',dir:'ltr'});
