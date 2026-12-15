@@ -521,6 +521,15 @@ test('single memo rejects more than one beneficiary, not more than one currency'
   assert.equal(invalid.status,400);
 });
 
+test('amount words initialize across every transfer input without using a single-element selector',()=>{
+  const start=memoUiSource.indexOf('function initializeAmountWords');
+  const end=memoUiSource.indexOf('function updateTransferAmountWords',start);
+  assert.ok(start>=0&&end>start,'amount initialization helper exists');
+  const helper=memoUiSource.slice(start,end);
+  assert.ok(helper.includes("$('[data-beneficiary-index][data-transfer-field=\"amount\"]',screen).forEach"));
+  assert.ok(!helper.includes("$('[data-beneficiary-index][data-transfer-field=\"amount\"]',screen).forEach"));
+});
+
 test('memo card and record-list controls iterate over every matching element and saved-only actions are guarded',()=>{
   for(const selector of [
     "[data-add-transfer]","[data-remove-transfer]","[data-remove-beneficiary]","[data-recall-beneficiary]",
