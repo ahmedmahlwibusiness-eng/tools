@@ -668,3 +668,118 @@
 .memo-preview-pages .memo-paper--multiple .memo-doc-audit>span small{font-size:1.13cqw!important}
 .memo-preview-pages .memo-paper--multiple .memo-doc-audit>span strong{font-size:1.21cqw!important}
 .memo-preview-pages .memo-paper--multiple .memo-doc-page-number{font-size:1.09cqw!important}
+
+/* Multiple-transfer table: remove amount-in-words column and keep every beneficiary on one compact row. */
+/* More useful widths after removing the lengthy words column. */
+.memo-paper--multiple .memo-doc-transfer-table{
+  width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;
+  font-size:1.42cqw!important
+}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(1),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(1){width:4%!important;text-align:center!important}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(2),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(2){width:23%!important}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(3),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(3){width:16%!important}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(4),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(4){width:16%!important}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(5),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(5){width:14%!important}
+.memo-paper--multiple .memo-doc-transfer-table th:nth-child(6),
+.memo-paper--multiple .memo-doc-transfer-table td:nth-child(6){width:27%!important}
+.memo-paper--multiple .memo-doc-transfer-table th,
+.memo-paper--multiple .memo-doc-transfer-table td{
+  box-sizing:border-box!important;padding:.48cqw .42cqw!important;
+  line-height:1.18!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important
+}
+.memo-paper--multiple .memo-doc-transfer-table th{
+  font-size:1.38cqw!important;font-weight:900!important
+}
+.memo-paper--multiple .memo-doc-transfer-table td{
+  font-size:1.34cqw!important;vertical-align:middle!important
+}
+.memo-paper--multiple .memo-doc-transfer-table .memo-doc-recipient-cell,
+.memo-paper--multiple .memo-doc-transfer-table .memo-doc-phone-cell{
+  background:#f1f5f8!important;font-weight:900!important
+}
+.memo-paper--multiple .memo-doc-transfer-table .memo-doc-amount-number{
+  font-size:1.36cqw!important;font-weight:900!important
+}
+
+/* Keep preview approvals and the audit row above the letterhead footer band. */
+.memo-preview-pages .memo-paper--multiple.has-letterhead .memo-paper-inner{
+  inset:9.09% 4.76% 14.48%!important;gap:.69cqw!important
+}
+.memo-preview-pages .memo-paper--multiple .memo-doc-approvals{margin-top:auto!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:.67cqw!important;min-height:4.29cqw!important;
+  padding:.67cqw .48cqw .29cqw!important;margin:0!important;
+  background:#f4f7f9!important;border-top:.17cqw solid #cbd8e0!important
+}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit>span{display:grid!important;gap:.31cqw!important;text-align:center!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit>span small{font-size:1.24cqw!important;line-height:1.25!important;color:#526a79!important}
+.memo-preview-pages .memo-paper--multiple .memo-doc-audit>span strong{font-size:1.34cqw!important;line-height:1.3!important;color:#173e56!important}
+
+/* Print rows stay on one line and use the released width for the useful fields. */
+@media print{
+  .memo-print-root .memo-paper--multiple.has-letterhead .memo-paper-inner{
+    inset:27mm 10mm 43mm!important;gap:2.2mm!important;overflow:hidden!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-group{
+    gap:1mm!important;padding:1.3mm!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-group>.memo-doc-section-title{
+    padding:1.2mm 2mm!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table{
+    width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;
+    font-size:7.1pt!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(1),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(1){width:4%!important;text-align:center!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(2),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(2){width:23%!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(3),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(3){width:16%!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(4),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(4){width:16%!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(5),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(5){width:14%!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th:nth-child(6),
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td:nth-child(6){width:27%!important}
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th,
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table td{
+    box-sizing:border-box!important;padding:.75mm .8mm!important;
+    font-size:7.1pt!important;line-height:1.12!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    overflow-wrap:normal!important;vertical-align:middle!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table th{
+    font-size:7pt!important;font-weight:900!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table .memo-doc-recipient-cell,
+  .memo-print-root .memo-paper--multiple .memo-doc-transfer-table .memo-doc-phone-cell{
+    background:#f1f5f8!important;font-weight:900!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-audit{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    align-items:start!important;gap:1.4mm!important;min-height:9mm!important;
+    box-sizing:border-box!important;margin:0!important;padding:1.4mm 1mm .6mm!important;
+    border-top:.35mm solid #cbd8e0!important;border-radius:1mm!important;
+    background:#f4f7f9!important;overflow:visible!important;
+    break-inside:avoid!important;page-break-inside:avoid!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-audit>span{
+    display:grid!important;min-width:0!important;gap:.65mm!important;text-align:center!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-audit>span small{
+    display:block!important;color:#526a79!important;font-size:7.4pt!important;
+    font-weight:800!important;line-height:1.25!important;white-space:normal!important
+  }
+  .memo-print-root .memo-paper--multiple .memo-doc-audit>span strong{
+    display:block!important;color:#173e56!important;font-size:8pt!important;
+    font-weight:900!important;line-height:1.3!important;overflow-wrap:anywhere!important
+  }
+}
