@@ -6,7 +6,7 @@ const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
 
 test('employee homepage tool cards keep a square aspect ratio and do not stretch vertically', () => {
-  assert.ok(index.includes('assets/tools.css?v=43'), 'homepage must request the updated stylesheet');
+  assert.ok(index.includes('assets/tools.css?v=44'), 'homepage must request the updated stylesheet');
   assert.ok(styles.includes('main.wrap.tools-home>#tool-cards.tool-cards'), 'layout fix must target the employee homepage grid');
   assert.ok(styles.includes('align-content:start'));
   assert.ok(styles.includes('align-items:start'));
