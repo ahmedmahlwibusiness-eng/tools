@@ -1286,6 +1286,7 @@ async function returnMemo(){
  catch(error){notify(error.message,true)}
 }
 async function cancelMemo(id){
+ if(!memoActionAllowed('cancel')){notify('لا تملك صلاحية إلغاء المذكرة.',true);return}
  var targetId=id||(state.memo&&state.memo.id);
  if(!targetId){
   if(state.autoSaveTimer){clearTimeout(state.autoSaveTimer);state.autoSaveTimer=null}
