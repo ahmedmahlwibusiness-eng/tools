@@ -56,6 +56,11 @@
 .memo-field>span{color:var(--muted)}
 .memo-field input,.memo-field select,.memo-field textarea{width:100%;min-width:0;box-sizing:border-box;min-height:2.6rem;padding:.58rem .72rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:.82rem;outline:none}
 .memo-field textarea{min-height:5.2rem;resize:vertical;line-height:1.7}
+.memo-field textarea[data-memo-field="notes"]{
+ direction:rtl;text-align:justify;text-align-last:right;text-justify:inter-word;
+ white-space:pre-wrap;overflow-wrap:anywhere
+}
+.memo-doc-notes p{text-align:justify;text-align-last:right;text-justify:inter-word}
 .memo-field input:focus,.memo-field select:focus,.memo-field textarea:focus{border-color:var(--c1);box-shadow:0 0 0 3px color-mix(in srgb,var(--c1) 12%,transparent)}
 .memo-field input:disabled,.memo-field select:disabled,.memo-field textarea:disabled{opacity:.78;cursor:not-allowed}
 .memo-field.wide{grid-column:1/-1}
@@ -628,7 +633,10 @@
   border:1.5px solid #526b82!important
  }
  .memo-print-root .memo-doc-notes>strong{white-space:nowrap!important}
- .memo-print-root .memo-doc-notes p{min-width:0!important;overflow-wrap:anywhere!important}
+ .memo-print-root .memo-doc-notes p{
+  min-width:0!important;overflow-wrap:anywhere!important;
+  text-align:justify!important;text-align-last:right!important;text-justify:inter-word!important
+ }
  .memo-print-root .memo-doc-eyebrow{font-size:8pt!important}
  .memo-print-root .memo-doc-head h2{font-size:19pt!important}
  .memo-print-root .memo-doc-head p,
