@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { TransferMemoStore } from '../worker/index.js';
 const workerSource = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const memoUiSource = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
+const cssSource = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');
 
 class MemoryStorage {
   constructor(){this.values=new Map();this.tail=Promise.resolve()}
