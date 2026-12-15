@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=36'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=33'));
+  assert.ok(page.includes('transfer-memos.js?v=37'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=34'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -140,6 +140,12 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(styles.includes('justify-content:flex-start!important'));
   assert.ok(styles.includes('.memo-paper .memo-doc-date-gregorian>bdi'));
   assert.ok(script.includes('memoGregorianDateMarkup(m.date)'));
+  assert.ok(script.includes('memo-doc-date-row-hijri'));
+  assert.ok(script.includes('memo-doc-date-row-gregorian'));
+  assert.ok(script.includes('memo-doc-date-label">التاريخ :</small>'));
+  assert.ok(script.includes('memo-doc-date-gregorian-label">الموافق :</small>'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-date-row{'));
+  assert.ok(styles.includes('.memo-print-root .memo-doc-date-row{'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
