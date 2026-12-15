@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=39'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=37'));
+  assert.ok(page.includes('transfer-memos.js?v=40'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=38'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -151,6 +151,12 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(styles.includes('font-size:1.16cqw!important;line-height:1.45!important;'));
   assert.ok(styles.includes('.memo-print-root .memo-doc-date-gregorian{'));
   assert.ok(script.includes('function memoPageFields'));
+  assert.ok(script.includes('memo-doc-identity-card'));
+  assert.ok(script.includes('memo-doc-title-block'));
+  assert.ok(script.includes('memo-doc-number-row'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-identity-card{'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-number-row strong{'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-meta>.memo-doc-number-row{'));
   assert.ok(script.includes('memo-doc-transfer-group'));
   assert.ok(script.includes('</section>')); 
   assert.ok(script.includes('aria-label="صفحة '));
