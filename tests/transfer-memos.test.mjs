@@ -1016,6 +1016,16 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 });
 
 
+test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=42'));
+  assert.ok(memoUiSource.includes('var scale=Math.min(1.15,available/nativeWidth)'));
+  assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding)'));
+  assert.ok(memoUiSource.includes('paper.style.zoom=String(Number(scale.toFixed(4)))'));
+  assert.ok(memoUiSource.includes('new ResizeObserver(function(){fitMemoPreviewToAvailableWidth()})'));
+  assert.ok(memoPrintClarityCssSource.includes('grid-template-columns:minmax(340px,.78fr) minmax(0,1.22fr)!important'));
+  assert.ok(memoPrintClarityCssSource.includes('grid-template-columns:minmax(0,1fr)!important'));
+  assert.ok(memoPrintClarityCssSource.includes('overflow-x:hidden!important'));
+});
 test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=9'));
   assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
