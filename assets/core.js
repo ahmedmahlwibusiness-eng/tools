@@ -191,13 +191,16 @@ function accountLinkPanel(){
  });
  box.appendChild(list);
  if(!a.emailVerified)box.appendChild(btn('إعادة إرسال رسالة تأكيد البريد','mail',function(){a.sendEmailVerification().then(function(){toast('أرسلنا رسالة تأكيد جديدة إلى بريدك.')}).catch(function(e){toast(authErrorText(e))})}));
- if(ids.indexOf('google.com')<0)box.appendChild(btn('ربط حساب Google','user',function(){
-  var linkButton=box.querySelector('button');if(linkButton)linkButton.disabled=true;
-  providerLogin().then(function(user){return saveSdkSession(user)}).then(function(token){return recordMember(token)})
-   .then(function(){box.replaceWith(accountLinkPanel());toast('تم ربط Google بالحساب نفسه بنجاح.')})
-   .catch(function(error){toast(authErrorText(error))})
-   .finally(function(){if(linkButton)linkButton.disabled=false});
- }));
+ if(ids.indexOf('google.com')<0){
+  var googleLinkButton=btn('ربط حساب Google','user',function(){
+   googleLinkButton.disabled=true;
+   providerLogin().then(function(user){return saveSdkSession(user)}).then(function(token){return recordMember(token)})
+    .then(function(){box.replaceWith(accountLinkPanel());toast('تم ربط Google بالحساب نفسه بنجاح.')})
+    .catch(function(error){toast(authErrorText(error))})
+    .finally(function(){googleLinkButton.disabled=false});
+  });
+  box.appendChild(googleLinkButton);
+ }
  if(ids.indexOf('password')<0){
   var email=el('input',{type:'email',value:a.email||'',autocomplete:'email',dir:'ltr'}),password=el('input',{type:'password',minlength:'6',autocomplete:'new-password',placeholder:'كلمة مرور جديدة',dir:'ltr'}),status=el('p',{'class':'auth-msg',role:'status'}),form=el('form',{'class':'auth-link-fields',onsubmit:function(e){
    e.preventDefault();
