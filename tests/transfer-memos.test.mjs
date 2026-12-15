@@ -896,7 +896,7 @@ test('memo date shows Umm al-Qura Arabic date above long-form English Gregorian 
   assert.ok(start>=0&&end>start,'dual-calendar date helpers exist');
   const context={};
   runInNewContext(memoUiSource.slice(start,end)+
-    "\\nglobalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGregorianEnglishDate('2026-12-15')};",context);
+    "\nglobalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGregorianEnglishDate('2026-12-15')};",context);
   const output=context.dateOutput;
   const parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{
     day:'2-digit',month:'long',year:'numeric'
