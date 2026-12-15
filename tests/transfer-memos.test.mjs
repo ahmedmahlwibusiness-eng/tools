@@ -711,7 +711,9 @@ test('memo notes label stays beside the note and long text wraps below itself',(
   assert.ok(cssSource.includes('.memo-doc-notes{grid-template-columns:max-content minmax(0,1fr);align-items:start;column-gap:1cqw}'));
   assert.ok(cssSource.includes('.memo-doc-notes p{min-width:0;overflow-wrap:anywhere}'));
   assert.ok(cssSource.includes('grid-template-columns:max-content minmax(0,1fr)!important'));
-  assert.ok(cssSource.includes('.memo-print-root .memo-doc-notes p{min-width:0!important;overflow-wrap:anywhere!important}'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-doc-notes p{'));
+  assert.ok(cssSource.includes('min-width:0!important;overflow-wrap:anywhere!important'));
+  assert.ok(cssSource.includes('text-align:justify!important;text-align-last:right!important;text-justify:inter-word!important'));
 });
 
 test('paper approval creates a separate paper workflow without electronic signatures',async()=>{
