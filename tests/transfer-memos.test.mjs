@@ -725,7 +725,7 @@ test('printed currency summary is shown for multiple transfers in both memo mode
   assert.ok(renderer.includes('if(allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
   assert.ok(renderer.includes('memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
   assert.ok(renderer.includes('memo-doc-section-title'));
-  assert.ok(!renderer.includes('صفحة '+(pageIndex+1)+' من '+pageCount));
+  assert.ok(!renderer.includes('<small>صفحة '));
 });test('printed currency summary groups totals by currency with explicit counts',()=>{
   const start=memoUiSource.indexOf('function memoDocCurrencySummaryMarkup');
   const end=memoUiSource.indexOf('function memoPageFields',start);
@@ -736,7 +736,7 @@ test('printed currency summary is shown for multiple transfers in both memo mode
     currencyLabel:code=>code==='SAR'?'ريال سعودي':'ريال يمني',
     esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   };
-  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.renderSummary=memoDocCurrencySummaryMarkup;',context);
+  runInNewContext(memoUiSource.slice(start,end)+"\nglobalThis.renderSummary=memoDocCurrencySummaryMarkup;",context);
   const output=context.renderSummary([{amount:1000,currency:'SAR'},{amount:100000,currency:'YER'}],1);
   assert.ok(output.includes('ملخص الحوالات'));
   assert.ok(output.includes('عدد المستفيدين: 1'));
