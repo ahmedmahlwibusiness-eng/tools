@@ -1019,11 +1019,16 @@ function renderCopyPickerResults(){
   try{
    var full=await request('/api/transfer-memos/'+encodeURIComponent(memo.id),'GET');
    var source=full.memo;
+   var copiedBeneficiaries=memoBeneficiariesForMemo(source).map(function(person){return {
+    id:'',beneficiaryKey:'',name:person.name||'',phone:person.phone||'',
+    transfers:(person.transfers||[]).map(function(item){return {id:'',amount:'',currency:item.currency||'YER',amountWords:'',statement:item.statement||''}})
+   }});
+   if(source.kind!=='multiple')copiedBeneficiaries=copiedBeneficiaries.slice(0,1);
    state.memo=Object.assign(blankMemo(),{
     kind:source.kind||'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),
     toDepartment:source.toDepartment||'الإدارة العامة',subject:source.subject||'طلب تحويل',
     greeting:source.greeting||'تحية طيبة وبعد ...',introduction:source.introduction||'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',
-    notes:source.notes||'',rows:(source.rows||[]).map(function(r){return {id:'',name:r.name||'',phone:r.phone||'',amount:'',currency:r.currency||'YER',amountWords:'',statement:r.statement||''}}),
+    notes:source.notes||'',beneficiaries:copiedBeneficiaries,rows:memoFlattenRows(copiedBeneficiaries),
     id:'',number:'',status:'draft',revision:1,signatures:{accounts:null,audit:null,finance:null,management:null},events:[],versions:[],
     createdBy:state.actor,updatedBy:state.actor,createdAt:'',updatedAt:''
    });
@@ -1038,15 +1043,26 @@ function startEditFromForm(){}
 
 function applyBeneficiary(item){
  if(!item)return;
- var data=readFormData();
- var rowIndex=data.rows.findIndex(function(r){return r._sourceIndex===state.beneficiaryRow});
- if(rowIndex<0)rowIndex=data.rows.length?0: -1;
- var row=rowIndex>=0?data.rows[rowIndex]:blankRow();
- row.name=item.name||row.name;row.phone=item.phone||row.phone;
- row.currency=item.currency||row.currency;row.amount=item.amount||row.amount;
- row.amountWords=item.amountWords||row.amountWords;row.statement=item.statement||row.statement;
- if(rowIndex>=0)data.rows[rowIndex]=row;else data.rows.push(row);
- data.rows.forEach(function(r){delete r._sourceIndex});
+ var data=readFormData(),index=Math.max(0,Number(state.beneficiaryRow)||0);
+ if(!data.beneficiaries[index])data.beneficiaries[index]=blankBeneficiary();
+ var person=data.beneficiaries[index];
+ person.name=item.name||person.name;person.phone=item.phone||person.phone;
+ if(Array.isArray(item.transfers)&&item.transfers.length){
+  person.transfers=item.transfers.map(function(transfer){return {
+   id:'',amount:transfer.amount||'',currency:transfer.currency||'YER',
+   amountWords:transfer.amountWords||amountInArabicWords(transfer.amount,transfer.currency||'YER'),
+   statement:transfer.statement||''
+  }});
+ }else{
+  var transfer=person.transfers[0]||blankTransfer();
+  transfer.currency=item.currency||transfer.currency||'YER';
+  transfer.amount=item.amount||transfer.amount||'';
+  transfer.amountWords=item.amountWords||amountInArabicWords(transfer.amount,transfer.currency);
+  transfer.statement=item.statement||transfer.statement||'';
+  person.transfers=[transfer];
+ }
+ data.beneficiaries.forEach(function(recipient){recipient.transfers=(recipient.transfers||[]).filter(Boolean);if(!recipient.transfers.length)recipient.transfers=[blankTransfer()]});
+ data.rows=memoFlattenRows(data.beneficiaries);
  state.memo=Object.assign({},state.memo,data);
  state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();
  renderEditor();
