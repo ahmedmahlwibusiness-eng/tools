@@ -904,8 +904,11 @@ button,a.btn{ -webkit-tap-highlight-color:transparent }
 /* Separate entry points for members and internal administrators */
 .auth-entry-card{gap:1rem}
 .auth-entry-card>h2,.auth-entry-card>p{margin:0}
-.auth-entry-tabs{margin:.15rem 0 .25rem}
-.auth-entry-tabs .btn{min-height:2.7rem;font-weight:700}
+.auth-entry-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:.15rem 0 .25rem}
+.auth-entry-tabs .btn{min-height:2.9rem;font-weight:700;white-space:normal;line-height:1.35}
+.auth-linked-providers{display:grid;gap:.55rem;margin:.75rem 0}
+.auth-linked-provider{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;padding:.65rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.auth-linked-provider .btn{min-height:2.2rem}
 .auth-login-panel{display:grid;gap:.85rem;min-width:0}
 .auth-login-panel[hidden],.auth-login-panel [hidden]{display:none!important}
 .auth-login-panel>p{margin:0}
@@ -914,7 +917,7 @@ button,a.btn{ -webkit-tap-highlight-color:transparent }
 .auth-login-divider:before,.auth-login-divider:after{content:"";height:1px;flex:1;background:var(--line)}
 .auth-entry-note{text-align:center;line-height:1.7}
 .auth-legacy-notice{display:grid;gap:.65rem;border:1px dashed var(--c1);border-radius:12px;padding:.9rem;background:color-mix(in srgb,var(--c1) 4%,transparent)}
-@media(max-width:520px){.auth-entry-tabs .btn{font-size:.88rem;padding:.65rem .45rem}}
+@media(max-width:520px){.auth-entry-tabs{grid-template-columns:1fr}.auth-entry-tabs .btn{font-size:.92rem;padding:.65rem .55rem}}
 
 
 /* ===== Blogger theme system shared with مركز أدوات ===== */
