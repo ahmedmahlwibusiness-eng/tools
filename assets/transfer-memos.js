@@ -450,7 +450,7 @@ function formatUmmAlQuraDate(dateValue){
 function formatGregorianEnglishDate(dateValue){
  var date=new Date(String(dateValue||dateNow())+'T00:00:00');
  try{
-  var parts=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'long',year:'numeric'}).formatToParts(date),o={};
+  var parts=new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{day:'2-digit',month:'long',year:'numeric',numberingSystem:'latn'}).formatToParts(date),o={};
   parts.forEach(function(part){if(part.type!=='literal')o[part.type]=part.value});
   return [o.day,o.month,o.year].filter(Boolean).join(' / ');
  }catch(e){
