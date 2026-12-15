@@ -1021,7 +1021,7 @@ test('preview editor width is reduced and A4 document scales to fill the availab
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
-  assert.ok(memoUiSource.includes("var papers=$('.memo-paper',pages)"));
+  assert.ok(memoUiSource.includes("var papers=$$('.memo-paper',pages)"));
   assert.ok(memoUiSource.includes('paper.dataset.previewNativeWidth'));
   assert.ok(memoUiSource.includes('window.removeEventListener(\'resize\',state.memoPreviewResizeHandler)'));
   assert.ok(memoUiSource.includes('new ResizeObserver(function(){fitMemoPreviewToAvailableWidth()})'));
