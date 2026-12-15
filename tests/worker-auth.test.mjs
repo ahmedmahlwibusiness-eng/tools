@@ -59,8 +59,13 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=50') ||
-   !loginHtml.includes('assets/tools.css?v=40') ||
+   !loginHtml.includes('assets/core.js?v=54') ||
+   !loginHtml.includes('assets/tools.css?v=44') ||
+   loginHtml.includes("localStorage.getItem('tg:prefs')") ||
+   homeHtml.includes("localStorage.getItem('tg:prefs')") ||
+   !loginCore.includes('function appearanceIdentity()') ||
+   !loginCore.includes('/api/account/appearance') ||
+   !loginCore.includes('if(!loggedIn()||onLoginPage())return;') ||
    !loginCore.includes("signInWithEmailAndPassword(email,memberPassword.value)") ||
    !loginCore.includes("sendPasswordResetEmail(email)") ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
@@ -326,6 +331,21 @@ const permissionBody=await permissions.json();
 if(permissions.status!==200||!['ai','pdf','ocr','rec','budget'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
 console.log('adminPermissionsStatus='+putResp.status+', adminTools='+JSON.stringify(permissionBody.tools));
 const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
+
+// Account appearance is authenticated, isolated by stable account identity, and shared server-side.
+const noAppearanceAuth=await worker.fetch(new Request('https://worker.test/api/account/appearance'),env);
+if(noAppearanceAuth.status!==401) throw new Error('account appearance endpoint accepted an unauthenticated request');
+const memberAppearanceBefore=await worker.fetch(new Request('https://worker.test/api/account/appearance',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+const memberAppearanceEmpty=await memberAppearanceBefore.json();
+if(memberAppearanceBefore.status!==200||memberAppearanceEmpty.prefs!==null) throw new Error('new account did not start with the default appearance');
+const memberAppearanceSave=await worker.fetch(new Request('https://worker.test/api/account/appearance',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},body:JSON.stringify({prefs:{mode:'dark',preset:'rose',font:'القاهرة',size:125,lh:'2.3',backgroundMode:'plain',color:'#123456',unknown:'drop-me'}})}),env);
+const memberAppearanceSaved=await memberAppearanceSave.json();
+if(memberAppearanceSave.status!==200||memberAppearanceSaved.prefs.mode!=='dark'||memberAppearanceSaved.prefs.preset!=='rose'||memberAppearanceSaved.prefs.font!=='القاهرة'||memberAppearanceSaved.prefs.size!==125||memberAppearanceSaved.prefs.unknown!==undefined) throw new Error('account appearance was not normalized and saved correctly');
+const otherAppearanceToken=await makeFirebaseTokenFor('other@example.com','appearance-other-uid',true);
+const otherAppearanceRead=await worker.fetch(new Request('https://worker.test/api/account/appearance',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+otherAppearanceToken}}),env);
+const otherAppearanceBody=await otherAppearanceRead.json();
+if(otherAppearanceRead.status!==200||otherAppearanceBody.prefs!==null) throw new Error('one Firebase account received another account\'s appearance');
+console.log('accountAppearanceIsolation=passed');
 
 // Private reminder API: ownership is bound to the verified Firebase UID, and deletion
 // markers are retained so a later synchronization cannot restore a deleted note.
@@ -666,6 +686,14 @@ const internalUserChangeResponse=await worker.fetch(new Request('https://worker.
 }),env);
 const internalUserChange=await internalUserChangeResponse.json();
 if(internalUserChangeResponse.status!==200||!internalUserChange.token) throw new Error('internal user could not set a private password');
+const internalAppearanceSave=await worker.fetch(new Request('https://worker.test/api/account/appearance',{method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token,'Content-Type':'application/json'},body:JSON.stringify({prefs:{mode:'sepia',preset:'emerald',font:'تجوال',size:110}})}),env);
+if(internalAppearanceSave.status!==200) throw new Error('internal account appearance could not be saved');
+const internalAppearanceRead=await worker.fetch(new Request('https://worker.test/api/account/appearance',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}}),env);
+const internalAppearanceBody=await internalAppearanceRead.json();
+if(internalAppearanceRead.status!==200||internalAppearanceBody.prefs.mode!=='sepia'||internalAppearanceBody.prefs.preset!=='emerald') throw new Error('internal account appearance was not persisted');
+const memberCannotReadInternalAppearance=await worker.fetch(new Request('https://worker.test/api/account/appearance',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+const memberAppearanceAfterInternal=await memberCannotReadInternalAppearance.json();
+if(memberAppearanceAfterInternal.prefs.mode!=='dark'||memberAppearanceAfterInternal.prefs.preset!=='rose') throw new Error('internal and Firebase account appearance records were mixed');
 const internalUserPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserChange.token}
 }),env);
