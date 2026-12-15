@@ -609,11 +609,7 @@
 
 /* Print revision: larger Arabic type and a clear frame around every A4 memo page. */
 @media print{
- .memo-print-root .memo-paper-inner{
-  box-sizing:border-box!important;
-  outline:2px solid #17394f!important;
-  outline-offset:-1mm!important;
- }
+ .memo-print-root .memo-paper-inner{box-sizing:border-box!important}
  .memo-print-root .memo-doc-head{border-bottom:2px solid #3e566e!important;padding-bottom:2mm!important}
  .memo-print-root .memo-doc-section-title{
   border:1.4px solid #50677e!important;
@@ -680,4 +676,50 @@
  .memo-print-root .memo-paper--multiple .memo-doc-table th,
  .memo-print-root .memo-paper--multiple .memo-doc-table td{padding:2mm 1.2mm!important}
  .memo-print-root .memo-paper--multiple .memo-doc-table .memo-doc-amount-words-cell{font-size:7.2pt!important;line-height:1.4!important}
+}
+
+/* Layout refinements from the printed memo review:
+   no perimeter frame; keep labels and values on the same RTL line. */
+.memo-doc-routing>.memo-doc-address{
+ display:flex!important;align-items:center;justify-content:space-between;
+ gap:2cqw;min-width:0
+}
+.memo-doc-address .memo-doc-honorific{
+ margin-inline-start:auto;text-align:left;white-space:nowrap
+}
+.memo-single-info-row,
+.memo-single-transfer-field{
+ display:grid;grid-template-columns:max-content minmax(0,1fr);
+ align-items:baseline;gap:1cqw;min-width:0
+}
+.memo-single-info-row small,
+.memo-single-transfer-field small{
+ white-space:nowrap
+}
+.memo-single-info-row strong,
+.memo-single-transfer-field strong,
+.memo-single-transfer-field p{
+ min-width:0
+}
+@media print{
+ .memo-print-root .memo-paper-inner{outline:none!important;outline-offset:0!important}
+ .memo-print-root .memo-doc-routing>.memo-doc-address{
+  display:flex!important;align-items:center;justify-content:space-between!important;
+  gap:4mm!important;padding:2mm 3mm!important
+ }
+ .memo-print-root .memo-doc-address .memo-doc-honorific{text-align:left!important}
+ .memo-print-root .memo-single-info-row,
+ .memo-print-root .memo-single-transfer-field{
+  display:grid!important;grid-template-columns:max-content minmax(0,1fr)!important;
+  align-items:baseline!important;gap:2mm!important
+ }
+ .memo-print-root .memo-single-info-row small,
+ .memo-print-root .memo-single-transfer-field small{
+  white-space:nowrap!important;font-size:8pt!important
+ }
+ .memo-print-root .memo-single-info-row strong,
+ .memo-print-root .memo-single-transfer-field strong,
+ .memo-print-root .memo-single-transfer-field p{
+  min-width:0!important;font-size:9pt!important;line-height:1.55!important
+ }
 }
