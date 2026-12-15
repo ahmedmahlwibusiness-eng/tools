@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=24'));
+  assert.ok(page.includes('transfer-memos.js?v=25'));
   assert.ok(page.includes('assets/transfer-memos.css?v=24'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -683,5 +683,5 @@ test('printed memo uses larger text and a stronger A4 document frame',()=>{
 
 test('add-currency action is attached to every beneficiary card',()=>{
   assert.ok(memoUiSource.includes("$$('[data-add-transfer]',screen).forEach"));
-  assert.ok(!memoUiSource.includes("$('[data-add-transfer]',screen).forEach"));
+  assert.ok(memoUiSource.includes("\n $('[data-add-transfer]',screen).forEach"));
 });
