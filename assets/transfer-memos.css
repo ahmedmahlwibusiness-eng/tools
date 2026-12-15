@@ -558,42 +558,51 @@
 /* Single transfer document: show the beneficiary once and stack each field vertically. */
 .memo-doc-routing--single{grid-template-columns:1fr}
 .memo-single-recipient{
- display:grid;gap:.55cqw;padding:.8cqw 1.2cqw;
+ display:grid;gap:.55cqw;padding:.85cqw 1.2cqw;
  border:1px solid #d7e1e7;border-right:.45cqw solid #9a1e28;
  border-radius:.75cqw;background:#f7f9fa
 }
 .memo-single-recipient-title{font-size:1.1cqw;font-weight:900;color:#173d55}
-.memo-single-recipient-fields{display:grid;grid-template-columns:1fr;gap:.4cqw}
-.memo-single-info-row,.memo-single-transfer-field{display:grid;grid-template-columns:1fr;gap:.12cqw;min-width:0}
+.memo-single-recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45cqw 2cqw}
+.memo-single-info-row,.memo-single-transfer-field{display:grid;grid-template-columns:1fr;gap:.16cqw;min-width:0}
 .memo-single-info-row small,.memo-single-transfer-field small{font-size:.92cqw;color:#75818a;font-weight:700}
-.memo-single-info-row strong,.memo-single-transfer-field strong{font-size:1.1cqw;color:#17394f;font-weight:900;overflow-wrap:anywhere}
-.memo-single-info-row strong[dir="ltr"],.memo-single-transfer-field strong[dir="ltr"]{direction:ltr;text-align:right!important}
-.memo-single-transfer-list{display:grid;gap:.55cqw}
+.memo-single-info-row strong,.memo-single-transfer-field strong{display:block;width:100%;font-size:1.1cqw;color:#17394f;font-weight:900;overflow-wrap:anywhere;text-align:right}
+.memo-single-info-row strong[dir="ltr"],.memo-single-transfer-field strong[dir="ltr"]{direction:ltr;text-align:right!important;unicode-bidi:embed}
+.memo-single-transfer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:.65cqw}
 .memo-single-transfer-card{
- display:grid;gap:.4cqw;padding:.65cqw 1.15cqw;
+ display:grid;align-content:start;gap:.45cqw;min-width:0;padding:.8cqw 1cqw;
  border:1px solid #d8e1e7;border-radius:.75cqw;background:#fff;
  break-inside:avoid;page-break-inside:avoid
 }
-.memo-single-transfer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:.3cqw;border-bottom:1px solid #e5eaee}
+.memo-single-transfer-card:last-child:nth-child(odd){grid-column:1/-1}
+.memo-single-transfer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:.35cqw;border-bottom:1px solid #e5eaee}
 .memo-single-transfer-head strong{font-size:1.08cqw;color:#8d2029;font-weight:900}
-.memo-single-transfer-fields{display:grid;grid-template-columns:1fr;gap:.3cqw}
-.memo-single-transfer-field{padding-bottom:.22cqw;border-bottom:1px dashed #e3e8ec}
+.memo-single-transfer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45cqw 1.1cqw}
+.memo-single-transfer-field{display:grid;align-content:start;gap:.16cqw;min-width:0;padding-bottom:.25cqw;border-bottom:1px dashed #e3e8ec}
+.memo-single-transfer-field:nth-child(n+3){grid-column:1/-1}
 .memo-single-transfer-field:last-child{padding-bottom:0;border-bottom:0}
-.memo-single-transfer-field p{margin:0;font-size:1cqw;line-height:1.4;color:#273b49;overflow-wrap:anywhere}
+.memo-single-transfer-field p{margin:0;font-size:1cqw;line-height:1.45;color:#273b49;overflow-wrap:anywhere}
+@media(max-width:650px){
+ .memo-single-recipient-fields{grid-template-columns:minmax(0,1fr)}
+ .memo-single-transfer-list{grid-template-columns:minmax(0,1fr)}
+ .memo-single-transfer-card:last-child:nth-child(odd){grid-column:auto}
+}
 @media print{
  .memo-print-root .memo-doc-routing--single{grid-template-columns:1fr!important}
- .memo-print-root .memo-single-recipient{gap:.7mm;padding:1.5mm 2.5mm;border-right-width:1mm}
- .memo-print-root .memo-single-recipient-title{font-size:7.5pt!important}
- .memo-print-root .memo-single-recipient-fields{gap:.6mm}
- .memo-print-root .memo-single-info-row,.memo-print-root .memo-single-transfer-field{gap:.2mm}
- .memo-print-root .memo-single-info-row small,.memo-print-root .memo-single-transfer-field small{font-size:6.5pt!important}
- .memo-print-root .memo-single-info-row strong,.memo-print-root .memo-single-transfer-field strong{font-size:7.8pt!important}
- .memo-print-root .memo-single-info-row strong[dir="ltr"],.memo-print-root .memo-single-transfer-field strong[dir="ltr"]{direction:ltr!important;text-align:right!important}
- .memo-print-root .memo-single-transfer-list{gap:.8mm}
- .memo-print-root .memo-single-transfer-card{gap:.6mm;padding:1mm 2mm}
- .memo-print-root .memo-single-transfer-head{padding-bottom:.45mm}
- .memo-print-root .memo-single-transfer-head strong{font-size:7.3pt!important}
- .memo-print-root .memo-single-transfer-fields{gap:.5mm}
- .memo-print-root .memo-single-transfer-field{padding-bottom:.3mm}
- .memo-print-root .memo-single-transfer-field p{font-size:7.2pt!important;line-height:1.35!important}
+ .memo-print-root .memo-single-recipient{gap:1mm;padding:2mm 3mm;border-right-width:1mm}
+ .memo-print-root .memo-single-recipient-title{font-size:8pt!important}
+ .memo-print-root .memo-single-recipient-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:1mm 4mm!important}
+ .memo-print-root .memo-single-info-row,.memo-print-root .memo-single-transfer-field{gap:.4mm}
+ .memo-print-root .memo-single-info-row small,.memo-print-root .memo-single-transfer-field small{font-size:6.8pt!important}
+ .memo-print-root .memo-single-info-row strong,.memo-print-root .memo-single-transfer-field strong{font-size:8pt!important;text-align:right!important}
+ .memo-print-root .memo-single-info-row strong[dir="ltr"],.memo-print-root .memo-single-transfer-field strong[dir="ltr"]{direction:ltr!important;text-align:right!important;unicode-bidi:embed}
+ .memo-print-root .memo-single-transfer-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:1.5mm!important;align-items:stretch}
+ .memo-print-root .memo-single-transfer-card{gap:1mm;padding:2mm 2.5mm}
+ .memo-print-root .memo-single-transfer-card:last-child:nth-child(odd){grid-column:1/-1}
+ .memo-print-root .memo-single-transfer-head{padding-bottom:.7mm}
+ .memo-print-root .memo-single-transfer-head strong{font-size:7.8pt!important}
+ .memo-print-root .memo-single-transfer-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:1mm 2mm!important}
+ .memo-print-root .memo-single-transfer-field:nth-child(n+3){grid-column:1/-1}
+ .memo-print-root .memo-single-transfer-field{padding-bottom:.6mm}
+ .memo-print-root .memo-single-transfer-field p{font-size:7.4pt!important;line-height:1.4!important}
 }
