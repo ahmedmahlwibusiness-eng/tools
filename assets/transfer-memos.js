@@ -691,7 +691,7 @@ function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
 function memoSubjectMarkup(subject){
  var value=String(subject||'').trim();
  if(!value||value==='طلب تحويل')return '';
- return '<div><small>الموضوع</small><strong>'+esc(value)+'</strong></div>';
+ return '<div class="memo-doc-subject"><small>الموضوع</small><strong>'+esc(value)+'</strong></div>';
 }
 function memoIntroductionText(value){
  var text=String(value||'').trim();
