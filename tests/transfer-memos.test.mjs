@@ -130,7 +130,12 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=35'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=31'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=32'));
+
+  assert.ok(styles.includes('Refined official metadata card'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-meta>span:first-child strong'));
+  assert.ok(styles.includes('.memo-print-root .memo-doc-meta>span:first-child strong'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
