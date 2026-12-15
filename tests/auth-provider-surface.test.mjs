@@ -32,8 +32,8 @@ test('members and internal administrators have separate login methods', () => {
   assert.ok(core.includes("/api/auth/internal/reset"));
   assert.ok(core.includes("/api/auth/internal/change-password"));
   assert.match(core, /هذا المسار مخصص لمدير النظام والمديرين الداخليين/);
-  assert.match(core, /دخول الأعضاء/);
-  assert.match(core, /دخول الإدارة/);
+  assert.match(core, /التسجيل بالبريد/);
+  assert.match(core, /التسجيل المحلي/);
   assert.ok(core.includes("loginQuery.get('mode')==='admin'"));
   assert.ok(core.includes("loginQuery.get('next')==='admin'"));
   assert.ok(core.includes('selectLoginMode(requestedLoginMode)'));
