@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<title>متابعة طلب العضوية | مركز الأدوات</title>
+<link rel="stylesheet" href="assets/tools.css?v=44">
+<style>
+.member-status-wrap{max-width:620px;margin:clamp(2rem,8vh,6rem) auto;padding:1rem}
+.member-status-card{padding:clamp(1.2rem,4vw,2rem);border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow)}
+.member-status-card h1{margin:0 0 .5rem;font-size:1.5rem}
+.member-status-lead{color:var(--muted);line-height:1.8;margin:.25rem 0 1.25rem}
+.member-status-form{display:grid;gap:.8rem}
+.member-status-form label{display:grid;gap:.35rem;font-weight:600}
+.member-status-form input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--input,var(--card));color:var(--text);padding:.65rem .8rem}
+.member-status-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+.member-status-result{margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:14px;line-height:1.9;background:var(--surface,var(--card))}
+.member-status-result[hidden]{display:none}
+.member-status-result[data-state="approved"]{border-color:#16a34a}
+.member-status-result[data-state="rejected"],.member-status-result[data-state="suspended"]{border-color:#dc2626}
+.member-status-result[data-state="pending"],.member-status-result[data-state="verify_email"]{border-color:#d97706}
+.member-status-result strong{display:block;font-size:1.1rem;margin-bottom:.3rem}
+.member-status-muted{color:var(--muted);font-size:.9rem}
+.member-status-back{display:inline-flex;margin-top:1rem}
+</style>
+</head>
+<body>
+<main class="member-status-wrap">
+ <section class="member-status-card">
+  <div class="hero-tag">مركز الأدوات · العضويات</div>
+  <h1>متابعة حالة طلب العضوية</h1>
+  <p class="member-status-lead">استخدم البريد وكلمة المرور اللذين أنشأت بهما الحساب، أو حساب Google المرتبط به، لمعرفة حالة الطلب. هذه الصفحة مخصصة للمتابعة فقط ولا تفتح الأدوات.</p>
+  <form id="member-status-form" class="member-status-form">
+   <label>البريد الإلكتروني<input id="member-status-email" type="email" required autocomplete="username" placeholder="name@example.com" dir="ltr"></label>
+   <label>كلمة المرور<input id="member-status-password" type="password" autocomplete="current-password" placeholder="كلمة المرور" dir="ltr"></label>
+   <button id="member-status-submit" class="btn primary" type="submit">التحقق من الحالة</button>
+  </form>
+  <div class="member-status-actions">
+   <button id="member-status-google" class="btn" type="button">المتابعة باستخدام Google</button>
+   <a class="btn" href="./login.html">العودة إلى تسجيل الدخول</a>
+  </div>
+  <div id="member-status-message" class="member-status-result" role="status" aria-live="polite" hidden></div>
+  <div class="member-status-actions" id="member-status-extra" hidden>
+   <button id="member-status-resend" class="btn primary" type="button">إعادة إرسال تأكيد البريد</button>
+   <a class="btn" href="./login.html">الانتقال إلى تسجيل الدخول</a>
+  </div>
+  <a class="member-status-back" href="./">العودة إلى مركز الأدوات</a>
+  <p class="member-status-muted">إذا تغيرت حالة الطلب ولم تظهر فوراً، أعد التحقق من هذه الصفحة. لا تُرسل كلمة المرور إلى إدارة المركز.</p>
+ </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=9"></script>
+<script>
+(function(){
+ 'use strict';
+ var $=function(id){return document.getElementById(id)};
+ var config=window.TGC||{};
+ var apiBase=String(config['رابط خادم الذكاء الاصطناعي']||'').replace(/\/$/,'');
+ var auth=null,currentUser=null;
+ function message(title,detail,state){
+  var box=$('member-status-message');box.hidden=false;box.dataset.state=state||'';
+  box.textContent='';
+  var strong=document.createElement('strong');strong.textContent=title;box.appendChild(strong);
+  if(detail){var p=document.createElement('p');p.textContent=detail;p.style.margin='0';box.appendChild(p)}
+ }
+ function authMessage(error){
+  var code=String(error&&error.code||'').replace(/^auth\//,'');
+  var messages={
+   'invalid-email':'صيغة البريد الإلكتروني غير صحيحة.',
+   'invalid-credential':'البريد أو كلمة المرور غير صحيحة.',
+   'invalid-login-credentials':'البريد أو كلمة المرور غير صحيحة.',
+   'user-not-found':'لا يوجد حساب بهذه البيانات.',
+   'wrong-password':'كلمة المرور غير صحيحة.',
+   'too-many-requests':'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.',
+   'popup-closed-by-user':'تم إغلاق نافذة Google قبل اكتمال الدخول.',
+   'account-exists-with-different-credential':'هذا البريد مرتبط بطريقة دخول أخرى. استخدم طريقة الدخول السابقة.',
+   'network-request-failed':'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.'
+  };
+  return messages[code]||'تعذّر تسجيل الدخول والتحقق من الحالة. حاول مجدداً.';
+ }
+ function checkStatus(user){
+  currentUser=user;$('member-status-submit').disabled=true;$('member-status-google').disabled=true;
+  $('member-status-extra').hidden=true;
+  return user.getIdToken(true).then(function(token){
+   return fetch(apiBase+'/api/member/status',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:'{}'})
+    .then(function(r){return r.json().then(function(data){if(!r.ok)throw new Error(data.error&&data.error.message||'تعذّر جلب حالة الطلب.');return data})});
+  }).then(function(data){
+   var labels={
+    approved:['تم اعتماد عضويتك','حسابك جاهز. يمكنك الآن الدخول إلى مركز الأدوات.','approved'],
+    pending:['طلبك قيد المراجعة','تم استلام طلبك، ولم يصدر قرار الإدارة بعد. ستتمكن من الدخول بعد الموافقة.','pending'],
+    rejected:['تم رفض طلب العضوية',data.rejectionReason?'سبب الرفض: '+data.rejectionReason:'يمكنك التواصل مع إدارة مركز الأدوات لمراجعة القرار.','rejected'],
+    suspended:['عضويتك موقوفة مؤقتاً','عضويتك معتمدة لكن تم إيقافها من الإدارة. تواصل مع إدارة المركز.','suspended'],
+    verify_email:['تأكيد البريد مطلوب','أرسلنا لك رسالة تأكيد عند التسجيل. أكد بريدك ثم أعد التحقق من هذه الصفحة.','verify_email'],
+    not_submitted:['لم ترسل طلب عضوية بعد','هذا الحساب لا يحتوي على طلب عضوية. ارجع إلى صفحة الدخول واختر «طلب عضوية جديدة».','not_submitted']
+   };
+   var info=labels[data.status]||['حالة غير معروفة',data.message||'تعذّر تحديد حالة الطلب.',''];
+   message(info[0],info[1],info[2]);
+   if(data.status==='verify_email')$('member-status-extra').hidden=false;
+   if(data.status==='approved')$('member-status-extra').hidden=false;
+   return data;
+  }).catch(function(error){message('تعذّر التحقق من الحالة',error.message,'error')})
+   .finally(function(){
+    if(auth)auth.signOut().catch(function(){});
+    currentUser=null;$('member-status-submit').disabled=false;$('member-status-google').disabled=false;
+   });
+ }
+ document.addEventListener('DOMContentLoaded',function(){
+  if(!apiBase||!config['مفتاح Firebase']||!config['معرف مشروع Firebase']){
+   message('إعدادات الخدمة غير مكتملة','تحقق من إعدادات مركز الأدوات.','error');return;
+  }
+  if(!window.firebase||!firebase.auth){message('تعذّر تحميل خدمة الدخول','حدّث الصفحة أو تحقق من الاتصال.','error');return}
+  if(!firebase.apps.length)firebase.initializeApp({
+   apiKey:config['مفتاح Firebase'],
+   authDomain:config['نطاق Firebase']||config['معرف مشروع Firebase']+'.firebaseapp.com',
+   projectId:config['معرف مشروع Firebase']
+  });
+  auth=firebase.auth();
+  auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(function(){});
+  $('member-status-form').addEventListener('submit',function(event){
+   event.preventDefault();
+   var email=$('member-status-email').value.trim().toLowerCase();
+   var password=$('member-status-password').value;
+   if(!email||!password){message('أدخل بيانات الدخول','اكتب البريد وكلمة المرور للتحقق من الحالة.','error');return}
+   $('member-status-submit').disabled=true;
+   auth.signInWithEmailAndPassword(email,password).then(function(result){return checkStatus(result.user)})
+    .catch(function(error){message('تعذّر تسجيل الدخول',authMessage(error),'error');$('member-status-submit').disabled=false});
+  });
+  $('member-status-google').addEventListener('click',function(){
+   var provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+   $('member-status-google').disabled=true;
+   auth.signInWithPopup(provider).then(function(result){return checkStatus(result.user)})
+    .catch(function(error){message('تعذّر تسجيل الدخول',authMessage(error),'error');$('member-status-google').disabled=false});
+  });
+  $('member-status-resend').addEventListener('click',function(){
+   var email=$('member-status-email').value.trim().toLowerCase();
+   var password=$('member-status-password').value;
+   if(!email||!password){message('أدخل بيانات الدخول','أدخل البريد وكلمة المرور لإعادة إرسال التأكيد.','error');return}
+   $('member-status-resend').disabled=true;
+   auth.signInWithEmailAndPassword(email,password).then(function(result){
+    return result.user.sendEmailVerification().then(function(){
+     message('تم إرسال رسالة التأكيد','افتح الرسالة ثم اضغط رابط التأكيد، وبعدها أعد التحقق من الحالة.','verify_email');
+    });
+   }).catch(function(error){message('تعذّر إرسال التأكيد',authMessage(error),'error')})
+    .finally(function(){auth.signOut().catch(function(){});$('member-status-resend').disabled=false});
+  });
+ });
+})();
+</script>
+</body>
+</html>
