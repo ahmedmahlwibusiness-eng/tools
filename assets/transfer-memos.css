@@ -784,3 +784,25 @@
  .memo-print-root .memo-single-transfer-field small{font-size:8.5pt!important}
  .memo-print-root .memo-single-transfer-field p{color:#243744!important}
 }
+
+/* Two-line dual-calendar date: Umm al-Qura first, Gregorian below. */
+.memo-doc-meta .memo-doc-date{
+ display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ justify-items:start!important;align-items:start!important;gap:.22cqw!important;
+ text-align:right
+}
+.memo-doc-date-label{font-size:.9cqw!important;color:#344956!important}
+.memo-doc-date-hijri{
+ display:block;width:100%;font-size:1.1cqw!important;line-height:1.45;
+ color:#173c55!important;font-weight:900!important;text-align:right
+}
+.memo-doc-date-gregorian{
+ display:block;width:100%;font-size:.92cqw!important;line-height:1.4;
+ direction:ltr;text-align:right;color:#344956!important;font-weight:700!important
+}
+@media print{
+ .memo-print-root .memo-doc-meta .memo-doc-date{gap:.7mm!important}
+ .memo-print-root .memo-doc-date-label{font-size:8pt!important}
+ .memo-print-root .memo-doc-date-hijri{font-size:9.2pt!important;line-height:1.4!important}
+ .memo-print-root .memo-doc-date-gregorian{font-size:8.2pt!important;line-height:1.4!important}
+}
