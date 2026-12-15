@@ -265,7 +265,8 @@ const BUDGET_TYPES = new Set(["operating", "capital", "cashflow", "revenue", "pr
 const BUDGET_DEPARTMENTS = new Set(["مكتب المدير العام", "إدارة الشؤون المالية", "الإدارة الفنية", "إدارة الإنتاج", "الشؤون الإدارية", "الشؤون التجارية", "الصيانة", "مخازن التام", "المشاريع", "مخازن الحوش", "غير محددة"]);
 const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
-const TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1";
+const TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1"; // Legacy shared key; never read for active user settings.
+const TRANSFER_MEMO_SETTINGS_PREFIX = "transfer-memo-settings-v2:";
 const BUDGET_SOURCE_NAME = "مركز أدوات - تطوير الذات";
 
 const REMINDER_PUSH_PREFIX = "reminder-push:";
@@ -3617,8 +3618,14 @@ export default {
           return json({ error: { message: "مخزن إعدادات الترويسة ACCESS_KV غير مضبوط." } }, 503, cors);
         }
 
+        // Use the authenticated account's stable actor key. Hash it so raw UIDs/usernames
+        // never appear in KV key names and each account remains isolated from the others.
+        const actor = transferMemoActor(auth);
+        const settingsKey = TRANSFER_MEMO_SETTINGS_PREFIX + await sha256Hex(actor.key);
+        const canEditOwn = await canCreateTransferMemos(auth, env);
+
         if (request.method === "GET") {
-          const saved = await env.ACCESS_KV.get(TRANSFER_MEMO_SETTINGS_KEY, "json");
+          const saved = await env.ACCESS_KV.get(settingsKey, "json");
           const settings = saved && typeof saved === "object" ? saved : {};
           return json({
             settings: {
@@ -3626,12 +3633,12 @@ export default {
               fileName: typeof settings.fileName === "string" ? settings.fileName : "",
               updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : ""
             },
-            canManage: canManageMemberPermissions(auth, env)
+            canEditOwn
           }, 200, cors);
         }
 
-        if (!canManageMemberPermissions(auth, env)) {
-          return json({ error: { message: "رفع أو تغيير الترويسة متاح لمالك النظام فقط." } }, 403, cors);
+        if (!canEditOwn) {
+          return json({ error: { message: "يمكن لكل حساب يملك صلاحية إنشاء المذكرات إعداد ترويسته الخاصة فقط." } }, 403, cors);
         }
 
         const body = await request.json();
@@ -3651,20 +3658,20 @@ export default {
           fileName: letterheadData ? (fileName || "letterhead.webp") : "",
           updatedAt: new Date().toISOString()
         };
-        await env.ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY, JSON.stringify(settings));
+        await env.ACCESS_KV.put(settingsKey, JSON.stringify(settings));
         await recordInternalAudit(
           env, auth,
-          letterheadData ? "transfer_memo_letterhead_updated" : "transfer_memo_letterhead_reset",
-          settings.fileName || "default"
+          letterheadData ? "transfer_memo_personal_letterhead_updated" : "transfer_memo_personal_letterhead_reset",
+          settings.fileName || "blank"
         );
 
         return json({
           ok: true,
           settings,
-          canManage: true
+          canEditOwn: true
         }, 200, cors);
       } catch (error) {
-        return json({ error: { message: error.message || "تعذّر حفظ إعدادات الترويسة." } }, 400, cors);
+        return json({ error: { message: error.message || "تعذّر حفظ الترويسة الخاصة بالحساب." } }, 400, cors);
       }
     }
 
