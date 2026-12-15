@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canEditOwn:false},signatureSettings:{signatureData:'',fileName:'',canEditOwn:false,layout:{x:0,y:0,scale:1},backgroundTolerance:20},pendingLetterheadData:null,pendingLetterheadName:'',pendingSignatureData:null,pendingSignatureName:'',pendingSignatureFile:null,pendingSignatureLayout:{x:0,y:0,scale:1},pendingSignatureTolerance:20,signatureDrag:null,signatureProcessSeq:0,signatureProcessTimer:null};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canEditOwn:false},signatureSettings:{signatureData:'',fileName:'',canEditOwn:false,layout:{x:0,y:0,scale:1},backgroundTolerance:20},pendingLetterheadData:null,pendingLetterheadName:'',pendingSignatureData:null,pendingSignatureName:'',pendingSignatureFile:null,pendingSignatureLayout:{x:0,y:0,scale:1},pendingSignatureTolerance:20,signatureDrag:null,signatureProcessSeq:0,signatureProcessTimer:null,adminMemoSettings:{settings:null,users:[],loaded:false},postApprovalEditUnlocked:false,postApprovalEditReason:''};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -302,6 +302,7 @@ function appShell(){
    '<div class="memo-head-actions">'+
     '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canEditOwn?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
     '<button class="memo-btn" type="button" id="memo-signature-settings-btn" '+(state.signatureSettings&&state.signatureSettings.canEditOwn?'':'hidden')+'>✍ توقيعي الرسمي</button>'+
+    '<button class="memo-btn" type="button" id="memo-admin-settings-btn" '+(state.permissions&&state.permissions.isAdmin?'':'hidden')+'>⚙ الإعدادات</button>'+
     '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button>'+
    '</div>'+
   '</header>'+
@@ -341,10 +342,20 @@ function appShell(){
   '<button class="memo-btn" type="button" id="memo-signature-reprocess" hidden>إعادة معالجة التوقيع المحفوظ</button>'+
   '<div class="memo-letterhead-help">يفضل أن تكون الصورة واضحة والتوقيع بلون داكن على خلفية بيضاء أو فاتحة. تتم إزالة الخلفية وقص الفراغات الزائدة داخل المتصفح.</div>'+
   '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-signature-reset">إزالة توقيعي</button><button class="memo-btn primary" type="button" id="memo-signature-save" disabled>حفظ التوقيع الرسمي</button></div>'+
- '</div></div>';
+ '</div></div>'+
+  '<div class="memo-modal-backdrop" id="memo-admin-settings-modal" hidden><div class="memo-modal memo-admin-settings-modal" role="dialog" aria-modal="true" aria-labelledby="memo-admin-settings-title">'+
+   '<div class="memo-modal-head"><div><span class="memo-kicker">إدارة النظام</span><h3 id="memo-admin-settings-title">إعدادات مذكرات التحويل</h3></div><button class="memo-icon-btn" type="button" id="memo-admin-settings-close" aria-label="إغلاق">×</button></div>'+
+   '<div id="memo-admin-settings-content" class="memo-admin-settings-content"><div class="memo-muted">جارٍ تحميل الإعدادات...</div></div>'+
+   '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-admin-settings-cancel">إغلاق</button><button class="memo-btn primary" type="button" id="memo-admin-settings-save">حفظ خيارات النظام</button></div>'+
+  '</div></div>';
  $('#memo-new-btn').addEventListener('click',function(){openNew()});
  $('#memo-letterhead-btn').addEventListener('click',openLetterheadSettings);
  $('#memo-signature-settings-btn').addEventListener('click',function(){state.signatureStage='';openSignatureSettings()});
+ var adminSettingsButton=$('#memo-admin-settings-btn');
+ if(adminSettingsButton)adminSettingsButton.addEventListener('click',openTransferMemoAdminSettings);
+ $('#memo-admin-settings-close').addEventListener('click',closeTransferMemoAdminSettings);
+ $('#memo-admin-settings-cancel').addEventListener('click',closeTransferMemoAdminSettings);
+ $('#memo-admin-settings-save').addEventListener('click',saveTransferMemoAdminSettings);
  $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
  $('#memo-signature-file').addEventListener('change',handleSignatureFile);
  $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
@@ -1450,6 +1461,92 @@ async function saveLetterheadSettings(reset){
  }catch(error){notify(error.message,true)}
  finally{button.disabled=!state.pendingLetterheadData;resetButton.disabled=false}
 }
+function defaultTransferMemoAdminSettingsClient(){
+ return {
+  options:{separationOfDuties:false,allowPostApprovalEdit:false},
+  plannedAddons:{executionTracking:false,bankDetails:false,attachments:false,immutableArchive:false,advancedReports:false,strictMoneyPrecision:false,beneficiaryPrivacy:false},
+  postApprovalEditors:[]
+ };
+}
+async function loadTransferMemoAdminSettings(){
+ if(!state.permissions||state.permissions.isAdmin!==true)return;
+ try{
+  var result=await request('/api/transfer-memo-admin-settings','GET');
+  state.adminMemoSettings={settings:Object.assign(defaultTransferMemoAdminSettingsClient(),result.settings||{}),users:Array.isArray(result.users)?result.users:[],loaded:true};
+ }catch(error){
+  state.adminMemoSettings={settings:defaultTransferMemoAdminSettingsClient(),users:[],loaded:false,error:error.message};
+ }
+}
+function renderTransferMemoAdminSettings(){
+ var host=$('#memo-admin-settings-content');if(!host)return;
+ var bundle=state.adminMemoSettings||{},settings=bundle.settings||defaultTransferMemoAdminSettingsClient();
+ var options=settings.options||{},planned=settings.plannedAddons||{},users=bundle.users||[];
+ function option(key,title,description){
+  var checked=options[key]===true?' checked':'';
+  return '<label class="memo-admin-option"><input type="checkbox" data-memo-admin-option="'+key+'"'+checked+'><span><strong>'+title+'</strong><small>'+description+'</small></span></label>';
+ }
+ function addon(key,title,description){
+  var checked=planned[key]===true?' checked':'';
+  return '<label class="memo-admin-option memo-admin-addon"><input type="checkbox" data-memo-admin-addon="'+key+'"'+checked+'><span><strong>'+title+'</strong><small>'+description+'</small></span><em>إضافة اختيارية</em></label>';
+ }
+ var editors=Array.isArray(settings.postApprovalEditors)?settings.postApprovalEditors:[];
+ var userMarkup=users.length?users.map(function(user){
+  var checked=editors.includes(user.username)?' checked':'';
+  return '<label class="memo-admin-user"><input type="checkbox" data-memo-post-approval-user="'+esc(user.username)+'"'+checked+'><span><strong>'+esc(user.displayName||user.username)+'</strong><small dir="ltr">@'+esc(user.username)+'</small>'+(user.jobTitle?'<small>'+esc(user.jobTitle)+'</small>':'')+'</span></label>';
+ }).join(''):'<div class="memo-admin-empty">لا توجد حسابات موظفين داخلية نشطة لمنحها هذه الصلاحية.</div>';
+ host.innerHTML=
+  '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">الرقابة والاعتمادات</span><h4>خيارات تشغيلية</h4></div><small>تُطبق فور الحفظ</small></div>'+
+   option('separationOfDuties','منع المنشئ من اعتماد مذكرته','عند التفعيل، لا يستطيع منشئ المذكرة توقيع أي مرحلة اعتماد عليها.')+
+   option('allowPostApprovalEdit','السماح بالتعديل بعد الاعتماد','يسمح للمستخدمين الذين تحددهم أدناه بتعديل المذكرة بعد الاعتماد الورقي أو الإلكتروني. كل تعديل يحفظ الاعتماد السابق ويعيد النسخة الجديدة إلى دورة الاعتماد.')+
+  '</section>'+
+  '<section class="memo-admin-settings-section memo-admin-editor-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">تحديد المستخدمين</span><h4>المخولون بالتعديل بعد الاعتماد</h4></div><small>'+editors.length+' مستخدم</small></div>'+
+   '<p class="memo-muted">اختر الحسابات الداخلية النشطة التي ستحصل على الصلاحية. لا يكفي تفعيل الخيار وحده لمنح أي مستخدم حق التعديل.</p>'+
+   '<div class="memo-admin-users">'+userMarkup+'</div>'+
+  '</section>'+
+  '<section class="memo-admin-settings-section"><div class="memo-admin-section-head"><div><span class="memo-kicker">إضافات مستقبلية اختيارية</span><h4>حدد الإضافات التي ترغب بتجهيزها</h4></div></div>'+
+   '<p class="memo-admin-planned-note">اختيارات هذا القسم تحفظ تفضيل مدير النظام فقط، ولا تغير دورة العمل الحالية. يتم تشغيل كل إضافة بعد استكمال واجهتها وربطها واختبارها، حتى لا تتأثر الوظائف الموجودة.</p>'+
+   addon('executionTracking','متابعة التنفيذ الفعلي','تسجيل التنفيذ الكامل أو الجزئي ورقم مرجع البنك وإثبات التحويل.')+
+   addon('bankDetails','بيانات البنك والاستلام','إظهار بيانات البنك أو الصرافة والحساب عند الحاجة.')+
+   addon('attachments','المرفقات المؤيدة','إرفاق طلبات التحويل والموافقات وإشعارات التنفيذ.')+
+   addon('immutableArchive','الأرشفة الرسمية','حفظ نسخة PDF وترويسة وتوقيعات كل إصدار مع سجل تحقق.')+
+   addon('advancedReports','التقارير المتقدمة','لوحة متابعة وفلاتر وتصدير تقارير حسب الفترة والعملة والحالة.')+
+   addon('strictMoneyPrecision','التحقق المالي المشدد','تدقيق المنازل العشرية ومطابقة المبلغ رقماً وكتابةً في الخادم.')+
+   addon('beneficiaryPrivacy','خصوصية قاعدة المستفيدين','تحديد نطاق ظهور بيانات المستفيدين حسب الشركة أو القسم أو الصلاحية.')+
+  '</section>'+
+  '<div class="memo-admin-settings-meta">'+(settings.updatedAt?'آخر تحديث: '+esc(formatDateTime(settings.updatedAt))+' · '+esc(settings.updatedBy||'مدير النظام'):'لم تُحفظ إعدادات إضافية بعد')+'</div>';
+ var editSection=$('.memo-admin-editor-section',host);
+ if(editSection)editSection.classList.toggle('is-disabled',options.allowPostApprovalEdit!==true);
+}
+async function openTransferMemoAdminSettings(){
+ if(!state.permissions||state.permissions.isAdmin!==true){notify('إعدادات المذكرة مخصصة لمدير النظام فقط.',true);return}
+ var modal=$('#memo-admin-settings-modal'),button=$('#memo-admin-settings-save');
+ if(!modal)return;
+ modal.hidden=false;if(button)button.disabled=true;
+ await loadTransferMemoAdminSettings();
+ renderTransferMemoAdminSettings();
+ if(button)button.disabled=false;
+}
+function closeTransferMemoAdminSettings(){
+ var modal=$('#memo-admin-settings-modal');if(modal)modal.hidden=true;
+}
+async function saveTransferMemoAdminSettings(){
+ if(!state.permissions||state.permissions.isAdmin!==true){notify('لا تملك صلاحية تعديل إعدادات المذكرة.',true);return}
+ var host=$('#memo-admin-settings-content'),button=$('#memo-admin-settings-save');
+ if(!host)return;
+ var options={},plannedAddons={},postApprovalEditors=[];
+ $('[data-memo-admin-option]',host).forEach(function(input){options[input.dataset.memoAdminOption]=input.checked});
+ $('[data-memo-admin-addon]',host).forEach(function(input){plannedAddons[input.dataset.memoAdminAddon]=input.checked});
+ $('[data-memo-post-approval-user]:checked',host).forEach(function(input){postApprovalEditors.push(input.dataset.memoPostApprovalUser)});
+ if(button)button.disabled=true;
+ try{
+  var result=await request('/api/transfer-memo-admin-settings','PUT',{options:options,plannedAddons:plannedAddons,postApprovalEditors:postApprovalEditors});
+  state.adminMemoSettings.settings=result.settings||defaultTransferMemoAdminSettingsClient();
+  state.adminMemoSettings.loaded=true;
+  renderTransferMemoAdminSettings();
+  notify('تم حفظ إعدادات مذكرات التحويل وصلاحيات المستخدمين.');
+ }catch(error){notify(error.message,true)}
+ finally{if(button)button.disabled=false}
+}
 async function loadLetterheadSettings(){
  try{
   var result=await request('/api/transfer-memo-settings','GET');
@@ -1722,6 +1819,7 @@ async function boot(){
   state.permissions=data.permissions||{signStages:{},isAdmin:false};state.actor=state.permissions.actor;state.memos=data.memos||[];
   await loadLetterheadSettings();
   await loadSignatureSettings();
+  await loadTransferMemoAdminSettings();
   appShell();
   var memoId=new URLSearchParams(window.location.search).get('memo');
   if(memoId)await openMemo(memoId);else renderList();
