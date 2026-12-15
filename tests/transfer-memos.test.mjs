@@ -125,7 +125,7 @@ test('submission refuses incomplete beneficiary rows and invalid signature image
 
 test('transfer memo keeps single and multiple DOM selectors separate',()=>{
   assert.ok(memoUiSource.includes("function $(s,scope){return (scope||root).querySelector(s)}"));
-  assert.ok(memoUiSource.includes("function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
+  assert.ok(memoUiSource.includes("function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
   assert.ok(!memoUiSource.includes("function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
 });
 test('transfer memo renders a responsive A4 document with a blank default sheet and optional personal letterhead',async()=>{
