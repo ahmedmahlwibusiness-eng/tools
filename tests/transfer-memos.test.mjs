@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=29'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=28'));
+  assert.ok(page.includes('transfer-memos.js?v=30'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=29'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -480,7 +480,7 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
     for(const page of pages){assert.equal(page.start,expectedStart);expectedStart+=page.rows.length}
   }
   assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
-  assert.ok(memoUiSource.includes('firstRowIndex+index+1'));
+  assert.ok(memoUiSource.includes('transferMarkers[(firstRowIndex+index)%transferMarkers.length]'));
   assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
   assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
   assert.ok(memoUiSource.includes('memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst)'));
@@ -830,4 +830,37 @@ test('long memo notes justify each completed line and wrap naturally in the rema
   assert.ok(cssSource.includes('direction:rtl;text-align:justify;text-align-last:right;text-justify:inter-word;'));
   assert.ok(cssSource.includes('.memo-doc-notes p{text-align:justify;text-align-last:right;text-justify:inter-word}'));
   assert.ok(cssSource.includes('text-align:justify!important;text-align-last:right!important;text-justify:inter-word!important'));
+});
+
+test('single currency uses a plain transfer-details heading and multiple currencies use distinct markers',()=>{
+  const start=memoUiSource.indexOf('function memoSingleDetailsMarkup');
+  const end=memoUiSource.indexOf('function memoSubjectMarkup',start);
+  assert.ok(start>=0&&end>start);
+  const context={
+    memoBeneficiariesForMemo:m=>m.beneficiaries,
+    memoFlattenRows:people=>people.flatMap(person=>person.transfers||[]),
+    blankBeneficiary:()=>({name:'',phone:''}),
+    esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
+    currencyLabel:code=>({YER:'ريال يمني',USD:'دولار أمريكي',SAR:'ريال سعودي'}[code]||code),
+    formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
+    amountInArabicWords:()=> ''
+  };
+  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
+  const oneMemo={kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[
+    {amount:1000,currency:'YER',statement:'تحويل واحد'}
+  ]}]};
+  const oneHtml=context.renderSingle(oneMemo,oneMemo.beneficiaries[0].transfers,0,true);
+  assert.ok(oneHtml.includes('<strong>بيانات الحوالة</strong>'));
+  assert.ok(!oneHtml.includes('الحوالة رقم'));
+  assert.ok(!oneHtml.includes('memo-single-transfer-marker'));
+  const manyMemo={kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[
+    {amount:1000,currency:'YER',statement:'تحويل أول'},
+    {amount:250,currency:'USD',statement:'تحويل ثان'},
+    {amount:500,currency:'SAR',statement:'تحويل ثالث'}
+  ]}]};
+  const manyHtml=context.renderSingle(manyMemo,manyMemo.beneficiaries[0].transfers,0,true);
+  assert.equal((manyHtml.match(/memo-single-transfer-marker/g)||[]).length,3);
+  assert.ok(manyHtml.includes('◆')&&manyHtml.includes('✦')&&manyHtml.includes('◈'));
+  assert.ok((manyHtml.match(/بيانات الحوالة/g)||[]).length===3);
+  assert.ok(!manyHtml.includes('الحوالة رقم'));
 });
