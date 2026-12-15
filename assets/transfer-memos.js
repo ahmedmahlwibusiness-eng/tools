@@ -1069,6 +1069,7 @@ async function processSignatureImage(file,tolerance){
    pixels[i+3]=alpha;
    if(alpha>10){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
   }
+  sourceContext.putImageData(imageData,0,0);
   if(maxX<minX||maxY<minY)throw new Error('لم أجد أثراً واضحاً للتوقيع. قلّل حساسية الإزالة أو اختر صورة يظهر فيها التوقيع بوضوح.');
   var pad=Math.max(10,Math.round(Math.min(maxX-minX+1,maxY-minY+1)*.06));
   var cropX=Math.max(0,minX-pad),cropY=Math.max(0,minY-pad),cropW=Math.min(width-cropX,maxX-minX+1+pad*2),cropH=Math.min(height-cropY,maxY-minY+1+pad*2);
