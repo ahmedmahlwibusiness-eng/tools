@@ -3780,7 +3780,8 @@ export default {
           const memos = (result.memos || []).filter(record =>
             admin || record.createdBy?.key === actor.key ||
             (!!transferMemoCurrentStage(record) && signStages[transferMemoCurrentStage(record)] === true) ||
-            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item => signStages[item.id] === true))
+            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item =>
+              TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus && signStages[item.id] === true))
           ).slice(0, 500);
           return json({
             memos,
@@ -3812,7 +3813,8 @@ export default {
           const stage = transferMemoCurrentStage(record);
           const canRead = admin || record.createdBy?.key === actor.key ||
             (!!stage && signStages[stage] === true) ||
-            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item => signStages[item.id] === true));
+            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item =>
+              TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus && signStages[item.id] === true));
           if (!canRead) return json({ error: { message: "ليس لديك صلاحية عرض هذه المذكرة." } }, 403, cors);
           return json({
             memo: record,
