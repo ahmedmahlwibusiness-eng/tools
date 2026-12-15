@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=27'));
+  assert.ok(page.includes('transfer-memos.js?v=28'));
   assert.ok(page.includes('assets/transfer-memos.css?v=27'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -712,4 +712,49 @@ test('memo notes label stays beside the note and long text wraps below itself',(
   assert.ok(cssSource.includes('.memo-doc-notes p{min-width:0;overflow-wrap:anywhere}'));
   assert.ok(cssSource.includes('grid-template-columns:max-content minmax(0,1fr)!important'));
   assert.ok(cssSource.includes('.memo-print-root .memo-doc-notes p{min-width:0!important;overflow-wrap:anywhere!important}'));
+});
+
+test('paper approval creates a separate paper workflow without electronic signatures',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const paper=await call(store,{command:'paperApprove',id,actor});
+  assert.equal(paper.status,200);
+  assert.equal(paper.body.memo.status,'paper_approval');
+  assert.equal(paper.body.memo.approvalMode,'paper');
+  assert.equal(paper.body.memo.paperApprovalBy.key,actor.key);
+  assert.ok(paper.body.memo.paperApprovalAt);
+  assert.deepEqual(paper.body.memo.signatures,{accounts:null,audit:null,finance:null,management:null});
+  assert.ok(paper.body.memo.events.some(event=>event.action==='paper_approval_selected'));
+  const electronicSubmit=await call(store,{command:'submit',id,actor});
+  assert.equal(electronicSubmit.status,409,'paper approval must not enter the electronic approval stages');
+});
+
+test('paper approval remains restricted to the memo creator or administrator',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const denied=await call(store,{command:'paperApprove',id:created.body.memo.id,actor:{...actor,key:'i:another-user'}});
+  assert.equal(denied.status,403);
+});
+
+test('electronic submission does not require the optional subject field',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:{...memoData,subject:''},actor});
+  assert.equal(created.status,200);
+  const submitted=await call(store,{command:'submit',id:created.body.memo.id,actor});
+  assert.equal(submitted.status,200);
+  assert.equal(submitted.body.memo.status,'pending_accounts');
+  assert.equal(submitted.body.memo.approvalMode,'electronic');
+});
+
+test('paper approval option is wired through UI and authenticated Worker route',()=>{
+  assert.ok(memoUiSource.includes('id="memo-paper-approve"'));
+  assert.ok(memoUiSource.includes("async function paperApproveMemo()"));
+  assert.ok(memoUiSource.includes("'/paper-approve'"));
+  assert.ok(memoUiSource.includes("paper_approval:'بانتظار الاعتماد الورقي'"));
+  assert.ok(memoUiSource.includes("توقيعات يدوية على النسخة المطبوعة"));
+  assert.ok(workerSource.includes('submit|paper-approve|sign'));
+  assert.ok(workerSource.includes('action === "paper-approve"'));
+  assert.ok(workerSource.includes('command === "paperApprove"'));
+  assert.ok(workerSource.includes('this.validateApprovalData(record)'));
 });
