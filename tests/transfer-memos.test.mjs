@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=20'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=20'));
+  assert.ok(page.includes('transfer-memos.js?v=21'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=21'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -519,4 +519,40 @@ test('single memo rejects more than one beneficiary, not more than one currency'
     {name:'ثان',phone:'770000002',transfers:[{amount:6,currency:'USD'}]}
   ]},actor});
   assert.equal(invalid.status,400);
+});
+
+test('memo card and record-list controls iterate over every matching element and saved-only actions are guarded',()=>{
+  for(const selector of [
+    "[data-add-transfer]","[data-remove-transfer]","[data-remove-beneficiary]","[data-recall-beneficiary]",
+    "[data-beneficiary-index][data-beneficiary-field]","[data-beneficiary-index][data-transfer-index][data-transfer-field]",
+    "[data-cancel-memo]","[data-delete-memo]","[data-renumber-memo]"
+  ]){
+    assert.ok(memoUiSource.includes("$$('"+selector+"',screen).forEach"),'query all should be used for '+selector);
+  }
+  assert.ok(!memoUiSource.includes("$($'"),'malformed query-all selector must never return');
+  assert.ok(memoUiSource.includes('var hasSavedMemo=!!(m.id&&m.number)'));
+  assert.ok(memoUiSource.includes('canCancelMemo=hasSavedMemo&&'));
+  assert.ok(memoUiSource.includes('isMemoAdmin&&hasSavedMemo?'));
+  assert.ok(memoUiSource.includes('var saved=!!(m.id&&m.number)'));
+  assert.ok(memoUiSource.includes('data-cancel-memo="'+esc(m.id)+'"'));
+  assert.ok(memoUiSource.includes('async function cancelMemo(id)'));
+});
+
+test('multiple memo saves omit untouched beneficiary cards and empty default currency rows',async()=>{
+  const {store}=makeStore();
+  const data={kind:'multiple',date:'2026-12-15',toDepartment:'الإدارة العامة',subject:'اختبار الحقول الفارغة',
+    beneficiaries:[
+      {name:'مستفيد مكتمل',phone:'770111222',transfers:[
+        {amount:100,currency:'YER',statement:'حوالة فعلية'},
+        {amount:'',currency:'YER',statement:''}
+      ]},
+      {name:'',phone:'',transfers:[{amount:'',currency:'YER',statement:''}]}
+    ]};
+  const created=await call(store,{command:'create',data,actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.beneficiaries.length,1);
+  assert.equal(created.body.memo.rows.length,1);
+  const submitted=await call(store,{command:'submit',id:created.body.memo.id,actor});
+  assert.equal(submitted.status,200);
+  assert.equal(submitted.body.memo.status,'pending_accounts');
 });
