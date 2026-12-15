@@ -819,7 +819,7 @@ function renderCopyPickerResults(){
  box.innerHTML=items.map(function(m,i){
   return '<button class="memo-beneficiary-item" type="button" data-copy-index="'+i+'"><span><strong>مذكرة رقم '+esc(m.number)+'</strong><br><small>'+esc(m.subject||'')+' · '+esc((m.rows||[]).slice(0,2).map(function(r){return r.name}).join('، '))+'</small></span><span>نسخ</span></button>';
  }).join('');
- $('[data-copy-index]',box).forEach(function(btn){btn.addEventListener('click',async function(){
+ $$('[data-copy-index]',box).forEach(function(btn){btn.addEventListener('click',async function(){
   var memo=items[Number(btn.dataset.copyIndex)];if(!memo)return;
   try{
    var full=await request('/api/transfer-memos/'+encodeURIComponent(memo.id),'GET');
