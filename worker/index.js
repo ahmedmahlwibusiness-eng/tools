@@ -1736,12 +1736,30 @@ async function transferMemoStoreCommand(env, payload) {
 }
 async function attachMemoBeneficiaryKeys(data) {
   const normalized = { ...(data || {}) };
+  const makeKey = async person => {
+    const phone = String(person.phone || "").replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "");
+    const name = String(person.name || "").normalize("NFKC").trim().toLocaleLowerCase("ar");
+    return phone || name ? sha256Hex(phone || name) : "";
+  };
+  if (Array.isArray(data && data.beneficiaries)) {
+    normalized.beneficiaries = await Promise.all(data.beneficiaries.map(async person => ({
+      ...(person || {}),
+      beneficiaryKey: await makeKey(person || {}),
+      transfers: Array.isArray(person && person.transfers) ? person.transfers.map(item => ({ ...(item || {}) })) : []
+    })));
+    normalized.rows = normalized.beneficiaries.flatMap((person, beneficiaryIndex) =>
+      person.transfers.map((transfer, transferIndex) => ({
+        ...transfer, id: transfer.id || ("transfer-" + (beneficiaryIndex + 1) + "-" + (transferIndex + 1)),
+        name: person.name || "", phone: person.phone || "", beneficiaryKey: person.beneficiaryKey,
+        beneficiaryId: person.id || "", beneficiaryIndex, transferIndex
+      }))
+    );
+    return normalized;
+  }
   normalized.rows = await Promise.all((Array.isArray(data && data.rows) ? data.rows : []).map(async row => {
     const copy = { ...(row || {}) };
-    const phone = String(copy.phone || "").replace(/[^0-9+]/g, "");
-    const name = String(copy.name || "").normalize("NFKC").trim().toLocaleLowerCase("ar");
-    const keySource = phone || name;
-    copy.beneficiaryKey = keySource ? await sha256Hex(keySource) : "";
+    copy.beneficiaryKey = await makeKey(copy);
     return copy;
   }));
   return normalized;
