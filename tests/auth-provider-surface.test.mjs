@@ -8,6 +8,7 @@ const toolScript = await readFile(new URL('../assets/tools.js', import.meta.url)
 const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
 const appearanceCss = await readFile(new URL('../assets/appearance-panel.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
+const memberStatusPage = await readFile(new URL('../member-status.html', import.meta.url), 'utf8');
 const homePage = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const ownerRecoveryPage = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
@@ -35,10 +36,15 @@ test('members and internal administrators have separate login methods', () => {
   assert.ok(core.includes("/api/auth/internal/reset"));
   assert.ok(core.includes("/api/auth/internal/change-password"));
   assert.match(core, /هذا المسار مخصص للمستخدمين الداخليين/);
-  assert.match(core, /التسجيل بالبريد/);
-  assert.match(core, /التسجيل المحلي/);
+  assert.match(core, /دخول الأعضاء/);
+  assert.match(core, /دخول المستخدمين الداخليين/);
   assert.ok(core.includes("loginQuery.get('mode')==='admin'"));
   assert.ok(core.includes("loginQuery.get('next')==='admin'"));
+  assert.ok(core.includes("طلب عضوية جديدة"));
+  assert.ok(core.includes("member-status.html"));
+  assert.ok(core.includes("unlink(id)"));
+  assert.ok(memberStatusPage.includes("/api/member/status"));
+  assert.ok(memberStatusPage.includes("Persistence.NONE"));
   assert.ok(core.includes('selectLoginMode(requestedLoginMode)'));
 });
 
@@ -64,8 +70,8 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=55'));
-  assert.ok(page.includes('assets/tools.css?v=44'));
+  assert.ok(page.includes('assets/core.js?v=56'));
+  assert.ok(page.includes('assets/tools.css?v=45'));
 });
 
 test('homepage omits the processing/account notice and global footer shows blog copyright', () => {
