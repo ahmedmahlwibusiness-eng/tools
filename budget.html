@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173b57">
-<title>إنشاء موازنة تقديرية - مركز الأدوات</title>
+<title>الموازنة التقديرية - مركز الأدوات</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,8 +19,8 @@
   <header class="budget-hero">
     <div class="budget-hero-copy">
       <span class="budget-kicker">مساحة عمل مالية</span>
-      <h1>إنشاء موازنة تقديرية</h1>
-      <p>أنشئ ميزانية عامة واحدة، وزّع كل بند على إدارته، ثم راجع إجمالي الإدارات وتفاصيل كل إدارة وصدّر تقاريرها إلى Excel.</p>
+      <h1>الموازنة التقديرية</h1>
+      <p>مساحة مالية موحدة لإعداد الموازنات، متابعة الاعتمادات، تحليل التنفيذ والانحرافات، وإدارة موازنات الإدارات من واجهة واحدة.</p>
       <div class="budget-hero-actions">
         <a class="btn primary budget-reports-cta" id="budget-reports-link" href="budget-reports.html" aria-label="فتح مركز تقارير الميزانية ولوحة المؤشرات" hidden>
           <span class="budget-reports-cta-icon" aria-hidden="true">▤</span>
@@ -125,17 +125,73 @@
   </section>
 
   <section id="budget-workspace">
-    <div class="budget-tabs" role="tablist" aria-label="مساحة الميزانية">
-      <button class="budget-tab active" id="tab-create" type="button" role="tab" aria-selected="true">إنشاء ميزانية</button>
-      <button class="budget-tab" id="tab-list" type="button" role="tab" aria-selected="false">الميزانيات المتاحة <span id="budget-count" class="budget-tab-count">0</span></button>
+    <div class="budget-tabs" role="tablist" aria-label="مساحة الموازنة">
+      <button class="budget-tab active" id="tab-overview" type="button" role="tab" aria-selected="true">الرئيسية</button>
+      <button class="budget-tab" id="tab-create" type="button" role="tab" aria-selected="false">إنشاء موازنة</button>
+      <button class="budget-tab" id="tab-list" type="button" role="tab" aria-selected="false">الموازنات المتاحة <span id="budget-count" class="budget-tab-count">0</span></button>
     </div>
+
+    <section id="budget-overview-panel" class="budget-overview-panel" aria-labelledby="budget-overview-title">
+      <div class="budget-overview-heading">
+        <div class="budget-overview-heading-copy">
+          <span class="budget-kicker">إدارة التخطيط المالي</span>
+          <h2 id="budget-overview-title">لوحة الموازنة التقديرية</h2>
+          <p>ابدأ موازنة جديدة، تابع حالة الاعتمادات، أو افتح موازنة متاحة لمراجعة تفاصيلها.</p>
+        </div>
+        <div class="budget-overview-actions">
+          <button class="btn primary" id="budget-overview-new" type="button">＋ إنشاء موازنة جديدة</button>
+          <button class="btn" id="budget-overview-list" type="button">عرض الموازنات</button>
+        </div>
+      </div>
+
+      <div id="budget-overview-kpis" class="budget-overview-kpis" aria-live="polite"></div>
+
+      <div class="budget-overview-content">
+        <section class="budget-overview-quick-panel">
+          <div class="budget-overview-section-heading">
+            <div><span class="budget-kicker">بداية سريعة</span><h3>ماذا تريد أن تفعل؟</h3></div>
+          </div>
+          <div class="budget-overview-quick-grid">
+            <button class="budget-overview-quick-card" id="budget-overview-import" type="button">
+              <span class="budget-overview-quick-icon">⇧</span>
+              <strong>استيراد من Excel</strong>
+              <small>استيراد الحسابات فقط أو الحسابات مع المبالغ والفترات.</small>
+              <span class="budget-overview-quick-arrow">←</span>
+            </button>
+            <button class="budget-overview-quick-card" id="budget-overview-template" type="button">
+              <span class="budget-overview-quick-icon">▦</span>
+              <strong>تنزيل نموذج الموازنة</strong>
+              <small>ابدأ من نموذج منظم بأوراق الإدارات ومعادلات الإجمالي.</small>
+              <span class="budget-overview-quick-arrow">←</span>
+            </button>
+            <a class="budget-overview-quick-card" id="budget-overview-reports" href="budget-reports.html">
+              <span class="budget-overview-quick-icon">▤</span>
+              <strong>مركز التقارير والتحليل</strong>
+              <small>لوحة المؤشرات، متابعة التنفيذ، وتقارير الموازنات.</small>
+              <span class="budget-overview-quick-arrow">←</span>
+            </a>
+          </div>
+          <div class="budget-overview-private-note"><span aria-hidden="true">◆</span><span><strong>الخصوصية والصلاحيات</strong> الموازنات خاصة افتراضياً؛ لا تظهر للمنشئ أو لأي عضو إلا بعد منح صلاحية صريحة من مسؤول النظام.</span></div>
+        </section>
+
+        <section class="budget-overview-recent-panel">
+          <div class="budget-overview-section-heading">
+            <div><span class="budget-kicker">آخر الأعمال</span><h3>الموازنات المتاحة لك</h3></div>
+            <button class="budget-text-action" id="budget-overview-see-all" type="button">عرض الكل ←</button>
+          </div>
+          <div id="budget-overview-recent" class="budget-overview-recent">
+            <div class="budget-empty-state">جارٍ تحميل الموازنات المتاحة…</div>
+          </div>
+        </section>
+      </div>
+    </section>
 
     <section id="create-panel" class="budget-panel">
       <div class="budget-panel-head">
         <div><span class="budget-kicker">الخطوة الأولى</span><h2 id="budget-create-heading">بيانات الميزانية والشركة</h2><p>أدخل بيانات الميزانية وارفع ملف الحسابات، سواء كان يحتوي على مبالغ أم لا.</p></div>
       </div>
       <div class="budget-form-grid">
-        <label>اسم الميزانية<input id="budget-title" type="text" maxlength="120" placeholder="مثال: الميزانية التشغيلية 2027" required></label>
+        <label>اسم الموازنة<input id="budget-title" type="text" maxlength="120" placeholder="مثال: الميزانية التشغيلية 2027" required></label>
         <label>اسم الشركة<input id="budget-company" type="text" maxlength="120" placeholder="اسم الشركة أو المؤسسة" required></label>
         <label>نوع الميزانية<select id="budget-type">
           <option value="operating" selected>ميزانية تشغيلية</option>
@@ -161,7 +217,7 @@
         <div class="budget-palette" id="budget-palette"><i></i><i></i><i></i><span>ألوان الهوية</span></div>
       </div>
 
-      <div class="budget-import-block">
+      <div class="budget-import-block" id="budget-import-block">
         <div class="budget-panel-head"><div><span class="budget-kicker">الخطوة الثانية</span><h2>استيراد الحسابات من Excel</h2><p>يقبل النظام ملف حسابات فقط، أو ملف حسابات يحتوي على إجمالي المبالغ أو توزيعها على الفترات.</p></div></div>
         <label class="budget-file-drop" for="budget-excel-file">
           <span class="budget-file-icon">⇧</span><strong id="budget-file-label">اختر ملف Excel أو اسحبه إلى هنا</strong><small>يدعم XLSX وXLS وCSV — حتى 10 ميجابايت</small>
