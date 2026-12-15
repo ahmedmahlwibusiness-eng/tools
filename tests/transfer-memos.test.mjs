@@ -230,7 +230,7 @@ test('approval controls are independent of the A4 page and signature image can b
   assert.ok(memoUiSource.includes('complete image perimeter'));
   assert.ok(memoUiSource.includes('var cutoff=85-sensitivity'));
   assert.ok(memoUiSource.includes("img.style.height='80%'"));
-  assert.ok(memoUiSource.indexOf("memoApprovalControlMarkup(m,permissions)+'<div") < memoUiSource.indexOf("function memoApprovalControlMarkup"));
+  assert.ok(memoUiSource.includes('screen.innerHTML=tools+memoSummaryMarkup(m)+memoApprovalControlMarkup(m,permissions)+\'<div class="memo-workspace-grid'));
   assert.ok(cssSource.includes('Signature rendering correction'));
 
   assert.ok(memoUiSource.includes('function memoApprovalControlMarkup'));
