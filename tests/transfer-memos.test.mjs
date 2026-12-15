@@ -130,7 +130,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=24'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=23'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=24'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -470,6 +470,9 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const manyCurrencyPages=helpers.memoPageChunks({kind:'single'},shortRows);
   assert.equal(singlePages.length,1,'a normal single beneficiary with a few currencies stays on one A4 sheet');
   assert.ok(manyCurrencyPages.length>1,'a long list of currencies can continue onto another A4 sheet');
+  for(const page of manyCurrencyPages.slice(0,-1)){
+    assert.equal(page.rows.length%2,0,'two-column cards should not split a side-by-side pair across pages');
+  }
   assert.ok(longPages.length>shortPages.length,'long cell text should require additional pages');
   for(const pages of [shortPages,longPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
@@ -484,8 +487,12 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(cssSource.includes('.memo-single-transfer-card'));
   assert.ok(cssSource.includes('.memo-single-info-row strong[dir="ltr"],.memo-single-transfer-field strong[dir="ltr"]{direction:ltr;text-align:right!important}'));
   assert.ok(cssSource.includes('.memo-print-root .memo-single-info-row strong[dir="ltr"],.memo-print-root .memo-single-transfer-field strong[dir="ltr"]{direction:ltr!important;text-align:right!important}'));
-  assert.ok(cssSource.includes('.memo-single-transfer-list{display:grid;gap:.55cqw}'));
+  assert.ok(cssSource.includes('.memo-single-transfer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'));
   assert.ok(cssSource.includes('.memo-single-info-row'));
+  assert.ok(cssSource.includes('.memo-single-recipient-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'));
+  assert.ok(cssSource.includes('.memo-single-transfer-field:nth-child(n+3){grid-column:1/-1}'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-single-transfer-list{grid-template-columns:repeat(2,minmax(0,1fr))!important'));
+  assert.ok(memoUiSource.includes("html+=memoApprovalMarkup(m,permissions,printMode)"));
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(memoUiSource.includes('memoPageChunks(merged,rows)'));
