@@ -239,28 +239,42 @@ function refreshLiveSummary(){
 function fitMemoPreviewToAvailableWidth(){
  var pages=$('.memo-preview-pages');
  if(!pages)return;
- var papers=$('.memo-paper',pages);
+ var papers=$$('.memo-paper',pages);
  if(!papers.length)return;
- // Reset first so the measured page width is always its native 210 mm A4 width.
- papers.forEach(function(paper){paper.style.zoom='1'});
  var pageStyle=window.getComputedStyle(pages);
  var horizontalPadding=(parseFloat(pageStyle.paddingLeft)||0)+(parseFloat(pageStyle.paddingRight)||0);
- var available=Math.max(0,pages.clientWidth-horizontalPadding);
- var nativeWidth=papers[0].offsetWidth||papers[0].getBoundingClientRect().width;
- if(!available||!nativeWidth)return;
- var scale=Math.min(1.15,available/nativeWidth);
- papers.forEach(function(paper){paper.style.zoom=String(Number(scale.toFixed(4)))});
+ // clientWidth already excludes borders and a vertical scrollbar; retain a small safety gap.
+ var available=Math.max(0,pages.clientWidth-horizontalPadding-12);
+ if(!available)return;
+ papers.forEach(function(paper){
+  var nativeWidth=Number(paper.dataset.previewNativeWidth);
+  if(!nativeWidth){
+   paper.style.zoom='1';
+   nativeWidth=paper.getBoundingClientRect().width||paper.offsetWidth;
+   if(!nativeWidth)return;
+   paper.dataset.previewNativeWidth=String(nativeWidth);
+  }
+  var scale=Math.max(.1,Math.min(1,available/nativeWidth));
+  var zoom=String(Number(scale.toFixed(4)));
+  if(paper.style.zoom!==zoom)paper.style.zoom=zoom;
+ });
 }
 function observeMemoPreviewFit(){
- var panel=$('.memo-preview-panel');
+ var workspace=$('.memo-workspace-grid');
  if(state.memoPreviewResizeObserver){
   state.memoPreviewResizeObserver.disconnect();
   state.memoPreviewResizeObserver=null;
  }
+ if(state.memoPreviewResizeHandler){
+  window.removeEventListener('resize',state.memoPreviewResizeHandler);
+  state.memoPreviewResizeHandler=null;
+ }
  fitMemoPreviewToAvailableWidth();
- if(panel&&typeof ResizeObserver!=='undefined'){
+ state.memoPreviewResizeHandler=fitMemoPreviewToAvailableWidth;
+ window.addEventListener('resize',state.memoPreviewResizeHandler,{passive:true});
+ if(workspace&&typeof ResizeObserver!=='undefined'){
   state.memoPreviewResizeObserver=new ResizeObserver(function(){fitMemoPreviewToAvailableWidth()});
-  state.memoPreviewResizeObserver.observe(panel);
+  state.memoPreviewResizeObserver.observe(workspace);
  }
 }
 function scheduleMemoAutoSave(){
