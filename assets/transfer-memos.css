@@ -407,3 +407,14 @@
  .memo-doc-cancelled-banner{background:#fff5f4!important;border-color:#a52b2b!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .memo-doc-cancelled-banner>strong,.memo-doc-cancelled-banner>p,.memo-doc-cancelled-banner>small{color:#8f2825!important}
 }
+
+
+/* Separate permanent-delete action: visually distinct and restricted to system admins. */
+.memo-delete-final{
+ border-color:#b94b45!important;color:#a12d28!important;background:#fff5f4!important;font-weight:900!important
+}
+.memo-delete-final:hover{background:#ffe8e6!important;border-color:#a12d28!important}
+.memo-list-row .memo-delete-final{white-space:nowrap}
+@media(max-width:760px){
+ .memo-list-row .memo-delete-final{width:100%;justify-content:center}
+}
