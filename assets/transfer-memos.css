@@ -429,3 +429,49 @@
 .memo-renumber:hover{background:color-mix(in srgb,var(--c1) 14%,var(--card))!important}
 .memo-list-row .memo-renumber,.memo-list-row .memo-delete-final{white-space:nowrap}
 .memo-list-row .memo-renumber{font-size:.72rem}
+
+
+/* Adaptive A4 memo layouts: single transfers breathe; multiple rows grow with their text. */
+.memo-paper--single .memo-paper-inner{gap:1.75cqw}
+.memo-paper--single .memo-doc-head{padding-bottom:2.1%}
+.memo-paper--single .memo-doc-head h2{font-size:3.05cqw}
+.memo-paper--single .memo-doc-meta{padding:1.55cqw 1.8cqw}
+.memo-paper--single .memo-doc-routing>div{min-height:6.2cqw;padding:1.45cqw 1.7cqw}
+.memo-paper--single .memo-doc-routing small{font-size:1.12cqw}
+.memo-paper--single .memo-doc-routing strong{font-size:1.48cqw;line-height:1.65}
+.memo-paper--single .memo-doc-greeting,.memo-paper--single .memo-doc-introduction{font-size:1.32cqw;line-height:1.85}
+.memo-paper--single .memo-doc-section-title{padding:1.05cqw 1.25cqw}
+.memo-paper--single .memo-doc-table{font-size:1.2cqw}
+.memo-paper--single .memo-doc-table th,.memo-paper--single .memo-doc-table td{padding:1.15cqw .65cqw}
+.memo-paper--single .memo-doc-table tbody tr{height:18cqw}
+.memo-paper--single .memo-doc-total{min-height:5.4cqw;padding:1.35cqw 1.6cqw;font-size:1.23cqw}
+.memo-paper--single .memo-doc-words,.memo-paper--single .memo-doc-notes{gap:.65cqw;padding:1.45cqw 1.7cqw}
+.memo-paper--single .memo-doc-words strong,.memo-paper--single .memo-doc-notes p{font-size:1.2cqw;line-height:1.85}
+.memo-paper--single .memo-doc-thanks{font-size:1.2cqw}
+.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}
+.memo-paper--multiple .memo-doc-table td{vertical-align:middle}
+@media print{
+ .memo-print-root .memo-paper--single .memo-paper-inner{gap:4mm!important}
+ .memo-print-root .memo-paper--single.no-letterhead .memo-paper-inner{inset:18mm 10mm 17mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-head h2{font-size:20pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-meta{padding:3mm 3.5mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-routing>div{min-height:17mm!important;padding:3mm 4mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-routing small{font-size:8pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-routing strong{font-size:11pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-greeting,
+ .memo-print-root .memo-paper--single .memo-doc-introduction{font-size:10pt!important;line-height:1.8!important}
+ .memo-print-root .memo-paper--single .memo-doc-section-title{padding:2.5mm 3mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-table{font-size:9pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-table th,
+ .memo-print-root .memo-paper--single .memo-doc-table td{padding:3mm 2mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-table tbody tr{height:38mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-total{min-height:14mm!important;padding:3mm 4mm!important;font-size:9.5pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-words,
+ .memo-print-root .memo-paper--single .memo-doc-notes{gap:2mm!important;padding:3mm 4mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-words strong,
+ .memo-print-root .memo-paper--single .memo-doc-notes p{font-size:9pt!important;line-height:1.7!important}
+ .memo-print-root .memo-paper--multiple .memo-doc-table{font-size:7.8pt!important}
+ .memo-print-root .memo-paper--multiple .memo-doc-table th,
+ .memo-print-root .memo-paper--multiple .memo-doc-table td{padding:2mm 1.3mm!important;vertical-align:middle!important}
+ .memo-print-root .memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}
+}
