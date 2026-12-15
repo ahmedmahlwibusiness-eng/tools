@@ -744,3 +744,43 @@
   min-width:0!important;font-size:9pt!important;line-height:1.55!important
  }
 }
+
+/* Stronger document contrast for screen preview and printed copies. */
+.memo-paper .memo-doc-head p,
+.memo-paper .memo-doc-meta small,
+.memo-paper .memo-doc-routing small,
+.memo-paper .memo-doc-words small,
+.memo-paper .memo-doc-section-title small,
+.memo-paper .memo-approval-body>small,
+.memo-paper .memo-doc-audit,
+.memo-paper .memo-doc-page-number,
+.memo-paper .memo-single-info-row small,
+.memo-paper .memo-single-transfer-field small{
+ color:#3b4b57!important
+}
+@media print{
+ .memo-print-root .memo-paper{color:#172733!important}
+ .memo-print-root .memo-doc-head p,
+ .memo-print-root .memo-doc-meta small,
+ .memo-print-root .memo-doc-routing small,
+ .memo-print-root .memo-doc-words small,
+ .memo-print-root .memo-doc-section-title small,
+ .memo-print-root .memo-approval-body>small,
+ .memo-print-root .memo-doc-audit,
+ .memo-print-root .memo-doc-page-number,
+ .memo-print-root .memo-single-info-row small,
+ .memo-print-root .memo-single-transfer-field small{
+  color:#263d4b!important;font-weight:600!important
+ }
+ .memo-print-root .memo-doc-eyebrow{color:#7b1d27!important;font-size:8.5pt!important}
+ .memo-print-root .memo-doc-meta small,
+ .memo-print-root .memo-doc-routing small,
+ .memo-print-root .memo-doc-words small,
+ .memo-print-root .memo-doc-section-title small{font-size:8.5pt!important}
+ .memo-print-root .memo-approval-body>small{font-size:7.5pt!important;line-height:1.4!important}
+ .memo-print-root .memo-doc-audit{font-size:7.5pt!important}
+ .memo-print-root .memo-doc-page-number{font-size:7pt!important}
+ .memo-print-root .memo-single-info-row small,
+ .memo-print-root .memo-single-transfer-field small{font-size:8.5pt!important}
+ .memo-print-root .memo-single-transfer-field p{color:#243744!important}
+}
