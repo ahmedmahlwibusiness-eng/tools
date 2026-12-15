@@ -536,6 +536,7 @@ test('default subject طلب تحويل is omitted from the document while meani
   assert.equal(context.renderSubject('طلب تحويل'), '');
   assert.match(context.renderSubject('صرف مستحقات شهر ديسمبر'),/صرف مستحقات شهر ديسمبر/);
   assert.ok(memoUiSource.includes('موضوع إضافي (اختياري)'));
+  assert.ok(memoUiSource.includes("subject:get('subject'),"));
   assert.ok(workerSource.includes('subject: String(data.subject || "").trim().slice(0, 180)'));
 });
 
