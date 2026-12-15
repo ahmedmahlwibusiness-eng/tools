@@ -232,3 +232,13 @@ test('settings panel has a high-specificity physical left anchor', () => {
   assert.ok(toolsCss.includes('inset-inline-start:auto!important;'));
   assert.ok(toolsCss.includes('inset-inline-end:12px!important;'));
 });
+
+
+test('about page return link follows the active login state', async () => {
+  const aboutPage = await readFile(new URL('../about.html', import.meta.url), 'utf8');
+  assert.ok(aboutPage.includes('id="about-return-link"'));
+  assert.ok(aboutPage.includes("back.href=signedIn?'./':'login.html'"));
+  assert.ok(aboutPage.includes("back.textContent=signedIn?'العودة إلى مركز الأدوات':'العودة إلى تسجيل الدخول'"));
+  assert.ok(aboutPage.includes('firebase.auth().onAuthStateChanged'));
+  assert.ok(aboutPage.includes("e.key==='tg:auth'"));
+});
