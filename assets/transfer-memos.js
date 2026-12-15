@@ -224,6 +224,7 @@ function appShell(){
    '<button class="memo-btn" type="button" id="memo-signature-layout-reset">إعادة ضبط الموضع والحجم</button>'+
   '</div>'+
   '<label class="memo-btn memo-file-label" for="memo-signature-file">اختيار صورة التوقيع</label><input id="memo-signature-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
+  '<button class="memo-btn" type="button" id="memo-signature-reprocess" hidden>إعادة معالجة التوقيع المحفوظ</button>'+
   '<div class="memo-letterhead-help">يفضل أن تكون الصورة واضحة والتوقيع بلون داكن على خلفية بيضاء أو فاتحة. تتم إزالة الخلفية وقص الفراغات الزائدة داخل المتصفح.</div>'+
   '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-signature-reset">إزالة توقيعي</button><button class="memo-btn primary" type="button" id="memo-signature-save" disabled>حفظ التوقيع الرسمي</button></div>'+
  '</div></div>';
@@ -232,6 +233,7 @@ function appShell(){
  $('#memo-signature-settings-btn').addEventListener('click',function(){state.signatureStage='';openSignatureSettings()});
  $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
  $('#memo-signature-file').addEventListener('change',handleSignatureFile);
+ $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
  $('#memo-signature-tolerance').addEventListener('input',handleSignatureToleranceChange);
  ['x','y','scale'].forEach(function(key){$('#memo-signature-'+key).addEventListener('input',handleSignatureLayoutChange)});
  $('#memo-signature-layout-reset').addEventListener('click',resetSignatureLayout);
@@ -1021,6 +1023,7 @@ function openSignatureSettings(){
  if(meta)meta.textContent=state.signatureSettings.fileName||'لا يوجد توقيع محفوظ لهذا الحساب';
  $('#memo-signature-save').disabled=!state.pendingSignatureData;
  $('#memo-signature-file').value='';
+ $('#memo-signature-reprocess').hidden=!state.pendingSignatureData;
  $('#memo-signature-modal').hidden=false;
 }
 function closeSignatureSettings(){
@@ -1103,6 +1106,33 @@ async function processSignatureImage(file,tolerance){
   if(bitmap&&bitmap.close)try{bitmap.close()}catch(e){}
   if(url)URL.revokeObjectURL(url);
  }
+}
+function dataUrlToBlob(dataUrl){
+ var match=/^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl||''));
+ if(!match)throw new Error('التوقيع المحفوظ ليس بصيغة صورة قابلة للمعالجة.');
+ var binary=atob(match[2]),bytes=new Uint8Array(binary.length);
+ for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type:match[1]});
+}
+async function reprocessSavedSignature(){
+ var data=state.pendingSignatureData||state.signatureSettings&&state.signatureSettings.signatureData;
+ if(!data){notify('لا يوجد توقيع محفوظ لإعادة معالجته.',true);return}
+ var button=$('#memo-signature-reprocess'),saveButton=$('#memo-signature-save');
+ var sequence=++state.signatureProcessSeq;
+ button.disabled=true;saveButton.disabled=true;
+ try{
+  var blob=dataUrlToBlob(data);
+  var processed=await processSignatureImage(blob,state.pendingSignatureTolerance);
+  if(sequence!==state.signatureProcessSeq)return;
+  state.pendingSignatureData=processed;
+  state.pendingSignatureFile=blob;
+  state.pendingSignatureName=(state.signatureSettings&&state.signatureSettings.fileName||'official-signature.png').replace(/\\.[^.]+$/,'')+'-cleaned.png';
+  renderSignaturePreview(processed,'');
+  $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت إعادة إزالة الخلفية من الصورة المحفوظة';
+  saveButton.disabled=false;
+  notify('تمت إعادة معالجة التوقيع. راجع المعاينة ثم احفظه.');
+ }catch(error){notify(error.message,true)}
+ finally{button.disabled=false}
 }
 async function handleSignatureFile(event){
  var file=event.target.files&&event.target.files[0];if(!file)return;
