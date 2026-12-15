@@ -374,7 +374,7 @@ test('approval records persist and clamp the signer-specific signature position 
 });
 
 test('cancelled memo status, reason and creator/admin-only cancellation are exposed by the API and UI',()=>{
-  assert.ok(workerSource.includes('(submit|paper-approve|sign|return|cancel|delete|renumber)'));
+  assert.ok(workerSource.includes('(submit|paper-approve|revoke-approval|sign|return|cancel|delete|renumber)'));
   assert.ok(workerSource.includes('canCancel: record.status !== "cancelled"'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus'));
   assert.ok(memoUiSource.includes('توقفت المرحلة بسبب إلغاء المذكرة'));
@@ -753,7 +753,7 @@ test('paper approval option is wired through UI and authenticated Worker route',
   assert.ok(memoUiSource.includes("'/paper-approve'"));
   assert.ok(memoUiSource.includes("paper_approval:'بانتظار الاعتماد الورقي'"));
   assert.ok(memoUiSource.includes("توقيعات يدوية على النسخة المطبوعة"));
-  assert.ok(workerSource.includes('submit|paper-approve|sign'));
+  assert.ok(workerSource.includes('submit|paper-approve|revoke-approval|sign'));
   assert.ok(workerSource.includes('action === "paper-approve"'));
   assert.ok(workerSource.includes('command === "paperApprove"'));
   assert.ok(workerSource.includes('this.validateApprovalData(record)'));
