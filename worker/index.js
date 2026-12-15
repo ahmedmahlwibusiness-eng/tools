@@ -852,6 +852,15 @@ async function recordInternalAudit(env, actor, action, target) {
   } catch { return false; }
 }
 
+function firebaseLinkedProviders(claims) {
+  const firebase = claims && claims.firebase && typeof claims.firebase === "object" ? claims.firebase : {};
+  const identities = firebase.identities && typeof firebase.identities === "object" ? firebase.identities : {};
+  const providers = Object.keys(identities).map(provider => provider === "email" ? "password" : provider);
+  const current = String(firebase.sign_in_provider || "");
+  if (current) providers.push(current);
+  return [...new Set(providers.filter(provider => ["password", "google.com"].includes(provider)))].slice(0, 8);
+}
+
 async function authenticated(request, env) {
   const token = bearer(request);
   if (!token) throw new Error("سجّل الدخول أولاً.");
@@ -3193,12 +3202,7 @@ export default {
         const body = await request.json().catch(() => ({}));
         const now = new Date().toISOString();
         const requestedName = String(body.displayName || claims.name || claims.displayName || email.split("@")[0] || email).trim().slice(0, 80);
-        const identities = claims.firebase && claims.firebase.identities && typeof claims.firebase.identities === "object"
-          ? claims.firebase.identities : {};
-        const linkedProviders = [...new Set([
-          ...Object.keys(identities),
-          String(claims.firebase && claims.firebase.sign_in_provider || "")
-        ].filter(value => ["password", "google.com"].includes(value)))];
+        const linkedProviders = firebaseLinkedProviders(claims);
         const record = {
           uid, email, displayName: requestedName,
           department: String(body.department || previous && previous.department || "").trim().slice(0, 100),
@@ -3301,10 +3305,7 @@ export default {
         }
         if (application && application.status === "pending" && application.emailVerified !== true) {
           application.emailVerified = true;
-          application.linkedProviders = [...new Set([
-            ...Object.keys(claims.firebase && claims.firebase.identities || {}),
-            String(claims.firebase && claims.firebase.sign_in_provider || "")
-          ].filter(value => ["password", "google.com"].includes(value)))];
+          application.linkedProviders = firebaseLinkedProviders(claims);
           application.updatedAt = new Date().toISOString();
           await env.ACCESS_KV.put(MEMBER_REQUEST_PREFIX + uid, JSON.stringify(application));
         }
