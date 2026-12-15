@@ -700,7 +700,9 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+='</tbody></table>';
  }
  if(isLast){
-  html+='<div class="memo-doc-total"><span>عدد المستفيدين: <strong>'+recipientCount+'</strong></span><span>إجمالي الحوالات حسب العملة: <strong>'+esc(totalsText||'—')+'</strong></span></div>';
+  if(m.kind==='multiple'){
+   html+='<div class="memo-doc-total"><span>عدد المستفيدين: <strong>'+recipientCount+'</strong></span><span>إجمالي الحوالات حسب العملة: <strong>'+esc(totalsText||'—')+'</strong></span></div>';
+  }
   if(m.notes)html+='<section class="memo-doc-notes"><strong>ملاحظات</strong><p>'+esc(m.notes)+'</p></section>';
   html+='<p class="memo-doc-thanks">شاكرين تعاونكم.</p>';
   html+=memoApprovalMarkup(m,permissions,printMode);
