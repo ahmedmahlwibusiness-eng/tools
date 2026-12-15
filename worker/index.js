@@ -5836,7 +5836,7 @@ export class TransferMemoStore {
       kind, beneficiaries, rows,
       date: String(data.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
       toDepartment: String(data.toDepartment || "الإدارة العامة").trim().slice(0, 140),
-      subject: String(data.subject || "طلب تحويل").trim().slice(0, 180),
+      subject: String(data.subject || "").trim().slice(0, 180),
       greeting: String(data.greeting || "تحية طيبة وبعد ...").trim().slice(0, 180),
       correspondingDate: String(data.correspondingDate || "").trim().slice(0, 80),
       introduction: String(data.introduction || "بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:").trim().slice(0, 300),
