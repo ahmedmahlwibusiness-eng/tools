@@ -731,7 +731,7 @@ test('printed currency summary is shown for multiple transfers in both memo mode
   const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
   assert.ok(start>=0&&end>start,'memo page renderer exists');
   const renderer=memoUiSource.slice(start,end);
-  assert.ok(renderer.includes('if(allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
+  assert.ok(renderer.includes('if(isLast&&allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
   assert.ok(renderer.includes('memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
   assert.ok(renderer.includes('memo-doc-section-title'));
   assert.ok(!renderer.includes('<small>صفحة '));
