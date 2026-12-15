@@ -71,7 +71,9 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("memberProviderLogin().then(function(user){return completeMemberSignIn(user)})") ||
    !loginCore.includes("api('/api/auth/internal/login'") ||
    !loginCore.includes("api('/api/auth/internal/reset'") ||
-   !loginCore.includes("البريد الإلكتروني غير مؤكد")) {
+   !loginCore.includes("البريد الإلكتروني غير مؤكد") ||
+   !loginCore.includes("createUserWithEmailAndPassword(email,memberRegisterPassword.value)") ||
+   !loginCore.includes("/api/member/request")) {
  throw new Error('Member email/Google login or separate internal administrator login is incomplete');
 }
 
@@ -99,6 +101,10 @@ if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
    !adminUiHtml.includes('id="management-permissions-panel"') ||
    !adminUiHtml.includes('id="internal-job-title"') ||
    !adminUiHtml.includes('id="member-permissions-panel"') ||
+   !adminUiHtml.includes('id="member-requests-panel"') ||
+   !adminUiScript.includes('/api/admin/member-requests/approve') ||
+   !adminUiScript.includes('/api/admin/member-requests/reject') ||
+   !adminUiScript.includes('/api/admin/users/profile') ||
    !adminUiScript.includes('/api/admin/management-permissions') ||
    !adminUiScript.includes("adminContext=await request('/api/admin/context'") ||
    !adminUiScript.includes('/api/admin/internal-users/profile') ||
@@ -681,6 +687,10 @@ const applicantRequest=await worker.fetch(new Request('https://worker.test/api/m
 if(applicantRequest.status!==202||JSON.parse(kvData.get('member-request:applicant-uid')).status!=='pending') {
  throw new Error('new email registration did not create a pending application');
 }
+const prematureApplicantApproval=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/approve',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب'})
+}),env);
+if(prematureApplicantApproval.status!==409) throw new Error('owner approved a member before email verification');
 const applicantVerifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',true);
 const applicantTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
