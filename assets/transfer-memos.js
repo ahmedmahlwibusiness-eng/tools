@@ -348,8 +348,8 @@ async function loadList(){
 function field(label,name,value,opts){
  opts=opts||{};
  return '<label class="memo-field '+(opts.wide?'wide':'')+'"><span>'+esc(label)+'</span>'+
-  (opts.textarea?'<textarea data-memo-field="'+esc(name)+'" '+(opts.disabled?'disabled':'')+' placeholder="'+esc(opts.placeholder||'')+'">'+esc(value)+'</textarea>':
-  '<input data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.disabled?'disabled':'')+(opts.amount?' data-amount-input="true" inputmode="decimal" dir="ltr"':'')+(opts.readonly?' readonly':'')+' placeholder="'+esc(opts.placeholder||'')+'">')+
+  (opts.textarea?'<textarea data-memo-field="'+esc(name)+'" '+(opts.attrs||'')+' '+(opts.disabled?'disabled':'')+' placeholder="'+esc(opts.placeholder||'')+'">'+esc(value)+'</textarea>':
+  '<input data-memo-field="'+esc(name)+'" '+(opts.attrs||'')+' type="'+esc(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.disabled?'disabled':'')+(opts.amount?' data-amount-input="true" inputmode="decimal" dir="ltr"':'')+(opts.readonly?' readonly':'')+' placeholder="'+esc(opts.placeholder||'')+'">')+
  '</label>';
 }
 function currencyOptions(value){
@@ -679,7 +679,7 @@ function renderEditor(){
   '<div class="memo-form-grid memo-notes-grid">'+field('ملاحظات إضافية','notes',m.notes,{disabled:!editable,wide:true,textarea:true,placeholder:'أي توضيحات أو تعليمات خاصة...'})+'</div>'+
   (editable?'<div class="memo-editor-footnote"><span class="memo-save-dot"></span> الحفظ التلقائي نشط — لا تغلق الصفحة أثناء ظهور حالة «جارٍ الحفظ».</div>':'')+
  '</section>';
- var allRows=rows.length?rows:[blankRow()],pageChunks=memoPageChunks(m,allRows);
+ var allRows=memoFlattenRows(beneficiaries),pageChunks=memoPageChunks(m,allRows);
  var pageCount=pageChunks.length,preview='';
  for(var pageIndex=0;pageIndex<pageCount;pageIndex++){
   var page=pageChunks[pageIndex];
@@ -722,35 +722,42 @@ function readFormData(){
   subject:get('subject')||m.subject||'طلب تحويل',
   greeting:get('greeting')||m.greeting||'تحية طيبة وبعد',
   introduction:get('introduction')||m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.',
-  notes:get('notes'),rows:[]};
- if(common.kind==='multiple'){
-  var rowsByIndex={};
-  $$('[data-memo-row][data-row-field]',screen).forEach(function(input){
-   var index=Number(input.dataset.memoRow),fieldName=input.dataset.rowField;
-   if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:'',_sourceIndex:index};
-   rowsByIndex[index][fieldName]=fieldName==='amount'?normalizeAmountValue(input.value):input.value;
-  });
-  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){var row=rowsByIndex[index];row.amountWords=amountInArabicWords(row.amount,row.currency);common.rows.push(row)});
- }else{
-  common.rows=[{id:'',name:get('row-name'),phone:get('row-phone'),amount:normalizeAmountValue(get('row-amount')),currency:get('row-currency')||'YER',amountWords:amountInArabicWords(get('row-amount'),get('row-currency')||'YER'),statement:get('row-statement')}];
- }
- if(!common.rows.length)common.rows=[blankRow()];
+  notes:get('notes'),beneficiaries:[]};
+ var byIndex=Object.create(null);
+ $('[data-beneficiary-index][data-beneficiary-field]',screen).forEach(function(input){
+  var index=Number(input.dataset.beneficiaryIndex);
+  if(!byIndex[index])byIndex[index]=blankBeneficiary();
+  byIndex[index][input.dataset.beneficiaryField]=input.value;
+ });
+ $('[data-beneficiary-index][data-transfer-index][data-transfer-field]',screen).forEach(function(input){
+  var index=Number(input.dataset.beneficiaryIndex),transferIndex=Number(input.dataset.transferIndex),fieldName=input.dataset.transferField;
+  if(!byIndex[index])byIndex[index]=blankBeneficiary();
+  if(!byIndex[index].transfers[transferIndex])byIndex[index].transfers[transferIndex]=blankTransfer();
+  byIndex[index].transfers[transferIndex][fieldName]=fieldName==='amount'?normalizeAmountValue(input.value):input.value;
+ });
+ Object.keys(byIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){
+  var person=byIndex[index];
+  person.transfers=person.transfers.filter(Boolean);
+  if(!person.transfers.length)person.transfers=[blankTransfer()];
+  person.transfers.forEach(function(item){item.amountWords=amountInArabicWords(item.amount,item.currency||'YER')});
+  common.beneficiaries.push(person);
+ });
+ if(!common.beneficiaries.length)common.beneficiaries=memoBeneficiariesForMemo(m);
+ if(common.kind==='single')common.beneficiaries=common.beneficiaries.slice(0,1);
+ common.rows=memoFlattenRows(common.beneficiaries);
  return common;
 }
 function initializeAmountWords(screen,m){
  if(!screen||!m)return;
- if(m.kind==='single'){
-  var amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
-  if(amount&&words)words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');
- }else{
-  $$('[data-memo-row][data-row-field="amount"]',screen).forEach(function(input){updateMultiAmountWords(screen,input.dataset.memoRow)});
- }
+ $('[data-beneficiary-index][data-transfer-field="amount"]',screen).forEach(function(input){
+  updateTransferAmountWords(screen,input.dataset.beneficiaryIndex,input.dataset.transferIndex);
+ });
 }
-function updateMultiAmountWords(screen,index){
- var amount=$('[data-memo-row="'+index+'"][data-row-field="amount"]',screen);
- var currency=$('[data-memo-row="'+index+'"][data-row-field="currency"]',screen);
- var words=$('[data-row-amount-words="'+index+'"]',screen);
- if(words)words.textContent=amountInArabicWords(amount&&amount.value,currency&&currency.value||'YER');
+function updateTransferAmountWords(screen,beneficiaryIndex,transferIndex){
+ var amount=$('[data-beneficiary-index="'+beneficiaryIndex+'"][data-transfer-index="'+transferIndex+'"][data-transfer-field="amount"]',screen);
+ var currency=$('[data-beneficiary-index="'+beneficiaryIndex+'"][data-transfer-index="'+transferIndex+'"][data-transfer-field="currency"]',screen);
+ var words=$('[data-transfer-amount-words="'+beneficiaryIndex+'-'+transferIndex+'"]',screen);
+ if(words)words.textContent=amountInArabicWords(amount&&amount.value,currency&&currency.value||'YER')||'—';
 }
 function formatAmountInputElement(input,fixed){
  if(!input)return;
@@ -768,13 +775,11 @@ function formatAmountInputElement(input,fixed){
 }
 function handleMemoFormChange(event){
  var target=event&&event.target;if(!target)return;
- var isMemoField=target.hasAttribute('data-memo-field')||target.hasAttribute('data-row-field')||target.hasAttribute('data-greg-part')||target.hasAttribute('data-hijri-part');
+ var isMemoField=target.hasAttribute('data-memo-field')||target.hasAttribute('data-beneficiary-field')||target.hasAttribute('data-transfer-field')||target.hasAttribute('data-greg-part')||target.hasAttribute('data-hijri-part');
  if(!isMemoField)return;
  if(target.hasAttribute('data-amount-input')&&event.type==='input')formatAmountInputElement(target,false);
- var screen=$('#memo-screen'),amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
- if(amount&&words&&(target===amount||target===currency))words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');
- if(target.hasAttribute('data-row-field')&&(target.dataset.rowField==='amount'||target.dataset.rowField==='currency')){
-  updateMultiAmountWords(screen,target.dataset.memoRow);
+ if(target.hasAttribute('data-transfer-field')&&(target.dataset.transferField==='amount'||target.dataset.transferField==='currency')){
+  updateTransferAmountWords($('#memo-screen'),target.dataset.beneficiaryIndex,target.dataset.transferIndex);
  }
  markFormDirty();
 }
@@ -804,7 +809,7 @@ async function printMemo(){
  m.updatedBy=(state.memo&&state.memo.updatedBy)||state.actor;
  m.createdAt=(state.memo&&state.memo.createdAt)||'';
  m.updatedAt=(state.memo&&state.memo.updatedAt)||'';
- var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()],pageChunks=memoPageChunks(m,rows);
+ var rows=memoFlattenRows(memoBeneficiariesForMemo(m)),pageChunks=memoPageChunks(m,rows);
  var pages=pageChunks.length;
  var printRoot=document.createElement('div');printRoot.className='memo-print-root';printRoot.id='memo-print-root';
  var permissions=state.detailPermissions||{signStages:{},currentStage:'',isAdmin:false};
@@ -826,11 +831,14 @@ async function saveDraft(options){
   var data=readFormData(),result,validation=validateMemoData(data,false);
   if(validation.error)throw new Error(validation.error);
   var savedSequence=options.sequence===undefined?state.formChangeSeq:options.sequence;
-  if(data.kind==='multiple'){
-   data.rows=data.rows.filter(function(row){return row.name||row.phone||Number(row.amount)>0})
-    .map(function(row){var clean={};Object.keys(row).forEach(function(key){if(key!=='_sourceIndex')clean[key]=row[key]});return clean});
-   if(!data.rows.length)data.rows=[blankRow()];
-  }
+  data.beneficiaries=(data.beneficiaries||[]).map(function(person){
+   return {id:person.id||'',beneficiaryKey:person.beneficiaryKey||'',name:person.name||'',phone:person.phone||'',
+    transfers:(person.transfers||[]).filter(function(item){return (item.amount!==''&&item.amount!=null)||String(item.statement||'').trim()||item.currency!=='YER'})
+     .map(function(item){return {id:item.id||'',amount:normalizeAmountValue(item.amount),currency:item.currency||'YER',amountWords:amountInArabicWords(item.amount,item.currency||'YER'),statement:item.statement||''}})};
+  });
+  data.beneficiaries.forEach(function(person){if(!person.transfers.length)person.transfers=[blankTransfer()]});
+  if(data.kind==='single')data.beneficiaries=data.beneficiaries.slice(0,1);
+  data.rows=memoFlattenRows(data.beneficiaries);
   if(!state.memo.id)result=await request('/api/transfer-memos','POST',data);
   else result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
   state.memo=result.memo;
