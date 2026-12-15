@@ -74,7 +74,7 @@ function normalizeAmountValue(value){
  var text=String(value==null?'':value)
   .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))})
   .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})
-  .replace(/[٬,\\s]/g,'').replace(/٫/g,'.').replace(/[^0-9.]/g,'');
+  .replace(/[٬,\s]/g,'').replace(/٫/g,'.').replace(/[^0-9.]/g,'');
  var dot=text.indexOf('.');
  if(dot<0)return text;
  return text.slice(0,dot)+'.'+text.slice(dot+1).replace(/\./g,'').slice(0,2);
@@ -82,8 +82,8 @@ function normalizeAmountValue(value){
 function formatAmountInput(value,fixed){
  var raw=normalizeAmountValue(value);if(!raw)return '';
  var hasDot=raw.indexOf('.')>=0,parts=raw.split('.'),whole=parts[0]||'0',fraction=(parts[1]||'').slice(0,2);
- whole=whole.replace(/^0+(?=\\d)/,'');
- var grouped=whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',');
+ whole=whole.replace(/^0+(?=\d)/,'');
+ var grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,',');
  if(fixed)fraction=(fraction+'00').slice(0,2);
  if(hasDot||fixed)return grouped+'.'+fraction;
  return grouped;
@@ -597,12 +597,12 @@ function updateMultiAmountWords(screen,index){
 function formatAmountInputElement(input,fixed){
  if(!input)return;
  var old=String(input.value||''),start=typeof input.selectionStart==='number'?input.selectionStart:old.length;
- var digitsBefore=old.slice(0,start).replace(/\\D/g,'').length;
+ var digitsBefore=old.slice(0,start).replace(/\D/g,'').length;
  var formatted=formatAmountInput(old,!!fixed);
  input.value=formatted;
  if(typeof input.setSelectionRange==='function'){
   var pos=0,count=0;
-  while(pos<formatted.length&&count<digitsBefore){if(/\\d/.test(formatted.charAt(pos)))count++;pos++}
+  while(pos<formatted.length&&count<digitsBefore){if(/\d/.test(formatted.charAt(pos)))count++;pos++}
   try{input.setSelectionRange(pos,pos)}catch(e){}
  }
 }
