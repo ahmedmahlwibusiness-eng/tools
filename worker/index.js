@@ -3724,7 +3724,7 @@ export default {
 
         if (signatureData && (
           signatureData.length > 800000 ||
-          !/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureData)
+          !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureData)
         )) {
           return json({ error: { message: "صورة التوقيع غير صالحة أو كبيرة جداً. ارفع صورة واضحة بخلفية فاتحة." } }, 413, cors);
         }
