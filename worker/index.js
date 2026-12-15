@@ -4205,6 +4205,7 @@ export default {
       try {
         if (request.method === "GET") {
           const settings = await readTransferMemoAdminSettings(env);
+          const savedAccess = await readInternalAccess(env);
           const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_PREFIX, limit: 1000 });
           const users = [];
           for (const item of page.keys || []) {
@@ -4213,7 +4214,10 @@ export default {
             users.push({
               username: String(user.username).toLowerCase(),
               displayName: String(user.displayName || user.username).slice(0, 100),
-              jobTitle: String(user.jobTitle || "").slice(0, 100)
+              jobTitle: String(user.jobTitle || "").slice(0, 100),
+              permissions: transferMemoActionPermissionsForUser(
+                String(user.username).toLowerCase(), savedAccess.users[String(user.username).toLowerCase()] || {}, settings
+              )
             });
           }
           users.sort((a, b) => a.displayName.localeCompare(b.displayName, "ar"));
@@ -4223,18 +4227,34 @@ export default {
         const rawOptions = body.options && typeof body.options === "object" ? body.options : {};
         const rawPlanned = body.plannedAddons && typeof body.plannedAddons === "object" ? body.plannedAddons : {};
         const requestedEditors = Array.isArray(body.postApprovalEditors) ? body.postApprovalEditors.slice(0, 100) : [];
-        const postApprovalEditors = [];
-        for (const raw of requestedEditors) {
-          const username = normalizeInternalUsername(raw);
-          if (postApprovalEditors.includes(username)) continue;
+        const rawUserPermissions = body.userPermissions && typeof body.userPermissions === "object" && !Array.isArray(body.userPermissions)
+          ? body.userPermissions : {};
+        const existingSettings = await readTransferMemoAdminSettings(env);
+        const userPermissions = { ...existingSettings.userPermissions };
+        for (const [rawUsername, rawPermissions] of Object.entries(rawUserPermissions)) {
+          const username = normalizeInternalUsername(rawUsername);
           const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
           if (!user || user.role !== "user" || user.enabled !== true) {
-            return json({ error: { message: "لا يمكن منح صلاحية التعديل إلا لمستخدم داخلي نشط. الحساب: " + username } }, 400, cors);
+            return json({ error: { message: "لا يمكن ضبط صلاحيات مذكرات التحويل إلا لحساب موظف داخلي نشط. الحساب: " + username } }, 400, cors);
           }
-          postApprovalEditors.push(username);
+          userPermissions[username] = cleanTransferMemoActionPermissions(rawPermissions);
+        }
+        const postApprovalEditors = [];
+        for (const username of requestedEditors) {
+          const normalized = normalizeInternalUsername(username);
+          const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalized, "json");
+          if (!user || user.role !== "user" || user.enabled !== true) {
+            return json({ error: { message: "لا يمكن منح صلاحية التعديل إلا لمستخدم داخلي نشط. الحساب: " + normalized } }, 400, cors);
+          }
+          const permissions = userPermissions[normalized] || defaultTransferMemoActionPermissions();
+          permissions.postApprovalEdit = true;
+          userPermissions[normalized] = permissions;
+        }
+        for (const [username, permissions] of Object.entries(userPermissions)) {
+          if (permissions.postApprovalEdit === true) postApprovalEditors.push(username);
         }
         const settings = {
-          schemaVersion: 1,
+          schemaVersion: 2,
           options: {
             separationOfDuties: rawOptions.separationOfDuties === true,
             allowPostApprovalEdit: rawOptions.allowPostApprovalEdit === true
@@ -4249,13 +4269,15 @@ export default {
             beneficiaryPrivacy: rawPlanned.beneficiaryPrivacy === true
           },
           postApprovalEditors,
+          userPermissions,
           updatedAt: new Date().toISOString(),
           updatedBy: transferMemoActor(auth).displayName
         };
         await env.ACCESS_KV.put(TRANSFER_MEMO_ADMIN_SETTINGS_KEY, JSON.stringify(settings));
         await recordInternalAudit(env, auth, "transfer_memo_admin_settings_updated",
           "إعدادات إضافية: " + Object.entries(settings.options).filter(([, enabled]) => enabled).map(([key]) => key).join(",") +
-          "؛ مخولون بالتعديل بعد الاعتماد: " + postApprovalEditors.join(","));
+          "؛ مخولون بالتعديل بعد الاعتماد: " + postApprovalEditors.join(",") +
+          "؛ صلاحيات الأزرار محدّثة لعدد " + Object.keys(rawUserPermissions).length + " مستخدم");
         return json({ ok: true, settings }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ إعدادات مذكرات التحويل." } }, 400, cors);
