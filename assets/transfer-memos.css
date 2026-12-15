@@ -282,3 +282,67 @@
 @media print{
  .memo-doc-amount-words{font-size:5.8pt!important;line-height:1.25!important;margin-top:.4mm!important}
 }
+
+
+/* Standalone approvals workspace: one card for each signer and approval stage. */
+.memo-approval-management{
+ display:grid;gap:1rem;margin:1rem 0;padding:1rem;
+ border:1px solid var(--line);border-radius:16px;
+ background:var(--card);box-shadow:0 8px 24px rgba(15,30,48,.045)
+}
+.memo-approval-management-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.memo-approval-management-head h3{margin:.18rem 0;font-size:1.05rem;font-weight:900}
+.memo-approval-management-head p{margin:0;color:var(--muted);font-size:.78rem;line-height:1.7}
+.memo-approval-count{padding:.38rem .7rem;border:1px solid var(--line);border-radius:999px;color:var(--text);font-size:.75rem;font-weight:800}
+.memo-approval-management-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
+.memo-approval-management-card{display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:180px;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.memo-approval-management-title{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.65rem .75rem;background:color-mix(in srgb,var(--c1) 7%,var(--card));border-bottom:1px solid var(--line)}
+.memo-approval-management-title strong{font-size:.78rem;font-weight:900}
+.memo-approval-management-title span{color:var(--muted);font-size:.65rem;font-weight:800}
+.memo-approval-management-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;padding:.8rem;text-align:center}
+.memo-approval-person-sign{display:grid;place-items:center;width:100%;min-height:80px;padding:.45rem;border:1px dashed var(--line);border-radius:9px;background-color:#fff;
+ background-image:linear-gradient(45deg,#e8edf1 25%,transparent 25%),linear-gradient(-45deg,#e8edf1 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf1 75%),linear-gradient(-45deg,transparent 75%,#e8edf1 75%);
+ background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0}
+.memo-approval-person-sign img{display:block;max-width:100%;max-height:68px;object-fit:contain}
+.memo-approval-management-content>strong{font-size:.78rem;color:var(--text)}
+.memo-approval-management-content>small{font-size:.68rem;line-height:1.45;color:var(--muted)}
+.memo-approval-management-card.is-signed{border-color:color-mix(in srgb,#15965c 35%,var(--line))}
+.memo-approval-management-card.is-current{border-color:color-mix(in srgb,var(--c1) 55%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,var(--c1) 8%,transparent)}
+.memo-approval-awaiting{display:grid;place-items:center;min-height:64px;width:100%;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:.75rem}
+.memo-approval-management-content .memo-btn{min-height:2.2rem;font-size:.72rem}
+
+.memo-signature-stage{
+ position:relative;display:grid;place-items:center;min-height:190px;max-height:270px;overflow:hidden;
+ border:1px solid #d5dce2;border-radius:12px;background-color:#fff;touch-action:none;cursor:grab;
+ background-image:linear-gradient(45deg,#e8edf1 25%,transparent 25%),linear-gradient(-45deg,#e8edf1 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf1 75%),linear-gradient(-45deg,transparent 75%,#e8edf1 75%);
+ background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0
+}
+.memo-signature-stage:active{cursor:grabbing}
+.memo-signature-stage>span{color:#71808c;font-size:.8rem}
+.memo-signature-stage img{position:absolute;left:50%;top:50%;width:80%;height:auto;max-width:none;max-height:none;object-fit:contain;transform:translate(-50%,-50%);user-select:none;pointer-events:none}
+.memo-signature-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem .9rem}
+.memo-signature-controls label{display:grid;gap:.35rem;min-width:0}
+.memo-signature-controls label span{display:flex;justify-content:space-between;gap:.5rem;font-size:.73rem;font-weight:800}
+.memo-signature-controls output{color:var(--c1);font-variant-numeric:tabular-nums}
+.memo-signature-controls input[type=range]{width:100%;accent-color:var(--c1);cursor:pointer}
+.memo-signature-controls #memo-signature-layout-reset{justify-self:start}
+.memo-doc-signature-area{position:relative;width:100%;height:4.4cqw;min-height:2.5cqw;overflow:hidden}
+.memo-doc-signature-area .memo-doc-signature{position:absolute;left:50%;top:50%;display:block;width:80%;height:auto;max-width:none;max-height:90%;object-fit:contain;transform:translate(-50%,-50%)}
+.memo-doc-signature-area .memo-doc-sign-line{position:absolute;left:12%;bottom:0;width:76%;height:70%}
+.memo-approval-body{position:relative}
+@media(max-width:1000px){
+ .memo-approval-management-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .memo-approval-management-card{min-height:165px}
+}
+@media(max-width:560px){
+ .memo-approval-management{padding:.75rem}
+ .memo-approval-management-grid{grid-template-columns:minmax(0,1fr)}
+ .memo-approval-management-card{min-height:145px}
+ .memo-signature-controls{grid-template-columns:minmax(0,1fr)}
+ .memo-signature-stage{min-height:160px}
+}
+@media print{
+ .memo-approval-management{display:none!important}
+ .memo-doc-signature-area{height:12mm!important;min-height:12mm!important}
+ .memo-doc-signature-area .memo-doc-signature{max-height:11mm!important}
+}
