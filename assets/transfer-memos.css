@@ -877,3 +877,50 @@
  }
  .memo-print-root .memo-doc-date-gregorian{padding-inline:1.8mm!important}
 }
+
+/* Compact metadata card and fixed visual order for the Gregorian date. */
+.memo-paper .memo-doc-meta{
+ min-width:26%;padding:1.08cqw 1.52cqw 1.02cqw 1.22cqw;
+ gap:.58cqw;border-radius:.92cqw
+}
+.memo-paper .memo-doc-meta>span:first-child{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ gap:.62cqw!important;padding-bottom:.58cqw!important
+}
+.memo-paper .memo-doc-meta>span:first-child small{flex:0 0 auto;white-space:nowrap}
+.memo-paper .memo-doc-meta>span:first-child strong{
+ flex:0 0 auto;padding:.28cqw .56cqw;border-radius:.42cqw;font-size:1.12cqw;
+ box-shadow:0 .14cqw .34cqw rgba(20,54,77,.12)
+}
+.memo-paper .memo-doc-meta .memo-doc-date{gap:.24cqw!important}
+.memo-paper .memo-doc-date-gregorian{
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-end!important;gap:.24cqw!important;
+ width:100%;direction:ltr!important;text-align:right!important;
+ white-space:nowrap!important;unicode-bidi:isolate
+}
+.memo-paper .memo-doc-date-gregorian>bdi{
+ display:inline-block;unicode-bidi:isolate;line-height:1.35
+}
+.memo-paper .memo-doc-date-gregorian>.memo-gregorian-month{direction:rtl}
+.memo-paper .memo-doc-date-gregorian>.memo-gregorian-separator{
+ display:inline-block;direction:ltr;unicode-bidi:isolate;color:#657987
+}
+@media print{
+ .memo-print-root .memo-doc-meta{
+  min-width:26%!important;padding:2mm 2.7mm 1.9mm 2.3mm!important;
+  gap:1.2mm!important;border-radius:1.7mm!important
+ }
+ .memo-print-root .memo-doc-meta>span:first-child{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  gap:1.5mm!important;padding-bottom:1.4mm!important
+ }
+ .memo-print-root .memo-doc-meta>span:first-child strong{
+  padding:.8mm 1.6mm!important;border-radius:1mm!important;font-size:9pt!important
+ }
+ .memo-print-root .memo-doc-date-gregorian{
+  display:flex!important;flex-direction:row!important;justify-content:flex-end!important;
+  align-items:center!important;gap:.6mm!important;white-space:nowrap!important;
+  direction:ltr!important;unicode-bidi:isolate
+ }
+}
