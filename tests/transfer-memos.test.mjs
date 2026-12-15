@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=38'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=36'));
+  assert.ok(page.includes('transfer-memos.js?v=39'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=37'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -151,6 +151,15 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(styles.includes('font-size:1.16cqw!important;line-height:1.45!important;'));
   assert.ok(styles.includes('.memo-print-root .memo-doc-date-gregorian{'));
   assert.ok(script.includes('function memoPageFields'));
+  assert.ok(script.includes('memo-doc-transfer-group'));
+  assert.ok(script.includes('</section>')); 
+  assert.ok(script.includes('aria-label="صفحة '+(pageIndex+1)+' من '+pageCount+'"'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-transfer-group{'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-head{'));
+  assert.ok(styles.includes('grid-template-columns:minmax(0,.72fr) minmax(0,2.28fr)!important'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-page-number{'));
+  assert.ok(styles.includes('background:#fff!important'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-approval-heading{display:none!important}'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
   assert.ok(script.includes("head?'has-letterhead':'no-letterhead'"));
@@ -904,13 +913,14 @@ test('single currency uses a plain transfer-details heading and multiple currenc
   assert.ok(!manyHtml.includes('الحوالة رقم'));
 });
 
-test('printed approval blocks have a clear heading, sequence numbers, and explicit states',()=>{
+test('printed approval boxes omit the unnecessary heading and retain numbered stages and states',()=>{
   const start=memoUiSource.indexOf('function memoApprovalMarkup');
   const end=memoUiSource.indexOf('function memoApprovalControlMarkup',start);
   assert.ok(start>=0&&end>start);
   const renderer=memoUiSource.slice(start,end);
-  assert.ok(renderer.includes('الاعتمادات الإدارية'));
-  assert.ok(renderer.includes('مسار الاعتماد والتوقيع'));
+  assert.ok(renderer.includes('aria-label="الاعتمادات الإدارية"'));
+  assert.ok(!renderer.includes('memo-doc-approval-heading'));
+  assert.ok(!renderer.includes('مسار الاعتماد والتوقيع'));
   assert.ok(renderer.includes('memo-approval-step'));
   assert.ok(renderer.includes('is-signed'));
   assert.ok(renderer.includes('بانتظار المرحلة السابقة'));
@@ -949,7 +959,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
   runInNewContext(memoUiSource.slice(start,end)+
     "\nglobalThis.dateMarkup=memoGregorianDateMarkup('2026-12-15');",markupContext);
   assert.equal(markupContext.dateMarkup,
-    '<bdi class="memo-gregorian-day" dir="ltr">15</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-month" dir="rtl">ديسمبر</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-year" dir="ltr">2026</bdi>',
+    '<bdi class="memo-gregorian-year" dir="ltr">2026</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-month" dir="rtl">ديسمبر</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-day" dir="ltr">15</bdi>',
     'Gregorian visual order is isolated with bidi-safe segments');
   assert.ok(output.umm.includes(expected.month),'Arabic line uses the Umm al-Qura month name');
   assert.match(output.umm,/^[0-9]{2} \/ .+ \/ [0-9]{4}$/,'Arabic Umm al-Qura date uses Western digits');
