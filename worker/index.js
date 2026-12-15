@@ -265,6 +265,7 @@ const BUDGET_TYPES = new Set(["operating", "capital", "cashflow", "revenue", "pr
 const BUDGET_DEPARTMENTS = new Set(["مكتب المدير العام", "إدارة الشؤون المالية", "الإدارة الفنية", "إدارة الإنتاج", "الشؤون الإدارية", "الشؤون التجارية", "الصيانة", "مخازن التام", "المشاريع", "مخازن الحوش", "غير محددة"]);
 const BUDGET_MAX_BYTES = 900000;
 const BUDGET_APPROVAL_SETTINGS_KEY = "budget-approval-settings-v1";
+const TRANSFER_MEMO_SETTINGS_KEY = "transfer-memo-settings-v1";
 const BUDGET_SOURCE_NAME = "مركز أدوات - تطوير الذات";
 
 const REMINDER_PUSH_PREFIX = "reminder-push:";
@@ -3601,6 +3602,71 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/transfer-memo-settings" &&
+        (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "انتهت جلسة الدخول." } }, 401, cors); }
+
+      try {
+        if (!(await canUseTransferMemos(auth, env))) {
+          return json({ error: { message: "إعدادات الترويسة غير متاحة لحسابك." } }, 403, cors);
+        }
+        if (!env.ACCESS_KV) {
+          return json({ error: { message: "مخزن إعدادات الترويسة ACCESS_KV غير مضبوط." } }, 503, cors);
+        }
+
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(TRANSFER_MEMO_SETTINGS_KEY, "json");
+          const settings = saved && typeof saved === "object" ? saved : {};
+          return json({
+            settings: {
+              letterheadData: typeof settings.letterheadData === "string" ? settings.letterheadData : "",
+              fileName: typeof settings.fileName === "string" ? settings.fileName : "",
+              updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : ""
+            },
+            canManage: canManageMemberPermissions(auth, env)
+          }, 200, cors);
+        }
+
+        if (!canManageMemberPermissions(auth, env)) {
+          return json({ error: { message: "رفع أو تغيير الترويسة متاح لمالك النظام فقط." } }, 403, cors);
+        }
+
+        const body = await request.json();
+        const letterheadData = String(body.letterheadData || "");
+        const fileName = String(body.fileName || "")
+          .replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120);
+
+        if (letterheadData && (
+          letterheadData.length > 5000000 ||
+          !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(letterheadData)
+        )) {
+          return json({ error: { message: "ملف الترويسة غير صالح أو يتجاوز الحجم المسموح (3.5 ميجابايت تقريباً)." } }, 413, cors);
+        }
+
+        const settings = {
+          letterheadData,
+          fileName: letterheadData ? (fileName || "letterhead.webp") : "",
+          updatedAt: new Date().toISOString()
+        };
+        await env.ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY, JSON.stringify(settings));
+        await recordInternalAudit(
+          env, auth,
+          letterheadData ? "transfer_memo_letterhead_updated" : "transfer_memo_letterhead_reset",
+          settings.fileName || "default"
+        );
+
+        return json({
+          ok: true,
+          settings,
+          canManage: true
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ إعدادات الترويسة." } }, 400, cors);
+      }
+    }
 
     if (url.pathname === "/api/transfer-memos" || url.pathname.startsWith("/api/transfer-memos/")) {
       let auth;
