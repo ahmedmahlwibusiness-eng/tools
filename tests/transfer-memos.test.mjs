@@ -243,7 +243,7 @@ test('memo cancellation requires a reason, is restricted to its creator or admin
   const resubmit=await call(store,{command:'submit',id,actor});
   assert.equal(resubmit.status,409);
   const sign=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
-  assert.equal(sign.status,400);
+  assert.equal(sign.status,409);
 });
 
 test('approval records persist and clamp the signer-specific signature position and scale',async()=>{
