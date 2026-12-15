@@ -113,7 +113,8 @@ function renderDirectory(){
  var filtered=registeredUsers.filter(function(user){
   var name=String(user.displayName||(access.userNames||{})[user.email]||'').toLowerCase();
   var title=String(user.jobTitle||'').toLowerCase();
-  return !search||user.email.indexOf(search)>=0||name.indexOf(search)>=0||title.indexOf(search)>=0;
+  var department=String(user.department||'').toLowerCase();
+  return !search||user.email.indexOf(search)>=0||name.indexOf(search)>=0||title.indexOf(search)>=0||department.indexOf(search)>=0;
  });
  $('directory-count').textContent=registeredUsers.length
   ?'تم تحميل '+registeredUsers.length+' حساب'+(nextUserPage?' — توجد نتائج أخرى':' — اكتمل التحميل')
@@ -128,9 +129,14 @@ function renderDirectory(){
   var identity=document.createElement('div');identity.className='directory-email';
   var address=document.createElement('strong');address.dir=user.internal?'auto':'ltr';address.textContent=user.internal?(user.username+' · حساب داخلي'):email;identity.appendChild(address);
   var meta=document.createElement('div');meta.className='directory-meta';
-  var state=document.createElement('span');state.className='status-pill'+(user.internal?(user.enabled?'':' pending'):(user.approvalStatus==='approved'?'':' pending'));state.textContent=user.internal?(user.enabled?'حساب داخلي نشط':'حساب داخلي موقوف'):(user.approvalStatus==='approved'?'عضوية معتمدة':'غير معتمد');meta.appendChild(state);
+  var state=document.createElement('span');state.className='status-pill'+(user.internal?(user.enabled?'':' pending'):(user.accountStatus==='suspended'?' pending':''));state.textContent=user.internal?(user.enabled?'حساب داخلي نشط':'حساب داخلي موقوف'):(user.accountStatus==='suspended'?'عضوية موقوفة':'عضوية نشطة');meta.appendChild(state);
   if(!user.internal&&user.emailVerified){var verified=document.createElement('span');verified.className='status-pill';verified.textContent='بريد مؤكد';meta.appendChild(verified)}
-  if(user.signInProvider){var provider=document.createElement('span');provider.textContent=user.signInProvider==='google.com'?'آخر دخول: Google':user.signInProvider==='password'?'آخر دخول: البريد':'طريقة الدخول: '+user.signInProvider;meta.appendChild(provider)}
+  if(!user.internal){
+   var providerNames={password:'البريد وكلمة المرور','google.com':'Google'};
+   var linked=(Array.isArray(user.linkedProviders)?user.linkedProviders:[]).map(function(id){return providerNames[id]||id});
+   if(linked.length){var provider=document.createElement('span');provider.textContent='طرق الدخول المرتبطة: '+linked.join(' + ');meta.appendChild(provider)}
+  }
+  if(user.department){var department=document.createElement('span');department.textContent='القسم: '+user.department;meta.appendChild(department)}
   if(user.jobTitle){var title=document.createElement('span');title.textContent='المسمى: '+user.jobTitle;meta.appendChild(title)}
   if(user.isAdmin===true){var adminTag=document.createElement('span');adminTag.className='status-pill';adminTag.textContent=user.internal?(user.role==='owner'?'مدير النظام الرئيسي':'مدير نظام'):'مدير النظام';meta.appendChild(adminTag)}
   if(user.createdAt){var created=document.createElement('span');created.textContent='تاريخ التسجيل: '+formatDate(user.createdAt);meta.appendChild(created)}
@@ -143,14 +149,15 @@ function renderDirectory(){
   }
   var nameInput=profileField('الاسم الظاهر',user.displayName||(access.userNames||{})[email]||'',80,'اسم العضو');
   var jobTitleInput=profileField('المسمى الوظيفي',user.jobTitle||'',100,'مثال: محاسب، مدير مالي');
-  if(user.internal){nameInput.disabled=true;jobTitleInput.disabled=true;}
+  var departmentInput=profileField('القسم',user.department||'',100,'مثال: الشؤون المالية');
+  if(user.internal){nameInput.disabled=true;jobTitleInput.disabled=true;departmentInput.disabled=true;}
   else{
    var saveProfile=document.createElement('button');saveProfile.type='button';saveProfile.className='btn';saveProfile.textContent='حفظ بيانات الحساب';
    saveProfile.addEventListener('click',function(){
     saveProfile.disabled=true;
-    request('/api/admin/users/profile','POST',{uid:user.uid,displayName:nameInput.value.trim(),jobTitle:jobTitleInput.value.trim()},adminToken)
+    request('/api/admin/users/profile','POST',{uid:user.uid,displayName:nameInput.value.trim(),jobTitle:jobTitleInput.value.trim(),department:departmentInput.value.trim()},adminToken)
      .then(function(){
-      user.displayName=nameInput.value.trim();user.jobTitle=jobTitleInput.value.trim();
+      user.displayName=nameInput.value.trim();user.jobTitle=jobTitleInput.value.trim();user.department=departmentInput.value.trim();
       access.userNames=access.userNames||{};
       if(user.displayName)access.userNames[email]=user.displayName;else delete access.userNames[email];
       $('directory-status').textContent='تم تحديث بيانات الحساب المرتبط بالبريد '+email+' بنجاح.';
@@ -178,7 +185,23 @@ function renderDirectory(){
    matrix.appendChild(control);
   });
   accessDetails.appendChild(matrix);
-  row.appendChild(identity);row.appendChild(nameWrap);row.appendChild(accessDetails);box.appendChild(row);
+  row.appendChild(identity);row.appendChild(nameWrap);row.appendChild(accessDetails);
+  if(!user.internal){
+   var memberActions=document.createElement('div');memberActions.className='reminder-actions';
+   var toggleMember=document.createElement('button');toggleMember.type='button';toggleMember.className='btn';
+   toggleMember.textContent=user.accountStatus==='suspended'?'إعادة تفعيل العضوية':'إيقاف العضوية مؤقتاً';
+   toggleMember.addEventListener('click',function(){
+    var enable=user.accountStatus==='suspended';
+    if(!enable&&!confirm('سيُمنع هذا العضو من استخدام الأدوات حتى إعادة تفعيله. هل تريد إيقاف العضوية؟'))return;
+    toggleMember.disabled=true;
+    request('/api/admin/users/status','POST',{uid:user.uid,enabled:enable},adminToken)
+     .then(function(result){user.accountStatus=result.accountStatus;return loadRegisteredUsers(true)})
+     .catch(function(error){$('directory-status').textContent='تعذّر تغيير حالة العضوية: '+error.message})
+     .finally(function(){toggleMember.disabled=false});
+   });
+   memberActions.appendChild(toggleMember);row.appendChild(memberActions);
+  }
+  box.appendChild(row);
  });
  $('load-more-users').hidden=!nextUserPage;
 }
@@ -200,6 +223,8 @@ async function loadRegisteredUsers(reset){
   (result.users||[]).forEach(function(user){if(user.email&&!known.has(user.email)){known.add(user.email);registeredUsers.push(user)}});
   nextUserPage=result.nextPageToken||null;
   status.textContent=nextUserPage?'تم تحميل الدفعة الحالية. يمكنك تحميل المزيد.':'تم تحميل قائمة الحسابات المتاحة بالكامل.';
+  var activeCounter=$('member-summary-active');if(activeCounter)activeCounter.textContent=String(registeredUsers.filter(function(user){return !user.internal&&user.accountStatus!=='suspended'}).length);
+  var suspendedCounter=$('member-summary-suspended');if(suspendedCounter)suspendedCounter.textContent=String(registeredUsers.filter(function(user){return !user.internal&&user.accountStatus==='suspended'}).length);
   renderDirectory();
  }catch(e){
   status.textContent='تعذّر تحميل الحسابات: '+e.message;
@@ -230,22 +255,25 @@ function renderMemberRequests(){
   }
   var displayName=requestField('الاسم الظاهر',application.displayName,80,'اسم العضو');
   var jobTitle=requestField('المسمى الوظيفي',application.jobTitle||'',100,'مثال: محاسب، مدير موارد بشرية');
+  var department=requestField('القسم',application.department||'',100,'مثال: الشؤون المالية');
   row.appendChild(fields);
   var actions=document.createElement('div');actions.className='reminder-actions';
   var approve=document.createElement('button');approve.type='button';approve.className='btn primary';approve.textContent='قبول العضوية';approve.disabled=!application.emailVerified;
   approve.title=application.emailVerified?'':'يجب على صاحب الحساب تأكيد البريد أولاً';
   approve.addEventListener('click',function(){
    approve.disabled=true;reject.disabled=true;
-   request('/api/admin/member-requests/approve','POST',{uid:application.uid,displayName:displayName.value.trim(),jobTitle:jobTitle.value.trim()},adminToken)
-    .then(function(){ $('member-requests-status').textContent='تم اعتماد عضوية '+application.email+' وتعيين بياناته الوظيفية.';return Promise.all([loadMemberRequests(),loadRegisteredUsers(true)]) })
+   request('/api/admin/member-requests/approve','POST',{uid:application.uid,displayName:displayName.value.trim(),jobTitle:jobTitle.value.trim(),department:department.value.trim()},adminToken)
+    .then(function(){ $('member-requests-status').textContent='تم اعتماد عضوية '+application.email+' وتعيين بياناته الوظيفية والقسم.';return Promise.all([loadMemberRequests(),loadRegisteredUsers(true)]) })
     .catch(function(error){$('member-requests-status').textContent='تعذّر قبول الطلب: '+error.message})
     .finally(function(){approve.disabled=!application.emailVerified;reject.disabled=false});
   });
   var reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='رفض الطلب';
   reject.addEventListener('click',function(){
+   var reason=window.prompt('سبب رفض طلب العضوية (اختياري):','');
+   if(reason===null)return;
    if(!confirm('هل تريد رفض طلب العضوية للبريد '+application.email+'؟'))return;
    approve.disabled=true;reject.disabled=true;
-   request('/api/admin/member-requests/reject','POST',{uid:application.uid},adminToken)
+   request('/api/admin/member-requests/reject','POST',{uid:application.uid,reason:reason},adminToken)
     .then(function(){ $('member-requests-status').textContent='تم رفض طلب العضوية للبريد '+application.email+'.';return loadMemberRequests() })
     .catch(function(error){$('member-requests-status').textContent='تعذّر رفض الطلب: '+error.message})
     .finally(function(){approve.disabled=!application.emailVerified;reject.disabled=false});
