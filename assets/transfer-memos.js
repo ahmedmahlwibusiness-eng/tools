@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canEditOwn:false},pendingLetterheadData:null,pendingLetterheadName:''};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canEditOwn:false},signatureSettings:{signatureData:'',fileName:'',canEditOwn:false},pendingLetterheadData:null,pendingLetterheadName:'',pendingSignatureData:null,pendingSignatureName:''};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -159,7 +159,7 @@ function refreshLiveSummary(){
   var rows=merged.rows&&merged.rows.length?merged.rows:[blankRow()],pages=merged.kind==='multiple'?Math.max(1,Math.ceil(rows.length/6)):1,html='';
   for(var i=0;i<pages;i++){var chunk=merged.kind==='multiple'?rows.slice(i*6,i*6+6):[rows[0]];html+=memoPageFields(merged,true,i,pages,chunk,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false)}
   preview.innerHTML=html;
-  $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
+  $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
   var count=$('.memo-preview-heading small');if(count)count.textContent='A4 · '+pages+' صفحة';
  }
 }
@@ -187,18 +187,13 @@ function appShell(){
    '<div class="memo-app-title"><span class="memo-kicker">المستندات المالية</span><h1>مذكرات التحويل</h1><p>أنشئ مذكرة واضحة، راجع تفاصيلها، ثم أرسلها للاعتمادات بالتسلسل.</p></div>'+
    '<div class="memo-head-actions">'+
     '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canEditOwn?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
+    '<button class="memo-btn" type="button" id="memo-signature-settings-btn" '+(state.signatureSettings&&state.signatureSettings.canEditOwn?'':'hidden')+'>✍ توقيعي الرسمي</button>'+
     '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button>'+
    '</div>'+
   '</header>'+
   '<div id="memo-status" class="memo-status" hidden role="status" aria-live="polite"></div>'+
   '<section id="memo-screen"></section>'+
  '</div>'+
- '<div class="memo-modal-backdrop" id="memo-sign-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-sign-title">'+
-  '<div class="memo-modal-head"><div><span class="memo-kicker">اعتماد إلكتروني</span><h3 id="memo-sign-title">التوقيع على المذكرة</h3></div><button class="memo-icon-btn" type="button" id="memo-sign-cancel" aria-label="إغلاق">×</button></div>'+
-  '<p class="memo-muted">ارسم توقيعك داخل المساحة باستخدام الماوس أو إصبعك أو القلم الإلكتروني.</p>'+
-  '<canvas id="memo-sign-canvas" class="memo-sign-canvas" width="1200" height="360"></canvas>'+
-  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-sign-clear">مسح التوقيع</button><button class="memo-btn primary" type="button" id="memo-sign-save">اعتماد التوقيع</button></div>'+
- '</div></div>'+
  '<div class="memo-modal-backdrop" id="memo-copy-modal" hidden><div class="memo-modal" role="dialog" aria-modal="true" aria-labelledby="memo-copy-title">'+
   '<div class="memo-modal-head"><div><span class="memo-kicker">تسريع الإدخال</span><h3 id="memo-copy-title">نسخ بيانات مذكرة سابقة</h3></div><button class="memo-icon-btn" type="button" id="memo-copy-close" aria-label="إغلاق">×</button></div>'+
   '<input id="memo-copy-search" type="search" placeholder="ابحث برقم المذكرة أو الموضوع أو المستفيد..." autocomplete="off"><div id="memo-copy-results" class="memo-beneficiary-results"></div>'+
@@ -215,12 +210,23 @@ function appShell(){
   '<label class="memo-btn memo-file-label" for="memo-letterhead-file">اختيار صورة A4</label><input id="memo-letterhead-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
   '<div class="memo-letterhead-help">المقاس المطلوب: A4 طولي بنسبة 210 × 297، دون قص أو هوامش إضافية. الصيغ المدعومة: PNG أو JPG أو WebP.</div>'+
   '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-letterhead-reset">إزالة ترويستي والعودة للصفحة البيضاء</button><button class="memo-btn primary" type="button" id="memo-letterhead-save" disabled>حفظ الترويسة</button></div>'+
+ '</div></div>'+
+ '<div class="memo-modal-backdrop" id="memo-signature-modal" hidden><div class="memo-modal memo-signature-modal" role="dialog" aria-modal="true" aria-labelledby="memo-signature-title">'+
+  '<div class="memo-modal-head"><div><span class="memo-kicker">اعتماد باسم الحساب</span><h3 id="memo-signature-title">توقيعي الرسمي</h3></div><button class="memo-icon-btn" type="button" id="memo-signature-close" aria-label="إغلاق">×</button></div>'+
+  '<p class="memo-muted">ارفع صورة توقيعك مرة واحدة. سيزيل النظام الخلفية تلقائياً ويُبقي أثر التوقيع فقط، ثم يحفظه لحسابك ولا يستخدمه إلا عند اعتمادك للمذكرة.</p>'+
+  '<div class="memo-signature-preview" id="memo-signature-preview"><span>لا يوجد توقيع محفوظ</span></div>'+
+  '<div class="memo-letterhead-meta" id="memo-signature-meta">'+esc(state.signatureSettings&&state.signatureSettings.fileName||'لا يوجد توقيع محفوظ لهذا الحساب')+'</div>'+
+  '<label class="memo-btn memo-file-label" for="memo-signature-file">اختيار صورة التوقيع</label><input id="memo-signature-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
+  '<div class="memo-letterhead-help">يفضل أن تكون الصورة واضحة والتوقيع بلون داكن على خلفية بيضاء أو فاتحة. تتم إزالة الخلفية وقص الفراغات الزائدة داخل المتصفح.</div>'+
+  '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-signature-reset">إزالة توقيعي</button><button class="memo-btn primary" type="button" id="memo-signature-save" disabled>حفظ التوقيع الرسمي</button></div>'+
  '</div></div>';
  $('#memo-new-btn').addEventListener('click',function(){openNew()});
  $('#memo-letterhead-btn').addEventListener('click',openLetterheadSettings);
- $('#memo-sign-cancel').addEventListener('click',closeSignModal);
- $('#memo-sign-clear').addEventListener('click',clearSignature);
- $('#memo-sign-save').addEventListener('click',saveSignature);
+ $('#memo-signature-settings-btn').addEventListener('click',function(){state.signatureStage='';openSignatureSettings()});
+ $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
+ $('#memo-signature-file').addEventListener('change',handleSignatureFile);
+ $('#memo-signature-save').addEventListener('click',function(){saveSignatureSettings(false)});
+ $('#memo-signature-reset').addEventListener('click',function(){saveSignatureSettings(true)});
  $('#memo-beneficiary-close').addEventListener('click',function(){$('#memo-beneficiary-modal').hidden=true});
  $('#memo-copy-close').addEventListener('click',function(){$('#memo-copy-modal').hidden=true});
  $('#memo-letterhead-close').addEventListener('click',function(){$('#memo-letterhead-modal').hidden=true});
@@ -541,7 +547,7 @@ function renderEditor(){
  var add=$('#memo-add-row');if(add)add.addEventListener('click',function(){var data=readFormData();data.rows.push(blankRow());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
  $$('[data-remove-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),idx=Number(btn.dataset.removeRow);data.rows=data.rows.filter(function(row){return row._sourceIndex!==idx});data.rows.forEach(function(row){delete row._sourceIndex});if(!data.rows.length)data.rows=[blankRow()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
  $$('[data-recall-row]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallRow)||0;openBeneficiaryPicker()})});
- $$('[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){openSignModal(btn.dataset.signStage)})});
+ $$('[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
 }
 function readFormData(){
  var m=state.memo||blankMemo(),screen=$('#memo-screen')||root;
@@ -707,27 +713,24 @@ async function openMemo(id){
   state.memo=data.memo;state.detailPermissions=data.permissions;renderEditor();
  }catch(error){notify(error.message,true)}
 }
-function openSignModal(stage){
- state.signatureStage=stage;state.hasInk=false;
- var modal=$('#memo-sign-modal'),canvas=$('#memo-sign-canvas');
- modal.hidden=false;canvas.width=1200;canvas.height=360;
- var ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#102c45';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';
- state.signatureCanvas=canvas;state.signatureContext=ctx;
- var point=function(e){var r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}};
- canvas.onpointerdown=function(e){state.drawing=true;state.hasInk=true;canvas.setPointerCapture(e.pointerId);var p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y)};
- canvas.onpointermove=function(e){if(!state.drawing)return;var p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke()};
- canvas.onpointerup=canvas.onpointercancel=function(){state.drawing=false};
-}
-function closeSignModal(){$('#memo-sign-modal').hidden=true;state.signatureStage='';state.drawing=false}
-function clearSignature(){if(!state.signatureContext)return;state.signatureContext.clearRect(0,0,state.signatureCanvas.width,state.signatureCanvas.height);state.hasInk=false}
-async function saveSignature(){
- if(!state.hasInk){notify('ارسم التوقيع قبل الاعتماد.',true);return}
- var button=$('#memo-sign-save');button.disabled=true;
+async function signWithSavedSignature(stage){
+ if(!stage||!state.memo||!state.memo.id)return;
+ if(!state.signatureSettings||!state.signatureSettings.signatureData){
+  state.signatureStage=stage;
+  openSignatureSettings();
+  notify('ارفع توقيعك الرسمي واحفظه؛ سيُدرج تلقائياً في خانة الاعتماد التي اخترتها.');
+  return;
+ }
+ var button=$('[data-sign-stage="'+stage+'"]');
+ if(button)button.disabled=true;
  try{
-  var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/sign','POST',{signatureData:state.signatureCanvas.toDataURL('image/png')});
-  state.memo=result.memo;state.detailPermissions=await loadMemoPermissions();closeSignModal();notify('تم حفظ التوقيع والانتقال إلى مرحلة الاعتماد التالية.');renderEditor();
- }catch(error){notify(error.message,true)}
- finally{button.disabled=false}
+  var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/sign','POST',{});
+  state.memo=result.memo;
+  state.detailPermissions=await loadMemoPermissions();
+  state.memos=(state.memos||[]).map(function(item){return item.id===state.memo.id?state.memo:item});
+  notify('تم إدراج توقيعك الرسمي واعتماد المرحلة بنجاح.');
+  renderEditor();
+ }catch(error){notify(error.message,true);if(button)button.disabled=false}
 }
 async function returnMemo(){
  var reason=window.prompt('اكتب سبب إعادة المذكرة للمنشئ:','يرجى مراجعة بيانات التحويل.');
@@ -880,6 +883,127 @@ async function loadLetterheadSettings(){
   state.settings.canEditOwn=result.canEditOwn===true;
  }catch(error){state.settings={letterheadData:'',fileName:'',canEditOwn:false};}
 }
+function renderSignaturePreview(data,emptyMessage){
+ var preview=$('#memo-signature-preview');if(!preview)return;
+ if(data)preview.innerHTML='<img alt="التوقيع الرسمي بخلفية شفافة" src="'+esc(data)+'">';
+ else preview.innerHTML='<span>'+esc(emptyMessage||'لا يوجد توقيع محفوظ')+'</span>';
+}
+function openSignatureSettings(){
+ if(!state.signatureSettings||!state.signatureSettings.canEditOwn){notify('لا تتوفر صلاحية إعداد التوقيع لهذا الحساب.',true);return}
+ state.pendingSignatureData=null;state.pendingSignatureName='';
+ renderSignaturePreview(state.signatureSettings.signatureData,'ارفع صورة توقيعك الرسمي');
+ var meta=$('#memo-signature-meta');
+ if(meta)meta.textContent=state.signatureSettings.fileName||'لا يوجد توقيع محفوظ لهذا الحساب';
+ $('#memo-signature-save').disabled=true;$('#memo-signature-file').value='';
+ $('#memo-signature-modal').hidden=false;
+}
+function closeSignatureSettings(){
+ var modal=$('#memo-signature-modal');if(modal)modal.hidden=true;
+ state.signatureStage='';
+}
+async function processSignatureImage(file){
+ var bitmap=null,url='',img=null;
+ try{
+  if(window.createImageBitmap)bitmap=await createImageBitmap(file);
+  else{
+   url=URL.createObjectURL(file);img=new Image();
+   await new Promise(function(resolve,reject){img.onload=resolve;img.onerror=function(){reject(new Error('تعذر فتح صورة التوقيع.'))};img.src=url});
+  }
+  var width=bitmap?bitmap.width:img.width,height=bitmap?bitmap.height:img.height;
+  if(!width||!height||width*height>30000000)throw new Error('أبعاد الصورة كبيرة أو غير صالحة.');
+  var scale=Math.min(1,1800/width,1200/height);
+  width=Math.max(1,Math.round(width*scale));height=Math.max(1,Math.round(height*scale));
+  var source=document.createElement('canvas');source.width=width;source.height=height;
+  var sourceContext=source.getContext('2d',{willReadFrequently:true});
+  sourceContext.drawImage(bitmap||img,0,0,width,height);
+  if(bitmap&&bitmap.close)bitmap.close();if(url)URL.revokeObjectURL(url);
+  var imageData=sourceContext.getImageData(0,0,width,height),pixels=imageData.data,samples=[];
+  var patch=Math.max(2,Math.floor(Math.min(width,height)*.035));
+  [[0,0],[width-patch,0],[0,height-patch],[width-patch,height-patch]].forEach(function(point){
+   for(var y=point[1];y<point[1]+patch;y+=Math.max(1,Math.floor(patch/8))){
+    for(var x=point[0];x<point[0]+patch;x+=Math.max(1,Math.floor(patch/8))){
+     var i=(y*width+x)*4;if(pixels[i+3]>180)samples.push([pixels[i],pixels[i+1],pixels[i+2]]);
+    }
+   }
+  });
+  function median(values){values.sort(function(a,b){return a-b});return values.length?values[Math.floor(values.length/2)]:255}
+  var background=[median(samples.map(function(p){return p[0]})),median(samples.map(function(p){return p[1]})),median(samples.map(function(p){return p[2]}))];
+  var minX=width,minY=height,maxX=-1,maxY=-1;
+  for(var y=0;y<height;y++)for(var x=0;x<width;x++){
+   var i=(y*width+x)*4,sourceAlpha=pixels[i+3];
+   if(sourceAlpha===0)continue;
+   var differences=[Math.max(0,background[0]-pixels[i]),Math.max(0,background[1]-pixels[i+1]),Math.max(0,background[2]-pixels[i+2])];
+   var strength=Math.max(differences[0],differences[1],differences[2]);
+   if(strength<14){pixels[i+3]=0;continue}
+   var alpha=Math.min(255,Math.round(strength*sourceAlpha/255)),a=alpha/255;
+   for(var channel=0;channel<3;channel++){
+    var foreground=(pixels[i+channel]-(1-a)*background[channel])/Math.max(a,.001);
+    pixels[i+channel]=Math.max(0,Math.min(255,Math.round(foreground)));
+   }
+   pixels[i+3]=alpha;
+   if(alpha>10){if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y}
+  }
+  if(maxX<minX||maxY<minY)throw new Error('لم أجد أثراً واضحاً للتوقيع. اختر صورة يظهر فيها التوقيع بوضوح.');
+  var pad=Math.max(10,Math.round(Math.min(maxX-minX+1,maxY-minY+1)*.06));
+  var cropX=Math.max(0,minX-pad),cropY=Math.max(0,minY-pad),cropW=Math.min(width-cropX,maxX-minX+1+pad*2),cropH=Math.min(height-cropY,maxY-minY+1+pad*2);
+  var cropped=sourceContext.getImageData(cropX,cropY,cropW,cropH);
+  var maxWidth=1500,maxHeight=560,outScale=Math.min(1,maxWidth/cropW,maxHeight/cropH);
+  var output=document.createElement('canvas');output.width=Math.max(1,Math.round(cropW*outScale));output.height=Math.max(1,Math.round(cropH*outScale));
+  var outputContext=output.getContext('2d');
+  if(outScale===1)outputContext.putImageData(cropped,0,0);
+  else{
+   var temp=document.createElement('canvas');temp.width=cropW;temp.height=cropH;temp.getContext('2d').putImageData(cropped,0,0);
+   outputContext.drawImage(temp,0,0,output.width,output.height);
+  }
+  var data=output.toDataURL('image/png');
+  if(data.length>700000)throw new Error('حجم التوقيع الناتج ما زال كبيراً. استخدم صورة أبسط أو أقل دقة.');
+  return data;
+ }finally{
+  if(bitmap&&bitmap.close)try{bitmap.close()}catch(e){}
+  if(url)URL.revokeObjectURL(url);
+ }
+}
+async function handleSignatureFile(event){
+ var file=event.target.files&&event.target.files[0];if(!file)return;
+ try{
+  if(!/^image\\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة توقيع بصيغة PNG أو JPG أو WebP.');
+  if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
+  var button=$('#memo-signature-save');button.disabled=true;
+  var result=await processSignatureImage(file);
+  state.pendingSignatureData=result;state.pendingSignatureName=(file.name||'signature').replace(/\\.[^.]+$/,'')+'-transparent.png';
+  renderSignaturePreview(result,'');
+  $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت إزالة الخلفية تلقائياً';
+  button.disabled=false;
+ }catch(error){notify(error.message,true);event.target.value='';$('#memo-signature-save').disabled=true}
+}
+async function saveSignatureSettings(reset){
+ var button=$('#memo-signature-save'),resetButton=$('#memo-signature-reset');
+ if(!state.signatureSettings||!state.signatureSettings.canEditOwn){notify('لا تتوفر صلاحية حفظ التوقيع لهذا الحساب.',true);return}
+ if(!reset&&!state.pendingSignatureData){notify('اختر صورة التوقيع أولاً.',true);return}
+ button.disabled=true;resetButton.disabled=true;
+ try{
+  var result=await request('/api/transfer-memo-signature-settings','PUT',{
+   signatureData:reset?'':state.pendingSignatureData,
+   fileName:reset?'':state.pendingSignatureName
+  });
+  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:true},result.settings||{});
+  state.signatureSettings.canEditOwn=result.canEditOwn===true;
+  state.pendingSignatureData=null;state.pendingSignatureName='';
+  var stage=state.signatureStage;
+  $('#memo-signature-modal').hidden=true;state.signatureStage='';
+  if(state.memo)renderEditor();
+  notify(reset?'تمت إزالة توقيعك الرسمي من حسابك.':'تم حفظ توقيعك الرسمي الخاص بهذا الحساب.');
+  if(stage&&!reset)await signWithSavedSignature(stage);
+ }catch(error){notify(error.message,true)}
+ finally{button.disabled=!state.pendingSignatureData;resetButton.disabled=false}
+}
+async function loadSignatureSettings(){
+ try{
+  var result=await request('/api/transfer-memo-signature-settings','GET');
+  state.signatureSettings=Object.assign({signatureData:'',fileName:'',canEditOwn:false},result.settings||{});
+  state.signatureSettings.canEditOwn=result.canEditOwn===true;
+ }catch(error){state.signatureSettings={signatureData:'',fileName:'',canEditOwn:false};}
+}
 async function boot(){
  if(!base){root.innerHTML='<div class="auth-card">عنوان خادم مركز الأدوات غير مضبوط.</div>';return}
  try{
@@ -888,6 +1012,7 @@ async function boot(){
   var data=await request('/api/transfer-memos','GET');
   state.permissions=data.permissions||{signStages:{},isAdmin:false};state.actor=state.permissions.actor;state.memos=data.memos||[];
   await loadLetterheadSettings();
+  await loadSignatureSettings();
   appShell();
   var memoId=new URLSearchParams(window.location.search).get('memo');
   if(memoId)await openMemo(memoId);else renderList();
