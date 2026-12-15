@@ -245,7 +245,10 @@ function renderMemberRequests(){
   var meta=document.createElement('div');meta.className='directory-meta';
   var pending=document.createElement('span');pending.className='status-pill pending';pending.textContent='بانتظار قرار الإدارة';meta.appendChild(pending);
   var verification=document.createElement('span');verification.className='status-pill'+(application.emailVerified?'':' pending');verification.textContent=application.emailVerified?'البريد مؤكد':'البريد غير مؤكد';meta.appendChild(verification);
-  if(application.signInProvider){var provider=document.createElement('span');provider.textContent=application.signInProvider==='google.com'?'سجّل عبر Google':application.signInProvider==='password'?'سجّل بالبريد':'طريقة الدخول: '+application.signInProvider;meta.appendChild(provider)}
+  var providerNames={password:'البريد وكلمة المرور','google.com':'Google'};
+  var linked=(Array.isArray(application.linkedProviders)?application.linkedProviders:[]).map(function(id){return providerNames[id]||id});
+  if(linked.length){var provider=document.createElement('span');provider.textContent='طرق الدخول المرتبطة: '+linked.join(' + ');meta.appendChild(provider)}
+  if(application.signInProvider){var lastProvider=document.createElement('span');lastProvider.textContent=application.signInProvider==='google.com'?'آخر دخول: Google':application.signInProvider==='password'?'آخر دخول: البريد':'آخر دخول: '+application.signInProvider;meta.appendChild(lastProvider)}
   if(application.createdAt){var created=document.createElement('span');created.textContent='تاريخ الطلب: '+formatDate(application.createdAt);meta.appendChild(created)}
   identity.appendChild(meta);row.appendChild(identity);
   var fields=document.createElement('div');fields.className='admin-grid';
@@ -287,6 +290,9 @@ async function loadMemberRequests(){
  try{
   var result=await request('/api/admin/member-requests','GET',null,adminToken);
   memberRequests=Array.isArray(result.requests)?result.requests:[];
+  var summary=result.summary||{};
+  var pendingCounter=$('member-summary-pending');if(pendingCounter)pendingCounter.textContent=String(summary.pending===undefined?memberRequests.length:summary.pending);
+  var rejectedCounter=$('member-summary-rejected');if(rejectedCounter)rejectedCounter.textContent=String(summary.rejected||0);
   renderMemberRequests();
   status.textContent=memberRequests.length?'تظهر الطلبات المعلّقة أدناه. لا يمكن القبول قبل تأكيد البريد.':'لا توجد طلبات عضوية معلّقة.';
  }catch(error){status.textContent='تعذّر تحميل طلبات العضوية: '+error.message;$('member-requests-list').textContent='';}
