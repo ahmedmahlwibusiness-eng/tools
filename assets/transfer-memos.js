@@ -430,7 +430,7 @@ function memoText(value,cls){return '<span class="'+(cls||'memo-pdf-text')+'">'+
 function getHijriParts(dateValue){
  var date=new Date(String(dateValue||dateNow())+'T00:00:00');
  try{
-  var parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'2-digit',month:'long',year:'numeric'}).formatToParts(date),o={};
+  var parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'2-digit',month:'long',year:'numeric',numberingSystem:'latn'}).formatToParts(date),o={};
   parts.forEach(function(p){if(p.type!=='literal')o[p.type]=p.value});
   return {day:o.day||'',month:o.month||'',year:o.year||''};
  }catch(e){return {day:'',month:'',year:''}}
