@@ -160,7 +160,9 @@
 .memo-letterhead-meta{color:var(--muted);font-size:.72rem}
 .memo-file-label{justify-self:start}
 .memo-letterhead-help{padding:.65rem .75rem;border-radius:9px;background:var(--bg);color:var(--muted);font-size:.72rem;line-height:1.7}
-.memo-preview-mode .memo-editor-panel{display:none}
+.memo-workspace-grid.preview-mode .memo-editor-panel{display:none}
+.memo-workspace-grid.preview-mode .memo-preview-panel{grid-column:1/-1;position:static}
+.memo-workspace-grid.preview-mode .memo-preview-pages{max-height:none}
 @media(max-width:1100px){
  .memo-workspace-grid{grid-template-columns:minmax(0,1fr) minmax(330px,.85fr)}
  .memo-editor-panel{padding:.8rem}
