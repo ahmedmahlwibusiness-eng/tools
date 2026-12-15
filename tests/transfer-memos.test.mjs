@@ -1016,6 +1016,20 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 });
 
 
+test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=8'));
+  assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
+  assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
+  assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--single .memo-paper-inner'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-paper-inner'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--single .memo-doc-audit'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-audit'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-transfer-table'));
+  assert.ok(memoPrintClarityCssSource.includes('font-size:7.1pt!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-doc-identity-card'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-approval-grid'));
+});
 test('multiple transfer print table is compact and keeps all beneficiary values on one line',()=>{
   const start=memoUiSource.indexOf('function memoPageFields');
   const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
@@ -1036,7 +1050,7 @@ test('multiple transfer print table is compact and keeps all beneficiary values 
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=7'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=8'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
