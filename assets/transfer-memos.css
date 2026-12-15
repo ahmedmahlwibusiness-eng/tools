@@ -1027,3 +1027,197 @@
   direction:ltr!important;white-space:nowrap!important
  }
 }
+
+/* Professional print hierarchy: recipient, transfer details, currency totals and approvals. */
+.memo-paper .memo-doc-routing{gap:.7cqw}
+.memo-paper .memo-doc-routing>.memo-doc-address{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ gap:2cqw!important;min-height:4.8cqw;padding:1.05cqw 1.35cqw!important;
+ border:1px solid #d9e2e8;border-right:.48cqw solid #173e56;
+ border-radius:.7cqw;background:linear-gradient(100deg,#fff,#f5f8fa)
+}
+.memo-paper .memo-doc-address>strong{font-size:1.22cqw!important;color:#173c55!important;font-weight:900}
+.memo-paper .memo-doc-address .memo-doc-honorific{color:#7b1d27!important}
+.memo-paper .memo-doc-routing .memo-doc-subject{
+ display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;
+ gap:1cqw;padding:.8cqw 1.15cqw;border:1px solid #e1e6eb;
+ border-radius:.62cqw;background:#fbfcfd
+}
+.memo-paper .memo-doc-subject small{font-size:.92cqw;font-weight:800;color:#647583}
+.memo-paper .memo-doc-subject strong{font-size:1.08cqw;color:#273e4d;font-weight:800}
+.memo-paper .memo-doc-greeting{margin-top:.25cqw;color:#173c55;font-weight:800}
+.memo-paper .memo-doc-introduction{color:#344653;line-height:1.75}
+.memo-paper .memo-doc-section-title{
+ padding:.72cqw 1.05cqw;border-right:.42cqw solid #9a1e28;
+ border-radius:.45cqw;background:#edf2f5
+}
+.memo-paper .memo-doc-section-title span{font-size:1.16cqw;letter-spacing:0}
+.memo-paper .memo-single-recipient{
+ gap:.55cqw;padding:.88cqw 1.15cqw;border-color:#d2dde5;
+ border-right-width:.5cqw;background:#f7f9fa
+}
+.memo-paper .memo-single-recipient-title{font-size:1.05cqw;color:#173c55}
+.memo-paper .memo-single-info-row{
+ grid-template-columns:max-content minmax(0,1fr);align-items:center;
+ gap:.7cqw;padding:.35cqw .55cqw;border-radius:.35cqw;background:#fff
+}
+.memo-paper .memo-single-info-row strong{font-size:1.08cqw;color:#203e52}
+.memo-paper .memo-single-transfer-card{
+ gap:.55cqw;padding:.9cqw 1.05cqw;border-color:#d3dee6;
+ border-top:.22cqw solid #9a1e28;border-radius:.65cqw;
+ box-shadow:0 .25cqw .65cqw rgba(25,48,65,.045)
+}
+.memo-paper .memo-single-transfer-head{padding-bottom:.45cqw;border-color:#e1e8ed}
+.memo-paper .memo-single-transfer-head strong{font-size:1.08cqw;color:#7b1d27}
+.memo-paper .memo-single-transfer-field--amount{
+ grid-template-columns:max-content minmax(0,1fr);align-items:center;
+ padding:.35cqw .55cqw;border:1px solid #dce6ec;border-radius:.42cqw;
+ background:#f2f6f8
+}
+.memo-paper .memo-single-transfer-field--amount small{color:#526a79;font-weight:900}
+.memo-paper .memo-single-transfer-field--amount strong,
+.memo-paper .memo-doc-amount-number{
+ display:inline-flex;align-items:center;justify-content:center;
+ width:max-content;max-width:100%;padding:.22cqw .55cqw;
+ border-radius:.35cqw;background:#e5eef3;color:#143e58;
+ font-size:1.16cqw;font-weight:900;font-variant-numeric:tabular-nums
+}
+.memo-paper .memo-single-transfer-field--currency{
+ grid-template-columns:max-content minmax(0,1fr);align-items:center;
+ padding:.35cqw .55cqw;border:1px solid #e6e9ec;border-radius:.42cqw;background:#fff
+}
+.memo-paper .memo-single-transfer-field--currency strong{color:#324d5e;font-size:1.02cqw}
+.memo-paper .memo-single-transfer-field:nth-child(n+3){padding:.35cqw .55cqw;border-bottom:1px dashed #dce4e9}
+.memo-paper .memo-single-transfer-field p{font-size:1.02cqw;line-height:1.55;color:#293d4b}
+.memo-paper .memo-doc-table{font-size:1cqw;border-collapse:separate;border-spacing:0}
+.memo-paper .memo-doc-table th{
+ padding:.78cqw .42cqw;background:#173e56;color:#fff;
+ font-size:.96cqw;text-align:center;border-left:1px solid rgba(255,255,255,.13)
+}
+.memo-paper .memo-doc-table th:first-child{border-top-right-radius:.35cqw}
+.memo-paper .memo-doc-table th:last-child{border-top-left-radius:.35cqw}
+.memo-paper .memo-doc-table td{
+ padding:.72cqw .42cqw;border-left:1px solid #e1e7eb;border-bottom:1px solid #dbe3e8;
+ font-size:.96cqw;line-height:1.5;vertical-align:middle
+}
+.memo-paper .memo-doc-table .memo-doc-amount-number{
+ padding:.2cqw .42cqw;background:#eaf1f5;border-radius:.3cqw;
+ color:#173e56;font-size:1.04cqw;font-weight:900
+}
+.memo-paper .memo-doc-recipient-cell{font-weight:900;color:#173c55}
+.memo-paper .memo-doc-phone-cell{font-variant-numeric:tabular-nums;color:#405969}
+.memo-paper .memo-doc-amount-words-cell{color:#344957}
+.memo-paper .memo-doc-currency-summary{
+ display:grid;gap:.55cqw;padding:.75cqw .95cqw;
+ border:1px solid #d6e0e6;border-radius:.65cqw;background:#f7f9fa
+}
+.memo-paper .memo-doc-summary-head{
+ display:flex;justify-content:space-between;align-items:center;gap:1cqw
+}
+.memo-paper .memo-doc-summary-head>strong{font-size:1.05cqw;color:#173c55;font-weight:900}
+.memo-paper .memo-doc-summary-head>span{font-size:.86cqw;color:#5f7180;font-weight:700}
+.memo-paper .memo-doc-summary-head i{padding:0 .3cqw;color:#a17c5a;font-style:normal}
+.memo-paper .memo-currency-total-grid{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(16%,1fr));gap:.5cqw
+}
+.memo-paper .memo-currency-total-card{
+ display:grid;gap:.16cqw;min-width:0;padding:.5cqw .7cqw;
+ border:1px solid #e0e7ec;border-radius:.45cqw;background:#fff;text-align:center
+}
+.memo-paper .memo-currency-total-card small{font-size:.78cqw;color:#607482;font-weight:700}
+.memo-paper .memo-currency-total-card strong{font-size:1.12cqw;color:#173e56;font-weight:900;direction:ltr}
+.memo-paper .memo-currency-total-card span{font-size:.88cqw;color:#354f60;font-weight:800}
+.memo-paper .memo-doc-approval-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:1cqw;
+ padding:.55cqw .85cqw;border-right:.42cqw solid #9a1e28;
+ border-radius:.45cqw;background:#edf2f5;color:#173c55
+}
+.memo-paper .memo-doc-approval-heading>strong{font-size:1.04cqw;font-weight:900}
+.memo-paper .memo-doc-approval-heading>small{font-size:.82cqw;color:#5b6f7d;font-weight:700}
+.memo-paper .memo-doc-approvals{gap:.55cqw;margin-top:auto}
+.memo-paper .memo-approval-grid{gap:.62cqw}
+.memo-paper .memo-approval-card{
+ min-height:9cqw;border-color:#d1dce4;border-radius:.55cqw;
+ box-shadow:0 .18cqw .42cqw rgba(20,45,62,.035)
+}
+.memo-paper .memo-approval-title{
+ display:flex;align-items:center;justify-content:center;gap:.42cqw;
+ min-height:2.75cqw;padding:.38cqw .2cqw;
+ background:#f0f4f6;color:#173e56;font-size:.92cqw;font-weight:900
+}
+.memo-paper .memo-approval-step{
+ display:inline-grid;place-items:center;flex:0 0 1.38cqw;width:1.38cqw;height:1.38cqw;
+ border-radius:50%;background:#173e56;color:#fff;font-size:.76cqw;font-weight:900
+}
+.memo-paper .memo-approval-body{gap:.32cqw;padding:.5cqw .3cqw}
+.memo-paper .memo-approval-card.is-signed{border-color:#91b7a5}
+.memo-paper .memo-approval-card.is-signed .memo-approval-title{background:#eef6f1;color:#1f6245}
+.memo-paper .memo-approval-card.is-signed .memo-approval-step{background:#23734e}
+.memo-paper .memo-approval-card.is-current{border-color:#c7a36b}
+.memo-paper .memo-approval-card.is-current .memo-approval-title{background:#fbf5e9;color:#77551f}
+.memo-paper .memo-approval-card.is-current .memo-approval-step{background:#a87935}
+.memo-paper .memo-approval-state{font-size:.76cqw!important;line-height:1.35!important;font-weight:800;color:#5d6f7b}
+.memo-paper .memo-approval-state.is-signed{color:#23734e}
+.memo-paper .memo-approval-state.is-current{color:#8c6425}
+.memo-paper .memo-approval-state.is-cancelled{color:#9c3434}
+.memo-paper .memo-doc-sign-line{height:3cqw;border-bottom-color:#9daeb9}
+.memo-paper .memo-doc-audit{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6cqw;
+ align-items:start;padding:.6cqw .2cqw 0;border-top:1px solid #dbe3e8
+}
+.memo-paper .memo-doc-audit>span{display:grid;gap:.12cqw;min-width:0;text-align:center}
+.memo-paper .memo-doc-audit>span small{font-size:.75cqw;color:#647783;font-weight:700}
+.memo-paper .memo-doc-audit>span strong{font-size:.82cqw;color:#304959;font-weight:800;overflow-wrap:anywhere}
+.memo-paper .memo-doc-page-number{margin-top:.18cqw;font-size:.68cqw;color:#60727f}
+@media print{
+ .memo-print-root .memo-doc-routing>.memo-doc-address{min-height:11mm!important;padding:2mm 3mm!important}
+ .memo-print-root .memo-doc-address>strong{font-size:9.5pt!important}
+ .memo-print-root .memo-doc-routing .memo-doc-subject{padding:1.7mm 2.5mm!important}
+ .memo-print-root .memo-doc-subject small{font-size:7.5pt!important}
+ .memo-print-root .memo-doc-subject strong{font-size:8.5pt!important}
+ .memo-print-root .memo-doc-greeting{font-size:9pt!important}
+ .memo-print-root .memo-doc-introduction{font-size:8.7pt!important;line-height:1.65!important}
+ .memo-print-root .memo-doc-section-title{padding:1.7mm 2.5mm!important}
+ .memo-print-root .memo-doc-section-title span{font-size:9.5pt!important}
+ .memo-print-root .memo-single-recipient{padding:2mm 2.7mm!important;gap:1.2mm!important}
+ .memo-print-root .memo-single-recipient-title{font-size:8.5pt!important}
+ .memo-print-root .memo-single-info-row{padding:1mm 1.5mm!important}
+ .memo-print-root .memo-single-info-row small{font-size:7.5pt!important}
+ .memo-print-root .memo-single-info-row strong{font-size:8.8pt!important}
+ .memo-print-root .memo-single-transfer-card{padding:2mm 2.5mm!important;gap:1.2mm!important}
+ .memo-print-root .memo-single-transfer-head strong{font-size:8.8pt!important}
+ .memo-print-root .memo-single-transfer-field--amount,
+ .memo-print-root .memo-single-transfer-field--currency{padding:1mm 1.5mm!important}
+ .memo-print-root .memo-single-transfer-field--amount strong,
+ .memo-print-root .memo-doc-amount-number{font-size:9.5pt!important;padding:.7mm 1.5mm!important}
+ .memo-print-root .memo-single-transfer-field--currency strong{font-size:8.5pt!important}
+ .memo-print-root .memo-single-transfer-field small{font-size:7.5pt!important}
+ .memo-print-root .memo-single-transfer-field p{font-size:8pt!important;line-height:1.45!important}
+ .memo-print-root .memo-doc-table th{font-size:7.8pt!important;padding:1.7mm 1mm!important}
+ .memo-print-root .memo-doc-table td{font-size:7.6pt!important;padding:1.6mm .9mm!important}
+ .memo-print-root .memo-doc-table .memo-doc-amount-number{font-size:8.4pt!important;padding:.6mm 1mm!important}
+ .memo-print-root .memo-doc-currency-summary{padding:1.8mm 2.3mm!important;gap:1.2mm!important}
+ .memo-print-root .memo-doc-summary-head>strong{font-size:8.5pt!important}
+ .memo-print-root .memo-doc-summary-head>span{font-size:7pt!important}
+ .memo-print-root .memo-currency-total-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:1.2mm!important}
+ .memo-print-root .memo-currency-total-card{padding:1mm 1.5mm!important;gap:.3mm!important}
+ .memo-print-root .memo-currency-total-card small{font-size:6.8pt!important}
+ .memo-print-root .memo-currency-total-card strong{font-size:8.8pt!important}
+ .memo-print-root .memo-currency-total-card span{font-size:7.3pt!important}
+ .memo-print-root .memo-doc-approval-heading{padding:1.4mm 2.2mm!important}
+ .memo-print-root .memo-doc-approval-heading>strong{font-size:8.5pt!important}
+ .memo-print-root .memo-doc-approval-heading>small{font-size:7pt!important}
+ .memo-print-root .memo-doc-approvals{gap:1.2mm!important}
+ .memo-print-root .memo-approval-grid{gap:1.5mm!important}
+ .memo-print-root .memo-approval-card{min-height:22mm!important}
+ .memo-print-root .memo-approval-title{min-height:6mm!important;font-size:7.8pt!important;gap:1mm!important}
+ .memo-print-root .memo-approval-step{width:4mm!important;height:4mm!important;flex-basis:4mm!important;font-size:6.5pt!important}
+ .memo-print-root .memo-approval-body{padding:1mm!important;gap:.8mm!important}
+ .memo-print-root .memo-approval-state{font-size:6.8pt!important}
+ .memo-print-root .memo-doc-signature-area{height:10mm!important;min-height:10mm!important}
+ .memo-print-root .memo-doc-sign-line{height:7mm!important}
+ .memo-print-root .memo-doc-audit{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1mm!important;padding-top:1.4mm!important}
+ .memo-print-root .memo-doc-audit>span small{font-size:6.7pt!important}
+ .memo-print-root .memo-doc-audit>span strong{font-size:7.2pt!important}
+ .memo-print-root .memo-doc-page-number{font-size:6.5pt!important;margin-top:.5mm!important}
+}
