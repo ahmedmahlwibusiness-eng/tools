@@ -3802,7 +3802,7 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
-        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel))?$/.exec(path);
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel|delete))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
         const action = match[2] || "";
@@ -3823,6 +3823,7 @@ export default {
               canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
+              canDelete: admin,
               currentStage: stage, canSign: !!stage && signStages[stage] === true
             }
           }, 200, cors);
@@ -3904,6 +3905,30 @@ export default {
             });
           }
           return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "delete" && request.method === "POST") {
+          if (!admin) return json({ error: { message: "الحذف النهائي مخصص لمدير النظام فقط." } }, 403, cors);
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة أو سبق حذفها." } }, 404, cors);
+          const body = await request.json();
+          const result = await transferMemoStoreCommand(env, {
+            command: "delete", id: memoId, confirmationNumber: body.confirmationNumber,
+            adminAuthorized: true, actor
+          });
+          await recordInternalAudit(
+            env, auth, "transfer_memo_permanently_deleted",
+            String(result.deleted.number || "") + " — " + String(result.deleted.subject || "")
+          );
+          if (result.deleted.createdBy?.key && result.deleted.createdBy.key !== actor.key) {
+            await notifyAppActor(env, result.deleted.createdBy, {
+              eventKey: "transfer-memo:" + memoId + ":permanently-deleted:" + result.deleted.deletedAt,
+              title: "حُذفت مذكرة تحويل نهائياً",
+              message: "حذف مدير النظام مذكرة التحويل رقم " + result.deleted.number + " نهائياً.",
+              sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html",
+              actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+            });
+          }
+          return json({ ok: true, deleted: result.deleted }, 200, cors);
         }
         if (action === "return" && request.method === "POST") {
           const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
@@ -5974,6 +5999,30 @@ export class TransferMemoStore {
           return record;
         });
         return this.response({ ok: true, memo });
+      }
+
+      if (command === "delete") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        const confirmationNumber = String(input.confirmationNumber || "").trim();
+        if (input.adminAuthorized !== true) {
+          return this.response({ error: "الحذف النهائي مخصص لمدير النظام فقط." }, 403);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة أو سبق حذفها."), { status: 404 });
+          if (!confirmationNumber || confirmationNumber !== String(record.number || "")) {
+            throw Object.assign(new Error("رقم المذكرة غير مطابق. أُلغي الحذف النهائي."), { status: 409 });
+          }
+          await this.ctx.storage.delete(key);
+          return {
+            id: record.id, number: record.number, subject: record.subject || "",
+            createdBy: record.createdBy || null, deletedAt: new Date().toISOString(),
+            deletedBy: actor.displayName || actor.username || actor.email || "مدير النظام"
+          };
+        });
+        return this.response({ ok: true, deleted: result });
       }
 
       if (command === "beneficiaries") {
