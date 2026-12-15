@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=19'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=19'));
+  assert.ok(page.includes('transfer-memos.js?v=20'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=20'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -140,7 +140,12 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('صفحة A4 بيضاء'));
   assert.ok(script.includes('memo-doc-table'));
   assert.ok(script.includes('memo-approval-grid'));
-  assert.ok(script.includes("$('[data-memo-row][data-row-field]',screen).forEach"));
+  assert.ok(script.includes("$('[data-beneficiary-index][data-beneficiary-field]',screen).forEach"));
+  assert.ok(script.includes('function memoBeneficiaryCardMarkup'));
+  assert.ok(script.includes('function memoFlattenRows'));
+  assert.ok(script.includes('memo-transfer-amount-words'));
+  assert.ok(styles.includes('.memo-beneficiary-card'));
+  assert.ok(styles.includes('.memo-doc-transfer-table th:nth-child(7)'));
   assert.ok(script.includes('function memoTotalsByCurrency'));
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
@@ -450,4 +455,66 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(memoUiSource.includes('memoPageChunks(merged,rows)'));
   assert.ok(memoUiSource.includes('memoPageChunks(m,rows)'));
+});
+
+test('one beneficiary can receive multiple currencies without duplicating identity fields',async()=>{
+  const {store}=makeStore();
+  const data={kind:'single',date:'2026-12-15',toDepartment:'الإدارة العامة',subject:'حوالة متعددة العملات',
+    beneficiaries:[{name:'أحمد محمد',phone:'770123456',transfers:[
+      {amount:500000,currency:'YER',statement:'مستحقات بالريال اليمني'},
+      {amount:250.5,currency:'USD',statement:'مستحقات بالدولار'},
+      {amount:1000,currency:'SAR',statement:'مستحقات بالريال السعودي'}
+    ]}]};
+  const created=await call(store,{command:'create',data,actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.beneficiaries.length,1);
+  assert.equal(created.body.memo.beneficiaries[0].name,'أحمد محمد');
+  assert.equal(created.body.memo.beneficiaries[0].transfers.length,3);
+  assert.equal(created.body.memo.rows.length,3);
+  assert.ok(created.body.memo.rows.every(row=>row.name==='أحمد محمد'&&row.phone==='770123456'));
+  const submitted=await call(store,{command:'submit',id:created.body.memo.id,actor});
+  assert.equal(submitted.status,200);
+  assert.equal(submitted.body.memo.status,'pending_accounts');
+});
+
+test('multiple beneficiaries each keep independent currency transfer lists',async()=>{
+  const {store}=makeStore();
+  const data={...memoData,beneficiaries:[
+    {name:'مستفيد أول',phone:'770000001',transfers:[
+      {amount:100,currency:'YER',statement:'دفعة يمنية'},
+      {amount:10,currency:'USD',statement:'دفعة دولارية'}
+    ]},
+    {name:'مستفيد ثان',phone:'770000002',transfers:[
+      {amount:250,currency:'YER',statement:'دفعة يمنية'},
+      {amount:20,currency:'SAR',statement:'دفعة سعودية'}
+    ]}
+  ]};
+  const created=await call(store,{command:'create',data,actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.beneficiaries.length,2);
+  assert.deepEqual(created.body.memo.beneficiaries.map(person=>person.transfers.length),[2,2]);
+  assert.equal(created.body.memo.rows.length,4);
+  assert.equal(created.body.memo.rows.filter(row=>row.name==='مستفيد أول').length,2);
+  assert.equal(created.body.memo.rows.filter(row=>row.name==='مستفيد ثان').length,2);
+});
+
+test('legacy single memo rows with the same beneficiary are grouped into currency transfers',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:{...memoData,kind:'single',rows:[
+    {name:'مستفيد واحد',phone:'770987654',amount:300,currency:'YER'},
+    {name:'مستفيد واحد',phone:'770987654',amount:50,currency:'USD'}
+  ]},actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.beneficiaries.length,1);
+  assert.equal(created.body.memo.beneficiaries[0].transfers.length,2);
+  assert.equal(created.body.memo.rows.length,2);
+});
+
+test('single memo rejects more than one beneficiary, not more than one currency',async()=>{
+  const {store}=makeStore();
+  const invalid=await call(store,{command:'create',data:{kind:'single',beneficiaries:[
+    {name:'أول',phone:'770000001',transfers:[{amount:5,currency:'YER'}]},
+    {name:'ثان',phone:'770000002',transfers:[{amount:6,currency:'USD'}]}
+  ]},actor});
+  assert.equal(invalid.status,400);
 });
