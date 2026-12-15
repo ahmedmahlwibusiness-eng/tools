@@ -476,7 +476,7 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
     let expectedStart=0;
     for(const page of pages){assert.equal(page.start,expectedStart);expectedStart+=page.rows.length}
   }
-  assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single memo-paper--single-lines-'+Math.min(rows.length,5):'memo-paper--multiple'"));
+  assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
   assert.ok(memoUiSource.includes('firstRowIndex+index+1'));
   assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
   assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
