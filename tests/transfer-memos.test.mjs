@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=40'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=38'));
+  assert.ok(page.includes('transfer-memos.js?v=41'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=39'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -154,6 +154,15 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('memo-doc-identity-card'));
   assert.ok(script.includes('memo-doc-title-block'));
   assert.ok(script.includes('memo-doc-number-row'));
+  const identityStart=script.indexOf('<div class="memo-doc-identity-card">');
+  const identityEnd=script.indexOf('</div></div></header>',identityStart);
+  const identityMarkup=script.slice(identityStart,identityEnd);
+  assert.ok(identityMarkup.indexOf('memo-doc-number-row')<identityMarkup.indexOf('memo-doc-title-block'));
+  assert.ok(identityMarkup.indexOf('memo-doc-title-block')<identityMarkup.indexOf('memo-doc-date'));
+  assert.ok(styles.includes('grid-template-areas:"number title dates"'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-number-row{'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-title-block{'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-date{'));
   assert.ok(styles.includes('.memo-paper .memo-doc-identity-card{'));
   assert.ok(styles.includes('.memo-paper .memo-doc-number-row strong{'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta>.memo-doc-number-row{'));
