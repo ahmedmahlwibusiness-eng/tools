@@ -820,5 +820,5 @@ test('revoke approval control is exposed only for creator or admin on revocable 
   assert.ok(memoUiSource.includes("permissions.canRevokeApproval===true"));
   assert.ok(memoUiSource.includes("async function revokeApprovalForEditing()"));
   assert.ok(memoUiSource.includes("'/revoke-approval'"));
-  assert.ok(memoUiSource.includes('approvalSnapshot'));
+  assert.ok(workerSource.includes('approvalSnapshot'));
 });
