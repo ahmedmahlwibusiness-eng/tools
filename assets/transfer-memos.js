@@ -562,13 +562,13 @@ function signatureImageStyle(signature){
 }
 function memoApprovalMarkup(m,permissions,printMode){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
- return '<section class="memo-doc-approvals"><div class="memo-approval-grid">'+STAGES.map(function(stage){
-  var sig=signatures[stage.id],content='';
-  if(sig&&sig.data)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
-  else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>توقفت المرحلة بسبب إلغاء المذكرة</small>';
-  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>يُستكمل التوقيع يدوياً على النسخة المطبوعة</small>';
-  else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
-  return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
+ return '<section class="memo-doc-approvals"><header class="memo-doc-approval-heading"><strong>الاعتمادات الإدارية</strong><small>مسار الاعتماد والتوقيع</small></header><div class="memo-approval-grid">'+STAGES.map(function(stage,index){
+  var sig=signatures[stage.id],signed=!!(sig&&sig.data),stateClass=signed?'is-signed':(m.status==='cancelled'?'is-cancelled':(current===stage.id?'is-current':'is-waiting')),content='';
+  if(signed)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small class="memo-approval-state is-signed">معتمد · '+esc(formatDateTime(sig.signedAt))+'</small>';
+  else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-cancelled">توقفت المرحلة بسبب إلغاء المذكرة</small>';
+  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-waiting">يُستكمل التوقيع يدوياً</small>';
+  else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state '+(current===stage.id?'is-current':'is-waiting')+'">'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
+  return '<article class="memo-approval-card '+stateClass+'"><strong class="memo-approval-title"><span class="memo-approval-step">'+(index+1)+'</span><span>'+esc(stage.title)+'</span></strong><div class="memo-approval-body">'+content+'</div></article>';
  }).join('')+'</div></section>';
 }
 function memoApprovalControlMarkup(m,permissions){
@@ -679,8 +679,8 @@ function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
   var title=totalTransfers===1?'بيانات الحوالة':'<span class="memo-single-transfer-marker" aria-hidden="true">'+marker+'</span> بيانات الحوالة';
   html+='<article class="memo-single-transfer-card"><header class="memo-single-transfer-head"><strong>'+title+'</strong></header>'+
    '<div class="memo-single-transfer-fields">'+
-    '<div class="memo-single-transfer-field"><small>المبلغ :</small><strong dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
-    '<div class="memo-single-transfer-field"><small>العملة :</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
+    '<div class="memo-single-transfer-field memo-single-transfer-field--amount"><small>المبلغ :</small><strong class="memo-doc-amount-number" dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
+    '<div class="memo-single-transfer-field memo-single-transfer-field--currency"><small>العملة :</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
     '<div class="memo-single-transfer-field"><small>المبلغ كتابةً :</small><p>'+esc(words||'—')+'</p></div>'+
     '<div class="memo-single-transfer-field"><small>البيان :</small><p>'+esc(row.statement||'—')+'</p></div>'+
    '</div></article>';
@@ -698,6 +698,14 @@ function memoIntroductionText(value){
  if(!text||text==='بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:')return 'يرجى تنفيذ التحويل وفق التفاصيل الموضحة أدناه:';
  return text;
 }
+function memoDocCurrencySummaryMarkup(rows,recipientCount){
+ var totals=memoTotalsByCurrency(rows),transferCount=(rows||[]).length;
+ if(!totals.length)return '';
+ var cards=totals.map(function(item){
+  return '<article class="memo-currency-total-card"><small>إجمالي العملة</small><strong dir="ltr">'+esc(formatMemoAmount(item.amount))+'</strong><span>'+esc(currencyLabel(item.currency))+'</span></article>';
+ }).join('');
+ return '<section class="memo-doc-total memo-doc-currency-summary"><header class="memo-doc-summary-head"><strong>ملخص الحوالات</strong><span>عدد المستفيدين: '+Number(recipientCount||0)+' <i aria-hidden="true">·</i> عدد الحوالات: '+transferCount+'</span></header><div class="memo-currency-total-grid">'+cards+'</div></section>';
+}
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode,rowStartIndex){
  var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1,firstRowIndex=Number(rowStartIndex)||0;
  var head=letterheadForMemo(m),paperKind=m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple';
@@ -714,9 +722,8 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+='<section class="memo-doc-routing '+(subjectMarkup?'':'memo-doc-routing--single')+'"><div class="memo-doc-address"><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong><strong class="memo-doc-honorific">المحترمين</strong></div>'+subjectMarkup+'</section>'+
    '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(introduction)+'</p>';
  }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
- var allTransferRows=memoFlattenRows(memoBeneficiariesForMemo(m));
- var totalsText=memoTotalText(allTransferRows),recipientCount=memoRecipientCount(memoBeneficiariesForMemo(m));
- html+='<div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span><small>صفحة '+(pageIndex+1)+' من '+pageCount+'</small></div>';
+ var memoBeneficiaries=memoBeneficiariesForMemo(m),allTransferRows=memoFlattenRows(memoBeneficiaries),recipientCount=memoRecipientCount(memoBeneficiaries);
+ html+='<div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span></div>';
  if(m.kind==='single'){
   html+=memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst);
  }else{
@@ -735,13 +742,11 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+='</tbody></table>';
  }
  if(isLast){
-  if(m.kind==='multiple'){
-   html+='<div class="memo-doc-total"><span>عدد المستفيدين: <strong>'+recipientCount+'</strong></span><span>إجمالي الحوالات حسب العملة: <strong>'+esc(totalsText||'—')+'</strong></span></div>';
-  }
+  if(allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount);
   if(m.notes)html+='<section class="memo-doc-notes"><strong>ملاحظات</strong><p>'+esc(m.notes)+'</p></section>';
   html+='<p class="memo-doc-thanks">شاكرين تعاونكم.</p>';
   html+=memoApprovalMarkup(m,permissions,printMode);
-  html+='<footer class="memo-doc-audit"><span>أُعدّت بواسطة: '+esc(actorName(m.createdBy||state.actor))+'</span><span>تاريخ الإدخال: '+esc(formatDateTime(m.createdAt))+'</span><span>آخر تعديل: '+esc(formatDateTime(m.updatedAt))+'</span></footer>';
+  html+='<footer class="memo-doc-audit"><span><small>أُعدّت بواسطة</small><strong>'+esc(actorName(m.createdBy||state.actor))+'</strong></span><span><small>تاريخ الإدخال</small><strong>'+esc(formatDateTime(m.createdAt))+'</strong></span><span><small>آخر تعديل</small><strong>'+esc(formatDateTime(m.updatedAt))+'</strong></span></footer>';
  }
  html+='<div class="memo-doc-page-number">صفحة '+(pageIndex+1)+' / '+pageCount+'</div></div></article>';
  return html;
