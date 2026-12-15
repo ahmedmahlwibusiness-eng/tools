@@ -1760,6 +1760,10 @@ function cleanTransferMemoActionPermissions(input) {
   if (input && typeof input === "object" && !Array.isArray(input)) {
     for (const id of TRANSFER_MEMO_ACTION_PERMISSION_IDS) permissions[id] = input[id] === true;
   }
+  if (permissions.postApprovalEdit) {
+    permissions.view = true;
+    permissions.edit = true;
+  }
   return permissions;
 }
 function legacyTransferMemoActionPermissions(username, internalPermissions, settings) {
