@@ -805,12 +805,12 @@ function loginPage(){
      submit.textContent='دخول';toggle.textContent='نسيت كلمة المرور؟';say(msg,'تم تعيين كلمة المرور. سجّل الدخول بها الآن.','ok');
     }).catch(function(error){say(msg,error.message,'err')}).finally(function(){submit.disabled=false});
    }
-  }},[el('h2',{text:'دخول الإدارة'}),el('p',{'class':'auth-note',text:'هذا المسار مخصص لمدير النظام والمديرين الداخليين. استخدم اسم المستخدم وكلمة المرور.'}),loginFields,resetPanel,msg,submit,toggle]);
+  }},[el('h2',{text:'التسجيل المحلي'}),el('p',{'class':'auth-note',text:'هذا المسار مخصص لمدير النظام والمديرين الداخليين. استخدم اسم المستخدم وكلمة المرور.'}),loginFields,resetPanel,msg,submit,toggle]);
 
   var memberEmail=el('input',{type:'email',required:'required',autocomplete:'email',placeholder:'name@example.com',dir:'ltr',inputmode:'email'});
   var memberPassword=el('input',{type:'password',required:'required',autocomplete:'current-password',placeholder:'كلمة المرور',dir:'ltr'});
   var memberMsg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
-  var memberSubmit=el('button',{type:'submit','class':'btn primary',text:'دخول الأعضاء'});
+  var memberSubmit=el('button',{type:'submit','class':'btn primary',text:'تسجيل الدخول بالبريد'});
   function memberErrorText(error){return error&&error.code?authErrorText(error):(error&&error.message||'تعذّر إكمال تسجيل الدخول.');}
   function completeMemberSignIn(user){
    if(!user||!user.email)throw new Error('لم يرجع حساب الأعضاء بريداً إلكترونياً.');
@@ -862,8 +862,8 @@ function loginPage(){
    googleMember,
    el('p',{'class':'auth-note auth-entry-note',text:'لا تحتاج إلى إنشاء حساب جديد. إذا لم تكن لديك عضوية، تواصل مع مدير النظام.'})
   ]);
-  var memberTab=btn('دخول الأعضاء',null,function(){selectLoginMode('member')});
-  var adminTab=btn('دخول الإدارة',null,function(){selectLoginMode('admin')});
+  var memberTab=btn('التسجيل بالبريد',null,function(){selectLoginMode('member')});
+  var adminTab=btn('التسجيل المحلي',null,function(){selectLoginMode('admin')});
   var modeTabs=el('div',{'class':'auth-tabs auth-entry-tabs','role':'group','aria-label':'نوع الحساب'},[memberTab,adminTab]);
   function selectLoginMode(which){
    var isMember=which==='member';
@@ -880,7 +880,7 @@ function loginPage(){
   if(session&&session.refresh&&session.refresh!==SDK_SESSION){
    loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب قديم مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب القديم أو تسجيل الدخول بحساب العضوية أو الإدارة.'}),btn('متابعة بالحساب القديم',null,goNext),btn('تسجيل الخروج من الحساب القديم',null,function(){saveSession(null);loginPage()})]),modeTabs);
   }else if(session&&session.refresh===SDK_SESSION){
-   loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب عضو مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب المسجل أو التبديل إلى الدخول الإداري.'}),btn('متابعة بالحساب القديم',null,goNext),btn('استخدام الدخول الإداري',null,function(){authReady().then(function(a){return a.signOut()}).then(function(){saveSession(null);loginPage()}).catch(function(){saveSession(null);loginPage()})})]),modeTabs);
+   loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب عضو مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب المسجل أو التبديل إلى الدخول الإداري.'}),btn('متابعة بالحساب القديم',null,goNext),btn('استخدام التسجيل المحلي',null,function(){authReady().then(function(a){return a.signOut()}).then(function(){saveSession(null);loginPage()}).catch(function(){saveSession(null);loginPage()})})]),modeTabs);
   }
   slot.appendChild(loginShell);
 }
