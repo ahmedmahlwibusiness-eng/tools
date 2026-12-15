@@ -806,3 +806,74 @@
  .memo-print-root .memo-doc-date-hijri{font-size:9.2pt!important;line-height:1.4!important}
  .memo-print-root .memo-doc-date-gregorian{font-size:8.2pt!important;line-height:1.4!important}
 }
+
+
+/* Refined official metadata card: memo number and dual-calendar date. */
+.memo-paper .memo-doc-meta{
+ position:relative;isolation:isolate;overflow:hidden;
+ min-width:29%;padding:1.45cqw 2.05cqw 1.35cqw 1.6cqw;
+ gap:.82cqw;border:1px solid #d4e0e8;border-radius:1.25cqw;
+ background:linear-gradient(145deg,#fff 0%,#f6f9fb 58%,#edf3f7 100%);
+ box-shadow:0 .55cqw 1.35cqw rgba(20,48,68,.08),inset 0 1px 0 rgba(255,255,255,.96)
+}
+.memo-paper .memo-doc-meta::before{
+ content:"";position:absolute;z-index:-1;top:0;right:0;bottom:0;width:.42cqw;
+ background:linear-gradient(180deg,#9a1e28 0%,#bd8d58 100%)
+}
+.memo-paper .memo-doc-meta>span:first-child{
+ padding:0 0 .82cqw;border-bottom:1px solid #dce5eb
+}
+.memo-paper .memo-doc-meta>span:first-child small{
+ display:inline-flex;align-items:center;gap:.42cqw;
+ color:#5d7080;font-size:.96cqw;font-weight:800
+}
+.memo-paper .memo-doc-meta>span:first-child small::before{
+ content:"";width:.48cqw;height:.48cqw;flex:0 0 auto;border-radius:50%;
+ background:#9a1e28;box-shadow:0 0 0 .2cqw rgba(154,30,40,.10)
+}
+.memo-paper .memo-doc-meta>span:first-child strong{
+ direction:ltr;padding:.38cqw .72cqw;border:1px solid #244b63;border-radius:.58cqw;
+ background:linear-gradient(135deg,#204b65,#14364d);color:#fff;
+ font-size:1.28cqw;font-weight:900;letter-spacing:.025em;line-height:1.25;
+ box-shadow:0 .22cqw .5cqw rgba(20,54,77,.15)
+}
+.memo-paper .memo-doc-meta .memo-doc-date{
+ gap:.34cqw!important;padding-top:.05cqw
+}
+.memo-paper .memo-doc-date-label{
+ display:flex;align-items:center;gap:.42cqw;
+ color:#526979!important;font-size:.94cqw!important;font-weight:800;
+}
+.memo-paper .memo-doc-date-label::before{
+ content:"";width:.34cqw;height:.95cqw;border-radius:99px;
+ background:#bd8d58
+}
+.memo-paper .memo-doc-date-hijri{
+ padding:.34cqw .62cqw;border-right:.24cqw solid #9a1e28;border-radius:.48cqw;
+ background:linear-gradient(90deg,#f5f8fa,#eaf1f5);
+ color:#173c55!important;font-size:1.16cqw!important;line-height:1.45;font-weight:900!important
+}
+.memo-paper .memo-doc-date-gregorian{
+ padding-inline:.62cqw;color:#516573!important;font-size:.94cqw!important;
+ line-height:1.4;font-weight:700!important
+}
+@media print{
+ .memo-print-root .memo-doc-meta{
+  padding:2.6mm 3.3mm 2.4mm 2.8mm!important;gap:1.6mm!important;
+  border-radius:2mm!important;background:#f5f8fa!important;box-shadow:none!important
+ }
+ .memo-print-root .memo-doc-meta::before{width:1.1mm!important}
+ .memo-print-root .memo-doc-meta>span:first-child{padding-bottom:1.6mm!important}
+ .memo-print-root .memo-doc-meta>span:first-child small{font-size:7.5pt!important}
+ .memo-print-root .memo-doc-meta>span:first-child small::before{
+  width:1.3mm!important;height:1.3mm!important;box-shadow:none!important
+ }
+ .memo-print-root .memo-doc-meta>span:first-child strong{
+  padding:1mm 2mm!important;border-radius:1.2mm!important;font-size:9.5pt!important
+ }
+ .memo-print-root .memo-doc-date-label{font-size:8pt!important}
+ .memo-print-root .memo-doc-date-hijri{
+  padding:1mm 1.8mm!important;border-right-width:.6mm!important;border-radius:1.1mm!important
+ }
+ .memo-print-root .memo-doc-date-gregorian{padding-inline:1.8mm!important}
+}
