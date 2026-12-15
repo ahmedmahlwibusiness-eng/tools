@@ -131,8 +131,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=46'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=43'));
+  assert.ok(page.includes('transfer-memos.js?v=47'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=44'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -1017,7 +1017,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=46'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=47'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1177,12 +1177,105 @@ test('transfer memo admin options are protected and default to preserving curren
   assert.ok(workerSource.includes('return isTransferMemoPostApprovalEditor(transferMemoActor(identity), memoSettings)'));
   assert.ok(memoUiSource.includes('id="memo-admin-settings-btn"'));
   assert.ok(memoUiSource.includes('id="memo-admin-settings-modal"'));
-  assert.ok(memoUiSource.includes('data-memo-post-approval-user'));
+  assert.ok(memoUiSource.includes('data-memo-user-permission'));
   assert.ok(memoUiSource.includes('function beginPostApprovalMemoEdit()'));
   assert.ok(memoUiSource.includes('The memo API is the source of truth for access'));
   assert.ok(memoUiSource.includes('data.postApprovalEditReason=state.postApprovalEditReason'));
   assert.ok(memoUiSource.includes("state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';\n state.memo=blankMemo();"));
   assert.ok(memoUiSource.includes('permissions.canEditAfterApproval===true'));
   assert.ok(cssSource.includes('/* System-administrator memo settings and approved-revision controls. */'));
+});
+
+
+test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=47'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=44'));
+  assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
+  assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
+  assert.ok(memoUiSource.includes("$$('[data-memo-user-permission]',host).forEach"));
+  assert.ok(memoUiSource.includes("request('/api/transfer-memo-admin-settings','PUT',{options:options,plannedAddons:plannedAddons,userPermissions:userPermissions})"));
+  assert.ok(memoUiSource.includes('data-memo-user-action="\'+item[0]+\'"'));
+  assert.ok(memoUiSource.includes("function memoActionAllowed(id,detailPermissions)"));
+  assert.ok(workerSource.includes('const TRANSFER_MEMO_ACTION_PERMISSION_IDS = ['));
+  assert.ok(workerSource.includes('function defaultTransferMemoActionPermissions()'));
+  assert.ok(workerSource.includes('function cleanTransferMemoActionPermissions(input)'));
+  assert.ok(workerSource.includes('const rawUserPermissions = body.userPermissions'));
+  assert.ok(workerSource.includes('userPermissions,\n          updatedAt: new Date().toISOString()'));
+  assert.ok(workerSource.includes('if (!isAdmin(auth.email, env, auth))'));
+  assert.ok(workerSource.includes('actionPermissions.print'));
+});
+
+test('printing is only exposed to a user with print permission after paper or electronic approval',()=>{
+  assert.ok(memoUiSource.includes("var canPrint=hasSavedMemo&&isApprovedMemo&&memoActionAllowed('print',permissions)"));
+  assert.ok(memoUiSource.includes("(canPrint?'<button class=\"memo-btn\" id=\"memo-print\""));
+  assert.ok(memoUiSource.includes("if(!state.memo||!['approved','paper_approval'].includes(state.memo.status)||!memoActionAllowed('print'))"));
+  assert.ok(memoUiSource.includes("['approved','paper_approval'].includes(state.memo.status)"));
+});
+
+test('delegated submit and paper approval require explicit store authorization',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const outsider={key:'i:delegated',username:'delegated',displayName:'موظف مفوض',isAdmin:false};
+  const deniedSubmit=await call(store,{command:'submit',id,actor:outsider});
+  assert.equal(deniedSubmit.status,403);
+  const allowedSubmit=await call(store,{command:'submit',id,actor:{...outsider,canSubmit:true}});
+  assert.equal(allowedSubmit.status,200);
+  assert.equal(allowedSubmit.body.memo.status,'pending_accounts');
+
+  const second=await call(store,{command:'create',data:memoData,actor});
+  const deniedPaper=await call(store,{command:'paperApprove',id:second.body.memo.id,actor:outsider});
+  assert.equal(deniedPaper.status,403);
+  const allowedPaper=await call(store,{command:'paperApprove',id:second.body.memo.id,actor:{...outsider,canPaperApprove:true}});
+  assert.equal(allowedPaper.status,200);
+  assert.equal(allowedPaper.body.memo.status,'paper_approval');
+});
+
+test('delegated cancel, renumber and delete require distinct explicit grants',async()=>{
+  const {store}=makeStore();
+  const outsider={key:'i:delegated-admin-actions',username:'delegated-admin-actions',displayName:'موظف مفوض',isAdmin:false};
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id,number=created.body.memo.number;
+  const deniedCancel=await call(store,{command:'cancel',id,actor:outsider,reason:'إلغاء بطلب الإدارة'});
+  assert.equal(deniedCancel.status,403);
+  const allowedCancel=await call(store,{command:'cancel',id,actor:{...outsider,canCancel:true},reason:'إلغاء بطلب الإدارة'});
+  assert.equal(allowedCancel.status,200);
+  assert.equal(allowedCancel.body.memo.status,'cancelled');
+
+  const second=await call(store,{command:'create',data:memoData,actor});
+  const deniedRenumber=await call(store,{command:'renumber',id:second.body.memo.id,actor:outsider});
+  assert.equal(deniedRenumber.status,403);
+  const allowedRenumber=await call(store,{command:'renumber',id:second.body.memo.id,actor:{...outsider,canRenumber:true}});
+  assert.equal(allowedRenumber.status,200);
+  assert.notEqual(allowedRenumber.body.memo.number,second.body.memo.number);
+
+  const third=await call(store,{command:'create',data:memoData,actor});
+  const deniedDelete=await call(store,{command:'delete',id:third.body.memo.id,confirmationNumber:third.body.memo.number,adminAuthorized:true,actor:outsider});
+  assert.equal(deniedDelete.status,403);
+  const allowedDelete=await call(store,{command:'delete',id:third.body.memo.id,confirmationNumber:third.body.memo.number,adminAuthorized:true,actor:{...outsider,canDelete:true}});
+  assert.equal(allowedDelete.status,200);
+  assert.equal(allowedDelete.body.deleted.number,third.body.memo.number);
+});
+
+test('delegated revoke and return require explicit action grants in the memo store',async()=>{
+  const {store}=makeStore();
+  const editor={key:'i:delegated-revoke',username:'delegated-revoke',displayName:'مراجع مفوض',isAdmin:false};
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const submitted=await call(store,{command:'submit',id,actor});
+  assert.equal(submitted.status,200);
+  const deniedRevoke=await call(store,{command:'revokeApproval',id,reason:'تصحيح بيانات',actor:editor});
+  assert.equal(deniedRevoke.status,403);
+  const allowedRevoke=await call(store,{command:'revokeApproval',id,reason:'تصحيح بيانات',actor:{...editor,canRevokeApproval:true}});
+  assert.equal(allowedRevoke.status,200);
+  assert.equal(allowedRevoke.body.memo.status,'draft');
+
+  const second=await call(store,{command:'create',data:memoData,actor});
+  await call(store,{command:'submit',id:second.body.memo.id,actor});
+  const deniedReturn=await call(store,{command:'return',id:second.body.memo.id,stage:'accounts',reason:'استكمال بيانات',actor:editor});
+  assert.equal(deniedReturn.status,403);
+  const allowedReturn=await call(store,{command:'return',id:second.body.memo.id,stage:'accounts',reason:'استكمال بيانات',actor:{...editor,canReturn:true}});
+  assert.equal(allowedReturn.status,200);
+  assert.equal(allowedReturn.body.memo.status,'returned');
 });
 
