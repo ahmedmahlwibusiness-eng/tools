@@ -993,6 +993,7 @@ function handleSignatureToleranceChange(){
  if(!state.pendingSignatureFile)return;
  var sequence=++state.signatureProcessSeq,file=state.pendingSignatureFile,tolerance=state.pendingSignatureTolerance;
  if(state.signatureProcessTimer)clearTimeout(state.signatureProcessTimer);
+ $('#memo-signature-save').disabled=true;
  state.signatureProcessTimer=setTimeout(async function(){
   try{
    var data=await processSignatureImage(file,tolerance);
@@ -1005,6 +1006,8 @@ function handleSignatureToleranceChange(){
 }
 function openSignatureSettings(){
  if(!state.signatureSettings||!state.signatureSettings.canEditOwn){notify('لا تتوفر صلاحية إعداد التوقيع لهذا الحساب.',true);return}
+ if(state.signatureProcessTimer)clearTimeout(state.signatureProcessTimer);
+ state.signatureProcessSeq++;
  state.pendingSignatureData=state.signatureSettings.signatureData||null;
  state.pendingSignatureName=state.signatureSettings.fileName||'';
  state.pendingSignatureFile=null;
@@ -1096,9 +1099,10 @@ async function handleSignatureFile(event){
   if(!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('اختر صورة توقيع بصيغة PNG أو JPG أو WebP.');
   if(file.size>12*1024*1024)throw new Error('حجم الصورة الأصلية أكبر من 12 ميجابايت.');
   state.pendingSignatureFile=file;state.pendingSignatureName=(file.name||'signature').replace(/\.[^.]+$/,'')+'-transparent.png';
-  state.signatureProcessSeq++;
+  var sequence=++state.signatureProcessSeq;
   var button=$('#memo-signature-save');button.disabled=true;
   var data=await processSignatureImage(file,state.pendingSignatureTolerance);
+  if(sequence!==state.signatureProcessSeq)return;
   state.pendingSignatureData=data;renderSignaturePreview(data,'');
   $('#memo-signature-meta').textContent=state.pendingSignatureName+' · تمت إزالة الخلفية تلقائياً';
   button.disabled=false;
