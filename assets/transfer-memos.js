@@ -264,11 +264,12 @@ function renderList(){
   html+='<article class="memo-list-row"><div class="memo-list-number"><span>رقم المذكرة</span><strong>'+esc(m.number||'—')+'</strong></div>'+
    '<div class="memo-list-main"><strong>'+esc(m.subject||'طلب تحويل')+'</strong><small>'+esc(names||'لم يحدد مستفيد بعد')+esc(extra)+'</small></div>'+
    '<div class="memo-list-meta"><span>'+esc(m.date||'')+'</span><span>'+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
-   '<div class="memo-list-status">'+statusBadge(m.status)+'</div>'+(m.status==='cancelled'?'<div class="memo-list-cancel-reason">سبب الإلغاء: '+esc(m.cancelReason||'—')+'</div>':'')+'<button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button></article>';
+   '<div class="memo-list-status">'+statusBadge(m.status)+'</div>'+(m.status==='cancelled'?'<div class="memo-list-cancel-reason">سبب الإلغاء: '+esc(m.cancelReason||'—')+'</div>':'')+'<button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button>'+(state.permissions&&state.permissions.isAdmin?'<button class="memo-btn danger memo-delete-final" type="button" data-delete-memo="'+esc(m.id)+'">حذف نهائي</button>':'')+'</article>';
  });
  html+='</div>';
  screen.innerHTML=html;
  $('#memo-refresh').addEventListener('click',loadList);
+ $$('[data-delete-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.deleteMemo});if(item)deleteMemoPermanently(item.id,item.number)})});
  $('#memo-filter').addEventListener('input',function(){
   var q=this.value.trim().toLocaleLowerCase('ar');
   $$('.memo-list-row',screen).forEach(function(row){row.hidden=!row.textContent.toLocaleLowerCase('ar').includes(q)});
@@ -515,6 +516,8 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
 function renderEditor(){
  var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
+ var isMemoAdmin=permissions.isAdmin===true||!!(state.permissions&&state.permissions.isAdmin===true);
+ var canCancelMemo=m.status!=='cancelled'&&(permissions.canCancel===true||permissions.isAdmin===true||!!(state.actor&&m.createdBy&&state.actor.key===m.createdBy.key));
  var editable=!state.previewMode&&permissions.canEdit!==false&&['draft','returned'].includes(m.status);
  var screen=$('#memo-screen');
  var rows=Array.isArray(m.rows)&&m.rows.length?m.rows:[blankRow()];
@@ -546,7 +549,8 @@ function renderEditor(){
  var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
   '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
-  (permissions.canCancel?'<button class="memo-btn danger" id="memo-cancel" type="button">إلغاء المذكرة</button>':'')+
+  (canCancelMemo?'<button class="memo-btn danger" id="memo-cancel" type="button">إلغاء المذكرة</button>':'')+
+  (isMemoAdmin?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button">حذف نهائي</button>':'')+
   (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>':'')+
   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
@@ -583,6 +587,7 @@ function renderEditor(){
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
  var cancel=$('#memo-cancel');if(cancel)cancel.addEventListener('click',cancelMemo);
+ var deleteButton=$('#memo-delete-final');if(deleteButton)deleteButton.addEventListener('click',function(){deleteMemoPermanently(m.id,m.number)});
  var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
  var kindButtons=$$('[data-kind]',screen);
@@ -788,7 +793,11 @@ async function returnMemo(){
  catch(error){notify(error.message,true)}
 }
 async function cancelMemo(){
- if(!state.memo||!state.memo.id||!state.detailPermissions||state.detailPermissions.canCancel!==true)return;
+ if(!state.memo||!state.memo.id)return;
+ var canCancel=state.detailPermissions&&state.detailPermissions.canCancel===true;
+ var owner=state.actor&&state.memo.createdBy&&state.actor.key===state.memo.createdBy.key;
+ var isAdmin=(state.detailPermissions&&state.detailPermissions.isAdmin===true)||(state.permissions&&state.permissions.isAdmin===true);
+ if(!canCancel&&!owner&&!isAdmin){notify('إلغاء المذكرة متاح لمنشئها أو لمدير النظام فقط.',true);return}
  var reason=window.prompt('سبب إلغاء المذكرة (إجباري):','');
  if(reason===null)return;
  reason=String(reason||'').trim();
@@ -804,6 +813,24 @@ async function cancelMemo(){
   state.memos=(state.memos||[]).map(function(item){return item.id===state.memo.id?state.memo:item});
   notify('تم إلغاء المذكرة وتسجيل سبب الإلغاء.');
   renderEditor();
+ }catch(error){notify(error.message,true)}
+}
+async function deleteMemoPermanently(id,number){
+ var isAdmin=(state.detailPermissions&&state.detailPermissions.isAdmin===true)||(state.permissions&&state.permissions.isAdmin===true);
+ if(!isAdmin){notify('الحذف النهائي مخصص لمدير النظام فقط.',true);return}
+ if(!id||!number)return;
+ if(!window.confirm('تحذير: الحذف نهائي وسيزيل المذكرة من السجل ولا يمكن التراجع عنه. هل تريد المتابعة؟'))return;
+ var typed=window.prompt('لتأكيد الحذف النهائي، اكتب رقم المذكرة كما هو: '+number);
+ if(typed===null)return;
+ if(normalizePhoneDigits(typed)!==normalizePhoneDigits(number)){
+  notify('رقم المذكرة غير مطابق؛ لم يتم الحذف.',true);return;
+ }
+ try{
+  var result=await request('/api/transfer-memos/'+encodeURIComponent(id)+'/delete','POST',{confirmationNumber:String(number)});
+  state.memos=(state.memos||[]).filter(function(item){return item.id!==id});
+  if(state.memo&&state.memo.id===id){state.memo=null;state.detailPermissions=null;state.formDirty=false}
+  notify('تم حذف مذكرة رقم '+(result.deleted&&result.deleted.number||number)+' نهائياً.');
+  await loadList();
  }catch(error){notify(error.message,true)}
 }
 function openBeneficiaryPicker(){
