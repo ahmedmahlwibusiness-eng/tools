@@ -656,3 +656,27 @@ test('multiple memo saves omit untouched beneficiary cards and empty default cur
   assert.equal(submitted.status,200);
   assert.equal(submitted.body.memo.status,'pending_accounts');
 });
+
+test('single-beneficiary memo rejects duplicate currency entries at the data-store boundary',async()=>{
+  const {store}=makeStore();
+  const invalid=await call(store,{command:'create',data:{kind:'single',date:'2026-12-15',
+    beneficiaries:[{name:'مستفيد واحد',phone:'770123456',transfers:[
+      {amount:100,currency:'YER',statement:'دفعة أولى'},
+      {amount:50,currency:'YER',statement:'دفعة مكررة'}
+    ]}]},actor});
+  assert.equal(invalid.status,400);
+});
+
+test('single memo currency picker excludes currencies already used by another line',()=>{
+  assert.ok(memoUiSource.includes('function currencyOptions(value,usedCurrencies)'));
+  assert.ok(memoUiSource.includes("currencyOptions(item.currency||'YER',multiple?null:usedCurrencies)"));
+  assert.ok(memoUiSource.includes("var nextCurrency=['YER','SAR','USD','AED','EUR'].find(function(code){return !used[code]})"));
+  assert.ok(memoUiSource.includes('seenCurrencies[currency]'));
+});
+
+test('printed memo uses larger text and a stronger A4 document frame',()=>{
+  assert.ok(cssSource.includes('outline:2px solid #17394f!important'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-table{font-size:10pt!important}'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:8.5pt!important}'));
+  assert.ok(cssSource.includes('border:1.5px solid #526a80!important'));
+});
