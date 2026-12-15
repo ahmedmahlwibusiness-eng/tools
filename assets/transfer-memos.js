@@ -248,7 +248,7 @@ function fitMemoPreviewToAvailableWidth(){
  var available=Math.max(0,pages.clientWidth-horizontalPadding);
  var nativeWidth=papers[0].offsetWidth||papers[0].getBoundingClientRect().width;
  if(!available||!nativeWidth)return;
- var scale=Math.min(1,available/nativeWidth);
+ var scale=Math.min(1.15,available/nativeWidth);
  papers.forEach(function(paper){paper.style.zoom=String(Number(scale.toFixed(4)))});
 }
 function observeMemoPreviewFit(){
