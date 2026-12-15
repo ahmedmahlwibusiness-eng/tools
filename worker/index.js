@@ -3802,7 +3802,7 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
-        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel|delete))?$/.exec(path);
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel|delete|renumber))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
         const action = match[2] || "";
@@ -3823,7 +3823,7 @@ export default {
               canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
-              canDelete: admin,
+              canDelete: admin, canRenumber: admin,
               currentStage: stage, canSign: !!stage && signStages[stage] === true
             }
           }, 200, cors);
@@ -3904,6 +3904,16 @@ export default {
               actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
             });
           }
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "renumber" && request.method === "POST") {
+          if (!admin) return json({ error: { message: "إعادة ترقيم المذكرات متاحة لمدير النظام فقط." } }, 403, cors);
+          const result = await transferMemoStoreCommand(env, { command: "renumber", id: memoId, actor });
+          const lastChange = (result.memo.numberHistory || []).slice(-1)[0];
+          await recordInternalAudit(
+            env, auth, "transfer_memo_renumbered",
+            String(lastChange && lastChange.previousNumber || "") + " → " + String(result.memo.number || "")
+          );
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "delete" && request.method === "POST") {
@@ -5806,18 +5816,41 @@ export class TransferMemoStore {
         const data = this.cleanData(input.data);
         const actor = this.cleanActor(input.actor);
         const memo = await this.ctx.storage.transaction(async () => {
-          const previousNumber = Number(await this.ctx.storage.get("memo:counter:global")) || 1484;
-          const number = previousNumber + 1;
           const now = new Date().toISOString();
+          const year = Number(now.slice(0, 4));
+          const counterKey = "memo:counter:year:" + year;
+          let previousNumber = Number(await this.ctx.storage.get(counterKey)) || 0;
+          if (!previousNumber) {
+            const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
+            let legacyCurrentYearExists = false;
+            for (const existing of entries.values()) {
+              const existingYear = Number(existing.numberYear) ||
+                Number(String(existing.createdAt || existing.date || "").slice(0, 4)) || 0;
+              if (existingYear !== year) continue;
+              if (Number(existing.numberSequence) > 0) {
+                previousNumber = Math.max(previousNumber, Number(existing.numberSequence));
+              } else if (/^\d+$/.test(String(existing.number || ""))) {
+                legacyCurrentYearExists = true;
+                previousNumber = Math.max(previousNumber, Number(existing.number));
+              }
+            }
+            if (legacyCurrentYearExists) {
+              previousNumber = Math.max(previousNumber, Number(await this.ctx.storage.get("memo:counter:global")) || 0);
+            }
+          }
+          const sequence = previousNumber + 1;
+          const number = year + "/" + String(sequence).padStart(4, "0");
           const record = {
-            id: "memo-" + number, number: String(number),
+            id: "memo-" + year + "-" + sequence,
+            number, numberYear: year, numberSequence: sequence,
             ...data, status: "draft", revision: 1,
             createdBy: actor, createdAt: now, updatedBy: actor, updatedAt: now,
             signatures: { accounts: null, audit: null, finance: null, management: null },
-            versions: [], events: []
+            numberHistory: [], versions: [], events: []
           };
-          this.addEvent(record, "created", actor, "إنشاء المذكرة");
-          await this.ctx.storage.put("memo:counter:global", number);
+          this.addEvent(record, "created", actor, "إنشاء المذكرة بالرقم " + number);
+          await this.ctx.storage.put(counterKey, sequence);
+          await this.ctx.storage.put("memo:counter:global", Math.max(Number(await this.ctx.storage.get("memo:counter:global")) || 0, sequence));
           await this.ctx.storage.put("memo:record:" + record.id, record);
           await this.saveBeneficiaries(record.rows, now);
           return record;
@@ -5827,13 +5860,19 @@ export class TransferMemoStore {
 
       if (command === "list") {
         const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 1000 });
-        const memos = Array.from(entries.values()).sort((a, b) => Number(b.number) - Number(a.number));
+        const memos = Array.from(entries.values()).sort((a, b) => {
+          const yearA = Number(a.numberYear) || Number(String(a.createdAt || a.date || "").slice(0, 4)) || 0;
+          const yearB = Number(b.numberYear) || Number(String(b.createdAt || b.date || "").slice(0, 4)) || 0;
+          const sequenceA = Number(a.numberSequence) || Number(String(a.number || "").match(/(?:^|\/)(\d+)$/)?.[1]) || Number(a.number) || 0;
+          const sequenceB = Number(b.numberSequence) || Number(String(b.number || "").match(/(?:^|\/)(\d+)$/)?.[1]) || Number(b.number) || 0;
+          return yearB - yearA || sequenceB - sequenceA || String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+        });
         return this.response({ memos });
       }
 
       if (command === "get") {
         const id = String(input.id || "");
-        if (!/^memo-\d{1,12}$/.test(id)) return this.response({ error: "رقم المذكرة غير صالح." }, 400);
+        if (!/^memo-(?:\d{1,12}|\d{4}-\d{1,12})$/.test(id)) return this.response({ error: "رقم المذكرة غير صالح." }, 400);
         const memo = await this.ctx.storage.get("memo:record:" + id);
         return memo ? this.response({ memo }) : this.response({ error: "المذكرة غير موجودة." }, 404);
       }
@@ -5995,6 +6034,61 @@ export class TransferMemoStore {
           record.updatedBy = actor;
           record.updatedAt = cancelledAt;
           this.addEvent(record, "cancelled", actor, reason);
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "renumber") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        if (!actor.isAdmin) return this.response({ error: "إعادة ترقيم المذكرات متاحة لمدير النظام فقط." }, 403);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          const now = new Date().toISOString();
+          const year = Number(now.slice(0, 4));
+          const counterKey = "memo:counter:year:" + year;
+          let previousNumber = Number(await this.ctx.storage.get(counterKey)) || 0;
+          if (!previousNumber) {
+            const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
+            let legacyCurrentYearExists = false;
+            for (const existing of entries.values()) {
+              if (existing.id === record.id) continue;
+              const existingYear = Number(existing.numberYear) ||
+                Number(String(existing.createdAt || existing.date || "").slice(0, 4)) || 0;
+              if (existingYear !== year) continue;
+              if (Number(existing.numberSequence) > 0) previousNumber = Math.max(previousNumber, Number(existing.numberSequence));
+              else if (/^\d+$/.test(String(existing.number || ""))) {
+                legacyCurrentYearExists = true;
+                previousNumber = Math.max(previousNumber, Number(existing.number));
+              }
+            }
+            if (legacyCurrentYearExists) {
+              previousNumber = Math.max(previousNumber, Number(await this.ctx.storage.get("memo:counter:global")) || 0);
+            }
+          }
+          const sequence = previousNumber + 1;
+          const number = year + "/" + String(sequence).padStart(4, "0");
+          const oldNumber = String(record.number || "");
+          const oldYear = Number(record.numberYear) || Number(String(record.createdAt || record.date || "").slice(0, 4)) || null;
+          const oldSequence = Number(record.numberSequence) || (/^\d+$/.test(oldNumber) ? Number(oldNumber) : null);
+          record.numberHistory = Array.isArray(record.numberHistory) ? record.numberHistory : [];
+          record.numberHistory.push({
+            previousNumber: oldNumber, previousYear: oldYear, previousSequence: oldSequence,
+            newNumber: number, newYear: year, newSequence: sequence,
+            changedAt: now, changedBy: actor
+          });
+          record.number = number;
+          record.numberYear = year;
+          record.numberSequence = sequence;
+          record.updatedAt = now;
+          record.updatedBy = actor;
+          this.addEvent(record, "renumbered", actor, "إعادة الترقيم من " + (oldNumber || "—") + " إلى " + number);
+          await this.ctx.storage.put(counterKey, sequence);
+          await this.ctx.storage.put("memo:counter:global", Math.max(Number(await this.ctx.storage.get("memo:counter:global")) || 0, sequence));
           await this.ctx.storage.put(key, record);
           return record;
         });
