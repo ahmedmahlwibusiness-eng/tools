@@ -3711,6 +3711,12 @@ export default {
             settings: {
               signatureData: typeof settings.signatureData === "string" ? settings.signatureData : "",
               fileName: typeof settings.fileName === "string" ? settings.fileName : "",
+              layout: settings.layout && typeof settings.layout === "object" ? {
+                x: Math.max(-35, Math.min(35, Number(settings.layout.x) || 0)),
+                y: Math.max(-35, Math.min(35, Number(settings.layout.y) || 0)),
+                scale: Math.max(0.5, Math.min(1.6, Number(settings.layout.scale) || 1))
+              } : { x: 0, y: 0, scale: 1 },
+              backgroundTolerance: Math.max(5, Math.min(80, Number(settings.backgroundTolerance) || 20)),
               updatedAt: typeof settings.updatedAt === "string" ? settings.updatedAt : ""
             },
             canEditOwn: true
@@ -3729,9 +3735,18 @@ export default {
           return json({ error: { message: "صورة التوقيع غير صالحة أو كبيرة جداً. ارفع صورة واضحة بخلفية فاتحة." } }, 413, cors);
         }
 
+        const rawLayout = body.layout && typeof body.layout === "object" ? body.layout : {};
+        const layout = {
+          x: Math.max(-35, Math.min(35, Number(rawLayout.x) || 0)),
+          y: Math.max(-35, Math.min(35, Number(rawLayout.y) || 0)),
+          scale: Math.max(0.5, Math.min(1.6, Number(rawLayout.scale) || 1))
+        };
+        const backgroundTolerance = Math.max(5, Math.min(80, Number(body.backgroundTolerance) || 20));
         const settings = {
           signatureData,
           fileName: signatureData ? (fileName || "official-signature.png") : "",
+          layout,
+          backgroundTolerance,
           updatedAt: new Date().toISOString()
         };
         await env.ACCESS_KV.put(settingsKey, JSON.stringify(settings));
@@ -3841,8 +3856,14 @@ export default {
           if (!signatureData) {
             return json({ error: { message: "لم تحفظ توقيعك الرسمي بعد. افتح إعداد التوقيع وارفع صورتك أولاً." } }, 409, cors);
           }
+          const rawLayout = savedSignature.layout && typeof savedSignature.layout === "object" ? savedSignature.layout : {};
+          const signatureLayout = {
+            x: Math.max(-35, Math.min(35, Number(rawLayout.x) || 0)),
+            y: Math.max(-35, Math.min(35, Number(rawLayout.y) || 0)),
+            scale: Math.max(0.5, Math.min(1.6, Number(rawLayout.scale) || 1))
+          };
           const result = await transferMemoStoreCommand(env, {
-            command: "sign", id: memoId, stage, signatureData, actor
+            command: "sign", id: memoId, stage, signatureData, signatureLayout, actor
           });
           await recordInternalAudit(env, auth, "transfer_memo_signed_" + stage, String(result.memo.number || ""));
           const nextStage = transferMemoCurrentStage(result.memo);
@@ -5848,8 +5869,15 @@ export class TransferMemoStore {
           const signedAt = new Date().toISOString();
           record.signatures = record.signatures || {};
           if (record.signatures[stage]) throw Object.assign(new Error("هذه الخانة معتمدة بالفعل."), { status: 409 });
+          const rawLayout = input.signatureLayout && typeof input.signatureLayout === "object" ? input.signatureLayout : {};
+          const signatureLayout = {
+            x: Math.max(-35, Math.min(35, Number(rawLayout.x) || 0)),
+            y: Math.max(-35, Math.min(35, Number(rawLayout.y) || 0)),
+            scale: Math.max(0.5, Math.min(1.6, Number(rawLayout.scale) || 1))
+          };
           record.signatures[stage] = {
-            data: signatureData, displayName: actor.displayName, username: actor.username,
+            data: signatureData, layout: signatureLayout,
+            displayName: actor.displayName, username: actor.username,
             email: actor.email, actorKey: actor.key, signedAt
           };
           record.status = config.next ? TRANSFER_MEMO_PENDING_STATUS[config.next] : "approved";
