@@ -443,6 +443,20 @@ function getGregorianParts(dateValue){
   year:new Intl.DateTimeFormat('en',{year:'numeric'}).format(date)
  };
 }
+function formatUmmAlQuraDate(dateValue){
+ var parts=getHijriParts(dateValue);
+ return [parts.day,parts.month,parts.year].filter(Boolean).join(' / ');
+}
+function formatGregorianEnglishDate(dateValue){
+ var date=new Date(String(dateValue||dateNow())+'T00:00:00');
+ try{
+  var parts=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'long',year:'numeric'}).formatToParts(date),o={};
+  parts.forEach(function(part){if(part.type!=='literal')o[part.type]=part.value});
+  return [o.day,o.month,o.year].filter(Boolean).join(' / ');
+ }catch(e){
+  return dateValue||'';
+ }
+}
 function parseGregorianParts(rootNode,fallback){
  var day=$('[data-greg-part="day"]',rootNode),month=$('[data-greg-part="month"]',rootNode),year=$('[data-greg-part="year"]',rootNode);
  if(!day||!month||!year)return fallback||dateNow();
@@ -677,7 +691,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
  var html='<article class="memo-paper '+paperKind+' '+(head?'has-letterhead':'no-letterhead')+'">'+
   (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
   '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة تحويل</h2></div>'+
-  '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span><small>التاريخ</small><strong>'+esc(m.date||'')+'</strong></span></div></header>';
+  '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span class="memo-doc-date"><small class="memo-doc-date-label">التاريخ</small><strong class="memo-doc-date-hijri" lang="ar" dir="rtl">'+esc(formatUmmAlQuraDate(m.date))+'</strong><small class="memo-doc-date-gregorian" lang="en" dir="ltr">'+esc(formatGregorianEnglishDate(m.date))+'</small></span></div></header>';
  if(isFirst && m.status==='cancelled'){
   html+='<section class="memo-doc-cancelled-banner"><strong>مذكرة ملغية</strong><p><b>سبب الإلغاء:</b> '+esc(m.cancelReason||'—')+'</p><small>ألغيت بواسطة: '+esc(actorName(m.cancelledBy||m.updatedBy))+' · '+esc(formatDateTime(m.cancelledAt||m.updatedAt))+'</small></section>';
  }
