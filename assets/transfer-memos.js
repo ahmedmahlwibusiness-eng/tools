@@ -1202,6 +1202,7 @@ async function loadMemoPermissions(){
 }
 async function openNew(){
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);state.previewMode=false;state.formDirty=false;state.formChangeSeq=0;
+ state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
  state.memo=blankMemo();state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
  renderEditor();
 }
@@ -1215,6 +1216,7 @@ async function clearMemoDraft(){
  }
  if(!window.confirm('سيتم مسح جميع البيانات المدخلة في النموذج الحالي. هل تريد المتابعة؟'))return;
  var kind=state.memo&&state.memo.kind||'single';
+ state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
  state.memo=blankMemo();state.memo.kind=kind;
  state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
  state.formDirty=false;state.formChangeSeq=0;state.previewMode=false;
@@ -1835,8 +1837,8 @@ async function loadSignatureSettings(){
 async function boot(){
  if(!base){root.innerHTML='<div class="auth-card">عنوان خادم مركز الأدوات غير مضبوط.</div>';return}
  try{
-  var access=await request('/api/permissions','GET');
-  if(!access.tools||access.tools.transfer_memos!==true){root.innerHTML='<div class="auth-card"><h2>مذكرات التحويل غير متاحة لحسابك</h2><p>اطلب من مدير النظام منحك صلاحية استخدام الأداة.</p><a class="memo-btn" href="./">العودة للأدوات</a></div>';return}
+  // The memo API is the source of truth for access: it also admits users explicitly assigned
+  // to revise approved memos, even when they do not have create or signing-stage permissions.
   var data=await request('/api/transfer-memos','GET');
   state.permissions=data.permissions||{signStages:{},isAdmin:false};state.actor=state.permissions.actor;state.memos=data.memos||[];
   await loadLetterheadSettings();
