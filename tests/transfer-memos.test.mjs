@@ -457,10 +457,10 @@ test('A4 letterheads default to white and are saved privately for each memo crea
 
 test('single transfer uses an expanded A4 layout and multiple transfers paginate by estimated row height',()=>{
   const start=memoUiSource.indexOf('function memoTextLineCount');
-  const end=memoUiSource.indexOf('function memoPageFields',start);
+  const end=memoUiSource.indexOf('function memoSingleDetailsMarkup',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoSingleRowPageUnits,memoPageChunks};',context);
   const helpers=context.memoLayoutHelpers;
   const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية',amountWords:'مائة ريال'}));
   const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
@@ -479,10 +479,64 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single memo-paper--single-lines-'+Math.min(rows.length,5):'memo-paper--multiple'"));
   assert.ok(memoUiSource.includes('firstRowIndex+index+1'));
   assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
-  assert.ok(cssSource.includes('.memo-paper--single .memo-doc-table tbody tr{height:18cqw}'));
+  assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
+  assert.ok(memoUiSource.includes('memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst)'));
+  assert.ok(cssSource.includes('.memo-single-transfer-card'));
+  assert.ok(cssSource.includes('.memo-single-info-row'));
+  assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(memoUiSource.includes('memoPageChunks(merged,rows)'));
   assert.ok(memoUiSource.includes('memoPageChunks(m,rows)'));
+});
+
+test('empty default subject is retained as empty rather than stored as طلب تحويل',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:{kind:'single',beneficiaries:[
+    {name:'مستفيد اختبار',phone:'770123456',transfers:[{amount:10,currency:'YER'}]}
+  ]},actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.subject,'');
+});
+
+test('single-transfer document stacks beneficiary and currency details vertically',()=>{
+  const start=memoUiSource.indexOf('function memoSingleDetailsMarkup');
+  const end=memoUiSource.indexOf('function memoSubjectMarkup',start);
+  assert.ok(start>=0&&end>start);
+  const context={
+    memoBeneficiariesForMemo:m=>m.beneficiaries,
+    blankBeneficiary:()=>({name:'',phone:''}),
+    esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),
+    currencyLabel:code=>({YER:'ريال يمني',USD:'دولار أمريكي'}[code]||code),
+    formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
+    amountInArabicWords:()=> ''
+  };
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
+  const html=context.renderSingle({
+    kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[]}]
+  },[
+    {amount:1000,currency:'YER',amountWords:'ألف ريال يمني',statement:'دفعة أولى'},
+    {amount:250,currency:'USD',amountWords:'مائتان وخمسون دولاراً',statement:'دفعة ثانية'}
+  ],0,true);
+  assert.equal((html.match(/بيانات المستفيد/g)||[]).length,1);
+  assert.ok(html.includes('أحمد حسن')&&html.includes('777123456'));
+  for(const label of ['المبلغ','العملة','المبلغ كتابةً','البيان'])assert.ok(html.includes(label));
+  assert.ok(html.indexOf('اسم المستفيد')<html.indexOf('رقم الجوال'));
+  assert.ok(html.indexOf('المبلغ')<html.indexOf('العملة'));
+  assert.ok(html.includes('memo-single-transfer-card'));
+  assert.ok(!html.includes('<table'));
+});
+
+test('default subject طلب تحويل is omitted from the document while meaningful custom subjects remain',()=>{
+  const start=memoUiSource.indexOf('function memoSubjectMarkup');
+  const end=memoUiSource.indexOf('function memoIntroductionText',start);
+  assert.ok(start>=0&&end>start);
+  const context={esc:value=>String(value==null?'':value).replace(/</g,'&lt;')};
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSubject=memoSubjectMarkup;',context);
+  assert.equal(context.renderSubject(''), '');
+  assert.equal(context.renderSubject('طلب تحويل'), '');
+  assert.match(context.renderSubject('صرف مستحقات شهر ديسمبر'),/صرف مستحقات شهر ديسمبر/);
+  assert.ok(memoUiSource.includes('موضوع إضافي (اختياري)'));
+  assert.ok(workerSource.includes('subject: String(data.subject || "").trim().slice(0, 180)'));
 });
 
 test('one beneficiary can receive multiple currencies without duplicating identity fields',async()=>{
