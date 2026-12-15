@@ -342,14 +342,14 @@ function renderList(){
  html+='</div>';
  screen.innerHTML=html;
  $('#memo-refresh').addEventListener('click',loadList);
- $($'[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
- $($'[data-delete-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.deleteMemo});if(item)deleteMemoPermanently(item.id,item.number)})});
- $$($'[data-renumber-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.renumberMemo});if(item)renumberMemo(item.id,item.number)})});
+ $$('[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
+ $$('[data-delete-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.deleteMemo});if(item)deleteMemoPermanently(item.id,item.number)})});
+ $$('[data-renumber-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.renumberMemo});if(item)renumberMemo(item.id,item.number)})});
  $('#memo-filter').addEventListener('input',function(){
   var q=this.value.trim().toLocaleLowerCase('ar');
-  $$($'.memo-list-row',screen).forEach(function(row){row.hidden=!row.textContent.toLocaleLowerCase('ar').includes(q)});
+  $$('.memo-list-row',screen).forEach(function(row){row.hidden=!row.textContent.toLocaleLowerCase('ar').includes(q)});
  });
- $$($'[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
+ $$('[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
 }
 function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
 async function loadList(){
@@ -728,11 +728,11 @@ function renderEditor(){
  screen.addEventListener('focusout',function(event){if(event.target&&event.target.hasAttribute('data-amount-input'))formatAmountInputElement(event.target,true)});
  initializeAmountWords(screen,m);
  var addBeneficiary=$('#memo-add-beneficiary');if(addBeneficiary)addBeneficiary.addEventListener('click',function(){var data=readFormData();data.beneficiaries.push(blankBeneficiary());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
- $($'[data-add-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.addTransfer);if(!data.beneficiaries[index])return;data.beneficiaries[index].transfers.push(blankTransfer());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
- $($'[data-remove-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeTransfer),transferIndex=Number(btn.dataset.transferIndex),person=data.beneficiaries[index];if(!person)return;person.transfers=person.transfers.filter(function(item,i){return i!==transferIndex});if(!person.transfers.length)person.transfers=[blankTransfer()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
- $($'[data-remove-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeBeneficiary);data.beneficiaries=data.beneficiaries.filter(function(person,i){return i!==index});if(!data.beneficiaries.length)data.beneficiaries=[blankBeneficiary()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
- $($'[data-recall-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallBeneficiary)||0;openBeneficiaryPicker()})});
- $$($'[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
+ $$('[data-add-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.addTransfer);if(!data.beneficiaries[index])return;data.beneficiaries[index].transfers.push(blankTransfer());state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $$('[data-remove-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeTransfer),transferIndex=Number(btn.dataset.transferIndex),person=data.beneficiaries[index];if(!person)return;person.transfers=person.transfers.filter(function(item,i){return i!==transferIndex});if(!person.transfers.length)person.transfers=[blankTransfer()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $$('[data-remove-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){var data=readFormData(),index=Number(btn.dataset.removeBeneficiary);data.beneficiaries=data.beneficiaries.filter(function(person,i){return i!==index});if(!data.beneficiaries.length)data.beneficiaries=[blankBeneficiary()];state.memo=Object.assign({},m,data);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()})});
+ $$('[data-recall-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){state.beneficiaryRow=Number(btn.dataset.recallBeneficiary)||0;openBeneficiaryPicker()})});
+ $$('[data-sign-stage]',screen).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
 }
 function readFormData(){
  var m=state.memo||blankMemo(),screen=$('#memo-screen')||root;
@@ -745,7 +745,7 @@ function readFormData(){
   introduction:get('introduction')||m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.',
   notes:get('notes'),beneficiaries:[]};
  var byIndex=Object.create(null),originalBeneficiaries=memoBeneficiariesForMemo(m);
- $($'[data-beneficiary-index][data-beneficiary-field]',screen).forEach(function(input){
+ $$('[data-beneficiary-index][data-beneficiary-field]',screen).forEach(function(input){
   var index=Number(input.dataset.beneficiaryIndex);
   if(!byIndex[index]){
    var original=originalBeneficiaries[index]||{};
@@ -753,7 +753,7 @@ function readFormData(){
   }
   byIndex[index][input.dataset.beneficiaryField]=input.value;
  });
- $($'[data-beneficiary-index][data-transfer-index][data-transfer-field]',screen).forEach(function(input){
+ $$('[data-beneficiary-index][data-transfer-index][data-transfer-field]',screen).forEach(function(input){
   var index=Number(input.dataset.beneficiaryIndex),transferIndex=Number(input.dataset.transferIndex),fieldName=input.dataset.transferField;
   if(!byIndex[index]){
    var original=originalBeneficiaries[index]||{};
