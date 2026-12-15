@@ -740,6 +740,7 @@ function applyBeneficiary(item){
  if(rowIndex>=0)data.rows[rowIndex]=row;else data.rows.push(row);
  data.rows.forEach(function(r){delete r._sourceIndex});
  state.memo=Object.assign({},state.memo,data);
+ state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();
  renderEditor();
 }
 async function openLetterheadSettings(){
