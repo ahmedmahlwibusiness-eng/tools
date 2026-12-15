@@ -418,3 +418,14 @@
 @media(max-width:760px){
  .memo-list-row .memo-delete-final{width:100%;justify-content:center}
 }
+
+
+/* Annual memo numbering and administrator renumber action. */
+.memo-renumber{
+ border-color:color-mix(in srgb,var(--c1) 45%,var(--line))!important;
+ color:var(--c1)!important;background:color-mix(in srgb,var(--c1) 7%,var(--card))!important;
+ font-weight:900!important
+}
+.memo-renumber:hover{background:color-mix(in srgb,var(--c1) 14%,var(--card))!important}
+.memo-list-row .memo-renumber,.memo-list-row .memo-delete-final{white-space:nowrap}
+.memo-list-row .memo-renumber{font-size:.72rem}
