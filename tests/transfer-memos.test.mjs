@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=28'));
+  assert.ok(page.includes('transfer-memos.js?v=29'));
   assert.ok(page.includes('assets/transfer-memos.css?v=27'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -757,4 +757,68 @@ test('paper approval option is wired through UI and authenticated Worker route',
   assert.ok(workerSource.includes('action === "paper-approve"'));
   assert.ok(workerSource.includes('command === "paperApprove"'));
   assert.ok(workerSource.includes('this.validateApprovalData(record)'));
+});
+ 
+test('creator can revoke an in-progress electronic approval and edit the memo while preserving approval history',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const submitted=await call(store,{command:'submit',id,actor});
+  assert.equal(submitted.body.memo.status,'pending_accounts');
+  const signed=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
+  assert.equal(signed.body.memo.status,'pending_audit');
+  const revoked=await call(store,{command:'revokeApproval',id,reason:'تعديل مبلغ الحوالة',actor});
+  assert.equal(revoked.status,200);
+  assert.equal(revoked.body.memo.status,'draft');
+  assert.equal(revoked.body.memo.approvalMode,'');
+  assert.equal(revoked.body.memo.signatures.accounts,null);
+  assert.equal(revoked.body.memo.versions.length,1);
+  assert.equal(revoked.body.memo.versions[0].approvalSnapshot.status,'pending_audit');
+  assert.equal(revoked.body.memo.versions[0].approvalSnapshot.signatures.accounts.data,signature);
+  assert.equal(revoked.body.memo.versions[0].revocation.reason,'تعديل مبلغ الحوالة');
+  assert.ok(revoked.body.memo.events.some(event=>event.action==='approval_revoked_for_editing'&&event.details.includes('تعديل مبلغ الحوالة')));
+  const revised={...memoData,rows:[{...memoData.rows[0],amount:125},memoData.rows[1]]};
+  const updated=await call(store,{command:'update',id,data:revised,actor});
+  assert.equal(updated.status,200);
+  assert.equal(updated.body.memo.status,'draft');
+  assert.equal(updated.body.memo.rows[0].amount,125);
+});
+
+test('creator can revoke paper approval and its paper selection remains in the version history',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const paper=await call(store,{command:'paperApprove',id,actor});
+  assert.equal(paper.body.memo.status,'paper_approval');
+  const revoked=await call(store,{command:'revokeApproval',id,reason:'تصحيح اسم المستفيد',actor});
+  assert.equal(revoked.status,200);
+  assert.equal(revoked.body.memo.status,'draft');
+  assert.equal(revoked.body.memo.paperApprovalAt,null);
+  assert.equal(revoked.body.memo.versions[0].approvalSnapshot.status,'paper_approval');
+  assert.equal(revoked.body.memo.versions[0].approvalSnapshot.approvalMode,'paper');
+  assert.equal(revoked.body.memo.versions[0].approvalSnapshot.paperApprovalBy.key,actor.key);
+});
+
+test('approval revocation requires a reason and is limited to the creator or admin',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  await call(store,{command:'submit',id,actor});
+  const noReason=await call(store,{command:'revokeApproval',id,reason:'  ',actor});
+  assert.equal(noReason.status,400);
+  const denied=await call(store,{command:'revokeApproval',id,reason:'تعديل',actor:{...actor,key:'i:another-user'}});
+  assert.equal(denied.status,403);
+  const stillPending=await call(store,{command:'get',id});
+  assert.equal(stillPending.body.memo.status,'pending_accounts');
+});
+
+test('revoke approval control is exposed only for creator or admin on revocable statuses',()=>{
+  assert.ok(workerSource.includes('canRevokeApproval:'));
+  assert.ok(workerSource.includes('action === "revoke-approval"'));
+  assert.ok(workerSource.includes('command === "revokeApproval"'));
+  assert.ok(memoUiSource.includes('id="memo-revoke-approval"'));
+  assert.ok(memoUiSource.includes("permissions.canRevokeApproval===true"));
+  assert.ok(memoUiSource.includes("async function revokeApprovalForEditing()"));
+  assert.ok(memoUiSource.includes("'/revoke-approval'"));
+  assert.ok(memoUiSource.includes('approvalSnapshot'));
 });
