@@ -265,7 +265,7 @@ function field(label,name,value,opts){
  opts=opts||{};
  return '<label class="memo-field '+(opts.wide?'wide':'')+'"><span>'+esc(label)+'</span>'+
   (opts.textarea?'<textarea data-memo-field="'+esc(name)+'" '+(opts.disabled?'disabled':'')+' placeholder="'+esc(opts.placeholder||'')+'">'+esc(value)+'</textarea>':
-  '<input data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.disabled?'disabled':'')+' placeholder="'+esc(opts.placeholder||'')+'">')+
+  '<input data-memo-field="'+esc(name)+'" type="'+esc(opts.type||'text')+'" value="'+esc(value)+'" '+(opts.disabled?'disabled':'')+(opts.amount?' data-amount-input="true" inputmode="decimal" dir="ltr"':'')+(opts.readonly?' readonly':'')+' placeholder="'+esc(opts.placeholder||'')+'">')+
  '</label>';
 }
 function currencyOptions(value){
@@ -279,7 +279,7 @@ function renderRows(m,editable){
   rows.forEach(function(row,i){html+='<tr data-memo-row="'+i+'"><td>'+(i+1)+'</td>'+
    '<td><input data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
    '<td><input data-row-field="phone" value="'+esc(row.phone)+'" placeholder="الجوال" '+(editable?'':'disabled')+'></td>'+
-   '<td><input data-row-field="amount" type="number" min="0" step="0.01" value="'+esc(row.amount)+'" placeholder="0" '+(editable?'':'disabled')+'></td>'+
+   '<td><div class="memo-edit-amount"><input data-row-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(row.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'><small class="memo-amount-words-live">'+esc(amountInArabicWords(row.amount,row.currency||'YER'))+'</small></div></td>'+
    '<td><select data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
    '<td><input data-row-field="statement" value="'+esc(row.statement)+'" placeholder="البيان" '+(editable?'':'disabled')+'></td>'+
    '<td class="memo-no-print">'+(editable?'<button class="memo-row-recall" type="button" data-recall-row="'+i+'" aria-label="استرجاع بيانات سابقة">↶</button>':'')+'</td>'+
@@ -293,7 +293,7 @@ function renderRows(m,editable){
   '<div class="memo-single-fields">'+
   field('الاسم','row-name',row.name,{disabled:!editable})+
   field('رقم الجوال','row-phone',row.phone,{disabled:!editable,type:'tel'})+
-  field('المبلغ رقمًا','row-amount',row.amount,{disabled:!editable,type:'number'})+
+  field('المبلغ رقمًا','row-amount',formatMemoInputAmount(row.amount),{disabled:!editable,type:'text',amount:true,placeholder:'0.00'})+
   '<label class="memo-field"><span>العملة</span><select data-memo-field="row-currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></label>'+
   field('المبلغ كتابةً','row-amountWords',row.amountWords,{disabled:!editable,wide:true})+
   field('البيان','row-statement',row.statement,{disabled:!editable,wide:true,textarea:true})+
@@ -475,7 +475,7 @@ function renderEditor(){
    '<div class="memo-table-wrap"><table class="memo-edit-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th><th></th></tr></thead><tbody>'+
    rows.map(function(row,i){return '<tr><td>'+(i+1)+'</td><td><input data-memo-row="'+i+'" data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
     '<td><input data-memo-row="'+i+'" data-row-field="phone" value="'+esc(row.phone)+'" placeholder="رقم الجوال" '+(editable?'':'disabled')+'></td>'+
-    '<td><input data-memo-row="'+i+'" data-row-field="amount" type="number" min="0" step="0.01" value="'+esc(row.amount)+'" placeholder="0.00" '+(editable?'':'disabled')+'></td>'+
+    '<td><div class="memo-edit-amount"><input data-memo-row="'+i+'" data-row-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(row.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'><small class="memo-amount-words-live" data-row-amount-words="'+i+'">'+esc(amountInArabicWords(row.amount,row.currency||'YER'))+'</small></div></td>'+
     '<td><select data-memo-row="'+i+'" data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
     '<td><input data-memo-row="'+i+'" data-row-field="statement" value="'+esc(row.statement)+'" placeholder="سبب التحويل أو البيان" '+(editable?'':'disabled')+'></td>'+
     '<td class="memo-row-actions">'+(editable?'<button type="button" data-recall-row="'+i+'" aria-label="استرجاع مستفيد">↶</button><button type="button" data-remove-row="'+i+'" aria-label="حذف المستفيد">×</button>':'')+'</td></tr>'}).join('')+
@@ -486,9 +486,9 @@ function renderEditor(){
    '<div class="memo-form-grid memo-recipient-grid">'+
     field('اسم المستفيد','row-name',row.name,{disabled:!editable,placeholder:'الاسم الكامل للمستفيد'})+
     field('رقم الجوال','row-phone',row.phone,{disabled:!editable,type:'tel',placeholder:'رقم التواصل'})+
-    field('المبلغ رقمًا','row-amount',row.amount,{disabled:!editable,type:'number',placeholder:'0.00'})+
+    field('المبلغ رقمًا','row-amount',formatMemoInputAmount(row.amount),{disabled:!editable,type:'text',amount:true,placeholder:'0.00'})+
     '<label class="memo-field"><span>العملة</span><select data-memo-field="row-currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></label>'+
-    field('المبلغ كتابةً','row-amountWords',row.amountWords,{disabled:!editable,wide:true,placeholder:'يُحوّل المبلغ إلى كلمات تلقائياً ويمكن تعديله'})+
+    field('المبلغ كتابةً','row-amountWords',amountInArabicWords(row.amount,row.currency||'YER'),{disabled:!editable,readonly:true,wide:true,placeholder:'يُحوّل المبلغ إلى كلمات تلقائياً حسب العملة'})+
     field('البيان','row-statement',row.statement,{disabled:!editable,wide:true,textarea:true,placeholder:'تفاصيل أو سبب التحويل'})+
    '</div>';
  }
@@ -558,31 +558,51 @@ function readFormData(){
   $$('[data-memo-row][data-row-field]',screen).forEach(function(input){
    var index=Number(input.dataset.memoRow),fieldName=input.dataset.rowField;
    if(!rowsByIndex[index])rowsByIndex[index]={id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:'',_sourceIndex:index};
-   rowsByIndex[index][fieldName]=input.value;
+   rowsByIndex[index][fieldName]=fieldName==='amount'?normalizeAmountValue(input.value):input.value;
   });
-  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){common.rows.push(rowsByIndex[index])});
+  Object.keys(rowsByIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){var row=rowsByIndex[index];row.amountWords=amountInArabicWords(row.amount,row.currency);common.rows.push(row)});
  }else{
-  common.rows=[{id:'',name:get('row-name'),phone:get('row-phone'),amount:get('row-amount'),currency:get('row-currency')||'YER',amountWords:get('row-amountWords'),statement:get('row-statement')}];
+  common.rows=[{id:'',name:get('row-name'),phone:get('row-phone'),amount:normalizeAmountValue(get('row-amount')),currency:get('row-currency')||'YER',amountWords:amountInArabicWords(get('row-amount'),get('row-currency')||'YER'),statement:get('row-statement')}];
  }
  if(!common.rows.length)common.rows=[blankRow()];
  return common;
 }
 function initializeAmountWords(screen,m){
- if(!screen||!m||m.kind!=='single')return;
- var amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
- if(!amount||!words)return;
- var generated=amountInArabicWords(amount.value,currency&&currency.value||'YER');
- words.dataset.manual=words.value&&words.value.trim()!==generated?'true':'false';
- if(!words.value&&generated){words.value=generated;words.dataset.manual='false'}
+ if(!screen||!m)return;
+ if(m.kind==='single'){
+  var amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
+  if(amount&&words)words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');
+ }else{
+  $$('[data-memo-row][data-row-field="amount"]',screen).forEach(function(input){updateMultiAmountWords(screen,input.dataset.memoRow)});
+ }
+}
+function updateMultiAmountWords(screen,index){
+ var amount=$('[data-memo-row="'+index+'"][data-row-field="amount"]',screen);
+ var currency=$('[data-memo-row="'+index+'"][data-row-field="currency"]',screen);
+ var words=$('[data-row-amount-words="'+index+'"]',screen);
+ if(words)words.textContent=amountInArabicWords(amount&&amount.value,currency&&currency.value||'YER');
+}
+function formatAmountInputElement(input,fixed){
+ if(!input)return;
+ var old=String(input.value||''),start=typeof input.selectionStart==='number'?input.selectionStart:old.length;
+ var digitsBefore=old.slice(0,start).replace(/\\D/g,'').length;
+ var formatted=formatAmountInput(old,!!fixed);
+ input.value=formatted;
+ if(typeof input.setSelectionRange==='function'){
+  var pos=0,count=0;
+  while(pos<formatted.length&&count<digitsBefore){if(/\\d/.test(formatted.charAt(pos)))count++;pos++}
+  try{input.setSelectionRange(pos,pos)}catch(e){}
+ }
 }
 function handleMemoFormChange(event){
  var target=event&&event.target;if(!target)return;
  var isMemoField=target.hasAttribute('data-memo-field')||target.hasAttribute('data-row-field')||target.hasAttribute('data-greg-part')||target.hasAttribute('data-hijri-part');
  if(!isMemoField)return;
- if(target.getAttribute('data-memo-field')==='row-amountWords')target.dataset.manual=target.value.trim()?'true':'false';
+ if(target.hasAttribute('data-amount-input')&&event.type==='input')formatAmountInputElement(target,false);
  var screen=$('#memo-screen'),amount=$('[data-memo-field="row-amount"]',screen),currency=$('[data-memo-field="row-currency"]',screen),words=$('[data-memo-field="row-amountWords"]',screen);
- if(amount&&words&&target!==words&&(target===amount||target===currency)&&words.dataset.manual!=='true'){
-  words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');words.dataset.manual='false';
+ if(amount&&words&&(target===amount||target===currency))words.value=amountInArabicWords(amount.value,currency&&currency.value||'YER');
+ if(target.hasAttribute('data-row-field')&&(target.dataset.rowField==='amount'||target.dataset.rowField==='currency')){
+  updateMultiAmountWords(screen,target.dataset.memoRow);
  }
  markFormDirty();
 }
