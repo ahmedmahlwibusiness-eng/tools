@@ -205,18 +205,18 @@ test('transfer memo editor contains one streamlined toolbar and a dedicated edit
 });
 test('memo form actions preserve the latest auto-saved memo identity', () => {
   const start = memoUiSource.indexOf('function mergeMemoFormData(');
-  const end = memoUiSource.indexOf('\\nfunction syncMemoActionButtons', start);
+  const end = memoUiSource.indexOf('\nfunction syncMemoActionButtons', start);
   assert.ok(start >= 0 && end > start, 'the current-state merge helper is present');
   const context = {
     state: { memo: { id: 'memo-2026-0007', number: '2026/0007', status: 'draft', serverValue: true } },
     blankMemo: () => ({ id: '', number: '', status: 'draft' })
   };
-  runInNewContext(memoUiSource.slice(start, end) + '\\nglobalThis.mergeMemoFormData = mergeMemoFormData;', context);
+  runInNewContext(memoUiSource.slice(start, end) + '\nglobalThis.mergeMemoFormData = mergeMemoFormData;', context);
   const merged = context.mergeMemoFormData({ kind: 'multiple', rows: [] }, { id: '', number: '' });
   assert.equal(merged.id, 'memo-2026-0007');
   assert.equal(merged.number, '2026/0007');
   assert.equal(merged.serverValue, true);
-  assert.equal((memoUiSource.match(/mergeMemoFormData\\(data,m\\)/g) || []).length, 5,
+  assert.equal((memoUiSource.match(/mergeMemoFormData\(data,m\)/g) || []).length, 5,
     'all beneficiary and transfer actions must merge against the current saved memo');
 });
 
