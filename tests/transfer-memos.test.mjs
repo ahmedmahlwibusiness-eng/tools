@@ -200,7 +200,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('function memoFlattenRows'));
   assert.ok(script.includes('memo-transfer-amount-words'));
   assert.ok(styles.includes('.memo-beneficiary-card'));
-  assert.ok(styles.includes('.memo-doc-transfer-table th:nth-child(7)'));
+  assert.ok(styles.includes('.memo-doc-transfer-table th:nth-child(6)'));
   assert.ok(script.includes('function memoTotalsByCurrency'));
   assert.ok(script.includes('function memoMultiInput(index,fieldName,value,opts)'));
   assert.ok(script.includes('function memoMultiSelect(index,value)'));
@@ -510,7 +510,7 @@ test('A4 letterheads default to white and are saved privately for each memo crea
   assert.ok(!workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
 });
 
-test('single transfer uses an expanded A4 layout and multiple transfers paginate by estimated row height',()=>{
+test('single transfer uses an expanded A4 layout and multiple transfers paginate with compact one-line rows',()=>{
   const start=memoUiSource.indexOf('function memoTextLineCount');
   const end=memoUiSource.indexOf('function memoSingleDetailsMarkup',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
@@ -528,7 +528,9 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   for(const page of manyCurrencyPages.slice(0,-1)){
     assert.equal(page.rows.length%2,0,'two-column cards should not split a side-by-side pair across pages');
   }
-  assert.ok(longPages.length>shortPages.length,'long cell text should require additional pages');
+  assert.equal(helpers.memoRowPageUnits(shortRows[0]),.65,'multiple rows use a compact fixed line-height estimate');
+  assert.equal(helpers.memoRowPageUnits(longRows[0]),.65,'long text does not force a row to wrap onto extra lines');
+  assert.equal(longPages.length,shortPages.length,'single-line table rows allow the same beneficiary count per page');
   for(const pages of [shortPages,longPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
     let expectedStart=0;
@@ -536,9 +538,16 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   }
   assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
   assert.ok(memoUiSource.includes('transferMarkers[(firstRowIndex+index)%transferMarkers.length]'));
+  const pageStart=memoUiSource.indexOf('function memoPageFields');
+  const pageEnd=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',pageStart);
+  const pageRenderer=memoUiSource.slice(pageStart,pageEnd);
+  assert.ok(pageRenderer.includes('<th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th>'));
+  assert.ok(!pageRenderer.includes('<th>المبلغ كتابةً</th>'));
+  assert.ok(!pageRenderer.includes('memo-doc-amount-words-cell'));
+  assert.ok(pageRenderer.includes('colspan="6"'));
+  assert.ok(pageRenderer.includes('title="'+"'+esc(row.statement||'—')+'"+''));
   assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--single.has-letterhead .memo-paper-inner{'));
-  assert.ok(cssSource.includes('inset:27mm 10mm 52mm!important;gap:2.2mm!important'));
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-notes p{'));
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-audit{'));
   const longSingleRows=shortRows.slice(0,3).map(row=>({...row,amountWords:'مبلغ مكتوب بالتفصيل '.repeat(4),statement:'شرح تحويل طويل '.repeat(4)}));
@@ -555,11 +564,9 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(cssSource.includes('.memo-print-root .memo-single-transfer-list{grid-template-columns:repeat(2,minmax(0,1fr))!important'));
   assert.ok(memoUiSource.includes("html+=memoApprovalMarkup(m,permissions,printMode)"));
   assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
-  assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
   assert.ok(memoUiSource.includes('memoPageChunks(merged,rows)'));
   assert.ok(memoUiSource.includes('memoPageChunks(m,rows)'));
 });
-
 test('empty default subject is retained as empty rather than stored as طلب تحويل',async()=>{
   const {store}=makeStore();
   const created=await call(store,{command:'create',data:{kind:'single',beneficiaries:[
@@ -1008,8 +1015,27 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 });
 
 
+test('multiple transfer print table is compact and keeps all beneficiary values on one line',()=>{
+  const start=memoUiSource.indexOf('function memoPageFields');
+  const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
+  const renderer=memoUiSource.slice(start,end);
+  assert.ok(renderer.includes('<th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>البيان</th>'));
+  assert.ok(!renderer.includes('المبلغ كتابةً'));
+  assert.ok(!renderer.includes('memo-doc-amount-words-cell'));
+  assert.ok(renderer.includes('colspan="6"'));
+  assert.ok(renderer.includes('title="'+"'+esc(row.name||'—')+'"+''));
+  assert.ok(renderer.includes('title="'+"'+esc(row.statement||'—')+'"+''));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-paper--multiple .memo-doc-transfer-table th:nth-child(6)'));
+  assert.ok(memoPrintClarityCssSource.includes('white-space:nowrap!important'));
+  assert.ok(memoPrintClarityCssSource.includes('text-overflow:ellipsis!important'));
+  assert.ok(memoPrintClarityCssSource.includes('inset:27mm 10mm 43mm!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper--multiple.has-letterhead .memo-paper-inner{'));
+  assert.ok(memoPrintClarityCssSource.includes('inset:9.09% 4.76% 14.48%!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-audit{'));
+  assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
+});
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=6'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=7'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
