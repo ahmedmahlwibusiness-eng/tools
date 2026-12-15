@@ -423,3 +423,31 @@ test('A4 letterheads default to white and are saved privately for each memo crea
   assert.ok(workerSource.includes('base64,[A-Za-z0-9+/]+={0,2}'));
   assert.ok(!workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
 });
+
+test('single transfer uses an expanded A4 layout and multiple transfers paginate by estimated row height',()=>{
+  const start=memoUiSource.indexOf('function memoTextLineCount');
+  const end=memoUiSource.indexOf('function memoPageFields',start);
+  assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
+  const context={};
+  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
+  const helpers=context.memoLayoutHelpers;
+  const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية'}));
+  const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
+  const shortPages=helpers.memoPageChunks({kind:'multiple'},shortRows);
+  const longPages=helpers.memoPageChunks({kind:'multiple'},longRows);
+  const singlePages=helpers.memoPageChunks({kind:'single'},shortRows);
+  assert.equal(singlePages.length,1);
+  assert.ok(longPages.length>shortPages.length,'long cell text should require additional pages');
+  for(const pages of [shortPages,longPages]){
+    assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
+    let expectedStart=0;
+    for(const page of pages){assert.equal(page.start,expectedStart);expectedStart+=page.rows.length}
+  }
+  assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
+  assert.ok(memoUiSource.includes('firstRowIndex+index+1'));
+  assert.ok(cssSource.includes('.memo-paper--single .memo-paper-inner'));
+  assert.ok(cssSource.includes('.memo-paper--single .memo-doc-table tbody tr{height:18cqw}'));
+  assert.ok(cssSource.includes('.memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid;page-break-inside:avoid}'));
+  assert.ok(memoUiSource.includes('memoPageChunks(merged,rows)'));
+  assert.ok(memoUiSource.includes('memoPageChunks(m,rows)'));
+});
