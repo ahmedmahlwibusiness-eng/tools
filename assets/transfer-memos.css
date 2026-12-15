@@ -539,3 +539,18 @@
  .memo-doc-transfer-table .memo-doc-amount-words-cell{font-size:6.2pt!important;line-height:1.35!important}
  .memo-doc-transfer-table .memo-doc-recipient-cell,.memo-doc-transfer-table .memo-doc-phone-cell{background:#f3f6f8!important}
 }
+
+
+/* Fill a single-beneficiary page without clipping when multiple currencies are present. */
+.memo-paper--single-lines-1 .memo-doc-transfer-table tbody tr{height:22cqw}
+.memo-paper--single-lines-2 .memo-doc-transfer-table tbody tr{height:16cqw}
+.memo-paper--single-lines-3 .memo-doc-transfer-table tbody tr{height:12cqw}
+.memo-paper--single-lines-4 .memo-doc-transfer-table tbody tr{height:10cqw}
+.memo-paper--single-lines-5 .memo-doc-transfer-table tbody tr{height:8cqw}
+@media print{
+ .memo-print-root .memo-paper--single-lines-1 .memo-doc-transfer-table tbody tr{height:48mm!important}
+ .memo-print-root .memo-paper--single-lines-2 .memo-doc-transfer-table tbody tr{height:34mm!important}
+ .memo-print-root .memo-paper--single-lines-3 .memo-doc-transfer-table tbody tr{height:27mm!important}
+ .memo-print-root .memo-paper--single-lines-4 .memo-doc-transfer-table tbody tr{height:23mm!important}
+ .memo-print-root .memo-paper--single-lines-5 .memo-doc-transfer-table tbody tr{height:19mm!important}
+}
