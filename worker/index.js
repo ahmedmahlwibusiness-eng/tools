@@ -1749,8 +1749,9 @@ async function canUseTransferMemos(identity, env) {
   const own = access.users[identity.username] || {};
   const memoSettings = await readTransferMemoAdminSettings(env);
   const permissions = transferMemoActionPermissionsForUser(identity.username, own, memoSettings);
-  return permissions.view === true || MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true) ||
-    permissions.create === true || permissions.postApprovalEdit === true;
+  return permissions.view === true || permissions.create === true || permissions.edit === true ||
+    permissions.postApprovalEdit === true || permissions.signAccounts === true ||
+    permissions.signAudit === true || permissions.signFinance === true || permissions.signManagement === true;
 }
 function defaultTransferMemoActionPermissions() {
   return Object.fromEntries(TRANSFER_MEMO_ACTION_PERMISSION_IDS.map(id => [id, false]));
@@ -3984,7 +3985,9 @@ export default {
           const memoSettings = await readTransferMemoAdminSettings(env);
           const memoActions = transferMemoActionPermissionsForUser(auth.username, assigned, memoSettings);
           tools.transfer_memos = memoActions.view === true || memoActions.create === true ||
-            memoActions.postApprovalEdit === true || MEMO_SIGN_PERMISSION_IDS.some(id => assigned[id] === true);
+            memoActions.edit === true || memoActions.postApprovalEdit === true ||
+            memoActions.signAccounts === true || memoActions.signAudit === true ||
+            memoActions.signFinance === true || memoActions.signManagement === true;
         }
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
