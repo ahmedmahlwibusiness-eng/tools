@@ -6495,7 +6495,8 @@ export class TransferMemoStore {
       username: String(actor.username || "").slice(0, 40),
       email: String(actor.email || "").slice(0, 180),
       displayName: String(actor.displayName || actor.username || actor.email || "مستخدم").slice(0, 100),
-      isAdmin: actor.isAdmin === true
+      isAdmin: actor.isAdmin === true,
+      canEditApproved: actor.canEditApproved === true
     };
   }
 
@@ -6607,16 +6608,46 @@ export class TransferMemoStore {
         const id = String(input.id || "");
         const data = this.cleanData(input.data);
         const actor = this.cleanActor(input.actor);
+        const editReason = String(input.editReason || "").trim().slice(0, 500);
         const memo = await this.ctx.storage.transaction(async () => {
           const key = "memo:record:" + id;
           const record = await this.ctx.storage.get(key);
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
-          if (!["draft", "returned"].includes(record.status)) throw Object.assign(new Error("لا يمكن تعديل مذكرة دخلت مراحل الاعتماد أو تم اعتمادها."), { status: 409 });
-          if (!actor.isAdmin && record.createdBy.key !== actor.key) throw Object.assign(new Error("التعديل متاح لمنشئ المذكرة أو للإدارة فقط."), { status: 403 });
+          const approvedStatus = ["approved", "paper_approval"].includes(record.status);
+          const continuingAuthorizedEdit = !!(
+            actor.canEditApproved && record.postApprovalEditBy && record.postApprovalEditBy.key === actor.key
+          );
+          const authorizedPostApprovalEdit = approvedStatus && actor.canEditApproved;
+          if (!["draft", "returned"].includes(record.status) && !authorizedPostApprovalEdit && !continuingAuthorizedEdit) {
+            throw Object.assign(new Error("لا يمكن تعديل مذكرة دخلت مراحل الاعتماد أو تم اعتمادها إلا بصلاحية التعديل بعد الاعتماد."), { status: 409 });
+          }
+          if (!actor.isAdmin && record.createdBy?.key !== actor.key && !authorizedPostApprovalEdit && !continuingAuthorizedEdit) {
+            throw Object.assign(new Error("التعديل متاح لمنشئ المذكرة أو للمستخدم المخول بالتعديل بعد الاعتماد فقط."), { status: 403 });
+          }
+          if (authorizedPostApprovalEdit && editReason.length < 3) {
+            throw Object.assign(new Error("سبب التعديل بعد الاعتماد إلزامي."), { status: 400 });
+          }
+          const previousStatus = record.status;
+          const previousApproval = {
+            status: record.status || "draft",
+            approvalMode: record.approvalMode || "",
+            submittedAt: record.submittedAt || null,
+            approvedAt: record.approvedAt || null,
+            paperApprovalAt: record.paperApprovalAt || null,
+            paperApprovalBy: record.paperApprovalBy || null,
+            signatures: record.signatures || {}
+          };
           record.versions = Array.isArray(record.versions) ? record.versions : [];
           record.versions.push({
             revision: record.revision, at: record.updatedAt, by: record.updatedBy,
-            data: { kind: record.kind, date: record.date, correspondingDate: record.correspondingDate, toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting, introduction: record.introduction, notes: record.notes, rows: record.rows }
+            data: {
+              kind: record.kind, date: record.date, correspondingDate: record.correspondingDate,
+              toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting,
+              introduction: record.introduction, notes: record.notes,
+              beneficiaries: record.beneficiaries, rows: record.rows
+            },
+            approvalSnapshot: previousApproval,
+            revisionReason: authorizedPostApprovalEdit ? editReason : ""
           });
           if (record.versions.length > 20) record.versions = record.versions.slice(-20);
           Object.assign(record, data);
@@ -6624,13 +6655,26 @@ export class TransferMemoStore {
           record.approvalMode = "";
           record.paperApprovalAt = null;
           record.paperApprovalBy = null;
+          record.submittedAt = null;
+          record.approvedAt = null;
           record.signatures = { accounts: null, audit: null, finance: null, management: null };
           record.returnReason = "";
           record.returnedStage = "";
+          record.returnedAt = null;
+          record.postApprovalEditBy = authorizedPostApprovalEdit
+            ? { key: actor.key, username: actor.username, displayName: actor.displayName, editedAt: new Date().toISOString() }
+            : (record.postApprovalEditBy || null);
+          record.postApprovalEditReason = authorizedPostApprovalEdit ? editReason : (record.postApprovalEditReason || "");
           record.revision = (Number(record.revision) || 1) + 1;
           record.updatedBy = actor;
           record.updatedAt = new Date().toISOString();
-          this.addEvent(record, "updated", actor, "تعديل بيانات المذكرة وإعادة دورة الاعتماد");
+          const action = authorizedPostApprovalEdit
+            ? "updated_after_approval"
+            : (continuingAuthorizedEdit ? "continued_post_approval_edit" : "updated");
+          const detail = authorizedPostApprovalEdit
+            ? "تعديل بعد الاعتماد (" + previousStatus + ")؛ أعيدت النسخة الجديدة إلى المسودة لإعادة دورة الاعتماد. السبب: " + editReason
+            : "تعديل بيانات المذكرة وإعادة دورة الاعتماد";
+          this.addEvent(record, action, actor, detail);
           await this.ctx.storage.put(key, record);
           await this.saveBeneficiaries(record.beneficiaries, record.updatedAt);
           return record;
