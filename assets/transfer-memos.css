@@ -606,3 +606,78 @@
  .memo-print-root .memo-single-transfer-field{padding-bottom:.6mm}
  .memo-print-root .memo-single-transfer-field p{font-size:7.4pt!important;line-height:1.4!important}
 }
+
+/* Print revision: larger Arabic type and a clear frame around every A4 memo page. */
+@media print{
+ .memo-print-root .memo-paper-inner{
+  box-sizing:border-box!important;
+  outline:2px solid #17394f!important;
+  outline-offset:-1mm!important;
+ }
+ .memo-print-root .memo-doc-head{border-bottom:2px solid #3e566e!important;padding-bottom:2mm!important}
+ .memo-print-root .memo-doc-section-title{
+  border:1.4px solid #50677e!important;
+  border-right:3px solid #8f2029!important;
+ }
+ .memo-print-root .memo-doc-table{border:1.8px solid #29465f!important}
+ .memo-print-root .memo-doc-table th,
+ .memo-print-root .memo-doc-table td{border:1.25px solid #64798d!important;padding:2mm 1.5mm!important}
+ .memo-print-root .memo-doc-total,
+ .memo-print-root .memo-doc-words,
+ .memo-print-root .memo-doc-notes{border:1.5px solid #526b82!important}
+ .memo-print-root .memo-doc-eyebrow{font-size:8pt!important}
+ .memo-print-root .memo-doc-head h2{font-size:19pt!important}
+ .memo-print-root .memo-doc-head p,
+ .memo-print-root .memo-doc-greeting,
+ .memo-print-root .memo-doc-introduction,
+ .memo-print-root .memo-doc-continuation{font-size:9.5pt!important;line-height:1.7!important}
+ .memo-print-root .memo-doc-meta small{font-size:8pt!important}
+ .memo-print-root .memo-doc-meta strong{font-size:9.5pt!important}
+ .memo-print-root .memo-doc-routing small,
+ .memo-print-root .memo-doc-words small{font-size:8pt!important}
+ .memo-print-root .memo-doc-routing strong{font-size:10pt!important}
+ .memo-print-root .memo-doc-section-title span{font-size:10pt!important}
+ .memo-print-root .memo-doc-section-title small{font-size:8pt!important}
+ .memo-print-root .memo-doc-total{font-size:9pt!important}
+ .memo-print-root .memo-doc-words strong,
+ .memo-print-root .memo-doc-notes p{font-size:8.8pt!important;line-height:1.65!important}
+ .memo-print-root .memo-doc-notes>strong,
+ .memo-print-root .memo-doc-thanks{font-size:9pt!important}
+ .memo-print-root .memo-approval-title{font-size:8pt!important}
+ .memo-print-root .memo-approval-body>strong{font-size:8pt!important}
+ .memo-print-root .memo-approval-body>small{font-size:6.5pt!important}
+ .memo-print-root .memo-doc-audit{font-size:6.5pt!important}
+ .memo-print-root .memo-doc-page-number{font-size:6pt!important}
+
+ /* Single transfer: retain the vertical information layout and emphasize each currency card. */
+ .memo-print-root .memo-paper--single .memo-doc-routing small{font-size:8.5pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-routing strong{font-size:11.5pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-greeting,
+ .memo-print-root .memo-paper--single .memo-doc-introduction{font-size:10.5pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-section-title span{font-size:10.5pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-table{font-size:10pt!important}
+ .memo-print-root .memo-paper--single .memo-doc-table th,
+ .memo-print-root .memo-paper--single .memo-doc-table td{padding:2.6mm 1.8mm!important}
+ .memo-print-root .memo-paper--single .memo-doc-total{font-size:10pt!important}
+ .memo-print-root .memo-single-recipient,
+ .memo-print-root .memo-single-transfer-card{
+  border:1.5px solid #526a80!important;
+  border-radius:1.5mm!important;
+ }
+ .memo-print-root .memo-single-recipient{border-right:3px solid #244763!important}
+ .memo-print-root .memo-single-transfer-card{border-right:3px solid #244763!important}
+ .memo-print-root .memo-single-recipient-title{font-size:9pt!important}
+ .memo-print-root .memo-single-info-row small,
+ .memo-print-root .memo-single-transfer-field small{font-size:8pt!important}
+ .memo-print-root .memo-single-info-row strong,
+ .memo-print-root .memo-single-transfer-field strong{font-size:10pt!important}
+ .memo-print-root .memo-single-transfer-head{border-bottom:1.5px solid #708398!important}
+ .memo-print-root .memo-single-transfer-head strong{font-size:9pt!important}
+ .memo-print-root .memo-single-transfer-field p{font-size:9pt!important;line-height:1.55!important}
+
+ /* Multiple transfer: keep the table layout, but make its text and cell borders more legible. */
+ .memo-print-root .memo-paper--multiple .memo-doc-table{font-size:8.5pt!important}
+ .memo-print-root .memo-paper--multiple .memo-doc-table th,
+ .memo-print-root .memo-paper--multiple .memo-doc-table td{padding:2mm 1.2mm!important}
+ .memo-print-root .memo-paper--multiple .memo-doc-table .memo-doc-amount-words-cell{font-size:7.2pt!important;line-height:1.4!important}
+}
