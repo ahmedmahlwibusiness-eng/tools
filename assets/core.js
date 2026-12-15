@@ -181,7 +181,7 @@ function accountLinkPanel(){
     var current=authInstance&&authInstance.currentUser;
     if(!current)return toast('سجّل الدخول مجدداً قبل تعديل طرق الدخول.');
     current.unlink(id).then(function(result){
-     return saveSdkSession(result.user).then(function(token){return recordMember(token)}).then(function(){box.replaceWith(accountLinkPanel());toast('تم فصل طريقة الدخول بنجاح.')});
+     return saveSdkSession(result.user).then(function(){return result.user.getIdToken(true)}).then(function(token){return recordMember(token)}).then(function(){box.replaceWith(accountLinkPanel());toast('تم فصل طريقة الدخول بنجاح.')});
     }).catch(function(error){toast(authErrorText(error))});
    }));
   }else{
@@ -194,7 +194,7 @@ function accountLinkPanel(){
  if(ids.indexOf('google.com')<0){
   var googleLinkButton=btn('ربط حساب Google','user',function(){
    googleLinkButton.disabled=true;
-   providerLogin().then(function(user){return saveSdkSession(user)}).then(function(token){return recordMember(token)})
+   providerLogin().then(function(user){return saveSdkSession(user).then(function(){return user.getIdToken(true)})}).then(function(token){return recordMember(token)})
     .then(function(){box.replaceWith(accountLinkPanel());toast('تم ربط Google بالحساب نفسه بنجاح.')})
     .catch(function(error){toast(authErrorText(error))})
     .finally(function(){googleLinkButton.disabled=false});
@@ -209,7 +209,7 @@ function accountLinkPanel(){
    var submit=form.querySelector('button[type=submit]');submit.disabled=true;
    var credential=firebase.auth.EmailAuthProvider.credential(email.value.trim(),password.value);
    authReady().then(function(){var current=authInstance.currentUser;if(!current)throw new Error('سجّل الدخول مرة أخرى قبل ربط البريد.');return current.linkWithCredential(credential)})
-    .then(function(r){return saveSdkSession(r.user)})
+    .then(function(r){return saveSdkSession(r.user).then(function(){return r.user.getIdToken(true)})})
     .then(function(token){return recordMember(token)})
     .then(function(){status.textContent='تم ربط البريد وكلمة المرور بالحساب نفسه ✓';password.value='';box.replaceWith(accountLinkPanel())})
     .catch(function(e){status.textContent=authErrorText(e)}).finally(function(){submit.disabled=false});
