@@ -1716,3 +1716,86 @@
   width:max-content!important;min-width:0!important;gap:.35mm .8mm!important
  }
 }
+
+
+/* Robust three-zone header: number on the right, title truly centered, dates on the left. */
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card{
+ position:relative!important;display:flex!important;flex-direction:row!important;
+ direction:rtl!important;justify-content:space-between!important;align-items:center!important;
+ gap:0!important;width:100%!important;min-width:0!important;min-height:13mm!important;
+ box-sizing:border-box!important;padding:1.6mm 2.5mm!important
+}
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-number-row{
+ position:relative!important;order:1!important;flex:0 0 auto!important;
+ justify-self:auto!important;align-self:center!important;margin:0!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:1.2mm!important;white-space:nowrap!important;
+ direction:rtl!important;max-width:31%!important
+}
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block{
+ position:absolute!important;left:50%!important;top:50%!important;
+ transform:translate(-50%,-50%)!important;z-index:1!important;
+ display:grid!important;justify-items:center!important;align-content:center!important;
+ text-align:center!important;min-width:0!important;width:max-content!important;
+ max-width:34%!important;margin:0!important;padding:0!important;
+ direction:rtl!important
+}
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block .memo-doc-eyebrow,
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block h2{
+ display:block!important;width:100%!important;text-align:center!important;
+ white-space:nowrap!important;margin:0!important
+}
+.memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-date{
+ position:relative!important;order:3!important;flex:0 0 auto!important;
+ justify-self:auto!important;align-self:center!important;margin:0!important;
+ display:grid!important;grid-template-columns:max-content max-content!important;
+ direction:rtl!important;width:max-content!important;max-width:31%!important;
+ min-width:0!important;gap:.35mm 1mm!important;padding:0!important
+}
+/* Reduce only the gap between the greeting and its following instruction. */
+.memo-paper .memo-paper-inner>.memo-doc-greeting{
+ margin-top:0!important;margin-bottom:-.8cqw!important;line-height:1.5!important
+}
+.memo-paper .memo-paper-inner>.memo-doc-introduction{
+ margin-top:0!important;line-height:1.5!important
+}
+@media print{
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card{
+  position:relative!important;display:flex!important;flex-direction:row!important;
+  direction:rtl!important;justify-content:space-between!important;align-items:center!important;
+  gap:0!important;width:100%!important;min-width:0!important;min-height:15mm!important;
+  box-sizing:border-box!important;padding:1.5mm 2.5mm!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-number-row{
+  position:relative!important;order:1!important;flex:0 0 auto!important;
+  justify-self:auto!important;align-self:center!important;margin:0!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:flex-start!important;gap:1mm!important;white-space:nowrap!important;
+  direction:rtl!important;max-width:31%!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;z-index:1!important;
+  display:grid!important;justify-items:center!important;align-content:center!important;
+  text-align:center!important;min-width:0!important;width:max-content!important;
+  max-width:34%!important;margin:0!important;padding:0!important;direction:rtl!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block .memo-doc-eyebrow,
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-title-block h2{
+  display:block!important;width:100%!important;text-align:center!important;
+  white-space:nowrap!important;margin:0!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner .memo-doc-head .memo-doc-identity-card>.memo-doc-date{
+  position:relative!important;order:3!important;flex:0 0 auto!important;
+  justify-self:auto!important;align-self:center!important;margin:0!important;
+  display:grid!important;grid-template-columns:max-content max-content!important;
+  direction:rtl!important;width:max-content!important;max-width:31%!important;
+  min-width:0!important;gap:.35mm 1mm!important;padding:0!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner>.memo-doc-greeting{
+  margin-top:0!important;margin-bottom:-2.5mm!important;line-height:1.45!important
+ }
+ .memo-print-root .memo-paper .memo-paper-inner>.memo-doc-introduction{
+  margin-top:0!important;line-height:1.45!important
+ }
+}
