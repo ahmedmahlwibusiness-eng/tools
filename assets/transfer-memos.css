@@ -1644,3 +1644,75 @@
   font-size:8pt!important;line-height:1.3!important;font-weight:900!important
  }
 }
+
+
+/* Keep the three header positions on narrow preview/PDF widths too. */
+.memo-paper .memo-doc-identity-card{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;
+ grid-template-areas:"dates title number"!important;
+ direction:ltr!important;align-items:center!important;justify-content:stretch!important;
+ gap:.55cqw!important;width:100%!important;min-width:0!important
+}
+.memo-paper .memo-doc-number-row{
+ grid-area:number!important;justify-self:end!important;align-self:center!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-end!important;gap:.35cqw!important;
+ direction:rtl!important;white-space:nowrap!important;min-width:0!important
+}
+.memo-paper .memo-doc-title-block{
+ grid-area:title!important;justify-self:center!important;align-self:center!important;
+ display:grid!important;justify-items:center!important;align-content:center!important;
+ text-align:center!important;min-width:0!important;padding:0!important
+}
+.memo-paper .memo-doc-date{
+ grid-area:dates!important;justify-self:start!important;align-self:center!important;
+ display:grid!important;grid-template-columns:max-content max-content!important;
+ grid-auto-flow:row!important;align-items:center!important;justify-items:start!important;
+ direction:rtl!important;width:max-content!important;min-width:0!important;
+ gap:.2cqw .4cqw!important;padding:0!important;margin:0!important
+}
+@media(max-width:650px){
+ .memo-paper .memo-doc-identity-card{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;
+  grid-template-areas:"dates title number"!important;
+  direction:ltr!important;flex-wrap:initial!important;
+  gap:.25rem!important;padding:.45rem .55rem!important
+ }
+ .memo-paper .memo-doc-number-row{grid-area:number!important;justify-self:end!important;flex:0 1 auto!important;gap:.2rem!important}
+ .memo-paper .memo-doc-title-block{grid-area:title!important;justify-self:center!important;max-width:100%!important}
+ .memo-paper .memo-doc-title-block h2{font-size:1.02rem!important}
+ .memo-paper .memo-doc-title-block .memo-doc-eyebrow{font-size:.64rem!important}
+ .memo-paper .memo-doc-date{grid-area:dates!important;justify-self:start!important;gap:.12rem .25rem!important}
+ .memo-paper .memo-doc-number-row small,.memo-paper .memo-doc-date-label,
+ .memo-paper .memo-doc-date-gregorian-label{font-size:.58rem!important}
+ .memo-paper .memo-doc-number-row strong,.memo-paper .memo-doc-date-hijri,
+ .memo-paper .memo-doc-date-gregorian{font-size:.66rem!important}
+}
+@media print{
+ .memo-print-root .memo-doc-identity-card{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;
+  grid-template-areas:"dates title number"!important;
+  direction:ltr!important;align-items:center!important;justify-content:stretch!important;
+  gap:1.3mm!important;width:100%!important;min-width:0!important;flex-wrap:initial!important
+ }
+ .memo-print-root .memo-doc-number-row{
+  grid-area:number!important;justify-self:end!important;display:flex!important;
+  flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;
+  gap:.8mm!important;direction:rtl!important;white-space:nowrap!important
+ }
+ .memo-print-root .memo-doc-title-block{
+  grid-area:title!important;justify-self:center!important;display:grid!important;
+  justify-items:center!important;align-content:center!important;text-align:center!important;
+  padding:0!important;min-width:0!important
+ }
+ .memo-print-root .memo-doc-title-block .memo-doc-eyebrow,
+ .memo-print-root .memo-doc-title-block h2{text-align:center!important}
+ .memo-print-root .memo-doc-date{
+  grid-area:dates!important;justify-self:start!important;display:grid!important;
+  grid-template-columns:max-content max-content!important;direction:rtl!important;
+  width:max-content!important;min-width:0!important;gap:.35mm .8mm!important
+ }
+}
