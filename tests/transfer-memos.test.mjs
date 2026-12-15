@@ -129,13 +129,17 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=35'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=32'));
+  assert.ok(page.includes('transfer-memos.js?v=36'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=33'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta>span:first-child strong'));
   assert.ok(styles.includes('.memo-print-root .memo-doc-meta>span:first-child strong'));
+  assert.ok(styles.includes('min-width:26%;padding:1.08cqw'));
+  assert.ok(styles.includes('justify-content:flex-start!important'));
+  assert.ok(styles.includes('.memo-paper .memo-doc-date-gregorian>bdi'));
+  assert.ok(script.includes('memoGregorianDateMarkup(m.date)'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -910,6 +914,12 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
   parts.forEach(part=>{if(part.type!=='literal')expected[part.type]=part.value});
   assert.equal(output.umm,[expected.day,expected.month,expected.year].join(' / '));
   assert.equal(output.gregorian,'15 / ديسمبر / 2026');
+  const markupContext={};
+  runInNewContext(memoUiSource.slice(start,end)+
+    "\nglobalThis.dateMarkup=memoGregorianDateMarkup('2026-12-15');",markupContext);
+  assert.equal(markupContext.dateMarkup,
+    '<bdi class="memo-gregorian-day" dir="ltr">15</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-month" dir="rtl">ديسمبر</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-year" dir="ltr">2026</bdi>',
+    'Gregorian visual order is isolated with bidi-safe segments');
   assert.ok(output.umm.includes(expected.month),'Arabic line uses the Umm al-Qura month name');
   assert.match(output.umm,/^[0-9]{2} \/ .+ \/ [0-9]{4}$/,'Arabic Umm al-Qura date uses Western digits');
   assert.doesNotMatch(output.umm,/[٠-٩]/,'Arabic-Indic digits are not used');
