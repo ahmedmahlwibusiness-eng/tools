@@ -108,8 +108,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=16'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=16'));
+  assert.ok(page.includes('transfer-memos.js?v=17'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=17'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -244,6 +244,38 @@ test('memo cancellation requires a reason, is restricted to its creator or admin
   assert.equal(resubmit.status,409);
   const sign=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
   assert.equal(sign.status,409);
+});
+
+test('permanent memo deletion is admin-only, requires exact number confirmation, and removes the record',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id,number=created.body.memo.number;
+  const adminActor={key:'i:owner',username:'owner',displayName:'مدير النظام',isAdmin:true};
+  const denied=await call(store,{command:'delete',id,confirmationNumber:number,adminAuthorized:false,actor});
+  assert.equal(denied.status,403);
+  const wrong=await call(store,{command:'delete',id,confirmationNumber:'999999',adminAuthorized:true,actor:adminActor});
+  assert.equal(wrong.status,409);
+  const deleted=await call(store,{command:'delete',id,confirmationNumber:number,adminAuthorized:true,actor:adminActor});
+  assert.equal(deleted.status,200);
+  assert.equal(deleted.body.deleted.id,id);
+  assert.equal(deleted.body.deleted.number,number);
+  const get=await call(store,{command:'get',id});
+  assert.equal(get.status,404);
+  const again=await call(store,{command:'delete',id,confirmationNumber:number,adminAuthorized:true,actor:adminActor});
+  assert.equal(again.status,404);
+});
+
+test('memo detail shows cancellation to creator even when an older worker omits canCancel, and permanent delete only to admins',()=>{
+  assert.ok(memoUiSource.includes("var canCancelMemo=m.status!=='cancelled'"));
+  assert.ok(memoUiSource.includes("state.actor.key===m.createdBy.key"));
+  assert.ok(memoUiSource.includes('id="memo-cancel"'));
+  assert.ok(memoUiSource.includes('id="memo-delete-final"'));
+  assert.ok(memoUiSource.includes('data-delete-memo'));
+  assert.ok(memoUiSource.includes('async function deleteMemoPermanently'));
+  assert.ok(workerSource.includes('if (!admin) return json({ error: { message: "الحذف النهائي مخصص لمدير النظام فقط." } }, 403, cors)'));
+  assert.ok(workerSource.includes('adminAuthorized: true'));
+  assert.ok(workerSource.includes('confirmationNumber: body.confirmationNumber'));
+  assert.ok(workerSource.includes('transfer_memo_permanently_deleted'));
 });
 
 test('approval records persist and clamp the signer-specific signature position and scale',async()=>{
