@@ -131,7 +131,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=44'));
+  assert.ok(page.includes('transfer-memos.js?v=45'));
   assert.ok(page.includes('assets/transfer-memos.css?v=43'));
 
   assert.ok(styles.includes('Refined official metadata card'));
@@ -1017,7 +1017,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=44'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=45'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1179,6 +1179,7 @@ test('transfer memo admin options are protected and default to preserving curren
   assert.ok(memoUiSource.includes('id="memo-admin-settings-modal"'));
   assert.ok(memoUiSource.includes('data-memo-post-approval-user'));
   assert.ok(memoUiSource.includes('function beginPostApprovalMemoEdit()'));
+  assert.ok(memoUiSource.includes('The memo API is the source of truth for access'));
   assert.ok(memoUiSource.includes('data.postApprovalEditReason=state.postApprovalEditReason'));
   assert.ok(memoUiSource.includes('permissions.canEditAfterApproval===true'));
   assert.ok(cssSource.includes('/* System-administrator memo settings and approved-revision controls. */'));
