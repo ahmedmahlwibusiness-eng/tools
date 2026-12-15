@@ -103,7 +103,7 @@ test('returned memo updates keep history and clear old approvals before resubmis
   const id=created.body.memo.id;
   await call(store,{command:'submit',id,actor});
   await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
-  const returned=await call(store,{command:'return',id,stage:'audit',reason:'راجع بيانات المستفيد',actor});
+  const returned=await call(store,{command:'return',id,stage:'audit',reason:'راجع بيانات المستفيد',actor:{...actor,canReturn:true}});
   assert.equal(returned.body.memo.status,'returned');
   const revised={...memoData,rows:[...memoData.rows,{name:'مستفيد ثالث',phone:'770000003',amount:30,currency:'YER'}]};
   const updated=await call(store,{command:'update',id,data:revised,actor});
@@ -278,20 +278,23 @@ test('memo form actions preserve the latest auto-saved memo identity', () => {
 test('unsaved memo exposes safe cancel and clear actions while permanent deletion waits for save', () => {
   assert.ok(memoUiSource.includes('id="memo-clear-draft"'));
   assert.ok(memoUiSource.includes("(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')"));
-  assert.ok(memoUiSource.includes("(hasSavedMemo?'':'disabled title="));
+  assert.ok(memoUiSource.includes('var canDelete=hasSavedMemo'));
+  assert.ok(memoUiSource.includes('var canClearDraft=!hasSavedMemo'));
   assert.ok(memoUiSource.includes('async function clearMemoDraft()'));
   assert.ok(memoUiSource.includes("if(!targetId){"));
   assert.ok(memoUiSource.includes('syncMemoActionButtons();'));
 });
 
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
-  assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
+  assert.ok(workerSource.includes('permissions.signAccounts === true ||'));
+  assert.ok(workerSource.includes('permissions.signManagement === true;'));
   assert.ok(workerSource.includes('async function canCreateTransferMemos(identity, env)'));
-  assert.ok(workerSource.includes('if (!canCreate) return json({ error: { message: "لا تملك صلاحية إنشاء مذكرات التحويل." } }, 403, cors)'));
-  assert.ok(workerSource.includes('if (!canCreate) return json({ error: { message: "البحث في قاعدة المستفيدين متاح لمن لديه صلاحية إنشاء المذكرات فقط." } }, 403, cors)'));
-  assert.ok(memoUiSource.includes("id=\"memo-new-btn\" '+(state.permissions&&state.permissions.canCreate?'':'hidden')"));
+  assert.ok(workerSource.includes('actionPermissions.create !== true'));
+  assert.ok(workerSource.includes('actionPermissions.manageRecipients !== true'));
+  assert.ok(memoUiSource.includes("id=\"memo-new-btn\" '+(state.permissions&&state.permissions.canCreate&&memoActionAllowed('create')?'':'hidden')"));
   assert.ok(workerSource.includes('return own.transfer_memos === true;'));
-  assert.ok(workerSource.includes('if (MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)) return true;'));
+  assert.ok(workerSource.includes('permissions.signAccounts === true ||'));
+  assert.ok(workerSource.includes('permissions.signAudit === true'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_STAGE_CONFIG'));
   assert.ok(workerSource.includes('await notifyTransferMemoStage(env, result.memo, "accounts", actor)'));
 });
@@ -394,14 +397,14 @@ test('permanent memo deletion is admin-only, requires exact number confirmation,
   assert.equal(again.status,404);
 });
 
-test('memo detail shows cancellation to creator even when an older worker omits canCancel, and permanent delete only to admins',()=>{
-  assert.ok(memoUiSource.includes("var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'"));
-  assert.ok(memoUiSource.includes("state.actor.key===m.createdBy.key"));
+test('memo cancellation and permanent deletion are gated by individually assigned action permissions',()=>{
+  assert.ok(memoUiSource.includes("var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'&&permissions.canCancel===true&&memoActionAllowed('cancel',permissions)"));
   assert.ok(memoUiSource.includes('id="memo-cancel"'));
   assert.ok(memoUiSource.includes('id="memo-delete-final"'));
   assert.ok(memoUiSource.includes('data-delete-memo'));
   assert.ok(memoUiSource.includes('async function deleteMemoPermanently'));
-  assert.ok(workerSource.includes('if (!admin) return json({ error: { message: "الحذف النهائي مخصص لمدير النظام فقط." } }, 403, cors)'));
+  assert.ok(workerSource.includes('if (!admin && actionPermissions.delete !== true)'));
+  assert.ok(workerSource.includes('canDelete: admin || actionPermissions.delete === true'));
   assert.ok(workerSource.includes('adminAuthorized: true'));
   assert.ok(workerSource.includes('confirmationNumber: body.confirmationNumber'));
   assert.ok(workerSource.includes('transfer_memo_permanently_deleted'));
@@ -503,7 +506,7 @@ test('A4 letterheads default to white and are saved privately for each memo crea
   assert.ok(memoUiSource.includes('/api/transfer-memo-settings'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_SETTINGS_PREFIX = "transfer-memo-settings-v2:"'));
   assert.ok(workerSource.includes('const settingsKey = TRANSFER_MEMO_SETTINGS_PREFIX + await sha256Hex(actor.key)'));
-  assert.ok(workerSource.includes('const canEditOwn = await canCreateTransferMemos(auth, env)'));
+  assert.ok(workerSource.includes('actionPermissions.letterheadSettings === true'));
   assert.ok(workerSource.includes('ACCESS_KV.put(settingsKey, JSON.stringify(settings))'));
   assert.ok(workerSource.includes('attachTransferMemoLetterhead(result.memo, env)'));
   assert.ok(workerSource.includes('await env.ACCESS_KV.get(settingsKey, "json")'));
@@ -702,7 +705,7 @@ test('memo card and record-list controls iterate over every matching element and
   assert.ok(!memoUiSource.includes("$($'"),'malformed query-all selector must never return');
   assert.ok(memoUiSource.includes('var hasSavedMemo=!!(m.id&&m.number)'));
   assert.ok(memoUiSource.includes('canCancelMemo=hasSavedMemo&&'));
-  assert.ok(memoUiSource.includes('isMemoAdmin&&hasSavedMemo?'));
+  assert.ok(memoUiSource.includes("var canRenumber=hasSavedMemo&&(permissions.canRenumber===true||memoActionAllowed('renumber',permissions))"));
   assert.ok(memoUiSource.includes('var saved=!!(m.id&&m.number)'));
   assert.ok(memoUiSource.includes('data-cancel-memo="')&&memoUiSource.includes('cancelMemo(btn.dataset.cancelMemo)'));
   assert.ok(memoUiSource.includes('async function cancelMemo(id)'));
@@ -1174,7 +1177,8 @@ test('transfer memo admin options are protected and default to preserving curren
   assert.ok(workerSource.includes('if (!isAdmin(auth.email, env, auth))'));
   assert.ok(workerSource.includes('إعدادات مذكرات التحويل مخصصة لمدير النظام فقط'));
   assert.ok(workerSource.includes('function isTransferMemoPostApprovalEditor(actor, settings)'));
-  assert.ok(workerSource.includes('return isTransferMemoPostApprovalEditor(transferMemoActor(identity), memoSettings)'));
+  assert.ok(workerSource.includes('function transferMemoActionPermissionsForUser(username, internalPermissions, settings)'));
+  assert.ok(workerSource.includes('permissions.postApprovalEdit === true'));
   assert.ok(memoUiSource.includes('id="memo-admin-settings-btn"'));
   assert.ok(memoUiSource.includes('id="memo-admin-settings-modal"'));
   assert.ok(memoUiSource.includes('data-memo-user-permission'));
@@ -1202,7 +1206,8 @@ test('transfer memo settings save iterates every control and persists individual
   assert.ok(workerSource.includes('const rawUserPermissions = body.userPermissions'));
   assert.ok(workerSource.includes('userPermissions,\n          updatedAt: new Date().toISOString()'));
   assert.ok(workerSource.includes('if (!isAdmin(auth.email, env, auth))'));
-  assert.ok(workerSource.includes('actionPermissions.print'));
+  assert.ok(workerSource.includes('"view", "create", "edit", "preview", "print", "copy"'));
+  assert.ok(memoUiSource.includes("memoActionAllowed('print',permissions)"));
 });
 
 test('printing is only exposed to a user with print permission after paper or electronic approval',()=>{
