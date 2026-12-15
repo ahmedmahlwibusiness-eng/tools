@@ -356,7 +356,7 @@ function appShell(){
  $('#memo-admin-settings-close').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-cancel').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-save').addEventListener('click',saveTransferMemoAdminSettings);
-  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){var section=$('.memo-admin-editor-section',$('#memo-admin-settings-content'));if(section)section.classList.toggle('is-disabled',!event.target.checked)}});
+  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
  $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
  $('#memo-signature-file').addEventListener('change',handleSignatureFile);
  $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
@@ -868,8 +868,8 @@ function renderEditor(){
  var canRevoke=hasSavedMemo&&permissions.canRevokeApproval===true&&memoActionAllowed('revokeApproval',permissions);
  var canSave=editable&&memoActionAllowed('edit',permissions);
  var canCopy=editable&&memoActionAllowed('copy',permissions);
- var canSubmit=editable&&permissions.canSubmit===true&&memoActionAllowed('submit',permissions);
- var canPaperApprove=editable&&memoActionAllowed('paperApprove',permissions);
+ var canSubmit=permissions.canSubmit===true&&memoActionAllowed('submit',permissions)&&['draft','returned'].includes(m.status||'draft');
+ var canPaperApprove=memoActionAllowed('paperApprove',permissions)&&['draft','returned'].includes(m.status||'draft');
  var canReturn=!!(m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]&&memoActionAllowed('return',permissions));
  var canClearDraft=!hasSavedMemo&&memoActionAllowed('edit',permissions);
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+startApprovedEditButton+previewButton+
@@ -1557,7 +1557,7 @@ function renderTransferMemoAdminSettings(){
   },0);
   var groups=TRANSFER_MEMO_PERMISSION_GROUPS.map(function(group){
    return '<section class="memo-admin-permission-group"><h5>'+group.title+'</h5><div class="memo-admin-permission-grid">'+group.items.map(function(item){
-    return '<label class="memo-admin-permission"><input type="checkbox" data-memo-user-permission="'+esc(user.username)+'" data-memo-user-action="'+item[0]+'"'+(permissions[item[0]]===true?' checked':'')+'><span>'+item[1]+'</span></label>';
+    return '<label class="memo-admin-permission"><input type="checkbox" data-memo-user-permission="'+esc(user.username)+'" data-memo-user-action="'+item[0]+'"'+(permissions[item[0]]===true?' checked':'')+(item[0]==='postApprovalEdit'&&options.allowPostApprovalEdit!==true?' disabled':'')+'><span>'+item[1]+'</span></label>';
    }).join('')+'</div></section>';
   }).join('');
   return '<details class="memo-admin-user-card"><summary><span class="memo-admin-user-name"><strong>'+esc(user.displayName||user.username)+'</strong><small dir="ltr">@'+esc(user.username)+'</small></span><span class="memo-admin-user-count">'+allowed+' صلاحية مفعّلة</span></summary>'+groups+'</details>';
@@ -1582,8 +1582,6 @@ function renderTransferMemoAdminSettings(){
    addon('beneficiaryPrivacy','خصوصية قاعدة المستفيدين','تحديد نطاق ظهور بيانات المستفيدين حسب الشركة أو القسم أو الصلاحية.')+
   '</section>'+
   '<div class="memo-admin-settings-meta">'+(settings.updatedAt?'آخر تحديث: '+esc(formatDateTime(settings.updatedAt))+' · '+esc(settings.updatedBy||'مدير النظام'):'لم تُحفظ إعدادات إضافية بعد')+'</div>';
- var editSection=$('.memo-admin-editor-section',host);
- if(editSection)editSection.classList.toggle('is-disabled',options.allowPostApprovalEdit!==true);
 }
 async function openTransferMemoAdminSettings(){
  if(!state.permissions||state.permissions.isAdmin!==true){notify('إعدادات المذكرة مخصصة لمدير النظام فقط.',true);return}
