@@ -597,13 +597,15 @@ function updateMultiAmountWords(screen,index){
 function formatAmountInputElement(input,fixed){
  if(!input)return;
  var old=String(input.value||''),start=typeof input.selectionStart==='number'?input.selectionStart:old.length;
- var digitsBefore=old.slice(0,start).replace(/\D/g,'').length;
+ var before=old.slice(0,start),decimalBefore=before.indexOf('.')>=0;
+ var digitsBefore=before.replace(/\D/g,'').length,fractionBefore=decimalBefore?before.slice(before.indexOf('.')+1).replace(/\D/g,'').length:0;
  var formatted=formatAmountInput(old,!!fixed);
  input.value=formatted;
  if(typeof input.setSelectionRange==='function'){
   var pos=0,count=0;
-  while(pos<formatted.length&&count<digitsBefore){if(/\d/.test(formatted.charAt(pos)))count++;pos++}
-  try{input.setSelectionRange(pos,pos)}catch(e){}
+  if(decimalBefore&&formatted.indexOf('.')>=0)pos=formatted.indexOf('.')+1+fractionBefore;
+  else while(pos<formatted.length&&count<digitsBefore){if(/\d/.test(formatted.charAt(pos)))count++;pos++}
+  try{input.setSelectionRange(Math.min(pos,formatted.length),Math.min(pos,formatted.length))}catch(e){}
  }
 }
 function handleMemoFormChange(event){
