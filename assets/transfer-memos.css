@@ -346,3 +346,38 @@
  .memo-doc-signature-area{height:12mm!important;min-height:12mm!important}
  .memo-doc-signature-area .memo-doc-signature{max-height:11mm!important}
 }
+
+
+/* Signature rendering correction: preserve the full image aspect ratio in every preview. */
+.memo-signature-stage img{
+ position:absolute;left:50%;top:50%;width:80%;height:80%;
+ max-width:100%;max-height:100%;object-fit:contain;
+ transform:translate(-50%,-50%);transform-origin:center center;
+ display:block;user-select:none;pointer-events:none
+}
+.memo-approval-person-sign{
+ position:relative;display:grid;place-items:center;width:100%;height:92px;min-height:92px;
+ padding:.35rem;overflow:hidden;border:1px dashed var(--line);border-radius:9px;background-color:#fff;
+ background-image:linear-gradient(45deg,#e8edf1 25%,transparent 25%),linear-gradient(-45deg,#e8edf1 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf1 75%),linear-gradient(-45deg,transparent 75%,#e8edf1 75%);
+ background-size:14px 14px;background-position:0 0,0 7px,7px -7px,-7px 0
+}
+.memo-approval-person-sign img{
+ position:absolute;left:50%;top:50%;width:80%;height:80%;max-width:100%;max-height:100%;
+ object-fit:contain;transform:translate(-50%,-50%);pointer-events:none
+}
+.memo-approval-person-sign .memo-signature-saved{position:absolute;right:.35rem;bottom:.3rem;z-index:1;padding:.13rem .35rem;border-radius:999px;background:rgba(255,255,255,.88);font-size:.58rem}
+.memo-doc-signature-area{height:4.4cqw;min-height:2.5cqw}
+.memo-doc-signature-area .memo-doc-signature{
+ position:absolute;left:50%;top:50%;width:80%;height:80%;max-width:100%;max-height:100%;
+ object-fit:contain;transform:translate(-50%,-50%);display:block
+}
+.memo-approval-management{margin:.7rem 0 1rem}
+.memo-approval-management-head{position:relative}
+@media(max-width:560px){
+ .memo-approval-person-sign{height:110px;min-height:110px}
+ .memo-signature-stage{min-height:180px}
+}
+@media print{
+ .memo-approval-management{display:none!important}
+ .memo-doc-signature-area{height:12mm!important;min-height:12mm!important}
+}
