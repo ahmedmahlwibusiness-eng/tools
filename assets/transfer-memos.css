@@ -475,3 +475,67 @@
  .memo-print-root .memo-paper--multiple .memo-doc-table td{padding:2mm 1.3mm!important;vertical-align:middle!important}
  .memo-print-root .memo-paper--multiple .memo-doc-table tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}
 }
+
+
+/* Beneficiary profile is stored once; each currency is a separate transfer line. */
+.memo-beneficiary-list{display:grid;gap:1rem}
+.memo-beneficiary-card{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 5px 18px rgba(15,30,48,.035)}
+.memo-beneficiary-card-head,.memo-transfer-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.memo-beneficiary-card-head>div,.memo-transfer-head>div{display:grid;gap:.15rem}
+.memo-beneficiary-card-head strong,.memo-transfer-head strong{font-size:.9rem;font-weight:900;color:var(--text)}
+.memo-beneficiary-card-actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.memo-beneficiary-identity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.85rem;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.memo-transfer-head{padding-top:.25rem}
+.memo-transfer-head small{color:var(--muted);font-size:.68rem;line-height:1.6}
+.memo-transfer-list{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.memo-transfer-edit-table{width:100%;min-width:620px;border-collapse:collapse;table-layout:fixed}
+.memo-transfer-edit-table th{padding:.6rem .5rem;background:color-mix(in srgb,var(--c1) 9%,var(--card));color:var(--text);font-size:.7rem;text-align:right}
+.memo-transfer-edit-table td{padding:.5rem;border-top:1px solid var(--line);vertical-align:middle}
+.memo-transfer-edit-table th:first-child,.memo-transfer-edit-table td:first-child{width:5%;text-align:center}
+.memo-transfer-edit-table th:nth-child(2){width:16%}
+.memo-transfer-edit-table th:nth-child(3){width:16%}
+.memo-transfer-edit-table th:nth-child(4){width:24%}
+.memo-transfer-edit-table th:nth-child(5){width:32%}
+.memo-transfer-edit-table th:nth-child(6){width:7%}
+.memo-transfer-edit-table input,.memo-transfer-edit-table select{width:100%;min-width:0;padding:.55rem .45rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:.75rem}
+.memo-transfer-edit-table input[dir="ltr"]{text-align:left;font-variant-numeric:tabular-nums}
+.memo-transfer-amount-words{display:block;min-width:0;color:var(--muted);font-size:.66rem;line-height:1.6;overflow-wrap:anywhere}
+.memo-transfer-edit-table .memo-row-actions button{width:28px;height:28px;border:1px solid color-mix(in srgb,#b42318 30%,var(--line));border-radius:8px;background:color-mix(in srgb,#b42318 7%,var(--card));color:#b42318;font:inherit;font-size:1rem;cursor:pointer}
+.memo-doc-transfer-table{font-size:1cqw}
+.memo-doc-transfer-table th:nth-child(1),.memo-doc-transfer-table td:nth-child(1){width:4%;text-align:center}
+.memo-doc-transfer-table th:nth-child(2){width:16%}
+.memo-doc-transfer-table th:nth-child(3){width:14%}
+.memo-doc-transfer-table th:nth-child(4){width:12%}
+.memo-doc-transfer-table th:nth-child(5){width:10%}
+.memo-doc-transfer-table th:nth-child(6){width:25%}
+.memo-doc-transfer-table th:nth-child(7){width:19%}
+.memo-doc-transfer-table .memo-doc-recipient-cell,.memo-doc-transfer-table .memo-doc-phone-cell{vertical-align:middle;background:#f3f6f8;font-weight:800}
+.memo-doc-transfer-table .memo-doc-amount-words-cell{font-size:.88em;line-height:1.55;overflow-wrap:anywhere}
+.memo-paper--single .memo-doc-transfer-table .memo-doc-recipient-cell{font-size:1.15cqw}
+.memo-paper--single .memo-doc-transfer-table td{padding:1.05cqw .6cqw}
+@media(max-width:650px){
+ .memo-beneficiary-identity{grid-template-columns:minmax(0,1fr)}
+ .memo-beneficiary-card{padding:.7rem}
+ .memo-beneficiary-card-actions{width:100%}
+}
+@media print{
+ .memo-beneficiary-list{gap:2mm}
+ .memo-beneficiary-card{padding:2mm;gap:2mm;box-shadow:none}
+ .memo-beneficiary-identity{gap:2mm;padding:2mm}
+ .memo-transfer-edit-table{min-width:0}
+ .memo-transfer-edit-table th{font-size:7pt!important;padding:1.5mm!important}
+ .memo-transfer-edit-table td{padding:1.2mm!important}
+ .memo-transfer-edit-table input,.memo-transfer-edit-table select{font-size:7pt!important;padding:1.5mm!important}
+ .memo-transfer-amount-words{font-size:6pt!important}
+ .memo-doc-transfer-table{font-size:7.1pt!important;table-layout:fixed!important}
+ .memo-doc-transfer-table th:nth-child(1),.memo-doc-transfer-table td:nth-child(1){width:4%!important}
+ .memo-doc-transfer-table th:nth-child(2){width:16%!important}
+ .memo-doc-transfer-table th:nth-child(3){width:14%!important}
+ .memo-doc-transfer-table th:nth-child(4){width:12%!important}
+ .memo-doc-transfer-table th:nth-child(5){width:10%!important}
+ .memo-doc-transfer-table th:nth-child(6){width:25%!important}
+ .memo-doc-transfer-table th:nth-child(7){width:19%!important}
+ .memo-doc-transfer-table th,.memo-doc-transfer-table td{padding:1.6mm 1mm!important;overflow-wrap:anywhere!important}
+ .memo-doc-transfer-table .memo-doc-amount-words-cell{font-size:6.2pt!important;line-height:1.35!important}
+ .memo-doc-transfer-table .memo-doc-recipient-cell,.memo-doc-transfer-table .memo-doc-phone-cell{background:#f3f6f8!important}
+}
