@@ -779,7 +779,7 @@ function readFormData(){
 }
 function initializeAmountWords(screen,m){
  if(!screen||!m)return;
- $('[data-beneficiary-index][data-transfer-field="amount"]',screen).forEach(function(input){
+ $$('[data-beneficiary-index][data-transfer-field="amount"]',screen).forEach(function(input){
   updateTransferAmountWords(screen,input.dataset.beneficiaryIndex,input.dataset.transferIndex);
  });
 }
