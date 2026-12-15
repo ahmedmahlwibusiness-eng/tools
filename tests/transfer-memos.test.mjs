@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { TransferMemoStore } from '../worker/index.js';
 const workerSource = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const memoUiSource = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
-const cssSource = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');
+const cssSource = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');\nconst memoPrintClarityCssSource = await readFile(new URL('../assets/transfer-memos-print-clarity.css', import.meta.url), 'utf8');\nconst transferMemosPageSource = await readFile(new URL('../transfer-memos.html', import.meta.url), 'utf8');
 
 class MemoryStorage {
   constructor(){this.values=new Map();this.tail=Promise.resolve()}
@@ -1003,4 +1003,16 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
   assert.ok(cssSource.includes('.memo-doc-date-hijri{'));
   assert.ok(cssSource.includes('.memo-doc-date-gregorian{'));
   assert.ok(cssSource.includes('.memo-print-root .memo-doc-date-hijri{font-size:9.2pt!important'));
+});
+
+
+test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=1'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
+  assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-doc-address>strong:first-child{'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--single .memo-single-info-row{'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#eef4f8!important'));
+  assert.ok(memoPrintClarityCssSource.includes('font-size:9.2pt!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:9pt!important}'));
 });
