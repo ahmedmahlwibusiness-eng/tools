@@ -1674,6 +1674,17 @@ function transferMemoActor(identity) {
     isAdmin: true
   };
 }
+async function attachTransferMemoLetterhead(record, env) {
+  if (!record || !env.ACCESS_KV) return record;
+  const ownerKey = String(record.createdBy && record.createdBy.key || "");
+  if (!ownerKey) return { ...record, letterheadData: "" };
+  const settingsKey = TRANSFER_MEMO_SETTINGS_PREFIX + await sha256Hex(ownerKey);
+  const saved = await env.ACCESS_KV.get(settingsKey, "json");
+  return {
+    ...record,
+    letterheadData: saved && typeof saved.letterheadData === "string" ? saved.letterheadData : ""
+  };
+}
 async function canCreateTransferMemos(identity, env) {
   if (!identity) return false;
   if (isAdmin(identity.email, env, identity)) return true;
@@ -3719,7 +3730,7 @@ export default {
         const action = match[2] || "";
         if (!action && request.method === "GET") {
           const result = await transferMemoStoreCommand(env, { command: "get", id: memoId });
-          const record = result.memo;
+          const record = await attachTransferMemoLetterhead(result.memo, env);
           if (!record) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
           const stage = transferMemoCurrentStage(record);
           const canRead = admin || record.createdBy?.key === actor.key || (!!stage && signStages[stage] === true);
