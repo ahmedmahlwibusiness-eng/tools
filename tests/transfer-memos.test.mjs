@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=34'));
+  assert.ok(page.includes('transfer-memos.js?v=35'));
   assert.ok(page.includes('assets/transfer-memos.css?v=31'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -890,7 +890,7 @@ test('faint memo text is darker and larger for printing',()=>{
   assert.ok(cssSource.includes('.memo-print-root .memo-doc-page-number{font-size:7pt!important}'));
 });
 
-test('memo date shows Umm al-Qura Arabic date above long-form English Gregorian date',()=>{
+test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic month name',()=>{
   const start=memoUiSource.indexOf('function getHijriParts');
   const end=memoUiSource.indexOf('function parseGregorianParts',start);
   assert.ok(start>=0&&end>start,'dual-calendar date helpers exist');
@@ -904,11 +904,12 @@ test('memo date shows Umm al-Qura Arabic date above long-form English Gregorian 
   const expected={};
   parts.forEach(part=>{if(part.type!=='literal')expected[part.type]=part.value});
   assert.equal(output.umm,[expected.day,expected.month,expected.year].join(' / '));
-  assert.equal(output.gregorian,'15 / December / 2026');
+  assert.equal(output.gregorian,'15 / ديسمبر / 2026');
   assert.ok(output.umm.includes(expected.month),'Arabic line uses the Umm al-Qura month name');
   assert.match(output.umm,/^[0-9]{2} \/ .+ \/ [0-9]{4}$/,'Arabic Umm al-Qura date uses Western digits');
   assert.doesNotMatch(output.umm,/[٠-٩]/,'Arabic-Indic digits are not used');
-  assert.match(output.gregorian,/^[0-9]{2} \/ [A-Za-z]+ \/ [0-9]{4}$/,'Gregorian line uses Western digits and English month');
+  assert.match(output.gregorian,/^[0-9]{2} \/ [\u0600-\u06FF]+ \/ [0-9]{4}$/,'Gregorian line uses Western digits and Arabic month name');
+  assert.doesNotMatch(output.gregorian,/[٠-٩]/,'Gregorian date uses Western digits');
   const pageStart=memoUiSource.indexOf('function memoPageFields');
   const dateMarkup=memoUiSource.slice(pageStart,pageStart+1800);
   assert.ok(dateMarkup.indexOf('memo-doc-date-hijri')<dateMarkup.indexOf('memo-doc-date-gregorian'));
