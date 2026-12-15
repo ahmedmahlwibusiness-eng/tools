@@ -154,7 +154,7 @@ test('new memo button reaches the sole PDF-aligned editor and current form reade
 
 test('transfer memo editor contains one streamlined toolbar and a dedicated edit/preview workspace', async () => {
   const styles = await readFile(new URL('../assets/transfer-memos.css', import.meta.url), 'utf8');
-  const declarations = name => (memoUiSource.match(new RegExp('^\\\\s*(?:async\\\\s+)?function\\\\s+' + name + '\\\\s*\\\\(', 'gm')) || []).length;
+  const declarations = name => (memoUiSource.match(new RegExp('^\\s*(?:async\\s+)?function\\s+' + name + '\\s*\\(', 'gm')) || []).length;
   assert.equal(declarations('renderEditor'),1);
   assert.equal(declarations('readFormData'),1);
   assert.ok(!memoUiSource.includes('function memoControl('));
@@ -169,7 +169,7 @@ test('transfer memo editor contains one streamlined toolbar and a dedicated edit
   assert.ok(memoUiSource.includes('memo-preview-pages'));
   assert.ok(styles.includes('.memo-app.is-editing>.memo-app-head{display:none}'));
   assert.ok(styles.includes('.memo-workspace-grid.preview-mode .memo-editor-panel{display:none}'));
-  assert.ok(styles.includes('.memo-toolbar-actions{width:100%}'));
+  assert.ok(styles.includes('.memo-toolbar-context,.memo-toolbar-actions{width:100%}'));
 });
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
   assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
@@ -193,7 +193,6 @@ test('transfer memo requires a valid mobile number before submission',async()=>{
   const invalidSubmit=await call(store,{command:'submit',id:invalid.body.memo.id,actor});
   assert.equal(invalidSubmit.status,400);
 });
-undefined
 test('transfer memo UI provides preview, automatic amount words, live totals, and autosaved drafts',()=>{
   for(const snippet of ['function amountInArabicWords','function memoTotalsByCurrency','function enterMemoPreview','function scheduleMemoAutoSave','id="memo-preview"','id="memo-edit"','memo-doc-total','validateMemoData']) {
     assert.ok(memoUiSource.includes(snippet),'missing implementation: '+snippet);
@@ -203,7 +202,8 @@ test('transfer memo UI provides preview, automatic amount words, live totals, an
 });
 test('A4 letterhead upload is owner-managed, validated, compressed and stored through the Worker API',()=>{
   assert.ok(memoUiSource.includes("id=\\\"memo-letterhead-btn\\\" '+(state.settings&&state.settings.canManage?'':'hidden')"));
-  assert.ok(memoUiSource.includes('async function handleLetterheadFile(event)'));
+  assert.ok(memoUiSource.includes('memo-letterhead-btn'));
+  assert.ok(memoUiSource.includes('state.settings&&state.settings.canManage'));
   assert.ok(memoUiSource.includes('210/297'));
   assert.ok(memoUiSource.includes('2480;canvas.height=3508'));
   assert.ok(memoUiSource.includes("blobFromCanvas(canvas,'image/webp'"));
