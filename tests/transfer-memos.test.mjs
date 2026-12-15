@@ -229,8 +229,8 @@ test('approval records persist and clamp the signer-specific signature position 
 test('approval controls are independent of the A4 page and signature image can be moved, scaled and background-cleaned',()=>{
   assert.ok(memoUiSource.includes('function memoApprovalControlMarkup'));
   assert.ok(memoUiSource.includes('memo-approval-management-grid'));
-  assert.ok(memoUiSource.includes("var kindButtons=$('[data-kind]',screen)"));
-  assert.ok(memoUiSource.includes("$('[data-copy-index]',box)"));
+  assert.ok(memoUiSource.includes("var kindButtons=$$('[data-kind]',screen)"));
+  assert.ok(memoUiSource.includes("$$('[data-copy-index]',box)"));
   assert.ok(memoUiSource.includes('function beginSignatureDrag'));
   assert.ok(memoUiSource.includes('function moveSignatureDrag'));
   assert.ok(memoUiSource.includes('function handleSignatureLayoutChange'));
