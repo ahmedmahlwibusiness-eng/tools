@@ -319,8 +319,9 @@ function renderList(){
  html+='<div class="memo-list" id="memo-list-items">';
  if(!items.length)html+='<div class="memo-empty"><div class="memo-empty-icon">▤</div><strong>لا توجد مذكرات بعد</strong><p>ابدأ بمذكرة جديدة، وسيظهر سجلها هنا بعد حفظها.</p></div>';
  items.forEach(function(m){
-  var names=(m.rows||[]).slice(0,2).map(function(r){return r.name}).filter(Boolean).join('، ');
-  var extra=(m.rows||[]).length>2?' +'+((m.rows||[]).length-2):'';
+  var memoPeople=memoBeneficiariesForMemo(m);
+  var names=memoPeople.slice(0,2).map(function(person){return person.name}).filter(Boolean).join('، ');
+  var extra=memoPeople.length>2?' +'+(memoPeople.length-2):'';
   html+='<article class="memo-list-row"><div class="memo-list-number"><span>رقم المذكرة</span><strong>'+esc(m.number||'—')+'</strong></div>'+
    '<div class="memo-list-main"><strong>'+esc(m.subject||'طلب تحويل')+'</strong><small>'+esc(names||'لم يحدد مستفيد بعد')+esc(extra)+'</small></div>'+
    '<div class="memo-list-meta"><span>'+esc(m.date||'')+'</span><span>'+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
@@ -581,7 +582,7 @@ function memoPageChunks(m,rows){
 }
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode,rowStartIndex){
  var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1,firstRowIndex=Number(rowStartIndex)||0;
- var head=letterheadForMemo(m),paperKind=m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple';
+ var head=letterheadForMemo(m),paperKind=m&&m.kind==='single'?'memo-paper--single memo-paper--single-lines-'+Math.min(rows.length,5):'memo-paper--multiple';
  var html='<article class="memo-paper '+paperKind+' '+(head?'has-letterhead':'no-letterhead')+'">'+
   (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
   '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
@@ -1016,12 +1017,14 @@ function renderCopyPickerResults(){
  var q=($('#memo-copy-search').value||'').trim().toLocaleLowerCase('ar');
  var box=$('#memo-copy-results');if(!box)return;
  var items=(state.memos||[]).filter(function(m){
-  var text=[m.number,m.subject].concat((m.rows||[]).map(function(r){return r.name})).join(' ').toLocaleLowerCase('ar');
+  var people=memoBeneficiariesForMemo(m);
+  var text=[m.number,m.subject].concat(people.map(function(person){return person.name})).join(' ').toLocaleLowerCase('ar');
   return !q||text.includes(q);
  }).slice(0,40);
  if(!items.length){box.innerHTML='<div class="memo-muted">لا توجد مذكرات مطابقة.</div>';return}
  box.innerHTML=items.map(function(m,i){
-  return '<button class="memo-beneficiary-item" type="button" data-copy-index="'+i+'"><span><strong>مذكرة رقم '+esc(m.number)+'</strong><br><small>'+esc(m.subject||'')+' · '+esc((m.rows||[]).slice(0,2).map(function(r){return r.name}).join('، '))+'</small></span><span>نسخ</span></button>';
+  var names=memoBeneficiariesForMemo(m).slice(0,2).map(function(person){return person.name}).filter(Boolean).join('، ');
+  return '<button class="memo-beneficiary-item" type="button" data-copy-index="'+i+'"><span><strong>مذكرة رقم '+esc(m.number)+'</strong><br><small>'+esc(m.subject||'')+' · '+esc(names)+'</small></span><span>نسخ</span></button>';
  }).join('');
  $$('[data-copy-index]',box).forEach(function(btn){btn.addEventListener('click',async function(){
   var memo=items[Number(btn.dataset.copyIndex)];if(!memo)return;
