@@ -60,7 +60,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=56') ||
+   !loginHtml.includes('assets/core.js?v=57') ||
    !loginHtml.includes('assets/tools.css?v=45') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
