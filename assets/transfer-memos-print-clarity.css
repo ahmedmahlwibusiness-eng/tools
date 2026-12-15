@@ -416,3 +416,56 @@
   .memo-print-root .memo-paper.memo-paper--single .memo-doc-notes>strong{font-size:8.6pt!important}
   .memo-print-root .memo-paper.memo-paper--single .memo-doc-notes p{font-size:8.5pt!important;line-height:1.4!important}
 }
+
+/* Unified department and honorific: keep both inside one shared routing box. */
+/* One shared box for both pieces of the addressee line. */
+.memo-paper .memo-doc-routing>.memo-doc-address{
+  display:flex!important;flex-direction:row!important;direction:rtl!important;
+  align-items:center!important;justify-content:space-between!important;
+  width:100%!important;min-width:0!important;min-height:9mm!important;
+  box-sizing:border-box!important;gap:4mm!important;
+  margin:0!important;padding:1.8mm 3mm!important;
+  border:1px solid #cbdbe5!important;border-right:1.1mm solid #173e56!important;
+  border-radius:1.3mm!important;background:#edf4f8!important;
+  box-shadow:none!important
+}
+.memo-paper .memo-doc-routing>.memo-doc-address>strong:first-child{
+  display:inline!important;flex:0 1 auto!important;width:auto!important;max-width:70%!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  color:#173c55!important;font-size:10.5pt!important;line-height:1.35!important;
+  font-weight:900!important;white-space:normal!important
+}
+.memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{
+  display:inline!important;flex:0 0 auto!important;width:auto!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  color:#8b2029!important;font-size:9.5pt!important;line-height:1.35!important;
+  font-weight:900!important;white-space:nowrap!important
+}
+@media print{
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address{
+    display:flex!important;flex-direction:row!important;direction:rtl!important;
+    align-items:center!important;justify-content:space-between!important;
+    width:100%!important;min-width:0!important;min-height:9mm!important;
+    box-sizing:border-box!important;gap:4mm!important;
+    margin:0!important;padding:1.8mm 3mm!important;
+    border:.3mm solid #cbdbe5!important;border-right:1.1mm solid #173e56!important;
+    border-radius:1.3mm!important;background:#edf4f8!important;
+    box-shadow:none!important
+  }
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address>strong:first-child{
+    display:inline!important;flex:0 1 auto!important;width:auto!important;max-width:70%!important;
+    margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;
+    color:#173c55!important;font-size:10.5pt!important;line-height:1.35!important;
+    font-weight:900!important;white-space:normal!important
+  }
+  .memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{
+    display:inline!important;flex:0 0 auto!important;width:auto!important;
+    margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;
+    color:#8b2029!important;font-size:9.5pt!important;line-height:1.35!important;
+    font-weight:900!important;white-space:nowrap!important
+  }
+}
