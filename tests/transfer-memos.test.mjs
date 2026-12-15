@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=22'));
+  assert.ok(page.includes('transfer-memos.js?v=23'));
   assert.ok(page.includes('assets/transfer-memos.css?v=21'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -203,6 +203,32 @@ test('transfer memo editor contains one streamlined toolbar and a dedicated edit
   assert.ok(styles.includes('.memo-workspace-grid.preview-mode .memo-editor-panel{display:none}'));
   assert.ok(styles.includes('.memo-toolbar-context,.memo-toolbar-actions{width:100%}'));
 });
+test('memo form actions preserve the latest auto-saved memo identity', () => {
+  const start = memoUiSource.indexOf('function mergeMemoFormData(');
+  const end = memoUiSource.indexOf('\\nfunction syncMemoActionButtons', start);
+  assert.ok(start >= 0 && end > start, 'the current-state merge helper is present');
+  const context = {
+    state: { memo: { id: 'memo-2026-0007', number: '2026/0007', status: 'draft', serverValue: true } },
+    blankMemo: () => ({ id: '', number: '', status: 'draft' })
+  };
+  runInNewContext(memoUiSource.slice(start, end) + '\\nglobalThis.mergeMemoFormData = mergeMemoFormData;', context);
+  const merged = context.mergeMemoFormData({ kind: 'multiple', rows: [] }, { id: '', number: '' });
+  assert.equal(merged.id, 'memo-2026-0007');
+  assert.equal(merged.number, '2026/0007');
+  assert.equal(merged.serverValue, true);
+  assert.equal((memoUiSource.match(/mergeMemoFormData\\(data,m\\)/g) || []).length, 5,
+    'all beneficiary and transfer actions must merge against the current saved memo');
+});
+
+test('unsaved memo exposes safe cancel and clear actions while permanent deletion waits for save', () => {
+  assert.ok(memoUiSource.includes('id="memo-clear-draft"'));
+  assert.ok(memoUiSource.includes("(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')"));
+  assert.ok(memoUiSource.includes("(hasSavedMemo?'':'disabled title="));
+  assert.ok(memoUiSource.includes('async function clearMemoDraft()'));
+  assert.ok(memoUiSource.includes("if(!targetId){"));
+  assert.ok(memoUiSource.includes('syncMemoActionButtons();'));
+});
+
 test('employees with a signing-stage permission can access the memo workspace without a duplicate tool grant', () => {
   assert.ok(workerSource.includes('MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)'));
   assert.ok(workerSource.includes('async function canCreateTransferMemos(identity, env)'));
