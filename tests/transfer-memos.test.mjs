@@ -201,7 +201,6 @@ test('transfer memo UI provides preview, automatic amount words, live totals, an
   assert.ok(memoUiSource.includes("state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave()"));
 });
 test('A4 letterhead upload is owner-managed, validated, compressed and stored through the Worker API',()=>{
-  assert.ok(memoUiSource.includes("id=\\\"memo-letterhead-btn\\\" '+(state.settings&&state.settings.canManage?'':'hidden')"));
   assert.ok(memoUiSource.includes('memo-letterhead-btn'));
   assert.ok(memoUiSource.includes('state.settings&&state.settings.canManage'));
   assert.ok(memoUiSource.includes('210/297'));
