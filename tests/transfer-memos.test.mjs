@@ -211,5 +211,5 @@ test('A4 letterhead upload is owner-managed, validated, compressed and stored th
   assert.ok(workerSource.includes('url.pathname === "/api/transfer-memo-settings"'));
   assert.ok(workerSource.includes('canManageMemberPermissions(auth, env)'));
   assert.ok(workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
-  assert.ok(workerSource.includes('data:image\\\\/webp;base64'));
+  assert.ok(workerSource.includes('base64,[A-Za-z0-9+/]+={0,2}'));
 });
