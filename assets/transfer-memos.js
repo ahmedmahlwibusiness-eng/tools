@@ -82,7 +82,7 @@ function memoHasTransferEntry(item){
 function memoRecipientCount(beneficiaries){
  return (beneficiaries||[]).filter(function(person){return String(person.name||'').trim()||normalizePhoneDigits(person.phone).length>0}).length;
 }
-function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
+function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'',greeting:'تحية طيبة وبعد ...',introduction:'يرجى تنفيذ التحويل وفق التفاصيل الموضحة أدناه:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
 function actorName(actor){return actor&&actor.displayName||actor&&actor.username||actor&&actor.email||'—'}
 function statusBadge(status){return '<span class="memo-state '+(status==='cancelled'?'memo-state-cancelled':'')+'">'+esc(STATUS[status]||status||'—')+'</span>'}
 function normalizePhoneDigits(value){
@@ -572,10 +572,17 @@ function memoRowPageUnits(row){
  );
  return 1+Math.max(0,lines-1)*.42;
 }
+function memoSingleRowPageUnits(row){
+ row=row||{};
+ var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
+ var lines=Math.max(memoTextLineCount(words,72),memoTextLineCount(row.statement,90));
+ return 1.7+Math.max(0,lines-1)*.18;
+}
 function memoPageChunks(m,rows){
  rows=Array.isArray(rows)&&rows.length?rows:[blankRow()];
  if(!m)return [{rows:[rows[0]],start:0}];
- var chunks=[],units=rows.map(memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
+ var chunks=[],single=m.kind==='single';
+ var units=rows.map(single?memoSingleRowPageUnits:memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
  var finalPageCapacity=7.15;
  while(start<rows.length){
   if(remainingUnits<=finalPageCapacity||start===rows.length-1){
@@ -593,36 +600,74 @@ function memoPageChunks(m,rows){
  }
  return chunks;
 }
+function memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst){
+ var people=memoBeneficiariesForMemo(m),person=people[0]||blankBeneficiary(),html='';
+ if(isFirst){
+  html+='<section class="memo-single-recipient"><div class="memo-single-recipient-title">بيانات المستفيد</div><div class="memo-single-recipient-fields">'+
+   '<div class="memo-single-info-row"><small>اسم المستفيد</small><strong>'+esc(person.name||'—')+'</strong></div>'+
+   '<div class="memo-single-info-row"><small>رقم الجوال</small><strong dir="ltr">'+esc(person.phone||'—')+'</strong></div>'+
+   '</div></section>';
+ }
+ html+='<div class="memo-single-transfer-list">';
+ (rows||[]).forEach(function(row,index){
+  var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
+  html+='<article class="memo-single-transfer-card"><header class="memo-single-transfer-head"><strong>الحوالة رقم '+(firstRowIndex+index+1)+'</strong></header>'+
+   '<div class="memo-single-transfer-fields">'+
+    '<div class="memo-single-transfer-field"><small>المبلغ</small><strong dir="ltr">'+esc(formatMemoAmount(row.amount)||'—')+'</strong></div>'+
+    '<div class="memo-single-transfer-field"><small>العملة</small><strong>'+esc(currencyLabel(row.currency||'YER'))+'</strong></div>'+
+    '<div class="memo-single-transfer-field"><small>المبلغ كتابةً</small><p>'+esc(words||'—')+'</p></div>'+
+    '<div class="memo-single-transfer-field"><small>البيان</small><p>'+esc(row.statement||'—')+'</p></div>'+
+   '</div></article>';
+ });
+ html+='</div>';
+ return html;
+}
+function memoSubjectMarkup(subject){
+ var value=String(subject||'').trim();
+ if(!value||value==='طلب تحويل')return '';
+ return '<div><small>الموضوع</small><strong>'+esc(value)+'</strong></div>';
+}
+function memoIntroductionText(value){
+ var text=String(value||'').trim();
+ if(!text||text==='بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:')return 'يرجى تنفيذ التحويل وفق التفاصيل الموضحة أدناه:';
+ return text;
+}
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode,rowStartIndex){
  var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1,firstRowIndex=Number(rowStartIndex)||0;
- var head=letterheadForMemo(m),paperKind=m&&m.kind==='single'?'memo-paper--single memo-paper--single-lines-'+Math.min(rows.length,5):'memo-paper--multiple';
+ var head=letterheadForMemo(m),paperKind=m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple';
  var html='<article class="memo-paper '+paperKind+' '+(head?'has-letterhead':'no-letterhead')+'">'+
   (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
-  '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
+  '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة تحويل</h2></div>'+
   '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span><small>التاريخ</small><strong>'+esc(m.date||'')+'</strong></span></div></header>';
  if(isFirst && m.status==='cancelled'){
   html+='<section class="memo-doc-cancelled-banner"><strong>مذكرة ملغية</strong><p><b>سبب الإلغاء:</b> '+esc(m.cancelReason||'—')+'</p><small>ألغيت بواسطة: '+esc(actorName(m.cancelledBy||m.updatedBy))+' · '+esc(formatDateTime(m.cancelledAt||m.updatedAt))+'</small></section>';
  }
  if(isFirst){
-  html+='<section class="memo-doc-routing"><div><small>إلى</small><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong></div><div><small>الموضوع</small><strong>'+esc(m.subject||'طلب تحويل')+'</strong></div></section>'+
-   '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.')+'</p>';
+  var subjectMarkup=memoSubjectMarkup(m.subject);
+  var introduction=memoIntroductionText(m.introduction);
+  html+='<section class="memo-doc-routing '+(subjectMarkup?'':'memo-doc-routing--single')+'"><div><small>إلى</small><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong></div>'+subjectMarkup+'</section>'+
+   '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(introduction)+'</p>';
  }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
  var allTransferRows=memoFlattenRows(memoBeneficiariesForMemo(m));
  var totalsText=memoTotalText(allTransferRows),recipientCount=memoRecipientCount(memoBeneficiariesForMemo(m));
- html+='<div class="memo-doc-section-title"><span>تفاصيل المستفيدين والحوالات</span><small>صفحة '+(pageIndex+1)+' من '+pageCount+'</small></div>'+
-  '<table class="memo-doc-table memo-doc-transfer-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان</th></tr></thead><tbody>';
- if(!rows.length)html+='<tr><td colspan="7">لا توجد بيانات مستفيدين.</td></tr>';
- rows.forEach(function(row,index){
-  var firstForPerson=index===0||rows[index-1].beneficiaryIndex!==row.beneficiaryIndex;
-  var personSpan=1;
-  if(firstForPerson){for(var spanIndex=index+1;spanIndex<rows.length&&rows[spanIndex].beneficiaryIndex===row.beneficiaryIndex;spanIndex++)personSpan++}
-  var amountCell='<span class="memo-doc-amount-number">'+esc(formatMemoAmount(row.amount)||'—')+'</span>';
-  var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
-  html+='<tr><td>'+(firstRowIndex+index+1)+'</td>'+
-   (firstForPerson?'<td class="memo-doc-recipient-cell" rowspan="'+personSpan+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr">'+esc(row.phone||'—')+'</td>':'')+
-   '<td dir="ltr">'+amountCell+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td class="memo-doc-amount-words-cell">'+esc(words||'—')+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
- });
- html+='</tbody></table>';
+ html+='<div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span><small>صفحة '+(pageIndex+1)+' من '+pageCount+'</small></div>';
+ if(m.kind==='single'){
+  html+=memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst);
+ }else{
+  html+='<table class="memo-doc-table memo-doc-transfer-table"><thead><tr><th>#</th><th>اسم المستفيد</th><th>رقم الجوال</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان</th></tr></thead><tbody>';
+  if(!rows.length)html+='<tr><td colspan="7">لا توجد بيانات مستفيدين.</td></tr>';
+  rows.forEach(function(row,index){
+   var firstForPerson=index===0||rows[index-1].beneficiaryIndex!==row.beneficiaryIndex;
+   var personSpan=1;
+   if(firstForPerson){for(var spanIndex=index+1;spanIndex<rows.length&&rows[spanIndex].beneficiaryIndex===row.beneficiaryIndex;spanIndex++)personSpan++}
+   var amountCell='<span class="memo-doc-amount-number">'+esc(formatMemoAmount(row.amount)||'—')+'</span>';
+   var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
+   html+='<tr><td>'+(firstRowIndex+index+1)+'</td>'+
+    (firstForPerson?'<td class="memo-doc-recipient-cell" rowspan="'+personSpan+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr">'+esc(row.phone||'—')+'</td>':'')+
+    '<td dir="ltr">'+amountCell+'</td><td>'+esc(currencyLabel(row.currency||'YER'))+'</td><td class="memo-doc-amount-words-cell">'+esc(words||'—')+'</td><td>'+esc(row.statement||'—')+'</td></tr>';
+  });
+  html+='</tbody></table>';
+ }
  if(isLast){
   html+='<div class="memo-doc-total"><span>عدد المستفيدين: <strong>'+recipientCount+'</strong></span><span>إجمالي الحوالات حسب العملة: <strong>'+esc(totalsText||'—')+'</strong></span></div>';
   if(m.notes)html+='<section class="memo-doc-notes"><strong>ملاحظات</strong><p>'+esc(m.notes)+'</p></section>';
@@ -693,7 +738,7 @@ function renderEditor(){
   '<div class="memo-form-grid">'+
    '<label class="memo-field"><span>تاريخ المذكرة</span><input data-memo-field="date" type="date" value="'+esc(dateValue)+'" '+(editable?'':'disabled')+'></label>'+
    field('الجهة الموجّه إليها','toDepartment',m.toDepartment,{disabled:!editable,placeholder:'الإدارة أو القسم المستلم'})+
-   field('موضوع المذكرة','subject',m.subject,{disabled:!editable,wide:true,placeholder:'مثال: طلب تحويل مستحقات'})+
+   field('موضوع إضافي (اختياري)','subject',m.subject,{disabled:!editable,wide:true,placeholder:'اتركه فارغاً إذا لم تكن هناك حاجة لموضوع إضافي'})+
    field('التحية','greeting',m.greeting,{disabled:!editable,wide:true})+
    field('نص الطلب','introduction',m.introduction,{disabled:!editable,wide:true,textarea:true})+
   '</div>'+
