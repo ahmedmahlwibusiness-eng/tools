@@ -131,7 +131,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=42'));
+  assert.ok(page.includes('transfer-memos.js?v=43'));
   assert.ok(page.includes('assets/transfer-memos.css?v=42'));
 
   assert.ok(styles.includes('Refined official metadata card'));
@@ -1020,7 +1020,7 @@ test('preview editor width is reduced and A4 document scales to fill the availab
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=43'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
-  assert.ok(memoUiSource.includes('paper.style.zoom=String(Number(scale.toFixed(4)))'));
+  assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
   assert.ok(memoUiSource.includes("var papers=$('.memo-paper',pages)"));
   assert.ok(memoUiSource.includes('paper.dataset.previewNativeWidth'));
   assert.ok(memoUiSource.includes('window.removeEventListener(\'resize\',state.memoPreviewResizeHandler)'));
@@ -1065,7 +1065,7 @@ test('multiple transfer print table is compact and keeps all beneficiary values 
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=9'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=10'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
