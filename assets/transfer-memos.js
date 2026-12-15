@@ -867,7 +867,7 @@ function renderEditor(){
  var canRenumber=hasSavedMemo&&(permissions.canRenumber===true||memoActionAllowed('renumber',permissions));
  var canRevoke=hasSavedMemo&&permissions.canRevokeApproval===true&&memoActionAllowed('revokeApproval',permissions);
  var canSave=editable&&memoActionAllowed('edit',permissions);
- var canCopy=editable&&memoActionAllowed('copy',permissions);
+ var canCopy=editable&&memoActionAllowed('copy',permissions)&&memoActionAllowed('create',permissions);
  var canSubmit=permissions.canSubmit===true&&memoActionAllowed('submit',permissions)&&['draft','returned'].includes(m.status||'draft');
  var canPaperApprove=memoActionAllowed('paperApprove',permissions)&&['draft','returned'].includes(m.status||'draft');
  var canReturn=!!(m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]&&memoActionAllowed('return',permissions));
@@ -1227,12 +1227,14 @@ async function loadMemoPermissions(){
  return {signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin,canEdit:false,canSubmit:false};
 }
 async function openNew(){
+ if(!memoActionAllowed('create')){notify('لا تملك صلاحية إنشاء مذكرة جديدة.',true);return}
  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);state.previewMode=false;state.formDirty=false;state.formChangeSeq=0;
  state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
  state.memo=blankMemo();state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions&&state.permissions.signStages||{},isAdmin:state.permissions&&state.permissions.isAdmin};
  renderEditor();
 }
 async function clearMemoDraft(){
+ if(!memoActionAllowed('edit')){notify('لا تملك صلاحية مسح أو تعديل مسودة المذكرة.',true);return}
  if(state.autoSaveTimer){clearTimeout(state.autoSaveTimer);state.autoSaveTimer=null}
  if(state.autoSavePromise)await state.autoSavePromise;
  if(state.memo&&state.memo.id&&state.memo.number){
