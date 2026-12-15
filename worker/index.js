@@ -5726,40 +5726,87 @@ export class TransferMemoStore {
   cleanData(input) {
     const data = input && typeof input === "object" ? input : {};
     const kind = data.kind === "multiple" ? "multiple" : "single";
-    const sourceRows = Array.isArray(data.rows) ? data.rows : [];
-    if (!sourceRows.length || sourceRows.length > 300 || (kind === "single" && sourceRows.length !== 1)) {
-      throw Object.assign(new Error("أدخل بيانات تحويل واحدة، أو أضف المستفيدين في التحويل المتعدد."), { status: 400 });
-    }
     const allowedCurrencies = new Set(["YER", "SAR", "USD", "AED", "EUR"]);
-    const rows = sourceRows.map((raw, index) => {
-      const row = raw && typeof raw === "object" ? raw : {};
-      const amount = Number(row.amount || 0);
-      const currency = String(row.currency || "YER").toUpperCase();
-      if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999 ||
-          !allowedCurrencies.has(currency)) {
-        throw Object.assign(new Error("قيمة مبلغ أو عملة غير صحيحة في المستفيد رقم " + (index + 1) + "."), { status: 400 });
+    const cleanTransfer = (raw, recipientIndex, transferIndex) => {
+      const item = raw && typeof raw === "object" ? raw : {};
+      const amount = Number(item.amount || 0);
+      const currency = String(item.currency || "YER").toUpperCase();
+      if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999 || !allowedCurrencies.has(currency)) {
+        throw Object.assign(new Error("قيمة مبلغ أو عملة غير صحيحة في حوالة المستفيد رقم " + (recipientIndex + 1) + "."), { status: 400 });
       }
-      const beneficiaryKey = /^[a-f0-9]{64}$/.test(String(row.beneficiaryKey || "")) ? String(row.beneficiaryKey) : "";
       return {
-        id: String(row.id || ("row-" + (index + 1))).slice(0, 80),
-        name: String(row.name || "").trim().slice(0, 140),
-        phone: String(row.phone || "").trim().slice(0, 40),
+        id: String(item.id || ("transfer-" + (recipientIndex + 1) + "-" + (transferIndex + 1))).slice(0, 80),
         amount, currency,
-        amountWords: String(row.amountWords || "").trim().slice(0, 180),
-        statement: String(row.statement || "").trim().slice(0, 300),
-        beneficiaryKey
+        amountWords: String(item.amountWords || "").trim().slice(0, 180),
+        statement: String(item.statement || "").trim().slice(0, 300)
       };
-    });
+    };
+    const cleanBeneficiary = (raw, index) => {
+      const person = raw && typeof raw === "object" ? raw : {};
+      const transfersInput = Array.isArray(person.transfers) ? person.transfers : [];
+      if (!transfersInput.length || transfersInput.length > 100) {
+        throw Object.assign(new Error("أضف حوالة واحدة على الأقل للمستفيد رقم " + (index + 1) + "."), { status: 400 });
+      }
+      return {
+        id: String(person.id || ("beneficiary-" + (index + 1))).slice(0, 80),
+        beneficiaryKey: /^[a-f0-9]{64}$/.test(String(person.beneficiaryKey || "")) ? String(person.beneficiaryKey) : "",
+        name: String(person.name || "").trim().slice(0, 140),
+        phone: String(person.phone || "").trim().slice(0, 40),
+        transfers: transfersInput.map((item, transferIndex) => cleanTransfer(item, index, transferIndex))
+      };
+    };
+    let beneficiaries = [];
+    if (Array.isArray(data.beneficiaries)) {
+      if (!data.beneficiaries.length || data.beneficiaries.length > 100) {
+        throw Object.assign(new Error("أدخل مستفيداً واحداً على الأقل، وبحد أقصى 100 مستفيد."), { status: 400 });
+      }
+      beneficiaries = data.beneficiaries.map(cleanBeneficiary);
+    } else {
+      // Backward compatibility: older memos stored one currency transfer per row.
+      const sourceRows = Array.isArray(data.rows) ? data.rows : [];
+      if (!sourceRows.length || sourceRows.length > 300) {
+        throw Object.assign(new Error("أدخل بيانات تحويل واحدة، أو أضف المستفيدين في التحويل المتعدد."), { status: 400 });
+      }
+      const groups = new Map();
+      sourceRows.forEach((raw, index) => {
+        const row = raw && typeof raw === "object" ? raw : {};
+        const phone = String(row.phone || "").replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+          .replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "");
+        const name = String(row.name || "").normalize("NFKC").trim().toLocaleLowerCase("ar");
+        const key = String(row.beneficiaryKey || "") || (phone ? "phone:" + phone : (name ? "name:" + name : "row:" + index));
+        let person = groups.get(key);
+        if (!person) {
+          person = { id: String(row.beneficiaryId || ("beneficiary-" + (groups.size + 1))).slice(0, 80),
+            beneficiaryKey: /^[a-f0-9]{64}$/.test(String(row.beneficiaryKey || "")) ? String(row.beneficiaryKey) : "",
+            name: String(row.name || "").trim().slice(0, 140), phone: String(row.phone || "").trim().slice(0, 40), transfers: [] };
+          groups.set(key, person);
+        }
+        person.transfers.push(cleanTransfer(row, groups.size - 1, person.transfers.length));
+      });
+      beneficiaries = Array.from(groups.values());
+    }
+    if (kind === "single" && beneficiaries.length !== 1) {
+      throw Object.assign(new Error("التحويل المفرد مخصص لمستفيد واحد. أضف العملات كحوالات متعددة داخل بيانات المستفيد نفسه."), { status: 400 });
+    }
+    const transferCount = beneficiaries.reduce((total, person) => total + person.transfers.length, 0);
+    if (!transferCount || transferCount > 300) {
+      throw Object.assign(new Error("عدد الحوالات غير صالح. الحد الأقصى 300 حوالة في المذكرة."), { status: 400 });
+    }
+    const rows = beneficiaries.flatMap((person, beneficiaryIndex) => person.transfers.map((transfer, transferIndex) => ({
+      id: transfer.id, beneficiaryId: person.id, beneficiaryKey: person.beneficiaryKey,
+      name: person.name, phone: person.phone, amount: transfer.amount, currency: transfer.currency,
+      amountWords: transfer.amountWords, statement: transfer.statement,
+      beneficiaryIndex, transferIndex
+    })));
     return {
-      kind,
+      kind, beneficiaries, rows,
       date: String(data.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
       toDepartment: String(data.toDepartment || "الإدارة العامة").trim().slice(0, 140),
       subject: String(data.subject || "طلب تحويل").trim().slice(0, 180),
       greeting: String(data.greeting || "تحية طيبة وبعد ...").trim().slice(0, 180),
       correspondingDate: String(data.correspondingDate || "").trim().slice(0, 80),
       introduction: String(data.introduction || "بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:").trim().slice(0, 300),
-      notes: String(data.notes || "").trim().slice(0, 1000),
-      rows
+      notes: String(data.notes || "").trim().slice(0, 1000)
     };
   }
 
@@ -5786,19 +5833,22 @@ export class TransferMemoStore {
     if (record.events.length > 120) record.events = record.events.slice(-120);
   }
 
-  async saveBeneficiaries(rows, at) {
-    for (const row of rows || []) {
-      if (!row.beneficiaryKey || (!row.name && !row.phone)) continue;
-      const key = "memo:beneficiary:" + row.beneficiaryKey;
+  async saveBeneficiaries(beneficiaries, at) {
+    for (const person of beneficiaries || []) {
+      if (!person.beneficiaryKey || (!person.name && !person.phone)) continue;
+      const key = "memo:beneficiary:" + person.beneficiaryKey;
       const previous = await this.ctx.storage.get(key) || {};
+      const transfers = Array.isArray(person.transfers) ? person.transfers : [];
+      const first = transfers[0] || {};
       await this.ctx.storage.put(key, {
-        key: row.beneficiaryKey,
-        name: row.name || previous.name || "",
-        phone: row.phone || previous.phone || "",
-        currency: row.currency || previous.currency || "YER",
-        amount: row.amount > 0 ? row.amount : (previous.amount || 0),
-        amountWords: row.amountWords || previous.amountWords || "",
-        statement: row.statement || previous.statement || "",
+        key: person.beneficiaryKey,
+        name: person.name || previous.name || "",
+        phone: person.phone || previous.phone || "",
+        currency: first.currency || previous.currency || "YER",
+        amount: Number(first.amount) > 0 ? Number(first.amount) : (previous.amount || 0),
+        amountWords: first.amountWords || previous.amountWords || "",
+        statement: first.statement || previous.statement || "",
+        transfers: transfers.map(item => ({ currency: item.currency, amount: Number(item.amount) || 0, amountWords: item.amountWords || "", statement: item.statement || "" })),
         updatedAt: at,
         useCount: (Number(previous.useCount) || 0) + 1
       });
@@ -5852,7 +5902,7 @@ export class TransferMemoStore {
           await this.ctx.storage.put(counterKey, sequence);
           await this.ctx.storage.put("memo:counter:global", Math.max(Number(await this.ctx.storage.get("memo:counter:global")) || 0, sequence));
           await this.ctx.storage.put("memo:record:" + record.id, record);
-          await this.saveBeneficiaries(record.rows, now);
+          await this.saveBeneficiaries(record.beneficiaries, now);
           return record;
         });
         return this.response({ ok: true, memo });
@@ -5903,7 +5953,7 @@ export class TransferMemoStore {
           record.updatedAt = new Date().toISOString();
           this.addEvent(record, "updated", actor, "تعديل بيانات المذكرة وإعادة دورة الاعتماد");
           await this.ctx.storage.put(key, record);
-          await this.saveBeneficiaries(record.rows, record.updatedAt);
+          await this.saveBeneficiaries(record.beneficiaries, record.updatedAt);
           return record;
         });
         return this.response({ ok: true, memo });
