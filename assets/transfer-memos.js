@@ -356,6 +356,7 @@ function appShell(){
  $('#memo-admin-settings-close').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-cancel').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-save').addEventListener('click',saveTransferMemoAdminSettings);
+  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){var section=$('.memo-admin-editor-section',$('#memo-admin-settings-content'));if(section)section.classList.toggle('is-disabled',!event.target.checked)}});
  $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
  $('#memo-signature-file').addEventListener('change',handleSignatureFile);
  $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
