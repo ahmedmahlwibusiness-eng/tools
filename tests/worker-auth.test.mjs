@@ -9,6 +9,7 @@ const previewWranglerVars = previewWranglerConfig.split('[previews.vars]')[1] ||
 
 const ownerRecoveryPage=await readFile(new URL('../admin-recovery.html',import.meta.url),'utf8');
 const loginHtml=await readFile(new URL('../login.html',import.meta.url),'utf8');
+const memberStatusHtml=await readFile(new URL('../member-status.html',import.meta.url),'utf8');
 const homeHtml=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recovery.html',import.meta.url),'utf8');
 const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
@@ -59,8 +60,11 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=55') ||
-   !loginHtml.includes('assets/tools.css?v=44') ||
+   !loginHtml.includes('assets/core.js?v=56') ||
+   !loginHtml.includes('assets/tools.css?v=45') ||
+   !loginHtml.includes('member-status.html') ||
+   !memberStatusHtml.includes('/api/member/status') ||
+   !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
    loginHtml.includes("localStorage.getItem('tg:prefs')") ||
    homeHtml.includes("localStorage.getItem('tg:prefs')") ||
    !loginCore.includes('function appearanceIdentity()') ||
@@ -102,9 +106,12 @@ if(!adminUiHtml.includes('id="replacement-owner-current-username"') ||
    !adminUiHtml.includes('id="internal-job-title"') ||
    !adminUiHtml.includes('id="member-permissions-panel"') ||
    !adminUiHtml.includes('id="member-requests-panel"') ||
+   !adminUiHtml.includes('id="member-summary-active"') ||
+   !adminUiHtml.includes('id="member-summary-suspended"') ||
    !adminUiScript.includes('/api/admin/member-requests/approve') ||
    !adminUiScript.includes('/api/admin/member-requests/reject') ||
    !adminUiScript.includes('/api/admin/users/profile') ||
+   !adminUiScript.includes('/api/admin/users/status') ||
    !adminUiScript.includes('/api/admin/management-permissions') ||
    !adminUiScript.includes("adminContext=await request('/api/admin/context'") ||
    !adminUiScript.includes('/api/admin/internal-users/profile') ||
@@ -139,9 +146,11 @@ const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8',serviceKeys.p
 const pem = '-----BEGIN PRIVATE KEY-----\n'+Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
 const now = Math.floor(Date.now()/1000);
 async function makeFirebaseToken(emailVerified=true){return makeFirebaseTokenFor('tester@example.com','test-uid-123',emailVerified)}
-async function makeFirebaseTokenFor(email,uid,emailVerified=true){
+async function makeFirebaseTokenFor(email,uid,emailVerified=true,provider='password'){
  const h=jsonPart({alg:'RS256',typ:'JWT',kid:jwk.kid});
- const p=jsonPart({aud:'tatwir-aldhaat-cef26',iss:'https://securetoken.google.com/tatwir-aldhaat-cef26',sub:uid,email,email_verified:emailVerified,iat:now,auth_time:now,exp:now+3600});
+ const identities={email:[email]};
+ if(provider==='google.com')identities['google.com']=['google-'+uid];
+ const p=jsonPart({aud:'tatwir-aldhaat-cef26',iss:'https://securetoken.google.com/tatwir-aldhaat-cef26',sub:uid,email,email_verified:emailVerified,firebase:{sign_in_provider:provider,identities},iat:now,auth_time:now,exp:now+3600});
  const unsigned=h+'.'+p;
  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',firebaseKeys.privateKey,te.encode(unsigned));
  return unsigned+'.'+b64u(new Uint8Array(sig));
@@ -683,13 +692,20 @@ if(ownerProfileUpdate.status!==200||JSON.parse(kvData.get('internal-user:siteown
 const applicantUnverifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',false);
 const applicantRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantUnverifiedToken,'Content-Type':'application/json'},
- body:JSON.stringify({displayName:'متقدم جديد'})
+ body:JSON.stringify({displayName:'متقدم جديد',department:'الشؤون المالية'})
 }),env);
-if(applicantRequest.status!==202||JSON.parse(kvData.get('member-request:applicant-uid')).status!=='pending') {
- throw new Error('new email registration did not create a pending application');
+if(applicantRequest.status!==202||JSON.parse(kvData.get('member-request:applicant-uid')).status!=='pending'||JSON.parse(kvData.get('member-request:applicant-uid')).department!=='الشؤون المالية') {
+ throw new Error('new email registration did not create a pending application with department');
+}
+const unverifiedApplicantStatus=await worker.fetch(new Request('https://worker.test/api/member/status',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantUnverifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+const unverifiedApplicantStatusBody=await unverifiedApplicantStatus.json();
+if(unverifiedApplicantStatus.status!==200||unverifiedApplicantStatusBody.status!=='verify_email') {
+ throw new Error('member status page did not require email verification');
 }
 const prematureApplicantApproval=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/approve',{
- method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب'})
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب',department:'الشؤون المالية'})
 }),env);
 if(prematureApplicantApproval.status!==409) throw new Error('owner approved a member before email verification');
 const applicantVerifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',true);
@@ -697,6 +713,13 @@ const applicantTrack=await worker.fetch(new Request('https://worker.test/api/mem
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
 }),env);
 if(applicantTrack.status!==202) throw new Error('unapproved applicant was not kept in the approval queue');
+const applicantPendingStatus=await worker.fetch(new Request('https://worker.test/api/member/status',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+const applicantPendingStatusBody=await applicantPendingStatus.json();
+if(applicantPendingStatus.status!==200||applicantPendingStatusBody.status!=='pending') {
+ throw new Error('verified applicant could not see the pending membership state');
+}
 const applicantBlocked=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
 }),env);
@@ -707,19 +730,59 @@ if(applicantQueue.status!==200||!applicantQueueBody.requests.some(item=>item.uid
  throw new Error('system owner could not review the pending member application');
 }
 const earlyApplicantApproval=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/approve',{
- method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب'})
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'متقدم جديد',jobTitle:'محاسب',department:'الشؤون المالية'})
 }),env);
 if(earlyApplicantApproval.status!==200) throw new Error('verified pending membership could not be approved');
+const applicantApprovedStatus=await worker.fetch(new Request('https://worker.test/api/member/status',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(applicantApprovedStatus.status!==200||(await applicantApprovedStatus.json()).status!=='approved') {
+ throw new Error('approved member did not see the approved state on the status page');
+}
 const applicantAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
 }),env);
 if(applicantAccess.status!==200) throw new Error('approved member was not allowed to access protected tools');
 const applicantProfileUpdate=await worker.fetch(new Request('https://worker.test/api/admin/users/profile',{
- method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'المحاسب الجديد',jobTitle:'محاسب أول'})
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',displayName:'المحاسب الجديد',jobTitle:'محاسب أول',department:'الشؤون المالية'})
 }),env);
 const applicantStored=JSON.parse(kvData.get('member-directory:applicant-uid'));
-if(applicantProfileUpdate.status!==200||applicantStored.displayName!=='المحاسب الجديد'||applicantStored.jobTitle!=='محاسب أول') {
- throw new Error('owner could not edit the email-linked member profile and job title');
+if(applicantProfileUpdate.status!==200||applicantStored.displayName!=='المحاسب الجديد'||applicantStored.jobTitle!=='محاسب أول'||applicantStored.department!=='الشؤون المالية') {
+ throw new Error('owner could not edit the email-linked member profile, department and job title');
+}
+const linkedGoogleToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',true,'google.com');
+const linkedGoogleTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+linkedGoogleToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(linkedGoogleTrack.status!==200||JSON.parse(kvData.get('member-directory:applicant-uid')).linkedProviders.sort().join(',')!=='google.com,password') {
+ throw new Error('linked Google and email providers were not synchronized for the approved member');
+}
+const emailOnlyTrack=await worker.fetch(new Request('https://worker.test/api/member/track',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(emailOnlyTrack.status!==200||JSON.parse(kvData.get('member-directory:applicant-uid')).linkedProviders.join(',')!=='password') {
+ throw new Error('unlinked provider was not removed from the member directory');
+}
+const suspendApplicant=await worker.fetch(new Request('https://worker.test/api/admin/users/status',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',enabled:false})
+}),env);
+const suspendedApplicantAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
+}),env);
+const suspendedApplicantStatus=await worker.fetch(new Request('https://worker.test/api/member/status',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+if(suspendApplicant.status!==200||suspendedApplicantAccess.status!==401||(await suspendedApplicantStatus.json()).status!=='suspended') {
+ throw new Error('suspending a member did not block tools and update the self-service status');
+}
+const reactivateApplicant=await worker.fetch(new Request('https://worker.test/api/admin/users/status',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'applicant-uid',enabled:true})
+}),env);
+const reactivatedApplicantAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantVerifiedToken}
+}),env);
+if(reactivateApplicant.status!==200||reactivatedApplicantAccess.status!==200) {
+ throw new Error('reactivating a member did not restore their access');
 }
 const rejectedToken=await makeFirebaseTokenFor('rejected@example.com','rejected-uid',true);
 const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
@@ -728,13 +791,19 @@ const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/me
 }),env);
 if(rejectedRequest.status!==202) throw new Error('rejected-user test application was not created');
 const rejectedDecision=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/reject',{
- method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'rejected-uid'})
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({uid:'rejected-uid',reason:'البيانات غير مكتملة'})
 }),env);
 const rejectedAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+rejectedToken}
 }),env);
-if(rejectedDecision.status!==200||rejectedAccess.status!==401) throw new Error('rejected member retained access to protected tools');
-console.log('memberApprovalWorkflow=passed, memberProfileAndJobTitle=passed, rejectedMemberBlocked=passed');
+const rejectedStatus=await worker.fetch(new Request('https://worker.test/api/member/status',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+rejectedToken,'Content-Type':'application/json'},body:'{}'
+}),env);
+const rejectedStatusBody=await rejectedStatus.json();
+if(rejectedDecision.status!==200||rejectedAccess.status!==401||rejectedStatusBody.status!=='rejected'||rejectedStatusBody.rejectionReason!=='البيانات غير مكتملة') {
+ throw new Error('rejected member retained access or did not receive a rejection explanation');
+}
+console.log('memberApprovalWorkflow=passed, memberProfileDepartment=passed, linkedProviders=passed, memberSuspension=passed, rejectedMemberBlocked=passed');
 
 const internalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:ownerHeaders}),env);
 const internalDirectory=await internalDirectoryResponse.json();
