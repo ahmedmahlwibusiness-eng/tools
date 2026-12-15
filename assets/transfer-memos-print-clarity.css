@@ -222,3 +222,4 @@
   .memo-print-root .memo-paper--multiple .memo-doc-table td{font-size:8.2pt!important}
 }
 
+/* v2 regression coverage: compact routing header, clearer text, and highlighted key values. */
