@@ -70,15 +70,58 @@ function integerToArabicWords(value){
  }
  return parts.join(' و');
 }
-function amountInArabicWords(amount,currency){
- var value=Number(amount);if(!Number.isFinite(value)||value<=0)return '';
- var cents=Math.round(value*100),whole=Math.floor(cents/100),fraction=cents%100;
- var result=integerToArabicWords(whole);
- if(fraction)result+=' و'+integerToArabicWords(fraction)+' جزءاً من مائة';
- var names={YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'};
- return 'فقط '+result+' '+(names[currency]||names.YER)+' لا غير';
+function normalizeAmountValue(value){
+ var text=String(value==null?'':value)
+  .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))})
+  .replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})
+  .replace(/[٬,\\s]/g,'').replace(/٫/g,'.').replace(/[^0-9.]/g,'');
+ var dot=text.indexOf('.');
+ if(dot<0)return text;
+ return text.slice(0,dot)+'.'+text.slice(dot+1).replace(/\\./g,'').slice(0,2);
 }
-function formatMemoAmount(value){var n=Number(value)||0;try{return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(n)}catch(e){return String(n)}}
+function formatAmountInput(value,fixed){
+ var raw=normalizeAmountValue(value);if(!raw)return '';
+ var hasDot=raw.indexOf('.')>=0,parts=raw.split('.'),whole=parts[0]||'0',fraction=(parts[1]||'').slice(0,2);
+ whole=whole.replace(/^0+(?=\\d)/,'');
+ var grouped=whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g,',');
+ if(fixed)fraction=(fraction+'00').slice(0,2);
+ if(hasDot||fixed)return grouped+'.'+fraction;
+ return grouped;
+}
+function formatMemoInputAmount(value){return formatAmountInput(value,true)}
+function amountUnitText(count,unit){
+ if(count===1)return unit.one;
+ if(count===2)return unit.two;
+ if(count>=3&&count<=10)return integerToArabicWords(count)+' '+unit.plural;
+ return integerToArabicWords(count)+' '+unit.accusative;
+}
+function amountInArabicWords(amount,currency){
+ var raw=normalizeAmountValue(amount),value=Number(raw);
+ if(!raw||!Number.isFinite(value)||value<=0)return '';
+ var cents=Math.round(value*100),whole=Math.floor(cents/100),fraction=cents%100;
+ var units={
+  YER:{one:'ريال يمني واحد',two:'ريالان يمنيان',plural:'ريالات يمنية',accusative:'ريالاً يمنياً',
+   sub:{one:'فلس واحد',two:'فلسان',plural:'فلوس',accusative:'فلساً'}},
+  SAR:{one:'ريال سعودي واحد',two:'ريالان سعوديان',plural:'ريالات سعودية',accusative:'ريالاً سعودياً',
+   sub:{one:'هللة واحدة',two:'هللتان',plural:'هللات',accusative:'هللة'}},
+  USD:{one:'دولار أمريكي واحد',two:'دولاران أمريكيان',plural:'دولارات أمريكية',accusative:'دولاراً أمريكياً',
+   sub:{one:'سنت واحد',two:'سنتان',plural:'سنتات',accusative:'سنتاً'}},
+  AED:{one:'درهم إماراتي واحد',two:'درهمان إماراتيان',plural:'دراهم إماراتية',accusative:'درهماً إماراتياً',
+   sub:{one:'فلس واحد',two:'فلسان',plural:'فلوس',accusative:'فلساً'}},
+  EUR:{one:'يورو واحد',two:'يوروان',plural:'يوروهات',accusative:'يورواً',
+   sub:{one:'سنت واحد',two:'سنتان',plural:'سنتات',accusative:'سنتاً'}}
+ };
+ var unit=units[String(currency||'YER').toUpperCase()]||units.YER,parts=[];
+ if(whole)parts.push(amountUnitText(whole,unit));
+ if(fraction)parts.push(amountUnitText(fraction,unit.sub));
+ if(!parts.length)return '';
+ return 'فقط '+parts.join(' و')+' لا غير';
+}
+function formatMemoAmount(value){
+ var raw=normalizeAmountValue(value);if(!raw)return '';
+ var n=Number(raw);if(!Number.isFinite(n))return '';
+ try{return new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)}catch(e){return formatAmountInput(raw,true)}
+}
 function memoTotalsByCurrency(rows){
  var totals=Object.create(null);
  (rows||[]).forEach(function(row){var amount=Number(row&&row.amount)||0,currency=String(row&&row.currency||'YER').toUpperCase();if(amount>0)totals[currency]=(totals[currency]||0)+amount});
