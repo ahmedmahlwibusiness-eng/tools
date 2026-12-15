@@ -13,7 +13,7 @@ var STAGES=[
 var STATUS={
  draft:'مسودة',returned:'معادة للتعديل',pending_accounts:'بانتظار الحسابات المالية',
  pending_audit:'بانتظار المراجعة والتدقيق',pending_finance:'بانتظار الإدارة المالية',
- pending_management:'بانتظار اعتماد الإدارة',approved:'معتمدة',cancelled:'ملغية'
+ pending_management:'بانتظار اعتماد الإدارة',paper_approval:'بانتظار الاعتماد الورقي',approved:'معتمدة إلكترونياً',cancelled:'ملغية'
 };
 function $(s,scope){return (scope||root).querySelector(s)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -535,16 +535,20 @@ function signatureImageStyle(signature){
 }
 function memoApprovalMarkup(m,permissions,printMode){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
- return '<section class="memo-doc-approvals"><div class="memo-doc-section-title"><span>الاعتمادات</span><small>تسلسل الاعتماد الإداري</small></div><div class="memo-approval-grid">'+STAGES.map(function(stage){
+ return '<section class="memo-doc-approvals"><div class="memo-doc-section-title"><span>الاعتمادات</span><small>'+(m.status==='paper_approval'?'توقيعات يدوية على النسخة المطبوعة':'تسلسل الاعتماد الإداري')+'</small></div><div class="memo-approval-grid">'+STAGES.map(function(stage){
   var sig=signatures[stage.id],content='';
   if(sig&&sig.data)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>توقفت المرحلة بسبب إلغاء المذكرة</small>';
+  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>يُستكمل التوقيع يدوياً على النسخة المطبوعة</small>';
   else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
   return '<article class="memo-approval-card"><strong class="memo-approval-title">'+esc(stage.title)+'</strong><div class="memo-approval-body">'+content+'</div></article>';
  }).join('')+'</div></section>';
 }
 function memoApprovalControlMarkup(m,permissions){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
+ if(m.status==='paper_approval'){
+  return '<section class="memo-approval-management memo-no-print"><div class="memo-approval-management-head"><div><span class="memo-kicker">مسار اعتماد غير إلكتروني</span><h3>اعتماد ورقي</h3><p>تم اختيار الاعتماد الورقي لهذه المذكرة. اطبع النسخة لاستكمال التوقيعات يدوياً في خانات الاعتماد.</p></div><span class="memo-state">بانتظار التوقيع الورقي</span></div></section>';
+ }
  return '<section class="memo-approval-management memo-no-print"><div class="memo-approval-management-head"><div><span class="memo-kicker">مساحة مستقلة للاعتمادات</span><h3>اعتمادات المذكرة</h3><p>تظهر هنا توقيعات المعتمدين كلٌّ في خانته، ويمكن للمعتمد ضبط توقيعه قبل حفظه.</p></div><span class="memo-approval-count">'+STAGES.filter(function(stage){return !!(signatures[stage.id]&&signatures[stage.id].data)}).length+' / '+STAGES.length+' اعتمادات</span></div><div class="memo-approval-management-grid">'+STAGES.map(function(stage){
   var sig=signatures[stage.id],canSign=!!(permissions.signStages&&permissions.signStages[stage.id]&&current===stage.id&&!sig);
   var content='';
@@ -770,7 +774,7 @@ function renderEditor(){
   (canCancelAction?'<button class="memo-btn danger" id="memo-cancel" type="button">'+(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')+'</button>':'')+
   (isMemoAdmin?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button" '+(hasSavedMemo?'':'disabled title="يصبح الحذف النهائي متاحاً بعد حفظ المذكرة"')+'>حذف نهائي</button>':'')+
   (!hasSavedMemo?'<button class="memo-btn" id="memo-clear-draft" type="button">مسح البيانات</button>':'')+
-  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>':'')+
+  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد الإلكتروني</button><button class="memo-btn" id="memo-paper-approve" type="button">اعتماد ورقي</button>':'')+
   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
  var dateValue=m.date||dateNow();
@@ -803,6 +807,7 @@ function renderEditor(){
  var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
+ var paperApprove=$('#memo-paper-approve');if(paperApprove)paperApprove.addEventListener('click',paperApproveMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
  var cancel=$('#memo-cancel');if(cancel)cancel.addEventListener('click',cancelMemo);
  var clearDraft=$('#memo-clear-draft');if(clearDraft)clearDraft.addEventListener('click',clearMemoDraft);
@@ -1018,6 +1023,33 @@ async function submitMemo(){
   var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/submit','POST',{});
   state.memo=result.memo;state.detailPermissions=await loadMemoPermissions();
   notify('أُرسلت المذكرة إلى الحسابات المالية للمراجعة.');
+  renderEditor();
+ }catch(error){notify(error.message,true)}
+}
+async function paperApproveMemo(){
+ try{
+  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+  if(state.autoSavePromise)await state.autoSavePromise;
+  var draftData=readFormData(),validation=validateMemoData(draftData,true);
+  if(validation.error){notify(validation.error,true);return}
+  if(!String(draftData.toDepartment||'').trim()){
+   notify('أدخل الجهة الموجّه إليها قبل اختيار الاعتماد الورقي.',true);return;
+  }
+  if(validation.duplicates&&validation.duplicates.length){
+   var duplicateLines=validation.duplicates.map(function(item){return 'المستفيد '+item.again+' يكرر رقم '+item.phone+' المستخدم للمستفيد '+item.first}).join('\n');
+   if(!window.confirm('تنبيه: توجد أرقام جوال مكررة في المذكرة.\n'+duplicateLines+'\nهل تريد المتابعة؟'))return;
+  }
+  if(!window.confirm('سيتم تحويل المذكرة إلى مسار الاعتماد الورقي دون إرسالها للمعتمدين إلكترونياً. ستبقى خانات التوقيع فارغة لتوقيعها على النسخة المطبوعة. هل تريد المتابعة؟'))return;
+  if(state.formDirty||!state.memo.id){
+   var saved=await saveDraft({silent:true});
+   if(!saved)return;
+  }
+  if(!state.memo.id||!state.memo.number){notify('تعذّر حفظ المذكرة قبل اختيار الاعتماد الورقي.',true);return}
+  var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/paper-approve','POST',{});
+  state.memo=result.memo;
+  state.memos=(state.memos||[]).map(function(item){return item.id===state.memo.id?state.memo:item});
+  state.detailPermissions=await loadMemoPermissions();
+  notify('تم تحويل المذكرة إلى مسار الاعتماد الورقي. اطبعها لاستكمال التوقيعات يدوياً.');
   renderEditor();
  }catch(error){notify(error.message,true)}
 }
