@@ -31,6 +31,51 @@ async function request(path,method,data){
  return payload;
 }
 function blankRow(){return {id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:''}}
+
+function blankTransfer(){return {id:'',amount:'',currency:'YER',amountWords:'',statement:''}}
+function blankBeneficiary(){return {id:'',beneficiaryKey:'',name:'',phone:'',transfers:[blankTransfer()]}}
+function memoBeneficiariesForMemo(m){
+ if(m&&Array.isArray(m.beneficiaries)&&m.beneficiaries.length){
+  return m.beneficiaries.map(function(person){
+   var transfers=Array.isArray(person.transfers)&&person.transfers.length?person.transfers:[blankTransfer()];
+   return {id:person.id||'',beneficiaryKey:person.beneficiaryKey||'',name:person.name||'',phone:person.phone||'',transfers:transfers.map(function(item){return {id:item.id||'',amount:item.amount==null?'':item.amount,currency:String(item.currency||'YER').toUpperCase(),amountWords:item.amountWords||'',statement:item.statement||''}})};
+  });
+ }
+ var source=Array.isArray(m&&m.rows)?m.rows:[];
+ if(!source.length)return [blankBeneficiary()];
+ var groups=[],indexes=Object.create(null);
+ source.forEach(function(row,index){
+  row=row||{};
+  var phone=normalizePhoneDigits(row.phone),name=String(row.name||'').trim().normalize('NFKC').toLocaleLowerCase('ar');
+  var key=row.beneficiaryKey|| (phone?'phone:'+phone:(name?'name:'+name:'row:'+index));
+  var groupIndex=indexes[key];
+  if(groupIndex===undefined){groupIndex=groups.length;indexes[key]=groupIndex;groups.push({id:row.beneficiaryId||'',beneficiaryKey:row.beneficiaryKey||'',name:row.name||'',phone:row.phone||'',transfers:[]})}
+  groups[groupIndex].transfers.push({id:row.id||'',amount:row.amount==null?'':row.amount,currency:String(row.currency||'YER').toUpperCase(),amountWords:row.amountWords||'',statement:row.statement||''});
+ });
+ if(m&&m.kind==='single'&&groups.length>1){
+  var first=groups[0];groups.slice(1).forEach(function(group){first.transfers=first.transfers.concat(group.transfers)});
+  groups=[first];
+ }
+ return groups.length?groups:[blankBeneficiary()];
+}
+function memoFlattenRows(beneficiaries){
+ var rows=[];
+ (beneficiaries||[]).forEach(function(person,beneficiaryIndex){
+  var transfers=Array.isArray(person.transfers)&&person.transfers.length?person.transfers:[blankTransfer()];
+  transfers.forEach(function(transfer,transferIndex){
+   rows.push({
+    id:transfer.id||'',beneficiaryId:person.id||'',beneficiaryKey:person.beneficiaryKey||'',
+    name:person.name||'',phone:person.phone||'',amount:transfer.amount==null?'':transfer.amount,
+    currency:String(transfer.currency||'YER').toUpperCase(),amountWords:transfer.amountWords||'',
+    statement:transfer.statement||'',beneficiaryIndex:beneficiaryIndex,transferIndex:transferIndex
+   });
+  });
+ });
+ return rows;
+}
+function memoRecipientCount(beneficiaries){
+ return (beneficiaries||[]).filter(function(person){return String(person.name||'').trim()||normalizePhoneDigits(person.phone).length>0}).length;
+}
 function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
 function actorName(actor){return actor&&actor.displayName||actor&&actor.username||actor&&actor.email||'—'}
 function statusBadge(status){return '<span class="memo-state '+(status==='cancelled'?'memo-state-cancelled':'')+'">'+esc(STATUS[status]||status||'—')+'</span>'}
@@ -122,6 +167,7 @@ function formatMemoAmount(value){
  var n=Number(raw);if(!Number.isFinite(n))return '';
  try{return new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)}catch(e){return formatAmountInput(raw,true)}
 }
+
 function memoTotalsByCurrency(rows){
  var totals=Object.create(null);
  (rows||[]).forEach(function(row){var amount=Number(row&&row.amount)||0,currency=String(row&&row.currency||'YER').toUpperCase();if(amount>0)totals[currency]=(totals[currency]||0)+amount});
@@ -129,23 +175,37 @@ function memoTotalsByCurrency(rows){
 }
 function memoTotalText(rows){return memoTotalsByCurrency(rows).map(function(item){return formatMemoAmount(item.amount)+' '+currencyLabel(item.currency)}).join(' | ')}
 function memoSummaryMarkup(m){
- var rows=(m&&m.rows)||[],used=rows.filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0});
- return '<div class="memo-summary-bar memo-no-print" id="memo-live-summary"><span><small>عدد المستفيدين</small><strong>'+used.length+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span class="memo-summary-amount"><small>إجمالي التحويل</small><strong>'+(memoTotalText(rows)||'—')+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span><small>نوع المذكرة</small><strong>'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</strong></span></div>';
+ var beneficiaries=memoBeneficiariesForMemo(m),rows=memoFlattenRows(beneficiaries);
+ return '<div class="memo-summary-bar memo-no-print" id="memo-live-summary"><span><small>عدد المستفيدين</small><strong>'+memoRecipientCount(beneficiaries)+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span class="memo-summary-amount"><small>إجمالي التحويل حسب العملة</small><strong>'+(memoTotalText(rows)||'—')+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span><small>نوع التحويل</small><strong>'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</strong></span></div>';
 }
 function validateMemoData(data,requireComplete){
- var rows=(data.rows||[]).filter(function(row){return String(row.name||'').trim()||String(row.phone||'').trim()||Number(row.amount)>0});
- if(requireComplete&&!rows.length)return {error:'أدخل بيانات مستفيد واحد على الأقل قبل إرسال المذكرة.'};
- for(var i=0;i<rows.length;i++){
-  var row=rows[i],name=String(row.name||'').trim(),phone=normalizePhoneDigits(row.phone),amount=Number(row.amount);
-  if(phone&&(phone.length<7||phone.length>15))return {error:'رقم الجوال للمستفيد رقم '+(i+1)+' غير صحيح. أدخل من 7 إلى 15 رقماً.'};
-  if(requireComplete&&(!name||!phone||!Number.isFinite(amount)||amount<=0))return {error:'أكمل الاسم ورقم الجوال والمبلغ الصحيح للمستفيد رقم '+(i+1)+' قبل الإرسال.'};
-  if(requireComplete&&amount>999999999999)return {error:'مبلغ المستفيد رقم '+(i+1)+' يتجاوز الحد المسموح.'};
- }
+ var beneficiaries=memoBeneficiariesForMemo(data),active=beneficiaries.filter(function(person){
+  return String(person.name||'').trim()||String(person.phone||'').trim()||(person.transfers||[]).some(function(item){return Number(item.amount)>0});
+ });
+ if(data&&data.kind==='single'&&active.length>1)return {error:'التحويل المفرد يسمح بمستفيد واحد فقط، ويمكن إضافة أكثر من عملة للمستفيد نفسه.'};
+ if(requireComplete&&!active.length)return {error:'أدخل بيانات مستفيد واحد على الأقل قبل إرسال المذكرة.'};
  var seen=Object.create(null),duplicates=[];
- rows.forEach(function(row,index){var phone=normalizePhoneDigits(row.phone);if(phone){if(seen[phone]!==undefined)duplicates.push({phone:phone,first:seen[phone]+1,again:index+1});else seen[phone]=index}});
+ for(var i=0;i<active.length;i++){
+  var person=active[i],name=String(person.name||'').trim(),phone=normalizePhoneDigits(person.phone),transfers=Array.isArray(person.transfers)?person.transfers:[];
+  if(phone&&(phone.length<7||phone.length>15))return {error:'رقم الجوال للمستفيد رقم '+(i+1)+' غير صحيح. أدخل من 7 إلى 15 رقماً.'};
+  if(requireComplete&&(!name||!phone))return {error:'أكمل اسم ورقم جوال المستفيد رقم '+(i+1)+' قبل الإرسال.'};
+  if(requireComplete&&!transfers.some(function(item){return Number(item.amount)>0}))return {error:'أضف مبلغاً صحيحاً واحداً على الأقل للمستفيد رقم '+(i+1)+'، ويمكن إضافة عملات أخرى.'};
+  for(var j=0;j<transfers.length;j++){
+   var amount=Number(transfers[j].amount),currency=String(transfers[j].currency||'YER').toUpperCase();
+   if(!['YER','SAR','USD','AED','EUR'].includes(currency))return {error:'العملة في الحوالة رقم '+(j+1)+' للمستفيد '+(i+1)+' غير صحيحة.'};
+   if(transfers[j].amount!==''&&transfers[j].amount!=null&&(!Number.isFinite(amount)||amount<0||amount>999999999999))return {error:'قيمة المبلغ غير صحيحة في الحوالة رقم '+(j+1)+' للمستفيد '+(i+1)+'.'};
+   if(requireComplete&&(!Number.isFinite(amount)||amount<=0))return {error:'أدخل مبلغاً أكبر من صفر لكل عملة مضافة للمستفيد رقم '+(i+1)+'.'};
+  }
+  if(phone){if(seen[phone]!==undefined)duplicates.push({phone:phone,first:seen[phone]+1,again:i+1});else seen[phone]=i}
+ }
  return {duplicates:duplicates};
 }
-function hasReadyRecipient(data){return (data.rows||[]).some(function(row){var phone=normalizePhoneDigits(row.phone);return String(row.name||'').trim()&&phone.length>=7&&phone.length<=15&&Number(row.amount)>0})}
+function hasReadyRecipient(data){
+ return memoBeneficiariesForMemo(data).some(function(person){
+  var phone=normalizePhoneDigits(person.phone);
+  return String(person.name||'').trim()&&phone.length>=7&&phone.length<=15&&(person.transfers||[]).some(function(item){return Number(item.amount)>0});
+ });
+}
 function setMemoStatus(message,bad,toast){
  var status=$('#memo-status');if(status){status.hidden=false;status.textContent=message;status.className='memo-status'+(bad?' bad':' good')}
  if(toast!==false&&TG&&TG.toast)TG.toast(message);
@@ -156,7 +216,7 @@ function refreshLiveSummary(){
  if(summary)summary.outerHTML=memoSummaryMarkup(merged);
  var preview=$('.memo-preview-pages');
  if(preview){
-  var rows=merged.rows&&merged.rows.length?merged.rows:[blankRow()],pageChunks=memoPageChunks(merged,rows),pages=pageChunks.length,html='';
+  var rows=memoFlattenRows(memoBeneficiariesForMemo(merged)),pageChunks=memoPageChunks(merged,rows),pages=pageChunks.length,html='';
   for(var i=0;i<pages;i++){var page=pageChunks[i];html+=memoPageFields(merged,true,i,pages,page.rows,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false,page.start)}
   preview.innerHTML=html;
   $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
