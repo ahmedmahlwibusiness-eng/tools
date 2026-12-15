@@ -231,6 +231,7 @@ const env={
  TOOLS_ORIGIN:'https://worker.test',
  LEGACY_TOOLS_ORIGIN:'https://ahmedmahlwibusiness-eng.github.io',
  FIREBASE_PROJECT_ID:'tatwir-aldhaat-cef26',
+ ADMIN_EMAILS:'tester@example.com',
  FIREBASE_SERVICE_ACCOUNT_EMAIL:'firebase-adminsdk-test@tatwir-aldhaat-cef26.iam.gserviceaccount.com',
  FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY:pem,
  AUTH_TRANSFER_TICKETS:ns,
