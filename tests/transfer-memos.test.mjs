@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=21'));
+  assert.ok(page.includes('transfer-memos.js?v=22'));
   assert.ok(page.includes('assets/transfer-memos.css?v=21'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -527,7 +527,7 @@ test('amount words initialize across every transfer input without using a single
   assert.ok(start>=0&&end>start,'amount initialization helper exists');
   const helper=memoUiSource.slice(start,end);
   assert.ok(helper.includes("$('[data-beneficiary-index][data-transfer-field=\"amount\"]',screen).forEach"));
-  assert.ok(!helper.includes("$('[data-beneficiary-index][data-transfer-field=\"amount\"]',screen).forEach"));
+  assert.doesNotMatch(helper, /(?<!\$)\$\('\[data-beneficiary-index\]\[data-transfer-field="amount"\]',screen\)\.forEach/);
 });
 
 test('memo card and record-list controls iterate over every matching element and saved-only actions are guarded',()=>{
