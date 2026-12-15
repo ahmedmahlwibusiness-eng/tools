@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=26'));
+  assert.ok(page.includes('transfer-memos.js?v=27'));
   assert.ok(page.includes('assets/transfer-memos.css?v=26'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -695,4 +695,14 @@ test('single memo recipient and labels are aligned beside their values',()=>{
 
 test('add-currency action is attached to every beneficiary card',()=>{
   assert.ok(memoUiSource.includes("$$('[data-add-transfer]',screen).forEach"));
+});
+
+test('single transfer document omits the recipient count and currency totals strip',()=>{
+  const start=memoUiSource.indexOf('function memoPageFields');
+  const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
+  assert.ok(start>=0&&end>start,'memo page renderer exists');
+  const renderer=memoUiSource.slice(start,end);
+  assert.ok(renderer.includes("if(m.kind==='multiple'){"));
+  assert.ok(renderer.includes("html+='<div class=\"memo-doc-total\">"));
+  assert.ok(renderer.indexOf("if(m.kind==='multiple'){")<renderer.indexOf("html+='<div class=\"memo-doc-total\">"));
 });
