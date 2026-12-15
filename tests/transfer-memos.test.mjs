@@ -222,8 +222,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('تحويل متعدد'));
   assert.ok(core.includes("id:'transfer_memos'"));
   assert.ok(admin.includes("memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'"));
-  const memberLabels = admin.match(/var labels=\{([\s\S]*?)
-\};/)?.[1] || '';
+  const memberLabels = admin.match(/var labels=\{([\s\S]*?)\n\};/)?.[1] || '';
   assert.ok(!memberLabels.includes('transfer_memos:'));
   assert.ok(!memberLabels.includes('memo_sign_accounts:'));
   assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
@@ -261,15 +260,13 @@ test('transfer memo editor contains one streamlined toolbar and a dedicated edit
 });
 test('memo form actions preserve the latest auto-saved memo identity', () => {
   const start = memoUiSource.indexOf('function mergeMemoFormData(');
-  const end = memoUiSource.indexOf('
-function syncMemoActionButtons', start);
+  const end = memoUiSource.indexOf('\nfunction syncMemoActionButtons', start);
   assert.ok(start >= 0 && end > start, 'the current-state merge helper is present');
   const context = {
     state: { memo: { id: 'memo-2026-0007', number: '2026/0007', status: 'draft', serverValue: true } },
     blankMemo: () => ({ id: '', number: '', status: 'draft' })
   };
-  runInNewContext(memoUiSource.slice(start, end) + '
-globalThis.mergeMemoFormData = mergeMemoFormData;', context);
+  runInNewContext(memoUiSource.slice(start, end) + '\nglobalThis.mergeMemoFormData = mergeMemoFormData;', context);
   const merged = context.mergeMemoFormData({ kind: 'multiple', rows: [] }, { id: '', number: '' });
   assert.equal(merged.id, 'memo-2026-0007');
   assert.equal(merged.number, '2026/0007');
@@ -518,8 +515,7 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const end=memoUiSource.indexOf('function memoSingleDetailsMarkup',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+'
-globalThis.memoLayoutHelpers={memoRowPageUnits,memoSingleRowPageUnits,memoPageChunks};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoSingleRowPageUnits,memoPageChunks};',context);
   const helpers=context.memoLayoutHelpers;
   const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية',amountWords:'مائة ريال'}));
   const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
@@ -586,8 +582,7 @@ test('single-transfer document stacks beneficiary and currency details verticall
     formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
     amountInArabicWords:()=> ''
   };
-  runInNewContext(memoUiSource.slice(start,end)+'
-globalThis.renderSingle=memoSingleDetailsMarkup;',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
   const html=context.renderSingle({
     kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[]}]
   },[
@@ -608,8 +603,7 @@ test('default subject طلب تحويل is omitted from the document while meani
   const end=memoUiSource.indexOf('function memoIntroductionText',start);
   assert.ok(start>=0&&end>start);
   const context={esc:value=>String(value==null?'':value).replace(/</g,'&lt;')};
-  runInNewContext(memoUiSource.slice(start,end)+'
-globalThis.renderSubject=memoSubjectMarkup;',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSubject=memoSubjectMarkup;',context);
   assert.equal(context.renderSubject(''), '');
   assert.equal(context.renderSubject('طلب تحويل'), '');
   assert.match(context.renderSubject('صرف مستحقات شهر ديسمبر'),/صرف مستحقات شهر ديسمبر/);
@@ -784,8 +778,7 @@ test('printed currency summary is shown for multiple transfers in both memo mode
     currencyLabel:code=>code==='SAR'?'ريال سعودي':'ريال يمني',
     esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   };
-  runInNewContext(memoUiSource.slice(start,end)+"
-globalThis.renderSummary=memoDocCurrencySummaryMarkup;",context);
+  runInNewContext(memoUiSource.slice(start,end)+"\nglobalThis.renderSummary=memoDocCurrencySummaryMarkup;",context);
   const output=context.renderSummary([{amount:1000,currency:'SAR'},{amount:100000,currency:'YER'}],1);
   assert.ok(output.includes('ملخص الحوالات'));
   assert.ok(output.includes('عدد المستفيدين: 1'));
@@ -933,8 +926,7 @@ test('single currency uses a plain transfer-details heading and multiple currenc
     formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
     amountInArabicWords:()=> ''
   };
-  runInNewContext(memoUiSource.slice(start,end)+'
-globalThis.renderSingle=memoSingleDetailsMarkup;',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.renderSingle=memoSingleDetailsMarkup;',context);
   const oneMemo={kind:'single',beneficiaries:[{name:'أحمد حسن',phone:'777123456',transfers:[
     {amount:1000,currency:'YER',statement:'تحويل واحد'}
   ]}]};
@@ -987,8 +979,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
   assert.ok(start>=0&&end>start,'dual-calendar date helpers exist');
   const context={};
   runInNewContext(memoUiSource.slice(start,end)+
-    "
-globalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGregorianEnglishDate('2026-12-15')};",context);
+    "\nglobalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGregorianEnglishDate('2026-12-15')};",context);
   const output=context.dateOutput;
   const parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{
     day:'2-digit',month:'long',year:'numeric',numberingSystem:'latn'
@@ -999,8 +990,7 @@ globalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGre
   assert.equal(output.gregorian,'15 / ديسمبر / 2026');
   const markupContext={};
   runInNewContext(memoUiSource.slice(start,end)+
-    "
-globalThis.dateMarkup=memoGregorianDateMarkup('2026-12-15');",markupContext);
+    "\nglobalThis.dateMarkup=memoGregorianDateMarkup('2026-12-15');",markupContext);
   assert.equal(markupContext.dateMarkup,
     '<bdi class="memo-gregorian-year" dir="ltr">2026</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-month" dir="rtl">ديسمبر</bdi><span class="memo-gregorian-separator" aria-hidden="true">/</span><bdi class="memo-gregorian-day" dir="ltr">15</bdi>',
     'Gregorian visual order is isolated with bidi-safe segments');
