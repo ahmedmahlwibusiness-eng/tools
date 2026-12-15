@@ -374,7 +374,7 @@ test('approval records persist and clamp the signer-specific signature position 
 });
 
 test('cancelled memo status, reason and creator/admin-only cancellation are exposed by the API and UI',()=>{
-  assert.ok(workerSource.includes('(submit|sign|return|cancel|delete|renumber)'));
+  assert.ok(workerSource.includes('(submit|paper-approve|sign|return|cancel|delete|renumber)'));
   assert.ok(workerSource.includes('canCancel: record.status !== "cancelled"'));
   assert.ok(workerSource.includes('TRANSFER_MEMO_PENDING_STATUS[item.id] === record.cancelledFromStatus'));
   assert.ok(memoUiSource.includes('توقفت المرحلة بسبب إلغاء المذكرة'));
