@@ -22,13 +22,35 @@
 <p>صاحب ومؤسس مدونة ومركز «تطوير الذات»، المهتمين بتطوير الذات وتنمية المهارات ومشاركة المعرفة والأدوات التي تساعد الأفراد على التعلم وتحسين قدراتهم.</p>
 <p>أنشأت هذا المركز ليكون مساحة عربية تجمع أدوات عملية وميسّرة، تساعد على إنجاز الأعمال وتنظيم المعلومات والاستفادة من التقنية، إلى جانب دعم التعلم والتطوير المستمر.</p>
 <p>أطمح إلى أن يكون المحتوى والأدوات المقدمة نافعة وواضحة وسهلة الاستخدام، وأن تسهم في نشر المعرفة وتبادل الخبرات.</p>
-<p><a class="btn primary" href="./">العودة إلى مركز الأدوات</a></p>
+<p><a class="btn primary" id="about-return-link" href="login.html">العودة إلى تسجيل الدخول</a></p>
 </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script>
 <script src="assets/core.js?v=57"></script>
-<script>TG.init()</script>
+<script>
+TG.init();
+(function(){
+ var back=document.getElementById('about-return-link');
+ if(!back)return;
+ function currentFirebaseUser(){
+  return window.firebase&&firebase.auth?firebase.auth().currentUser:null;
+ }
+ function updateReturnLink(user){
+  var saved=TG.store&&TG.store.get('auth',null);
+  var signedIn=!!(user||(saved&&((saved.internal===true&&saved.token)||saved.refresh)));
+  back.href=signedIn?'./':'login.html';
+  back.textContent=signedIn?'العودة إلى مركز الأدوات':'العودة إلى تسجيل الدخول';
+  back.setAttribute('aria-label',back.textContent);
+ }
+ updateReturnLink(currentFirebaseUser());
+ if(window.firebase&&firebase.auth){
+  try{firebase.auth().onAuthStateChanged(function(user){updateReturnLink(user)})}catch(e){}
+ }
+ window.addEventListener('pageshow',function(){updateReturnLink(currentFirebaseUser())});
+ window.addEventListener('storage',function(e){if(!e.key||e.key==='tg:auth')updateReturnLink(currentFirebaseUser())});
+})();
+</script>
 </body>
 </html>
