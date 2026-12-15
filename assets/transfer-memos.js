@@ -788,7 +788,7 @@ function readFormData(){
  var date=get('date')||m.date||dateNow();
  var common={kind:m.kind||'single',date:date,correspondingDate:hijriDate(date),
   toDepartment:get('toDepartment')||m.toDepartment||'الإدارة العامة',
-  subject:get('subject')||m.subject||'طلب تحويل',
+  subject:get('subject'),
   greeting:get('greeting')||m.greeting||'تحية طيبة وبعد',
   introduction:get('introduction')||m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.',
   notes:get('notes'),beneficiaries:[]};
