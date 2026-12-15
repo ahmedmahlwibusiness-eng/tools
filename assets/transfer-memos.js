@@ -815,5 +815,4 @@ async function boot(){
  }catch(error){root.innerHTML='<div class="auth-card"><h2>تعذّر فتح مذكرات التحويل</h2><p>'+esc(error.message)+'</p><a class="memo-btn" href="./">العودة للأدوات</a></div>'}
 }
 TG.gate(root,boot);
-TG.gate(root,boot);
 })();
