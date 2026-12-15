@@ -535,7 +535,7 @@ function signatureImageStyle(signature){
 }
 function memoApprovalMarkup(m,permissions,printMode){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
- return '<section class="memo-doc-approvals"><div class="memo-doc-section-title"><span>الاعتمادات</span><small>'+(m.status==='paper_approval'?'توقيعات يدوية على النسخة المطبوعة':'تسلسل الاعتماد الإداري')+'</small></div><div class="memo-approval-grid">'+STAGES.map(function(stage){
+ return '<section class="memo-doc-approvals"><div class="memo-approval-grid">'+STAGES.map(function(stage){
   var sig=signatures[stage.id],content='';
   if(sig&&sig.data)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small>'+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small>توقفت المرحلة بسبب إلغاء المذكرة</small>';
