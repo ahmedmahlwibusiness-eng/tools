@@ -560,7 +560,7 @@ function memoRowPageUnits(row){
 }
 function memoPageChunks(m,rows){
  rows=Array.isArray(rows)&&rows.length?rows:[blankRow()];
- if(!m||m.kind!=='multiple')return [{rows:[rows[0]],start:0}];
+ if(!m)return [{rows:[rows[0]],start:0}];
  var chunks=[],units=rows.map(memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
  var finalPageCapacity=7.15;
  while(start<rows.length){
@@ -729,16 +729,25 @@ function readFormData(){
   greeting:get('greeting')||m.greeting||'تحية طيبة وبعد',
   introduction:get('introduction')||m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.',
   notes:get('notes'),beneficiaries:[]};
- var byIndex=Object.create(null);
+ var byIndex=Object.create(null),originalBeneficiaries=memoBeneficiariesForMemo(m);
  $('[data-beneficiary-index][data-beneficiary-field]',screen).forEach(function(input){
   var index=Number(input.dataset.beneficiaryIndex);
-  if(!byIndex[index])byIndex[index]=blankBeneficiary();
+  if(!byIndex[index]){
+   var original=originalBeneficiaries[index]||{};
+   byIndex[index]=Object.assign(blankBeneficiary(),{id:original.id||'',beneficiaryKey:original.beneficiaryKey||''});
+  }
   byIndex[index][input.dataset.beneficiaryField]=input.value;
  });
  $('[data-beneficiary-index][data-transfer-index][data-transfer-field]',screen).forEach(function(input){
   var index=Number(input.dataset.beneficiaryIndex),transferIndex=Number(input.dataset.transferIndex),fieldName=input.dataset.transferField;
-  if(!byIndex[index])byIndex[index]=blankBeneficiary();
-  if(!byIndex[index].transfers[transferIndex])byIndex[index].transfers[transferIndex]=blankTransfer();
+  if(!byIndex[index]){
+   var original=originalBeneficiaries[index]||{};
+   byIndex[index]=Object.assign(blankBeneficiary(),{id:original.id||'',beneficiaryKey:original.beneficiaryKey||''});
+  }
+  if(!byIndex[index].transfers[transferIndex]){
+   var originalTransfer=originalBeneficiaries[index]&&originalBeneficiaries[index].transfers&&originalBeneficiaries[index].transfers[transferIndex]||{};
+   byIndex[index].transfers[transferIndex]=Object.assign(blankTransfer(),{id:originalTransfer.id||''});
+  }
   byIndex[index].transfers[transferIndex][fieldName]=fieldName==='amount'?normalizeAmountValue(input.value):input.value;
  });
  Object.keys(byIndex).map(Number).sort(function(a,b){return a-b}).forEach(function(index){
