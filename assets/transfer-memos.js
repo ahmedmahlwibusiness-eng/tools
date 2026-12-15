@@ -412,7 +412,7 @@ function renderList(){
  });
  $$('[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
 }
-function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
 function memoActionAllowed(id,detailPermissions){
  var detail=detailPermissions||state.detailPermissions||{};
  if(detail.isAdmin===true||state.permissions&&state.permissions.isAdmin===true)return true;
