@@ -865,3 +865,13 @@ test('single currency uses a plain transfer-details heading and multiple currenc
   assert.ok((manyHtml.match(/بيانات الحوالة/g)||[]).length===3);
   assert.ok(!manyHtml.includes('الحوالة رقم'));
 });
+
+test('printed approval boxes render without the redundant approval section heading',()=>{
+  const start=memoUiSource.indexOf('function memoApprovalMarkup');
+  const end=memoUiSource.indexOf('function memoApprovalControlMarkup',start);
+  assert.ok(start>=0&&end>start);
+  const renderer=memoUiSource.slice(start,end);
+  assert.ok(renderer.includes('<section class="memo-doc-approvals"><div class="memo-approval-grid">'));
+  assert.ok(!renderer.includes('تسلسل الاعتماد الإداري'));
+  assert.ok(!renderer.includes('<span>الاعتمادات</span>'));
+});
