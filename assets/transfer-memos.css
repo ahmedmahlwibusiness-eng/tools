@@ -1883,3 +1883,37 @@
  .memo-print-root .memo-paper--single .memo-doc-audit>span strong{font-size:6.7pt!important;line-height:1.2!important}
  .memo-print-root .memo-paper--single .memo-doc-page-number{bottom:1.8mm!important}
 }
+
+/* System-administrator memo settings and approved-revision controls. */
+.memo-admin-settings-modal{width:min(920px,94vw)!important;max-width:94vw!important;max-height:92vh!important;display:flex!important;flex-direction:column!important}
+.memo-admin-settings-content{min-height:0!important;overflow:auto!important;display:grid!important;gap:12px!important;padding:2px!important}
+.memo-admin-settings-section{border:1px solid var(--memo-line,#d9dfe4)!important;border-radius:12px!important;padding:14px!important;background:var(--memo-panel,#fff)!important;display:grid!important;gap:10px!important}
+.memo-admin-section-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
+.memo-admin-section-head h4{margin:2px 0 0!important;font-size:1.03rem!important}
+.memo-admin-section-head>small{color:var(--memo-muted,#667)!important;font-size:.78rem!important}
+.memo-admin-option{display:grid!important;grid-template-columns:22px minmax(0,1fr) auto!important;align-items:start!important;gap:10px!important;padding:10px 11px!important;border:1px solid var(--memo-line,#d9dfe4)!important;border-radius:9px!important;background:var(--memo-panel-soft,#f7f9fa)!important;cursor:pointer!important}
+.memo-admin-option input{width:17px!important;height:17px!important;margin:2px 0 0!important;accent-color:var(--memo-accent,#176b84)!important}
+.memo-admin-option span{display:grid!important;gap:3px!important;min-width:0!important}
+.memo-admin-option strong{font-size:.9rem!important}
+.memo-admin-option small{font-size:.79rem!important;line-height:1.55!important;color:var(--memo-muted,#667)!important}
+.memo-admin-option em{font-size:.72rem!important;font-style:normal!important;color:var(--memo-muted,#667)!important;white-space:nowrap!important}
+.memo-admin-users{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))!important;gap:7px!important}
+.memo-admin-user{display:flex!important;align-items:center!important;gap:9px!important;border:1px solid var(--memo-line,#d9dfe4)!important;border-radius:8px!important;padding:9px!important;background:var(--memo-panel-soft,#f7f9fa)!important;cursor:pointer!important}
+.memo-admin-user input{width:16px!important;height:16px!important;margin:0!important;accent-color:var(--memo-accent,#176b84)!important;flex:0 0 auto!important}
+.memo-admin-user span{display:grid!important;gap:2px!important;min-width:0!important}
+.memo-admin-user strong{font-size:.85rem!important}
+.memo-admin-user small{font-size:.73rem!important;color:var(--memo-muted,#667)!important;overflow-wrap:anywhere!important}
+.memo-admin-empty{padding:12px!important;border:1px dashed var(--memo-line,#d9dfe4)!important;border-radius:8px!important;color:var(--memo-muted,#667)!important;text-align:center!important}
+.memo-admin-planned-note{margin:0!important;padding:10px 12px!important;border-radius:8px!important;background:var(--memo-panel-soft,#f7f9fa)!important;color:var(--memo-muted,#667)!important;font-size:.8rem!important;line-height:1.65!important}
+.memo-admin-editor-section.is-disabled{opacity:.58!important}
+.memo-admin-editor-section.is-disabled .memo-admin-users{pointer-events:none!important}
+.memo-admin-settings-meta{font-size:.75rem!important;color:var(--memo-muted,#667)!important;text-align:left!important;padding:2px 4px!important}
+.memo-post-approval-edit-banner{margin:0 0 12px!important;padding:11px 13px!important;border:1px solid #d7c38c!important;border-right:4px solid #987b33!important;border-radius:9px!important;background:#fbf7e9!important;color:#433b25!important;display:grid!important;gap:4px!important}
+.memo-post-approval-edit-banner strong{font-size:.92rem!important}
+.memo-post-approval-edit-banner p,.memo-post-approval-edit-banner small{margin:0!important;font-size:.8rem!important;line-height:1.55!important}
+@media(max-width:700px){
+ .memo-admin-settings-modal{width:96vw!important;max-width:96vw!important;max-height:94vh!important}
+ .memo-admin-settings-section{padding:10px!important}
+ .memo-admin-option{grid-template-columns:20px minmax(0,1fr)!important}
+ .memo-admin-option em{grid-column:2}
+}
