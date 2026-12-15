@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=18'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=18'));
+  assert.ok(page.includes('transfer-memos.js?v=19'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=19'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -225,7 +225,7 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   const end=memoUiSource.indexOf('function memoTotalsByCurrency',start);
   assert.ok(start>=0&&end>start,'amount conversion helpers are present');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+String.fromCharCode(10)+'globalThis.amountHelpers={normalizeAmountValue,formatMemoInputAmount,formatMemoAmount,amountInArabicWords};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
   const helpers=context.amountHelpers;
   assert.equal(helpers.normalizeAmountValue('١٢٣٬٤٥٦٫٧٥'),'123456.75');
   assert.equal(helpers.formatMemoInputAmount('123456.7'),'123,456.70');
@@ -429,9 +429,9 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const end=memoUiSource.indexOf('function memoPageFields',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoPageChunks};',context);
   const helpers=context.memoLayoutHelpers;
-  const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية'}));
+  const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية',amountWords:'مائة ريال'}));
   const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
   const shortPages=helpers.memoPageChunks({kind:'multiple'},shortRows);
   const longPages=helpers.memoPageChunks({kind:'multiple'},longRows);
