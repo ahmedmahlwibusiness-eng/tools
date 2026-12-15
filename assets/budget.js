@@ -439,9 +439,51 @@ async function submitBudget(){
   finally{button.disabled=false;button.textContent=state.editingBudgetId?originalText:'حفظ الميزانية وإرسالها للمراجعة'}
 }
 function showTab(tab){
-  const create=tab==='create';$('#create-panel').hidden=!create;$('#list-panel').hidden=create;
-  $('#tab-create').classList.toggle('active',create);$('#tab-list').classList.toggle('active',!create);
-  $('#tab-create').setAttribute('aria-selected',String(create));$('#tab-list').setAttribute('aria-selected',String(!create));
+  const create=tab==='create',list=tab==='list',overview=!create&&!list;
+  $('#budget-overview-panel').hidden=!overview;
+  $('#create-panel').hidden=!create;
+  $('#list-panel').hidden=!list;
+  [['tab-overview',overview],['tab-create',create],['tab-list',list]].forEach(([id,active])=>{
+    const button=$('#'+id);button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));
+  });
+}
+function renderBudgetOverview(){
+  const budgets=Array.isArray(state.budgets)?state.budgets:[];
+  const approved=budgets.filter(item=>(item.approvalStatus||'approved')==='approved').length;
+  const pending=budgets.filter(item=>!['approved','returned'].includes(item.approvalStatus||'approved')).length;
+  const returned=budgets.filter(item=>item.approvalStatus==='returned').length;
+  const stats=[
+    ['الموازنات المتاحة',budgets.length,'الموازنات التي تملك صلاحية الوصول إليها','▦'],
+    ['الموازنات المعتمدة',approved,'موازنات اجتازت مسار الاعتماد','✓'],
+    ['بانتظار الاعتماد',pending,'تحتاج إلى مراجعة أو اعتماد','◷'],
+    ['المعادة للتعديل',returned,'تحتاج إلى استكمال أو إعادة إعداد','↺']
+  ];
+  const statsBox=$('#budget-overview-kpis');
+  if(statsBox)statsBox.innerHTML=stats.map((item,index)=>'<article class="budget-overview-stat stat-'+index+'"><span class="budget-overview-stat-icon" aria-hidden="true">'+item[3]+'</span><div><small>'+esc(item[0])+'</small><strong>'+esc(item[1])+'</strong><span>'+esc(item[2])+'</span></div></article>').join('');
+  const box=$('#budget-overview-recent');
+  if(!box)return;
+  const recent=budgets.slice().sort((a,b)=>{
+    const aDate=Date.parse(a.updatedAt||a.createdAt||'')||0,bDate=Date.parse(b.updatedAt||b.createdAt||'')||0;
+    return bDate-aDate;
+  }).slice(0,4);
+  if(!recent.length){
+    box.innerHTML='<div class="budget-overview-empty"><span aria-hidden="true">▦</span><strong>لا توجد موازنات متاحة حالياً</strong><small>ابدأ بإنشاء موازنة، وستظهر هنا الموازنات التي تملك صلاحية الاطلاع عليها بعد اعتمادها ومنحك الوصول.</small><button class="btn primary" type="button" id="budget-overview-empty-create">إنشاء أول موازنة</button></div>';
+    const create=$('#budget-overview-empty-create');if(create)create.addEventListener('click',()=>showTab('create'));
+    return;
+  }
+  box.innerHTML=recent.map(record=>{
+    const status=record.approvalStatus==='returned'?'معادة للتعديل':(record.approvalStatus||'approved')==='approved'?'معتمدة':'بانتظار الاعتماد';
+    const summary=budgetSummary(record);
+    const logo=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'م').slice(0,1));
+    return '<button type="button" class="budget-overview-budget" data-open-overview="'+esc(record.id)+'">'+
+      '<span class="budget-overview-budget-logo">'+logo+'</span>'+
+      '<span class="budget-overview-budget-main"><strong>'+esc(record.title||'موازنة بدون اسم')+'</strong><small>'+esc(record.companyName||'')+' · '+esc(record.fiscalYear||'')+'</small></span>'+
+      '<span class="budget-overview-budget-meta"><b>'+esc(money(summary.total,record.currency))+'</b><small>'+summary.accounts+' بند · '+esc(PERIODS[record.periodType]||record.periodType||'')+'</small></span>'+
+      '<span class="budget-overview-status '+(record.approvalStatus==='approved'?'approved':record.approvalStatus==='returned'?'returned':'pending')+'">'+status+'</span>'+
+      '<span class="budget-overview-budget-arrow" aria-hidden="true">←</span>'+
+    '</button>';
+  }).join('');
+  box.querySelectorAll('[data-open-overview]').forEach(button=>button.addEventListener('click',()=>openBudget(button.dataset.openOverview)));
 }
 function budgetSummary(record){
   const total=accountTotals(record.accounts||[]);
@@ -456,7 +498,7 @@ function budgetActorLabel(actor){
 function renderBudgets(){
   const box=$('#budget-list');box.innerHTML='';
   $('#budget-count').textContent=String(state.budgets.length);
-  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد ميزانيات متاحة لحسابك حالياً. ستظهر هنا فقط الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها.</div>';return}
+  if(!state.budgets.length){box.innerHTML='<div class="budget-empty-state">لا توجد موازنات متاحة لحسابك حالياً. ستظهر هنا فقط الموازنات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها.</div>';renderBudgetOverview();return}
   state.budgets.forEach(record=>{
     const summary=budgetSummary(record),card=document.createElement('article');card.className='budget-card';
     const logo=record.logoData?'<img alt="" src="'+record.logoData+'">':esc((record.companyName||'ش').slice(0,1));
@@ -487,6 +529,7 @@ function renderBudgets(){
   box.querySelectorAll('[data-reopen]').forEach(b=>b.addEventListener('click',()=>reopenBudgetForRevision(b.dataset.reopen)));
   box.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',()=>openSharing(b.dataset.share)));
   box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteBudget(b.dataset.delete)));
+  renderBudgetOverview();
 }
 async function loadBudgets(){
   try{
@@ -1585,6 +1628,7 @@ async function init(){
       'لديك صلاحية إدارة الميزانيات ومشاركة الوصول، بينما الاعتماد والحذف محصوران بالصلاحيات المحددة.':
       'يمكنك إنشاء ميزانية وإرسالها للمراجعة، لكن لن تظهر لك أو لأي عضو آخر إلا بعد أن يمنحك المسؤول صلاحية صريحة للاطلاع أو التعديل.';
     $('#budget-reports-link').hidden=!state.access.canUse;
+    $('#budget-overview-reports').hidden=!state.access.canUse;
     $('#budget-list-heading').textContent=state.access.canManage?'كل الميزانيات — الإدارة والاعتماد':'الميزانيات التي يمكنك الوصول إليها';
     $('#budget-list-description').textContent=state.access.canManage?'راجع الميزانيات ومراحل اعتمادها، وحدد المشاهدين والمحررين لكل ميزانية.':'تظهر هنا الميزانيات التي منحتك الإدارة صلاحية صريحة للاطلاع عليها؛ لا يحصل منشئ الميزانية على وصول تلقائي.';
     await loadApprovalSettings();
@@ -1599,7 +1643,7 @@ async function init(){
       }
       return;
     }
-    showTab('create');
+    showTab('overview');
   }catch(error){
     message(error.message,'error');
     if(/سجّل الدخول|انتهت جلسة|حساب عضوية/.test(error.message))TG.goLogin();
@@ -1619,8 +1663,14 @@ $('#budget-grid-zoom-out').addEventListener('click',()=>setBudgetGridZoom(state.
 $('#budget-grid-zoom-reset').addEventListener('click',()=>setBudgetGridZoom(1));
 document.addEventListener('fullscreenchange',syncBudgetFullscreenButton);
 $('#submit-budget').addEventListener('click',submitBudget);
+$('#tab-overview').addEventListener('click',()=>showTab('overview'));
 $('#tab-create').addEventListener('click',()=>showTab('create'));
 $('#tab-list').addEventListener('click',()=>showTab('list'));
+$('#budget-overview-new').addEventListener('click',()=>{showTab('create');window.scrollTo({top:0,behavior:'smooth'})});
+$('#budget-overview-list').addEventListener('click',()=>showTab('list'));
+$('#budget-overview-see-all').addEventListener('click',()=>showTab('list'));
+$('#budget-overview-import').addEventListener('click',()=>{showTab('create');window.setTimeout(()=>$('#budget-import-block').scrollIntoView({behavior:'smooth',block:'start'}),80)});
+$('#budget-overview-template').addEventListener('click',()=>{showTab('create');window.setTimeout(()=>$('#download-template').click(),80)});
 $('#refresh-budgets').addEventListener('click',loadBudgets);
 $('#budget-back-list').addEventListener('click',hideDashboard);
 $('#budget-export').addEventListener('click',exportBudget);
