@@ -1869,9 +1869,9 @@ async function listTrackedUsers(env, cursor) {
 async function listPendingMemberRequests(env) {
   if (!env.ACCESS_KV) throw new Error("لم يتم ربط مساحة الأعضاء ACCESS_KV.");
   const page = await env.ACCESS_KV.list({ prefix: MEMBER_REQUEST_PREFIX, limit: 1000 });
-  const requests = await Promise.all((page.keys || []).map(async item => {
+  const records = await Promise.all((page.keys || []).map(async item => {
     const record = await env.ACCESS_KV.get(item.name, "json");
-    if (!record || record.status !== "pending") return null;
+    if (!record || !record.status) return null;
     return {
       uid: String(record.uid || String(item.name).slice(MEMBER_REQUEST_PREFIX.length)),
       email: String(record.email || "").trim().toLowerCase(),
@@ -1881,10 +1881,21 @@ async function listPendingMemberRequests(env) {
       signInProvider: String(record.signInProvider || ""),
       linkedProviders: Array.isArray(record.linkedProviders) ? record.linkedProviders.slice(0, 8) : [],
       createdAt: record.createdAt || "",
-      lastLoginAt: record.lastLoginAt || ""
+      lastLoginAt: record.lastLoginAt || "",
+      status: String(record.status || ""),
+      rejectionReason: String(record.rejectionReason || "")
     };
   }));
-  return { requests: requests.filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) };
+  const all = records.filter(Boolean);
+  const requests = all.filter(record => record.status === "pending");
+  return {
+    requests: requests.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))),
+    summary: {
+      pending: requests.length,
+      rejected: all.filter(record => record.status === "rejected").length,
+      pendingUnverified: requests.filter(record => record.emailVerified !== true).length
+    }
+  };
 }
 
 function cleanError(message, httpStatus) {
@@ -3226,6 +3237,9 @@ export default {
           String(claims.firebase && claims.firebase.sign_in_provider || "")
         ].filter(value => ["password", "google.com"].includes(value)))];
         if (previous && String(previous.approvalStatus || "approved") === "approved") {
+          if (String(previous.accountStatus || "active") !== "active") {
+            return json({ error: { message: "عضويتك موقوفة مؤقتاً. تواصل مع إدارة مركز الأدوات." } }, 403, cors);
+          }
           const record = {
             ...previous,
             uid, email,
@@ -3285,6 +3299,15 @@ export default {
             createdAt: application && application.createdAt || "",
             message: "أكد بريدك الإلكتروني أولاً، ثم أعد التحقق من حالة طلبك."
           }, 200, cors);
+        }
+        if (application && application.status === "pending" && application.emailVerified !== true) {
+          application.emailVerified = true;
+          application.linkedProviders = [...new Set([
+            ...(Array.isArray(application.linkedProviders) ? application.linkedProviders : []),
+            ...Object.keys(claims.firebase && claims.firebase.identities || {})
+          ].filter(value => ["password", "google.com"].includes(value)))];
+          application.updatedAt = new Date().toISOString();
+          await env.ACCESS_KV.put(MEMBER_REQUEST_PREFIX + uid, JSON.stringify(application));
         }
         if (member && String(member.approvalStatus || "approved") === "approved") {
           const suspended = String(member.accountStatus || "active") !== "active";
