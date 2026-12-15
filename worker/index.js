@@ -4073,7 +4073,7 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
-        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|paper-approve|sign|return|cancel|delete|renumber))?$/.exec(path);
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|paper-approve|revoke-approval|sign|return|cancel|delete|renumber))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
         const action = match[2] || "";
@@ -4093,6 +4093,8 @@ export default {
               signStages, isAdmin: admin,
               canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              canRevokeApproval: (admin || (canCreate && record.createdBy?.key === actor.key)) &&
+                ["pending_accounts", "pending_audit", "pending_finance", "pending_management", "approved", "paper_approval"].includes(record.status),
               canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
               canDelete: admin, canRenumber: admin,
               currentStage: stage, canSign: !!stage && signStages[stage] === true
@@ -4131,6 +4133,32 @@ export default {
               eventKey: "transfer-memo:" + memoId + ":paper-approval:r" + result.memo.revision,
               title: "تم تحويل مذكرة التحويل إلى الاعتماد الورقي",
               message: "تم اختيار مسار الاعتماد الورقي للمذكرة رقم " + result.memo.number + ".",
+              sourceLabel: "مذكرات التحويل",
+              url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+              actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+            });
+          }
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "revoke-approval" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) {
+            return json({ error: { message: "إلغاء التعميد للتعديل متاح لمنشئ المذكرة الذي يملك صلاحية الإنشاء أو لمدير النظام فقط." } }, 403, cors);
+          }
+          const body = await request.json();
+          const result = await transferMemoStoreCommand(env, {
+            command: "revokeApproval", id: memoId, reason: body.reason, actor
+          });
+          await recordInternalAudit(
+            env, auth, "transfer_memo_approval_revoked_for_editing",
+            String(result.memo.number || "") + " — " + String(body.reason || "").slice(0, 180)
+          );
+          if (actor.key !== result.memo.createdBy?.key) {
+            await notifyAppActor(env, result.memo.createdBy, {
+              eventKey: "transfer-memo:" + memoId + ":approval-revoked:r" + result.memo.revision,
+              title: "تم إلغاء تعميد مذكرة التحويل",
+              message: "أُعيدت المذكرة رقم " + result.memo.number + " إلى المسودة لإجراء التعديلات. السبب: " + String(body.reason || "").slice(0, 160),
               sourceLabel: "مذكرات التحويل",
               url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
               actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
@@ -6487,6 +6515,70 @@ export class TransferMemoStore {
           this.addEvent(
             record, "paper_approval_selected", actor,
             "تم اختيار مسار الاعتماد الورقي؛ تُستكمل التوقيعات يدوياً على النسخة المطبوعة."
+          );
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "revokeApproval") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        const reason = String(input.reason || "").trim().slice(0, 500);
+        if (reason.length < 3) {
+          return this.response({ error: "سبب إلغاء التعميد إلزامي، واكتب سبباً واضحاً لا يقل عن 3 أحرف." }, 400);
+        }
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!actor.isAdmin && record.createdBy?.key !== actor.key) {
+            throw Object.assign(new Error("إلغاء التعميد للتعديل متاح لمنشئ المذكرة أو لمدير النظام فقط."), { status: 403 });
+          }
+          const revocableStatuses = [
+            "pending_accounts", "pending_audit", "pending_finance",
+            "pending_management", "approved", "paper_approval"
+          ];
+          if (!revocableStatuses.includes(record.status)) {
+            throw Object.assign(new Error("لا يوجد تعميد قائم يمكن إلغاؤه في حالة هذه المذكرة."), { status: 409 });
+          }
+          const now = new Date().toISOString();
+          record.versions = Array.isArray(record.versions) ? record.versions : [];
+          record.versions.push({
+            revision: record.revision, at: record.updatedAt, by: record.updatedBy,
+            data: {
+              kind: record.kind, date: record.date, correspondingDate: record.correspondingDate,
+              toDepartment: record.toDepartment, subject: record.subject, greeting: record.greeting,
+              introduction: record.introduction, notes: record.notes, rows: record.rows
+            },
+            approvalSnapshot: {
+              status: record.status,
+              approvalMode: record.approvalMode || "",
+              submittedAt: record.submittedAt || null,
+              approvedAt: record.approvedAt || null,
+              paperApprovalAt: record.paperApprovalAt || null,
+              paperApprovalBy: record.paperApprovalBy || null,
+              signatures: record.signatures || {}
+            },
+            revocation: { reason, at: now, by: actor }
+          });
+          if (record.versions.length > 20) record.versions = record.versions.slice(-20);
+          record.status = "draft";
+          record.approvalMode = "";
+          record.paperApprovalAt = null;
+          record.paperApprovalBy = null;
+          record.submittedAt = null;
+          record.approvedAt = null;
+          record.signatures = { accounts: null, audit: null, finance: null, management: null };
+          record.returnReason = "";
+          record.returnedStage = "";
+          record.revision = (Number(record.revision) || 1) + 1;
+          record.updatedBy = actor;
+          record.updatedAt = now;
+          this.addEvent(
+            record, "approval_revoked_for_editing", actor,
+            "إلغاء التعميد وإعادة المذكرة إلى المسودة للتعديل. السبب: " + reason
           );
           await this.ctx.storage.put(key, record);
           return record;
