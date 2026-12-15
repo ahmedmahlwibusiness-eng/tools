@@ -13,7 +13,7 @@ var STAGES=[
 var STATUS={
  draft:'مسودة',returned:'معادة للتعديل',pending_accounts:'بانتظار الحسابات المالية',
  pending_audit:'بانتظار المراجعة والتدقيق',pending_finance:'بانتظار الإدارة المالية',
- pending_management:'بانتظار اعتماد الإدارة',approved:'معتمدة'
+ pending_management:'بانتظار اعتماد الإدارة',approved:'معتمدة',cancelled:'ملغية'
 };
 function $(s,scope){return (scope||root).querySelector(s)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -33,7 +33,7 @@ async function request(path,method,data){
 function blankRow(){return {id:'',name:'',phone:'',amount:'',currency:'YER',amountWords:'',statement:''}}
 function blankMemo(){return {id:'',number:'',kind:'single',date:dateNow(),correspondingDate:hijriDate(dateNow()),toDepartment:'الإدارة العامة',subject:'طلب تحويل',greeting:'تحية طيبة وبعد ...',introduction:'بالإشارة للموضوع أعلاه يرجى التحويل حسب البيانات التالية:',notes:'',rows:[blankRow()],status:'draft',signatures:{},events:[],createdBy:null,createdAt:'',updatedBy:null,updatedAt:''}}
 function actorName(actor){return actor&&actor.displayName||actor&&actor.username||actor&&actor.email||'—'}
-function statusBadge(status){return '<span class="memo-state">'+esc(STATUS[status]||status||'—')+'</span>'}
+function statusBadge(status){return '<span class="memo-state '+(status==='cancelled'?'memo-state-cancelled':'')+'">'+esc(STATUS[status]||status||'—')+'</span>'}
 function normalizePhoneDigits(value){
  var text=String(value==null?'':value).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))}).replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))});
  return text.replace(/\D/g,'');
@@ -264,7 +264,7 @@ function renderList(){
   html+='<article class="memo-list-row"><div class="memo-list-number"><span>رقم المذكرة</span><strong>'+esc(m.number||'—')+'</strong></div>'+
    '<div class="memo-list-main"><strong>'+esc(m.subject||'طلب تحويل')+'</strong><small>'+esc(names||'لم يحدد مستفيد بعد')+esc(extra)+'</small></div>'+
    '<div class="memo-list-meta"><span>'+esc(m.date||'')+'</span><span>'+esc(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
-   '<div class="memo-list-status">'+statusBadge(m.status)+'</div><button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button></article>';
+   '<div class="memo-list-status">'+statusBadge(m.status)+'</div>'+(m.status==='cancelled'?'<div class="memo-list-cancel-reason">سبب الإلغاء: '+esc(m.cancelReason||'—')+'</div>':'')+'<button class="memo-btn" type="button" data-open-memo="'+esc(m.id)+'">فتح المذكرة ←</button></article>';
  });
  html+='</div>';
  screen.innerHTML=html;
@@ -483,6 +483,9 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
   '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
   '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span><small>التاريخ</small><strong>'+esc(m.date||'')+'</strong></span></div></header>';
+ if(isFirst && m.status==='cancelled'){
+  html+='<section class="memo-doc-cancelled-banner"><strong>مذكرة ملغية</strong><p><b>سبب الإلغاء:</b> '+esc(m.cancelReason||'—')+'</p><small>ألغيت بواسطة: '+esc(actorName(m.cancelledBy||m.updatedBy))+' · '+esc(formatDateTime(m.cancelledAt||m.updatedAt))+'</small></section>';
+ }
  if(isFirst){
   html+='<section class="memo-doc-routing"><div><small>إلى</small><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong></div><div><small>الموضوع</small><strong>'+esc(m.subject||'طلب تحويل')+'</strong></div></section>'+
    '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(m.introduction||'يرجى تنفيذ التحويل حسب البيانات الموضحة أدناه.')+'</p>';
@@ -541,6 +544,7 @@ function renderEditor(){
  var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
  var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
   '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
+  (permissions.canCancel?'<button class="memo-btn danger" id="memo-cancel" type="button">إلغاء المذكرة</button>':'')+
   (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد</button>':'')+
   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
@@ -576,6 +580,7 @@ function renderEditor(){
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var ret=$('#memo-return');if(ret)ret.addEventListener('click',returnMemo);
+ var cancel=$('#memo-cancel');if(cancel)cancel.addEventListener('click',cancelMemo);
  var copy=$('#memo-copy');if(copy)copy.addEventListener('click',openCopyPicker);
  var recall=$('#memo-recall');if(recall)recall.addEventListener('click',function(){state.beneficiaryRow=0;openBeneficiaryPicker()});
  var kindButtons=$$('[data-kind]',screen);
@@ -779,6 +784,25 @@ async function returnMemo(){
  if(!reason)return;
  try{var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/return','POST',{reason:reason});state.memo=result.memo;if(state.detailPermissions)state.detailPermissions.currentStage='';notify('تم إرجاع المذكرة للمنشئ مع تسجيل السبب.');renderEditor()}
  catch(error){notify(error.message,true)}
+}
+async function cancelMemo(){
+ if(!state.memo||!state.memo.id||!state.detailPermissions||state.detailPermissions.canCancel!==true)return;
+ var reason=window.prompt('سبب إلغاء المذكرة (إجباري):','');
+ if(reason===null)return;
+ reason=String(reason||'').trim();
+ if(reason.length<3){notify('سبب الإلغاء إلزامي. اكتب سبباً واضحاً لا يقل عن 3 أحرف.',true);return}
+ if(!window.confirm('سيتم تغيير حالة المذكرة إلى «ملغية» ولن يمكن تعديلها أو إعادة إرسالها. هل تؤكد الإلغاء؟'))return;
+ try{
+  if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);
+  if(state.autoSavePromise)await state.autoSavePromise;
+  var result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id)+'/cancel','POST',{reason:reason});
+  state.memo=result.memo;
+  state.formDirty=false;
+  state.detailPermissions=Object.assign({},state.detailPermissions,{canEdit:false,canSubmit:false,canCancel:false,canSign:false,currentStage:''});
+  state.memos=(state.memos||[]).map(function(item){return item.id===state.memo.id?state.memo:item});
+  notify('تم إلغاء المذكرة وتسجيل سبب الإلغاء.');
+  renderEditor();
+ }catch(error){notify(error.message,true)}
 }
 function openBeneficiaryPicker(){
  var modal=$('#memo-beneficiary-modal');modal.hidden=false;$('#memo-beneficiary-search').value='';$('#memo-beneficiary-search').focus();$('#memo-beneficiary-results').innerHTML='<div class="memo-muted">اكتب اسم المستفيد أو رقم جواله للبحث في البيانات السابقة.</div>';
