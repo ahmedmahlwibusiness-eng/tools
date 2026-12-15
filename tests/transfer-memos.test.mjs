@@ -440,8 +440,10 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
   const shortPages=helpers.memoPageChunks({kind:'multiple'},shortRows);
   const longPages=helpers.memoPageChunks({kind:'multiple'},longRows);
-  const singlePages=helpers.memoPageChunks({kind:'single'},shortRows);
-  assert.equal(singlePages.length,1);
+  const singlePages=helpers.memoPageChunks({kind:'single'},shortRows.slice(0,3));
+  const manyCurrencyPages=helpers.memoPageChunks({kind:'single'},shortRows);
+  assert.equal(singlePages.length,1,'a normal single beneficiary with a few currencies stays on one A4 sheet');
+  assert.ok(manyCurrencyPages.length>1,'a long list of currencies can continue onto another A4 sheet');
   assert.ok(longPages.length>shortPages.length,'long cell text should require additional pages');
   for(const pages of [shortPages,longPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
