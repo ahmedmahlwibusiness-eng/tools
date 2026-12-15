@@ -815,7 +815,7 @@ function renderEditor(){
  screen.addEventListener('focusout',function(event){if(event.target&&event.target.hasAttribute('data-amount-input'))formatAmountInputElement(event.target,true)});
  initializeAmountWords(screen,m);
  var addBeneficiary=$('#memo-add-beneficiary');if(addBeneficiary)addBeneficiary.addEventListener('click',function(){var data=readFormData();data.beneficiaries.push(blankBeneficiary());mergeMemoFormData(data,m);state.formDirty=true;state.formChangeSeq++;renderEditor();scheduleMemoAutoSave()});
- $('[data-add-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){
+ $$('[data-add-transfer]',screen).forEach(function(btn){btn.addEventListener('click',function(){
   var data=readFormData(),index=Number(btn.dataset.addTransfer),person=data.beneficiaries[index];if(!person)return;
   var transfer=blankTransfer();
   if(data.kind==='single'){
