@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=17'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=17'));
+  assert.ok(page.includes('transfer-memos.js?v=18'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=18'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -250,7 +250,7 @@ test('admin can renumber a memo in any status while preserving its ID and old nu
   assert.equal(renumbered.status,200);
   assert.equal(renumbered.body.memo.id,id);
   assert.notEqual(renumbered.body.memo.number,oldNumber);
-  assert.match(renumbered.body.memo.number,/^\\d{4}\\/\\d{4}$/);
+  assert.match(renumbered.body.memo.number,/^\d{4}\/\d{4}$/);
   assert.equal(renumbered.body.memo.status,'pending_accounts');
   assert.equal(renumbered.body.memo.numberHistory.at(-1).previousNumber,oldNumber);
   assert.equal(renumbered.body.memo.numberHistory.at(-1).newNumber,renumbered.body.memo.number);
