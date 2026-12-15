@@ -107,8 +107,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=12'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=12'));
+  assert.ok(page.includes('transfer-memos.js?v=13'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=13'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -227,6 +227,12 @@ test('approval records persist and clamp the signer-specific signature position 
 });
 
 test('approval controls are independent of the A4 page and signature image can be moved, scaled and background-cleaned',()=>{
+  assert.ok(memoUiSource.includes('complete image perimeter'));
+  assert.ok(memoUiSource.includes('var cutoff=85-sensitivity'));
+  assert.ok(memoUiSource.includes("img.style.height='80%'"));
+  assert.ok(memoUiSource.indexOf("memoApprovalControlMarkup(m,permissions)+'<div") < memoUiSource.indexOf("function memoApprovalControlMarkup"));
+  assert.ok(cssSource.includes('Signature rendering correction'));
+
   assert.ok(memoUiSource.includes('function memoApprovalControlMarkup'));
   assert.ok(memoUiSource.includes('memo-approval-management-grid'));
   assert.ok(memoUiSource.includes("var kindButtons=$$('[data-kind]',screen)"));
