@@ -129,7 +129,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=33'));
+  assert.ok(page.includes('transfer-memos.js?v=34'));
   assert.ok(page.includes('assets/transfer-memos.css?v=31'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
@@ -898,14 +898,17 @@ test('memo date shows Umm al-Qura Arabic date above long-form English Gregorian 
   runInNewContext(memoUiSource.slice(start,end)+
     "\nglobalThis.dateOutput={umm:formatUmmAlQuraDate('2026-12-15'),gregorian:formatGregorianEnglishDate('2026-12-15')};",context);
   const output=context.dateOutput;
-  const parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{
-    day:'2-digit',month:'long',year:'numeric'
+  const parts=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{
+    day:'2-digit',month:'long',year:'numeric',numberingSystem:'latn'
   }).formatToParts(new Date('2026-12-15T00:00:00'));
   const expected={};
   parts.forEach(part=>{if(part.type!=='literal')expected[part.type]=part.value});
   assert.equal(output.umm,[expected.day,expected.month,expected.year].join(' / '));
   assert.equal(output.gregorian,'15 / December / 2026');
   assert.ok(output.umm.includes(expected.month),'Arabic line uses the Umm al-Qura month name');
+  assert.match(output.umm,/^[0-9]{2} \/ .+ \/ [0-9]{4}$/,'Arabic Umm al-Qura date uses Western digits');
+  assert.doesNotMatch(output.umm,/[٠-٩]/,'Arabic-Indic digits are not used');
+  assert.match(output.gregorian,/^[0-9]{2} \/ [A-Za-z]+ \/ [0-9]{4}$/,'Gregorian line uses Western digits and English month');
   const pageStart=memoUiSource.indexOf('function memoPageFields');
   const dateMarkup=memoUiSource.slice(pageStart,pageStart+1800);
   assert.ok(dateMarkup.indexOf('memo-doc-date-hijri')<dateMarkup.indexOf('memo-doc-date-gregorian'));
