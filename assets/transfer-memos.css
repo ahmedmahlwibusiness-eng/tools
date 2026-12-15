@@ -1555,3 +1555,92 @@
  }
  .memo-print-root .memo-doc-date-gregorian{display:flex!important;gap:.45mm!important;direction:ltr!important;white-space:nowrap!important}
 }
+
+/* Three-position memo identity frame: number right, centered title, dates left. */
+.memo-paper .memo-doc-identity-card{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.35fr)!important;
+ grid-template-areas:"number title dates";
+ direction:rtl!important;align-items:center!important;justify-content:stretch!important;
+ gap:.75cqw!important;width:100%!important;min-width:0!important
+}
+.memo-paper .memo-doc-number-row{
+ grid-area:number;justify-self:start!important;align-self:center!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:.42cqw!important;
+ min-width:0!important;white-space:nowrap!important;direction:rtl!important
+}
+.memo-paper .memo-doc-number-row small{font-size:.88cqw!important;white-space:nowrap!important}
+.memo-paper .memo-doc-number-row strong{
+ font-size:1.04cqw!important;padding:.34cqw .66cqw!important;
+ white-space:nowrap!important;direction:ltr!important
+}
+.memo-paper .memo-doc-title-block{
+ grid-area:title;justify-self:center!important;align-self:center!important;
+ display:grid!important;justify-items:center!important;align-content:center!important;
+ text-align:center!important;gap:.15cqw!important;
+ min-width:0!important;padding:0!important
+}
+.memo-paper .memo-doc-title-block .memo-doc-eyebrow{
+ font-size:.9cqw!important;text-align:center!important;white-space:nowrap!important
+}
+.memo-paper .memo-doc-title-block h2{
+ font-size:2.18cqw!important;line-height:1.2!important;
+ text-align:center!important;white-space:nowrap!important
+}
+.memo-paper .memo-doc-date{
+ grid-area:dates;justify-self:end!important;align-self:center!important;
+ display:grid!important;grid-template-columns:max-content max-content!important;
+ grid-auto-flow:row!important;align-items:center!important;justify-items:start!important;
+ direction:rtl!important;width:max-content!important;min-width:0!important;
+ gap:.22cqw .52cqw!important;padding:0!important;margin:0!important
+}
+.memo-paper .memo-doc-date-row{display:contents!important}
+.memo-paper .memo-doc-date-row-hijri .memo-doc-date-label{grid-column:1;grid-row:1}
+.memo-paper .memo-doc-date-hijri{grid-column:2;grid-row:1;padding:0!important}
+.memo-paper .memo-doc-date-row-gregorian .memo-doc-date-gregorian-label{grid-column:1;grid-row:2}
+.memo-paper .memo-doc-date-gregorian{grid-column:2;grid-row:2;padding:0!important}
+@media(max-width:650px){
+ .memo-paper .memo-doc-identity-card{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  grid-template-areas:"number dates" "title title";
+  gap:.6rem!important;padding:.72rem!important
+ }
+ .memo-paper .memo-doc-number-row{justify-self:start!important}
+ .memo-paper .memo-doc-date{justify-self:end!important}
+ .memo-paper .memo-doc-title-block{justify-self:center!important}
+ .memo-paper .memo-doc-title-block h2{font-size:1.15rem!important}
+ .memo-paper .memo-doc-title-block .memo-doc-eyebrow{font-size:.72rem!important}
+}
+@media print{
+ .memo-print-root .memo-doc-identity-card{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.35fr)!important;
+  grid-template-areas:"number title dates";direction:rtl!important;
+  align-items:center!important;justify-content:stretch!important;gap:1.8mm!important;
+  width:100%!important;padding:1.7mm 2.6mm!important
+ }
+ .memo-print-root .memo-doc-number-row{
+  grid-area:number;justify-self:start!important;display:flex!important;
+  flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+  gap:.8mm!important;white-space:nowrap!important;direction:rtl!important
+ }
+ .memo-print-root .memo-doc-number-row small{font-size:7pt!important}
+ .memo-print-root .memo-doc-number-row strong{font-size:8.3pt!important;padding:.7mm 1.5mm!important}
+ .memo-print-root .memo-doc-title-block{
+  grid-area:title;justify-self:center!important;display:grid!important;
+  justify-items:center!important;align-content:center!important;
+  gap:.25mm!important;padding:0!important;text-align:center!important
+ }
+ .memo-print-root .memo-doc-title-block .memo-doc-eyebrow{font-size:7pt!important;text-align:center!important}
+ .memo-print-root .memo-doc-title-block h2{font-size:14pt!important;text-align:center!important}
+ .memo-print-root .memo-doc-date{
+  grid-area:dates;justify-self:end!important;display:grid!important;
+  grid-template-columns:max-content max-content!important;direction:rtl!important;
+  width:max-content!important;gap:.4mm 1.1mm!important
+ }
+ .memo-print-root .memo-doc-date-label,.memo-print-root .memo-doc-date-gregorian-label{font-size:6.6pt!important}
+ .memo-print-root .memo-doc-date-hijri,.memo-print-root .memo-doc-date-gregorian{
+  font-size:8pt!important;line-height:1.3!important;font-weight:900!important
+ }
+}
