@@ -1009,7 +1009,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=5'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=6'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
@@ -1021,6 +1021,12 @@ test('transfer memo print clarity keeps the recipient label compact and importan
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('font-size:7.4pt!important'));
   assert.ok(memoPrintClarityCssSource.includes('font-size:8pt!important'));
+  assert.ok(memoPrintClarityCssSource.includes('/* Live preview uses A4-relative units equivalent to the physical print measurements. */'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper--single.has-letterhead .memo-paper-inner{'));
+  assert.ok(memoPrintClarityCssSource.includes('inset:9.09% 4.76% 14.48%!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper--single .memo-doc-audit{'));
+  assert.ok(memoPrintClarityCssSource.includes('font-size:1.34cqw!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper--multiple .memo-doc-table{font-size:1.51cqw!important}'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-doc-address>strong:first-child{'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--single .memo-single-info-row{'));
   assert.ok(memoPrintClarityCssSource.includes('background:#eef4f8!important'));
