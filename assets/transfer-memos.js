@@ -3,7 +3,7 @@
 var TG=window.TG,root=document.getElementById('transfer-memos-app');
 if(!TG||!root)return;
 var base=String(TG.C['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canManage:false},pendingLetterheadData:null,pendingLetterheadName:''};
+var state={token:'',actor:null,permissions:null,memos:[],memo:null,detailPermissions:null,kind:'single',rows:[],form:null,signatureStage:'',signatureCanvas:null,signatureContext:null,drawing:false,hasInk:false,beneficiaryRow:0,searchTimer:null,previewMode:false,formDirty:false,formChangeSeq:0,autoSaveTimer:null,autoSaveInFlight:false,autoSaveAgain:false,autoSavePromise:null,settings:{letterheadData:'',fileName:'',canEditOwn:false},pendingLetterheadData:null,pendingLetterheadName:''};
 var STAGES=[
  {id:'accounts',title:'الحسابات المالية'},
  {id:'audit',title:'المراجعة والتدقيق'},
@@ -143,7 +143,7 @@ function appShell(){
   '<header class="memo-app-head">'+
    '<div class="memo-app-title"><span class="memo-kicker">المستندات المالية</span><h1>مذكرات التحويل</h1><p>أنشئ مذكرة واضحة، راجع تفاصيلها، ثم أرسلها للاعتمادات بالتسلسل.</p></div>'+
    '<div class="memo-head-actions">'+
-    '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canManage?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
+    '<button class="memo-btn" type="button" id="memo-letterhead-btn" '+(state.settings&&state.settings.canEditOwn?'':'hidden')+'>▧ إعداد الترويسة الرسمية</button>'+
     '<button class="memo-btn primary" type="button" id="memo-new-btn" '+(state.permissions&&state.permissions.canCreate?'':'hidden')+'>＋ مذكرة جديدة</button>'+
    '</div>'+
   '</header>'+
@@ -166,9 +166,9 @@ function appShell(){
  '</div></div>'+
  '<div class="memo-modal-backdrop" id="memo-letterhead-modal" hidden><div class="memo-modal memo-letterhead-modal" role="dialog" aria-modal="true" aria-labelledby="memo-letterhead-title">'+
   '<div class="memo-modal-head"><div><span class="memo-kicker">هوية المستند</span><h3 id="memo-letterhead-title">الترويسة الرسمية</h3></div><button class="memo-icon-btn" type="button" id="memo-letterhead-close" aria-label="إغلاق">×</button></div>'+
-  '<p class="memo-muted">ارفع صورة صفحة A4 كاملة بالطول، تشمل الترويسة والشعار والخلفية والتذييل. ستُحفظ مركزياً وتظهر في معاينة وطباعة جميع المذكرات.</p>'+
-  '<div class="memo-letterhead-preview"><img id="memo-letterhead-preview" src="'+esc(state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg')+'" alt="معاينة الترويسة الرسمية"></div>'+
-  '<div class="memo-letterhead-meta" id="memo-letterhead-meta">'+esc(state.settings&&state.settings.fileName||'الترويسة الافتراضية')+'</div>'+
+  '<p class="memo-muted">ارفع صورة A4 كاملة بالطول لتكون ترويستك الخاصة. تُحفظ على حسابك فقط وتظهر في مذكراتك، ولا تؤثر على ترويسات بقية المستخدمين.</p>'+
+  '<div class="memo-letterhead-preview" id="memo-letterhead-preview"><div class="memo-letterhead-blank"><strong>صفحة A4 بيضاء</strong><small>لم يتم إعداد ترويسة لهذا الحساب بعد</small></div></div>'+
+  '<div class="memo-letterhead-meta" id="memo-letterhead-meta">'+esc(state.settings&&state.settings.fileName||'لا توجد ترويسة محفوظة لهذا الحساب')+'</div>'+
   '<label class="memo-btn memo-file-label" for="memo-letterhead-file">اختيار صورة A4</label><input id="memo-letterhead-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>'+
   '<div class="memo-letterhead-help">المقاس المطلوب: A4 طولي بنسبة 210 × 297، دون قص أو هوامش إضافية. الصيغ المدعومة: PNG أو JPG أو WebP.</div>'+
   '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-letterhead-reset">العودة للترويسة الافتراضية</button><button class="memo-btn primary" type="button" id="memo-letterhead-save" disabled>حفظ الترويسة</button></div>'+
@@ -386,8 +386,9 @@ function memoApprovalMarkup(m,permissions,printMode){
 }
 function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,printMode){
  var rows=pageRows||[],isFirst=pageIndex===0,isLast=pageIndex===pageCount-1;
- var head=state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg';
- var html='<article class="memo-paper"><img class="memo-letterhead-image" src="'+esc(head)+'" alt="">'+
+ var head=state.settings&&state.settings.letterheadData||'';
+ var html='<article class="memo-paper '+(head?'has-letterhead':'no-letterhead')+'">'+
+  (head?'<img class="memo-letterhead-image" src="'+esc(head)+'" alt="">':'')+
   '<div class="memo-paper-inner"><header class="memo-doc-head"><div><span class="memo-doc-eyebrow">مستند مالي رسمي</span><h2>مذكرة طلب تحويل</h2><p>'+(isFirst?'طلب تحويل مالي':'تكملة بيانات المذكرة')+'</p></div>'+
   '<div class="memo-doc-meta"><span><small>رقم المذكرة</small><strong>'+esc(m.number||'يحدد عند الحفظ')+'</strong></span><span><small>التاريخ</small><strong>'+esc(m.date||'')+'</strong></span></div></header>';
  if(isFirst){
@@ -743,11 +744,19 @@ function applyBeneficiary(item){
  state.formDirty=true;state.formChangeSeq++;scheduleMemoAutoSave();
  renderEditor();
 }
+function renderLetterheadPreview(data,emptyMessage){
+ var preview=$('#memo-letterhead-preview');if(!preview)return;
+ if(data){
+  preview.innerHTML='<img alt="معاينة الترويسة الخاصة" src="'+esc(data)+'">';
+ }else{
+  preview.innerHTML='<div class="memo-letterhead-blank"><strong>صفحة A4 بيضاء</strong><small>'+esc(emptyMessage||'لم يتم إعداد ترويسة لهذا الحساب بعد')+'</small></div>';
+ }
+}
 async function openLetterheadSettings(){
- var modal=$('#memo-letterhead-modal'),preview=$('#memo-letterhead-preview'),meta=$('#memo-letterhead-meta');
+ var modal=$('#memo-letterhead-modal'),meta=$('#memo-letterhead-meta');
  state.pendingLetterheadData=null;state.pendingLetterheadName='';
- if(preview)preview.src=state.settings&&state.settings.letterheadData||'assets/transfer-memo-letterhead.svg';
- if(meta)meta.textContent=state.settings&&state.settings.fileName||'الترويسة الافتراضية';
+ renderLetterheadPreview(state.settings&&state.settings.letterheadData,'لم يتم إعداد ترويسة لهذا الحساب بعد');
+ if(meta)meta.textContent=state.settings&&state.settings.fileName||'لا توجد ترويسة محفوظة لهذا الحساب';
  $('#memo-letterhead-save').disabled=true;$('#memo-letterhead-file').value='';
  modal.hidden=false;
 }
@@ -773,13 +782,13 @@ async function handleLetterheadFile(event){
   if(blob.size>3.4*1024*1024)blob=await blobFromCanvas(canvas,'image/webp',0.72);
   if(blob.size>3.4*1024*1024)throw new Error('الصورة ما زالت كبيرة بعد ضغطها. قلل دقتها أو حجمها ثم أعد المحاولة.');
   state.pendingLetterheadData=await readFileAsDataUrl(blob);state.pendingLetterheadName=file.name||'letterhead.webp';
-  $('#memo-letterhead-preview').src=state.pendingLetterheadData;$('#memo-letterhead-meta').textContent=state.pendingLetterheadName+' · '+Math.round(blob.size/1024)+' KB · A4';
+  renderLetterheadPreview(state.pendingLetterheadData);$('#memo-letterhead-meta').textContent=state.pendingLetterheadName+' · '+Math.round(blob.size/1024)+' KB · A4';
   $('#memo-letterhead-save').disabled=false;
  }catch(error){notify(error.message,true);event.target.value=''}
 }
 async function saveLetterheadSettings(reset){
  var button=$('#memo-letterhead-save'),resetButton=$('#memo-letterhead-reset');
- if(!state.settings||!state.settings.canManage){notify('رفع الترويسة متاح لمالك النظام فقط.',true);return}
+ if(!state.settings||!state.settings.canEditOwn){notify('إعداد الترويسة متاح للحسابات التي تملك صلاحية إنشاء المذكرات فقط.',true);return}
  if(!reset&&!state.pendingLetterheadData){notify('اختر صورة A4 أولاً.',true);return}
  button.disabled=true;resetButton.disabled=true;
  try{
@@ -787,20 +796,20 @@ async function saveLetterheadSettings(reset){
    letterheadData:reset?'':state.pendingLetterheadData,
    fileName:reset?'':state.pendingLetterheadName
   });
-  state.settings=result.settings||{letterheadData:reset?'':state.pendingLetterheadData,fileName:reset?'':state.pendingLetterheadName,canManage:true};
-  state.settings.canManage=true;state.pendingLetterheadData=null;state.pendingLetterheadName='';
+  state.settings=result.settings||{letterheadData:reset?'':state.pendingLetterheadData,fileName:reset?'':state.pendingLetterheadName};
+  state.settings.canEditOwn=result.canEditOwn===true;state.pendingLetterheadData=null;state.pendingLetterheadName='';
   $('#memo-letterhead-modal').hidden=true;
   if(state.memo)renderEditor();
-  notify(reset?'تمت إعادة الترويسة الافتراضية.':'تم حفظ الترويسة الرسمية وإتاحتها للمستخدمين المصرح لهم.');
+  notify(reset?'تمت إزالة ترويستك. أصبحت صفحة المذكرات بيضاء لهذا الحساب.':'تم حفظ ترويستك الخاصة، ولن تظهر إلا في مذكرات هذا الحساب.');
  }catch(error){notify(error.message,true)}
  finally{button.disabled=!state.pendingLetterheadData;resetButton.disabled=false}
 }
 async function loadLetterheadSettings(){
  try{
   var result=await request('/api/transfer-memo-settings','GET');
-  state.settings=Object.assign({letterheadData:'',fileName:'',canManage:false},result.settings||{});
-  state.settings.canManage=result.canManage===true;
- }catch(error){state.settings={letterheadData:'',fileName:'',canManage:false};}
+  state.settings=Object.assign({letterheadData:'',fileName:'',canEditOwn:false},result.settings||{});
+  state.settings.canEditOwn=result.canEditOwn===true;
+ }catch(error){state.settings={letterheadData:'',fileName:'',canEditOwn:false};}
 }
 async function boot(){
  if(!base){root.innerHTML='<div class="auth-card">عنوان خادم مركز الأدوات غير مضبوط.</div>';return}
