@@ -738,7 +738,7 @@ function renderEditor(){
   '<div class="memo-form-grid">'+
    '<label class="memo-field"><span>تاريخ المذكرة</span><input data-memo-field="date" type="date" value="'+esc(dateValue)+'" '+(editable?'':'disabled')+'></label>'+
    field('الجهة الموجّه إليها','toDepartment',m.toDepartment,{disabled:!editable,placeholder:'الإدارة أو القسم المستلم'})+
-   field('موضوع إضافي (اختياري)','subject',m.subject,{disabled:!editable,wide:true,placeholder:'اتركه فارغاً إذا لم تكن هناك حاجة لموضوع إضافي'})+
+   field('موضوع إضافي (اختياري)','subject',m.subject==='طلب تحويل'?'':m.subject,{disabled:!editable,wide:true,placeholder:'اتركه فارغاً إذا لم تكن هناك حاجة لموضوع إضافي'})+
    field('التحية','greeting',m.greeting,{disabled:!editable,wide:true})+
    field('نص الطلب','introduction',m.introduction,{disabled:!editable,wide:true,textarea:true})+
   '</div>'+
