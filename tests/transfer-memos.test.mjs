@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=37'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=35'));
+  assert.ok(page.includes('transfer-memos.js?v=38'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=36'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -717,14 +717,33 @@ test('add-currency action is attached to every beneficiary card',()=>{
   assert.ok(memoUiSource.includes("$$('[data-add-transfer]',screen).forEach"));
 });
 
-test('single transfer document omits the recipient count and currency totals strip',()=>{
+test('printed currency summary is shown for multiple transfers in both memo modes',()=>{
   const start=memoUiSource.indexOf('function memoPageFields');
   const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
   assert.ok(start>=0&&end>start,'memo page renderer exists');
   const renderer=memoUiSource.slice(start,end);
-  assert.ok(renderer.includes("if(m.kind==='multiple'){"));
-  assert.ok(renderer.includes("html+='<div class=\"memo-doc-total\">"));
-  assert.ok(renderer.indexOf("if(m.kind==='multiple'){")<renderer.indexOf("html+='<div class=\"memo-doc-total\">"));
+  assert.ok(renderer.includes('if(allTransferRows.length>1)html+=memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
+  assert.ok(renderer.includes('memoDocCurrencySummaryMarkup(allTransferRows,recipientCount)'));
+  assert.ok(renderer.includes('memo-doc-section-title'));
+  assert.ok(!renderer.includes('صفحة '+(pageIndex+1)+' من '+pageCount));
+});test('printed currency summary groups totals by currency with explicit counts',()=>{
+  const start=memoUiSource.indexOf('function memoDocCurrencySummaryMarkup');
+  const end=memoUiSource.indexOf('function memoPageFields',start);
+  assert.ok(start>=0&&end>start,'currency summary renderer exists');
+  const context={
+    memoTotalsByCurrency:()=>[{currency:'SAR',amount:1000},{currency:'YER',amount:100000}],
+    formatMemoAmount:value=>Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),
+    currencyLabel:code=>code==='SAR'?'ريال سعودي':'ريال يمني',
+    esc:value=>String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  };
+  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.renderSummary=memoDocCurrencySummaryMarkup;',context);
+  const output=context.renderSummary([{amount:1000,currency:'SAR'},{amount:100000,currency:'YER'}],1);
+  assert.ok(output.includes('ملخص الحوالات'));
+  assert.ok(output.includes('عدد المستفيدين: 1'));
+  assert.ok(output.includes('عدد الحوالات: 2'));
+  assert.ok(output.includes('1,000.00')&&output.includes('100,000.00'));
+  assert.ok(output.includes('ريال سعودي')&&output.includes('ريال يمني'));
+  assert.equal((output.match(/memo-currency-total-card/g)||[]).length,2);
 });
 
 test('memo notes label stays beside the note and long text wraps below itself',()=>{
@@ -885,17 +904,19 @@ test('single currency uses a plain transfer-details heading and multiple currenc
   assert.ok(!manyHtml.includes('الحوالة رقم'));
 });
 
-test('printed approval boxes render without the redundant approval section heading',()=>{
+test('printed approval blocks have a clear heading, sequence numbers, and explicit states',()=>{
   const start=memoUiSource.indexOf('function memoApprovalMarkup');
   const end=memoUiSource.indexOf('function memoApprovalControlMarkup',start);
   assert.ok(start>=0&&end>start);
   const renderer=memoUiSource.slice(start,end);
-  assert.ok(renderer.includes('<section class="memo-doc-approvals"><div class="memo-approval-grid">'));
-  assert.ok(!renderer.includes('تسلسل الاعتماد الإداري'));
-  assert.ok(!renderer.includes('<span>الاعتمادات</span>'));
-});
-
-test('faint memo text is darker and larger for printing',()=>{
+  assert.ok(renderer.includes('الاعتمادات الإدارية'));
+  assert.ok(renderer.includes('مسار الاعتماد والتوقيع'));
+  assert.ok(renderer.includes('memo-approval-step'));
+  assert.ok(renderer.includes('is-signed'));
+  assert.ok(renderer.includes('بانتظار المرحلة السابقة'));
+  assert.ok(renderer.includes('بانتظار الاعتماد'));
+  assert.ok(renderer.includes('<div class="memo-approval-grid">'));
+});test('faint memo text is darker and larger for printing',()=>{
   for(const selector of [
     '.memo-print-root .memo-doc-meta small',
     '.memo-print-root .memo-doc-routing small',
