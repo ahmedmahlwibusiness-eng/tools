@@ -389,7 +389,7 @@ var APPEARANCE_PRESETS={
  rose:{name:"ورد",primary:"#be123c",secondary:"#7c3aed",warm:"#fb923c",top:"#831843"},
  ocean:{name:"محيط",primary:"#1d4ed8",secondary:"#0891b2",warm:"#f97316",top:"#0c4a6e"}
 };
-var DEFAULT_APPEARANCE={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
+var DEFAULT_APPEARANCE={mode:"light",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
 var appearancePrefs=null,appearancePrefsAccount="",appearancePrefsLoaded=false,appearanceSaveTimer=null,appearanceLoadSequence=0;
 var appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
 function defaultAppearance(){return Object.assign({},DEFAULT_APPEARANCE)}
@@ -420,7 +420,7 @@ function mergeAppearancePrefs(source){
  if(!source||typeof source!=="object"||Array.isArray(source))return result;
  var allowed=["mode","preset","font","headFont","logoFont","size","lh","backgroundMode","color","secondaryColor","warmColor","lightBg","lightText"];
  allowed.forEach(function(key){if(Object.prototype.hasOwnProperty.call(source,key))result[key]=source[key]});
- if(!["light","dark","sepia","auto"].includes(result.mode))result.mode="auto";
+ if(!["light","dark","sepia","auto"].includes(result.mode))result.mode="light";
  if(!APPEARANCE_PRESETS[result.preset])result.preset="growth";
  ["font","headFont","logoFont"].forEach(function(key){if(!APPEARANCE_FONTS[result[key]])result[key]=key==="font"?"بلكس":"لاليزار"});
  result.size=Math.min(150,Math.max(85,Number(result.size)||100));
@@ -434,7 +434,8 @@ function loadAccountAppearance(force){
  if(!account){resetAppearanceForGuest();return Promise.resolve(false)}
  if(!force&&appearancePrefsLoaded&&appearancePrefsAccount===account)return Promise.resolve(true);
  var sequence=++appearanceLoadSequence;
- appearancePrefs=defaultAppearance();appearancePrefsAccount=account;appearancePrefsLoaded=false;applyAppearance();
+ var cacheKey="prefs-account:"+account;
+ appearancePrefs=mergeAppearancePrefs(store.get(cacheKey,null));appearancePrefsAccount=account;appearancePrefsLoaded=false;applyAppearance();
  var base=workerBase();
  if(!base){appearancePrefsLoaded=true;return Promise.resolve(false)}
  return getToken().then(function(token){
@@ -444,12 +445,12 @@ function loadAccountAppearance(force){
   return response.json().catch(function(){return{}}).then(function(data){
    if(!response.ok)throw new Error(data.error&&data.error.message||"تعذّر تحميل إعدادات المظهر.");
    if(sequence!==appearanceLoadSequence||account!==appearanceIdentity())return false;
-   appearancePrefs=mergeAppearancePrefs(data.prefs);appearancePrefsAccount=account;appearancePrefsLoaded=true;applyAppearance();
+   appearancePrefs=mergeAppearancePrefs(data.prefs);appearancePrefsAccount=account;appearancePrefsLoaded=true;store.set(cacheKey,appearancePrefs);applyAppearance();
    return true;
   });
  }).catch(function(error){
   if(sequence===appearanceLoadSequence&&account===appearanceIdentity()){
-   appearancePrefs=defaultAppearance();appearancePrefsAccount=account;appearancePrefsLoaded=true;applyAppearance();
+   appearancePrefs=mergeAppearancePrefs(store.get(cacheKey,null));appearancePrefsAccount=account;appearancePrefsLoaded=true;applyAppearance();
    if(window.console)console.warn("Appearance preferences could not be loaded:",error);
   }
   return false;
@@ -506,7 +507,7 @@ function applyAppearance(){
  loadAppearanceFont(a.logoFont||a.headFont||"لاليزار","--logo");
  if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
 }
-function saveAppearancePrefs(){var account=appearanceIdentity();appearancePrefs=mergeAppearancePrefs(appearancePrefs);appearancePrefsLoaded=!!account;applyAppearance();if(!account)return;if(appearanceSaveTimer)clearTimeout(appearanceSaveTimer);var snapshot=Object.assign({},appearancePrefs);appearanceSaveTimer=setTimeout(function(){appearanceSaveTimer=null;persistAccountAppearance(account,snapshot)},350)}
+function saveAppearancePrefs(){var account=appearanceIdentity();appearancePrefs=mergeAppearancePrefs(appearancePrefs);appearancePrefsLoaded=!!account;if(account)store.set("prefs-account:"+account,appearancePrefs);applyAppearance();if(!account)return;if(appearanceSaveTimer)clearTimeout(appearanceSaveTimer);var snapshot=Object.assign({},appearancePrefs);appearanceSaveTimer=setTimeout(function(){appearanceSaveTimer=null;persistAccountAppearance(account,snapshot)},350)}
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
@@ -582,9 +583,9 @@ function appearancePanel(){
   },[el("i",{"aria-hidden":"true"}),el("span",{text:p.name})]));
  });
  var reset=btn("استعادة إعدادات المدونة الافتراضية",null,function(){
-  saved={mode:"auto",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
+  saved={mode:"light",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
   appearancePrefs=mergeAppearancePrefs(saved);appearancePrefsAccount=appearanceIdentity();appearancePrefsLoaded=true;saveAppearancePrefs();
-  mode.value="auto";background.value="grad";font.value="بلكس";
+  mode.value="light";background.value="grad";font.value="بلكس";
   headFont.value="لاليزار";logoFont.value="لاليزار";
   size.value="100";sizeValue.textContent="100%";line.value="1.9";
   colorInputs.color.value=APPEARANCE_PRESETS.growth.primary;
