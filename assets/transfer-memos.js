@@ -842,7 +842,9 @@ function renderEditor(){
  var hasSavedMemo=!!(m.id&&m.number);
  var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'&&(permissions.canCancel===true||permissions.isAdmin===true||!!(state.actor&&m.createdBy&&state.actor.key===m.createdBy.key));
  var canCancelAction=canCancelMemo||(!hasSavedMemo&&!!state.actor);
- var editable=!state.previewMode&&permissions.canEdit!==false&&['draft','returned'].includes(m.status);
+ var isApprovedMemo=['approved','paper_approval'].includes(m.status);
+ var canStartApprovedEdit=isApprovedMemo&&permissions.canEditAfterApproval===true;
+ var editable=!state.previewMode&&((['draft','returned'].includes(m.status)&&permissions.canEdit===true)||(canStartApprovedEdit&&state.postApprovalEditUnlocked===true));
  var screen=$('#memo-screen');
  var beneficiaries=memoBeneficiariesForMemo(m);
  var rows=memoFlattenRows(beneficiaries);
@@ -851,19 +853,21 @@ function renderEditor(){
   '</div><div class="memo-beneficiary-list">'+beneficiaries.map(function(person,index){return memoBeneficiaryCardMarkup(person,index,editable,m.kind==='multiple',beneficiaries.length)}).join('')+'</div>';
  var statusHtml=m.id?statusBadge(m.status):'<span class="memo-state">مذكرة جديدة · غير محفوظة</span>';
  var previewButton=state.previewMode?'<button class="memo-btn primary" id="memo-edit" type="button">العودة للتحرير</button>':'<button class="memo-btn" id="memo-preview" type="button">معاينة المستند</button>';
- var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+previewButton+
+ var startApprovedEditButton=canStartApprovedEdit&&!state.postApprovalEditUnlocked?'<button class="memo-btn primary" id="memo-start-approved-edit" type="button">بدء تعديل بعد الاعتماد</button>':'';
+ var tools='<div class="memo-screen-actions memo-no-print"><div class="memo-toolbar-context"><button class="memo-btn" id="memo-back" type="button">← السجل</button>'+statusHtml+'</div><div class="memo-toolbar-actions">'+startApprovedEditButton+previewButton+
   '<button class="memo-btn" id="memo-print" type="button">طباعة / PDF</button>'+
   (isMemoAdmin&&hasSavedMemo?'<button class="memo-btn memo-renumber" id="memo-renumber" type="button">إعادة الترقيم</button>':'')+
   (hasSavedMemo&&permissions.canRevokeApproval===true?'<button class="memo-btn danger" id="memo-revoke-approval" type="button">إلغاء التعميد للتعديل</button>':'')+
   (canCancelAction?'<button class="memo-btn danger" id="memo-cancel" type="button">'+(hasSavedMemo?'إلغاء المذكرة':'إلغاء الإنشاء')+'</button>':'')+
   (isMemoAdmin?'<button class="memo-btn danger memo-delete-final" id="memo-delete-final" type="button" '+(hasSavedMemo?'':'disabled title="يصبح الحذف النهائي متاحاً بعد حفظ المذكرة"')+'>حذف نهائي</button>':'')+
   (!hasSavedMemo?'<button class="memo-btn" id="memo-clear-draft" type="button">مسح البيانات</button>':'')+
-  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">حفظ مسودة</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد الإلكتروني</button><button class="memo-btn" id="memo-paper-approve" type="button">اعتماد ورقي</button>':'')+
+  (editable?'<button class="memo-btn" id="memo-copy" type="button">نسخ مذكرة سابقة</button><button class="memo-btn" id="memo-save" type="button">'+(state.postApprovalEditUnlocked?'حفظ التعديل وإعادة دورة الاعتماد':'حفظ مسودة')+'</button><button class="memo-btn primary" id="memo-submit" type="button">إرسال للاعتماد الإلكتروني</button><button class="memo-btn" id="memo-paper-approve" type="button">اعتماد ورقي</button>':'')+
   (m.status&&m.status.indexOf('pending_')===0&&permissions.currentStage&&permissions.signStages&&permissions.signStages[permissions.currentStage]?'<button class="memo-btn danger" id="memo-return" type="button">إرجاع للتعديل</button>':'')+
   '</div></div>';
  var dateValue=m.date||dateNow();
  var editor='<section class="memo-editor-panel">'+
   '<div class="memo-panel-heading"><span class="memo-kicker">الخطوة 1</span><h2>بيانات المذكرة</h2><p>أدخل بيانات المستند الأساسية. يحفظ النظام التعديلات تلقائياً بعد اكتمال أول مستفيد.</p></div>'+
+  (isApprovedMemo&&state.postApprovalEditUnlocked?'<div class="memo-post-approval-edit-banner"><strong>تعديل نسخة معتمدة</strong><p>سيتم حفظ الاعتماد السابق وتوقيعاته في سجل الإصدارات، ثم تعود النسخة المعدلة إلى المسودة لإعادة دورة الاعتماد.</p><small>سبب التعديل: '+esc(state.postApprovalEditReason||'—')+'</small></div>':'')+
   '<div class="memo-form-grid">'+
    '<label class="memo-field"><span>تاريخ المذكرة</span><input data-memo-field="date" type="date" value="'+esc(dateValue)+'" '+(editable?'':'disabled')+'></label>'+
    field('الجهة الموجّه إليها','toDepartment',m.toDepartment,{disabled:!editable,placeholder:'الإدارة أو القسم المستلم'})+
@@ -890,6 +894,7 @@ function renderEditor(){
  var previewBtn=$('#memo-preview');if(previewBtn)previewBtn.addEventListener('click',enterMemoPreview);
  var editBtn=$('#memo-edit');if(editBtn)editBtn.addEventListener('click',leaveMemoPreview);
  var print=$('#memo-print');if(print)print.addEventListener('click',printMemo);
+ var startApprovedEdit=$('#memo-start-approved-edit');if(startApprovedEdit)startApprovedEdit.addEventListener('click',beginPostApprovalMemoEdit);
  var save=$('#memo-save');if(save)save.addEventListener('click',saveDraft);
  var submit=$('#memo-submit');if(submit)submit.addEventListener('click',submitMemo);
  var paperApprove=$('#memo-paper-approve');if(paperApprove)paperApprove.addEventListener('click',paperApproveMemo);
@@ -1058,6 +1063,19 @@ async function printMemo(){
 }
 
 function currencyLabel(code){return ({YER:'ريال يمني',SAR:'ريال سعودي',USD:'دولار أمريكي',AED:'درهم إماراتي',EUR:'يورو'})[code]||code}
+function beginPostApprovalMemoEdit(){
+ if(!state.memo||!state.detailPermissions||state.detailPermissions.canEditAfterApproval!==true){
+  notify('لا تملك صلاحية تعديل هذه المذكرة بعد الاعتماد.',true);return;
+ }
+ var reason=window.prompt('اكتب سبب تعديل المذكرة بعد اعتمادها (إجباري):','تصحيح أو استكمال بيانات المذكرة.');
+ if(reason===null)return;
+ reason=String(reason||'').trim();
+ if(reason.length<3){notify('سبب التعديل إلزامي، اكتب سبباً واضحاً لا يقل عن 3 أحرف.',true);return}
+ if(!window.confirm('سيُحفظ الاعتماد السابق وتوقيعاته كسجل إصدار، وستعود النسخة المعدلة إلى المسودة وتحتاج إلى الاعتمادات من جديد. هل تريد البدء؟'))return;
+ state.postApprovalEditUnlocked=true;state.postApprovalEditReason=reason;
+ state.formDirty=false;state.formChangeSeq=0;renderEditor();
+ notify('تم فتح التعديل المصرح به. ستبدأ دورة اعتماد جديدة عند حفظ التغيير.');
+}
 async function saveDraft(options){
  options=options||{};
  if(!options.silent){if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);if(state.autoSavePromise)await state.autoSavePromise}
@@ -1203,6 +1221,7 @@ async function clearMemoDraft(){
 async function openMemo(id){
  try{
   if(state.autoSaveTimer)clearTimeout(state.autoSaveTimer);state.previewMode=false;state.formDirty=false;state.formChangeSeq=0;
+  state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
   var data=await request('/api/transfer-memos/'+encodeURIComponent(id),'GET');
   state.memo=data.memo;state.detailPermissions=data.permissions;renderEditor();
  }catch(error){notify(error.message,true)}
