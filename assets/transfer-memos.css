@@ -381,3 +381,29 @@
  .memo-approval-management{display:none!important}
  .memo-doc-signature-area{height:12mm!important;min-height:12mm!important}
 }
+
+
+/* Cancelled transfer memo state: permanent, clearly visible on screen and on the printed A4 page. */
+.memo-state-cancelled{
+ background:#fff0ef!important;color:#a52b2b!important;border:1px solid #e7a09a!important;
+ font-weight:900!important
+}
+.memo-doc-cancelled-banner{
+ display:grid;gap:2mm;margin:3mm 0;padding:3mm 4mm;
+ border:1.2px solid #b73a35;border-right:4px solid #b73a35;
+ border-radius:2mm;background:#fff5f4;color:#8f2825;
+ break-inside:avoid
+}
+.memo-doc-cancelled-banner>strong{font-size:12pt;font-weight:900}
+.memo-doc-cancelled-banner>p{margin:0;font-size:9pt;line-height:1.65;white-space:pre-wrap}
+.memo-doc-cancelled-banner>small{font-size:7.5pt;color:#7e4a48}
+.memo-list-cancel-reason{
+ grid-column:1/-1;padding:.42rem .65rem;border:1px solid #edc5c1;border-radius:9px;
+ background:#fff6f5;color:#9b3430;font-size:.72rem;line-height:1.6
+}
+.memo-screen-actions .memo-btn.danger#memo-cancel{border-color:#d58a84;color:#9f2e2a;background:#fff6f5}
+.memo-screen-actions .memo-btn.danger#memo-cancel:hover{background:#ffe9e7}
+@media print{
+ .memo-doc-cancelled-banner{background:#fff5f4!important;border-color:#a52b2b!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .memo-doc-cancelled-banner>strong,.memo-doc-cancelled-banner>p,.memo-doc-cancelled-banner>small{color:#8f2825!important}
+}
