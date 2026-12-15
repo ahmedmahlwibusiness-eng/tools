@@ -6628,7 +6628,10 @@ export class TransferMemoStore {
       displayName: String(actor.displayName || actor.username || actor.email || "مستخدم").slice(0, 100),
       isAdmin: actor.isAdmin === true,
       canEditApproved: actor.canEditApproved === true,
-      canEditMemo: actor.canEditMemo === true
+      canEditMemo: actor.canEditMemo === true,
+      canCancel: actor.canCancel === true,
+      canDelete: actor.canDelete === true,
+      canRenumber: actor.canRenumber === true
     };
   }
 
@@ -7014,8 +7017,8 @@ export class TransferMemoStore {
           const key = "memo:record:" + id;
           const record = await this.ctx.storage.get(key);
           if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
-          if (!actor.isAdmin && record.createdBy?.key !== actor.key) {
-            throw Object.assign(new Error("إلغاء المذكرة متاح لمنشئها أو لمدير النظام فقط."), { status: 403 });
+          if (!actor.isAdmin && !actor.canCancel && record.createdBy?.key !== actor.key) {
+            throw Object.assign(new Error("إلغاء المذكرة متاح للمخولين فقط."), { status: 403 });
           }
           if (record.status === "cancelled") {
             throw Object.assign(new Error("المذكرة ملغية بالفعل."), { status: 409 });
@@ -7038,7 +7041,7 @@ export class TransferMemoStore {
       if (command === "renumber") {
         const id = String(input.id || "");
         const actor = this.cleanActor(input.actor);
-        if (!actor.isAdmin) return this.response({ error: "إعادة ترقيم المذكرات متاحة لمدير النظام فقط." }, 403);
+        if (!actor.isAdmin && !actor.canRenumber) return this.response({ error: "إعادة ترقيم المذكرات متاحة للمخولين فقط." }, 403);
         const memo = await this.ctx.storage.transaction(async () => {
           const key = "memo:record:" + id;
           const record = await this.ctx.storage.get(key);
@@ -7094,8 +7097,8 @@ export class TransferMemoStore {
         const id = String(input.id || "");
         const actor = this.cleanActor(input.actor);
         const confirmationNumber = String(input.confirmationNumber || "").trim();
-        if (input.adminAuthorized !== true) {
-          return this.response({ error: "الحذف النهائي مخصص لمدير النظام فقط." }, 403);
+        if (input.adminAuthorized !== true || (!actor.isAdmin && !actor.canDelete)) {
+          return this.response({ error: "الحذف النهائي مخصص للمخولين فقط." }, 403);
         }
         const result = await this.ctx.storage.transaction(async () => {
           const key = "memo:record:" + id;
