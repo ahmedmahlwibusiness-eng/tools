@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=25'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=25'));
+  assert.ok(page.includes('transfer-memos.js?v=26'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=26'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -674,11 +674,23 @@ test('single memo currency picker excludes currencies already used by another li
   assert.ok(memoUiSource.includes('seenCurrencies[currency]'));
 });
 
-test('printed memo uses larger text and a stronger A4 document frame',()=>{
-  assert.ok(cssSource.includes('outline:2px solid #17394f!important'));
+test('printed memo omits the outer frame while retaining readable internal divisions',()=>{
+  assert.ok(!cssSource.includes('outline:2px solid #17394f!important'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-paper-inner{outline:none!important'));
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--single .memo-doc-table{font-size:10pt!important}'));
   assert.ok(cssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:8.5pt!important}'));
   assert.ok(cssSource.includes('border:1.5px solid #526a80!important'));
+});
+
+test('single memo recipient and labels are aligned beside their values',()=>{
+  assert.ok(memoUiSource.includes('<div class="memo-doc-address"><strong>'));
+  assert.ok(memoUiSource.includes('<strong class="memo-doc-honorific">المحترمين</strong>'));
+  assert.ok(!memoUiSource.includes('<small>إلى</small>'));
+  for(const label of ['اسم المستفيد :','رقم الجوال :','المبلغ :','العملة :','المبلغ كتابةً :','البيان :']){
+    assert.ok(memoUiSource.includes(label),'missing inline label '+label);
+  }
+  assert.ok(cssSource.includes('.memo-doc-routing>.memo-doc-address{'));
+  assert.ok(cssSource.includes('grid-template-columns:max-content minmax(0,1fr)'));
 });
 
 test('add-currency action is attached to every beneficiary card',()=>{
