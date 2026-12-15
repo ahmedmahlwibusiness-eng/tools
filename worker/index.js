@@ -3779,7 +3779,8 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "list" });
           const memos = (result.memos || []).filter(record =>
             admin || record.createdBy?.key === actor.key ||
-            (!!transferMemoCurrentStage(record) && signStages[transferMemoCurrentStage(record)] === true)
+            (!!transferMemoCurrentStage(record) && signStages[transferMemoCurrentStage(record)] === true) ||
+            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item => signStages[item.id] === true))
           ).slice(0, 500);
           return json({
             memos,
@@ -3800,7 +3801,7 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
-        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return))?$/.exec(path);
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
         const action = match[2] || "";
@@ -3809,7 +3810,9 @@ export default {
           const record = await attachTransferMemoLetterhead(result.memo, env);
           if (!record) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
           const stage = transferMemoCurrentStage(record);
-          const canRead = admin || record.createdBy?.key === actor.key || (!!stage && signStages[stage] === true);
+          const canRead = admin || record.createdBy?.key === actor.key ||
+            (!!stage && signStages[stage] === true) ||
+            (record.status === "cancelled" && TRANSFER_MEMO_STAGE_CONFIG.some(item => signStages[item.id] === true));
           if (!canRead) return json({ error: { message: "ليس لديك صلاحية عرض هذه المذكرة." } }, 403, cors);
           return json({
             memo: record,
@@ -3817,6 +3820,7 @@ export default {
               signStages, isAdmin: admin,
               canEdit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
               canSubmit: canCreate && (admin || record.createdBy?.key === actor.key) && ["draft", "returned"].includes(record.status),
+              canCancel: record.status !== "cancelled" && (admin || record.createdBy?.key === actor.key),
               currentStage: stage, canSign: !!stage && signStages[stage] === true
             }
           }, 200, cors);
@@ -3875,6 +3879,28 @@ export default {
             sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
             actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
           });
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "cancel" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          if (!admin && found.memo.createdBy?.key !== actor.key) {
+            return json({ error: { message: "إلغاء المذكرة متاح لمنشئها أو لمدير النظام فقط." } }, 403, cors);
+          }
+          const body = await request.json();
+          const result = await transferMemoStoreCommand(env, {
+            command: "cancel", id: memoId, reason: body.reason, actor
+          });
+          await recordInternalAudit(env, auth, "transfer_memo_cancelled", String(result.memo.number || "") + " — " + String(result.memo.cancelReason || ""));
+          if (actor.key !== result.memo.createdBy?.key) {
+            await notifyAppActor(env, result.memo.createdBy, {
+              eventKey: "transfer-memo:" + memoId + ":cancelled:" + result.memo.cancelledAt,
+              title: "تم إلغاء مذكرة التحويل",
+              message: "تم إلغاء مذكرة التحويل رقم " + result.memo.number + ". السبب: " + String(result.memo.cancelReason || "").slice(0, 180),
+              sourceLabel: "مذكرات التحويل", url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+              actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+            });
+          }
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "return" && request.method === "POST") {
@@ -5912,6 +5938,36 @@ export class TransferMemoStore {
           record.updatedBy = actor;
           record.updatedAt = record.returnedAt;
           this.addEvent(record, "returned", actor, reason);
+          await this.ctx.storage.put(key, record);
+          return record;
+        });
+        return this.response({ ok: true, memo });
+      }
+
+      if (command === "cancel") {
+        const id = String(input.id || "");
+        const actor = this.cleanActor(input.actor);
+        const reason = String(input.reason || "").trim().slice(0, 500);
+        if (reason.length < 3) return this.response({ error: "سبب إلغاء المذكرة إلزامي، واكتب سبباً واضحاً لا يقل عن 3 أحرف." }, 400);
+        const memo = await this.ctx.storage.transaction(async () => {
+          const key = "memo:record:" + id;
+          const record = await this.ctx.storage.get(key);
+          if (!record) throw Object.assign(new Error("المذكرة غير موجودة."), { status: 404 });
+          if (!actor.isAdmin && record.createdBy?.key !== actor.key) {
+            throw Object.assign(new Error("إلغاء المذكرة متاح لمنشئها أو لمدير النظام فقط."), { status: 403 });
+          }
+          if (record.status === "cancelled") {
+            throw Object.assign(new Error("المذكرة ملغية بالفعل."), { status: 409 });
+          }
+          const cancelledAt = new Date().toISOString();
+          record.cancelledFromStatus = record.status || "";
+          record.status = "cancelled";
+          record.cancelReason = reason;
+          record.cancelledAt = cancelledAt;
+          record.cancelledBy = actor;
+          record.updatedBy = actor;
+          record.updatedAt = cancelledAt;
+          this.addEvent(record, "cancelled", actor, reason);
           await this.ctx.storage.put(key, record);
           return record;
         });
