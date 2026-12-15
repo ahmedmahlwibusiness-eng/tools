@@ -1009,9 +1009,13 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=3'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=4'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
+  assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
+  assert.ok(memoPrintClarityCssSource.includes('border-right:1.1mm solid #173e56!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper .memo-doc-routing>.memo-doc-address .memo-doc-honorific{'));
+  assert.ok(memoPrintClarityCssSource.includes('background:transparent!important'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-doc-address>strong:first-child{'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--single .memo-single-info-row{'));
   assert.ok(memoPrintClarityCssSource.includes('background:#eef4f8!important'));
