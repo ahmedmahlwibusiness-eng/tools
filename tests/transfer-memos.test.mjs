@@ -129,8 +129,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=30'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=29'));
+  assert.ok(page.includes('transfer-memos.js?v=32'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=30'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -755,7 +755,7 @@ test('paper approval option is wired through UI and authenticated Worker route',
   assert.ok(memoUiSource.includes("async function paperApproveMemo()"));
   assert.ok(memoUiSource.includes("'/paper-approve'"));
   assert.ok(memoUiSource.includes("paper_approval:'بانتظار الاعتماد الورقي'"));
-  assert.ok(memoUiSource.includes("توقيعات يدوية على النسخة المطبوعة"));
+  assert.ok(memoUiSource.includes("يُستكمل التوقيع يدوياً على النسخة المطبوعة"));
   assert.ok(workerSource.includes('submit|paper-approve|revoke-approval|sign'));
   assert.ok(workerSource.includes('action === "paper-approve"'));
   assert.ok(workerSource.includes('command === "paperApprove"'));
@@ -874,4 +874,18 @@ test('printed approval boxes render without the redundant approval section headi
   assert.ok(renderer.includes('<section class="memo-doc-approvals"><div class="memo-approval-grid">'));
   assert.ok(!renderer.includes('تسلسل الاعتماد الإداري'));
   assert.ok(!renderer.includes('<span>الاعتمادات</span>'));
+});
+
+test('faint memo text is darker and larger for printing',()=>{
+  for(const selector of [
+    '.memo-print-root .memo-doc-meta small',
+    '.memo-print-root .memo-doc-routing small',
+    '.memo-print-root .memo-doc-section-title small',
+    '.memo-print-root .memo-approval-body>small',
+    '.memo-print-root .memo-doc-audit',
+    '.memo-print-root .memo-doc-page-number'
+  ])assert.ok(cssSource.includes(selector));
+  assert.ok(cssSource.includes('color:#263d4b!important;font-weight:600!important'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-approval-body>small{font-size:7.5pt!important;line-height:1.4!important}'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-doc-page-number{font-size:7pt!important}'));
 });
