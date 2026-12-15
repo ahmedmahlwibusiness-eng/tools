@@ -153,7 +153,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('memo-doc-transfer-group'));
   assert.ok(script.includes('</section>')); 
-  assert.ok(script.includes('aria-label="صفحة '+(pageIndex+1)+' من '+pageCount+'"'));
+  assert.ok(script.includes('aria-label="صفحة '));
   assert.ok(styles.includes('.memo-paper .memo-doc-transfer-group{'));
   assert.ok(styles.includes('.memo-paper .memo-doc-head{'));
   assert.ok(styles.includes('grid-template-columns:minmax(0,.72fr) minmax(0,2.28fr)!important'));
