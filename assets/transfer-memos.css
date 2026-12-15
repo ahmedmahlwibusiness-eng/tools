@@ -966,3 +966,64 @@
   gap:.5mm!important;white-space:nowrap!important;font-size:7.4pt!important
  }
 }
+
+/* Final compact card: fit the content exactly and give both dates equal typography. */
+.memo-paper .memo-doc-meta{
+ width:max-content!important;min-width:0!important;max-width:46%!important;
+ flex:0 0 auto!important;box-sizing:border-box
+}
+.memo-paper .memo-doc-meta .memo-doc-date{
+ display:grid!important;grid-template-columns:max-content max-content!important;
+ grid-auto-flow:row;justify-items:start!important;align-items:center!important;
+ width:max-content!important;gap:.42cqw 1.1cqw!important;text-align:right
+}
+.memo-paper .memo-doc-date-row{display:contents!important}
+.memo-paper .memo-doc-date-row-hijri .memo-doc-date-label{grid-column:1;grid-row:1}
+.memo-paper .memo-doc-date-hijri{
+ grid-column:2;grid-row:1;padding:0 .52cqw!important;border:0!important;
+ border-radius:0!important;background:transparent!important;
+ font-family:inherit!important;font-size:1.16cqw!important;
+ line-height:1.45!important;font-weight:900!important;color:#173c55!important;
+ white-space:nowrap!important
+}
+.memo-paper .memo-doc-date-gregorian-label{grid-column:1;grid-row:2}
+.memo-paper .memo-doc-date-gregorian{
+ grid-column:2;grid-row:2;width:max-content!important;min-width:0!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:.24cqw!important;
+ padding:0 .52cqw!important;font-family:inherit!important;
+ font-size:1.16cqw!important;line-height:1.45!important;
+ font-weight:900!important;color:#173c55!important;
+ direction:ltr!important;text-align:left!important;white-space:nowrap!important;
+ font-variant-numeric:tabular-nums;unicode-bidi:isolate
+}
+.memo-paper .memo-doc-date-gregorian>bdi,
+.memo-paper .memo-doc-date-gregorian>.memo-gregorian-separator{
+ font-family:inherit!important;font-size:inherit!important;font-weight:inherit!important;
+ line-height:inherit!important
+}
+@media print{
+ .memo-print-root .memo-doc-meta{
+  width:max-content!important;min-width:0!important;max-width:46%!important;
+  flex:0 0 auto!important;padding:2mm 2.7mm 1.9mm 2.3mm!important
+ }
+ .memo-print-root .memo-doc-meta .memo-doc-date{
+  display:grid!important;grid-template-columns:max-content max-content!important;
+  width:max-content!important;gap:1.1mm 2mm!important
+ }
+ .memo-print-root .memo-doc-date-row{display:contents!important}
+ .memo-print-root .memo-doc-date-row-hijri .memo-doc-date-label{grid-column:1;grid-row:1}
+ .memo-print-root .memo-doc-date-hijri{
+  grid-column:2;grid-row:1;padding:0 1mm!important;border:0!important;
+  background:transparent!important;font-size:8.8pt!important;
+  font-family:inherit!important;line-height:1.4!important;font-weight:900!important
+ }
+ .memo-print-root .memo-doc-date-gregorian-label{grid-column:1;grid-row:2}
+ .memo-print-root .memo-doc-date-gregorian{
+  grid-column:2;grid-row:2;display:flex!important;width:max-content!important;
+  justify-content:flex-start!important;gap:.5mm!important;padding:0 1mm!important;
+  font-size:8.8pt!important;font-family:inherit!important;
+  line-height:1.4!important;font-weight:900!important;color:#173c55!important;
+  direction:ltr!important;white-space:nowrap!important
+ }
+}
