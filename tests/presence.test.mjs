@@ -85,6 +85,12 @@ async function call(path, authorization, method = 'GET') {
 try {
   const firstToken = await tokenFor('first@example.com', 'presence-user-1');
   const secondToken = await tokenFor('second@example.com', 'presence-user-2');
+  await kv.put('member-directory:presence-user-1', JSON.stringify({
+    uid:'presence-user-1',email:'first@example.com',emailVerified:true,approvalStatus:'approved'
+  }));
+  await kv.put('member-directory:presence-user-2', JSON.stringify({
+    uid:'presence-user-2',email:'second@example.com',emailVerified:true,approvalStatus:'approved'
+  }));
 
   const unauthenticated = await call('/api/presence/online', '');
   assert.equal(unauthenticated.status, 401, 'presence directory must require authentication');
