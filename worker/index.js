@@ -4073,7 +4073,7 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
-        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|sign|return|cancel|delete|renumber))?$/.exec(path);
+        const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|paper-approve|sign|return|cancel|delete|renumber))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
         const action = match[2] || "";
@@ -4116,6 +4116,26 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "submit", id: memoId, actor });
           await recordInternalAudit(env, auth, "transfer_memo_submitted", String(result.memo.number || ""));
           await notifyTransferMemoStage(env, result.memo, "accounts", actor);
+          return json({ ok: true, memo: result.memo }, 200, cors);
+        }
+        if (action === "paper-approve" && request.method === "POST") {
+          const found = await transferMemoStoreCommand(env, { command: "get", id: memoId });
+          if (!found.memo) return json({ error: { message: "المذكرة غير موجودة." } }, 404, cors);
+          if (!admin && (!canCreate || found.memo.createdBy?.key !== actor.key)) {
+            return json({ error: { message: "اختيار الاعتماد الورقي متاح لمنشئ المذكرة الذي يملك صلاحية الإنشاء أو للإدارة فقط." } }, 403, cors);
+          }
+          const result = await transferMemoStoreCommand(env, { command: "paperApprove", id: memoId, actor });
+          await recordInternalAudit(env, auth, "transfer_memo_paper_approval_selected", String(result.memo.number || ""));
+          if (actor.key !== result.memo.createdBy?.key) {
+            await notifyAppActor(env, result.memo.createdBy, {
+              eventKey: "transfer-memo:" + memoId + ":paper-approval:r" + result.memo.revision,
+              title: "تم تحويل مذكرة التحويل إلى الاعتماد الورقي",
+              message: "تم اختيار مسار الاعتماد الورقي للمذكرة رقم " + result.memo.number + ".",
+              sourceLabel: "مذكرات التحويل",
+              url: "./transfer-memos.html?memo=" + encodeURIComponent(memoId),
+              actor: { key: actor.key, displayName: actor.displayName, username: actor.username }
+            });
+          }
           return json({ ok: true, memo: result.memo }, 200, cors);
         }
         if (action === "sign" && request.method === "POST") {
