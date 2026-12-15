@@ -130,7 +130,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=27'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=26'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=27'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -705,4 +705,11 @@ test('single transfer document omits the recipient count and currency totals str
   assert.ok(renderer.includes("if(m.kind==='multiple'){"));
   assert.ok(renderer.includes("html+='<div class=\"memo-doc-total\">"));
   assert.ok(renderer.indexOf("if(m.kind==='multiple'){")<renderer.indexOf("html+='<div class=\"memo-doc-total\">"));
+});
+
+test('memo notes label stays beside the note and long text wraps below itself',()=>{
+  assert.ok(cssSource.includes('.memo-doc-notes{grid-template-columns:max-content minmax(0,1fr);align-items:start;column-gap:1cqw}'));
+  assert.ok(cssSource.includes('.memo-doc-notes p{min-width:0;overflow-wrap:anywhere}'));
+  assert.ok(cssSource.includes('grid-template-columns:max-content minmax(0,1fr)!important'));
+  assert.ok(cssSource.includes('.memo-print-root .memo-doc-notes p{min-width:0!important;overflow-wrap:anywhere!important}'));
 });
