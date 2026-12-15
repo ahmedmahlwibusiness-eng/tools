@@ -1098,10 +1098,12 @@ async function saveDraft(options){
   if(data.kind==='single')data.beneficiaries=data.beneficiaries.slice(0,1);
   if(!data.beneficiaries.length)data.beneficiaries=[blankBeneficiary()];
   data.rows=memoFlattenRows(data.beneficiaries);
+  if(state.postApprovalEditUnlocked&&state.postApprovalEditReason)data.postApprovalEditReason=state.postApprovalEditReason;
   if(!state.memo.id)result=await request('/api/transfer-memos','POST',data);
   else result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
   state.memo=result.memo;
-  state.detailPermissions={canEdit:true,canSubmit:true,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
+  state.detailPermissions={canEdit:true,canSubmit:true,canEditAfterApproval:false,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
+  state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
   syncMemoActionButtons();
   state.formDirty=state.formChangeSeq!==savedSequence;
   if(options.silent){var numberNode=$('.memo-number-value .memo-pdf-text');if(numberNode)numberNode.textContent=state.memo.number;setMemoStatus(state.formDirty?'حُفظت النسخة السابقة؛ توجد تعديلات أحدث قيد الحفظ.':'تم الحفظ تلقائياً · مذكرة رقم '+state.memo.number,false,false);return true}
