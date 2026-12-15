@@ -6203,6 +6203,21 @@ export class TransferMemoStore {
     if (kind === "single" && beneficiaries.length !== 1) {
       throw Object.assign(new Error("التحويل المفرد مخصص لمستفيد واحد. أضف العملات كحوالات متعددة داخل بيانات المستفيد نفسه."), { status: 400 });
     }
+    // A single-beneficiary memo may contain several currencies, but each currency
+    // must appear only once. Multi-beneficiary memos may reuse currencies across people.
+    if (kind === "single" && beneficiaries.length === 1) {
+      const usedCurrencies = new Set();
+      for (const transfer of beneficiaries[0].transfers) {
+        const currency = String(transfer.currency || "YER").toUpperCase();
+        if (usedCurrencies.has(currency)) {
+          throw Object.assign(
+            new Error("لا يجوز تكرار العملة نفسها في التحويل المفرد. عدّل مبلغ العملة في السطر الموجود بدلاً من إضافة سطر مكرر."),
+            { status: 400 }
+          );
+        }
+        usedCurrencies.add(currency);
+      }
+    }
     const transferCount = beneficiaries.reduce((total, person) => total + person.transfers.length, 0);
     if (!transferCount || transferCount > 300) {
       throw Object.assign(new Error("عدد الحوالات غير صالح. الحد الأقصى 300 حوالة في المذكرة."), { status: 400 });
