@@ -62,7 +62,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes('function decorateButtons(root)') ||
    !loginHtml.includes('assets/core.js?v=56') ||
    !loginHtml.includes('assets/tools.css?v=45') ||
-   !loginHtml.includes('member-status.html') ||
+   !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
    !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
    loginHtml.includes("localStorage.getItem('tg:prefs')") ||
