@@ -108,8 +108,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=14'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=14'));
+  assert.ok(page.includes('transfer-memos.js?v=15'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=15'));
   assert.ok(script.includes('function memoPageFields'));
   assert.ok(script.includes('function letterheadForMemo'));
   assert.ok(script.includes("state.settings&&state.settings.letterheadData||''"));
@@ -217,6 +217,35 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   assert.ok(memoUiSource.includes('memo-doc-amount-words'));
 });
 
+test('memo cancellation requires a reason, is restricted to its creator or admin, and is final',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const id=created.body.memo.id;
+  const missing=await call(store,{command:'cancel',id,actor,reason:'   '});
+  assert.equal(missing.status,400);
+  assert.match(missing.body.error,/سبب إلغاء المذكرة إلزامي/);
+  const outsider=await call(store,{command:'cancel',id,actor:{key:'i:outsider',username:'outsider',displayName:'مستخدم آخر',isAdmin:false},reason:'طلب الإلغاء'});
+  assert.equal(outsider.status,403);
+  const submitted=await call(store,{command:'submit',id,actor});
+  assert.equal(submitted.status,200);
+  const cancelled=await call(store,{command:'cancel',id,actor,reason:'طلب المنشئ إيقاف التحويل'});
+  assert.equal(cancelled.status,200);
+  assert.equal(cancelled.body.memo.status,'cancelled');
+  assert.equal(cancelled.body.memo.cancelReason,'طلب المنشئ إيقاف التحويل');
+  assert.equal(cancelled.body.memo.cancelledBy.key,actor.key);
+  assert.equal(cancelled.body.memo.cancelledFromStatus,'pending_accounts');
+  assert.ok(cancelled.body.memo.cancelledAt);
+  assert.ok(cancelled.body.memo.events.some(event=>event.action==='cancelled'&&event.details==='طلب المنشئ إيقاف التحويل'));
+  const repeated=await call(store,{command:'cancel',id,actor,reason:'إلغاء مرة أخرى'});
+  assert.equal(repeated.status,409);
+  const update=await call(store,{command:'update',id,data:memoData,actor});
+  assert.equal(update.status,409);
+  const resubmit=await call(store,{command:'submit',id,actor});
+  assert.equal(resubmit.status,409);
+  const sign=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,actor});
+  assert.equal(sign.status,400);
+});
+
 test('approval records persist and clamp the signer-specific signature position and scale',async()=>{
   const {store}=makeStore();
   const created=await call(store,{command:'create',data:memoData,actor});
@@ -225,6 +254,18 @@ test('approval records persist and clamp the signer-specific signature position 
   const signed=await call(store,{command:'sign',id,stage:'accounts',signatureData:signature,signatureLayout:{x:99,y:-90,scale:3},actor});
   assert.equal(signed.status,200);
   assert.deepEqual(signed.body.memo.signatures.accounts.layout,{x:35,y:-35,scale:1.6});
+});
+
+test('cancelled memo status, reason and creator/admin-only cancellation are exposed by the API and UI',()=>{
+  assert.ok(workerSource.includes('(submit|sign|return|cancel)'));
+  assert.ok(workerSource.includes('canCancel: record.status !== "cancelled"'));
+  assert.ok(workerSource.includes('transfer_memo_cancelled'));
+  assert.ok(memoUiSource.includes("cancelled:'ملغية'"));
+  assert.ok(memoUiSource.includes('async function cancelMemo()'));
+  assert.ok(memoUiSource.includes('سبب إلغاء المذكرة (إجباري)'));
+  assert.ok(memoUiSource.includes('memo-doc-cancelled-banner'));
+  assert.ok(memoUiSource.includes("m.status==='cancelled'"));
+  assert.ok(cssSource.includes('Cancelled transfer memo state'));
 });
 
 test('approval controls are independent of the A4 page and signature image can be moved, scaled and background-cleaned',()=>{
