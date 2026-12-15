@@ -1734,7 +1734,9 @@ async function canUseTransferMemos(identity, env) {
   if (!identity || identity.internal !== true || !identity.username) return false;
   const access = await readInternalAccess(env);
   const own = access.users[identity.username] || {};
-  return MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true);
+  if (MEMO_SIGN_PERMISSION_IDS.some(id => own[id] === true)) return true;
+  const memoSettings = await readTransferMemoAdminSettings(env);
+  return isTransferMemoPostApprovalEditor(transferMemoActor(identity), memoSettings);
 }
 function defaultTransferMemoAdminSettings() {
   return {
