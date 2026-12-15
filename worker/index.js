@@ -3233,12 +3233,7 @@ export default {
         const now = new Date().toISOString();
         const key = MEMBER_PREFIX + uid;
         const previous = await env.ACCESS_KV.get(key, "json");
-        const identities = claims.firebase && claims.firebase.identities && typeof claims.firebase.identities === "object"
-          ? claims.firebase.identities : {};
-        const linkedProviders = [...new Set([
-          ...Object.keys(identities),
-          String(claims.firebase && claims.firebase.sign_in_provider || "")
-        ].filter(value => ["password", "google.com"].includes(value)))];
+        const linkedProviders = firebaseLinkedProviders(claims);
         if (previous && String(previous.approvalStatus || "approved") === "approved") {
           if (String(previous.accountStatus || "active") !== "active") {
             return json({ error: { message: "عضويتك موقوفة مؤقتاً. تواصل مع إدارة مركز الأدوات." } }, 403, cors);
