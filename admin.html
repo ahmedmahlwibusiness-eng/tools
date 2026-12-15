@@ -235,17 +235,29 @@
    </div>
    <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
   </summary>
+  <section class="admin-card" id="member-requests-panel" aria-labelledby="member-requests-title">
+   <div class="section-head">
+    <div><h3 id="member-requests-title">طلبات العضوية الجديدة</h3><p>راجع الطلبات، ثم اقبل العضوية أو ارفضها. لا يُقبل الطلب قبل تأكيد البريد الإلكتروني.</p></div>
+    <span class="directory-count" id="member-requests-count">جارٍ التحميل…</span>
+   </div>
+   <div class="directory-actions">
+    <small class="muted">عند القبول يمكنك تحديد الاسم الظاهر والمسمى الوظيفي، ويمكنك تعديلهما لاحقاً من قائمة الأعضاء المعتمدين.</small>
+    <button class="btn" type="button" id="refresh-member-requests">↻ تحديث الطلبات</button>
+   </div>
+   <div id="member-requests-status" class="muted" aria-live="polite">جارٍ تحميل طلبات العضوية…</div>
+   <div id="member-requests-list" class="directory-list"></div>
+  </section>
   <div class="directory-toolbar">
-   <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم…" aria-label="البحث في الأعضاء">
+   <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم أو المسمى الوظيفي…" aria-label="البحث في الأعضاء">
    <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
   </div>
   <div class="directory-empty" style="text-align:right">
-   <strong>تظهر الحسابات تلقائياً بعد أول تسجيل دخول.</strong> الاسم التعريفي اختياري ولا يغيّر حساب العضو.
+   <strong>هنا تظهر الحسابات التي وافق عليها مدير النظام.</strong> يمكنك تعديل الاسم والمسمى الوظيفي والصلاحيات لكل بريد بشكل مستقل.
   </div>
   <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
   <div id="directory-list" class="directory-list"></div>
   <div class="directory-actions">
-   <small class="muted">الأسماء اختيارية، وتُحفظ داخل إعدادات الموقع فقط ولا تغيّر بيانات حساب Firebase.</small>
+   <small class="muted">يُعدَّل الاسم والمسمى الوظيفي في ملف العضو داخل مركز الأدوات، ولا تتغير بيانات تسجيل الدخول لدى Firebase.</small>
    <button class="btn" type="button" id="load-more-users" hidden>تحميل المزيد</button>
   </div>
  </details>
@@ -289,5 +301,5 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=54"></script><script src="assets/admin.js?v=27"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=55"></script><script src="assets/admin.js?v=28"></script>
 </body></html>
