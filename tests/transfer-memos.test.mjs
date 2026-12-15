@@ -313,7 +313,7 @@ test('permanent memo deletion is admin-only, requires exact number confirmation,
 });
 
 test('memo detail shows cancellation to creator even when an older worker omits canCancel, and permanent delete only to admins',()=>{
-  assert.ok(memoUiSource.includes("var canCancelMemo=m.status!=='cancelled'"));
+  assert.ok(memoUiSource.includes("var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'"));
   assert.ok(memoUiSource.includes("state.actor.key===m.createdBy.key"));
   assert.ok(memoUiSource.includes('id="memo-cancel"'));
   assert.ok(memoUiSource.includes('id="memo-delete-final"'));
@@ -355,7 +355,7 @@ test('cancelled memo status, reason and creator/admin-only cancellation are expo
   assert.ok(memoUiSource.includes('توقفت دورة الاعتماد بسبب الإلغاء'));
   assert.ok(workerSource.includes('transfer_memo_cancelled'));
   assert.ok(memoUiSource.includes("cancelled:'ملغية'"));
-  assert.ok(memoUiSource.includes('async function cancelMemo()'));
+  assert.ok(memoUiSource.includes('async function cancelMemo(id)'));
   assert.ok(memoUiSource.includes('سبب إلغاء المذكرة (إجباري)'));
   assert.ok(memoUiSource.includes('memo-doc-cancelled-banner'));
   assert.ok(memoUiSource.includes("m.status==='cancelled'"));
@@ -534,7 +534,7 @@ test('memo card and record-list controls iterate over every matching element and
   assert.ok(memoUiSource.includes('canCancelMemo=hasSavedMemo&&'));
   assert.ok(memoUiSource.includes('isMemoAdmin&&hasSavedMemo?'));
   assert.ok(memoUiSource.includes('var saved=!!(m.id&&m.number)'));
-  assert.ok(memoUiSource.includes('data-cancel-memo="'+esc(m.id)+'"'));
+  assert.ok(memoUiSource.includes('data-cancel-memo="')&&memoUiSource.includes('cancelMemo(btn.dataset.cancelMemo)'));
   assert.ok(memoUiSource.includes('async function cancelMemo(id)'));
 });
 
