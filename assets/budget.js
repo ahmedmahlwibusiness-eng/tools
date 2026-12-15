@@ -534,7 +534,7 @@ function renderBudgets(){
 async function loadBudgets(){
   try{
     const data=await api('/api/budgets');state.budgets=data.budgets||[];renderBudgets();
-  }catch(error){$('#budget-list').innerHTML='<div class="budget-empty-state">'+esc(error.message)+'</div>'}
+  }catch(error){$('#budget-list').innerHTML='<div class="budget-empty-state">'+esc(error.message)+'</div>';renderBudgetOverview()}
 }
 async function openBudget(id){
   try{
