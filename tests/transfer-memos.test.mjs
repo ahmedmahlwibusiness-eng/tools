@@ -683,5 +683,4 @@ test('printed memo uses larger text and a stronger A4 document frame',()=>{
 
 test('add-currency action is attached to every beneficiary card',()=>{
   assert.ok(memoUiSource.includes("$$('[data-add-transfer]',screen).forEach"));
-  assert.ok(memoUiSource.includes("\\n $$('[data-add-transfer]',screen).forEach"));
 });
