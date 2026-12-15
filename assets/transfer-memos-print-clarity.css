@@ -3008,3 +3008,14 @@ display:block!important;color:#173e56!important;font-size:8pt!important;
   .memo-workspace-grid{grid-template-columns:minmax(0,1fr)!important}
   .memo-preview-pages{overflow-x:hidden!important}
 }
+
+/* Prevent the A4 preview from creating a horizontal scroll track; the fitter leaves a safe inner gap. */
+.memo-preview-pages{
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  scrollbar-gutter:stable!important
+}
+.memo-preview-pages .memo-paper{
+  justify-self:center!important;
+  margin-inline:auto!important
+}
