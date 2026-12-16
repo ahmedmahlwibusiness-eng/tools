@@ -5,7 +5,7 @@
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
   var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
-  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null;
+  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, saveQueue = Promise.resolve(), editRevision = 0, dirty = false;
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
   function msg(text, bad) { $("wb-save-status").textContent = text; $("wb-save-status").style.color = bad ? "#b42318" : ""; }
@@ -148,7 +148,7 @@
     var node = nodeById(selected), text = $("wb-node-text"), color = $("wb-node-color");
     text.disabled = !node; color.disabled = !node; $("wb-duplicate").disabled = !node; $("wb-delete").disabled = !node;
     $("wb-selection-hint").textContent = node ? "عنصر محدد" : connectMode ? "اختر عنصرين لربطهما" : "حدد عنصرًا لتعديله";
-    text.value = node ? node.text : ""; color.value = node ? node.color || "#315b86" : "#315b86";
+    if (document.activeElement !== text) text.value = node ? node.text : ""; color.value = node ? node.color || "#315b86" : "#315b86";
     if ($("wb-add-child")) $("wb-add-child").disabled = !node;
     if ($("wb-remove-parent")) $("wb-remove-parent").disabled = !node || !state.edges.some(function(e){return e.to===node.id;});
   }
@@ -216,9 +216,18 @@
   $("wb-remove-parent").addEventListener("click",function(){if(!selected)return;remember();state.edges=state.edges.filter(function(e){return e.to!==selected;});draw();scheduleSave();});
   $("wb-background").addEventListener("change",function(){remember();state.background=this.value;draw();scheduleSave();});
   $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-editor");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
-  $("wb-page-size").addEventListener("change",function(){var style=document.getElementById("wb-print-page-style");if(!style){style=document.createElement("style");style.id="wb-print-page-style";document.head.appendChild(style);}style.textContent="@media print{@page{size:"+this.value+";margin:8mm}}";msg("تم ضبط مقاس الطباعة: "+this.value);});
+  function applyPrintSize(value) {
+    var allowed = ["A4 landscape", "A4 portrait", "A3 landscape", "A3 portrait"];
+    var size = allowed.indexOf(value) >= 0 ? value : "A4 landscape";
+    var style = document.getElementById("wb-print-page-style");
+    if (!style) { style = document.createElement("style"); style.id = "wb-print-page-style"; document.head.appendChild(style); }
+    style.textContent = "@media print{@page{size:" + size + ";margin:8mm}}";
+    return size;
+  }
+  $("wb-page-size").value = applyPrintSize($("wb-page-size").value);
+  $("wb-page-size").addEventListener("change", function () { applyPrintSize(this.value); msg("تم ضبط مقاس الطباعة: " + this.value); });
   $("wb-copy-prompt").addEventListener("click",function(){var p=$("wb-ai-prompt").value.trim();if(!p){msg("اكتب وصف التصميم أولاً.",true);return;}var full="أنشئ تصميماً احترافياً باللغة العربية مع مراعاة اتجاه RTL. "+p+" اجعل النصوص العربية صحيحة وواضحة، والتخطيط متوازناً، ولا تضف شعارات أو بيانات غير مذكورة. أخرج تصميماً عالي الدقة مناسباً للاستخدام والطباعة.";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(full).then(function(){msg("تم نسخ وصف التصميم. افتح Gemini والصقه في Nano Banana.");},function(){msg("تعذر النسخ التلقائي؛ حدد النص وانسخه يدوياً.",true);});}else{msg("المتصفح لا يدعم النسخ التلقائي؛ انسخ الوصف يدوياً.",true);}});
-  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var node=newNode("صورة مضافة","image",viewport.x+500,viewport.y+300);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
+  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(!/^image\\/(png|jpeg|webp)$/i.test(file.type||"")){msg("الصيغ المدعومة للصور هي PNG وJPG وWebP فقط.",true);this.value="";return;}if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var node=newNode("صورة مضافة","image",viewport.x+500,viewport.y+300);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.onerror=function(){msg("تعذّرت قراءة الصورة. جرّب ملفًا آخر.",true);};reader.readAsDataURL(file);this.value="";});
   $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
   $("wb-zoom-reset").addEventListener("click", function () { viewport = { zoom: 1, x: 0, y: 0 }; updateViewBox(); scheduleSave(); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
@@ -247,15 +256,28 @@
   });
   $("wb-project-name").addEventListener("input", function () { state.name = this.value.slice(0,100); $("wb-board-caption").textContent = state.name; scheduleSave(); });
   function scheduleSave() {
+    dirty = true; editRevision += 1;
     clearTimeout(saveTimer); msg("تغييرات غير محفوظة…");
     saveTimer = setTimeout(function () { saveProject(true); }, 900);
   }
   function saveProject(silent) {
+    clearTimeout(saveTimer);
     state.name = $("wb-project-name").value.trim() || "لوحة بدون اسم";
-    return BK.saveProject("whiteboard", clone(state)).then(function () { msg("تم الحفظ تلقائيًا على هذا الجهاز."); return refreshProjects(); }).then(function () { return true; })
-      .catch(function (error) { msg(error.message || "تعذّر الحفظ المحلي.", true); return false; });
+    var snapshot = clone(state), revision = editRevision;
+    saveQueue = saveQueue.catch(function () { return false; }).then(function () {
+      return BK.saveProject("whiteboard", snapshot);
+    }).then(function () {
+      if (editRevision === revision) { dirty = false; msg("تم حفظ المشروع على هذا الجهاز."); }
+      else { dirty = true; msg("حُفظت نسخة، وتوجد تعديلات أحدث قيد الحفظ."); }
+      refreshProjects().catch(function () {});
+      if (dirty && !saveTimer) saveTimer = setTimeout(function () { saveProject(true); }, 300);
+      return true;
+    }).catch(function (error) {
+      dirty = true; msg(error && error.message ? error.message : "تعذّر حفظ المشروع. تحقق من مساحة التخزين ثم أعد المحاولة.", true); return false;
+    });
+    return saveQueue;
   }
-  $("wb-save").addEventListener("click", function () { saveProject(false).then(function () { msg("تم حفظ المشروع."); }); });
+  $("wb-save").addEventListener("click", function () { saveProject(false).then(function (saved) { if (saved) msg("تم حفظ المشروع بنجاح."); }); });
   function refreshProjects() {
     return BK.listProjects("whiteboard").then(function (items) {
       var select = $("wb-projects"), current = select.value;
@@ -267,10 +289,15 @@
   $("wb-refresh-projects").addEventListener("click", refreshProjects);
   $("wb-load-project").addEventListener("click", function () {
     var id = $("wb-projects").value; if (!id) return;
-    BK.getProject("whiteboard", id).then(function (item) {
-      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
-      selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
-    });
+    if (dirty && !window.confirm("توجد تعديلات غير محفوظة. سيتم حفظها قبل فتح المشروع الآخر. هل تريد المتابعة؟")) return;
+    var continueLoad = function () {
+      BK.getProject("whiteboard", id).then(function (item) {
+        if (!item) { msg("لم يتم العثور على المشروع المطلوب.", true); return; }
+        state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
+        selected=""; dirty=false; $("wb-project-name").value=state.name; $("wb-template").value=state.type; restoreViewport(state.view); draw(); msg("تم فتح المشروع المحفوظ.");
+      }).catch(function(error){msg(error.message||"تعذّر فتح المشروع المحفوظ.",true);});
+    };
+    if (dirty) saveProject(true).then(function(saved){if(saved)continueLoad();}); else continueLoad();
   });
   $("wb-delete-project").addEventListener("click", function () {
     var id=$("wb-projects").value; if(!id)return;
@@ -288,12 +315,41 @@
     image.onload = function () { var canvas=document.createElement("canvas");canvas.width=1600;canvas.height=1000;canvas.getContext("2d").fillStyle="#fff";canvas.getContext("2d").fillRect(0,0,1600,1000);canvas.getContext("2d").drawImage(image,0,0);canvas.toBlob(function(png){if(png)downloadBlob(png,(state.name||"whiteboard")+".png");URL.revokeObjectURL(url);},"image/png"); };
     image.onerror = function () { URL.revokeObjectURL(url); msg("تعذّر تصدير الصورة. جرّب تصدير SVG.",true); }; image.src=url;
   });
-  $("wb-print").addEventListener("click", function () { window.print(); });
+  $("wb-print").addEventListener("click", function () { applyPrintSize($("wb-page-size").value); window.print(); });
   $("wb-export-json").addEventListener("click", function () { downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),(state.name||"whiteboard")+".json"); });
+  function validateImportedProject(data) {
+    if (!data || typeof data !== "object" || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error("ملف المشروع لا يحتوي على بنية صحيحة.");
+    if (data.nodes.length > 500 || data.edges.length > 1000) throw new Error("المشروع يتجاوز الحد المسموح: 500 عنصر و1000 رابط.");
+    var ids = Object.create(null), allowedTypes = ["box", "sticky", "circle", "text", "image"];
+    var nodes = data.nodes.map(function (node) {
+      if (!node || typeof node !== "object" || typeof node.id !== "string" || !node.id || node.id.length > 100 || ids[node.id]) throw new Error("يوجد عنصر بمعرّف مفقود أو مكرر.");
+      ids[node.id] = true;
+      if (allowedTypes.indexOf(node.type) < 0) throw new Error("نوع أحد العناصر غير مدعوم.");
+      ["x", "y", "w", "h"].forEach(function (key) { if (typeof node[key] !== "number" || !Number.isFinite(node[key]) || Math.abs(node[key]) > 10000 || ((key === "w" || key === "h") && (node[key] < 20 || node[key] > 3000))) throw new Error("إحداثيات أو أبعاد أحد العناصر غير صالحة."); });
+      if (node.text != null && (typeof node.text !== "string" || node.text.length > 300)) throw new Error("نص أحد العناصر أطول من الحد المسموح.");
+      if (node.color != null && !/^#[0-9a-f]{6}$/i.test(node.color)) throw new Error("لون أحد العناصر غير صالح.");
+      if (node.image != null && (typeof node.image !== "string" || node.image.length > 12 * 1024 * 1024 || !/^data:image\\/(png|jpeg|webp);base64,/i.test(node.image))) throw new Error("صورة المشروع غير صالحة أو أكبر من الحد المسموح.");
+      return { id:node.id, text:String(node.text || ""), type:node.type, x:node.x, y:node.y, w:node.w, h:node.h, color:node.color || "#315b86", image:node.type === "image" ? node.image : undefined };
+    });
+    var pairs = Object.create(null);
+    var edges = data.edges.map(function (edge) {
+      if (!edge || typeof edge.from !== "string" || typeof edge.to !== "string" || !ids[edge.from] || !ids[edge.to] || edge.from === edge.to) throw new Error("يوجد رابط يشير إلى عنصر غير موجود أو يربط العنصر بنفسه.");
+      var key = edge.from + ">" + edge.to; if (pairs[key]) throw new Error("يوجد رابط مكرر في المشروع."); pairs[key] = true;
+      return { id: typeof edge.id === "string" ? edge.id.slice(0,100) : BK.randomId("e_"), from:edge.from, to:edge.to };
+    });
+    var view = data.view && Number.isFinite(data.view.zoom) && Number.isFinite(data.view.x) && Number.isFinite(data.view.y)
+      ? { zoom:Math.max(0.5,Math.min(3,data.view.zoom)), x:Math.max(-10000,Math.min(10000,data.view.x)), y:Math.max(-10000,Math.min(10000,data.view.y)) }
+      : { zoom:1, x:0, y:0 };
+    var background = /^#[0-9a-f]{6}$/i.test(data.background || "") ? data.background : "#ffffff";
+    var types = ["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic"];
+    return { id:BK.randomId("board_"), name:String(data.name || "مشروع مستورد").slice(0,100), type:types.indexOf(data.type) >= 0 ? data.type : "blank", nodes:nodes, edges:edges, view:view, background:background };
+  }
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
+    if (file.size > 15 * 1024 * 1024) { msg("حجم ملف المشروع يتجاوز 15 ميغابايت.", true); this.value=""; return; }
     var reader=new FileReader();
-    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges,view:data.view||{zoom:1,x:0,y:0},background:data.background||"#ffffff"};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
+    reader.onload=function(){try{var data=JSON.parse(reader.result), imported=validateImportedProject(data);remember();state=imported;$("wb-project-name").value=state.name;$("wb-template").value=state.type;restoreViewport(state.view);selected="";draw();scheduleSave();msg("تم استيراد المشروع والتحقق من سلامة عناصره.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
+    reader.onerror=function(){msg("تعذّرت قراءة ملف المشروع.",true);};
     reader.readAsText(file,"utf-8");this.value="";
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
