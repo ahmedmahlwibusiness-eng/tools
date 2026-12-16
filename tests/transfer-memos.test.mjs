@@ -521,7 +521,7 @@ test('A4 letterheads default to white and are saved privately for each memo crea
   assert.ok(!workerSource.includes('ACCESS_KV.put(TRANSFER_MEMO_SETTINGS_KEY'));
 });
 
-test('single transfer uses an expanded A4 layout and multiple transfers paginate with compact one-line rows',()=>{
+test('multiple transfers use available A4 space and paginate only when row count or text requires it',()=>{
   const start=memoUiSource.indexOf('function memoTextLineCount');
   const end=memoUiSource.indexOf('function memoSingleDetailsMarkup',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
@@ -1055,7 +1055,7 @@ test('preview editor width is reduced and A4 document scales to fill the availab
   assert.ok(memoPrintClarityCssSource.includes('scrollbar-gutter:stable!important'));
 });
 test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=13'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=14'));
   assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
   assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
@@ -1072,8 +1072,8 @@ test('multiple transfer keeps duplicate beneficiaries separate and warns without
   const start=memoUiSource.indexOf('function blankRow');
   const end=memoUiSource.indexOf('function memoHasTransferEntry',start);
   assert.ok(start>=0&&end>start,'recipient identity helpers are available');
-  const context={normalizePhoneDigits:value=>String(value||'').replace(/\\D/g,'')};
-  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
+  const context={normalizePhoneDigits:value=>String(value||'').replace(/\D/g,'')};
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
   const memo={kind:'multiple',beneficiaries:[
     {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER',statement:'حوالة أولى'}]},
     {name:' أحمد حسن محلوي ',phone:'777256104',transfers:[{amount:200,currency:'USD',statement:'حوالة ثانية'}]},
@@ -1088,6 +1088,28 @@ test('multiple transfer keeps duplicate beneficiaries separate and warns without
   const rows=helpers.memoFlattenRows(displayed);
   assert.deepEqual(rows.map(row=>row.beneficiaryIndex),[0,1,2]);
   assert.equal(rows[0].phone,rows[1].phone,'repeated phone values remain visible on each line');
+});
+test('duplicate mobile numbers are allowed after warning and do not fail transfer validation',()=>{
+  const start=memoUiSource.indexOf('function validateMemoData');
+  const end=memoUiSource.indexOf('function hasReadyRecipient',start);
+  assert.ok(start>=0&&end>start,'duplicate recipient validation is available');
+  const context={
+    memoBeneficiariesForMemo:m=>m.beneficiaries,
+    memoHasTransferEntry:item=>!!(item&&Number(item.amount)>0),
+    normalizePhoneDigits:value=>String(value||'').replace(/\D/g,'')
+  };
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.validateMemoData=validateMemoData;',context);
+  const data={kind:'multiple',beneficiaries:[
+    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER'}]},
+    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:200,currency:'YER'}]}
+  ]};
+  const result=context.validateMemoData(data,true);
+  assert.equal(result.error,undefined,'duplicate identity is a warning, not a validation error');
+  assert.equal(result.duplicates.length,1);
+  assert.equal(result.duplicates[0].first,1);
+  assert.equal(result.duplicates[0].again,2);
+  assert.ok(memoUiSource.includes("window.confirm('تنبيه: توجد أرقام جوال مكررة في المذكرة."));
+  assert.ok(memoUiSource.includes('هل تريد المتابعة؟'),'the user can choose to continue after the warning');
 });
 test('multiple transfer table wraps complete statements and balances rows across A4 pages',()=>{
   const start=memoUiSource.indexOf('function memoPageFields');
@@ -1114,7 +1136,7 @@ test('multiple transfer table wraps complete statements and balances rows across
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=13'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=14'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
