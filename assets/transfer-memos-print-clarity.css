@@ -3511,3 +3511,80 @@ display:block!important;color:#173e56!important;font-size:8pt!important;
  .memo-print-root .memo-paper .memo-approval-card.is-current .memo-approval-title{background:#eee2c8!important;border-color:#b18d4d!important}
  .memo-print-root .memo-paper .memo-doc-audit{background:#e8eef2!important;border-top-color:#91a7b6!important}
 }
+
+
+/* Strong field contrast: richer amber for amount-in-words and deeper green for the statement. */
+/* Preview and print use the same clearly separated warm/cool field fills. */
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3),
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3){
+  border:1.2px solid #b18a36!important;
+  border-right:1.6mm solid #99701e!important;
+  border-radius:1.2mm!important;
+  background:#f0dfaa!important;
+  box-shadow:inset 0 0 0 .25mm rgba(126,88,19,.12)!important;
+  padding:1.25mm 2mm!important
+}
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small,
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small{
+  color:#624713!important;
+  font-weight:900!important
+}
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p,
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p{
+  color:#352a13!important;
+  font-weight:800!important
+}
+
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4),
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4){
+  border:1.2px solid #76a27a!important;
+  border-right:1.6mm solid #397847!important;
+  border-radius:1.2mm!important;
+  background:#cfe5d0!important;
+  box-shadow:inset 0 0 0 .25mm rgba(35,95,48,.11)!important;
+  padding:1.25mm 2mm!important
+}
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small,
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small{
+  color:#285b34!important;
+  font-weight:900!important
+}
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p,
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p{
+  color:#183b22!important;
+  font-weight:800!important
+}
+
+/* Print has an explicit override with identical fills and stronger keylines. */
+@media print{
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3){
+    border:.3mm solid #b18a36!important;
+    border-right:1.6mm solid #99701e!important;
+    background:#f0dfaa!important;
+    box-shadow:inset 0 0 0 .25mm rgba(126,88,19,.12)!important;
+    padding:1.25mm 2mm!important;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small{
+    color:#624713!important;font-weight:900!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p{
+    color:#352a13!important;font-weight:800!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4){
+    border:.3mm solid #76a27a!important;
+    border-right:1.6mm solid #397847!important;
+    background:#cfe5d0!important;
+    box-shadow:inset 0 0 0 .25mm rgba(35,95,48,.11)!important;
+    padding:1.25mm 2mm!important;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small{
+    color:#285b34!important;font-weight:900!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p{
+    color:#183b22!important;font-weight:800!important
+  }
+}
