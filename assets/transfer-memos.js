@@ -251,7 +251,7 @@ function refreshLiveSummary(){
   for(var i=0;i<pages;i++){var page=pageChunks[i];html+=memoPageFields(merged,true,i,pages,page.rows,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false,page.start)}
   preview.innerHTML=html;
   fitMemoPreviewToAvailableWidth();
-  $('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
+  $$('[data-sign-stage]',preview).forEach(function(btn){btn.addEventListener('click',function(){signWithSavedSignature(btn.dataset.signStage)})});
   var count=$('.memo-preview-heading small');if(count)count.textContent='A4 · '+pages+' صفحة';
  }
 }
@@ -375,7 +375,7 @@ function appShell(){
  $('#memo-admin-settings-close').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-cancel').addEventListener('click',closeTransferMemoAdminSettings);
  $('#memo-admin-settings-save').addEventListener('click',saveTransferMemoAdminSettings);
-  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
+  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
  $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
  $('#memo-signature-file').addEventListener('change',handleSignatureFile);
  $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
