@@ -151,7 +151,7 @@ function reportStudio(slot,m){
    printButton,copyButton,downloadButton,textButton,resetButton
   ])
  ]);
- var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه خصوصية: عند استخدام المساعد تُرسل نصوص المحادثة والمرفقات التي تختارها وملاحظات المستندات المستخرجة إلى مزود الذكاء الاصطناعي عبر خادم مركز الأدوات لمعالجتها. تُحفظ المسودة ونصوص المحادثة وملاحظات القراءة مؤقتاً في جلسة المتصفح نفسها، أما ملفات المرفقات الأصلية فلا تُحفظ ضمن المسودة. مسح المرفقات يمسح أيضاً ملاحظات قراءتها من المسودة الحالية. لا ترفق كلمات مرور أو بيانات شديدة الحساسية.'});
+ var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه خصوصية: يُرسل نص المحادثة والمرفقات التي تختارها وملاحظات المستندات المستخرجة إلى مزود الذكاء الاصطناعي المحدد في إعدادات الأداة. عند استخدام الخدمة المشتركة تمر البيانات عبر خادم مركز الأدوات، وعند استخدام مفتاح شخصي قد تُرسل مباشرة إلى المزوّد. تُحفظ المسودة ونصوص المحادثة وملاحظات القراءة مؤقتاً في جلسة المتصفح نفسها، أما ملفات المرفقات الأصلية فلا تُحفظ ضمن المسودة. مسح المرفقات يمسح أيضاً ملاحظات قراءتها من المسودة الحالية. لا ترفق كلمات مرور أو بيانات شديدة الحساسية.'});
  var dialogue=[],originalNarrative='',chosenDescription='',currentQuestion=null,questionCount=0,busy=false,finalReport='',lastReply=null,lastMode='',retryMode='',currentStage='start',sourceAnalysis=null,qualityReview=null,evidenceMatrix=[],actionPlan=[],riskMatrix=[],alternativesMatrix=[],attachments=[],attachmentMetadata=[],attachmentsBusy=false,manualEditing=false;
  var auth=G.store&&G.store.get?G.store.get('auth',{})||{}:{};
  var draftKey='tg:report-assistant:pro:v1:'+(String(auth.uid||'anonymous').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80)||'anonymous');
