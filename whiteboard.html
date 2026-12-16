@@ -84,7 +84,7 @@
       </div>
       <div class="wb-pagebar">
         <div class="wb-page-list" id="wb-pages" aria-label="صفحات التصميم"></div>
-        <button class="wb-add-page" id="wb-page-add" type="button">＋ إضافة صفحة</button>
+        <div class="wb-page-actions"><button class="wb-page-small" id="wb-page-duplicate" type="button" title="تكرار الصفحة">⧉</button><button class="wb-page-small" id="wb-page-delete" type="button" title="حذف الصفحة">⌫</button><button class="wb-add-page" id="wb-page-add" type="button">＋ إضافة صفحة</button></div>
       </div>
       <div class="wb-editor-foot"><span>اسحب العناصر لتحريكها، وانقر مرتين لتعديل النص.</span><span>Ctrl / ⌘ + Z للتراجع</span></div>
     </section>
@@ -137,9 +137,9 @@
 
       <div class="wb-library-panel" data-workspace-panel="text" hidden>
         <div class="wb-library-title"><span class="wb-overline">إضافة كتابة</span><h2>النصوص</h2><p>أضف عنوانًا أو نصًا ثم نسّقه من لوحة الخصائص.</p></div>
-        <button class="wb-text-preset wb-text-title" type="button" data-add="text"><strong>أضف عنوانًا</strong><small>عنوان رئيسي</small></button>
-        <button class="wb-text-preset wb-text-subtitle" type="button" data-add="text"><strong>عنوان فرعي</strong><small>عنوان ثانوي</small></button>
-        <button class="wb-text-preset wb-text-body" type="button" data-add="text"><strong>أضف نصًا قصيرًا</strong><small>نص الفقرة</small></button>
+        <button class="wb-text-preset wb-text-title" type="button" data-add="text" data-label="عنوان رئيسي" data-label="عنوان رئيسي"><strong>أضف عنوانًا</strong><small>عنوان رئيسي</small></button>
+        <button class="wb-text-preset wb-text-subtitle" type="button" data-add="text" data-label="عنوان فرعي" data-label="عنوان فرعي"><strong>عنوان فرعي</strong><small>عنوان ثانوي</small></button>
+        <button class="wb-text-preset wb-text-body" type="button" data-add="text" data-label="اكتب نصًا هنا" data-label="اكتب نصًا هنا"><strong>أضف نصًا قصيرًا</strong><small>نص الفقرة</small></button>
         <div class="wb-library-divider"></div><p class="wb-muted">انقر مرتين على النص داخل الصفحة أو اكتب في لوحة الخصائص لتعديله.</p>
       </div>
 
