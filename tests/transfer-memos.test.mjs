@@ -325,6 +325,8 @@ test('memo amount input groups thousands, keeps two decimals, and writes amounts
   assert.equal(helpers.formatMemoInputAmount('123456.7'),'123,456.70');
   assert.equal(helpers.formatMemoAmount('123456.7'),'123,456.70');
   assert.match(helpers.amountInArabicWords('125.50','USD'),/دولار/);
+  assert.match(helpers.amountInArabicWords('1000000','YER'),/مليون ريال يمني/);
+  assert.doesNotMatch(helpers.amountInArabicWords('1000000','YER'),/ريالاً يمنياً/);
   assert.match(helpers.amountInArabicWords('125.50','USD'),/سنت/);
   assert.match(helpers.amountInArabicWords('10.25','SAR'),/هللة/);
   assert.match(helpers.amountInArabicWords('10.25','YER'),/فلس/);
@@ -562,6 +564,8 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const longSingleRows=shortRows.slice(0,3).map(row=>({...row,amountWords:'مبلغ مكتوب بالتفصيل '.repeat(4),statement:'شرح تحويل طويل '.repeat(4)}));
   assert.equal(helpers.memoPageChunks({kind:'single'},longSingleRows).length,1,'a typical single beneficiary with three detailed currencies remains on one A4 page');
   assert.ok(memoUiSource.includes('function memoSingleDetailsMarkup'));
+  assert.ok(memoUiSource.includes('memo-approval-paper-note'),'single paper approvals show one shared manual-signature note');
+  assert.ok(cssSource.includes('grid-template-columns:minmax(0,1fr)!important'),'single recipient identity fields stack vertically in the A4 layout');
   assert.ok(memoUiSource.includes('memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst)'));
   assert.ok(cssSource.includes('.memo-single-transfer-card'));
   assert.ok(cssSource.includes('.memo-single-info-row strong[dir="ltr"],.memo-single-transfer-field strong[dir="ltr"]{direction:ltr;text-align:right!important;unicode-bidi:embed}'));
