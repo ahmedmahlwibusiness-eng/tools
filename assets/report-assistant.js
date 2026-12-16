@@ -220,6 +220,7 @@ function reportStudio(slot,m){
     if(attachmentMetadata.length){
      attachmentInfo.textContent='كانت هناك '+attachmentMetadata.length+' مرفقات في الجلسة السابقة. لم تُحفظ الملفات نفسها؛ أعد إرفاقها إذا احتجت إلى مراجعة محتواها.';
      fileStatus.textContent='المرفقات الأصلية غير متاحة بعد تحديث الصفحة.';
+     clearFilesButton.hidden=false;
     }
    }
   }catch(e){}
@@ -537,8 +538,11 @@ function reportStudio(slot,m){
   if(!description){setStatus('اكتب وصف الموضوع أولاً حتى يتمكن المساعد من فهمه.');narrative.focus();return}
   if(description.length>12000){setStatus('اختصر الوصف إلى 12000 حرف أو أقل.');return}
   if(attachmentsBusy){setStatus('انتظر اكتمال قراءة المرفقات أولاً.');return}
-  if(dialogue.length&&!window.confirm('بدء تقرير جديد سيمسح مسودة التقرير الحالي من هذه الجلسة. هل تريد المتابعة؟'))return;
-  clearConversation();originalNarrative=description;record('user',description);
+  var replacingDraft=dialogue.length>0;
+  if(replacingDraft&&!window.confirm('بدء تقرير جديد سيمسح مسودة التقرير الحالي ومرفقاته وملاحظات قراءة المستندات. هل تريد المتابعة؟'))return;
+  clearConversation();
+  if(replacingDraft)clearAttachments();
+  originalNarrative=description;record('user',description);
   narrative.value=description;currentStage='classifying';saveDraft();ask('classify');
  }
  function continueSupplement(){
