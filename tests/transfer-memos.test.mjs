@@ -542,6 +542,10 @@ test('multiple transfers use available A4 space and paginate only when row count
   assert.equal(helpers.memoRowPageUnits(shortRows[0]),.68,'a one-line multiple-transfer row uses the compact base height');
   assert.ok(helpers.memoRowPageUnits(longRows[0])>helpers.memoRowPageUnits(shortRows[0]),'long names and statements increase row height');
   assert.ok(longPages.length>shortPages.length,'long text reserves extra A4 pages instead of being clipped');
+  const sampleStatement='تجربة لقث ل ثلقث ابيل يبلبيليب ايب ئب ا ا ب ابا اا ا لقيلقث لقث لقث لقث اقف اث سئفلث';
+  const sampleRows=Array.from({length:15},(_,i)=>({...shortRows[i],statement:sampleStatement}));
+  assert.equal(helpers.memoTextLineCount(sampleStatement,48),2,'the supplied Arabic statement wraps to its actual two printed lines');
+  assert.equal(helpers.memoPageChunks({kind:'multiple'},sampleRows).length,1,'fifteen transfers matching the uploaded PDF use one A4 page');
   const fifteenPages=helpers.memoPageChunks({kind:'multiple'},shortRows.slice(0,15));
   assert.equal(fifteenPages.length,1,'fifteen normal transfers fit on one A4 page when their actual text height permits');
   assert.equal(fifteenPages[0].rows.length,15);
@@ -1040,7 +1044,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=53'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=54'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1263,7 +1267,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=53'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=54'));
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=44'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
