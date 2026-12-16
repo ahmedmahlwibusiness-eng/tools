@@ -2719,6 +2719,141 @@ async function proxyToolsSite(request, url, env) {
   });
 }
 
+const ORG_CHART_SHARE_PREFIX = "org-chart-share:";
+const ORG_CHART_ROOM_PREFIX = "org-chart-room:";
+const ORG_CHART_STYLES = new Set(["ribbon","portrait","classic","executive","outline","circle","pill","compact"]);
+function cleanWhiteboardState(input) {
+  if (!input || typeof input !== "object" || !Array.isArray(input.nodes) || !Array.isArray(input.edges)) {
+    throw Object.assign(new Error("بيانات السبورة غير صالحة."), { status: 400 });
+  }
+  if (enc.encode(JSON.stringify(input)).length > 7000000) throw Object.assign(new Error("حجم السبورة أكبر من الحد المسموح للمشاركة."), { status: 413 });
+  const allowedTypes = new Set(["box","sticky","circle","text","image","triangle","star","arrow","line","pill"]);
+  const cleanPage = raw => {
+    const page = raw && typeof raw === "object" ? raw : {};
+    const sourceNodes = Array.isArray(page.nodes) ? page.nodes : [];
+    const sourceEdges = Array.isArray(page.edges) ? page.edges : [];
+    if (sourceNodes.length > 500 || sourceEdges.length > 1000) throw Object.assign(new Error("تتجاوز السبورة الحد الأقصى للعناصر أو الروابط."), { status: 400 });
+    const ids = new Set();
+    const nodes = sourceNodes.map((source, index) => {
+      const item = source && typeof source === "object" ? source : {};
+      const id = String(item.id || "").slice(0, 100);
+      if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(id) || ids.has(id)) throw Object.assign(new Error("معرّف أحد عناصر السبورة غير صالح."), { status: 400 });
+      ids.add(id);
+      const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+      const type = allowedTypes.has(String(item.type || "")) ? String(item.type) : "box";
+      const color = /^#[0-9a-f]{6}$/i.test(String(item.color || "")) ? String(item.color) : "#315b86";
+      const textColor = /^#[0-9a-f]{6}$/i.test(String(item.textColor || "")) ? String(item.textColor) : (type === "sticky" ? "#273449" : type === "text" ? "#263445" : "#ffffff");
+      const node = { id, type, x: Math.max(-9500, Math.min(9500, n(item.x))), y: Math.max(-9500, Math.min(9500, n(item.y))),
+        w: Math.max(40, Math.min(3000, n(item.w) || 280)), h: Math.max(30, Math.min(3000, n(item.h) || 120)),
+        color, textColor, text: String(item.text || "").slice(0, 300), fontSize: Math.max(12, Math.min(120, n(item.fontSize) || 25)),
+        fontWeight: Number(item.fontWeight) === 500 ? 500 : 700, align: ["left","center","right"].includes(item.align) ? item.align : "center" };
+      if (item.stroke === "transparent" || /^#[0-9a-f]{6}$/i.test(String(item.stroke || ""))) node.stroke = item.stroke;
+      if (type === "image") {
+        const image = String(item.image || "");
+        if (image.length > 7000000 || !/^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(image)) {
+          throw Object.assign(new Error("إحدى صور السبورة غير مدعومة أو تجاوزت حد المشاركة."), { status: 413 });
+        }
+        node.image = image;
+      }
+      return node;
+    });
+    const edges = sourceEdges.map(edge => {
+      const item = edge && typeof edge === "object" ? edge : {};
+      const from = String(item.from || ""), to = String(item.to || "");
+      if (!ids.has(from) || !ids.has(to) || from === to) throw Object.assign(new Error("أحد الروابط يشير إلى عنصر غير صالح."), { status: 400 });
+      return { id: String(item.id || "edge_" + from + "_" + to).slice(0, 100), from, to };
+    });
+    const c = page.canvas && typeof page.canvas === "object" ? page.canvas : {};
+    const w = Number(c.width), h = Number(c.height);
+    const formats = new Set(["board","post","square","story","slide","a4","custom","free"]);
+    const v = page.view && typeof page.view === "object" ? page.view : {};
+    const view = { zoom: Math.max(0.5, Math.min(3, Number(v.zoom) || 1)), x: Math.max(-9500, Math.min(9500, Number(v.x) || 0)), y: Math.max(-9500, Math.min(9500, Number(v.y) || 0)) };
+    return { id: String(page.id || "page").slice(0, 100), title: String(page.title || "صفحة").slice(0, 60), nodes, edges,
+      canvas: { width: Number.isFinite(w) ? Math.max(40, Math.min(120000, w)) : 1600, height: Number.isFinite(h) ? Math.max(40, Math.min(120000, h)) : 1000, format: formats.has(String(c.format || "")) ? String(c.format) : "board", unit: c.unit === "mm" ? "mm" : "cm" },
+      view, background: /^#[0-9a-f]{6}$/i.test(String(page.background || "")) ? page.background : "#ffffff" };
+  };
+  const fallback = cleanPage(input);
+  let pages = [fallback];
+  if (Array.isArray(input.pages) && input.pages.length) {
+    if (input.pages.length > 30) throw Object.assign(new Error("السبورة تتجاوز الحد الأقصى: 30 صفحة."), { status: 400 });
+    pages = input.pages.map(cleanPage);
+  }
+  const currentPageId = pages.some(page => page.id === String(input.currentPageId || "")) ? String(input.currentPageId) : pages[0].id;
+  const active = pages.find(page => page.id === currentPageId) || pages[0];
+  return { id: String(input.id || "board_shared").slice(0, 100), name: String(input.name || "سبورة إبداعية").slice(0, 100),
+    type: String(input.type || "blank").slice(0, 40), nodes: active.nodes, edges: active.edges, canvas: active.canvas,
+    view: active.view, background: active.background, pages, currentPageId };
+}
+function cleanOrgChartState(input) {
+  if (!input || typeof input !== "object" || !Array.isArray(input.nodes) || input.nodes.length > 800) {
+    throw Object.assign(new Error("بيانات الهيكل غير صالحة أو تجاوزت 800 عنصر."), { status: 400 });
+  }
+  const stateSize = JSON.stringify(input).length;
+  if (stateSize > 850000) throw Object.assign(new Error("حجم الهيكل أكبر من الحد المسموح للمشاركة."), { status: 413 });
+  const ids = new Set();
+  const nodes = input.nodes.map((raw, index) => {
+    const item = raw && typeof raw === "object" ? raw : {};
+    const id = String(item.id || "").slice(0, 100);
+    if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(id) || ids.has(id)) {
+      throw Object.assign(new Error("معرّف أحد عناصر الهيكل غير صالح."), { status: 400 });
+    }
+    ids.add(id);
+    const name = String(item.name || String(item.text || "").split(/\r?\n/)[0] || "قسم جديد").slice(0, 90);
+    const role = String(item.role || String(item.text || "").split(/\r?\n/)[1] || "").slice(0, 90);
+    const color = /^#[0-9a-f]{6}$/i.test(String(item.color || "")) ? String(item.color) : "#257c91";
+    const style = ORG_CHART_STYLES.has(String(item.orgStyle || "")) ? String(item.orgStyle) : "ribbon";
+    return { id, type: "box", name, role, text: name + (role ? "\n" + role : ""),
+      parentId: String(item.parentId || "").slice(0, 100), order: Number.isFinite(Number(item.order)) ? Number(item.order) : index,
+      color, orgStyle: style };
+  });
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  nodes.forEach(node => {
+    if (!byId.has(node.parentId) || node.parentId === node.id) node.parentId = "";
+    let parent = byId.get(node.parentId), visited = new Set([node.id]), hops = 0;
+    while (parent && hops++ < 30) {
+      if (visited.has(parent.id)) { node.parentId = ""; break; }
+      visited.add(parent.id);
+      parent = byId.get(parent.parentId);
+    }
+    if (hops >= 30) node.parentId = "";
+  });
+  const canvas = input.canvas && typeof input.canvas === "object" ? input.canvas : {};
+  const width = Number(canvas.width), height = Number(canvas.height);
+  return {
+    id: String(input.id || "org_shared").slice(0, 100),
+    name: String(input.name || "الهيكل التنظيمي").slice(0, 100),
+    type: "org",
+    direction: input.direction === "right" ? "right" : "down",
+    gap: Math.max(35, Math.min(150, Number(input.gap) || 76)),
+    canvas: {
+      mode: canvas.mode === "fixed" ? "fixed" : "free",
+      unit: canvas.unit === "mm" ? "mm" : "cm",
+      width: Number.isFinite(width) ? Math.max(1, Math.min(3000, width)) : 42,
+      height: Number.isFinite(height) ? Math.max(1, Math.min(3000, height)) : 29.7,
+      preset: String(canvas.preset || "custom").slice(0, 30)
+    },
+    nodes,
+    edges: nodes.filter(node => node.parentId).map(node => ({ id: "edge_" + node.id, from: node.parentId, to: node.id }))
+  };
+}
+async function orgChartIdentity(request, env) {
+  const identity = await authenticated(request, env);
+  const access = await readAccess(env);
+  const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+  if (!isToolAllowed(identity.email || "", "whiteboard", access, env, identity, internalAccess)) {
+    throw Object.assign(new Error("حسابك لا يملك صلاحية استخدام استوديو الإبداع."), { status: 403 });
+  }
+  return identity;
+}
+function orgChartActor(identity) {
+  if (identity && identity.internal === true && identity.username) return "i:" + String(identity.username).toLowerCase();
+  const uid = String(identity && identity.claims && identity.claims.sub || "");
+  if (!uid) throw Object.assign(new Error("تعذّر تحديد صاحب المشروع."), { status: 401 });
+  return "u:" + uid;
+}
+function orgChartToken() { return base64UrlBytes(crypto.getRandomValues(new Uint8Array(32))); }
+function orgChartTokenValid(value) { return /^[A-Za-z0-9_-]{43}$/.test(String(value || "")); }
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2753,6 +2888,110 @@ export default {
       url.origin === PDF_PYODIDE_PREVIEW_WORKER_ORIGIN ? PDF_PYODIDE_PREVIEW_WORKER_ORIGIN : "",
       String(env.LEGACY_TOOLS_ORIGIN || "").trim()
     ].filter(Boolean));
+
+    const isOrgChart = url.pathname === "/api/org-charts/share" || url.pathname === "/api/org-charts/live";
+    const sharePath = isOrgChart ? "/api/org-charts/share" : "/api/canvas/share";
+    const livePath = isOrgChart ? "/api/org-charts/live" : "/api/canvas/live";
+    if (url.pathname === sharePath || url.pathname === livePath) {
+      if (!env.ACCESS_KV || !env.ORG_CHART_ROOMS) return json({ error: { message: "خدمة الحفظ والمشاركة المباشرة غير متاحة حالياً." } }, 503, cors);
+      const token = String(url.searchParams.get("token") || "");
+      if (url.pathname === livePath) {
+        if (request.method !== "GET" || String(request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
+          return json({ error: { message: "طلب اتصال مباشر غير صالح." } }, 400, cors);
+        }
+        if (!orgChartTokenValid(token)) return json({ error: { message: "رابط المشاركة غير صالح أو الخدمة المباشرة غير متاحة." } }, 404, cors);
+        const tokenHash = await sha256Hex(token);
+        const share = await env.ACCESS_KV.get(ORG_CHART_SHARE_PREFIX + tokenHash, "json");
+        if (!share || !share.roomId || (share.documentKind === "org-chart") !== isOrgChart) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
+        const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(share.roomId));
+        return room.fetch(request);
+      }
+
+      if (request.method === "POST" && !token) {
+        try {
+          const contentLength = Number(request.headers.get("Content-Length") || 0);
+          if (contentLength > 7400000) return json({ error: { message: "حجم المشروع أكبر من الحد المسموح." } }, 413, cors);
+          const identity = await orgChartIdentity(request, env);
+          const actor = orgChartActor(identity);
+          const rateKey = "org-chart-create-rate:" + await sha256Hex(actor);
+          const current = await env.ACCESS_KV.get(rateKey, "json");
+          const now = Date.now();
+          const rate = current && Number(current.windowStart) > now - 3600000 ? current : { windowStart: now, count: 0 };
+          if (Number(rate.count || 0) >= 18) return json({ error: { message: "أنشأت روابط كثيرة خلال الساعة الماضية. حاول لاحقاً." } }, 429, cors);
+          await env.ACCESS_KV.put(rateKey, JSON.stringify({ windowStart: rate.windowStart, count: Number(rate.count || 0) + 1 }), { expirationTtl: 3600 });
+          const data = await request.json();
+          const cleanState = isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
+          const requestedRole = data && data.role === "edit" ? "edit" : "view";
+          const roomId = crypto.randomUUID();
+          const linkToken = orgChartToken(), ownerToken = orgChartToken();
+          const ownerHash = await sha256Hex(ownerToken), linkHash = await sha256Hex(linkToken);
+          const ownerName = String(identity.displayName || identity.claims && identity.claims.name || identity.username || identity.email || "صاحب المشروع").slice(0, 80);
+          const documentKind = isOrgChart ? "org-chart" : "whiteboard";
+          const roomRecord = { roomId, ownerKey: actor, ownerName, documentKind, createdAt: new Date().toISOString() };
+          await env.ACCESS_KV.put(ORG_CHART_ROOM_PREFIX + roomId, JSON.stringify(roomRecord));
+          const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(roomId));
+          const initialized = await room.fetch(new Request("https://org-chart-room.internal/initialize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: cleanState, documentKind }) }));
+          if (!initialized.ok) throw Object.assign(new Error("تعذّر تهيئة مساحة المشاركة."), { status: 503 });
+          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + ownerHash, JSON.stringify({ roomId, role: "owner", kind: "owner", documentKind, ownerKey: actor }));
+          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({ roomId, role: requestedRole, kind: "link", documentKind, ownerKey: actor }));
+          return json({ linkToken, ownerToken, role: requestedRole }, 201, cors);
+        } catch (error) {
+          const status = Number(error && error.status) || (String(error && error.message || "").includes("سجّل الدخول") ? 401 : 400);
+          return json({ error: { message: error.message || "تعذّر إنشاء رابط المشاركة." } }, status, cors);
+        }
+      }
+
+      if (!orgChartTokenValid(token)) return json({ error: { message: "رابط المشاركة غير صالح أو انتهت صلاحيته." } }, 404, cors);
+      const tokenHash = await sha256Hex(token);
+      const shareKey = ORG_CHART_SHARE_PREFIX + tokenHash;
+      const share = await env.ACCESS_KV.get(shareKey, "json");
+      if (!share || !share.roomId || (share.documentKind === "org-chart") !== isOrgChart) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
+      const roomKey = ORG_CHART_ROOM_PREFIX + share.roomId;
+      const roomRecord = await env.ACCESS_KV.get(roomKey, "json");
+      if (!roomRecord || roomRecord.documentKind !== share.documentKind) return json({ error: { message: "لم يعد هذا المشروع متاحاً." } }, 404, cors);
+      const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(share.roomId));
+
+      if (request.method === "GET") {
+        const snapshot = await room.fetch(new Request("https://org-chart-room.internal/snapshot", { method: "GET" }));
+        if (!snapshot.ok) return json({ error: { message: "تعذّر قراءة المشروع المشترك." } }, 503, cors);
+        const data = await snapshot.json();
+        return json({ state: data.state, role: share.role === "edit" || share.role === "owner" ? share.role : "view" }, 200, cors);
+      }
+      if (request.method === "DELETE") {
+        try {
+          const identity = await orgChartIdentity(request, env);
+          if (share.kind !== "link" || orgChartActor(identity) !== share.ownerKey) {
+            return json({ error: { message: "لا يمكن إلغاء هذا الرابط من هذا الحساب." } }, 403, cors);
+          }
+          await env.ACCESS_KV.delete(shareKey);
+          if (env.ORG_CHART_ROOMS) {
+            await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + tokenHash, { method: "POST" }));
+          }
+          return json({ ok: true, revoked: true }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر إلغاء الرابط." } }, Number(error && error.status) || 401, cors);
+        }
+      }
+      if (request.method === "POST") {
+        if (share.role === "view") return json({ error: { message: "هذا الرابط يسمح بالعرض فقط." } }, 403, cors);
+        try {
+          const contentLength = Number(request.headers.get("Content-Length") || 0);
+          if (contentLength > 9500000) return json({ error: { message: "حجم المشروع أكبر من الحد المسموح." } }, 413, cors);
+          const data = await request.json();
+          const cleanState = isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
+          const saved = await room.fetch(new Request("https://org-chart-room.internal/save", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: cleanState, clientId: String(data.clientId || "").slice(0, 80), name: String(data.name || "مشارك").slice(0, 48) })
+          }));
+          if (!saved.ok) return json({ error: { message: "تعذّر حفظ التغييرات المباشرة." } }, 503, cors);
+          const savedData = await saved.json();
+          return json({ ok: true, updatedAt: savedData.updatedAt }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر حفظ التغييرات." } }, Number(error && error.status) || 400, cors);
+        }
+      }
+      return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
+    }
 
     // Public VAPID key and guest-safe endpoint registration for background reminders.
     if (url.pathname === "/api/push/public-key" && request.method === "GET") {
@@ -7408,3 +7647,124 @@ export class TransferMemoStore {
     }
   }
 }
+
+export class OrgChartRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.clients = new Map();
+  }
+  send(socket, value) {
+    try { if (socket.readyState === 1) socket.send(JSON.stringify(value)); } catch {}
+  }
+  userList() {
+    const users = {};
+    for (const peer of this.clients.values()) {
+      if (!peer.clientId) continue;
+      users[peer.clientId] = { clientId: peer.clientId, name: peer.name, color: peer.color };
+    }
+    return users;
+  }
+  broadcast(value, exceptClientId = "") {
+    for (const [socket, peer] of this.clients.entries()) {
+      if (peer.clientId !== exceptClientId) this.send(socket, value);
+    }
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/initialize" && request.method === "POST") {
+      let data;
+      try { data = await request.json(); } catch { return json({ error: { message: "بيانات الهيكل غير صالحة." } }, 400); }
+      if (!data || !data.state || !["org-chart","whiteboard"].includes(data.documentKind)) return json({ error: { message: "بيانات المشروع غير مكتملة." } }, 400);
+      if (await this.ctx.storage.get("state")) return json({ error: { message: "تم تهيئة هذه المساحة مسبقاً." } }, 409);
+      await this.ctx.storage.put({ state: data.state, documentKind: data.documentKind, updatedAt: new Date().toISOString() });
+      return json({ ok: true }, 201);
+    }
+    if (url.pathname === "/snapshot" && request.method === "GET") {
+      const state = await this.ctx.storage.get("state");
+      const documentKind = await this.ctx.storage.get("documentKind");
+      const updatedAt = await this.ctx.storage.get("updatedAt");
+      if (!state || !documentKind) return json({ error: { message: "لم يتم العثور على المشروع." } }, 404);
+      return json({ state, documentKind, updatedAt }, 200);
+    }
+    if (url.pathname === "/save" && request.method === "POST") {
+      let data;
+      try { data = await request.json(); } catch { return json({ error: { message: "تعذّر قراءة التغيير." } }, 400); }
+      if (!data || !data.state) return json({ error: { message: "التغيير لا يحتوي مشروعاً." } }, 400);
+      const documentKind = await this.ctx.storage.get("documentKind");
+      if (!documentKind) return json({ error: { message: "لم يتم العثور على مساحة المشاركة." } }, 404);
+      const updatedAt = new Date().toISOString();
+      await this.ctx.storage.put({ state: data.state, documentKind, updatedAt });
+      this.broadcast({ type: "state-refresh", clientId: String(data.clientId || "").slice(0,80), name: String(data.name || "مشارك").slice(0,48) }, String(data.clientId || ""));
+      return json({ ok: true, updatedAt }, 200);
+    }
+    if (url.pathname === "/connect" || url.pathname === "/api/org-charts/live" || url.pathname === "/api/canvas/live") {
+      if (request.method !== "GET" || String(request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
+        return json({ error: { message: "طلب اتصال مباشر غير صالح." } }, 400);
+      }
+      const token = String(url.searchParams.get("token") || "");
+      if (!orgChartTokenValid(token) || !this.env.ACCESS_KV) return json({ error: { message: "رابط المشاركة غير صالح." } }, 404);
+      const tokenHash = await sha256Hex(token);
+      const share = await this.env.ACCESS_KV.get(ORG_CHART_SHARE_PREFIX + tokenHash, "json");
+      if (!share || !share.roomId) return json({ error: { message: "رابط المشاركة أُلغي." } }, 404);
+      const roomRecord = await this.env.ACCESS_KV.get(ORG_CHART_ROOM_PREFIX + share.roomId, "json");
+      if (!roomRecord || roomRecord.documentKind !== share.documentKind) return json({ error: { message: "لم يعد هذا المشروع متاحاً." } }, 404);
+      const localKind = await this.ctx.storage.get("documentKind");
+      if (localKind !== share.documentKind) return json({ error: { message: "تعذّر مطابقة نوع المشروع." } }, 404);
+      if (this.clients.size >= 40) return json({ error: { message: "وصل هذا الهيكل إلى الحد الأقصى للمشاركين." } }, 429);
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      server.accept();
+      const peer = { clientId: "", name: "مشارك", color: "#6955c9", role: share.role, tokenHash };
+      this.clients.set(server, peer);
+      server.addEventListener("message", event => {
+        if (typeof event.data !== "string" || event.data.length > 6000) return;
+        let message;
+        try { message = JSON.parse(event.data); } catch { return; }
+        if (!message || typeof message !== "object") return;
+        if (message.type === "presence") {
+          const clientId = String(message.clientId || "").slice(0, 80);
+          if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(clientId)) return;
+          peer.clientId = clientId;
+          peer.name = String(message.name || "مشارك").trim().slice(0, 48) || "مشارك";
+          peer.color = /^#[0-9a-f]{6}$/i.test(String(message.color || "")) ? String(message.color) : "#6955c9";
+          this.broadcast({ type: "presence", users: this.userList() });
+        } else if (message.type === "cursor" && peer.clientId) {
+          const x = Number(message.x), y = Number(message.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 5000000 || Math.abs(y) > 5000000) return;
+          this.broadcast({ type: "cursor", clientId: peer.clientId, name: peer.name, color: peer.color, x, y }, peer.clientId);
+        }
+      });
+      const remove = () => {
+        this.clients.delete(server);
+        if (peer.clientId) this.broadcast({ type: "leave", clientId: peer.clientId });
+        this.broadcast({ type: "presence", users: this.userList() });
+      };
+      server.addEventListener("close", remove);
+      server.addEventListener("error", remove);
+      this.send(server, { type: "presence", users: this.userList() });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname === "/broadcast" && request.method === "POST") {
+      let data;
+      try { data = await request.json(); } catch { return json({ error: { message: "تعذّر قراءة التحديث." } }, 400); }
+      if (!data || !["state","state-refresh"].includes(data.type)) return json({ error: { message: "نوع التحديث غير مدعوم." } }, 400);
+      this.broadcast({ type: "state-refresh", clientId: String(data.clientId || "").slice(0, 80), name: String(data.name || "مشارك").slice(0, 48) }, String(data.clientId || ""));
+      return json({ ok: true }, 200);
+    }
+    if (url.pathname === "/revoke" && request.method === "POST") {
+      const tokenHash = String(url.searchParams.get("tokenHash") || "");
+      if (!/^[a-f0-9]{64}$/.test(tokenHash)) return json({ error: { message: "رمز الرابط غير صالح." } }, 400);
+      for (const [socket, peer] of this.clients.entries()) {
+        if (peer.tokenHash === tokenHash) {
+          try { socket.close(1008, "Share link revoked"); } catch {}
+          this.clients.delete(socket);
+        }
+      }
+      this.broadcast({ type: "presence", users: this.userList() });
+      return json({ ok: true }, 200);
+    }
+    return json({ error: { message: "المسار غير موجود." } }, 404);
+  }
+}
+
