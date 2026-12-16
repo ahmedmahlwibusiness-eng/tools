@@ -73,6 +73,38 @@ function memoFlattenRows(beneficiaries){
  });
  return rows;
 }
+function memoDocumentBeneficiariesForMemo(m){
+ var source=memoBeneficiariesForMemo(m);
+ if(!m||m.kind!=='multiple')return source;
+ var groups=[],indexes=Object.create(null);
+ source.forEach(function(person,index){
+  var phone=normalizePhoneDigits(person.phone);
+  var name=String(person.name||'').trim().normalize('NFKC').toLocaleLowerCase('ar');
+  // Group only a confirmed repeated identity. Unidentified rows remain separate.
+  var key=person.beneficiaryKey?'key:'+person.beneficiaryKey:
+   (phone&&name?'identity:'+phone+'|'+name:'row:'+index);
+  var groupIndex=indexes[key];
+  if(groupIndex===undefined){
+   groupIndex=groups.length;indexes[key]=groupIndex;
+   groups.push({
+    id:person.id||'',beneficiaryKey:person.beneficiaryKey||'',
+    name:person.name||'',phone:person.phone||'',
+    transfers:(person.transfers||[blankTransfer()]).map(function(item){
+     return {id:item.id||'',amount:item.amount==null?'':item.amount,currency:String(item.currency||'YER').toUpperCase(),amountWords:item.amountWords||'',statement:item.statement||''};
+    })
+   });
+  }else{
+   (person.transfers||[blankTransfer()]).forEach(function(item){
+    groups[groupIndex].transfers.push({
+     id:item.id||'',amount:item.amount==null?'':item.amount,
+     currency:String(item.currency||'YER').toUpperCase(),
+     amountWords:item.amountWords||'',statement:item.statement||''
+    });
+   });
+  }
+ });
+ return groups.length?groups:[blankBeneficiary()];
+}
 function memoHasTransferEntry(item){
  if(!item)return false;
  var amount=item.amount;
@@ -236,7 +268,7 @@ function refreshLiveSummary(){
  if(summary)summary.outerHTML=memoSummaryMarkup(merged);
  var preview=$('.memo-preview-pages');
  if(preview){
-  var rows=memoFlattenRows(memoBeneficiariesForMemo(merged)),pageChunks=memoPageChunks(merged,rows),pages=pageChunks.length,html='';
+  var rows=memoFlattenRows(memoDocumentBeneficiariesForMemo(merged)),pageChunks=memoPageChunks(merged,rows),pages=pageChunks.length,html='';
   for(var i=0;i<pages;i++){var page=pageChunks[i];html+=memoPageFields(merged,true,i,pages,page.rows,state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{}},false,page.start)}
   preview.innerHTML=html;
   fitMemoPreviewToAvailableWidth();
@@ -816,7 +848,7 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
   html+='<section class="memo-doc-routing '+(subjectMarkup?'':'memo-doc-routing--single')+'"><div class="memo-doc-address"><strong>'+esc(m.toDepartment||'الإدارة العامة')+'</strong><strong class="memo-doc-honorific">المحترمين</strong></div>'+subjectMarkup+'</section>'+
    '<p class="memo-doc-greeting">'+esc(m.greeting||'تحية طيبة وبعد')+'</p><p class="memo-doc-introduction">'+esc(introduction)+'</p>';
  }else html+='<p class="memo-doc-continuation">تكملة المذكرة رقم '+esc(m.number||'')+'</p>';
- var memoBeneficiaries=memoBeneficiariesForMemo(m),allTransferRows=memoFlattenRows(memoBeneficiaries),recipientCount=memoRecipientCount(memoBeneficiaries);
+ var memoBeneficiaries=memoDocumentBeneficiariesForMemo(m),allTransferRows=memoFlattenRows(memoBeneficiaries),recipientCount=memoRecipientCount(memoBeneficiaries);
  html+='<section class="memo-doc-transfer-group"><div class="memo-doc-section-title"><span>'+(m.kind==='single'?'بيانات المستفيد والحوالات':'تفاصيل المستفيدين والحوالات')+'</span></div>';
  if(m.kind==='single'){
   html+=memoSingleDetailsMarkup(m,rows,firstRowIndex,isFirst);
@@ -941,7 +973,7 @@ var dateValue=m.date||dateNow();
   '<div class="memo-form-grid memo-notes-grid">'+field('ملاحظات إضافية','notes',m.notes,{disabled:!editable,wide:true,textarea:true,placeholder:'أي توضيحات أو تعليمات خاصة...'})+'</div>'+
   (editable?'<div class="memo-editor-footnote"><span class="memo-save-dot"></span> الحفظ التلقائي نشط — لا تغلق الصفحة أثناء ظهور حالة «جارٍ الحفظ».</div>':'')+
  '</section>';
- var allRows=memoFlattenRows(beneficiaries),pageChunks=memoPageChunks(m,allRows);
+ var allRows=memoFlattenRows(memoDocumentBeneficiariesForMemo(m)),pageChunks=memoPageChunks(m,allRows);
  var pageCount=pageChunks.length,preview='';
  for(var pageIndex=0;pageIndex<pageCount;pageIndex++){
   var page=pageChunks[pageIndex];
@@ -1111,7 +1143,7 @@ async function printMemo(){
  m.updatedBy=(state.memo&&state.memo.updatedBy)||state.actor;
  m.createdAt=(state.memo&&state.memo.createdAt)||'';
  m.updatedAt=(state.memo&&state.memo.updatedAt)||'';
- var rows=memoFlattenRows(memoBeneficiariesForMemo(m)),pageChunks=memoPageChunks(m,rows);
+ var rows=memoFlattenRows(memoDocumentBeneficiariesForMemo(m)),pageChunks=memoPageChunks(m,rows);
  var pages=pageChunks.length;
  var printRoot=document.createElement('div');printRoot.className='memo-print-root';printRoot.id='memo-print-root';
  var permissions=state.detailPermissions||{signStages:{},currentStage:'',isAdmin:false};
