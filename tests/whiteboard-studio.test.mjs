@@ -37,3 +37,29 @@ test("tree and image insertion styles are present", () => {
   assert.match(js, /node\.image/);
   assert.match(js, /renderTree\(\)/);
 });
+
+
+test("saving reports success only after the IndexedDB write and serializes saves", () => {
+  assert.match(js, /saveQueue = saveQueue\\.catch/);
+  assert.match(js, /return BK\\.saveProject\\("whiteboard", snapshot\\)/);
+  assert.match(js, /if \\(saved\\) msg\\("تم حفظ المشروع بنجاح\\."\\)/);
+  assert.match(js, /تعذّر حفظ المشروع/);
+});
+
+test("text editing preserves the caret while the canvas redraws", () => {
+  assert.match(js, /document\\.activeElement !== text/);
+});
+
+test("print size is applied on initial load and immediately before printing", () => {
+  assert.match(js, /\\$\\("wb-page-size"\\)\\.value = applyPrintSize/);
+  assert.match(js, /applyPrintSize\\(\\$\\("wb-page-size"\\)\\.value\\); window\\.print\\(\\)/);
+});
+
+test("project import validates item counts, identifiers, node geometry, images and edge references", () => {
+  for (const check of [/data\\.nodes\\.length > 500/, /ids\\[node\\.id\\]/, /Number\\.isFinite\\(node\\[key\\]\\)/, /data:image\\\\\\//, /!ids\\[edge\\.from\\]/]) assert.match(js, check);
+});
+
+test("loading a different project first protects unsaved changes", () => {
+  assert.match(js, /توجد تعديلات غير محفوظة/);
+  assert.match(js, /if \\(dirty\\) saveProject\\(true\\)/);
+});
