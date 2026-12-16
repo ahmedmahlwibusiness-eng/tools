@@ -2305,3 +2305,24 @@ main.wrap.tools-home>#tool-cards.tool-cards>.tool-card{
  .ai-report-actions .btn{flex:1 1 100%}
  .ai-report-output .ai-output-head{align-items:flex-start;flex-direction:column}
 }
+
+@media print{
+ @page{size:A4;margin:17mm}
+ body *{visibility:hidden!important}
+ .ai-report-output,.ai-report-output *{visibility:visible!important}
+ .ai-report-output{
+  position:absolute!important;inset:0!important;width:auto!important;max-width:none!important;
+  border:0!important;border-radius:0!important;padding:0!important;margin:0!important;
+  box-shadow:none!important;background:#fff!important;color:#111!important
+ }
+ .ai-report-output .ai-output-head{display:flex!important}
+ .ai-report-output .ai-output-head h3{color:#111!important}
+ .ai-report-output .ai-report-document{
+  border:0!important;background:#fff!important;color:#111!important;padding:0!important;
+  font-size:12pt!important;line-height:1.75!important;white-space:pre-wrap!important;overflow:visible!important
+ }
+ .ai-report-output .ai-field-label,.ai-report-output .ai-controls{display:none!important}
+ .ai-report-output .ai-report-missing{
+  background:#fff!important;border:1px solid #777!important;color:#111!important;break-inside:avoid
+ }
+}
