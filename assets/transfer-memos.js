@@ -747,13 +747,18 @@ function memoPageChunks(m,rows){
   }
   var pagesRemaining=pageCount-page;
   var maxEnd=rows.length-(pagesRemaining-1);
-  var used=0,end=start;
+  var used=0,end=start,lastGroupBoundary=start;
   while(end<maxEnd&&used+units[end]<=capacities[page]){
    used+=units[end];end++;
+   if(end===rows.length||rows[end-1].beneficiaryIndex!==rows[end].beneficiaryIndex)lastGroupBoundary=end;
   }
-  if(end===start){used=units[start];end=start+1}
-  // If the last beneficiary group fits, keep it together. Otherwise split
-  // only at the row boundary so repeated recipients are never hidden.
+  if(lastGroupBoundary>start){
+   end=lastGroupBoundary;
+   used=units.slice(start,end).reduce(function(sum,value){return sum+value},0);
+  }else if(end===start){
+   used=units[start];end=start+1;
+  }
+  // Prefer a beneficiary boundary within the available sheet height.
   chunks.push({rows:rows.slice(start,end),start:start});
   remainingUnits-=used;
   start=end;
