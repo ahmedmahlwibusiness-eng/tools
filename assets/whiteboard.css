@@ -211,3 +211,7 @@ body{background:#f3f4f6;color:var(--wb-ink);font-family:"IBM Plex Sans Arabic",A
   .wb-stage{display:block;width:auto;height:auto;min-height:0}
   #wb-canvas{width:100%;height:auto;max-width:none;max-height:none;filter:none}
 }
+.wb-page-actions{display:flex;align-items:center;gap:5px;flex:none}
+.wb-page-small{width:34px;height:36px;border:1px solid #dfe4eb;border-radius:8px;background:#fff;color:#687487;font-size:.9rem;cursor:pointer}
+.wb-page-small:hover{background:#f8f7fd;border-color:#b8a9ef;color:#5d46bb}
+.wb-template-card[hidden],.wb-element-card[hidden]{display:none!important}
