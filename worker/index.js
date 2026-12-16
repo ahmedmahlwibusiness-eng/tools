@@ -242,7 +242,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Cloudflare Workers rejects a single PBKDF2 operation above 100,000 iterations.
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
-const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
+const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -593,7 +593,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false },
     users: {}, userNames: {}
   };
 }
