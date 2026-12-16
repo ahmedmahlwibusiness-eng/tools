@@ -174,7 +174,7 @@ function reportStudio(slot,m){
     lastMode:lastMode,retryMode:retryMode,currentStage:currentStage,sourceAnalysis:sourceAnalysis,
     qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan,
     form:{category:category.value,purpose:purpose.value,style:style.value,recipient:recipient.value,department:department.value,period:period.value},
-    classification:category.value,
+    classification:category.value,classificationText:classification.textContent,
     attachmentMetadata:attachmentMetadata.length?attachmentMetadata:attachments.map(function(a){return{name:a.name,mime:a.mime,size:a.size}})
    };
    sessionStorage.setItem(draftKey,JSON.stringify(snapshot));
@@ -199,8 +199,8 @@ function reportStudio(slot,m){
    dialogue.forEach(function(turn){appendTurn(turn.role,turn.text)});
    if(s.classification&&Array.prototype.some.call(category.options,function(o){return o.value===s.classification}))category.value=s.classification;
    if(dialogue.length){
-    thread.hidden=false;classification.hidden=!s.classification;
-    if(s.classification)classification.textContent='التصنيف المقترح: '+s.classification;
+    thread.hidden=false;classification.hidden=!s.classificationText;
+    if(s.classificationText)classification.textContent=s.classificationText;
     if(sourceAnalysis)renderSourceAnalysis(sourceAnalysis);
     if(currentStage==='options'&&lastReply){startBox.hidden=true;renderOptions(lastReply)}
     else if(currentStage==='question'&&lastReply){startBox.hidden=true;createReportButton.hidden=false;renderQuestion(lastReply)}
