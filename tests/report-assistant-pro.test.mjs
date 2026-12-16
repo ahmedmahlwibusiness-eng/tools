@@ -54,6 +54,10 @@ test("report readiness is reviewed without relying on an invented percentage", (
 });
 
 test("evidence and recommendations are traceable through rendered matrices and an action plan", () => {
+  assert.match(report, /riskMatrix/);
+  assert.match(report, /alternativesMatrix/);
+  assert.match(report, /سجل المخاطر والضوابط/);
+  assert.match(report, /مقارنة البدائل والحلول/);
   assert.match(report, /evidenceMatrix/);
   assert.match(report, /مصفوفة ربط النتائج بالأدلة/);
   assert.match(report, /حالة الإثبات/);
@@ -81,6 +85,8 @@ test("manual editing marks previous review stale and offers a Word-compatible ex
   assert.match(report, /تقرير-مهني\.doc/);
   assert.match(report, /تنزيل Word/);
   assert.match(report, /function wordTable/);
+  assert.match(report, /var riskRows=/);
+  assert.match(report, /var alternativeRows=/);
   assert.match(report, /مصفوفة ربط النتائج بالأدلة/);
   assert.match(report, /خطة المعالجة والتنفيذ/);
 });
@@ -97,7 +103,7 @@ test("the report page loads the versioned assistant stylesheet and cache-busted 
   assert.match(page, /assets\/engine-ai\.js\?v=7/);
   assert.match(page, /assets\/report-assistant\.js\?v=2/);
   assert.match(css, /@page\{size:A4/);
-  assert.match(css, /\.ai-report-evidence,\.ai-report-plan\{page-break-inside:auto/);
+  assert.match(css, /\.ai-report-risk,\.ai-report-alternatives,\.ai-report-evidence,\.ai-report-plan\{page-break-inside:auto/);
   assert.doesNotMatch(css, /\.ai-report-output \.ai-report-evidence,\.ai-report-output \.ai-report-plan/);
   assert.match(css, /@media\(max-width:760px\)/);
 });
