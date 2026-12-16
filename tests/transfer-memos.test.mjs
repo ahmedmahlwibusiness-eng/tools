@@ -123,6 +123,31 @@ test('submission refuses incomplete beneficiary rows and invalid signature image
   assert.equal(invalidSignature.status,400);
 });
 
+
+test('each transfer requires a non-empty statement before electronic or paper approval',async()=>{
+  const {store}=makeStore();
+  const incompleteData={
+    ...memoData,
+    rows:memoData.rows.map(row=>({...row,statement:'   '}))
+  };
+  const created=await call(store,{command:'create',data:incompleteData,actor});
+  assert.equal(created.status,200);
+  const submit=await call(store,{command:'submit',id:created.body.memo.id,actor});
+  assert.equal(submit.status,400);
+  assert.match(submit.body.error,/بيان كل حوالة إلزامي/);
+
+  const second=await call(store,{command:'create',data:incompleteData,actor});
+  const paper=await call(store,{command:'paperApprove',id:second.body.memo.id,actor});
+  assert.equal(paper.status,400);
+  assert.match(paper.body.error,/بيان كل حوالة إلزامي/);
+});
+
+test('transfer statement fields are visibly required in the beneficiary editor',()=>{
+  assert.ok(memoUiSource.includes('البيان *'));
+  assert.ok(memoUiSource.includes('placeholder="سبب أو بيان الحوالة (إجباري)" aria-required="true"'));
+  assert.ok(memoUiSource.includes("if(requireComplete&&!String(transfers[j].statement||'').trim())"));
+  assert.ok(memoUiSource.includes("request('/api/transfer-memos/sequence-repair','POST',{})"));
+});
 test('transfer memo keeps single and multiple DOM selectors separate',()=>{
   assert.ok(memoUiSource.includes("function $(s,scope){return (scope||root).querySelector(s)}"));
   assert.ok(memoUiSource.includes("function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
@@ -444,6 +469,73 @@ test('permanent memo deletion is admin-only, requires exact number confirmation,
   assert.equal(again.status,404);
 });
 
+
+test('stale annual counters are ignored when all previous memo records have been deleted',async()=>{
+  const {store,storage}=makeStore();
+  const year=new Date().toISOString().slice(0,4);
+  await storage.put('memo:counter:year:'+year,5);
+  await storage.put('memo:counter:global',5);
+  const created=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(created.status,200);
+  assert.equal(created.body.memo.number,year+'/0001');
+  assert.equal(await storage.get('memo:counter:year:'+year),1);
+});
+
+test('admin sequence repair compacts surviving annual memos and preserves their number history and status',async()=>{
+  const {store,storage}=makeStore();
+  const year=new Date().toISOString().slice(0,4);
+  const id='memo-'+year+'-5';
+  const record={
+    id,number:year+'/0005',numberYear:Number(year),numberSequence:5,
+    date:year+'-12-16',createdAt:year+'-12-16T08:00:00.000Z',
+    updatedAt:year+'-12-16T08:00:00.000Z',status:'paper_approval',
+    subject:'مذكرة اختبار',createdBy:actor,updatedBy:actor,
+    numberHistory:[],events:[],rows:[]
+  };
+  await storage.put('memo:record:'+id,record);
+  await storage.put('memo:counter:year:'+year,5);
+  await storage.put('memo:counter:global',5);
+  const adminActor={key:'i:sequence-owner',username:'sequence-owner',displayName:'مدير النظام',isAdmin:true};
+  const repaired=await call(store,{command:'repairSequence',actor:adminActor});
+  assert.equal(repaired.status,200);
+  assert.equal(repaired.body.year,Number(year));
+  assert.equal(repaired.body.total,1);
+  assert.equal(repaired.body.changed,1);
+  assert.equal(repaired.body.nextNumber,year+'/0002');
+  const updated=(await call(store,{command:'get',id})).body.memo;
+  assert.equal(updated.number,year+'/0001');
+  assert.equal(updated.numberSequence,1);
+  assert.equal(updated.status,'paper_approval');
+  assert.equal(updated.numberHistory.length,1);
+  assert.equal(updated.numberHistory[0].previousNumber,year+'/0005');
+  assert.equal(updated.numberHistory[0].newNumber,year+'/0001');
+  assert.ok(updated.events.some(event=>event.action==='sequence_repaired'));
+  assert.equal(await storage.get('memo:counter:year:'+year),1);
+  const next=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(next.body.memo.number,year+'/0002');
+});
+
+test('sequence repair is restricted to the system administrator',async()=>{
+  const {store}=makeStore();
+  const denied=await call(store,{command:'repairSequence',actor});
+  assert.equal(denied.status,403);
+});
+
+test('deletion ignores a stale counter and rebuilds the annual counter from surviving records',async()=>{
+  const {store}=makeStore();
+  const created=await call(store,{command:'create',data:memoData,actor});
+  const year=created.body.memo.numberYear;
+  await store.ctx.storage.put('memo:counter:year:'+year,5);
+  const adminActor={key:'i:sequence-owner',username:'sequence-owner',displayName:'مدير النظام',isAdmin:true};
+  const deleted=await call(store,{
+    command:'delete',id:created.body.memo.id,confirmationNumber:created.body.memo.number,
+    adminAuthorized:true,actor:adminActor
+  });
+  assert.equal(deleted.status,200);
+  assert.equal(await store.ctx.storage.get('memo:counter:year:'+year),0);
+  const next=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(next.body.memo.number,year+'/0001');
+});
 test('permanent deletion refuses a memo with a later annual sequence',async()=>{
   const {store}=makeStore();
   const first=await call(store,{command:'create',data:memoData,actor});
@@ -1117,7 +1209,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=60'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=61'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1367,7 +1459,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=60'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=61'));
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=47'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
