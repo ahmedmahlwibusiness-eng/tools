@@ -41,9 +41,13 @@
  body *{visibility:hidden!important}
  .ai-report-output,.ai-report-output *{visibility:visible!important}
  .ai-report-output{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important}
- .ai-report-output .ai-output-head,.ai-report-output .ai-report-quality,.ai-report-output .ai-report-evidence,.ai-report-output .ai-report-plan,.ai-report-output .ai-report-actions,.ai-report-output .ai-report-revision-label,.ai-report-output .ai-report-manual-editor,.ai-report-output .ai-report-missing{display:none!important}
+ .ai-report-output .ai-output-head,.ai-report-output .ai-report-quality,.ai-report-output .ai-report-actions,.ai-report-output .ai-report-revision-label,.ai-report-output .ai-report-manual-editor,.ai-report-output .ai-report-missing{display:none!important}
  .ai-report-print-heading{display:block!important;text-align:center!important;margin-bottom:12mm!important;border-bottom:1px solid #777;padding-bottom:6mm}
  .ai-report-print-heading h2{margin:0 0 3mm;font-size:20pt}
  .ai-report-print-meta{margin:0;font-size:10pt;color:#444}
+ .ai-report-evidence,.ai-report-plan{page-break-inside:auto!important;break-inside:auto!important;margin-top:8mm!important;border:0!important;padding:0!important;background:#fff!important;color:#111!important}
+ .ai-report-table-wrap{overflow:visible!important;border:0!important}
+ .ai-report-table{min-width:0!important;width:100%!important;font-size:8.5pt!important;table-layout:auto!important}
+ .ai-report-table th,.ai-report-table td{padding:4pt!important;color:#111!important;background:#fff!important;border:1px solid #999!important;white-space:normal!important}
  .ai-report-document{display:block!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#111!important;font-family:Arial,"Traditional Arabic",sans-serif!important;font-size:11pt!important;line-height:1.8!important}
 }
