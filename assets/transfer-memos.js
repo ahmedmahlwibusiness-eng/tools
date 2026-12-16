@@ -1019,9 +1019,9 @@ var dateValue=m.date||dateNow(),editorStep=Math.max(1,Math.min(3,Number(state.ed
  var history='<details class="memo-event-log memo-no-print"><summary>سجل التعديلات والاعتمادات</summary><div class="memo-event-list">'+(m.events||[]).slice().reverse().map(function(e){return '<div class="memo-event"><strong>'+esc(e.action)+'</strong><span>'+esc(e.actor)+' · '+esc(formatDateTime(e.at))+'</span><span>'+esc(e.details||'')+'</span></div>'}).join('')+'</div></details>';
  screen.innerHTML=tools+memoSummaryMarkup(m)+memoApprovalControlMarkup(m,permissions)+'<div class="memo-workspace-grid '+(state.previewMode?'preview-mode':'')+'" data-editor-step="'+editorStep+'">'+editor+previewPanel+'</div>'+history;
  observeMemoPreviewFit();
- $('[data-memo-step]',screen).forEach(function(btn){btn.addEventListener('click',function(){navigateMemoEditorStep(btn.dataset.memoStep)})});
- $('[data-memo-step-target]',screen).forEach(function(btn){btn.addEventListener('click',function(){navigateMemoEditorStep(btn.dataset.memoStepTarget)})});
- $('[data-toggle-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){
+ $$('[data-memo-step]',screen).forEach(function(btn){btn.addEventListener('click',function(){navigateMemoEditorStep(btn.dataset.memoStep)})});
+ $$('[data-memo-step-target]',screen).forEach(function(btn){btn.addEventListener('click',function(){navigateMemoEditorStep(btn.dataset.memoStepTarget)})});
+ $$('[data-toggle-beneficiary]',screen).forEach(function(btn){btn.addEventListener('click',function(){
   var index=Number(btn.dataset.toggleBeneficiary),card=$('[data-beneficiary-card="'+index+'"]',screen),body=card&&$('[data-beneficiary-body="'+index+'"]',card);
   if(!card||!body)return;
   var collapsed=!state.collapsedBeneficiaries[index];
