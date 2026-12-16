@@ -253,6 +253,7 @@ function reportStudio(slot,m){
    'الصياغة المهنية التي اختارها المستخدم:\\n'+(chosenDescription||'لم يتم اختيار صياغة بعد.'),
    'تحليل المصادر المتاح من الخطوة الأولى:\\n'+(sourceAnalysis?JSON.stringify(sourceAnalysis):'لا يوجد تحليل مرفقات سابق.'),
    'سجل المحادثة:\\n'+(transcript||'لا توجد إجابات إضافية.'),
+   'عدد الأسئلة في جولة الاستيضاح الحالية: '+questionCount+' من '+MAX_QUESTIONS+'. لا تكرر سؤالاً تمت الإجابة عنه في أي جولة سابقة.',
    'مسودة التقرير الحالية عند الاستكمال أو المراجعة:\\n'+(finalReport||'لا توجد مسودة حالية.')
   ].join('\n\n');
  }
@@ -265,7 +266,7 @@ function reportStudio(slot,m){
    return common+'\n\nالمطلوب: افهم الموضوع، واستخرج ما أمكن من المرفقات إن وجدت. اقترح ثلاث صيغ مهنية بديلة تحافظ على الوقائع دون إضافة معلومات، وحدد مجال التصنيف. لا تطرح سؤالاً الآن. اجعل stage="options"، وأعد sourceAnalysis إذا وجدت ملفات، ولا تنشئ التقرير النهائي بعد.\n'+schema+'\n\nترتيب الملفات المرفقة: '+sourceFileNames();
   }
   if(mode==='interview'){
-   return common+'\n\nالمطلوب: أجرِ مقابلة استكشافية متدرجة. اطرح سؤالاً واحداً فقط في كل مرة، واختر السؤال الذي يغلق أكبر فجوة مؤثرة في دقة التقرير أو القرار. لا تكرر سؤالاً تمت الإجابة عنه. قدّم 2-5 خيارات مناسبة مع خيار "غير معروف/لم يتم التحقق" عند الحاجة، واترك الإجابة الحرة متاحة. استكمل ما ينقص: الزمن والنطاق والأطراف والوقائع والأدلة والإجراءات السابقة والآثار والحسابات والمسؤوليات والقرار المطلوب، بحسب صلة كل منها بالموضوع. إذا أصبحت المعلومات كافية فأنشئ التقرير واجعل stage="report". لا تتجاوز 12 سؤالاً إجمالاً.\n'+schema;
+   return common+'\n\nالمطلوب: أجرِ مقابلة استكشافية متدرجة. اطرح سؤالاً واحداً فقط في كل مرة، واختر السؤال الذي يغلق أكبر فجوة مؤثرة في دقة التقرير أو القرار. لا تكرر سؤالاً تمت الإجابة عنه. قدّم 2-5 خيارات مناسبة مع خيار "غير معروف/لم يتم التحقق" عند الحاجة، واترك الإجابة الحرة متاحة. استكمل ما ينقص: الزمن والنطاق والأطراف والوقائع والأدلة والإجراءات السابقة والآثار والحسابات والمسؤوليات والقرار المطلوب، بحسب صلة كل منها بالموضوع. إذا أصبحت المعلومات كافية فأنشئ التقرير واجعل stage="report". لا تتجاوز 12 سؤالاً في جولة الاستيضاح الحالية، وعند بلوغ الحد أنشئ التقرير.\n'+schema;
   }
   if(mode==='revise'){
    return common+'\n\nطلب التعديل الأخير من المستخدم: '+(dialogue.length?dialogue[dialogue.length-1].text:'تحسين التقرير')+'\n\nالمطلوب: أعد كتابة التقرير كاملاً بعد التعديل مع المحافظة على جميع الوقائع والأرقام والأسماء والتواريخ. لا تضف معلومة جديدة غير مسندة. احتفظ بمراجعة الجودة ومصفوفة الأدلة وخطة العمل، وعدّلها فقط عند الحاجة. اجعل stage="report".\n'+schema;
@@ -403,12 +404,37 @@ function reportStudio(slot,m){
   });
   renderTable(planBox,'خطة المعالجة والتنفيذ',['الإجراء','المسؤول','الموعد','مؤشر الإنجاز','الأولوية'],data);
  }
+ function localQualityAudit(report,review,evidence,plan){
+  var q=Object.assign({status:'needs_completion',strengths:[],criticalGaps:[],warnings:[],contradictions:[],nextQuestions:[]},review||{});
+  var checks=[
+   {label:'ملخص تنفيذي',pattern:/الملخص التنفيذي|ملخص تنفيذي|الخلاصة التنفيذية/},
+   {label:'عرض الوقائع أو وصف الموضوع',pattern:/وصف المشكلة|عرض المشكلة|الوقائع|الخلفية|موضوع التقرير/},
+   {label:'التحليل والأسباب',pattern:/التحليل|تحليل الأسباب|السبب الجذري|الأسباب المحتملة/},
+   {label:'النتائج أو الأثر',pattern:/الأثر|النتائج|الانعكاسات|الآثار/},
+   {label:'التوصيات',pattern:/التوصيات|التوصية|المعالجات المقترحة/},
+   {label:'خطة التنفيذ',pattern:/خطة العمل|خطة التنفيذ|خطة المعالجة|مؤشر الإنجاز/}
+  ];
+  var absent=checks.filter(function(item){return !item.pattern.test(report)}).map(function(item){return'لم يظهر قسم واضح بعنوان أو مضمون: '+item.label+'. راجع مدى الحاجة إليه في هذا النوع من التقارير.'});
+  var placeholders=/\\[(?:يستكمل|غير محدد|غير متاح|يحدد لاحقاً|بحاجة إلى تحقق)[^\\]]*\\]/.test(report);
+  var warnings=safeArray(q.warnings,30);
+  if(absent.length)warnings=warnings.concat(absent);
+  if(placeholders)warnings.push('يتضمن التقرير حقولاً أو بيانات نائبة بين أقواس؛ يجب استكمالها أو حذفها قبل الاعتماد.');
+  if(!safeArray(evidence,30).length)warnings.push('لم تُنشأ مصفوفة أدلة مستقلة. اربط الوقائع الجوهرية بالمستندات أو وضّح أنها إفادات غير مؤيدة بمرفق.');
+  if(!safeArray(plan,30).length)warnings.push('لم تُنشأ خطة تنفيذ منظمة. أضف الإجراء والمسؤول والموعد ومؤشر قياس الإنجاز عند الحاجة.');
+  q.warnings=warnings.filter(function(value,index,self){return self.indexOf(value)===index});
+  q.criticalGaps=safeArray(q.criticalGaps,30);
+  if(q.status==='ready_for_review'&&(absent.length||placeholders||!safeArray(evidence,30).length||!safeArray(plan,30).length)){
+   q.status='needs_completion';
+  }
+  return q;
+ }
  function showReport(reply){
   var report=textValue(reply.reportMarkdown||reply.report).trim();
   if(!report)throw new Error('لم يرجع المساعد نص التقرير. أعد إنشاء التقرير.');
-  finalReport=report;lastReply=reply;qualityReview=reply.qualityReview||{status:'needs_completion',warnings:['لم يقدّم النموذج نتيجة فحص جودة منظمة؛ راجع التقرير يدوياً.']};
+  finalReport=report;lastReply=reply;
   evidenceMatrix=Array.isArray(reply.evidenceMatrix)?reply.evidenceMatrix:[];
   actionPlan=Array.isArray(reply.actionPlan)?reply.actionPlan:[];
+  qualityReview=localQualityAudit(finalReport,reply.qualityReview||{status:'needs_completion',warnings:['لم يقدّم النموذج نتيجة فحص جودة منظمة؛ راجع التقرير يدوياً.']},evidenceMatrix,actionPlan);
   var missing=safeArray(reply.missingInfo,30);
   if(qualityReview.criticalGaps)missing=missing.concat(safeArray(qualityReview.criticalGaps,20));
   reportMissing.textContent='';
@@ -507,8 +533,8 @@ function reportStudio(slot,m){
   narrative.value=description;currentStage='classifying';saveDraft();ask('classify');
  }
  function continueSupplement(){
-  reportBox.hidden=true;createReportButton.hidden=false;questionCount=Math.min(questionCount,MAX_QUESTIONS-1);
-  currentStage='interview';record('user','أريد استكمال النواقص والأسئلة التي أظهرها فحص الجودة. لا تكرر ما سبق توضيحه.');
+  reportBox.hidden=true;createReportButton.hidden=false;questionCount=0;
+  currentStage='interview';record('user','أريد جولة استكمال جديدة للنواقص والأسئلة التي أظهرها فحص الجودة. لا تكرر أي سؤال سبق توضيحه، وركّز على الفجوات التي تمنع اكتمال التقرير.');
   ask('interview');
  }
  function revise(){
