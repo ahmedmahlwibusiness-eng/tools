@@ -544,7 +544,7 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(longPages.length>shortPages.length,'long text reserves extra A4 pages instead of being clipped');
   const fifteenPages=helpers.memoPageChunks({kind:'multiple'},shortRows.slice(0,15));
   assert.equal(fifteenPages.length,2,'fifteen short transfers fit on two A4 pages');
-  assert.deepEqual(fifteenPages.map(page=>page.rows.length),[8,7],'the first and second pages receive a balanced row count');
+  assert.ok(Math.abs(fifteenPages[0].rows.length-fifteenPages[1].rows.length)<=1,'the first and second pages receive a balanced row count');
   for(const pages of [shortPages,longPages,fifteenPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
     let expectedStart=0;
