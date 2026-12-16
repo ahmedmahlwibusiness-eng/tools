@@ -64,6 +64,7 @@ function reportStudio(slot,m){
  var reportMissing=G.el('div',{'class':'ai-report-missing',hidden:'hidden'});
  var revisionInput=G.el('textarea',{'class':'ai-textarea',rows:'2',maxlength:'2000',placeholder:'مثال: أعد صياغة التوصيات لتكون أكثر تحديداً، أو أضف فقرة عن الأثر المالي...','aria-label':'تعديلات التقرير'});
  var reviseButton=G.btn('تعديل التقرير','pencil',revise,'primary');
+ var printButton=G.btn('طباعة التقرير / حفظ PDF','printer',function(){window.print()});
  var copyButton=G.btn('نسخ التقرير','copy',function(){if(finalReport)G.copy(finalReport)});
  var downloadButton=G.btn('تنزيل التقرير TXT','download',function(){
   if(finalReport)G.dl(new Blob(['\ufeff'+finalReport],{type:'text/plain;charset=utf-8'}),'تقرير-مهني.txt');
@@ -76,7 +77,7 @@ function reportStudio(slot,m){
   ]),
   reportMissing,reportOutput,
   G.el('label',{'class':'ai-field-label'},['ملاحظات التعديل',revisionInput]),
-  G.el('div',{'class':'ai-controls'},[reviseButton,copyButton,downloadButton,resetButton])
+  G.el('div',{'class':'ai-controls'},[reviseButton,printButton,copyButton,downloadButton,resetButton])
  ]);
  var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه: قد تُرسل الرسائل إلى خدمة الذكاء الاصطناعي المشتركة المضبوطة لمركز الأدوات. لا تدخل كلمات مرور أو بيانات سرية أو معلومات شخصية غير لازمة. راجع الوقائع والمرفقات قبل اعتماد التقرير.'});
  var dialogue=[],originalNarrative='',chosenDescription='',currentQuestion=null,questionCount=0,busy=false,finalReport='';
@@ -108,8 +109,8 @@ function reportStudio(slot,m){
   var schema='أعد كائن JSON صالحاً فقط، دون Markdown خارج JSON، وبالمفاتيح التالية: {"stage":"options أو question أو report","assistantMessage":"رسالة عربية قصيرة","classification":"التصنيف المقترح","problemOptions":[{"title":"عنوان قصير","description":"صياغة مهنية كاملة للمشكلة"}],"question":{"text":"سؤال واحد","options":["خيار أول","خيار ثان"]},"missingInfo":["معلومة تحتاج استكمالاً"],"reportMarkdown":"نص التقرير عند مرحلة report وإلا نص فارغ"}.';
   if(mode==='classify')return common+'\n\nالمطلوب الآن: افهم وصف المشكلة واقترح 3 صيغ مهنية بديلة، متقاربة في المعنى لكنها مختلفة في طريقة عرض المشكلة. اجعل كل صياغة واضحة ومحايدة ولا تضف وقائع لم يذكرها المستخدم. حدد التصنيف المقترح. لا تطرح سؤالاً في هذه المرحلة؛ اجعل stage="options"، واملأ problemOptions بثلاثة بدائل، واترك question وreportMarkdown فارغين.\n'+schema;
   if(mode==='interview')return common+'\n\nالمطلوب الآن: إن كانت المعلومات الأساسية غير كافية لإعداد تقرير مسؤول، اطرح سؤالاً واحداً فقط هو الأكثر أهمية في هذه اللحظة، واجعل stage="question". أضف من 2 إلى 5 خيارات إجابة واقعية مناسبة للحالة، مع السماح بإجابة حرة دائماً، وأدرج خياراً يفيد بأن المعلومة غير معروفة أو لم يتم التحقق منها عند الحاجة. لا تكرر سؤالاً سبق أن أجيب عنه. لا تتجاوز 8 أسئلة في المقابلة كلها. إذا أصبحت المعلومات كافية، فأنشئ التقرير مباشرة واجعل stage="report".\n'+schema;
-  if(mode==='revise')return common+'\n\nالنسخة الحالية من التقرير:\n'+finalReport+'\n\nطلب المستخدم للتعديل:\n'+(dialogue.length?dialogue[dialogue.length-1].text:'تحسين التقرير')+'\n\nالمطلوب: أعد التقرير كاملاً بعد التعديل، مع الحفاظ على جميع الوقائع والأرقام والأسماء والتواريخ كما هي، وعدم إدخال أي معلومة جديدة غير مثبتة. اجعل stage="report" وأعد النص الكامل في reportMarkdown.\n'+schema;
-  return common+'\n\nالمطلوب: أنشئ الآن تقريراً مهنياً كاملاً بناءً على المعلومات المتاحة دون طرح أسئلة أخرى. اجعل stage="report". يجب أن يتضمن التقرير عنواناً واضحاً، والجهة والغرض، وملخصاً تنفيذياً، ومقدمة وخلفية، ووصف المشكلة، والوقائع والملاحظات، والتحليل مع فصل الأسباب المثبتة عن المحتملة، والآثار والنتائج، والإجراءات المتخذة، والتوصيات والمعالجات، وخطة عمل تحدد الإجراء والمسؤول والمدة ومؤشر الإنجاز دون اختراع أسماء أو مدد، والخاتمة، والمرفقات والأدلة، ثم قائمة مستقلة بالمعلومات الناقصة أو التي تحتاج تحققاً. عند غياب معلومة استخدم [يستكمل] أو اذكر أنها غير متاحة. لا تكتب أن التقرير معتمد أو أن إجراءً قد تم ما لم يذكره المستخدم.\n'+schema;
+  if(mode==='revise')return common+'\n\nالنسخة الحالية من التقرير:\n'+finalReport+'\n\nطلب المستخدم للتعديل:\n'+(dialogue.length?dialogue[dialogue.length-1].text:'تحسين التقرير')+'\n\nالمطلوب: أعد التقرير كاملاً بعد التعديل، مع الحفاظ على جميع الوقائع والأرقام والأسماء والتواريخ كما هي، وعدم إدخال أي معلومة جديدة غير مثبتة. اكتب التقرير كنص عربي مهني منسق بعناوين واضحة وفقرات وقوائم نصية، دون استعمال رموز Markdown مثل # أو ** أو backticks داخل قيمة reportMarkdown. احتفظ بالفواصل والأسطر لتسهيل الطباعة. اجعل stage="report" وأعد النص الكامل في reportMarkdown.\n'+schema;
+  return common+'\n\nالمطلوب: أنشئ الآن تقريراً مهنياً كاملاً بناءً على المعلومات المتاحة دون طرح أسئلة أخرى. اجعل stage="report". اكتب التقرير كنص عربي مهني منسق بعناوين واضحة وفقرات وقوائم نصية، دون استعمال رموز Markdown مثل # أو ** أو backticks داخل قيمة reportMarkdown. احتفظ بالفواصل والأسطر لتسهيل الطباعة. يجب أن يتضمن التقرير عنواناً واضحاً، والجهة والغرض، وملخصاً تنفيذياً، ومقدمة وخلفية، ووصف المشكلة، والوقائع والملاحظات، والتحليل مع فصل الأسباب المثبتة عن المحتملة، والآثار والنتائج، والإجراءات المتخذة، والتوصيات والمعالجات، وخطة عمل تحدد الإجراء والمسؤول والمدة ومؤشر الإنجاز دون اختراع أسماء أو مدد، والخاتمة، والمرفقات والأدلة، ثم قائمة مستقلة بالمعلومات الناقصة أو التي تحتاج تحققاً. عند غياب معلومة استخدم [يستكمل] أو اذكر أنها غير متاحة. لا تكتب أن التقرير معتمد أو أن إجراءً قد تم ما لم يذكره المستخدم.\n'+schema;
  }
  function showClassification(reply){
   var value=reply.classification;
