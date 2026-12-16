@@ -31,6 +31,7 @@ jobs:
           node --check assets/engine-ai.js
           node --check assets/reader.js
           node --check assets/ai-studio.js
+          node --check assets/report-assistant.js
           node --check assets/admin.js
           node --check assets/transfer-memos.js
           node --check assets/brand-kit.js
