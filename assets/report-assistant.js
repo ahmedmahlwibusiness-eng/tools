@@ -140,8 +140,8 @@ function reportStudio(slot,m){
    G.el('h2',{text:'تقرير مهني'}),
    G.el('p',{'class':'ai-report-print-meta'})
   ]),
-  qualityBox,reportMissing,evidenceBox,planBox,
   reportOutput,editor,
+  qualityBox,reportMissing,evidenceBox,planBox,
   G.el('label',{'class':'ai-field-label ai-report-revision-label'},['ملاحظات تعديل التقرير',revisionInput]),
   G.el('div',{'class':'ai-controls ai-report-actions'},[
    reviseButton,editButton,saveManualButton,cancelManualButton,reviewButton,continueButton,
