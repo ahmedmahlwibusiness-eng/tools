@@ -437,7 +437,7 @@
   function saveProject(silent) {
     if(shareReadOnly)return Promise.resolve(false);
     syncCurrentPage();state.name=$("wb-project-name").value.trim()||"تصميم جديد";
-    var revision=saveRevision,snapshot=clone(state),local=TG.loggedIn()?BK.saveProject("whiteboard",snapshot):Promise.resolve();
+    var revision=saveRevision,snapshot=clone(state),local=TG.loggedIn()?BK.saveProject("whiteboard", snapshot):Promise.resolve();
     return local.then(function(){if(TG.loggedIn()){try{localStorage.setItem("whiteboard-last-project",state.id);}catch(_){}}if(shareToken&&shareRole!=="view")return boardApi("POST","/api/canvas/share?token="+encodeURIComponent(shareToken),{state:snapshot,clientId:clientId,name:boardUserName()});return null;}).then(function(){
       if(revision===saveRevision)dirty=false;
       msg(shareToken?"تم حفظ التغييرات ومزامنتها مباشرة.":TG.loggedIn()?"تم الحفظ على هذا الجهاز بنجاح.":"تمت مزامنة التغييرات.");
