@@ -3395,3 +3395,53 @@ display:block!important;color:#173e56!important;font-size:8pt!important;
   .memo-print-root .memo-paper.memo-paper--multiple .memo-currency-total-card strong{font-size:10pt!important}
   .memo-print-root .memo-paper.memo-paper--multiple .memo-approval-paper-note{font-size:7.2pt!important}
 }
+
+
+/* Multiple-transfer final fit: retain each recipient row and use the available A4 height before continuing. */
+.memo-paper.memo-paper--multiple .memo-doc-transfer-group{
+  gap:.8mm!important
+}
+.memo-paper.memo-paper--multiple .memo-doc-transfer-table th,
+.memo-paper.memo-paper--multiple .memo-doc-transfer-table td{
+  padding:.68mm .95mm!important;
+  line-height:1.22!important
+}
+.memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-statement-cell{
+  font-size:7.3pt!important;
+  line-height:1.25!important;
+  padding:.62mm 1mm!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important
+}
+.memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-name-cell{
+  padding:.62mm .9mm!important;
+  line-height:1.25!important
+}
+.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-transfer-table th,
+.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-transfer-table td{
+  padding:.68mm .95mm!important;
+  line-height:1.22!important
+}
+.memo-preview-pages .memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-statement-cell{
+  font-size:7.3pt!important;
+  line-height:1.25!important
+}
+@media print{
+  .memo-print-root .memo-paper.memo-paper--multiple .memo-doc-transfer-group{
+    gap:.8mm!important
+  }
+  .memo-print-root .memo-paper.memo-paper--multiple .memo-doc-transfer-table th,
+  .memo-print-root .memo-paper.memo-paper--multiple .memo-doc-transfer-table td{
+    padding:.68mm .95mm!important;
+    line-height:1.22!important
+  }
+  .memo-print-root .memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-statement-cell{
+    font-size:7.3pt!important;
+    line-height:1.25!important;
+    padding:.62mm 1mm!important
+  }
+  .memo-print-root .memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-name-cell{
+    padding:.62mm .9mm!important;
+    line-height:1.25!important
+  }
+}
