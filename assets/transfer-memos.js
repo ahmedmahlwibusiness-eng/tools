@@ -1500,7 +1500,7 @@ async function deleteMemoPermanently(id,number){
   var result=await request('/api/transfer-memos/'+encodeURIComponent(id)+'/delete','POST',{confirmationNumber:String(number)});
   state.memos=(state.memos||[]).filter(function(item){return item.id!==id});
   if(state.memo&&state.memo.id===id){state.memo=null;state.detailPermissions=null;state.formDirty=false}
-  notify('تم حذف مذكرة رقم '+(result.deleted&&result.deleted.number||number)+' نهائياً.');
+  notify('تم حذف مذكرة رقم '+(result.deleted&&result.deleted.number||number)+' نهائياً، وتحرير رقمها لإعادة استخدامه في التسلسل.');
   await loadList();
  }catch(error){notify(error.message,true)}
 }
