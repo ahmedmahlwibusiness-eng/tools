@@ -7247,9 +7247,59 @@ export class TransferMemoStore {
           if (!confirmationNumber || confirmationNumber !== String(record.number || "")) {
             throw Object.assign(new Error("رقم المذكرة غير مطابق. أُلغي الحذف النهائي."), { status: 409 });
           }
+
+          const recordYear = Number(record.numberYear) ||
+            Number(String(record.number || "").match(/^(\\d{4})\\//)?.[1]) ||
+            Number(String(record.createdAt || record.date || "").slice(0, 4));
+          const recordSequence = Number(record.numberSequence) ||
+            Number(String(record.number || "").match(/(?:^|\\/)(\\d+)$/)?.[1]) ||
+            (/^\\d+$/.test(String(record.number || "")) ? Number(record.number) : 0);
+          if (!recordYear || !recordSequence) {
+            throw Object.assign(new Error("تعذر تحديد سنة وتسلسل المذكرة؛ لم يتم الحذف حفاظاً على سلامة الترقيم."), { status: 409 });
+          }
+
+          const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
+          let laterMemo = null;
+          let remainingGlobalSequence = 0;
+          for (const existing of entries.values()) {
+            if (!existing || existing.id === record.id) continue;
+            const existingYear = Number(existing.numberYear) ||
+              Number(String(existing.number || "").match(/^(\\d{4})\\//)?.[1]) ||
+              Number(String(existing.createdAt || existing.date || "").slice(0, 4));
+            const existingSequence = Number(existing.numberSequence) ||
+              Number(String(existing.number || "").match(/(?:^|\\/)(\\d+)$/)?.[1]) ||
+              (/^\\d+$/.test(String(existing.number || "")) ? Number(existing.number) : 0);
+            remainingGlobalSequence = Math.max(remainingGlobalSequence, existingSequence);
+            if (existingYear === recordYear && existingSequence > recordSequence &&
+                (!laterMemo || existingSequence < laterMemo.sequence)) {
+              laterMemo = { number: String(existing.number || ""), sequence: existingSequence };
+            }
+          }
+          if (laterMemo) {
+            throw Object.assign(new Error(
+              "لا يمكن حذف المذكرة رقم " + String(record.number || "") +
+              " لوجود تسلسل لاحق رقم " + laterMemo.number +
+              ". احذف المذكرات بدءاً من آخر تسلسل إلى أوله."
+            ), { status: 409 });
+          }
+
+          const counterKey = "memo:counter:year:" + recordYear;
+          const currentCounter = Number(await this.ctx.storage.get(counterKey)) || 0;
+          if (currentCounter > recordSequence) {
+            throw Object.assign(new Error(
+              "لا يمكن حذف هذه المذكرة لأن عدّاد السنة وصل إلى تسلسل لاحق (" +
+              currentCounter + "). راجع سجل الترقيم قبل الحذف."
+            ), { status: 409 });
+          }
+
           await this.ctx.storage.delete(key);
+          // Release the last number only after the record has passed the later-sequence guard.
+          await this.ctx.storage.put(counterKey, Math.max(0, recordSequence - 1));
+          await this.ctx.storage.put("memo:counter:global", remainingGlobalSequence);
+
           return {
             id: record.id, number: record.number, subject: record.subject || "",
+            numberYear: recordYear, numberSequence: recordSequence, sequenceReleased: true,
             createdBy: record.createdBy || null, deletedAt: new Date().toISOString(),
             deletedBy: actor.displayName || actor.username || actor.email || "مدير النظام"
           };
