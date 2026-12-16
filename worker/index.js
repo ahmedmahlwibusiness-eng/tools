@@ -7681,18 +7681,20 @@ export class OrgChartRoom {
       return json({ ok: true }, 201);
     }
     if (url.pathname === "/snapshot" && request.method === "GET") {
-      const record = await this.ctx.storage.get(["state","documentKind","updatedAt"]);
-      if (!record || !record.state) return json({ error: { message: "لم يتم العثور على المشروع." } }, 404);
-      return json({ state: record.state, documentKind: record.documentKind, updatedAt: record.updatedAt }, 200);
+      const state = await this.ctx.storage.get("state");
+      const documentKind = await this.ctx.storage.get("documentKind");
+      const updatedAt = await this.ctx.storage.get("updatedAt");
+      if (!state || !documentKind) return json({ error: { message: "لم يتم العثور على المشروع." } }, 404);
+      return json({ state, documentKind, updatedAt }, 200);
     }
     if (url.pathname === "/save" && request.method === "POST") {
       let data;
       try { data = await request.json(); } catch { return json({ error: { message: "تعذّر قراءة التغيير." } }, 400); }
       if (!data || !data.state) return json({ error: { message: "التغيير لا يحتوي مشروعاً." } }, 400);
-      const current = await this.ctx.storage.get(["documentKind"]);
-      if (!current || !current.documentKind) return json({ error: { message: "لم يتم العثور على مساحة المشاركة." } }, 404);
+      const documentKind = await this.ctx.storage.get("documentKind");
+      if (!documentKind) return json({ error: { message: "لم يتم العثور على مساحة المشاركة." } }, 404);
       const updatedAt = new Date().toISOString();
-      await this.ctx.storage.put({ state: data.state, documentKind: current.documentKind, updatedAt });
+      await this.ctx.storage.put({ state: data.state, documentKind, updatedAt });
       this.broadcast({ type: "state-refresh", clientId: String(data.clientId || "").slice(0,80), name: String(data.name || "مشارك").slice(0,48) }, String(data.clientId || ""));
       return json({ ok: true, updatedAt }, 200);
     }
