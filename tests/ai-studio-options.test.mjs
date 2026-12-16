@@ -42,6 +42,8 @@ test("the professional report assistant is registered and permissioned independe
   assert.match(reportAssistant, /AI\.ask\(promptFor\(mode\),\[\],\{toolId:m\.id,json:true/);
   assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو أرقاماً/);
   assert.match(reportAssistant, /questionCount>=8/);
+  assert.match(reportAssistant, /طباعة التقرير \/ حفظ PDF/);
+  assert.match(reportAssistant, /window\.print\(\)/);
   assert.match(core, /id:'ai_report'/);
   assert.match(admin, /ai_report:'مساعد صانع التقارير'/);
 });
