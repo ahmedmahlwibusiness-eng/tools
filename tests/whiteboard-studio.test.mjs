@@ -37,3 +37,37 @@ test("tree and image insertion styles are present", () => {
   assert.match(js, /node\.image/);
   assert.match(js, /renderTree\(\)/);
 });
+
+
+test("save confirmation only follows a successful IndexedDB write", () => {
+  assert.match(js, /BK\\.saveProject\\("whiteboard", snapshot\\)/);
+  assert.match(js, /if \\(saved && !dirty\\)/);
+  assert.match(js, /لم يتم تأكيد الحفظ/);
+});
+
+test("unsaved changes are protected before navigation and project replacement", () => {
+  assert.match(js, /beforeunload/);
+  assert.match(js, /توجد تعديلات غير محفوظة/);
+  assert.match(js, /saveProject\\(true\\)\\.then\\(function \\(saved\\) \\{ if \\(saved\\) openProject\\(\\); \\}\\)/);
+});
+
+test("project import validates size, node limits, images and relationship cycles", () => {
+  assert.match(js, /file\\.size>20\\*1024\\*1024/);
+  assert.match(js, /data\\.nodes\\.length>500/);
+  assert.match(js, /data\\.edges\\.length>1000/);
+  assert.match(js, /بيانات إحدى الصور غير آمنة أو غير مدعومة/);
+  assert.match(js, /المشروع يحتوي على حلقة في شجرة العلاقات/);
+});
+
+test("SVG and PNG exports include the full diagram bounds", () => {
+  assert.match(js, /function exportBounds\\(\\)/);
+  assert.match(js, /copy\\.setAttribute\\("viewBox", \\[bounds\\.x,bounds\\.y,bounds\\.width,bounds\\.height\\]\\.join\\(" "\\)\\)/);
+  assert.match(js, /image\\.naturalWidth/);
+  assert.match(js, /image\\.naturalHeight/);
+});
+
+test("print size is applied on first load and restores the canvas viewport after printing", () => {
+  assert.match(js, /applyPrintPageSize\\(\\$\\("wb-page-size"\\)\\.value\\)/);
+  assert.match(js, /addEventListener\\("beforeprint"/);
+  assert.match(js, /addEventListener\\("afterprint"/);
+});
