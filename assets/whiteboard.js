@@ -4,10 +4,33 @@
   var root = $("whiteboard-root");
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
-  var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], canvas: { width: 1600, height: 1000, format: "board" } };
+  var state = { id: BK.randomId("board_"), name: "تصميم جديد", type: "blank", nodes: [], edges: [], canvas: { width: 1080, height: 1350, format: "post" }, view: { zoom: 1, x: 0, y: 0 } };
   var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, dirty = false, saveRevision = 0;
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function ensurePageState() {
+    if (!Array.isArray(state.pages) || !state.pages.length) {
+      state.pages = [{ id: "page_1", title: "صفحة 1", nodes: state.nodes || [], edges: state.edges || [], canvas: state.canvas || { width: 1600, height: 1000, format: "board" }, view: state.view || { zoom: 1, x: 0, y: 0 }, background: state.background || "#ffffff" }];
+      state.currentPageId = state.pages[0].id;
+    }
+    if (!state.currentPageId || !state.pages.some(function (page) { return page.id === state.currentPageId; })) state.currentPageId = state.pages[0].id;
+  }
+  function syncCurrentPage() {
+    ensurePageState();
+    var page = state.pages.find(function (item) { return item.id === state.currentPageId; });
+    if (!page) return;
+    page.nodes = state.nodes; page.edges = state.edges; page.canvas = canvasSize();
+    page.view = state.view || { zoom: viewport.zoom, x: viewport.x, y: viewport.y };
+    page.background = state.background || "#ffffff";
+  }
+  function loadCurrentPage() {
+    ensurePageState();
+    var page = state.pages.find(function (item) { return item.id === state.currentPageId; });
+    state.nodes = clone(page.nodes || []); state.edges = clone(page.edges || []);
+    state.canvas = clone(page.canvas || { width: 1080, height: 1350, format: "post" });
+    state.view = clone(page.view || { zoom: 1, x: 0, y: 0 }); state.background = page.background || "#ffffff";
+    viewport = clone(state.view);
+  }
   function msg(text, bad) { $("wb-save-status").textContent = text; $("wb-save-status").style.color = bad ? "#b42318" : ""; }
   function nodeById(id) { return state.nodes.find(function (node) { return node.id === id; }); }
   function colorSet() {
@@ -23,6 +46,7 @@
       w: dimensions[0], h: dimensions[1], color: color || colorSet()[0], textColor: type === "sticky" ? "#273449" : type === "text" ? "#263445" : "#ffffff", fontSize: type === "text" ? 34 : 25, fontWeight: 700, align: "center" };
   }
   function remember() {
+    syncCurrentPage();
     history.push(clone(state)); if (history.length > 40) history.shift(); future = []; updateHistoryButtons();
   }
   function updateHistoryButtons() { $("wb-undo").disabled = !history.length; $("wb-redo").disabled = !future.length; }
@@ -144,8 +168,17 @@
       if(selected===node.id)group.appendChild(svgEl("rect",{class:"wb-resize-handle","data-resize-handle":"se",title:"اسحب لتغيير مقاس العنصر",x:node.w-13,y:node.h-13,width:24,height:24,rx:5,fill:colorSet()[0],stroke:"#ffffff","stroke-width":3}));
       svg.appendChild(group);
     });
-    $("wb-board-caption").textContent = state.name || "لوحة جديدة";
-    updateProperties(); renderTree();
+    $("wb-board-caption").textContent = state.name || "تصميم جديد";
+    if ($("wb-dimensions")) $("wb-dimensions").textContent = cw + " × " + ch;
+    updateProperties(); renderTree(); syncCurrentPage(); renderPages();
+  }
+  function renderPages() {
+    var host=$("wb-pages"); if(!host)return; ensurePageState(); host.textContent="";
+    state.pages.forEach(function(page,index){var button=document.createElement("button");button.type="button";button.className="wb-page-card"+(page.id===state.currentPageId?" is-active":"");button.style.setProperty("--page-color",page.background||"#fff");button.setAttribute("aria-label","فتح صفحة "+(index+1));button.setAttribute("aria-pressed",String(page.id===state.currentPageId));var number=document.createElement("span");number.textContent=String(index+1);var name=document.createElement("small");name.textContent=page.title||"صفحة";button.appendChild(number);button.appendChild(name);button.addEventListener("click",function(){switchPage(page.id);});host.appendChild(button);});
+  }
+  function switchPage(id) {
+    syncCurrentPage(); var page=state.pages.find(function(item){return item.id===id;}); if(!page||page.id===state.currentPageId)return;
+    state.currentPageId=id; loadCurrentPage(); selected=""; draw(); scheduleSave(); msg("تم فتح "+(page.title||"الصفحة")+".");
   }
   function renderTree() {
     var host=$("wb-tree"); if(!host)return; host.textContent="";
@@ -174,6 +207,10 @@
     var p = svg.createSVGPoint(); p.x = event.clientX; p.y = event.clientY;
     return p.matrixTransform(svg.getScreenCTM().inverse());
   }
+  var stage=$("wb-stage"),dropDepth=0;
+  ["dragenter","dragover"].forEach(function(type){stage.addEventListener(type,function(event){event.preventDefault();dropDepth++;stage.classList.add("is-dragging");});});
+  stage.addEventListener("dragleave",function(event){event.preventDefault();dropDepth=Math.max(0,dropDepth-1);if(!dropDepth)stage.classList.remove("is-dragging");});
+  stage.addEventListener("drop",function(event){event.preventDefault();dropDepth=0;stage.classList.remove("is-dragging");var files=Array.from(event.dataTransfer.files||[]).filter(function(file){return /^image\/(png|jpeg|webp|svg\+xml)$/i.test(file.type);});if(files[0])insertImageFile(files[0]);else msg("أفلت ملف صورة بصيغة PNG أو JPG أو WebP.",true);});
   svg.addEventListener("pointerdown", function (event) {
     var group = event.target.closest && event.target.closest("[data-node-id]");
     if (!group) {
@@ -224,24 +261,35 @@
     var node = nodeById(group.getAttribute("data-node-id")); if (!node) return;
     selected = node.id; draw(); $("wb-node-text").focus(); $("wb-node-text").select(); msg("عدّل النص من لوحة الخصائص.");
   });
-  function addNode(type) {
+  function addNode(type, customText) {
     remember();
     var canvas = canvasSize(), count = state.nodes.length, x = viewport.x + (canvas.width / viewport.zoom) / 2 - 140 + (count % 4) * 35, y = viewport.y + (canvas.height / viewport.zoom) / 2 - 60 + (count % 5) * 25;
     var colors = colorSet(), color = type === "sticky" ? "#f5d982" : colors[count % colors.length];
     var labels = { sticky:"ملاحظة جديدة", circle:"موضوع", text:"اكتب نصًا", image:"صورة مضافة", triangle:"مثلث", star:"نجمة", arrow:"عنوان السهم", line:"", pill:"زر جديد", box:"عنصر جديد" };
-    var node = newNode(labels[type] == null ? "عنصر جديد" : labels[type], type, x, y, color);
+    var node = newNode(customText || (labels[type] == null ? "عنصر جديد" : labels[type]), type, x, y, color);
+    if (customText && type === "text") node.fontSize = customText === "عنوان رئيسي" ? 50 : customText === "عنوان فرعي" ? 36 : 25;
     state.nodes.push(node); selected = node.id; draw(); $("wb-node-text").focus(); scheduleSave();
   }
-  root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add); }); });
+  root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add, button.dataset.label); }); });
+  root.querySelectorAll("[data-workspace-tab]").forEach(function(button){button.addEventListener("click",function(){var tab=button.dataset.workspaceTab;root.querySelectorAll("[data-workspace-tab]").forEach(function(item){var active=item===button;item.classList.toggle("is-active",active);item.setAttribute("aria-pressed",String(active));});root.querySelectorAll("[data-workspace-panel]").forEach(function(panel){var active=panel.dataset.workspacePanel===tab;panel.hidden=!active;panel.classList.toggle("is-active",active);});});});
+  root.querySelectorAll("[data-use-template]").forEach(function(button){button.addEventListener("click",function(){ $("wb-template").value=button.dataset.useTemplate; $("wb-apply-template").click(); });});
+  var templateSearch=$("wb-template-search");if(templateSearch)templateSearch.addEventListener("input",function(){var q=this.value.trim().toLowerCase();root.querySelectorAll(".wb-template-card").forEach(function(card){card.hidden=q&&!(card.dataset.search||card.textContent).toLowerCase().includes(q);});});
+  var elementSearch=root.querySelector("[data-element-search]");if(elementSearch)elementSearch.addEventListener("input",function(){var q=this.value.trim().toLowerCase();root.querySelectorAll(".wb-element-card").forEach(function(card){card.hidden=q&&!card.textContent.toLowerCase().includes(q);});});
+  root.querySelectorAll("[data-bg]").forEach(function(button){button.addEventListener("click",function(){$("wb-background").value=button.dataset.bg;$("wb-background").dispatchEvent(new Event("change",{bubbles:true}));});});
+  $("wb-page-add").addEventListener("click",function(){syncCurrentPage();remember();var id=BK.randomId("page_"),page={id:id,title:"صفحة "+(state.pages.length+1),nodes:[],edges:[],canvas:clone(canvasSize()),view:{zoom:1,x:0,y:0},background:"#ffffff"};state.pages.push(page);state.currentPageId=id;loadCurrentPage();selected="";draw();scheduleSave();msg("تمت إضافة صفحة جديدة.");});
+  $("wb-page-duplicate").addEventListener("click",function(){syncCurrentPage();remember();var current=state.pages.find(function(page){return page.id===state.currentPageId;});if(!current)return;var copy=clone(current);copy.id=BK.randomId("page_");copy.title="نسخة "+(state.pages.length+1);var index=state.pages.findIndex(function(page){return page.id===current.id;});state.pages.splice(index+1,0,copy);state.currentPageId=copy.id;loadCurrentPage();selected="";draw();scheduleSave();msg("تم تكرار الصفحة.");});
+  $("wb-page-delete").addEventListener("click",function(){ensurePageState();if(state.pages.length<2){msg("يجب أن يحتوي التصميم على صفحة واحدة على الأقل.",true);return;}remember();var index=state.pages.findIndex(function(page){return page.id===state.currentPageId;});state.pages.splice(index,1);var next=state.pages[Math.max(0,index-1)];state.currentPageId=next.id;loadCurrentPage();selected="";draw();scheduleSave();msg("تم حذف الصفحة المحددة.");});
+  $("wb-new-project-copy").addEventListener("click",function(){$("wb-new").click();});
   $("wb-zoom-in").addEventListener("click", function () { setZoom(viewport.zoom * 1.2); });
   $("wb-add-child").addEventListener("click",function(){var parent=nodeById(selected);if(!parent)return;remember();var child=newNode("عنصر تابع","box",parent.x+35,parent.y+parent.h+105,colorSet()[1]);state.nodes.push(child);state.edges=state.edges.filter(function(e){return !(e.from===parent.id&&e.to===child.id);});state.edges.push({id:BK.randomId("e_"),from:parent.id,to:child.id});selected=child.id;draw();scheduleSave();});
   $("wb-remove-parent").addEventListener("click",function(){if(!selected)return;remember();state.edges=state.edges.filter(function(e){return e.to!==selected;});draw();scheduleSave();});
   $("wb-background").addEventListener("change",function(){remember();state.background=this.value;draw();scheduleSave();});
   $("wb-canvas-size").addEventListener("change",function(){var preset=CANVAS_PRESETS[this.value];if(!preset)return;var old=canvasSize();if(old.width===preset.width&&old.height===preset.height)return;remember();var scale=Math.min(preset.width/old.width,preset.height/old.height),offsetX=(preset.width-old.width*scale)/2,offsetY=(preset.height-old.height*scale)/2;state.nodes.forEach(function(node){node.x=offsetX+node.x*scale;node.y=offsetY+node.y*scale;node.w*=scale;node.h*=scale;node.fontSize=Math.max(12,Math.round((node.fontSize||25)*scale));});state.canvas={width:preset.width,height:preset.height,format:this.value};viewport={zoom:1,x:0,y:0};state.view={zoom:1,x:0,y:0};draw();scheduleSave();msg("تم تغيير مقاس صفحة التصميم.");});
-  $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-editor");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
+  $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-main");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
   $("wb-page-size").addEventListener("change",function(){var size=applyPrintPageSize(this.value);msg("تم ضبط مقاس الطباعة: "+size);});
   $("wb-copy-prompt").addEventListener("click",function(){var p=$("wb-ai-prompt").value.trim();if(!p){msg("اكتب وصف التصميم أولاً.",true);return;}var full="أنشئ تصميماً احترافياً باللغة العربية مع مراعاة اتجاه RTL. "+p+" اجعل النصوص العربية صحيحة وواضحة، والتخطيط متوازناً، ولا تضف شعارات أو بيانات غير مذكورة. أخرج تصميماً عالي الدقة مناسباً للاستخدام والطباعة.";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(full).then(function(){msg("تم نسخ وصف التصميم. افتح Gemini والصقه في Nano Banana.");},function(){msg("تعذر النسخ التلقائي؛ حدد النص وانسخه يدوياً.",true);});}else{msg("المتصفح لا يدعم النسخ التلقائي؛ انسخ الوصف يدوياً.",true);}});
-  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var canvas=canvasSize(),node=newNode("صورة مضافة","image",viewport.x+canvas.width/2-180,viewport.y+canvas.height/2-110);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
+  function insertImageFile(file){if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);return;}var reader=new FileReader();reader.onload=function(){remember();var canvas=canvasSize(),node=newNode("صورة مضافة","image",viewport.x+canvas.width/(2*viewport.zoom)-180,viewport.y+canvas.height/(2*viewport.zoom)-110);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);}
+  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];insertImageFile(file);this.value="";});
   $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
   $("wb-zoom-reset").addEventListener("click", function () { viewport = { zoom: 1, x: 0, y: 0 }; updateViewBox(); scheduleSave(); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
@@ -268,9 +316,9 @@
     remember(); applyTemplate(type); msg("تم تحميل القالب. أضف العناصر وعدّلها كما تريد.");
   });
   $("wb-new").addEventListener("click", function () {
-    if ((state.nodes.length || dirty) && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ التعديلات الحالية أولاً.")) return;
+    if ((state.nodes.length || dirty) && !window.confirm("إنشاء تصميم جديد؟ سيتم حفظ التعديلات الحالية أولاً.")) return;
     var begin = function () {
-      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], canvas: {width:1600,height:1000,format:"board"}, view: { zoom: 1, x: 0, y: 0 } };
+      remember(); state = { id: BK.randomId("board_"), name: "تصميم جديد", type: "blank", nodes: [], edges: [], canvas: {width:1080,height:1350,format:"post"}, view: { zoom: 1, x: 0, y: 0 }, pages:[{id:"page_1",title:"صفحة 1",nodes:[],edges:[],canvas:{width:1080,height:1350,format:"post"},view:{zoom:1,x:0,y:0},background:"#ffffff"}],currentPageId:"page_1",background:"#ffffff" };
       viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
     };
     if (dirty) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
@@ -281,7 +329,7 @@
     saveTimer = setTimeout(function () { saveProject(true); }, 900);
   }
   function saveProject(silent) {
-    state.name = $("wb-project-name").value.trim() || "لوحة بدون اسم";
+    syncCurrentPage(); state.name = $("wb-project-name").value.trim() || "تصميم جديد";
     var revision = saveRevision, snapshot = clone(state);
     return BK.saveProject("whiteboard", snapshot).then(function () {
       if (revision === saveRevision) dirty = false;
@@ -310,7 +358,8 @@
     function openProject() {
       BK.getProject("whiteboard", id).then(function (item) {
         if (!item) { msg("المشروع المطلوب غير موجود.", true); return; }
-        state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], canvas:item.canvas||{width:1600,height:1000,format:"board"}, view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
+        state = { id:item.id, name:item.name||"تصميم", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], canvas:item.canvas||{width:1080,height:1350,format:"post"}, view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff", pages:item.pages||null, currentPageId:item.currentPageId||null };
+        ensurePageState(); loadCurrentPage();
         dirty = false; selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
       }).catch(function (error) { msg(error.message || "تعذّر فتح المشروع المحفوظ.", true); });
     }
@@ -364,7 +413,7 @@
   });
   $("wb-print").addEventListener("click", function () { window.print(); });
   $("wb-export-json").addEventListener("click", function () { downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),(state.name||"whiteboard")+".json"); });
-  function normalizeImportedProject(data,fileName) {
+  function normalizeImportedProject(data,fileName,skipPages) {
     if(!data||typeof data!=="object"||!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");
     if(data.nodes.length>500)throw new Error("المشروع يتجاوز الحد المسموح: 500 عنصر.");
     if(data.edges.length>1000)throw new Error("المشروع يتجاوز الحد المسموح: 1000 رابط.");
@@ -384,7 +433,24 @@
     function reaches(start,goal){var stack=[start],seen={};while(stack.length){var current=stack.pop();if(current===goal)return true;if(seen[current])continue;seen[current]=true;(graph[current]||[]).forEach(function(next){stack.push(next);});}return false;}
     edges.forEach(function(edge){if(reaches(edge.to,edge.from))throw new Error("المشروع يحتوي على حلقة في شجرة العلاقات.");});
     var view=data.view||{zoom:1,x:0,y:0};if(!Number.isFinite(Number(view.zoom))||!Number.isFinite(Number(view.x))||!Number.isFinite(Number(view.y)))view={zoom:1,x:0,y:0};
-    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic","design-post","design-square","design-story","design-presentation","design-poster"].indexOf(data.type)>=0?data.type:"blank",canvas:(function(){var c=data.canvas||{},format=CANVAS_PRESETS[c.format]?c.format:"board",base=CANVAS_PRESETS[format];return{width:Number.isFinite(Number(c.width))&&Number(c.width)>=300&&Number(c.width)<=5000?Number(c.width):base.width,height:Number.isFinite(Number(c.height))&&Number(c.height)>=300&&Number(c.height)<=5000?Number(c.height):base.height,format:format};})(),nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
+    var normalized = {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic","design-post","design-square","design-story","design-presentation","design-poster"].indexOf(data.type)>=0?data.type:"blank",canvas:(function(){var c=data.canvas||{},format=CANVAS_PRESETS[c.format]?c.format:"board",base=CANVAS_PRESETS[format];return{width:Number.isFinite(Number(c.width))&&Number(c.width)>=300&&Number(c.width)<=5000?Number(c.width):base.width,height:Number.isFinite(Number(c.height))&&Number(c.height)>=300&&Number(c.height)<=5000?Number(c.height):base.height,format:format};})(),nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
+    if(!skipPages){
+      if(Array.isArray(data.pages)&&data.pages.length){
+        if(data.pages.length>30)throw new Error("المشروع يتجاوز الحد المسموح: 30 صفحة.");
+        var usedPageIds={};
+        normalized.pages=data.pages.map(function(source,index){
+          var pageData=normalizeImportedProject({name:data.name,type:source.type||data.type,nodes:source.nodes,edges:source.edges,canvas:source.canvas,view:source.view,background:source.background},fileName,true);
+          var pageId=String(source.id||("page_"+(index+1)));if(usedPageIds[pageId])pageId=BK.randomId("page_");usedPageIds[pageId]=true;
+          return {id:pageId,title:String(source.title||("صفحة "+(index+1))).slice(0,60),nodes:pageData.nodes,edges:pageData.edges,canvas:pageData.canvas,view:pageData.view,background:pageData.background};
+        });
+        var activePage=normalized.pages.find(function(page){return page.id===data.currentPageId;})||normalized.pages[0];
+        normalized.currentPageId=activePage.id;normalized.nodes=clone(activePage.nodes);normalized.edges=clone(activePage.edges);normalized.canvas=clone(activePage.canvas);normalized.view=clone(activePage.view);normalized.background=activePage.background;
+      } else {
+        normalized.pages=[{id:"page_1",title:"صفحة 1",nodes:normalized.nodes,edges:normalized.edges,canvas:normalized.canvas,view:normalized.view,background:normalized.background}];
+        normalized.currentPageId="page_1";
+      }
+    }
+    return normalized;
   }
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
@@ -395,10 +461,10 @@
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
   $("wb-redo").addEventListener("click",function(){if(!future.length)return;history.push(clone(state));state=future.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
-  window.addEventListener("keydown",function(event){var tag=(event.target&&event.target.tagName||"").toLowerCase(),editing=tag==="input"||tag==="textarea"||tag==="select"||event.target&&event.target.isContentEditable;if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();$(event.shiftKey?"wb-redo":"wb-undo").click();return;}if(!editing&&(event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();$("wb-delete").click();}});
+  window.addEventListener("keydown",function(event){var tag=(event.target&&event.target.tagName||"").toLowerCase(),editing=tag==="input"||tag==="textarea"||tag==="select"||event.target&&event.target.isContentEditable,mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();if(mod&&key==="s"){event.preventDefault();$("wb-save").click();return;}if(mod&&key==="z"){event.preventDefault();$(event.shiftKey?"wb-redo":"wb-undo").click();return;}if(mod&&key==="d"&&!editing&&selected){event.preventDefault();$("wb-duplicate").click();return;}if(!editing&&(event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();$("wb-delete").click();}});
   window.addEventListener("beforeunload",function(event){if(dirty){event.preventDefault();event.returnValue="";}});
   function initialize() {
-    applyPrintPageSize($("wb-page-size").value);
+    ensurePageState(); loadCurrentPage(); applyPrintPageSize($("wb-page-size").value);
     if (!TG.loggedIn()) { TG.goLogin(); return; }
     TG.allowedIds().then(function (ids) {
       if (ids.indexOf("whiteboard") < 0) { var gate=$("wb-access");gate.hidden=false;gate.appendChild(TG.deniedCard());shell.hidden=true;return; }
