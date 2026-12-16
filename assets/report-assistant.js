@@ -112,6 +112,8 @@ function reportStudio(slot,m){
  var reportOutput=G.el('pre',{'class':'ai-report-document',dir:'rtl'});
  var reportMissing=G.el('div',{'class':'ai-report-missing',hidden:'hidden'});
  var qualityBox=G.el('section',{'class':'ai-report-quality',hidden:'hidden'});
+ var riskBox=G.el('section',{'class':'ai-report-risk',hidden:'hidden'});
+ var alternativesBox=G.el('section',{'class':'ai-report-alternatives',hidden:'hidden'});
  var evidenceBox=G.el('section',{'class':'ai-report-evidence',hidden:'hidden'});
  var planBox=G.el('section',{'class':'ai-report-plan',hidden:'hidden'});
  var revisionInput=G.el('textarea',{'class':'ai-textarea',rows:'3',maxlength:'3000',placeholder:'مثال: أعد ترتيب النتائج حسب الأهمية، أو اجعل التوصيات أكثر تحديداً...','aria-label':'تعليمات تعديل التقرير'});
@@ -141,7 +143,8 @@ function reportStudio(slot,m){
    G.el('p',{'class':'ai-report-print-meta'})
   ]),
   reportOutput,editor,
-  qualityBox,reportMissing,evidenceBox,planBox,
+  riskBox,alternativesBox,evidenceBox,planBox,
+  qualityBox,reportMissing,
   G.el('label',{'class':'ai-field-label ai-report-revision-label'},['ملاحظات تعديل التقرير',revisionInput]),
   G.el('div',{'class':'ai-controls ai-report-actions'},[
    reviseButton,editButton,saveManualButton,cancelManualButton,reviewButton,continueButton,
@@ -149,7 +152,7 @@ function reportStudio(slot,m){
   ])
  ]);
  var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه خصوصية: عند استخدام المساعد تُرسل نصوص المحادثة والمرفقات التي تختارها وملاحظات المستندات المستخرجة إلى مزود الذكاء الاصطناعي عبر خادم مركز الأدوات لمعالجتها. تُحفظ المسودة ونصوص المحادثة وملاحظات القراءة مؤقتاً في جلسة المتصفح نفسها، أما ملفات المرفقات الأصلية فلا تُحفظ ضمن المسودة. مسح المرفقات يمسح أيضاً ملاحظات قراءتها من المسودة الحالية. لا ترفق كلمات مرور أو بيانات شديدة الحساسية.'});
- var dialogue=[],originalNarrative='',chosenDescription='',currentQuestion=null,questionCount=0,busy=false,finalReport='',lastReply=null,lastMode='',retryMode='',currentStage='start',sourceAnalysis=null,qualityReview=null,evidenceMatrix=[],actionPlan=[],attachments=[],attachmentMetadata=[],attachmentsBusy=false,manualEditing=false;
+ var dialogue=[],originalNarrative='',chosenDescription='',currentQuestion=null,questionCount=0,busy=false,finalReport='',lastReply=null,lastMode='',retryMode='',currentStage='start',sourceAnalysis=null,qualityReview=null,evidenceMatrix=[],actionPlan=[],riskMatrix=[],alternativesMatrix=[],attachments=[],attachmentMetadata=[],attachmentsBusy=false,manualEditing=false;
  var auth=G.store&&G.store.get?G.store.get('auth',{})||{}:{};
  var draftKey='tg:report-assistant:pro:v1:'+(String(auth.uid||'anonymous').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80)||'anonymous');
  var MAX_FILES=5,MAX_BYTES=7*1024*1024,MAX_QUESTIONS=12;
@@ -180,7 +183,7 @@ function reportStudio(slot,m){
     version:1,savedAt:Date.now(),originalNarrative:originalNarrative,chosenDescription:chosenDescription,
     dialogue:dialogue,questionCount:questionCount,finalReport:finalReport,lastReply:lastReply,
     lastMode:lastMode,retryMode:retryMode,currentStage:currentStage,sourceAnalysis:sourceAnalysis,
-    qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan,
+    qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan,riskMatrix:riskMatrix,alternativesMatrix:alternativesMatrix,
     form:{category:category.value,purpose:purpose.value,style:style.value,recipient:recipient.value,reportNumber:reportNumber.value,reportDate:reportDate.value,department:department.value,period:period.value},
     classification:category.value,classificationText:classification.textContent,
     attachmentMetadata:attachmentMetadata.length?attachmentMetadata:attachments.map(function(a){return{name:a.name,mime:a.mime,size:a.size}})
@@ -201,6 +204,7 @@ function reportStudio(slot,m){
    sourceAnalysis=s.sourceAnalysis||null;qualityReview=s.qualityReview||null;
    evidenceMatrix=Array.isArray(s.evidenceMatrix)?s.evidenceMatrix:[];
    actionPlan=Array.isArray(s.actionPlan)?s.actionPlan:[];
+   riskMatrix=Array.isArray(s.riskMatrix)?s.riskMatrix:[];alternativesMatrix=Array.isArray(s.alternativesMatrix)?s.alternativesMatrix:[];
    attachmentMetadata=Array.isArray(s.attachmentMetadata)?s.attachmentMetadata:[];
    if(s.form){category.value=s.form.category||category.value;purpose.value=s.form.purpose||purpose.value;style.value=s.form.style||style.value;recipient.value=s.form.recipient||recipient.value;reportNumber.value=s.form.reportNumber||'';reportDate.value=s.form.reportDate||reportDate.value;department.value=s.form.department||'';period.value=s.form.period||'';}
    narrative.value=originalNarrative;thread.textContent='';
@@ -268,7 +272,7 @@ function reportStudio(slot,m){
   ].join('\n\n');
  }
  function responseSchema(){
-  return 'أعد JSON صالحاً فقط بهذه البنية: {"stage":"options|question|report|review","assistantMessage":"رسالة عربية قصيرة","classification":"التصنيف النهائي","problemOptions":[{"title":"عنوان الصياغة","description":"وصف مهني محايد"}],"sourceAnalysis":{"summary":"ملخص الوثائق إن وجدت","observations":[{"finding":"معلومة مستخرجة","sourceName":"اسم الملف كما أرفقه المستخدم","page":"رقم الصفحة فقط إن كان ظاهراً","confidence":"عالٍ أو متوسط أو منخفض"}],"limitations":["حدود القراءة أو النقص"]},"question":{"text":"سؤال واحد واضح","purpose":"لماذا نحتاج هذه المعلومة","options":["خيار أول","خيار ثان"]},"missingInfo":["معلومة ناقصة"],"reportMarkdown":"التقرير الكامل نصاً عربياً منسقاً","qualityReview":{"status":"ready_for_review أو needs_completion أو not_ready","strengths":["نقطة قوة"],"criticalGaps":["نقص جوهري يمنع الاعتماد"],"warnings":["تحفظ أو قيد"],"contradictions":["تعارض بين معلومات"],"nextQuestions":["السؤال التالي لاستكمال فجوة"]},"evidenceMatrix":[{"statement":"الواقعة أو النتيجة","source":"المصدر الفعلي أو إفادة المستخدم","status":"موثق أو إفادة مستخدم أو غير متحقق","limitation":"حدود الدليل"}],"actionPlan":[{"action":"الإجراء المقترح","owner":"المسؤول أو غير محدد","deadline":"المدة أو غير محدد","successMeasure":"مؤشر الإنجاز","priority":"عالية أو متوسطة أو منخفضة"}]}';
+  return 'أعد JSON صالحاً فقط بهذه البنية: {"stage":"options|question|report|review","assistantMessage":"رسالة عربية قصيرة","classification":"التصنيف النهائي","problemOptions":[{"title":"عنوان الصياغة","description":"وصف مهني محايد"}],"sourceAnalysis":{"summary":"ملخص الوثائق إن وجدت","observations":[{"finding":"معلومة مستخرجة","sourceName":"اسم الملف كما أرفقه المستخدم","page":"رقم الصفحة فقط إن كان ظاهراً","confidence":"عالٍ أو متوسط أو منخفض"}],"limitations":["حدود القراءة أو النقص"]},"question":{"text":"سؤال واحد واضح","purpose":"لماذا نحتاج هذه المعلومة","options":["خيار أول","خيار ثان"]},"missingInfo":["معلومة ناقصة"],"reportMarkdown":"التقرير الكامل نصاً عربياً منسقاً","qualityReview":{"status":"ready_for_review أو needs_completion أو not_ready","strengths":["نقطة قوة"],"criticalGaps":["نقص جوهري يمنع الاعتماد"],"warnings":["تحفظ أو قيد"],"contradictions":["تعارض بين معلومات"],"nextQuestions":["السؤال التالي لاستكمال فجوة"]},"riskMatrix":[{"risk":"وصف الخطر","likelihood":"الاحتمال أو غير متاح","impact":"الأثر أو غير متاح","level":"درجة الخطر وفق منهج معلن أو غير مصنف","control":"الضابط أو المعالجة","owner":"المسؤول أو غير محدد","indicator":"مؤشر المتابعة"}],"alternativesMatrix":[{"alternative":"البديل","benefit":"المزايا","cost":"التكلفة أو متطلب الموارد إن عُرف","risks":"القيود أو المخاطر","requirements":"متطلبات التنفيذ","recommendation":"نتيجة المقارنة أو غير محسوم"}],"evidenceMatrix":[{"statement":"الواقعة أو النتيجة","source":"المصدر الفعلي أو إفادة المستخدم","status":"موثق أو إفادة مستخدم أو غير متحقق","limitation":"حدود الدليل"}],"actionPlan":[{"action":"الإجراء المقترح","owner":"المسؤول أو غير محدد","deadline":"المدة أو غير محدد","successMeasure":"مؤشر الإنجاز","priority":"عالية أو متوسطة أو منخفضة"}]}';
  }
  function promptFor(mode){
   var common=promptCommon(),schema=responseSchema();
@@ -284,7 +288,7 @@ function reportStudio(slot,m){
   if(mode==='review'){
    return common+'\n\nالمطلوب: افحص مسودة التقرير الحالية فحصاً نقدياً مستقلاً كما يفعل مدير عام ومراجع داخلي قبل العرض. لا تعِد كتابة التقرير ولا تغيّر الوقائع. ابحث عن النواقص الجوهرية، الادعاءات التي لا يسندها دليل، التناقضات، ضعف التحليل، غموض الأثر، التوصيات غير القابلة للقياس، والمسؤوليات أو المدد المختلقة. لا تمنح نسبة مئوية شكلية. استخدم status=not_ready عند وجود نقص جوهري أو تعارض مؤثر، وneeds_completion عند وجود نواقص غير جوهرية، وready_for_review فقط عندما تتوفر المعلومات الأساسية والأدلة الكافية للمراجعة البشرية. هذا التقييم ليس اعتماداً رسمياً. اجعل stage="review" وأعد qualityReview وevidenceMatrix وactionPlan فقط.\n'+schema;
   }
-  return common+'\n\nالمطلوب: أنشئ تقريراً مهنياً كاملاً بناءً على المعلومات المتاحة، دون طرح سؤال آخر. اجعل stage="report". يجب أن يتناسب ترتيب الأقسام مع نوع التقرير والغرض منه، وأن يتضمن عند الصلة: بيانات التقرير، العنوان، الجهة والغرض، الملخص التنفيذي، القرار المطلوب من الإدارة، الخلفية والنطاق والمنهجية، التسلسل الزمني للوقائع، وصف المشكلة، النتائج والملاحظات، معايير أو إجراءات المقارنة إن زوّدك بها المستخدم، تحليل السبب الجذري مع فصل المثبت عن المحتمل، الأثر المالي والإداري والتشغيلي، المخاطر والضوابط، البدائل ومزايا وقيود كل بديل، التوصيات المبررة، خطة تنفيذ فيها الإجراء والمسؤول والموعد ومؤشر الإنجاز، أثر عدم المعالجة، الخاتمة، المرفقات، والمعلومات التي لا تزال تحتاج إلى تحقق. لا تفرض جميع الأقسام إذا لم تلائم التقرير، ولا تحذف الأقسام اللازمة لطبيعته. أنشئ qualityReview وevidenceMatrix وactionPlan. لا تصف التقرير بأنه معتمد. إذا كانت الأدلة أو البيانات الجوهرية ناقصة فلا تعتبره جاهزاً للاعتماد.\n'+schema+'\n\nترتيب الملفات المرفقة: '+sourceFileNames();
+  return common+'\n\nالمطلوب: أنشئ تقريراً مهنياً كاملاً بناءً على المعلومات المتاحة، دون طرح سؤال آخر. اجعل stage="report". يجب أن يتناسب ترتيب الأقسام مع نوع التقرير والغرض منه، وأن يتضمن عند الصلة: بيانات التقرير، العنوان، الجهة والغرض، الملخص التنفيذي، القرار المطلوب من الإدارة، الخلفية والنطاق والمنهجية، التسلسل الزمني للوقائع، وصف المشكلة، النتائج والملاحظات، معايير أو إجراءات المقارنة إن زوّدك بها المستخدم، تحليل السبب الجذري مع فصل المثبت عن المحتمل، الأثر المالي والإداري والتشغيلي، المخاطر والضوابط، البدائل ومزايا وقيود كل بديل، التوصيات المبررة، خطة تنفيذ فيها الإجراء والمسؤول والموعد ومؤشر الإنجاز، أثر عدم المعالجة، الخاتمة، المرفقات، والمعلومات التي لا تزال تحتاج إلى تحقق. لا تفرض جميع الأقسام إذا لم تلائم التقرير، ولا تحذف الأقسام اللازمة لطبيعته. أنشئ qualityReview وevidenceMatrix وactionPlan، وأدرج riskMatrix وalternativesMatrix عندما تكون المخاطر أو مقارنة الحلول ذات صلة فعلية. لا تمنح درجات رقمية للمخاطر ما لم تتوفر منهجية معتمدة ومدخلات كافية. لا تصف التقرير بأنه معتمد. إذا كانت الأدلة أو البيانات الجوهرية ناقصة فلا تعتبره جاهزاً للاعتماد.\n'+schema+'\n\nترتيب الملفات المرفقة: '+sourceFileNames();
  }
  function renderClassification(reply){
   var value=reply.classification;
@@ -402,6 +406,18 @@ function reportStudio(slot,m){
   });
   t.appendChild(tbody);table.appendChild(t);parent.appendChild(table);parent.hidden=false;
  }
+ function renderRisks(rows){
+  var data=safeArray(rows,30).map(function(item){
+   return [item.risk||'',item.likelihood||'غير متاح',item.impact||'غير متاح',item.level||'غير مصنف',item.control||'',item.owner||'غير محدد',item.indicator||''];
+  });
+  renderTable(riskBox,'سجل المخاطر والضوابط',['الخطر','الاحتمال','الأثر','التقييم','الضابط أو المعالجة','المسؤول','مؤشر المتابعة'],data);
+ }
+ function renderAlternatives(rows){
+  var data=safeArray(rows,20).map(function(item){
+   return [item.alternative||'',item.benefit||'',item.cost||'غير محدد',item.risks||'',item.requirements||'',item.recommendation||''];
+  });
+  renderTable(alternativesBox,'مقارنة البدائل والحلول',['البديل','المزايا','التكلفة / الموارد','القيود والمخاطر','متطلبات التنفيذ','نتيجة المقارنة'],data);
+ }
  function renderEvidence(rows){
   var data=safeArray(rows,30).map(function(item){
    return [item.statement||item.finding||'',item.source||item.sourceName||'',item.status||'غير متحقق',item.limitation||''];
@@ -444,6 +460,8 @@ function reportStudio(slot,m){
   finalReport=report;lastReply=reply;
   evidenceMatrix=Array.isArray(reply.evidenceMatrix)?reply.evidenceMatrix:[];
   actionPlan=Array.isArray(reply.actionPlan)?reply.actionPlan:[];
+  riskMatrix=Array.isArray(reply.riskMatrix)?reply.riskMatrix:[];
+  alternativesMatrix=Array.isArray(reply.alternativesMatrix)?reply.alternativesMatrix:[];
   qualityReview=localQualityAudit(finalReport,reply.qualityReview||{status:'needs_completion',warnings:['لم يقدّم النموذج نتيجة فحص جودة منظمة؛ راجع التقرير يدوياً.']},evidenceMatrix,actionPlan);
   var missing=safeArray(reply.missingInfo,30);
   if(qualityReview.criticalGaps)missing=missing.concat(safeArray(qualityReview.criticalGaps,20));
@@ -453,7 +471,7 @@ function reportStudio(slot,m){
    var ul=G.el('ul',{});missing.forEach(function(item){ul.appendChild(G.el('li',{text:displayItem(item)}))});reportMissing.appendChild(ul);reportMissing.hidden=false;
   }else reportMissing.hidden=true;
   reportOutput.textContent=finalReport;editor.value=finalReport;editor.hidden=true;reportOutput.hidden=false;
-  renderQuality(qualityReview);renderEvidence(evidenceMatrix);renderPlan(actionPlan);
+  renderQuality(qualityReview);renderRisks(riskMatrix);renderAlternatives(alternativesMatrix);renderEvidence(evidenceMatrix);renderPlan(actionPlan);
   var printMeta=[reportNumber.value.trim()?'رقم التقرير: '+reportNumber.value.trim():'',reportDate.value?'التاريخ: '+reportDate.value:'',department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — ');
   reportBox.querySelector('.ai-report-print-meta').textContent=printMeta;
   questionPanel.hidden=true;selectionPanel.hidden=true;reportBox.hidden=false;
@@ -469,8 +487,10 @@ function reportStudio(slot,m){
    qualityReview=reply.qualityReview||qualityReview;
    evidenceMatrix=Array.isArray(reply.evidenceMatrix)?reply.evidenceMatrix:evidenceMatrix;
    actionPlan=Array.isArray(reply.actionPlan)?reply.actionPlan:actionPlan;
+   riskMatrix=Array.isArray(reply.riskMatrix)?reply.riskMatrix:riskMatrix;
+   alternativesMatrix=Array.isArray(reply.alternativesMatrix)?reply.alternativesMatrix:alternativesMatrix;
    renderQuality(qualityReview);renderEvidence(evidenceMatrix);renderPlan(actionPlan);
-   currentStage='report';lastReply=Object.assign({},lastReply||{},{qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan});
+   currentStage='report';lastReply=Object.assign({},lastReply||{},{qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan,riskMatrix:riskMatrix,alternativesMatrix:alternativesMatrix});
    setStatus('اكتمل الفحص النقدي للمسودة دون تغيير نص التقرير.');saveDraft();return;
   }
   if(reply.classification)renderClassification(reply);
@@ -526,7 +546,7 @@ function reportStudio(slot,m){
  function clearConversation(){
   dialogue=[];originalNarrative='';chosenDescription='';currentQuestion=null;questionCount=0;finalReport='';
   lastReply=null;lastMode='';retryMode='';currentStage='start';sourceAnalysis=null;qualityReview=null;
-  evidenceMatrix=[];actionPlan=[];thread.textContent='';thread.hidden=true;
+  evidenceMatrix=[];actionPlan=[];riskMatrix=[];alternativesMatrix=[];thread.textContent='';thread.hidden=true;
   classification.textContent='';classification.hidden=true;sourcePanel.textContent='';sourcePanel.hidden=true;
   selectionPanel.textContent='';selectionPanel.hidden=true;questionPanel.hidden=true;reportBox.hidden=true;
   createReportButton.hidden=true;retryButton.hidden=true;startBox.hidden=false;
@@ -584,10 +604,12 @@ function reportStudio(slot,m){
    rows.forEach(function(row){out+='<tr>';row.forEach(function(cell){out+='<td>'+escapeHTML(displayItem(cell)||'غير محدد')+'</td>'});out+='</tr>'});
    return out+'</tbody></table>';
   }
+  var riskRows=safeArray(riskMatrix,30).map(function(item){return[item.risk||'',item.likelihood||'غير متاح',item.impact||'غير متاح',item.level||'غير مصنف',item.control||'',item.owner||'غير محدد',item.indicator||'']});
+  var alternativeRows=safeArray(alternativesMatrix,20).map(function(item){return[item.alternative||'',item.benefit||'',item.cost||'غير محدد',item.risks||'',item.requirements||'',item.recommendation||'']});
   var evidenceRows=safeArray(evidenceMatrix,30).map(function(item){return[item.statement||item.finding||'',item.source||item.sourceName||'',item.status||'غير متحقق',item.limitation||'']});
   var planRows=safeArray(actionPlan,30).map(function(item){return[item.action||'',item.owner||'غير محدد',item.deadline||'غير محدد',item.successMeasure||'',item.priority||'']});
   var meta=[reportNumber.value.trim()?'رقم التقرير: '+reportNumber.value.trim():'',reportDate.value?'التاريخ: '+reportDate.value:'',department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — ');
-  var body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Arial,"Traditional Arabic",sans-serif;direction:rtl;text-align:right;line-height:1.9;color:#182033}h1{font-size:22pt;text-align:center;margin-bottom:8pt}h2{font-size:15pt;margin-top:18pt}p.meta{text-align:center;color:#555;border-bottom:1px solid #999;padding-bottom:12pt}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,"Traditional Arabic",sans-serif;font-size:12pt;line-height:1.9}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border:1px solid #8992a8;padding:6pt;text-align:right;vertical-align:top}</style></head><body><h1>تقرير مهني</h1><p class="meta">'+escapeHTML(meta)+'</p><pre>'+escapeHTML(finalReport)+'</pre>'+ (evidenceRows.length?'<h2>مصفوفة ربط النتائج بالأدلة</h2>'+wordTable(['الواقعة أو النتيجة','المصدر','حالة الإثبات','حدود الدليل'],evidenceRows):'') + (planRows.length?'<h2>خطة المعالجة والتنفيذ</h2>'+wordTable(['الإجراء','المسؤول','الموعد','مؤشر الإنجاز','الأولوية'],planRows):'') +'</body></html>';
+  var body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Arial,"Traditional Arabic",sans-serif;direction:rtl;text-align:right;line-height:1.9;color:#182033}h1{font-size:22pt;text-align:center;margin-bottom:8pt}h2{font-size:15pt;margin-top:18pt}p.meta{text-align:center;color:#555;border-bottom:1px solid #999;padding-bottom:12pt}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,"Traditional Arabic",sans-serif;font-size:12pt;line-height:1.9}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border:1px solid #8992a8;padding:6pt;text-align:right;vertical-align:top}</style></head><body><h1>تقرير مهني</h1><p class="meta">'+escapeHTML(meta)+'</p><pre>'+escapeHTML(finalReport)+'</pre>'+ (riskRows.length?'<h2>سجل المخاطر والضوابط</h2>'+wordTable(['الخطر','الاحتمال','الأثر','التقييم','الضابط أو المعالجة','المسؤول','مؤشر المتابعة'],riskRows):'') + (alternativeRows.length?'<h2>مقارنة البدائل والحلول</h2>'+wordTable(['البديل','المزايا','التكلفة / الموارد','القيود والمخاطر','متطلبات التنفيذ','نتيجة المقارنة'],alternativeRows):'') + (evidenceRows.length?'<h2>مصفوفة ربط النتائج بالأدلة</h2>'+wordTable(['الواقعة أو النتيجة','المصدر','حالة الإثبات','حدود الدليل'],evidenceRows):'') + (planRows.length?'<h2>خطة المعالجة والتنفيذ</h2>'+wordTable(['الإجراء','المسؤول','الموعد','مؤشر الإنجاز','الأولوية'],planRows):'') +'</body></html>';
   G.dl(new Blob(['\ufeff',body],{type:'application/msword;charset=utf-8'}),'تقرير-مهني.doc');
  }
  function clearAttachments(){
