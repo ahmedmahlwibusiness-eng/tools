@@ -128,6 +128,19 @@ test('transfer memo keeps single and multiple DOM selectors separate',()=>{
   assert.ok(memoUiSource.includes("function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
   assert.ok(!memoUiSource.includes("function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
 });
+test('transfer memo editor uses the official letterhead palette and compact three-step navigation',()=>{
+  assert.ok(memoUiSource.includes("title:'معاينة ومراجعة مباشرة'"));
+  assert.ok(memoUiSource.includes("<strong>معاينة ومراجعة مباشرة</strong>"));
+  assert.ok(memoEditorCssSource.includes('Official-letterhead UI palette: steel blue, deep navy and burgundy.'));
+  assert.ok(memoEditorCssSource.includes('--c1:#173e56'));
+  assert.ok(memoEditorCssSource.includes('--c2:#8f202a'));
+  assert.ok(memoEditorCssSource.includes('width:max-content!important'));
+  assert.ok(memoEditorCssSource.includes('flex:0 1 auto!important'));
+  assert.ok(memoEditorCssSource.includes('.memo-page .memo-editor-step.is-active'));
+  assert.ok(memoEditorCssSource.includes('background:#173e56!important'));
+  assert.ok(memoEditorCssSource.includes('.memo-page .memo-transfer-edit-table th'));
+});
+
 test('transfer memo renders a responsive A4 document with a blank default sheet and optional personal letterhead',async()=>{
   const [page,script,styles,core,admin]=await Promise.all([
     readFile(new URL('../transfer-memos.html',import.meta.url),'utf8'),
@@ -137,7 +150,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
   assert.ok(page.includes('transfer-memos.js?v=59'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=46'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=47'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -1314,7 +1327,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=59'));
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=46'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=47'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-user-permission]',host).forEach"));
