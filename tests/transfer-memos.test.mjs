@@ -1278,8 +1278,8 @@ test('duplicate mobile numbers are allowed after warning and do not fail transfe
   };
   runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.validateMemoData=validateMemoData;',context);
   const data={kind:'multiple',beneficiaries:[
-    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER'}]},
-    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:200,currency:'YER'}]}
+    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER',statement:'دفعة اختبار أولى'}]},
+    {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:200,currency:'YER',statement:'دفعة اختبار ثانية'}]}
   ]};
   const result=context.validateMemoData(data,true);
   assert.equal(result.error,undefined,'duplicate identity is a warning, not a validation error');
