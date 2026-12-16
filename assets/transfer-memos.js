@@ -74,36 +74,8 @@ function memoFlattenRows(beneficiaries){
  return rows;
 }
 function memoDocumentBeneficiariesForMemo(m){
- var source=memoBeneficiariesForMemo(m);
- if(!m||m.kind!=='multiple')return source;
- var groups=[],indexes=Object.create(null);
- source.forEach(function(person,index){
-  var phone=normalizePhoneDigits(person.phone);
-  var name=String(person.name||'').trim().normalize('NFKC').toLocaleLowerCase('ar');
-  // Group only a confirmed repeated identity. Unidentified rows remain separate.
-  var key=phone&&name?'identity:'+phone+'|'+name:
-   (person.beneficiaryKey?'key:'+person.beneficiaryKey:'row:'+index);
-  var groupIndex=indexes[key];
-  if(groupIndex===undefined){
-   groupIndex=groups.length;indexes[key]=groupIndex;
-   groups.push({
-    id:person.id||'',beneficiaryKey:person.beneficiaryKey||'',
-    name:person.name||'',phone:person.phone||'',
-    transfers:(person.transfers||[blankTransfer()]).map(function(item){
-     return {id:item.id||'',amount:item.amount==null?'':item.amount,currency:String(item.currency||'YER').toUpperCase(),amountWords:item.amountWords||'',statement:item.statement||''};
-    })
-   });
-  }else{
-   (person.transfers||[blankTransfer()]).forEach(function(item){
-    groups[groupIndex].transfers.push({
-     id:item.id||'',amount:item.amount==null?'':item.amount,
-     currency:String(item.currency||'YER').toUpperCase(),
-     amountWords:item.amountWords||'',statement:item.statement||''
-    });
-   });
-  }
- });
- return groups.length?groups:[blankBeneficiary()];
+ // Preserve every entered beneficiary, even when the same name or phone appears more than once.
+ return memoBeneficiariesForMemo(m);
 }
 function memoHasTransferEntry(item){
  if(!item)return false;
@@ -750,7 +722,12 @@ function memoPageChunks(m,rows){
  var units=rows.map(memoRowPageUnits);
  var totalUnits=units.reduce(function(sum,value){return sum+value},0);
  var firstPageCapacity=12,middlePageCapacity=14,multiFinalPageCapacity=9.8;
- if(totalUnits<=multiFinalPageCapacity)return [{rows:rows.slice(),start:0}];
+ // Fifteen normally sized transfers can share one A4 page. More rows, or
+ // genuinely long statements, still paginate to protect the approval footer.
+ var multiSinglePageCapacity=14;
+ if(rows.length<=15&&totalUnits<=multiSinglePageCapacity){
+  return [{rows:rows.slice(),start:0}];
+ }
  var pageCount=2;
  function pageCapacityTotal(count){
   return firstPageCapacity+multiFinalPageCapacity+Math.max(0,count-2)*middlePageCapacity;
@@ -760,6 +737,8 @@ function memoPageChunks(m,rows){
  for(var pageIndex=1;pageIndex<pageCount-1;pageIndex++)capacities.push(middlePageCapacity);
  capacities.push(multiFinalPageCapacity);
 
+ // Pack each earlier sheet up to its real content capacity. Do not split the
+ // rows evenly: that caused a large unused lower half on page one.
  var start=0,remainingUnits=totalUnits;
  for(var page=0;page<pageCount;page++){
   if(page===pageCount-1){
@@ -767,25 +746,17 @@ function memoPageChunks(m,rows){
    break;
   }
   var pagesRemaining=pageCount-page;
-  var futureCapacity=capacities.slice(page+1).reduce(function(sum,value){return sum+value},0);
-  var target=Math.max(remainingUnits/pagesRemaining,remainingUnits-futureCapacity);
-  target=Math.min(target,capacities[page]);
   var maxEnd=rows.length-(pagesRemaining-1);
-  var used=0,bestAny=null,bestBoundary=null;
-  for(var end=start+1;end<=maxEnd;end++){
-   used+=units[end-1];
-   if(used>capacities[page]&&end>start+1)break;
-   var diff=Math.abs(used-target),candidate={end:end,used:used,diff:diff};
-   if(!bestAny||diff<bestAny.diff)bestAny=candidate;
-   var isBeneficiaryBoundary=end===rows.length||
-    (rows[end-1].beneficiaryIndex!==rows[end].beneficiaryIndex);
-   if(isBeneficiaryBoundary&&(!bestBoundary||diff<bestBoundary.diff))bestBoundary=candidate;
+  var used=0,end=start;
+  while(end<maxEnd&&used+units[end]<=capacities[page]){
+   used+=units[end];end++;
   }
-  var chosen=bestBoundary||bestAny;
-  if(!chosen)chosen={end:start+1,used:units[start]};
-  chunks.push({rows:rows.slice(start,chosen.end),start:start});
-  remainingUnits-=chosen.used;
-  start=chosen.end;
+  if(end===start){used=units[start];end=start+1}
+  // If the last beneficiary group fits, keep it together. Otherwise split
+  // only at the row boundary so repeated recipients are never hidden.
+  chunks.push({rows:rows.slice(start,end),start:start});
+  remainingUnits-=used;
+  start=end;
  }
  return chunks;
 }
