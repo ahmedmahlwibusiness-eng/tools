@@ -136,8 +136,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=54'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=44'));
+  assert.ok(page.includes('transfer-memos.js?v=55'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=45'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -201,6 +201,20 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('memo-doc-table'));
   assert.ok(script.includes('memo-approval-grid'));
   assert.ok(script.includes("$('[data-beneficiary-index][data-beneficiary-field]',screen).forEach"));
+  assert.ok(script.includes('function memoEditorReviewMarkup'));
+  assert.ok(script.includes('function navigateMemoEditorStep'));
+  assert.ok(script.includes('data-memo-step-panel="1"'));
+  assert.ok(script.includes('data-memo-step-panel="2"'));
+  assert.ok(script.includes('data-memo-step-panel="3"'));
+  assert.ok(script.includes('data-memo-step-target="2"'));
+  assert.ok(script.includes('data-toggle-beneficiary'));
+  assert.ok(script.includes('beneficiaries.unshift(blankBeneficiary())'));
+  assert.ok(script.includes('firstName.focus()'));
+  assert.ok(styles.includes('.memo-editor-stepper'));
+  assert.ok(styles.includes('.memo-step-panel[hidden]'));
+  assert.ok(styles.includes('.memo-review-panel'));
+  assert.ok(styles.includes('.memo-beneficiary-card-body[hidden]'));
+  assert.ok(styles.includes('.memo-workspace-grid:not([data-editor-step="3"]):not(.preview-mode) .memo-preview-panel'));
   assert.ok(script.includes('function memoBeneficiaryCardMarkup'));
   assert.ok(script.includes('function memoFlattenRows'));
   assert.ok(script.includes('memo-transfer-amount-words'));
@@ -1044,7 +1058,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=54'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=55'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1077,7 +1091,7 @@ test('multiple transfer keeps duplicate beneficiaries separate and warns without
   const end=memoUiSource.indexOf('function memoHasTransferEntry',start);
   assert.ok(start>=0&&end>start,'recipient identity helpers are available');
   const context={normalizePhoneDigits:value=>String(value||'').replace(/\D/g,'')};
-  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows,addBlankBeneficiaryToTop};',context);
   const memo={kind:'multiple',beneficiaries:[
     {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER',statement:'حوالة أولى'}]},
     {name:' أحمد حسن محلوي ',phone:'777256104',transfers:[{amount:200,currency:'USD',statement:'حوالة ثانية'}]},
@@ -1095,6 +1109,12 @@ test('multiple transfer keeps duplicate beneficiaries separate and warns without
   assert.equal(rows[1].beneficiaryIndex,1);
   assert.equal(rows[2].beneficiaryIndex,2);
   assert.equal(rows[0].phone,rows[1].phone,'repeated phone values remain visible on each line');
+  const prepended=helpers.addBlankBeneficiaryToTop(memo);
+  assert.equal(prepended.beneficiaries.length,4);
+  assert.equal(prepended.beneficiaries[0].name,'','the newly added beneficiary is first');
+  assert.equal(prepended.beneficiaries[1].name,memo.beneficiaries[0].name,'the old first recipient moves down without being merged');
+  assert.equal(prepended.beneficiaries[2].name,memo.beneficiaries[1].name,'the old repeated recipient remains a separate next entry');
+  assert.equal(prepended.beneficiaries[3].name,memo.beneficiaries[2].name,'the remaining recipient order is preserved');
 });
 test('duplicate mobile numbers are allowed after warning and do not fail transfer validation',()=>{
   const start=memoUiSource.indexOf('function validateMemoData');
@@ -1267,8 +1287,8 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=54'));
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=44'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=55'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=45'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-user-permission]',host).forEach"));
