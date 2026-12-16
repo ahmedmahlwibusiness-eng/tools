@@ -39,6 +39,9 @@ test("report readiness is reviewed without relying on an invented percentage", (
   assert.match(report, /needs_completion/);
   assert.match(report, /not_ready/);
   assert.match(report, /criticalGaps/);
+  assert.match(report, /function localQualityAudit/);
+  assert.match(report, /var placeholders=/);
+  assert.match(report, /absent\.length\|\|placeholders/);
   assert.match(report, /contradictions/);
   assert.match(report, /فحص جودة التقرير بشكل نقدي/);
   assert.match(report, /هذا التقييم ليس اعتماداً رسمياً/);
@@ -59,6 +62,8 @@ test("evidence and recommendations are traceable through rendered matrices and a
 test("failed requests expose a retry of the last step and keep the draft recoverable", () => {
   assert.match(report, /إعادة المحاولة دون فقد المحادثة/);
   assert.match(report, /retryMode=mode/);
+  assert.match(report, /questionCount=0/);
+  assert.match(report, /جولة استكمال جديدة/);
   assert.match(report, /function retry\(\)/);
   assert.match(report, /saveDraft\(\)/);
   assert.match(report, /تعذّر إكمال هذه الخطوة/);
