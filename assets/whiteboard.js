@@ -93,6 +93,7 @@
     if (state.view) restoreViewport(state.view);
     else updateViewBox();
     svg.innerHTML = "";
+    if ($("wb-background")) $("wb-background").value = /^#[0-9a-f]{6}$/i.test(state.background || "") ? state.background : "#ffffff";
     var defs = svgEl("defs");
     var marker = svgEl("marker", { id: "wb-arrow", markerWidth: "10", markerHeight: "10", refX: "8", refY: "3", orient: "auto", markerUnits: "strokeWidth" });
     marker.appendChild(svgEl("path", { d: "M0,0 L0,6 L9,3 z", fill: colorSet()[0] })); defs.appendChild(marker);
