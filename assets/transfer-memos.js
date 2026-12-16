@@ -677,7 +677,7 @@ function memoTextLineCount(value,charactersPerLine){
 function memoRowPageUnits(row){
  row=row||{};
  // Estimate row height from the fields that can wrap in the multiple-transfer table.
- var statementLines=memoTextLineCount(row.statement,38);
+ var statementLines=memoTextLineCount(row.statement,48);
  var nameLines=memoTextLineCount(row.name,26);
  return .68+Math.max(0,statementLines-1)*.23+Math.max(0,nameLines-1)*.13;
 }
