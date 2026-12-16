@@ -6,6 +6,7 @@ const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8
 const toolsCss = await readFile(new URL('../assets/tools.css', import.meta.url), 'utf8');
 const toolScript = await readFile(new URL('../assets/tools.js', import.meta.url), 'utf8');
 const reminders = await readFile(new URL('../assets/reminders.js', import.meta.url), 'utf8');
+const tasks = await readFile(new URL('../assets/tasks.js', import.meta.url), 'utf8');
 const appearanceCss = await readFile(new URL('../assets/appearance-panel.css', import.meta.url), 'utf8');
 const loginPage = await readFile(new URL('../login.html', import.meta.url), 'utf8');
 const memberStatusPage = await readFile(new URL('../member-status.html', import.meta.url), 'utf8');
@@ -70,7 +71,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=57'));
+  assert.ok(page.includes('assets/core.js?v=58'));
   assert.ok(page.includes('assets/tools.css?v=45'));
 });
 
@@ -137,10 +138,10 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(toolsCss.includes('html[data-theme=dark]{'));
   assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 12%,transparent)!important'));
   assert.ok(appearanceCss.includes('background:color-mix(in srgb,var(--card) 6%,transparent)!important'));
-  assert.ok(reminders.includes('background:var(--glass-panel-bg,color-mix(in srgb,var(--card,#fff) 12%,transparent))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-card-bg,color-mix(in srgb,var(--card,#fff) 6%,transparent))'));
-  assert.ok(reminders.includes('background:var(--glass-panel-field-bg,color-mix(in srgb,var(--card,#fff) 22%,transparent))'));
-  assert.ok(core.includes("reminders.js?v=14"));
+  assert.ok(tasks.includes('var(--glass-panel-bg'));
+  assert.ok(tasks.includes('var(--glass-panel-card-bg'));
+  assert.ok(tasks.includes('var(--glass-panel-field-bg'));
+  assert.ok(core.includes("tasks.js?v=1"));
   assert.ok(core.includes("assets/appearance-panel.css?v=5"));
 });
 
