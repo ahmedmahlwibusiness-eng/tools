@@ -50,16 +50,33 @@ async function sharedAsk(prompt,images,opt){
   var tg=g.TG,token=tg&&tg.getIdToken?await tg.getIdToken():null;
   if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول إلى الموقع ثم أعد المحاولة.');
   var url=AI.sharedUrl()+(opt&&opt.freeModel==="pdf-page-review"?'/api/ai/pdf-review':'/api/ai');
-  var res;
-  try{
-    res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body:JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
-        temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
-        maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||''),task:opt.freeModel||''})});
-  }catch(e){throw new Error('تعذّر الاتصال بخدمة المعالجة. تحقق من رابط الخدمة وإعدادات النشر.')}
-  var payload={};try{payload=await res.json()}catch(e){}
-  if(!res.ok)throw new Error(payload&&payload.error&&payload.error.message||'فشل طلب المعالجة ('+res.status+').');
-  return{text:String(payload.text||''),truncated:!!payload.truncated};
+  var body=JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
+    temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
+    maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||''),task:opt.freeModel||''});
+  var retryDelays=[1200,2600],lastError=null;
+  for(var attempt=0;attempt<3;attempt++){
+    var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},150000),res,payload={};
+    try{
+      res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body,signal:ctl.signal});
+    }catch(e){
+      clearTimeout(timer);
+      lastError=new Error(e&&e.name==='AbortError'?'انتهت مهلة الاتصال بالنموذج.':'تعذّر الاتصال بخدمة المعالجة. تحقق من الإنترنت أو إعدادات الخادم.');
+      if(attempt<2){await sleep(retryDelays[attempt]);continue}
+      throw lastError;
+    }
+    clearTimeout(timer);
+    try{payload=await res.json()}catch(e){payload={}}
+    if(res.ok)return{text:String(payload.text||''),truncated:!!payload.truncated};
+    var message=String(payload&&payload.error&&payload.error.message||'فشل طلب المعالجة ('+res.status+').');
+    /* إعادة المحاولة فقط عند تعطل مؤقت من جهة المزوّد؛ لا نكرر أخطاء الصلاحيات أو الحصة. */
+    var temporary=(res.status===502||res.status===503||res.status===504)&&/(غير متاحة مؤقتاً|503|502|504|UNAVAILABLE|OVERLOADED|INTERNAL)/i.test(message);
+    if(temporary&&attempt<2){
+      await sleep(retryDelays[attempt]);
+      continue;
+    }
+    throw new Error(message);
+  }
+  throw lastError||new Error('تعذّر إكمال الطلب. أعد المحاولة لاحقاً.');
 }
 AI.ask=async function(prompt,images,opt){
   opt=opt||{};images=images||[];
