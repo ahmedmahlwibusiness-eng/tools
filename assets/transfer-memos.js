@@ -903,6 +903,36 @@ function memoBeneficiaryCardMarkup(person,index,editable,multiple,totalBeneficia
  html+='</tbody></table></div></div></section>';
  return html;
 }
+function memoEditorReviewMarkup(m,beneficiaries,rows){
+ beneficiaries=beneficiaries||memoBeneficiariesForMemo(m);
+ rows=rows||memoFlattenRows(beneficiaries);
+ var seen=Object.create(null),duplicates=[];
+ beneficiaries.forEach(function(person,index){
+  var phone=normalizePhoneDigits(person.phone);
+  if(!phone)return;
+  if(seen[phone]!==undefined)duplicates.push({phone:phone,first:seen[phone]+1,again:index+1});
+  else seen[phone]=index;
+ });
+ var enteredTransfers=rows.filter(memoHasTransferEntry).length;
+ var validation=validateMemoData(m,true);
+ var completeness=validation.error
+  ?'<div class="memo-review-status is-warning"><strong>توجد بيانات تحتاج إلى استكمال</strong><span>'+esc(validation.error)+'</span></div>'
+  :'<div class="memo-review-status is-success"><strong>البيانات الأساسية مكتملة</strong><span>يمكنك متابعة المعاينة ثم اختيار طريقة الاعتماد.</span></div>';
+ var duplicateMarkup=duplicates.length
+  ?'<div class="memo-review-status is-warning"><strong>تنبيه: توجد أرقام جوال مكررة</strong><ul>'+duplicates.map(function(item){return '<li>المستفيد رقم '+item.again+' يكرر الرقم '+esc(item.phone)+' للمستفيد رقم '+item.first+'.</li>'}).join('')+'</ul><small>التكرار مسموح؛ سيظهر كل مستفيد مستقلاً، ويطلب النظام تأكيدك فقط قبل الإرسال أو الاعتماد الورقي.</small></div>'
+  :'<div class="memo-review-status is-success"><strong>لا توجد أرقام جوال مكررة</strong><span>لم يُكتشف تكرار في أرقام الجوال المدخلة.</span></div>';
+ return '<section class="memo-review-panel"><div class="memo-review-heading"><div><span class="memo-kicker">مراجعة قبل الاعتماد</span><strong>ملخص المذكرة</strong></div><span class="memo-review-type">'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</span></div>'+
+  '<div class="memo-review-stats"><div><small>عدد المستفيدين</small><strong>'+memoRecipientCount(beneficiaries)+'</strong></div><div><small>عدد الحوالات المدخلة</small><strong>'+enteredTransfers+'</strong></div><div class="memo-review-total"><small>إجمالي التحويل حسب العملة</small><strong>'+(memoTotalText(rows)||'—')+'</strong></div></div>'+
+  completeness+duplicateMarkup+
+  '<p class="memo-review-hint">راجع معاينة ورقة A4 بجوار هذه الخطوة. ويمكنك الرجوع إلى الخطوتين السابقتين لتعديل البيانات قبل الإرسال.</p></section>';
+}
+function navigateMemoEditorStep(step){
+ var next=Math.max(1,Math.min(3,Number(step)||1));
+ var data=readFormData();
+ mergeMemoFormData(data,state.memo||blankMemo());
+ state.editorStep=next;
+ renderEditor();
+}
 function renderEditor(){
  var app=$('.memo-app');if(app)app.classList.add('is-editing');
  var m=state.memo||blankMemo(),permissions=state.detailPermissions||{signStages:state.permissions&&state.permissions.signStages||{},isAdmin:false};
