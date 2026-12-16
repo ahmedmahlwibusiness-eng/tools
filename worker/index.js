@@ -6828,7 +6828,7 @@ export class TransferMemoStore {
               if (existingYear !== year) continue;
               if (Number(existing.numberSequence) > 0) {
                 previousNumber = Math.max(previousNumber, Number(existing.numberSequence));
-              } else if (/^\d+$/.test(String(existing.number || ""))) {
+              (/^\d+$/.test(String(existing.number || "")) ? Number(existing.number) : 0);
                 legacyCurrentYearExists = true;
                 previousNumber = Math.max(previousNumber, Number(existing.number));
               }
@@ -7199,7 +7199,7 @@ export class TransferMemoStore {
                 Number(String(existing.createdAt || existing.date || "").slice(0, 4)) || 0;
               if (existingYear !== year) continue;
               if (Number(existing.numberSequence) > 0) previousNumber = Math.max(previousNumber, Number(existing.numberSequence));
-              else if (/^\d+$/.test(String(existing.number || ""))) {
+              (/^\d+$/.test(String(existing.number || "")) ? Number(existing.number) : 0);
                 legacyCurrentYearExists = true;
                 previousNumber = Math.max(previousNumber, Number(existing.number));
               }
@@ -7249,11 +7249,11 @@ export class TransferMemoStore {
           }
 
           const recordYear = Number(record.numberYear) ||
-            Number(String(record.number || "").match(/^(\\d{4})\\//)?.[1]) ||
+            Number(String(record.number || "").match(/^(\d{4})\//)?.[1]) ||
             Number(String(record.createdAt || record.date || "").slice(0, 4));
           const recordSequence = Number(record.numberSequence) ||
-            Number(String(record.number || "").match(/(?:^|\\/)(\\d+)$/)?.[1]) ||
-            (/^\\d+$/.test(String(record.number || "")) ? Number(record.number) : 0);
+            Number(String(record.number || "").match(/^(\d{4})\//)?.[1]) ||
+            (/^\d+$/.test(String(record.number || "")) ? Number(record.number) : 0);
           if (!recordYear || !recordSequence) {
             throw Object.assign(new Error("تعذر تحديد سنة وتسلسل المذكرة؛ لم يتم الحذف حفاظاً على سلامة الترقيم."), { status: 409 });
           }
@@ -7264,11 +7264,11 @@ export class TransferMemoStore {
           for (const existing of entries.values()) {
             if (!existing || existing.id === record.id) continue;
             const existingYear = Number(existing.numberYear) ||
-              Number(String(existing.number || "").match(/^(\\d{4})\\//)?.[1]) ||
+              Number(String(existing.number || "").match(/^(\d{4})\//)?.[1]) ||
               Number(String(existing.createdAt || existing.date || "").slice(0, 4));
             const existingSequence = Number(existing.numberSequence) ||
-              Number(String(existing.number || "").match(/(?:^|\\/)(\\d+)$/)?.[1]) ||
-              (/^\\d+$/.test(String(existing.number || "")) ? Number(existing.number) : 0);
+              Number(String(existing.number || "").match(/^(\d{4})\//)?.[1]) ||
+              (/^\d+$/.test(String(existing.number || "")) ? Number(existing.number) : 0);
             remainingGlobalSequence = Math.max(remainingGlobalSequence, existingSequence);
             if (existingYear === recordYear && existingSequence > recordSequence &&
                 (!laterMemo || existingSequence < laterMemo.sequence)) {
