@@ -3588,3 +3588,203 @@ display:block!important;color:#173e56!important;font-size:8pt!important;
     color:#183b22!important;font-weight:800!important
   }
 }
+
+
+/* Final printed-paper palette: unify all memo accents with the official navy, burgundy and steel-blue letterhead. */
+/* This block targets the A4 document only; the editor UI palette is not affected. */
+.memo-paper,
+.memo-print-root .memo-paper,
+.memo-preview-pages .memo-paper,
+.memo-paper *{
+  -webkit-print-color-adjust:exact!important;
+  print-color-adjust:exact!important
+}
+
+/* Amount in words and statement: related steel-blue shades, not unrelated yellow/green. */
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3),
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3){
+  background:#dce7ee!important;
+  border:1.2px solid #91a8b7!important;
+  border-right:1.6mm solid #8f202a!important;
+  box-shadow:none!important;
+  color:#173e56!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small,
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small{
+  color:#173e56!important;
+  font-weight:900!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p,
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p{
+  color:#142f42!important;
+  font-weight:800!important
+}
+
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4),
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4){
+  background:#eaf1f5!important;
+  border:1.2px solid #9aafbd!important;
+  border-right:1.6mm solid #173e56!important;
+  box-shadow:none!important;
+  color:#173e56!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small,
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small{
+  color:#173e56!important;
+  font-weight:900!important
+}
+.memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p,
+.memo-preview-pages .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p{
+  color:#142f42!important;
+  font-weight:800!important
+}
+
+/* Multi-transfer rows, summary and notes share the same paper palette. */
+.memo-paper .memo-doc-transfer-table thead th{
+  background:#173e56!important;
+  border-color:#345b73!important;
+  color:#fff!important
+}
+.memo-paper .memo-doc-transfer-table tbody tr:nth-child(even) td{
+  background:#eaf1f5!important
+}
+.memo-paper .memo-doc-transfer-table tbody tr:nth-child(odd) td{
+  background:#fff!important
+}
+.memo-paper .memo-doc-transfer-table .memo-doc-recipient-cell,
+.memo-paper .memo-doc-transfer-table .memo-doc-phone-cell{
+  background:#dce7ee!important;
+  color:#173e56!important;
+  border-color:#91a8b7!important
+}
+.memo-paper .memo-doc-transfer-table .memo-doc-amount-number{
+  background:#dce7ee!important;
+  color:#173e56!important
+}
+.memo-paper .memo-doc-currency-summary,
+.memo-paper .memo-doc-total{
+  background:#dce7ee!important;
+  border:1.2px solid #91a8b7!important;
+  border-right:1.5mm solid #8f202a!important;
+  color:#173e56!important
+}
+.memo-paper .memo-currency-total-card{
+  background:#eaf1f5!important;
+  border:1px solid #9aafbd!important;
+  color:#173e56!important
+}
+.memo-paper .memo-currency-total-card small,
+.memo-paper .memo-currency-total-card span,
+.memo-paper .memo-currency-total-card strong{
+  color:#173e56!important
+}
+.memo-paper .memo-doc-notes{
+  background:#eaf1f5!important;
+  border:1px solid #9aafbd!important;
+  border-right:1.5mm solid #8f202a!important
+}
+.memo-paper .memo-doc-notes>strong{color:#8f202a!important}
+.memo-paper .memo-doc-notes p{color:#173e56!important}
+
+/* Approval cards keep their meaning through navy/burgundy rather than green/gold accents. */
+.memo-paper .memo-approval-card,
+.memo-paper .memo-approval-card.is-signed,
+.memo-paper .memo-approval-card.is-current{
+  border:1px solid #91a8b7!important;
+  background:#f4f8fa!important
+}
+.memo-paper .memo-approval-title,
+.memo-paper .memo-approval-card.is-signed .memo-approval-title,
+.memo-paper .memo-approval-card.is-current .memo-approval-title{
+  background:#dce7ee!important;
+  border-bottom:1px solid #91a8b7!important;
+  color:#173e56!important
+}
+.memo-paper .memo-approval-step,
+.memo-paper .memo-approval-card.is-signed .memo-approval-step{
+  background:#173e56!important;
+  color:#fff!important
+}
+.memo-paper .memo-approval-card.is-current .memo-approval-step{
+  background:#8f202a!important;
+  color:#fff!important
+}
+.memo-paper .memo-doc-audit{
+  background:#eaf1f5!important;
+  border-top:1px solid #91a8b7!important;
+  color:#173e56!important
+}
+
+/* Explicit print rules prevent old warm-gold / green declarations from winning in PDF output. */
+@media print{
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3){
+    background:#dce7ee!important;
+    border:.3mm solid #91a8b7!important;
+    border-right:1.6mm solid #8f202a!important;
+    box-shadow:none!important;
+    color:#173e56!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) small,
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(3) p{
+    color:#173e56!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4){
+    background:#eaf1f5!important;
+    border:.3mm solid #9aafbd!important;
+    border-right:1.6mm solid #173e56!important;
+    box-shadow:none!important;
+    color:#173e56!important
+  }
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) small,
+  .memo-print-root .memo-paper.memo-paper--single .memo-single-transfer-card .memo-single-transfer-fields>.memo-single-transfer-field:nth-child(4) p{
+    color:#173e56!important
+  }
+  .memo-print-root .memo-paper .memo-doc-transfer-table thead th{
+    background:#173e56!important;color:#fff!important
+  }
+  .memo-print-root .memo-paper .memo-doc-transfer-table tbody tr:nth-child(even) td{
+    background:#eaf1f5!important
+  }
+  .memo-print-root .memo-paper .memo-doc-transfer-table .memo-doc-recipient-cell,
+  .memo-print-root .memo-paper .memo-doc-transfer-table .memo-doc-phone-cell,
+  .memo-print-root .memo-paper .memo-doc-transfer-table .memo-doc-amount-number{
+    background:#dce7ee!important;color:#173e56!important
+  }
+  .memo-print-root .memo-paper .memo-doc-currency-summary,
+  .memo-print-root .memo-paper .memo-doc-total{
+    background:#dce7ee!important;border-color:#91a8b7!important;border-right-color:#8f202a!important
+  }
+  .memo-print-root .memo-paper .memo-currency-total-card{
+    background:#eaf1f5!important;border-color:#9aafbd!important
+  }
+  .memo-print-root .memo-paper .memo-currency-total-card small,
+  .memo-print-root .memo-paper .memo-currency-total-card span,
+  .memo-print-root .memo-paper .memo-currency-total-card strong{
+    color:#173e56!important
+  }
+  .memo-print-root .memo-paper .memo-doc-notes{
+    background:#eaf1f5!important;border-color:#9aafbd!important;border-right-color:#8f202a!important
+  }
+  .memo-print-root .memo-paper .memo-doc-notes>strong{color:#8f202a!important}
+  .memo-print-root .memo-paper .memo-doc-notes p{color:#173e56!important}
+  .memo-print-root .memo-paper .memo-approval-card,
+  .memo-print-root .memo-paper .memo-approval-card.is-signed,
+  .memo-print-root .memo-paper .memo-approval-card.is-current{
+    background:#f4f8fa!important;border-color:#91a8b7!important
+  }
+  .memo-print-root .memo-paper .memo-approval-title,
+  .memo-print-root .memo-paper .memo-approval-card.is-signed .memo-approval-title,
+  .memo-print-root .memo-paper .memo-approval-card.is-current .memo-approval-title{
+    background:#dce7ee!important;border-bottom-color:#91a8b7!important;color:#173e56!important
+  }
+  .memo-print-root .memo-paper .memo-approval-step,
+  .memo-print-root .memo-paper .memo-approval-card.is-signed .memo-approval-step{
+    background:#173e56!important;color:#fff!important
+  }
+  .memo-print-root .memo-paper .memo-approval-card.is-current .memo-approval-step{
+    background:#8f202a!important;color:#fff!important
+  }
+  .memo-print-root .memo-paper .memo-doc-audit{
+    background:#eaf1f5!important;border-top-color:#91a8b7!important;color:#173e56!important
+  }
+}
