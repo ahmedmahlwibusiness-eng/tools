@@ -81,8 +81,8 @@ function memoDocumentBeneficiariesForMemo(m){
   var phone=normalizePhoneDigits(person.phone);
   var name=String(person.name||'').trim().normalize('NFKC').toLocaleLowerCase('ar');
   // Group only a confirmed repeated identity. Unidentified rows remain separate.
-  var key=person.beneficiaryKey?'key:'+person.beneficiaryKey:
-   (phone&&name?'identity:'+phone+'|'+name:'row:'+index);
+  var key=phone&&name?'identity:'+phone+'|'+name:
+   (person.beneficiaryKey?'key:'+person.beneficiaryKey:'row:'+index);
   var groupIndex=indexes[key];
   if(groupIndex===undefined){
    groupIndex=groups.length;indexes[key]=groupIndex;
@@ -221,7 +221,7 @@ function memoTotalsByCurrency(rows){
 }
 function memoTotalText(rows){return memoTotalsByCurrency(rows).map(function(item){return formatMemoAmount(item.amount)+' '+currencyLabel(item.currency)}).join(' | ')}
 function memoSummaryMarkup(m){
- var beneficiaries=memoBeneficiariesForMemo(m),rows=memoFlattenRows(beneficiaries);
+ var beneficiaries=memoDocumentBeneficiariesForMemo(m),rows=memoFlattenRows(beneficiaries);
  return '<div class="memo-summary-bar memo-no-print" id="memo-live-summary"><span><small>عدد المستفيدين</small><strong>'+memoRecipientCount(beneficiaries)+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span class="memo-summary-amount"><small>إجمالي التحويل حسب العملة</small><strong>'+(memoTotalText(rows)||'—')+'</strong></span><span class="memo-summary-separator" aria-hidden="true"></span><span><small>نوع التحويل</small><strong>'+(m.kind==='multiple'?'تحويل متعدد':'تحويل مفرد')+'</strong></span></div>';
 }
 function validateMemoData(data,requireComplete){
