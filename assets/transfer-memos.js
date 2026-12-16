@@ -978,7 +978,7 @@ function renderEditor(){
   '</div></div>';
 var dateValue=m.date||dateNow(),editorStep=Math.max(1,Math.min(3,Number(state.editorStep)||1));
  var stepper='<nav class="memo-editor-stepper" aria-label="خطوات إعداد مذكرة التحويل">'+
-  [{id:1,title:'بيانات المذكرة',hint:'التاريخ والجهة والنص'},{id:2,title:'المستفيدون والحوالات',hint:'الأسماء والمبالغ والعملات'},{id:3,title:'المراجعة والمعاينة',hint:'التحقق من البيانات وورقة A4'}].map(function(item){
+  [{id:1,title:'بيانات المذكرة',hint:'التاريخ والجهة والنص'},{id:2,title:'المستفيدون والحوالات',hint:'الأسماء والمبالغ والعملات'},{id:3,title:'معاينة ومراجعة مباشرة',hint:'ورقة A4 قبل الاعتماد'}].map(function(item){
    return '<button type="button" class="memo-editor-step '+(editorStep===item.id?'is-active':editorStep>item.id?'is-complete':'')+'" data-memo-step="'+item.id+'" '+(editorStep===item.id?'aria-current="step"':'')+'><span class="memo-editor-step-number">'+(editorStep>item.id?'✓':item.id)+'</span><span class="memo-editor-step-copy"><strong>'+item.title+'</strong><small>'+item.hint+'</small></span></button>';
   }).join('')+'</nav>';
  var stepOne='<section class="memo-step-panel" data-memo-step-panel="1" '+(editorStep===1?'':'hidden')+'>'+
@@ -998,7 +998,7 @@ var dateValue=m.date||dateNow(),editorStep=Math.max(1,Math.min(3,Number(state.ed
   '<div class="memo-step-actions"><button class="memo-btn" type="button" data-memo-step-target="1">→ السابق: بيانات المذكرة</button><button class="memo-btn primary" type="button" data-memo-step-target="3">التالي: المراجعة والمعاينة ←</button></div>'+
  '</section>';
  var stepThree='<section class="memo-step-panel" data-memo-step-panel="3" '+(editorStep===3?'':'hidden')+'>'+
-  '<div class="memo-step-panel-heading"><strong>المراجعة والمعاينة</strong><p>راجع الأعداد والإجماليات والتنبيهات، ثم افحص شكل المستند في معاينة A4 بجوار هذه الخطوة.</p></div>'+
+  '<div class="memo-step-panel-heading"><strong>معاينة ومراجعة مباشرة</strong><p>راجع الأعداد والإجماليات والتنبيهات، وشاهد مستند A4 مباشرة قبل الاعتماد.</p></div>'+
   memoEditorReviewMarkup(m,beneficiaries,rows)+
   '<div class="memo-form-grid memo-notes-grid">'+field('ملاحظات إضافية (اختياري)','notes',m.notes,{disabled:!editable,wide:true,textarea:true,placeholder:'أي توضيحات أو تعليمات خاصة...'})+'</div>'+
   '<div class="memo-step-actions"><button class="memo-btn" type="button" data-memo-step-target="2">→ السابق: المستفيدون</button><span class="memo-step-final-hint">توجد أزرار الحفظ والإرسال والاعتماد أعلى الصفحة.</span></div>'+
