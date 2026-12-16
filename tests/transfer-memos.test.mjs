@@ -302,7 +302,7 @@ test('new memo button reaches the sole PDF-aligned editor and current form reade
   const declarations = name => (memoUiSource.match(new RegExp('^\\s*(?:async\\s+)?function\\s+' + name + '\\s*\\(', 'gm')) || []).length;
   assert.equal(declarations('renderEditor'), 1, 'only the PDF-aligned renderer may exist');
   assert.equal(declarations('readFormData'), 1, 'only the PDF-positioned form reader may exist');
-  assert.ok(memoUiSource.includes("$('#memo-new-btn').addEventListener('click',function(){openNew()})"));
+  assert.ok(memoUiSource.includes("memoListen($('#memo-new-btn'),'click',function(){openNew()})"));
   assert.ok(memoUiSource.includes('function openNew()'));
   assert.ok(memoUiSource.includes('state.memo=blankMemo();'));
   assert.ok(memoUiSource.includes('function memoPageFields'));
