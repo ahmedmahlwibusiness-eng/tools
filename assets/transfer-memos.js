@@ -1220,6 +1220,9 @@ async function saveDraft(options){
      .map(function(item){return {id:item.id||'',amount:normalizeAmountValue(item.amount),currency:item.currency||'YER',amountWords:amountInArabicWords(item.amount,item.currency||'YER'),statement:item.statement||''}})};
   });
   data.beneficiaries.forEach(function(person){if(!person.transfers.length)person.transfers=[blankTransfer()]});
+  // Keep a local copy of empty placeholders so autosave cannot shift beneficiary indexes
+  // while the user is moving between wizard steps before completing a new top entry.
+  var uiBeneficiaries=data.beneficiaries.slice();
   if(data.kind==='multiple'){
    var filledBeneficiaries=data.beneficiaries.filter(function(person){
     return String(person.name||'').trim()||String(person.phone||'').trim()||person.transfers.some(memoHasTransferEntry);
@@ -1233,6 +1236,14 @@ async function saveDraft(options){
   if(!state.memo.id)result=await request('/api/transfer-memos','POST',data);
   else result=await request('/api/transfer-memos/'+encodeURIComponent(state.memo.id),'PUT',data);
   state.memo=result.memo;
+  if(data.kind==='multiple'&&uiBeneficiaries.length>(result.memo.beneficiaries||[]).length){
+   var savedPeople=result.memo.beneficiaries||memoBeneficiariesForMemo(result.memo),savedIndex=0,visiblePeople=[];
+   uiBeneficiaries.forEach(function(person){
+    var hasData=String(person.name||'').trim()||String(person.phone||'').trim()||(person.transfers||[]).some(memoHasTransferEntry);
+    visiblePeople.push(hasData?(savedPeople[savedIndex++]||person):person);
+   });
+   state.memo=Object.assign({},result.memo,{beneficiaries:visiblePeople,rows:memoFlattenRows(visiblePeople)});
+  }
   state.detailPermissions={canEdit:true,canSubmit:true,canEditAfterApproval:false,signStages:state.permissions.signStages,isAdmin:state.permissions.isAdmin};
   state.postApprovalEditUnlocked=false;state.postApprovalEditReason='';
   syncMemoActionButtons();
