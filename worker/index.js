@@ -266,6 +266,7 @@ const REMINDERS_KEY = "public-reminders-v1";
 const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
+const TODO_DATA_PREFIX = "todo-data-v1:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -551,7 +552,42 @@ async function runReminderScheduler(env, scheduledTime) {
       await env.ACCESS_KV.put(noteKey.name, JSON.stringify({ ...stored, notes, updatedAt: nowIso }));
     }
   }
-  return { configured: true, sent, duePublic, duePrivate };
+  // Personal To Do tasks: each user's reminders are delivered only to that user's subscribed devices.
+  let dueTasks = 0;
+  const todoKeys = await listAllKvKeys(env.ACCESS_KV, TODO_DATA_PREFIX);
+  for (const todoKey of todoKeys) {
+    const uidHash = todoKey.name.slice(TODO_DATA_PREFIX.length);
+    if (!/^[a-f0-9]{64}$/.test(uidHash)) continue;
+    const stored = await env.ACCESS_KV.get(todoKey.name, "json");
+    const tasks = Array.isArray(stored && stored.tasks) ? stored.tasks : [];
+    let tasksChanged = false;
+    for (const task of tasks) {
+      const reminderAt = String(task && task.reminderAt || "");
+      const due = Date.parse(reminderAt);
+      const minutes = Number(task && task.repeatEveryMinutes) || 0;
+      if (!task || task.deleted === true || task.completed === true || task.repeatPaused === true ||
+          !reminderAt || !Number.isFinite(due) || due > now || task.reminderSentAt === reminderAt) continue;
+      dueTasks++;
+      const result = await sendScheduledPushes(env, REMINDER_PRIVATE_PUSH_PREFIX + uidHash + ":", {
+        title: "تذكير: " + String(task.title || "مهمة جديدة").slice(0, 150),
+        body: String(task.notes || "حان موعد تنفيذ المهمة.").slice(0, 180),
+        url: targetUrl + "?task=" + encodeURIComponent(String(task.id || "")),
+        tag: "tg-todo-task-" + String(task.id || "task") + "-" + due
+      });
+      sent += result.sent;
+      task.reminderSentAt = reminderAt;
+      if (REMINDER_REPEAT_INTERVALS.has(minutes)) {
+        task.reminderAt = new Date(now + minutes * 60000).toISOString();
+        task.nextNotificationAt = task.reminderAt;
+      }
+      task.updatedAt = nowIso;
+      tasksChanged = true;
+    }
+    if (tasksChanged) {
+      await env.ACCESS_KV.put(todoKey.name, JSON.stringify({ ...stored, tasks, updatedAt: nowIso }));
+    }
+  }
+  return { configured: true, sent, duePublic, duePrivate, dueTasks };
 }
 
 function defaultAccess() {
@@ -1631,6 +1667,73 @@ function cleanRemindersInput(data) {
     };
   });
 }
+function cleanTodoDate(value, label) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const parsed = Date.parse(text);
+  if (!Number.isFinite(parsed)) throw new Error("تاريخ " + label + " غير صالح.");
+  return new Date(parsed).toISOString();
+}
+function cleanTodoData(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.tasks) || !Array.isArray(data.lists)) {
+    throw new Error("بيانات المهام غير صحيحة.");
+  }
+  if (data.tasks.length > 2000 || data.lists.length > 100) {
+    throw new Error("تجاوزت الحد المسموح للقوائم أو المهام.");
+  }
+  const now = new Date().toISOString();
+  const listIds = new Set();
+  const lists = data.lists.map(raw => {
+    if (!raw || typeof raw !== "object") throw new Error("بيانات إحدى القوائم غير صحيحة.");
+    const id = String(raw.id || "").trim();
+    const name = String(raw.name || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || listIds.has(id)) throw new Error("معرّف قائمة غير صالح أو مكرر.");
+    if (!name || name.length > 60) throw new Error("اسم القائمة مطلوب وبحد أقصى 60 حرفاً.");
+    listIds.add(id);
+    const color = /^#[0-9a-f]{6}$/i.test(String(raw.color || "")) ? String(raw.color) : "#0f8b83";
+    const createdAt = cleanTodoDate(raw.createdAt, "إنشاء القائمة") || now;
+    return { id, name, color, deleted: raw.deleted === true, createdAt, updatedAt: now };
+  });
+  const taskIds = new Set();
+  const tasks = data.tasks.map(raw => {
+    if (!raw || typeof raw !== "object") throw new Error("بيانات إحدى المهام غير صحيحة.");
+    const id = String(raw.id || "").trim();
+    const title = String(raw.title || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || taskIds.has(id)) throw new Error("معرّف مهمة غير صالح أو مكرر.");
+    if (!title || title.length > 160) throw new Error("عنوان المهمة مطلوب وبحد أقصى 160 حرفاً.");
+    taskIds.add(id);
+    const listId = String(raw.listId || "inbox");
+    if (listId !== "inbox" && !listIds.has(listId)) throw new Error("القائمة المرتبطة بإحدى المهام غير موجودة.");
+    const requestedRepeat = Number(raw.repeatEveryMinutes) || 0;
+    const repeatEveryMinutes = REMINDER_REPEAT_INTERVALS.has(requestedRepeat) ? requestedRepeat : 0;
+    const steps = Array.isArray(raw.steps) ? raw.steps.slice(0, 50).map(step => ({
+      id: String(step && step.id || "").slice(0, 80),
+      text: String(step && step.text || "").trim().slice(0, 200),
+      done: step && step.done === true
+    })).filter(step => step.text) : [];
+    const tags = Array.isArray(raw.tags) ? raw.tags.slice(0, 10).map(tag => String(tag || "").trim().slice(0, 30)).filter(Boolean) : [];
+    const repeatRule = ["daily", "weekly", "monthly", "yearly"].includes(raw.repeatRule) ? raw.repeatRule : "none";
+    return {
+      id, title, notes: String(raw.notes || "").slice(0, 5000), listId,
+      myDay: raw.myDay === true, important: raw.important === true,
+      completed: raw.completed === true, completedAt: cleanTodoDate(raw.completedAt, "إنجاز المهمة"),
+      deleted: raw.deleted === true, dueAt: cleanTodoDate(raw.dueAt, "استحقاق المهمة"),
+      reminderAt: cleanTodoDate(raw.reminderAt, "التذكير"),
+      reminderSentAt: cleanTodoDate(raw.reminderSentAt, "آخر إرسال للتذكير"),
+      repeatRule, repeatEveryMinutes, repeatPaused: raw.repeatPaused === true,
+      nextNotificationAt: cleanTodoDate(raw.nextNotificationAt, "التذكير التالي"),
+      steps, tags,
+      createdAt: cleanTodoDate(raw.createdAt, "إنشاء المهمة") || now,
+      updatedAt: now
+    };
+  });
+  const result = { tasks, lists, updatedAt: now };
+  if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 1500000) {
+    throw new Error("حجم بيانات المهام أكبر من الحد المسموح (1.5 ميجابايت).");
+  }
+  return result;
+}
+
 function cleanAccessInput(data) {
   if (!data || typeof data !== "object") throw new Error("بيانات الصلاحيات غير صحيحة.");
   const legacyMode = data.aiMode === "all" ? "all" : "selected";
@@ -2754,6 +2857,33 @@ export default {
         return json({ ok: true, subscribed: true }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات الخاصة." } }, 400, cors);
+      }
+    }
+
+    // Personal To Do data is always scoped to the authenticated Firebase UID or internal username.
+    if (url.pathname === "/api/tasks" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن المهام غير متاح حالياً." } }, 503, cors);
+      try {
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب المهام." } }, 401, cors);
+        const key = TODO_DATA_PREFIX + await sha256Hex(subject);
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(key, "json");
+          return json({
+            tasks: Array.isArray(saved && saved.tasks) ? saved.tasks : [],
+            lists: Array.isArray(saved && saved.lists) ? saved.lists : [],
+            updatedAt: String(saved && saved.updatedAt || "")
+          }, 200, cors);
+        }
+        const data = await request.json();
+        const cleaned = cleanTodoData(data);
+        await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
+        return json(cleaned, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ المهام." } }, 400, cors);
       }
     }
 
