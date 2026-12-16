@@ -6,6 +6,7 @@ on:
       - main
       - feature/independent-ai-permissions
       - foundation-v2-core
+      - feature/smart-creative-studio
   pull_request:
     branches:
       - main

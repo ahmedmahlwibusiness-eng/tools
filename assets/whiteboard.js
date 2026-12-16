@@ -16,8 +16,8 @@
   }
   function newNode(text, type, x, y, color) {
     return { id: BK.randomId("n_"), text: text || "اكتب فكرتك هنا", type: type || "box", x: x == null ? 650 : x, y: y == null ? 390 : y,
-      w: type === "sticky" ? 260 : type === "circle" ? 190 : type === "text" ? 320 : 280,
-      h: type === "sticky" ? 170 : type === "circle" ? 150 : type === "text" ? 85 : 120, color: color || colorSet()[0] };
+      w: type === "sticky" ? 260 : type === "circle" ? 190 : type === "text" ? 320 : type === "image" ? 360 : 280,
+      h: type === "sticky" ? 170 : type === "circle" ? 150 : type === "text" ? 85 : type === "image" ? 220 : 120, color: color || colorSet()[0] };
   }
   function remember() {
     history.push(clone(state)); if (history.length > 40) history.shift(); future = []; updateHistoryButtons();
@@ -43,6 +43,22 @@
     } else if (type === "swot") {
       add("نقاط القوة",170,190,colors[0],"sticky"); add("نقاط الضعف",840,190,colors[1],"sticky");
       add("الفرص",170,560,colors[2],"sticky"); add("التهديدات",840,560,"#b45b5b","sticky");
+    } else if (type === "process") {
+      var labels=["استلام الطلب","التحقق من البيانات","مراجعة المسؤول","الاعتماد","التنفيذ","الأرشفة"];
+      var prev=""; labels.forEach(function(label,i){var id=add(label,90+i*245,390,colors[i%3],i===3?"circle":"box");if(prev)edge(prev,id);prev=id;});
+    } else if (type === "project") {
+      var root=add("المشروع",660,55,colors[0],"circle");
+      var projectBranches=[]; [["التخطيط",150,300],["التنفيذ",540,300],["المتابعة",930,300],["التسليم",1250,300]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);projectBranches.push(id);edge(root,id);});
+      [["تحديد النطاق",150,560],["الموارد والميزانية",480,560],["مؤشرات الإنجاز",810,560],["النتائج",1140,560]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+2)%3],"sticky");edge(projectBranches[i],id);});
+    } else if (type === "meeting") {
+      var center=add("موضوع الاجتماع",660,370,colors[0],"circle");
+      [["الأفكار",180,150],["القرارات",1080,150],["الملاحظات",180,650],["المهام",1080,650]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3],"sticky");edge(center,id);});
+    } else if (type === "floorplan") {
+      add("الاستقبال",180,150,colors[0]);add("مكتب الإدارة",570,150,colors[1]);add("الاجتماعات",960,150,colors[2]);
+      add("المالية",180,470,colors[2]);add("الموظفون",570,470,colors[0]);add("الخدمات",960,470,colors[1]);
+    } else if (type === "infographic") {
+      add("المؤشر الرئيسي",660,70,colors[0],"circle");
+      [["الإنتاجية",150,360],["الجودة",520,360],["التكلفة",890,360],["الإنجاز",1260,360]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);edge(state.nodes[0].id,id);});
     }
     state.type = type; state.nodes = nodes; state.edges = edges; selected = ""; connectMode = false; connectFirst = "";
     $("wb-template").value = type; draw(); scheduleSave();
@@ -77,13 +93,14 @@
     if (state.view) restoreViewport(state.view);
     else updateViewBox();
     svg.innerHTML = "";
+    if ($("wb-background")) $("wb-background").value = /^#[0-9a-f]{6}$/i.test(state.background || "") ? state.background : "#ffffff";
     var defs = svgEl("defs");
     var marker = svgEl("marker", { id: "wb-arrow", markerWidth: "10", markerHeight: "10", refX: "8", refY: "3", orient: "auto", markerUnits: "strokeWidth" });
     marker.appendChild(svgEl("path", { d: "M0,0 L0,6 L9,3 z", fill: colorSet()[0] })); defs.appendChild(marker);
     var grid = svgEl("pattern", { id: "wb-grid", width: "24", height: "24", patternUnits: "userSpaceOnUse" });
     grid.appendChild(svgEl("path", { d: "M24 0H0V24", fill: "none", stroke: "#e6ebf3", "stroke-width": "1" }));
     defs.appendChild(grid); svg.appendChild(defs);
-    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: "#ffffff", rx: 0 }));
+    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: state.background || "#ffffff", rx: 0 }));
     svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: "url(#wb-grid)" }));
     state.edges.forEach(function (edge) {
       var a = nodeById(edge.from), b = nodeById(edge.to); if (!a || !b) return;
@@ -92,14 +109,17 @@
     });
     state.nodes.forEach(function (node) {
       var group = svgEl("g", { class: "wb-node" + (selected === node.id ? " selected" : ""), "data-node-id": node.id, transform: "translate(" + node.x + " " + node.y + ")" });
-      var rectAttrs = { x: 0, y: 0, width: node.w, height: node.h, rx: node.type === "sticky" ? 8 : 18, fill: node.type === "text" ? "transparent" : (node.color || "#315b86"), stroke: node.type === "text" ? "transparent" : "#ffffff", "stroke-width": 2 };
+      var rectAttrs = { x: 0, y: 0, width: node.w, height: node.h, rx: node.type === "sticky" ? 8 : 18, fill: node.type === "text" || node.type === "image" ? "transparent" : (node.color || "#315b86"), stroke: node.type === "text" ? "transparent" : "#ffffff", "stroke-width": 2 };
       if (node.type === "circle") group.appendChild(svgEl("ellipse", { cx: node.w/2, cy: node.h/2, rx: node.w/2, ry: node.h/2, fill: node.color || "#315b86", stroke: "#ffffff", "stroke-width": 3 }));
       else group.appendChild(svgEl("rect", rectAttrs));
       if (node.type === "sticky") {
         group.querySelector("rect").setAttribute("fill", node.color || "#f5d982");
         group.querySelector("rect").setAttribute("stroke", "#d9c47c");
       }
-      var lines = String(node.text || "").split(/\n/), maxLines = node.type === "circle" ? 4 : 5;
+      if (node.type === "image" && node.image) {
+        group.appendChild(svgEl("image", {x:0,y:0,width:node.w,height:node.h,href:node.image,preserveAspectRatio:"xMidYMid meet"}));
+      }
+      var lines = node.type === "image" ? [] : String(node.text || "").split(/\n/), maxLines = node.type === "circle" ? 4 : 5;
       if (lines.length > maxLines) lines = lines.slice(0, maxLines);
       var lineHeight = node.type === "text" ? 30 : 31;
       var totalHeight = (lines.length - 1) * lineHeight;
@@ -113,13 +133,24 @@
       svg.appendChild(group);
     });
     $("wb-board-caption").textContent = state.name || "لوحة جديدة";
-    updateProperties();
+    updateProperties(); renderTree();
+  }
+  function renderTree() {
+    var host=$("wb-tree"); if(!host)return; host.textContent="";
+    var children={}; state.edges.forEach(function(e){(children[e.from]||(children[e.from]=[])).push(e.to);});
+    var incoming={}; state.edges.forEach(function(e){incoming[e.to]=true;});
+    function branch(id,depth,seen){if(seen[id])return;seen[id]=true;var n=nodeById(id);if(!n)return;var row=document.createElement("button");row.type="button";row.className="wb-tree-item"+(selected===id?" is-active":"");row.style.setProperty("--tree-depth",Math.min(depth,8));row.textContent=n.text||"عنصر بلا عنوان";row.addEventListener("click",function(){selected=id;draw();});host.appendChild(row);(children[id]||[]).forEach(function(child){branch(child,depth+1,seen);});}
+    var seen={};state.nodes.filter(function(n){return !incoming[n.id];}).forEach(function(n){branch(n.id,0,seen);});
+    state.nodes.forEach(function(n){if(!seen[n.id])branch(n.id,0,seen);});
+    if(!state.nodes.length)host.textContent="لا توجد عناصر بعد.";
   }
   function updateProperties() {
     var node = nodeById(selected), text = $("wb-node-text"), color = $("wb-node-color");
     text.disabled = !node; color.disabled = !node; $("wb-duplicate").disabled = !node; $("wb-delete").disabled = !node;
     $("wb-selection-hint").textContent = node ? "عنصر محدد" : connectMode ? "اختر عنصرين لربطهما" : "حدد عنصرًا لتعديله";
     text.value = node ? node.text : ""; color.value = node ? node.color || "#315b86" : "#315b86";
+    if ($("wb-add-child")) $("wb-add-child").disabled = !node;
+    if ($("wb-remove-parent")) $("wb-remove-parent").disabled = !node || !state.edges.some(function(e){return e.to===node.id;});
   }
   function point(event) {
     var p = svg.createSVGPoint(); p.x = event.clientX; p.y = event.clientY;
@@ -181,6 +212,13 @@
   }
   root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add); }); });
   $("wb-zoom-in").addEventListener("click", function () { setZoom(viewport.zoom * 1.2); });
+  $("wb-add-child").addEventListener("click",function(){var parent=nodeById(selected);if(!parent)return;remember();var child=newNode("عنصر تابع","box",parent.x+35,parent.y+parent.h+105,colorSet()[1]);state.nodes.push(child);state.edges=state.edges.filter(function(e){return !(e.from===parent.id&&e.to===child.id);});state.edges.push({id:BK.randomId("e_"),from:parent.id,to:child.id});selected=child.id;draw();scheduleSave();});
+  $("wb-remove-parent").addEventListener("click",function(){if(!selected)return;remember();state.edges=state.edges.filter(function(e){return e.to!==selected;});draw();scheduleSave();});
+  $("wb-background").addEventListener("change",function(){remember();state.background=this.value;draw();scheduleSave();});
+  $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-editor");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
+  $("wb-page-size").addEventListener("change",function(){var style=document.getElementById("wb-print-page-style");if(!style){style=document.createElement("style");style.id="wb-print-page-style";document.head.appendChild(style);}style.textContent="@media print{@page{size:"+this.value+";margin:8mm}}";msg("تم ضبط مقاس الطباعة: "+this.value);});
+  $("wb-copy-prompt").addEventListener("click",function(){var p=$("wb-ai-prompt").value.trim();if(!p){msg("اكتب وصف التصميم أولاً.",true);return;}var full="أنشئ تصميماً احترافياً باللغة العربية مع مراعاة اتجاه RTL. "+p+" اجعل النصوص العربية صحيحة وواضحة، والتخطيط متوازناً، ولا تضف شعارات أو بيانات غير مذكورة. أخرج تصميماً عالي الدقة مناسباً للاستخدام والطباعة.";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(full).then(function(){msg("تم نسخ وصف التصميم. افتح Gemini والصقه في Nano Banana.");},function(){msg("تعذر النسخ التلقائي؛ حدد النص وانسخه يدوياً.",true);});}else{msg("المتصفح لا يدعم النسخ التلقائي؛ انسخ الوصف يدوياً.",true);}});
+  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var node=newNode("صورة مضافة","image",viewport.x+500,viewport.y+300);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
   $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
   $("wb-zoom-reset").addEventListener("click", function () { viewport = { zoom: 1, x: 0, y: 0 }; updateViewBox(); scheduleSave(); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
@@ -230,7 +268,7 @@
   $("wb-load-project").addEventListener("click", function () {
     var id = $("wb-projects").value; if (!id) return;
     BK.getProject("whiteboard", id).then(function (item) {
-      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0} };
+      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
       selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
     });
   });
@@ -255,7 +293,7 @@
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
     var reader=new FileReader();
-    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges,view:data.view||{zoom:1,x:0,y:0}};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
+    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges,view:data.view||{zoom:1,x:0,y:0},background:data.background||"#ffffff"};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
     reader.readAsText(file,"utf-8");this.value="";
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});

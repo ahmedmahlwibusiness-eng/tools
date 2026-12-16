@@ -14,7 +14,7 @@ var labels={
  ocr:'استخراج النص من الصور',
  rec:'مطابقة الملفات',
  budget:'الموازنة التقديرية',
- whiteboard:'السبورة الذكية',
+ whiteboard:'استوديو الإبداع والتخطيط الذكي',
  certificates:'مصمم الشهادات',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل'};
