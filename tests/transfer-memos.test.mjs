@@ -131,14 +131,14 @@ test('transfer memo keeps single and multiple DOM selectors separate',()=>{
 test('transfer memo editor uses the official letterhead palette and compact three-step navigation',()=>{
   assert.ok(memoUiSource.includes("title:'معاينة ومراجعة مباشرة'"));
   assert.ok(memoUiSource.includes("<strong>معاينة ومراجعة مباشرة</strong>"));
-  assert.ok(memoEditorCssSource.includes('Official-letterhead UI palette: steel blue, deep navy and burgundy.'));
-  assert.ok(memoEditorCssSource.includes('--c1:#173e56'));
-  assert.ok(memoEditorCssSource.includes('--c2:#8f202a'));
-  assert.ok(memoEditorCssSource.includes('width:max-content!important'));
-  assert.ok(memoEditorCssSource.includes('flex:0 1 auto!important'));
-  assert.ok(memoEditorCssSource.includes('.memo-page .memo-editor-step.is-active'));
-  assert.ok(memoEditorCssSource.includes('background:#173e56!important'));
-  assert.ok(memoEditorCssSource.includes('.memo-page .memo-transfer-edit-table th'));
+  assert.ok(cssSource.includes('Official-letterhead UI palette: steel blue, deep navy and burgundy.'));
+  assert.ok(cssSource.includes('--c1:#173e56'));
+  assert.ok(cssSource.includes('--c2:#8f202a'));
+  assert.ok(cssSource.includes('width:max-content!important'));
+  assert.ok(cssSource.includes('flex:0 1 auto!important'));
+  assert.ok(cssSource.includes('.memo-page .memo-editor-step.is-active'));
+  assert.ok(cssSource.includes('background:#173e56!important'));
+  assert.ok(cssSource.includes('.memo-page .memo-transfer-edit-table th'));
 });
 
 test('transfer memo renders a responsive A4 document with a blank default sheet and optional personal letterhead',async()=>{
