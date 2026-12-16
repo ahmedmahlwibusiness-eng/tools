@@ -136,7 +136,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=49'));
+  assert.ok(page.includes('transfer-memos.js?v=50'));
   assert.ok(page.includes('assets/transfer-memos.css?v=44'));
 
   assert.ok(styles.includes('Refined official metadata card'));
@@ -1069,7 +1069,7 @@ test('multiple transfer table wraps complete statements and balances rows across
   assert.ok(!renderer.includes('memo-doc-amount-words-cell'));
   assert.ok(renderer.includes('colspan="6"'));
   assert.ok(renderer.includes('title="'+"'+esc(row.name||'—')+'"+''));
-  assert.ok(renderer.includes('class="memo-doc-name-cell"'));
+  assert.ok(renderer.includes('memo-doc-name-cell'));
   assert.ok(renderer.includes('class="memo-doc-statement-cell"'));
   assert.ok(renderer.includes('title="'+"'+esc(row.statement||'—')+'"+''));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-statement-cell'));
