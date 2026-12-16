@@ -4,7 +4,7 @@
   var root = $("whiteboard-root");
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
-  var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
+  var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], canvas: { width: 1600, height: 1000, format: "board" } };
   var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, dirty = false, saveRevision = 0;
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
@@ -14,10 +14,13 @@
     var style = getComputedStyle(shell);
     return [style.getPropertyValue("--brand-primary").trim() || "#315b86", style.getPropertyValue("--brand-secondary").trim() || "#2f8b83", style.getPropertyValue("--brand-accent").trim() || "#c69b4c"];
   }
+  var CANVAS_PRESETS = { board: { width: 1600, height: 1000 }, post: { width: 1080, height: 1350 }, square: { width: 1080, height: 1080 }, story: { width: 1080, height: 1920 }, slide: { width: 1920, height: 1080 }, a4: { width: 1240, height: 1754 } };
+  function canvasSize() { if (!state.canvas || !Number.isFinite(state.canvas.width) || !Number.isFinite(state.canvas.height)) state.canvas = { width: 1600, height: 1000, format: "board" }; return state.canvas; }
   function newNode(text, type, x, y, color) {
-    return { id: BK.randomId("n_"), text: text || "اكتب فكرتك هنا", type: type || "box", x: x == null ? 650 : x, y: y == null ? 390 : y,
-      w: type === "sticky" ? 260 : type === "circle" ? 190 : type === "text" ? 320 : type === "image" ? 360 : 280,
-      h: type === "sticky" ? 170 : type === "circle" ? 150 : type === "text" ? 85 : type === "image" ? 220 : 120, color: color || colorSet()[0] };
+    type = type || "box";
+    var dimensions = { box: [280,120], sticky: [260,170], circle: [190,150], text: [420,130], image: [360,220], triangle: [190,160], star: [170,160], arrow: [280,100], line: [280,24], pill: [280,100] }[type] || [280,120];
+    return { id: BK.randomId("n_"), text: text == null ? "اكتب فكرتك هنا" : text, type: type, x: x == null ? 650 : x, y: y == null ? 390 : y,
+      w: dimensions[0], h: dimensions[1], color: color || colorSet()[0], textColor: type === "sticky" ? "#273449" : type === "text" ? "#263445" : "#ffffff", fontSize: type === "text" ? 34 : 25, fontWeight: 700, align: "center" };
   }
   function remember() {
     history.push(clone(state)); if (history.length > 40) history.shift(); future = []; updateHistoryButtons();
@@ -25,42 +28,55 @@
   function updateHistoryButtons() { $("wb-undo").disabled = !history.length; $("wb-redo").disabled = !future.length; }
   function applyTemplate(type) {
     var colors = colorSet(), nodes = [], edges = [];
-    function add(text, x, y, color, shape) { var node = newNode(text, shape || "box", x, y, color); nodes.push(node); return node.id; }
+    function add(text, x, y, color, shape, style) { var node = newNode(text, shape || "box", x, y, color); if (style) Object.keys(style).forEach(function (key) { node[key] = style[key]; }); nodes.push(node); return node.id; }
     function edge(from, to) { edges.push({ id: BK.randomId("e_"), from: from, to: to }); }
-    if (type === "mindmap") {
-      var center = add("الفكرة الرئيسية", 660, 395, colors[0], "circle");
-      var points = [[250,150,"المحور الأول"],[660,90,"المحور الثاني"],[1080,150,"المحور الثالث"],[250,650,"المحور الرابع"],[1080,650,"المحور الخامس"]];
-      points.forEach(function (p,i) { var id=add(p[2],p[0],p[1],colors[(i+1)%3],"sticky"); edge(center,id); });
-    } else if (type === "org") {
-      var top = add("المدير العام", 660, 65, colors[0]);
-      var depts = [["الإدارة المالية",170,335],["الموارد البشرية",500,335],["الإدارة التجارية",830,335],["إدارة العمليات",1160,335]];
-      depts.forEach(function (d,i) { var id=add(d[0],d[1],d[2],colors[(i+1)%3]); edge(top,id);
-        var sub=add(i===0?"الحسابات والخزينة":i===1?"التوظيف والتدريب":i===2?"المبيعات والتسويق":"التشغيل والجودة",d[1],600,colors[(i+2)%3],"sticky"); edge(id,sub); });
-    } else if (type === "flow") {
-      var labels=["بداية","استقبال الطلب","مراجعة البيانات","اتخاذ القرار","تنفيذ الإجراء","نهاية"];
-      var previous="";
-      labels.forEach(function (label,i) { var id=add(label,95+i*245,390,colors[i%3],i===0||i===5?"circle":"box"); if(previous)edge(previous,id); previous=id; });
-    } else if (type === "swot") {
-      add("نقاط القوة",170,190,colors[0],"sticky"); add("نقاط الضعف",840,190,colors[1],"sticky");
-      add("الفرص",170,560,colors[2],"sticky"); add("التهديدات",840,560,"#b45b5b","sticky");
-    } else if (type === "process") {
-      var labels=["استلام الطلب","التحقق من البيانات","مراجعة المسؤول","الاعتماد","التنفيذ","الأرشفة"];
-      var prev=""; labels.forEach(function(label,i){var id=add(label,90+i*245,390,colors[i%3],i===3?"circle":"box");if(prev)edge(prev,id);prev=id;});
-    } else if (type === "project") {
-      var root=add("المشروع",660,55,colors[0],"circle");
-      var projectBranches=[]; [["التخطيط",150,300],["التنفيذ",540,300],["المتابعة",930,300],["التسليم",1250,300]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);projectBranches.push(id);edge(root,id);});
-      [["تحديد النطاق",150,560],["الموارد والميزانية",480,560],["مؤشرات الإنجاز",810,560],["النتائج",1140,560]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+2)%3],"sticky");edge(projectBranches[i],id);});
-    } else if (type === "meeting") {
-      var center=add("موضوع الاجتماع",660,370,colors[0],"circle");
-      [["الأفكار",180,150],["القرارات",1080,150],["الملاحظات",180,650],["المهام",1080,650]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3],"sticky");edge(center,id);});
-    } else if (type === "floorplan") {
-      add("الاستقبال",180,150,colors[0]);add("مكتب الإدارة",570,150,colors[1]);add("الاجتماعات",960,150,colors[2]);
-      add("المالية",180,470,colors[2]);add("الموظفون",570,470,colors[0]);add("الخدمات",960,470,colors[1]);
-    } else if (type === "infographic") {
-      add("المؤشر الرئيسي",660,70,colors[0],"circle");
-      [["الإنتاجية",150,360],["الجودة",520,360],["التكلفة",890,360],["الإنجاز",1260,360]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);edge(state.nodes[0].id,id);});
+    if (type.indexOf("design-") === 0) {
+      var format = type === "design-post" ? "post" : type === "design-square" ? "square" : type === "design-story" ? "story" : type === "design-presentation" ? "slide" : "a4";
+      var preset = CANVAS_PRESETS[format]; state.canvas = { width: preset.width, height: preset.height, format: format };
+      var w = preset.width, h = preset.height, pad = Math.round(w * .1), minSide = Math.min(w, h), titleSize = Math.max(48, Math.round(minSide * .075));
+      state.background = "#f2ecdf";
+      add("", Math.round(w*.55), Math.round(h*.48), "#d6a676", "circle", { w: Math.round(minSide*.55), h: Math.round(minSide*.55), textColor: "#ffffff" });
+      add("مِداد", pad, Math.round(h*.07), "#315e4b", "text", { w: Math.round(w*.8), h: 70, fontSize: Math.round(minSide*.035), textColor: "#315e4b", align: "right" });
+      add("لحظات\nتُشبهك", pad, Math.round(h*.22), "#263b32", "text", { w: Math.round(w*.78), h: Math.round(h*.22), fontSize: titleSize, textColor: "#263b32", align: "right" });
+      add("مجموعة جديدة بتفاصيل هادئة وألوان مستوحاة من الطبيعة.", pad, Math.round(h*.51), "#42594d", "text", { w: Math.round(w*.72), h: Math.round(h*.13), fontSize: Math.max(22, Math.round(minSide*.026)), textColor: "#42594d", align: "right", fontWeight: 500 });
+      add("اكتشف المجموعة", pad, Math.round(h*.76), "#315e4b", "pill", { w: Math.round(w*.48), h: Math.max(74, Math.round(minSide*.09)), fontSize: Math.max(20, Math.round(minSide*.024)), textColor: "#ffffff" });
+      add("إطلاق جديد · ٢٠٢٦", pad, Math.round(h*.91), "#315e4b", "text", { w: Math.round(w*.8), h: 54, fontSize: Math.max(16, Math.round(minSide*.018)), textColor: "#315e4b", align: "right" });
+    } else {
+      state.canvas = { width: CANVAS_PRESETS.board.width, height: CANVAS_PRESETS.board.height, format: "board" };
+      if (type === "mindmap") {
+        var center = add("الفكرة الرئيسية", 660, 395, colors[0], "circle");
+        var points = [[250,150,"المحور الأول"],[660,90,"المحور الثاني"],[1080,150,"المحور الثالث"],[250,650,"المحور الرابع"],[1080,650,"المحور الخامس"]];
+        points.forEach(function (p,i) { var id=add(p[2],p[0],p[1],colors[(i+1)%3],"sticky"); edge(center,id); });
+      } else if (type === "org") {
+        var top = add("المدير العام", 660, 65, colors[0]);
+        var depts = [["الإدارة المالية",170,335],["الموارد البشرية",500,335],["الإدارة التجارية",830,335],["إدارة العمليات",1160,335]];
+        depts.forEach(function (d,i) { var id=add(d[0],d[1],d[2],colors[(i+1)%3]); edge(top,id);
+          var sub=add(i===0?"الحسابات والخزينة":i===1?"التوظيف والتدريب":i===2?"المبيعات والتسويق":"التشغيل والجودة",d[1],600,colors[(i+2)%3],"sticky"); edge(id,sub); });
+      } else if (type === "flow") {
+        var labels=["بداية","استقبال الطلب","مراجعة البيانات","اتخاذ القرار","تنفيذ الإجراء","نهاية"], previous="";
+        labels.forEach(function (label,i) { var id=add(label,95+i*245,390,colors[i%3],i===0||i===5?"circle":"box"); if(previous)edge(previous,id); previous=id; });
+      } else if (type === "swot") {
+        add("نقاط القوة",170,190,colors[0],"sticky"); add("نقاط الضعف",840,190,colors[1],"sticky");
+        add("الفرص",170,560,colors[2],"sticky"); add("التهديدات",840,560,"#b45b5b","sticky");
+      } else if (type === "process") {
+        var processLabels=["استلام الطلب","التحقق من البيانات","مراجعة المسؤول","الاعتماد","التنفيذ","الأرشفة"], prev="";
+        processLabels.forEach(function(label,i){var id=add(label,90+i*245,390,colors[i%3],i===3?"circle":"box");if(prev)edge(prev,id);prev=id;});
+      } else if (type === "project") {
+        var projectRoot=add("المشروع",660,55,colors[0],"circle"), projectBranches=[];
+        [["التخطيط",150,300],["التنفيذ",540,300],["المتابعة",930,300],["التسليم",1250,300]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);projectBranches.push(id);edge(projectRoot,id);});
+        [["تحديد النطاق",150,560],["الموارد والميزانية",480,560],["مؤشرات الإنجاز",810,560],["النتائج",1140,560]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+2)%3],"sticky");edge(projectBranches[i],id);});
+      } else if (type === "meeting") {
+        var meetingRoot=add("موضوع الاجتماع",660,370,colors[0],"circle");
+        [["الأفكار",180,150],["القرارات",1080,150],["الملاحظات",180,650],["المهام",1080,650]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3],"sticky");edge(meetingRoot,id);});
+      } else if (type === "floorplan") {
+        add("الاستقبال",180,150,colors[0]);add("مكتب الإدارة",570,150,colors[1]);add("الاجتماعات",960,150,colors[2]);
+        add("المالية",180,470,colors[2]);add("الموظفون",570,470,colors[0]);add("الخدمات",960,470,colors[1]);
+      } else if (type === "infographic") {
+        var infographicRoot=add("المؤشر الرئيسي",660,70,colors[0],"circle");
+        [["الإنتاجية",150,360],["الجودة",520,360],["التكلفة",890,360],["الإنجاز",1260,360]].forEach(function(d,i){var id=add(d[0],d[1],d[2],colors[(i+1)%3]);edge(infographicRoot,id);});
+      }
     }
-    state.type = type; state.nodes = nodes; state.edges = edges; selected = ""; connectMode = false; connectFirst = "";
+    state.type = type; state.nodes = nodes; state.edges = edges; selected = ""; connectMode = false; connectFirst = ""; viewport = { zoom: 1, x: 0, y: 0 };
     $("wb-template").value = type; draw(); scheduleSave();
   }
   function svgEl(tag, attrs) {
@@ -70,7 +86,7 @@
   }
   function center(node) { return { x: node.x + node.w / 2, y: node.y + node.h / 2 }; }
   function updateViewBox() {
-    var width = 1600 / viewport.zoom, height = 1000 / viewport.zoom;
+    var canvas = canvasSize(), width = canvas.width / viewport.zoom, height = canvas.height / viewport.zoom;
     svg.setAttribute("viewBox", [viewport.x, viewport.y, width, height].join(" "));
     state.view = { zoom: viewport.zoom, x: viewport.x, y: viewport.y };
     $("wb-zoom-value").textContent = Math.round(viewport.zoom * 100) + "%";
@@ -82,26 +98,27 @@
     updateViewBox();
   }
   function setZoom(next) {
-    var oldWidth = 1600 / viewport.zoom, oldHeight = 1000 / viewport.zoom;
+    var canvas = canvasSize(), oldWidth = canvas.width / viewport.zoom, oldHeight = canvas.height / viewport.zoom;
     var centerX = viewport.x + oldWidth / 2, centerY = viewport.y + oldHeight / 2;
     viewport.zoom = Math.max(0.5, Math.min(3, next));
-    viewport.x = centerX - (1600 / viewport.zoom) / 2;
-    viewport.y = centerY - (1000 / viewport.zoom) / 2;
+    viewport.x = centerX - (canvas.width / viewport.zoom) / 2;
+    viewport.y = centerY - (canvas.height / viewport.zoom) / 2;
     updateViewBox(); scheduleSave();
   }
   function draw() {
-    if (state.view) restoreViewport(state.view);
-    else updateViewBox();
+    if (state.view) restoreViewport(state.view); else updateViewBox();
+    var canvas = canvasSize(), cw = canvas.width, ch = canvas.height;
     svg.innerHTML = "";
     if ($("wb-background")) $("wb-background").value = /^#[0-9a-f]{6}$/i.test(state.background || "") ? state.background : "#ffffff";
+    if ($("wb-canvas-size")) $("wb-canvas-size").value = canvas.format || "board";
     var defs = svgEl("defs");
     var marker = svgEl("marker", { id: "wb-arrow", markerWidth: "10", markerHeight: "10", refX: "8", refY: "3", orient: "auto", markerUnits: "strokeWidth" });
     marker.appendChild(svgEl("path", { d: "M0,0 L0,6 L9,3 z", fill: colorSet()[0] })); defs.appendChild(marker);
     var grid = svgEl("pattern", { id: "wb-grid", width: "24", height: "24", patternUnits: "userSpaceOnUse" });
-    grid.appendChild(svgEl("path", { d: "M24 0H0V24", fill: "none", stroke: "#e6ebf3", "stroke-width": "1" }));
-    defs.appendChild(grid); svg.appendChild(defs);
-    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: state.background || "#ffffff", rx: 0 }));
-    svg.appendChild(svgEl("rect", { x: -10000, y: -10000, width: 20000, height: 20000, fill: "url(#wb-grid)" }));
+    grid.appendChild(svgEl("path", { d: "M24 0H0V24", fill: "none", stroke: "#e6ebf3", "stroke-width": "1" })); defs.appendChild(grid); svg.appendChild(defs);
+    svg.appendChild(svgEl("rect", { id: "wb-workspace-bg", x: -10000, y: -10000, width: 20000, height: 20000, fill: "#f1f3f7" }));
+    svg.appendChild(svgEl("rect", { id: "wb-workspace-grid", x: -10000, y: -10000, width: 20000, height: 20000, fill: "url(#wb-grid)" }));
+    svg.appendChild(svgEl("rect", { id: "wb-artboard", x: 0, y: 0, width: cw, height: ch, fill: state.background || "#ffffff", stroke: "#cbd2de", "stroke-width": 3, rx: 8 }));
     state.edges.forEach(function (edge) {
       var a = nodeById(edge.from), b = nodeById(edge.to); if (!a || !b) return;
       var ca = center(a), cb = center(b);
@@ -109,27 +126,21 @@
     });
     state.nodes.forEach(function (node) {
       var group = svgEl("g", { class: "wb-node" + (selected === node.id ? " selected" : ""), "data-node-id": node.id, transform: "translate(" + node.x + " " + node.y + ")" });
-      var rectAttrs = { x: 0, y: 0, width: node.w, height: node.h, rx: node.type === "sticky" ? 8 : 18, fill: node.type === "text" || node.type === "image" ? "transparent" : (node.color || "#315b86"), stroke: node.type === "text" ? "transparent" : "#ffffff", "stroke-width": 2 };
-      if (node.type === "circle") group.appendChild(svgEl("ellipse", { cx: node.w/2, cy: node.h/2, rx: node.w/2, ry: node.h/2, fill: node.color || "#315b86", stroke: "#ffffff", "stroke-width": 3 }));
-      else group.appendChild(svgEl("rect", rectAttrs));
-      if (node.type === "sticky") {
-        group.querySelector("rect").setAttribute("fill", node.color || "#f5d982");
-        group.querySelector("rect").setAttribute("stroke", "#d9c47c");
-      }
-      if (node.type === "image" && node.image) {
-        group.appendChild(svgEl("image", {x:0,y:0,width:node.w,height:node.h,href:node.image,preserveAspectRatio:"xMidYMid meet"}));
-      }
-      var lines = node.type === "image" ? [] : String(node.text || "").split(/\n/), maxLines = node.type === "circle" ? 4 : 5;
-      if (lines.length > maxLines) lines = lines.slice(0, maxLines);
-      var lineHeight = node.type === "text" ? 30 : 31;
-      var totalHeight = (lines.length - 1) * lineHeight;
-      var y = node.h / 2 - totalHeight / 2 + 8;
-      lines.forEach(function (line, index) {
-        var text = svgEl("text", { x: node.w/2, y: y + index*lineHeight, "text-anchor": "middle", "dominant-baseline": "middle",
-          fill: node.type === "sticky" ? "#273449" : node.type === "text" ? "#263445" : "#ffffff", "font-size": node.type === "text" ? 25 : 24, "font-weight": 700, direction: "rtl" });
-        text.textContent = line.length > 24 ? line.slice(0,23)+"…" : line;
-        group.appendChild(text);
-      });
+      var fill = node.color || "#315b86", stroke = node.stroke || (node.type === "text" || node.type === "image" || node.type === "line" ? "transparent" : "#ffffff");
+      if (node.type === "circle") group.appendChild(svgEl("ellipse", { cx: node.w/2, cy: node.h/2, rx: node.w/2, ry: node.h/2, fill: fill, stroke: stroke, "stroke-width": 3 }));
+      else if (node.type === "triangle") group.appendChild(svgEl("polygon", { points: "0,"+node.h+" "+(node.w/2)+",0 "+node.w+","+node.h, fill: fill, stroke: stroke, "stroke-width": 3, "stroke-linejoin": "round" }));
+      else if (node.type === "star") { var starPoints=[]; for(var si=0;si<10;si++){var sr=si%2===0?Math.min(node.w,node.h)*.48:Math.min(node.w,node.h)*.22,sa=-Math.PI/2+si*Math.PI/5;starPoints.push((node.w/2+Math.cos(sa)*sr)+" "+(node.h/2+Math.sin(sa)*sr));} group.appendChild(svgEl("polygon",{points:starPoints.join(","),fill:fill,stroke:stroke,"stroke-width":3,"stroke-linejoin":"round"})); }
+      else if (node.type === "arrow") group.appendChild(svgEl("polygon", { points: "0,"+(node.h*.3)+" "+(node.w*.62)+","+(node.h*.3)+" "+(node.w*.62)+",0 "+node.w+","+(node.h/2)+" "+(node.w*.62)+","+node.h+" "+(node.w*.62)+","+(node.h*.7)+" 0,"+(node.h*.7), fill: fill, stroke: stroke, "stroke-width": 3, "stroke-linejoin": "round" }));
+      else if (node.type === "line") group.appendChild(svgEl("line", { x1: 8, y1: node.h/2, x2: node.w-8, y2: node.h/2, stroke: fill, "stroke-width": Math.max(5, Math.min(16,node.h*.45)), "stroke-linecap": "round" }));
+      else { var radius = node.type === "sticky" ? 8 : node.type === "pill" ? Math.min(node.h/2,48) : 18; group.appendChild(svgEl("rect", { x: 0, y: 0, width: node.w, height: node.h, rx: radius, fill: node.type === "text" || node.type === "image" ? "transparent" : fill, stroke: stroke, "stroke-width": 3 })); }
+      if (node.type === "image" && node.image) group.appendChild(svgEl("image", { x:0, y:0, width:node.w, height:node.h, href:node.image, preserveAspectRatio:"xMidYMid slice" }));
+      var fontSize = Math.max(12, Math.min(120, Number(node.fontSize) || (node.type === "text" ? 34 : 25)));
+      var lines = node.type === "image" || node.type === "line" ? [] : String(node.text || "").split(/\n/), wrapped = [], maxChars = Math.max(5, Math.floor((node.w-28)/(fontSize*.62)));
+      lines.forEach(function(line){var words=line.split(/\s+/),current="";words.forEach(function(word){var candidate=current?current+" "+word:word;if(candidate.length>maxChars&&current){wrapped.push(current);current=word;}else current=candidate;});if(current)wrapped.push(current);});
+      lines = wrapped; var maxLines = Math.max(1, Math.min(12, Math.floor((node.h-20)/(fontSize*1.25)))); if(lines.length>maxLines){lines=lines.slice(0,maxLines);lines[maxLines-1]=lines[maxLines-1].replace(/[.…]*$/,"")+"…";}
+      var lineHeight = fontSize*1.25, totalHeight = Math.max(0,(lines.length-1)*lineHeight), y = node.h/2-totalHeight/2;
+      var align = node.align || "center", tx = align === "right" ? node.w-16 : align === "left" ? 16 : node.w/2, anchor = align === "center" ? "middle" : "start";
+      lines.forEach(function(line,index){var text=svgEl("text",{x:tx,y:y+index*lineHeight,"text-anchor":anchor,"dominant-baseline":"middle",fill:node.textColor||(node.type==="sticky"?"#273449":node.type==="text"?"#263445":"#ffffff"),"font-size":fontSize,"font-weight":node.fontWeight||700,direction:"rtl"});text.textContent=line;group.appendChild(text);});
       svg.appendChild(group);
     });
     $("wb-board-caption").textContent = state.name || "لوحة جديدة";
@@ -145,12 +156,18 @@
     if(!state.nodes.length)host.textContent="لا توجد عناصر بعد.";
   }
   function updateProperties() {
-    var node = nodeById(selected), text = $("wb-node-text"), color = $("wb-node-color");
-    text.disabled = !node; color.disabled = !node; $("wb-duplicate").disabled = !node; $("wb-delete").disabled = !node;
-    $("wb-selection-hint").textContent = node ? "عنصر محدد" : connectMode ? "اختر عنصرين لربطهما" : "حدد عنصرًا لتعديله";
+    var node = nodeById(selected), text = $("wb-node-text"), color = $("wb-node-color"), font = $("wb-node-font-size"), textColor = $("wb-node-text-color"), width = $("wb-node-width"), height = $("wb-node-height"), align = $("wb-node-align");
+    text.disabled = !node; color.disabled = !node; font.disabled = !node; textColor.disabled = !node; width.disabled = !node; height.disabled = !node; align.disabled = !node;
+    $("wb-duplicate").disabled = !node; $("wb-delete").disabled = !node;
+    $("wb-selection-hint").textContent = node ? "عنصر محدد — عدّل خصائصه أدناه" : connectMode ? "اختر عنصرين لربطهما" : "حدد عنصرًا لتعديله";
     text.value = node ? node.text : ""; color.value = node ? node.color || "#315b86" : "#315b86";
+    font.value = node ? node.fontSize || 25 : 25; textColor.value = node ? node.textColor || "#ffffff" : "#ffffff";
+    width.value = node ? Math.round(node.w) : 280; height.value = node ? Math.round(node.h) : 120; align.value = node ? node.align || "center" : "center";
     if ($("wb-add-child")) $("wb-add-child").disabled = !node;
     if ($("wb-remove-parent")) $("wb-remove-parent").disabled = !node || !state.edges.some(function(e){return e.to===node.id;});
+    var index = node ? state.nodes.findIndex(function(item){return item.id===node.id;}) : -1;
+    if ($("wb-layer-up")) $("wb-layer-up").disabled = index < 0 || index >= state.nodes.length-1;
+    if ($("wb-layer-down")) $("wb-layer-down").disabled = index <= 0;
   }
   function point(event) {
     var p = svg.createSVGPoint(); p.x = event.clientX; p.y = event.clientY;
@@ -162,7 +179,7 @@
       selected = ""; draw();
       if (!connectMode) {
         pan = { clientX: event.clientX, clientY: event.clientY, x: viewport.x, y: viewport.y,
-          width: 1600 / viewport.zoom, height: 1000 / viewport.zoom };
+          width: canvasSize().width / viewport.zoom, height: canvasSize().height / viewport.zoom };
         try { svg.setPointerCapture(event.pointerId); } catch (_) {}
       }
       return;
@@ -201,13 +218,14 @@
   svg.addEventListener("dblclick", function (event) {
     var group = event.target.closest && event.target.closest("[data-node-id]"); if (!group) return;
     var node = nodeById(group.getAttribute("data-node-id")); if (!node) return;
-    var value = window.prompt("اكتب نص العنصر", node.text); if (value !== null) { remember(); node.text = value.slice(0,300); draw(); scheduleSave(); }
+    selected = node.id; draw(); $("wb-node-text").focus(); $("wb-node-text").select(); msg("عدّل النص من لوحة الخصائص.");
   });
   function addNode(type) {
     remember();
-    var count = state.nodes.length, x = viewport.x + (1600 / viewport.zoom) / 2 - 140 + (count % 4) * 35, y = viewport.y + (1000 / viewport.zoom) / 2 - 60 + (count % 5) * 25;
+    var canvas = canvasSize(), count = state.nodes.length, x = viewport.x + (canvas.width / viewport.zoom) / 2 - 140 + (count % 4) * 35, y = viewport.y + (canvas.height / viewport.zoom) / 2 - 60 + (count % 5) * 25;
     var colors = colorSet(), color = type === "sticky" ? "#f5d982" : colors[count % colors.length];
-    var node = newNode(type === "sticky" ? "ملاحظة جديدة" : type === "circle" ? "موضوع" : type === "text" ? "اكتب نصًا" : "عنصر جديد", type, x, y, color);
+    var labels = { sticky:"ملاحظة جديدة", circle:"موضوع", text:"اكتب نصًا", image:"صورة مضافة", triangle:"مثلث", star:"نجمة", arrow:"عنوان السهم", line:"", pill:"زر جديد", box:"عنصر جديد" };
+    var node = newNode(labels[type] == null ? "عنصر جديد" : labels[type], type, x, y, color);
     state.nodes.push(node); selected = node.id; draw(); $("wb-node-text").focus(); scheduleSave();
   }
   root.querySelectorAll("[data-add]").forEach(function (button) { button.addEventListener("click", function () { addNode(button.dataset.add); }); });
@@ -215,10 +233,11 @@
   $("wb-add-child").addEventListener("click",function(){var parent=nodeById(selected);if(!parent)return;remember();var child=newNode("عنصر تابع","box",parent.x+35,parent.y+parent.h+105,colorSet()[1]);state.nodes.push(child);state.edges=state.edges.filter(function(e){return !(e.from===parent.id&&e.to===child.id);});state.edges.push({id:BK.randomId("e_"),from:parent.id,to:child.id});selected=child.id;draw();scheduleSave();});
   $("wb-remove-parent").addEventListener("click",function(){if(!selected)return;remember();state.edges=state.edges.filter(function(e){return e.to!==selected;});draw();scheduleSave();});
   $("wb-background").addEventListener("change",function(){remember();state.background=this.value;draw();scheduleSave();});
+  $("wb-canvas-size").addEventListener("change",function(){var preset=CANVAS_PRESETS[this.value];if(!preset)return;var old=canvasSize();if(old.width===preset.width&&old.height===preset.height)return;remember();var scale=Math.min(preset.width/old.width,preset.height/old.height),offsetX=(preset.width-old.width*scale)/2,offsetY=(preset.height-old.height*scale)/2;state.nodes.forEach(function(node){node.x=offsetX+node.x*scale;node.y=offsetY+node.y*scale;node.w*=scale;node.h*=scale;node.fontSize=Math.max(12,Math.round((node.fontSize||25)*scale));});state.canvas={width:preset.width,height:preset.height,format:this.value};viewport={zoom:1,x:0,y:0};draw();scheduleSave();msg("تم تغيير مقاس صفحة التصميم.");});
   $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-editor");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
   $("wb-page-size").addEventListener("change",function(){var size=applyPrintPageSize(this.value);msg("تم ضبط مقاس الطباعة: "+size);});
   $("wb-copy-prompt").addEventListener("click",function(){var p=$("wb-ai-prompt").value.trim();if(!p){msg("اكتب وصف التصميم أولاً.",true);return;}var full="أنشئ تصميماً احترافياً باللغة العربية مع مراعاة اتجاه RTL. "+p+" اجعل النصوص العربية صحيحة وواضحة، والتخطيط متوازناً، ولا تضف شعارات أو بيانات غير مذكورة. أخرج تصميماً عالي الدقة مناسباً للاستخدام والطباعة.";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(full).then(function(){msg("تم نسخ وصف التصميم. افتح Gemini والصقه في Nano Banana.");},function(){msg("تعذر النسخ التلقائي؛ حدد النص وانسخه يدوياً.",true);});}else{msg("المتصفح لا يدعم النسخ التلقائي؛ انسخ الوصف يدوياً.",true);}});
-  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var node=newNode("صورة مضافة","image",viewport.x+500,viewport.y+300);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
+  $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var canvas=canvasSize(),node=newNode("صورة مضافة","image",viewport.x+canvas.width/2-180,viewport.y+canvas.height/2-110);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
   $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
   $("wb-zoom-reset").addEventListener("click", function () { viewport = { zoom: 1, x: 0, y: 0 }; updateViewBox(); scheduleSave(); });
   $("wb-connect").addEventListener("click", function () { connectMode = !connectMode; connectFirst = ""; $("wb-connect").setAttribute("aria-pressed", String(connectMode)); msg(connectMode ? "اختر العنصر الأول ثم العنصر الثاني." : "تم إيقاف وضع الربط."); updateProperties(); });
@@ -230,8 +249,15 @@
     textEditBefore = null;
   });
   $("wb-node-color").addEventListener("change", function () { var node = nodeById(selected); if (!node) return; remember(); node.color = this.value; draw(); scheduleSave(); });
+  $("wb-node-font-size").addEventListener("change",function(){var node=nodeById(selected);if(!node)return;remember();node.fontSize=Math.max(12,Math.min(120,Number(this.value)||25));draw();scheduleSave();});
+  $("wb-node-text-color").addEventListener("change",function(){var node=nodeById(selected);if(!node)return;remember();node.textColor=this.value;draw();scheduleSave();});
+  $("wb-node-width").addEventListener("change",function(){var node=nodeById(selected);if(!node)return;remember();node.w=Math.max(40,Math.min(3000,Number(this.value)||node.w));draw();scheduleSave();});
+  $("wb-node-height").addEventListener("change",function(){var node=nodeById(selected);if(!node)return;remember();node.h=Math.max(30,Math.min(3000,Number(this.value)||node.h));draw();scheduleSave();});
+  $("wb-node-align").addEventListener("change",function(){var node=nodeById(selected);if(!node)return;remember();node.align=this.value;draw();scheduleSave();});
   $("wb-delete").addEventListener("click", function () { if (!selected) return; remember(); state.nodes = state.nodes.filter(function (node) { return node.id !== selected; }); state.edges = state.edges.filter(function (edge) { return edge.from !== selected && edge.to !== selected; }); selected = ""; draw(); scheduleSave(); });
   $("wb-duplicate").addEventListener("click", function () { var node = nodeById(selected); if (!node) return; remember(); var copy = clone(node); copy.id = BK.randomId("n_"); copy.x += 35; copy.y += 35; copy.text += " - نسخة"; state.nodes.push(copy); selected = copy.id; draw(); scheduleSave(); });
+  function moveLayer(delta){var index=state.nodes.findIndex(function(node){return node.id===selected;});var next=index+delta;if(index<0||next<0||next>=state.nodes.length)return;remember();var item=state.nodes[index];state.nodes.splice(index,1);state.nodes.splice(next,0,item);draw();scheduleSave();}
+  $("wb-layer-up").addEventListener("click",function(){moveLayer(1)});$("wb-layer-down").addEventListener("click",function(){moveLayer(-1)});
   $("wb-apply-template").addEventListener("click", function () {
     var type = $("wb-template").value;
     if (state.nodes.length && !window.confirm("سيستبدل القالب الحالي عناصر اللوحة. هل تريد المتابعة؟")) return;
@@ -240,7 +266,7 @@
   $("wb-new").addEventListener("click", function () {
     if ((state.nodes.length || dirty) && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ التعديلات الحالية أولاً.")) return;
     var begin = function () {
-      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], view: { zoom: 1, x: 0, y: 0 } };
+      remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], canvas: {width:1600,height:1000,format:"board"}, view: { zoom: 1, x: 0, y: 0 } };
       viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
     };
     if (dirty) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
@@ -280,7 +306,7 @@
     function openProject() {
       BK.getProject("whiteboard", id).then(function (item) {
         if (!item) { msg("المشروع المطلوب غير موجود.", true); return; }
-        state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
+        state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], canvas:item.canvas||{width:1600,height:1000,format:"board"}, view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
         dirty = false; selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
       }).catch(function (error) { msg(error.message || "تعذّر فتح المشروع المحفوظ.", true); });
     }
@@ -300,13 +326,13 @@
     a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},1500);
   }
   function exportBounds() {
-    var minX=0,minY=0,maxX=1600,maxY=1000,padding=60;
+    var canvas=canvasSize(),minX=0,minY=0,maxX=canvas.width,maxY=canvas.height,padding=canvas.format==="board"?60:0;
     state.nodes.forEach(function(node){minX=Math.min(minX,Number(node.x)||0);minY=Math.min(minY,Number(node.y)||0);maxX=Math.max(maxX,(Number(node.x)||0)+(Number(node.w)||0));maxY=Math.max(maxY,(Number(node.y)||0)+(Number(node.h)||0));});
     minX-=padding;minY-=padding;maxX+=padding;maxY+=padding;
     return {x:minX,y:minY,width:Math.max(320,maxX-minX),height:Math.max(240,maxY-minY)};
   }
   function svgSource() {
-    var copy=svg.cloneNode(true),bounds=exportBounds();copy.setAttribute("xmlns",ns);
+    var copy=svg.cloneNode(true),bounds=exportBounds(),workspaceBg=copy.querySelector("#wb-workspace-bg"),workspaceGrid=copy.querySelector("#wb-workspace-grid");if(workspaceBg)workspaceBg.remove();if(workspaceGrid)workspaceGrid.remove();copy.setAttribute("xmlns",ns);
     copy.setAttribute("viewBox",[bounds.x,bounds.y,bounds.width,bounds.height].join(" "));
     copy.setAttribute("width",String(Math.ceil(bounds.width)));copy.setAttribute("height",String(Math.ceil(bounds.height)));
     return new XMLSerializer().serializeToString(copy);
@@ -338,14 +364,14 @@
     if(!data||typeof data!=="object"||!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");
     if(data.nodes.length>500)throw new Error("المشروع يتجاوز الحد المسموح: 500 عنصر.");
     if(data.edges.length>1000)throw new Error("المشروع يتجاوز الحد المسموح: 1000 رابط.");
-    var allowed=["box","sticky","circle","text","image"],ids={},nodes=[];
+    var allowed=["box","sticky","circle","text","image","triangle","star","arrow","line","pill"],ids={},nodes=[];
     data.nodes.forEach(function(source,index){
       if(!source||typeof source!=="object")throw new Error("بيانات العنصر رقم "+(index+1)+" غير صحيحة.");
       var id=String(source.id||"");if(!id||id.length>100||ids[id])throw new Error("توجد معرّفات عناصر مفقودة أو مكررة.");ids[id]=true;
       var type=allowed.indexOf(source.type)>=0?source.type:"box",x=Number(source.x),y=Number(source.y),w=Number(source.w),h=Number(source.h);
       if(![x,y,w,h].every(Number.isFinite))throw new Error("إحداثيات أو أبعاد أحد العناصر غير صالحة.");
       var color=/^#[0-9a-f]{6}$/i.test(String(source.color||""))?source.color:"#315b86";
-      var node={id:id,type:type,x:Math.max(-9500,Math.min(9500,x)),y:Math.max(-9500,Math.min(9500,y)),w:Math.max(50,Math.min(1600,w)),h:Math.max(40,Math.min(1000,h)),color:color,text:String(source.text||"").slice(0,300)};
+      var node={id:id,type:type,x:Math.max(-9500,Math.min(9500,x)),y:Math.max(-9500,Math.min(9500,y)),w:Math.max(40,Math.min(3000,w)),h:Math.max(30,Math.min(3000,h)),color:color,text:String(source.text||"").slice(0,300),fontSize:Math.max(12,Math.min(120,Number(source.fontSize)||25)),textColor:/^#[0-9a-f]{6}$/i.test(String(source.textColor||""))?source.textColor:(type==="sticky"?"#273449":type==="text"?"#263445":"#ffffff"),fontWeight:Number(source.fontWeight)===500?500:700,align:["left","center","right"].indexOf(source.align)>=0?source.align:"center"};
       if(type==="image"){var imageData=String(source.image||"");if(imageData.length>12*1024*1024)throw new Error("إحدى الصور تتجاوز الحد المسموح داخل المشروع.");if(!/^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(imageData))throw new Error("بيانات إحدى الصور غير آمنة أو غير مدعومة.");node.image=imageData;}
       nodes.push(node);
     });
@@ -354,7 +380,7 @@
     function reaches(start,goal){var stack=[start],seen={};while(stack.length){var current=stack.pop();if(current===goal)return true;if(seen[current])continue;seen[current]=true;(graph[current]||[]).forEach(function(next){stack.push(next);});}return false;}
     edges.forEach(function(edge){if(reaches(edge.to,edge.from))throw new Error("المشروع يحتوي على حلقة في شجرة العلاقات.");});
     var view=data.view||{zoom:1,x:0,y:0};if(!Number.isFinite(Number(view.zoom))||!Number.isFinite(Number(view.x))||!Number.isFinite(Number(view.y)))view={zoom:1,x:0,y:0};
-    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic"].indexOf(data.type)>=0?data.type:"blank",nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
+    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic","design-post","design-square","design-story","design-presentation","design-poster"].indexOf(data.type)>=0?data.type:"blank",canvas:(function(){var c=data.canvas||{},format=CANVAS_PRESETS[c.format]?c.format:"board",base=CANVAS_PRESETS[format];return{width:Number.isFinite(Number(c.width))&&Number(c.width)>=300&&Number(c.width)<=5000?Number(c.width):base.width,height:Number.isFinite(Number(c.height))&&Number(c.height)>=300&&Number(c.height)<=5000?Number(c.height):base.height,format:format};})(),nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
   }
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
@@ -365,6 +391,7 @@
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
   $("wb-redo").addEventListener("click",function(){if(!future.length)return;history.push(clone(state));state=future.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
+  window.addEventListener("keydown",function(event){var tag=(event.target&&event.target.tagName||"").toLowerCase(),editing=tag==="input"||tag==="textarea"||tag==="select"||event.target&&event.target.isContentEditable;if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();$(event.shiftKey?"wb-redo":"wb-undo").click();return;}if(!editing&&(event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();$("wb-delete").click();}});
   window.addEventListener("beforeunload",function(event){if(dirty){event.preventDefault();event.returnValue="";}});
   function initialize() {
     applyPrintPageSize($("wb-page-size").value);
