@@ -1086,7 +1086,10 @@ test('multiple transfer keeps duplicate beneficiaries separate and warns without
   assert.equal(displayed[1].transfers.length,1);
   assert.equal(memo.beneficiaries.length,3,'saved beneficiary records remain unchanged');
   const rows=helpers.memoFlattenRows(displayed);
-  assert.deepEqual(rows.map(row=>row.beneficiaryIndex),[0,1,2]);
+  assert.equal(rows.length,3);
+  assert.equal(rows[0].beneficiaryIndex,0);
+  assert.equal(rows[1].beneficiaryIndex,1);
+  assert.equal(rows[2].beneficiaryIndex,2);
   assert.equal(rows[0].phone,rows[1].phone,'repeated phone values remain visible on each line');
 });
 test('duplicate mobile numbers are allowed after warning and do not fail transfer validation',()=>{
