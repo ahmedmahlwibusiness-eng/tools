@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=45">
 <link rel="stylesheet" href="assets/brand-kit.css?v=1">
-<link rel="stylesheet" href="assets/whiteboard.css?v=5">
+<link rel="stylesheet" href="assets/whiteboard.css?v=6">
 </head>
 <body>
 <div id="chrome"></div>
@@ -25,7 +25,8 @@
     <span class="wb-save-indicator" id="wb-save-status" role="status">جاهز للتصميم</span>
     <div class="wb-app-actions">
       <button class="wb-icon-button" id="wb-undo" type="button" title="تراجع" aria-label="تراجع">↶</button>
-      <button class="wb-icon-button" id="wb-redo" type="button" title="إعادة" aria-label="إعادة">↷</button>
+      <button class="wb-icon-button" id="wb-redo" type="button" title="إعادة" aria-label="إعادة">↷</button><button class="wb-share-open" id="wb-share-open" type="button">مشاركة</button>
+      <a class="wb-org-chart-link" href="org-chart.html">هيكل تنظيمي</a>
       <button class="wb-save-button" id="wb-save" type="button">حفظ</button>
       <details class="wb-export-menu"><summary class="wb-download-button">تنزيل ▾</summary><div class="wb-export-actions">
         <button class="btn" id="wb-export-png" type="button">تنزيل PNG</button>
@@ -43,8 +44,9 @@
       <section class="wb-inspector-section">
         <h3>الصفحة</h3>
         <label class="wb-field">مقاس التصميم<select id="wb-canvas-size">
-          <option value="board">لوحة تنظيمية</option><option value="post">منشور عمودي</option><option value="square">منشور مربع</option><option value="story">قصة عمودية</option><option value="slide">عرض تقديمي</option><option value="a4">A4 للطباعة</option>
+          <option value="board">لوحة تنظيمية</option><option value="post">منشور عمودي</option><option value="square">منشور مربع</option><option value="story">قصة عمودية</option><option value="slide">عرض تقديمي</option><option value="a4">A4 للطباعة</option><option value="custom">مقاس مخصص</option><option value="free">لوحة مفتوحة</option>
         </select></label>
+        <div id="wb-custom-size-fields" class="wb-property-grid wb-custom-size-fields" hidden><label class="wb-field">العرض<input id="wb-custom-width" type="number" min="1" max="3000" step="0.1" value="30"></label><label class="wb-field">الارتفاع<input id="wb-custom-height" type="number" min="1" max="3000" step="0.1" value="20"></label><label class="wb-field">الوحدة<select id="wb-custom-unit"><option value="cm">سم</option><option value="mm">مم</option></select></label></div>
         <label class="wb-field">لون الخلفية<div class="wb-color-row"><input id="wb-background" type="color" value="#ffffff" aria-label="لون خلفية الصفحة"><span>اختر لونًا للخلفية</span></div></label>
         <div class="wb-swatches" aria-label="ألوان خلفية مقترحة">
           <button type="button" data-bg="#ffffff" style="--swatch:#ffffff" aria-label="أبيض"></button><button type="button" data-bg="#f6f3ed" style="--swatch:#f6f3ed" aria-label="عاجي"></button><button type="button" data-bg="#eaf2f1" style="--swatch:#eaf2f1" aria-label="أخضر فاتح"></button><button type="button" data-bg="#eaf0fb" style="--swatch:#eaf0fb" aria-label="أزرق فاتح"></button><button type="button" data-bg="#f6e9e8" style="--swatch:#f6e9e8" aria-label="وردي فاتح"></button><button type="button" data-bg="#202b3c" style="--swatch:#202b3c" aria-label="داكن"></button>
@@ -70,7 +72,7 @@
 
     <section class="wb-main" aria-label="محرر التصميم">
       <div class="wb-contextbar">
-        <div class="wb-context-title"><strong id="wb-board-caption">تصميم جديد</strong><span id="wb-dimensions">1080 × 1350</span></div>
+        <div class="wb-context-title"><strong id="wb-board-caption">تصميم جديد</strong><span id="wb-dimensions">1080 × 1350</span><small class="wb-clipboard-hint">الصق أشكال Canva هنا عبر Ctrl+V</small><small id="wb-share-status" class="wb-share-status" hidden></small></div>
         <div class="wb-context-tools">
           <button class="wb-icon-button" id="wb-fullscreen" type="button" title="ملء الشاشة" aria-label="ملء الشاشة">⛶</button>
           <button class="wb-icon-button" id="wb-zoom-out" type="button" aria-label="تصغير">−</button><span class="wb-zoom-value" id="wb-zoom-value">100%</span><button class="wb-icon-button" id="wb-zoom-in" type="button" aria-label="تكبير">＋</button><button class="wb-fit-button" id="wb-zoom-reset" type="button">ملاءمة</button>
@@ -78,7 +80,7 @@
       </div>
       <div class="wb-stage-wrap">
         <div class="wb-stage" id="wb-stage">
-          <svg id="wb-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" role="img" aria-label="مساحة تصميم قابلة للتحرير"></svg>
+          <svg id="wb-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" role="img" aria-label="مساحة تصميم قابلة للتحرير"></svg><div id="wb-cursors" class="wb-cursors" aria-hidden="true"></div>
           <div class="wb-drop-hint" aria-hidden="true">أفلت الصور هنا لإضافتها إلى تصميمك</div>
         </div>
       </div>
@@ -171,12 +173,13 @@
     </section>
   </details>
 </main>
+<dialog id="wb-share-dialog" class="wb-share-dialog"><form method="dialog" class="wb-share-box"><button class="wb-share-close" value="close" aria-label="إغلاق">×</button><span class="wb-overline">تعاون على التصميم</span><h2>مشاركة السبورة</h2><p>أنشئ رابطًا للعرض أو للتعديل المباشر. يمكن إلغاء الرابط في أي وقت.</p><label class="wb-field">الصلاحية<select id="wb-share-role"><option value="view">عرض فقط</option><option value="edit">عرض وتعديل مباشر</option></select></label><button type="button" id="wb-share-create" class="wb-share-create">إنشاء رابط مشاركة</button><div id="wb-share-result" hidden><label class="wb-field">رابط المشاركة<input id="wb-share-url" readonly></label><div class="wb-share-row"><button id="wb-share-copy" type="button">نسخ الرابط</button><button id="wb-share-revoke" type="button">إلغاء الرابط</button></div></div><div id="wb-share-history" class="wb-share-history"></div></form></dialog>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=60"></script>
 <script>TG.init()</script>
 <script src="assets/brand-kit.js?v=1"></script>
-<script src="assets/whiteboard.js?v=5"></script>
+<script src="assets/whiteboard.js?v=6"></script>
 </body>
 </html>
