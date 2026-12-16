@@ -1176,7 +1176,7 @@ test('multiple transfer table wraps complete statements and balances rows across
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=14'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=15'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
@@ -1205,6 +1205,13 @@ test('transfer memo print clarity keeps the recipient label compact and importan
   assert.ok(memoPrintClarityCssSource.includes('background:#e8f2f8!important'));
   assert.ok(memoPrintClarityCssSource.includes('background:#faf7ed!important'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-print-root .memo-paper--multiple .memo-doc-table{font-size:9pt!important}'));
+  assert.ok(memoPrintClarityCssSource.includes('Print contrast enhancement: stronger existing navy, burgundy, blue-grey and warm-gold palette.'));
+  assert.ok(memoPrintClarityCssSource.includes('print-color-adjust:exact!important'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#12384f!important'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#d7e3eb!important'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#d6e3eb!important'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#d8eadf!important'));
+
 });
 
 test('unauthorized users cannot edit an electronically approved transfer memo',async()=>{
