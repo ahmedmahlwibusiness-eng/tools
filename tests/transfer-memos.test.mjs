@@ -290,8 +290,9 @@ test('memo form actions preserve the latest auto-saved memo identity', () => {
   assert.equal(merged.id, 'memo-2026-0007');
   assert.equal(merged.number, '2026/0007');
   assert.equal(merged.serverValue, true);
-  assert.equal((memoUiSource.match(/mergeMemoFormData\(data,m\)/g) || []).length, 5,
-    'all beneficiary and transfer actions must merge against the current saved memo');
+  assert.equal((memoUiSource.match(/mergeMemoFormData\(data,m\)/g) || []).length, 4);
+  assert.ok(memoUiSource.includes('mergeMemoFormData(data,state.memo||m)'),
+    'the add-to-top action merges the new beneficiary against the latest saved memo');
 });
 
 test('unsaved memo exposes safe cancel and clear actions while permanent deletion waits for save', () => {
