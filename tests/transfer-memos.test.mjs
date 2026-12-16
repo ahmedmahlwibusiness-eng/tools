@@ -543,8 +543,15 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   assert.ok(helpers.memoRowPageUnits(longRows[0])>helpers.memoRowPageUnits(shortRows[0]),'long names and statements increase row height');
   assert.ok(longPages.length>shortPages.length,'long text reserves extra A4 pages instead of being clipped');
   const fifteenPages=helpers.memoPageChunks({kind:'multiple'},shortRows.slice(0,15));
-  assert.equal(fifteenPages.length,2,'fifteen short transfers fit on two A4 pages');
-  assert.ok(Math.abs(fifteenPages[0].rows.length-fifteenPages[1].rows.length)<=1,'the first and second pages receive a balanced row count');
+  assert.equal(fifteenPages.length,1,'fifteen normal transfers fit on one A4 page when their actual text height permits');
+  assert.equal(fifteenPages[0].rows.length,15);
+  const twoLineRows=shortRows.slice(0,15).map(row=>({...row,statement:'تفاصيل حوالة طويلة ومعلومات توضيحية'.repeat(2)}));
+  const twoLinePages=helpers.memoPageChunks({kind:'multiple'},twoLineRows);
+  assert.equal(twoLinePages.length,1,'fifteen two-line transfer statements still fit on one A4 page');
+  const threeLineRows=shortRows.slice(0,15).map(row=>({...row,statement:'تفاصيل حوالة طويلة ومعلومات توضيحية'.repeat(4)}));
+  const threeLinePages=helpers.memoPageChunks({kind:'multiple'},threeLineRows);
+  assert.ok(threeLinePages.length>1,'very long statements use additional pages rather than clipping');
+  assert.ok(shortPages[0].rows.length>shortPages[1].rows.length,'the first page is filled before the remaining rows continue');
   for(const pages of [shortPages,longPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
     let expectedStart=0;
@@ -1033,7 +1040,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=52'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=53'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1061,26 +1068,27 @@ test('live preview uses the same physical A4 size and print layout for single an
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-doc-identity-card'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-approval-grid'));
 });
-test('multiple transfer document groups identical recipient name and phone without changing saved records',()=>{
+test('multiple transfer keeps duplicate beneficiaries separate and warns without merging saved entries',()=>{
   const start=memoUiSource.indexOf('function blankRow');
   const end=memoUiSource.indexOf('function memoHasTransferEntry',start);
-  assert.ok(start>=0&&end>start,'recipient grouping helpers are available');
-  const context={normalizePhoneDigits:value=>String(value||'').replace(/\D/g,'')};
-  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
+  assert.ok(start>=0&&end>start,'recipient identity helpers are available');
+  const context={normalizePhoneDigits:value=>String(value||'').replace(/\\D/g,'')};
+  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
   const memo={kind:'multiple',beneficiaries:[
     {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER',statement:'حوالة أولى'}]},
     {name:' أحمد حسن محلوي ',phone:'777256104',transfers:[{amount:200,currency:'USD',statement:'حوالة ثانية'}]},
     {name:'أحمد حسن محلوي',phone:'777111222',transfers:[{amount:300,currency:'YER',statement:'مستفيد آخر'}]}
   ]};
   const helpers=context.recipientHelpers;
-  const grouped=helpers.memoDocumentBeneficiariesForMemo(memo);
-  assert.equal(grouped.length,2,'identical name and mobile are one document recipient');
-  assert.equal(grouped[0].transfers.length,2,'all transfers for the repeated recipient remain visible');
-  assert.equal(memo.beneficiaries.length,3,'saved beneficiary records are not modified');
-  const rows=helpers.memoFlattenRows(grouped);
-  assert.equal(rows.filter(row=>row.beneficiaryIndex===0).length,2);
+  const displayed=helpers.memoDocumentBeneficiariesForMemo(memo);
+  assert.equal(displayed.length,3,'the repeated name and mobile are displayed as separate recipient entries');
+  assert.equal(displayed[0].transfers.length,1);
+  assert.equal(displayed[1].transfers.length,1);
+  assert.equal(memo.beneficiaries.length,3,'saved beneficiary records remain unchanged');
+  const rows=helpers.memoFlattenRows(displayed);
+  assert.deepEqual(rows.map(row=>row.beneficiaryIndex),[0,1,2]);
+  assert.equal(rows[0].phone,rows[1].phone,'repeated phone values remain visible on each line');
 });
-
 test('multiple transfer table wraps complete statements and balances rows across A4 pages',()=>{
   const start=memoUiSource.indexOf('function memoPageFields');
   const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
@@ -1230,7 +1238,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=52'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=53'));
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=44'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
