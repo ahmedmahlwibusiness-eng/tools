@@ -148,6 +148,13 @@ test('transfer statement fields are visibly required in the beneficiary editor',
   assert.ok(memoUiSource.includes("if(requireComplete&&!String(transfers[j].statement||'').trim())"));
   assert.ok(memoUiSource.includes("request('/api/transfer-memos/sequence-repair','POST',{})"));
 });
+
+test('memo UI uses the multi-element selector for every collection event binding',()=>{
+  assert.ok(memoUiSource.includes("$('[data-sign-stage]',preview).forEach"));
+  assert.ok(memoUiSource.includes("$('[data-memo-user-action=\"postApprovalEdit\"]'"));
+  assert.ok(!memoUiSource.includes("$('[data-sign-stage]',preview).forEach"));
+  assert.ok(!memoUiSource.includes("$('[data-memo-user-action=\"postApprovalEdit\"]'"));
+});
 test('transfer memo keeps single and multiple DOM selectors separate',()=>{
   assert.ok(memoUiSource.includes("function $(s,scope){return (scope||root).querySelector(s)}"));
   assert.ok(memoUiSource.includes("function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}"));
@@ -1209,7 +1216,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=61'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=62'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1459,7 +1466,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=61'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=62'));
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=47'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
