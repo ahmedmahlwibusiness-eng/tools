@@ -415,7 +415,7 @@ function reportStudio(slot,m){
    {label:'خطة التنفيذ',pattern:/خطة العمل|خطة التنفيذ|خطة المعالجة|مؤشر الإنجاز/}
   ];
   var absent=checks.filter(function(item){return !item.pattern.test(report)}).map(function(item){return'لم يظهر قسم واضح بعنوان أو مضمون: '+item.label+'. راجع مدى الحاجة إليه في هذا النوع من التقارير.'});
-  var placeholders=/\\[(?:يستكمل|غير محدد|غير متاح|يحدد لاحقاً|بحاجة إلى تحقق)[^\\]]*\\]/.test(report);
+  var placeholders=/\[(?:يستكمل|غير محدد|غير متاح|يحدد لاحقاً|بحاجة إلى تحقق)[^\]]*\]/.test(report);
   var warnings=safeArray(q.warnings,30);
   if(absent.length)warnings=warnings.concat(absent);
   if(placeholders)warnings.push('يتضمن التقرير حقولاً أو بيانات نائبة بين أقواس؛ يجب استكمالها أو حذفها قبل الاعتماد.');
