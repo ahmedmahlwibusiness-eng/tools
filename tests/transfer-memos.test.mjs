@@ -136,7 +136,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=52'));
+  assert.ok(page.includes('transfer-memos.js?v=53'));
   assert.ok(page.includes('assets/transfer-memos.css?v=44'));
 
   assert.ok(styles.includes('Refined official metadata card'));
