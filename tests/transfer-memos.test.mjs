@@ -1176,7 +1176,7 @@ test('multiple transfer table wraps complete statements and balances rows across
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=15'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=16'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
@@ -1211,6 +1211,12 @@ test('transfer memo print clarity keeps the recipient label compact and importan
   assert.ok(memoPrintClarityCssSource.includes('background:#d7e3eb!important'));
   assert.ok(memoPrintClarityCssSource.includes('background:#d6e3eb!important'));
   assert.ok(memoPrintClarityCssSource.includes('background:#d8eadf!important'));
+  assert.ok(memoPrintClarityCssSource.includes('Strong field contrast: richer amber for amount-in-words and deeper green for the statement.'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#f0dfaa!important'));
+  assert.ok(memoPrintClarityCssSource.includes('background:#cfe5d0!important'));
+  assert.ok(memoPrintClarityCssSource.includes('border-right:1.6mm solid #99701e!important'));
+  assert.ok(memoPrintClarityCssSource.includes('border-right:1.6mm solid #397847!important'));
+
 
 });
 
