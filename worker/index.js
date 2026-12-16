@@ -4484,6 +4484,17 @@ export default {
           const result = await transferMemoStoreCommand(env, { command: "beneficiaries", query: q });
           return json({ beneficiaries: result.beneficiaries || [] }, 200, cors);
         }
+        if (path === "/api/transfer-memos/sequence-repair" && request.method === "POST") {
+          if (!admin) return json({ error: { message: "إصلاح التسلسل السنوي مخصص لمدير النظام فقط." } }, 403, cors);
+          const result = await transferMemoStoreCommand(env, {
+            command: "repairSequence", actor: { ...actor, isAdmin: true }
+          });
+          await recordInternalAudit(
+            env, auth, "transfer_memo_sequence_repaired",
+            "السنة " + String(result.year) + " — " + String(result.changed) + " تعديل رقمي"
+          );
+          return json({ ok: true, ...result }, 200, cors);
+        }
         const match = /^\/api\/transfer-memos\/([^/]+)(?:\/(submit|paper-approve|revoke-approval|sign|return|cancel|delete|renumber))?$/.exec(path);
         if (!match) return json({ error: { message: "مسار مذكرة التحويل غير موجود." } }, 404, cors);
         const memoId = decodeURIComponent(match[1]);
@@ -6735,6 +6746,7 @@ export class TransferMemoStore {
         .replace(/\D/g, "");
       return phone.length < 7 || phone.length > 15;
     });
+    const invalidStatement = record.rows?.find(row => !String(row.statement || "").trim());
     if (!record.toDepartment || !record.rows?.length ||
         record.rows.some(row => !row.name || !(Number(row.amount) > 0))) {
       throw Object.assign(
@@ -6745,6 +6757,12 @@ export class TransferMemoStore {
     if (invalidPhone) {
       throw Object.assign(
         new Error("أدخل رقم جوال صحيحاً لكل مستفيد (من 7 إلى 15 رقماً) قبل المتابعة."),
+        { status: 400 }
+      );
+    }
+    if (invalidStatement) {
+      throw Object.assign(
+        new Error("بيان كل حوالة إلزامي. اكتب سبباً أو وصفاً واضحاً لكل حوالة قبل المتابعة."),
         { status: 400 }
       );
     }
@@ -6818,24 +6836,22 @@ export class TransferMemoStore {
           const now = new Date().toISOString();
           const year = Number(now.slice(0, 4));
           const counterKey = "memo:counter:year:" + year;
-          let previousNumber = Number(await this.ctx.storage.get(counterKey)) || 0;
-          if (!previousNumber) {
-            const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
-            let legacyCurrentYearExists = false;
-            for (const existing of entries.values()) {
-              const existingYear = Number(existing.numberYear) ||
-                Number(String(existing.createdAt || existing.date || "").slice(0, 4)) || 0;
-              if (existingYear !== year) continue;
-              if (Number(existing.numberSequence) > 0) {
-                previousNumber = Math.max(previousNumber, Number(existing.numberSequence));
-              } else if (/^\d+$/.test(String(existing.number || ""))) {
-                legacyCurrentYearExists = true;
-                previousNumber = Math.max(previousNumber, Number(existing.number));
-              }
-            }
-            if (legacyCurrentYearExists) {
-              previousNumber = Math.max(previousNumber, Number(await this.ctx.storage.get("memo:counter:global")) || 0);
-            }
+          // Active records are the source of truth. Durable Object counters can outlive
+          // records deleted by older versions, so never allocate from a stale counter.
+          const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
+          let previousNumber = 0;
+          for (const existing of entries.values()) {
+            const numberText = String(existing.number || "");
+            const numberParts = numberText.split("/");
+            const parsedYear = numberParts.length > 1 && /^\d{4}$/.test(numberParts[0]) ? Number(numberParts[0]) : 0;
+            const parsedSequenceText = numberParts[numberParts.length - 1] || "";
+            const parsedSequence = /^\d+$/.test(parsedSequenceText) ? Number(parsedSequenceText) : 0;
+            const existingYear = Number(existing.numberYear) || parsedYear ||
+              Number(String(existing.createdAt || existing.date || "").slice(0, 4)) || 0;
+            if (existingYear !== year) continue;
+            const existingSequence = Number(existing.numberSequence) || parsedSequence ||
+              (/^\d+$/.test(numberText) ? Number(numberText) : 0);
+            previousNumber = Math.max(previousNumber, existingSequence);
           }
           const sequence = previousNumber + 1;
           const number = year + "/" + String(sequence).padStart(4, "0");
@@ -6855,6 +6871,78 @@ export class TransferMemoStore {
           return record;
         });
         return this.response({ ok: true, memo });
+      }
+
+      if (command === "repairSequence") {
+        const actor = this.cleanActor(input.actor);
+        if (!actor.isAdmin) return this.response({ error: "إصلاح التسلسل السنوي مخصص لمدير النظام فقط." }, 403);
+        const result = await this.ctx.storage.transaction(async () => {
+          const now = new Date().toISOString();
+          const year = Number(now.slice(0, 4));
+          const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
+          const records = Array.from(entries.values()).filter(record => {
+            if (!record || typeof record !== "object") return false;
+            const numberText = String(record.number || "");
+            const parts = numberText.split("/");
+            const parsedYear = parts.length > 1 && /^\d{4}$/.test(parts[0]) ? Number(parts[0]) : 0;
+            const recordYear = Number(record.numberYear) || parsedYear ||
+              Number(String(record.createdAt || record.date || "").slice(0, 4)) || 0;
+            return recordYear === year;
+          });
+          const sequenceOf = record => {
+            const numberText = String(record.number || "");
+            const parts = numberText.split("/");
+            const last = parts[parts.length - 1] || "";
+            return Number(record.numberSequence) ||
+              (/^\d+$/.test(last) ? Number(last) : 0) ||
+              (/^\d+$/.test(numberText) ? Number(numberText) : 0);
+          };
+          records.sort((a, b) =>
+            sequenceOf(a) - sequenceOf(b) ||
+            String(a.createdAt || a.date || "").localeCompare(String(b.createdAt || b.date || "")) ||
+            String(a.id || "").localeCompare(String(b.id || ""))
+          );
+          let changed = 0;
+          for (let index = 0; index < records.length; index++) {
+            const record = records[index];
+            const sequence = index + 1;
+            const number = year + "/" + String(sequence).padStart(4, "0");
+            const previousNumber = String(record.number || "");
+            if (previousNumber === number && Number(record.numberYear) === year &&
+                Number(record.numberSequence) === sequence) continue;
+            const parts = previousNumber.split("/");
+            const previousYear = Number(record.numberYear) ||
+              (parts.length > 1 && /^\d{4}$/.test(parts[0]) ? Number(parts[0]) : 0) ||
+              Number(String(record.createdAt || record.date || "").slice(0, 4)) || null;
+            const previousSequence = sequenceOf(record) || null;
+            record.numberHistory = Array.isArray(record.numberHistory) ? record.numberHistory : [];
+            record.numberHistory.push({
+              previousNumber, previousYear, previousSequence,
+              newNumber: number, newYear: year, newSequence: sequence,
+              changedAt: now, changedBy: actor,
+              reason: "إصلاح التسلسل السنوي بعد حذف سجلات سابقة"
+            });
+            if (record.numberHistory.length > 100) record.numberHistory = record.numberHistory.slice(-100);
+            record.number = number;
+            record.numberYear = year;
+            record.numberSequence = sequence;
+            record.updatedAt = now;
+            record.updatedBy = actor;
+            this.addEvent(record, "sequence_repaired", actor,
+              "تصحيح التسلسل السنوي من " + (previousNumber || "—") + " إلى " + number);
+            await this.ctx.storage.put("memo:record:" + record.id, record);
+            changed++;
+          }
+          await this.ctx.storage.put("memo:counter:year:" + year, records.length);
+          let globalSequence = 0;
+          for (const record of entries.values()) globalSequence = Math.max(globalSequence, sequenceOf(record));
+          await this.ctx.storage.put("memo:counter:global", globalSequence);
+          return {
+            year, total: records.length, changed,
+            nextNumber: year + "/" + String(records.length + 1).padStart(4, "0")
+          };
+        });
+        return this.response({ ok: true, ...result });
       }
 
       if (command === "list") {
@@ -7262,6 +7350,7 @@ export class TransferMemoStore {
           const entries = await this.ctx.storage.list({ prefix: "memo:record:", limit: 10000 });
           let laterMemo = null;
           let remainingGlobalSequence = 0;
+          let remainingYearSequence = 0;
           for (const existing of entries.values()) {
             if (!existing || existing.id === record.id) continue;
             const existingParts = String(existing.number || "").split("/");
@@ -7272,6 +7361,7 @@ export class TransferMemoStore {
               Number(String(existing.createdAt || existing.date || "").slice(0, 4));
             const existingSequence = Number(existing.numberSequence) || existingParsedSequence;
             remainingGlobalSequence = Math.max(remainingGlobalSequence, existingSequence);
+            if (existingYear === recordYear) remainingYearSequence = Math.max(remainingYearSequence, existingSequence);
             if (existingYear === recordYear && existingSequence > recordSequence &&
                 (!laterMemo || existingSequence < laterMemo.sequence)) {
               laterMemo = { number: String(existing.number || ""), sequence: existingSequence };
@@ -7286,16 +7376,10 @@ export class TransferMemoStore {
           }
 
           const counterKey = "memo:counter:year:" + recordYear;
-          const currentCounter = Number(await this.ctx.storage.get(counterKey)) || 0;
-          if (currentCounter > recordSequence) {
-            throw Object.assign(new Error(
-              "لا يمكن حذف هذه المذكرة لأن عدّاد السنة وصل إلى تسلسل لاحق (" +
-              currentCounter + "). راجع سجل الترقيم قبل الحذف."
-            ), { status: 409 });
-          }
-
+          // The existence of a later memo is checked from stored records above.
+          // Ignore stale counters left by older deletion logic and rebuild from survivors.
           await this.ctx.storage.delete(key);
-          await this.ctx.storage.put(counterKey, Math.max(0, recordSequence - 1));
+          await this.ctx.storage.put(counterKey, remainingYearSequence);
           await this.ctx.storage.put("memo:counter:global", remainingGlobalSequence);
 
           return {
