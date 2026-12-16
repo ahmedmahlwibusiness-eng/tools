@@ -53,6 +53,12 @@ function reportStudio(slot,m){
   option('جهة خارجية','جهة خارجية'),
   option('جهة أخرى أو غير محددة','جهة أخرى أو غير محددة')
  ]);
+ function localDateString(){
+  var d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ }
+ var reportNumber=G.el('input',{'class':'ai-text-input',type:'text',maxlength:'80',placeholder:'اختياري: رقم التقرير'});
+ var reportDate=G.el('input',{'class':'ai-text-input',type:'date',value:localDateString()});
  var department=G.el('input',{'class':'ai-text-input',type:'text',maxlength:'160',placeholder:'اختياري: الإدارة أو القسم'});
  var period=G.el('input',{'class':'ai-text-input',type:'text',maxlength:'120',placeholder:'اختياري: الفترة أو التاريخ محل التقرير'});
  var fileInput=G.el('input',{'class':'ai-report-file-input',type:'file',accept:'.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp',multiple:true,'aria-label':'إرفاق مستندات وصور داعمة'});
@@ -70,6 +76,8 @@ function reportStudio(slot,m){
    field('الغرض من التقرير',purpose),
    field('أسلوب التقرير',style),
    field('الجهة الموجه إليها',recipient),
+   field('رقم التقرير (اختياري)',reportNumber),
+   field('تاريخ التقرير',reportDate),
    field('الإدارة / القسم',department),
    field('الفترة محل التقرير',period)
   ]),
@@ -140,7 +148,7 @@ function reportStudio(slot,m){
    printButton,copyButton,downloadButton,textButton,resetButton
   ])
  ]);
- var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه خصوصية: عند استخدام المساعد تُرسل نصوص المحادثة والمرفقات التي تختارها إلى مزود الذكاء الاصطناعي عبر خادم مركز الأدوات لمعالجتها. لا ترفق كلمات مرور أو بيانات شديدة الحساسية. تُحفظ المسودة مؤقتاً في جلسة المتصفح نفسها، ولا تُحفظ ملفات المرفقات ضمن المسودة.'});
+ var privacy=G.el('p',{'class':'ai-privacy-note',text:'تنبيه خصوصية: عند استخدام المساعد تُرسل نصوص نص المحادثة والمرفقات التي تختارها وملاحظات المستندات المستخرجة تُرسل إلى مزود الذكاء الاصطناعي عبر خادم مركز الأدوات لمعالجتها. تُحفظ المسودة ونصوص المحادثة وملاحظات القراءة مؤقتاً في جلسة المتصفح نفسها، أما ملفات المرفقات الأصلية فلا تُحفظ ضمن المسودة. مسح المرفقات يمسح أيضاً ملاحظات قراءتها من المسودة الحالية. لا ترفق كلمات مرور أو بيانات شديدة الحساسية.'});
  var dialogue=[],originalNarrative='',chosenDescription='',currentQuestion=null,questionCount=0,busy=false,finalReport='',lastReply=null,lastMode='',retryMode='',currentStage='start',sourceAnalysis=null,qualityReview=null,evidenceMatrix=[],actionPlan=[],attachments=[],attachmentMetadata=[],attachmentsBusy=false,manualEditing=false;
  var auth=G.store&&G.store.get?G.store.get('auth',{})||{}:{};
  var draftKey='tg:report-assistant:pro:v1:'+(String(auth.uid||'anonymous').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80)||'anonymous');
@@ -173,7 +181,7 @@ function reportStudio(slot,m){
     dialogue:dialogue,questionCount:questionCount,finalReport:finalReport,lastReply:lastReply,
     lastMode:lastMode,retryMode:retryMode,currentStage:currentStage,sourceAnalysis:sourceAnalysis,
     qualityReview:qualityReview,evidenceMatrix:evidenceMatrix,actionPlan:actionPlan,
-    form:{category:category.value,purpose:purpose.value,style:style.value,recipient:recipient.value,department:department.value,period:period.value},
+    form:{category:category.value,purpose:purpose.value,style:style.value,recipient:recipient.value,reportNumber:reportNumber.value,reportDate:reportDate.value,department:department.value,period:period.value},
     classification:category.value,classificationText:classification.textContent,
     attachmentMetadata:attachmentMetadata.length?attachmentMetadata:attachments.map(function(a){return{name:a.name,mime:a.mime,size:a.size}})
    };
@@ -194,7 +202,7 @@ function reportStudio(slot,m){
    evidenceMatrix=Array.isArray(s.evidenceMatrix)?s.evidenceMatrix:[];
    actionPlan=Array.isArray(s.actionPlan)?s.actionPlan:[];
    attachmentMetadata=Array.isArray(s.attachmentMetadata)?s.attachmentMetadata:[];
-   if(s.form){category.value=s.form.category||category.value;purpose.value=s.form.purpose||purpose.value;style.value=s.form.style||style.value;recipient.value=s.form.recipient||recipient.value;department.value=s.form.department||'';period.value=s.form.period||'';}
+   if(s.form){category.value=s.form.category||category.value;purpose.value=s.form.purpose||purpose.value;style.value=s.form.style||style.value;recipient.value=s.form.recipient||recipient.value;reportNumber.value=s.form.reportNumber||'';reportDate.value=s.form.reportDate||reportDate.value;department.value=s.form.department||'';period.value=s.form.period||'';}
    narrative.value=originalNarrative;thread.textContent='';
    dialogue.forEach(function(turn){appendTurn(turn.role,turn.text)});
    if(s.classification&&Array.prototype.some.call(category.options,function(o){return o.value===s.classification}))category.value=s.classification;
@@ -247,6 +255,7 @@ function reportStudio(slot,m){
    'مجال التقرير الذي اختاره المستخدم: '+category.value+'.',
    'الغرض من التقرير: '+purpose.value+'.',
    'أسلوب التقرير: '+style.value+'. الجهة الموجه إليها: '+recipient.value+'.',
+   'رقم التقرير: '+(reportNumber.value.trim()||'غير محدد')+'. تاريخ التقرير: '+(reportDate.value||'غير محدد')+'.',
    'الإدارة أو القسم: '+(department.value.trim()||'غير محدد')+'. الفترة محل التقرير: '+(period.value.trim()||'غير محددة')+'.',
    'إرشادات خاصة بالمجال: '+domainGuidance(),
    'الوصف الأصلي للموضوع:\\n'+originalNarrative,
@@ -444,7 +453,7 @@ function reportStudio(slot,m){
   }else reportMissing.hidden=true;
   reportOutput.textContent=finalReport;editor.value=finalReport;editor.hidden=true;reportOutput.hidden=false;
   renderQuality(qualityReview);renderEvidence(evidenceMatrix);renderPlan(actionPlan);
-  var printMeta=[department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — ');
+  var printMeta=[reportNumber.value.trim()?'رقم التقرير: '+reportNumber.value.trim():'',reportDate.value?'التاريخ: '+reportDate.value:'',department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — ');
   reportBox.querySelector('.ai-report-print-meta').textContent=printMeta;
   questionPanel.hidden=true;selectionPanel.hidden=true;reportBox.hidden=false;
   createReportButton.hidden=true;continueButton.hidden=!(missing.length||(qualityReview.nextQuestions&&qualityReview.nextQuestions.length));
@@ -563,11 +572,22 @@ function reportStudio(slot,m){
  }
  function downloadWord(){
   if(!finalReport)return;
-  var body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Arial,"Traditional Arabic",sans-serif;direction:rtl;text-align:right;line-height:1.9;color:#182033}h1{font-size:22pt;text-align:center;margin-bottom:8pt}p.meta{text-align:center;color:#555;border-bottom:1px solid #999;padding-bottom:12pt}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,"Traditional Arabic",sans-serif;font-size:12pt;line-height:1.9}</style></head><body><h1>تقرير مهني</h1><p class="meta">'+escapeHTML([department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — '))+'</p><pre>'+escapeHTML(finalReport)+'</pre></body></html>';
+  function wordTable(headers,rows){
+   if(!rows.length)return'';
+   var out='<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;margin:12pt 0"><thead><tr>';
+   headers.forEach(function(h){out+='<th style="background:#eef1f8">'+escapeHTML(h)+'</th>'});
+   out+='</tr></thead><tbody>';
+   rows.forEach(function(row){out+='<tr>';row.forEach(function(cell){out+='<td>'+escapeHTML(displayItem(cell)||'غير محدد')+'</td>'});out+='</tr>'});
+   return out+'</tbody></table>';
+  }
+  var evidenceRows=safeArray(evidenceMatrix,30).map(function(item){return[item.statement||item.finding||'',item.source||item.sourceName||'',item.status||'غير متحقق',item.limitation||'']});
+  var planRows=safeArray(actionPlan,30).map(function(item){return[item.action||'',item.owner||'غير محدد',item.deadline||'غير محدد',item.successMeasure||'',item.priority||'']});
+  var meta=[reportNumber.value.trim()?'رقم التقرير: '+reportNumber.value.trim():'',reportDate.value?'التاريخ: '+reportDate.value:'',department.value.trim(),period.value.trim(),recipient.value].filter(Boolean).join(' — ');
+  var body='<html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Arial,"Traditional Arabic",sans-serif;direction:rtl;text-align:right;line-height:1.9;color:#182033}h1{font-size:22pt;text-align:center;margin-bottom:8pt}h2{font-size:15pt;margin-top:18pt}p.meta{text-align:center;color:#555;border-bottom:1px solid #999;padding-bottom:12pt}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:Arial,"Traditional Arabic",sans-serif;font-size:12pt;line-height:1.9}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border:1px solid #8992a8;padding:6pt;text-align:right;vertical-align:top}</style></head><body><h1>تقرير مهني</h1><p class="meta">'+escapeHTML(meta)+'</p><pre>'+escapeHTML(finalReport)+'</pre>'+ (evidenceRows.length?'<h2>مصفوفة ربط النتائج بالأدلة</h2>'+wordTable(['الواقعة أو النتيجة','المصدر','حالة الإثبات','حدود الدليل'],evidenceRows):'') + (planRows.length?'<h2>خطة المعالجة والتنفيذ</h2>'+wordTable(['الإجراء','المسؤول','الموعد','مؤشر الإنجاز','الأولوية'],planRows):'') +'</body></html>';
   G.dl(new Blob(['\ufeff',body],{type:'application/msword;charset=utf-8'}),'تقرير-مهني.doc');
  }
  function clearAttachments(){
-  attachments=[];attachmentMetadata=[];fileInput.value='';attachmentInfo.textContent='لم تتم إضافة مرفقات.';fileStatus.textContent='';clearFilesButton.hidden=true;saveDraft();
+  attachments=[];attachmentMetadata=[];sourceAnalysis=null;sourcePanel.textContent='';sourcePanel.hidden=true;fileInput.value='';attachmentInfo.textContent='لم تتم إضافة مرفقات؛ تم مسح ملاحظات قراءتها أيضاً.';fileStatus.textContent='';clearFilesButton.hidden=true;saveDraft();
  }
  function fileMime(file){
   var type=String(file.type||'').toLowerCase();
@@ -609,7 +629,7 @@ function reportStudio(slot,m){
  });
  function reset(){
   if(dialogue.length&&!window.confirm('هل تريد مسح المحادثة والمسودة المؤقتة والبدء من جديد؟'))return;
-  clearConversation();narrative.value='';department.value='';period.value='';clearAttachments();
+  clearConversation();narrative.value='';reportNumber.value='';reportDate.value=localDateString();department.value='';period.value='';clearAttachments();
   try{sessionStorage.removeItem(draftKey)}catch(e){}
   setStatus('تم مسح المسودة. ابدأ تقريراً جديداً عند الحاجة.');
  }
