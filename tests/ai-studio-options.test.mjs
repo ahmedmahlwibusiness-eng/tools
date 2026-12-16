@@ -37,11 +37,12 @@ test("the professional report assistant is registered and permissioned independe
   assert.match(source, /report:\{id:'ai_report'/);
   assert.match(source, /window\.TGReportStudio/);
   assert.match(reportAssistant, /function reportStudio\(slot,m\)/);
-  assert.match(reportAssistant, /اختر الوصف الأدق للمشكلة/);
+  assert.match(reportAssistant, /اختر الصياغة الأدق للموضوع/);
   assert.match(reportAssistant, /إنشاء التقرير بالمعلومات المتاحة/);
-  assert.match(reportAssistant, /AI\.ask\(promptFor\(mode\),\[\],\{toolId:m\.id,json:true/);
-  assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو أرقاماً/);
-  assert.match(reportAssistant, /questionCount>=8/);
+  assert.match(reportAssistant, /AI\.ask\(promptFor\(mode\),payload,\{toolId:m\.id,json:true/);
+  assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو مبالغ أو نسباً/);
+  assert.match(reportAssistant, /MAX_QUESTIONS=12/);
+  assert.match(reportAssistant, /questionCount>=MAX_QUESTIONS/);
   assert.match(reportAssistant, /طباعة التقرير \/ حفظ PDF/);
   assert.match(reportAssistant, /window\.print\(\)/);
   assert.match(core, /id:'ai_report'/);

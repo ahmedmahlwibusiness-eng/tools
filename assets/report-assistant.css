@@ -1,0 +1,53 @@
+/* تنسيقات إضافية لمساعد صانع التقارير — Pro */
+.ai-report-help{display:block;color:var(--muted);font-size:.82rem;font-weight:400;line-height:1.65}
+.ai-report-attachments{display:grid;gap:.65rem;padding:1rem;border:1px dashed var(--line);border-radius:15px;background:var(--card)}
+.ai-report-attachments>strong{font-size:.95rem}
+.ai-report-file-input{width:100%;max-width:100%;padding:.65rem;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit}
+.ai-report-attachment-info,.ai-report-file-status{margin:0;color:var(--muted);font-size:.85rem;line-height:1.7;overflow-wrap:anywhere}
+.ai-report-source-panel,.ai-report-quality,.ai-report-risk,.ai-report-alternatives,.ai-report-evidence,.ai-report-plan{display:grid;gap:.7rem;padding:1rem;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0}
+.ai-report-source-panel h3,.ai-report-quality h3,.ai-report-risk h3,.ai-report-alternatives h3,.ai-report-evidence h3,.ai-report-plan h3{margin:0;font-size:1rem}
+.ai-report-source-panel p,.ai-report-quality p{margin:0;line-height:1.8;color:var(--muted)}
+.ai-report-source-panel ul,.ai-report-quality ul,.ai-report-missing ul{margin:0;padding-inline-start:1.25rem;line-height:1.85}
+.ai-report-quality{border-inline-start:4px solid var(--c2)}
+.ai-report-quality-needs_completion{border-inline-start-color:#c58b27}
+.ai-report-quality-not_ready{border-inline-start-color:#c34b5b}
+.ai-report-quality-ready_for_review{border-inline-start-color:#25875a}
+.ai-report-quality-head{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ai-report-quality-status{font-size:.9rem}
+.ai-report-quality-needs_completion .ai-report-quality-status{color:#a66c0a}
+.ai-report-quality-not_ready .ai-report-quality-status{color:#b83245}
+.ai-report-quality-ready_for_review .ai-report-quality-status{color:#18794e}
+.ai-report-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.ai-report-table{width:100%;border-collapse:collapse;min-width:650px;background:var(--card);font-size:.88rem;line-height:1.7}
+.ai-report-table th,.ai-report-table td{padding:.65rem .75rem;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+.ai-report-table th{background:color-mix(in srgb,var(--c1) 8%,var(--card));font-weight:700;white-space:nowrap}
+.ai-report-table tr:last-child td{border-bottom:0}
+.ai-report-manual-editor{min-height:420px;font-family:inherit;line-height:1.9}
+.ai-report-print-heading{display:none}
+.ai-report-revision-label{margin-top:.35rem}
+.ai-report-global-actions{margin:.25rem 0}
+.ai-report-output{min-width:0}
+.ai-report-document{white-space:pre-wrap;overflow-wrap:anywhere;direction:rtl;text-align:start;line-height:2;font-family:inherit;font-size:1rem;padding:1rem;margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text)}
+.ai-report-output .ai-controls{align-items:center}
+@media(max-width:760px){
+ .ai-report-meta{grid-template-columns:1fr}
+ .ai-report-quality-head{align-items:flex-start;flex-direction:column}
+ .ai-report-document{font-size:.94rem;padding:.8rem}
+ .ai-report-table{font-size:.82rem}
+}
+@media print{
+ @page{size:A4;margin:16mm}
+ html,body{background:#fff!important;color:#111!important}
+ body *{visibility:hidden!important}
+ .ai-report-output,.ai-report-output *{visibility:visible!important}
+ .ai-report-output{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important}
+ .ai-report-output .ai-output-head,.ai-report-output .ai-report-quality,.ai-report-output .ai-report-actions,.ai-report-output .ai-report-revision-label,.ai-report-output .ai-report-manual-editor,.ai-report-output .ai-report-missing{display:none!important}
+ .ai-report-print-heading{display:block!important;text-align:center!important;margin-bottom:12mm!important;border-bottom:1px solid #777;padding-bottom:6mm}
+ .ai-report-print-heading h2{margin:0 0 3mm;font-size:20pt}
+ .ai-report-print-meta{margin:0;font-size:10pt;color:#444}
+ .ai-report-risk,.ai-report-alternatives,.ai-report-evidence,.ai-report-plan{page-break-inside:auto!important;break-inside:auto!important;margin-top:8mm!important;border:0!important;padding:0!important;background:#fff!important;color:#111!important}
+ .ai-report-table-wrap{overflow:visible!important;border:0!important}
+ .ai-report-table{min-width:0!important;width:100%!important;font-size:8.5pt!important;table-layout:auto!important}
+ .ai-report-table th,.ai-report-table td{padding:4pt!important;color:#111!important;background:#fff!important;border:1px solid #999!important;white-space:normal!important}
+ .ai-report-document{display:block!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#111!important;font-family:Arial,"Traditional Arabic",sans-serif!important;font-size:11pt!important;line-height:1.8!important}
+}
