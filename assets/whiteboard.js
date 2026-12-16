@@ -5,7 +5,7 @@
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
   var state = { id: BK.randomId("board_"), name: "تصميم جديد", type: "blank", nodes: [], edges: [], canvas: { width: 1080, height: 1350, format: "post" }, view: { zoom: 1, x: 0, y: 0 } };
-  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, dirty = false, saveRevision = 0;
+  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, dirty = false, saveRevision = 0, pagesRenderSignature = "";
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
   function ensurePageState() {
@@ -173,7 +173,9 @@
     updateProperties(); renderTree(); syncCurrentPage(); renderPages();
   }
   function renderPages() {
-    var host=$("wb-pages"); if(!host)return; ensurePageState(); host.textContent="";
+    var host=$("wb-pages"); if(!host)return; ensurePageState();
+    var signature=state.currentPageId+"|"+state.pages.map(function(page){return page.id+":"+page.title+":"+page.background;}).join(";");
+    if(host.dataset.renderSignature===signature)return;host.dataset.renderSignature=signature;host.textContent="";
     state.pages.forEach(function(page,index){var button=document.createElement("button");button.type="button";button.className="wb-page-card"+(page.id===state.currentPageId?" is-active":"");button.style.setProperty("--page-color",page.background||"#fff");button.setAttribute("aria-label","فتح صفحة "+(index+1));button.setAttribute("aria-pressed",String(page.id===state.currentPageId));var number=document.createElement("span");number.textContent=String(index+1);var name=document.createElement("small");name.textContent=page.title||"صفحة";button.appendChild(number);button.appendChild(name);button.addEventListener("click",function(){switchPage(page.id);});host.appendChild(button);});
   }
   function switchPage(id) {
@@ -319,7 +321,7 @@
     if ((state.nodes.length || dirty) && !window.confirm("إنشاء تصميم جديد؟ سيتم حفظ التعديلات الحالية أولاً.")) return;
     var begin = function () {
       remember(); state = { id: BK.randomId("board_"), name: "تصميم جديد", type: "blank", nodes: [], edges: [], canvas: {width:1080,height:1350,format:"post"}, view: { zoom: 1, x: 0, y: 0 }, pages:[{id:"page_1",title:"صفحة 1",nodes:[],edges:[],canvas:{width:1080,height:1350,format:"post"},view:{zoom:1,x:0,y:0},background:"#ffffff"}],currentPageId:"page_1",background:"#ffffff" };
-      viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
+      viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; $("wb-template").value = state.type; draw(); scheduleSave();
     };
     if (dirty) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
   });
@@ -464,7 +466,7 @@
   window.addEventListener("keydown",function(event){var tag=(event.target&&event.target.tagName||"").toLowerCase(),editing=tag==="input"||tag==="textarea"||tag==="select"||event.target&&event.target.isContentEditable,mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();if(mod&&key==="s"){event.preventDefault();$("wb-save").click();return;}if(mod&&key==="z"){event.preventDefault();$(event.shiftKey?"wb-redo":"wb-undo").click();return;}if(mod&&key==="d"&&!editing&&selected){event.preventDefault();$("wb-duplicate").click();return;}if(!editing&&(event.key==="Delete"||event.key==="Backspace")&&selected){event.preventDefault();$("wb-delete").click();}});
   window.addEventListener("beforeunload",function(event){if(dirty){event.preventDefault();event.returnValue="";}});
   function initialize() {
-    ensurePageState(); loadCurrentPage(); applyPrintPageSize($("wb-page-size").value);
+    ensurePageState(); $("wb-template").value=state.type||"blank"; loadCurrentPage(); applyPrintPageSize($("wb-page-size").value);
     if (!TG.loggedIn()) { TG.goLogin(); return; }
     TG.allowedIds().then(function (ids) {
       if (ids.indexOf("whiteboard") < 0) { var gate=$("wb-access");gate.hidden=false;gate.appendChild(TG.deniedCard());shell.hidden=true;return; }
