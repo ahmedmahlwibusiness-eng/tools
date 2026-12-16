@@ -24,6 +24,9 @@ test("report assistant accepts bounded PDF and image evidence with explicit user
   assert.match(report, /المرفقات التي تختارها إلى مزود الذكاء الاصطناعي/);
   assert.match(report, /لا يدعم هذا الإصدار ملفات Excel وWord مباشرة/);
   assert.match(report, /attachmentMetadata/);
+  assert.match(report, /رقم التقرير \(اختياري\)/);
+  assert.match(report, /تاريخ التقرير/);
+  assert.match(report, /function localDateString/);
 });
 
 test("drafts are restored per signed-in user in the current browser session", () => {
@@ -75,6 +78,9 @@ test("manual editing marks previous review stale and offers a Word-compatible ex
   assert.match(report, /application\/msword/);
   assert.match(report, /تقرير-مهني\.doc/);
   assert.match(report, /تنزيل Word/);
+  assert.match(report, /function wordTable/);
+  assert.match(report, /مصفوفة ربط النتائج بالأدلة/);
+  assert.match(report, /خطة المعالجة والتنفيذ/);
 });
 
 test("shared AI requests retry only transient gateway and service-unavailable failures", () => {
@@ -89,5 +95,7 @@ test("the report page loads the versioned assistant stylesheet and cache-busted 
   assert.match(page, /assets\/engine-ai\.js\?v=7/);
   assert.match(page, /assets\/report-assistant\.js\?v=2/);
   assert.match(css, /@page\{size:A4/);
+  assert.match(css, /\.ai-report-evidence,\.ai-report-plan\{page-break-inside:auto/);
+  assert.doesNotMatch(css, /\.ai-report-output \.ai-report-evidence,\.ai-report-output \.ai-report-plan/);
   assert.match(css, /@media\(max-width:760px\)/);
 });
