@@ -225,6 +225,7 @@ function validateMemoData(data,requireComplete){
    }
    if(transfers[j].amount!==''&&transfers[j].amount!=null&&(!Number.isFinite(amount)||amount<0||amount>999999999999))return {error:'قيمة المبلغ غير صحيحة في الحوالة رقم '+(j+1)+' للمستفيد '+(i+1)+'.'};
    if(requireComplete&&(!Number.isFinite(amount)||amount<=0))return {error:'أدخل مبلغاً أكبر من صفر لكل عملة مضافة للمستفيد رقم '+(i+1)+'.'};
+   if(requireComplete&&!String(transfers[j].statement||'').trim())return {error:'بيان الحوالة رقم '+(j+1)+' للمستفيد رقم '+(i+1)+' إجباري. اكتب سبباً أو وصفاً واضحاً للحوالة.'};
   }
   if(phone){if(seen[phone]!==undefined)duplicates.push({phone:phone,first:seen[phone]+1,again:i+1});else seen[phone]=i}
  }
@@ -399,7 +400,7 @@ function appShell(){
 function renderList(){
  var app=$('.memo-app');if(app)app.classList.remove('is-editing');
  var screen=$('#memo-screen'),items=state.memos||[];
- var html='<section class="memo-list-intro"><div><span class="memo-kicker">سجل المستندات</span><h2>متابعة مذكرات التحويل</h2><p>اعرض المسودات والمذكرات المرسلة للاعتماد، وافتح أي مذكرة لمراجعة تفاصيلها.</p></div><div class="memo-list-tools"><input id="memo-filter" type="search" placeholder="بحث برقم المذكرة أو المستفيد أو الموضوع"><button class="memo-btn" id="memo-refresh" type="button">تحديث السجل</button></div></section>';
+ var html='<section class="memo-list-intro"><div><span class="memo-kicker">سجل المستندات</span><h2>متابعة مذكرات التحويل</h2><p>اعرض المسودات والمذكرات المرسلة للاعتماد، وافتح أي مذكرة لمراجعة تفاصيلها.</p></div><div class="memo-list-tools"><input id="memo-filter" type="search" placeholder="بحث برقم المذكرة أو المستفيد أو الموضوع"><button class="memo-btn" id="memo-refresh" type="button">تحديث السجل</button>'+(state.permissions&&state.permissions.isAdmin===true?'<button class="memo-btn memo-renumber" id="memo-sequence-repair" type="button">إصلاح التسلسل السنوي</button>':'')+'</div></section>';
  html+='<div class="memo-list" id="memo-list-items">';
  if(!items.length)html+='<div class="memo-empty"><div class="memo-empty-icon">▤</div><strong>لا توجد مذكرات بعد</strong><p>ابدأ بمذكرة جديدة، وسيظهر سجلها هنا بعد حفظها.</p></div>';
  items.forEach(function(m){
@@ -421,7 +422,9 @@ function renderList(){
  html+='</div>';
  screen.innerHTML=html;
  $('#memo-refresh').addEventListener('click',loadList);
- $$('[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
+ var repairSequenceButton=$('#memo-sequence-repair');
+ if(repairSequenceButton)repairSequenceButton.addEventListener('click',repairMemoSequence);
+ $('[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
  $$('[data-delete-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.deleteMemo});if(item)deleteMemoPermanently(item.id,item.number)})});
  $$('[data-renumber-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.renumberMemo});if(item)renumberMemo(item.id,item.number)})});
  $('#memo-filter').addEventListener('input',function(){
@@ -430,7 +433,22 @@ function renderList(){
  });
  $$('[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
 }
-function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+async function repairMemoSequence(){
+ if(!state.permissions||state.permissions.isAdmin!==true){notify('إصلاح التسلسل السنوي مخصص لمدير النظام فقط.',true);return}
+ var year=new Date().getFullYear();
+ var message='سيعيد النظام ترقيم جميع المذكرات المسجلة للسنة '+year+' بشكل متتابع بدءاً من 0001، مع حفظ كل رقم سابق في سجل التاريخ، ودون حذف المذكرات أو تغيير حالات اعتمادها.\n\nتنبيه: إذا كانت هناك نسخ مطبوعة بالأرقام القديمة، فيجب استبدالها بعد الإصلاح.\n\nهل تريد إصلاح التسلسل السنوي الآن؟';
+ if(!window.confirm(message))return;
+ var button=$('#memo-sequence-repair');if(button)button.disabled=true;
+ try{
+  var result=await request('/api/transfer-memos/sequence-repair','POST',{});
+  notify('تم إصلاح تسلسل سنة '+result.year+'. عدد المذكرات: '+result.total+'، الأرقام التي تم تحديثها: '+result.changed+'. الرقم التالي: '+result.nextNumber+'.');
+  await loadList();
+ }catch(error){
+  notify(error.message,true);
+  if(button)button.disabled=false;
+ }
+}
 function memoActionAllowed(id,detailPermissions){
  var detail=detailPermissions||state.detailPermissions||{};
  if(detail.isAdmin===true||state.permissions&&state.permissions.isAdmin===true)return true;
@@ -460,13 +478,13 @@ function renderRows(m,editable){
  var rows=m.rows||[blankRow()];
  if(m.kind==='multiple'){
   var html='<div class="memo-toolbar memo-no-print"><strong class="memo-label">بيانات المستفيدين</strong><button class="memo-btn" id="memo-add-row" type="button" '+(editable?'':'disabled')+'>＋ إضافة مستفيد</button><button class="memo-btn" id="memo-recall" type="button" '+(editable?'':'disabled')+'>استرجاع بيانات سابقة</button></div>';
-  html+='<table class="memo-multi-table"><thead><tr><th>#</th><th class="memo-col-name">الاسم</th><th class="memo-col-phone">رقم الجوال</th><th class="memo-col-amount">المبلغ</th><th class="memo-col-currency">العملة</th><th class="memo-col-statement">البيان</th><th class="memo-col-recall"></th><th class="memo-col-remove"></th></tr></thead><tbody>';
+  html+='<table class="memo-multi-table"><thead><tr><th>#</th><th class="memo-col-name">الاسم</th><th class="memo-col-phone">رقم الجوال</th><th class="memo-col-amount">المبلغ</th><th class="memo-col-currency">العملة</th><th class="memo-col-statement">البيان *</th><th class="memo-col-recall"></th><th class="memo-col-remove"></th></tr></thead><tbody>';
   rows.forEach(function(row,i){html+='<tr data-memo-row="'+i+'"><td>'+(i+1)+'</td>'+
    '<td><input data-row-field="name" value="'+esc(row.name)+'" placeholder="اسم المستفيد" '+(editable?'':'disabled')+'></td>'+
    '<td><input data-row-field="phone" value="'+esc(row.phone)+'" placeholder="الجوال" '+(editable?'':'disabled')+'></td>'+
    '<td><div class="memo-edit-amount"><input data-row-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(row.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'><small class="memo-amount-words-live">'+esc(amountInArabicWords(row.amount,row.currency||'YER'))+'</small></div></td>'+
    '<td><select data-row-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(row.currency||'YER')+'</select></td>'+
-   '<td><input data-row-field="statement" value="'+esc(row.statement)+'" placeholder="البيان" '+(editable?'':'disabled')+'></td>'+
+   '<td><input data-row-field="statement" value="'+esc(row.statement)+'" placeholder="البيان (إجباري)" aria-required="true" '+(editable?'required':'disabled')+'></td>'+
    '<td class="memo-no-print">'+(editable?'<button class="memo-row-recall" type="button" data-recall-row="'+i+'" aria-label="استرجاع بيانات سابقة">↶</button>':'')+'</td>'+
    '<td class="memo-no-print">'+(editable?'<button class="memo-row-remove" type="button" data-remove-row="'+i+'" aria-label="حذف المستفيد">×</button>':'')+'</td></tr>'});
   html+='</tbody></table>';
@@ -886,7 +904,7 @@ function memoBeneficiaryCardMarkup(person,index,editable,multiple,totalBeneficia
    '</div>'+
    '<div class="memo-transfer-head"><div><strong>حوالات المستفيد</strong><small>يمكن إضافة أكثر من عملة لهذا المستفيد.</small></div>'+
     '<button class="memo-btn primary" type="button" data-add-transfer="'+index+'" '+(editable&&!allSingleCurrenciesUsed?'':'disabled')+' title="'+(!multiple&&allSingleCurrenciesUsed?'تمت إضافة جميع العملات المتاحة لهذا المستفيد.':'إضافة عملة للحوالة')+'">＋ إضافة عملة</button></div>'+
-   '<div class="memo-transfer-list"><table class="memo-transfer-edit-table"><thead><tr><th>#</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان</th><th></th></tr></thead><tbody>';
+   '<div class="memo-transfer-list"><table class="memo-transfer-edit-table"><thead><tr><th>#</th><th>المبلغ</th><th>العملة</th><th>المبلغ كتابةً</th><th>البيان *</th><th></th></tr></thead><tbody>';
  transfers.forEach(function(item,transferIndex){
   item=item||blankTransfer();
   var usedCurrencies=Object.create(null);
@@ -897,7 +915,7 @@ function memoBeneficiaryCardMarkup(person,index,editable,multiple,totalBeneficia
    '<td><input data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="amount" data-amount-input="true" inputmode="decimal" dir="ltr" type="text" value="'+esc(formatMemoInputAmount(item.amount))+'" placeholder="0.00" '+(editable?'':'disabled')+'></td>'+
    '<td><select data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="currency" '+(editable?'':'disabled')+'>'+currencyOptions(item.currency||'YER',multiple?null:usedCurrencies)+'</select></td>'+
    '<td><small class="memo-transfer-amount-words" data-transfer-amount-words="'+index+'-'+transferIndex+'">'+esc(item.amountWords||amountInArabicWords(item.amount,item.currency||'YER')||'—')+'</small></td>'+
-   '<td><input data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="statement" value="'+esc(item.statement||'')+'" placeholder="سبب أو بيان الحوالة" '+(editable?'':'disabled')+'></td>'+
+   '<td><input data-beneficiary-index="'+index+'" data-transfer-index="'+transferIndex+'" data-transfer-field="statement" value="'+esc(item.statement||'')+'" placeholder="سبب أو بيان الحوالة (إجباري)" aria-required="true" '+(editable?'required':'disabled')+'></td>'+
    '<td class="memo-row-actions">'+(editable?'<button type="button" data-remove-transfer="'+index+'" data-transfer-index="'+transferIndex+'" aria-label="حذف الحوالة">×</button>':'')+'</td></tr>';
  });
  html+='</tbody></table></div></div></section>';
