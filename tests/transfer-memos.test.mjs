@@ -539,10 +539,13 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   for(const page of manyCurrencyPages.slice(0,-1)){
     assert.equal(page.rows.length%2,0,'two-column cards should not split a side-by-side pair across pages');
   }
-  assert.equal(helpers.memoRowPageUnits(shortRows[0]),.65,'multiple rows use a compact fixed line-height estimate');
-  assert.equal(helpers.memoRowPageUnits(longRows[0]),.65,'long text does not force a row to wrap onto extra lines');
-  assert.equal(longPages.length,shortPages.length,'single-line table rows allow the same beneficiary count per page');
-  for(const pages of [shortPages,longPages]){
+  assert.equal(helpers.memoRowPageUnits(shortRows[0]),.68,'a one-line multiple-transfer row uses the compact base height');
+  assert.ok(helpers.memoRowPageUnits(longRows[0])>helpers.memoRowPageUnits(shortRows[0]),'long names and statements increase row height');
+  assert.ok(longPages.length>shortPages.length,'long text reserves extra A4 pages instead of being clipped');
+  const fifteenPages=helpers.memoPageChunks({kind:'multiple'},shortRows.slice(0,15));
+  assert.equal(fifteenPages.length,2,'fifteen short transfers fit on two A4 pages');
+  assert.deepEqual(fifteenPages.map(page=>page.rows.length),[8,7],'the first and second pages receive a balanced row count');
+  for(const pages of [shortPages,longPages,fifteenPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
     let expectedStart=0;
     for(const page of pages){assert.equal(page.start,expectedStart);expectedStart+=page.rows.length}
@@ -1029,7 +1032,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=49'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=50'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1044,7 +1047,7 @@ test('preview editor width is reduced and A4 document scales to fill the availab
   assert.ok(memoPrintClarityCssSource.includes('scrollbar-gutter:stable!important'));
 });
 test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=12'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=13'));
   assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
   assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
@@ -1057,7 +1060,7 @@ test('live preview uses the same physical A4 size and print layout for single an
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-doc-identity-card'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper .memo-approval-grid'));
 });
-test('multiple transfer print table is compact and keeps all beneficiary values on one line',()=>{
+test('multiple transfer table wraps complete statements and balances rows across A4 pages',()=>{
   const start=memoUiSource.indexOf('function memoPageFields');
   const end=memoUiSource.indexOf('function memoBeneficiaryCardMarkup',start);
   const renderer=memoUiSource.slice(start,end);
@@ -1066,10 +1069,15 @@ test('multiple transfer print table is compact and keeps all beneficiary values 
   assert.ok(!renderer.includes('memo-doc-amount-words-cell'));
   assert.ok(renderer.includes('colspan="6"'));
   assert.ok(renderer.includes('title="'+"'+esc(row.name||'—')+'"+''));
+  assert.ok(renderer.includes('class="memo-doc-name-cell"'));
+  assert.ok(renderer.includes('class="memo-doc-statement-cell"'));
   assert.ok(renderer.includes('title="'+"'+esc(row.statement||'—')+'"+''));
-  assert.ok(memoPrintClarityCssSource.includes('.memo-paper--multiple .memo-doc-transfer-table th:nth-child(6)'));
-  assert.ok(memoPrintClarityCssSource.includes('white-space:nowrap!important'));
-  assert.ok(memoPrintClarityCssSource.includes('text-overflow:ellipsis!important'));
+  assert.ok(memoPrintClarityCssSource.includes('.memo-paper.memo-paper--multiple .memo-doc-transfer-table .memo-doc-statement-cell'));
+  assert.ok(memoPrintClarityCssSource.includes('white-space:normal!important'));
+  assert.ok(memoPrintClarityCssSource.includes('width:32%!important'));
+  assert.ok(memoPrintClarityCssSource.includes('balanced page fills'));
+  assert.ok(memoUiSource.includes("m.status==='paper_approval'?'<p class=\"memo-approval-paper-note\""));
+  assert.ok(memoUiSource.includes("else if(m.status==='paper_approval')content='<div class=\"memo-doc-signature-area\""));
   assert.ok(memoPrintClarityCssSource.includes('inset:27mm 10mm 43mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-preview-pages .memo-paper--multiple.has-letterhead .memo-paper-inner{'));
   assert.ok(memoPrintClarityCssSource.includes('inset:9.09% 4.76% 14.48%!important'));
@@ -1077,7 +1085,7 @@ test('multiple transfer print table is compact and keeps all beneficiary values 
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=12'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=13'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
@@ -1201,7 +1209,7 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=49'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=50'));
   assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=44'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
