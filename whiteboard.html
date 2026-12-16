@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#4338ca">
-<title>السبورة الذكية - مركز الأدوات</title>
+<title>استوديو الإبداع والتخطيط الذكي - مركز الأدوات</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,13 +12,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=45">
 <link rel="stylesheet" href="assets/brand-kit.css?v=1">
-<link rel="stylesheet" href="assets/whiteboard.css?v=1">
+<link rel="stylesheet" href="assets/whiteboard.css?v=2">
 </head>
 <body>
 <div id="chrome"></div>
 <main class="wrap wb-wrap" id="whiteboard-root">
   <header class="wb-hero">
-    <div><span class="wb-kicker">مساحة الإبداع والتنظيم</span><h1>السبورة الذكية</h1><p>حوّل أفكارك إلى خرائط ذهنية وهياكل إدارية ومخططات واضحة. اسحب العناصر ورتّبها واحفظ عملك محليًا.</p></div>
+    <div><span class="wb-kicker">مساحة الإبداع والتنظيم</span><h1>استوديو الإبداع والتخطيط الذكي</h1><p>مساحة موحدة للتصميم، والهياكل التنظيمية، وخرائط الأفكار، وسير العمل، والتخطيط البصري بمساعدة الذكاء الاصطناعي.</p></div>
     <div class="wb-hero-mark" aria-hidden="true">✧</div>
   </header>
   <div id="wb-access" class="wb-access" hidden></div>
@@ -27,8 +27,8 @@
       <div class="wb-panel">
         <h2>مساحة العمل</h2>
         <label class="wb-field">اسم اللوحة<input id="wb-project-name" maxlength="100" value="لوحة جديدة"></label>
-        <label class="wb-field">نوع المخطط<select id="wb-template"><option value="blank">لوحة فارغة</option><option value="mindmap">خريطة ذهنية</option><option value="org">هيكل إداري</option><option value="flow">مخطط انسيابي</option><option value="swot">تحليل SWOT</option></select></label>
-        <div class="wb-actions"><button class="btn primary" id="wb-apply-template" type="button">تحميل القالب</button><button class="btn" id="wb-new" type="button">لوحة جديدة</button></div>
+        <label class="wb-field">نوع المخطط<select id="wb-template"><option value="blank">لوحة فارغة</option><option value="mindmap">خريطة ذهنية</option><option value="org">هيكل إداري</option><option value="flow">مخطط انسيابي</option><option value="swot">تحليل SWOT</option><option value="process">إجراءات العمل</option><option value="project">خطة مشروع</option><option value="meeting">اجتماع وعصف ذهني</option><option value="floorplan">توزيع المكاتب</option><option value="infographic">إنفوجرافيك مؤشرات</option></select></label>
+        <div class="wb-actions"><button class="btn primary" id="wb-apply-template" type="button">تحميل القالب</button><button class="btn" id="wb-new" type="button">لوحة جديدة</button></div><div class="wb-actions"><button class="btn" id="wb-add-child" type="button" disabled>＋ عنصر تابع</button><button class="btn" id="wb-remove-parent" type="button" disabled>فصل عن الأصل</button></div><div class="wb-tree-box"><h3>شجرة العلاقات</h3><div id="wb-tree" class="wb-tree" aria-live="polite">اختر قالب الهيكل أو أضف عناصر واربطها.</div></div>
       </div>
       <div class="wb-panel">
         <div class="wb-panel-title"><h2>خصائص العنصر</h2><small id="wb-selection-hint">حدد عنصرًا لتعديله</small></div>
@@ -51,10 +51,10 @@
           <button class="btn" data-add="sticky" type="button">＋ ملاحظة</button>
           <button class="btn" data-add="circle" type="button">＋ دائرة</button>
           <button class="btn" data-add="text" type="button">＋ نص</button>
-          <button class="btn" id="wb-connect" type="button" aria-pressed="false">ربط عنصرين</button>
+          <button class="btn" id="wb-connect" type="button" aria-pressed="false">ربط عنصرين</button><label class="btn wb-import-label">إدراج صورة<input id="wb-image-upload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
         </div>
         <div class="wb-tool-group">
-          <button class="btn icon" id="wb-zoom-out" type="button" aria-label="تصغير مساحة العمل" title="تصغير">−</button><span class="wb-zoom-value" id="wb-zoom-value">100%</span><button class="btn icon" id="wb-zoom-in" type="button" aria-label="تكبير مساحة العمل" title="تكبير">＋</button><button class="btn" id="wb-zoom-reset" type="button">إعادة ضبط</button>
+          <button class="btn icon" id="wb-zoom-out" type="button" aria-label="تصغير مساحة العمل" title="تصغير">−</button><span class="wb-zoom-value" id="wb-zoom-value">100%</span><button class="btn icon" id="wb-zoom-in" type="button" aria-label="تكبير مساحة العمل" title="تكبير">＋</button><button class="btn" id="wb-zoom-reset" type="button">إعادة ضبط</button><button class="btn" id="wb-fullscreen" type="button">ملء الشاشة</button><label class="wb-inline-field">خلفية <input id="wb-background" type="color" value="#ffffff" aria-label="لون خلفية اللوحة"></label><label class="wb-inline-field">الطباعة <select id="wb-page-size"><option value="A4 landscape">A4 أفقي</option><option value="A4 portrait">A4 عمودي</option><option value="A3 landscape">A3 أفقي</option><option value="A3 portrait">A3 عمودي</option></select></label>
           <button class="btn icon" id="wb-undo" type="button" aria-label="تراجع" title="تراجع">↶</button>
           <button class="btn icon" id="wb-redo" type="button" aria-label="إعادة" title="إعادة">↷</button>
           <button class="btn" id="wb-save" type="button">حفظ</button>
@@ -69,9 +69,10 @@
       <div class="wb-stage" id="wb-stage">
         <svg id="wb-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="مساحة رسم السبورة الذكية"></svg>
       </div>
-      <div class="wb-footer"><span>المشاريع والهوية محفوظة داخل متصفحك فقط.</span><span>يمكنك تصدير الرسم لمشاركته مع الآخرين.</span></div>
+      <div class="wb-footer"><span>الحفظ المحلي تلقائي؛ صدّر نسخة مشروع للاحتفاظ بنسخة احتياطية.</span><span>يمكن تحويل المخطط إلى صورة أو SVG أو طباعته PDF.</span></div>
     </section>
   </section>
+  <section class="wb-ai-panel" aria-labelledby="wb-ai-title"><div><span class="wb-kicker">مساعد التصميم</span><h2 id="wb-ai-title">صِف التصميم الذي تريده لـ Google Nano Banana</h2><p>اكتب وصفاً واضحاً للتصميم، ثم انسخه وافتح Gemini لاستخدام نموذج Nano Banana. بعد إنشاء الصورة يمكنك إدراجها في مساحة العمل ومتابعة ترتيبها.</p></div><label class="wb-field">وصف التصميم<textarea id="wb-ai-prompt" rows="4" maxlength="5000" placeholder="مثال: صمّم كليشة رسمية عربية A4 لشركة صناعية، بترويسة أنيقة وألوان كحلية وذهبية، ومساحات واضحة للرقم والتاريخ والموضوع والتوقيع..."></textarea></label><div class="wb-actions"><button class="btn primary" id="wb-copy-prompt" type="button">نسخ وصف التصميم</button><a class="btn" href="https://gemini.google.com/app" target="_blank" rel="noopener">فتح Google Gemini / Nano Banana ↗</a></div><small class="wb-muted">ملاحظة: هذه الخطوة تفتح Gemini لبدء التوليد؛ لا يتم إرسال الوصف أو الصورة تلقائياً من مركز الأدوات.</small></section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
@@ -79,6 +80,6 @@
 <script src="assets/core.js?v=58"></script>
 <script>TG.init()</script>
 <script src="assets/brand-kit.js?v=1"></script>
-<script src="assets/whiteboard.js?v=1"></script>
+<script src="assets/whiteboard.js?v=2"></script>
 </body>
 </html>
