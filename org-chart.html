@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef2f7">
+<title>مصمم الهياكل التنظيمية</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=45">
+<link rel="stylesheet" href="assets/org-chart.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main id="org-root" class="org-root">
+  <div id="org-access" class="org-access" hidden></div>
+  <header class="org-topbar">
+    <a class="org-back" href="whiteboard.html">‹ <span>استوديو الإبداع</span></a>
+    <span class="org-mark" aria-hidden="true">⌘</span>
+    <label class="org-project-title"><span class="org-sr-only">اسم الهيكل</span><input id="org-project-name" maxlength="100" value="الهيكل التنظيمي" aria-label="اسم الهيكل التنظيمي"></label>
+    <span id="org-save-status" class="org-save-status" role="status">جاهز</span>
+    <span id="org-live-status" class="org-live-status" aria-live="polite" hidden>مشاركة مباشرة</span>
+    <div class="org-top-actions">
+      <button type="button" id="org-undo" class="org-icon-btn" aria-label="تراجع" title="تراجع" disabled>↶</button>
+      <button type="button" id="org-redo" class="org-icon-btn" aria-label="إعادة" title="إعادة" disabled>↷</button>
+      <button type="button" id="org-share-open" class="org-quiet-btn">مشاركة</button>
+      <button type="button" id="org-fit" class="org-quiet-btn">ملاءمة</button>
+      <button type="button" id="org-export-svg" class="org-quiet-btn">تنزيل SVG</button>
+      <button type="button" id="org-save" class="org-save-btn">حفظ</button>
+    </div>
+  </header>
+
+  <section class="org-workspace">
+    <aside class="org-tree-panel" aria-label="شجرة الهيكل التنظيمي">
+      <div class="org-panel-heading"><div><span class="org-eyebrow">ترتيب مرئي تلقائي</span><h1>شجرة الهيكل</h1><p>أضف الأقسام كفروع، وسيعيد الاستوديو توزيعها تلقائيًا.</p></div><span class="org-heading-icon">⌘</span></div>
+      <label class="org-search"><span>⌕</span><input id="org-tree-search" type="search" placeholder="ابحث في الأسماء والوظائف" aria-label="ابحث في شجرة الهيكل"></label>
+      <div class="org-tree-actions">
+        <button id="org-add-root" type="button" class="org-tool-btn"><span>＋</span>رئيسي</button>
+        <button id="org-add-child" type="button" class="org-tool-btn" disabled><span>↳</span>فرعي</button>
+        <button id="org-add-sibling" type="button" class="org-tool-btn" disabled><span>＋</span>بجوار</button>
+      </div>
+      <div class="org-tree-link-row"><button id="org-link-mode" type="button" class="org-link-btn" aria-pressed="false">⤷ ربط كفرع</button><span id="org-link-hint">اختر عنصرًا ثم اربطه بوالده</span></div>
+      <div id="org-tree" class="org-tree" aria-live="polite"></div>
+      <details class="org-projects">
+        <summary>مشاريعي المحفوظة</summary>
+        <label class="org-field">المشروع<select id="org-projects"><option value="">اختر مشروعًا محفوظًا</option></select></label>
+        <div class="org-row-actions"><button id="org-load-project" type="button" class="org-quiet-btn">فتح</button><button id="org-refresh-projects" type="button" class="org-quiet-btn">تحديث</button></div>
+      </details>
+      <p class="org-drop-help">اسحب عنصرًا من الشجرة وأفلته على عنصر آخر لجعله تابعًا له.</p>
+    </aside>
+
+    <section class="org-editor" aria-label="لوحة الهيكل">
+      <div class="org-toolbar org-toolbar-main">
+        <div class="org-toolbar-left">
+          <label class="org-inline-field">اتجاه الفروع<select id="org-direction"><option value="down">رأسي</option><option value="right">أفقي</option></select></label>
+          <label class="org-inline-field">المساحة<select id="org-canvas-mode"><option value="fixed">مقاس محدد</option><option value="free">لوحة مفتوحة</option></select></label>
+          <label class="org-inline-field org-size-field">عرض<input id="org-width" type="number" min="1" max="3000" step="0.1" value="42"></label>
+          <label class="org-inline-field org-size-field">ارتفاع<input id="org-height" type="number" min="1" max="3000" step="0.1" value="29.7"></label>
+          <label class="org-inline-field org-size-field">الوحدة<select id="org-unit"><option value="cm">سم</option><option value="mm">مم</option></select></label>
+          <label class="org-inline-field org-preset-field">مقاس<select id="org-size-preset"><option value="custom">مخصص</option><option value="a4-l">A4 أفقي</option><option value="a4-p">A4 عمودي</option><option value="a3-l">A3 أفقي</option><option value="a3-p">A3 عمودي</option><option value="a2-l">A2 أفقي</option><option value="a2-p">A2 عمودي</option></select></label>
+        </div>
+        <div class="org-toolbar-right">
+          <button id="org-auto-layout" type="button" class="org-primary-outline">↕ ترتيب تلقائي</button>
+          <button id="org-zoom-out" type="button" class="org-icon-btn" aria-label="تصغير">−</button><span id="org-zoom" class="org-zoom">100%</span><button id="org-zoom-in" type="button" class="org-icon-btn" aria-label="تكبير">＋</button>
+        </div>
+      </div>
+      <div class="org-toolbar org-toolbar-size">
+        <label class="org-inline-field">تباعد الفروع<input id="org-gap" type="range" min="35" max="150" value="74"></label>
+        <span id="org-canvas-info" class="org-canvas-info">42 × 29.7 سم</span>
+        <span id="org-overflow" class="org-overflow" hidden>المحتوى أكبر من المقاس؛ جرّب اللوحة المفتوحة أو غيّر المقاس.</span>
+        <span class="org-collab-count" id="org-collab-count" hidden>1 مشارك</span>
+      </div>
+      <div class="org-stage" id="org-stage">
+        <svg id="org-canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="لوحة الهيكل التنظيمي"></svg>
+        <div id="org-cursors" class="org-cursors" aria-hidden="true"></div>
+        <div id="org-empty" class="org-empty" hidden><b>ابدأ من هنا</b><span>اختر نموذجًا أو أضف منصبًا رئيسيًا.</span><button type="button" id="org-empty-add">＋ إضافة منصب رئيسي</button></div>
+      </div>
+      <div class="org-editor-foot"><span>كل إضافة أو ربط تعيد ترتيب الفروع تلقائيًا.</span><span id="org-count">0 منصب</span></div>
+    </section>
+
+    <aside class="org-inspector" aria-label="خصائص المنصب المحدد">
+      <div class="org-inspector-heading"><span class="org-eyebrow">خصائص العنصر</span><h2>تفاصيل المنصب</h2><small id="org-selection-label">اختر عنصرًا من الشجرة أو اللوحة</small></div>
+      <label class="org-field">اسم الإدارة أو الشخص<input id="org-node-name" maxlength="90" disabled placeholder="مثال: الإدارة المالية"></label>
+      <label class="org-field">المسمى الوظيفي<input id="org-node-role" maxlength="90" disabled placeholder="مثال: مدير الإدارة"></label>
+      <label class="org-field">شكل البطاقة<select id="org-node-style" disabled>
+        <option value="ribbon">شريط وظيفي</option><option value="portrait">صورة شخصية</option><option value="classic">كلاسيكي</option><option value="executive">قيادي بارز</option><option value="outline">إطار بسيط</option><option value="circle">دائري</option><option value="pill">مستدير</option><option value="compact">مدمج</option>
+      </select></label>
+      <label class="org-field">لون البطاقة<input id="org-node-color" type="color" value="#257c91" disabled></label>
+      <div class="org-role-badge"><span>نوع الارتباط</span><strong id="org-node-level">—</strong></div>
+      <div class="org-inspector-actions"><button type="button" id="org-delete-subtree" class="org-danger-btn" disabled>حذف هذا الفرع</button><button type="button" id="org-delete-node" class="org-quiet-btn" disabled>حذف المنصب فقط</button></div>
+      <div class="org-divider"></div>
+      <div class="org-model-heading"><span class="org-eyebrow">ابدأ بنموذج جاهز</span><h3>نماذج متنوعة</h3><p>12 نموذجًا للشركات والفرق والإدارات.</p></div>
+      <label class="org-search org-model-search"><span>⌕</span><input id="org-template-search" type="search" placeholder="ابحث عن نموذج" aria-label="ابحث عن نموذج"></label>
+      <div id="org-template-grid" class="org-template-grid"></div>
+      <label class="org-field org-template-select-label">كل النماذج<select id="org-template-select"></select></label>
+      <button type="button" id="org-use-template" class="org-template-use">استخدم النموذج المحدد</button>
+    </aside>
+  </section>
+
+  <dialog id="org-share-dialog" class="org-share-dialog">
+    <form method="dialog" class="org-share-box">
+      <button class="org-dialog-close" value="close" aria-label="إغلاق">×</button>
+      <span class="org-eyebrow">تعاون على التصميم</span><h2>مشاركة الهيكل</h2>
+      <p>أنشئ رابطًا للعرض أو رابطًا يتيح التعديل. من يملك الرابط يستطيع الدخول حسب الصلاحية التي تختارها.</p>
+      <label class="org-field">الصلاحية<select id="org-share-role"><option value="view">عرض فقط</option><option value="edit">عرض وتعديل مباشر</option></select></label>
+      <button type="button" id="org-create-share" class="org-share-create">إنشاء رابط مشاركة</button>
+      <div id="org-share-result" class="org-share-result" hidden><label class="org-field">رابط المشاركة<input id="org-share-url" readonly></label><div class="org-row-actions"><button type="button" id="org-copy-share" class="org-quiet-btn">نسخ الرابط</button><button type="button" id="org-revoke-share" class="org-danger-btn">إلغاء الرابط</button></div></div>
+      <div class="org-share-divider"></div><div id="org-share-history" class="org-share-history"></div>
+      <small class="org-share-note">تظهر مؤشرات المشاركين مباشرة. رابط التعديل مخصص لمن تثق به؛ ألغِه في أي وقت.</small>
+    </form>
+  </dialog>
+  <div id="org-toast" class="org-toast" role="status" aria-live="polite"></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=60"></script>
+<script>TG.init()</script>
+<script src="assets/brand-kit.js?v=1"></script>
+<script src="assets/org-chart.js?v=1"></script>
+</body>
+</html>
