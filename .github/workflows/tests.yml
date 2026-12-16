@@ -39,6 +39,7 @@ jobs:
           node --check assets/budget.js
           node --check assets/budget-reports.js
           node --check assets/reminders.js
+          node --check assets/tasks.js
           node --check assets/engine-recon.js
           node --check assets/engine-ocr.js
           node --input-type=module --check < worker/index.js
