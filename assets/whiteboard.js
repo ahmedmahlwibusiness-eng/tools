@@ -346,7 +346,7 @@
       if(![x,y,w,h].every(Number.isFinite))throw new Error("إحداثيات أو أبعاد أحد العناصر غير صالحة.");
       var color=/^#[0-9a-f]{6}$/i.test(String(source.color||""))?source.color:"#315b86";
       var node={id:id,type:type,x:Math.max(-9500,Math.min(9500,x)),y:Math.max(-9500,Math.min(9500,y)),w:Math.max(50,Math.min(1600,w)),h:Math.max(40,Math.min(1000,h)),color:color,text:String(source.text||"").slice(0,300)};
-      if(type==="image"){var imageData=String(source.image||"");if(imageData.length>12*1024*1024)throw new Error("إحدى الصور تتجاوز الحد المسموح داخل المشروع.");if(!/^data:image\\/(?:png|jpeg|webp|svg\\+xml);base64,/i.test(imageData))throw new Error("بيانات إحدى الصور غير آمنة أو غير مدعومة.");node.image=imageData;}
+      if(type==="image"){var imageData=String(source.image||"");if(imageData.length>12*1024*1024)throw new Error("إحدى الصور تتجاوز الحد المسموح داخل المشروع.");if(!/^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(imageData))throw new Error("بيانات إحدى الصور غير آمنة أو غير مدعومة.");node.image=imageData;}
       nodes.push(node);
     });
     var edges=[],pairs={},graph={};
@@ -354,16 +354,18 @@
     function reaches(start,goal){var stack=[start],seen={};while(stack.length){var current=stack.pop();if(current===goal)return true;if(seen[current])continue;seen[current]=true;(graph[current]||[]).forEach(function(next){stack.push(next);});}return false;}
     edges.forEach(function(edge){if(reaches(edge.to,edge.from))throw new Error("المشروع يحتوي على حلقة في شجرة العلاقات.");});
     var view=data.view||{zoom:1,x:0,y:0};if(!Number.isFinite(Number(view.zoom))||!Number.isFinite(Number(view.x))||!Number.isFinite(Number(view.y)))view={zoom:1,x:0,y:0};
-    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic"].indexOf(data.type)>=0?data.type:"blank",nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
+    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic"].indexOf(data.type)>=0?data.type:"blank",nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
   }
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
+    if(file.size>20*1024*1024){msg("ملف المشروع أكبر من الحد المسموح (20 ميغابايت).",true);this.value="";return;}
     var reader=new FileReader();
     reader.onload=function(){try{var data=JSON.parse(reader.result),normalized=normalizeImportedProject(data,file.name);if(dirty&&!window.confirm("توجد تعديلات غير محفوظة. هل تريد استبدال اللوحة الحالية بالملف المستورد؟"))return;remember();state=normalized;$("wb-project-name").value=state.name;$("wb-template").value=state.type;restoreViewport(state.view);selected="";draw();scheduleSave();msg("تم التحقق من الملف واستيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
     reader.readAsText(file,"utf-8");this.value="";
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
   $("wb-redo").addEventListener("click",function(){if(!future.length)return;history.push(clone(state));state=future.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
+  window.addEventListener("beforeunload",function(event){if(dirty){event.preventDefault();event.returnValue="";}});
   function initialize() {
     applyPrintPageSize($("wb-page-size").value);
     if (!TG.loggedIn()) { TG.goLogin(); return; }
