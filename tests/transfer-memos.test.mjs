@@ -152,8 +152,8 @@ test('transfer statement fields are visibly required in the beneficiary editor',
 test('memo UI uses the multi-element selector for every collection event binding',()=>{
   assert.ok(memoUiSource.includes("$('[data-sign-stage]',preview).forEach"));
   assert.ok(memoUiSource.includes("$('[data-memo-user-action=\"postApprovalEdit\"]'"));
-  assert.ok(!memoUiSource.includes("$('[data-sign-stage]',preview).forEach"));
-  assert.ok(!memoUiSource.includes("$('[data-memo-user-action=\"postApprovalEdit\"]'"));
+  assert.ok(!/(^|[^$])\$\('\[data-sign-stage\]',preview\)\.forEach/.test(memoUiSource));
+  assert.ok(!/(^|[^$])\$\('\[data-memo-user-action=/.test(memoUiSource));
 });
 test('transfer memo keeps single and multiple DOM selectors separate',()=>{
   assert.ok(memoUiSource.includes("function $(s,scope){return (scope||root).querySelector(s)}"));
@@ -181,7 +181,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=61'));
+  assert.ok(page.includes('transfer-memos.js?v=62'));
   assert.ok(page.includes('assets/transfer-memos.css?v=47'));
 
   assert.ok(styles.includes('Refined official metadata card'));
