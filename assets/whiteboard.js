@@ -5,7 +5,7 @@
   if (!root || !TG || !BK) return;
   var shell = root.querySelector(".wb-shell"), svg = $("wb-canvas");
   var state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [] };
-  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null;
+  var selected = "", connectMode = false, connectFirst = "", drag = null, pan = null, viewport = { zoom: 1, x: 0, y: 0 }, history = [], future = [], saveTimer = null, dirty = false, saveRevision = 0;
   var ns = "http://www.w3.org/2000/svg";
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
   function msg(text, bad) { $("wb-save-status").textContent = text; $("wb-save-status").style.color = bad ? "#b42318" : ""; }
@@ -216,7 +216,7 @@
   $("wb-remove-parent").addEventListener("click",function(){if(!selected)return;remember();state.edges=state.edges.filter(function(e){return e.to!==selected;});draw();scheduleSave();});
   $("wb-background").addEventListener("change",function(){remember();state.background=this.value;draw();scheduleSave();});
   $("wb-fullscreen").addEventListener("click",function(){var target=document.querySelector(".wb-editor");if(!document.fullscreenElement){if(target.requestFullscreen)target.requestFullscreen();}else if(document.exitFullscreen)document.exitFullscreen();});
-  $("wb-page-size").addEventListener("change",function(){var style=document.getElementById("wb-print-page-style");if(!style){style=document.createElement("style");style.id="wb-print-page-style";document.head.appendChild(style);}style.textContent="@media print{@page{size:"+this.value+";margin:8mm}}";msg("تم ضبط مقاس الطباعة: "+this.value);});
+  $("wb-page-size").addEventListener("change",function(){var size=applyPrintPageSize(this.value);msg("تم ضبط مقاس الطباعة: "+size);});
   $("wb-copy-prompt").addEventListener("click",function(){var p=$("wb-ai-prompt").value.trim();if(!p){msg("اكتب وصف التصميم أولاً.",true);return;}var full="أنشئ تصميماً احترافياً باللغة العربية مع مراعاة اتجاه RTL. "+p+" اجعل النصوص العربية صحيحة وواضحة، والتخطيط متوازناً، ولا تضف شعارات أو بيانات غير مذكورة. أخرج تصميماً عالي الدقة مناسباً للاستخدام والطباعة.";if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(full).then(function(){msg("تم نسخ وصف التصميم. افتح Gemini والصقه في Nano Banana.");},function(){msg("تعذر النسخ التلقائي؛ حدد النص وانسخه يدوياً.",true);});}else{msg("المتصفح لا يدعم النسخ التلقائي؛ انسخ الوصف يدوياً.",true);}});
   $("wb-image-upload").addEventListener("change",function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>8*1024*1024){msg("حجم الصورة يتجاوز 8 ميغابايت.",true);this.value="";return;}var reader=new FileReader();reader.onload=function(){remember();var node=newNode("صورة مضافة","image",viewport.x+500,viewport.y+300);node.image=String(reader.result);state.nodes.push(node);selected=node.id;draw();scheduleSave();msg("أُدرجت الصورة داخل اللوحة.");};reader.readAsDataURL(file);this.value="";});
   $("wb-zoom-out").addEventListener("click", function () { setZoom(viewport.zoom / 1.2); });
@@ -238,24 +238,32 @@
     remember(); applyTemplate(type); msg("تم تحميل القالب. أضف العناصر وعدّلها كما تريد.");
   });
   $("wb-new").addEventListener("click", function () {
-    if (state.nodes.length && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ اللوحة الحالية أولاً في مشاريعك.")) return;
+    if ((state.nodes.length || dirty) && !window.confirm("إنشاء لوحة جديدة؟ سيتم حفظ التعديلات الحالية أولاً.")) return;
     var begin = function () {
       remember(); state = { id: BK.randomId("board_"), name: "لوحة جديدة", type: "blank", nodes: [], edges: [], view: { zoom: 1, x: 0, y: 0 } };
       viewport = { zoom: 1, x: 0, y: 0 }; selected = ""; $("wb-project-name").value = state.name; draw(); scheduleSave();
     };
-    if (state.nodes.length) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
+    if (dirty) saveProject(true).then(function (saved) { if (saved) begin(); }); else begin();
   });
   $("wb-project-name").addEventListener("input", function () { state.name = this.value.slice(0,100); $("wb-board-caption").textContent = state.name; scheduleSave(); });
   function scheduleSave() {
-    clearTimeout(saveTimer); msg("تغييرات غير محفوظة…");
+    dirty = true; saveRevision += 1; clearTimeout(saveTimer); msg("تغييرات غير محفوظة…");
     saveTimer = setTimeout(function () { saveProject(true); }, 900);
   }
   function saveProject(silent) {
     state.name = $("wb-project-name").value.trim() || "لوحة بدون اسم";
-    return BK.saveProject("whiteboard", clone(state)).then(function () { msg("تم الحفظ تلقائيًا على هذا الجهاز."); return refreshProjects(); }).then(function () { return true; })
-      .catch(function (error) { msg(error.message || "تعذّر الحفظ المحلي.", true); return false; });
+    var revision = saveRevision, snapshot = clone(state);
+    return BK.saveProject("whiteboard", snapshot).then(function () {
+      if (revision === saveRevision) dirty = false;
+      msg(dirty ? "تم حفظ النسخة السابقة؛ توجد تعديلات أحدث قيد الحفظ." : "تم الحفظ على هذا الجهاز بنجاح.");
+      return refreshProjects().catch(function () { msg("حُفظ المشروع، لكن تعذّر تحديث قائمة المشاريع.", true); });
+    }).then(function () { return true; }).catch(function (error) {
+      msg(error && error.message ? error.message : "تعذّر حفظ المشروع. لم يتم تأكيد الحفظ.", true); return false;
+    });
   }
-  $("wb-save").addEventListener("click", function () { saveProject(false).then(function () { msg("تم حفظ المشروع."); }); });
+  $("wb-save").addEventListener("click", function () {
+    saveProject(false).then(function (saved) { if (saved && !dirty) msg("تم حفظ المشروع بنجاح."); });
+  });
   function refreshProjects() {
     return BK.listProjects("whiteboard").then(function (items) {
       var select = $("wb-projects"), current = select.value;
@@ -264,41 +272,102 @@
       if (items.some(function (item) { return item.id === current; })) select.value = current;
     });
   }
-  $("wb-refresh-projects").addEventListener("click", refreshProjects);
+  $("wb-refresh-projects").addEventListener("click", function () {
+    refreshProjects().catch(function (error) { msg(error.message || "تعذّر تحديث قائمة المشاريع.", true); });
+  });
   $("wb-load-project").addEventListener("click", function () {
     var id = $("wb-projects").value; if (!id) return;
-    BK.getProject("whiteboard", id).then(function (item) {
-      if (!item) return; state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
-      selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
-    });
+    function openProject() {
+      BK.getProject("whiteboard", id).then(function (item) {
+        if (!item) { msg("المشروع المطلوب غير موجود.", true); return; }
+        state = { id:item.id, name:item.name||"لوحة", type:item.type||"blank", nodes:item.nodes||[], edges:item.edges||[], view:item.view||{zoom:1,x:0,y:0}, background:item.background||"#ffffff" };
+        dirty = false; selected=""; $("wb-project-name").value=state.name; $("wb-template").value=state.type; draw(); msg("تم فتح المشروع المحفوظ.");
+      }).catch(function (error) { msg(error.message || "تعذّر فتح المشروع المحفوظ.", true); });
+    }
+    if (dirty) {
+      if (!window.confirm("توجد تعديلات غير محفوظة. هل تحفظها قبل فتح المشروع الآخر؟")) return;
+      saveProject(true).then(function (saved) { if (saved) openProject(); });
+    } else openProject();
   });
   $("wb-delete-project").addEventListener("click", function () {
     var id=$("wb-projects").value; if(!id)return;
-    if(!window.confirm("حذف المشروع المحفوظ من هذا الجهاز؟"))return;
-    BK.deleteProject("whiteboard",id).then(refreshProjects).then(function(){msg("تم حذف المشروع المحفوظ.");});
+    if(!window.confirm("حذف المشروع المحفوظ من هذا الجهاز؟ لا يمكن التراجع عن الحذف."))return;
+    BK.deleteProject("whiteboard",id).then(refreshProjects).then(function(){msg("تم حذف المشروع المحفوظ.");})
+      .catch(function(error){msg(error.message || "تعذّر حذف المشروع المحفوظ.",true);});
   });
   function downloadBlob(blob, filename) {
     var url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},1500);
   }
-  function svgSource() { var copy = svg.cloneNode(true); copy.setAttribute("xmlns", ns); copy.setAttribute("width","1600"); copy.setAttribute("height","1000"); return new XMLSerializer().serializeToString(copy); }
+  function exportBounds() {
+    var minX=0,minY=0,maxX=1600,maxY=1000,padding=60;
+    state.nodes.forEach(function(node){minX=Math.min(minX,Number(node.x)||0);minY=Math.min(minY,Number(node.y)||0);maxX=Math.max(maxX,(Number(node.x)||0)+(Number(node.w)||0));maxY=Math.max(maxY,(Number(node.y)||0)+(Number(node.h)||0));});
+    minX-=padding;minY-=padding;maxX+=padding;maxY+=padding;
+    return {x:minX,y:minY,width:Math.max(320,maxX-minX),height:Math.max(240,maxY-minY)};
+  }
+  function svgSource() {
+    var copy=svg.cloneNode(true),bounds=exportBounds();copy.setAttribute("xmlns",ns);
+    copy.setAttribute("viewBox",[bounds.x,bounds.y,bounds.width,bounds.height].join(" "));
+    copy.setAttribute("width",String(Math.ceil(bounds.width)));copy.setAttribute("height",String(Math.ceil(bounds.height)));
+    return new XMLSerializer().serializeToString(copy);
+  }
+  function applyPrintPageSize(value) {
+    var allowed=["A4 landscape","A4 portrait","A3 landscape","A3 portrait"];
+    if(allowed.indexOf(value)<0)value="A4 landscape";
+    var style=document.getElementById("wb-print-page-style");
+    if(!style){style=document.createElement("style");style.id="wb-print-page-style";document.head.appendChild(style);}
+    style.textContent="@media print{@page{size:"+value+";margin:8mm}}";return value;
+  }
+  var printViewBox=null;
+  window.addEventListener("beforeprint",function(){var bounds=exportBounds();printViewBox=svg.getAttribute("viewBox");svg.setAttribute("viewBox",[bounds.x,bounds.y,bounds.width,bounds.height].join(" "));});
+  window.addEventListener("afterprint",function(){if(printViewBox)svg.setAttribute("viewBox",printViewBox);printViewBox=null;});
   $("wb-export-svg").addEventListener("click", function () { downloadBlob(new Blob([svgSource()],{type:"image/svg+xml;charset=utf-8"}),(state.name||"whiteboard")+".svg"); });
   $("wb-export-png").addEventListener("click", function () {
     var blob = new Blob([svgSource()],{type:"image/svg+xml;charset=utf-8"}), url = URL.createObjectURL(blob), image = new Image();
-    image.onload = function () { var canvas=document.createElement("canvas");canvas.width=1600;canvas.height=1000;canvas.getContext("2d").fillStyle="#fff";canvas.getContext("2d").fillRect(0,0,1600,1000);canvas.getContext("2d").drawImage(image,0,0);canvas.toBlob(function(png){if(png)downloadBlob(png,(state.name||"whiteboard")+".png");URL.revokeObjectURL(url);},"image/png"); };
+    image.onload = function () {
+      var canvas=document.createElement("canvas"),scale=Math.min(1,5000/Math.max(image.naturalWidth,image.naturalHeight));
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      var context=canvas.getContext("2d");context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(image,0,0,canvas.width,canvas.height);
+      canvas.toBlob(function(png){if(png)downloadBlob(png,(state.name||"whiteboard")+".png");else msg("تعذّر إنشاء ملف PNG.",true);URL.revokeObjectURL(url);},"image/png");
+    };
     image.onerror = function () { URL.revokeObjectURL(url); msg("تعذّر تصدير الصورة. جرّب تصدير SVG.",true); }; image.src=url;
   });
   $("wb-print").addEventListener("click", function () { window.print(); });
   $("wb-export-json").addEventListener("click", function () { downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),(state.name||"whiteboard")+".json"); });
+  function normalizeImportedProject(data,fileName) {
+    if(!data||typeof data!=="object"||!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");
+    if(data.nodes.length>500)throw new Error("المشروع يتجاوز الحد المسموح: 500 عنصر.");
+    if(data.edges.length>1000)throw new Error("المشروع يتجاوز الحد المسموح: 1000 رابط.");
+    var allowed=["box","sticky","circle","text","image"],ids={},nodes=[];
+    data.nodes.forEach(function(source,index){
+      if(!source||typeof source!=="object")throw new Error("بيانات العنصر رقم "+(index+1)+" غير صحيحة.");
+      var id=String(source.id||"");if(!id||id.length>100||ids[id])throw new Error("توجد معرّفات عناصر مفقودة أو مكررة.");ids[id]=true;
+      var type=allowed.indexOf(source.type)>=0?source.type:"box",x=Number(source.x),y=Number(source.y),w=Number(source.w),h=Number(source.h);
+      if(![x,y,w,h].every(Number.isFinite))throw new Error("إحداثيات أو أبعاد أحد العناصر غير صالحة.");
+      var color=/^#[0-9a-f]{6}$/i.test(String(source.color||""))?source.color:"#315b86";
+      var node={id:id,type:type,x:Math.max(-9500,Math.min(9500,x)),y:Math.max(-9500,Math.min(9500,y)),w:Math.max(50,Math.min(1600,w)),h:Math.max(40,Math.min(1000,h)),color:color,text:String(source.text||"").slice(0,300)};
+      if(type==="image"){var imageData=String(source.image||"");if(imageData.length>12*1024*1024)throw new Error("إحدى الصور تتجاوز الحد المسموح داخل المشروع.");if(!/^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(imageData))throw new Error("بيانات إحدى الصور غير آمنة أو غير مدعومة.");node.image=imageData;}
+      nodes.push(node);
+    });
+    var edges=[],pairs={},graph={};
+    data.edges.forEach(function(edge,index){if(!edge||!ids[String(edge.from)]||!ids[String(edge.to)]||edge.from===edge.to)throw new Error("الرابط رقم "+(index+1)+" يشير إلى عنصر غير صالح.");var key=String(edge.from)+">"+String(edge.to);if(pairs[key])throw new Error("توجد روابط مكررة في المشروع.");pairs[key]=true;(graph[edge.from]||(graph[edge.from]=[])).push(edge.to);edges.push({id:String(edge.id||BK.randomId("e_")),from:String(edge.from),to:String(edge.to)});});
+    function reaches(start,goal){var stack=[start],seen={};while(stack.length){var current=stack.pop();if(current===goal)return true;if(seen[current])continue;seen[current]=true;(graph[current]||[]).forEach(function(next){stack.push(next);});}return false;}
+    edges.forEach(function(edge){if(reaches(edge.to,edge.from))throw new Error("المشروع يحتوي على حلقة في شجرة العلاقات.");});
+    var view=data.view||{zoom:1,x:0,y:0};if(!Number.isFinite(Number(view.zoom))||!Number.isFinite(Number(view.x))||!Number.isFinite(Number(view.y)))view={zoom:1,x:0,y:0};
+    return {id:BK.randomId("board_"),name:String(data.name||String(fileName||"لوحة مستوردة").replace(/\.json$/i,"")).slice(0,100),type:["blank","mindmap","org","flow","swot","process","project","meeting","floorplan","infographic"].indexOf(data.type)>=0?data.type:"blank",nodes:nodes,edges:edges,view:{zoom:Math.max(.5,Math.min(3,Number(view.zoom))),x:Math.max(-9500,Math.min(9500,Number(view.x))),y:Math.max(-9500,Math.min(9500,Number(view.y)))},background:/^#[0-9a-f]{6}$/i.test(String(data.background||""))?data.background:"#ffffff"};
+  }
   $("wb-import-json").addEventListener("change", function () {
     var file=this.files&&this.files[0]; if(!file)return;
+    if(file.size>20*1024*1024){msg("ملف المشروع أكبر من الحد المسموح (20 ميغابايت).",true);this.value="";return;}
     var reader=new FileReader();
-    reader.onload=function(){try{var data=JSON.parse(reader.result);if(!Array.isArray(data.nodes)||!Array.isArray(data.edges))throw new Error("صيغة المشروع غير صحيحة.");remember();state={id:BK.randomId("board_"),name:String(data.name||file.name.replace(/\.json$/i,"")).slice(0,100),type:data.type||"blank",nodes:data.nodes,edges:data.edges,view:data.view||{zoom:1,x:0,y:0},background:data.background||"#ffffff"};$("wb-project-name").value=state.name;draw();scheduleSave();msg("تم استيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
+    reader.onload=function(){try{var data=JSON.parse(reader.result),normalized=normalizeImportedProject(data,file.name);if(dirty&&!window.confirm("توجد تعديلات غير محفوظة. هل تريد استبدال اللوحة الحالية بالملف المستورد؟"))return;remember();state=normalized;$("wb-project-name").value=state.name;$("wb-template").value=state.type;restoreViewport(state.view);selected="";draw();scheduleSave();msg("تم التحقق من الملف واستيراد المشروع.");}catch(error){msg(error.message||"تعذّر استيراد المشروع.",true);}};
     reader.readAsText(file,"utf-8");this.value="";
   });
   $("wb-undo").addEventListener("click",function(){if(!history.length)return;future.push(clone(state));state=history.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
   $("wb-redo").addEventListener("click",function(){if(!future.length)return;history.push(clone(state));state=future.pop();selected="";draw();scheduleSave();updateHistoryButtons();});
+  window.addEventListener("beforeunload",function(event){if(dirty){event.preventDefault();event.returnValue="";}});
   function initialize() {
+    applyPrintPageSize($("wb-page-size").value);
     if (!TG.loggedIn()) { TG.goLogin(); return; }
     TG.allowedIds().then(function (ids) {
       if (ids.indexOf("whiteboard") < 0) { var gate=$("wb-access");gate.hidden=false;gate.appendChild(TG.deniedCard());shell.hidden=true;return; }
