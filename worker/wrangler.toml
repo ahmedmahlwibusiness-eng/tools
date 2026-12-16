@@ -65,6 +65,10 @@ class_name = "TransferTicketStore"
 name = "TRANSFER_MEMO_STORE"
 class_name = "TransferMemoStore"
 
+[[durable_objects.bindings]]
+name = "ORG_CHART_ROOMS"
+class_name = "OrgChartRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -72,6 +76,10 @@ new_sqlite_classes = ["TransferTicketStore"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["TransferMemoStore"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["OrgChartRoom"]
 
 [previews.vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
@@ -87,6 +95,10 @@ PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 [[previews.kv_namespaces]]
 binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
+
+[[previews.durable_objects.bindings]]
+name = "ORG_CHART_ROOMS"
+class_name = "OrgChartRoom"
 
 [[previews.ratelimits]]
 name = "AI_RATE_LIMIT"
