@@ -4,8 +4,8 @@
 .ai-report-attachments>strong{font-size:.95rem}
 .ai-report-file-input{width:100%;max-width:100%;padding:.65rem;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit}
 .ai-report-attachment-info,.ai-report-file-status{margin:0;color:var(--muted);font-size:.85rem;line-height:1.7;overflow-wrap:anywhere}
-.ai-report-source-panel,.ai-report-quality,.ai-report-evidence,.ai-report-plan{display:grid;gap:.7rem;padding:1rem;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0}
-.ai-report-source-panel h3,.ai-report-quality h3,.ai-report-evidence h3,.ai-report-plan h3{margin:0;font-size:1rem}
+.ai-report-source-panel,.ai-report-quality,.ai-report-risk,.ai-report-alternatives,.ai-report-evidence,.ai-report-plan{display:grid;gap:.7rem;padding:1rem;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0}
+.ai-report-source-panel h3,.ai-report-quality h3,.ai-report-risk h3,.ai-report-alternatives h3,.ai-report-evidence h3,.ai-report-plan h3{margin:0;font-size:1rem}
 .ai-report-source-panel p,.ai-report-quality p{margin:0;line-height:1.8;color:var(--muted)}
 .ai-report-source-panel ul,.ai-report-quality ul,.ai-report-missing ul{margin:0;padding-inline-start:1.25rem;line-height:1.85}
 .ai-report-quality{border-inline-start:4px solid var(--c2)}
@@ -45,7 +45,7 @@
  .ai-report-print-heading{display:block!important;text-align:center!important;margin-bottom:12mm!important;border-bottom:1px solid #777;padding-bottom:6mm}
  .ai-report-print-heading h2{margin:0 0 3mm;font-size:20pt}
  .ai-report-print-meta{margin:0;font-size:10pt;color:#444}
- .ai-report-evidence,.ai-report-plan{page-break-inside:auto!important;break-inside:auto!important;margin-top:8mm!important;border:0!important;padding:0!important;background:#fff!important;color:#111!important}
+ .ai-report-risk,.ai-report-alternatives,.ai-report-evidence,.ai-report-plan{page-break-inside:auto!important;break-inside:auto!important;margin-top:8mm!important;border:0!important;padding:0!important;background:#fff!important;color:#111!important}
  .ai-report-table-wrap{overflow:visible!important;border:0!important}
  .ai-report-table{min-width:0!important;width:100%!important;font-size:8.5pt!important;table-layout:auto!important}
  .ai-report-table th,.ai-report-table td{padding:4pt!important;color:#111!important;background:#fff!important;border:1px solid #999!important;white-space:normal!important}
