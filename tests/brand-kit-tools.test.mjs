@@ -16,7 +16,7 @@ test('the smart whiteboard is registered and has local editing features', async 
   for (const feature of ['wb-export-svg', 'wb-export-png', 'wb-import-json', 'wb-connect', 'wb-zoom-in', 'wb-zoom-out', 'wb-zoom-reset']) assert.ok(html.includes('id="' + feature + '"'));
   assert.ok(core.includes("id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html'"));
   assert.ok(worker.includes('"whiteboard"'));
-  assert.ok(admin.includes("whiteboard:'السبورة الذكية'"));
+  assert.ok(admin.includes("whiteboard:'استوديو الإبداع والتخطيط الذكي'"));
 });
 
 test('certificate designer supports a brand-based A4 design and CSV batches', async () => {
