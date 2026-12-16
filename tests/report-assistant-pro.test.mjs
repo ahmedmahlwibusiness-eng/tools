@@ -21,7 +21,7 @@ test("report assistant accepts bounded PDF and image evidence with explicit user
   assert.match(report, /image\/png/);
   assert.match(report, /image\/jpeg/);
   assert.match(report, /image\/webp/);
-  assert.match(report, /المرفقات التي تختارها إلى مزود الذكاء الاصطناعي/);
+  assert.match(report, /المرفقات التي تختارها وملاحظات المستندات المستخرجة إلى مزود الذكاء الاصطناعي/);
   assert.match(report, /لا يدعم هذا الإصدار ملفات Excel وWord مباشرة/);
   assert.match(report, /attachmentMetadata/);
   assert.match(report, /clearFilesButton.hidden=false/);
