@@ -424,7 +424,7 @@ function renderList(){
  $('#memo-refresh').addEventListener('click',loadList);
  var repairSequenceButton=$('#memo-sequence-repair');
  if(repairSequenceButton)repairSequenceButton.addEventListener('click',repairMemoSequence);
- $('[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
+ $$('[data-cancel-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){cancelMemo(btn.dataset.cancelMemo)})});
  $$('[data-delete-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.deleteMemo});if(item)deleteMemoPermanently(item.id,item.number)})});
  $$('[data-renumber-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){var item=(state.memos||[]).find(function(m){return m.id===btn.dataset.renumberMemo});if(item)renumberMemo(item.id,item.number)})});
  $('#memo-filter').addEventListener('input',function(){
@@ -433,7 +433,7 @@ function renderList(){
  });
  $$('[data-open-memo]',screen).forEach(function(btn){btn.addEventListener('click',function(){openMemo(btn.getAttribute('data-open-memo'))})});
 }
-function $(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
+function $$(s,scope){return Array.prototype.slice.call((scope||root).querySelectorAll(s))}
 async function repairMemoSequence(){
  if(!state.permissions||state.permissions.isAdmin!==true){notify('إصلاح التسلسل السنوي مخصص لمدير النظام فقط.',true);return}
  var year=new Date().getFullYear();
