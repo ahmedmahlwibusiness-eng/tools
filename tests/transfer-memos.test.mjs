@@ -209,8 +209,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('data-memo-step-target="2"'));
   assert.ok(script.includes("$('[data-memo-step]',screen).forEach"));
   assert.ok(script.includes("$('[data-memo-step-target]',screen).forEach"));
-  assert.ok(!/(^|\\n)\\s*\\$\\('\[data-memo-step\]'/m.test(script));
-  assert.ok(!/(^|\\n)\\s*\\$\\('\[data-memo-step-target\]'/m.test(script));
+  assert.ok(!script.split('\\n').some(line=>line.trim().startsWith("$('[data-memo-step]'")));
+  assert.ok(!script.split('\\n').some(line=>line.trim().startsWith("$('[data-memo-step-target]'")));
   assert.ok(styles.includes('.memo-workspace-grid[data-editor-step="1"]>.memo-editor-panel'));
   assert.ok(styles.includes('grid-column:1/-1!important'));
   assert.ok(script.includes('data-toggle-beneficiary'));
