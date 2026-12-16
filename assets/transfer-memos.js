@@ -313,6 +313,21 @@ async function runMemoAutoSave(){
   if(state.autoSaveAgain||state.formChangeSeq!==sequence){state.autoSaveAgain=false;if(state.memo&&state.memo.id)scheduleMemoAutoSave()}
  }
 }
+function memoListen(target,eventName,handler){
+ if(!target)return false;
+ if(typeof target.addEventListener==='function'){
+  target.addEventListener(eventName,handler);
+  return true;
+ }
+ if(typeof target.length==='number'){
+  var attached=0;
+  Array.prototype.forEach.call(target,function(item){
+   if(item&&typeof item.addEventListener==='function'){item.addEventListener(eventName,handler);attached++}
+  });
+  return attached>0;
+ }
+ return false;
+}
 function appShell(){
  root.innerHTML=
  '<div class="memo-app">'+
@@ -367,35 +382,34 @@ function appShell(){
    '<div id="memo-admin-settings-content" class="memo-admin-settings-content"><div class="memo-muted">جارٍ تحميل الإعدادات...</div></div>'+
    '<div class="memo-modal-actions"><button class="memo-btn" type="button" id="memo-admin-settings-cancel">إغلاق</button><button class="memo-btn primary" type="button" id="memo-admin-settings-save">حفظ خيارات النظام</button></div>'+
   '</div></div>';
- $('#memo-new-btn').addEventListener('click',function(){openNew()});
- $('#memo-letterhead-btn').addEventListener('click',openLetterheadSettings);
- $('#memo-signature-settings-btn').addEventListener('click',function(){state.signatureStage='';openSignatureSettings()});
- var adminSettingsButton=$('#memo-admin-settings-btn');
- if(adminSettingsButton)adminSettingsButton.addEventListener('click',openTransferMemoAdminSettings);
- $('#memo-admin-settings-close').addEventListener('click',closeTransferMemoAdminSettings);
- $('#memo-admin-settings-cancel').addEventListener('click',closeTransferMemoAdminSettings);
- $('#memo-admin-settings-save').addEventListener('click',saveTransferMemoAdminSettings);
-  $('#memo-admin-settings-content').addEventListener('change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
- $('#memo-signature-close').addEventListener('click',closeSignatureSettings);
- $('#memo-signature-file').addEventListener('change',handleSignatureFile);
- $('#memo-signature-reprocess').addEventListener('click',reprocessSavedSignature);
- $('#memo-signature-tolerance').addEventListener('input',handleSignatureToleranceChange);
- ['x','y','scale'].forEach(function(key){$('#memo-signature-'+key).addEventListener('input',handleSignatureLayoutChange)});
- $('#memo-signature-layout-reset').addEventListener('click',resetSignatureLayout);
- $('#memo-signature-preview').addEventListener('pointerdown',beginSignatureDrag);
- $('#memo-signature-preview').addEventListener('pointermove',moveSignatureDrag);
- $('#memo-signature-preview').addEventListener('pointerup',endSignatureDrag);
- $('#memo-signature-preview').addEventListener('pointercancel',endSignatureDrag);
- $('#memo-signature-save').addEventListener('click',function(){saveSignatureSettings(false)});
- $('#memo-signature-reset').addEventListener('click',function(){saveSignatureSettings(true)});
- $('#memo-beneficiary-close').addEventListener('click',function(){$('#memo-beneficiary-modal').hidden=true});
- $('#memo-copy-close').addEventListener('click',function(){$('#memo-copy-modal').hidden=true});
- $('#memo-letterhead-close').addEventListener('click',function(){$('#memo-letterhead-modal').hidden=true});
- $('#memo-copy-search').addEventListener('input',renderCopyPickerResults);
- $('#memo-beneficiary-search').addEventListener('input',searchBeneficiaries);
- $('#memo-letterhead-file').addEventListener('change',handleLetterheadFile);
- $('#memo-letterhead-save').addEventListener('click',function(){saveLetterheadSettings(false)});
- $('#memo-letterhead-reset').addEventListener('click',function(){saveLetterheadSettings(true)});
+ memoListen($('#memo-new-btn'),'click',function(){openNew()});
+ memoListen($('#memo-letterhead-btn'),'click',openLetterheadSettings);
+ memoListen($('#memo-signature-settings-btn'),'click',function(){state.signatureStage='';openSignatureSettings()});
+ memoListen($('#memo-admin-settings-btn'),'click',openTransferMemoAdminSettings);
+ memoListen($('#memo-admin-settings-close'),'click',closeTransferMemoAdminSettings);
+ memoListen($('#memo-admin-settings-cancel'),'click',closeTransferMemoAdminSettings);
+ memoListen($('#memo-admin-settings-save'),'click',saveTransferMemoAdminSettings);
+ memoListen($('#memo-admin-settings-content'),'change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
+ memoListen($('#memo-signature-close'),'click',closeSignatureSettings);
+ memoListen($('#memo-signature-file'),'change',handleSignatureFile);
+ memoListen($('#memo-signature-reprocess'),'click',reprocessSavedSignature);
+ memoListen($('#memo-signature-tolerance'),'input',handleSignatureToleranceChange);
+ ['x','y','scale'].forEach(function(key){memoListen($('#memo-signature-'+key),'input',handleSignatureLayoutChange)});
+ memoListen($('#memo-signature-layout-reset'),'click',resetSignatureLayout);
+ memoListen($('#memo-signature-preview'),'pointerdown',beginSignatureDrag);
+ memoListen($('#memo-signature-preview'),'pointermove',moveSignatureDrag);
+ memoListen($('#memo-signature-preview'),'pointerup',endSignatureDrag);
+ memoListen($('#memo-signature-preview'),'pointercancel',endSignatureDrag);
+ memoListen($('#memo-signature-save'),'click',function(){saveSignatureSettings(false)});
+ memoListen($('#memo-signature-reset'),'click',function(){saveSignatureSettings(true)});
+ memoListen($('#memo-beneficiary-close'),'click',function(){$('#memo-beneficiary-modal').hidden=true});
+ memoListen($('#memo-copy-close'),'click',function(){$('#memo-copy-modal').hidden=true});
+ memoListen($('#memo-letterhead-close'),'click',function(){$('#memo-letterhead-modal').hidden=true});
+ memoListen($('#memo-copy-search'),'input',renderCopyPickerResults);
+ memoListen($('#memo-beneficiary-search'),'input',searchBeneficiaries);
+ memoListen($('#memo-letterhead-file'),'change',handleLetterheadFile);
+ memoListen($('#memo-letterhead-save'),'click',function(){saveLetterheadSettings(false)});
+ memoListen($('#memo-letterhead-reset'),'click',function(){saveLetterheadSettings(true)});
 }
 function renderList(){
  var app=$('.memo-app');if(app)app.classList.remove('is-editing');
