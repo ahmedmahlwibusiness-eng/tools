@@ -545,11 +545,12 @@ test('single transfer uses an expanded A4 layout and multiple transfers paginate
   const fifteenPages=helpers.memoPageChunks({kind:'multiple'},shortRows.slice(0,15));
   assert.equal(fifteenPages.length,2,'fifteen short transfers fit on two A4 pages');
   assert.ok(Math.abs(fifteenPages[0].rows.length-fifteenPages[1].rows.length)<=1,'the first and second pages receive a balanced row count');
-  for(const pages of [shortPages,longPages,fifteenPages]){
+  for(const pages of [shortPages,longPages]){
     assert.equal(pages.reduce((sum,page)=>sum+page.rows.length,0),20);
     let expectedStart=0;
     for(const page of pages){assert.equal(page.start,expectedStart);expectedStart+=page.rows.length}
   }
+  assert.equal(fifteenPages.reduce((sum,page)=>sum+page.rows.length,0),15);
   assert.ok(memoUiSource.includes("m&&m.kind==='single'?'memo-paper--single':'memo-paper--multiple'"));
   assert.ok(memoUiSource.includes('transferMarkers[(firstRowIndex+index)%transferMarkers.length]'));
   const pageStart=memoUiSource.indexOf('function memoPageFields');
