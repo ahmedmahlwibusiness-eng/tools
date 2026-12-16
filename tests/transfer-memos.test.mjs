@@ -136,8 +136,8 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
     readFile(new URL('../assets/core.js',import.meta.url),'utf8'),
     readFile(new URL('../assets/admin.js',import.meta.url),'utf8')
   ]);
-  assert.ok(page.includes('transfer-memos.js?v=57'));
-  assert.ok(page.includes('assets/transfer-memos.css?v=45'));
+  assert.ok(page.includes('transfer-memos.js?v=58'));
+  assert.ok(page.includes('assets/transfer-memos.css?v=46'));
 
   assert.ok(styles.includes('Refined official metadata card'));
   assert.ok(styles.includes('.memo-paper .memo-doc-meta::before'));
@@ -207,6 +207,12 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(script.includes('data-memo-step-panel="2"'));
   assert.ok(script.includes('data-memo-step-panel="3"'));
   assert.ok(script.includes('data-memo-step-target="2"'));
+  assert.ok(script.includes("$('[data-memo-step]',screen).forEach"));
+  assert.ok(script.includes("$('[data-memo-step-target]',screen).forEach"));
+  assert.ok(!script.includes("$('[data-memo-step]',screen).forEach"));
+  assert.ok(!script.includes("$('[data-memo-step-target]',screen).forEach"));
+  assert.ok(styles.includes('.memo-workspace-grid[data-editor-step="1"]>.memo-editor-panel'));
+  assert.ok(styles.includes('grid-column:1/-1!important'));
   assert.ok(script.includes('data-toggle-beneficiary'));
   assert.ok(script.includes('beneficiaries.unshift(blankBeneficiary())'));
   assert.ok(script.includes('firstName.focus()'));
@@ -1065,7 +1071,7 @@ test('memo date shows Umm al-Qura Arabic date above Gregorian date with Arabic m
 
 
 test('preview editor width is reduced and A4 document scales to fill the available preview panel',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=57'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=58'));
   assert.ok(memoUiSource.includes('var scale=Math.max(.1,Math.min(1,available/nativeWidth))'));
   assert.ok(memoUiSource.includes('var available=Math.max(0,pages.clientWidth-horizontalPadding-12)'));
   assert.ok(memoUiSource.includes('var zoom=String(Number(scale.toFixed(4)))'));
@@ -1294,8 +1300,8 @@ test('transfer memo admin options are protected and default to preserving curren
 
 
 test('transfer memo settings save iterates every control and persists individual user action grants',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=57'));
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=45'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.js?v=58'));
+  assert.ok(transferMemosPageSource.includes('assets/transfer-memos.css?v=46'));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-option]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-admin-addon]',host).forEach"));
   assert.ok(memoUiSource.includes("$$('[data-memo-user-permission]',host).forEach"));
