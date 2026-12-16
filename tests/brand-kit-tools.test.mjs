@@ -14,7 +14,7 @@ test('the smart whiteboard is registered and has local editing features', async 
   assert.match(html, /assets\/whiteboard\.js/);
   for (const feature of ['mindmap', 'org', 'flow', 'swot']) assert.ok(js.includes('"' + feature + '"'), 'missing whiteboard template: ' + feature);
   for (const feature of ['wb-export-svg', 'wb-export-png', 'wb-import-json', 'wb-connect', 'wb-zoom-in', 'wb-zoom-out', 'wb-zoom-reset']) assert.ok(html.includes('id="' + feature + '"'));
-  assert.ok(core.includes("id:'whiteboard',t:'السبورة الذكية',u:'whiteboard.html'"));
+  assert.ok(core.includes("id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html'"));
   assert.ok(worker.includes('"whiteboard"'));
   assert.ok(admin.includes("whiteboard:'السبورة الذكية'"));
 });
