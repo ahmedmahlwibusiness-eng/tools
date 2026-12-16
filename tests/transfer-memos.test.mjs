@@ -444,6 +444,39 @@ test('permanent memo deletion is admin-only, requires exact number confirmation,
   assert.equal(again.status,404);
 });
 
+test('permanent deletion refuses a memo with a later annual sequence',async()=>{
+  const {store}=makeStore();
+  const first=await call(store,{command:'create',data:memoData,actor});
+  const second=await call(store,{command:'create',data:memoData,actor});
+  const adminActor={key:'i:sequence-owner',username:'sequence-owner',displayName:'مدير النظام',isAdmin:true};
+  const blocked=await call(store,{command:'delete',id:first.body.memo.id,confirmationNumber:first.body.memo.number,adminAuthorized:true,actor:adminActor});
+  assert.equal(blocked.status,409);
+  assert.match(blocked.body.error,/تسلسل لاحق/);
+  const stillThere=await call(store,{command:'get',id:first.body.memo.id});
+  assert.equal(stillThere.status,200);
+  assert.equal((await call(store,{command:'get',id:second.body.memo.id})).status,200);
+});
+
+test('deleting the latest memo releases its annual sequence for the next memo',async()=>{
+  const {store}=makeStore();
+  const first=await call(store,{command:'create',data:memoData,actor});
+  const latest=await call(store,{command:'create',data:memoData,actor});
+  const year=latest.body.memo.numberYear;
+  const adminActor={key:'i:sequence-owner',username:'sequence-owner',displayName:'مدير النظام',isAdmin:true};
+  const deleted=await call(store,{command:'delete',id:latest.body.memo.id,confirmationNumber:latest.body.memo.number,adminAuthorized:true,actor:adminActor});
+  assert.equal(deleted.status,200);
+  assert.equal(deleted.body.deleted.sequenceReleased,true);
+  assert.equal(deleted.body.deleted.numberSequence,2);
+  assert.equal(await store.ctx.storage.get('memo:counter:year:'+year),1);
+  const next=await call(store,{command:'create',data:memoData,actor});
+  assert.equal(next.status,200);
+  assert.equal(next.body.memo.number,latest.body.memo.number);
+  assert.equal(next.body.memo.id,latest.body.memo.id);
+  const list=await call(store,{command:'list'});
+  assert.equal(list.body.memos.length,2);
+  assert.ok(list.body.memos.some(memo=>memo.id===first.body.memo.id));
+});
+
 test('memo cancellation and permanent deletion are gated by individually assigned action permissions',()=>{
   assert.ok(memoUiSource.includes("var canCancelMemo=hasSavedMemo&&m.status!=='cancelled'&&permissions.canCancel===true&&memoActionAllowed('cancel',permissions)"));
   assert.ok(memoUiSource.includes('id="memo-cancel"'));
