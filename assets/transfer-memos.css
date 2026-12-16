@@ -2180,3 +2180,296 @@
 .memo-workspace-grid[data-editor-step="2"]>.memo-preview-panel{
   display:none!important
 }
+
+
+/* Official-letterhead UI palette: steel blue, deep navy and burgundy. Compact content-sized wizard tabs. */
+/* Scope the letterhead palette to the memo workspace so the rest of Tools Center is untouched. */
+.memo-page{
+  --c1:#173e56;
+  --c2:#8f202a;
+  --bg:#edf3f6;
+  --card:#ffffff;
+  --line:#a9bbc7;
+  --text:#203746;
+  --muted:#4f6574;
+  color:var(--text)
+}
+.memo-page .memo-app{
+  padding:.55rem;
+  border:1px solid #b8c7d0;
+  border-radius:18px;
+  background:#eaf0f4;
+  color:#203746
+}
+.memo-page .memo-app-head{
+  border-color:#8fa5b3!important;
+  background:linear-gradient(115deg,#d8e5ed 0%,#f8fbfc 58%,#f0e1e2 100%)!important;
+  box-shadow:0 5px 16px rgba(21,53,73,.08)!important
+}
+.memo-page .memo-app-title h1{color:#173e56}
+.memo-page .memo-app-title p{color:#4f6574}
+.memo-page .memo-kicker{color:#8f202a}
+.memo-page .memo-screen-actions{
+  border-color:#96aab7!important;
+  background:rgba(248,251,253,.97)!important;
+  box-shadow:0 4px 12px rgba(23,62,86,.09)!important
+}
+.memo-page .memo-summary-bar{
+  border-color:#8ea6b5!important;
+  background:#dce7ee!important;
+  color:#173e56!important
+}
+.memo-page .memo-summary-bar small{color:#435d6e!important}
+.memo-page .memo-editor-panel,
+.memo-page .memo-preview-panel,
+.memo-page .memo-list-intro{
+  border-color:#91a8b7!important;
+  background:#f8fbfc!important;
+  box-shadow:0 5px 18px rgba(23,62,86,.07)!important
+}
+.memo-page .memo-panel-heading h2,
+.memo-page .memo-list-intro h2{color:#173e56!important}
+.memo-page .memo-panel-heading p,
+.memo-page .memo-list-intro p{color:#526a79!important}
+.memo-page .memo-field{color:#173e56!important}
+.memo-page .memo-field>span{color:#405c6e!important;font-weight:900!important}
+.memo-page .memo-field input,
+.memo-page .memo-field select,
+.memo-page .memo-field textarea,
+.memo-page .memo-list-tools input,
+.memo-page .memo-modal input[type=search]{
+  border:1px solid #91a8b7!important;
+  background:#fff!important;
+  color:#1d3546!important;
+  box-shadow:inset 0 1px 2px rgba(23,62,86,.035)
+}
+.memo-page .memo-field input::placeholder,
+.memo-page .memo-field textarea::placeholder{color:#718592!important}
+.memo-page .memo-field input:focus,
+.memo-page .memo-field select:focus,
+.memo-page .memo-field textarea:focus{
+  border-color:#8f202a!important;
+  box-shadow:0 0 0 3px rgba(143,32,42,.12)!important
+}
+.memo-page .memo-kind-switch{
+  border-color:#91a8b7!important;
+  background:#dce7ee!important
+}
+.memo-page .memo-kind-switch>strong{color:#173e56!important}
+.memo-page .memo-kind-switch label{
+  border-color:#9dafbb!important;
+  background:#fff!important;
+  color:#173e56!important
+}
+.memo-page .memo-kind-switch input{accent-color:#8f202a!important}
+.memo-page .memo-btn{
+  border-color:#9bafbb;
+  background:#fff;
+  color:#173e56
+}
+.memo-page .memo-btn:hover{
+  border-color:#8f202a;
+  background:#f4e9e9
+}
+.memo-page .memo-btn.primary{
+  border-color:#173e56!important;
+  background:linear-gradient(115deg,#173e56,#28556f)!important;
+  color:#fff!important
+}
+.memo-page .memo-btn.danger{
+  border-color:#a34b52!important;
+  background:#f8eeee!important;
+  color:#8f202a!important
+}
+
+/* Tabs sized to their labels instead of stretching across the full editor width. */
+.memo-page .memo-editor-stepper{
+  display:flex!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  flex-wrap:wrap!important;
+  gap:.42rem!important;
+  width:max-content!important;
+  max-width:100%!important;
+  padding:.42rem!important;
+  border:1px solid #9aafbd!important;
+  border-radius:12px!important;
+  background:#dce7ee!important
+}
+.memo-page .memo-editor-step{
+  display:flex!important;
+  flex:0 1 auto!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:.5rem!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:245px!important;
+  min-height:2.65rem!important;
+  padding:.48rem .7rem!important;
+  border:1px solid #b3c2cc!important;
+  border-radius:9px!important;
+  background:#f9fbfc!important;
+  color:#173e56!important;
+  text-align:right!important
+}
+.memo-page .memo-editor-step:hover{
+  border-color:#8f202a!important;
+  background:#f5e9e9!important
+}
+.memo-page .memo-editor-step.is-active{
+  border:1px solid #173e56!important;
+  border-inline-start:4px solid #8f202a!important;
+  background:#173e56!important;
+  color:#fff!important;
+  box-shadow:0 2px 7px rgba(23,62,86,.18)!important
+}
+.memo-page .memo-editor-step.is-active .memo-editor-step-number{
+  border-color:#fff!important;
+  background:#fff!important;
+  color:#173e56!important
+}
+.memo-page .memo-editor-step.is-active .memo-editor-step-copy strong,
+.memo-page .memo-editor-step.is-active .memo-editor-step-copy small{color:#fff!important}
+.memo-page .memo-editor-step.is-complete{
+  border-color:#8eaa9a!important;
+  background:#e2eee7!important;
+  color:#215b40!important
+}
+.memo-page .memo-editor-step.is-complete .memo-editor-step-number{
+  border-color:#719782!important;
+  background:#215b40!important;
+  color:#fff!important
+}
+.memo-page .memo-editor-step-number{
+  width:1.75rem!important;
+  height:1.75rem!important;
+  flex-basis:1.75rem!important;
+  border:1px solid #a5b7c2!important;
+  background:#e8eff3!important;
+  color:#173e56!important;
+  font-size:.75rem!important
+}
+.memo-page .memo-editor-step-copy{gap:.08rem!important}
+.memo-page .memo-editor-step-copy strong{
+  color:#173e56!important;
+  font-size:.77rem!important;
+  line-height:1.35!important;
+  white-space:nowrap!important
+}
+.memo-page .memo-editor-step-copy small{
+  color:#536d7d!important;
+  font-size:.62rem!important;
+  line-height:1.3!important;
+  white-space:nowrap!important
+}
+.memo-page .memo-step-panel-heading{
+  border:1px solid #9aafbd!important;
+  border-inline-start:4px solid #8f202a!important;
+  background:#dfe9ef!important
+}
+.memo-page .memo-step-panel-heading>strong{color:#173e56!important}
+.memo-page .memo-step-panel-heading>p{color:#4c6575!important}
+
+/* Recipient and transfer entry surfaces echo the blue-grey panels on the official letterhead. */
+.memo-page .memo-beneficiary-card{
+  border-color:#8fa7b6!important;
+  background:#eef3f6!important;
+  box-shadow:0 3px 10px rgba(23,62,86,.055)!important
+}
+.memo-page .memo-beneficiary-toggle-copy strong,
+.memo-page .memo-transfer-head strong{color:#173e56!important}
+.memo-page .memo-beneficiary-toggle-meta{
+  border-color:#9dafbb!important;
+  background:#dce7ee!important;
+  color:#173e56!important
+}
+.memo-page .memo-beneficiary-chevron{
+  background:#173e56!important;
+  color:#fff!important
+}
+.memo-page .memo-beneficiary-identity{
+  border-color:#9aafbd!important;
+  background:#dce7ee!important
+}
+.memo-page .memo-transfer-list{
+  border-color:#91a8b7!important;
+  background:#fff!important
+}
+.memo-page .memo-transfer-edit-table{background:#fff!important}
+.memo-page .memo-transfer-edit-table th{
+  border-bottom:2px solid #8f202a!important;
+  background:#173e56!important;
+  color:#fff!important
+}
+.memo-page .memo-transfer-edit-table td{
+  border-top-color:#c1ced6!important;
+  background:#fff!important;
+  color:#243d4e!important
+}
+.memo-page .memo-transfer-edit-table tbody tr:nth-child(even) td{background:#edf3f6!important}
+.memo-page .memo-transfer-edit-table input,
+.memo-page .memo-transfer-edit-table select{
+  border-color:#9aafbd!important;
+  background:#fff!important;
+  color:#173e56!important
+}
+.memo-page .memo-transfer-amount-words{color:#405b6d!important}
+.memo-page .memo-review-panel{
+  border-color:#91a8b7!important;
+  background:#f4f8fa!important
+}
+.memo-page .memo-review-heading>div>strong{color:#173e56!important}
+.memo-page .memo-review-type{
+  background:#173e56!important;
+  color:#fff!important
+}
+.memo-page .memo-review-stats>div{
+  border-color:#9aafbd!important;
+  background:#e4edf2!important
+}
+.memo-page .memo-review-stats>div>small{color:#4c6474!important}
+.memo-page .memo-review-stats>div>strong{color:#173e56!important}
+.memo-page .memo-review-hint{
+  border-inline-start:3px solid #8f202a!important;
+  background:#e4edf2!important;
+  color:#40596a!important
+}
+.memo-page .memo-review-status.is-warning{
+  border-color:#b18a36!important;
+  background:#f3e7c7!important
+}
+.memo-page .memo-review-status.is-warning>strong{color:#694b14!important}
+.memo-page .memo-review-status.is-success{
+  border-color:#719782!important;
+  background:#dcebe1!important
+}
+.memo-page .memo-review-status.is-success>strong{color:#205c3d!important}
+.memo-page .memo-post-approval-edit-banner{
+  border-color:#b18a36!important;
+  border-inline-start:4px solid #8f202a!important;
+  background:#efe4ca!important
+}
+
+@media(max-width:720px){
+  .memo-page .memo-editor-stepper{
+    display:flex!important;
+    width:100%!important;
+    justify-content:flex-start!important;
+    overflow-x:auto!important;
+    flex-wrap:nowrap!important;
+    scrollbar-width:thin
+  }
+  .memo-page .memo-editor-step{
+    flex:0 0 auto!important;
+    max-width:210px!important;
+    min-height:2.55rem!important
+  }
+  .memo-page .memo-editor-step-copy strong{font-size:.7rem!important}
+  .memo-page .memo-editor-step-copy small{display:none!important}
+}
+@media(max-width:560px){
+  .memo-page .memo-editor-stepper{gap:.3rem!important;padding:.32rem!important}
+  .memo-page .memo-editor-step{padding:.42rem .55rem!important}
+  .memo-page .memo-editor-step-copy strong{font-size:.67rem!important}
+}
