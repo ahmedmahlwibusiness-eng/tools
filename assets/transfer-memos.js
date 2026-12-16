@@ -637,10 +637,10 @@ function memoApprovalMarkup(m,permissions,printMode){
   var sig=signatures[stage.id],signed=!!(sig&&sig.data),stateClass=signed?'is-signed':(m.status==='cancelled'?'is-cancelled':(current===stage.id?'is-current':'is-waiting')),content='';
   if(signed)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small class="memo-approval-state is-signed">معتمد · '+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-cancelled">توقفت المرحلة بسبب إلغاء المذكرة</small>';
-  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div>'+(m.kind==='single'?'':'<small class="memo-approval-state is-waiting">يُستكمل التوقيع يدوياً على النسخة المطبوعة</small>');
+  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div>';
   else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state '+(current===stage.id?'is-current':'is-waiting')+'">'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
   return '<article class="memo-approval-card '+stateClass+'"><strong class="memo-approval-title"><span class="memo-approval-step">'+(index+1)+'</span><span>'+esc(stage.title)+'</span></strong><div class="memo-approval-body">'+content+'</div></article>';
- }).join('')+'</div>'+(m.kind==='single'&&m.status==='paper_approval'?'<p class="memo-approval-paper-note">يُستكمل التوقيع يدوياً على النسخة المطبوعة</p>':'')+'</section>';
+ }).join('')+'</div>'+(m.status==='paper_approval'?'<p class="memo-approval-paper-note">يُستكمل التوقيع يدوياً على النسخة المطبوعة</p>':'')+'</section>';
 }
 function memoApprovalControlMarkup(m,permissions){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
@@ -671,9 +671,11 @@ function memoTextLineCount(value,charactersPerLine){
  },0);
 }
 function memoRowPageUnits(row){
- // The multiple-transfer print table keeps each transfer on one compact line.
- // Long values are clipped visually, while full values remain saved in the editor.
- return .65;
+ row=row||{};
+ // Estimate row height from the fields that can wrap in the multiple-transfer table.
+ var statementLines=memoTextLineCount(row.statement,38);
+ var nameLines=memoTextLineCount(row.name,26);
+ return .68+Math.max(0,statementLines-1)*.23+Math.max(0,nameLines-1)*.13;
 }
 function memoSingleRowPageUnits(row){
  row=row||{};
@@ -710,20 +712,48 @@ function memoPageChunks(m,rows){
   }
   return chunks;
  }
- var units=rows.map(memoRowPageUnits),start=0,remainingUnits=units.reduce(function(sum,value){return sum+value},0);
- while(start<rows.length){
-  if(remainingUnits<=finalPageCapacity||start===rows.length-1){
+
+ // Balance multiple-transfer rows across A4 pages while preserving each
+ // beneficiary group on the same page whenever the available height permits.
+ var units=rows.map(memoRowPageUnits);
+ var totalUnits=units.reduce(function(sum,value){return sum+value},0);
+ var firstPageCapacity=8.6,middlePageCapacity=11.8;
+ if(totalUnits<=finalPageCapacity)return [{rows:rows.slice(),start:0}];
+ var pageCount=2;
+ function pageCapacityTotal(count){
+  return firstPageCapacity+finalPageCapacity+Math.max(0,count-2)*middlePageCapacity;
+ }
+ while(pageCount<rows.length&&totalUnits>pageCapacityTotal(pageCount))pageCount++;
+ var capacities=[firstPageCapacity];
+ for(var pageIndex=1;pageIndex<pageCount-1;pageIndex++)capacities.push(middlePageCapacity);
+ capacities.push(finalPageCapacity);
+
+ var start=0,remainingUnits=totalUnits;
+ for(var page=0;page<pageCount;page++){
+  if(page===pageCount-1){
    chunks.push({rows:rows.slice(start),start:start});
    break;
   }
-  var capacity=chunks.length===0?8.6:11.8,end=start,used=0;
-  while(end<rows.length-1&&used+units[end]<=capacity){
-   used+=units[end];end++;
+  var pagesRemaining=pageCount-page;
+  var futureCapacity=capacities.slice(page+1).reduce(function(sum,value){return sum+value},0);
+  var target=Math.max(remainingUnits/pagesRemaining,remainingUnits-futureCapacity);
+  target=Math.min(target,capacities[page]);
+  var maxEnd=rows.length-(pagesRemaining-1);
+  var used=0,bestAny=null,bestBoundary=null;
+  for(var end=start+1;end<=maxEnd;end++){
+   used+=units[end-1];
+   if(used>capacities[page]&&end>start+1)break;
+   var diff=Math.abs(used-target),candidate={end:end,used:used,diff:diff};
+   if(!bestAny||diff<bestAny.diff)bestAny=candidate;
+   var isBeneficiaryBoundary=end===rows.length||
+    (rows[end-1].beneficiaryIndex!==rows[end].beneficiaryIndex);
+   if(isBeneficiaryBoundary&&(!bestBoundary||diff<bestBoundary.diff))bestBoundary=candidate;
   }
-  if(end===start){used=units[start];end=start+1}
-  chunks.push({rows:rows.slice(start,end),start:start});
-  for(var i=start;i<end;i++)remainingUnits-=units[i];
-  start=end;
+  var chosen=bestBoundary||bestAny;
+  if(!chosen)chosen={end:start+1,used:units[start]};
+  chunks.push({rows:rows.slice(start,chosen.end),start:start});
+  remainingUnits-=chosen.used;
+  start=chosen.end;
  }
  return chunks;
 }
@@ -799,8 +829,8 @@ function memoPageFields(m,editable,pageIndex,pageCount,pageRows,permissions,prin
    if(firstForPerson){for(var spanIndex=index+1;spanIndex<rows.length&&rows[spanIndex].beneficiaryIndex===row.beneficiaryIndex;spanIndex++)personSpan++}
    var amountCell='<span class="memo-doc-amount-number">'+esc(formatMemoAmount(row.amount)||'—')+'</span>';
    html+='<tr><td>'+(firstRowIndex+index+1)+'</td>'+
-    (firstForPerson?'<td class="memo-doc-recipient-cell" rowspan="'+personSpan+'" title="'+esc(row.name||'—')+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr" title="'+esc(row.phone||'—')+'">'+esc(row.phone||'—')+'</td>':'')+
-    '<td dir="ltr" title="'+esc(formatMemoAmount(row.amount)||'—')+'">'+amountCell+'</td><td title="'+esc(currencyLabel(row.currency||'YER'))+'">'+esc(currencyLabel(row.currency||'YER'))+'</td><td title="'+esc(row.statement||'—')+'">'+esc(row.statement||'—')+'</td></tr>';
+    (firstForPerson?'<td class="memo-doc-recipient-cell memo-doc-name-cell" rowspan="'+personSpan+'" title="'+esc(row.name||'—')+'">'+esc(row.name||'—')+'</td><td class="memo-doc-phone-cell" rowspan="'+personSpan+'" dir="ltr" title="'+esc(row.phone||'—')+'">'+esc(row.phone||'—')+'</td>':'')+
+    '<td dir="ltr" title="'+esc(formatMemoAmount(row.amount)||'—')+'">'+amountCell+'</td><td title="'+esc(currencyLabel(row.currency||'YER'))+'">'+esc(currencyLabel(row.currency||'YER'))+'</td><td class="memo-doc-statement-cell" title="'+esc(row.statement||'—')+'">'+esc(row.statement||'—')+'</td></tr>';
   });
   html+='</tbody></table>';
  }
