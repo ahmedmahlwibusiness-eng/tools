@@ -1,5 +1,6 @@
 :root{--wb-ink:#182230;--wb-muted:#6b7687;--wb-line:#e1e6ed;--wb-paper:#fff;--wb-soft:#f6f7f9;--wb-primary:#6b50cf;--wb-primary-light:#f0edfd;--wb-radius:15px}
 html,body{min-height:100%;margin:0}
+#chrome,.site-foot{display:none!important}
 body{background:#f3f4f6;color:var(--wb-ink);font-family:"IBM Plex Sans Arabic",Arial,sans-serif}
 #whiteboard-root.wb-wrap{width:100%;max-width:none;margin:0;padding:0;box-sizing:border-box}
 .wb-wrap *{box-sizing:border-box}
