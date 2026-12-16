@@ -40,7 +40,7 @@ test("the professional report assistant is registered and permissioned independe
   assert.match(reportAssistant, /اختر الصياغة الأدق للموضوع/);
   assert.match(reportAssistant, /إنشاء التقرير بالمعلومات المتاحة/);
   assert.match(reportAssistant, /AI\.ask\(promptFor\(mode\),payload,\{toolId:m\.id,json:true/);
-  assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو أرقاماً/);
+  assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو مبالغ أو نسباً/);
   assert.match(reportAssistant, /var MAX_QUESTIONS=12/);
   assert.match(reportAssistant, /questionCount>=MAX_QUESTIONS/);
   assert.match(reportAssistant, /طباعة التقرير \/ حفظ PDF/);
