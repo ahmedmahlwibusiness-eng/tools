@@ -3,6 +3,7 @@
 'use strict';
 var G=window.TG,D=document;
 var MODES={
+ report:{id:'ai_report',title:'مساعد صانع التقارير',icon:'📑',desc:'استمع إلى المشكلة، اقترح صيغاً دقيقة، واسأل لاستكمال المعلومات قبل إنشاء تقرير مهني.',label:'اشرح المشكلة كما حدثت',placeholder:'اشرح المشكلة بلغتك العادية...',temperature:0.18},
  assistant:{id:'ai_assistant',title:'المساعد الذكي',icon:'💬',desc:'اسأل واستوضح واحصل على إجابات عملية باللغة العربية.',label:'ما السؤال أو المهمة التي تحتاج مساعدة فيها؟',placeholder:'مثال: ضع لي خطة عملية لتحسين مهارة إدارة الوقت...',temperature:0.45},
  writer:{id:'ai_writer',title:'كاتب المقالات',icon:'✍️',desc:'أنشئ مقالات احترافية بعناوين ومقدمة وخاتمة.',label:'ما موضوع المقال أو النص الذي تريد كتابته؟',placeholder:'اكتب الموضوع والفكرة الأساسية والنقاط التي تريد تناولها...',temperature:0.7},
  translate:{id:'ai_translate',title:'المترجم الذكي',icon:'🌐',desc:'ترجم النصوص مع الحفاظ على المعنى والسياق والتنسيق.',label:'أدخل النص المراد ترجمته',placeholder:'ألصق النص المراد ترجمته هنا...',temperature:0.15},
@@ -11,7 +12,7 @@ var MODES={
  ideas:{id:'ai_ideas',title:'مولّد الأفكار',icon:'💡',desc:'ولّد أفكاراً متنوعة وقابلة للتنفيذ للكتابة والمشروعات.',label:'اكتب المجال أو الموضوع الذي تريد أفكاراً حوله',placeholder:'مثال: أفكار مقالات عملية عن تطوير الذات وتنمية المهارات...',temperature:0.8},
  proofread:{id:'ai_proofread',title:'المدقق اللغوي',icon:'🔎',desc:'راجع النصوص لغوياً وحسّن وضوحها مع الحفاظ على معناها.',label:'أدخل النص الذي تريد مراجعته',placeholder:'ألصق النص هنا وسأراجع اللغة والإملاء والأسلوب...',temperature:0.15}
 };
-var ORDER=['assistant','writer','translate','summarize','self','ideas','proofread'];
+var ORDER=['assistant','report','writer','translate','summarize','self','ideas','proofread'];
 var LANGS=[['ar','العربية'],['en','الإنجليزية'],['fr','الفرنسية'],['tr','التركية'],['es','الإسبانية'],['de','الألمانية']];
 function renderHub(slot){
  G.allowedIds().then(function(ids){
@@ -186,6 +187,7 @@ function start(){
   G.allowedIds().then(function(ids){
    n.textContent='';
    if(ids.indexOf(MODES[key].id)<0)n.appendChild(G.deniedCard());
+   else if(key==='report'&&typeof window.TGReportStudio==='function')window.TGReportStudio(n,MODES[key]);
    else aiStudio(n,key);
   });
  });

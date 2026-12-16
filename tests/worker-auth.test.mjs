@@ -584,7 +584,7 @@ if(diagnosticResponse.status!==502||!diagnosticBody.error?.message?.includes('re
 pdfGeminiTest.failureMessage='';
 
 await kv.put('access-control-v1',JSON.stringify({
- defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
+ defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,ai_report:false,pdf:true,ocr:true,rec:true},
  users:{'member@example.com':{pdf:false}},
  userNames:{}
 }));
@@ -602,8 +602,8 @@ const independentPut=await worker.fetch(new Request('https://worker.test/api/adm
  method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
  body:JSON.stringify({
   schemaVersion:2,
-  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
-  users:{'member@example.com':{ai_writer:true,pdf:false,ocr:false,budget:true}},
+  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,ai_report:false,pdf:true,ocr:true,rec:true},
+  users:{'member@example.com':{ai_writer:true,ai_report:true,pdf:false,ocr:false,budget:true}},
   userNames:{'member@example.com':'مستخدم تجريبي'}
  })
 }),env);
@@ -612,7 +612,7 @@ const independentPermissions=await worker.fetch(new Request('https://worker.test
  method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
 }),env);
 const independentBody=await independentPermissions.json();
-if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true||independentBody.tools.budget!==true) {
+if(independentPermissions.status!==200||independentBody.tools.ai_writer!==true||independentBody.tools.ai_assistant!==false||independentBody.tools.ai_translate!==false||independentBody.tools.ai_report!==true||independentBody.tools.pdf!==false||independentBody.tools.ocr!==false||independentBody.tools.rec!==true||independentBody.tools.budget!==true) {
  throw new Error('independent permissions were not preserved: '+JSON.stringify(independentBody.tools));
 }
 const deniedAssistant=await worker.fetch(new Request('https://worker.test/api/ai',{
@@ -631,6 +631,12 @@ const allowedWriter=await worker.fetch(new Request('https://worker.test/api/ai',
 }),env);
 const allowedWriterBody=await allowedWriter.json();
 if(allowedWriter.status!==200||allowedWriterBody.text!=='mock-ai-response') throw new Error('AI endpoint did not allow the specifically granted tool: '+allowedWriter.status+' '+JSON.stringify(allowedWriterBody));
+const allowedReport=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_report',prompt:'اختبار مساعد التقارير',json:true})
+}),env);
+const allowedReportBody=await allowedReport.json();
+if(allowedReport.status!==200||allowedReportBody.text!=='mock-ai-response') throw new Error('report assistant permission was not independently enforced: '+allowedReport.status+' '+JSON.stringify(allowedReportBody));
 console.log('independentPermissions=passed, disabledAssistant='+deniedAssistant.status+', disabledOcr='+deniedOcr.status+', allowedWriter='+allowedWriter.status);
 
 // Legacy migration: selected users retain their old AI access, while other users remain denied.
@@ -1522,7 +1528,7 @@ const firebaseMemberTrack=await worker.fetch(new Request('https://worker.test/ap
 if(firebaseMemberTrack.status!==200) throw new Error('verified Firebase member could not be recorded in the member directory');
 const firebaseBudgetToolGrant=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
  method:'PUT',headers:ownerHeaders,body:JSON.stringify({
-  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false},
+  defaults:{ai_assistant:false,ai_writer:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,ai_report:false,pdf:true,ocr:true,rec:true,budget:false},
   users:{'member@example.com':{budget:true},'viewer@example.com':{budget:true}},
   userNames:{}
  })
