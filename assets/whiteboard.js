@@ -141,6 +141,7 @@
       var lineHeight = fontSize*1.25, totalHeight = Math.max(0,(lines.length-1)*lineHeight), y = node.h/2-totalHeight/2;
       var align = node.align || "center", tx = align === "right" ? node.w-16 : align === "left" ? 16 : node.w/2, anchor = align === "center" ? "middle" : "start";
       lines.forEach(function(line,index){var text=svgEl("text",{x:tx,y:y+index*lineHeight,"text-anchor":anchor,"dominant-baseline":"middle",fill:node.textColor||(node.type==="sticky"?"#273449":node.type==="text"?"#263445":"#ffffff"),"font-size":fontSize,"font-weight":node.fontWeight||700,direction:"rtl"});text.textContent=line;group.appendChild(text);});
+      if(selected===node.id)group.appendChild(svgEl("rect",{class:"wb-resize-handle","data-resize-handle":"se",title:"اسحب لتغيير مقاس العنصر",x:node.w-13,y:node.h-13,width:24,height:24,rx:5,fill:colorSet()[0],stroke:"#ffffff","stroke-width":3}));
       svg.appendChild(group);
     });
     $("wb-board-caption").textContent = state.name || "لوحة جديدة";
@@ -191,7 +192,9 @@
       return;
     }
     selected = id;
-    var p = point(event); drag = { id: id, dx: p.x - node.x, dy: p.y - node.y, before: clone(state) };
+    var p = point(event), resizeHandle = event.target.closest && event.target.closest("[data-resize-handle]");
+    if(resizeHandle) drag = { id:id, mode:"resize", startX:p.x, startY:p.y, startW:node.w, startH:node.h, before:clone(state) };
+    else drag = { id:id, mode:"move", dx:p.x-node.x, dy:p.y-node.y, before:clone(state) };
     try { svg.setPointerCapture(event.pointerId); } catch (_) {}
     draw();
   });
@@ -204,6 +207,7 @@
     }
     if (!drag) return;
     var p = point(event), node = nodeById(drag.id); if (!node) return;
+    if(drag.mode==="resize"){node.w=Math.max(50,Math.min(3000,drag.startW+p.x-drag.startX));node.h=Math.max(40,Math.min(3000,drag.startH+p.y-drag.startY));draw();return;}
     node.x = Math.max(-9500, Math.min(9500-node.w, p.x-drag.dx)); node.y = Math.max(-9500, Math.min(9500-node.h, p.y-drag.dy));
     draw();
   });
