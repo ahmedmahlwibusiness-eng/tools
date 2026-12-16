@@ -137,7 +137,7 @@
   }
   async function syncIdentity(force) {
     var nextToken = await token(), nextUid = uidFromToken(nextToken);
-    if (!force && nextUid === state.uid && state.key === prefix + (nextUid || "guest")) return;
+    if (!force && nextUid === state.uid && state.key === prefix + (nextUid || "guest")) { state.token = nextToken; return; }
     if (state.key) writeLocal();
     state.uid = nextUid; state.token = nextToken; state.key = prefix + (nextUid || "guest");
     readLocal(); render();
