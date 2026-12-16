@@ -749,16 +749,16 @@ function memoPageChunks(m,rows){
  // beneficiary group on the same page whenever the available height permits.
  var units=rows.map(memoRowPageUnits);
  var totalUnits=units.reduce(function(sum,value){return sum+value},0);
- var firstPageCapacity=8.6,middlePageCapacity=11.8;
- if(totalUnits<=finalPageCapacity)return [{rows:rows.slice(),start:0}];
+ var firstPageCapacity=12,middlePageCapacity=14,multiFinalPageCapacity=9.8;
+ if(totalUnits<=multiFinalPageCapacity)return [{rows:rows.slice(),start:0}];
  var pageCount=2;
  function pageCapacityTotal(count){
-  return firstPageCapacity+finalPageCapacity+Math.max(0,count-2)*middlePageCapacity;
+  return firstPageCapacity+multiFinalPageCapacity+Math.max(0,count-2)*middlePageCapacity;
  }
  while(pageCount<rows.length&&totalUnits>pageCapacityTotal(pageCount))pageCount++;
  var capacities=[firstPageCapacity];
  for(var pageIndex=1;pageIndex<pageCount-1;pageIndex++)capacities.push(middlePageCapacity);
- capacities.push(finalPageCapacity);
+ capacities.push(multiFinalPageCapacity);
 
  var start=0,remainingUnits=totalUnits;
  for(var page=0;page<pageCount;page++){
