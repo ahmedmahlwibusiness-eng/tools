@@ -2156,3 +2156,27 @@
   .memo-beneficiary-card-actions{width:100%;justify-content:flex-start}
   .memo-review-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Layout fix: step 1 and 2 use the full workspace width with no empty preview column. */
+.memo-workspace-grid[data-editor-step="1"],
+.memo-workspace-grid[data-editor-step="2"]{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  width:100%!important;
+  max-width:100%!important;
+  justify-items:stretch!important;
+  align-items:start!important
+}
+.memo-workspace-grid[data-editor-step="1"]>.memo-editor-panel,
+.memo-workspace-grid[data-editor-step="2"]>.memo-editor-panel{
+  display:grid!important;
+  grid-column:1/-1!important;
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important
+}
+.memo-workspace-grid[data-editor-step="1"]>.memo-preview-panel,
+.memo-workspace-grid[data-editor-step="2"]>.memo-preview-panel{
+  display:none!important
+}
