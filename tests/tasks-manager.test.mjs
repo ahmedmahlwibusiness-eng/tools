@@ -24,6 +24,7 @@ test("task manager exposes smart lists and task planning controls", () => {
 
 test("personal tasks are kept separate by authenticated account and synchronized through the Worker", () => {
   assert.match(tasks, /tg:todo:v1:/);
+  assert.match(tasks, /state\.token = nextToken/);
   assert.match(tasks, /\/api\/tasks/);
   assert.match(worker, /const TODO_DATA_PREFIX = "todo-data-v1:"/);
   assert.match(worker, /TODO_DATA_PREFIX \+ await sha256Hex\(subject\)/);
