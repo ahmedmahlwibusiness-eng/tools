@@ -143,8 +143,16 @@ function formatMemoInputAmount(value){return formatAmountInput(value,true)}
 function amountUnitText(count,unit){
  if(count===1)return unit.one;
  if(count===2)return unit.two;
- if(count>=3&&count<=10)return integerToArabicWords(count)+' '+unit.plural;
- return integerToArabicWords(count)+' '+unit.accusative;
+ var words=integerToArabicWords(count);
+ if(count>=3&&count<=10)return words+' '+unit.plural;
+ // After hundreds and larger scale words, use the currency singular when the final pair is 0–2,
+ // and the plural when it is 3–10. Eleven through ninety-nine retain the accusative singular.
+ if(count>=100){
+  var remainder=count%100;
+  if(remainder<=2)return words+' '+unit.singular;
+  if(remainder<=10)return words+' '+unit.plural;
+ }
+ return words+' '+unit.accusative;
 }
 function amountInArabicWords(amount,currency){
  var raw=normalizeAmountValue(amount),value=Number(raw);
@@ -629,10 +637,10 @@ function memoApprovalMarkup(m,permissions,printMode){
   var sig=signatures[stage.id],signed=!!(sig&&sig.data),stateClass=signed?'is-signed':(m.status==='cancelled'?'is-cancelled':(current===stage.id?'is-current':'is-waiting')),content='';
   if(signed)content='<div class="memo-doc-signature-area"><img class="memo-doc-signature" style="'+signatureImageStyle(sig)+'" src="'+esc(sig.data)+'" alt="توقيع '+esc(sig.displayName||stage.title)+'"></div><strong>'+esc(sig.displayName||'معتمد')+'</strong><small class="memo-approval-state is-signed">معتمد · '+esc(formatDateTime(sig.signedAt))+'</small>';
   else if(m.status==='cancelled')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-cancelled">توقفت المرحلة بسبب إلغاء المذكرة</small>';
-  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state is-waiting">يُستكمل التوقيع يدوياً على النسخة المطبوعة</small>';
+  else if(m.status==='paper_approval')content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div>'+(m.kind==='single'?'':'<small class="memo-approval-state is-waiting">يُستكمل التوقيع يدوياً على النسخة المطبوعة</small>');
   else content='<div class="memo-doc-signature-area"><div class="memo-doc-sign-line"></div></div><small class="memo-approval-state '+(current===stage.id?'is-current':'is-waiting')+'">'+(current===stage.id?'بانتظار الاعتماد':'بانتظار المرحلة السابقة')+'</small>';
   return '<article class="memo-approval-card '+stateClass+'"><strong class="memo-approval-title"><span class="memo-approval-step">'+(index+1)+'</span><span>'+esc(stage.title)+'</span></strong><div class="memo-approval-body">'+content+'</div></article>';
- }).join('')+'</div></section>';
+ }).join('')+'</div>'+(m.kind==='single'&&m.status==='paper_approval'?'<p class="memo-approval-paper-note">يُستكمل التوقيع يدوياً على النسخة المطبوعة</p>':'')+'</section>';
 }
 function memoApprovalControlMarkup(m,permissions){
  var signatures=m.signatures||{},current=permissions.currentStage||currentStageFromStatus(m.status);
@@ -670,8 +678,8 @@ function memoRowPageUnits(row){
 function memoSingleRowPageUnits(row){
  row=row||{};
  var words=row.amountWords||amountInArabicWords(row.amount,row.currency||'YER');
- var lines=Math.max(memoTextLineCount(words,48),memoTextLineCount(row.statement,55));
- return 1.55+Math.max(0,lines-1)*.2;
+ var lines=Math.max(memoTextLineCount(words,40),memoTextLineCount(row.statement,42));
+ return 1.8+Math.max(0,lines-1)*.28;
 }
 function memoPageChunks(m,rows){
  rows=Array.isArray(rows)&&rows.length?rows:[blankRow()];
