@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - "worker/**"
+      - "assets/**"
+      - "*.html"
+      - "*.css"
+      - "*.js"
       - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
 
