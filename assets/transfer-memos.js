@@ -159,15 +159,15 @@ function amountInArabicWords(amount,currency){
  if(!raw||!Number.isFinite(value)||value<=0)return '';
  var cents=Math.round(value*100),whole=Math.floor(cents/100),fraction=cents%100;
  var units={
-  YER:{one:'ريال يمني واحد',two:'ريالان يمنيان',plural:'ريالات يمنية',accusative:'ريالاً يمنياً',
+  YER:{one:'ريال يمني واحد',two:'ريالان يمنيان',singular:'ريال يمني',plural:'ريالات يمنية',accusative:'ريالاً يمنياً',
+   sub:{one:'فلس واحد',two:'فلسان',singular:'فلس',plural:'فلوس',accusative:'فلساً'}},
+  SAR:{one:'ريال سعودي واحد',two:'ريالان سعوديان',singular:'ريال سعودي',plural:'ريالات سعودية',accusative:'ريالاً سعودياً',
+   sub:{one:'هللة واحدة',two:'هللتان',singular:'هللة',plural:'هللات',accusative:'هللة'}},
+  USD:{one:'دولار أمريكي واحد',two:'دولاران أمريكيان',singular:'دولار أمريكي',plural:'دولارات أمريكية',accusative:'دولاراً أمريكياً',
+   sub:{one:'سنت واحد',two:'سنتان',singular:'سنت',plural:'سنتات',accusative:'سنتاً'}},
+  AED:{one:'درهم إماراتي واحد',two:'درهمان إماراتيان',singular:'درهم إماراتي',plural:'دراهم إماراتية',accusative:'درهماً إماراتياً',
    sub:{one:'فلس واحد',two:'فلسان',plural:'فلوس',accusative:'فلساً'}},
-  SAR:{one:'ريال سعودي واحد',two:'ريالان سعوديان',plural:'ريالات سعودية',accusative:'ريالاً سعودياً',
-   sub:{one:'هللة واحدة',two:'هللتان',plural:'هللات',accusative:'هللة'}},
-  USD:{one:'دولار أمريكي واحد',two:'دولاران أمريكيان',plural:'دولارات أمريكية',accusative:'دولاراً أمريكياً',
-   sub:{one:'سنت واحد',two:'سنتان',plural:'سنتات',accusative:'سنتاً'}},
-  AED:{one:'درهم إماراتي واحد',two:'درهمان إماراتيان',plural:'دراهم إماراتية',accusative:'درهماً إماراتياً',
-   sub:{one:'فلس واحد',two:'فلسان',plural:'فلوس',accusative:'فلساً'}},
-  EUR:{one:'يورو واحد',two:'يوروان',plural:'يوروهات',accusative:'يورواً',
+  EUR:{one:'يورو واحد',two:'يوروان',singular:'يورو',plural:'يوروهات',accusative:'يورواً',
    sub:{one:'سنت واحد',two:'سنتان',plural:'سنتات',accusative:'سنتاً'}}
  };
  var unit=units[String(currency||'YER').toUpperCase()]||units.YER,parts=[];
