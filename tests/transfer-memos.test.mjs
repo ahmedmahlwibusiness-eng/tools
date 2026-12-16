@@ -1065,8 +1065,8 @@ test('multiple transfer document groups identical recipient name and phone witho
   const start=memoUiSource.indexOf('function blankRow');
   const end=memoUiSource.indexOf('function memoHasTransferEntry',start);
   assert.ok(start>=0&&end>start,'recipient grouping helpers are available');
-  const context={normalizePhoneDigits:value=>String(value||'').replace(/\\D/g,'')};
-  runInNewContext(memoUiSource.slice(start,end)+'\\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
+  const context={normalizePhoneDigits:value=>String(value||'').replace(/\D/g,'')};
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.recipientHelpers={memoDocumentBeneficiariesForMemo,memoFlattenRows};',context);
   const memo={kind:'multiple',beneficiaries:[
     {name:'أحمد حسن محلوي',phone:'777256104',transfers:[{amount:100,currency:'YER',statement:'حوالة أولى'}]},
     {name:' أحمد حسن محلوي ',phone:'777256104',transfers:[{amount:200,currency:'USD',statement:'حوالة ثانية'}]},
