@@ -55,3 +55,6 @@
 .wb-export-menu[open] .wb-export-actions{position:absolute;z-index:5;top:calc(100% + .4rem);inset-inline-start:0;min-width:190px;padding:.5rem;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);display:grid;gap:.35rem}
 .wb-export-actions .btn{width:100%;text-align:center}
 @media(max-width:620px){.wb-export-menu{flex:1}.wb-export-menu>summary{width:100%;text-align:center}.wb-export-menu[open] .wb-export-actions{inset-inline-start:0;inset-inline-end:0}}
+
+.wb-stage svg .wb-resize-handle{cursor:nwse-resize;pointer-events:all;filter:drop-shadow(0 1px 2px #17203355)}
+.wb-stage svg .wb-node.selected>.wb-resize-handle{stroke:#ffffff;stroke-width:3;stroke-dasharray:none;cursor:nwse-resize}
