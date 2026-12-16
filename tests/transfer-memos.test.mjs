@@ -526,7 +526,7 @@ test('multiple transfers use available A4 space and paginate only when row count
   const end=memoUiSource.indexOf('function memoSingleDetailsMarkup',start);
   assert.ok(start>=0&&end>start,'adaptive memo pagination helpers exist');
   const context={};
-  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoRowPageUnits,memoSingleRowPageUnits,memoPageChunks};',context);
+  runInNewContext(memoUiSource.slice(start,end)+'\nglobalThis.memoLayoutHelpers={memoTextLineCount,memoRowPageUnits,memoSingleRowPageUnits,memoPageChunks};',context);
   const helpers=context.memoLayoutHelpers;
   const shortRows=Array.from({length:20},(_,i)=>({name:'مستفيد '+i,phone:'770000000',amount:100,currency:'YER',statement:'دفعة شهرية',amountWords:'مائة ريال'}));
   const longRows=Array.from({length:20},(_,i)=>({name:'اسم مستفيد طويل '.repeat(5)+i,phone:'770000000',amount:100,currency:'YER',amountWords:'مبلغ مكتوب '.repeat(8),statement:'تفاصيل تحويل طويلة ومعلومات توضيحية '.repeat(5)}));
