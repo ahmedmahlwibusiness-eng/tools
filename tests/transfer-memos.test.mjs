@@ -1099,7 +1099,7 @@ test('preview editor width is reduced and A4 document scales to fill the availab
   assert.ok(memoPrintClarityCssSource.includes('scrollbar-gutter:stable!important'));
 });
 test('live preview uses the same physical A4 size and print layout for single and multiple transfers',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=17'));
+  assert.ok(transferMemosPageSource.includes('transfer-memos-print-clarity.css?v=17'));
   assert.ok(memoPrintClarityCssSource.includes('/* Exact A4 preview parity: reuse the same physical measurements and all print-mode document rules. */'));
   assert.ok(memoPrintClarityCssSource.includes('width:210mm!important;height:297mm!important'));
   assert.ok(memoPrintClarityCssSource.includes('min-width:210mm!important;max-width:none!important'));
@@ -1189,7 +1189,7 @@ test('multiple transfer table wraps complete statements and balances rows across
   assert.ok(memoPrintClarityCssSource.includes('min-height:9mm!important'));
 });
 test('transfer memo print clarity keeps the recipient label compact and important values highlighted',()=>{
-  assert.ok(transferMemosPageSource.includes('assets/transfer-memos-print-clarity.css?v=17'));
+  assert.ok(transferMemosPageSource.includes('transfer-memos-print-clarity.css?v=17'));
   assert.ok(memoPrintClarityCssSource.includes('.memo-paper .memo-doc-routing>.memo-doc-address{'));
   assert.ok(memoPrintClarityCssSource.includes('width:max-content!important'));
   assert.ok(memoPrintClarityCssSource.includes('/* One shared box for both pieces of the addressee line. */'));
