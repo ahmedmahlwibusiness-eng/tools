@@ -389,7 +389,7 @@ function appShell(){
  memoListen($('#memo-admin-settings-close'),'click',closeTransferMemoAdminSettings);
  memoListen($('#memo-admin-settings-cancel'),'click',closeTransferMemoAdminSettings);
  memoListen($('#memo-admin-settings-save'),'click',saveTransferMemoAdminSettings);
- memoListen($('#memo-admin-settings-content'),'change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
+ memoListen($('#memo-admin-settings-content'),'change',function(event){if(event.target&&event.target.getAttribute('data-memo-admin-option')==='allowPostApprovalEdit'){$$('[data-memo-user-action="postApprovalEdit"]',$('#memo-admin-settings-content')).forEach(function(input){input.disabled=!event.target.checked})}});
  memoListen($('#memo-signature-close'),'click',closeSignatureSettings);
  memoListen($('#memo-signature-file'),'change',handleSignatureFile);
  memoListen($('#memo-signature-reprocess'),'click',reprocessSavedSignature);
