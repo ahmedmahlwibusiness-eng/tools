@@ -3445,3 +3445,69 @@ display:block!important;color:#173e56!important;font-size:8pt!important;
     line-height:1.25!important
   }
 }
+
+
+/* Print contrast enhancement: stronger existing navy, burgundy, blue-grey and warm-gold palette. */
+.memo-paper,.memo-print-root .memo-paper,.memo-paper *{
+ -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+}
+.memo-paper .memo-doc-identity-card{border:1.25px solid #829aaa!important;background:#e4edf2!important;box-shadow:none!important}
+.memo-paper .memo-doc-address>strong:first-child,.memo-paper .memo-doc-routing>div{
+ border-color:#91a8b7!important;border-right:1.1mm solid #173e56!important;background:#dce8ef!important;color:#153b54!important
+}
+.memo-paper .memo-doc-address .memo-doc-honorific{border-color:#c98781!important;background:#f2dfdd!important;color:#791f29!important}
+.memo-paper .memo-doc-transfer-group{border:1.2px solid #9bafbd!important;background:#f1f5f7!important;box-shadow:none!important}
+.memo-paper .memo-doc-section-title,.memo-paper .memo-doc-transfer-group>.memo-doc-section-title{border-right:1.15mm solid #8f202a!important;background:#d7e3eb!important;color:#143b54!important}
+.memo-paper .memo-single-recipient{border:1.15px solid #8da6b6!important;border-right:1.25mm solid #8f202a!important;background:#e6eef3!important}
+.memo-paper .memo-single-info-row{border:1px solid #a4b6c2!important;background:#f0f4f6!important}
+.memo-paper .memo-single-transfer-card{border:1.15px solid #91a8b7!important;border-top:1.15mm solid #8f202a!important;background:#eef3f6!important;box-shadow:none!important}
+.memo-paper .memo-single-transfer-head{border-bottom:1px solid #a7b8c3!important}
+.memo-paper .memo-single-transfer-field--amount,.memo-paper .memo-single-transfer-field:nth-child(3),.memo-paper .memo-single-transfer-field:nth-child(4){border-color:#8ea8b8!important;background:#e0eaf0!important}
+.memo-paper .memo-single-transfer-field--amount strong,.memo-paper .memo-doc-amount-number{background:#cbdde8!important;color:#103a55!important}
+.memo-paper .memo-single-transfer-field--currency{border-color:#9aafbd!important;background:#e8eff3!important}
+.memo-paper .memo-doc-transfer-table th{background:#12384f!important;color:#fff!important;border-color:#365b72!important}
+.memo-paper .memo-doc-transfer-table td{border-left:1px solid #aabac4!important;border-bottom:1px solid #aabac4!important;color:#1b2f3c!important}
+.memo-paper .memo-doc-transfer-table tbody tr:nth-child(odd){background:#fff!important}
+.memo-paper .memo-doc-transfer-table tbody tr:nth-child(even){background:#e8eef2!important}
+.memo-paper .memo-doc-transfer-table .memo-doc-recipient-cell,.memo-paper .memo-doc-transfer-table .memo-doc-phone-cell{background:#dce7ee!important;color:#153d56!important;font-weight:800!important}
+.memo-paper .memo-doc-transfer-table .memo-doc-amount-number{background:#cbdde8!important;color:#103a55!important;font-weight:900!important}
+.memo-paper .memo-doc-total,.memo-paper .memo-doc-currency-summary{border:1.25px solid #8da5b5!important;background:#e2ebf1!important;color:#193b50!important}
+.memo-paper .memo-doc-summary-head>strong{color:#153b54!important}
+.memo-paper .memo-doc-summary-head>span{color:#354f60!important}
+.memo-paper .memo-currency-total-card{border:1.15px solid #8da6b7!important;background:#d6e3eb!important}
+.memo-paper .memo-currency-total-card small{color:#3d586a!important}
+.memo-paper .memo-currency-total-card strong{color:#103a55!important;font-weight:900!important}
+.memo-paper .memo-currency-total-card span{color:#1e465e!important}
+.memo-paper .memo-doc-notes{border:1.15px solid #b7a16e!important;border-right:1.2mm solid #92712d!important;background:#f2ecd9!important}
+.memo-paper .memo-doc-notes>strong{color:#705520!important}
+.memo-paper .memo-doc-notes p{color:#2e302c!important}
+.memo-paper .memo-approval-card{border:1.15px solid #92a7b5!important;background:#f4f7f8!important;box-shadow:none!important}
+.memo-paper .memo-approval-title{border-bottom:1px solid #8ea4b3!important;background:#d8e3ea!important;color:#143b54!important}
+.memo-paper .memo-approval-step{background:#173e56!important;color:#fff!important}
+.memo-paper .memo-approval-card.is-signed{border-color:#6f9b82!important;background:#eff7f1!important}
+.memo-paper .memo-approval-card.is-signed .memo-approval-title{border-bottom-color:#79a88d!important;background:#d8eadf!important;color:#15583b!important}
+.memo-paper .memo-approval-card.is-signed .memo-approval-step{background:#1e6845!important}
+.memo-paper .memo-approval-card.is-current{border-color:#b18d4d!important;background:#fbf7ec!important}
+.memo-paper .memo-approval-card.is-current .memo-approval-title{border-bottom-color:#b18d4d!important;background:#eee2c8!important;color:#6e4e18!important}
+.memo-paper .memo-approval-card.is-current .memo-approval-step{background:#946b26!important}
+.memo-paper .memo-doc-audit{border-top:1px solid #91a7b6!important;background:#e8eef2!important;color:#344d5d!important}
+@media print{
+ .memo-print-root .memo-paper .memo-doc-identity-card{background:#e4edf2!important;border-color:#829aaa!important}
+ .memo-print-root .memo-paper .memo-doc-address>strong:first-child,.memo-print-root .memo-paper .memo-doc-routing>div{background:#dce8ef!important;border-color:#91a8b7!important}
+ .memo-print-root .memo-paper .memo-doc-section-title,.memo-print-root .memo-paper .memo-doc-transfer-group>.memo-doc-section-title{background:#d7e3eb!important;border-right-color:#8f202a!important}
+ .memo-print-root .memo-paper .memo-single-recipient{background:#e6eef3!important;border-color:#8da6b6!important}
+ .memo-print-root .memo-paper .memo-single-transfer-card{background:#eef3f6!important;border-color:#91a8b7!important;border-top-color:#8f202a!important}
+ .memo-print-root .memo-paper .memo-single-transfer-field--amount,.memo-print-root .memo-paper .memo-single-transfer-field:nth-child(3),.memo-print-root .memo-paper .memo-single-transfer-field:nth-child(4){background:#e0eaf0!important;border-color:#8ea8b8!important}
+ .memo-print-root .memo-paper .memo-single-transfer-field--amount strong,.memo-print-root .memo-paper .memo-doc-amount-number{background:#cbdde8!important;color:#103a55!important}
+ .memo-print-root .memo-paper .memo-doc-transfer-table th{background:#12384f!important;color:#fff!important}
+ .memo-print-root .memo-paper .memo-doc-transfer-table tbody tr:nth-child(even){background:#e8eef2!important}
+ .memo-print-root .memo-paper .memo-doc-transfer-table .memo-doc-recipient-cell,.memo-print-root .memo-paper .memo-doc-transfer-table .memo-doc-phone-cell{background:#dce7ee!important}
+ .memo-print-root .memo-paper .memo-doc-currency-summary,.memo-print-root .memo-paper .memo-doc-total{background:#e2ebf1!important;border-color:#8da5b5!important}
+ .memo-print-root .memo-paper .memo-currency-total-card{background:#d6e3eb!important;border-color:#8da6b7!important}
+ .memo-print-root .memo-paper .memo-doc-notes{background:#f2ecd9!important;border-color:#b7a16e!important;border-right-color:#92712d!important}
+ .memo-print-root .memo-paper .memo-approval-card{border-color:#92a7b5!important;background:#f4f7f8!important}
+ .memo-print-root .memo-paper .memo-approval-title{background:#d8e3ea!important;border-bottom-color:#8ea4b3!important}
+ .memo-print-root .memo-paper .memo-approval-card.is-signed .memo-approval-title{background:#d8eadf!important;border-color:#79a88d!important}
+ .memo-print-root .memo-paper .memo-approval-card.is-current .memo-approval-title{background:#eee2c8!important;border-color:#b18d4d!important}
+ .memo-print-root .memo-paper .memo-doc-audit{background:#e8eef2!important;border-top-color:#91a7b6!important}
+}
