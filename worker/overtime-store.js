@@ -154,7 +154,7 @@ export class OvertimeStore {
             record.rejectionReason = old.rejectionReason || "";
             record.rejectedBy = old.rejectedBy || null;
             record.rejectedAt = old.rejectedAt || "";
-            const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","hours","amount","note"]
+            const changed = ["employeeId","employeeCode","employeeName","department","date","start","end","breakMinutes","type","regularHours","hours","hourlyRate","factor","amount","currency","limitExceeded","limit","note"]
               .some(field => JSON.stringify(record[field]) !== JSON.stringify(old[field]));
             if (changed) audit(record, "edited", actor, "تعديل بيانات السجل.");
             return record;
