@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=10">
+<link rel="stylesheet" href="assets/overtime.css?v=11">
 </head>
 <body>
 <div id="chrome"></div>
@@ -124,6 +124,7 @@
 <div class="ot-form-actions"><button class="btn primary" id="ot-assignment-save-day" type="button">حفظ يوم العمل لجميع الموظفين</button><button class="btn" id="ot-assignment-clear-batch" type="button">إفراغ قائمة اليوم</button><button class="btn" id="ot-assignment-print-current-tab" type="button">طباعة تفاصيل هذا التبويب A4 أفقي</button></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>السجل التراكمي للأيام والموظفين</h3><p>كل موظف في صف واحد، وكل يوم عمل في عمود مستقل. كل خلية تحتفظ بتفاصيل الفترة.</p></div><button class="btn primary" id="ot-assignment-submit" type="button">إرسال التكليف للمراجعة</button></div>
 <div id="ot-assignment-day-chips" class="ot-assignment-day-chips"></div>
+<div class="ot-filterbar ot-matrix-filter"><label>البحث في الموظفين داخل السجل التراكمي<input id="ot-assignment-matrix-search" type="search" placeholder="الاسم أو الرقم الوظيفي أو الإدارة"></label></div>
 <div class="ot-table-wrap ot-assignment-matrix-wrap"><table class="ot-table ot-assignment-matrix"><thead id="ot-assignment-matrix-head"></thead><tbody id="ot-assignment-matrix-body"></tbody><tfoot id="ot-assignment-matrix-foot"></tfoot></table><div class="ot-empty" id="ot-assignment-matrix-empty">لم يتم تسجيل أيام عمل في هذا التكليف بعد.</div></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>تجميع المستحقات حسب مركز التكلفة</h3><p>تُحمّل قيمة العمل والمواصلات على المركز المستفيد مع إبقاء المركز الأصلي ظاهراً.</p></div></div>
 <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>مركز التكلفة</th><th>عدد الموظفين</th><th>إجمالي الساعات</th><th>أجر إضافي</th><th>المواصلات</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody id="ot-assignment-centers-body"></tbody></table><div class="ot-empty" id="ot-assignment-centers-empty">لا توجد تكاليف مسجلة بعد.</div></div></article></section>
@@ -181,6 +182,7 @@
           <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ الموظف</button><button class="btn" id="ot-employee-cancel" type="button">إلغاء</button></div>
         </form>
       </div>
+      <div class="ot-filterbar ot-employee-filter"><label>البحث في الموظفين<input id="ot-employee-list-search" type="search" placeholder="الاسم أو الرقم الوظيفي أو القسم"></label><span id="ot-employee-list-count" class="ot-assignment-period">0 موظف</span></div>
       <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>القسم</th><th>مركز التكلفة</th><th>الأجر الأساسي / اليومي</th><th>أجر الساعة التقديري</th><th>إجراءات</th></tr></thead><tbody id="ot-employees-body"></tbody></table><div class="ot-empty" id="ot-employees-empty">لا توجد بيانات موظفين. أضف أول موظف للبدء.</div></div>
     </section>
 
@@ -293,7 +295,7 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=16"></script>
+<script src="assets/overtime.js?v=17"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="assets/overtime-assignments.js?v=14"></script>
 </body>
