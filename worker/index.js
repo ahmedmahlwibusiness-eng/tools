@@ -1769,7 +1769,7 @@ function cleanAccessInput(data) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith("@internal.tools")) continue;
     const perms = {};
-    for (const id of TOOL_IDS) {
+    for (const id of ACCESS_PERMISSION_IDS) {
       if (rawPerms && typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (AI_TOOL_IDS.includes(id) && rawPerms && typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
       else if (AI_TOOL_IDS.includes(id) && legacyMode === "selected" && legacyUsers.has(email) && data.defaults?.ai !== false) perms[id] = true;
