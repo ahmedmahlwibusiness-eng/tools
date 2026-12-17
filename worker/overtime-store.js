@@ -150,7 +150,7 @@ export class OvertimeStore {
               "الأعداد التي تم تصفيرها: " + JSON.stringify(counts) + "."
           };
           reset.systemEvents = (Array.isArray(previous.systemEvents) ? previous.systemEvents.slice() : [])
-            .concat([resetEvent]).slice(-300);
+            .concat([resetEvent]);
           reset.id = id;
           reset.revision = actualRevision + 1;
           reset.updatedAt = now;

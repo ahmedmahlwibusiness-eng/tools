@@ -67,6 +67,9 @@ test("reset clears one company's operational data but preserves the database rec
   assert.equal(second.status, 201);
   const beforeReset = values.get("overtime:workspace:" + target.id);
   beforeReset.deletedEntries = [{ id: "archive_1", employeeName: "موظف مؤرشف", date: "2026-11-01", amount: 300 }];
+  beforeReset.systemEvents = beforeReset.systemEvents.concat(Array.from({ length: 305 }, (_, index) => ({
+    action: "historic_event_" + index, details: "سجل سابق محفوظ " + index
+  })));
   values.set("overtime:workspace:" + target.id, beforeReset);
 
   const reset = await call(store, {
@@ -82,7 +85,7 @@ test("reset clears one company's operational data but preserves the database rec
     entries: 1, assignments: 1, assignmentGroups: 1
   });
   assert.deepEqual(reset.body.preserved, {
-    employees: 1, deletedEntries: 1, systemEvents: 1
+    employees: 1, deletedEntries: 1, systemEvents: 306
   });
   const current = reset.body.workspace;
   assert.equal(current.id, target.id);
@@ -98,6 +101,7 @@ test("reset clears one company's operational data but preserves the database rec
   assert.deepEqual(current.customSettings, beforeReset.customSettings);
   assert.equal(current.systemEvents.length, beforeReset.systemEvents.length + 1);
   assert.equal(current.systemEvents[0].action, "workspace_created");
+  assert.equal(current.systemEvents[305].action, "historic_event_304");
   assert.equal(current.systemEvents.at(-1).action, "workspace_reset");
   assert.match(current.systemEvents.at(-1).details, /تم تصفير سجلات العمل الإضافي/);
 
