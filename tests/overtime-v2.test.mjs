@@ -46,3 +46,15 @@ test("v2 exposes policy controls and payroll approval/rejection using existing p
   for(const token of ["overtime_manage_policy","overtime_approve_payroll","/payroll/","dailyHours","monthDivisor","dailyLimit","factors"])assert.ok(enhancements.includes(token),"missing "+token);
   assert.match(enhancements,/size:A4 landscape/);
 });
+
+test("v2 exports detailed and summarized Excel reports and supports final payroll approval",()=>{
+  assert.match(enhancements,/exportExcelReport/);
+  assert.match(enhancements,/تفاصيل الساعات/);
+  assert.match(enhancements,/ملخص الموظفين/);
+  assert.match(enhancements,/ملخص الإدارات/);
+  assert.match(enhancements,/overtime_approve_payroll/);
+});
+test("v2 requires all returned days for one employee to be corrected before resubmission",()=>{
+  assert.match(enhancements,/const records=\(workspace\.entries\|\|\[\]\)\.filter/);
+  assert.match(enhancements,/تصحيح جميع الأيام/);
+});
