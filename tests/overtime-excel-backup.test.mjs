@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const html = await readFile(new URL("../overtime.html", import.meta.url), "utf8");
 const client = await readFile(new URL("../assets/overtime.js", import.meta.url), "utf8");
+const assignments = await readFile(new URL("../assets/overtime-assignments.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
 const store = await readFile(new URL("../worker/overtime-store.js", import.meta.url), "utf8");
 
