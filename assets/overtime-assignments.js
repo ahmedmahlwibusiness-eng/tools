@@ -3,7 +3,7 @@
 var $=function(id){return document.getElementById(id);},api=window.TGOT;if(!api)return;
 var CENTERS=["ادارة العامة","ادارة الحسابات","ادارة الموارد البشرية","ادارة المبيعات","ادارة المخازن","ادارة المشتريات","ادارة انتاج","ادارة المشاريع","ادارة الصيانة","مخازن الحوش","إدارة الأمن والسلامة","إدارة الحركة","إدارة الحراسة","IT إدارة الاي تي"];
 var TYPE_LABELS={ordinary:"يوم عادي",night:"عمل ليلي",rest:"الجمعة / الراحة الأسبوعية",holiday:"يوم مميز"};
-var activeGroupId="",activeAssignmentId="",printGroupId="",missedEmployeeId="",batch=[],lastDate="";
+var activeGroupId="",activeAssignmentId="",printGroupId="",missedEmployeeId="",batch=[],lastDate="",reviewTabSelection={},changesTabSelection={},editingGroupId="",masterEditSnapshot=null;
 function data(){var s=api.getWorkspace();if(!s)return null;s.assignments=Array.isArray(s.assignments)?s.assignments:[];s.assignmentGroups=Array.isArray(s.assignmentGroups)?s.assignmentGroups:[];s.entries=Array.isArray(s.entries)?s.entries:[];s.employees=Array.isArray(s.employees)?s.employees:[];return s;}
 function norm(x){return String(x||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/\u0640/g,"").replace(/[إأآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"").toLowerCase();}
 function same(a,b){return norm(a)===norm(b);}
@@ -235,49 +235,111 @@ function reviewHistoryHtml(review){
  return"<div class='ot-review-history'>"+hist.map(function(x){return"<div class='ot-review-note'><strong>"+api.esc(x.actionLabel||x.action)+" · "+api.esc(x.actorName||"مستخدم")+"</strong><small>"+api.esc(x.at||"")+"</small><p>"+api.esc(x.comment||"لا توجد ملاحظة")+"</p></div>";}).join("")+"</div>";
 }
 function reviewCard(a,r){
- var rows=assignmentRecords(a).filter(function(x){return x.employeeId===r.employeeId;}),first=rows[0]||{};
- return"<article class='ot-card ot-review-employee'><div class='ot-card-heading'><div><h3>"+api.esc(first.employeeName||"موظف")+"</h3><p>"+api.esc(first.employeeCode||"عامل يومي")+" · "+api.esc(first.originalCostCenter||first.department||"—")+"</p></div><span class='ot-status'>بانتظار المراجعة</span></div>"+
-  "<div class='ot-review-days'>"+rows.map(function(x){return"<div><strong>"+api.esc(x.date)+"</strong><span>"+api.esc(x.start)+"–"+api.esc(x.end)+"</span><span>"+api.fmtHours(x.hours)+" ساعة</span><span>"+api.esc(x.typeLabel||TYPE_LABELS[x.type])+"</span><span>"+api.money(x.amount)+" "+api.esc(x.currency)+"</span>"+(x.specialDay?"<small>"+api.esc(x.specialLabel)+"</small>":"")+"</div>";}).join("")+"</div>"+
-  reviewHistoryHtml(r)+"<div class='ot-form-actions'><button class='btn primary' data-review-approve='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>اعتماد هذا الموظف</button><button class='btn' data-review-return='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة للتعديل</button></div></article>";
+ var rows=assignmentRecords(a,true).filter(function(x){return x.employeeId===r.employeeId&&!x.voidedAt;}).sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);}),first=rows[0]||{};
+ var days=rows.map(function(x){
+  var status=x.status||"pending_hours",statusText=status==="pending_hours"?"بانتظار الاعتماد":status==="pending_payroll"||status==="approved"?"اعتمدت الساعات":status==="rejected_hours"?"مطلوب تعديل":status==="voided"?"ملغى":status;
+  var actions=status==="pending_hours"
+   ?"<button class='btn primary' data-review-day-approve='"+api.esc(x.id)+"' data-review-day-assignment='"+api.esc(a.id)+"' type='button'>اعتماد اليوم</button><button class='btn' data-review-day-return='"+api.esc(x.id)+"' data-review-day-assignment='"+api.esc(a.id)+"' type='button'>طلب تعديل اليوم</button>"
+   :"—";
+  return"<tr><td>"+api.esc(x.date)+"</td><td>"+api.esc(x.start)+"–"+api.esc(x.end)+"</td><td>"+api.fmtHours(x.hours)+" ساعة</td><td>"+api.money(x.amount)+" "+api.esc(x.currency)+"</td><td><span class='ot-status'>"+api.esc(statusText)+"</span></td><td>"+actions+"</td></tr>";
+ }).join("");
+ var pending=rows.filter(function(x){return x.status==="pending_hours";}).length;
+ var canApproveAll=rows.length>0&&rows.every(function(x){return ["pending_hours","pending_payroll","approved"].includes(x.status);});
+ return"<article class='ot-card ot-review-employee'><div class='ot-card-heading'><div><h3>"+api.esc(first.employeeName||"موظف")+"</h3><p>"+api.esc(first.employeeCode||"عامل يومي")+" · "+api.esc(first.originalCostCenter||first.department||"—")+" · "+rows.length+" يوم عمل</p></div><span class='ot-status'>"+pending+" يوم بانتظار المراجعة</span></div>"+
+  "<div class='ot-table-wrap'><table class='ot-table ot-review-day-table'><thead><tr><th>اليوم</th><th>الفترة</th><th>الساعات</th><th>المستحق</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>"+days+"</tbody></table></div>"+
+  reviewHistoryHtml(r)+"<div class='ot-form-actions'><button class='btn primary' data-review-approve='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button' "+(canApproveAll&&pending?"":"disabled")+">اعتماد جميع أيام الموظف</button><button class='btn' data-review-return='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة جميع الأيام للتعديل</button></div></article>";
 }
-function tabHistoryHtml(assignment){
- var history=Array.isArray(assignment.reviewHistory)?assignment.reviewHistory:[];
- if(!history.length)return "";
- return "<div class='ot-review-history ot-tab-history'>"+history.map(function(item){
-  return "<div class='ot-review-note'><strong>"+api.esc(item.actionLabel||item.action)+" · "+api.esc(item.actorName||"مستخدم")+"</strong><small>"+api.esc(item.at||"")+"</small><p>"+api.esc(item.comment||"")+"</p></div>";
+function assignmentGroupKey(a){return a.masterAssignmentId||a.id;}
+function assignmentGroupLabel(a){
+ var g=a.masterAssignmentId?groupById(a.masterAssignmentId):null;
+ return g?(g.number||"تكليف")+" · "+g.title+" · "+g.fromDate+" إلى "+g.toDate:(a.number||"تكليف")+" · "+a.title;
+}
+function groupAssignments(items){
+ var map=Object.create(null),order=[];
+ items.forEach(function(a){var key=assignmentGroupKey(a);if(!map[key]){map[key]={key:key,group:groupById(key),items:[]};order.push(key);}map[key].items.push(a);});
+ return order.map(function(key){return map[key];});
+}
+function renderAssignmentDeptTabs(items,activeId,attribute){
+ return"<div class='ot-department-tabs ot-queue-department-tabs'>"+items.map(function(a){
+  var count=attribute==="data-review-tab"
+   ?(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review";}).length
+   :(a.employeeReviews||[]).filter(function(r){return r.status==="changes_requested";}).length+assignmentRecords(a,true).filter(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true;}).length;
+  return"<button type='button' class='ot-department-tab "+(a.id===activeId?"is-active":"")+"' "+attribute+"='"+api.esc(a.id)+"'><strong>"+api.esc(a.department)+(a.supplementType==="department"?" · إدارة ملحقة":a.isSupplement?" · ملحق":"")+"</strong><small>"+count+" "+(attribute==="data-review-tab"?"موظف للمراجعة":"ملاحظة / تعديل")+"</small></button>";
  }).join("")+"</div>";
 }
 function renderReviewQueue(){
- var s=data(),items=[];if(s)s.assignments.forEach(function(a){var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review";});if(pending.length)items.push({a:a,pending:pending});});
- $("ot-assignment-review-list").innerHTML=items.map(function(item){
-  var a=item.a,g=a.masterAssignmentId?groupById(a.masterAssignmentId):null;
-  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(g?g.number:a.number)+" · "+api.esc(a.department)+(a.isSupplement?" · ملحق موظف منسي":"")+"</h3><p>"+api.esc(a.fromDate)+" إلى "+api.esc(a.toDate)+" · "+api.esc(a.title)+" · "+item.pending.length+" موظف بانتظار المراجعة</p></div><span class='ot-status'>"+workflowLabel(a)+"</span></div>"+tabHistoryHtml(a)+item.pending.map(function(r){return reviewCard(a,r);}).join("")+
-  "<div class='ot-tab-review-actions'><label>ملاحظة عامة على التبويب<textarea id='ot-tab-comment-"+api.esc(a.id)+"' rows='2' maxlength='600' placeholder='اكتب ملاحظة على بيانات التبويب ككل'></textarea></label><div class='ot-form-actions'><button class='btn primary' data-review-all='"+api.esc(a.id)+"' type='button'>اعتماد جميع الموظفين المتبقين</button><button class='btn' data-tab-note='"+api.esc(a.id)+"' type='button'>حفظ ملاحظة على التبويب</button><button class='btn' data-tab-return='"+api.esc(a.id)+"' type='button'>إعادة التبويب للتعديل</button></div></div></section>";
+ var s=data(),items=[];
+ if(s)s.assignments.forEach(function(a){
+  var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review"&&assignmentRecords(a,true).some(function(x){return x.employeeId===r.employeeId&&x.status==="pending_hours"&&!x.voidedAt;});});
+  if(pending.length)items.push(a);
+ });
+ var groups=groupAssignments(items);
+ $("ot-assignment-review-list").innerHTML=groups.map(function(group){
+  var selected=reviewTabSelection[group.key];
+  if(!group.items.some(function(a){return a.id===selected;}))selected=group.items[0].id;
+  reviewTabSelection[group.key]=selected;
+  var a=group.items.find(function(x){return x.id===selected;});
+  var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review"&&assignmentRecords(a,true).some(function(x){return x.employeeId===r.employeeId&&x.status==="pending_hours"&&!x.voidedAt;});});
+  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(assignmentGroupLabel(a))+"</h3><p>اختر تبويب الإدارة لمراجعة أيام موظفيها. يظهر الموظف مرة واحدة وتظهر أيامه كسطور مستقلة.</p></div><span class='ot-status'>"+workflowLabel(a)+"</span></div>"+
+   renderAssignmentDeptTabs(group.items,selected,"data-review-tab")+tabHistoryHtml(a)+pending.map(function(r){return reviewCard(a,r);}).join("")+
+   "<div class='ot-tab-review-actions'><label>ملاحظة عامة على التبويب<textarea id='ot-tab-comment-"+api.esc(a.id)+"' rows='2' maxlength='600' placeholder='اكتب ملاحظة على بيانات التبويب ككل'></textarea></label><div class='ot-form-actions'><button class='btn primary' data-review-all='"+api.esc(a.id)+"' type='button'>اعتماد جميع الموظفين المتبقين في الإدارة</button><button class='btn' data-tab-note='"+api.esc(a.id)+"' type='button'>حفظ ملاحظة على التبويب</button><button class='btn' data-tab-return='"+api.esc(a.id)+"' type='button'>إعادة المتبقي من التبويب للتعديل</button></div></div></section>";
  }).join("");
- $("ot-assignment-review-empty").classList.toggle("show",!items.length);
+ $("ot-assignment-review-empty").classList.toggle("show",!groups.length);
+}
+function reviewDay(assignmentId,entryId,decision){
+ var reason="";
+ if(decision==="return"){reason=window.prompt("اكتب سبب طلب تعديل هذا اليوم (إلزامي):","");if(reason===null)return;reason=reason.trim();if(!reason){api.say("سبب طلب التعديل إلزامي.",true);return;}}
+ if(!window.confirm(decision==="approve"?"اعتماد ساعات هذا اليوم فقط؟":"إعادة هذا اليوم وحده للمدخل لتعديله؟"))return;
+ api.workflow("assignments/"+encodeURIComponent(assignmentId)+"/entries/"+encodeURIComponent(entryId)+"/review",{decision:decision,reason:reason})
+ .then(function(){api.say(decision==="approve"?"تم اعتماد اليوم المحدد.":"أعيد اليوم المحدد للتعديل.");}).catch(function(e){api.say(e.message,true);});
 }
 function approveAllInTab(id){
- if(!window.confirm("سيتم اعتماد جميع الموظفين الذين ما زالوا بانتظار المراجعة في هذا التبويب فقط. هل تريد المتابعة؟"))return;
+ if(!window.confirm("سيتم اعتماد جميع الأيام المعلقة لموظفي هذا التبويب فقط. لن تعتمد الأيام المعادة للتعديل. هل تريد المتابعة؟"))return;
  api.workflow("assignments/"+encodeURIComponent(id)+"/review-all",{}).then(function(result){api.say("تم اعتماد "+(result.approvedCount||"جميع")+" موظف في التبويب.");}).catch(function(e){api.say(e.message,true);});
 }
 function tabReviewAction(id,decision){
  var box=$("ot-tab-comment-"+id),comment=box?box.value.trim():"";
  if(!comment){api.say("اكتب الملاحظة العامة على التبويب أولاً.",true);return;}
- if(!window.confirm((decision==="return"?"سيعاد الموظفون غير المعتمدين في هذا التبويب إلى مدخل البيانات.":"سيتم حفظ الملاحظة في سجل التبويب.")+" هل تريد المتابعة؟"))return;
- api.workflow("assignments/"+encodeURIComponent(id)+"/tab-review",{decision:decision,comment:comment}).then(function(){api.say(decision==="return"?"أعيد التبويب للتعديل.":"تم حفظ الملاحظة العامة.");}).catch(function(e){api.say(e.message,true);});
+ if(!window.confirm((decision==="return"?"سيعاد جميع الأيام المعلقة في هذا التبويب للتعديل.":"سيتم حفظ الملاحظة في سجل التبويب.")+" هل تريد المتابعة؟"))return;
+ api.workflow("assignments/"+encodeURIComponent(id)+"/tab-review",{decision:decision,comment:comment}).then(function(){api.say(decision==="return"?"أعيدت الأيام المعلقة للتعديل.":"تم حفظ الملاحظة العامة.");}).catch(function(e){api.say(e.message,true);});
 }
 function renderChangesQueue(){
- var s=data(),items=[];if(s)s.assignments.forEach(function(a){(a.employeeReviews||[]).forEach(function(r){if(r.status==="changes_requested")items.push({a:a,r:r});});});
- $("ot-assignment-changes-list").innerHTML=items.map(function(x){
-  var a=x.a,r=x.r,rows=assignmentRecords(a,true).filter(function(y){return y.employeeId===r.employeeId;});
-  var details=rows.map(function(y){return"<tr><td>"+api.esc(y.date)+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td><button class='btn' data-correction-edit='"+api.esc(y.id)+"' type='button'>تعديل هذا اليوم</button></td></tr>";}).join("");
-  return"<article class='ot-card ot-correction-card'><div class='ot-card-heading'><div><h3>"+api.esc(a.number)+" · "+api.esc(a.department)+(a.isSupplement?" · ملحق":"")+"</h3><p>"+api.esc(rows[0]&&rows[0].employeeName||"موظف")+" · "+api.esc(rows[0]&&rows[0].employeeCode||"عامل يومي")+"</p></div><span class='ot-status ot-status-rejected_hours'>مطلوب تعديل</span></div>"+reviewHistoryHtml(r)+
-   "<div class='ot-table-wrap'><table class='ot-table'><thead><tr><th>اليوم</th><th>الفترة</th><th>الساعات</th><th>المستحق</th><th>الإجراء</th></tr></thead><tbody>"+details+"</tbody></table></div>"+
-   "<div class='ot-form-actions'><button class='btn primary' data-correction-resubmit='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة إرسال الموظف للمراجعة</button></div></article>";
+ var s=data(),items=[];
+ if(s)s.assignments.forEach(function(a){
+  var hasEmployeeChanges=(a.employeeReviews||[]).some(function(r){return r.status==="changes_requested";});
+  var hasDayChanges=assignmentRecords(a,true).some(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true&&!r.voidedAt;});
+  if(hasEmployeeChanges||hasDayChanges)items.push(a);
+ });
+ var groups=groupAssignments(items);
+ $("ot-assignment-changes-list").innerHTML=groups.map(function(group){
+  var selected=changesTabSelection[group.key];
+  if(!group.items.some(function(a){return a.id===selected;}))selected=group.items[0].id;
+  changesTabSelection[group.key]=selected;
+  var a=group.items.find(function(x){return x.id===selected;}),reviews=(a.employeeReviews||[]).filter(function(r){return r.status==="changes_requested";});
+  var dayIds=new Set(assignmentRecords(a,true).filter(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true&&!r.voidedAt;}).map(function(r){return r.employeeId;}));
+  var employees=Object.create(null);
+  reviews.forEach(function(r){employees[r.employeeId]={review:r,allDays:true};});
+  dayIds.forEach(function(id){if(!employees[id])employees[id]={review:(a.employeeReviews||[]).find(function(r){return r.employeeId===id;})||{employeeId:id,status:"pending_review",history:[]},allDays:false};});
+  var cards=Object.keys(employees).map(function(id){
+   var info=employees[id],r=info.review,rows=assignmentRecords(a,true).filter(function(y){return y.employeeId===id&&!y.voidedAt&&(info.allDays||y.assignmentDayChangeRequested===true&&y.status==="rejected_hours");}).sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);});
+   var first=rows[0]||{},details=rows.map(function(y){
+    var state=y.status==="rejected_hours"?"مطلوب تعديل":y.status==="pending_hours"?"بانتظار المراجعة":y.status==="pending_payroll"||y.status==="approved"?"معتمد":"—";
+    var actions="<button class='btn' data-correction-edit='"+api.esc(y.id)+"' type='button'>تعديل اليوم</button>";
+    if(y.status==="rejected_hours")actions+="<button class='btn primary' data-correction-resubmit-day='"+api.esc(y.id)+"' type='button'>إعادة إرسال اليوم</button>";
+    return"<tr><td>"+api.esc(y.date)+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td>"+api.esc(state)+"</td><td>"+actions+"</td></tr>";
+   }).join("");
+   var legacyAction=info.allDays?"<button class='btn primary' data-correction-resubmit='"+api.esc(a.id)+"' data-review-employee='"+api.esc(id)+"' type='button'>إعادة إرسال جميع أيام الموظف</button>":"";
+   return"<article class='ot-card ot-correction-card'><div class='ot-card-heading'><div><h3>"+api.esc(first.employeeName||"موظف")+"</h3><p>"+api.esc(first.employeeCode||"عامل يومي")+" · "+rows.length+" يوم مطلوب تصحيحه</p></div><span class='ot-status ot-status-rejected_hours'>مطلوب تعديل</span></div>"+reviewHistoryHtml(r)+
+    "<div class='ot-table-wrap'><table class='ot-table'><thead><tr><th>اليوم</th><th>الفترة</th><th>الساعات</th><th>المستحق</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>"+details+"</tbody></table></div><div class='ot-form-actions'>"+legacyAction+"</div></article>";
+  }).join("");
+  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(assignmentGroupLabel(a))+"</h3><p>اختر الإدارة لمتابعة الأيام المطلوب تعديلها.</p></div><span class='ot-status ot-status-rejected_hours'>تعديلات مطلوبة</span></div>"+renderAssignmentDeptTabs(group.items,selected,"data-changes-tab")+tabHistoryHtml(a)+cards+"</section>";
  }).join("");
- $("ot-assignment-changes-empty").classList.toggle("show",!items.length);
+ $("ot-assignment-changes-empty").classList.toggle("show",!groups.length);
 }
-function selectedPrintGroup(){return groupById(printGroupId);}
+function resubmitDay(entryId){
+ if(!window.confirm("بعد حفظ تعديل هذا اليوم، سيتم إرساله وحده مرة أخرى للمراجعة. هل تريد المتابعة؟"))return;
+ api.workflow("entries/"+encodeURIComponent(entryId)+"/submit",{}).then(function(){api.say("تمت إعادة إرسال اليوم للمراجعة.");}).catch(function(e){api.say(e.message,true);});
+}
 function renderPrintQueue(){
  var s=data(),sel=$("ot-assignment-print-select"),list=s?s.assignmentGroups.filter(allGroupTabsApproved):[];
  sel.innerHTML='<option value="">اختر التكليف الرئيسي المعتمد بالكامل</option>'+list.map(function(g){return option(g.id,(g.number||"تكليف")+" · "+g.title+" · "+g.fromDate+" إلى "+g.toDate);}).join("");
