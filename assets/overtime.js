@@ -584,8 +584,11 @@ function printHeader(title,period){
 function printTable(headers,rows){
  return '<table class="ot-print-table"><thead><tr>'+headers.map(function(x){return"<th>"+esc(x)+"</th>";}).join("")+'</tr></thead><tbody>'+rows.map(function(row){return"<tr>"+row.map(function(x){return"<td>"+esc(x)+"</td>";}).join("")+"</tr>";}).join("")+"</tbody></table>";
 }
-function printDocument(title,period,headers,rows,summary,note){
+function printDocument(title,period,headers,rows,summary,note,orientation){
  var s=active(),b=s.brand;
+ var pageStyle=document.getElementById("ot-dynamic-print-page");
+ if(!pageStyle){pageStyle=document.createElement("style");pageStyle.id="ot-dynamic-print-page";document.head.appendChild(pageStyle);}
+ pageStyle.textContent="@page{size:A4 "+(orientation==="landscape"?"landscape":"portrait")+";margin:9mm;}";
  var html=printHeader(title,period)+printTable(headers,rows);
  if(summary)html+='<div class="ot-print-total">'+esc(summary)+'</div>';
  if(note)html+='<p class="ot-print-note">'+esc(note)+'</p>';
@@ -679,7 +682,7 @@ function selectTab(name){
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
 function showDialog(){var d=$("ot-help-dialog");if(d.showModal)d.showModal();else d.setAttribute("open","open");}
-window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},workflow:function(path,payload){var s=active();if(!s)return Promise.reject(new Error("لا توجد مساحة عمل نشطة."));return overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/"+path,"POST",payload||{}).then(function(result){return refreshWorkspace().then(function(){return result;});});},editEntry:editEntry,render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
+window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},workflow:function(path,payload){var s=active();if(!s)return Promise.reject(new Error("لا توجد مساحة عمل نشطة."));return overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/"+path,"POST",payload||{}).then(function(result){return refreshWorkspace().then(function(){return result;});});},editEntry:editEntry,deleteEntry:deleteEntry,render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
 function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
@@ -728,6 +731,7 @@ function syncPermissionControls(){
  $("ot-assignment-review-tab").hidden=!p.overtime_approve_hours;
  $("ot-assignment-changes-tab").hidden=!p.overtime_record;
  $("ot-assignment-print-tab").hidden=!p.overtime_export;
+ $("ot-assignment-missed-tab").hidden=!p.overtime_record;
  $("ot-duplicate-workspace").disabled=!p.overtime_manage_workspaces||!active();
  $("ot-add-employee").disabled=!p.overtime_manage_workspaces;
  $("ot-entry-save").disabled=!(p.overtime_record||p.overtime_edit);
