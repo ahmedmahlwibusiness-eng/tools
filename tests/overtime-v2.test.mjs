@@ -11,6 +11,6 @@ test("v2 uses existing authenticated APIs and does not create browser persistenc
 test("v2 handles overnight shifts and provides backup/export",()=>{assert.match(js,/if\(diff<=0\)diff\+=1440/);assert.match(js,/overtime-workspace-backup-v1/);assert.match(js,/text\/csv/);});
 test("v2 includes responsive Arabic RTL styling and visible operation progress",()=>{assert.match(html,/dir="rtl"/);assert.match(css,/@media/);assert.match(css,/animation:spin/);});
 
-test("v2 page uses unique DOM ids for employee rows and assignment cards",()=>{const ids=[...html.matchAll(/\\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,"duplicate DOM id detected");assert.match(html,/id="employee-rows"/);assert.match(html,/id="assignment-cards"/);});
-test("v2 prevents invalid resubmission of returned assignments and checks reviewer permission",()=>{assert.match(js,/t\\.workflowStatus==="draft"\\?'<button class="btn" data-submit=/);assert.match(js,/أعيد للتعديل/);assert.match(js,/!can\\("overtime_approve_hours"\\)/);});
-test("v2 protects both backup and report export with overtime_export permission",()=>{assert.equal((js.match(/!can\\("overtime_export"\\)/g)||[]).length,2);});
+test("v2 page uses unique DOM ids for employee rows and assignment cards",()=>{const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,"duplicate DOM id detected");assert.match(html,/id="employee-rows"/);assert.match(html,/id="assignment-cards"/);});
+test("v2 prevents invalid resubmission of returned assignments and checks reviewer permission",()=>{assert.match(js,/t\.workflowStatus==="draft"\?'<button class="btn" data-submit=/);assert.match(js,/أعيد للتعديل/);assert.match(js,/!can\("overtime_approve_hours"\)/);});
+test("v2 protects both backup and report export with overtime_export permission",()=>{assert.equal((js.match(/!can\("overtime_export"\)/g)||[]).length,2);});
