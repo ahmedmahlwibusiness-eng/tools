@@ -2933,7 +2933,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
   const allowedCurrencies = new Set(["YER", "SAR", "USD", "EUR", "AED"]);
   if (!allowedCurrencies.has(company.currency)) throw Object.assign(new Error("عملة الشركة غير مدعومة."), { status: 400 });
   const logoData = String(brandIn.logoData || "");
-  if (logoData.length > 850000 || (logoData && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoData))) {
+  if (logoData.length > 1300000 || (logoData && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoData))) {
     throw Object.assign(new Error("شعار الشركة أكبر من الحد المسموح أو بصيغة غير مدعومة. استخدم صورة أصغر."), { status: 413 });
   }
   const color = value => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : "#24496a";
