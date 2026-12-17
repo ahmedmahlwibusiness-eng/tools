@@ -281,7 +281,7 @@ test("individual day review, correction, and department bulk approval stay indep
   assert.equal(correctedDayResubmitted.status, 200);
   assert.equal(correctedDayResubmitted.body.record.status, "pending_hours");
   assert.equal(correctedDayResubmitted.body.record.assignmentDayChangeRequested, false);
-  assert.equal(correctedDayResubmitted.body.assignment.workflowStatus, "pending_review");
+  assert.equal(correctedDayResubmitted.body.workspace.assignments[0].workflowStatus, "pending_review");
 
   const correctedDayApproved = await call({
     command: "assignment-day-review", id: workspaceId, assignmentId,
