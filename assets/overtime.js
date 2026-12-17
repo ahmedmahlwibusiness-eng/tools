@@ -20,6 +20,7 @@ function labelOvertimeCardTables(root){
  var scope=root&&root.querySelectorAll?root:document;
  var tables=[];
  if(scope.matches&&scope.matches("table.ot-table,.ot-import-preview table"))tables.push(scope);
+ if(scope.closest){var parentTable=scope.closest("table.ot-table,.ot-import-preview table");if(parentTable&&tables.indexOf(parentTable)<0)tables.push(parentTable);}
  Array.prototype.push.apply(tables,scope.querySelectorAll("table.ot-table,.ot-import-preview table"));
  tables.forEach(function(table){
   var header=table.querySelector("thead tr:last-child");
