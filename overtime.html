@@ -93,8 +93,10 @@
 <label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
 <div class="ot-full"><div class="ot-card-heading"><h3>الإدارات المكلفة</h3><span class="ot-muted">ضع علامة صح أمام كل إدارة مشاركة</span></div>
 <div id="ot-assignment-department-checks" class="ot-department-check-grid"></div></div>
-<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">إنشاء التكليف والتبويبات</button></div>
+<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status">يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لا يمكن إنشاء تكليف آخر بالتاريخ نفسه؛ اختر تاريخ بداية مختلفاً.</div>
+<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">الخطوة 1: إنشاء التكليف والتبويبات</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن تعديل التكليف</button></div>
 </div></form>
+<div class="ot-assignment-steps" id="ot-assignment-steps" aria-label="خطوات تنفيذ التكليف"></div>
 <article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
 <div class="ot-assignment-master-toolbar">
 <label>التكليف الرئيسي<select id="ot-assignment-master-select"><option value="">اختر التكليف الرئيسي</option></select></label>
@@ -133,17 +135,25 @@
 <article class="ot-card"><div class="ot-card-heading"><div><h3>مراجعة وتصحيح السجلات المعتمدة</h3><p>الإلغاء لا يمحو السجل؛ يسجل السبب واسم المستخدم والتاريخ، ويستبعد المبلغ الملغى من التقرير الفعّال.</p></div><span class="ot-law-chip">صلاحية مستقلة لمدير النظام</span></div>
 <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التبويب</th><th>التاريخ</th><th>الموظف</th><th>الفترة</th><th>المبلغ</th><th>الحالة / السبب</th><th>الإجراء</th></tr></thead><tbody id="ot-assignment-voided-body"></tbody></table><div class="ot-empty" id="ot-assignment-voided-empty">لا توجد سجلات ملغاة أو سجلات متاحة للتصحيح.</div></div></article></section>
 <section class="ot-panel" data-panel="assignment-missed">
-<div class="ot-panel-heading"><div><h2>إضافة موظف منسي إلى تكليف مكتمل</h2><p>أضف موظفاً واحداً بعد اعتماد الإدارات دون إعادة فتح التبويبات المكتملة أو تكرار مراجعتها.</p></div><span class="ot-law-chip">ملحق مستقل للمراجعة</span></div>
+<div class="ot-panel-heading"><div><h2>استكمال التكليف الرئيسي</h2><p>يمكن استكمال نقص اكتشفته بعد الاعتماد بإضافة إدارة منسية أو موظف منسي كملحق داخل التكليف نفسه، دون إنشاء تكليف رئيسي جديد.</p></div><span class="ot-law-chip">ملحق تابع للتكليف الأصلي</span></div>
 <div class="ot-card ot-missed-employee-card">
+<h3>إضافة إدارة منسية</h3>
 <div class="ot-form-grid">
 <label>التكليف الرئيسي المعتمد<select id="ot-missed-master-select"></select></label>
-<label>الإدارة / مركز التكلفة<select id="ot-missed-department-select"></select></label>
+<label>الإدارة التي لم تُدرج سابقاً<select id="ot-missed-department-select"></select></label>
+<div class="ot-full"><button class="btn primary" id="ot-missed-create-department" type="button">إضافة الإدارة إلى التكليف نفسه</button></div>
+</div>
+<p class="ot-muted">سيُنشأ تبويب ملحق تحت رقم التكليف الرئيسي نفسه، ثم تسجل أيام الإدارة وتُراجع بصورة مستقلة. لن يتغير رقم التكليف الرئيسي.</p>
+</div>
+<div class="ot-card ot-missed-employee-card">
+<h3>إضافة موظف منسي</h3>
+<div class="ot-form-grid">
+<label>الإدارة التابع لها الموظف<select id="ot-missed-employee-department"></select></label>
 <label class="ot-full">ابحث عن الموظف<input id="ot-missed-employee-search" type="search" placeholder="الرقم الوظيفي أو اسم الموظف" autocomplete="off"></label>
 <div id="ot-missed-employee-results" class="ot-assignment-search-results ot-full" hidden></div>
 <div class="ot-full"><span id="ot-missed-selected-employee" class="ot-assignment-period">لم يتم اختيار موظف.</span></div>
 <div class="ot-full"><button class="btn primary" id="ot-missed-create-supplement" type="button">إنشاء ملحق لهذا الموظف</button></div>
 </div>
-<p class="ot-muted">بعد إنشاء الملحق، ينتقل بك النظام إلى تبويبه الخاص لتسجيل أيام عمل الموظف وساعاته ثم إرساله للمراجعة المستقلة.</p>
 </div>
 <div id="ot-missed-supplements-list" class="ot-workflow-list"></div>
 </section>
@@ -191,7 +201,7 @@
           <label class="ot-full">سبب التكليف / وصف العمل<textarea id="ot-entry-note" rows="3" maxlength="600" required></textarea></label>
         </div>
         <div class="ot-calculation-preview" id="ot-live-preview"><span>المعاينة الحسابية</span><strong id="ot-preview-hours">0.00 ساعة</strong><b id="ot-preview-amount">0.00</b><small id="ot-preview-rate">اختر موظفاً وأدخل الوقت لعرض الحساب.</small></div>
-        <div class="ot-form-actions"><button class="btn primary" type="submit" id="ot-entry-save">حفظ وإرسال لاعتماد الساعات</button><button class="btn" type="reset">مسح الحقول</button></div>
+        <div class="ot-form-actions"><button class="btn primary" type="submit" id="ot-entry-save">حفظ وإرسال لاعتماد الساعات</button><button class="btn" type="reset">مسح الحقول</button><button class="btn" id="ot-entry-cancel-edit" type="button" hidden>تراجع عن التعديل</button></div>
       </form>
     </section>
 
@@ -282,8 +292,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=14"></script>
+<script src="assets/overtime.js?v=15"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime-assignments.js?v=9"></script>
+<script src="assets/overtime-assignments.js?v=10"></script>
 </body>
 </html>
