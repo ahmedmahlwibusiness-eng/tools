@@ -243,6 +243,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
+// Overtime access is individually granted by the system administrator to selected accounts.
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos", "overtime"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
