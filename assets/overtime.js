@@ -583,17 +583,28 @@ function refreshPreview(){
  host.style.setProperty("--ot-primary",safeColor(b.primary,"#24496a"));host.style.setProperty("--ot-secondary",safeColor(b.secondary,"#a57e42"));host.style.setProperty("--ot-heading",safeColor(b.heading,"#19364f"));
  var logo=state.logoDraft||b.logoData;host.innerHTML='<div class="ot-preview-head">'+(logo&&b.showLogo!==false?'<img src="'+logo+'" alt="شعار الشركة">':'')+'<div><h3>'+esc(c.name||"اسم الشركة")+'</h3><p>'+esc(c.branch||"")+'</p><p>'+esc(c.address||"")+' '+esc(c.contact||"")+'</p></div></div><div class="ot-preview-title"><strong>كشف الأجر الإضافي</strong><small>الفترة: '+esc(currentMonth())+'</small></div><div class="ot-preview-grid"><span></span><span></span><span></span><span></span><span></span><span></span></div>';
 }
-function exportCsv(rows,filename,headers,mapper){
- var csv=[headers].concat(rows.map(mapper)).map(function(row){return row.map(function(v){return'"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
- var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+function exportXlsxSheet(sheetName,filename,headers,rows){
+ if(!window.XLSX){say("مكتبة Excel لم تُحمّل بعد.",true);return;}
+ var workbook=window.XLSX.utils.book_new();
+ var matrix=[headers].concat((rows||[]).map(function(row){return headers.map(function(_,index){var value=row[index];return value===undefined||value===null?"":value;});}));
+ var sheet=window.XLSX.utils.aoa_to_sheet(matrix);
+ sheet["!cols"]=headers.map(function(value){return{wch:Math.min(36,Math.max(14,String(value).length+4))};});
+ if(sheet["!ref"])sheet["!autofilter"]={ref:sheet["!ref"]};
+ window.XLSX.utils.book_append_sheet(workbook,sheet,sheetName);
+ var output=window.XLSX.write(workbook,{bookType:"xlsx",type:"array",compression:true});
+ downloadExcelBlob(new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),filename);
 }
 function exportRecords(){
  var rows=filteredRecords();if(!rows.length){say("لا توجد سجلات لتصديرها",true);return;}
- exportCsv(rows,"كشف-الاجور-الاضافية-"+(active().company.name||"company")+".csv",["التاريخ","الرقم الوظيفي","الموظف","القسم","النوع","المناسبة الخاصة","من","إلى","الدقائق","الساعات","أجر الساعة","المعامل","المستحق","العملة","ساعات الدوام المعتادة","تجاوز الحد","سبب التكليف"],function(r){return[r.date,r.employeeCode,r.employeeName,r.department,r.typeLabel,r.specialDay?r.specialLabel:"",r.start,r.end,r.minutes,r.hours,r.hourlyRate,r.factor,r.amount,r.currency,r.regularHours,r.limitExceeded?"نعم":"لا",r.note];});
+ exportXlsxSheet("سجل الساعات","كشف-الاجور-الاضافية-"+safeBackupPart(active().company.name)+".xlsx",
+ ["التاريخ","الرقم الوظيفي","الموظف","القسم","النوع","المناسبة الخاصة","من","إلى","الدقائق","الساعات","أجر الساعة","المعامل","المستحق","العملة","ساعات الدوام المعتادة","تجاوز الحد","سبب التكليف"],
+ rows.map(function(r){return[r.date,r.employeeCode,r.employeeName,r.department,r.typeLabel,r.specialDay?r.specialLabel:"",r.start,r.end,r.minutes,r.hours,r.hourlyRate,r.factor,r.amount,r.currency,r.regularHours,r.limitExceeded?"نعم":"لا",r.note];}));
 }
 function exportReport(){
  var rows=aggregateReport(reportRows());if(!rows.length){say("لا توجد بيانات للتقرير",true);return;}
- exportCsv(rows,"تقرير-العمل-الاضافي-"+(active().company.name||"company")+".csv",["الموظف","القسم","الساعات","المستحق","العملة","عادي","ليلي/راحة/عطلة","الأيام المميزة"],function(r){return[r.name,r.department,r.hours,r.amount,r.currency,r.ordinary,r.other,r.specialDays.join(" · ")];});
+ exportXlsxSheet("تقرير المستحقات","تقرير-العمل-الاضافي-"+safeBackupPart(active().company.name)+".xlsx",
+ ["الموظف","القسم","الساعات","المستحق","العملة","عادي","ليلي/راحة/عطلة","الأيام المميزة"],
+ rows.map(function(r){return[r.name,r.department,r.hours,r.amount,r.currency,r.ordinary,r.other,r.specialDays.join(" · ")];}));
 }
 function printHeader(title,period){
  var s=active(),c=s.company,b=s.brand,logo=b.logoData&&b.showLogo!==false?'<img src="'+b.logoData+'" alt="">':"";
