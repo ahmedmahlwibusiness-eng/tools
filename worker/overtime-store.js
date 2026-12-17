@@ -201,6 +201,99 @@ export class OvertimeStore {
           ? response({ error: result.error, ...(result.workspace ? { workspace: result.workspace } : {}) }, result.status)
           : response({ ok: true, workspace: result.workspace }, result.status);
       }
+      if (command === "assignment-groups-merge-duplicates") {
+        const id = String(input.id || ""), actor = input.actor || {};
+        if (!validId(id) || !String(actor.key || "")) return response({ error: "بيانات معالجة التكليفات غير صالحة." }, 400);
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const groups = Array.isArray(workspace.assignmentGroups) ? workspace.assignmentGroups : [];
+          const assignments = Array.isArray(workspace.assignments) ? workspace.assignments : [];
+          const byDate = new Map();
+          groups.forEach(group => {
+            const date = String(group.fromDate || "");
+            if (!byDate.has(date)) byDate.set(date, []);
+            byDate.get(date).push(group);
+          });
+          const duplicateSets = Array.from(byDate.entries()).filter(([, items]) => items.length > 1);
+          if (!duplicateSets.length) return { status: 409, error: "لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة." };
+          const now = new Date().toISOString();
+          const removedIds = new Set();
+          const merged = [];
+          for (const [date, items] of duplicateSets) {
+            const ordered = items.slice().sort((a, b) => {
+              const time = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+              return time || String(a.number || "").localeCompare(String(b.number || ""), "en", { numeric: true });
+            });
+            const master = ordered[0];
+            master.tabIds = Array.isArray(master.tabIds) ? master.tabIds : [];
+            master.departments = Array.isArray(master.departments) ? master.departments : [];
+            master.reviewHistory = Array.isArray(master.reviewHistory) ? master.reviewHistory : [];
+            master.mergedFrom = Array.isArray(master.mergedFrom) ? master.mergedFrom : [];
+            const tabIds = new Set(master.tabIds);
+            const departments = new Set(master.departments.map(value => String(value || "").trim()).filter(Boolean));
+            const sourceNumbers = [];
+            for (const source of ordered.slice(1)) {
+              sourceNumbers.push(String(source.number || source.id));
+              master.mergedFrom.push(String(source.number || source.id));
+              (source.departments || []).forEach(value => {
+                const department = String(value || "").trim();
+                if (department) departments.add(department);
+              });
+              (source.tabIds || []).forEach(tabId => {
+                const tab = assignments.find(item => item.id === tabId);
+                if (!tab || tab.masterAssignmentId !== source.id) {
+                  throw Object.assign(new Error("تعذّر ضم التبويب " + tabId + " لأن ارتباطه بالتكليف القديم غير سليم. لم تُحفظ أي تغييرات."), { status: 409 });
+                }
+                if (!tabIds.has(tabId)) {
+                  tabIds.add(tabId);
+                  tab.masterAssignmentId = master.id;
+                  tab.masterNumber = master.number;
+                }
+                const department = String(tab.department || "").trim();
+                if (department) departments.add(department);
+              });
+              (source.reviewHistory || []).forEach(event => master.reviewHistory.push({
+                action: String(event.action || "legacy_review").slice(0, 40),
+                actionLabel: String(event.actionLabel || "سجل مراجعة من تكليف مدمج").slice(0, 80),
+                comment: String(event.comment || "").slice(0, 500),
+                at: String(event.at || "").slice(0, 40),
+                actorName: String(event.actorName || "").slice(0, 100),
+                employeeId: String(event.employeeId || "").slice(0, 100)
+              }));
+              removedIds.add(source.id);
+            }
+            (master.tabIds || []).forEach(tabId => {
+              const tab = assignments.find(item => item.id === tabId);
+              if (tab && tab.department) departments.add(String(tab.department).trim());
+            });
+            master.tabIds = Array.from(tabIds);
+            master.departments = Array.from(departments);
+            master.mergedFrom = Array.from(new Set(master.mergedFrom)).slice(-100);
+            master.reviewHistory.push({
+              action: "legacy_groups_merged",
+              actionLabel: "دمج تكليفات رئيسية قديمة ذات تاريخ بداية واحد",
+              comment: "تم ضم " + sourceNumbers.length + " تكليفات إلى " + String(master.number || master.id) +
+                " للفترة التي تبدأ في " + date + ". حُفظت أرقام التبويبات والسجلات وحالات الاعتماد كما هي.",
+              at: now,
+              actorName: actorName(actor),
+              employeeId: ""
+            });
+            merged.push({ date, masterNumber: master.number, mergedNumbers: sourceNumbers, tabCount: master.tabIds.length });
+          }
+          workspace.assignmentGroups = groups.filter(group => !removedIds.has(group.id));
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية معالجة التكليفات تجاوز حد التخزين الآمن." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, merged };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, merged: result.merged })
+          : response({ error: result.error }, result.status);
+      }
       if (["assignment-submit", "assignment-review", "assignment-resubmit"].includes(command)) {
         const id = String(input.id || ""), assignmentId = String(input.assignmentId || "");
         const employeeId = String(input.employeeId || ""), actor = input.actor || {};
