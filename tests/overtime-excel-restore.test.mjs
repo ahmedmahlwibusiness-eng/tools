@@ -173,3 +173,27 @@ test("Excel restore rejects a mismatched workspace id and an incomplete workbook
   });
   assert.equal(incomplete.status, 400);
 });
+
+test("database logs workspace creation and every central save", async () => {
+  const { store } = makeStore();
+  const actor = { key: "owner-key", name: "مدير النظام" };
+  const workspace = {
+    id: "company_event_log",
+    company: { name: "شركة سجل العمليات", currency: "YER" },
+    employees: [], entries: [], assignments: [], assignmentGroups: [],
+    policy: {}, brand: {}
+  };
+  const created = await call(store, { command: "create", workspace, actor });
+  assert.equal(created.status, 201);
+  assert.ok(created.body.workspace.systemEvents.some(event => event.action === "workspace_created"));
+
+  const update = structuredClone(created.body.workspace);
+  update.company.name = "اسم محدث";
+  const saved = await call(store, {
+    command: "save", workspace: update, expectedRevision: 1, actor
+  });
+  assert.equal(saved.status, 200);
+  assert.ok(saved.body.workspace.systemEvents.some(event => event.action === "workspace_created"));
+  assert.ok(saved.body.workspace.systemEvents.some(event => event.action === "workspace_saved"));
+  assert.equal(saved.body.workspace.systemEvents.at(-1).actorName, "مدير النظام");
+});
