@@ -127,7 +127,7 @@
           costCenter: map.costCenter ? String(row[map.costCenter] || "").trim() : "",
           salary: kind === "official" ? salary : 0, salaryMissing: kind === "official" && salary <= 0,
           dailyWage: kind === "daily" ? dailyWage : 0,
-          dailyHours: Number(map.dailyHours ? row[map.dailyHours] : workspace.policy.dailyHours || 8) || 8,
+          dailyHours: Math.max(1,Math.min(12,Number(map.dailyHours ? row[map.dailyHours] : workspace.policy.dailyHours || 8) || 8)),
           currency:workspace.company.currency || "YER", isActive:true, history:[] });
       });
       if (!incoming.length) throw new Error("لم يتم العثور على موظفين جدد للإضافة. المكرر: " + duplicates.length);
