@@ -1,4 +1,6 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
+import { OvertimeStore } from "./overtime-store.js";
+export { OvertimeStore };
 // Deploy latest owner-recovery diagnostics and refreshed admin settings UI to production.
 // Keep the owner recovery email button testable even when relay settings need correction.
 // Production deploy: safely consume the Google Apps Script ContentService redirect after Gmail sends.
@@ -2874,6 +2876,288 @@ function orgChartActor(identity) {
 function orgChartToken() { return base64UrlBytes(crypto.getRandomValues(new Uint8Array(32))); }
 function orgChartTokenValid(value) { return /^[A-Za-z0-9_-]{43}$/.test(String(value || "")); }
 
+
+function overtimeActor(identity) {
+  if (identity && identity.internal === true && identity.username) {
+    return { key: "i:" + String(identity.username).toLowerCase(), name: identity.displayName || identity.username, email: "" };
+  }
+  const uid = String(identity && identity.claims && identity.claims.sub || "");
+  if (!uid) throw Object.assign(new Error("تعذّر تحديد هوية المستخدم."), { status: 401 });
+  return { key: "u:" + uid, name: String(identity.claims && identity.claims.name || identity.email || "مستخدم"), email: String(identity.email || "") };
+}
+async function overtimeContext(request, env) {
+  const identity = await authenticated(request, env);
+  const access = await readAccess(env);
+  const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+  if (!isToolAllowed(identity.email || "", "overtime", access, env, identity, internalAccess)) {
+    throw Object.assign(new Error("حسابك لا يملك صلاحية فتح أداة حساب الأجر الإضافي."), { status: 403 });
+  }
+  const permissions = {};
+  for (const id of OVERTIME_PERMISSION_IDS) {
+    permissions[id] = isOvertimePermissionAllowed(identity, id, access, env, internalAccess);
+  }
+  return { identity, actor: overtimeActor(identity), permissions };
+}
+function requireOvertimePermission(context, id) {
+  if (!context.permissions[id]) throw Object.assign(new Error("لا تملك الصلاحية اللازمة لتنفيذ هذه العملية: " + id), { status: 403 });
+}
+async function overtimeStoreCommand(env, payload) {
+  if (!env.OVERTIME_STORE) throw Object.assign(new Error("مخزن الأجر الإضافي المركزي غير مربوط بخادم الأدوات."), { status: 503 });
+  const stub = env.OVERTIME_STORE.get(env.OVERTIME_STORE.idFromName("central-overtime-v1"));
+  const response = await stub.fetch("https://overtime-store.internal/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload || {})
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(result.error || "تعذّر تنفيذ عملية التخزين المركزي."), { status: response.status });
+  return result;
+}
+function overtimeSame(left, right) { return JSON.stringify(left) === JSON.stringify(right); }
+function cleanOvertimeWorkspace(input, actor, previous) {
+  const source = input && typeof input === "object" ? input : {};
+  const id = String(source.id || "");
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw Object.assign(new Error("معرّف الشركة أو مساحة العمل غير صالح."), { status: 400 });
+  const companyIn = source.company && typeof source.company === "object" ? source.company : {};
+  const brandIn = source.brand && typeof source.brand === "object" ? source.brand : {};
+  const policyIn = source.policy && typeof source.policy === "object" ? source.policy : {};
+  const factorsIn = policyIn.factors && typeof policyIn.factors === "object" ? policyIn.factors : {};
+  const company = {
+    name: String(companyIn.name || "").trim().slice(0, 140),
+    branch: String(companyIn.branch || "").trim().slice(0, 140),
+    address: String(companyIn.address || "").trim().slice(0, 220),
+    contact: String(companyIn.contact || "").trim().slice(0, 160),
+    currency: String(companyIn.currency || "YER").toUpperCase().slice(0, 8)
+  };
+  if (!company.name) throw Object.assign(new Error("اسم الشركة مطلوب."), { status: 400 });
+  const allowedCurrencies = new Set(["YER", "SAR", "USD", "EUR", "AED"]);
+  if (!allowedCurrencies.has(company.currency)) throw Object.assign(new Error("عملة الشركة غير مدعومة."), { status: 400 });
+  const logoData = String(brandIn.logoData || "");
+  if (logoData.length > 850000 || (logoData && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoData))) {
+    throw Object.assign(new Error("شعار الشركة أكبر من الحد المسموح أو بصيغة غير مدعومة. استخدم صورة أصغر."), { status: 413 });
+  }
+  const color = value => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : "#24496a";
+  const brand = {
+    primary: color(brandIn.primary),
+    secondary: color(brandIn.secondary || "#a57e42"),
+    heading: color(brandIn.heading || "#19364f"),
+    logoData,
+    showLogo: brandIn.showLogo !== false,
+    watermark: brandIn.watermark === true
+  };
+  const n = (value, fallback, min, max) => {
+    const valueNum = Number(value);
+    if (!Number.isFinite(valueNum)) return fallback;
+    return Math.max(min, Math.min(max, valueNum));
+  };
+  const policy = {
+    factors: {
+      ordinary: n(factorsIn.ordinary, 1.5, 1, 5),
+      night: n(factorsIn.night, 2, 1, 5),
+      rest: n(factorsIn.rest, 2, 1, 5),
+      holiday: n(factorsIn.holiday, 2, 1, 5)
+    },
+    monthDivisor: n(policyIn.monthDivisor, 30, 1, 31),
+    dailyHours: n(policyIn.dailyHours, 8, 1, 12),
+    ramadanHours: n(policyIn.ramadanHours, 6, 1, 12),
+    dailyLimit: n(policyIn.dailyLimit, 12, 1, 24),
+    ramadan: policyIn.ramadan === true
+  };
+  const employeesInput = Array.isArray(source.employees) ? source.employees : [];
+  if (employeesInput.length > 3000) throw Object.assign(new Error("تجاوز عدد الموظفين الحد المسموح."), { status: 413 });
+  const employees = [];
+  const employeeIds = new Set(), employeeCodes = new Set();
+  for (const item of employeesInput) {
+    const emp = item && typeof item === "object" ? item : {};
+    const empId = String(emp.id || "");
+    const code = String(emp.code || "").trim();
+    const name = String(emp.name || "").trim();
+    const salary = Number(emp.salary);
+    const currency = String(emp.currency || company.currency).toUpperCase();
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(empId) || !code || !name ||
+        !Number.isFinite(salary) || salary < 0 || !allowedCurrencies.has(currency)) {
+      throw Object.assign(new Error("بيانات أحد الموظفين غير صحيحة. راجع الرقم الوظيفي والاسم والراتب والعملة."), { status: 400 });
+    }
+    const normalizedCode = code.toLocaleLowerCase("en");
+    if (employeeIds.has(empId) || employeeCodes.has(normalizedCode)) {
+      throw Object.assign(new Error("يوجد رقم وظيفي أو معرّف موظف مكرر."), { status: 400 });
+    }
+    employeeIds.add(empId); employeeCodes.add(normalizedCode);
+    employees.push({
+      id: empId, code: code.slice(0, 40), name: name.slice(0, 120),
+      department: String(emp.department || "").slice(0, 100),
+      job: String(emp.job || "").slice(0, 100),
+      salary, dailyHours: n(emp.dailyHours, policy.dailyHours, 1, 12),
+      currency, effectiveDate: String(emp.effectiveDate || "").slice(0, 20)
+    });
+  }
+  const oldEntries = new Map((previous && previous.entries || []).map(entry => [String(entry.id), entry]));
+  const entriesInput = Array.isArray(source.entries) ? source.entries : [];
+  if (entriesInput.length > 20000) throw Object.assign(new Error("تجاوز عدد سجلات العمل الإضافي الحد المسموح."), { status: 413 });
+  const labels = { ordinary: "يوم عادي", night: "عمل ليلي", rest: "راحة أسبوعية", holiday: "عطلة رسمية" };
+  const entries = [];
+  const entryIds = new Set();
+  for (const raw of entriesInput) {
+    const row = raw && typeof raw === "object" ? raw : {};
+    const entryId = String(row.id || "");
+    const emp = employees.find(item => item.id === String(row.employeeId || ""));
+    const date = String(row.date || "");
+    const start = String(row.start || ""), end = String(row.end || "");
+    const type = String(row.type || "");
+    const breakMinutes = Number(row.breakMinutes || 0);
+    const regularHours = n(row.regularHours, policy.dailyHours, 0, 12);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(entryId) || entryIds.has(entryId) || !emp ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start) ||
+        !/^\d{2}:\d{2}$/.test(end) || !Object.prototype.hasOwnProperty.call(labels, type) ||
+        !Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > 720) {
+      throw Object.assign(new Error("بيانات أحد سجلات الساعات غير صحيحة أو أن الموظف غير موجود."), { status: 400 });
+    }
+    entryIds.add(entryId);
+    const old = oldEntries.get(entryId);
+    const inputsSame = old && ["employeeId","date","start","end","breakMinutes","type","regularHours"]
+      .every(field => String(old[field] == null ? "" : old[field]) === String(row[field] == null ? "" : row[field]));
+    if (inputsSame) {
+      entries.push({
+        ...old,
+        note: String(row.note || "").slice(0, 600),
+        department: emp.department,
+        employeeCode: emp.code,
+        employeeName: emp.name
+      });
+      continue;
+    }
+    let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+    let to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
+    if (from > 1439 || to > 1439) throw Object.assign(new Error("وقت بداية أو نهاية العمل غير صحيح."), { status: 400 });
+    if (to <= from) to += 1440;
+    const minutes = to - from - breakMinutes;
+    if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
+    const hours = minutes / 60;
+    const workHours = policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours);
+    const hourlyRate = emp.salary / (policy.monthDivisor * workHours);
+    const factor = policy.factors[type];
+    const amount = hourlyRate * hours * factor;
+    const totalDaily = regularHours + hours;
+    entries.push({
+      id: entryId, employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name,
+      department: emp.department, date, start, end, breakMinutes, hours, minutes,
+      type, typeLabel: labels[type], regularHours, hourlyRate, factor, amount,
+      currency: emp.currency, limitExceeded: totalDaily > policy.dailyLimit + 0.001,
+      limit: policy.dailyLimit, note: String(row.note || "").slice(0, 600),
+      createdAt: old && old.createdAt || new Date().toISOString(),
+      createdBy: old && old.createdBy || String(actor.name || "").slice(0, 100),
+      updatedAt: new Date().toISOString()
+    });
+  }
+  return {
+    id, company, brand, policy, employees, entries,
+    revision: Number(source.revision) || 1,
+    createdAt: previous && previous.createdAt || String(source.createdAt || new Date().toISOString()),
+    updatedAt: new Date().toISOString()
+  };
+}
+async function handleOvertimeApi(request, url, env, cors) {
+  let context;
+  try { context = await overtimeContext(request, env); }
+  catch (error) { return json({ error: { message: error.message || "تعذّر التحقق من الحساب." } }, Number(error.status) || 401, cors); }
+  try {
+    const path = url.pathname;
+    const parts = path.split("/").filter(Boolean);
+    if (request.method === "GET" && path === "/api/overtime/workspaces") {
+      requireOvertimePermission(context, "overtime_view_all");
+      const result = await overtimeStoreCommand(env, { command: "list" });
+      return json({ ok: true, workspaces: result.workspaces || [] }, 200, cors);
+    }
+    if (request.method === "POST" && path === "/api/overtime/workspaces") {
+      requireOvertimePermission(context, "overtime_manage_workspaces");
+      const size = Number(request.headers.get("Content-Length") || 0);
+      if (size > 2400000) return json({ error: { message: "حجم البيانات أكبر من الحد المسموح." } }, 413, cors);
+      const data = await request.json();
+      const workspace = cleanOvertimeWorkspace(data.workspace, context.actor, null);
+      const result = await overtimeStoreCommand(env, {
+        command: "create", workspace, actor: context.actor, legacyImport: data.legacyImport === true
+      });
+      return json(result, 201, cors);
+    }
+    const workspaceMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})$/);
+    if (workspaceMatch && request.method === "GET") {
+      requireOvertimePermission(context, "overtime_view_all");
+      const result = await overtimeStoreCommand(env, { command: "get", id: workspaceMatch[1] });
+      return json(result, 200, cors);
+    }
+    if (workspaceMatch && request.method === "PUT") {
+      requireOvertimePermission(context, "overtime_view_all");
+      const size = Number(request.headers.get("Content-Length") || 0);
+      if (size > 2400000) return json({ error: { message: "حجم البيانات أكبر من الحد المسموح." } }, 413, cors);
+      const data = await request.json();
+      const previousResult = await overtimeStoreCommand(env, { command: "get", id: workspaceMatch[1] });
+      const previous = previousResult.workspace;
+      const workspace = cleanOvertimeWorkspace(data.workspace, context.actor, previous);
+      if (!overtimeSame(previous.company, workspace.company) || !overtimeSame(previous.employees, workspace.employees)) {
+        requireOvertimePermission(context, "overtime_manage_workspaces");
+      }
+      if (!overtimeSame(previous.policy, workspace.policy)) requireOvertimePermission(context, "overtime_manage_policy");
+      if (!overtimeSame(previous.brand, workspace.brand)) requireOvertimePermission(context, "overtime_manage_brand");
+      const oldEntries = new Map((previous.entries || []).map(entry => [String(entry.id), entry]));
+      const newEntries = new Map((workspace.entries || []).map(entry => [String(entry.id), entry]));
+      for (const [id, entry] of newEntries) {
+        const old = oldEntries.get(id);
+        if (!old) requireOvertimePermission(context, "overtime_record");
+        else {
+          const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","note"]
+            .some(field => String(old[field] == null ? "" : old[field]) !== String(entry[field] == null ? "" : entry[field]));
+          if (changed) {
+            requireOvertimePermission(context, "overtime_edit");
+            if (["pending_payroll","approved"].includes(old.status)) {
+              throw Object.assign(new Error("لا يمكن تعديل سجل اجتاز اعتماد الساعات. راجع مدير النظام لإجراء تصحيح موثق."), { status: 409 });
+            }
+          }
+        }
+      }
+      for (const [id, old] of oldEntries) {
+        if (!newEntries.has(id)) {
+          requireOvertimePermission(context, "overtime_delete");
+          if (["pending_payroll","approved"].includes(old.status)) {
+            throw Object.assign(new Error("لا يمكن حذف سجل اجتاز اعتماد الساعات أو المستحقات."), { status: 409 });
+          }
+        }
+      }
+      const result = await overtimeStoreCommand(env, {
+        command: "save", workspace, expectedRevision: Number(previous.revision) || 1, actor: context.actor
+      });
+      return json(result, 200, cors);
+    }
+    const actionMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/entries\/([A-Za-z0-9_-]{1,100})\/(submit|approve-hours|reject-hours)$/);
+    if (actionMatch && request.method === "POST") {
+      const [, workspaceId, entryId, action] = actionMatch;
+      const needed = action === "submit" ? "overtime_record" : "overtime_approve_hours";
+      requireOvertimePermission(context, needed);
+      const data = action === "reject-hours" ? await request.json() : {};
+      const result = await overtimeStoreCommand(env, {
+        command: action, id: workspaceId, entryId, actor: context.actor, reason: data.reason || ""
+      });
+      return json(result, 200, cors);
+    }
+    const payrollMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/payroll\/(approve|reject)$/);
+    if (payrollMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_approve_payroll");
+      const data = await request.json();
+      const action = payrollMatch[2] === "approve" ? "approve-payroll" : "reject-payroll";
+      const result = await overtimeStoreCommand(env, {
+        command: action, id: payrollMatch[1], actor: context.actor,
+        from: String(data.from || "").slice(0, 7),
+        to: String(data.to || "").slice(0, 7),
+        currency: String(data.currency || "").slice(0, 8),
+        reason: String(data.reason || "").slice(0, 500)
+      });
+      return json(result, 200, cors);
+    }
+    return json({ error: { message: "مسار خدمة الأجر الإضافي غير موجود." } }, 404, cors);
+  } catch (error) {
+    return json({ error: { message: error.message || "تعذّر تنفيذ عملية الأجر الإضافي." } }, Number(error.status) || 400, cors);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2898,6 +3182,10 @@ export default {
     }
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
+
+    if (url.pathname.startsWith("/api/overtime/")) {
+      return handleOvertimeApi(request, url, env, cors);
+    }
 
     const origin = request.headers.get("Origin") || "";
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
