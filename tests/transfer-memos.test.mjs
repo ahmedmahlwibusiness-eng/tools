@@ -295,7 +295,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   const memberLabels = admin.match(/var labels=\{([\s\S]*?)\n\};/)?.[1] || '';
   assert.ok(!memberLabels.includes('transfer_memos:'));
   assert.ok(!memberLabels.includes('memo_sign_accounts:'));
-  assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل'}"));
+  assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي'}"));
   assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
 });
 test('new memo button reaches the sole PDF-aligned editor and current form reader', () => {
