@@ -3046,7 +3046,15 @@ function cleanOvertimeWorkspace(input, actor, previous) {
             action: String(event.action || "").slice(0, 40), actionLabel: String(event.actionLabel || "").slice(0, 80),
             comment: String(event.comment || "").slice(0, 500), at: String(event.at || "").slice(0, 40),
             actorName: String(event.actorName || "").slice(0, 100)
-          })) : []
+          })) : [],
+          approvedAt: String(review.approvedAt || "").slice(0, 40),
+          approvedBy: review.approvedBy && typeof review.approvedBy === "object"
+            ? { key: String(review.approvedBy.key || "").slice(0, 180), name: String(review.approvedBy.name || "").slice(0, 100) } : null,
+          lastComment: String(review.lastComment || "").slice(0, 500),
+          returnedAt: String(review.returnedAt || "").slice(0, 40),
+          returnedBy: review.returnedBy && typeof review.returnedBy === "object"
+            ? { key: String(review.returnedBy.key || "").slice(0, 180), name: String(review.returnedBy.name || "").slice(0, 100) } : null,
+          resubmittedAt: String(review.resubmittedAt || "").slice(0, 40)
         })) : [];
     const reviewHistory = previousAssignment && Array.isArray(previousAssignment.reviewHistory)
       ? previousAssignment.reviewHistory.slice(-200).map(event => ({
