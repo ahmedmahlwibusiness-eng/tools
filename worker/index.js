@@ -598,7 +598,36 @@ function defaultAccess() {
     users: {}, userNames: {}
   };
 }
+let legacyOvertimeSettingsPurged = false;
+async function purgeLegacyOvertimeAccessSettings(env) {
+  if (legacyOvertimeSettingsPurged || !env.ACCESS_KV) return;
+  legacyOvertimeSettingsPurged = true;
+  for (const key of [ACCESS_KEY, INTERNAL_ACCESS_KEY]) {
+    const saved = await env.ACCESS_KV.get(key, "json");
+    if (!saved || typeof saved !== "object") continue;
+    let changed = false;
+    for (const section of ["defaults", "users"]) {
+      const value = saved[section];
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      for (const [name, permissions] of Object.entries(value)) {
+        if (section === "defaults" && (name === "overtime" || name.startsWith("overtime_"))) {
+          delete value[name]; changed = true; continue;
+        }
+        if (section === "users" && permissions && typeof permissions === "object" && !Array.isArray(permissions)) {
+          for (const permission of Object.keys(permissions)) {
+            if (permission === "overtime" || permission.startsWith("overtime_")) {
+              delete permissions[permission]; changed = true;
+            }
+          }
+          if (!Object.keys(permissions).length) delete value[name];
+        }
+      }
+    }
+    if (changed) await env.ACCESS_KV.put(key, JSON.stringify(saved));
+  }
+}
 async function readAccess(env) {
+  await purgeLegacyOvertimeAccessSettings(env);
   if (!env.ACCESS_KV) throw new Error("لم يتم ربط مساحة صلاحيات المستخدمين ACCESS_KV.");
   const saved = await env.ACCESS_KV.get(ACCESS_KEY, "json");
   if (!saved || typeof saved !== "object") return defaultAccess();
