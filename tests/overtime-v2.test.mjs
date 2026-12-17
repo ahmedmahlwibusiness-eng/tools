@@ -81,3 +81,7 @@ test("v2 daily entries support named special days and require a label",()=>{
   assert.match(js,/specialDay:\$\("daily-special-day"\)\.checked/);
   assert.match(js,/اسم اليوم المميز أو العطلة الرسمية/);
 });
+
+test("v2 Excel import maps daily workers, daily wages, phone and employee hours",()=>{
+  for(const token of ["dailyWage","dailyHours","phone","employee type","daily wage"])assert.ok(enhancements.includes(token),"missing "+token);
+});
