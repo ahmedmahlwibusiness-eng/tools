@@ -177,26 +177,34 @@
   async function deleteEmployee(id) {
     const workspace = await current(), employee = (workspace.employees || []).find(item => item.id === id);
     if (!employee) throw new Error("الموظف غير موجود.");
-    if ((workspace.entries || []).some(row => row.employeeId === id)) throw new Error("لا يمكن حذف موظف لديه سجلات ساعات. يمكنك إيقافه بدلاً من الحذف لحفظ التاريخ.");
+    const referenced = (workspace.entries || []).some(row => row.employeeId === id) ||
+      (workspace.deletedEntries || []).some(row => row.employeeId === id) ||
+      (workspace.assignments || []).some(tab => (tab.employeeReviews || []).some(review => review.employeeId === id));
+    if (referenced) throw new Error("لا يمكن حذف موظف مرتبط بسجلات أو مراجعات سابقة. يمكنك إيقافه بدلاً من الحذف لحفظ التاريخ.");
     if (!confirm("هل تريد حذف ملف الموظف " + employee.name + "؟")) return;
     workspace.employees = workspace.employees.filter(item => item.id !== id);
     await save(workspace, "تم حذف ملف الموظف.");
   }
   async function correctAndResubmit(entryId) {
-    if (!can("overtime_record")) throw new Error("لا تملك صلاحية تعديل سجلات الموظفين المعادة وإعادة إرسالها.");
-    const workspace = await current(), entry = (workspace.entries || []).find(row => row.id === entryId);
-    if (!entry || entry.status !== "rejected_hours" || !entry.assignmentDayChangeRequested) throw new Error("هذا السجل ليس ضمن التعديلات المطلوبة.");
-    const start = prompt("وقت بداية العمل (HH:MM):", entry.start); if (start === null) return;
-    const end = prompt("وقت نهاية العمل (HH:MM):", entry.end); if (end === null) return;
-    const breakText = prompt("الاستراحة بالدقائق:", String(entry.breakMinutes || 0)); if (breakText === null) return;
-    const note = prompt("بيان أو ملاحظة التصحيح:", entry.note || ""); if (note === null) return;
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) throw new Error("أدخل وقتاً صحيحاً بصيغة 24 ساعة.");
-    const breakMinutes = Number(breakText); if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > 720) throw new Error("مدة الاستراحة غير صحيحة.");
-    Object.assign(entry, {start, end, breakMinutes, note, updatedAt:new Date().toISOString()});
-    await save(workspace, "تم حفظ تصحيح السجل. جارٍ إعادة إرساله للمراجعة…");
-    await request("/api/overtime/workspaces/" + encodeURIComponent(workspace.id) + "/assignments/" + encodeURIComponent(entry.assignmentId) + "/employees/" + encodeURIComponent(entry.employeeId) + "/resubmit", "POST", {});
+    if(!can("overtime_record")) throw new Error("لا تملك صلاحية تعديل سجلات الموظفين المعادة وإعادة إرسالها.");
+    const workspace=await current(), selected=(workspace.entries||[]).find(row=>row.id===entryId);
+    if(!selected || selected.status!=="rejected_hours" || !selected.assignmentDayChangeRequested) throw new Error("هذا السجل ليس ضمن التعديلات المطلوبة.");
+    const records=(workspace.entries||[]).filter(row=>row.assignmentId===selected.assignmentId && row.employeeId===selected.employeeId && row.status==="rejected_hours" && row.assignmentDayChangeRequested);
+    if(!records.length) throw new Error("لا توجد سجلات معادة لهذا الموظف.");
+    if(!confirm("يوجد "+records.length+" سجل/سجلات معادة للموظف "+selected.employeeName+". يجب مراجعة وتصحيح جميع الأيام قبل إعادة الإرسال. هل تريد المتابعة؟")) return;
+    for(const entry of records) {
+      const start=prompt("تاريخ "+entry.date+" — وقت بداية العمل (HH:MM):",entry.start); if(start===null) return;
+      const end=prompt("تاريخ "+entry.date+" — وقت نهاية العمل (HH:MM):",entry.end); if(end===null) return;
+      const breakText=prompt("تاريخ "+entry.date+" — الاستراحة بالدقائق:",String(entry.breakMinutes||0)); if(breakText===null) return;
+      const note=prompt("تاريخ "+entry.date+" — بيان أو ملاحظة التصحيح:",entry.note||""); if(note===null) return;
+      if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end)) throw new Error("أدخل وقتاً صحيحاً بصيغة 24 ساعة.");
+      const breakMinutes=Number(breakText); if(!Number.isInteger(breakMinutes)||breakMinutes<0||breakMinutes>720) throw new Error("مدة الاستراحة غير صحيحة.");
+      Object.assign(entry,{start,end,breakMinutes,note,updatedAt:new Date().toISOString()});
+    }
+    await save(workspace,"تم حفظ تصحيحات جميع أيام الموظف. جارٍ إعادة إرساله للمراجعة…");
+    await request("/api/overtime/workspaces/"+encodeURIComponent(workspace.id)+"/assignments/"+encodeURIComponent(selected.assignmentId)+"/employees/"+encodeURIComponent(selected.employeeId)+"/resubmit","POST",{});
     $("refresh").click();
-    say("تم تصحيح سجل الموظف وإعادة إرساله للمراجعة بنجاح.");
+    say("تم تصحيح جميع سجلات الموظف وإعادة إرساله للمراجعة بنجاح.");
   }
   function renderReturnedActions() {
     const body = $("entries"); if (!body) return;
