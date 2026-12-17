@@ -220,3 +220,46 @@
 .ot-special-day-check,.ot-assignment-special-check{display:flex;align-items:center;gap:.55rem;padding:.7rem .8rem;border:1px dashed var(--line);border-radius:10px;background:var(--soft)}
 .ot-special-day-check input,.ot-assignment-special-check input{width:17px;height:17px;accent-color:var(--ot-primary)}
 #ot-entry-special-label,#ot-assignment-special-label{width:100%;margin-top:.35rem}
+
+/* Daily assignment matrix and employee-by-employee review workflow */
+.ot-assignment-day-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;align-items:end;padding:.9rem;border:1px solid var(--line);border-radius:13px;background:var(--soft);margin:.7rem 0 1rem}
+.ot-assignment-day-controls>label{display:flex;flex-direction:column;gap:.35rem;font-size:.82rem;font-weight:700}
+.ot-assignment-day-controls input[type=date],.ot-assignment-day-controls input[type=time],.ot-assignment-day-controls input[type=number],.ot-assignment-day-controls input[type=text],.ot-assignment-day-controls textarea{min-width:0;width:100%;padding:.65rem .7rem;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);font:inherit}
+.ot-assignment-special-check{display:flex!important;flex-direction:row!important;align-items:center;padding:.7rem;border:1px dashed var(--line);border-radius:9px;background:var(--card)}
+.ot-assignment-special-check input{width:17px;height:17px;accent-color:var(--ot-primary)}
+.ot-assignment-search{position:relative;display:grid;gap:.45rem;max-width:780px;margin:1rem 0}
+.ot-assignment-search>label{font-weight:700;font-size:.84rem}
+.ot-assignment-search>input,.ot-assignment-search>select{width:100%;padding:.75rem .9rem;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font:inherit}
+.ot-assignment-search-results{display:grid;gap:.4rem;margin-top:.3rem;padding:.5rem;border:1px solid var(--line);border-radius:12px;background:var(--card);max-height:300px;overflow:auto}
+.ot-assignment-search-results[hidden]{display:none}
+.ot-assignment-result{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);text-align:right;font:inherit;cursor:pointer}
+.ot-assignment-result:hover{border-color:var(--ot-primary)}
+.ot-assignment-result:disabled{opacity:.55;cursor:not-allowed}
+.ot-assignment-result small{display:block;color:var(--muted);font-size:.73rem;margin-top:.15rem}
+.ot-batch-heading{margin-top:1rem}
+.ot-assignment-batch-table{min-width:980px}
+.ot-assignment-batch-table input{width:100%;min-width:90px;padding:.5rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+.ot-assignment-batch-table small{display:block;color:var(--muted);font-size:.68rem}
+.ot-assignment-day-chips{display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}
+.ot-day-chip{border:1px solid var(--line);border-radius:999px;padding:.42rem .75rem;background:var(--soft);color:var(--text);font:inherit;cursor:pointer}
+.ot-assignment-matrix-wrap{max-height:620px}
+.ot-assignment-matrix{min-width:900px}
+.ot-assignment-matrix th{white-space:nowrap}
+.ot-matrix-day-entry{padding:.35rem .45rem;margin:.1rem 0;border-radius:7px;background:var(--soft);min-width:105px}
+.ot-matrix-day-entry small{display:block;color:var(--muted);font-size:.68rem;white-space:nowrap}
+.ot-assignment-matrix tfoot td,.ot-assignment-final-table tfoot td{font-weight:800;background:var(--soft);border-top:2px solid var(--line)}
+.ot-workflow-list{display:grid;gap:1rem}
+.ot-review-assignment{display:grid;gap:.6rem}
+.ot-review-employee{margin:0}
+.ot-review-days{display:grid;gap:.4rem;margin:.6rem 0}
+.ot-review-days>div{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr 1.2fr;gap:.4rem;padding:.6rem;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:.8rem}
+.ot-review-days small{grid-column:1/-1;color:var(--muted)}
+.ot-review-history{display:grid;gap:.4rem;margin:.65rem 0}
+.ot-review-note{padding:.65rem .75rem;border-inline-start:3px solid var(--ot-secondary);background:var(--soft);border-radius:7px}
+.ot-review-note strong,.ot-review-note small{display:block}
+.ot-review-note small{color:var(--muted);font-size:.7rem;margin-top:.15rem}
+.ot-review-note p{margin:.35rem 0 0;font-size:.84rem;white-space:pre-wrap}
+.ot-correction-card{border-inline-start:4px solid var(--ot-secondary)}
+.ot-assignment-final-table{min-width:950px}
+@media(max-width:850px){.ot-assignment-day-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-review-days>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ot-assignment-day-controls{grid-template-columns:1fr}}

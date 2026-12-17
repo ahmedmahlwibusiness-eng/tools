@@ -426,18 +426,18 @@ function renderRecords(){
  var rows=filteredRecords().slice().sort(function(a,b){return b.date.localeCompare(a.date)||b.start.localeCompare(a.start);});
  if(!rows.length){empty.classList.add("show");return;}empty.classList.remove("show");
  rows.forEach(function(r){
-  var status=r.status||"pending_hours",actions=[];
-  if(status==="pending_hours"&&state.permissions.overtime_approve_hours){
+  var status=r.status||"pending_hours",current=active(),assignment=current.assignments.find(function(a){return a.id===r.assignmentId;}),managedByAssignment=!!assignment,actions=[];
+  if(!managedByAssignment&&status==="pending_hours"&&state.permissions.overtime_approve_hours){
    actions.push("<button class='btn primary' data-approve-hours='"+esc(r.id)+"' type='button'>اعتماد الساعات</button>");
    actions.push("<button class='btn' data-reject-hours='"+esc(r.id)+"' type='button'>رفض</button>");
   }
-  if(["draft","rejected_hours","rejected_payroll"].indexOf(status)>=0&&state.permissions.overtime_record){
+  if(!managedByAssignment&&["draft","rejected_hours","rejected_payroll"].indexOf(status)>=0&&state.permissions.overtime_record){
    actions.push("<button class='btn' data-submit-entry='"+esc(r.id)+"' type='button'>إرسال للاعتماد</button>");
   }
-  if(["draft","rejected_hours","rejected_payroll","pending_hours"].indexOf(status)>=0&&state.permissions.overtime_edit){
+  if(!managedByAssignment&&["draft","rejected_hours","rejected_payroll","pending_hours"].indexOf(status)>=0&&state.permissions.overtime_edit){
    actions.push("<button class='btn' data-edit-entry='"+esc(r.id)+"' type='button'>تعديل</button>");
   }
-  if(["pending_payroll","approved"].indexOf(status)<0&&state.permissions.overtime_delete){
+  if(!managedByAssignment&&["pending_payroll","approved"].indexOf(status)<0&&state.permissions.overtime_delete){
    actions.push("<button class='btn' data-delete-entry='"+esc(r.id)+"' type='button'>حذف</button>");
   }
   actions.push("<button class='btn' data-history-entry='"+esc(r.id)+"' type='button'>السجل</button>");
@@ -679,7 +679,7 @@ function selectTab(name){
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
 function showDialog(){var d=$("ot-help-dialog");if(d.showModal)d.showModal();else d.setAttribute("open","open");}
-window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
+window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},workflow:function(path,payload){var s=active();if(!s)return Promise.reject(new Error("لا توجد مساحة عمل نشطة."));return overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/"+path,"POST",payload||{}).then(function(result){return refreshWorkspace().then(function(){return result;});});},editEntry:editEntry,render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
 function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
@@ -724,6 +724,10 @@ function bind(){
 function syncPermissionControls(){
  var p=state.permissions||{};
  $("ot-new-workspace").disabled=!p.overtime_manage_workspaces;
+ $("ot-assignment-tab").hidden=!(p.overtime_record||p.overtime_edit||p.overtime_export);
+ $("ot-assignment-review-tab").hidden=!p.overtime_approve_hours;
+ $("ot-assignment-changes-tab").hidden=!p.overtime_record;
+ $("ot-assignment-print-tab").hidden=!p.overtime_export;
  $("ot-duplicate-workspace").disabled=!p.overtime_manage_workspaces||!active();
  $("ot-add-employee").disabled=!p.overtime_manage_workspaces;
  $("ot-entry-save").disabled=!(p.overtime_record||p.overtime_edit);
