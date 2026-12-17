@@ -3307,6 +3307,34 @@ async function handleOvertimeApi(request, url, env, cors) {
       });
       return json(result, 201, cors);
     }
+    const workspaceRestoreMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/restore-from-excel$/);
+    if (workspaceRestoreMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_manage_workspaces");
+      const size = Number(request.headers.get("Content-Length") || 0);
+      if (size > 2400000) return json({ error: { message: "ملف الاستعادة أكبر من الحد المسموح." } }, 413, cors);
+      const data = await request.json();
+      const [, workspaceId] = workspaceRestoreMatch;
+      const source = data && data.workspace;
+      if (!source || source.id !== workspaceId ||
+          !Array.isArray(source.employees) || !Array.isArray(source.entries) ||
+          !Array.isArray(source.assignments) || !Array.isArray(source.assignmentGroups)) {
+        throw Object.assign(new Error("ملف Excel غير مكتمل أو أن بياناته لا تطابق الشركة المحددة."), { status: 400 });
+      }
+      if (new TextEncoder().encode(JSON.stringify(data)).byteLength > 2400000) {
+        return json({ error: { message: "حجم بيانات Excel بعد فكها أكبر من الحد المسموح." } }, 413, cors);
+      }
+      const workspace = cleanOvertimeWorkspace(source, context.actor, source);
+      const result = await overtimeStoreCommand(env, {
+        command: "restore-from-excel",
+        id: workspaceId,
+        workspace,
+        actor: context.actor,
+        expectedRevision: Number(data.expectedRevision || 0),
+        backupExportedAt: String(data.backupExportedAt || "").slice(0, 40),
+        backupFileName: String(data.backupFileName || "").slice(0, 120)
+      });
+      return json(result, result.restored ? 200 : 400, cors);
+    }
     const workspaceMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})$/);
     if (workspaceMatch && request.method === "GET") {
       requireOvertimePermission(context, "overtime_view_all");
