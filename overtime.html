@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=8">
+<link rel="stylesheet" href="assets/overtime.css?v=9">
 </head>
 <body>
 <div id="chrome"></div>
@@ -62,12 +62,9 @@
       <button class="ot-tab" id="ot-assignment-print-tab" data-tab="assignment-print" type="button">التقرير النهائي</button>
       <button class="ot-tab" id="ot-assignment-missed-tab" data-tab="assignment-missed" type="button">إضافة موظف منسي</button>
       <button class="ot-tab" data-tab="employees" type="button">الموظفون</button>
-      <button class="ot-tab" data-tab="entry" type="button">تسجيل ساعات</button>
       <button class="ot-tab" data-tab="records" type="button">سجل الساعات</button>
       <button class="ot-tab" data-tab="reports" type="button">التقارير</button>
-      <button class="ot-tab" data-tab="policy" type="button">قواعد الاحتساب</button>
-      <button class="ot-tab" data-tab="brand" type="button">هوية الشركة والطباعة</button>
-      <button class="ot-tab" data-tab="permissions" type="button">الصلاحيات</button>
+      <button class="ot-tab" id="ot-settings-tab" data-tab="settings" type="button">الإعدادات</button>
     </nav>
 
     <section class="ot-panel is-active" data-panel="dashboard">
@@ -102,6 +99,7 @@
 <div class="ot-assignment-master-toolbar">
 <label>التكليف الرئيسي<select id="ot-assignment-master-select"><option value="">اختر التكليف الرئيسي</option></select></label>
 <div id="ot-assignment-active-label" class="ot-assignment-period">اختر تكليفاً رئيسياً.</div>
+<button class="btn" id="ot-assignment-delete-master" type="button" hidden>حذف التكليف الرئيسي</button>
 </div>
 <div id="ot-assignment-master-dashboard" class="ot-assignment-master-dashboard"></div>
 <div id="ot-assignment-department-tabs" class="ot-assignment-department-tabs"></div>
@@ -113,11 +111,12 @@
 <label class="ot-assignment-special-check ot-assignment-check"><input id="ot-assignment-special-day" type="checkbox"> يوم استثنائي أو مميز</label>
 <label id="ot-assignment-special-label-wrap" hidden>اسم المناسبة أو وصف اليوم<input id="ot-assignment-special-label" type="text" maxlength="180" placeholder="مثال: جرد سنوي أو تشغيل استثنائي"></label>
 <label class="ot-full">ملاحظات هذا اليوم<textarea id="ot-assignment-day-note" rows="2" maxlength="500"></textarea></label></div>
-<div class="ot-assignment-search"><label for="ot-assignment-search-center">البحث في مركز التكلفة</label><select id="ot-assignment-search-center"></select>
+<div class="ot-assignment-search">
+<div id="ot-assignment-beneficiary-note" class="ot-assignment-beneficiary-note" role="status"></div>
 <label for="ot-assignment-search">ابحث بالرقم الوظيفي أو اسم الموظف</label><input id="ot-assignment-search" type="search" autocomplete="off" placeholder="اكتب الرقم أو جزءاً من الاسم">
 <label class="ot-assignment-check"><input id="ot-assignment-search-all-centers" type="checkbox"> البحث في جميع الإدارات والمراكز لإضافة موظف مستدعى</label><div id="ot-assignment-search-results" class="ot-assignment-search-results" hidden></div></div>
 <div class="ot-card-heading ot-batch-heading"><div><h3>موظفو هذا اليوم</h3><p>الفترة الافتراضية تطبق على الجميع، ويمكن تعديل وقت أي موظف منفرداً.</p></div><button class="btn" id="ot-assignment-apply-common" type="button">تطبيق الفترة المشتركة على الجميع</button></div>
-<div class="ot-table-wrap"><table class="ot-table ot-assignment-batch-table"><thead><tr><th>م</th><th>الرقم والموظف</th><th>المركز الأصلي</th><th>مركز التكلفة المستفيد</th><th>من</th><th>إلى</th><th>استراحة</th><th>ساعات الدوام</th><th>المواصلات</th><th>إجراء</th></tr></thead><tbody id="ot-assignment-batch-body"></tbody></table><div class="ot-empty" id="ot-assignment-batch-empty">ابحث عن الموظفين وأضف المشاركين في يوم العمل المحدد.</div></div>
+<div class="ot-table-wrap"><table class="ot-table ot-assignment-batch-table"><thead><tr><th>م</th><th>الرقم والموظف</th><th>المركز الأصلي</th><th>من</th><th>إلى</th><th>استراحة</th><th>ساعات الدوام</th><th>المواصلات</th><th>إجراء</th></tr></thead><tbody id="ot-assignment-batch-body"></tbody></table><div class="ot-empty" id="ot-assignment-batch-empty">ابحث عن الموظفين وأضف المشاركين في يوم العمل المحدد.</div></div>
 <div class="ot-assignment-live"><span>عدد الموظفين المحددين</span><strong id="ot-assignment-batch-count">0</strong><span>المبالغ التقديرية</span><strong id="ot-assignment-batch-amount">0.00</strong></div>
 <div class="ot-form-actions"><button class="btn primary" id="ot-assignment-save-day" type="button">حفظ يوم العمل لجميع الموظفين</button><button class="btn" id="ot-assignment-clear-batch" type="button">إفراغ قائمة اليوم</button><button class="btn" id="ot-assignment-print-current-tab" type="button">طباعة تفاصيل هذا التبويب A4 أفقي</button></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>السجل التراكمي للأيام والموظفين</h3><p>كل موظف في صف واحد، وكل يوم عمل في عمود مستقل. كل خلية تحتفظ بتفاصيل الفترة.</p></div><button class="btn primary" id="ot-assignment-submit" type="button">إرسال التكليف للمراجعة</button></div>
@@ -175,7 +174,7 @@
     </section>
 
     <section class="ot-panel" data-panel="entry">
-      <div class="ot-panel-heading"><div><h2>تسجيل ساعات العمل الإضافي</h2><p>أدخل وقت التكليف ونوع اليوم ليحسب النظام الساعات والمبلغ المتوقع.</p></div></div>
+      <div class="ot-panel-heading"><div><h2>تعديل سجل ساعات سابق</h2><p>هذه الشاشة مخصصة لتعديل سجل قديم من «سجل الساعات» فقط، أما تسجيل العمل الجديد فيتم من «بيان التكليف».</p></div></div>
       <form id="ot-entry-form" class="ot-card ot-entry-form">
         <div class="ot-form-grid">
           <label>الموظف<select id="ot-entry-employee" required><option value="">اختر الموظف</option></select></label>
@@ -218,7 +217,13 @@
       <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الساعات</th><th>المستحق الإضافي</th><th>العملة</th><th>عادي</th><th>ليلي / راحة / عطلة</th><th>الأيام المميزة</th></tr></thead><tbody id="ot-report-body"></tbody></table><div class="ot-empty" id="ot-report-empty">لا توجد بيانات للفترة المحددة.</div></div>
     </section>
 
-    <section class="ot-panel" data-panel="policy">
+    <section class="ot-panel" data-panel="settings">
+      <div class="ot-settings-nav" id="ot-settings-nav" role="tablist" aria-label="إعدادات حساب الأجر الإضافي">
+        <button type="button" class="is-active" data-settings-target="policy" role="tab" aria-selected="true">قواعد الاحتساب</button>
+        <button type="button" data-settings-target="brand" role="tab" aria-selected="false">هوية الشركة والطباعة</button>
+        <button type="button" data-settings-target="permissions" role="tab" aria-selected="false">الصلاحيات</button>
+      </div>
+      <div class="ot-settings-pane is-active" data-settings-pane="policy">
       <div class="ot-panel-heading"><div><h2>قواعد الاحتساب</h2><p>تبدأ الشركة بالقيم المرجعية اليمنية، ويمكن تعديل القيم وفق سياسة معتمدة لا تنتقص من الحقوق القانونية.</p></div><span class="ot-law-chip">مرجع افتراضي: قانون العمل اليمني</span></div>
       <form id="ot-policy-form" class="ot-card">
         <div class="ot-policy-grid">
@@ -235,9 +240,8 @@
         <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ قواعد الاحتساب</button><button class="btn" id="ot-policy-reset" type="button">استعادة القيم المرجعية</button></div>
       </form>
       <div class="ot-law-notes"><h3>ملاحظات مرجعية</h3><ul><li>المادة 56: ساعة ونصف من الأجر الأساسي عن الساعة الإضافية في الأيام العادية.</li><li>المادة 56: ساعتان من الأجر الأساسي عن العمل الإضافي ليلاً وفي يوم الراحة الأسبوعية والعطلات والإجازات الرسمية، إضافة إلى ما يستحقه العامل عن تلك العطلات.</li><li>المادة 71: ساعات العمل الرسمية لا تزيد على 8 يومياً أو 48 أسبوعياً، وتنخفض في رمضان إلى 6 يومياً أو 36 أسبوعياً.</li><li>المادة 73: العمل الليلي بين 8 مساءً و5 صباحاً، مع حكم تداخل الساعات النهارية الذي ينص عليه القانون.</li><li>المادة 74: مجموع ساعات العمل المعتادة والإضافية لا يزيد على 12 ساعة في اليوم.</li><li>المادة 57: قد يستحق العامل بدل عمل ليلي أو بدل مناوبات وفق الشروط القانونية وعدد أيام العمل، ولا يجمع بين البدلين. لا تحسب هذه البدلات تلقائياً في هذه النسخة؛ يجب مراجعتها يدوياً قبل اعتماد الرواتب.</li><li>المادة 75: أحكام مستقلة للتعويض بأوقات راحة مدفوعة؛ تُراجع ويُسجل استحقاقها بصورة منفصلة عن مبلغ الأجر الإضافي. لا يُنشئ هذا الإصدار رصيد راحة تعويضية تلقائياً.</li></ul><p>طريقة استخراج أجر الساعة من الراتب الشهري (مقسوم الراتب وساعات اليوم) إعداد إداري قابل للتعديل، وليست نسبة إضافية مفروضة في المادة 56.</p></div>
-    </section>
-
-    <section class="ot-panel" data-panel="brand">
+      </div>
+      <div class="ot-settings-pane" data-settings-pane="brand">
       <div class="ot-panel-heading"><div><h2>هوية الشركة والطباعة</h2><p>خصص شعار الشركة وألوانها وبيانات الترويسة لتظهر على جميع الكشوف المطبوعة.</p></div><span class="ot-law-chip">A4 · PDF · طباعة</span></div>
       <form id="ot-brand-form" class="ot-brand-layout">
         <div class="ot-card ot-brand-controls">
@@ -255,9 +259,8 @@
         </div>
         <div class="ot-card ot-brand-preview-card"><div class="ot-card-heading"><h3>معاينة ترويسة التقرير</h3><span class="ot-muted">تتحدث عند الحفظ</span></div><div class="ot-paper-preview" id="ot-paper-preview"></div><p class="ot-muted">كل شركة تحتفظ بهويتها المستقلة. تغيير الشعار أو الألوان لا يعدّل تقارير تم تصديرها سابقاً.</p></div>
       </form>
-    </section>
-
-    <section class="ot-panel" data-panel="permissions">
+      </div>
+      <div class="ot-settings-pane" data-settings-pane="permissions">
       <div class="ot-panel-heading"><div><h2>إدارة الصلاحيات</h2><p>التحكم في الوصول إلى الأداة يتم من لوحة إدارة مركز الأدوات.</p></div><a class="btn primary" href="admin.html">فتح إدارة الصلاحيات</a></div>
       <div class="ot-card ot-permissions-note">
         <h3>الصلاحيات الممنوحة لهذا الحساب</h3>
@@ -265,6 +268,7 @@
         <div id="ot-current-permissions" class="ot-current-permissions" aria-live="polite"><span>جارٍ تحميل صلاحيات الحساب…</span></div>
         <div class="ot-permission-warning"><strong>حالة التشغيل:</strong> تُحفظ بيانات الشركات والموظفين والساعات مركزياً على خادم مركز الأدوات. تُسجل كل عملية اعتماد أو رفض باسم منفذها ووقتها، وتُفرض الصلاحيات داخل الخادم. السجلات القديمة المستوردة تبدأ كمسودات آمنة ولا تدخل كشف المستحقات حتى إرسالها ومراجعتها.</div>
         <a class="btn primary" href="admin.html">إدارة صلاحيات المستخدمين</a>
+      </div>
       </div>
     </section>
 
@@ -278,8 +282,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=12"></script>
+<script src="assets/overtime.js?v=13"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime-assignments.js?v=8"></script>
+<script src="assets/overtime-assignments.js?v=9"></script>
 </body>
 </html>
