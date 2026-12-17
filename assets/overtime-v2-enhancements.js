@@ -138,8 +138,9 @@
     body.querySelectorAll("tr").forEach(row => {
       if (row.querySelector("[data-employee-edit]") || row.querySelector(".empty")) return;
       const code = row.cells[0] && row.cells[0].textContent.trim();
+      const name = row.cells[1] && row.cells[1].textContent.trim();
       const workspace = state.workspace;
-      const employee = workspace && (workspace.employees || []).find(item => String(item.code || "") === code);
+      const employee = workspace && (workspace.employees || []).find(item => String(item.code || "") === code && String(item.name || "") === name);
       const cell = document.createElement("td"); cell.className = "ot2-row-actions";
       if (employee && can("overtime_manage_workspaces")) {
         cell.innerHTML = '<button class="btn ghost" type="button" data-employee-edit="' + esc(employee.id) + '">تعديل</button><button class="btn ghost ot2-danger" type="button" data-employee-toggle="' + esc(employee.id) + '">' + (employee.isActive === false ? "تفعيل" : "إيقاف") + '</button><button class="btn ghost ot2-danger" type="button" data-employee-delete="' + esc(employee.id) + '">حذف</button>';
