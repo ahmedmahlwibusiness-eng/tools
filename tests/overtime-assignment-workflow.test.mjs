@@ -198,3 +198,97 @@ test("tab notes, returning a tab, bulk approval and approved-record voiding keep
   assert.equal(voided.body.record.voidedBy.name, "المراجع");
   assert.ok(voided.body.record.events.some(e => e.action === "approved_record_voided"));
 });
+
+test("individual day review, correction, and department bulk approval stay independent", async () => {
+  const { OvertimeStore } = await import("../worker/overtime-store.js");
+  const values = new Map();
+  const storage = {
+    get: async key => values.has(key) ? structuredClone(values.get(key)) : undefined,
+    put: async (key, value) => values.set(key, structuredClone(value)),
+    transaction: async callback => callback(),
+    list: async () => new Map()
+  };
+  const store = new OvertimeStore({ storage }, {});
+  const call = async payload => {
+    const response = await store.fetch(new Request("https://store.test/command", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  const inputActor = { key: "input-user", name: "مدخل البيانات" };
+  const reviewer = { key: "review-user", name: "المراجع" };
+  const assignmentId = "asg_individual_days";
+  const workspaceId = "ws_individual_days";
+  const workspace = {
+    id: workspaceId,
+    company: { name: "شركة اختبار" },
+    policy: {},
+    employees: [],
+    entries: [],
+    assignments: [{
+      id: assignmentId, number: "OT-TEST-DAYS",
+      department: "إدارة الحسابات", fromDate: "2026-12-01", toDate: "2026-12-03",
+      title: "اختبار مراجعة يومية", workflowStatus: "draft",
+      employeeReviews: [], reviewHistory: []
+    }]
+  };
+  const created = await call({ command: "create", workspace, actor: inputActor });
+  assert.equal(created.status, 201);
+  const draft = structuredClone(created.body.workspace);
+  draft.entries = [
+    { id: "entry_emp1_day1", employeeId: "employee-1", employeeCode: "10001", employeeName: "موظف أول", date: "2026-12-01", start: "20:00", end: "22:00", hours: 2, amount: 100, currency: "YER", type: "night", assignmentId: assignmentId, note: "" },
+    { id: "entry_emp1_day2", employeeId: "employee-1", employeeCode: "10001", employeeName: "موظف أول", date: "2026-12-02", start: "21:00", end: "23:00", hours: 2, amount: 100, currency: "YER", type: "night", assignmentId: assignmentId, note: "" },
+    { id: "entry_emp2_day1", employeeId: "employee-2", employeeCode: "10002", employeeName: "موظف ثان", date: "2026-12-01", start: "20:00", end: "22:00", hours: 2, amount: 90, currency: "YER", type: "night", assignmentId: assignmentId, note: "" }
+  ];
+  const saved = await call({ command: "save", workspace: draft, expectedRevision: draft.revision, actor: inputActor });
+  assert.equal(saved.status, 200);
+
+  const submitted = await call({ command: "assignment-submit", id: workspaceId, assignmentId, actor: inputActor });
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.body.assignment.employeeReviews.length, 2);
+
+  const dayOneApproved = await call({
+    command: "assignment-day-review", id: workspaceId, assignmentId,
+    entryId: "entry_emp1_day1", decision: "approve", actor: reviewer
+  });
+  assert.equal(dayOneApproved.status, 200);
+  assert.equal(dayOneApproved.body.record.status, "pending_payroll");
+
+  const dayTwoReturned = await call({
+    command: "assignment-day-review", id: workspaceId, assignmentId,
+    entryId: "entry_emp1_day2", decision: "return",
+    reason: "يرجى تصحيح وقت الانتهاء لهذا اليوم فقط.", actor: reviewer
+  });
+  assert.equal(dayTwoReturned.status, 200);
+  assert.equal(dayTwoReturned.body.record.status, "rejected_hours");
+  assert.equal(dayTwoReturned.body.record.assignmentDayChangeRequested, true);
+  assert.equal(dayTwoReturned.body.workspace.entries.find(entry => entry.id === "entry_emp1_day1").status, "pending_payroll");
+  assert.equal(dayTwoReturned.body.assignment.workflowStatus, "needs_changes");
+
+  const partialBulk = await call({ command: "assignment-review-bulk", id: workspaceId, assignmentId, actor: reviewer });
+  assert.equal(partialBulk.status, 200);
+  assert.equal(partialBulk.body.approvedDays, 1);
+  assert.equal(partialBulk.body.approvedCount, 1);
+  assert.equal(partialBulk.body.workspace.entries.find(entry => entry.id === "entry_emp2_day1").status, "pending_payroll");
+  assert.equal(partialBulk.body.workspace.entries.find(entry => entry.id === "entry_emp1_day2").status, "rejected_hours");
+  assert.equal(partialBulk.body.assignment.workflowStatus, "needs_changes");
+
+  const correctedDayResubmitted = await call({
+    command: "submit", id: workspaceId, entryId: "entry_emp1_day2", actor: inputActor
+  });
+  assert.equal(correctedDayResubmitted.status, 200);
+  assert.equal(correctedDayResubmitted.body.record.status, "pending_hours");
+  assert.equal(correctedDayResubmitted.body.record.assignmentDayChangeRequested, false);
+  assert.equal(correctedDayResubmitted.body.assignment.workflowStatus, "pending_review");
+
+  const correctedDayApproved = await call({
+    command: "assignment-day-review", id: workspaceId, assignmentId,
+    entryId: "entry_emp1_day2", decision: "approve", actor: reviewer
+  });
+  assert.equal(correctedDayApproved.status, 200);
+  assert.equal(correctedDayApproved.body.record.status, "pending_payroll");
+  assert.equal(correctedDayApproved.body.assignment.employeeReviews.find(review => review.employeeId === "employee-1").status, "approved");
+  assert.equal(correctedDayApproved.body.assignment.workflowStatus, "approved");
+});
