@@ -23,6 +23,16 @@ function say(message, bad) {
   var el = $("lite-status");
   if (el) { el.textContent = message; el.classList.toggle("is-error", !!bad); }
 }
+function setHTML(id, value) {
+  var el = $(id);
+  if (!el) {
+    console.error("[Overtime Lite] Missing render target: #" + id);
+    say("تعذّر عرض جزء من الشاشة (#" + id + "). حدّث الصفحة، وإذا استمر الخلل أرسل هذه الرسالة للدعم.", true);
+    return false;
+  }
+  el.innerHTML = value;
+  return true;
+}
 function baseUrl() {
   return String((window.TG.C || {})["رابط خادم الذكاء الاصطناعي"] || "").trim().replace(/\/$/, "");
 }
@@ -71,12 +81,14 @@ function active() { return state.workspace; }
 function can(permission) { return state.permissions[permission] === true; }
 function renderAccess() {
   var host = $("lite-permissions");
+  if (!host) return say("تعذّر العثور على مساحة عرض الصلاحيات.", true);
   host.innerHTML = Object.keys(PERMISSION_NAMES).map(function (id) {
     return '<span class="lite-permission ' + (can(id) ? "yes" : "no") + '">' + esc(PERMISSION_NAMES[id]) + "</span>";
   }).join("");
 }
 function renderWorkspacePicker() {
   var select = $("lite-workspace");
+  if (!select) return say("تعذّر العثور على قائمة الشركات.", true);
   select.innerHTML = state.summaries.map(function (item) {
     var label = (item.company && item.company.name || "شركة") + (item.company && item.company.branch ? " — " + item.company.branch : "");
     return '<option value="' + esc(item.id) + '">' + esc(label) + "</option>";
@@ -96,14 +108,14 @@ function stats() {
 function renderEmployees() {
   var w = active(), rows = w ? w.employees || [] : [];
   $("lite-employee-count").textContent = rows.length + " موظف";
-  $("lite-employees").innerHTML = rows.length ? rows.map(function (emp) {
+  setHTML("lite-employees", rows.length ? rows.map(function (emp) {
     return '<tr><td>' + esc(emp.code) + '</td><td>' + esc(emp.name) + '</td><td>' + esc(emp.job) + '</td><td>' + esc(emp.department) + '</td><td>' + esc(emp.costCenter) + '</td><td>' + Number(emp.salary || 0).toLocaleString("en-US") + '</td><td>' + (emp.isActive ? "نشط" : "موقوف") + "</td></tr>";
-  }).join("") : '<tr><td colspan="7" class="lite-empty">لا توجد بيانات موظفين بعد.</td></tr>';
+  }).join("") : '<tr><td colspan="7" class="lite-empty">لا توجد بيانات موظفين بعد.</td></tr>');
   $("lite-employee-submit").disabled = !can("overtime_manage_workspaces") || state.busy;
 }
 function renderAssignments() {
   var w = active(), groups = w ? w.assignmentGroups || [] : [], tabs = w ? w.assignments || [] : [];
-  $("lite-assignments").innerHTML = groups.length ? groups.slice().reverse().map(function (group) {
+  setHTML("lite-assignments", groups.length ? groups.slice().reverse().map(function (group) {
     var linked = (group.tabIds || []).map(function (id) { return tabs.find(function (tab) { return tab.id === id; }); }).filter(Boolean);
     var statuses = linked.map(function (tab) {
       var label = tab.workflowStatus === "approved" ? "معتمد" : tab.workflowStatus === "pending_review" ? "قيد المراجعة" : tab.workflowStatus === "needs_changes" ? "يحتاج تعديلاً" : "مسودة";
@@ -115,29 +127,31 @@ function renderAssignments() {
         : '<button class="lite-btn lite-btn-small" data-review-assignment="' + esc(tab.id) + '">مراجعة الموظفين</button>';
       return action;
     }).join("") + "</div></article>";
-  }).join("") : '<div class="lite-empty lite-box">لم تُنشأ تكليفات بعد.</div>';
+  }).join("") : '<div class="lite-empty lite-box">لم تُنشأ تكليفات بعد.</div>');
   $("lite-assignment-submit").disabled = !can("overtime_record") || state.busy;
 }
 function renderEntries() {
   var w = active(), rows = w ? (w.entries || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }) : [];
-  $("lite-entries").innerHTML = rows.length ? rows.slice(0, 150).map(function (row) {
+  setHTML("lite-entries", rows.length ? rows.slice(0, 150).map(function (row) {
     var status = row.status === "approved" ? "معتمد" : row.status === "pending_hours" ? "قيد المراجعة" : row.status === "rejected_hours" ? "معاد للتعديل" : row.status || "مسودة";
     return '<tr><td>' + esc(row.date) + '</td><td>' + esc(row.employeeName) + '</td><td>' + esc(row.department) + '</td><td>' + esc(row.start) + " – " + esc(row.end) + '</td><td>' + Number(row.hours || 0).toFixed(2) + '</td><td>' + Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + '</td><td>' + esc(status) + '</td><td>' + (row.status === "draft" || row.status === "rejected_hours" ? '<button class="lite-link" data-submit-entry="' + esc(row.id) + '">إرسال</button>' : "") + "</td></tr>";
-  }).join("") : '<tr><td colspan="8" class="lite-empty">لا توجد سجلات ساعات.</td></tr>';
+  }).join("") : '<tr><td colspan="8" class="lite-empty">لا توجد سجلات ساعات.</td></tr>');
 }
 function renderFormOptions() {
   var w = active();
   $("lite-employee-select").innerHTML = (w ? w.employees || [] : []).filter(function (e) { return e.isActive !== false; }).map(function (e) {
     return '<option value="' + esc(e.id) + '">' + esc(e.name) + " — " + esc(e.code) + "</option>";
-  }).join("");
-  $("lite-assignment-select").innerHTML = (w ? w.assignments || [] : []).filter(function (a) { return a.workflowStatus === "draft" || a.workflowStatus === "needs_changes"; }).map(function (a) {
+  }).join(""));
+  setHTML("lite-assignment-select", (w ? w.assignments || [] : []).filter(function (a) { return a.workflowStatus === "draft" || a.workflowStatus === "needs_changes"; }).map(function (a) {
     return '<option value="' + esc(a.id) + '">' + esc(a.department) + " (" + esc(a.fromDate) + " – " + esc(a.toDate) + ")</option>";
-  }).join("");
+  }).join(""));
   $("lite-entry-submit").disabled = !can("overtime_record") || !w || !(w.employees || []).length || !(w.assignments || []).length || state.busy;
 }
 function renderAll() {
+  var app = $("lite-app");
+  if (!app) return say("لم يتم تحميل هيكل شاشة الأجر الإضافي بشكل صحيح. أعد تحميل الصفحة.", true);
   renderWorkspacePicker(); stats(); renderEmployees(); renderAssignments(); renderEntries(); renderFormOptions();
-  $("lite-app").hidden = false;
+  app.hidden = false;
 }
 function loadWorkspace(id) {
   setBusy(true, "جارٍ تحميل بيانات الشركة المحددة…");
