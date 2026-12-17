@@ -240,8 +240,13 @@ function renderEmployeeOptions(){
 }
 function renderEmployees(){
  var s=active(),body=$("ot-employees-body"),empty=$("ot-employees-empty");body.textContent="";
- if(!s.employees.length){empty.classList.add("show");return;}empty.classList.remove("show");
- s.employees.forEach(function(e){
+ if(!s.employees.length){empty.textContent="لا توجد بيانات موظفين. أضف أول موظف للبدء.";empty.classList.add("show");$("ot-employee-list-count").textContent="0 موظف";return;}
+ var query=String($("ot-employee-list-search").value||"").trim().toLocaleLowerCase("ar");
+ var rows=s.employees.filter(function(e){return !query||[e.code,e.name,e.department,e.costCenter,e.job].join(" ").toLocaleLowerCase("ar").includes(query);});
+ $("ot-employee-list-count").textContent=rows.length+" من "+s.employees.length+" موظف";
+ if(!rows.length){empty.textContent="لا توجد نتائج مطابقة للبحث. جرّب اسماً أو رقماً آخر.";empty.classList.add("show");return;}
+ empty.textContent="لا توجد بيانات موظفين. أضف أول موظف للبدء.";empty.classList.remove("show");
+ rows.forEach(function(e){
   var tr=document.createElement("tr"),rate=hourlyRate(e);
   var actions=state.permissions.overtime_manage_workspaces
    ? "<button class='btn' data-edit-employee='"+esc(e.id)+"' type='button'>تعديل</button> <button class='btn' data-delete-employee='"+esc(e.id)+"' type='button'>حذف</button>"
@@ -740,6 +745,7 @@ function bind(){
  $("ot-employee-kind").addEventListener("change",updateEmployeeFormType);
  $("ot-employee-form").addEventListener("submit",saveEmployee);
  $("ot-employee-cancel").addEventListener("click",function(){$("ot-employee-form-card").hidden=true;});
+ $("ot-employee-list-search").addEventListener("input",renderEmployees);
  $("ot-employees-body").addEventListener("click",function(e){var edit=e.target.closest("[data-edit-employee]"),del=e.target.closest("[data-delete-employee]");if(edit)showEmployeeForm(employee(edit.dataset.editEmployee));if(del)removeEmployee(del.dataset.deleteEmployee);});
  $("ot-entry-form").addEventListener("submit",saveEntry);
  ["ot-entry-employee","ot-entry-date","ot-entry-start","ot-entry-end","ot-entry-break","ot-entry-regular"].forEach(function(id){$(id).addEventListener("input",previewEntry);$(id).addEventListener("change",previewEntry);});
