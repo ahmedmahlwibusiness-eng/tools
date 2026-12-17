@@ -252,6 +252,9 @@ const OVERTIME_PERMISSION_IDS = [
   "overtime_approve_hours", "overtime_approve_payroll", "overtime_manage_policy",
   "overtime_manage_brand", "overtime_export", "overtime_manage_workspaces", "overtime_delete_approved"
 ];
+const OVERTIME_ADMIN_ONLY_PERMISSION_IDS = new Set([
+  "overtime_delete", "overtime_manage_policy", "overtime_manage_brand"
+]);
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS, ...OVERTIME_PERMISSION_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "view", "create", "edit", "preview", "print", "copy", "manageRecipients",
@@ -638,12 +641,15 @@ async function readAccess(env) {
 }
 function isOvertimePermissionAllowed(identity, id, access, env, internalAccess) {
   if (!OVERTIME_PERMISSION_IDS.includes(id)) return false;
+  const systemAdmin = identity && identity.internal === true
+    ? identity.role === "owner" || identity.role === "admin"
+    : isAdmin(identity && identity.email || "", env, identity);
+  if (OVERTIME_ADMIN_ONLY_PERMISSION_IDS.has(id)) return systemAdmin;
+  if (systemAdmin) return true;
   if (identity && identity.internal === true) {
-    if (identity.role === "owner" || identity.role === "admin") return true;
     const own = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
     return own[id] === true;
   }
-  if (isAdmin(identity && identity.email || "", env, identity)) return true;
   const email = String(identity && identity.email || "").trim().toLowerCase();
   const own = access && access.users && access.users[email] || {};
   return own[id] === undefined
