@@ -106,10 +106,10 @@ test("master assignment reserves its start date before departments are selected 
 
 test("master task toolbar and save controls span the full form width", () => {
   assert.ok(html.includes('id="ot-assignment-guidance"'));
-  assert.ok(html.includes('assets/overtime.css?v=21'));
+  assert.ok(html.includes('assets/overtime.css?v=22'));
   assert.ok(html.includes('assets/overtime-assignments.js?v=18'));
   assert.match(css, /\.ot-assignment-header \.ot-assignment-master-toolbar,[\s\S]*?grid-column:1\/-1/);
-  assert.match(css, /\.ot-assignment-header \.ot-assignment-master-actions/);
+  assert.match(css, /\.ot-assignment-master-actions\{display:flex/);
 });
 
 test("assignment guidance changes with the selected task workflow", () => {
