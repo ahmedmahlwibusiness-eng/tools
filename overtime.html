@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=1">
+<link rel="stylesheet" href="assets/overtime.css?v=2">
 </head>
 <body>
 <div id="chrome"></div>
@@ -126,11 +126,11 @@
         <label>نوع العمل<select id="ot-record-type"><option value="">جميع الأنواع</option><option value="ordinary">عادي</option><option value="night">ليلي</option><option value="rest">راحة أسبوعية</option><option value="holiday">عطلة رسمية</option></select></label>
         <button class="btn" id="ot-clear-record-filters" type="button">مسح الفلاتر</button>
       </div>
-      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>من – إلى</th><th>الساعات</th><th>معامل</th><th>المستحق الإضافي</th><th>حالة الحد اليومي</th><th>إجراءات</th></tr></thead><tbody id="ot-records-body"></tbody></table><div class="ot-empty" id="ot-records-empty">لا توجد سجلات تطابق الفلاتر.</div></div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>من – إلى</th><th>الساعات</th><th>معامل</th><th>المستحق الإضافي</th><th>حالة الحد اليومي</th><th>حالة الاعتماد</th><th>إجراءات</th></tr></thead><tbody id="ot-records-body"></tbody></table><div class="ot-empty" id="ot-records-empty">لا توجد سجلات تطابق الفلاتر.</div></div>
     </section>
 
     <section class="ot-panel" data-panel="reports">
-      <div class="ot-panel-heading"><div><h2>التقارير والتحليلات</h2><p>ملخص مستحقات العمل الإضافي حسب الموظف والفترة.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-export-report" type="button">تصدير التقرير</button><button class="btn primary" id="ot-print-report" type="button">طباعة التقرير</button></div></div>
+      <div class="ot-panel-heading"><div><h2>التقارير والتحليلات</h2><p>ملخص مستحقات العمل الإضافي حسب الموظف والفترة، مع اعتماد جماعي للسجلات التي اجتازت اعتماد الساعات.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-approve-payroll" type="button">اعتماد كشف المستحقات</button><button class="btn" id="ot-reject-payroll" type="button">إعادة الكشف للمراجعة</button><button class="btn" id="ot-export-report" type="button">تصدير التقرير</button><button class="btn primary" id="ot-print-report" type="button">طباعة التقرير</button></div></div>
       <div class="ot-filterbar"><label>من شهر<input id="ot-report-from" type="month"></label><label>إلى شهر<input id="ot-report-to" type="month"></label><label>العملة<select id="ot-report-currency"><option value="">جميع العملات</option><option value="YER">YER</option><option value="SAR">SAR</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label><button class="btn" id="ot-run-report" type="button">تحديث التقرير</button></div>
       <div class="ot-stats ot-report-stats"><article class="ot-stat"><span>الساعات</span><strong id="ot-report-hours">0.00</strong></article><article class="ot-stat"><span>المستحقات</span><strong id="ot-report-amount">0.00</strong></article><article class="ot-stat"><span>عدد الموظفين</span><strong id="ot-report-people">0</strong></article><article class="ot-stat"><span>السجلات المتجاوزة للحد</span><strong id="ot-report-flags">0</strong></article></div>
       <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الساعات</th><th>المستحق الإضافي</th><th>العملة</th><th>عادي</th><th>ليلي / راحة / عطلة</th></tr></thead><tbody id="ot-report-body"></tbody></table><div class="ot-empty" id="ot-report-empty">لا توجد بيانات للفترة المحددة.</div></div>
@@ -181,12 +181,12 @@
         <h3>الصلاحيات الممنوحة لهذا الحساب</h3>
         <p>يحدد مدير النظام الصلاحيات لكل مستخدم بصورة مستقلة من لوحة إدارة مركز الأدوات. لا يوجد مسار اعتماد ثابت مفروض على جميع الشركات؛ يمكن منح اعتماد الساعات واعتماد المستحقات لمستخدم واحد أو لمستخدمين مختلفين.</p>
         <div id="ot-current-permissions" class="ot-current-permissions" aria-live="polite"><span>جارٍ تحميل صلاحيات الحساب…</span></div>
-        <div class="ot-permission-warning"><strong>حدود التشغيل الحالية:</strong> تم إعداد صلاحيات الاعتماد والتحقق منها في الخادم، لكن سجلات هذه النسخة ما زالت محفوظة محلياً في متصفح المستخدم. لا يمكن بعد تمرير السجل بين موظف الإدخال والمعتمدين عبر أجهزة وحسابات مختلفة. يلزم استكمال التخزين المركزي وسير الاعتماد الخادمي قبل تفعيل الاعتماد الإنتاجي.</div>
+        <div class="ot-permission-warning"><strong>حالة التشغيل:</strong> تُحفظ بيانات الشركات والموظفين والساعات مركزياً على خادم مركز الأدوات. تُسجل كل عملية اعتماد أو رفض باسم منفذها ووقتها، وتُفرض الصلاحيات داخل الخادم. السجلات القديمة المستوردة تبدأ كمسودات آمنة ولا تدخل كشف المستحقات حتى إرسالها ومراجعتها.</div>
         <a class="btn primary" href="admin.html">إدارة صلاحيات المستخدمين</a>
       </div>
     </section>
 
-    <div class="ot-footnote">نسخة تشغيل أولى · البيانات محفوظة محلياً في متصفح هذا الحساب والجهاز. لا تتم مزامنتها تلقائياً مع بقية المستخدمين أو الأجهزة.</div>
+    <div class="ot-footnote">قاعدة بيانات مركزية مشتركة · قد تحتاج السجلات الكبيرة إلى أرشفة أو تصدير دوري. احتفظ بنسخ احتياطية منتظمة.</div>
   </div>
 </main>
 <div id="overtime-print-sheet" aria-hidden="true"></div>
@@ -196,6 +196,6 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=2"></script>
+<script src="assets/overtime.js?v=3"></script>
 </body>
 </html>
