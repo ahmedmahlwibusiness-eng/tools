@@ -9,7 +9,7 @@ var TYPES={
  rest:{label:"راحة أسبوعية",factor:"rest"},
  holiday:{label:"عطلة رسمية",factor:"holiday"}
 };
-var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set()};
+var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),localBackupDone:false};
 var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف السجلات غير المعتمدة",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع"};
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function currentMonth(){return today().slice(0,7);}
@@ -525,9 +525,30 @@ function printReport(){
  var period=($("ot-report-from").value||"البداية")+" إلى "+($("ot-report-to").value||"الآن");
  printDocument("تقرير مستحقات العمل الإضافي",period,["الموظف","القسم","الساعات","المستحق","العملة","عادي","ليلي / راحة / عطلة"],agg.map(function(r){return[r.name,r.department,fmtHours(r.hours),money(r.amount),r.currency,fmtHours(r.ordinary),fmtHours(r.other)];}),"إجمالي المستحقات حسب العملة: "+amountByCurrency(rows),"يعرض التقرير الساعات والمبالغ الإضافية المسجلة فقط، ولا يمثل كشف راتب كاملاً.");
 }
-function exportBackup(){
- var data={format:"tg-overtime-backup-v1",exportedAt:new Date().toISOString(),workspaces:state.spaces};
- var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="نسخة-احتياطية-الاجر-الاضافي.json";a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+function downloadBackupData(workspaces,filename){
+ var data={format:"tg-overtime-backup-v1",exportedAt:new Date().toISOString(),workspaces:workspaces};
+ var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename||"نسخة-احتياطية-الاجر-الاضافي.json";a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+}
+function exportBackup(){downloadBackupData(state.spaces,"نسخة-احتياطية-الاجر-الاضافي.json");}
+function showLocalMigrationFallback(local){
+ showNoWorkspace("لم يتم ترحيل البيانات المحلية. ما زالت محفوظة في هذا المتصفح فقط. نزّل نسخة احتياطية قبل إنشاء مساحة جديدة أو إعادة المحاولة.");
+ var card=$("ot-access-card"),actions=document.createElement("div");
+ actions.className="ot-local-migration-actions";
+ var backup=document.createElement("button");backup.className="btn primary";backup.type="button";backup.textContent="تنزيل نسخة البيانات المحلية";
+ var create=document.createElement("button");create.className="btn";create.type="button";create.textContent="إنشاء مساحة عمل جديدة";create.disabled=true;
+ backup.addEventListener("click",function(){
+  downloadBackupData(local,"نسخة-محلية-قبل-الترحيل.json");
+  state.localBackupDone=true;create.disabled=false;
+  say("تم طلب تنزيل النسخة المحلية. يمكنك الآن إنشاء مساحة جديدة دون المساس بالبيانات الأصلية.");
+ });
+ create.addEventListener("click",function(){
+  if(!state.localBackupDone)return;
+  var fresh=defaultSpace("شركة جديدة");
+  putSpace(fresh).then(function(){
+   card.hidden=true;$("ot-app").hidden=false;renderAll();
+  }).catch(function(error){say(error.message,true);});
+ });
+ actions.appendChild(backup);actions.appendChild(create);card.appendChild(actions);
 }
 function importBackup(file){
  if(!file)return;var reader=new FileReader();
@@ -623,6 +644,8 @@ function start(){
       return local.reduce(function(chain,space){return chain.then(function(){space.id=String(space.id||uid("company_"));return putSpace(space,{legacyImport:true});});},Promise.resolve())
        .then(function(){return listSpaces();}).then(function(rows){state.spaces=rows;state.remoteIds=new Set(rows.map(function(x){return x.id;}));state.active=rows[0]||null;if(state.active)renderAll();});
      }
+     showLocalMigrationFallback(local);
+     return;
     }
     if(state.permissions.overtime_manage_workspaces){
      var fresh=defaultSpace("شركة جديدة");return putSpace(fresh).then(renderAll);
