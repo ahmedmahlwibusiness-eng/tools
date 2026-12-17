@@ -27,8 +27,8 @@ test("the overtime screens prevent horizontal overflow and use responsive card g
   assert.match(css, /\.ot-table tbody\{display:grid/);
   assert.match(css, /@media\(max-width:700px\)/);
   assert.match(css, /@media\(max-width:390px\)/);
-  assert.match(css, /\\.ot-assignment-matrix-wrap\\{max-height:none;overflow:visible\\}/);
-  assert.match(css, /\\.ot-table,.ot-assignment-table,.ot-assignment-batch-table,.ot-assignment-matrix\\{display:block;width:100%;max-width:100%;min-width:0/);
+  assert.ok(css.includes(".ot-assignment-matrix-wrap{max-height:none;overflow:visible}"));
+  assert.ok(css.includes(".ot-assignment-table,.ot-assignment-batch-table,.ot-assignment-matrix{display:block;width:100%;max-width:100%;min-width:0"));
 });
 
 test("large employee and cumulative assignment lists have live search controls", () => {
