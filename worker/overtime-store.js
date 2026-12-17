@@ -1,6 +1,23 @@
 /* Central, SQLite-backed Durable Object store for overtime workspaces and approvals. */
 const PREFIX = "overtime:workspace:";
+const SUMMARY_PREFIX = "overtime:summary:";
 const MAX_WORKSPACE_BYTES = 1800000;
+
+function summarizeWorkspace(workspace) {
+  const company = workspace && workspace.company || {};
+  return {
+    id: String(workspace && workspace.id || ""),
+    company: { name: String(company.name || ""), branch: String(company.branch || "") },
+    revision: Number(workspace && workspace.revision || 1),
+    createdAt: String(workspace && workspace.createdAt || ""),
+    updatedAt: String(workspace && workspace.updatedAt || ""),
+    employeeCount: Array.isArray(workspace && workspace.employees) ? workspace.employees.length : 0,
+    entryCount: Array.isArray(workspace && workspace.entries) ? workspace.entries.length : 0,
+    assignmentCount: Array.isArray(workspace && workspace.assignments) ? workspace.assignments.length : 0,
+    assignmentGroupCount: Array.isArray(workspace && workspace.assignmentGroups) ? workspace.assignmentGroups.length : 0,
+    deletedEntryCount: Array.isArray(workspace && workspace.deletedEntries) ? workspace.deletedEntries.length : 0
+  };
+}
 
 function response(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -122,6 +139,11 @@ export class OvertimeStore {
     this.env = env;
   }
 
+  async persistWorkspace(key, workspace) {
+    await this.persistWorkspace(key, workspace);
+    await this.ctx.storage.put(SUMMARY_PREFIX + workspace.id, summarizeWorkspace(workspace));
+  }
+
   async fetch(request) {
     if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
     let input;
@@ -129,6 +151,22 @@ export class OvertimeStore {
     catch { return response({ error: "تعذّر قراءة بيانات الطلب." }, 400); }
     try {
       const command = String(input.command || "");
+      if (command === "list-summaries") {
+        let summaries = await this.ctx.storage.list({ prefix: SUMMARY_PREFIX, limit: 500 });
+        if (summaries.size === 0) {
+          const legacyRows = await this.ctx.storage.list({ prefix: PREFIX, limit: 500 });
+          for (const workspace of legacyRows.values()) {
+            if (workspace && validId(workspace.id)) {
+              await this.ctx.storage.put(SUMMARY_PREFIX + workspace.id, summarizeWorkspace(workspace));
+            }
+          }
+          summaries = await this.ctx.storage.list({ prefix: SUMMARY_PREFIX, limit: 500 });
+        }
+        const workspaces = Array.from(summaries.values()).sort((a, b) =>
+          String(a.company && a.company.name || "").localeCompare(String(b.company && b.company.name || ""), "ar")
+        );
+        return response({ ok: true, workspaces });
+      }
       if (command === "list") {
         const rows = await this.ctx.storage.list({ prefix: PREFIX, limit: 500 });
         const workspaces = Array.from(rows.values()).sort((a, b) =>
@@ -198,7 +236,7 @@ export class OvertimeStore {
           if (workspaceSize(reset) > MAX_WORKSPACE_BYTES) {
             return { status: 413, error: "تعذّر حفظ حالة التصفير الآمنة داخل قاعدة البيانات." };
           }
-          await this.ctx.storage.put(key, reset);
+          await this.persistWorkspace(key, reset);
           return { status: 200, workspace: reset, cleared: counts, preserved: preserved };
         });
         return result.workspace
@@ -260,7 +298,7 @@ export class OvertimeStore {
           if (workspaceSize(restored) > MAX_WORKSPACE_BYTES) {
             return { status: 413, error: "حجم البيانات بعد الاستعادة يتجاوز حد قاعدة البيانات. قلّل حجم الشعار أو أرشف السجلات القديمة." };
           }
-          await this.ctx.storage.put(key, restored);
+          await this.persistWorkspace(key, restored);
           return { status: 200, workspace: restored, restored: true, created: !previous };
         });
         return result.workspace
@@ -304,7 +342,7 @@ export class OvertimeStore {
         const created = await this.ctx.storage.transaction(async () => {
           const key = PREFIX + workspace.id;
           if (await this.ctx.storage.get(key)) return false;
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return true;
         });
         return created ? response({ ok: true, workspace }, 201) : response({ error: "معرّف مساحة العمل مستخدم بالفعل." }, 409);
@@ -388,12 +426,124 @@ export class OvertimeStore {
           });
           workspace.systemEvents = systemEvents.slice(-300);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم مساحة العمل يتجاوز الحد الآمن للتخزين المركزي." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace };
         });
         return result.error
           ? response({ error: result.error, ...(result.workspace ? { workspace: result.workspace } : {}) }, result.status)
           : response({ ok: true, workspace: result.workspace }, result.status);
+      }
+      if (command === "append-assignment-day") {
+        const id = String(input.id || ""), assignmentId = String(input.assignmentId || "");
+        const date = String(input.date || ""), actor = input.actor || {};
+        const incoming = Array.isArray(input.entries) ? input.entries : [];
+        if (!validId(id) || !validId(assignmentId) || !String(actor.key || "") ||
+            !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || incoming.length < 1 || incoming.length > 200) {
+          return response({ error: "بيانات حفظ يوم العمل غير مكتملة أو تتجاوز العدد المسموح." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          if (Number(input.expectedRevision) !== Number(workspace.revision || 1)) {
+            return { status: 409, error: "تغيرت بيانات الشركة من مستخدم آخر. حدّث البيانات قبل حفظ يوم العمل.", revision: Number(workspace.revision || 1) };
+          }
+          const assignment = (workspace.assignments || []).find(item => String(item.id) === assignmentId);
+          if (!assignment) return { status: 404, error: "تبويب الإدارة غير موجود في قاعدة البيانات." };
+          const workflowStatus = String(assignment.workflowStatus || "draft");
+          if (!["draft", "needs_changes"].includes(workflowStatus)) {
+            return { status: 409, error: "لا يمكن إضافة يوم عمل بعد إرسال التبويب للمراجعة أو اعتماده." };
+          }
+          if (date < String(assignment.fromDate || "") || date > String(assignment.toDate || "")) {
+            return { status: 400, error: "تاريخ اليوم خارج فترة التكليف المحفوظة." };
+          }
+          const employees = Array.isArray(workspace.employees) ? workspace.employees : [];
+          const records = Array.isArray(workspace.entries) ? workspace.entries : [];
+          const ids = new Set(records.map(record => String(record.id || "")));
+          const batchIds = new Set();
+          const batchEmployeeDates = new Set();
+          const added = [];
+          const dayStart = Date.parse(date + "T00:00:00Z");
+          function interval(record) {
+            const start = String(record.start || ""), end = String(record.end || "");
+            if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end)) return null;
+            const from = dayStart + (Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5))) * 60000;
+            let to = dayStart + (Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5))) * 60000;
+            if (to <= from) to += 86400000;
+            return { from, to };
+          }
+          for (const raw of incoming) {
+            const record = raw && typeof raw === "object" ? { ...raw } : null;
+            if (!record || !validId(record.id) || ids.has(String(record.id)) || batchIds.has(String(record.id)) ||
+                String(record.assignmentId || "") !== assignmentId || String(record.date || "") !== date) {
+              return { status: 400, error: "يوجد سجل يوم غير صالح أو مكرر؛ لم يتم حفظ أي موظف." };
+            }
+            const employeeId = String(record.employeeId || "");
+            const employee = employees.find(item => String(item.id) === employeeId);
+            if (!employee) return { status: 400, error: "أحد الموظفين لم يعد موجوداً في قاعدة الموظفين. حدّث البيانات ثم أعد المحاولة." };
+            if (workflowStatus === "needs_changes") {
+              const review = (assignment.employeeReviews || []).find(item => String(item.employeeId) === employeeId);
+              if (!review || review.status !== "changes_requested") {
+                return { status: 409, error: "يمكن تعديل الموظفين الذين أعيدوا للتصحيح فقط في هذا التبويب." };
+              }
+            }
+            const pair = employeeId + "|" + date + "|" + assignmentId;
+            if (batchEmployeeDates.has(pair) || records.some(item =>
+              String(item.employeeId) === employeeId && String(item.date) === date &&
+              String(item.assignmentId) === assignmentId && !item.voidedAt && item.status !== "voided"
+            )) {
+              return { status: 409, error: "الموظف " + String(employee.name || "") + " مسجل مسبقاً في هذا اليوم ضمن الإدارة نفسها." };
+            }
+            const fresh = interval(record);
+            if (!fresh) return { status: 400, error: "وقت بداية أو نهاية العمل غير صحيح." };
+            const hasOverlap = records.some(item => {
+              if (String(item.employeeId) !== employeeId || item.voidedAt || item.status === "voided") return false;
+              const oldDate = String(item.date || "");
+              if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(oldDate)) return false;
+              const oldDayStart = Date.parse(oldDate + "T00:00:00Z");
+              const oldStart = String(item.start || ""), oldEnd = String(item.end || "");
+              if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(oldStart) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(oldEnd)) return false;
+              const from = oldDayStart + (Number(oldStart.slice(0, 2)) * 60 + Number(oldStart.slice(3, 5))) * 60000;
+              let to = oldDayStart + (Number(oldEnd.slice(0, 2)) * 60 + Number(oldEnd.slice(3, 5))) * 60000;
+              if (to <= from) to += 86400000;
+              return fresh.from < to && fresh.to > from;
+            }) || added.some(item => {
+              if (String(item.employeeId) !== employeeId) return false;
+              const old = interval(item);
+              return !!old && fresh.from < old.to && fresh.to > old.from;
+            });
+            if (hasOverlap) return { status: 409, error: "يوجد تداخل زمني مسجل للموظف " + String(employee.name || "") + "." };
+            batchIds.add(String(record.id));
+            batchEmployeeDates.add(pair);
+            record.status = "draft";
+            record.createdByKey = String(actor.key).slice(0, 180);
+            record.createdBy = actorName(actor);
+            record.createdAt = new Date().toISOString();
+            record.submittedAt = "";
+            record.events = [];
+            audit(record, "assignment_draft_saved", actor, "حفظ يوم ضمن مسودة تكليف.");
+            added.push(record);
+          }
+          records.push(...added);
+          records.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.start || "").localeCompare(String(b.start || "")));
+          const now = new Date().toISOString();
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          const systemEvents = Array.isArray(workspace.systemEvents) ? workspace.systemEvents.slice(-299) : [];
+          systemEvents.push({
+            action: "assignment_day_saved", at: now,
+            actorKey: String(actor.key).slice(0, 180), actorName: actorName(actor),
+            details: "حفظ " + added.length + " سجلات ليوم " + date + " ضمن التبويب " + String(assignment.number || assignmentId) + "."
+          });
+          workspace.systemEvents = systemEvents.slice(-300);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم مساحة العمل يتجاوز الحد الآمن للتخزين المركزي. لم يتم حفظ يوم العمل." };
+          await this.persistWorkspace(key, workspace);
+          return { status: 200, entries: added, revision: workspace.revision, updatedAt: now };
+        });
+        return result.status === 200
+          ? response({ ok: true, entries: result.entries, revision: result.revision, updatedAt: result.updatedAt })
+          : response({ error: result.error, revision: result.revision || null }, result.status);
       }
       if (command === "assignment-groups-merge-duplicates") {
         const id = String(input.id || ""), actor = input.actor || {};
@@ -521,7 +671,7 @@ export class OvertimeStore {
           });
           workspace.systemEvents = systemEvents.slice(-300);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية معالجة التكليفات تجاوز حد التخزين الآمن." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, merged };
         });
         return result.workspace
@@ -633,7 +783,7 @@ export class OvertimeStore {
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية مراجعة التكليف تجاوز حد التخزين الآمن." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, assignment };
         });
         return result.workspace
@@ -689,7 +839,7 @@ export class OvertimeStore {
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية الاعتماد الجماعي تجاوز حد التخزين الآمن." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, assignment, approvedCount: approvedEmployees, approvedDays: approvedDays };
         });
         return result.workspace
@@ -751,7 +901,7 @@ export class OvertimeStore {
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية مراجعة اليوم تجاوز حد التخزين الآمن." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, assignment, record };
         });
         return result.workspace
@@ -799,7 +949,7 @@ export class OvertimeStore {
           workspace.updatedAt = now;
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, assignment };
         });
         return result.workspace
@@ -827,7 +977,7 @@ export class OvertimeStore {
           workspace.updatedAt = now;
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, record };
         });
         return result.workspace
@@ -885,7 +1035,7 @@ export class OvertimeStore {
           workspace.updatedAt = now;
           workspace.updatedByKey = String(actor.key);
           workspace.updatedBy = actorName(actor);
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, record };
         });
         return result.workspace ? response({ ok: true, workspace: result.workspace, record: result.record }, 200) : response({ error: result.error }, result.status);
@@ -926,7 +1076,7 @@ export class OvertimeStore {
           workspace.updatedByKey = String(actor.key);
           workspace.updatedBy = actorName(actor);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم كشف المستحقات يتجاوز الحد الآمن للتخزين." };
-          await this.ctx.storage.put(key, workspace);
+          await this.persistWorkspace(key, workspace);
           return { status: 200, workspace, count: selected.length, batchId };
         });
         return result.workspace ? response({ ok: true, workspace: result.workspace, count: result.count, batchId: result.batchId || "" }) : response({ error: result.error }, result.status);
