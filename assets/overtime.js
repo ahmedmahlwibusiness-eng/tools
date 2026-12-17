@@ -268,21 +268,86 @@ function editEntry(id){
  selectTab("entry");state.editingEntry=id;$("ot-entry-employee").value=r.employeeId;$("ot-entry-date").value=r.date;$("ot-entry-start").value=r.start;$("ot-entry-end").value=r.end;$("ot-entry-break").value=r.breakMinutes;$("ot-entry-regular").value=r.regularHours;$("ot-entry-type").value=r.type;$("ot-entry-note").value=r.note;$("ot-entry-save").textContent="حفظ التعديلات";$("ot-entry-save").dataset.entryId=id;previewEntry();
 }
 function deleteEntry(id){
- if(!window.confirm("حذف سجل العمل الإضافي؟"))return;
- var s=active();s.entries=s.entries.filter(function(x){return x.id!==id;});putSpace(s).then(renderAll);
+ if(!state.permissions.overtime_delete){say("لا تملك صلاحية حذف السجلات.",true);return;}
+ var s=active(),record=s.entries.find(function(x){return x.id===id;});
+ if(!record)return;
+ if(["pending_payroll","approved"].indexOf(record.status)>=0){say("لا يمكن حذف سجل اجتاز اعتماد الساعات.",true);return;}
+ if(!window.confirm("حذف سجل العمل الإضافي غير المعتمد؟"))return;
+ s.entries=s.entries.filter(function(x){return x.id!==id;});
+ putSpace(s).then(renderAll).catch(function(e){say(e.message,true);});
+}
+function entryWorkflowAction(id,action,reason){
+ var s=active();if(!s)return Promise.resolve();
+ var path="/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/entries/"+encodeURIComponent(id)+"/"+action;
+ return overtimeApi(path,"POST",action==="reject-hours"?{reason:reason||""}:{}).then(function(){
+  return refreshWorkspace().then(function(){say("تم تحديث حالة السجل.");});
+ }).catch(function(e){say(e.message,true);});
+}
+function submitEntry(id){return entryWorkflowAction(id,"submit");}
+function approveHours(id){return entryWorkflowAction(id,"approve-hours");}
+function rejectHours(id){
+ var reason=window.prompt("اكتب سبب رفض ساعات العمل الإضافي (إلزامي):","");
+ if(reason===null)return;
+ reason=reason.trim();if(!reason){say("سبب الرفض إلزامي.",true);return;}
+ return entryWorkflowAction(id,"reject-hours",reason);
+}
+function approvePayroll(){
+ var s=active();if(!s||!state.permissions.overtime_approve_payroll)return;
+ var from=$("ot-report-from").value,to=$("ot-report-to").value,currency=$("ot-report-currency").value;
+ var pending=s.entries.filter(function(r){return r.status==="pending_payroll"&&(!from||r.date.slice(0,7)>=from)&&(!to||r.date.slice(0,7)<=to)&&(!currency||r.currency===currency);});
+ if(!pending.length){say("لا توجد سجلات بانتظار اعتماد المستحقات في الفترة المختارة.",true);return;}
+ if(!window.confirm("سيتم اعتماد "+pending.length+" سجل/سجلات مستحقة ضمن الفترة المحددة. هل تريد المتابعة؟"))return;
+ overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/payroll/approve","POST",{from:from,to:to,currency:currency}).then(function(result){
+  return refreshWorkspace().then(function(){say("تم اعتماد كشف المستحقات لعدد "+result.count+" سجلاً.");});
+ }).catch(function(e){say(e.message,true);});
+}
+function rejectPayroll(){
+ var s=active();if(!s||!state.permissions.overtime_approve_payroll)return;
+ var from=$("ot-report-from").value,to=$("ot-report-to").value,currency=$("ot-report-currency").value;
+ var reason=window.prompt("اكتب سبب إعادة كشف المستحقات للمراجعة (إلزامي):","");
+ if(reason===null)return;reason=reason.trim();if(!reason){say("سبب الرفض إلزامي.",true);return;}
+ overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/payroll/reject","POST",{from:from,to:to,currency:currency,reason:reason}).then(function(result){
+  return refreshWorkspace().then(function(){say("أُعيد "+result.count+" سجلاً للمراجعة.");});
+ }).catch(function(e){say(e.message,true);});
+}
+function showEntryHistory(id){
+ var record=active()&&active().entries.find(function(item){return item.id===id;});
+ if(!record)return;
+ var events=Array.isArray(record.events)?record.events:[];
+ var message=events.map(function(item){return (item.at||"")+" — "+(item.actorName||item.actor||"مستخدم")+" — "+(item.details||item.action||"عملية");}).join("\n");
+ window.alert(message||"لا يوجد سجل عمليات لهذا السجل.");
 }
 function filteredRecords(){
  var s=active();if(!s)return[];
  var month=$("ot-record-month").value,emp=$("ot-record-employee").value,type=$("ot-record-type").value;
  return s.entries.filter(function(r){return(!month||r.date.slice(0,7)===month)&&(!emp||r.employeeId===emp)&&(!type||r.type===type);});
 }
+function statusLabel(status){
+ var labels={draft:"مسودة قديمة",pending_hours:"بانتظار اعتماد الساعات",rejected_hours:"مرفوضة – الساعات",pending_payroll:"بانتظار اعتماد المستحقات",rejected_payroll:"مرفوضة – المستحقات",approved:"معتمد"};
+ return labels[status]||"بانتظار اعتماد الساعات";
+}
 function renderRecords(){
  var body=$("ot-records-body"),empty=$("ot-records-empty");body.textContent="";
  var rows=filteredRecords().slice().sort(function(a,b){return b.date.localeCompare(a.date)||b.start.localeCompare(a.start);});
  if(!rows.length){empty.classList.add("show");return;}empty.classList.remove("show");
  rows.forEach(function(r){
+  var status=r.status||"pending_hours",actions=[];
+  if(status==="pending_hours"&&state.permissions.overtime_approve_hours){
+   actions.push("<button class='btn primary' data-approve-hours='"+esc(r.id)+"' type='button'>اعتماد الساعات</button>");
+   actions.push("<button class='btn' data-reject-hours='"+esc(r.id)+"' type='button'>رفض</button>");
+  }
+  if(["draft","rejected_hours","rejected_payroll"].indexOf(status)>=0&&state.permissions.overtime_record){
+   actions.push("<button class='btn' data-submit-entry='"+esc(r.id)+"' type='button'>إرسال للاعتماد</button>");
+  }
+  if(["draft","rejected_hours","rejected_payroll","pending_hours"].indexOf(status)>=0&&state.permissions.overtime_edit){
+   actions.push("<button class='btn' data-edit-entry='"+esc(r.id)+"' type='button'>تعديل</button>");
+  }
+  if(["pending_payroll","approved"].indexOf(status)<0&&state.permissions.overtime_delete){
+   actions.push("<button class='btn' data-delete-entry='"+esc(r.id)+"' type='button'>حذف</button>");
+  }
+  actions.push("<button class='btn' data-history-entry='"+esc(r.id)+"' type='button'>السجل</button>");
   var tr=document.createElement("tr");
-  tr.innerHTML="<td>"+esc(r.date)+"</td><td><strong>"+esc(r.employeeName)+"</strong><small style='display:block;color:var(--muted)'>"+esc(r.employeeCode)+"</small></td><td>"+esc(r.typeLabel)+"</td><td>"+esc(r.start)+" – "+esc(r.end)+"</td><td>"+fmtHours(r.hours)+"</td><td>"+r.factor+"×</td><td><strong>"+money(r.amount)+" "+esc(r.currency)+"</strong></td><td>"+(r.limitExceeded?"<span class='ot-bad-flag'>تجاوز "+r.limit+" ساعة</span>":"<span class='ot-ok-flag'>ضمن الحد</span>")+"</td><td><button class='btn' data-edit-entry='"+esc(r.id)+"' type='button'>تعديل</button> <button class='btn' data-delete-entry='"+esc(r.id)+"' type='button'>حذف</button></td>";
+  tr.innerHTML="<td>"+esc(r.date)+"</td><td><strong>"+esc(r.employeeName)+"</strong><small style='display:block;color:var(--muted)'>"+esc(r.employeeCode)+"</small></td><td>"+esc(r.typeLabel)+"</td><td>"+esc(r.start)+" – "+esc(r.end)+"</td><td>"+fmtHours(r.hours)+"</td><td>"+r.factor+"×</td><td><strong>"+money(r.amount)+" "+esc(r.currency)+"</strong></td><td>"+(r.limitExceeded?"<span class='ot-bad-flag'>تجاوز "+r.limit+" ساعة</span>":"<span class='ot-ok-flag'>ضمن الحد</span>")+"</td><td><span class='ot-status ot-status-"+esc(status)+"'>"+esc(statusLabel(status))+"</span></td><td>"+actions.join(" ")+"</td>";
   body.appendChild(tr);
  });
 }
@@ -456,20 +521,30 @@ function bind(){
  $("ot-entry-form").addEventListener("submit",saveEntry);
  ["ot-entry-employee","ot-entry-date","ot-entry-start","ot-entry-end","ot-entry-break","ot-entry-regular","ot-entry-type"].forEach(function(id){$(id).addEventListener("input",previewEntry);$(id).addEventListener("change",previewEntry);});
  $("ot-entry-form").addEventListener("reset",function(){setTimeout(resetEntryForm,0);});
- $("ot-records-body").addEventListener("click",function(e){var edit=e.target.closest("[data-edit-entry]"),del=e.target.closest("[data-delete-entry]");if(edit)editEntry(edit.dataset.editEntry);if(del)deleteEntry(del.dataset.deleteEntry);});
+ $("ot-records-body").addEventListener("click",function(e){
+  var edit=e.target.closest("[data-edit-entry]"),del=e.target.closest("[data-delete-entry]");
+  var submit=e.target.closest("[data-submit-entry]"),approve=e.target.closest("[data-approve-hours]");
+  var reject=e.target.closest("[data-reject-hours]"),history=e.target.closest("[data-history-entry]");
+  if(edit)editEntry(edit.dataset.editEntry);
+  if(del)deleteEntry(del.dataset.deleteEntry);
+  if(submit)submitEntry(submit.dataset.submitEntry);
+  if(approve)approveHours(approve.dataset.approveHours);
+  if(reject)rejectHours(reject.dataset.rejectHours);
+  if(history)showEntryHistory(history.dataset.historyEntry);
+ });
  ["ot-record-month","ot-record-employee","ot-record-type"].forEach(function(id){$(id).addEventListener("change",renderRecords);});
  $("ot-clear-record-filters").addEventListener("click",function(){$("ot-record-month").value="";$("ot-record-employee").value="";$("ot-record-type").value="";renderRecords();});
  $("ot-export-records").addEventListener("click",exportRecords);$("ot-print-records").addEventListener("click",printRecords);
  $("ot-report-from").addEventListener("change",renderReports);$("ot-report-to").addEventListener("change",renderReports);$("ot-report-currency").addEventListener("change",renderReports);$("ot-run-report").addEventListener("click",renderReports);
  $("ot-export-report").addEventListener("click",exportReport);$("ot-print-report").addEventListener("click",printReport);
+ $("ot-approve-payroll").addEventListener("click",approvePayroll);$("ot-reject-payroll").addEventListener("click",rejectPayroll);
  $("ot-dashboard-month").addEventListener("change",renderDashboard);$("ot-dashboard-refresh").addEventListener("click",renderDashboard);
  $("ot-policy-form").addEventListener("submit",savePolicy);$("ot-policy-reset").addEventListener("click",resetPolicy);
  $("ot-brand-form").addEventListener("submit",saveBrand);$("ot-brand-logo").addEventListener("change",function(){readLogo(this.files&&this.files[0]);});
  $("ot-brand-clear-logo").addEventListener("click",function(){state.logoDraft="";active().brand.logoData="";drawLogoPreview();refreshPreview();});
  ["ot-brand-company","ot-brand-branch","ot-brand-address","ot-brand-contact","ot-brand-primary","ot-brand-secondary","ot-brand-heading","ot-brand-show-logo","ot-brand-watermark"].forEach(function(id){$(id).addEventListener("input",refreshPreview);$(id).addEventListener("change",refreshPreview);});
- var backup=document.createElement("button");backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية";backup.addEventListener("click",exportBackup);$("ot-workspace-actions-placeholder");
- $("ot-workspace-actions"); 
- var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var restore=document.createElement("label");restore.className="btn";restore.textContent="استعادة نسخة";var file=document.createElement("input");file.type="file";file.accept="application/json,.json";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);restore.addEventListener("click",function(){file.click();});bar.appendChild(restore);}
+ var backup=document.createElement("button");backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية";backup.addEventListener("click",exportBackup);
+ var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var restore=document.createElement("label");restore.className="btn";restore.textContent="استيراد نسخة";var file=document.createElement("input");file.type="file";file.accept="application/json,.json";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);restore.addEventListener("click",function(){file.click();});bar.appendChild(restore);}
 }
 function syncPermissionControls(){
  var p=state.permissions||{};
