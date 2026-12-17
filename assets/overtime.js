@@ -277,7 +277,7 @@ function saveEntry(ev){
  resetEntryForm();putSpace(s).then(function(){renderAll();selectTab("records");}).catch(function(e){say(e.message,true);});
 }
 function resetEntryForm(){
- state.editingEntry="";$("ot-entry-form").reset();$("ot-entry-date").value=today();$("ot-entry-regular").value=active()?active().policy.dailyHours:8;$("ot-entry-save").textContent="حفظ سجل العمل الإضافي";delete $("ot-entry-save").dataset.entryId;previewEntry();
+ state.editingEntry="";$("ot-entry-form").reset();$("ot-entry-date").value=today();$("ot-entry-regular").value=active()?active().policy.dailyHours:8;$("ot-entry-save").textContent="حفظ وإرسال لاعتماد الساعات";delete $("ot-entry-save").dataset.entryId;previewEntry();
 }
 function editEntry(id){
  var r=active().entries.find(function(x){return x.id===id;});if(!r)return;
