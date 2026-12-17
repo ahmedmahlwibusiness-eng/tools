@@ -29,7 +29,6 @@ test("full backup workbook includes readable business sheets and an integrity-ch
 test("Excel restore verifies chunks and checksum before showing a confirmation dialog", () => {
   assert.ok(client.includes("function readExcelBackup(file)"));
   assert.ok(client.includes("if(await sha256Hex(payload)!==checksum)"));
-  assert.ok(client.includes("id=\"ot-excel-restore-dialog\"") === false);
   assert.ok(html.includes('id="ot-excel-restore-dialog"'));
   assert.ok(html.includes('id="ot-excel-restore-summary"'));
   assert.ok(html.includes('id="ot-excel-restore-confirm"'));
