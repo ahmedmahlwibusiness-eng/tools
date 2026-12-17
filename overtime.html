@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=6">
+<link rel="stylesheet" href="assets/overtime.css?v=7">
 </head>
 <body>
 <div id="chrome"></div>
@@ -59,7 +59,8 @@
       <button class="ot-tab" id="ot-assignment-tab" data-tab="assignments" type="button">بيان التكليف</button>
       <button class="ot-tab" id="ot-assignment-review-tab" data-tab="assignment-review" type="button">مراجعة التكليفات</button>
       <button class="ot-tab" id="ot-assignment-changes-tab" data-tab="assignment-changes" type="button">التعديلات المطلوبة</button>
-      <button class="ot-tab" id="ot-assignment-print-tab" data-tab="assignment-print" type="button">طباعة التكليفات</button>
+      <button class="ot-tab" id="ot-assignment-print-tab" data-tab="assignment-print" type="button">التقرير النهائي</button>
+      <button class="ot-tab" id="ot-assignment-missed-tab" data-tab="assignment-missed" type="button">إضافة موظف منسي</button>
       <button class="ot-tab" data-tab="employees" type="button">الموظفون</button>
       <button class="ot-tab" data-tab="entry" type="button">تسجيل ساعات</button>
       <button class="ot-tab" data-tab="records" type="button">سجل الساعات</button>
@@ -86,12 +87,25 @@
 
 <section class="ot-panel" data-panel="assignments">
 <div class="ot-panel-heading"><div><h2>إعداد تكليف العمل الإضافي</h2><p>أنشئ تكليفاً مستقلاً لكل إدارة، وسجّل الموظفين يوماً بيوم قبل إرساله للمراجعة.</p></div><span class="ot-law-chip">إدخال يومي · سجل تراكمي</span></div>
-<form id="ot-assignment-form" class="ot-card ot-assignment-header"><div class="ot-card-heading"><h3>بيانات التكليف</h3><span class="ot-muted">بيان تكليف عمل للإدارة</span></div><div class="ot-form-grid">
-<label>الإدارة المكلفة<select id="ot-assignment-department" required></select></label><label>موضوع التكليف<input id="ot-assignment-title" maxlength="160" value="بيان تكليف عمل إضافي" required></label>
-<label>الفترة من تاريخ<input id="ot-assignment-from" type="date" required></label><label>الفترة إلى تاريخ<input id="ot-assignment-to" type="date" required></label>
-<label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="600"></textarea></label><div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">إنشاء بيان التكليف</button></div></div></form>
-<article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل</h3><p>حدد اليوم والفترة المشتركة، ثم أضف جميع الموظفين المشاركين. عدّل وقت الموظف الذي لديه استثناء.</p></div><span id="ot-assignment-status" class="ot-muted">اختر بيان تكليف أو أنشئ بياناً جديداً.</span></div>
-<div class="ot-assignment-toolbar"><label>بيان التكليف النشط<select id="ot-assignment-select"><option value="">لا توجد بيانات تكليف</option></select></label><div id="ot-assignment-active-label" class="ot-assignment-period">لم يتم اختيار بيان</div></div>
+<form id="ot-assignment-form" class="ot-card ot-assignment-header">
+<div class="ot-card-heading"><div><h3>إنشاء التكليف الرئيسي</h3><p>اختر الإدارات التي ستشارك في التكليف. سينشئ النظام تبويباً مستقلاً لكل إدارة.</p></div><span class="ot-law-chip">تكليف متعدد الإدارات</span></div>
+<div class="ot-form-grid">
+<label>موضوع التكليف<input id="ot-assignment-title" maxlength="160" value="بيان تكليف عمل إضافي" required></label>
+<label>الفترة من تاريخ<input id="ot-assignment-from" type="date" required></label>
+<label>الفترة إلى تاريخ<input id="ot-assignment-to" type="date" required></label>
+<label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
+<div class="ot-full"><div class="ot-card-heading"><h3>الإدارات المكلفة</h3><span class="ot-muted">ضع علامة صح أمام كل إدارة مشاركة</span></div>
+<div id="ot-assignment-department-checks" class="ot-department-check-grid"></div></div>
+<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">إنشاء التكليف والتبويبات</button></div>
+</div></form>
+<article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
+<div class="ot-assignment-master-toolbar">
+<label>التكليف الرئيسي<select id="ot-assignment-master-select"><option value="">اختر التكليف الرئيسي</option></select></label>
+<div id="ot-assignment-active-label" class="ot-assignment-period">اختر تكليفاً رئيسياً.</div>
+</div>
+<div id="ot-assignment-master-dashboard" class="ot-assignment-master-dashboard"></div>
+<div id="ot-assignment-department-tabs" class="ot-assignment-department-tabs"></div>
+<select id="ot-assignment-select" hidden aria-hidden="true"><option value="">لا يوجد تبويب نشط</option></select>
 <div class="ot-assignment-day-controls">
 <label>يوم العمل المحدد<input id="ot-assignment-date" type="date" required></label><label>من الساعة<input id="ot-assignment-start" type="time" value="08:00" required></label><label>إلى الساعة<input id="ot-assignment-end" type="time" value="17:00" required></label>
 <label>الاستراحة بالدقائق<input id="ot-assignment-break" type="number" min="0" max="720" value="0"></label><label>ساعات الدوام المعتادة<input id="ot-assignment-regular" type="number" min="0" max="12" step="0.25" value="8"></label>
@@ -105,7 +119,7 @@
 <div class="ot-card-heading ot-batch-heading"><div><h3>موظفو هذا اليوم</h3><p>الفترة الافتراضية تطبق على الجميع، ويمكن تعديل وقت أي موظف منفرداً.</p></div><button class="btn" id="ot-assignment-apply-common" type="button">تطبيق الفترة المشتركة على الجميع</button></div>
 <div class="ot-table-wrap"><table class="ot-table ot-assignment-batch-table"><thead><tr><th>م</th><th>الرقم والموظف</th><th>المركز الأصلي</th><th>مركز التكلفة المستفيد</th><th>من</th><th>إلى</th><th>استراحة</th><th>ساعات الدوام</th><th>المواصلات</th><th>إجراء</th></tr></thead><tbody id="ot-assignment-batch-body"></tbody></table><div class="ot-empty" id="ot-assignment-batch-empty">ابحث عن الموظفين وأضف المشاركين في يوم العمل المحدد.</div></div>
 <div class="ot-assignment-live"><span>عدد الموظفين المحددين</span><strong id="ot-assignment-batch-count">0</strong><span>المبالغ التقديرية</span><strong id="ot-assignment-batch-amount">0.00</strong></div>
-<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-save-day" type="button">حفظ يوم العمل لجميع الموظفين</button><button class="btn" id="ot-assignment-clear-batch" type="button">إفراغ قائمة اليوم</button></div></article>
+<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-save-day" type="button">حفظ يوم العمل لجميع الموظفين</button><button class="btn" id="ot-assignment-clear-batch" type="button">إفراغ قائمة اليوم</button><button class="btn" id="ot-assignment-print-current-tab" type="button">طباعة تفاصيل هذا التبويب A4 أفقي</button></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>السجل التراكمي للأيام والموظفين</h3><p>كل موظف في صف واحد، وكل يوم عمل في عمود مستقل. كل خلية تحتفظ بتفاصيل الفترة.</p></div><button class="btn primary" id="ot-assignment-submit" type="button">إرسال التكليف للمراجعة</button></div>
 <div id="ot-assignment-day-chips" class="ot-assignment-day-chips"></div>
 <div class="ot-table-wrap ot-assignment-matrix-wrap"><table class="ot-table ot-assignment-matrix"><thead id="ot-assignment-matrix-head"></thead><tbody id="ot-assignment-matrix-body"></tbody><tfoot id="ot-assignment-matrix-foot"></tfoot></table><div class="ot-empty" id="ot-assignment-matrix-empty">لم يتم تسجيل أيام عمل في هذا التكليف بعد.</div></div></article>
@@ -114,9 +128,24 @@
 <section class="ot-panel" data-panel="assignment-review"><div class="ot-panel-heading"><div><h2>مراجعة تكليفات العمل الإضافي</h2><p>راجع كل موظف على حدة. اعتمد الصحيح أو أعد السجل للمدخل مع سبب التعديل.</p></div><span class="ot-law-chip">مراجعة موظفاً موظفاً</span></div><div id="ot-assignment-review-list" class="ot-workflow-list"></div><div class="ot-empty" id="ot-assignment-review-empty">لا توجد تكليفات أو موظفون بانتظار المراجعة.</div></section>
 <section class="ot-panel" data-panel="assignment-changes"><div class="ot-panel-heading"><div><h2>التعديلات المطلوبة من المراجع</h2><p>تظهر الملاحظات السابقة وسجل الردود. صحح كل يوم ثم أعد إرسال الموظف للمراجعة.</p></div><span class="ot-law-chip">سجل الملاحظات محفوظ</span></div><div id="ot-assignment-changes-list" class="ot-workflow-list"></div><div class="ot-empty" id="ot-assignment-changes-empty">لا توجد موظفون مطلوب تعديل بياناتهم.</div></section>
 <section class="ot-panel" data-panel="assignment-print"><div class="ot-panel-heading"><div><h2>التكليفات المعتمدة والطباعة</h2><p>لا تظهر هنا إلا التكليفات التي اعتمد المراجع جميع موظفيها.</p></div><span class="ot-law-chip">كشف المستحقات النهائي</span></div>
-<div class="ot-assignment-toolbar"><label>اختر التكليف المعتمد<select id="ot-assignment-print-select"><option value="">لا توجد تكليفات معتمدة</option></select></label><div id="ot-assignment-print-meta" class="ot-assignment-period">اختر بياناً لعرض كشف المستحقات.</div></div>
+<div class="ot-assignment-toolbar"><label>اختر التكليف الرئيسي المعتمد<select id="ot-assignment-print-select"><option value="">لا توجد تكليفات معتمدة بالكامل</option></select></label><div id="ot-assignment-print-meta" class="ot-assignment-period">لن يظهر التكليف هنا إلا بعد اعتماد جميع تبويباته وملحقاته.</div></div>
 <div class="ot-inline-actions"><button class="btn" id="ot-assignment-print-detailed" type="button">طباعة السجل التفصيلي</button><button class="btn" id="ot-assignment-print-export" type="button">تصدير Excel</button><button class="btn primary" id="ot-assignment-print-final" type="button">طباعة كشف المستحقات</button></div>
 <div class="ot-table-wrap"><table class="ot-table ot-assignment-final-table"><thead><tr><th>التسلسل</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم</th><th>ساعات الأيام العادية</th><th>ساعات الجمعة</th><th>ساعات الأيام الاستثنائية</th><th>المواصلات</th><th>إجمالي المبلغ</th></tr></thead><tbody id="ot-assignment-final-body"></tbody><tfoot id="ot-assignment-final-foot"></tfoot></table><div class="ot-empty" id="ot-assignment-final-empty">لا توجد بيانات للطباعة.</div></div></section>
+<section class="ot-panel" data-panel="assignment-missed">
+<div class="ot-panel-heading"><div><h2>إضافة موظف منسي إلى تكليف مكتمل</h2><p>أضف موظفاً واحداً بعد اعتماد الإدارات دون إعادة فتح التبويبات المكتملة أو تكرار مراجعتها.</p></div><span class="ot-law-chip">ملحق مستقل للمراجعة</span></div>
+<div class="ot-card ot-missed-employee-card">
+<div class="ot-form-grid">
+<label>التكليف الرئيسي المعتمد<select id="ot-missed-master-select"></select></label>
+<label>الإدارة / مركز التكلفة<select id="ot-missed-department-select"></select></label>
+<label class="ot-full">ابحث عن الموظف<input id="ot-missed-employee-search" type="search" placeholder="الرقم الوظيفي أو اسم الموظف" autocomplete="off"></label>
+<div id="ot-missed-employee-results" class="ot-assignment-search-results ot-full" hidden></div>
+<div class="ot-full"><span id="ot-missed-selected-employee" class="ot-assignment-period">لم يتم اختيار موظف.</span></div>
+<div class="ot-full"><button class="btn primary" id="ot-missed-create-supplement" type="button">إنشاء ملحق لهذا الموظف</button></div>
+</div>
+<p class="ot-muted">بعد إنشاء الملحق، ينتقل بك النظام إلى تبويبه الخاص لتسجيل أيام عمل الموظف وساعاته ثم إرساله للمراجعة المستقلة.</p>
+</div>
+<div id="ot-missed-supplements-list" class="ot-workflow-list"></div>
+</section>
 <section class="ot-panel" data-panel="employees">
       <div class="ot-panel-heading"><div><h2>قاعدة بيانات الموظفين</h2><p>تحديث القائمة من Excel أو إضافة موظف جديد يدوياً، بما في ذلك العامل اليومي غير الرسمي.</p></div><button class="btn primary" id="ot-add-employee" type="button">+ إضافة موظف</button></div>
       <div class="ot-card ot-employee-import"><div><h3>تحديث بيانات الموظفين من Excel</h3><p>المطابقة بالرقم الآلي. راجع الإضافات والتعديلات قبل الحفظ. لا يحذف النظام الموظف الغائب عن الملف ولا يمسح بيانات حالية بسبب خلية فارغة.</p></div>
@@ -249,6 +278,6 @@
 <script>TG.init()</script>
 <script src="assets/overtime.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime-assignments.js?v=6"></script>
+<script src="assets/overtime-assignments.js?v=7"></script>
 </body>
 </html>
