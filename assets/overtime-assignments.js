@@ -467,7 +467,7 @@ function voidApprovedEntry(id){
 function renderMissedOptions(){
  var s=data(),master=$("ot-missed-master-select"),dept=$("ot-missed-department-select"),employeeDept=$("ot-missed-employee-department");
  if(!s||!master||!dept||!employeeDept)return;
- var groups=s.assignmentGroups.filter(allGroupTabsApproved);
+ var groups=s.assignmentGroups.filter(originalTabsApproved);
  master.innerHTML='<option value="">اختر التكليف الرئيسي المعتمد</option>'+groups.map(function(g){return option(g.id,g.number+" · "+g.title);}).join("");
  if(!groups.some(function(g){return g.id===master.value;}))master.value=groups.length?groups[0].id:"";
  var g=groupById(master.value),tabs=groupTabs(g),used=tabs.map(function(a){return a.department;});
