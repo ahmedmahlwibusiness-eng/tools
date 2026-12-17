@@ -16,7 +16,6 @@ var labels={
  budget:'الموازنة التقديرية',
  whiteboard:'استوديو الإبداع والتخطيط الذكي',
  certificates:'مصمم الشهادات',
- overtime:'حساب الأجر الإضافي',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل'};
 var memoSignLabels={
@@ -27,8 +26,6 @@ var memoSignLabels={
 };
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
-var overtimePermissionIds=['overtime_view_all','overtime_record','overtime_edit','overtime_delete','overtime_approve_hours','overtime_approve_payroll','overtime_manage_policy','overtime_manage_brand','overtime_export','overtime_manage_workspaces','overtime_delete_approved'];
-var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false,overtime:false,overtime_view_all:false,overtime_record:false,overtime_edit:false,overtime_delete:false,overtime_approve_hours:false,overtime_approve_payroll:false,overtime_manage_policy:false,overtime_manage_brand:false,overtime_export:false,overtime_manage_workspaces:false,overtime_delete_approved:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
@@ -87,22 +84,16 @@ function renderDefaults(){
  var box=$('defaults');box.textContent='';
  var aiGroup=document.createElement('div');aiGroup.className='admin-default-group';
  var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
- var overtimeGroup=document.createElement('div');overtimeGroup.className='admin-default-group';
  var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';
  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتصميم';
- var overtimeTitle=document.createElement('strong');overtimeTitle.textContent='صلاحيات حساب الأجر الإضافي';
  var aiList=document.createElement('div');aiList.className='admin-default-list';
  var toolsList=document.createElement('div');toolsList.className='admin-default-list';
- var overtimeList=document.createElement('div');overtimeList.className='admin-default-list';
  Object.keys(labels).forEach(function(id){
   var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check admin-default-check');
   control.querySelector('input').dataset.tool=id;
-  (aiIds.indexOf(id)>=0?aiList:(overtimePermissionIds.indexOf(id)>=0?overtimeList:toolsList)).appendChild(control);
  });
  aiGroup.appendChild(aiTitle);aiGroup.appendChild(aiList);
  toolsGroup.appendChild(toolsTitle);toolsGroup.appendChild(toolsList);
- overtimeGroup.appendChild(overtimeTitle);overtimeGroup.appendChild(overtimeList);
- box.appendChild(aiGroup);box.appendChild(toolsGroup);box.appendChild(overtimeGroup);
 }
 function effective(email,id){
  var own=(access.users||{})[email]||{};
@@ -546,9 +537,6 @@ function renderManagementPermissions(){
   var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
   var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتحويلات';toolsGroup.appendChild(toolsTitle);
   var toolsList=document.createElement('div');toolsList.className='admin-default-list';
-  var overtimeGroup=document.createElement('div');overtimeGroup.className='admin-default-group';
-  var overtimeTitle=document.createElement('strong');overtimeTitle.textContent='صلاحيات الأجر الإضافي';overtimeGroup.appendChild(overtimeTitle);
-  var overtimeList=document.createElement('div');overtimeList.className='admin-default-list';
   var signGroup=document.createElement('div');signGroup.className='admin-default-group';
   var signTitle=document.createElement('strong');signTitle.textContent='اعتمادات مذكرات التحويل';signGroup.appendChild(signTitle);
   var signList=document.createElement('div');signList.className='admin-default-list';
@@ -565,7 +553,6 @@ function renderManagementPermissions(){
    control.querySelector('input').dataset.managementTool=id;
    if(aiIds.indexOf(id)>=0)aiList.appendChild(control);
    else if(memoSignIds.indexOf(id)>=0)signList.appendChild(control);
-   else if(overtimePermissionIds.indexOf(id)>=0)overtimeList.appendChild(control);
    else toolsList.appendChild(control);
   });
   function addGroupActions(group,title,ids){
@@ -577,11 +564,7 @@ function renderManagementPermissions(){
    group.insertBefore(actions,group.children[1]);
   }
   addGroupActions(aiGroup,'أدوات الذكاء الاصطناعي',aiIds);
-  addGroupActions(toolsGroup,'أدوات الملفات والميزانية والتحويلات',allIds.filter(function(id){return aiIds.indexOf(id)<0&&memoSignIds.indexOf(id)<0&&overtimePermissionIds.indexOf(id)<0}));
-  addGroupActions(overtimeGroup,'صلاحيات الأجر الإضافي',overtimePermissionIds);
   addGroupActions(signGroup,'اعتمادات مذكرات التحويل',memoSignIds);
-  aiGroup.appendChild(aiList);toolsGroup.appendChild(toolsList);overtimeGroup.appendChild(overtimeList);signGroup.appendChild(signList);
-  row.appendChild(aiGroup);row.appendChild(toolsGroup);row.appendChild(overtimeGroup);row.appendChild(signGroup);box.appendChild(row);
  });
 }
 function setManagementGroup(username,ids,value){
@@ -770,7 +753,6 @@ document.addEventListener('DOMContentLoaded',async function(){
   if(adminContext.canManageMemberPermissions){
    access=await request('/api/admin/permissions','GET',null,adminToken);
    if(!access.defaults)access.defaults={};if(!access.users)access.users={};if(!access.userNames)access.userNames={};
-   Object.keys(labels).forEach(function(id){if(typeof access.defaults[id]!=='boolean')access.defaults[id]=aiIds.indexOf(id)>=0||['budget','whiteboard','certificates','overtime'].indexOf(id)>=0||overtimePermissionIds.indexOf(id)>=0?false:true});
    renderDefaults();renderDirectory();
   }
   say(adminContext.canManageMemberPermissions?'تم التحقق من صلاحيات مالك النظام.':'تم التحقق من صلاحيات مدير الإدارة.');
