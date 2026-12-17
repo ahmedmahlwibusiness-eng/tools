@@ -606,6 +606,10 @@ function exportReport(){
  ["الموظف","القسم","الساعات","المستحق","العملة","عادي","ليلي/راحة/عطلة","الأيام المميزة"],
  rows.map(function(r){return[r.name,r.department,r.hours,r.amount,r.currency,r.ordinary,r.other,r.specialDays.join(" · ")];}));
 }
+function exportXlsxRows(sheetName,filename,headers,rows,mapper){
+ var data=(rows||[]).map(function(row,index){return mapper?mapper(row,index):row;});
+ exportXlsxSheet(sheetName,filename,headers,data);
+}
 function printHeader(title,period){
  var s=active(),c=s.company,b=s.brand,logo=b.logoData&&b.showLogo!==false?'<img src="'+b.logoData+'" alt="">':"";
  return '<header class="ot-print-head" style="--ot-primary:'+safeColor(b.primary,"#24496a")+';--ot-heading:'+safeColor(b.heading,"#19364f")+'">'+logo+'<div class="ot-print-company"><h1>'+esc(c.name)+'</h1><p>'+esc(c.branch||"")+'</p><p>'+esc(c.address||"")+' · '+esc(c.contact||"")+'</p></div></header><div class="ot-print-title"><h2>'+esc(title)+'</h2><p>'+esc(period||"")+' · تاريخ الطباعة: '+esc(new Date().toLocaleDateString("ar"))+'</p></div>';
@@ -921,7 +925,7 @@ function selectTab(name){
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
 function showDialog(){var d=$("ot-help-dialog");if(d.showModal)d.showModal();else d.setAttribute("open","open");}
-window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},workflow:function(path,payload){var s=active();if(!s)return Promise.reject(new Error("لا توجد مساحة عمل نشطة."));return overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/"+path,"POST",payload||{}).then(function(result){return refreshWorkspace().then(function(){return result;});});},editEntry:editEntry,deleteEntry:deleteEntry,render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
+window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},workflow:function(path,payload){var s=active();if(!s)return Promise.reject(new Error("لا توجد مساحة عمل نشطة."));return overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(s.id)+"/"+path,"POST",payload||{}).then(function(result){return refreshWorkspace().then(function(){return result;});});},editEntry:editEntry,deleteEntry:deleteEntry,render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},classifyWorkday:classifyWorkday,today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportXlsx:exportXlsxRows};
 function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
