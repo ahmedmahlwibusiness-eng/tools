@@ -103,6 +103,71 @@ export class OvertimeStore {
         const workspace = await this.ctx.storage.get(PREFIX + id);
         return workspace ? response({ ok: true, workspace }) : response({ error: "مساحة العمل غير موجودة." }, 404);
       }
+      if (command === "reset-workspace") {
+        const id = String(input.id || "");
+        const actor = input.actor || {};
+        const confirmedName = String(input.confirmCompanyName || "").trim();
+        if (!validId(id) || !String(actor.key || "") || !confirmedName) {
+          return response({ error: "بيانات طلب تصفير الشركة غير مكتملة." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id;
+          const previous = await this.ctx.storage.get(key);
+          if (!previous) return { status: 404, error: "الشركة المحددة غير موجودة في قاعدة البيانات." };
+          const actualRevision = Number(previous.revision || 1);
+          if (Number(input.expectedRevision) !== actualRevision) {
+            return { status: 409, error: "تغيرت بيانات الشركة منذ فتح نافذة التصفير. حدّث البيانات وراجع الأعداد قبل المحاولة مجدداً." };
+          }
+          const existingName = String(previous.company && previous.company.name || "").trim();
+          if (!existingName || confirmedName !== existingName) {
+            return { status: 400, error: "اسم الشركة المكتوب لا يطابق اسم الشركة المحددة. لم يتم حذف أي بيانات." };
+          }
+          const counts = {
+            employees: Array.isArray(previous.employees) ? previous.employees.length : 0,
+            entries: Array.isArray(previous.entries) ? previous.entries.length : 0,
+            deletedEntries: Array.isArray(previous.deletedEntries) ? previous.deletedEntries.length : 0,
+            assignments: Array.isArray(previous.assignments) ? previous.assignments.length : 0,
+            assignmentGroups: Array.isArray(previous.assignmentGroups) ? previous.assignmentGroups.length : 0
+          };
+          const now = new Date().toISOString();
+          const reset = {
+            id,
+            company: clone(previous.company || {}),
+            brand: clone(previous.brand || {}),
+            policy: clone(previous.policy || {}),
+            employees: [],
+            entries: [],
+            deletedEntries: [],
+            assignments: [],
+            assignmentGroups: [],
+            systemEvents: [{
+              action: "workspace_reset",
+              at: now,
+              actorKey: String(actor.key).slice(0, 180),
+              actorName: actorName(actor),
+              details: "تم تصفير بيانات العمل للشركة " + existingName +
+                ". أُفرغت بيانات الموظفين والساعات والتكليفات والمراجعات والسجلات المحذوفة. " +
+                "الأعداد السابقة: " + JSON.stringify(counts) +
+                ". تم الإبقاء على قاعدة البيانات وملف الشركة والهوية وقواعد الاحتساب."
+            }],
+            createdAt: String(previous.createdAt || now),
+            createdByKey: String(previous.createdByKey || "").slice(0, 180),
+            createdBy: String(previous.createdBy || "").slice(0, 100),
+            revision: actualRevision + 1,
+            updatedAt: now,
+            updatedByKey: String(actor.key).slice(0, 180),
+            updatedBy: actorName(actor)
+          };
+          if (workspaceSize(reset) > MAX_WORKSPACE_BYTES) {
+            return { status: 413, error: "تعذّر حفظ حالة التصفير الآمنة داخل قاعدة البيانات." };
+          }
+          await this.ctx.storage.put(key, reset);
+          return { status: 200, workspace: reset, cleared: counts };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, cleared: result.cleared })
+          : response({ error: result.error }, result.status);
+      }
       if (command === "restore-from-excel") {
         const workspace = input.workspace && typeof input.workspace === "object" ? clone(input.workspace) : null;
         const actor = input.actor || {};
