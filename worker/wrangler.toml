@@ -69,6 +69,10 @@ class_name = "TransferMemoStore"
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
 
+[[durable_objects.bindings]]
+name = "OVERTIME_STORE"
+class_name = "OvertimeStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -80,6 +84,10 @@ new_sqlite_classes = ["TransferMemoStore"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["OrgChartRoom"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["OvertimeStore"]
 
 [previews.vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
@@ -99,6 +107,10 @@ id = "d3049f2a753841f38450f76318cba869"
 [[previews.durable_objects.bindings]]
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
+
+[[previews.durable_objects.bindings]]
+name = "OVERTIME_STORE"
+class_name = "OvertimeStore"
 
 [[previews.ratelimits]]
 name = "AI_RATE_LIMIT"
