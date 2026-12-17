@@ -304,6 +304,26 @@
     </div>
   </form>
 </dialog>
+<dialog id="ot-reset-workspace-dialog" class="ot-dialog">
+  <div class="ot-dialog-box ot-reset-dialog-box">
+    <button class="ot-dialog-close" id="ot-reset-workspace-close" type="button" aria-label="إغلاق">×</button>
+    <h2>تصفير بيانات العمل</h2>
+    <p>سيتم إفراغ بيانات الشركة المحددة فقط، مع إبقاء قاعدة البيانات وملف الشركة وإعدادات الاحتساب والهوية كما هي.</p>
+    <div id="ot-reset-workspace-summary" class="ot-excel-restore-summary"></div>
+    <div class="ot-restore-warning">
+      <strong>إجراء نهائي على بيانات العمل:</strong>
+      سيُحذف الموظفون، وسجلات الساعات، والتكليفات، والاعتمادات، والتعديلات، والسجلات المحذوفة، وسجل العمليات السابق. لن تتأثر الشركات الأخرى أو قاعدة البيانات نفسها.
+      سينزّل النظام نسخة Excel كاملة قبل التنفيذ، ولن يبدأ التصفير إذا تعذّر تجهيز النسخة.
+    </div>
+    <label class="ot-reset-confirm-label">لتأكيد العملية، اكتب اسم الشركة كما يظهر تماماً:
+      <input id="ot-reset-confirm-company" type="text" autocomplete="off" maxlength="140" placeholder="اسم الشركة المحددة">
+    </label>
+    <div class="ot-form-actions">
+      <button class="btn" id="ot-reset-workspace-cancel" type="button">إلغاء</button>
+      <button class="btn danger" id="ot-reset-workspace-confirm" type="button" disabled>تنزيل نسخة Excel ثم تصفير العمل</button>
+    </div>
+  </div>
+</dialog>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
