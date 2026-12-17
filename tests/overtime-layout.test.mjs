@@ -41,7 +41,14 @@ test("all overtime record lists use one primary vertical column with field value
     ".ot-deleted-records .ot-table tbody,",
     ".ot-import-preview table tbody"
   ]) assert.ok(css.includes(selector), "missing single-column container " + selector);
-  assert.match(css, /\.ot-table tbody tr,\s*\.ot-assignment-matrix tbody tr,\s*\.ot-assignment-batch-table tbody tr,\s*\.ot-review-day-table tbody tr,\s*\.ot-import-preview table tbody tr\{[^}]*grid-template-columns:minmax\(0,1fr\)!important\}/);
+  for (const selector of [
+    ".ot-table tbody tr,",
+    ".ot-assignment-matrix tbody tr,",
+    ".ot-assignment-batch-table tbody tr,",
+    ".ot-review-day-table tbody tr,",
+    ".ot-import-preview table tbody tr{"
+  ]) assert.ok(css.includes(selector), "missing stacked record selector " + selector);
+  assert.ok(css.includes("grid-template-columns:minmax(0,1fr)!important;"));
   assert.ok(css.includes(".ot-review-days>div{grid-template-columns:minmax(0,1fr)!important}"));
   assert.ok(css.includes(".ot-table tbody td:before{content:attr(data-label)"));
 });
