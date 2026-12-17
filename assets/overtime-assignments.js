@@ -506,8 +506,8 @@ function createMissedSupplement(){
 function render(){
  var s=data();if(!s)return;
  renderDepartmentChecks();
- renderAssignmentSelect();renderAssignmentPanel();renderReviewQueue();renderChangesQueue();renderPrintQueue();renderMissedOptions();renderMissedSupplementList();
- $("ot-assignment-create").disabled=!api.can("overtime_record");
+ renderAssignmentSelect();renderAssignmentPanel();renderReviewQueue();renderChangesQueue();renderPrintQueue();renderMissedOptions();renderMissedSupplementList();renderAssignmentSteps();renderCreateAvailability();
+ if(!api.can("overtime_record")&&!editingGroupId)$("ot-assignment-create").disabled=true;
  if(!api.can("overtime_record"))$("ot-assignment-submit").hidden=true;
 }
 function deleteMasterGroup(){
@@ -604,8 +604,11 @@ function exportFinal(){
 function bind(){
  renderDepartmentChecks();
  $("ot-assignment-form").addEventListener("submit",createAssignment);
- $("ot-assignment-master-select").addEventListener("change",function(){activeGroupId=this.value;var tabs=groupTabs(currentGroup()),pick=tabs.find(function(a){return editable(a);})||tabs[0];activeAssignmentId=pick?pick.id:"";batch=[];lastDate="";render();});
+ $("ot-assignment-master-select").addEventListener("change",function(){if(editingGroupId)cancelEditMaster();activeGroupId=this.value;var tabs=groupTabs(currentGroup()),pick=tabs.find(function(a){return editable(a);})||tabs[0];activeAssignmentId=pick?pick.id:"";batch=[];lastDate="";render();});
  $("ot-assignment-delete-master").addEventListener("click",deleteMasterGroup);
+ $("ot-assignment-edit-master").addEventListener("click",beginEditMaster);
+ $("ot-assignment-cancel-edit").addEventListener("click",cancelEditMaster);
+ $("ot-assignment-from").addEventListener("input",renderCreateAvailability);
  $("ot-assignment-department-tabs").addEventListener("click",function(e){var b=e.target.closest("[data-assignment-tab]");if(b){activeAssignmentId=b.dataset.assignmentTab;batch=[];lastDate="";render();}});
  $("ot-assignment-select").addEventListener("change",function(){activeAssignmentId=this.value;batch=[];render();});
  $("ot-assignment-search").addEventListener("input",renderSearch);
@@ -622,13 +625,23 @@ function bind(){
  ["ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-special-day","ot-assignment-special-label"].forEach(function(id){$(id).addEventListener("input",function(){updateClassification();renderBatch();renderSearch();});$(id).addEventListener("change",function(){updateClassification();renderSearch();});});
  $("ot-assignment-review-list").addEventListener("click",function(e){
   var yes=e.target.closest("[data-review-approve]"),no=e.target.closest("[data-review-return]"),all=e.target.closest("[data-review-all]"),note=e.target.closest("[data-tab-note]"),ret=e.target.closest("[data-tab-return]");
+  var dayYes=e.target.closest("[data-review-day-approve]"),dayNo=e.target.closest("[data-review-day-return]"),tab=e.target.closest("[data-review-tab]"),step=e.target.closest("[data-assignment-step]");
+  if(tab){var item=tab.closest(".ot-review-assignment");var header=item&&item.querySelector("h3");var group=groupAssignments(data().assignments.filter(function(a){return a.employeeReviews&&a.employeeReviews.some(function(r){return r.status==="pending_review";});})).find(function(g){return g.items.some(function(a){return a.id===tab.dataset.reviewTab;});});if(group){reviewTabSelection[group.key]=tab.dataset.reviewTab;renderReviewQueue();}return;}
+  if(dayYes)reviewDay(dayYes.dataset.reviewDayAssignment,dayYes.dataset.reviewDayApprove,"approve");
+  if(dayNo)reviewDay(dayNo.dataset.reviewDayAssignment,dayNo.dataset.reviewDayReturn,"return");
   if(yes)reviewEmployee(yes.dataset.reviewApprove,yes.dataset.reviewEmployee,"approve");
   if(no)reviewEmployee(no.dataset.reviewReturn,no.dataset.reviewEmployee,"return");
   if(all)approveAllInTab(all.dataset.reviewAll);
   if(note)tabReviewAction(note.dataset.tabNote,"note");
   if(ret)tabReviewAction(ret.dataset.tabReturn,"return");
  });
- $("ot-assignment-changes-list").addEventListener("click",function(e){var edit=e.target.closest("[data-correction-edit]"),send=e.target.closest("[data-correction-resubmit]");if(edit)api.editEntry(edit.dataset.correctionEdit);if(send)resubmitEmployee(send.dataset.correctionResubmit,send.dataset.reviewEmployee);});
+ $("ot-assignment-changes-list").addEventListener("click",function(e){
+  var edit=e.target.closest("[data-correction-edit]"),send=e.target.closest("[data-correction-resubmit]"),sendDay=e.target.closest("[data-correction-resubmit-day]"),tab=e.target.closest("[data-changes-tab]");
+  if(tab){var group=groupAssignments(data().assignments.filter(function(a){return(a.employeeReviews||[]).some(function(r){return r.status==="changes_requested";})||assignmentRecords(a,true).some(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true;});})).find(function(g){return g.items.some(function(a){return a.id===tab.dataset.changesTab;});});if(group){changesTabSelection[group.key]=tab.dataset.changesTab;renderChangesQueue();}return;}
+  if(edit)api.editEntry(edit.dataset.correctionEdit);
+  if(send)resubmitEmployee(send.dataset.correctionResubmit,send.dataset.reviewEmployee);
+  if(sendDay)resubmitDay(sendDay.dataset.correctionResubmitDay);
+ });
  $("ot-assignment-print-select").addEventListener("change",function(){printGroupId=this.value;renderFinalPrint();});
  $("ot-assignment-print-final").addEventListener("click",printFinal);
  $("ot-assignment-print-detailed").addEventListener("click",printDetailedGroup);
@@ -642,9 +655,12 @@ function bind(){
  });
  $("ot-missed-master-select").addEventListener("change",function(){missedEmployeeId="";$("ot-missed-selected-employee").textContent="لم يتم اختيار موظف.";renderMissedOptions();renderMissedSupplementList();});
  $("ot-missed-department-select").addEventListener("change",renderMissedOptions);
+ $("ot-missed-employee-department").addEventListener("change",renderMissedOptions);
+ $("ot-missed-create-department").addEventListener("click",createMissedDepartmentSupplement);
  $("ot-missed-employee-search").addEventListener("input",renderMissedSearch);
  $("ot-missed-employee-results").addEventListener("click",function(e){var b=e.target.closest("[data-missed-employee]");if(!b)return;var emp=api.employee(b.dataset.missedEmployee);missedEmployeeId=b.dataset.missedEmployee;$("ot-missed-selected-employee").textContent=emp.name+" · "+(emp.code||"عامل يومي")+" · "+employeeCenter(emp);$("ot-missed-create-supplement").disabled=!api.can("overtime_record");$("ot-missed-employee-results").hidden=true;});
  $("ot-missed-create-supplement").addEventListener("click",createMissedSupplement);
+ $("ot-assignment-steps").addEventListener("click",function(e){var b=e.target.closest("[data-assignment-step]");if(b)api.selectTab(b.dataset.assignmentStep);});
  document.addEventListener("ot-workspace-ready",render);
 }
 bind();render();
