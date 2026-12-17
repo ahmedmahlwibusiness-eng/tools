@@ -386,7 +386,7 @@ function renderChangesQueue(){
    var first=rows[0]||{},details=rows.map(function(y){
     var state=y.status==="rejected_hours"?"مطلوب تعديل":y.status==="pending_hours"?"بانتظار المراجعة":y.status==="pending_payroll"||y.status==="approved"?"معتمد":"—";
     var actions="<button class='btn' data-correction-edit='"+api.esc(y.id)+"' type='button'>تعديل اليوم</button>";
-    if(y.status==="rejected_hours")actions+="<button class='btn primary' data-correction-resubmit-day='"+api.esc(y.id)+"' type='button'>إعادة إرسال اليوم</button>";
+    if(y.status==="rejected_hours"&&!info.allDays)actions+="<button class='btn primary' data-correction-resubmit-day='"+api.esc(y.id)+"' type='button'>إعادة إرسال اليوم</button>";
     return"<tr><td>"+api.esc(y.date)+(y.rejectionReason?"<small class='ot-review-reason'>"+api.esc(y.rejectionReason)+"</small>":"")+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td>"+api.esc(state)+"</td><td>"+actions+"</td></tr>";
    }).join("");
    var legacyAction=info.allDays?"<button class='btn primary' data-correction-resubmit='"+api.esc(a.id)+"' data-review-employee='"+api.esc(id)+"' type='button'>إعادة إرسال جميع أيام الموظف</button>":"";
