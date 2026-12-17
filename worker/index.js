@@ -3021,6 +3021,9 @@ function cleanOvertimeWorkspace(input, actor, previous) {
   if (assignmentsInput.length > 2000) throw Object.assign(new Error("تجاوز عدد بيانات التكليف الحد المسموح."), { status: 413 });
   const assignments = [];
   const assignmentIds = new Set();
+  const previousAssignments = new Map((previous && previous.assignments || []).map(item => [String(item.id), item]));
+  const validReviewStatuses = new Set(["pending_review", "approved", "changes_requested"]);
+  const validWorkflowStatuses = new Set(["draft", "pending_review", "needs_changes", "approved"]);
   for (const raw of assignmentsInput) {
     const item = raw && typeof raw === "object" ? raw : {};
     const assignmentId = String(item.id || "");
@@ -3034,13 +3037,35 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       throw Object.assign(new Error("بيانات أحد بيانات التكليف غير صحيحة."), { status: 400 });
     }
     assignmentIds.add(assignmentId);
+    const previousAssignment = previousAssignments.get(assignmentId);
+    const employeeReviews = previousAssignment && Array.isArray(previousAssignment.employeeReviews)
+      ? previousAssignment.employeeReviews.slice(0, 300).map(review => ({
+          employeeId: String(review.employeeId || "").slice(0, 100),
+          status: validReviewStatuses.has(review.status) ? review.status : "pending_review",
+          history: Array.isArray(review.history) ? review.history.slice(-100).map(event => ({
+            action: String(event.action || "").slice(0, 40), actionLabel: String(event.actionLabel || "").slice(0, 80),
+            comment: String(event.comment || "").slice(0, 500), at: String(event.at || "").slice(0, 40),
+            actorName: String(event.actorName || "").slice(0, 100)
+          })) : []
+        })) : [];
+    const reviewHistory = previousAssignment && Array.isArray(previousAssignment.reviewHistory)
+      ? previousAssignment.reviewHistory.slice(-200).map(event => ({
+          action: String(event.action || "").slice(0, 40), actionLabel: String(event.actionLabel || "").slice(0, 80),
+          comment: String(event.comment || "").slice(0, 500), at: String(event.at || "").slice(0, 40),
+          actorName: String(event.actorName || "").slice(0, 100), employeeId: String(event.employeeId || "").slice(0, 100)
+        })) : [];
     assignments.push({
       id: assignmentId, number: String(item.number || "").slice(0, 40),
       department: department.slice(0, 120), fromDate, toDate,
       title: String(item.title || "بيان تكليف عمل إضافي").slice(0, 160),
       description: String(item.description || "").slice(0, 600),
       status: item.status === "closed" ? "closed" : "open",
-      createdAt: String(item.createdAt || "").slice(0, 40), createdBy: String(item.createdBy || "").slice(0, 100)
+      createdAt: String(previousAssignment && previousAssignment.createdAt || item.createdAt || "").slice(0, 40),
+      createdBy: String(previousAssignment && previousAssignment.createdBy || item.createdBy || "").slice(0, 100),
+      workflowStatus: previousAssignment && validWorkflowStatuses.has(previousAssignment.workflowStatus) ? previousAssignment.workflowStatus : "draft",
+      employeeReviews, reviewHistory,
+      submittedAt: String(previousAssignment && previousAssignment.submittedAt || "").slice(0, 40),
+      approvedAt: String(previousAssignment && previousAssignment.approvedAt || "").slice(0, 40)
     });
   }
   const oldEntries = new Map((previous && previous.entries || []).map(entry => [String(entry.id), entry]));
@@ -3195,43 +3220,102 @@ async function handleOvertimeApi(request, url, env, cors) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
       const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
-      if (!overtimeSame(oldAssignments, nextAssignments)) {
-        for (const item of nextAssignments) {
-          const old = oldAssignments.find(value => value.id === item.id);
-          if (!old) requireOvertimePermission(context, "overtime_record");
-          else if (!overtimeSame(old, item)) requireOvertimePermission(context, "overtime_edit");
+      for (const item of nextAssignments) {
+        const old = oldAssignments.find(value => value.id === item.id);
+        if (!old) { requireOvertimePermission(context, "overtime_record"); continue; }
+        const workflowStatus = old.workflowStatus || "draft";
+        const definitionChanged = ["number","department","fromDate","toDate","title","description"].some(field =>
+          String(old[field] == null ? "" : old[field]) !== String(item[field] == null ? "" : item[field]));
+        if (definitionChanged) {
+          requireOvertimePermission(context, "overtime_edit");
+          if (workflowStatus !== "draft") throw Object.assign(new Error("لا يمكن تعديل بيانات التكليف بعد إرساله للمراجعة."), { status: 409 });
         }
-        if (oldAssignments.some(old => !nextAssignments.some(item => item.id === old.id))) requireOvertimePermission(context, "overtime_delete");
+        if (workflowStatus === "pending_review" || workflowStatus === "approved") {
+          if (!overtimeSame(old.employeeReviews || [], item.employeeReviews || []) || old.workflowStatus !== item.workflowStatus) {
+            throw Object.assign(new Error("حالة المراجعة لا تُعدّل إلا من خلال إجراءات اعتماد التكليف."), { status: 409 });
+          }
+        }
+      }
+      for (const old of oldAssignments) {
+        if (!nextAssignments.some(item => item.id === old.id)) {
+          requireOvertimePermission(context, "overtime_delete");
+          if ((old.workflowStatus || "draft") !== "draft") throw Object.assign(new Error("لا يمكن حذف تكليف سبق إرساله للمراجعة."), { status: 409 });
+        }
       }
       if (!overtimeSame(previous.policy, workspace.policy)) requireOvertimePermission(context, "overtime_manage_policy");
       if (!overtimeSame(previous.brand, workspace.brand)) requireOvertimePermission(context, "overtime_manage_brand");
       const oldEntries = new Map((previous.entries || []).map(entry => [String(entry.id), entry]));
       const newEntries = new Map((workspace.entries || []).map(entry => [String(entry.id), entry]));
+      const assignmentById = new Map(oldAssignments.map(item => [item.id, item]));
+      function canChangeAssignmentEmployee(assignment, employeeId) {
+        if (!assignment) return true;
+        const state = assignment.workflowStatus || "draft";
+        if (state === "draft") return true;
+        if (state !== "needs_changes") return false;
+        return (assignment.employeeReviews || []).some(review => review.employeeId === employeeId && review.status === "changes_requested");
+      }
       for (const [id, entry] of newEntries) {
         const old = oldEntries.get(id);
-        if (!old) requireOvertimePermission(context, "overtime_record");
-        else {
-          const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","note","assignmentId","assignmentNumber","assignmentDepartment","originalCostCenter","assignedCostCenter","isSummoned","summonFromCostCenter","transportAmount","transportCurrency","employeeJob","employeeKind","employeeDailyWage"]
+        const assignment = entry.assignmentId ? assignmentById.get(entry.assignmentId) : null;
+        if (entry.assignmentId && !assignment) throw Object.assign(new Error("بيان التكليف المرتبط بالسجل غير موجود."), { status: 400 });
+        if (!old) {
+          requireOvertimePermission(context, "overtime_record");
+          if (entry.assignmentId && !canChangeAssignmentEmployee(assignment, entry.employeeId)) {
+            throw Object.assign(new Error("لا يمكن إضافة موظفين أو أيام إلى تكليف أُرسل للمراجعة."), { status: 409 });
+          }
+        } else {
+          const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","note","assignmentId","assignmentNumber","assignmentDepartment","originalCostCenter","assignedCostCenter","isSummoned","summonFromCostCenter","transportAmount","transportCurrency","employeeJob","employeeKind","employeeDailyWage","specialDay","specialLabel","typeLabel"]
             .some(field => String(old[field] == null ? "" : old[field]) !== String(entry[field] == null ? "" : entry[field]));
           if (changed) {
-            requireOvertimePermission(context, "overtime_edit");
-            if (["pending_payroll","approved"].includes(old.status)) {
-              throw Object.assign(new Error("لا يمكن تعديل سجل اجتاز اعتماد الساعات. راجع مدير النظام لإجراء تصحيح موثق."), { status: 409 });
+            const oldAssignment = old.assignmentId ? assignmentById.get(old.assignmentId) : null;
+            if (oldAssignment && (oldAssignment.workflowStatus || "draft") === "needs_changes" &&
+                (oldAssignment.employeeReviews || []).some(review => review.employeeId === old.employeeId && review.status === "changes_requested")) {
+              requireOvertimePermission(context, "overtime_record");
+            } else {
+              requireOvertimePermission(context, "overtime_edit");
             }
+            if (old.assignmentId && !canChangeAssignmentEmployee(oldAssignment, old.employeeId)) {
+              throw Object.assign(new Error("لا يمكن تعديل هذا الموظف أثناء المراجعة أو بعد الاعتماد. استخدم قائمة التعديلات المطلوبة."), { status: 409 });
+            }
+            if (["pending_payroll","approved"].includes(old.status)) throw Object.assign(new Error("لا يمكن تعديل سجل اجتاز اعتماد الساعات. راجع مدير النظام لإجراء تصحيح موثق."), { status: 409 });
           }
         }
       }
       for (const [id, old] of oldEntries) {
         if (!newEntries.has(id)) {
           requireOvertimePermission(context, "overtime_delete");
-          if (["pending_payroll","approved"].includes(old.status)) {
-            throw Object.assign(new Error("لا يمكن حذف سجل اجتاز اعتماد الساعات أو المستحقات."), { status: 409 });
+          if (old.assignmentId && !canChangeAssignmentEmployee(assignmentById.get(old.assignmentId), old.employeeId)) {
+            throw Object.assign(new Error("لا يمكن حذف سجلات موظف أُرسل للمراجعة أو اعتمد."), { status: 409 });
           }
+          if (["pending_payroll","approved"].includes(old.status)) throw Object.assign(new Error("لا يمكن حذف سجل اجتاز اعتماد الساعات أو المستحقات."), { status: 409 });
         }
       }
       const result = await overtimeStoreCommand(env, {
         command: "save", workspace, expectedRevision: submittedRevision, actor: context.actor
       });
+      return json(result, 200, cors);
+    }
+    const assignmentSubmitMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/submit$/);
+    if (assignmentSubmitMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_record");
+      const [, workspaceId, assignmentId] = assignmentSubmitMatch;
+      const result = await overtimeStoreCommand(env, { command: "assignment-submit", id: workspaceId, assignmentId, actor: context.actor });
+      return json(result, 200, cors);
+    }
+    const assignmentReviewMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/employees\/([A-Za-z0-9_-]{1,100})\/review$/);
+    if (assignmentReviewMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_approve_hours");
+      const [, workspaceId, assignmentId, employeeId] = assignmentReviewMatch;
+      const data = await request.json(), decision = data.decision === "approve" ? "approve" : "return";
+      if (decision === "return" && !String(data.reason || "").trim()) throw Object.assign(new Error("ملاحظة المراجع إلزامية عند إعادة موظف للتعديل."), { status: 400 });
+      const result = await overtimeStoreCommand(env, { command: "assignment-review", id: workspaceId, assignmentId, employeeId, actor: context.actor, decision, reason: data.reason || "" });
+      return json(result, 200, cors);
+    }
+    const assignmentResubmitMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/employees\/([A-Za-z0-9_-]{1,100})\/resubmit$/);
+    if (assignmentResubmitMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_record");
+      const [, workspaceId, assignmentId, employeeId] = assignmentResubmitMatch;
+      const result = await overtimeStoreCommand(env, { command: "assignment-resubmit", id: workspaceId, assignmentId, employeeId, actor: context.actor });
       return json(result, 200, cors);
     }
     const actionMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/entries\/([A-Za-z0-9_-]{1,100})\/(submit|approve-hours|reject-hours)$/);

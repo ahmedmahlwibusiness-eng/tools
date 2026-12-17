@@ -25,6 +25,30 @@ function audit(record, action, actor, details = "") {
 function workspaceSize(workspace) {
   return new TextEncoder().encode(JSON.stringify(workspace)).byteLength;
 }
+export function deriveAssignmentWorkflowStatus(reviews) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  if (list.some(item => item && item.status === "changes_requested")) return "needs_changes";
+  if (list.length && list.every(item => item && item.status === "approved")) return "approved";
+  return "pending_review";
+}
+function pushAssignmentReviewEvent(assignment, review, action, actor, comment, now) {
+  const event = {
+    action,
+    actionLabel: action === "approved" ? "تم اعتماد الموظف"
+      : action === "changes_requested" ? "أعيد للتعديل"
+      : action === "resubmitted" ? "أعيد الإرسال للمراجعة"
+      : action === "submitted" ? "أرسل للمراجعة" : "تحديث المراجعة",
+    comment: String(comment || "").slice(0, 500),
+    at: now,
+    actorName: actorName(actor)
+  };
+  review.history = Array.isArray(review.history) ? review.history : [];
+  review.history.push(event);
+  if (review.history.length > 100) review.history = review.history.slice(-100);
+  assignment.reviewHistory = Array.isArray(assignment.reviewHistory) ? assignment.reviewHistory : [];
+  assignment.reviewHistory.push({ ...event, employeeId: review.employeeId });
+  if (assignment.reviewHistory.length > 200) assignment.reviewHistory = assignment.reviewHistory.slice(-200);
+}
 function filterPeriod(entry, input) {
   const date = String(entry && entry.date || "");
   const from = String(input.from || "");
@@ -132,13 +156,16 @@ export class OvertimeStore {
             const record = { ...entry };
             const old = oldEntries.get(String(record.id));
             if (!old) {
-              record.status = "pending_hours";
+              const parentAssignment = (workspace.assignments || []).find(item => item.id === record.assignmentId);
+              const remainsDraft = parentAssignment && ["draft", "needs_changes"].includes(parentAssignment.workflowStatus || "draft");
+              record.status = remainsDraft ? "draft" : "pending_hours";
               record.createdByKey = String(actor.key).slice(0, 180);
               record.createdBy = actorName(actor);
               record.createdAt = now;
-              record.submittedAt = now;
+              record.submittedAt = remainsDraft ? "" : now;
               record.events = [];
-              audit(record, "submitted_for_hours_approval", actor, "إرسال سجل جديد للمراجعة.");
+              audit(record, remainsDraft ? "assignment_draft_saved" : "submitted_for_hours_approval", actor,
+                remainsDraft ? "حفظ يوم ضمن مسودة تكليف." : "إرسال سجل جديد للمراجعة.");
               return record;
             }
             record.status = old.status || "pending_hours";
@@ -173,6 +200,101 @@ export class OvertimeStore {
         return result.error
           ? response({ error: result.error, ...(result.workspace ? { workspace: result.workspace } : {}) }, result.status)
           : response({ ok: true, workspace: result.workspace }, result.status);
+      }
+      if (["assignment-submit", "assignment-review", "assignment-resubmit"].includes(command)) {
+        const id = String(input.id || ""), assignmentId = String(input.assignmentId || "");
+        const employeeId = String(input.employeeId || ""), actor = input.actor || {};
+        if (!validId(id) || !validId(assignmentId) || !String(actor.key || "") ||
+            (command !== "assignment-submit" && !validId(employeeId))) {
+          return response({ error: "بيانات عملية مراجعة التكليف غير صالحة." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const assignment = (workspace.assignments || []).find(item => item.id === assignmentId);
+          if (!assignment) return { status: 404, error: "بيان التكليف غير موجود." };
+          const records = (workspace.entries || []).filter(item => item.assignmentId === assignmentId);
+          const now = new Date().toISOString();
+          assignment.employeeReviews = Array.isArray(assignment.employeeReviews) ? assignment.employeeReviews : [];
+          assignment.reviewHistory = Array.isArray(assignment.reviewHistory) ? assignment.reviewHistory : [];
+          if (command === "assignment-submit") {
+            if ((assignment.workflowStatus || "draft") !== "draft") return { status: 409, error: "لا يمكن إرسال التكليف بهذه الحالة. استخدم قائمة التعديلات للموظفين المعادين." };
+            if (!records.length) return { status: 409, error: "لا يمكن إرسال تكليف دون موظفين وأيام عمل." };
+            const employeeIds = Array.from(new Set(records.map(item => String(item.employeeId))));
+            assignment.employeeReviews = employeeIds.map(employeeId => ({ employeeId, status: "pending_review", history: [] }));
+            assignment.workflowStatus = "pending_review";
+            assignment.submittedAt = now;
+            for (const record of records) {
+              record.status = "pending_hours";
+              record.submittedAt = now;
+              audit(record, "assignment_submitted", actor, "إرسال سجل الموظف ضمن بيان التكليف " + assignment.number);
+            }
+            for (const review of assignment.employeeReviews) pushAssignmentReviewEvent(assignment, review, "submitted", actor, "إرسال الموظف للمراجعة.", now);
+          } else {
+            const review = assignment.employeeReviews.find(item => item.employeeId === employeeId);
+            if (!review) return { status: 404, error: "الموظف غير موجود ضمن مراجعات هذا التكليف." };
+            const employeeRecords = records.filter(item => item.employeeId === employeeId);
+            if (!employeeRecords.length) return { status: 404, error: "لا توجد سجلات لهذا الموظف في التكليف." };
+            if (command === "assignment-review") {
+              if (!["pending_review", "needs_changes"].includes(assignment.workflowStatus)) return { status: 409, error: "التكليف ليس في قائمة المراجعة." };
+              if (review.status !== "pending_review") return { status: 409, error: "هذا الموظف ليس بانتظار المراجعة." };
+              const decision = input.decision === "approve" ? "approve" : "return";
+              const reason = String(input.reason || "").trim();
+              if (decision === "return" && !reason) return { status: 400, error: "ملاحظة المراجع إلزامية." };
+              if (decision === "approve") {
+                review.status = "approved";
+                review.approvedAt = now;
+                review.approvedBy = { key: String(actor.key), name: actorName(actor) };
+                for (const record of employeeRecords) {
+                  record.status = "pending_payroll";
+                  record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
+                  record.hoursApprovedAt = now;
+                  audit(record, "assignment_employee_approved", actor, "اعتماد الموظف ضمن بيان التكليف " + assignment.number);
+                }
+                pushAssignmentReviewEvent(assignment, review, "approved", actor, "تمت مراجعة بيانات الموظف واعتمادها.", now);
+              } else {
+                review.status = "changes_requested";
+                review.lastComment = reason.slice(0, 500);
+                review.returnedAt = now;
+                review.returnedBy = { key: String(actor.key), name: actorName(actor) };
+                for (const record of employeeRecords) {
+                  record.status = "rejected_hours";
+                  record.rejectionReason = reason.slice(0, 500);
+                  record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+                  record.rejectedAt = now;
+                  audit(record, "assignment_employee_returned", actor, reason);
+                }
+                pushAssignmentReviewEvent(assignment, review, "changes_requested", actor, reason, now);
+              }
+              assignment.workflowStatus = deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+              assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
+            } else {
+              if (assignment.workflowStatus !== "needs_changes" || review.status !== "changes_requested") return { status: 409, error: "هذا الموظف ليس ضمن قائمة التعديلات المطلوبة." };
+              review.status = "pending_review";
+              review.resubmittedAt = now;
+              for (const record of employeeRecords) {
+                record.status = "pending_hours";
+                record.submittedAt = now;
+                record.rejectionReason = "";
+                record.rejectedBy = null;
+                record.rejectedAt = "";
+                audit(record, "assignment_employee_resubmitted", actor, "إعادة إرسال الموظف بعد التعديل.");
+              }
+              pushAssignmentReviewEvent(assignment, review, "resubmitted", actor, "تم تعديل السجلات وإعادة إرسال الموظف للمراجعة.", now);
+              assignment.workflowStatus = deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+            }
+          }
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية مراجعة التكليف تجاوز حد التخزين الآمن." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, assignment };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment })
+          : response({ error: result.error }, result.status);
       }
       if (command === "submit" || command === "approve-hours" || command === "reject-hours") {
         const id = String(input.id || "");
