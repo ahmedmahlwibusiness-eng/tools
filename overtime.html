@@ -177,7 +177,13 @@
 
     <section class="ot-panel" data-panel="permissions">
       <div class="ot-panel-heading"><div><h2>إدارة الصلاحيات</h2><p>التحكم في الوصول إلى الأداة يتم من لوحة إدارة مركز الأدوات.</p></div><a class="btn primary" href="admin.html">فتح إدارة الصلاحيات</a></div>
-      <div class="ot-card ot-permissions-note"><h3>صلاحية الأداة</h3><p>يمكن لمالك النظام تفعيل أو إيقاف «حساب الأجر الإضافي» لكل عضو من مصفوفة صلاحيات الأدوات. مدير النظام يحتفظ بالوصول الإداري.</p><div class="ot-permission-warning"><strong>تنبيه:</strong> هذه النسخة الأولى تطبق صلاحية الوصول إلى الوحدة على مستوى الأداة. لم تُفعّل بعد صلاحيات إجراءات منفصلة واعتمادات متعددة المستخدمين على الخادم؛ لذلك لا تستخدمها كبديل عن دورة اعتماد الرواتب الإنتاجية قبل استكمال هذه المرحلة.</div></div>
+      <div class="ot-card ot-permissions-note">
+        <h3>الصلاحيات الممنوحة لهذا الحساب</h3>
+        <p>يحدد مدير النظام الصلاحيات لكل مستخدم بصورة مستقلة من لوحة إدارة مركز الأدوات. لا يوجد مسار اعتماد ثابت مفروض على جميع الشركات؛ يمكن منح اعتماد الساعات واعتماد المستحقات لمستخدم واحد أو لمستخدمين مختلفين.</p>
+        <div id="ot-current-permissions" class="ot-current-permissions" aria-live="polite"><span>جارٍ تحميل صلاحيات الحساب…</span></div>
+        <div class="ot-permission-warning"><strong>حدود التشغيل الحالية:</strong> تم إعداد صلاحيات الاعتماد والتحقق منها في الخادم، لكن سجلات هذه النسخة ما زالت محفوظة محلياً في متصفح المستخدم. لا يمكن بعد تمرير السجل بين موظف الإدخال والمعتمدين عبر أجهزة وحسابات مختلفة. يلزم استكمال التخزين المركزي وسير الاعتماد الخادمي قبل تفعيل الاعتماد الإنتاجي.</div>
+        <a class="btn primary" href="admin.html">إدارة صلاحيات المستخدمين</a>
+      </div>
     </section>
 
     <div class="ot-footnote">نسخة تشغيل أولى · البيانات محفوظة محلياً في متصفح هذا الحساب والجهاز. لا تتم مزامنتها تلقائياً مع بقية المستخدمين أو الأجهزة.</div>
@@ -190,6 +196,6 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=1"></script>
+<script src="assets/overtime.js?v=2"></script>
 </body>
 </html>
