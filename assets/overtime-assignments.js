@@ -15,18 +15,38 @@ function groupRecords(g,includeVoided){var tabs=groupTabs(g),ids=new Set(tabs.ma
 function allGroupTabsApproved(g){var tabs=groupTabs(g);return tabs.length>0&&tabs.every(function(a){return a.workflowStatus==="approved";});}
 function originalTabsApproved(g){var tabs=groupTabs(g).filter(function(a){return !a.isSupplement;});return tabs.length>0&&tabs.every(function(a){return a.workflowStatus==="approved";});}
 function groupStats(g){var tabs=groupTabs(g),emp={},approved={},pending={},returned={};tabs.forEach(function(a){assignmentRecords(a).forEach(function(entry){emp[entry.employeeId]=1;});(a.employeeReviews||[]).forEach(function(r){emp[r.employeeId]=1;if(r.status==="approved")approved[r.employeeId]=1;else if(r.status==="pending_review")pending[r.employeeId]=1;else if(r.status==="changes_requested")returned[r.employeeId]=1;});});return{tabs:tabs,total:tabs.length,done:tabs.filter(function(a){return a.workflowStatus==="approved";}).length,employees:Object.keys(emp).length,approved:Object.keys(approved).length,pending:Object.keys(pending).length,returned:Object.keys(returned).length,complete:tabs.length>0&&tabs.every(function(a){return a.workflowStatus==="approved";})};}
+function duplicateMasterSets(){
+ var s=data(),map=new Map();if(!s)return[];
+ s.assignmentGroups.forEach(function(g){var date=String(g.fromDate||"");if(!map.has(date))map.set(date,[]);map.get(date).push(g);});
+ return Array.from(map.entries()).filter(function(item){return item[1].length>1;}).map(function(item){return{date:item[0],groups:item[1]};}).sort(function(a,b){return a.date.localeCompare(b.date);});
+}
+function mergeHistoricalDuplicateGroups(){
+ var sets=duplicateMasterSets();
+ if(!sets.length){api.say("لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة.");return;}
+ if(!api.can("overtime_edit")||!api.can("overtime_record")){api.say("تحتاج معالجة التكرارات إلى صلاحية تعديل التكليفات وتسجيلها.",true);return;}
+ var details=sets.map(function(set){return set.date+": "+set.groups.map(function(g){return g.number||g.id;}).join(" + ");}).join("\\n");
+ var message="سيتم ضم التبويبات التابعة للتكليفات التي تحمل تاريخ بداية واحداً تحت التكليف الأقدم.\\n\\n"+details+
+  "\\n\\nسيُحفظ رقم التكليف الأقدم، وتبقى أرقام التبويبات والسجلات وتواريخ المراجعة والاعتمادات كما هي. لن تُحذف ساعات أو مبالغ أو سجلات عمليات. هل تريد تنفيذ المعالجة؟";
+ if(!window.confirm(message))return;
+ api.workflow("assignment-groups/merge-duplicates",{}).then(function(result){
+  var count=Array.isArray(result.merged)?result.merged.length:0;
+  api.say("تمت معالجة "+count+" تاريخ مكرر. جُمعت التبويبات تحت أرقام التكليفات الرئيسية الأقدم مع الاحتفاظ بالسجلات والاعتمادات.");
+ }).catch(function(error){api.say(error.message,true);});
+}
 function renderCreateAvailability(){
- var from=$("ot-assignment-from").value,lock=$("ot-assignment-create-lock"),button=$("ot-assignment-create");
- if(!button||!lock)return;
+ var from=$("ot-assignment-from").value,button=$("ot-assignment-create"),message=$("ot-assignment-create-lock-message");
+ if(!button||!message)return;
  var sameDateAsEditedTask=!!editingGroupId&&!!masterEditSnapshot&&from===masterEditSnapshot.fromDate;
  var duplicate=!!from&&!sameDateAsEditedTask&&data().assignmentGroups.some(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
- var legacyDuplicates=from&&data().assignmentGroups.filter(function(g){return g.fromDate===from;}).length>1;
+ var sets=duplicateMasterSets(),hasLegacyDuplicates=sets.length>0;
  button.disabled=!api.can("overtime_record")||(!editingGroupId&&!!duplicate);
- lock.textContent=duplicate
+ message.textContent=duplicate
   ?"يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية "+from+". افتح التكليف الموجود لإضافة الإدارات والملحقات، أو اختر تاريخ بداية مختلفاً."
-  :legacyDuplicates
-   ?"تم العثور على تكليفات قديمة بتاريخ البداية نفسه. يمكنك متابعة تعديل سجلاتها وحفظها، لكن لا يمكن إنشاء تكليف رئيسي جديد بهذا التاريخ. عالج التكرار بضم التبويبات القديمة إلى تكليف واحد."
+  :hasLegacyDuplicates
+   ?"تم العثور على "+sets.length+" تاريخ/تواريخ قديمة بها تكليفات رئيسية مكررة. يمكنك مواصلة العمل عليها، أو ضم التبويبات القديمة في تكليف واحد مع الاحتفاظ بالسجلات والاعتمادات."
    :"يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لإعداد تكليف آخر، اختر تاريخ بداية مختلفاً. الإدارات المنسية تضاف كملحق إلى التكليف نفسه.";
+ var mergeButton=$("ot-assignment-merge-duplicates");
+ if(mergeButton){mergeButton.hidden=!hasLegacyDuplicates||!api.can("overtime_edit")||!api.can("overtime_record");mergeButton.disabled=!hasLegacyDuplicates;mergeButton.textContent="معالجة "+sets.length+" تاريخ مكرر وضم التبويبات";}
  if(editingGroupId){button.disabled=!api.can("overtime_edit")||!!duplicate;button.textContent="حفظ تعديلات التكليف";}
  else button.textContent="الخطوة 1: إنشاء التكليف والتبويبات";
 }
@@ -629,6 +649,7 @@ function bind(){
  $("ot-assignment-delete-master").addEventListener("click",deleteMasterGroup);
  $("ot-assignment-edit-master").addEventListener("click",beginEditMaster);
  $("ot-assignment-cancel-edit").addEventListener("click",cancelEditMaster);
+ $("ot-assignment-merge-duplicates").addEventListener("click",mergeHistoricalDuplicateGroups);
  $("ot-assignment-from").addEventListener("input",renderCreateAvailability);
  $("ot-assignment-department-tabs").addEventListener("click",function(e){var b=e.target.closest("[data-assignment-tab]");if(b){activeAssignmentId=b.dataset.assignmentTab;batch=[];lastDate="";render();}});
  $("ot-assignment-select").addEventListener("change",function(){activeAssignmentId=this.value;batch=[];render();});
