@@ -1,5 +1,5 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
-import { OvertimeStore } from "./overtime-store.js";
+import { OvertimeStore, validateAssignmentGroupStartDates } from "./overtime-store.js";
 export { OvertimeStore };
 // Deploy latest owner-recovery diagnostics and refreshed admin settings UI to production.
 // Keep the owner recovery email button testable even when relay settings need correction.
@@ -3300,21 +3300,12 @@ async function handleOvertimeApi(request, url, env, cors) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
       const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
+      validateAssignmentGroupStartDates(oldGroups, nextGroups);
       for (const group of nextGroups) {
         const old = oldGroups.find(value => value.id === group.id);
-        const conflictsWithOtherGroup = nextGroups.some(value => value.id !== group.id && value.fromDate === group.fromDate);
         if (!old) {
           requireOvertimePermission(context, "overtime_record");
-          if (conflictsWithOtherGroup) {
-            throw Object.assign(new Error("يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية هذا. افتح التكليف الموجود لإضافة الإدارات أو الملحقات، أو اختر تاريخ بداية مختلفاً."), { status: 409 });
-          }
           continue;
-        }
-        // Historical duplicate start dates are tolerated while the legacy task
-        // itself remains on its original date, so users can still edit and save
-        // its days. A date change must not create another collision.
-        if (group.fromDate !== old.fromDate && conflictsWithOtherGroup) {
-          throw Object.assign(new Error("لا يمكن تغيير تاريخ بداية التكليف إلى تاريخ مستخدم في تكليف رئيسي آخر."), { status: 409 });
         }
         const definitionChanged = ["number","title","description","fromDate","toDate"].some(field =>
           String(old[field] == null ? "" : old[field]) !== String(group[field] == null ? "" : group[field])) ||
