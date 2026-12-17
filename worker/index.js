@@ -3248,7 +3248,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       updatedAt: new Date().toISOString()
     });
   }
-  const cleanEvents = events => (Array.isArray(events) ? events.slice(-200) : []).map(event => ({
+  const cleanEvents = (events, limit) => (Array.isArray(events) ? events.slice(-(limit || 200)) : []).map(event => ({
     action: String(event && event.action || "").slice(0, 80),
     at: String(event && event.at || "").slice(0, 40),
     actorKey: String(event && event.actorKey || "").slice(0, 180),
@@ -3274,7 +3274,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       ? { key: String(row.voidedBy.key || "").slice(0, 180), name: String(row.voidedBy.name || "").slice(0, 100) } : null;
     return record;
   });
-  const systemEvents = cleanEvents(source.systemEvents).slice(-300);
+  const systemEvents = cleanEvents(source.systemEvents, 300).slice(-300);
   return {
     id, company, brand, policy, employees, entries, assignments, assignmentGroups,
     deletedEntries, systemEvents,
