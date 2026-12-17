@@ -103,7 +103,7 @@
 <label for="ot-assignment-search">ابحث بالرقم الوظيفي أو اسم الموظف</label><input id="ot-assignment-search" type="search" autocomplete="off" placeholder="اكتب الرقم أو جزءاً من الاسم">
 <label class="ot-assignment-check"><input id="ot-assignment-search-all-centers" type="checkbox"> البحث في جميع الإدارات والمراكز لإضافة موظف مستدعى</label><div id="ot-assignment-search-results" class="ot-assignment-search-results" hidden></div></div>
 <div class="ot-card-heading ot-batch-heading"><div><h3>موظفو هذا اليوم</h3><p>الفترة الافتراضية تطبق على الجميع، ويمكن تعديل وقت أي موظف منفرداً.</p></div><button class="btn" id="ot-assignment-apply-common" type="button">تطبيق الفترة المشتركة على الجميع</button></div>
-<div class="ot-table-wrap"><table class="ot-table ot-assignment-batch-table"><thead><tr><th>م</th><th>الرقم والموظف</th><th>المركز الأصلي</th><th>مركز التكلفة المستفيد</th><th>من</th><th>إلى</th><th>استراحة</th><th>المواصلات</th><th>إجراء</th></tr></thead><tbody id="ot-assignment-batch-body"></tbody></table><div class="ot-empty" id="ot-assignment-batch-empty">ابحث عن الموظفين وأضف المشاركين في يوم العمل المحدد.</div></div>
+<div class="ot-table-wrap"><table class="ot-table ot-assignment-batch-table"><thead><tr><th>م</th><th>الرقم والموظف</th><th>المركز الأصلي</th><th>مركز التكلفة المستفيد</th><th>من</th><th>إلى</th><th>استراحة</th><th>ساعات الدوام</th><th>المواصلات</th><th>إجراء</th></tr></thead><tbody id="ot-assignment-batch-body"></tbody></table><div class="ot-empty" id="ot-assignment-batch-empty">ابحث عن الموظفين وأضف المشاركين في يوم العمل المحدد.</div></div>
 <div class="ot-assignment-live"><span>عدد الموظفين المحددين</span><strong id="ot-assignment-batch-count">0</strong><span>المبالغ التقديرية</span><strong id="ot-assignment-batch-amount">0.00</strong></div>
 <div class="ot-form-actions"><button class="btn primary" id="ot-assignment-save-day" type="button">حفظ يوم العمل لجميع الموظفين</button><button class="btn" id="ot-assignment-clear-batch" type="button">إفراغ قائمة اليوم</button></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>السجل التراكمي للأيام والموظفين</h3><p>كل موظف في صف واحد، وكل يوم عمل في عمود مستقل. كل خلية تحتفظ بتفاصيل الفترة.</p></div><button class="btn primary" id="ot-assignment-submit" type="button">إرسال التكليف للمراجعة</button></div>
@@ -249,6 +249,6 @@
 <script>TG.init()</script>
 <script src="assets/overtime.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime-assignments.js?v=4"></script>
+<script src="assets/overtime-assignments.js?v=5"></script>
 </body>
 </html>
