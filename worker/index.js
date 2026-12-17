@@ -3104,7 +3104,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const tabIds = Array.from(new Set((Array.isArray(item.tabIds) ? item.tabIds : [])
       .map(value => String(value || "")).filter(value => /^[A-Za-z0-9_-]{1,100}$/.test(value)))).slice(0, 200);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(groupId) || assignmentGroupIds.has(groupId) ||
-        !String(item.title || "").trim() || !departments.length ||
+        !String(item.title || "").trim() ||
         !validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
       throw Object.assign(new Error("بيانات التكليف الرئيسي غير صحيحة."), { status: 400 });
     }
@@ -3385,8 +3385,7 @@ async function handleOvertimeApi(request, url, env, cors) {
           continue;
         }
         const definitionChanged = ["number","title","description","fromDate","toDate"].some(field =>
-          String(old[field] == null ? "" : old[field]) !== String(group[field] == null ? "" : group[field])) ||
-          !overtimeSame(old.departments || [], group.departments || []);
+          String(old[field] == null ? "" : old[field]) !== String(group[field] == null ? "" : group[field]));
         if (definitionChanged) {
           const existingTabs = (old.tabIds || []).map(id => (previous.assignments || []).find(tab => tab.id === id)).filter(Boolean);
           if (existingTabs.some(tab => (tab.workflowStatus || "draft") !== "draft")) {
@@ -3397,12 +3396,17 @@ async function handleOvertimeApi(request, url, env, cors) {
         const addedTabs = (group.tabIds || []).filter(id => !(old.tabIds || []).includes(id));
         if (addedTabs.length) {
           const existingTabs = (old.tabIds || []).map(id => (previous.assignments || []).find(tab => tab.id === id)).filter(Boolean);
-          if (!existingTabs.length || existingTabs.some(tab => tab.workflowStatus !== "approved")) {
-            throw Object.assign(new Error("لا يمكن إضافة ملحق لموظف منسي قبل اعتماد جميع تبويبات التكليف الأصلي."), { status: 409 });
+          const allExistingDraft = existingTabs.every(tab => (tab.workflowStatus || "draft") === "draft");
+          const allExistingApproved = existingTabs.length > 0 && existingTabs.every(tab => tab.workflowStatus === "approved");
+          if (!allExistingDraft && !allExistingApproved) {
+            throw Object.assign(new Error("أكمل مراجعة التبويبات الحالية أو اعتمادها قبل إضافة إدارات أو ملحقات جديدة."), { status: 409 });
           }
           const newTabs = addedTabs.map(id => nextAssignments.find(tab => tab.id === id));
-          if (newTabs.some(tab => !tab || tab.masterAssignmentId !== group.id || tab.isSupplement !== true)) {
-            throw Object.assign(new Error("لا يمكن إضافة تبويب جديد إلى تكليف مكتمل إلا كملحق موظف منسي."), { status: 409 });
+          if (allExistingDraft && newTabs.some(tab => !tab || tab.masterAssignmentId !== group.id || tab.isSupplement === true)) {
+            throw Object.assign(new Error("عند إضافة إدارة إلى تكليف لم يبدأ اعتماده، يجب ربط تبويب إدارة عادي بالتكليف الرئيسي نفسه."), { status: 409 });
+          }
+          if (allExistingApproved && newTabs.some(tab => !tab || tab.masterAssignmentId !== group.id || tab.isSupplement !== true || !["department","employee"].includes(tab.supplementType))) {
+            throw Object.assign(new Error("بعد اعتماد التكليف، لا يمكن إضافة تبويب جديد إلا كملحق إدارة أو موظف منسي."), { status: 409 });
           }
           requireOvertimePermission(context, "overtime_record");
         }

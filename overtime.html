@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=18">
+<link rel="stylesheet" href="assets/overtime.css?v=19">
 </head>
 <body>
 <div id="chrome"></div>
@@ -34,13 +34,12 @@
   <div id="ot-app" hidden>
     <section class="ot-workspace-bar">
       <div class="ot-workspace-select">
-        <label for="ot-workspace-select">الشركة / مساحة العمل</label>
-        <select id="ot-workspace-select"></select>
+        <label>الشركة الحالية</label>
+        <strong id="ot-current-company-name">اسم الشركة حسب إعدادات الهوية والطباعة</strong>
+        <small>اسم الشركة والكليشة المطبوعة يُؤخذان من الإعدادات المحفوظة.</small>
       </div>
       <div class="ot-workspace-actions">
         <button class="btn" id="ot-sync-workspaces" type="button">تحديث البيانات</button>
-        <button class="btn primary" id="ot-new-workspace" type="button">+ شركة جديدة</button>
-        <button class="btn" id="ot-duplicate-workspace" type="button">نسخ الإعدادات</button>
       </div>
     </section>
 
@@ -82,19 +81,17 @@
     </section>
 
 <section class="ot-panel" data-panel="assignments">
-<div class="ot-panel-heading"><div><h2>إعداد تكليف العمل الإضافي</h2><p>أنشئ تكليفاً مستقلاً لكل إدارة، وسجّل الموظفين يوماً بيوم قبل إرساله للمراجعة.</p></div><span class="ot-law-chip">إدخال يومي · سجل تراكمي</span></div>
+<div class="ot-panel-heading"><div><h2>إعداد تكليف العمل الإضافي</h2><p>احجز تاريخ التكليف الرئيسي أولاً، ثم أضف الإدارات التي ستشارك فيه متى احتجت.</p></div><span class="ot-law-chip">التاريخ أولاً · الإدارات لاحقاً</span></div>
 <form id="ot-assignment-form" class="ot-card ot-assignment-header">
-<div class="ot-card-heading"><div><h3>إنشاء التكليف الرئيسي</h3><p>اختر الإدارات التي ستشارك في التكليف. سينشئ النظام تبويباً مستقلاً لكل إدارة.</p></div><span class="ot-law-chip">تكليف متعدد الإدارات</span></div>
+<div class="ot-card-heading"><div><h3>إنشاء التكليف الرئيسي وحجز تاريخه</h3><p>يكفي تحديد الموضوع والفترة لحجز تاريخ البداية. لا يلزم اختيار أي إدارة في هذه المرحلة.</p></div><span class="ot-law-chip">تكليف رئيسي واحد لكل تاريخ بداية</span></div>
 <div class="ot-form-grid">
 <label>موضوع التكليف<input id="ot-assignment-title" maxlength="160" value="بيان تكليف عمل إضافي" required></label>
 <label>الفترة من تاريخ<input id="ot-assignment-from" type="date" required></label>
 <label>الفترة إلى تاريخ<input id="ot-assignment-to" type="date" required></label>
 <label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
-<div class="ot-full"><div class="ot-card-heading"><h3>الإدارات المكلفة</h3><span class="ot-muted">ضع علامة صح أمام كل إدارة مشاركة</span></div>
-<div id="ot-assignment-department-checks" class="ot-department-check-grid"></div></div>
-<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لا يمكن إنشاء تكليف آخر بالتاريخ نفسه؛ اختر تاريخ بداية مختلفاً.</span>
+<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">يحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات وإضافتها يتم بعد إنشاء التكليف، ولا يؤثر في حجز التاريخ.</span>
 <button class="btn" id="ot-assignment-merge-duplicates" type="button" hidden>ضم التكليفات القديمة المتكررة بأمان</button></div>
-<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">الخطوة 1: إنشاء التكليف والتبويبات</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن تعديل التكليف</button></div>
+<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن تعديل التكليف</button></div>
 </div></form>
 <div class="ot-assignment-steps" id="ot-assignment-steps" aria-label="خطوات تنفيذ التكليف"></div>
 <article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
@@ -105,6 +102,11 @@
 <button class="btn" id="ot-assignment-delete-master" type="button" hidden>حذف التكليف الرئيسي</button>
 </div>
 <div id="ot-assignment-master-dashboard" class="ot-assignment-master-dashboard"></div>
+<section class="ot-assignment-department-linker" id="ot-assignment-department-linker">
+  <div class="ot-card-heading"><div><h3>إضافة الإدارات للتكليف المحدد</h3><p>اختر إدارة واحدة أو أكثر بعد حجز تاريخ التكليف الرئيسي. يمكن إضافة الإدارات تباعاً، ولا تحتاج إلى إنشاء تكليف رئيسي جديد.</p></div><span class="ot-law-chip">اختيار مرن</span></div>
+  <div id="ot-assignment-add-department-checks" class="ot-department-check-grid"></div>
+  <div class="ot-form-actions"><span id="ot-assignment-department-linker-status" class="ot-muted">اختر تكليفاً رئيسياً أولاً.</span><button class="btn primary" id="ot-assignment-add-departments" type="button" disabled>إضافة الإدارات المحددة إلى التكليف</button></div>
+</section>
 <div id="ot-assignment-department-tabs" class="ot-assignment-department-tabs"></div>
 <select id="ot-assignment-select" hidden aria-hidden="true"><option value="">لا يوجد تبويب نشط</option></select>
 <div class="ot-assignment-day-controls">
@@ -272,7 +274,7 @@
           <div class="ot-check-row"><label><input id="ot-brand-show-logo" type="checkbox" checked> إظهار الشعار</label><label><input id="ot-brand-watermark" type="checkbox"> علامة مائية خفيفة</label></div>
           <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ هوية الشركة</button><button class="btn" id="ot-brand-clear-logo" type="button">إزالة الشعار</button></div>
         </div>
-        <div class="ot-card ot-brand-preview-card"><div class="ot-card-heading"><h3>معاينة ترويسة التقرير</h3><span class="ot-muted">تتحدث عند الحفظ</span></div><div class="ot-paper-preview" id="ot-paper-preview"></div><p class="ot-muted">كل شركة تحتفظ بهويتها المستقلة. تغيير الشعار أو الألوان لا يعدّل تقارير تم تصديرها سابقاً.</p></div>
+        <div class="ot-card ot-brand-preview-card"><div class="ot-card-heading"><h3>معاينة ترويسة التقرير</h3><span class="ot-muted">تتحدث عند الحفظ</span></div><div class="ot-paper-preview" id="ot-paper-preview"></div><p class="ot-muted">تُستخدم بيانات الشركة والشعار والألوان المحفوظة هنا في جميع كشوف الطباعة الجديدة. لا تتغير التقارير التي سبق تصديرها.</p></div>
       </form>
       </div>
       <div class="ot-settings-pane" data-settings-pane="permissions">
@@ -291,7 +293,7 @@
   </div>
 </main>
 <div id="overtime-print-sheet" aria-hidden="true"></div>
-<dialog id="ot-help-dialog" class="ot-dialog"><form method="dialog" class="ot-dialog-box"><button class="ot-dialog-close" value="close" aria-label="إغلاق">×</button><h2>دليل الاستخدام</h2><ol><li>أنشئ مساحة عمل لكل شركة أو فرع.</li><li>أدخل الموظفين والأجر الأساسي وساعات العمل القياسية.</li><li>أنشئ تكليفاً رئيسياً وحدد الإدارات المكلفة والفترة.</li><li>افتح تبويب كل إدارة، وسجّل ساعات الموظفين يوماً بيوم. استخدم خيار البحث في جميع الإدارات عند استدعاء موظف من خارج الإدارة.</li><li>أرسل التكليف للمراجعة، ثم راجع سجل الساعات والتقرير النهائي.</li><li>خصص شعار الشركة وألوانها قبل طباعة الكشوف، وصدّر السجل إلى CSV أو اطبع تقرير A4.</li></ol><p>تُحفظ بيانات الشركات والموظفين والساعات مركزياً على خادم الأداة. احتفظ بنسخ احتياطية منتظمة؛ ولا تُعد الأداة بديلاً عن نظام الموارد البشرية أو الرواتب المتكامل.</p><button class="btn primary" value="close">فهمت</button></form></dialog>
+<dialog id="ot-help-dialog" class="ot-dialog"><form method="dialog" class="ot-dialog-box"><button class="ot-dialog-close" value="close" aria-label="إغلاق">×</button><h2>دليل الاستخدام</h2><ol><li>أدخل اسم الشركة وبيانات الترويسة من «الإعدادات ← هوية الشركة والطباعة».</li><li>أدخل الموظفين والأجر الأساسي وساعات العمل القياسية في «الإعدادات ← قاعدة البيانات».</li><li>أنشئ التكليف الرئيسي بتحديد موضوعه وفترة عمله؛ يحجز تاريخ البداية قبل اختيار الإدارات.</li><li>افتح تبويب كل إدارة، وسجّل ساعات الموظفين يوماً بيوم. استخدم خيار البحث في جميع الإدارات عند استدعاء موظف من خارج الإدارة.</li><li>أرسل التكليف للمراجعة، ثم راجع سجل الساعات والتقرير النهائي.</li><li>خصص شعار الشركة وألوانها قبل طباعة الكشوف، وصدّر السجل إلى CSV أو اطبع تقرير A4.</li></ol><p>تُحفظ بيانات الشركة والموظفين والساعات مركزياً على خادم الأداة. احتفظ بنسخ احتياطية منتظمة؛ ولا تُعد الأداة بديلاً عن نظام الموارد البشرية أو الرواتب المتكامل.</p><button class="btn primary" value="close">فهمت</button></form></dialog>
 <dialog id="ot-excel-restore-dialog" class="ot-dialog">
   <form method="dialog" class="ot-dialog-box ot-restore-dialog-box">
     <button class="ot-dialog-close" value="cancel" aria-label="إغلاق">×</button>
@@ -331,7 +333,7 @@
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime.js?v=22"></script>
-<script src="assets/overtime-assignments.js?v=16"></script>
+<script src="assets/overtime.js?v=23"></script>
+<script src="assets/overtime-assignments.js?v=17"></script>
 </body>
 </html>

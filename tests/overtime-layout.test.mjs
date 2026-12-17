@@ -79,3 +79,26 @@ test("table action buttons remain inside each corresponding record row", () => {
   assert.match(assignments, /data-review-day-approve/);
   assert.match(assignments, /data-correction-edit/);
 });
+
+
+test("overtime runs in one current company and reads the printed letterhead from saved settings", () => {
+  assert.ok(html.includes('id="ot-current-company-name"'));
+  assert.doesNotMatch(html, /id="ot-workspace-select"|id="ot-new-workspace"|id="ot-duplicate-workspace"/);
+  assert.ok(client.includes("function choosePrimaryWorkspace(items)"));
+  assert.ok(client.includes('label.textContent=space&&space.company&&space.company.name'));
+  assert.ok(client.includes("function printHeader(title,period)"));
+  assert.ok(client.includes("var s=active(),c=s.company,b=s.brand"));
+  assert.ok(client.includes("esc(c.name)"));
+  assert.ok(client.includes("b.logoData&&b.showLogo!==false"));
+});
+
+test("master assignment reserves its start date before departments are selected", () => {
+  assert.ok(html.includes('id="ot-assignment-add-department-checks"'));
+  assert.ok(html.includes('id="ot-assignment-add-departments"'));
+  assert.doesNotMatch(html, /id="ot-assignment-department-checks"/);
+  assert.ok(assignments.includes("function addSelectedDepartments()"));
+  assert.ok(assignments.includes("departments:[],tabIds:[]"));
+  assert.ok(assignments.includes('button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"'));
+  assert.ok(assignments.includes('$("ot-assignment-add-departments").addEventListener("click",addSelectedDepartments)'));
+  assert.ok(css.includes(".ot-assignment-department-linker"));
+});

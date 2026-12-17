@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { deriveAssignmentWorkflowStatus, validateAssignmentGroupStartDates } from "../worker/overtime-store.js";
 
 test("legacy duplicate start dates remain editable while new duplicate master tasks are rejected", () => {
@@ -495,4 +496,36 @@ test("duplicate master merge refuses broken tab links without persisting partial
   assert.equal(after.revision, before.revision);
   assert.equal(after.assignmentGroups.length, 2);
   assert.equal(after.assignments[0].masterAssignmentId, "wrong-master");
+});
+
+
+test("a main task reserves its start date even before any department is attached", () => {
+  const reserved = {
+    id: "master_reserved_date", number: "OT-20261220-001",
+    title: "تكليف تجريبي", fromDate: "2026-12-20", toDate: "2026-12-24",
+    departments: [], tabIds: []
+  };
+  assert.equal(validateAssignmentGroupStartDates([], [reserved]), true);
+  assert.throws(
+    () => validateAssignmentGroupStartDates([reserved], [
+      reserved,
+      { ...reserved, id: "master_duplicate", number: "OT-20261220-002" }
+    ]),
+    error => error && error.status === 409
+  );
+  const attachedLater = {
+    ...reserved,
+    departments: ["الإنتاج"],
+    tabIds: ["assignment_production"]
+  };
+  assert.equal(validateAssignmentGroupStartDates([reserved], [attachedLater]), true);
+});
+
+test("the workspace save route allows draft department tabs to be attached after date reservation", async () => {
+  const worker = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes("const allExistingDraft = existingTabs.every"));
+  assert.ok(worker.includes("const allExistingApproved = existingTabs.length > 0"));
+  assert.ok(worker.includes("allExistingDraft && newTabs.some"));
+  assert.ok(worker.includes("allExistingApproved && newTabs.some"));
+  assert.doesNotMatch(worker, /!String\(item\.title \|\| ""\)\.trim\(\) \|\| !departments\.length/);
 });
