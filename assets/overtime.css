@@ -653,3 +653,12 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-reset-dialog-box .ot-form-actions{display:grid;grid-template-columns:1fr}
  .ot-reset-dialog-box .ot-form-actions .btn{width:100%;white-space:normal}
 }
+
+
+/* Employee master-data import controls */
+.ot-employee-import-tools{display:flex;align-items:center;justify-content:flex-start;gap:.55rem;flex-wrap:wrap;min-width:0}
+.ot-employee-import-tools .ot-muted{font-size:.76rem;overflow-wrap:anywhere}
+.ot-import-preview .ot-muted{line-height:1.7}
+.ot-import-preview table{min-width:560px}
+.ot-import-preview .ot-import-result{white-space:nowrap;font-weight:700}
+@media(max-width:700px){.ot-employee-import{grid-template-columns:1fr}.ot-employee-import-tools{align-items:stretch}.ot-employee-import-tools .btn{flex:1}.ot-employee-import-tools .ot-muted{flex-basis:100%}}

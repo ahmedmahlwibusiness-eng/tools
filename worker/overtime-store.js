@@ -123,46 +123,44 @@ export class OvertimeStore {
             return { status: 400, error: "اسم الشركة المكتوب لا يطابق اسم الشركة المحددة. لم يتم حذف أي بيانات." };
           }
           const counts = {
-            employees: Array.isArray(previous.employees) ? previous.employees.length : 0,
             entries: Array.isArray(previous.entries) ? previous.entries.length : 0,
-            deletedEntries: Array.isArray(previous.deletedEntries) ? previous.deletedEntries.length : 0,
             assignments: Array.isArray(previous.assignments) ? previous.assignments.length : 0,
             assignmentGroups: Array.isArray(previous.assignmentGroups) ? previous.assignmentGroups.length : 0
           };
-          const now = new Date().toISOString();
-          const reset = {
-            id,
-            company: clone(previous.company || {}),
-            brand: clone(previous.brand || {}),
-            policy: clone(previous.policy || {}),
-            employees: [],
-            entries: [],
-            deletedEntries: [],
-            assignments: [],
-            assignmentGroups: [],
-            systemEvents: [{
-              action: "workspace_reset",
-              at: now,
-              actorKey: String(actor.key).slice(0, 180),
-              actorName: actorName(actor),
-              details: "تم تصفير بيانات العمل للشركة " + existingName +
-                ". أُفرغت بيانات الموظفين والساعات والتكليفات والمراجعات والسجلات المحذوفة. " +
-                "الأعداد السابقة: " + JSON.stringify(counts) +
-                ". تم الإبقاء على قاعدة البيانات وملف الشركة والهوية وقواعد الاحتساب."
-            }],
-            createdAt: String(previous.createdAt || now),
-            createdByKey: String(previous.createdByKey || "").slice(0, 180),
-            createdBy: String(previous.createdBy || "").slice(0, 100),
-            revision: actualRevision + 1,
-            updatedAt: now,
-            updatedByKey: String(actor.key).slice(0, 180),
-            updatedBy: actorName(actor)
+          const preserved = {
+            employees: Array.isArray(previous.employees) ? previous.employees.length : 0,
+            deletedEntries: Array.isArray(previous.deletedEntries) ? previous.deletedEntries.length : 0,
+            systemEvents: Array.isArray(previous.systemEvents) ? previous.systemEvents.length : 0
           };
+          const now = new Date().toISOString();
+          // Start from the complete saved workspace. Only the active overtime work registers are cleared.
+          // The employee master, employee histories, archived records, company profile, settings,
+          // audit history, and any future workspace settings remain untouched.
+          const reset = clone(previous);
+          reset.entries = [];
+          reset.assignments = [];
+          reset.assignmentGroups = [];
+          const resetEvent = {
+            action: "workspace_reset",
+            at: now,
+            actorKey: String(actor.key).slice(0, 180),
+            actorName: actorName(actor),
+            details: "تم تصفير سجلات العمل الإضافي والتكليفات التشغيلية للشركة " + existingName +
+              ". تم الاحتفاظ بقاعدة الموظفين وتاريخ الموظفين والسجلات المؤرشفة وسجل العمليات وملف الشركة والهوية وقواعد الاحتساب. " +
+              "الأعداد التي تم تصفيرها: " + JSON.stringify(counts) + "."
+          };
+          reset.systemEvents = (Array.isArray(previous.systemEvents) ? previous.systemEvents.slice() : [])
+            .concat([resetEvent]).slice(-300);
+          reset.id = id;
+          reset.revision = actualRevision + 1;
+          reset.updatedAt = now;
+          reset.updatedByKey = String(actor.key).slice(0, 180);
+          reset.updatedBy = actorName(actor);
           if (workspaceSize(reset) > MAX_WORKSPACE_BYTES) {
             return { status: 413, error: "تعذّر حفظ حالة التصفير الآمنة داخل قاعدة البيانات." };
           }
           await this.ctx.storage.put(key, reset);
-          return { status: 200, workspace: reset, cleared: counts };
+          return { status: 200, workspace: reset, cleared: counts, preserved: preserved };
         });
         return result.workspace
           ? response({ ok: true, workspace: result.workspace, cleared: result.cleared })

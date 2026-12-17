@@ -8,7 +8,7 @@ var TYPES={
  rest:{label:"راحة أسبوعية",factor:"rest"},
  holiday:{label:"عطلة رسمية",factor:"holiday"}
 };
-var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),pendingExcelRestore:null,pendingWorkspaceReset:null};
+var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),pendingExcelRestore:null,pendingWorkspaceReset:null,pendingEmployeeImport:null};
 var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف التكليفات والسجلات غير المعتمدة (مدير النظام فقط)",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع",overtime_delete_approved:"إلغاء أو تصحيح سجل بعد الاعتماد (مدير النظام فقط)"};
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function currentMonth(){return today().slice(0,7);}
@@ -242,6 +242,275 @@ function removeEmployee(id){
  var s=active();if(s.entries.some(function(r){return r.employeeId===id;})){say("لا يمكن حذف موظف لديه سجلات عمل إضافي؛ احتفظ بسجل الموظف لأغراض المراجعة.",true);return;}
  if(!window.confirm("حذف ملف هذا الموظف؟"))return;
  s.employees=s.employees.filter(function(e){return e.id!==id;});putSpace(s).then(renderAll);
+}
+
+var EMPLOYEE_IMPORT_ALIASES={
+ code:["الرقم الوظيفي","الرقم الالي","رقم الموظف","كود الموظف","employee id","employee code","code","id"],
+ name:["اسم الموظف","اسم العامل","الاسم","اسم","employee name","name"],
+ phone:["رقم الجوال","رقم الهاتف","الجوال","الهاتف","phone","mobile"],
+ department:["القسم","الادارة","الإدارة","department","department name"],
+ costCenter:["مركز التكلفة","مركز الكلفة","cost center","costcenter","cost code"],
+ job:["المسمى الوظيفي","المسمى","الوظيفة","job title","position","job"],
+ salary:["الراتب الشهري","الراتب الاساسي الشهري","الاجر الاساسي الشهري","الراتب","الاجر الاساسي","basic salary","monthly salary","salary"],
+ dailyWage:["الاجر اليومي","الأجر اليومي","اجر يومي","daily wage","daily salary"],
+ dailyHours:["ساعات الدوام اليومية","ساعات الدوام","ساعات اليوم","daily hours","hours per day"],
+ currency:["العملة","currency"],
+ kind:["نوع الموظف","نوع العامل","employee type","kind","type"],
+ effectiveDate:["تاريخ سريان الاجر","تاريخ السريان","effective date","salary effective date"]
+};
+function normalizeEmployeeImportHeader(value){
+ return String(value==null?"":value).normalize("NFKC").toLowerCase()
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/[ىي]/g,"ي")
+  .replace(/[^\p{L}\p{N}]+/gu,"");
+}
+function employeeImportField(header){
+ var key=normalizeEmployeeImportHeader(header);
+ if(!key)return "";
+ var fields=Object.keys(EMPLOYEE_IMPORT_ALIASES);
+ for(var f=0;f<fields.length;f++){
+  var field=fields[f],aliases=EMPLOYEE_IMPORT_ALIASES[field]
+   .map(normalizeEmployeeImportHeader).sort(function(a,b){return b.length-a.length;});
+  for(var i=0;i<aliases.length;i++){
+   var alias=aliases[i];
+   if(key===alias||(alias.length>=5&&key.indexOf(alias)>=0))return field;
+  }
+ }
+ return "";
+}
+function findEmployeeImportHeader(rows){
+ var best=null,limit=Math.min(rows.length,12);
+ for(var r=0;r<limit;r++){
+  var map={},row=rows[r]||[];
+  row.forEach(function(value,index){var field=employeeImportField(value);if(field&&map[field]===undefined)map[field]=index;});
+  var score=(map.name!==undefined?10:0)+(map.code!==undefined?5:0)+
+   (map.department!==undefined?2:0)+(map.salary!==undefined?2:0)+
+   (map.dailyWage!==undefined?2:0)+(map.job!==undefined?1:0);
+  if(map.name!==undefined&&(!best||score>best.score))best={rowIndex:r,map:map,score:score};
+ }
+ if(!best||best.score<10)throw new Error("لم أتعرف على عناوين الأعمدة. يجب أن يتضمن الملف عمود «اسم الموظف» أو «الاسم»، ويفضل «الرقم الوظيفي».");
+ return best;
+}
+function employeeImportCell(row,map,field){
+ var index=map[field];
+ if(index===undefined||index===null)return "";
+ var value=row&&row[index];
+ return value===undefined||value===null?"":value;
+}
+function employeeImportText(value){
+ if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
+ return String(value==null?"":value).trim();
+}
+function employeeImportNumber(value){
+ if(value===undefined||value===null||String(value).trim()==="")return null;
+ if(typeof value==="number")return Number.isFinite(value)?value:null;
+ var text=String(value).trim()
+  .replace(/[٠-٩]/g,function(d){return String("٠١٢٣٤٥٦٧٨٩".indexOf(d));})
+  .replace(/[۰-۹]/g,function(d){return String("۰۱۲۳۴۵۶۷۸۹".indexOf(d));})
+  .replace(/[٬,]/g,"").replace(/[٫]/g,".");
+ var number=Number(text);
+ return Number.isFinite(number)?number:null;
+}
+function employeeImportDate(value){
+ if(value===undefined||value===null||String(value).trim()==="")return "";
+ if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);
+ if(typeof value==="number"&&window.XLSX&&window.XLSX.SSF&&window.XLSX.SSF.parse_date_code){
+  var parsed=window.XLSX.SSF.parse_date_code(value);
+  if(parsed&&parsed.y&&parsed.m&&parsed.d)return String(parsed.y)+"-"+String(parsed.m).padStart(2,"0")+"-"+String(parsed.d).padStart(2,"0");
+ }
+ var text=String(value).trim(),match=text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(match)return match[3]+"-"+match[2].padStart(2,"0")+"-"+match[1].padStart(2,"0");
+ if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;
+ var date=new Date(text);
+ return Number.isNaN(date.getTime())?"":date.toISOString().slice(0,10);
+}
+function cloneEmployeeData(value){return JSON.parse(JSON.stringify(value||[]));}
+function buildEmployeeImportPlan(records,map,workspace){
+ var employees=cloneEmployeeData(workspace.employees||[]),seen=new Set(),preview=[],added=0,updated=0,skipped=0;
+ records.forEach(function(record){
+  var row=record.cells||[],line=record.line||0;
+  var name=employeeImportText(employeeImportCell(row,map,"name"));
+  var code=employeeImportText(employeeImportCell(row,map,"code"));
+  var department=employeeImportText(employeeImportCell(row,map,"department"));
+  var phone=employeeImportText(employeeImportCell(row,map,"phone"));
+  var costCenter=employeeImportText(employeeImportCell(row,map,"costCenter"));
+  var job=employeeImportText(employeeImportCell(row,map,"job"));
+  var salary=employeeImportNumber(employeeImportCell(row,map,"salary"));
+  var dailyWage=employeeImportNumber(employeeImportCell(row,map,"dailyWage"));
+  var dailyHours=employeeImportNumber(employeeImportCell(row,map,"dailyHours"));
+  var currency=employeeImportText(employeeImportCell(row,map,"currency")).toUpperCase();
+  var kindText=normalizeEmployeeImportHeader(employeeImportCell(row,map,"kind"));
+  var explicitKind=kindText?(/يومي|daily|غيررسمي/.test(kindText)?"daily":"official"):"";
+  var rowHasData=row.some(function(value){return employeeImportText(value)!=="";});
+  if(!rowHasData)return;
+  if(!name){skipped++;preview.push({line:line,code:code,name:"—",department:department,status:"تجاوز",reason:"اسم الموظف فارغ"});return;}
+  var matchIndex=-1;
+  if(code)matchIndex=employees.findIndex(function(item){return normalizeEmployeeImportHeader(item.code)===normalizeEmployeeImportHeader(code);});
+  if(matchIndex<0&&!code){
+   var normalizedName=normalizeEmployeeImportHeader(name),normalizedDepartment=normalizeEmployeeImportHeader(department);
+   matchIndex=employees.findIndex(function(item){
+    return normalizeEmployeeImportHeader(item.name)===normalizedName&&
+     normalizeEmployeeImportHeader(item.department||"")===normalizedDepartment;
+   });
+  }
+  var old=matchIndex>=0?employees[matchIndex]:null;
+  var kind=explicitKind||(old?(old.kind==="daily"?"daily":"official"):(dailyWage!==null&&(salary===null||salary===0)?"daily":"official"));
+  var identity=code?"code:"+normalizeEmployeeImportHeader(code):
+   "name:"+normalizeEmployeeImportHeader(name)+"|"+normalizeEmployeeImportHeader(department);
+  if(seen.has(identity)){skipped++;preview.push({line:line,code:code,name:name,department:department,status:"تجاوز",reason:"صف مكرر داخل الملف"});return;}
+  seen.add(identity);
+  if(!old&&kind==="official"&&!code){
+   skipped++;preview.push({line:line,code:code,name:name,department:department,status:"تجاوز",reason:"الرقم الوظيفي مطلوب للموظف الرسمي"});return;
+  }
+  if(kind==="daily"&&(dailyWage===null||dailyWage<=0)&&!(old&&Number(old.dailyWage)>0)){
+   skipped++;preview.push({line:line,code:code,name:name,department:department,status:"تجاوز",reason:"الأجر اليومي مطلوب للعامل اليومي"});return;
+  }
+  if((salary!==null&&salary<0)||(dailyWage!==null&&dailyWage<0)||
+     (dailyHours!==null&&(dailyHours<=0||dailyHours>12))){
+   skipped++;preview.push({line:line,code:code,name:name,department:department,status:"تجاوز",reason:"قيمة الأجر أو ساعات الدوام غير صحيحة"});return;
+  }
+  var next=old?cloneEmployeeData([old])[0]:{
+   id:uid("emp_"),kind:kind,code:"",name:name,phone:"",costCenter:"",department:"",job:"",
+   salary:0,salaryMissing:false,dailyWage:0,dailyHours:num(workspace.policy&&workspace.policy.dailyHours)||8,
+   currency:String(workspace.company&&workspace.company.currency||"YER"),effectiveDate:today(),isActive:true,history:[]
+  };
+  var changed=[];
+  function setField(field,value){
+   if(value===undefined||value===null||value==="")return;
+   if(String(next[field]===undefined?"":next[field])!==String(value)){next[field]=value;changed.push(field);}
+  }
+  setField("kind",kind);
+  if(code)setField("code",code.slice(0,40));
+  setField("name",name.slice(0,120));
+  setField("phone",phone.slice(0,30));
+  setField("department",department.slice(0,100));
+  setField("costCenter",costCenter.slice(0,120));
+  setField("job",job.slice(0,100));
+  if(salary!==null&&kind==="official")setField("salary",salary);
+  if(dailyWage!==null&&kind==="daily")setField("dailyWage",dailyWage);
+  if(dailyHours!==null)setField("dailyHours",dailyHours);
+  if(currency&&["YER","SAR","USD","EUR"].indexOf(currency)>=0)setField("currency",currency);
+  var effectiveDate=employeeImportDate(employeeImportCell(row,map,"effectiveDate"));
+  if(effectiveDate)setField("effectiveDate",effectiveDate);
+  if(kind==="daily"){next.salary=0;next.salaryMissing=false;}
+  else{next.dailyWage=0;next.salaryMissing=!(Number(next.salary)>0);}
+  next.history=Array.isArray(next.history)?next.history:[];
+  if(!old||changed.length){
+   next.history.push({at:new Date().toISOString(),by:state.ownerName,
+    action:old?"excel-import-update":"excel-import-create",fields:old?changed.slice(0,30):["new-employee"]});
+   next.history=next.history.slice(-50);
+  }
+  if(old){employees[matchIndex]=next;updated++;}
+  else{employees.push(next);added++;}
+  preview.push({line:line,code:next.code||code,name:name,department:department||next.department||"",status:old?"تحديث":"إضافة",reason:""});
+ });
+ return {employees:employees,added:added,updated:updated,skipped:skipped,preview:preview};
+}
+function renderEmployeeImportPreview(pending,plan){
+ var host=$("ot-employee-import-preview");host.textContent="";host.hidden=false;
+ var stats=document.createElement("div");stats.className="ot-import-stats";
+ [["إضافة جديدة",plan.added],["تحديث موظف",plan.updated],["صفوف متجاوزة",plan.skipped]].forEach(function(item){
+  var badge=document.createElement("span");badge.className="ot-import-stat";badge.textContent=item[0]+": "+item[1];stats.appendChild(badge);
+ });
+ host.appendChild(stats);
+ var note=document.createElement("p");note.className="ot-muted";
+ note.textContent="الملف: "+pending.fileName+" · تمت مطابقة السجلات بالرقم الوظيفي. لن تُحذف أي سجلات غير موجودة في الملف، ولن تستبدل الخلايا الفارغة بيانات محفوظة.";
+ host.appendChild(note);
+ var shown=plan.preview.slice(0,30),table=document.createElement("div");table.className="ot-table-wrap";
+ table.innerHTML="<table><thead><tr><th>صف Excel</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم</th><th>النتيجة</th><th>ملاحظة</th></tr></thead><tbody>"+
+  shown.map(function(item){return "<tr><td>"+esc(item.line)+"</td><td>"+esc(item.code||"—")+"</td><td>"+esc(item.name)+"</td><td>"+esc(item.department||"—")+"</td><td class='ot-import-result'>"+esc(item.status)+"</td><td>"+esc(item.reason||"—")+"</td></tr>";}).join("")+
+  "</tbody></table>";
+ host.appendChild(table);
+ if(plan.preview.length>shown.length){
+  var more=document.createElement("p");more.className="ot-muted";more.textContent="تم إخفاء بقية الصفوف في المعاينة ("+(plan.preview.length-shown.length)+" صفاً إضافياً).";host.appendChild(more);
+ }
+ var actions=document.createElement("div");actions.className="ot-import-actions";
+ var approve=document.createElement("button");approve.type="button";approve.id="ot-employee-import-confirm";approve.className="btn primary";
+ approve.textContent="اعتماد تحديث قاعدة الموظفين";approve.disabled=plan.added+plan.updated===0;
+ var cancel=document.createElement("button");cancel.type="button";cancel.id="ot-employee-import-cancel";cancel.className="btn";cancel.textContent="إلغاء المعاينة";
+ actions.appendChild(approve);actions.appendChild(cancel);host.appendChild(actions);
+ approve.addEventListener("click",confirmEmployeeImport);
+ cancel.addEventListener("click",cancelEmployeeImport);
+}
+async function previewEmployeeImport(file){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة قاعدة بيانات الموظفين.",true);return;}
+ if(!file)return;
+ if(!window.XLSX){say("مكتبة Excel لم تُحمّل. حدّث الصفحة ثم حاول مجدداً.",true);return;}
+ if(file.size>15000000){say("حجم ملف الموظفين أكبر من 15 ميجابايت.",true);return;}
+ try{
+  say("يجري قراءة ملف الموظفين...");
+  var buffer=await file.arrayBuffer(),workbook=window.XLSX.read(buffer,{type:"array",cellDates:true});
+  var names=workbook.SheetNames||[];
+  var sheetName=names.find(function(name){
+   var key=normalizeEmployeeImportHeader(name);return key==="الموظفون"||key==="employees";
+  });
+  if(!sheetName)sheetName=names.find(function(name){return normalizeEmployeeImportHeader(name)!=="restoredata";});
+  if(!sheetName)throw new Error("ملف Excel لا يحتوي على ورقة بيانات قابلة للقراءة.");
+  var rows=window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,raw:true,defval:"",blankrows:false});
+  var header=findEmployeeImportHeader(rows);
+  var records=rows.slice(header.rowIndex+1).map(function(cells,index){return {cells:cells,line:header.rowIndex+index+2};})
+   .filter(function(record){return record.cells.some(function(value){return employeeImportText(value)!=="";});});
+  if(!records.length)throw new Error("تم العثور على عناوين الأعمدة، لكن الملف لا يحتوي على سجلات موظفين.");
+  if(records.length>10000)throw new Error("عدد صفوف الملف يتجاوز الحد المسموح وهو 10,000 صف.");
+  var workspace=active();if(!workspace)throw new Error("اختر الشركة أولاً.");
+  var pending={workspaceId:workspace.id,revision:Number(workspace.revision||1),fileName:file.name,records:records,map:header.map};
+  var plan=buildEmployeeImportPlan(records,header.map,workspace);
+  if(plan.employees.length>3000)throw new Error("سيصبح عدد الموظفين أكبر من الحد المسموح (3,000 موظف).");
+  state.pendingEmployeeImport=pending;
+  $("ot-employee-import-filename").textContent=file.name;
+  renderEmployeeImportPreview(pending,plan);
+  say("اكتملت قراءة الملف. راجع المعاينة ثم اعتمد تحديث قاعدة البيانات.");
+ }catch(error){
+  state.pendingEmployeeImport=null;$("ot-employee-import-preview").hidden=true;
+  say(error.message||"تعذرت قراءة ملف الموظفين.",true);
+ }
+}
+function cancelEmployeeImport(){
+ state.pendingEmployeeImport=null;
+ $("ot-employee-import-preview").textContent="";
+ $("ot-employee-import-preview").hidden=true;
+ $("ot-employee-import-filename").textContent="لم يتم اختيار ملف";
+ say("تم إلغاء معاينة استيراد الموظفين دون تعديل قاعدة البيانات.");
+}
+async function confirmEmployeeImport(){
+ var pending=state.pendingEmployeeImport;
+ if(!pending)return;
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية تحديث قاعدة الموظفين.",true);return;}
+ if(!active()||active().id!==pending.workspaceId){say("تغيرت الشركة المحددة. أعد اختيار الملف بعد فتح الشركة الصحيحة.",true);return;}
+ var button=$("ot-employee-import-confirm");if(!button)return;
+ button.disabled=true;button.textContent="يجري حفظ الموظفين...";
+ try{
+  var latest=await overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(pending.workspaceId),"GET");
+  var fresh=latest.workspace;
+  if(!fresh)throw new Error("لم يتم العثور على قاعدة بيانات الشركة في الخادم.");
+  if(Number(fresh.revision||1)!==pending.revision)throw new Error("تغيرت بيانات الشركة منذ معاينة الملف. حدّث البيانات وأعد اختيار الملف حتى لا تستبدل تعديلات أحدث.");
+  var plan=buildEmployeeImportPlan(pending.records,pending.map,fresh);
+  if(!plan.added&&!plan.updated)throw new Error("لا توجد صفوف صالحة للإضافة أو التحديث. راجع ملاحظات الصفوف المتجاوزة.");
+  if(plan.employees.length>3000)throw new Error("عدد الموظفين بعد الاستيراد يتجاوز الحد المسموح.");
+  fresh.employees=plan.employees;
+  if(new TextEncoder().encode(JSON.stringify(fresh)).byteLength>1800000)throw new Error("حجم قاعدة البيانات بعد الاستيراد يتجاوز حد التخزين الآمن. قلّل حجم البيانات أو أرشف السجلات القديمة.");
+  await putSpace(fresh);
+  state.pendingEmployeeImport=null;
+  $("ot-employee-import-preview").textContent="";
+  $("ot-employee-import-preview").hidden=true;
+  $("ot-employee-import-filename").textContent="تم استيراد: "+pending.fileName;
+  renderAll();
+  say("تم تحديث قاعدة الموظفين بنجاح: إضافة "+plan.added+" موظف، وتحديث "+plan.updated+" موظف. لم تُحذف السجلات غير الموجودة في الملف.");
+ }catch(error){say(error.message||"تعذّر حفظ قاعدة الموظفين.",true);}
+ finally{
+  var current=$("ot-employee-import-confirm");
+  if(current){current.disabled=false;current.textContent="اعتماد تحديث قاعدة الموظفين";}
+ }
+}
+function downloadEmployeeTemplate(){
+ if(!window.XLSX){say("مكتبة Excel لم تُحمّل بعد.",true);return;}
+ var headers=["الرقم الوظيفي","اسم الموظف","القسم","مركز التكلفة","المسمى الوظيفي","رقم الجوال","الراتب الشهري","الأجر اليومي","ساعات الدوام اليومية","العملة","نوع الموظف","تاريخ سريان الأجر"];
+ var workbook=window.XLSX.utils.book_new(),sheet=window.XLSX.utils.aoa_to_sheet([headers]);
+ sheet["!cols"]=headers.map(function(value){return {wch:Math.max(18,String(value).length+5)};});
+ window.XLSX.utils.book_append_sheet(workbook,sheet,"الموظفون");
+ var output=window.XLSX.write(workbook,{bookType:"xlsx",type:"array",compression:true});
+ downloadExcelBlob(new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"نموذج-قاعدة-الموظفين.xlsx");
+ say("تم تنزيل نموذج قاعدة الموظفين. أدخل البيانات ثم اختره من زر استيراد Excel.");
 }
 function splitOvernightMinutes(from,to,breakMinutes){
  var firstGross=Math.max(0,Math.min(to,1440)-from);
@@ -888,12 +1157,12 @@ function resetWorkspaceDialogSummary(space){
  var host=$("ot-reset-workspace-summary");host.textContent="";
  var rows=[
   ["الشركة",space.company&&space.company.name||"—"],
-  ["الموظفون",((space.employees||[]).length)+" موظف"],
-  ["سجلات ساعات العمل",((space.entries||[]).length)+" سجل"],
-  ["التكليفات الرئيسية",((space.assignmentGroups||[]).length)+" تكليف"],
-  ["تبويبات الإدارات",((space.assignments||[]).length)+" تبويب"],
-  ["السجلات المحذوفة",((space.deletedEntries||[]).length)+" سجل"],
-  ["حركات النظام السابقة",((space.systemEvents||[]).length)+" حركة"]
+  ["قاعدة الموظفين (ستبقى)",((space.employees||[]).length)+" موظف"],
+  ["سجلات ساعات العمل (سيتم تصفيرها)",((space.entries||[]).length)+" سجل"],
+  ["التكليفات الرئيسية (سيتم تصفيرها)",((space.assignmentGroups||[]).length)+" تكليف"],
+  ["تبويبات الإدارات (سيتم تصفيرها)",((space.assignments||[]).length)+" تبويب"],
+  ["السجلات المؤرشفة (ستبقى)",((space.deletedEntries||[]).length)+" سجل"],
+  ["سجل العمليات (سيبقى)",((space.systemEvents||[]).length)+" حركة"]
  ];
  rows.forEach(function(item){
   var row=document.createElement("div"),label=document.createElement("strong"),value=document.createElement("span");
@@ -959,19 +1228,22 @@ async function confirmResetWorkspace(){
   renderWorkspaceOptions();renderAll();selectTab("dashboard");
   closeResetWorkspaceDialog();
   var counts=result.cleared||{};
-  say("تم تصفير بيانات "+pending.companyName+" بنجاح. نسخة Excel الاحتياطية نُزّلت، وقاعدة البيانات وإعدادات الشركة بقيت محفوظة. تم إفراغ "+(counts.employees||0)+" موظف و"+(counts.entries||0)+" سجل ساعات و"+(counts.assignments||0)+" تبويب تكليف.");
+  say("تم تصفير سجلات العمل الإضافي للشركة "+pending.companyName+". قاعدة الموظفين وتاريخهم، والسجلات المؤرشفة، وسجل العمليات، وملف الشركة، والهوية، وقواعد الاحتساب بقيت محفوظة. تم إفراغ "+(counts.entries||0)+" سجل ساعات و"+(counts.assignments||0)+" تبويب إداري و"+(counts.assignmentGroups||0)+" تكليف رئيسي.");
  }catch(error){say(error.message||"تعذّر تصفير بيانات العمل.",true);}
  finally{button.disabled=$("ot-reset-confirm-company").value.trim()!==pending.companyName;button.textContent="تنزيل نسخة Excel ثم تصفير العمل";}
 }
 
 function isOvertimeSystemAdmin(){var p=state.permissions||{};return p.overtime_delete===true&&p.overtime_manage_policy===true&&p.overtime_manage_brand===true;}
+function canOpenEmployeeDatabase(){var p=state.permissions||{};return p.overtime_view_all===true&&p.overtime_manage_workspaces===true;}
 function selectSettingsPane(name){
- if(!isOvertimeSystemAdmin())return;
+ if(name==="database"){if(!state.permissions.overtime_view_all)return;}
+ else if(!isOvertimeSystemAdmin())return;
  document.querySelectorAll("[data-settings-target]").forEach(function(b){var active=b.dataset.settingsTarget===name;b.classList.toggle("is-active",active);b.setAttribute("aria-selected",active?"true":"false");});
  document.querySelectorAll("[data-settings-pane]").forEach(function(p){p.classList.toggle("is-active",p.dataset.settingsPane===name);});
 }
 function selectTab(name){
- if(name==="settings"&&!isOvertimeSystemAdmin()){say("الإعدادات متاحة لمدير النظام فقط.",true);name="dashboard";}
+ if(name==="settings"&&!isOvertimeSystemAdmin()&&!canOpenEmployeeDatabase()){say("قاعدة البيانات في الإعدادات غير متاحة لهذا الحساب.",true);name="dashboard";}
+ if(name==="settings"&&!isOvertimeSystemAdmin()&&canOpenEmployeeDatabase())selectSettingsPane("database");
  document.querySelectorAll(".ot-tab").forEach(function(b){b.classList.toggle("is-active",b.dataset.tab===name);});
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
@@ -990,6 +1262,8 @@ function bind(){
  $("ot-employee-form").addEventListener("submit",saveEmployee);
  $("ot-employee-cancel").addEventListener("click",function(){$("ot-employee-form-card").hidden=true;});
  $("ot-employee-list-search").addEventListener("input",renderEmployees);
+ $("ot-employee-import-file").addEventListener("change",function(){var file=this.files&&this.files[0];previewEmployeeImport(file);this.value="";});
+ $("ot-employee-template").addEventListener("click",downloadEmployeeTemplate);
  $("ot-employees-body").addEventListener("click",function(e){var edit=e.target.closest("[data-edit-employee]"),del=e.target.closest("[data-delete-employee]");if(edit)showEmployeeForm(employee(edit.dataset.editEmployee));if(del)removeEmployee(del.dataset.deleteEmployee);});
  $("ot-entry-form").addEventListener("submit",saveEntry);
  ["ot-entry-employee","ot-entry-date","ot-entry-start","ot-entry-end","ot-entry-break","ot-entry-regular"].forEach(function(id){$(id).addEventListener("input",previewEntry);$(id).addEventListener("change",previewEntry);});
@@ -1019,7 +1293,7 @@ function bind(){
  $("ot-brand-clear-logo").addEventListener("click",function(){state.logoDraft="";active().brand.logoData="";drawLogoPreview();refreshPreview();});
  ["ot-brand-company","ot-brand-branch","ot-brand-address","ot-brand-contact","ot-brand-primary","ot-brand-secondary","ot-brand-heading","ot-brand-show-logo","ot-brand-watermark"].forEach(function(id){$(id).addEventListener("input",refreshPreview);$(id).addEventListener("change",refreshPreview);});
  var backup=document.createElement("button");backup.id="ot-backup-export";backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية Excel";backup.addEventListener("click",exportBackup);
- var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var reset=document.createElement("button");reset.id="ot-reset-workspace";reset.className="btn danger";reset.type="button";reset.textContent="تصفير بيانات العمل";reset.hidden=true;reset.addEventListener("click",showResetWorkspaceDialog);bar.appendChild(reset);var restore=document.createElement("label");restore.id="ot-backup-import";restore.className="btn";restore.textContent="استعادة Excel";var file=document.createElement("input");file.id="ot-backup-import-file";file.type="file";file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);bar.appendChild(restore);}
+ var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var reset=document.createElement("button");reset.id="ot-reset-workspace";reset.className="btn danger";reset.type="button";reset.textContent="تصفير بيانات العمل";reset.hidden=true;reset.addEventListener("click",showResetWorkspaceDialog);bar.appendChild(reset);var restore=document.createElement("label");restore.id="ot-backup-import";restore.className="btn";restore.textContent="استعادة نسخة قاعدة البيانات";var file=document.createElement("input");file.id="ot-backup-import-file";file.type="file";file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);bar.appendChild(restore);}
  $("ot-excel-restore-confirm").addEventListener("click",confirmExcelRestore);
  $("ot-reset-confirm-company").addEventListener("input",updateResetConfirmation);
  $("ot-reset-workspace-confirm").addEventListener("click",confirmResetWorkspace);
@@ -1030,7 +1304,9 @@ function syncPermissionControls(){
  var p=state.permissions||{};
  $("ot-new-workspace").disabled=!p.overtime_manage_workspaces;
  var adminOnlySettings=p.overtime_delete===true&&p.overtime_manage_policy===true&&p.overtime_manage_brand===true;
- $("ot-settings-tab").hidden=!adminOnlySettings;
+ var canDatabaseSettings=canOpenEmployeeDatabase();
+ $("ot-settings-tab").hidden=!(adminOnlySettings||canDatabaseSettings);
+ document.querySelectorAll("[data-settings-target]").forEach(function(button){button.hidden=button.dataset.settingsTarget==="database"?!p.overtime_view_all:!adminOnlySettings;});
  if(!adminOnlySettings&&document.querySelector(".ot-panel[data-panel='settings'].is-active"))selectTab("dashboard");
  $("ot-assignment-tab").hidden=!(p.overtime_record||p.overtime_edit||p.overtime_export);
  $("ot-assignment-review-tab").hidden=!p.overtime_approve_hours;
@@ -1039,6 +1315,8 @@ function syncPermissionControls(){
  $("ot-assignment-missed-tab").hidden=!p.overtime_record;
  $("ot-duplicate-workspace").disabled=!p.overtime_manage_workspaces||!active();
  $("ot-add-employee").disabled=!p.overtime_manage_workspaces;
+ $("ot-employee-import-file").disabled=!p.overtime_manage_workspaces;
+ $("ot-employee-template").disabled=false;
  $("ot-entry-save").disabled=!(p.overtime_record||p.overtime_edit);
  $("ot-policy-form").querySelector("button[type=submit]").disabled=!p.overtime_manage_policy;
  $("ot-policy-reset").disabled=!p.overtime_manage_policy;

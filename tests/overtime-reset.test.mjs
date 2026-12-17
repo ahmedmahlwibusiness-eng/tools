@@ -60,10 +60,14 @@ test("reset clears one company's operational data but preserves the database rec
   const target = workspace("company_to_reset", "شركة الاختبار");
   const other = workspace("company_to_keep", "شركة أخرى");
 
+  target.customSettings = { retainForFuture: true, payrollMode: "monthly" };
   const first = await call(store, { command: "create", workspace: target, actor });
   const second = await call(store, { command: "create", workspace: other, actor });
   assert.equal(first.status, 201);
   assert.equal(second.status, 201);
+  const beforeReset = values.get("overtime:workspace:" + target.id);
+  beforeReset.deletedEntries = [{ id: "archive_1", employeeName: "موظف مؤرشف", date: "2026-11-01", amount: 300 }];
+  values.set("overtime:workspace:" + target.id, beforeReset);
 
   const reset = await call(store, {
     command: "reset-workspace",
@@ -75,25 +79,34 @@ test("reset clears one company's operational data but preserves the database rec
 
   assert.equal(reset.status, 200);
   assert.deepEqual(reset.body.cleared, {
-    employees: 1, entries: 1, deletedEntries: 0, assignments: 1, assignmentGroups: 1
+    entries: 1, assignments: 1, assignmentGroups: 1
+  });
+  assert.deepEqual(reset.body.preserved, {
+    employees: 1, deletedEntries: 1, systemEvents: 1
   });
   const current = reset.body.workspace;
   assert.equal(current.id, target.id);
   assert.equal(current.revision, 2);
-  assert.deepEqual(current.company, target.company);
-  assert.deepEqual(current.brand, target.brand);
-  assert.deepEqual(current.policy, target.policy);
-  assert.deepEqual(current.employees, []);
+  assert.deepEqual(current.company, beforeReset.company);
+  assert.deepEqual(current.brand, beforeReset.brand);
+  assert.deepEqual(current.policy, beforeReset.policy);
+  assert.deepEqual(current.employees, beforeReset.employees);
   assert.deepEqual(current.entries, []);
-  assert.deepEqual(current.deletedEntries, []);
+  assert.deepEqual(current.deletedEntries, beforeReset.deletedEntries);
   assert.deepEqual(current.assignments, []);
   assert.deepEqual(current.assignmentGroups, []);
-  assert.equal(current.systemEvents.length, 1);
-  assert.equal(current.systemEvents[0].action, "workspace_reset");
-  assert.match(current.systemEvents[0].details, /تم تصفير بيانات العمل/);
+  assert.deepEqual(current.customSettings, beforeReset.customSettings);
+  assert.equal(current.systemEvents.length, beforeReset.systemEvents.length + 1);
+  assert.equal(current.systemEvents[0].action, "workspace_created");
+  assert.equal(current.systemEvents.at(-1).action, "workspace_reset");
+  assert.match(current.systemEvents.at(-1).details, /تم تصفير سجلات العمل الإضافي/);
 
   assert.ok(values.has("overtime:workspace:company_to_reset"), "the selected company database row must remain");
   assert.ok(values.has("overtime:workspace:company_to_keep"), "other company rows must remain");
+  const storedAfterReset = values.get("overtime:workspace:company_to_reset");
+  assert.equal(storedAfterReset.employees[0].name, "أحمد");
+  assert.equal(storedAfterReset.deletedEntries.length, 1);
+  assert.equal(storedAfterReset.customSettings.retainForFuture, true);
   const otherCurrent = await call(store, { command: "get", id: other.id });
   assert.equal(otherCurrent.body.workspace.employees.length, 1);
   assert.equal(otherCurrent.body.workspace.entries.length, 1);
@@ -148,6 +161,10 @@ test("workspace reset UI is system-admin-only, backs up first and requires typin
   assert.ok(client.includes("if(!isOvertimeSystemAdmin()||!state.permissions.overtime_manage_workspaces)"));
   assert.ok(client.includes("var backupOutput=await createExcelBackup(fresh)"));
   assert.ok(client.includes('"/reset-workspace"'));
+  const store = await readFile(new URL("../worker/overtime-store.js", import.meta.url), "utf8");
+  assert.ok(store.includes("const reset = clone(previous);"));
+  assert.ok(html.includes("ستبقى قاعدة الموظفين"));
+  assert.doesNotMatch(html, /سيُحذف الموظفون/);
   assert.ok(client.includes("confirmCompanyName:pending.companyName"));
   assert.ok(worker.includes("/reset-workspace"));
   assert.ok(worker.includes('requireOvertimePermission(context, "overtime_delete")'));

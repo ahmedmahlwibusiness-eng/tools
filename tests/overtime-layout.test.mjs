@@ -23,6 +23,16 @@ test("records use real table headers, rows and cells rather than record cards", 
   assert.ok(css.lastIndexOf("display:table-row-group!important") > css.indexOf(".ot-table tbody{display:grid"));
 });
 
+test("employee database is nested under settings rather than a separate main tab", () => {
+  const database = html.indexOf('data-settings-pane="database"');
+  assert.notEqual(database, -1);
+  assert.ok(html.includes('data-settings-target="database"'));
+  assert.doesNotMatch(html, /data-tab="employees"/);
+  assert.ok(html.indexOf('id="ot-employees-body"') > database);
+  assert.ok(html.indexOf('id="ot-employees-body"') < html.indexOf('data-settings-pane="policy"'));
+  assert.ok(client.includes('$("ot-employee-import-file").addEventListener("change"'));
+});
+
 test("employee, hours, assignment, review, correction and final report screens retain column headings", () => {
   for (const id of [
     "ot-employees-body", "ot-records-body", "ot-deleted-records-body",

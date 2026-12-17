@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=17">
+<link rel="stylesheet" href="assets/overtime.css?v=18">
 </head>
 <body>
 <div id="chrome"></div>
@@ -61,7 +61,6 @@
       <button class="ot-tab" id="ot-assignment-changes-tab" data-tab="assignment-changes" type="button">التعديلات المطلوبة</button>
       <button class="ot-tab" id="ot-assignment-print-tab" data-tab="assignment-print" type="button">التقرير النهائي</button>
       <button class="ot-tab" id="ot-assignment-missed-tab" data-tab="assignment-missed" type="button">إضافة موظف منسي</button>
-      <button class="ot-tab" data-tab="employees" type="button">الموظفون</button>
       <button class="ot-tab" data-tab="records" type="button">سجل الساعات</button>
       <button class="ot-tab" data-tab="reports" type="button">التقارير</button>
       <button class="ot-tab" id="ot-settings-tab" data-tab="settings" type="button">الإعدادات</button>
@@ -160,32 +159,7 @@
 </div>
 <div id="ot-missed-supplements-list" class="ot-workflow-list"></div>
 </section>
-<section class="ot-panel" data-panel="employees">
-      <div class="ot-panel-heading"><div><h2>قاعدة بيانات الموظفين</h2><p>تحديث القائمة من Excel أو إضافة موظف جديد يدوياً، بما في ذلك العامل اليومي غير الرسمي.</p></div><button class="btn primary" id="ot-add-employee" type="button">+ إضافة موظف</button></div>
-      <div class="ot-card ot-employee-import"><div><h3>تحديث بيانات الموظفين من Excel</h3><p>المطابقة بالرقم الآلي. راجع الإضافات والتعديلات قبل الحفظ. لا يحذف النظام الموظف الغائب عن الملف ولا يمسح بيانات حالية بسبب خلية فارغة.</p></div>
-      <label class="btn ot-file-picker">اختيار ملف Excel<input id="ot-employee-import-file" type="file" accept=".xlsx,.xls,.csv" hidden></label><span id="ot-employee-import-filename" class="ot-muted">لم يتم اختيار ملف</span><div id="ot-employee-import-preview" class="ot-import-preview" hidden></div></div>
-      <div class="ot-card ot-form-card" id="ot-employee-form-card" hidden>
-        <h3 id="ot-employee-form-title">إضافة موظف</h3>
-        <form id="ot-employee-form" class="ot-form-grid">
-          <input type="hidden" id="ot-employee-id">
-          <label>نوع الموظف<select id="ot-employee-kind"><option value="official">موظف رسمي</option><option value="daily">عامل يومي غير رسمي</option></select></label>
-          <label id="ot-employee-code-field">الرقم الوظيفي<input id="ot-employee-code" maxlength="40"></label>
-          <label>اسم الموظف / العامل<input id="ot-employee-name" maxlength="120" required></label>
-          <label>رقم الجوال<input id="ot-employee-phone" maxlength="30" inputmode="tel"></label>
-          <label>مركز التكلفة<input id="ot-employee-cost-center" maxlength="120"></label>
-          <label>القسم / الإدارة<input id="ot-employee-department" maxlength="100"></label>
-          <label>المسمى الوظيفي<input id="ot-employee-job" maxlength="100"></label>
-          <label id="ot-employee-salary-field">الأجر الأساسي الشهري<input id="ot-employee-salary" type="number" min="0" step="0.01"></label>
-          <label id="ot-employee-daily-wage-field" hidden>الأجر اليومي<input id="ot-employee-daily-wage" type="number" min="0.01" step="0.01"></label>
-          <label>ساعات الدوام اليومية<input id="ot-employee-daily-hours" type="number" min="1" max="12" step="0.25" value="8" required></label>
-          <label>العملة<select id="ot-employee-currency"><option value="YER">YER – ريال يمني</option><option value="SAR">SAR – ريال سعودي</option><option value="USD">USD – دولار</option><option value="EUR">EUR – يورو</option></select></label>
-          <label>تاريخ سريان الأجر<input id="ot-employee-effective" type="date"></label>
-          <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ الموظف</button><button class="btn" id="ot-employee-cancel" type="button">إلغاء</button></div>
-        </form>
-      </div>
-      <div class="ot-filterbar ot-employee-filter"><label>البحث في الموظفين<input id="ot-employee-list-search" type="search" placeholder="الاسم أو الرقم الوظيفي أو القسم"></label><span id="ot-employee-list-count" class="ot-assignment-period">0 موظف</span></div>
-      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>القسم</th><th>مركز التكلفة</th><th>الأجر الأساسي / اليومي</th><th>أجر الساعة التقديري</th><th>إجراءات</th></tr></thead><tbody id="ot-employees-body"></tbody></table><div class="ot-empty" id="ot-employees-empty">لا توجد بيانات موظفين. أضف أول موظف للبدء.</div></div>
-    </section>
+
 
     <section class="ot-panel" data-panel="entry">
       <div class="ot-panel-heading"><div><h2>تعديل سجل ساعات سابق</h2><p>هذه الشاشة مخصصة لتعديل سجل قديم من «سجل الساعات» فقط، أما تسجيل العمل الجديد فيتم من «بيان التكليف».</p></div></div>
@@ -233,10 +207,37 @@
 
     <section class="ot-panel" data-panel="settings">
       <div class="ot-settings-nav" id="ot-settings-nav" role="tablist" aria-label="إعدادات حساب الأجر الإضافي">
+        <button type="button" data-settings-target="database" role="tab" aria-selected="false">قاعدة البيانات</button>
         <button type="button" class="is-active" data-settings-target="policy" role="tab" aria-selected="true">قواعد الاحتساب</button>
         <button type="button" data-settings-target="brand" role="tab" aria-selected="false">هوية الشركة والطباعة</button>
         <button type="button" data-settings-target="permissions" role="tab" aria-selected="false">الصلاحيات</button>
       </div>
+      <div class="ot-settings-pane" data-settings-pane="database">
+      <div class="ot-panel-heading"><div><h2>قاعدة بيانات الموظفين</h2><p>تحديث القائمة من Excel أو إضافة موظف جديد يدوياً، بما في ذلك العامل اليومي غير الرسمي.</p></div><button class="btn primary" id="ot-add-employee" type="button">+ إضافة موظف</button></div>
+      <div class="ot-card ot-employee-import"><div><h3>استيراد قاعدة الموظفين من Excel</h3><p>يدعم ملفات Excel العادية أو نموذج المركز. تتم المطابقة بالرقم الوظيفي، وتظهر المعاينة قبل الحفظ. الموظفون غير الموجودين في الملف لا يُحذفون، والخلايا الفارغة لا تستبدل بيانات محفوظة.</p></div>
+      <div class="ot-employee-import-tools"><label class="btn ot-file-picker">اختيار ملف Excel<input id="ot-employee-import-file" type="file" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="ot-employee-template" type="button">تنزيل نموذج Excel</button><span id="ot-employee-import-filename" class="ot-muted">لم يتم اختيار ملف</span></div><div id="ot-employee-import-preview" class="ot-import-preview" hidden></div></div>
+      <div class="ot-card ot-form-card" id="ot-employee-form-card" hidden>
+        <h3 id="ot-employee-form-title">إضافة موظف</h3>
+        <form id="ot-employee-form" class="ot-form-grid">
+          <input type="hidden" id="ot-employee-id">
+          <label>نوع الموظف<select id="ot-employee-kind"><option value="official">موظف رسمي</option><option value="daily">عامل يومي غير رسمي</option></select></label>
+          <label id="ot-employee-code-field">الرقم الوظيفي<input id="ot-employee-code" maxlength="40"></label>
+          <label>اسم الموظف / العامل<input id="ot-employee-name" maxlength="120" required></label>
+          <label>رقم الجوال<input id="ot-employee-phone" maxlength="30" inputmode="tel"></label>
+          <label>مركز التكلفة<input id="ot-employee-cost-center" maxlength="120"></label>
+          <label>القسم / الإدارة<input id="ot-employee-department" maxlength="100"></label>
+          <label>المسمى الوظيفي<input id="ot-employee-job" maxlength="100"></label>
+          <label id="ot-employee-salary-field">الأجر الأساسي الشهري<input id="ot-employee-salary" type="number" min="0" step="0.01"></label>
+          <label id="ot-employee-daily-wage-field" hidden>الأجر اليومي<input id="ot-employee-daily-wage" type="number" min="0.01" step="0.01"></label>
+          <label>ساعات الدوام اليومية<input id="ot-employee-daily-hours" type="number" min="1" max="12" step="0.25" value="8" required></label>
+          <label>العملة<select id="ot-employee-currency"><option value="YER">YER – ريال يمني</option><option value="SAR">SAR – ريال سعودي</option><option value="USD">USD – دولار</option><option value="EUR">EUR – يورو</option></select></label>
+          <label>تاريخ سريان الأجر<input id="ot-employee-effective" type="date"></label>
+          <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ الموظف</button><button class="btn" id="ot-employee-cancel" type="button">إلغاء</button></div>
+        </form>
+      </div>
+      <div class="ot-filterbar ot-employee-filter"><label>البحث في الموظفين<input id="ot-employee-list-search" type="search" placeholder="الاسم أو الرقم الوظيفي أو القسم"></label><span id="ot-employee-list-count" class="ot-assignment-period">0 موظف</span></div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>القسم</th><th>مركز التكلفة</th><th>الأجر الأساسي / اليومي</th><th>أجر الساعة التقديري</th><th>إجراءات</th></tr></thead><tbody id="ot-employees-body"></tbody></table><div class="ot-empty" id="ot-employees-empty">لا توجد بيانات موظفين. أضف أول موظف للبدء.</div></div>
+    </div>
       <div class="ot-settings-pane is-active" data-settings-pane="policy">
       <div class="ot-panel-heading"><div><h2>قواعد الاحتساب</h2><p>تبدأ الشركة بالقيم المرجعية اليمنية، ويمكن تعديل القيم وفق سياسة معتمدة لا تنتقص من الحقوق القانونية.</p></div><span class="ot-law-chip">مرجع افتراضي: قانون العمل اليمني</span></div>
       <form id="ot-policy-form" class="ot-card">
@@ -308,11 +309,11 @@
   <div class="ot-dialog-box ot-reset-dialog-box">
     <button class="ot-dialog-close" id="ot-reset-workspace-close" type="button" aria-label="إغلاق">×</button>
     <h2>تصفير بيانات العمل</h2>
-    <p>سيتم إفراغ بيانات الشركة المحددة فقط، مع إبقاء قاعدة البيانات وملف الشركة وإعدادات الاحتساب والهوية كما هي.</p>
+    <p>سيتم تصفير سجلات العمل الإضافي والتكليفات التشغيلية للشركة المحددة فقط. ستبقى قاعدة الموظفين وملفاتهم وتاريخ تغييراتهم، وبيانات الشركة، والهوية، وقواعد الاحتساب، والسجلات المؤرشفة، وسجل العمليات محفوظة.</p>
     <div id="ot-reset-workspace-summary" class="ot-excel-restore-summary"></div>
     <div class="ot-restore-warning">
       <strong>إجراء نهائي على بيانات العمل:</strong>
-      سيُحذف الموظفون، وسجلات الساعات، والتكليفات، والاعتمادات، والتعديلات، والسجلات المحذوفة، وسجل العمليات السابق. لن تتأثر الشركات الأخرى أو قاعدة البيانات نفسها.
+      سيُفرغ النظام سجلات ساعات العمل الإضافي والتكليفات وتبويبات مراجعتها فقط. لن تُحذف قاعدة بيانات الموظفين أو بياناتهم أو تاريخهم الوظيفي، ولن تُحذف إعدادات الشركة أو السجلات المؤرشفة أو سجل العمليات أو قاعدة البيانات.
       سينزّل النظام نسخة Excel كاملة قبل التنفيذ، ولن يبدأ التصفير إذا تعذّر تجهيز النسخة.
     </div>
     <label class="ot-reset-confirm-label">لتأكيد العملية، اكتب اسم الشركة كما يظهر تماماً:
@@ -329,7 +330,7 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=21"></script>
+<script src="assets/overtime.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="assets/overtime-assignments.js?v=16"></script>
 </body>

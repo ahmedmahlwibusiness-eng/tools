@@ -53,6 +53,7 @@ test("restore downloads the current database state before replacing a matching w
   assert.ok(client.includes("نسخة-قبل-الاستعادة-"));
   assert.ok(client.includes("expectedRevision:expectedRevision"));
   assert.ok(client.includes("restore-from-excel"));
+  assert.ok(client.includes('restore.textContent="استعادة نسخة قاعدة البيانات"'));
 });
 
 test("operational overtime data no longer use browser IndexedDB or JSON import/export", () => {
@@ -60,7 +61,7 @@ test("operational overtime data no longer use browser IndexedDB or JSON import/e
   assert.ok(client.includes("نسخة احتياطية Excel"));
   assert.ok(client.includes("استعادة Excel"));
   assert.ok(client.includes('file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"'));
-  assert.ok(html.includes('assets/overtime.js?v=21'));
+  assert.ok(html.includes('assets/overtime.js?v=22'));
 });
 
 test("restore endpoint requires workspace-management permission and records the database restoration", () => {
@@ -86,4 +87,22 @@ test("backup chunk splitting never separates a UTF-16 surrogate pair", () => {
   assert.ok(chunks.every(part => part.length <= 28000));
   assert.equal(chunks[0].charCodeAt(chunks[0].length - 1), "a".charCodeAt(0));
   assert.equal(chunks[1].charCodeAt(0), 0xD83D);
+});
+
+
+test("employee database import accepts ordinary employee workbooks and previews safe merge changes", () => {
+  assert.ok(html.includes('data-settings-target="database"'));
+  assert.ok(html.includes('data-settings-pane="database"'));
+  assert.ok(html.includes('id="ot-employee-import-file"'));
+  assert.ok(client.includes('$("ot-employee-import-file").addEventListener("change"'));
+  assert.ok(client.includes("function previewEmployeeImport(file)"));
+  assert.ok(client.includes("function confirmEmployeeImport()"));
+  assert.ok(client.includes('window.XLSX.read(buffer,{type:"array",cellDates:true})'));
+  assert.ok(client.includes("function findEmployeeImportHeader(rows)"));
+  assert.ok(client.includes('"الرقم الوظيفي"'));
+  assert.ok(client.includes('"اسم الموظف"'));
+  assert.ok(client.includes("function buildEmployeeImportPlan(records,map,workspace)"));
+  assert.ok(client.includes("matchIndex=employees.findIndex"));
+  assert.ok(html.includes('id="ot-employee-template"'));
+  assert.ok(html.includes("الخلايا الفارغة لا تستبدل بيانات محفوظة"));
 });
