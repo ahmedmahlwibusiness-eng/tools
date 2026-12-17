@@ -183,6 +183,7 @@ function addEmployee(event) {
   if (!code || !name) return say("الرقم الوظيفي واسم الموظف مطلوبان.", true);
   if ((w.employees || []).some(function (e) { return e.code.toLowerCase() === code.toLowerCase(); })) return say("الرقم الوظيفي مسجل مسبقاً.", true);
   var next = JSON.parse(JSON.stringify(w));
+  next.employees = Array.isArray(next.employees) ? next.employees : [];
   next.employees.push({
     id: uid("emp_"), kind: "official", code: code, name: name,
     job: $("lite-emp-job").value.trim(), department: $("lite-emp-department").value.trim(),
@@ -197,7 +198,10 @@ function addAssignment(event) {
   var w = active(), title = $("lite-ass-title").value.trim(), from = $("lite-ass-from").value, to = $("lite-ass-to").value;
   var departments = $("lite-ass-departments").value.split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean);
   if (!title || !from || !to || from > to || !departments.length) return say("أكمل عنوان التكليف والفترة والإدارات بصورة صحيحة.", true);
-  var next = JSON.parse(JSON.stringify(w)), groupId = uid("grp_"), tabIds = [], number = $("lite-ass-number").value.trim();
+  var next = JSON.parse(JSON.stringify(w));
+  next.assignments = Array.isArray(next.assignments) ? next.assignments : [];
+  next.assignmentGroups = Array.isArray(next.assignmentGroups) ? next.assignmentGroups : [];
+  var groupId = uid("grp_"), tabIds = [], number = $("lite-ass-number").value.trim();
   departments.forEach(function (department) {
     var id = uid("asg_"); tabIds.push(id);
     next.assignments.push({ id: id, number: number, department: department, fromDate: from, toDate: to, title: title, description: "", status: "open", createdAt: new Date().toISOString(), createdBy: "مستخدم", workflowStatus: "draft", employeeReviews: [], reviewHistory: [], masterAssignmentId: groupId, masterNumber: number });
@@ -214,6 +218,7 @@ function addEntry(event) {
   if (!emp || !assignment || !date || !start || !end) return say("اختر الموظف والتكليف والتاريخ ووقت البداية والنهاية.", true);
   if (date < assignment.fromDate || date > assignment.toDate) return say("تاريخ العمل خارج فترة التكليف المحددة.", true);
   var next = JSON.parse(JSON.stringify(w));
+  next.entries = Array.isArray(next.entries) ? next.entries : [];
   next.entries.push({
     id: uid("entry_"), employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name, employeeJob: emp.job,
     employeeKind: emp.kind, employeeDailyWage: emp.dailyWage, department: emp.department, date: date, start: start, end: end,
