@@ -2,183 +2,347 @@
 "use strict";
 var $=function(id){return document.getElementById(id);},api=window.TGOT;if(!api)return;
 var CENTERS=["ادارة العامة","ادارة الحسابات","ادارة الموارد البشرية","ادارة المبيعات","ادارة المخازن","ادارة المشتريات","ادارة انتاج","ادارة المشاريع","ادارة الصيانة","مخازن الحوش","إدارة الأمن والسلامة","إدارة الحركة","إدارة الحراسة","IT إدارة الاي تي"];
-var TYPE_LABELS={ordinary:"يوم عادي",night:"عمل ليلي",rest:"راحة أسبوعية",holiday:"عطلة / استثنائي"};
-var selectedEmployeeId="",activeAssignmentId="",draftImport=null;
+var TYPE_LABELS={ordinary:"يوم عادي",night:"عمل ليلي",rest:"الجمعة / الراحة الأسبوعية",holiday:"يوم مميز"};
+var activeAssignmentId="",printAssignmentId="",batch=[],lastDate="";
 function data(){var s=api.getWorkspace();if(!s)return null;s.assignments=Array.isArray(s.assignments)?s.assignments:[];s.entries=Array.isArray(s.entries)?s.entries:[];s.employees=Array.isArray(s.employees)?s.employees:[];return s;}
 function norm(x){return String(x||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/\u0640/g,"").replace(/[إأآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"").toLowerCase();}
 function same(a,b){return norm(a)===norm(b);}
 function employeeCenter(e){return String(e&&(e.costCenter||e.department)||"غير محدد").trim();}
 function option(v,label){return '<option value="'+api.esc(v)+'">'+api.esc(label||v)+'</option>';}
-function fillCenters(id,selected,empty){var node=$(id);if(!node)return;node.innerHTML=(empty?'<option value="">اختر مركز التكلفة</option>':"")+CENTERS.map(function(c){return option(c);}).join("");if(selected&&Array.prototype.some.call(node.options,function(o){return o.value===selected;}))node.value=selected;}
+function fillCenters(id,selected,empty){var node=$(id);if(!node)return;node.innerHTML=(empty?'<option value="">اختر الإدارة / المركز</option>':"")+CENTERS.map(function(c){return option(c);}).join("");if(selected&&Array.prototype.some.call(node.options,function(o){return o.value===selected;}))node.value=selected;}
 function currentAssignment(){var s=data();return s&&s.assignments.find(function(a){return a.id===activeAssignmentId;})||null;}
-function assignmentRecords(a){var s=data();return s&&a?s.entries.filter(function(r){return r.assignmentId===a.id;}):[];}
+function assignmentRecords(a){var s=data();return s&&a&&a.id?s.entries.filter(function(r){return r.assignmentId===a.id;}):[];}
+function workflowLabel(a){var labels={draft:"مسودة · قيد الإدخال",pending_review:"بانتظار المراجعة",needs_changes:"توجد تعديلات مطلوبة",approved:"معتمد وجاهز للطباعة"};return labels[a&&a.workflowStatus]||"مسودة · قيد الإدخال";}
+function reviewFor(a,id){return (a&&Array.isArray(a.employeeReviews)?a.employeeReviews:[]).find(function(r){return r.employeeId===id;})||null;}
+function editable(a){return !!a&&["draft","needs_changes"].includes(a.workflowStatus||"draft");}
 function renderAssignmentSelect(){
  var s=data(),sel=$("ot-assignment-select");if(!s||!sel)return;
- sel.innerHTML='<option value="">اختر بيان التكليف</option>'+s.assignments.slice().sort(function(a,b){return String(b.createdAt||"").localeCompare(String(a.createdAt||""));}).map(function(a){return option(a.id,(a.number||"تكليف")+" · "+a.department+" · "+a.fromDate);}).join("");
+ sel.innerHTML='<option value="">اختر بيان التكليف</option>'+s.assignments.slice().sort(function(a,b){return String(b.createdAt||"").localeCompare(String(a.createdAt||""));}).map(function(a){return option(a.id,(a.number||"تكليف")+" · "+a.department+" · "+a.fromDate+" · "+workflowLabel(a));}).join("");
  if(!s.assignments.some(function(a){return a.id===activeAssignmentId;}))activeAssignmentId=s.assignments.length?s.assignments[s.assignments.length-1].id:"";
  sel.value=activeAssignmentId;var a=currentAssignment();
- $("ot-assignment-active-label").textContent=a?a.number+" · "+a.department+" · من "+a.fromDate+" إلى "+a.toDate:"لا يوجد بيان تكليف نشط";
- $("ot-assignment-status").textContent=a?"تسجيل الموظفين ضمن البيان المحدد.":"أنشئ بيان تكليف أولاً.";
- if(a&&Array.prototype.some.call($("ot-assignment-search-center").options,function(o){return norm(o.value)===norm(a.department);}))$("ot-assignment-search-center").value=a.department;
+ $("ot-assignment-active-label").textContent=a?(a.number||"تكليف")+" · "+a.department+" · من "+a.fromDate+" إلى "+a.toDate:"لا يوجد بيان تكليف";
+ $("ot-assignment-status").textContent=a?workflowLabel(a):"أنشئ بيان تكليف أولاً.";
 }
-function searchEmployees(){
- var s=data(),a=currentAssignment(),box=$("ot-assignment-search-results"),q=norm($("ot-assignment-search").value);if(!box)return;box.textContent="";
- if(!a||!q){box.hidden=true;return;}
- var center=$("ot-assignment-search-center").value,all=$("ot-assignment-search-all-centers").checked;
- var results=s.employees.filter(function(e){if(e.isActive===false)return false;if(!all&&!same(employeeCenter(e),center))return false;return norm(e.code).includes(q)||norm(e.name).includes(q);}).slice(0,15);
- if(!results.length){var empty=document.createElement("div");empty.className="ot-muted";empty.textContent=all?"لا توجد نتائج مطابقة.":"لا توجد نتائج في مركز التكلفة المحدد. اختر مركزاً آخر أو فعّل البحث في جميع المراكز.";box.appendChild(empty);}
- results.forEach(function(e){var b=document.createElement("button");b.type="button";b.className="ot-assignment-result";b.dataset.assignmentEmployee=e.id;var main=document.createElement("span"),strong=document.createElement("strong"),small=document.createElement("small"),action=document.createElement("span");strong.textContent=e.name;small.textContent=(e.kind==="daily"?"عامل يومي":"الرقم "+(e.code||"—"))+" · "+(e.job||"دون مسمى")+" · "+employeeCenter(e);main.appendChild(strong);main.appendChild(small);action.textContent="اختيار";action.className="ot-muted";b.appendChild(main);b.appendChild(action);box.appendChild(b);});box.hidden=false;
-}
-function selectEmployee(id){
- var e=api.employee(id),a=currentAssignment();if(!e||!a)return;selectedEmployeeId=e.id;$("ot-assignment-search").value="";$("ot-assignment-search-results").hidden=true;
- var pay=e.kind==="daily"?"الأجر اليومي: "+api.money(e.dailyWage||0):"الراتب الشهري: "+api.money(e.salary||0),details=$("ot-assignment-employee-details");details.textContent="";
- [["الرقم الوظيفي",e.code||"عامل يومي — دون رقم"],["اسم الموظف",e.name],["الوظيفة",e.job||"—"],["القسم",e.department||"—"],["مركز التكلفة الأصلي",employeeCenter(e)],["الأجر",pay+" "+(e.currency||"YER")]].forEach(function(pair){var d=document.createElement("div"),k=document.createElement("span"),v=document.createElement("strong");k.textContent=pair[0];v.textContent=pair[1];d.appendChild(k);d.appendChild(v);details.appendChild(d);});
- $("ot-assignment-special-day").checked=false;$("ot-assignment-special-label").value="";$("ot-assignment-special-label-wrap").hidden=true;
- var beneficiary=$("ot-assignment-search-center").value||a.department,called=!same(employeeCenter(e),beneficiary);$("ot-assignment-summoned").checked=called;$("ot-assignment-summon-source").textContent="مركز الموظف الأصلي: "+employeeCenter(e)+(called?" · مستدعى إلى "+beneficiary:"");
- fillCenters("ot-assignment-beneficiary-center",beneficiary,false);$("ot-assignment-regular").value=e.dailyHours||api.getWorkspace().policy.dailyHours||8;$("ot-assignment-date").min=a.fromDate;$("ot-assignment-date").max=a.toDate;$("ot-assignment-date").value=a.fromDate;
- var previous=assignmentRecords(a).filter(function(r){return r.employeeId===e.id;});$("ot-assignment-transport").value=previous.reduce(function(n,r){return n+(Number(r.transportAmount)||0);},0);$("ot-assignment-transport").disabled=previous.length>0;
- $("ot-assignment-transport-note").textContent=previous.length?"تم تسجيل المواصلات لهذا الموظف مسبقاً ولا تتكرر مع بقية الأيام.":"تُسجل المواصلات مرة واحدة عند إضافة أول يوم لهذا الموظف.";
- $("ot-assignment-employee-card").hidden=false;$("ot-assignment-start").value="";$("ot-assignment-end").value="";$("ot-assignment-note").value="";livePreview();
-}
-function clearEmployee(){selectedEmployeeId="";$("ot-assignment-employee-card").hidden=true;$("ot-assignment-search").value="";$("ot-assignment-search-results").hidden=true;}
-function updateAssignmentClassification(){
- var special=$("ot-assignment-special-day").checked;
+function employeeAlreadyOnDay(a,id,date){return assignmentRecords(a).some(function(r){return r.employeeId===id&&r.date===date;});}
+function updateClassification(){
+ var special=$("ot-assignment-special-day").checked,label=$("ot-assignment-special-label").value.trim();
  $("ot-assignment-special-label-wrap").hidden=!special;
- var c=api.classifyWorkday($("ot-assignment-date").value,$("ot-assignment-start").value,$("ot-assignment-end").value,special,$("ot-assignment-special-label").value);
+ var c=api.classifyWorkday($("ot-assignment-date").value,$("ot-assignment-start").value,$("ot-assignment-end").value,special,label);
  $("ot-assignment-type").value=c.type;
  var p=api.getWorkspace().policy||{},factor=p.factors&&p.factors[c.type]||0;
- $("ot-assignment-classification").textContent=c.label+(special&&c.specialLabel?" · "+c.specialLabel:"")+" · معامل "+factor+"×";
+ $("ot-assignment-classification").textContent=c.label+(special&&label?" · "+label:"")+" · معامل "+factor+"×";
  return c;
 }
-function preview(){var c=updateAssignmentClassification(),e=api.employee(selectedEmployeeId);return e?api.calculate(e,$("ot-assignment-date").value,$("ot-assignment-start").value,$("ot-assignment-end").value,$("ot-assignment-break").value,$("ot-assignment-regular").value,c.type):null;}
-function livePreview(){var c=preview();$("ot-assignment-live-hours").textContent=c?api.fmtHours(c.duration.hours)+" ساعة":"0.00";$("ot-assignment-live-amount").textContent=c?api.money(c.amount)+" "+c.currency:"0.00";}
-function interval(date,start,end){var from=new Date(date+"T"+start+":00").getTime(),to=new Date(date+"T"+end+":00").getTime();if(to<=from)to+=86400000;return{from:from,to:to};}
-function addDay(ev){
- ev.preventDefault();var s=data(),a=currentAssignment(),e=api.employee(selectedEmployeeId);
- if(!api.can("overtime_record")){api.say("لا تملك صلاحية تسجيل ساعات العمل الإضافي.",true);return;}
- if(!a||!e){api.say("اختر بيان التكليف والموظف أولاً.",true);return;}
- if(e.kind==="daily"&&Number(e.dailyWage||0)<=0){api.say("أدخل الأجر اليومي لهذا العامل أولاً.",true);return;}
- if(e.kind!=="daily"&&Number(e.salary||0)<=0){api.say("لا يمكن احتساب مستحقات هذا الموظف قبل إدخال راتبه الأساسي الصحيح في ملف الموظفين.",true);return;}
- var date=$("ot-assignment-date").value;if(!date||date<a.fromDate||date>a.toDate){api.say("تاريخ العمل يجب أن يقع داخل فترة بيان التكليف.",true);return;}
+function renderSearch(){
+ var s=data(),a=currentAssignment(),box=$("ot-assignment-search-results");if(!box)return;box.textContent="";
+ var q=norm($("ot-assignment-search").value),date=$("ot-assignment-date").value;
+ if(!a||!q||!editable(a)){box.hidden=true;return;}
+ var center=$("ot-assignment-search-center").value,all=$("ot-assignment-search-all-centers").checked;
+ var results=s.employees.filter(function(e){
+  if(e.isActive===false)return false;
+  if(!all&&!same(employeeCenter(e),center))return false;
+  return norm(e.code).includes(q)||norm(e.name).includes(q);
+ }).slice(0,20);
+ if(!results.length){var empty=document.createElement("div");empty.className="ot-muted";empty.textContent="لا توجد نتائج مطابقة في المركز المحدد.";box.appendChild(empty);}
+ results.forEach(function(e){
+  var added=employeeAlreadyOnDay(a,e.id,date)||batch.some(function(x){return x.employeeId===e.id;});
+  var b=document.createElement("button"),main=document.createElement("span"),strong=document.createElement("strong"),small=document.createElement("small"),action=document.createElement("span");
+  b.type="button";b.className="ot-assignment-result";b.dataset.addEmployee=e.id;b.disabled=added;
+  strong.textContent=e.name;
+  small.textContent=(e.kind==="daily"?"عامل يومي دون رقم":"الرقم "+(e.code||"—"))+" · "+(e.job||"دون مسمى")+" · "+employeeCenter(e);
+  main.appendChild(strong);main.appendChild(small);action.textContent=added?"مضاف":"إضافة";action.className="ot-muted";
+  b.appendChild(main);b.appendChild(action);box.appendChild(b);
+ });box.hidden=false;
+}
+function addEmployee(id){
+ var e=api.employee(id),a=currentAssignment(),date=$("ot-assignment-date").value;if(!e||!a)return;
+ if(employeeAlreadyOnDay(a,id,date)){api.say("هذا الموظف مسجل مسبقاً في اليوم المحدد.",true);return;}
+ if(batch.some(function(x){return x.employeeId===id;}))return;
+ var prev=assignmentRecords(a).filter(function(r){return r.employeeId===id;});
+ var transportLocked=prev.some(function(r){return Number(r.transportAmount)>0;}),original=employeeCenter(e);
+ batch.push({
+  employeeId:e.id,code:e.code||"",name:e.name,job:e.job||"",original:original,
+  beneficiary:a.department,start:$("ot-assignment-start").value,end:$("ot-assignment-end").value,
+  breakMinutes:Number($("ot-assignment-break").value)||0,
+  regularHours:Number(e.dailyHours)||Number(api.getWorkspace().policy.dailyHours)||8,
+  transport:0,transportLocked:transportLocked
+ });
+ renderBatch();renderSearch();
+}
+function renderBatch(){
+ var body=$("ot-assignment-batch-body"),empty=$("ot-assignment-batch-empty");
+ body.innerHTML=batch.map(function(x,i){
+  var centerOptions=CENTERS.map(function(c){return option(c,c);}).join("");
+  return "<tr data-batch-row='"+api.esc(x.employeeId)+"'><td>"+(i+1)+"</td>"+
+   "<td><strong>"+api.esc(x.name)+"</strong><small>"+api.esc(x.code||"عامل يومي دون رقم")+" · "+api.esc(x.job)+"</small></td>"+
+   "<td>"+api.esc(x.original)+(same(x.original,x.beneficiary)?"":"<small>مستدعى من مركز آخر</small>")+"</td>"+
+   "<td><select data-batch-field='beneficiary' aria-label='مركز التكلفة المستفيد'>"+centerOptions+"</select></td>"+
+   "<td><input type='time' data-batch-field='start' value='"+api.esc(x.start)+"' required></td>"+
+   "<td><input type='time' data-batch-field='end' value='"+api.esc(x.end)+"' required></td>"+
+   "<td><input type='number' data-batch-field='breakMinutes' min='0' max='720' value='"+x.breakMinutes+"' aria-label='الاستراحة'></td>"+
+   "<td><input type='number' data-batch-field='transport' min='0' step='0.01' value='"+x.transport+"' "+(x.transportLocked?"disabled":"")+"><small>"+(x.transportLocked?"مسجلة سابقاً":"مرة واحدة للموظف")+"</small></td>"+
+   "<td><button class='btn' data-remove-batch='"+api.esc(x.employeeId)+"' type='button'>إزالة</button></td></tr>";
+ }).join("");
+ Array.from(body.querySelectorAll("[data-batch-row]")).forEach(function(tr,i){var sel=tr.querySelector("[data-batch-field='beneficiary']");if(sel)sel.value=batch[i].beneficiary;});
+ empty.classList.toggle("show",!batch.length);
+ $("ot-assignment-batch-count").textContent=String(batch.length);
+ var totals={};
+ batch.forEach(function(x){
+  var e=api.employee(x.employeeId),c=api.classifyWorkday($("ot-assignment-date").value,x.start,x.end,$("ot-assignment-special-day").checked,$("ot-assignment-special-label").value);
+  var calc=api.calculate(e,$("ot-assignment-date").value,x.start,x.end,x.breakMinutes,x.regularHours,c.type);
+  if(calc)totals[calc.currency]=(totals[calc.currency]||0)+calc.amount;
+ });
+ $("ot-assignment-batch-amount").textContent=Object.keys(totals).sort().map(function(k){return api.money(totals[k])+" "+k;}).join(" · ")||"0.00";
+}
+function handleBatchChange(ev){
+ var field=ev.target.dataset.batchField,row=ev.target.closest("[data-batch-row]");if(!field||!row)return;
+ var item=batch.find(function(x){return x.employeeId===row.dataset.batchRow;});if(!item)return;
+ item[field]=["breakMinutes","transport"].includes(field)?Math.max(0,Number(ev.target.value)||0):ev.target.value;
+ if(field==="start"||field==="end"||field==="breakMinutes")item.type=api.classifyWorkday($("ot-assignment-date").value,item.start,item.end,$("ot-assignment-special-day").checked,$("ot-assignment-special-label").value).type;
+ renderBatch();
+}
+function applyCommon(){
+ batch.forEach(function(x){x.start=$("ot-assignment-start").value;x.end=$("ot-assignment-end").value;x.breakMinutes=Number($("ot-assignment-break").value)||0;x.regularHours=Number($("ot-assignment-regular").value)||0;});
+ renderBatch();
+}
+function interval(date,start,end){
+ var from=new Date(date+"T"+start+":00").getTime(),to=new Date(date+"T"+end+":00").getTime();
+ if(to<=from)to+=86400000;return{from:from,to:to};
+}
+function saveDay(){
+ var s=data(),a=currentAssignment(),date=$("ot-assignment-date").value;
+ if(!api.can("overtime_record")){api.say("لا تملك صلاحية تسجيل أيام التكليف.",true);return;}
+ if(!a||!editable(a)){api.say("التكليف غير مفتوح للإدخال أو التعديل.",true);return;}
+ if(!date||date<a.fromDate||date>a.toDate){api.say("تاريخ اليوم يجب أن يقع داخل فترة التكليف.",true);return;}
+ if(!batch.length){api.say("أضف موظفاً واحداً على الأقل لهذا اليوم.",true);return;}
  var specialDay=$("ot-assignment-special-day").checked,specialLabel=$("ot-assignment-special-label").value.trim();
  if(specialDay&&!specialLabel){api.say("اكتب اسم المناسبة أو وصف اليوم المميز.",true);$("ot-assignment-special-label").focus();return;}
- var classification=api.classifyWorkday(date,$("ot-assignment-start").value,$("ot-assignment-end").value,specialDay,specialLabel),type=classification.type;
- $("ot-assignment-type").value=type;
- var c=api.calculate(e,date,$("ot-assignment-start").value,$("ot-assignment-end").value,$("ot-assignment-break").value,$("ot-assignment-regular").value,type);if(!c){api.say("تحقق من التاريخ والوقت والاستراحة.",true);return;}
- if(c.limitExceeded&&!window.confirm("يتجاوز مجموع الدوام المعتاد والإضافي الحد اليومي المحدد ("+c.limit+" ساعة). سيُحفظ السجل مع علامة مراجعة. هل تريد المتابعة؟"))return;
- var shift=interval(date,$("ot-assignment-start").value,$("ot-assignment-end").value),overlap=s.entries.some(function(r){if(r.employeeId!==e.id)return false;try{var old=interval(r.date,r.start,r.end);return shift.from<old.to&&shift.to>old.from;}catch(_){return false;}});
- if(overlap){api.say("يوجد تداخل زمني مسجل لهذا الموظف. راجع السجلات قبل الإضافة.",true);return;}
- var personRows=assignmentRecords(a).filter(function(r){return r.employeeId===e.id;}),transport=personRows.length?0:Math.max(0,Number($("ot-assignment-transport").value)||0);
- var original=employeeCenter(e),beneficiary=$("ot-assignment-beneficiary-center").value||a.department,summoned=$("ot-assignment-summoned").checked||!same(original,beneficiary);
- var rec={id:api.uid("entry_"),employeeId:e.id,employeeCode:e.code||"",employeeName:e.name,employeeJob:e.job||"",employeeKind:e.kind||"official",employeeDailyWage:Number(e.dailyWage)||0,department:e.department||"",date:date,start:$("ot-assignment-start").value,end:$("ot-assignment-end").value,breakMinutes:Number($("ot-assignment-break").value)||0,hours:c.duration.hours,minutes:c.duration.minutes,type:type,typeLabel:classification.label,specialDay:specialDay,specialLabel:specialDay?specialLabel:"",regularHours:c.regularHours,hourlyRate:c.hourlyRate,factor:c.factor,amount:c.amount,currency:e.currency||"YER",limitExceeded:c.limitExceeded,limit:c.limit,note:$("ot-assignment-note").value.trim().slice(0,600)||a.title,createdAt:new Date().toISOString(),createdBy:api.getState().ownerName,assignmentId:a.id,assignmentNumber:a.number,assignmentDepartment:a.department,originalCostCenter:original,assignedCostCenter:beneficiary,isSummoned:summoned,summonFromCostCenter:summoned?original:"",transportAmount:transport,transportCurrency:e.currency||"YER"};
- s.entries.push(rec);s.entries.sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);});
- api.save().then(function(){api.render();selectEmployee(e.id);api.say("تمت إضافة يوم العمل إلى بيان التكليف.");}).catch(function(err){s.entries=s.entries.filter(function(x){return x.id!==rec.id;});api.say(err.message,true);});
+ var candidate=[],exceeded=false;
+ for(var i=0;i<batch.length;i++){
+  var x=batch[i],emp=api.employee(x.employeeId);
+  if(!emp){api.say("تعذّر العثور على أحد الموظفين المحددين.",true);return;}
+  if(employeeAlreadyOnDay(a,emp.id,date)){api.say("الموظف "+emp.name+" مسجل مسبقاً في هذا اليوم.",true);return;}
+  if(!x.start||!x.end||!String(x.beneficiary||"").trim()){api.say("أكمل فترة العمل ومركز التكلفة لكل موظف.",true);return;}
+  if(emp.kind==="daily"&&Number(emp.dailyWage||0)<=0){api.say("أدخل الأجر اليومي للعامل "+emp.name+" أولاً.",true);return;}
+  if(emp.kind!=="daily"&&Number(emp.salary||0)<=0){api.say("أدخل الراتب الأساسي للموظف "+emp.name+" قبل الاحتساب.",true);return;}
+  var classification=api.classifyWorkday(date,x.start,x.end,specialDay,specialLabel);
+  var calc=api.calculate(emp,date,x.start,x.end,x.breakMinutes,x.regularHours,classification.type);
+  if(!calc){api.say("تحقق من وقت البداية والنهاية والاستراحة للموظف "+emp.name+".",true);return;}
+  exceeded=exceeded||calc.limitExceeded;
+  var overlap=s.entries.some(function(r){
+   if(r.employeeId!==emp.id)return false;
+   try{var old=interval(r.date,r.start,r.end),fresh=interval(date,x.start,x.end);return fresh.from<old.to&&fresh.to>old.from;}catch(_){return false;}
+  });
+  if(overlap){api.say("يوجد تداخل زمني مسجل للموظف "+emp.name+".",true);return;}
+  var previous=assignmentRecords(a).filter(function(r){return r.employeeId===emp.id;});
+  var transportAlready=previous.some(function(r){return Number(r.transportAmount)>0;});
+  var original=employeeCenter(emp),transport=transportAlready?0:Math.max(0,Number(x.transport)||0),summoned=!same(original,x.beneficiary);
+  candidate.push({
+   id:api.uid("entry_"),employeeId:emp.id,employeeCode:emp.code||"",employeeName:emp.name,
+   employeeJob:emp.job||"",employeeKind:emp.kind||"official",employeeDailyWage:Number(emp.dailyWage)||0,
+   department:emp.department||"",date:date,start:x.start,end:x.end,breakMinutes:x.breakMinutes,
+   hours:calc.duration.hours,minutes:calc.duration.minutes,type:classification.type,typeLabel:classification.label,
+   specialDay:specialDay,specialLabel:specialDay?specialLabel:"",regularHours:calc.regularHours,
+   hourlyRate:calc.hourlyRate,factor:calc.factor,amount:calc.amount,currency:emp.currency||"YER",
+   limitExceeded:calc.limitExceeded,limit:calc.limit,note:$("ot-assignment-day-note").value.trim().slice(0,500),
+   createdAt:new Date().toISOString(),createdBy:api.getState().ownerName,
+   assignmentId:a.id,assignmentNumber:a.number,assignmentDepartment:a.department,
+   originalCostCenter:original,assignedCostCenter:x.beneficiary,isSummoned:summoned,
+   summonFromCostCenter:summoned?original:"",transportAmount:transport,transportCurrency:emp.currency||"YER"
+  });
+ }
+ if(exceeded&&!window.confirm("بعض الموظفين يتجاوزون حد ساعات اليوم المعتمد. سيُحفظ كل سجل مع علامة مراجعة. هل تريد المتابعة؟"))return;
+ candidate.forEach(function(r){s.entries.push(r);});
+ s.entries.sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);});
+ api.save().then(function(){batch=[];$("ot-assignment-day-note").value="";render();api.say("تم حفظ "+candidate.length+" موظفاً ليوم "+date+".");})
+ .catch(function(err){var ids=candidate.map(function(r){return r.id;});s.entries=s.entries.filter(function(r){return ids.indexOf(r.id)<0;});api.say(err.message,true);});
 }
-function summaries(){
- var a=currentAssignment(),rows=assignmentRecords(a),map=Object.create(null);
- rows.forEach(function(r){var center=r.assignedCostCenter||r.assignmentDepartment||a.department,key=r.employeeId+"|"+center+"|"+(r.currency||"YER");
-  if(!map[key])map[key]={employeeId:r.employeeId,code:r.employeeCode||"",name:r.employeeName,job:r.employeeJob||"",kind:r.employeeKind||"official",original:r.originalCostCenter||r.department||"",center:center,currency:r.currency||"YER",hours:0,ordinary:0,night:0,rest:0,holiday:0,labor:0,transport:0,days:Object.create(null),specialDays:[],summoned:false};
-  var x=map[key];x.hours+=Number(r.hours)||0;x[r.type]=(x[r.type]||0)+(Number(r.hours)||0);x.labor+=Number(r.amount)||0;x.transport+=Number(r.transportAmount)||0;x.days[r.date]=true;if(r.specialDay&&r.specialLabel){var specialItem=r.date+" — "+r.specialLabel;if(x.specialDays.indexOf(specialItem)<0)x.specialDays.push(specialItem);}x.summoned=x.summoned||r.isSummoned===true;
- });return Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ar");});
+function summaries(a){
+ var map=Object.create(null);
+ assignmentRecords(a).forEach(function(r){
+  var key=r.employeeId+"|"+(r.currency||"YER");
+  if(!map[key])map[key]={
+   employeeId:r.employeeId,code:r.employeeCode||"",name:r.employeeName,job:r.employeeJob||"",
+   department:r.department||r.originalCostCenter||"—",original:r.originalCostCenter||r.department||"غير محدد",
+   currency:r.currency||"YER",hours:0,normalHours:0,fridayHours:0,exceptionalHours:0,
+   labor:0,transport:0,days:Object.create(null),specialDays:[]
+  };
+  var x=map[key];x.hours+=Number(r.hours)||0;
+  if(r.type==="rest")x.fridayHours+=Number(r.hours)||0;
+  else if(r.type==="holiday")x.exceptionalHours+=Number(r.hours)||0;
+  else x.normalHours+=Number(r.hours)||0;
+  x.labor+=Number(r.amount)||0;x.transport+=Number(r.transportAmount)||0;x.days[r.date]=true;
+  if(r.specialDay&&r.specialLabel){var label=r.date+" — "+r.specialLabel;if(x.specialDays.indexOf(label)<0)x.specialDays.push(label);}
+ });
+ return Object.keys(map).map(function(k){var x=map[k];x.total=x.labor+x.transport;return x;}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ar");});
 }
-function centerSummaries(){
- var rows=assignmentRecords(currentAssignment()),map=Object.create(null);
- rows.forEach(function(r){var center=r.assignedCostCenter||r.assignmentDepartment||"غير محدد",currency=r.currency||"YER",key=center+"|"+currency;
+function centerSummaries(a){
+ var map=Object.create(null);
+ assignmentRecords(a).forEach(function(r){
+  var center=r.assignedCostCenter||r.assignmentDepartment||a.department,currency=r.currency||"YER",key=center+"|"+currency;
   if(!map[key])map[key]={center:center,currency:currency,people:Object.create(null),hours:0,labor:0,transport:0,total:0};
-  var x=map[key];x.people[r.employeeId]=true;x.hours+=Number(r.hours)||0;x.labor+=Number(r.amount)||0;x.transport+=Number(r.transportAmount)||0;x.total+=Number(r.amount||0)+Number(r.transportAmount||0);
- });return Object.keys(map).map(function(k){var x=map[k];x.peopleCount=Object.keys(x.people).length;return x;}).sort(function(a,b){return String(a.center).localeCompare(String(b.center),"ar");});
+  var x=map[key];x.people[r.employeeId]=true;x.hours+=Number(r.hours)||0;x.labor+=Number(r.amount)||0;
+  x.transport+=Number(r.transportAmount)||0;x.total+=Number(r.amount||0)+Number(r.transportAmount||0);
+ });
+ return Object.keys(map).map(function(k){var x=map[k];x.peopleCount=Object.keys(x.people).length;return x;}).sort(function(a,b){return String(a.center).localeCompare(String(b.center),"ar");});
 }
-function renderSummary(){
- var people=summaries(),centerRows=centerSummaries(),body=$("ot-assignment-people-body"),centers=$("ot-assignment-centers-body");if(!body||!centers)return;
- body.innerHTML=people.map(function(p,i){return"<tr><td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong><small style='display:block;color:var(--muted)'>"+api.esc(p.job)+" · "+Object.keys(p.days).length+" يوم"+(p.summoned?" · مستدعى":"")+(p.kind==="daily"?" · أجر يومي":"")+"</small></td><td>"+api.esc(p.original)+"</td><td>"+api.esc(p.center)+"</td><td>"+api.fmtHours(p.hours)+"</td><td>"+api.fmtHours(p.ordinary)+"</td><td>"+api.fmtHours(p.night)+"</td><td>"+api.fmtHours(p.rest)+"</td><td>"+api.fmtHours(p.holiday)+"</td><td>"+api.esc(p.specialDays.join(" · ")||"—")+"</td><td>"+api.money(p.transport)+" "+api.esc(p.currency)+"</td><td><strong>"+api.money(p.labor+p.transport)+" "+api.esc(p.currency)+"</strong></td></tr>";}).join("");
- $("ot-assignment-people-empty").classList.toggle("show",!people.length);
+function renderMatrix(a){
+ var rows=assignmentRecords(a),dates=Array.from(new Set(rows.map(function(r){return r.date;}))).sort(),people=summaries(a);
+ $("ot-assignment-matrix-head").innerHTML="<tr><th>م</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم / المركز الأصلي</th>"+dates.map(function(d){return"<th>"+api.esc(d)+"</th>";}).join("")+"<th>إجمالي الساعات</th></tr>";
+ $("ot-assignment-matrix-body").innerHTML=people.map(function(p,i){
+  var cells=dates.map(function(date){
+   var day=rows.filter(function(r){return r.employeeId===p.employeeId&&r.date===date;});
+   return"<td>"+(day.length?day.map(function(r){return"<div class='ot-matrix-day-entry'><strong>"+api.fmtHours(r.hours)+" س</strong><small>"+api.esc(r.start)+"–"+api.esc(r.end)+" · "+api.esc(r.typeLabel||TYPE_LABELS[r.type])+"</small>"+(r.specialDay?"<small>"+api.esc(r.specialLabel)+"</small>":"")+"</div>";}).join(""):"—")+"</td>";
+  }).join("");
+  return"<tr><td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong><small style='display:block;color:var(--muted)'>"+api.esc(p.job)+"</small></td><td>"+api.esc(p.department)+"</td>"+cells+"<td><strong>"+api.fmtHours(p.hours)+"</strong></td></tr>";
+ }).join("");
+ $("ot-assignment-matrix-foot").innerHTML=people.length?"<tr><td colspan='"+(5+dates.length)+"'>عدد الموظفين: "+people.length+" · مجموع الساعات: "+api.fmtHours(people.reduce(function(n,p){return n+p.hours;},0))+"</td></tr>":"";
+ $("ot-assignment-matrix-empty").classList.toggle("show",!rows.length);
+ $("ot-assignment-day-chips").innerHTML=dates.map(function(d){return"<button type='button' class='ot-day-chip' data-select-day='"+api.esc(d)+"'>"+api.esc(d)+" · "+rows.filter(function(r){return r.date===d;}).length+" موظف</button>";}).join("");
+}
+function renderCenters(a){
+ var rows=centerSummaries(a);
+ $("ot-assignment-centers-body").innerHTML=rows.map(function(c){return"<tr><td><strong>"+api.esc(c.center)+"</strong></td><td>"+c.peopleCount+"</td><td>"+api.fmtHours(c.hours)+"</td><td>"+api.money(c.labor)+"</td><td>"+api.money(c.transport)+"</td><td><strong>"+api.money(c.total)+"</strong></td><td>"+api.esc(c.currency)+"</td></tr>";}).join("");
+ $("ot-assignment-centers-empty").classList.toggle("show",!rows.length);
+}
+function renderAssignmentPanel(){
+ var a=currentAssignment();
+ if(!a){$("ot-assignment-status").textContent="أنشئ بيان تكليف أولاً.";renderMatrix(null);renderCenters(null);return;}
+ var canEdit=editable(a),date=$("ot-assignment-date").value;
+ $("ot-assignment-date").min=a.fromDate;$("ot-assignment-date").max=a.toDate;
+ if(!date||date<a.fromDate||date>a.toDate)$("ot-assignment-date").value=a.fromDate;
+ if(Array.prototype.some.call($("ot-assignment-search-center").options,function(o){return same(o.value,a.department);}))$("ot-assignment-search-center").value=a.department;
+ ["ot-assignment-date","ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-search","ot-assignment-search-center","ot-assignment-search-all-centers","ot-assignment-apply-common","ot-assignment-clear-batch","ot-assignment-save-day","ot-assignment-special-day","ot-assignment-special-label","ot-assignment-day-note"].forEach(function(id){$(id).disabled=!canEdit;});
+ $("ot-assignment-create").disabled=!api.can("overtime_record");
+ $("ot-assignment-save-day").disabled=!canEdit||!api.can("overtime_record");
+ $("ot-assignment-submit").hidden=!canEdit||!api.can("overtime_record");
+ $("ot-assignment-submit").disabled=!assignmentRecords(a).length;
+ updateClassification();renderBatch();renderMatrix(a);renderCenters(a);
+}
+function reviewHistoryHtml(review){
+ var hist=Array.isArray(review.history)?review.history:[];
+ if(!hist.length)return"<small class='ot-muted'>لا توجد ملاحظات سابقة.</small>";
+ return"<div class='ot-review-history'>"+hist.map(function(x){return"<div class='ot-review-note'><strong>"+api.esc(x.actionLabel||x.action)+" · "+api.esc(x.actorName||"مستخدم")+"</strong><small>"+api.esc(x.at||"")+"</small><p>"+api.esc(x.comment||"لا توجد ملاحظة")+"</p></div>";}).join("")+"</div>";
+}
+function reviewCard(a,r){
+ var rows=assignmentRecords(a).filter(function(x){return x.employeeId===r.employeeId;}),first=rows[0]||{};
+ return"<article class='ot-card ot-review-employee'><div class='ot-card-heading'><div><h3>"+api.esc(first.employeeName||"موظف")+"</h3><p>"+api.esc(first.employeeCode||"عامل يومي")+" · "+api.esc(first.originalCostCenter||first.department||"—")+"</p></div><span class='ot-status'>بانتظار المراجعة</span></div>"+
+  "<div class='ot-review-days'>"+rows.map(function(x){return"<div><strong>"+api.esc(x.date)+"</strong><span>"+api.esc(x.start)+"–"+api.esc(x.end)+"</span><span>"+api.fmtHours(x.hours)+" ساعة</span><span>"+api.esc(x.typeLabel||TYPE_LABELS[x.type])+"</span><span>"+api.money(x.amount)+" "+api.esc(x.currency)+"</span>"+(x.specialDay?"<small>"+api.esc(x.specialLabel)+"</small>":"")+"</div>";}).join("")+"</div>"+
+  reviewHistoryHtml(r)+"<div class='ot-form-actions'><button class='btn primary' data-review-approve='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>اعتماد هذا الموظف</button><button class='btn' data-review-return='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة للتعديل</button></div></article>";
+}
+function renderReviewQueue(){
+ var s=data(),items=[];if(s)s.assignments.forEach(function(a){(a.employeeReviews||[]).forEach(function(r){if(r.status==="pending_review")items.push({a:a,r:r});});});
+ $("ot-assignment-review-list").innerHTML=items.map(function(x){return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(x.a.number)+" · "+api.esc(x.a.department)+"</h3><p>"+api.esc(x.a.fromDate)+" إلى "+api.esc(x.a.toDate)+" · "+api.esc(x.a.title)+"</p></div><span class='ot-status'>موظف بانتظار المراجعة</span></div>"+reviewCard(x.a,x.r)+"</section>";}).join("");
+ $("ot-assignment-review-empty").classList.toggle("show",!items.length);
+}
+function renderChangesQueue(){
+ var s=data(),items=[];if(s)s.assignments.forEach(function(a){(a.employeeReviews||[]).forEach(function(r){if(r.status==="changes_requested")items.push({a:a,r:r});});});
+ $("ot-assignment-changes-list").innerHTML=items.map(function(x){
+  var a=x.a,r=x.r,rows=assignmentRecords(a).filter(function(y){return y.employeeId===r.employeeId;});
+  var details=rows.map(function(y){return"<tr><td>"+api.esc(y.date)+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td><button class='btn' data-correction-edit='"+api.esc(y.id)+"' type='button'>تعديل هذا اليوم</button></td></tr>";}).join("");
+  return"<article class='ot-card ot-correction-card'><div class='ot-card-heading'><div><h3>"+api.esc(a.number)+" · "+api.esc(a.department)+"</h3><p>"+api.esc(rows[0]&&rows[0].employeeName||"موظف")+" · "+api.esc(rows[0]&&rows[0].employeeCode||"عامل يومي")+"</p></div><span class='ot-status ot-status-rejected_hours'>مطلوب تعديل</span></div>"+
+   reviewHistoryHtml(r)+"<div class='ot-table-wrap'><table class='ot-table'><thead><tr><th>اليوم</th><th>الفترة</th><th>الساعات</th><th>المستحق</th><th>الإجراء</th></tr></thead><tbody>"+details+"</tbody></table></div>"+
+   "<div class='ot-form-actions'><button class='btn primary' data-correction-resubmit='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة إرسال الموظف للمراجعة</button></div></article>";
+ }).join("");
+ $("ot-assignment-changes-empty").classList.toggle("show",!items.length);
+}
+function selectedPrintAssignment(){var s=data();return s&&s.assignments.find(function(a){return a.id===printAssignmentId&&a.workflowStatus==="approved";})||null;}
+function renderPrintQueue(){
+ var s=data(),sel=$("ot-assignment-print-select"),list=s?s.assignments.filter(function(a){return a.workflowStatus==="approved";}):[];
+ sel.innerHTML='<option value="">اختر التكليف المعتمد</option>'+list.map(function(a){return option(a.id,(a.number||"تكليف")+" · "+a.department+" · "+a.fromDate+" إلى "+a.toDate);}).join("");
+ if(!list.some(function(a){return a.id===printAssignmentId;}))printAssignmentId=list.length?list[0].id:"";
+ sel.value=printAssignmentId;renderFinalPrint();
+}
+function renderFinalPrint(){
+ var a=selectedPrintAssignment(),body=$("ot-assignment-final-body"),foot=$("ot-assignment-final-foot");body.innerHTML="";foot.innerHTML="";
+ $("ot-assignment-print-meta").textContent=a?(a.number||"تكليف")+" · "+a.department+" · "+a.fromDate+" إلى "+a.toDate:"اختر بياناً لعرض كشف المستحقات.";
+ var people=a?summaries(a):[];
+ people.forEach(function(p,i){var tr=document.createElement("tr");tr.innerHTML="<td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong></td><td>"+api.esc(p.department)+"</td><td>"+api.fmtHours(p.normalHours)+"</td><td>"+api.fmtHours(p.fridayHours)+"</td><td>"+api.fmtHours(p.exceptionalHours)+"</td><td>"+api.money(p.transport)+" "+api.esc(p.currency)+"</td><td><strong>"+api.money(p.total)+" "+api.esc(p.currency)+"</strong></td>";body.appendChild(tr);});
  var currencies=Array.from(new Set(people.map(function(p){return p.currency;})));
- $("ot-assignment-people-foot").innerHTML=people.length?currencies.map(function(currency){
-  var group=people.filter(function(p){return p.currency===currency;}),t={hours:0,ordinary:0,night:0,rest:0,holiday:0,transport:0,total:0};group.forEach(function(p){Object.keys(t).forEach(function(k){t[k]+=p[k]||0;});t.total+=p.labor;});
-  return"<tr><td colspan='5'>الإجمالي · "+api.esc(currency)+"</td><td>"+api.fmtHours(t.hours)+"</td><td>"+api.fmtHours(t.ordinary)+"</td><td>"+api.fmtHours(t.night)+"</td><td>"+api.fmtHours(t.rest)+"</td><td>"+api.fmtHours(t.holiday)+"</td><td>—</td><td>"+api.money(t.transport)+"</td><td>"+api.money(t.total+t.transport)+"</td><td>"+api.esc(currency)+"</td></tr>";
- }).join(""):"";
- centers.innerHTML=centerRows.map(function(c){return"<tr><td><strong>"+api.esc(c.center)+"</strong></td><td>"+c.peopleCount+"</td><td>"+api.fmtHours(c.hours)+"</td><td>"+api.money(c.labor)+"</td><td>"+api.money(c.transport)+"</td><td><strong>"+api.money(c.total)+"</strong></td><td>"+api.esc(c.currency)+"</td></tr>";}).join("");
- $("ot-assignment-centers-empty").classList.toggle("show",!centerRows.length);
- $("ot-assignment-export").disabled=!api.can("overtime_export")||!people.length;$("ot-assignment-print").disabled=!api.can("overtime_export")||!people.length;
+ foot.innerHTML=currencies.map(function(c){var g=people.filter(function(p){return p.currency===c;}),t=g.reduce(function(n,p){n.normal+=p.normalHours;n.friday+=p.fridayHours;n.exceptional+=p.exceptionalHours;n.transport+=p.transport;n.total+=p.total;return n;},{normal:0,friday:0,exceptional:0,transport:0,total:0});return"<tr><td colspan='4'>الإجمالي · "+api.esc(c)+"</td><td>"+api.fmtHours(t.normal)+"</td><td>"+api.fmtHours(t.friday)+"</td><td>"+api.fmtHours(t.exceptional)+"</td><td>"+api.money(t.transport)+"</td><td>"+api.money(t.total)+"</td></tr>";}).join("");
+ $("ot-assignment-final-empty").classList.toggle("show",!people.length);
+ ["ot-assignment-print-final","ot-assignment-print-export","ot-assignment-print-detailed"].forEach(function(id){$(id).disabled=!a||!api.can("overtime_export");});
 }
 function render(){
- var s=data();if(!s)return;fillCenters("ot-assignment-department",null,true);fillCenters("ot-assignment-search-center",null,false);fillCenters("ot-assignment-beneficiary-center",null,false);renderAssignmentSelect();var a=currentAssignment();
- $("ot-assignment-create").disabled=!api.can("overtime_record");$("ot-assignment-day-save").disabled=!api.can("overtime_record")||!a;
- $("ot-assignment-search").disabled=!a;$("ot-assignment-search-center").disabled=!a;$("ot-assignment-search-all-centers").disabled=!a;
- if(!a)clearEmployee();if(a&&selectedEmployeeId&&!api.employee(selectedEmployeeId))clearEmployee();
- renderSummary();if(!$("ot-assignment-date").value&&a)$("ot-assignment-date").value=a.fromDate;updateAssignmentClassification();
+ var s=data();if(!s)return;
+ fillCenters("ot-assignment-department",null,true);fillCenters("ot-assignment-search-center",null,false);
+ renderAssignmentSelect();renderAssignmentPanel();renderReviewQueue();renderChangesQueue();renderPrintQueue();
+ $("ot-assignment-create").disabled=!api.can("overtime_record");
+ if(!api.can("overtime_record"))$("ot-assignment-submit").hidden=true;
 }
 function createAssignment(ev){
- ev.preventDefault();var s=data();if(!api.can("overtime_record")){api.say("لا تملك صلاحية إنشاء بيان تكليف.",true);return;}
+ ev.preventDefault();var s=data();if(!api.can("overtime_record")){api.say("لا تملك صلاحية إنشاء تكليف.",true);return;}
  var department=$("ot-assignment-department").value,from=$("ot-assignment-from").value,to=$("ot-assignment-to").value,title=$("ot-assignment-title").value.trim();
  if(!department||!from||!to||!title||from>to){api.say("أدخل الإدارة وموضوع التكليف والفترة بصورة صحيحة.",true);return;}
  var seq=s.assignments.filter(function(x){return x.fromDate===from;}).length+1,number="OT-"+from.replace(/-/g,"")+"-"+String(seq).padStart(3,"0");
- var a={id:api.uid("asg_"),number:number,department:department,fromDate:from,toDate:to,title:title,description:$("ot-assignment-description").value.trim(),status:"open",createdAt:new Date().toISOString(),createdBy:api.getState().ownerName||"مستخدم"};
- s.assignments.push(a);activeAssignmentId=a.id;api.save().then(function(){api.render();render();api.say("تم إنشاء بيان التكليف "+number+".");}).catch(function(err){s.assignments=s.assignments.filter(function(x){return x.id!==a.id;});api.say(err.message,true);});
+ var assignment={id:api.uid("asg_"),number:number,department:department,fromDate:from,toDate:to,title:title,description:$("ot-assignment-description").value.trim(),status:"open",workflowStatus:"draft",createdAt:new Date().toISOString(),createdBy:api.getState().ownerName||"مستخدم"};
+ s.assignments.push(assignment);activeAssignmentId=assignment.id;
+ api.save().then(function(){api.render();render();api.say("تم إنشاء بيان التكليف "+number+".");})
+ .catch(function(err){s.assignments=s.assignments.filter(function(x){return x.id!==assignment.id;});api.say(err.message,true);});
 }
-function exportAssignment(){
- var a=currentAssignment(),people=summaries();if(!a||!people.length)return;
- api.exportCsv(people,"بيان-تكليف-"+a.number+".csv",["الرقم الوظيفي","اسم الموظف","الوظيفة","المركز الأصلي","المركز المستفيد","إجمالي الساعات","عادي","ليلي","جمعة","استثنائي","الأيام المميزة","المواصلات","أجر إضافي","الإجمالي","العملة"],function(p){return[p.code,p.name,p.job,p.original,p.center,p.hours,p.ordinary,p.night,p.rest,p.holiday,p.specialDays.join(" · "),p.transport,p.labor,p.labor+p.transport,p.currency];});
+function submitAssignment(){
+ var a=currentAssignment();if(!a||!assignmentRecords(a).length){api.say("أضف الموظفين وأيام عملهم قبل الإرسال.",true);return;}
+ if(!window.confirm("سيتم إرسال التكليف "+a.number+" إلى قائمة المراجعة، ولن يمكن تعديل سجلاته أثناء المراجعة. هل تريد المتابعة؟"))return;
+ api.workflow("assignments/"+encodeURIComponent(a.id)+"/submit",{}).then(function(){api.say("تم إرسال التكليف للمراجعة.");}).catch(function(e){api.say(e.message,true);});
 }
-function printAssignment(){
- var a=currentAssignment(),people=summaries();if(!a||!people.length)return;
- var rows=people.map(function(p,i){return[i+1,p.code||"عامل يومي",p.name,p.original,p.center,api.fmtHours(p.hours),api.fmtHours(p.ordinary),api.fmtHours(p.night),api.fmtHours(p.rest),api.fmtHours(p.holiday),p.specialDays.join(" · ")||"—",api.money(p.transport),api.money(p.labor+p.transport),p.currency];});
- api.printDocument("بيان تكليف عمل إضافي · "+a.department,a.fromDate+" إلى "+a.toDate,["م","الرقم","الموظف","المركز الأصلي","المركز المستفيد","الساعات","عادي","ليلي","جمعة","استثنائي","الأيام المميزة","المواصلات","الإجمالي","العملة"],rows,"رقم البيان: "+a.number+" · عدد الموظفين: "+people.length,"يحتسب أجر الساعات وفق قاعدة الاحتساب المعتمدة للشركة، وتضاف المواصلات مرة واحدة لكل موظف في البيان. أجر العامل اليومي يعتمد على أجره اليومي وساعات دوامه المحددة.");
+function reviewEmployee(assignmentId,employeeId,decision){
+ var reason="";
+ if(decision==="return"){reason=window.prompt("اكتب ملاحظة المراجع والتعديل المطلوب (إلزامي):","");if(reason===null)return;reason=reason.trim();if(!reason){api.say("ملاحظة المراجع إلزامية عند إعادة السجل للتعديل.",true);return;}}
+ api.workflow("assignments/"+encodeURIComponent(assignmentId)+"/employees/"+encodeURIComponent(employeeId)+"/review",{decision:decision,reason:reason})
+ .then(function(){api.say(decision==="approve"?"تم اعتماد الموظف.":"أعيد الموظف إلى قائمة التعديلات مع حفظ الملاحظة.");}).catch(function(e){api.say(e.message,true);});
 }
-function headerName(v){return norm(v).replace(/[^\u0600-\u06FFa-z0-9]/g,"");}
-function parseNumber(v){var t=String(v==null?"":v).replace(/[٠-٩]/g,function(d){return String("٠١٢٣٤٥٦٧٨٩".indexOf(d));}).replace(/[٬,،\s]/g,"").replace(/٫/g,".");if(!t)return null;var n=Number(t);return Number.isFinite(n)&&n>=0?n:null;}
-function columns(headers){var h=headers.map(headerName),find=function(fn){return h.findIndex(fn);};return{code:find(function(x){return x.includes("رقم")&&(x.includes("الي")||x.includes("وظيفي"));}),name:find(function(x){return x.includes("اسم");}),phone:find(function(x){return x.includes("جوال")||x.includes("هاتف");}),job:find(function(x){return x.includes("وظيف");}),department:find(function(x){return x.includes("قسم");}),center:find(function(x){return x.includes("مركز")&&x.includes("تكلف");}),salary:find(function(x){return x.includes("راتب")||x.includes("اجر");})};}
-function parseImport(file){
- if(!file||!window.XLSX){api.say("تعذّرت قراءة Excel. تحقق من اتصال مكتبة Excel ثم أعد المحاولة.",true);return;}
- file.arrayBuffer().then(function(buffer){
-  var book=window.XLSX.read(buffer,{type:"array"}),sheet=book.Sheets[book.SheetNames[0]],rows=window.XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),head=-1,cols=null;
-  for(var i=0;i<Math.min(rows.length,20);i++){var c=columns(rows[i].map(String));if(c.code>=0&&c.name>=0){head=i;cols=c;break;}}
-  if(head<0)throw new Error("لم أجد عمودي «الرقم الآلي» و«الاسم» في الصفوف الأولى من الملف.");
-  var parsed=[],seen=Object.create(null),duplicates=0,invalid=0;
-  rows.slice(head+1).forEach(function(row){var code=String(row[cols.code]||"").trim().replace(/\.0$/,""),name=String(row[cols.name]||"").trim();if(!code&&!name)return;if(!code||!name){invalid++;return;}
-   var key=code.toLowerCase();if(seen[key]){duplicates++;return;}seen[key]=true;
-   parsed.push({code:code,name:name,phone:cols.phone>=0?String(row[cols.phone]||"").trim():"",job:cols.job>=0?String(row[cols.job]||"").trim():"",department:cols.department>=0?String(row[cols.department]||"").trim():"",costCenter:cols.center>=0?String(row[cols.center]||"").trim():"",salary:cols.salary>=0?parseNumber(row[cols.salary]):null});
-  });
-  if(!parsed.length)throw new Error("لم يتضمن الملف أي صفوف موظفين صالحة.");
-  var s=data(),by=Object.create(null);s.employees.forEach(function(e){if(e.code)by[String(e.code).toLowerCase()]=e;});
-  var add=0,update=0,unchanged=0,preview=[];parsed.forEach(function(p){var old=by[p.code.toLowerCase()];if(!old){add++;preview.push({code:p.code,name:p.name,center:p.costCenter,status:"إضافة"});return;}
-   var changed=["name","phone","job","department","costCenter","salary"].some(function(k){var v=p[k];if(k!=="name"&&(v===null||v===""))return false;return String(old[k]||"")!==String(v==null?"":v);});
-   if(changed){update++;preview.push({code:p.code,name:p.name,center:p.costCenter||old.costCenter,status:"تحديث"});}else unchanged++;
-  });
-  draftImport={fileName:file.name,items:parsed,duplicates:duplicates,invalid:invalid,add:add,update:update,unchanged:unchanged,preview:preview};showImportPreview();
- }).catch(function(err){api.say(err.message||"تعذّرت قراءة ملف الموظفين.",true);});
+function resubmitEmployee(assignmentId,employeeId){
+ if(!window.confirm("سيعاد إرسال سجلات هذا الموظف للمراجع مع الاحتفاظ بالملاحظات السابقة. هل تريد المتابعة؟"))return;
+ api.workflow("assignments/"+encodeURIComponent(assignmentId)+"/employees/"+encodeURIComponent(employeeId)+"/resubmit",{})
+ .then(function(){api.say("أعيد إرسال الموظف إلى قائمة المراجعة.");}).catch(function(e){api.say(e.message,true);});
 }
-function showImportPreview(){
- var box=$("ot-employee-import-preview"),d=draftImport;if(!box||!d)return;
- box.innerHTML="<strong>مراجعة ملف: "+api.esc(d.fileName)+"</strong><div class='ot-import-stats'><span class='ot-import-stat'>إضافات: "+d.add+"</span><span class='ot-import-stat'>تحديثات: "+d.update+"</span><span class='ot-import-stat'>دون تغيير: "+d.unchanged+"</span><span class='ot-import-stat'>مكررة مستبعدة: "+d.duplicates+"</span><span class='ot-import-stat'>صفوف ناقصة مستبعدة: "+d.invalid+"</span></div><div class='ot-table-wrap'><table><thead><tr><th>الرقم</th><th>الموظف</th><th>مركز التكلفة</th><th>الإجراء</th></tr></thead><tbody>"+d.preview.slice(0,20).map(function(x){return"<tr><td>"+api.esc(x.code)+"</td><td>"+api.esc(x.name)+"</td><td>"+api.esc(x.center||"—")+"</td><td>"+api.esc(x.status)+"</td></tr>";}).join("")+"</tbody></table></div><p class='ot-muted'>سيُحتفظ بالموظفين الغائبين عن الملف، ولن تُمسح البيانات القديمة إذا كانت الخلايا المقابلة فارغة. صفوف الإجمالي والتوقيعات تُستبعد لأنها لا تحتوي على رقم موظف.</p><div class='ot-import-actions'><button class='btn primary' id='ot-employee-import-apply' type='button'>اعتماد التحديثات والإضافات</button><button class='btn' id='ot-employee-import-cancel' type='button'>إلغاء المعاينة</button></div>";
- box.hidden=false;$("ot-employee-import-apply").disabled=!api.can("overtime_manage_workspaces");$("ot-employee-import-apply").addEventListener("click",applyImport);$("ot-employee-import-cancel").addEventListener("click",clearImport);
+function printFinal(){
+ var a=selectedPrintAssignment(),people=a?summaries(a):[];if(!a||!people.length)return;
+ var rows=people.map(function(p,i){return[i+1,p.code||"عامل يومي",p.name,p.department,api.fmtHours(p.normalHours),api.fmtHours(p.fridayHours),api.fmtHours(p.exceptionalHours),api.money(p.transport)+" "+p.currency,api.money(p.total)+" "+p.currency];});
+ var summary=Array.from(new Set(people.map(function(p){return p.currency;}))).map(function(c){return c+": "+api.money(people.filter(function(p){return p.currency===c;}).reduce(function(n,p){return n+p.total;},0));}).join(" · ");
+ api.printDocument("كشف مستحقات العمل الإضافي · "+a.department,a.fromDate+" إلى "+a.toDate,
+  ["التسلسل","الرقم الوظيفي","اسم الموظف","القسم","ساعات الأيام العادية","ساعات الجمعة","ساعات الأيام الاستثنائية","المواصلات","إجمالي المبلغ"],
+  rows,"رقم التكليف: "+a.number+" · عدد الموظفين: "+people.length+" · "+summary,
+  "لا يتضمن هذا الكشف إلا الموظفين الذين اعتمد المراجع سجلاتهم. ساعات الليل في الأيام العادية ضمن عمود الأيام العادية، والجمعة والاستثنائي في عمودين مستقلين.");
 }
-function applyImport(){
- if(!draftImport||!api.can("overtime_manage_workspaces")){api.say("لا تملك صلاحية تحديث قاعدة الموظفين.",true);return;}
- var s=data(),d=draftImport,by=Object.create(null),added=0,updated=0;s.employees.forEach(function(e){if(e.code)by[String(e.code).toLowerCase()]=e;});
- d.items.forEach(function(p){var old=by[p.code.toLowerCase()];
-  if(old){var next=Object.assign({},old),before=Object.assign({},old),fields=[];
-   ["name","phone","job","department","costCenter","salary"].forEach(function(k){var v=p[k];if(k!=="name"&&(v===null||v===""))return;if(String(next[k]||"")!==String(v==null?"":v)){next[k]=v;fields.push(k);}});
-   if(p.salary!==null)next.salaryMissing=p.salary<=0;
-   if(fields.length){next.history=Array.isArray(next.history)?next.history:[];next.history.push({at:new Date().toISOString(),by:api.getState().ownerName,source:d.fileName,action:"excel-update",fields:fields,before:{name:before.name,phone:before.phone||"",job:before.job||"",department:before.department||"",costCenter:before.costCenter||"",salary:before.salary},after:{name:next.name,phone:next.phone||"",job:next.job||"",department:next.department||"",costCenter:next.costCenter||"",salary:next.salary}});next.history=next.history.slice(-50);next.lastImportedAt=new Date().toISOString();s.employees[s.employees.findIndex(function(e){return e.id===old.id;})]=next;updated++;}
-  }else{var item={id:api.uid("emp_"),kind:"official",code:p.code.slice(0,40),name:p.name.slice(0,120),phone:p.phone.slice(0,30),job:p.job.slice(0,100),department:p.department.slice(0,100),costCenter:p.costCenter.slice(0,120),salary:p.salary===null?0:p.salary,salaryMissing:p.salary===null||p.salary<=0,dailyWage:0,dailyHours:Number(s.policy.dailyHours)||8,currency:s.company.currency||"YER",effectiveDate:api.today(),isActive:true,lastImportedAt:new Date().toISOString(),history:[{at:new Date().toISOString(),by:api.getState().ownerName,source:d.fileName,action:"excel-add",fields:["code","name","phone","job","department","costCenter","salary"]}]};s.employees.push(item);by[p.code.toLowerCase()]=item;added++;}
- });
- if(!added&&!updated){api.say("لم توجد تغييرات جديدة في الملف.");clearImport();return;}
- api.save().then(function(){clearImport();$("ot-employee-import-file").value="";$("ot-employee-import-filename").textContent="لم يتم اختيار ملف";api.render();api.say("اكتمل الاستيراد: "+added+" إضافة و"+updated+" تحديث. لم يُحذف أي موظف أو عامل يومي.");}).catch(function(err){api.say(err.message,true);});
+function printDetailed(){
+ var a=selectedPrintAssignment();if(!a)return;
+ var rows=assignmentRecords(a).slice().sort(function(x,y){return x.date.localeCompare(y.date)||x.employeeName.localeCompare(y.employeeName,"ar");});
+ api.printDocument("تفاصيل تكليف العمل الإضافي · "+a.department,a.fromDate+" إلى "+a.toDate,
+  ["التاريخ","الرقم","الموظف","القسم الأصلي","المركز المستفيد","من","إلى","التصنيف","المناسبة","الساعات","المعامل","المستحق","العملة"],
+  rows.map(function(r){return[r.date,r.employeeCode||"عامل يومي",r.employeeName,r.originalCostCenter,r.assignedCostCenter,r.start,r.end,r.typeLabel||TYPE_LABELS[r.type],r.specialDay?r.specialLabel:"—",api.fmtHours(r.hours),r.factor+"×",api.money(r.amount),r.currency];}),
+  "رقم التكليف: "+a.number,"كشف تفصيلي للسجلات المعتمدة.");
 }
-function clearImport(){draftImport=null;$("ot-employee-import-preview").hidden=true;$("ot-employee-import-preview").textContent="";}
+function exportFinal(){
+ var a=selectedPrintAssignment(),people=a?summaries(a):[];if(!a||!people.length)return;
+ api.exportCsv(people,"كشف-مستحقات-"+a.number+".csv",
+  ["التسلسل","الرقم الوظيفي","اسم الموظف","القسم","ساعات الأيام العادية","ساعات الجمعة","ساعات الأيام الاستثنائية","المواصلات","إجمالي المبلغ","العملة"],
+  function(p,i){return[i+1,p.code,p.name,p.department,p.normalHours,p.fridayHours,p.exceptionalHours,p.transport,p.total,p.currency];});
+}
 function bind(){
- fillCenters("ot-assignment-department",null,true);fillCenters("ot-assignment-search-center",null,false);fillCenters("ot-assignment-beneficiary-center",null,false);
- $("ot-assignment-form").addEventListener("submit",createAssignment);$("ot-assignment-select").addEventListener("change",function(){activeAssignmentId=this.value;clearEmployee();render();});
- $("ot-assignment-search").addEventListener("input",searchEmployees);$("ot-assignment-search-center").addEventListener("change",function(){searchEmployees();if(selectedEmployeeId){var e=api.employee(selectedEmployeeId),v=this.value;if(e){fillCenters("ot-assignment-beneficiary-center",v,false);$("ot-assignment-summoned").checked=!same(employeeCenter(e),v);$("ot-assignment-summon-source").textContent="مركز الموظف الأصلي: "+employeeCenter(e);}}});
- $("ot-assignment-search-all-centers").addEventListener("change",searchEmployees);$("ot-assignment-search-results").addEventListener("click",function(ev){var b=ev.target.closest("[data-assignment-employee]");if(b)selectEmployee(b.dataset.assignmentEmployee);});
- $("ot-assignment-clear-employee").addEventListener("click",clearEmployee);$("ot-assignment-finish-employee").addEventListener("click",clearEmployee);$("ot-assignment-day-form").addEventListener("submit",addDay);
- ["ot-assignment-date","ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular"].forEach(function(id){$(id).addEventListener("input",livePreview);$(id).addEventListener("change",livePreview);});
- ["ot-assignment-special-day","ot-assignment-special-label"].forEach(function(id){$(id).addEventListener("input",livePreview);$(id).addEventListener("change",livePreview);});
- $("ot-assignment-export").addEventListener("click",exportAssignment);$("ot-assignment-print").addEventListener("click",printAssignment);
- $("ot-employee-import-file").addEventListener("change",function(){var file=this.files&&this.files[0];$("ot-employee-import-filename").textContent=file?file.name:"لم يتم اختيار ملف";if(file)parseImport(file);});
+ fillCenters("ot-assignment-department",null,true);fillCenters("ot-assignment-search-center",null,false);
+ $("ot-assignment-form").addEventListener("submit",createAssignment);
+ $("ot-assignment-select").addEventListener("change",function(){activeAssignmentId=this.value;batch=[];render();});
+ $("ot-assignment-search").addEventListener("input",renderSearch);
+ $("ot-assignment-search-center").addEventListener("change",renderSearch);
+ $("ot-assignment-search-all-centers").addEventListener("change",renderSearch);
+ $("ot-assignment-search-results").addEventListener("click",function(e){var b=e.target.closest("[data-add-employee]");if(b&&!b.disabled)addEmployee(b.dataset.addEmployee);});
+ $("ot-assignment-batch-body").addEventListener("change",handleBatchChange);
+ $("ot-assignment-batch-body").addEventListener("click",function(e){var b=e.target.closest("[data-remove-batch]");if(b){batch=batch.filter(function(x){return x.employeeId!==b.dataset.removeBatch;});renderBatch();renderSearch();}});
+ $("ot-assignment-apply-common").addEventListener("click",applyCommon);
+ $("ot-assignment-clear-batch").addEventListener("click",function(){batch=[];renderBatch();renderSearch();});
+ $("ot-assignment-save-day").addEventListener("click",saveDay);
+ $("ot-assignment-submit").addEventListener("click",submitAssignment);
+ $("ot-assignment-date").addEventListener("change",function(){if(this.value!==lastDate){batch=[];lastDate=this.value;}updateClassification();renderBatch();renderSearch();});
+ ["ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-special-day","ot-assignment-special-label"].forEach(function(id){$(id).addEventListener("input",function(){updateClassification();renderBatch();renderSearch();});$(id).addEventListener("change",function(){updateClassification();renderSearch();});});
+ $("ot-assignment-review-list").addEventListener("click",function(e){var yes=e.target.closest("[data-review-approve]"),no=e.target.closest("[data-review-return]");if(yes)reviewEmployee(yes.dataset.reviewApprove,yes.dataset.reviewEmployee,"approve");if(no)reviewEmployee(no.dataset.reviewReturn,no.dataset.reviewEmployee,"return");});
+ $("ot-assignment-changes-list").addEventListener("click",function(e){var edit=e.target.closest("[data-correction-edit]"),send=e.target.closest("[data-correction-resubmit]");if(edit)api.editEntry(edit.dataset.correctionEdit);if(send)resubmitEmployee(send.dataset.correctionResubmit,send.dataset.reviewEmployee);});
+ $("ot-assignment-print-select").addEventListener("change",function(){printAssignmentId=this.value;renderFinalPrint();});
+ $("ot-assignment-print-final").addEventListener("click",printFinal);
+ $("ot-assignment-print-detailed").addEventListener("click",printDetailed);
+ $("ot-assignment-print-export").addEventListener("click",exportFinal);
+ $("ot-assignment-matrix-body").addEventListener("click",function(e){var b=e.target.closest("[data-select-day]");if(b){$("ot-assignment-date").value=b.dataset.selectDay;lastDate=b.dataset.selectDay;batch=[];updateClassification();renderBatch();renderSearch();}});
  document.addEventListener("ot-workspace-ready",render);
 }
-bind();
-render();
+bind();render();
 })();
