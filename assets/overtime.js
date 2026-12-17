@@ -532,25 +532,54 @@ function downloadBackupData(workspaces,filename){
  var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename||"نسخة-احتياطية-الاجر-الاضافي.json";a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
 }
 function exportBackup(){if(!state.permissions.overtime_export){say("لا تملك صلاحية تصدير البيانات.",true);return;}downloadBackupData(state.spaces,"نسخة-احتياطية-الاجر-الاضافي.json");}
-function showLocalMigrationFallback(local){
- showNoWorkspace("لم يتم ترحيل البيانات المحلية. ما زالت محفوظة في هذا المتصفح فقط. نزّل نسخة احتياطية قبل إنشاء مساحة جديدة أو إعادة المحاولة.");
- var card=$("ot-access-card"),actions=document.createElement("div");
+function showLocalMigrationFallback(local,canCreate){
+ showNoWorkspace("لم يتم ترحيل البيانات المحلية. ما زالت محفوظة في هذا المتصفح فقط. نزّل نسخة احتياطية قبل المتابعة.");
+ var card=$("ot-access-card");
+ card.querySelectorAll(".ot-local-migration-actions").forEach(function(node){node.remove();});
+ var actions=document.createElement("div");
  actions.className="ot-local-migration-actions";
  var backup=document.createElement("button");backup.className="btn primary";backup.type="button";backup.textContent="تنزيل نسخة البيانات المحلية";
- var create=document.createElement("button");create.className="btn";create.type="button";create.textContent="إنشاء مساحة عمل جديدة";create.disabled=true;
  backup.addEventListener("click",function(){
   downloadBackupData(local,"نسخة-محلية-قبل-الترحيل.json");
-  state.localBackupDone=true;create.disabled=false;
-  say("تم طلب تنزيل النسخة المحلية. يمكنك الآن إنشاء مساحة جديدة دون المساس بالبيانات الأصلية.");
+  state.localBackupDone=true;
+  TG.store.set("ot-local-backup-exported:"+state.ownerKey,true);
+  if(create)create.disabled=false;
+  say("تم طلب تنزيل النسخة المحلية. احتفظ بالملف لاستيرادها لاحقاً عند الحاجة.");
  });
- create.addEventListener("click",function(){
-  if(!state.localBackupDone)return;
-  var fresh=defaultSpace("شركة جديدة");
-  putSpace(fresh).then(function(){
-   card.hidden=true;$("ot-app").hidden=false;renderAll();
-  }).catch(function(error){say(error.message,true);});
+ actions.appendChild(backup);
+ var create=null;
+ if(canCreate){
+  create=document.createElement("button");create.className="btn";create.type="button";create.textContent="إنشاء مساحة عمل جديدة";create.disabled=true;
+  create.addEventListener("click",function(){
+   if(!state.localBackupDone)return;
+   var fresh=defaultSpace("شركة جديدة");
+   putSpace(fresh).then(function(){
+    card.hidden=true;$("ot-app").hidden=false;renderAll();
+   }).catch(function(error){say(error.message,true);});
+  });
+  actions.appendChild(create);
+ }
+ card.appendChild(actions);
+}
+function migrateLocalSpaces(local){
+ var migratedIds=[];
+ return local.reduce(function(chain,original){
+  return chain.then(function(){
+   var space=JSON.parse(JSON.stringify(original));
+   if(!space.id||state.remoteIds.has(space.id))space.id=uid("company_");
+   migratedIds.push(space.id);
+   return putSpace(space,{legacyImport:true});
+  });
+ },Promise.resolve()).then(function(){
+  return listSpaces();
+ }).then(function(rows){
+  state.spaces=rows;state.remoteIds=new Set(rows.map(function(item){return item.id;}));
+  state.active=rows.find(function(item){return item.id===migratedIds[migratedIds.length-1];})||rows[0]||null;
+  TG.store.set("ot-local-migrated:"+state.ownerKey,true);
+  $("ot-access-card").hidden=true;$("ot-app").hidden=false;
+  if(state.active)renderAll();
+  say("تم ترحيل "+migratedIds.length+" مساحة عمل. السجلات القديمة حُفظت كمسودات للمراجعة.");
  });
- actions.appendChild(backup);actions.appendChild(create);card.appendChild(actions);
 }
 function importBackup(file){
  if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية استيراد مساحات العمل.",true);return;}
@@ -634,25 +663,37 @@ function start(){
  Promise.all([TG.allowedIds(),loadOvertimePermissions()]).then(function(results){
   var ids=results[0]||[];state.permissions=results[1]||{};renderCurrentPermissions();
   if(ids.indexOf("overtime")<0){showNoWorkspace("يجب منح الحساب صلاحية فتح أداة حساب الأجر الإضافي من لوحة إدارة مركز الأدوات.");return;}
-  if(!state.permissions.overtime_view_all){showNoWorkspace("يجب منح الحساب صلاحية «عرض جميع بيانات الأجر الإضافي» حتى يتمكن من الوصول إلى مساحات العمل المشتركة.");return;}
-  return listSpaces().then(function(items){
-   state.spaces=items;$("ot-app").hidden=false;syncPermissionControls();
-   if(items.length){
-    var saved=TG.store.get("ot-active:"+state.ownerKey,""),chosen=items.find(function(x){return x.id===saved;})||items[0];
-    state.active=chosen;renderAll();return;
+  return listLocalSpaces().then(function(local){
+   var migrated=TG.store.get("ot-local-migrated:"+state.ownerKey,false)===true;
+   var backupExported=TG.store.get("ot-local-backup-exported:"+state.ownerKey,false)===true;
+   var localPending=local.length&&!migrated&&!backupExported;
+   if(!state.permissions.overtime_view_all){
+    if(localPending)showLocalMigrationFallback(local,false);
+    else showNoWorkspace("يجب منح الحساب صلاحية «عرض جميع بيانات الأجر الإضافي» للوصول إلى مساحات العمل المشتركة.");
+    return;
    }
-   return listLocalSpaces().then(function(local){
-    if(local.length&&state.permissions.overtime_manage_workspaces){
-     var migrate=window.confirm("وجدنا "+local.length+" مساحة/مساحات عمل محفوظة محلياً على هذا الجهاز. هل تريد ترحيلها إلى قاعدة البيانات المركزية؟ ستُحفظ سجلاتها القديمة كمسودات وتحتاج إلى إرسالها للاعتماد.");
-     if(migrate){
-      return local.reduce(function(chain,space){return chain.then(function(){space.id=String(space.id||uid("company_"));return putSpace(space,{legacyImport:true});});},Promise.resolve())
-       .then(function(){return listSpaces();}).then(function(rows){state.spaces=rows;state.remoteIds=new Set(rows.map(function(x){return x.id;}));state.active=rows[0]||null;if(state.active)renderAll();});
+   return listSpaces().then(function(items){
+    state.spaces=items;$("ot-app").hidden=false;syncPermissionControls();
+    if(items.length){
+     var saved=TG.store.get("ot-active:"+state.ownerKey,""),chosen=items.find(function(x){return x.id===saved;})||items[0];
+     state.active=chosen;renderAll();
+    }
+    if(localPending){
+     var canMigrate=state.permissions.overtime_manage_workspaces===true;
+     if(canMigrate){
+      var message=items.length
+       ?"وجدنا "+local.length+" مساحة عمل محلية بالإضافة إلى مساحات مشتركة. هل تريد ترحيل البيانات المحلية كمساحات جديدة؟ ستُحفظ السجلات القديمة كمسودات."
+       :"وجدنا "+local.length+" مساحة عمل محفوظة محلياً. هل تريد ترحيلها إلى قاعدة البيانات المركزية؟ ستُحفظ السجلات القديمة كمسودات.";
+      if(window.confirm(message))return migrateLocalSpaces(local);
+      showLocalMigrationFallback(local,items.length===0);
+      return;
      }
-     showLocalMigrationFallback(local);
+     showLocalMigrationFallback(local,false);
      return;
     }
+    if(items.length)return;
     if(state.permissions.overtime_manage_workspaces){
-     var fresh=defaultSpace("شركة جديدة");return putSpace(fresh).then(renderAll);
+     var fresh=defaultSpace("شركة جديدة");return putSpace(fresh).then(function(){renderAll();});
     }
     showNoWorkspace("لا توجد مساحة عمل مشتركة لهذه الشركة بعد. اطلب من مدير النظام إنشاء الشركة ومنحك صلاحية الوصول.");
    });
