@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 const $=s=>document.querySelector(s), root=$('#ot-view');
-const state={view:'dashboard',assignments:[],entries:[],employees:[],departments:['الإدارة العامة','الشؤون المالية','القسم الفني','الإنتاج','الشؤون الإدارية','الشؤون التجارية','الصيانة','المخازن','المشاريع','مخزن الساحة'],policy:{hourlyRate:0,normal:1.5,friday:2,holiday:3,night:0,transport:0},audit:[],selectedAssignment:'',selectedDate:''};
+const state={view:'dashboard',assignments:[],entries:[],employees:[],departments:['الإدارة العامة','الشؤون المالية','القسم الفني','الإنتاج','الشؤون الإدارية','الشؤون التجارية','الصيانة','المخازن','المشاريع','مخزن الساحة'],policy:{hourlyRate:0,normal:1.5,friday:2,holiday:3,night:1.5,transport:0},audit:[],selectedAssignment:'',selectedDate:''};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('ar-YE',{maximumFractionDigits:2});
 function log(action,detail){state.audit.unshift({at:new Date().toLocaleString('ar-YE'),action,detail});}
