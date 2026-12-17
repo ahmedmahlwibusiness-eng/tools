@@ -299,7 +299,8 @@ var TOOLS=[
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},
  {id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html',d:'صمّم الكليشات والهياكل التنظيمية وشجر العلاقات وخرائط الأفكار وسير العمل والإنفوجرافيك، واستخدم مساعد Nano Banana.'},
  {id:'certificates',t:'مصمم الشهادات',u:'certificate-designer.html',d:'صمّم شهادات احترافية بهوية شركتك وأصدر دفعات من الأسماء عبر CSV.'},
- {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},];
+ {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
+ {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},];
 
 /* ---------- صلاحيات الأدوات (من Cloudflare Worker؛ permissions.js ملف قديم غير معتمد) ---------- */
 var permsP;
@@ -346,7 +347,7 @@ function renderToolCatalog(box,items){
    {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'ai',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
    {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
    {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
-   {id:'work',title:'إدارة العمل والميزانيات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'budget',ids:['transfer_memos','budget']}
+   {id:'work',title:'إدارة العمل والميزانيات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'budget',ids:['transfer_memos','budget','overtime']}
   ];
   var query=toolSearchQuery.trim().toLocaleLowerCase();
   var visibleCount=0;
