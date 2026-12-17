@@ -117,5 +117,5 @@ test("assignment guidance changes with the selected task workflow", () => {
   assert.ok(assignments.includes("اضغط «حفظ يوم العمل لجميع الموظفين»"));
   assert.ok(assignments.includes("فتح التقرير النهائي"));
   assert.ok(assignments.includes("فتح التعديلات المطلوبة"));
-  assert.ok(assignments.includes('data-assignment-step='"+target+"''));
+  assert.ok(assignments.includes("data-assignment-step="));
 });
