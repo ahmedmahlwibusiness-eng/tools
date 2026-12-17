@@ -3276,12 +3276,14 @@ async function handleOvertimeApi(request, url, env, cors) {
             .some(field => String(old[field] == null ? "" : old[field]) !== String(entry[field] == null ? "" : entry[field]));
           if (changed) {
             const oldAssignment = old.assignmentId ? assignmentById.get(old.assignmentId) : null;
-            if (oldAssignment && (oldAssignment.workflowStatus || "draft") === "needs_changes" &&
-                (oldAssignment.employeeReviews || []).some(review => review.employeeId === old.employeeId && review.status === "changes_requested")) {
-              requireOvertimePermission(context, "overtime_record");
-            } else {
-              requireOvertimePermission(context, "overtime_edit");
-            }
+            const assignmentReview = oldAssignment && (oldAssignment.employeeReviews || []).find(review =>
+              review.employeeId === old.employeeId);
+            const assignmentState = oldAssignment && (oldAssignment.workflowStatus || "draft");
+            const mayCorrectAssignmentRecord = oldAssignment &&
+              (assignmentState === "draft" ||
+               (assignmentState === "needs_changes" && assignmentReview && assignmentReview.status === "changes_requested"));
+            if (mayCorrectAssignmentRecord) requireOvertimePermission(context, "overtime_record");
+            else requireOvertimePermission(context, "overtime_edit");
             if (old.assignmentId && !canChangeAssignmentEmployee(oldAssignment, old.employeeId)) {
               throw Object.assign(new Error("لا يمكن تعديل هذا الموظف أثناء المراجعة أو بعد الاعتماد. استخدم قائمة التعديلات المطلوبة."), { status: 409 });
             }
