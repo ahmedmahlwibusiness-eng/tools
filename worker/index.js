@@ -3378,7 +3378,7 @@ async function handleOvertimeApi(request, url, env, cors) {
       }
       const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
       const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
-      const previousEntries = previous.entries || [];
+      const previousEntries = [...(previous.entries || []), ...(previous.deletedEntries || [])];
       validateAssignmentGroupStartDates(oldGroups, nextGroups);
       for (const group of nextGroups) {
         const old = oldGroups.find(value => value.id === group.id);

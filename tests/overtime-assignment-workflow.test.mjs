@@ -555,3 +555,12 @@ test("a department remains listed while another empty tab still belongs to it", 
   const next = { ...master, tabIds:["tab_b"] };
   assert.equal(validateAssignmentTabRemovals(master,next,[a,b],[b],[]),true);
 });
+
+
+test("archived hour records also permanently protect their department tab", () => {
+  const master = { id:"master_archived", fromDate:"2026-12-20", departments:["الإنتاج"], tabIds:["tab_production"] };
+  const tab = { id:"tab_production", department:"الإنتاج", masterAssignmentId:master.id, workflowStatus:"draft", employeeReviews:[], reviewHistory:[] };
+  const next = { ...master, departments:[], tabIds:[] };
+  const archivedEntry = { id:"archived_entry", assignmentId:tab.id, employeeId:"employee_1", deletedAt:"2026-12-21T12:00:00.000Z" };
+  assert.throws(() => validateAssignmentTabRemovals(master,next,[tab],[],[archivedEntry]), error => error && error.status===409);
+});

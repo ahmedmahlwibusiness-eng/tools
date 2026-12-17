@@ -184,7 +184,7 @@ function removeDepartmentTab(assignmentId){
  if(!api.can("overtime_delete")){api.say("إزالة إدارة من التكليف تتطلب صلاحية الحذف.",true);return;}
  if(!g||!tab||tab.masterAssignmentId!==g.id){api.say("تعذّر تحديد تبويب الإدارة.",true);return;}
  if((tab.workflowStatus||"draft")!=="draft"){api.say("لا يمكن إزالة إدارة بعد بدء المراجعة أو الاعتماد.",true);return;}
- if(assignmentRecords(tab,true).length||(tab.employeeReviews||[]).length||(tab.reviewHistory||[]).length||
+ if(assignmentRecords(tab,true).length||(Array.isArray(s.deletedEntries)&&s.deletedEntries.some(function(record){return record.assignmentId===tab.id;}))||(tab.employeeReviews||[]).length||(tab.reviewHistory||[]).length||
     (tab.id===activeAssignmentId&&batch.length)){
   api.say("لا يمكن إزالة هذه الإدارة لأنها مرتبطة بموظف محدد أو بسجل ساعات أو بمراجعة. تبقى محفوظة ضمن التكليف.",true);return;
  }
@@ -246,7 +246,7 @@ function renderAssignmentSelect(){
  if(tabs)tabs.innerHTML=items.length?items.map(function(a){
   var count=Object.create(null);assignmentRecords(a).forEach(function(r){count[r.employeeId]=true;});
   var supplementLabel=a.supplementType==="department"?" · إدارة ملحقة":a.isSupplement?" · ملحق":"";
-  var hasEmployees=assignmentRecords(a,true).length>0||(a.employeeReviews||[]).length>0||(a.reviewHistory||[]).length>0||(a.id===activeAssignmentId&&batch.length>0);
+  var hasEmployees=assignmentRecords(a,true).length>0||(Array.isArray(s.deletedEntries)&&s.deletedEntries.some(function(record){return record.assignmentId===a.id;}))||(a.employeeReviews||[]).length>0||(a.reviewHistory||[]).length>0||(a.id===activeAssignmentId&&batch.length>0);
   var removable=api.can("overtime_delete")&&(a.workflowStatus||"draft")==="draft"&&!hasEmployees;
   var reason=hasEmployees?"الإدارة مرتبطة بموظف أو بسجل ساعات":(a.workflowStatus||"draft")!=="draft"?"بدأت مراجعة الإدارة":"إزالة الإدارة الفارغة";
   return "<div class='ot-department-tab-item'><button type='button' class='ot-department-tab "+(a.id===activeAssignmentId?"is-active":"")+"' data-assignment-tab='"+api.esc(a.id)+"'><strong>"+api.esc(a.department)+supplementLabel+"</strong><small>"+workflowLabel(a)+" · "+Object.keys(count).length+" موظف</small></button>"+
