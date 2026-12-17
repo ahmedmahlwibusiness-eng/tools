@@ -245,13 +245,19 @@ const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos", "overtime"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
+const OVERTIME_PERMISSION_IDS = [
+  "overtime_view_all", "overtime_record", "overtime_edit", "overtime_delete",
+  "overtime_approve_hours", "overtime_approve_payroll", "overtime_manage_policy",
+  "overtime_manage_brand", "overtime_export", "overtime_manage_workspaces"
+];
+const ACCESS_PERMISSION_IDS = [...TOOL_IDS, ...OVERTIME_PERMISSION_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "view", "create", "edit", "preview", "print", "copy", "manageRecipients",
   "submit", "paperApprove", "signAccounts", "signAudit", "signFinance", "signManagement",
   "return", "cancel", "revokeApproval", "delete", "renumber",
   "postApprovalEdit", "letterheadSettings", "signatureSettings"
 ];
-const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
+const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS, ...OVERTIME_PERMISSION_IDS];
 const TRANSFER_MEMO_STAGE_CONFIG = [
   { id: "accounts", label: "الحسابات المالية", permission: "memo_sign_accounts", next: "audit" },
   { id: "audit", label: "المراجعة والتدقيق", permission: "memo_sign_audit", next: "finance" },
@@ -593,7 +599,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, overtime_view_all: false, overtime_record: false, overtime_edit: false, overtime_delete: false, overtime_approve_hours: false, overtime_approve_payroll: false, overtime_manage_policy: false, overtime_manage_brand: false, overtime_export: false, overtime_manage_workspaces: false },
     users: {}, userNames: {}
   };
 }
@@ -627,6 +633,20 @@ async function readAccess(env) {
   }
   return { schemaVersion: 2, defaults, users,
     userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {} };
+}
+function isOvertimePermissionAllowed(identity, id, access, env, internalAccess) {
+  if (!OVERTIME_PERMISSION_IDS.includes(id)) return false;
+  if (identity && identity.internal === true) {
+    if (identity.role === "owner" || identity.role === "admin") return true;
+    const own = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
+    return own[id] === true;
+  }
+  if (isAdmin(identity && identity.email || "", env, identity)) return true;
+  const email = String(identity && identity.email || "").trim().toLowerCase();
+  const own = access && access.users && access.users[email] || {};
+  return own[id] === undefined
+    ? !!(access && access.defaults && access.defaults[id] === true)
+    : own[id] === true;
 }
 function isToolAllowed(email, id, access, env, identity, internalAccess) {
   if (identity && identity.internal === true) {
@@ -1742,7 +1762,7 @@ function cleanAccessInput(data) {
   for (const id of TOOL_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = ["budget", "whiteboard", "certificates", "overtime"].includes(id) ? false : true;
+    else defaults[id] = ["budget", "whiteboard", "certificates", "overtime", ...OVERTIME_PERMISSION_IDS].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
@@ -4358,10 +4378,14 @@ export default {
             memoActions.signAccounts === true || memoActions.signAudit === true ||
             memoActions.signFinance === true || memoActions.signManagement === true;
         }
+        const overtimePermissions = {};
+        for (const id of OVERTIME_PERMISSION_IDS) {
+          overtimePermissions[id] = isOvertimePermissionAllowed(auth, id, access, env, internalAccess);
+        }
         tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const aiAllowed = tools.ai === true;
         return json({
-          tools, aiAllowed, isAdmin: admin,
+          tools, aiAllowed, isAdmin: admin, overtimePermissions,
           profile: auth.internal === true ? {
             username: auth.username, displayName: auth.displayName || auth.username,
             jobTitle: auth.jobTitle || "", role: auth.role
