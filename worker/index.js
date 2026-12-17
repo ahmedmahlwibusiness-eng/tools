@@ -250,7 +250,7 @@ const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo
 const OVERTIME_PERMISSION_IDS = [
   "overtime_view_all", "overtime_record", "overtime_edit", "overtime_delete",
   "overtime_approve_hours", "overtime_approve_payroll", "overtime_manage_policy",
-  "overtime_manage_brand", "overtime_export", "overtime_manage_workspaces"
+  "overtime_manage_brand", "overtime_export", "overtime_manage_workspaces", "overtime_delete_approved"
 ];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS, ...OVERTIME_PERMISSION_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -601,7 +601,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, overtime_view_all: false, overtime_record: false, overtime_edit: false, overtime_delete: false, overtime_approve_hours: false, overtime_approve_payroll: false, overtime_manage_policy: false, overtime_manage_brand: false, overtime_export: false, overtime_manage_workspaces: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, overtime_view_all: false, overtime_record: false, overtime_edit: false, overtime_delete: false, overtime_approve_hours: false, overtime_approve_payroll: false, overtime_manage_policy: false, overtime_manage_brand: false, overtime_export: false, overtime_manage_workspaces: false, overtime_delete_approved: false },
     users: {}, userNames: {}
   };
 }
