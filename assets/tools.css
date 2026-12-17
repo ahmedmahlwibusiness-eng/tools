@@ -145,7 +145,7 @@ main{flex:1;padding-block:1.5rem}
 
 /* ===== توسيط الصفحة الرئيسية والأدوات ===== */
 .page-title,.page-lead{text-align:center}
-main.wrap:has(#tool-cards){min-height:calc(100vh - 13rem);display:flex;flex-direction:column;justify-content:center;align-items:center}
+main.wrap:has(#tool-cards):not(.tools-home){min-height:calc(100vh - 13rem);display:flex;flex-direction:column;justify-content:center;align-items:center}
 .tool-cards{width:100%;max-width:60rem;grid-template-columns:repeat(auto-fit,minmax(15rem,17.5rem));justify-content:center}
 .tool-card{justify-items:center;text-align:center}
 
@@ -2236,10 +2236,29 @@ body>#app-notifications-panel .app-notification-actions .btn{
 }
 
 /* Employee home: keep the actual tool cards square instead of stretching to the page height */
+main.wrap.tools-home{
+ width:min(1180px,calc(100% - 2rem));
+ min-height:calc(100vh - 13rem);
+ display:block;
+ padding-block:clamp(1.5rem,4vw,3rem);
+}
+main.wrap.tools-home .page-title{margin:0 0 .35rem;font-size:clamp(1.6rem,3vw,2.2rem)}
+main.wrap.tools-home>.page-lead{margin:0 auto 1.2rem;color:var(--muted);line-height:1.8}
+.tool-search{display:grid;grid-template-columns:auto minmax(12rem,32rem);align-items:center;justify-content:center;gap:.55rem .8rem;margin:0 auto 1.8rem;padding:1rem;border:1px solid var(--line);border-radius:16px;background:var(--card);max-width:48rem}
+.tool-search label{font-weight:700}
+.tool-search input{width:100%;min-width:0;min-height:2.8rem;padding:.65rem .85rem;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit}
+.tool-search input:focus-visible{outline:3px solid color-mix(in srgb,var(--c1) 35%,transparent);outline-offset:2px;border-color:var(--c1)}
+.tool-search p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.82rem;text-align:center}
+main.wrap.tools-home>#tool-cards.tool-catalog{width:100%;max-width:none;min-width:0;display:grid;gap:1.7rem;margin-inline:auto}
+main.wrap.tools-home .tool-group-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));min-width:0}
 main.wrap.tools-home>#tool-cards.tool-cards{
  align-content:start;
  align-items:start;
  grid-auto-rows:max-content;
+}
+@media(max-width:560px){
+ .tool-search{grid-template-columns:1fr;justify-content:stretch;text-align:start;padding:.8rem}
+ .tool-search p{text-align:start}
 }
 main.wrap.tools-home>#tool-cards.tool-cards>.tool-card{
  width:100%;
