@@ -3429,7 +3429,7 @@ async function handleOvertimeApi(request, url, env, cors) {
       const result = await overtimeStoreCommand(env, { command: "assignment-review-bulk", id: workspaceId, assignmentId, actor: context.actor });
       return json(result, 200, cors);
     }
-    const assignmentDayReviewMatch = path.match(/^\\/api\\/overtime\\/workspaces\\/([A-Za-z0-9_-]{1,100})\\/assignments\\/([A-Za-z0-9_-]{1,100})\\/entries\\/([A-Za-z0-9_-]{1,100})\\/review$/);
+    const assignmentDayReviewMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/entries\/([A-Za-z0-9_-]{1,100})\/review$/);
     if (assignmentDayReviewMatch && request.method === "POST") {
       requireOvertimePermission(context, "overtime_approve_hours");
       const [, workspaceId, assignmentId, entryId] = assignmentDayReviewMatch;
