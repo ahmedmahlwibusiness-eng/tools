@@ -134,7 +134,7 @@ function renderEntries() {
   var w = active(), rows = w ? (w.entries || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }) : [];
   setHTML("lite-entries", rows.length ? rows.slice(0, 150).map(function (row) {
     var status = row.status === "approved" ? "معتمد" : row.status === "pending_hours" ? "قيد المراجعة" : row.status === "rejected_hours" ? "معاد للتعديل" : row.status || "مسودة";
-    return '<tr><td>' + esc(row.date) + '</td><td>' + esc(row.employeeName) + '</td><td>' + esc(row.department) + '</td><td>' + esc(row.start) + " – " + esc(row.end) + '</td><td>' + Number(row.hours || 0).toFixed(2) + '</td><td>' + Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + '</td><td>' + esc(status) + '</td><td>' + (row.status === "draft" || row.status === "rejected_hours" ? '<button class="lite-link" data-submit-entry="' + esc(row.id) + '">إرسال</button>' : "") + "</td></tr>";
+    return '<tr><td>' + esc(row.date) + '</td><td>' + esc(row.employeeCode) + '</td><td>' + esc(row.employeeName) + '</td><td>' + esc(row.department) + '</td><td>' + esc(row.start) + " – " + esc(row.end) + '</td><td>' + Number(row.hours || 0).toFixed(2) + '</td><td>' + Number(row.amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + '</td><td>' + esc(status) + '</td><td>' + (row.status === "draft" || row.status === "rejected_hours" ? '<button class="lite-link" data-submit-entry="' + esc(row.id) + '">إرسال</button>' : "") + "</td></tr>";
   }).join("") : '<tr><td colspan="8" class="lite-empty">لا توجد سجلات ساعات.</td></tr>');
 }
 function renderFormOptions() {
