@@ -3263,7 +3263,8 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       "regularHours","hourlyRate","factor","amount","currency","limitExceeded","limit","note","assignmentId",
       "assignmentNumber","assignmentDepartment","originalCostCenter","assignedCostCenter","isSummoned",
       "summonFromCostCenter","transportAmount","transportCurrency","createdAt","createdBy","createdByKey",
-      "submittedAt","hoursApprovedAt","payrollApprovedAt","payrollBatchId","rejectionReason","rejectedAt",
+      "status","submittedAt","hoursApprovedBy","hoursApprovedAt","payrollApprovedBy","payrollApprovedAt",
+      "payrollBatchId","rejectionReason","rejectedBy","rejectedAt","assignmentDayChangeRequested",
       "voidedAt","voidReason","deletedAt"];
     for (const field of fields) if (row[field] !== undefined) record[field] = row[field];
     record.events = cleanEvents(row.events);
