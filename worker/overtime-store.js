@@ -300,6 +300,125 @@ export class OvertimeStore {
           ? response({ ok: true, workspace: result.workspace, assignment: result.assignment })
           : response({ error: result.error }, result.status);
       }
+      if (command === "assignment-review-bulk") {
+        const id = String(input.id || ""), assignmentId = String(input.assignmentId || ""), actor = input.actor || {};
+        if (!validId(id) || !validId(assignmentId) || !String(actor.key || "")) return response({ error: "بيانات الاعتماد الجماعي غير صالحة." }, 400);
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const assignment = (workspace.assignments || []).find(item => item.id === assignmentId);
+          if (!assignment) return { status: 404, error: "تبويب الإدارة غير موجود." };
+          if (!["pending_review", "needs_changes"].includes(assignment.workflowStatus)) return { status: 409, error: "التبويب ليس في قائمة المراجعة." };
+          const now = new Date().toISOString();
+          const pending = (assignment.employeeReviews || []).filter(review => review.status === "pending_review");
+          if (!pending.length) return { status: 409, error: "لا يوجد موظفون بانتظار الاعتماد في هذا التبويب." };
+          const records = (workspace.entries || []).filter(entry => entry.assignmentId === assignmentId && !entry.voidedAt);
+          for (const review of pending) {
+            review.status = "approved";
+            review.approvedAt = now;
+            review.approvedBy = { key: String(actor.key), name: actorName(actor) };
+            for (const record of records.filter(entry => entry.employeeId === review.employeeId)) {
+              record.status = "pending_payroll";
+              record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
+              record.hoursApprovedAt = now;
+              audit(record, "assignment_employee_approved", actor, "اعتماد جماعي لتبويب " + assignment.number);
+            }
+            pushAssignmentReviewEvent(assignment, review, "approved", actor, "تم اعتماد الموظف ضمن اعتماد جميع الموظفين للتبويب.", now);
+          }
+          assignment.workflowStatus = deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+          assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
+          assignment.reviewHistory.push({
+            action: "bulk_approved", actionLabel: "اعتماد جميع الموظفين المتبقين في التبويب",
+            comment: "تم اعتماد " + pending.length + " موظفاً دفعة واحدة.",
+            at: now, actorName: actorName(actor), employeeId: ""
+          });
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية الاعتماد الجماعي تجاوز حد التخزين الآمن." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, assignment, approvedCount: pending.length };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment, approvedCount: result.approvedCount })
+          : response({ error: result.error }, result.status);
+      }
+      if (command === "assignment-tab-review") {
+        const id = String(input.id || ""), assignmentId = String(input.assignmentId || ""), actor = input.actor || {};
+        const comment = String(input.comment || "").trim();
+        const decision = input.decision === "return" ? "return" : "note";
+        if (!validId(id) || !validId(assignmentId) || !String(actor.key || "") || !comment) return response({ error: "أدخل ملاحظة التبويب." }, 400);
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const assignment = (workspace.assignments || []).find(item => item.id === assignmentId);
+          if (!assignment) return { status: 404, error: "تبويب الإدارة غير موجود." };
+          if (!["pending_review", "needs_changes"].includes(assignment.workflowStatus)) return { status: 409, error: "التبويب ليس في مرحلة المراجعة." };
+          const now = new Date().toISOString();
+          assignment.reviewHistory = Array.isArray(assignment.reviewHistory) ? assignment.reviewHistory : [];
+          assignment.reviewHistory.push({
+            action: decision === "return" ? "tab_returned" : "tab_note",
+            actionLabel: decision === "return" ? "إعادة التبويب للتعديل" : "ملاحظة عامة على التبويب",
+            comment: comment.slice(0, 600), at: now, actorName: actorName(actor), employeeId: ""
+          });
+          if (decision === "return") {
+            const pending = (assignment.employeeReviews || []).filter(review => review.status === "pending_review");
+            for (const review of pending) {
+              review.status = "changes_requested";
+              review.lastComment = comment.slice(0, 500);
+              review.returnedAt = now;
+              review.returnedBy = { key: String(actor.key), name: actorName(actor) };
+              pushAssignmentReviewEvent(assignment, review, "changes_requested", actor, comment, now);
+              for (const record of (workspace.entries || []).filter(entry => entry.assignmentId === assignmentId && entry.employeeId === review.employeeId && !entry.voidedAt)) {
+                record.status = "rejected_hours";
+                record.rejectionReason = comment.slice(0, 500);
+                record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+                record.rejectedAt = now;
+                audit(record, "assignment_tab_returned", actor, comment);
+              }
+            }
+            if (pending.length) assignment.workflowStatus = "needs_changes";
+          }
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, assignment };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment })
+          : response({ error: result.error }, result.status);
+      }
+      if (command === "assignment-void-entry") {
+        const id = String(input.id || ""), entryId = String(input.entryId || ""), actor = input.actor || {};
+        const reason = String(input.reason || "").trim();
+        if (!validId(id) || !validId(entryId) || !String(actor.key || "") || !reason) return response({ error: "سبب إلغاء السجل المعتمد إلزامي." }, 400);
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const record = (workspace.entries || []).find(entry => entry.id === entryId);
+          if (!record) return { status: 404, error: "السجل غير موجود." };
+          if (!["pending_payroll", "approved"].includes(record.status)) return { status: 409, error: "هذه العملية مخصصة للسجلات التي سبق اعتماد ساعاتها." };
+          if (record.voidedAt) return { status: 409, error: "سبق إلغاء هذا السجل." };
+          const now = new Date().toISOString();
+          record.voidedAt = now;
+          record.voidedBy = { key: String(actor.key).slice(0, 180), name: actorName(actor) };
+          record.voidReason = reason.slice(0, 600);
+          record.status = "voided";
+          audit(record, "approved_record_voided", actor, reason);
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, record };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, record: result.record })
+          : response({ error: result.error }, result.status);
+      }
       if (command === "submit" || command === "approve-hours" || command === "reject-hours") {
         const id = String(input.id || "");
         const entryId = String(input.entryId || "");
