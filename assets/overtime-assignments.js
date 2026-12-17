@@ -502,11 +502,12 @@ function saveDay(){
   });
  }
  if(exceeded&&!window.confirm("بعض الموظفين يتجاوزون حد ساعات اليوم المعتمد. سيُحفظ كل سجل مع علامة مراجعة. هل تريد المتابعة؟"))return;
- if(!api.beginOperation("حفظ يوم العمل","يجري حفظ ساعات "+candidate.length+" موظفاً ليوم "+date+" في قاعدة البيانات المركزية.",$("ot-assignment-save-day")))return;
- candidate.forEach(function(r){s.entries.push(r);});
- s.entries.sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);});
- api.save().then(function(){batch=[];$("ot-assignment-day-note").value="";api.completeOperation("تم حفظ "+candidate.length+" موظفاً ليوم "+date+". ستعود إلى الإدارة واليوم نفسيهما بعد التحديث.",assignmentOperationContext());})
- .catch(function(err){var ids=candidate.map(function(r){return r.id;});s.entries=s.entries.filter(function(r){return ids.indexOf(r.id)<0;});api.failOperation(err,"تعذّر حفظ يوم العمل.");});
+ if(!api.beginOperation("حفظ يوم العمل","يجري حفظ "+candidate.length+" سجلات لهذا اليوم فقط، دون إعادة إرسال قاعدة الموظفين أو الأيام السابقة.",$("ot-assignment-save-day")))return;
+ api.appendAssignmentDay(a.id,date,candidate).then(function(){
+  batch=[];$("ot-assignment-day-note").value="";
+  api.render();
+  api.finishOperation("تم حفظ "+candidate.length+" موظفاً ليوم "+date+". بقيت في الإدارة واليوم نفسيهما، وتم تحديث السجل التراكمي مباشرة.");
+ }).catch(function(err){api.failOperation(err,"تعذّر حفظ يوم العمل. لم تُضف سجلات جديدة.");});
 }
 function summariesFromRecords(records){
  var map=Object.create(null);
