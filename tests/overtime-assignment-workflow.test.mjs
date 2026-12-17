@@ -1,6 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deriveAssignmentWorkflowStatus } from "../worker/overtime-store.js";
+import { deriveAssignmentWorkflowStatus, validateAssignmentGroupStartDates } from "../worker/overtime-store.js";
+
+test("legacy duplicate start dates remain editable while new duplicate master tasks are rejected", () => {
+  const legacy = [
+    { id: "master_old_a", fromDate: "2026-12-08" },
+    { id: "master_old_b", fromDate: "2026-12-08" }
+  ];
+  assert.equal(validateAssignmentGroupStartDates(legacy, structuredClone(legacy)), true);
+
+  assert.throws(
+    () => validateAssignmentGroupStartDates(legacy, [
+      ...structuredClone(legacy),
+      { id: "master_new", fromDate: "2026-12-08" }
+    ]),
+    error => error && error.status === 409
+  );
+
+  assert.throws(
+    () => validateAssignmentGroupStartDates(legacy, [
+      { id: "master_old_a", fromDate: "2026-12-09" },
+      { id: "master_old_b", fromDate: "2026-12-09" }
+    ]),
+    error => error && error.status === 409
+  );
+
+  assert.equal(validateAssignmentGroupStartDates(legacy, [
+    { id: "master_old_a", fromDate: "2026-12-09" },
+    { id: "master_old_b", fromDate: "2026-12-08" }
+  ]), true);
+
+  assert.equal(validateAssignmentGroupStartDates(legacy, [
+    ...structuredClone(legacy),
+    { id: "master_new", fromDate: "2026-12-09" }
+  ]), true);
+});
+
 
 test("empty review list cannot mark an assignment approved", () => {
   assert.equal(deriveAssignmentWorkflowStatus([]), "pending_review");
