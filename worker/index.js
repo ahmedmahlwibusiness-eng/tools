@@ -3326,7 +3326,7 @@ async function handleOvertimeApi(request, url, env, cors) {
           requireOvertimePermission(context, "overtime_delete");
           if ((old.tabIds || []).some(id => {
             const tab = (previous.assignments || []).find(item => item.id === id);
-            return tab && tab.workflowStatus !== "draft";
+            return tab && (tab.workflowStatus || "draft") !== "draft";
           })) throw Object.assign(new Error("لا يمكن حذف تكليف رئيسي بدأ مسار مراجعته."), { status: 409 });
         }
       }
