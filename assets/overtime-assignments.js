@@ -57,19 +57,23 @@ function mergeHistoricalDuplicateGroups(){
 function renderCreateAvailability(){
  var from=$("ot-assignment-from").value,button=$("ot-assignment-create"),message=$("ot-assignment-create-lock-message");
  if(!button||!message)return;
+ var current=currentGroup(),sameOpenedTask=!!current&&!editingGroupId&&String(current.fromDate)===String(from);
  var sameDateAsEditedTask=!!editingGroupId&&!!masterEditSnapshot&&from===masterEditSnapshot.fromDate;
- var duplicate=!!from&&!sameDateAsEditedTask&&data().assignmentGroups.some(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
+ var duplicate=!!from&&!sameOpenedTask&&!sameDateAsEditedTask&&data().assignmentGroups.some(function(g){return g.fromDate===from&&String(g.id)!==String(editingGroupId);});
  var sets=duplicateMasterSets(),hasLegacyDuplicates=sets.length>0;
- button.disabled=!api.can(editingGroupId?"overtime_edit":"overtime_record")||(!editingGroupId&&!!duplicate);
- message.textContent=duplicate
-  ?"تاريخ البداية "+from+" محجوز مسبقاً بتكليف رئيسي. افتح التكليف الموجود لإضافة الإدارات، أو اختر تاريخ بداية مختلفاً."
-  :hasLegacyDuplicates
-   ?"تم العثور على "+sets.length+" تاريخ/تواريخ قديمة مكررة. يمكنك ضم التبويبات القديمة مع الاحتفاظ بالسجلات والاعتمادات."
-   :"يُحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات لا يدخل في حجز التاريخ، ويمكن إضافتها بعد الإنشاء.";
+ button.disabled=!api.can(editingGroupId?"overtime_edit":"overtime_record")||duplicate||sameOpenedTask;
+ message.textContent=sameOpenedTask
+  ?"التكليف "+(current.number||"المحفوظ")+" مفتوح الآن. لا تنشئ تكليفاً آخر؛ أضف الإدارات من القسم التالي."
+  :duplicate
+   ?"تاريخ البداية "+from+" محجوز بتكليف محفوظ. افتح التكليف من القائمة أو اضغط تحديث القائمة."
+   :hasLegacyDuplicates
+    ?"تم العثور على "+sets.length+" تاريخ/تواريخ قديمة مكررة. يمكنك ضم التبويبات القديمة مع الاحتفاظ بالسجلات والاعتمادات."
+    :"يُحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات لا يدخل في حجز التاريخ، ويمكن إضافتها بعد الإنشاء.";
  var mergeButton=$("ot-assignment-merge-duplicates");
  if(mergeButton){mergeButton.hidden=!hasLegacyDuplicates||!api.can("overtime_edit")||!api.can("overtime_record");mergeButton.disabled=!hasLegacyDuplicates;mergeButton.textContent="معالجة "+sets.length+" تاريخ مكرر وضم التبويبات";}
  if(editingGroupId){button.disabled=!api.can("overtime_edit")||!!duplicate;button.textContent="حفظ تعديلات التكليف";}
- else button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي";
+ else if(sameOpenedTask){button.textContent="التكليف محفوظ — أضف الإدارات أدناه";}
+ else button.textContent=duplicate?"التاريخ محجوز — افتح التكليف المحفوظ":"الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي";
 }
 function renderAssignmentSteps(){
  var host=$("ot-assignment-steps"),guide=$("ot-assignment-guidance");
@@ -303,19 +307,26 @@ function editable(a){return !!a&&((a.workflowStatus||"draft")==="draft"||((a.wor
 function renderAssignmentSelect(){
  var s=data(),sel=$("ot-assignment-select"),master=$("ot-assignment-master-select"),tabs=$("ot-assignment-department-tabs");
  if(!s||!sel||!master)return;
- master.innerHTML='<option value="">اختر تكليفاً محفوظاً</option>'+s.assignmentGroups.slice().sort(function(a,b){return String(b.createdAt||"").localeCompare(String(a.createdAt||""));}).map(function(g){
-  var st=groupStats(g),label=st.total?st.done+"/"+st.total+" إدارات مكتملة":"التاريخ محجوز · بانتظار إضافة الإدارات";
-  return option(g.id,(g.number||"تكليف")+" · "+g.title+" · "+label);
+ var groups=s.assignmentGroups.slice().sort(function(a,b){
+  return String(b.createdAt||"").localeCompare(String(a.createdAt||""))||String(b.number||"").localeCompare(String(a.number||""));
+ });
+ master.innerHTML='<option value="">'+(groups.length?"اختر تكليفاً محفوظاً":"لا توجد تكليفات محفوظة في هذه الشركة")+'</option>'+groups.map(function(g){
+  var st=groupStats(g),label=st.total?st.done+"/"+st.total+" إدارات مكتملة":"بانتظار إضافة الإدارات";
+  return option(String(g.id),(g.number||"تكليف")+" · "+g.title+" · "+g.fromDate+" · "+label);
  }).join("");
- if(!s.assignmentGroups.some(function(g){return g.id===activeGroupId;}))activeGroupId=s.assignmentGroups.length?s.assignmentGroups[s.assignmentGroups.length-1].id:"";
+ if(!groups.some(function(g){return String(g.id)===String(activeGroupId);}))activeGroupId=groups.length?String(groups[groups.length-1].id):"";
  master.value=activeGroupId;
+ var countLabel=$("ot-assignment-master-list-status");
+ if(countLabel)countLabel.textContent=groups.length
+  ?"تم تحميل "+groups.length+" تكليف محفوظ من قاعدة البيانات المركزية."
+  :"لا توجد تكليفات محفوظة في مساحة الشركة الحالية. اضغط «تحديث القائمة» لإعادة التحميل.";
  var g=currentGroup(),items=groupTabs(g);
  var deleteButton=$("ot-assignment-delete-master"),editButton=$("ot-assignment-edit-master");
  var canManageGroup=!!g&&items.every(function(a){return (a.workflowStatus||"draft")==="draft";});
  if(deleteButton){deleteButton.hidden=!api.can("overtime_delete")||!g;deleteButton.disabled=!api.can("overtime_delete")||!canManageGroup;deleteButton.title=canManageGroup?"حذف التكليف الرئيسي وتبويباته ومسودات سجلاته":"لا يمكن الحذف بعد إرسال أحد تبويبات التكليف للمراجعة أو اعتماده";}
  if(editButton){editButton.hidden=!api.can("overtime_edit")||!g;editButton.disabled=!api.can("overtime_edit")||!canManageGroup||!!editingGroupId;editButton.title=canManageGroup?"تعديل بيانات التكليف قبل إرسال التبويبات":"لا يمكن تعديل بيانات التكليف بعد بدء المراجعة";}
  if(!items.some(function(a){return a.id===activeAssignmentId;})){var pick=items.find(function(a){return editable(a);})||items[0];activeAssignmentId=pick?pick.id:"";}
- sel.innerHTML=items.map(function(a){return option(a.id,a.department);}).join("");sel.value=activeAssignmentId;
+ sel.innerHTML='<option value="">اختر الإدارة</option>'+items.map(function(a){return option(a.id,a.department);}).join("");sel.value=activeAssignmentId;
  if(tabs)tabs.innerHTML=items.length?items.map(function(a){
   var count=Object.create(null);assignmentRecords(a).forEach(function(r){count[r.employeeId]=true;});
   var supplementLabel=a.supplementType==="department"?" · إدارة ملحقة":a.isSupplement?" · ملحق":"";
@@ -812,8 +823,22 @@ function createAssignment(ev){
  if(!(canEditMaster?api.can("overtime_edit"):api.can("overtime_record"))){api.say("لا تملك الصلاحية اللازمة.",true);return;}
  var from=$("ot-assignment-from").value,to=$("ot-assignment-to").value,title=$("ot-assignment-title").value.trim();
  if(!from||!to||!title||from>to){api.say("حدد موضوع التكليف والفترة بصورة صحيحة.",true);return;}
- var duplicate=s.assignmentGroups.find(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
- if(duplicate){api.say("تاريخ البداية محجوز مسبقاً بتكليف رئيسي. افتح التكليف القائم أو اختر تاريخاً آخر.",true);return;}
+ var duplicate=s.assignmentGroups.find(function(g){return g.fromDate===from&&String(g.id)!==String(editingGroupId);});
+ if(duplicate){
+  activeGroupId=String(duplicate.id);
+  var existingTabs=groupTabs(duplicate),existingPick=existingTabs.find(function(a){return editable(a);})||existingTabs[0];
+  activeAssignmentId=existingPick?existingPick.id:"";
+  $("ot-assignment-master-select").value=activeGroupId;
+  $("ot-assignment-title").value=duplicate.title||"";
+  $("ot-assignment-from").value=duplicate.fromDate||"";
+  $("ot-assignment-to").value=duplicate.toDate||"";
+  $("ot-assignment-description").value=duplicate.description||"";
+  $("ot-assignment-date").value=duplicate.fromDate||"";
+  lastDate=duplicate.fromDate||"";
+  render();
+  api.say("هذا التاريخ محجوز بالتكليف "+(duplicate.number||"المحفوظ")+". تم فتح التكليف تلقائياً؛ أضف الإدارات من القسم التالي بدلاً من إنشاء تكليف جديد.");
+  return;
+ }
  if(canEditMaster){
   var g=groupById(editingGroupId),tabs=groupTabs(g);
   if(!g||tabs.some(function(a){return (a.workflowStatus||"draft")!=="draft";})){api.say("لا يمكن تعديل بيانات التكليف بعد إرسال أحد تبويباته للمراجعة.",true);return;}
@@ -904,6 +929,16 @@ function bind(){
    $("ot-assignment-date").value=selected.fromDate;lastDate=selected.fromDate;
   }else{lastDate="";activeAssignmentId="";}
   render();
+ });
+ $("ot-assignment-refresh-groups").addEventListener("click",function(){
+  var button=this,original=button.textContent;
+  button.disabled=true;button.textContent="جارٍ تحديث القائمة…";
+  api.refreshWorkspace().then(function(saved){
+   var groups=saved&&Array.isArray(saved.assignmentGroups)?saved.assignmentGroups:[];
+   render();
+   api.say(groups.length?"تم تحديث القائمة والعثور على "+groups.length+" تكليف محفوظ.":"تم الاتصال بالخادم؛ لا توجد تكليفات محفوظة في مساحة الشركة الحالية.");
+  }).catch(function(error){api.say(error.message||"تعذر تحديث قائمة التكليفات.",true);})
+   .finally(function(){button.disabled=false;button.textContent=original;});
  });
  $("ot-assignment-delete-master").addEventListener("click",deleteMasterGroup);
  $("ot-assignment-edit-master").addEventListener("click",beginEditMaster);

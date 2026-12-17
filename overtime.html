@@ -96,8 +96,10 @@
 <label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
 <div class="ot-assignment-master-toolbar">
   <label>فتح تكليف محفوظ
-    <select id="ot-assignment-master-select"><option value="">اختر تكليفاً محفوظاً</option></select>
+    <select id="ot-assignment-master-select"><option value="">جارٍ تحميل التكليفات المحفوظة…</option></select>
+    <small id="ot-assignment-master-list-status" class="ot-muted">يتم تحميل القائمة من قاعدة البيانات المركزية.</small>
   </label>
+  <button class="btn" id="ot-assignment-refresh-groups" type="button">تحديث القائمة</button>
   <div id="ot-assignment-active-label" class="ot-assignment-period">لا يوجد تكليف محدد.</div>
   <div class="ot-assignment-master-actions">
     <button class="btn" id="ot-assignment-edit-master" type="button" hidden>تعديل بيانات التكليف</button>
@@ -349,7 +351,7 @@
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime.js?v=25"></script>
-<script src="assets/overtime-assignments.js?v=19"></script>
+<script src="assets/overtime.js?v=26"></script>
+<script src="assets/overtime-assignments.js?v=20"></script>
 </body>
 </html>

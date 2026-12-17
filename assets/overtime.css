@@ -748,3 +748,15 @@ html,body{max-width:100%;overflow-x:clip}
 /* Consistent control sizing in the saved master-task row. */
 .ot-assignment-header .ot-assignment-master-toolbar select{min-height:44px}
 .ot-assignment-header .ot-assignment-master-actions .btn{min-height:44px}
+
+.ot-assignment-header .ot-assignment-master-toolbar{
+ grid-template-columns:minmax(230px,1.2fr) auto minmax(220px,1.1fr) auto;
+}
+.ot-assignment-header .ot-assignment-master-toolbar label{min-width:0}
+.ot-assignment-header .ot-assignment-master-toolbar label small{font-weight:500;line-height:1.55}
+.ot-assignment-header #ot-assignment-refresh-groups{min-height:44px;white-space:nowrap}
+@media(max-width:900px){.ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:minmax(0,1fr) auto}}
+@media(max-width:620px){
+ .ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:minmax(0,1fr)}
+ .ot-assignment-header #ot-assignment-refresh-groups{width:100%}
+}

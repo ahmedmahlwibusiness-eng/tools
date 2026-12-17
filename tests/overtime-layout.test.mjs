@@ -129,3 +129,19 @@ test("guidance remains available and functional on review, corrections and repor
   assert.ok(assignments.includes('panel==="assignment-review"){renderAssignmentSteps();renderReviewQueue();return;}'));
   assert.ok(assignments.includes('panel==="assignment-changes"){renderAssignmentSteps();renderChangesQueue();return;}'));
 });
+
+
+test("saved assignment picker exposes refresh and lists existing master tasks", () => {
+  assert.ok(html.includes('id="ot-assignment-refresh-groups"'));
+  assert.ok(html.includes('id="ot-assignment-master-list-status"'));
+  assert.ok(assignments.includes('s.assignmentGroups.slice().sort'));
+  assert.ok(assignments.includes('id="ot-assignment-refresh-groups").addEventListener("click"'));
+  assert.ok(main.includes('refreshWorkspace:refreshWorkspace'));
+});
+
+test("choosing an already-reserved task date opens that saved task instead of trapping the user", () => {
+  assert.ok(assignments.includes('activeGroupId=String(duplicate.id)'));
+  assert.ok(assignments.includes("تم فتح التكليف تلقائياً"));
+  assert.ok(assignments.includes("var sameOpenedTask=!!current"));
+  assert.ok(assignments.includes("لا تنشئ تكليفاً آخر؛ أضف الإدارات"));
+});
