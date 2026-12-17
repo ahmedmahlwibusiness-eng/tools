@@ -323,11 +323,13 @@ function renderAssignmentDeptTabs(items,activeId,attribute){
  }).join("")+"</div>";
 }
 function renderReviewQueue(){
- var s=data(),items=[];
+ var s=data(),pendingItems=[];
  if(s)s.assignments.forEach(function(a){
   var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review"&&assignmentRecords(a,true).some(function(x){return x.employeeId===r.employeeId&&x.status==="pending_hours"&&!x.voidedAt;});});
-  if(pending.length)items.push(a);
+  if(pending.length)pendingItems.push(a);
  });
+ var activeGroups=new Set(pendingItems.map(assignmentGroupKey));
+ var items=s?s.assignments.filter(function(a){return activeGroups.has(assignmentGroupKey(a));}):[];
  var groups=groupAssignments(items);
  $("ot-assignment-review-list").innerHTML=groups.map(function(group){
   var selected=reviewTabSelection[group.key];
@@ -335,9 +337,11 @@ function renderReviewQueue(){
   reviewTabSelection[group.key]=selected;
   var a=group.items.find(function(x){return x.id===selected;});
   var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review"&&assignmentRecords(a,true).some(function(x){return x.employeeId===r.employeeId&&x.status==="pending_hours"&&!x.voidedAt;});});
+  var content=pending.length?pending.map(function(r){return reviewCard(a,r);}).join(""):"<div class='ot-empty show'>لا توجد أيام معلقة للمراجعة في هذه الإدارة. حالة التبويب: "+api.esc(workflowLabel(a))+"</div>";
+  var hasPending=assignmentRecords(a,true).some(function(r){return r.status==="pending_hours"&&!r.voidedAt;});
   return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(assignmentGroupLabel(a))+"</h3><p>اختر تبويب الإدارة لمراجعة أيام موظفيها. يظهر الموظف مرة واحدة وتظهر أيامه كسطور مستقلة.</p></div><span class='ot-status'>"+workflowLabel(a)+"</span></div>"+
-   renderAssignmentDeptTabs(group.items,selected,"data-review-tab")+tabHistoryHtml(a)+pending.map(function(r){return reviewCard(a,r);}).join("")+
-   "<div class='ot-tab-review-actions'><label>ملاحظة عامة على التبويب<textarea id='ot-tab-comment-"+api.esc(a.id)+"' rows='2' maxlength='600' placeholder='اكتب ملاحظة على بيانات التبويب ككل'></textarea></label><div class='ot-form-actions'><button class='btn primary' data-review-all='"+api.esc(a.id)+"' type='button'>اعتماد جميع الموظفين المتبقين في الإدارة</button><button class='btn' data-tab-note='"+api.esc(a.id)+"' type='button'>حفظ ملاحظة على التبويب</button><button class='btn' data-tab-return='"+api.esc(a.id)+"' type='button'>إعادة المتبقي من التبويب للتعديل</button></div></div></section>";
+   renderAssignmentDeptTabs(group.items,selected,"data-review-tab")+tabHistoryHtml(a)+content+
+   (hasPending?"<div class='ot-tab-review-actions'><label>ملاحظة عامة على التبويب<textarea id='ot-tab-comment-"+api.esc(a.id)+"' rows='2' maxlength='600' placeholder='اكتب ملاحظة على بيانات التبويب ككل'></textarea></label><div class='ot-form-actions'><button class='btn primary' data-review-all='"+api.esc(a.id)+"' type='button'>اعتماد الأيام القابلة للاعتماد في الإدارة</button><button class='btn' data-tab-note='"+api.esc(a.id)+"' type='button'>حفظ ملاحظة على التبويب</button><button class='btn' data-tab-return='"+api.esc(a.id)+"' type='button'>إعادة الأيام المعلقة للتعديل</button></div></div>":"")+"</section>";
  }).join("");
  $("ot-assignment-review-empty").classList.toggle("show",!groups.length);
 }
@@ -359,12 +363,14 @@ function tabReviewAction(id,decision){
  api.workflow("assignments/"+encodeURIComponent(id)+"/tab-review",{decision:decision,comment:comment}).then(function(){api.say(decision==="return"?"أعيدت الأيام المعلقة للتعديل.":"تم حفظ الملاحظة العامة.");}).catch(function(e){api.say(e.message,true);});
 }
 function renderChangesQueue(){
- var s=data(),items=[];
+ var s=data(),changedItems=[];
  if(s)s.assignments.forEach(function(a){
   var hasEmployeeChanges=(a.employeeReviews||[]).some(function(r){return r.status==="changes_requested";});
   var hasDayChanges=assignmentRecords(a,true).some(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true&&!r.voidedAt;});
-  if(hasEmployeeChanges||hasDayChanges)items.push(a);
+  if(hasEmployeeChanges||hasDayChanges)changedItems.push(a);
  });
+ var activeGroups=new Set(changedItems.map(assignmentGroupKey));
+ var items=s?s.assignments.filter(function(a){return activeGroups.has(assignmentGroupKey(a));}):[];
  var groups=groupAssignments(items);
  $("ot-assignment-changes-list").innerHTML=groups.map(function(group){
   var selected=changesTabSelection[group.key];
@@ -381,13 +387,14 @@ function renderChangesQueue(){
     var state=y.status==="rejected_hours"?"مطلوب تعديل":y.status==="pending_hours"?"بانتظار المراجعة":y.status==="pending_payroll"||y.status==="approved"?"معتمد":"—";
     var actions="<button class='btn' data-correction-edit='"+api.esc(y.id)+"' type='button'>تعديل اليوم</button>";
     if(y.status==="rejected_hours")actions+="<button class='btn primary' data-correction-resubmit-day='"+api.esc(y.id)+"' type='button'>إعادة إرسال اليوم</button>";
-    return"<tr><td>"+api.esc(y.date)+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td>"+api.esc(state)+"</td><td>"+actions+"</td></tr>";
+    return"<tr><td>"+api.esc(y.date)+(y.rejectionReason?"<small class='ot-review-reason'>"+api.esc(y.rejectionReason)+"</small>":"")+"</td><td>"+api.esc(y.start)+"–"+api.esc(y.end)+"</td><td>"+api.fmtHours(y.hours)+"</td><td>"+api.money(y.amount)+" "+api.esc(y.currency)+"</td><td>"+api.esc(state)+"</td><td>"+actions+"</td></tr>";
    }).join("");
    var legacyAction=info.allDays?"<button class='btn primary' data-correction-resubmit='"+api.esc(a.id)+"' data-review-employee='"+api.esc(id)+"' type='button'>إعادة إرسال جميع أيام الموظف</button>":"";
    return"<article class='ot-card ot-correction-card'><div class='ot-card-heading'><div><h3>"+api.esc(first.employeeName||"موظف")+"</h3><p>"+api.esc(first.employeeCode||"عامل يومي")+" · "+rows.length+" يوم مطلوب تصحيحه</p></div><span class='ot-status ot-status-rejected_hours'>مطلوب تعديل</span></div>"+reviewHistoryHtml(r)+
     "<div class='ot-table-wrap'><table class='ot-table'><thead><tr><th>اليوم</th><th>الفترة</th><th>الساعات</th><th>المستحق</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>"+details+"</tbody></table></div><div class='ot-form-actions'>"+legacyAction+"</div></article>";
   }).join("");
-  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(assignmentGroupLabel(a))+"</h3><p>اختر الإدارة لمتابعة الأيام المطلوب تعديلها.</p></div><span class='ot-status ot-status-rejected_hours'>تعديلات مطلوبة</span></div>"+renderAssignmentDeptTabs(group.items,selected,"data-changes-tab")+tabHistoryHtml(a)+cards+"</section>";
+  var content=cards||"<div class='ot-empty show'>لا توجد تعديلات مطلوبة في هذه الإدارة. حالة التبويب: "+api.esc(workflowLabel(a))+"</div>";
+  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(assignmentGroupLabel(a))+"</h3><p>اختر الإدارة لمتابعة الأيام المطلوب تعديلها.</p></div><span class='ot-status ot-status-rejected_hours'>تعديلات مطلوبة</span></div>"+renderAssignmentDeptTabs(group.items,selected,"data-changes-tab")+tabHistoryHtml(a)+content+"</section>";
  }).join("");
  $("ot-assignment-changes-empty").classList.toggle("show",!groups.length);
 }
