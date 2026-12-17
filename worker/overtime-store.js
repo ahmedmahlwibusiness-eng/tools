@@ -179,6 +179,11 @@ export class OvertimeStore {
         workspace.createdBy = actorName(actor);
         workspace.updatedByKey = String(actor.key).slice(0, 180);
         workspace.updatedBy = actorName(actor);
+        workspace.systemEvents = [{
+          action: "workspace_created", at: now,
+          actorKey: String(actor.key).slice(0, 180), actorName: actorName(actor),
+          details: "إنشاء مساحة عمل جديدة للشركة."
+        }];
         workspace.deletedEntries = [];
         workspace.entries = Array.isArray(workspace.entries) ? workspace.entries : [];
         workspace.entries = workspace.entries.map(entry => {
@@ -273,6 +278,13 @@ export class OvertimeStore {
           workspace.updatedAt = now;
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
+          const systemEvents = Array.isArray(previous.systemEvents) ? previous.systemEvents.slice(-299) : [];
+          systemEvents.push({
+            action: "workspace_saved", at: now,
+            actorKey: String(actor.key).slice(0, 180), actorName: actorName(actor),
+            details: "حفظ تحديثات بيانات الشركة وإعداداتها. رقم المراجعة الجديد: " + workspace.revision + "."
+          });
+          workspace.systemEvents = systemEvents.slice(-300);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم مساحة العمل يتجاوز الحد الآمن للتخزين المركزي." };
           await this.ctx.storage.put(key, workspace);
           return { status: 200, workspace };
@@ -399,6 +411,13 @@ export class OvertimeStore {
           workspace.updatedAt = now;
           workspace.updatedByKey = String(actor.key).slice(0, 180);
           workspace.updatedBy = actorName(actor);
+          const systemEvents = Array.isArray(workspace.systemEvents) ? workspace.systemEvents.slice(-299) : [];
+          systemEvents.push({
+            action: "legacy_assignment_groups_merged", at: now,
+            actorKey: String(actor.key).slice(0, 180), actorName: actorName(actor),
+            details: "معالجة وضم " + merged.length + " مجموعة من التكليفات الرئيسية القديمة ذات تواريخ البداية المكررة."
+          });
+          workspace.systemEvents = systemEvents.slice(-300);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية معالجة التكليفات تجاوز حد التخزين الآمن." };
           await this.ctx.storage.put(key, workspace);
           return { status: 200, workspace, merged };
