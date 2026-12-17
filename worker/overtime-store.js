@@ -264,8 +264,10 @@ export class OvertimeStore {
                 comment: String(event.comment || "").slice(0, 500),
                 at: String(event.at || "").slice(0, 40),
                 actorName: String(event.actorName || "").slice(0, 100),
+                department: String(event.department || "").slice(0, 120),
                 employeeId: String(event.employeeId || "").slice(0, 100)
               }));
+            master.reviewHistory = master.reviewHistory.slice(-300);
               removedIds.add(source.id);
             }
             (master.tabIds || []).forEach(tabId => {
