@@ -3402,6 +3402,38 @@ async function handleOvertimeApi(request, url, env, cors) {
       });
       return json(result, 200, cors);
     }
+    const assignmentBulkReviewMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/review-all$/);
+    if (assignmentBulkReviewMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_approve_hours");
+      const [, workspaceId, assignmentId] = assignmentBulkReviewMatch;
+      const result = await overtimeStoreCommand(env, { command: "assignment-review-bulk", id: workspaceId, assignmentId, actor: context.actor });
+      return json(result, 200, cors);
+    }
+    const assignmentTabReviewMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/tab-review$/);
+    if (assignmentTabReviewMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_approve_hours");
+      const [, workspaceId, assignmentId] = assignmentTabReviewMatch;
+      const data = await request.json();
+      if (!String(data.comment || "").trim()) throw Object.assign(new Error("الملاحظة العامة على التبويب إلزامية."), { status: 400 });
+      const result = await overtimeStoreCommand(env, {
+        command: "assignment-tab-review", id: workspaceId, assignmentId,
+        actor: context.actor, decision: data.decision === "return" ? "return" : "note",
+        comment: data.comment
+      });
+      return json(result, 200, cors);
+    }
+    const approvedVoidMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/entries\/([A-Za-z0-9_-]{1,100})\/void-approved$/);
+    if (approvedVoidMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_delete_approved");
+      const [, workspaceId, entryId] = approvedVoidMatch;
+      const data = await request.json();
+      if (!String(data.reason || "").trim()) throw Object.assign(new Error("سبب إلغاء السجل المعتمد إلزامي."), { status: 400 });
+      const result = await overtimeStoreCommand(env, {
+        command: "assignment-void-entry", id: workspaceId, entryId,
+        actor: context.actor, reason: data.reason
+      });
+      return json(result, 200, cors);
+    }
     const assignmentSubmitMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/submit$/);
     if (assignmentSubmitMatch && request.method === "POST") {
       requireOvertimePermission(context, "overtime_record");
