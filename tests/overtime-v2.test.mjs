@@ -58,3 +58,13 @@ test("v2 requires all returned days for one employee to be corrected before resu
   assert.match(enhancements,/const records=\(workspace\.entries\|\|\[\]\)\.filter/);
   assert.match(enhancements,/تصحيح جميع الأيام/);
 });
+
+test("v2 supports permission-gated assignment edit, department addition and safe deletion",()=>{
+  for(const token of ["data-group-edit","data-group-add-dept","data-group-delete","overtime_edit","overtime_delete","overtime_record"])assert.ok(enhancements.includes(token),"missing "+token);
+  assert.match(enhancements,/لا يمكن حذف تكليف بدأ التسجيل أو المراجعة/);
+});
+test("v2 supports permission-gated editing and deletion of draft hour entries",()=>{
+  assert.match(enhancements,/data-entry-edit/);
+  assert.match(enhancements,/data-entry-delete/);
+  assert.match(enhancements,/يمكن تعديل السجلات المسودة فقط/);
+});
