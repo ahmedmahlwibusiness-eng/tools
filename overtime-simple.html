@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#24496a"><meta name="robots" content="noindex,nofollow">
+<title>الأجر الإضافي – الواجهة المبسطة</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/tools.css?v=47"><link rel="stylesheet" href="assets/overtime-lite.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="lite-shell">
+<header class="lite-head">
+  <div class="lite-brand"><div class="lite-mark">◷</div><div><h1>إدارة الأجر الإضافي</h1><p>واجهة مبسطة للعمل المشترك بين الإدارات والمراجعين</p></div></div>
+  <div class="lite-actions"><a class="lite-btn secondary" href="overtime.html">الواجهة السابقة</a><button class="lite-btn" id="lite-refresh" type="button">تحديث البيانات</button></div>
+</header>
+<div class="lite-status" id="lite-status" role="status">جارٍ التحقق من الدخول والصلاحيات…</div>
+<div class="lite-busy" id="lite-busy" hidden>⏳ جارٍ تنفيذ العملية. يرجى الانتظار وعدم تكرار الضغط.</div>
+<div class="lite-error" id="lite-access-error" hidden></div>
+<div class="lite-permissions" id="lite-permissions"></div>
+<div id="lite-app" hidden>
+  <div class="lite-workspace"><label for="lite-workspace">الشركة / الفرع</label><select id="lite-workspace"></select><span style="color:#738494;font-size:12px">يتم تحميل مساحة واحدة فقط لتقليل حجم البيانات.</span></div>
+  <section class="lite-stats">
+    <div class="lite-stat"><small>الموظفون</small><strong id="lite-stat-employees">0</strong></div>
+    <div class="lite-stat"><small>التكليفات الرئيسية</small><strong id="lite-stat-assignments">0</strong></div>
+    <div class="lite-stat"><small>إجمالي الساعات</small><strong id="lite-stat-hours">0</strong></div>
+    <div class="lite-stat"><small>المبالغ المحسوبة</small><strong id="lite-stat-amount">0</strong></div>
+  </section>
+  <section class="lite-grid">
+    <article class="lite-box">
+      <h2>إضافة موظف</h2><p class="hint">تتم إدارة قاعدة الموظفين مركزياً، ويستطيع المسؤول المخوّل تحديثها.</p>
+      <form class="lite-form" id="lite-employee-form">
+        <div class="lite-field"><label>الرقم الوظيفي *</label><input id="lite-emp-code" required maxlength="40"></div>
+        <div class="lite-field"><label>اسم الموظف *</label><input id="lite-emp-name" required maxlength="120"></div>
+        <div class="lite-field"><label>المسمى الوظيفي</label><input id="lite-emp-job"></div>
+        <div class="lite-field"><label>الإدارة</label><input id="lite-emp-department"></div>
+        <div class="lite-field"><label>مركز التكلفة</label><input id="lite-emp-cost"></div>
+        <div class="lite-field"><label>الراتب الشهري</label><input id="lite-emp-salary" type="number" min="0" step="0.01" value="0"></div>
+        <div class="lite-form-actions"><button class="lite-btn" id="lite-employee-submit" type="submit">إضافة الموظف</button></div>
+      </form>
+    </article>
+    <article class="lite-box">
+      <h2>إنشاء تكليف رئيسي</h2><p class="hint">اكتب الإدارات مفصولة بفاصلة، وسيُنشأ تبويب مستقل لكل إدارة.</p>
+      <form class="lite-form" id="lite-assignment-form">
+        <div class="lite-field"><label>رقم التكليف</label><input id="lite-ass-number" maxlength="50"></div>
+        <div class="lite-field"><label>عنوان التكليف *</label><input id="lite-ass-title" required maxlength="160"></div>
+        <div class="lite-field"><label>من تاريخ *</label><input id="lite-ass-from" type="date" required></div>
+        <div class="lite-field"><label>إلى تاريخ *</label><input id="lite-ass-to" type="date" required></div>
+        <div class="lite-field full"><label>الإدارات المكلفة *</label><textarea id="lite-ass-departments" required placeholder="الشؤون المالية، الإنتاج، الصيانة"></textarea></div>
+        <div class="lite-form-actions"><button class="lite-btn" id="lite-assignment-submit" type="submit">إنشاء التكليف</button></div>
+      </form>
+    </article>
+  </section>
+  <section class="lite-box">
+    <h2>التكليفات ومسار المراجعة</h2><div id="lite-assignments"></div>
+  </section>
+  <section class="lite-grid">
+    <article class="lite-box">
+      <h2>تسجيل ساعات العمل</h2><p class="hint">يدعم العمل الذي ينتهي بعد منتصف الليل؛ مثال 21:30 إلى 02:00.</p>
+      <form class="lite-form" id="lite-entry-form">
+        <div class="lite-field full"><label>التكليف / الإدارة *</label><select id="lite-assignment-select" required></select></div>
+        <div class="lite-field full"><label>الموظف *</label><select id="lite-employee-select" required></select></div>
+        <div class="lite-field"><label>تاريخ بداية الوردية *</label><input id="lite-entry-date" type="date" required></div>
+        <div class="lite-field"><label>الاستراحة بالدقائق</label><input id="lite-entry-break" type="number" min="0" max="720" value="0"></div>
+        <div class="lite-field"><label>من الساعة *</label><input id="lite-entry-start" type="time" required value="21:30"></div>
+        <div class="lite-field"><label>إلى الساعة *</label><input id="lite-entry-end" type="time" required value="02:00"></div>
+        <div class="lite-field full"><label>ملاحظات</label><textarea id="lite-entry-note"></textarea></div>
+        <div class="lite-form-actions"><button class="lite-btn" id="lite-entry-submit" type="submit">حفظ ساعات العمل</button></div>
+      </form>
+    </article>
+    <article class="lite-box">
+      <h2>قاعدة الموظفين <span id="lite-employee-count" style="color:#7b8994;font-size:12px"></span></h2>
+      <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>المسمى</th><th>الإدارة</th><th>مركز التكلفة</th><th>الراتب</th><th>الحالة</th></tr></thead><tbody id="lite-employees"></tbody></table></div>
+    </article>
+  </section>
+  <section class="lite-box">
+    <h2>سجل ساعات العمل</h2>
+    <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الإدارة</th><th>الوقت</th><th>الساعات</th><th>المبلغ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="lite-entries"></tbody></table></div>
+  </section>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script><script src="assets/core.js?v=62"></script><script>TG.init()</script>
+<script src="assets/overtime-lite.js?v=1"></script>
+</body></html>

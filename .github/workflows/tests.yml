@@ -43,6 +43,7 @@ jobs:
           node --check assets/reminders.js
           node --check assets/tasks.js
           node --check assets/overtime.js
+          node --check assets/overtime-lite.js
           node --check assets/overtime-assignments.js
           node --check assets/engine-recon.js
           node --check assets/engine-ocr.js
