@@ -217,17 +217,25 @@ function addEntry(event) {
   var date = $("lite-entry-date").value, start = $("lite-entry-start").value, end = $("lite-entry-end").value;
   if (!emp || !assignment || !date || !start || !end) return say("اختر الموظف والتكليف والتاريخ ووقت البداية والنهاية.", true);
   if (date < assignment.fromDate || date > assignment.toDate) return say("تاريخ العمل خارج فترة التكليف المحددة.", true);
-  var next = JSON.parse(JSON.stringify(w));
-  next.entries = Array.isArray(next.entries) ? next.entries : [];
-  next.entries.push({
+  var entry = {
     id: uid("entry_"), employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name, employeeJob: emp.job,
     employeeKind: emp.kind, employeeDailyWage: emp.dailyWage, department: emp.department, date: date, start: start, end: end,
-    breakMinutes: Number($("lite-entry-break").value || 0), regularHours: Number(next.policy.dailyHours || 8),
+    breakMinutes: Number($("lite-entry-break").value || 0), regularHours: Number(w.policy.dailyHours || 8),
     type: "ordinary", assignmentId: assignment.id, assignmentNumber: assignment.number, assignmentDepartment: assignment.department,
     originalCostCenter: emp.costCenter || emp.department, assignedCostCenter: emp.costCenter || emp.department,
     note: $("lite-entry-note").value.trim(), specialDay: false
-  });
-  saveWorkspace(next, "تم تسجيل ساعات العمل. احتُسبت المدة والمبلغ على الخادم.").then(function () { $("lite-entry-form").reset(); $("lite-entry-date").value = new Date().toISOString().slice(0, 10); renderAll(); }).catch(function (e) { say(e.message, true); });
+  };
+  setBusy(true, "جارٍ حفظ سجل اليوم فقط دون إرسال بقية مساحة العمل…");
+  api("/api/overtime/workspaces/" + encodeURIComponent(w.id) + "/assignments/" + encodeURIComponent(assignment.id) + "/entries/batch", "POST", {
+    expectedRevision: Number(w.revision || 1), date: date, entries: [entry]
+  }).then(function () {
+    return loadWorkspace(w.id).then(function () {
+      $("lite-entry-form").reset();
+      $("lite-entry-date").value = new Date().toISOString().slice(0, 10);
+      renderAll();
+      say("تم حفظ سجل اليوم واحتساب المدة والمبلغ على الخادم.");
+    });
+  }).catch(function (e) { say(e.message, true); }).finally(function () { setBusy(false); });
 }
 function action(path, payload, message) {
   var w = active();
