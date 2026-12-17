@@ -3292,6 +3292,11 @@ async function handleOvertimeApi(request, url, env, cors) {
   try {
     const path = url.pathname;
     const parts = path.split("/").filter(Boolean);
+    if (request.method === "GET" && path === "/api/overtime/workspaces/summary") {
+      requireOvertimePermission(context, "overtime_view_all");
+      const result = await overtimeStoreCommand(env, { command: "list-summaries" });
+      return json({ ok: true, workspaces: result.workspaces || [] }, 200, cors);
+    }
     if (request.method === "GET" && path === "/api/overtime/workspaces") {
       requireOvertimePermission(context, "overtime_view_all");
       const result = await overtimeStoreCommand(env, { command: "list" });
@@ -3351,6 +3356,46 @@ async function handleOvertimeApi(request, url, env, cors) {
         id: workspaceId,
         expectedRevision: Number(data.expectedRevision || 0),
         confirmCompanyName: String(data.confirmCompanyName || "").slice(0, 140),
+        actor: context.actor
+      });
+      return json(result, 200, cors);
+    }
+    const assignmentDayBatchMatch = path.match(/^\\/api\\/overtime\\/workspaces\\/([A-Za-z0-9_-]{1,100})\\/assignments\\/([A-Za-z0-9_-]{1,100})\\/entries\\/batch$/);
+    if (assignmentDayBatchMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_record");
+      const size = Number(request.headers.get("Content-Length") || 0);
+      if (size > 2400000) return json({ error: { message: "بيانات يوم العمل أكبر من الحد المسموح." } }, 413, cors);
+      const data = await request.json();
+      const [, workspaceId, assignmentId] = assignmentDayBatchMatch;
+      if (!Array.isArray(data.entries) || !data.entries.length || data.entries.length > 200) {
+        throw Object.assign(new Error("أضف ما بين موظف واحد و200 موظف لحفظ يوم العمل."), { status: 400 });
+      }
+      const previousResult = await overtimeStoreCommand(env, { command: "get", id: workspaceId });
+      const previous = previousResult.workspace;
+      if (!previous) throw Object.assign(new Error("مساحة العمل غير موجودة."), { status: 404 });
+      if (Number(data.expectedRevision) !== Number(previous.revision || 1)) {
+        throw Object.assign(new Error("تغيرت بيانات الشركة من مستخدم آخر. حدّث البيانات ثم أعد حفظ اليوم."), { status: 409 });
+      }
+      const assignment = (previous.assignments || []).find(item => String(item.id) === assignmentId);
+      if (!assignment) throw Object.assign(new Error("تبويب الإدارة غير موجود."), { status: 404 });
+      const date = String(data.date || "");
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date < String(assignment.fromDate || "") || date > String(assignment.toDate || "")) {
+        throw Object.assign(new Error("تاريخ اليوم يجب أن يقع داخل فترة التكليف المحفوظة."), { status: 400 });
+      }
+      const source = { ...previous, entries: data.entries };
+      const cleaned = cleanOvertimeWorkspace(source, context.actor, previous);
+      const incomingIds = new Set(data.entries.map(item => String(item && item.id || "")));
+      const entries = cleaned.entries.filter(item => incomingIds.has(String(item.id)));
+      if (entries.length !== data.entries.length) {
+        throw Object.assign(new Error("تعذّر التحقق من جميع سجلات اليوم. لم يتم حفظ أي سجل."), { status: 400 });
+      }
+      const result = await overtimeStoreCommand(env, {
+        command: "append-assignment-day",
+        id: workspaceId,
+        assignmentId,
+        date,
+        entries,
+        expectedRevision: Number(data.expectedRevision),
         actor: context.actor
       });
       return json(result, 200, cors);
