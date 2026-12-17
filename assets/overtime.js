@@ -15,6 +15,36 @@ function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()
 function currentMonth(){return today().slice(0,7);}
 function uid(prefix){var b=new Uint8Array(10);crypto.getRandomValues(b);return(prefix||"ot_")+Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,"0");}).join("");}
 function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+
+function labelOvertimeCardTables(root){
+ var scope=root&&root.querySelectorAll?root:document;
+ var tables=[];
+ if(scope.matches&&scope.matches("table.ot-table,.ot-import-preview table"))tables.push(scope);
+ Array.prototype.push.apply(tables,scope.querySelectorAll("table.ot-table,.ot-import-preview table"));
+ tables.forEach(function(table){
+  var header=table.querySelector("thead tr:last-child");
+  if(!header)return;
+  var labels=Array.from(header.children).map(function(cell){return String(cell.textContent||"").trim();});
+  table.querySelectorAll("tbody tr").forEach(function(row){
+   Array.from(row.children).forEach(function(cell,index){
+    if(cell.tagName!=="TD")return;
+    var label=labels[index]||"بيانات";
+    cell.setAttribute("data-label",label);
+    cell.setAttribute("aria-label",label+": "+String(cell.textContent||"").trim().slice(0,240));
+   });
+  });
+ });
+}
+window.TG_OVERTIME_CARD_TABLES={refresh:labelOvertimeCardTables};
+if(window.MutationObserver&&document.body){
+ var overtimeCardTableObserver=new MutationObserver(function(records){
+  records.forEach(function(record){Array.from(record.addedNodes||[]).forEach(function(node){
+   if(node.nodeType===1)labelOvertimeCardTables(node);
+  });});
+ });
+ overtimeCardTableObserver.observe(document.body,{childList:true,subtree:true});
+}
+
 function num(v){var n=Number(v);return Number.isFinite(n)?n:0;}
 function money(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function fmtHours(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
