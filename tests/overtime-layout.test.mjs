@@ -102,3 +102,20 @@ test("master assignment reserves its start date before departments are selected 
   assert.ok(assignments.includes('$("ot-assignment-add-departments").addEventListener("click",addSelectedDepartments)'));
   assert.ok(css.includes(".ot-assignment-department-linker"));
 });
+
+
+test("master task toolbar and save controls span the full form width", () => {
+  assert.ok(html.includes('id="ot-assignment-guidance"'));
+  assert.ok(html.includes('assets/overtime.css?v=20'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=18'));
+  assert.match(css, /\.ot-assignment-header \.ot-assignment-master-toolbar,[\s\S]*?grid-column:1\/-1/);
+  assert.match(css, /\.ot-assignment-header \.ot-assignment-master-actions/);
+});
+
+test("assignment guidance changes with the selected task workflow", () => {
+  assert.ok(assignments.includes("اختر إدارة واحدة من قائمة"));
+  assert.ok(assignments.includes("اضغط «حفظ يوم العمل لجميع الموظفين»"));
+  assert.ok(assignments.includes("فتح التقرير النهائي"));
+  assert.ok(assignments.includes("فتح التعديلات المطلوبة"));
+  assert.ok(assignments.includes('data-assignment-step='"+target+"''));
+});

@@ -702,3 +702,45 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-assignment-department-add-row{grid-template-columns:minmax(0,1fr)}
  .ot-assignment-department-add-row .btn{width:100%}
 }
+
+
+/* Final alignment fix: task selector and actions occupy full grid rows. */
+.ot-assignment-header .ot-form-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.ot-assignment-header .ot-form-grid>label:first-child{min-width:0}
+.ot-assignment-header .ot-assignment-master-toolbar,
+.ot-assignment-header .ot-assignment-create-lock,
+.ot-assignment-header .ot-form-actions{grid-column:1/-1}
+.ot-assignment-header .ot-assignment-master-toolbar{
+ grid-template-columns:minmax(240px,1fr) minmax(240px,1.25fr) auto;
+ align-items:end;
+}
+.ot-assignment-master-actions{display:flex;align-items:stretch;justify-content:flex-end;gap:.55rem;flex-wrap:wrap}
+.ot-assignment-master-actions .btn{min-width:145px;white-space:normal;line-height:1.45}
+.ot-assignment-header .ot-assignment-create-lock{width:100%;box-sizing:border-box}
+.ot-assignment-header .ot-assignment-create-lock>span{flex:1 1 420px}
+.ot-assignment-header .ot-form-actions{justify-content:flex-start}
+.ot-assignment-header input[type="date"]{direction:ltr;text-align:left;font-variant-numeric:tabular-nums}
+.ot-assignment-guidance{
+ display:flex;align-items:center;justify-content:space-between;gap:1rem;
+ margin:.2rem 0 1rem;padding:1rem 1.1rem;
+ border:1px solid color-mix(in srgb,var(--ot-primary) 24%,var(--line));
+ border-inline-start:4px solid var(--ot-primary);
+ border-radius:13px;background:var(--soft);min-width:0
+}
+.ot-assignment-guidance-copy{min-width:0;display:grid;gap:.25rem}
+.ot-assignment-guidance-copy>strong{color:var(--ot-heading);font-size:.92rem}
+.ot-assignment-guidance-copy p{margin:0;color:var(--muted);font-size:.84rem;line-height:1.8}
+.ot-assignment-guidance .btn{flex:0 0 auto;white-space:normal}
+@media(max-width:900px){
+ .ot-assignment-header .ot-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ot-assignment-master-actions{grid-column:1/-1;justify-content:flex-start}
+}
+@media(max-width:620px){
+ .ot-assignment-header .ot-form-grid{grid-template-columns:minmax(0,1fr)}
+ .ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:minmax(0,1fr)}
+ .ot-assignment-master-actions{grid-column:auto;display:grid;grid-template-columns:1fr}
+ .ot-assignment-master-actions .btn{width:100%;min-width:0}
+ .ot-assignment-guidance{align-items:stretch;flex-direction:column}
+ .ot-assignment-guidance .btn{width:100%}
+}

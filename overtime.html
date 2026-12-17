@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=19&rev=1">
+<link rel="stylesheet" href="assets/overtime.css?v=20">
 </head>
 <body>
 <div id="chrome"></div>
@@ -90,16 +90,24 @@
 <label>الفترة إلى تاريخ<input id="ot-assignment-to" type="date" required></label>
 <label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
 <div class="ot-assignment-master-toolbar">
-<label>فتح تكليف محفوظ<select id="ot-assignment-master-select"><option value="">اختر تكليفاً محفوظاً</option></select></label>
-<div id="ot-assignment-active-label" class="ot-assignment-period">لا يوجد تكليف محدد.</div>
-<button class="btn" id="ot-assignment-edit-master" type="button" hidden>تعديل بيانات التكليف</button>
-<button class="btn" id="ot-assignment-delete-master" type="button" hidden>حذف التكليف الرئيسي</button>
+  <label>فتح تكليف محفوظ
+    <select id="ot-assignment-master-select"><option value="">اختر تكليفاً محفوظاً</option></select>
+  </label>
+  <div id="ot-assignment-active-label" class="ot-assignment-period">لا يوجد تكليف محدد.</div>
+  <div class="ot-assignment-master-actions">
+    <button class="btn" id="ot-assignment-edit-master" type="button" hidden>تعديل بيانات التكليف</button>
+    <button class="btn" id="ot-assignment-delete-master" type="button" hidden>حذف التكليف الرئيسي</button>
+  </div>
 </div>
-<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">يحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات وإضافتها يتم بعد إنشاء التكليف، ولا يؤثر في حجز التاريخ.</span>
+<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">احجز تاريخ التكليف مرة واحدة، ثم افتح التكليف المحفوظ لإضافة الإدارات وتسجيل أيام العمل.</span>
 <button class="btn" id="ot-assignment-merge-duplicates" type="button" hidden>ضم التكليفات القديمة المتكررة بأمان</button></div>
 <div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">حفظ بيانات التكليف وحجز التاريخ</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن التعديل</button></div>
 </div></form>
 <div class="ot-assignment-steps" id="ot-assignment-steps" aria-label="خطوات تنفيذ التكليف"></div>
+<div class="ot-assignment-guidance" id="ot-assignment-guidance" role="status" aria-live="polite">
+  <strong>الخطوة التالية</strong>
+  <p>أدخل موضوع التكليف والفترة ثم احفظ لحجز التاريخ.</p>
+</div>
 <article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
 <div id="ot-assignment-master-dashboard" class="ot-assignment-master-dashboard"></div>
 <section class="ot-assignment-department-linker" id="ot-assignment-department-linker">
@@ -340,7 +348,7 @@
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime.js?v=23&rev=1"></script>
-<script src="assets/overtime-assignments.js?v=17&rev=1"></script>
+<script src="assets/overtime.js?v=24"></script>
+<script src="assets/overtime-assignments.js?v=18"></script>
 </body>
 </html>
