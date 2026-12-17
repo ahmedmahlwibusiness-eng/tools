@@ -217,6 +217,16 @@ export class OvertimeStore {
           });
           const duplicateSets = Array.from(byDate.entries()).filter(([, items]) => items.length > 1);
           if (!duplicateSets.length) return { status: 409, error: "لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة." };
+          for (const [, items] of duplicateSets) {
+            for (const source of items.slice(1)) {
+              for (const tabId of source.tabIds || []) {
+                const tab = assignments.find(item => item.id === tabId);
+                if (!tab || tab.masterAssignmentId !== source.id) {
+                  return { status: 409, error: "تعذّر ضم التبويب " + tabId + " لأن ارتباطه بالتكليف القديم غير سليم. لم تُحفظ أي تغييرات." };
+                }
+              }
+            }
+          }
           const now = new Date().toISOString();
           const removedIds = new Set();
           const merged = [];
@@ -242,14 +252,9 @@ export class OvertimeStore {
               });
               (source.tabIds || []).forEach(tabId => {
                 const tab = assignments.find(item => item.id === tabId);
-                if (!tab || tab.masterAssignmentId !== source.id) {
-                  throw Object.assign(new Error("تعذّر ضم التبويب " + tabId + " لأن ارتباطه بالتكليف القديم غير سليم. لم تُحفظ أي تغييرات."), { status: 409 });
-                }
-                if (!tabIds.has(tabId)) {
-                  tabIds.add(tabId);
-                  tab.masterAssignmentId = master.id;
-                  tab.masterNumber = master.number;
-                }
+                if (!tabIds.has(tabId)) tabIds.add(tabId);
+                tab.masterAssignmentId = master.id;
+                tab.masterNumber = master.number;
                 const department = String(tab.department || "").trim();
                 if (department) departments.add(department);
               });
