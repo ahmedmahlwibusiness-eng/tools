@@ -344,6 +344,7 @@ function statusLabel(status){
  return labels[status]||"بانتظار اعتماد الساعات";
 }
 function renderRecords(){
+ renderDeletedEntries();
  var body=$("ot-records-body"),empty=$("ot-records-empty");body.textContent="";
  var rows=filteredRecords().slice().sort(function(a,b){return b.date.localeCompare(a.date)||b.start.localeCompare(a.start);});
  if(!rows.length){empty.classList.add("show");return;}empty.classList.remove("show");
@@ -365,6 +366,27 @@ function renderRecords(){
   actions.push("<button class='btn' data-history-entry='"+esc(r.id)+"' type='button'>السجل</button>");
   var tr=document.createElement("tr");
   tr.innerHTML="<td>"+esc(r.date)+"</td><td><strong>"+esc(r.employeeName)+"</strong><small style='display:block;color:var(--muted)'>"+esc(r.employeeCode)+"</small></td><td>"+esc(r.typeLabel)+"</td><td>"+esc(r.start)+" – "+esc(r.end)+"</td><td>"+fmtHours(r.hours)+"</td><td>"+r.factor+"×</td><td><strong>"+money(r.amount)+" "+esc(r.currency)+"</strong></td><td>"+(r.limitExceeded?"<span class='ot-bad-flag'>تجاوز "+r.limit+" ساعة</span>":"<span class='ot-ok-flag'>ضمن الحد</span>")+"</td><td><span class='ot-status ot-status-"+esc(status)+"'>"+esc(statusLabel(status))+"</span></td><td>"+actions.join(" ")+"</td>";
+  body.appendChild(tr);
+ });
+}
+function renderDeletedEntries(){
+ var host=$("ot-deleted-records"),body=$("ot-deleted-records-body"),s=active();
+ if(!host||!body||!s)return;
+ body.textContent="";
+ var deleted=Array.isArray(s.deletedEntries)?s.deletedEntries.slice().sort(function(a,b){return String(b.deletedAt||"").localeCompare(String(a.deletedAt||""));}):[];
+ host.hidden=!deleted.length;
+ deleted.slice(0,200).forEach(function(record){
+  var tr=document.createElement("tr");
+  var values=[
+   String(record.employeeName||"—"),
+   String(record.date||"—"),
+   fmtHours(record.hours||0),
+   money(record.amount||0)+" "+String(record.currency||""),
+   String(record.deletedBy&&record.deletedBy.name||"—"),
+   String(record.deletedAt||"—"),
+   (Array.isArray(record.events)?record.events:[]).slice(-1).map(function(event){return String(event.actorName||event.actor||"")+(event.details?" — "+String(event.details):"");}).join("")||"حذف سجل غير معتمد"
+  ];
+  values.forEach(function(value){var td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
   body.appendChild(tr);
  });
 }
