@@ -80,6 +80,7 @@ function renderBatch(){
    "<td><input type='time' data-batch-field='start' value='"+api.esc(x.start)+"' required></td>"+
    "<td><input type='time' data-batch-field='end' value='"+api.esc(x.end)+"' required></td>"+
    "<td><input type='number' data-batch-field='breakMinutes' min='0' max='720' value='"+x.breakMinutes+"' aria-label='الاستراحة'></td>"+
+   "<td><input type='number' data-batch-field='regularHours' min='0' max='12' step='0.25' value='"+x.regularHours+"' aria-label='ساعات الدوام المعتادة'></td>"+
    "<td><input type='number' data-batch-field='transport' min='0' step='0.01' value='"+x.transport+"' "+(x.transportLocked?"disabled":"")+"><small>"+(x.transportLocked?"مسجلة سابقاً":"مرة واحدة للموظف")+"</small></td>"+
    "<td><button class='btn' data-remove-batch='"+api.esc(x.employeeId)+"' type='button'>إزالة</button></td></tr>";
  }).join("");
@@ -97,7 +98,7 @@ function renderBatch(){
 function handleBatchChange(ev){
  var field=ev.target.dataset.batchField,row=ev.target.closest("[data-batch-row]");if(!field||!row)return;
  var item=batch.find(function(x){return x.employeeId===row.dataset.batchRow;});if(!item)return;
- item[field]=["breakMinutes","transport"].includes(field)?Math.max(0,Number(ev.target.value)||0):ev.target.value;
+ item[field]=["breakMinutes","transport","regularHours"].includes(field)?Math.max(0,Number(ev.target.value)||0):ev.target.value;
  if(field==="start"||field==="end"||field==="breakMinutes")item.type=api.classifyWorkday($("ot-assignment-date").value,item.start,item.end,$("ot-assignment-special-day").checked,$("ot-assignment-special-label").value).type;
  renderBatch();
 }
@@ -188,15 +189,15 @@ function centerSummaries(a){
 }
 function renderMatrix(a){
  var rows=assignmentRecords(a),dates=Array.from(new Set(rows.map(function(r){return r.date;}))).sort(),people=summaries(a);
- $("ot-assignment-matrix-head").innerHTML="<tr><th>م</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم / المركز الأصلي</th>"+dates.map(function(d){return"<th>"+api.esc(d)+"</th>";}).join("")+"<th>إجمالي الساعات</th></tr>";
+ $("ot-assignment-matrix-head").innerHTML="<tr><th>م</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم</th><th>مركز التكلفة الأصلي</th>"+dates.map(function(d){return"<th>"+api.esc(d)+"</th>";}).join("")+"<th>إجمالي الساعات</th></tr>";
  $("ot-assignment-matrix-body").innerHTML=people.map(function(p,i){
   var cells=dates.map(function(date){
    var day=rows.filter(function(r){return r.employeeId===p.employeeId&&r.date===date;});
    return"<td>"+(day.length?day.map(function(r){return"<div class='ot-matrix-day-entry'><strong>"+api.fmtHours(r.hours)+" س</strong><small>"+api.esc(r.start)+"–"+api.esc(r.end)+" · "+api.esc(r.typeLabel||TYPE_LABELS[r.type])+"</small>"+(r.specialDay?"<small>"+api.esc(r.specialLabel)+"</small>":"")+"</div>";}).join(""):"—")+"</td>";
   }).join("");
-  return"<tr><td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong><small style='display:block;color:var(--muted)'>"+api.esc(p.job)+"</small></td><td>"+api.esc(p.department)+"</td>"+cells+"<td><strong>"+api.fmtHours(p.hours)+"</strong></td></tr>";
+  return"<tr><td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong><small style='display:block;color:var(--muted)'>"+api.esc(p.job)+"</small></td><td>"+api.esc(p.department)+"</td><td>"+api.esc(p.original)+"</td>"+cells+"<td><strong>"+api.fmtHours(p.hours)+"</strong></td></tr>";
  }).join("");
- $("ot-assignment-matrix-foot").innerHTML=people.length?"<tr><td colspan='"+(5+dates.length)+"'>عدد الموظفين: "+people.length+" · مجموع الساعات: "+api.fmtHours(people.reduce(function(n,p){return n+p.hours;},0))+"</td></tr>":"";
+ $("ot-assignment-matrix-foot").innerHTML=people.length?"<tr><td colspan='"+(6+dates.length)+"'>عدد الموظفين: "+people.length+" · مجموع الساعات: "+api.fmtHours(people.reduce(function(n,p){return n+p.hours;},0))+"</td></tr>":"";
  $("ot-assignment-matrix-empty").classList.toggle("show",!rows.length);
  $("ot-assignment-day-chips").innerHTML=dates.map(function(d){return"<button type='button' class='ot-day-chip' data-select-day='"+api.esc(d)+"'>"+api.esc(d)+" · "+rows.filter(function(r){return r.date===d;}).length+" موظف</button>";}).join("");
 }
