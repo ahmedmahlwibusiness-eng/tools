@@ -3401,8 +3401,9 @@ async function handleOvertimeApi(request, url, env, cors) {
             if (old.voidedAt || old.status === "voided") {
               throw Object.assign(new Error("لا يمكن تعديل سجل سبق إلغاؤه. احتفظنا به كسجل تدقيق مستقل."), { status: 409 });
             }
-            if (old.assignmentId && !canChangeAssignmentEmployee(oldAssignment, old.employeeId)) {
-              throw Object.assign(new Error("لا يمكن تعديل هذا الموظف أثناء المراجعة أو بعد الاعتماد. استخدم قائمة التعديلات المطلوبة."), { status: 409 });
+            if (old.assignmentId && !canChangeAssignmentEmployee(oldAssignment, old.employeeId) &&
+                !(old.assignmentDayChangeRequested === true && old.status === "rejected_hours")) {
+              throw Object.assign(new Error("لا يمكن تعديل هذا الموظف أثناء المراجعة أو بعد الاعتماد. استخدم قائمة التعديلات المطلوبة لهذا اليوم."), { status: 409 });
             }
             if (["pending_payroll","approved"].includes(old.status)) throw Object.assign(new Error("لا يمكن تعديل سجل اجتاز اعتماد الساعات. راجع مدير النظام لإجراء تصحيح موثق."), { status: 409 });
           }
