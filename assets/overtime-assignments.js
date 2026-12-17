@@ -484,7 +484,7 @@ function printDetailedGroup(){
 }
 function exportFinal(){
  var g=selectedPrintGroup(),people=g?summariesFromRecords(groupRecords(g)):[];if(!g||!people.length)return;
- api.exportCsv(people,"التقرير-النهائي-"+g.number+".csv",["التسلسل","الرقم الوظيفي","اسم الموظف","القسم","ساعات الأيام العادية","ساعات الجمعة","ساعات الأيام الاستثنائية","المواصلات","إجمالي المبلغ","العملة"],function(p,i){return[i+1,p.code,p.name,p.department,p.normalHours,p.fridayHours,p.exceptionalHours,p.transport,p.total,p.currency];});
+ api.exportXlsx("التقرير النهائي","التقرير-النهائي-"+g.number+".xlsx",["التسلسل","الرقم الوظيفي","اسم الموظف","القسم","ساعات الأيام العادية","ساعات الجمعة","ساعات الأيام الاستثنائية","المواصلات","إجمالي المبلغ","العملة"],people,function(p,i){return[i+1,p.code,p.name,p.department,p.normalHours,p.fridayHours,p.exceptionalHours,p.transport,p.total,p.currency];});
 }
 function voidApprovedEntry(id){
  if(!api.can("overtime_delete_approved")){api.say("لا تملك صلاحية إلغاء السجلات المعتمدة.",true);return;}
@@ -638,9 +638,9 @@ function printDetailed(){
 }
 function exportFinal(){
  var a=selectedPrintAssignment(),people=a?summaries(a):[];if(!a||!people.length)return;
- api.exportCsv(people,"كشف-مستحقات-"+a.number+".csv",
+ api.exportXlsx("كشف المستحقات","كشف-مستحقات-"+a.number+".xlsx",
   ["التسلسل","الرقم الوظيفي","اسم الموظف","القسم","ساعات الأيام العادية","ساعات الجمعة","ساعات الأيام الاستثنائية","المواصلات","إجمالي المبلغ","العملة"],
-  function(p,i){return[i+1,p.code,p.name,p.department,p.normalHours,p.fridayHours,p.exceptionalHours,p.transport,p.total,p.currency];});
+  people,function(p,i){return[i+1,p.code,p.name,p.department,p.normalHours,p.fridayHours,p.exceptionalHours,p.transport,p.total,p.currency];});
 }
 function bind(){
  renderDepartmentChecks();
