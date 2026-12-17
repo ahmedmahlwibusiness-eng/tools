@@ -3336,6 +3336,25 @@ async function handleOvertimeApi(request, url, env, cors) {
       });
       return json(result, result.restored ? 200 : 400, cors);
     }
+    const workspaceResetMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/reset-workspace$/);
+    if (workspaceResetMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_manage_workspaces");
+      requireOvertimePermission(context, "overtime_delete");
+      requireOvertimePermission(context, "overtime_manage_policy");
+      requireOvertimePermission(context, "overtime_manage_brand");
+      const size = Number(request.headers.get("Content-Length") || 0);
+      if (size > 12000) return json({ error: { message: "طلب التصفير تجاوز الحد المسموح." } }, 413, cors);
+      const data = await request.json();
+      const [, workspaceId] = workspaceResetMatch;
+      const result = await overtimeStoreCommand(env, {
+        command: "reset-workspace",
+        id: workspaceId,
+        expectedRevision: Number(data.expectedRevision || 0),
+        confirmCompanyName: String(data.confirmCompanyName || "").slice(0, 140),
+        actor: context.actor
+      });
+      return json(result, 200, cors);
+    }
     const workspaceMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})$/);
     if (workspaceMatch && request.method === "GET") {
       requireOvertimePermission(context, "overtime_view_all");
