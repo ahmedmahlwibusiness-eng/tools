@@ -221,7 +221,11 @@ export class OvertimeStore {
             if ((assignment.workflowStatus || "draft") !== "draft") return { status: 409, error: "لا يمكن إرسال التكليف بهذه الحالة. استخدم قائمة التعديلات للموظفين المعادين." };
             if (!records.length) return { status: 409, error: "لا يمكن إرسال تكليف دون موظفين وأيام عمل." };
             const employeeIds = Array.from(new Set(records.map(item => String(item.employeeId))));
-            assignment.employeeReviews = employeeIds.map(employeeId => ({ employeeId, status: "pending_review", history: [] }));
+            assignment.employeeReviews = employeeIds.map(employeeId => ({
+              employeeId, status: "pending_review", history: [],
+              approvedAt: "", approvedBy: null, lastComment: "",
+              returnedAt: "", returnedBy: null, resubmittedAt: ""
+            }));
             assignment.workflowStatus = "pending_review";
             assignment.submittedAt = now;
             for (const record of records) {
