@@ -89,6 +89,16 @@ function listSpaces(){
   return rows;
  });
 }
+function syncWorkspaces(){
+ var selected=active()&&active().id;
+ return listSpaces().then(function(items){
+  state.spaces=items;
+  state.active=items.find(function(item){return item.id===selected;})||items[0]||null;
+  if(state.active)renderAll();
+  say("تم تحديث البيانات من الخادم.");
+ }).catch(function(error){say(error.message,true);});
+}
+}
 function putSpace(space,options){
  options=options||{};
  space.updatedAt=new Date().toISOString();
@@ -188,11 +198,15 @@ function renderEmployees(){
  if(!s.employees.length){empty.classList.add("show");return;}empty.classList.remove("show");
  s.employees.forEach(function(e){
   var tr=document.createElement("tr"),rate=hourlyRate(e);
-  tr.innerHTML="<td>"+esc(e.code)+"</td><td><strong>"+esc(e.name)+"</strong><small style='display:block;color:var(--muted)'>"+esc(e.job||"")+"</small></td><td>"+esc(e.department||"—")+"</td><td>"+money(e.salary)+" "+esc(e.currency)+"</td><td>"+money(rate)+" "+esc(e.currency)+"</td><td><button class='btn' data-edit-employee='"+esc(e.id)+"' type='button'>تعديل</button> <button class='btn' data-delete-employee='"+esc(e.id)+"' type='button'>حذف</button></td>";
+  var actions=state.permissions.overtime_manage_workspaces
+   ? "<button class='btn' data-edit-employee='"+esc(e.id)+"' type='button'>تعديل</button> <button class='btn' data-delete-employee='"+esc(e.id)+"' type='button'>حذف</button>"
+   : "<span class='ot-muted'>عرض فقط</span>";
+  tr.innerHTML="<td>"+esc(e.code)+"</td><td><strong>"+esc(e.name)+"</strong><small style='display:block;color:var(--muted)'>"+esc(e.job||"")+"</small></td><td>"+esc(e.department||"—")+"</td><td>"+money(e.salary)+" "+esc(e.currency)+"</td><td>"+money(rate)+" "+esc(e.currency)+"</td><td>"+actions+"</td>";
   body.appendChild(tr);
  });
 }
 function showEmployeeForm(e){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
  state.editingEmployee=e?e.id:"";
  $("ot-employee-form-card").hidden=false;
  $("ot-employee-form-title").textContent=e?"تعديل بيانات الموظف":"إضافة موظف";
@@ -208,7 +222,9 @@ function showEmployeeForm(e){
  $("ot-employee-form-card").scrollIntoView({behavior:"smooth",block:"center"});
 }
 function saveEmployee(ev){
- ev.preventDefault();var s=active(),id=$("ot-employee-id").value,code=$("ot-employee-code").value.trim(),name=$("ot-employee-name").value.trim();
+ ev.preventDefault();
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
+ var s=active(),id=$("ot-employee-id").value,code=$("ot-employee-code").value.trim(),name=$("ot-employee-name").value.trim();
  if(!code||!name)return;
  if(s.employees.some(function(e){return e.code.toLowerCase()===code.toLowerCase()&&e.id!==id;})){say("الرقم الوظيفي مستخدم لموظف آخر",true);return;}
  var item={id:id||uid("emp_"),code:code.slice(0,40),name:name.slice(0,120),department:$("ot-employee-department").value.trim().slice(0,100),job:$("ot-employee-job").value.trim().slice(0,100),salary:num($("ot-employee-salary").value),dailyHours:num($("ot-employee-daily-hours").value),currency:$("ot-employee-currency").value,effectiveDate:$("ot-employee-effective").value||today()};
@@ -218,6 +234,7 @@ function saveEmployee(ev){
  putSpace(s).then(renderAll).catch(function(e){say(e.message,true);});
 }
 function removeEmployee(id){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
  var s=active();if(s.entries.some(function(r){return r.employeeId===id;})){say("لا يمكن حذف موظف لديه سجلات عمل إضافي؛ احتفظ بسجل الموظف لأغراض المراجعة.",true);return;}
  if(!window.confirm("حذف ملف هذا الموظف؟"))return;
  s.employees=s.employees.filter(function(e){return e.id!==id;});putSpace(s).then(renderAll);
@@ -512,6 +529,7 @@ function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
  $("ot-workspace-select").addEventListener("change",function(){activateSpace(this.value);});
+ $("ot-sync-workspaces").addEventListener("click",syncWorkspaces);
  $("ot-new-workspace").addEventListener("click",createWorkspace);$("ot-duplicate-workspace").addEventListener("click",duplicateWorkspace);
  $("ot-help-button").addEventListener("click",showDialog);
  $("ot-add-employee").addEventListener("click",function(){showEmployeeForm(null);});
