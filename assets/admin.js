@@ -26,6 +26,7 @@ var memoSignLabels={
 };
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
+var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false,transfer_memos:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';

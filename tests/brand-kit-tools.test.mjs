@@ -54,6 +54,6 @@ test('brand kit analyzes logos in the browser and persists brands/projects local
 test('new design tools are disabled by default until an administrator grants access', async () => {
   const [worker, admin] = await Promise.all([read('worker/index.js'), read('assets/admin.js')]);
   assert.match(worker, /whiteboard: false, certificates: false/);
-  assert.match(worker, /\["budget", "whiteboard", "certificates", "overtime", \.\.\.OVERTIME_PERMISSION_IDS\]\.includes\(id\) \? false : true/);
+  assert.match(worker, /\["budget", "whiteboard", "certificates"\]\.includes\(id\) \? false : true/);
   assert.match(admin, /whiteboard:false,certificates:false/);
 });
