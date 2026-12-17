@@ -3248,8 +3248,37 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       updatedAt: new Date().toISOString()
     });
   }
+  const cleanEvents = events => (Array.isArray(events) ? events.slice(-200) : []).map(event => ({
+    action: String(event && event.action || "").slice(0, 80),
+    at: String(event && event.at || "").slice(0, 40),
+    actorKey: String(event && event.actorKey || "").slice(0, 180),
+    actorName: String(event && event.actorName || "").slice(0, 100),
+    details: String(event && event.details || "").slice(0, 600)
+  }));
+  const deletedEntries = (Array.isArray(source.deletedEntries) ? source.deletedEntries.slice(-500) : []).map(raw => {
+    const row = raw && typeof raw === "object" ? raw : {};
+    const record = {};
+    const fields = ["id","employeeId","employeeCode","employeeName","employeeJob","employeeKind","employeeDailyWage",
+      "department","date","start","end","breakMinutes","minutes","hours","type","typeLabel","specialDay","specialLabel",
+      "regularHours","hourlyRate","factor","amount","currency","limitExceeded","limit","note","assignmentId",
+      "assignmentNumber","assignmentDepartment","originalCostCenter","assignedCostCenter","isSummoned",
+      "summonFromCostCenter","transportAmount","transportCurrency","createdAt","createdBy","createdByKey",
+      "submittedAt","hoursApprovedAt","payrollApprovedAt","payrollBatchId","rejectionReason","rejectedAt",
+      "voidedAt","voidReason","deletedAt"];
+    for (const field of fields) if (row[field] !== undefined) record[field] = row[field];
+    record.events = cleanEvents(row.events);
+    record.deletedBy = row.deletedBy && typeof row.deletedBy === "object"
+      ? { key: String(row.deletedBy.key || "").slice(0, 180), name: String(row.deletedBy.name || "").slice(0, 100) } : null;
+    record.voidedBy = row.voidedBy && typeof row.voidedBy === "object"
+      ? { key: String(row.voidedBy.key || "").slice(0, 180), name: String(row.voidedBy.name || "").slice(0, 100) } : null;
+    return record;
+  });
+  const systemEvents = cleanEvents(source.systemEvents).slice(-300);
   return {
     id, company, brand, policy, employees, entries, assignments, assignmentGroups,
+    deletedEntries, systemEvents,
+    createdByKey: String(source.createdByKey || "").slice(0, 180),
+    createdBy: String(source.createdBy || "").slice(0, 100),
     revision: Number(source.revision) || 1,
     createdAt: previous && previous.createdAt || String(source.createdAt || new Date().toISOString()),
     updatedAt: new Date().toISOString()
