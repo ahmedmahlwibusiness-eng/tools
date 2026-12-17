@@ -75,6 +75,7 @@ export class OvertimeStore {
         workspace.createdBy = actorName(actor);
         workspace.updatedByKey = String(actor.key).slice(0, 180);
         workspace.updatedBy = actorName(actor);
+        workspace.deletedEntries = [];
         workspace.entries = Array.isArray(workspace.entries) ? workspace.entries : [];
         workspace.entries = workspace.entries.map(entry => {
           const record = { ...entry };
@@ -112,7 +113,22 @@ export class OvertimeStore {
           }
           const now = new Date().toISOString();
           const oldEntries = new Map((previous.entries || []).map(entry => [String(entry.id), entry]));
-          workspace.entries = (Array.isArray(workspace.entries) ? workspace.entries : []).map(entry => {
+          const incomingEntries = Array.isArray(workspace.entries) ? workspace.entries : [];
+          const incomingIds = new Set(incomingEntries.map(entry => String(entry && entry.id || "")));
+          const deletedEntries = Array.isArray(previous.deletedEntries) ? previous.deletedEntries.slice() : [];
+          for (const [entryId, oldRecord] of oldEntries) {
+            if (!incomingIds.has(entryId)) {
+              const archived = clone(oldRecord);
+              audit(archived, "deleted", actor, "حذف سجل عمل إضافي غير معتمد.");
+              deletedEntries.push({
+                ...archived,
+                deletedAt: now,
+                deletedBy: { key: String(actor.key).slice(0, 180), name: actorName(actor) }
+              });
+            }
+          }
+          workspace.deletedEntries = deletedEntries.slice(-500);
+          workspace.entries = incomingEntries.map(entry => {
             const record = { ...entry };
             const old = oldEntries.get(String(record.id));
             if (!old) {
