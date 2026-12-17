@@ -33,6 +33,19 @@ test("the overtime screens prevent horizontal overflow and use responsive card g
   assert.match(css, /\.ot-import-preview table tbody tr\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
 
+test("all overtime record lists use one primary vertical column with field values underneath labels", () => {
+  for (const selector of [
+    ".ot-table tbody,",
+    ".ot-assignment-matrix tbody,",
+    ".ot-assignment-batch-table tbody,",
+    ".ot-deleted-records .ot-table tbody,",
+    ".ot-import-preview table tbody"
+  ]) assert.ok(css.includes(selector), "missing single-column container " + selector);
+  assert.match(css, /\.ot-table tbody tr,\s*\.ot-assignment-matrix tbody tr,\s*\.ot-assignment-batch-table tbody tr,\s*\.ot-review-day-table tbody tr,\s*\.ot-import-preview table tbody tr\{[^}]*grid-template-columns:minmax\(0,1fr\)!important\}/);
+  assert.ok(css.includes(".ot-review-days>div{grid-template-columns:minmax(0,1fr)!important}"));
+  assert.ok(css.includes(".ot-table tbody td:before{content:attr(data-label)"));
+});
+
 test("large employee and cumulative assignment lists have live search controls", () => {
   for (const id of ["ot-employee-list-search", "ot-assignment-matrix-search", "ot-employee-list-count"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
