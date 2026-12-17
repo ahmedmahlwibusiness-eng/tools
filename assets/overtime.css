@@ -410,7 +410,7 @@ html,body{max-width:100%;overflow-x:clip}
 }
 
 
-/* Each record is a vertical field stack; the record cards sit side by side. */
+/* Each record is a vertical field stack in the single primary records column. */
 .ot-table tbody tr,
 .ot-assignment-matrix tbody tr,
 .ot-assignment-batch-table tbody tr{grid-template-columns:minmax(0,1fr)}
