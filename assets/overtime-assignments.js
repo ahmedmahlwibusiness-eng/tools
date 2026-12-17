@@ -637,8 +637,8 @@ function bind(){
  ["ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-special-day","ot-assignment-special-label"].forEach(function(id){$(id).addEventListener("input",function(){updateClassification();renderBatch();renderSearch();});$(id).addEventListener("change",function(){updateClassification();renderSearch();});});
  $("ot-assignment-review-list").addEventListener("click",function(e){
   var yes=e.target.closest("[data-review-approve]"),no=e.target.closest("[data-review-return]"),all=e.target.closest("[data-review-all]"),note=e.target.closest("[data-tab-note]"),ret=e.target.closest("[data-tab-return]");
-  var dayYes=e.target.closest("[data-review-day-approve]"),dayNo=e.target.closest("[data-review-day-return]"),tab=e.target.closest("[data-review-tab]"),step=e.target.closest("[data-assignment-step]");
-  if(tab){var item=tab.closest(".ot-review-assignment");var header=item&&item.querySelector("h3");var group=groupAssignments(data().assignments.filter(function(a){return a.employeeReviews&&a.employeeReviews.some(function(r){return r.status==="pending_review";});})).find(function(g){return g.items.some(function(a){return a.id===tab.dataset.reviewTab;});});if(group){reviewTabSelection[group.key]=tab.dataset.reviewTab;renderReviewQueue();}return;}
+  var dayYes=e.target.closest("[data-review-day-approve]"),dayNo=e.target.closest("[data-review-day-return]"),tab=e.target.closest("[data-review-tab]");
+  if(tab){var selected=data().assignments.find(function(a){return a.id===tab.dataset.reviewTab;});if(selected){reviewTabSelection[assignmentGroupKey(selected)]=selected.id;renderReviewQueue();}return;}
   if(dayYes)reviewDay(dayYes.dataset.reviewDayAssignment,dayYes.dataset.reviewDayApprove,"approve");
   if(dayNo)reviewDay(dayNo.dataset.reviewDayAssignment,dayNo.dataset.reviewDayReturn,"return");
   if(yes)reviewEmployee(yes.dataset.reviewApprove,yes.dataset.reviewEmployee,"approve");
@@ -649,7 +649,7 @@ function bind(){
  });
  $("ot-assignment-changes-list").addEventListener("click",function(e){
   var edit=e.target.closest("[data-correction-edit]"),send=e.target.closest("[data-correction-resubmit]"),sendDay=e.target.closest("[data-correction-resubmit-day]"),tab=e.target.closest("[data-changes-tab]");
-  if(tab){var group=groupAssignments(data().assignments.filter(function(a){return(a.employeeReviews||[]).some(function(r){return r.status==="changes_requested";})||assignmentRecords(a,true).some(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true;});})).find(function(g){return g.items.some(function(a){return a.id===tab.dataset.changesTab;});});if(group){changesTabSelection[group.key]=tab.dataset.changesTab;renderChangesQueue();}return;}
+  if(tab){var selected=data().assignments.find(function(a){return a.id===tab.dataset.changesTab;});if(selected){changesTabSelection[assignmentGroupKey(selected)]=selected.id;renderChangesQueue();}return;}
   if(edit)api.editEntry(edit.dataset.correctionEdit);
   if(send)resubmitEmployee(send.dataset.correctionResubmit,send.dataset.reviewEmployee);
   if(sendDay)resubmitDay(sendDay.dataset.correctionResubmitDay);
