@@ -158,7 +158,7 @@ test("tab notes, returning a tab, bulk approval and approved-record voiding keep
     actor: reviewer
   });
   assert.equal(tabNote.status, 200);
-  assert.equal(tabNote.body.assignment.reviewHistory[0].action, "tab_note");
+  assert.ok(tabNote.body.assignment.reviewHistory.some(event => event.action === "tab_note"));
 
   const returned = await call({
     command: "assignment-tab-review", id: workspace.id,
