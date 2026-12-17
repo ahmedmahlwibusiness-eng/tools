@@ -3127,7 +3127,10 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       fromDate, toDate, departments, tabIds,
       createdAt: String(previousGroup && previousGroup.createdAt || item.createdAt || "").slice(0, 40),
       createdBy: String(previousGroup && previousGroup.createdBy || item.createdBy || "").slice(0, 100),
-      reviewHistory
+      reviewHistory,
+      mergedFrom: Array.from(new Set((previousGroup && Array.isArray(previousGroup.mergedFrom)
+        ? previousGroup.mergedFrom : Array.isArray(item.mergedFrom) ? item.mergedFrom : [])
+        .map(value => String(value || "").slice(0, 50)).filter(Boolean))).slice(-100)
     });
   }
   for (const assignment of assignments) {
@@ -3425,6 +3428,16 @@ async function handleOvertimeApi(request, url, env, cors) {
       }
       const result = await overtimeStoreCommand(env, {
         command: "save", workspace, expectedRevision: submittedRevision, actor: context.actor
+      });
+      return json(result, 200, cors);
+    }
+    const assignmentGroupMergeMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignment-groups\/merge-duplicates$/);
+    if (assignmentGroupMergeMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_edit");
+      requireOvertimePermission(context, "overtime_record");
+      const [, workspaceId] = assignmentGroupMergeMatch;
+      const result = await overtimeStoreCommand(env, {
+        command: "assignment-groups-merge-duplicates", id: workspaceId, actor: context.actor
       });
       return json(result, 200, cors);
     }
