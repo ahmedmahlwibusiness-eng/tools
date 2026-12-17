@@ -24,7 +24,7 @@ test("v2 enhancement module parses and is loaded after the core workflow",()=>{
 });
 test("v2 employee management supports edit, deactivate, safe delete and Excel import",()=>{
   for(const token of ["data-employee-edit","data-employee-toggle","data-employee-delete","employee-import-file","employee-template","overtime_manage_workspaces"])assert.ok(enhancements.includes(token),"missing "+token);
-  assert.match(enhancements,/لا يمكن حذف موظف لديه سجلات ساعات/);
+  assert.match(enhancements,/لا يمكن حذف موظف مرتبط بسجلات أو مراجعات سابقة/);
 });
 test("v2 returned employee records can be corrected and resubmitted through the existing API",()=>{
   assert.match(enhancements,/rejected_hours/);
