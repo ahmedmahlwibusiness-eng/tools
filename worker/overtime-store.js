@@ -246,31 +246,42 @@ export class OvertimeStore {
               const reason = String(input.reason || "").trim();
               if (decision === "return" && !reason) return { status: 400, error: "ملاحظة المراجع إلزامية." };
               if (decision === "approve") {
+                if (employeeRecords.some(record => record.status === "rejected_hours")) {
+                  return { status: 409, error: "يوجد يوم مُعاد للتعديل لهذا الموظف. صححه وأعد إرساله قبل اعتماد جميع أيامه." };
+                }
                 review.status = "approved";
                 review.approvedAt = now;
                 review.approvedBy = { key: String(actor.key), name: actorName(actor) };
-                for (const record of employeeRecords) {
+                for (const record of employeeRecords.filter(record => record.status === "pending_hours")) {
                   record.status = "pending_payroll";
+                  record.assignmentDayChangeRequested = false;
                   record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
                   record.hoursApprovedAt = now;
-                  audit(record, "assignment_employee_approved", actor, "اعتماد الموظف ضمن بيان التكليف " + assignment.number);
+                  audit(record, "assignment_employee_approved", actor, "اعتماد جميع أيام الموظف ضمن بيان التكليف " + assignment.number);
                 }
-                pushAssignmentReviewEvent(assignment, review, "approved", actor, "تمت مراجعة بيانات الموظف واعتمادها.", now);
+                pushAssignmentReviewEvent(assignment, review, "approved", actor, "تمت مراجعة جميع أيام الموظف واعتمادها.", now);
               } else {
+                if (employeeRecords.some(record => record.status === "approved")) {
+                  return { status: 409, error: "لا يمكن إعادة جميع الأيام بعد اعتماد مستحقات أحدها نهائياً. استخدم إجراء التصحيح الموثق." };
+                }
                 review.status = "changes_requested";
                 review.lastComment = reason.slice(0, 500);
                 review.returnedAt = now;
                 review.returnedBy = { key: String(actor.key), name: actorName(actor) };
                 for (const record of employeeRecords) {
-                  record.status = "rejected_hours";
-                  record.rejectionReason = reason.slice(0, 500);
-                  record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
-                  record.rejectedAt = now;
-                  audit(record, "assignment_employee_returned", actor, reason);
+                  if (["pending_hours","pending_payroll"].includes(record.status)) {
+                    record.status = "rejected_hours";
+                    record.assignmentDayChangeRequested = true;
+                    record.rejectionReason = reason.slice(0, 500);
+                    record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+                    record.rejectedAt = now;
+                    audit(record, "assignment_employee_returned", actor, reason);
+                  }
                 }
                 pushAssignmentReviewEvent(assignment, review, "changes_requested", actor, reason, now);
               }
-              assignment.workflowStatus = deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+              assignment.workflowStatus = (workspace.entries || []).some(record => record.assignmentId === assignmentId && record.status === "rejected_hours" && !record.voidedAt)
+                ? "needs_changes" : deriveAssignmentWorkflowStatus(assignment.employeeReviews);
               assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
             } else {
               if (assignment.workflowStatus !== "needs_changes" || review.status !== "changes_requested") return { status: 409, error: "هذا الموظف ليس ضمن قائمة التعديلات المطلوبة." };
@@ -313,23 +324,34 @@ export class OvertimeStore {
           const pending = (assignment.employeeReviews || []).filter(review => review.status === "pending_review");
           if (!pending.length) return { status: 409, error: "لا يوجد موظفون بانتظار الاعتماد في هذا التبويب." };
           const records = (workspace.entries || []).filter(entry => entry.assignmentId === assignmentId && !entry.voidedAt);
+          const blocked = pending.filter(review => records.some(record => record.employeeId === review.employeeId && record.status === "rejected_hours"));
+          if (blocked.length) return { status: 409, error: "توجد أيام معادة للتعديل. صححها وأعد إرسالها قبل الاعتماد الجماعي." };
+          let approvedDays = 0, approvedEmployees = 0;
           for (const review of pending) {
-            review.status = "approved";
-            review.approvedAt = now;
-            review.approvedBy = { key: String(actor.key), name: actorName(actor) };
-            for (const record of records.filter(entry => entry.employeeId === review.employeeId)) {
+            const employeeRecords = records.filter(entry => entry.employeeId === review.employeeId);
+            const pendingDays = employeeRecords.filter(record => record.status === "pending_hours");
+            for (const record of pendingDays) {
               record.status = "pending_payroll";
+              record.assignmentDayChangeRequested = false;
               record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
               record.hoursApprovedAt = now;
-              audit(record, "assignment_employee_approved", actor, "اعتماد جماعي لتبويب " + assignment.number);
+              audit(record, "assignment_employee_approved", actor, "اعتماد جماعي لأيام الموظف في تبويب " + assignment.number);
             }
-            pushAssignmentReviewEvent(assignment, review, "approved", actor, "تم اعتماد الموظف ضمن اعتماد جميع الموظفين للتبويب.", now);
+            approvedDays += pendingDays.length;
+            if (employeeRecords.every(record => ["pending_payroll","approved"].includes(record.status))) {
+              review.status = "approved";
+              review.approvedAt = now;
+              review.approvedBy = { key: String(actor.key), name: actorName(actor) };
+              pushAssignmentReviewEvent(assignment, review, "approved", actor, "تم اعتماد جميع أيام الموظف ضمن اعتماد التبويب.", now);
+              approvedEmployees++;
+            }
           }
-          assignment.workflowStatus = deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+          assignment.workflowStatus = (workspace.entries || []).some(record => record.assignmentId === assignmentId && record.status === "rejected_hours" && !record.voidedAt)
+            ? "needs_changes" : deriveAssignmentWorkflowStatus(assignment.employeeReviews);
           assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
           assignment.reviewHistory.push({
-            action: "bulk_approved", actionLabel: "اعتماد جميع الموظفين المتبقين في التبويب",
-            comment: "تم اعتماد " + pending.length + " موظفاً دفعة واحدة.",
+            action: "bulk_approved", actionLabel: "اعتماد جميع الأيام المعلقة في التبويب",
+            comment: "تم اعتماد " + approvedDays + " يوماً لـ " + approvedEmployees + " موظفاً دفعة واحدة.",
             at: now, actorName: actorName(actor), employeeId: ""
           });
           workspace.revision = Number(workspace.revision || 1) + 1;
@@ -338,10 +360,72 @@ export class OvertimeStore {
           workspace.updatedBy = actorName(actor);
           if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية الاعتماد الجماعي تجاوز حد التخزين الآمن." };
           await this.ctx.storage.put(key, workspace);
-          return { status: 200, workspace, assignment, approvedCount: pending.length };
+          return { status: 200, workspace, assignment, approvedCount: approvedEmployees, approvedDays: approvedDays };
         });
         return result.workspace
-          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment, approvedCount: result.approvedCount })
+          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment, approvedCount: result.approvedCount, approvedDays: result.approvedDays })
+          : response({ error: result.error }, result.status);
+      }
+      if (command === "assignment-day-review") {
+        const id = String(input.id || ""), assignmentId = String(input.assignmentId || "");
+        const entryId = String(input.entryId || ""), actor = input.actor || {};
+        const decision = input.decision === "approve" ? "approve" : "return";
+        const reason = String(input.reason || "").trim();
+        if (!validId(id) || !validId(assignmentId) || !validId(entryId) || !String(actor.key || "") || (decision === "return" && !reason)) {
+          return response({ error: "بيانات مراجعة اليوم غير مكتملة." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id, workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const assignment = (workspace.assignments || []).find(item => item.id === assignmentId);
+          if (!assignment) return { status: 404, error: "تبويب الإدارة غير موجود." };
+          if (!["pending_review","needs_changes"].includes(assignment.workflowStatus)) return { status: 409, error: "التبويب ليس في مرحلة المراجعة." };
+          const record = (workspace.entries || []).find(item => item.id === entryId && item.assignmentId === assignmentId);
+          if (!record || record.voidedAt || record.status !== "pending_hours") return { status: 409, error: "اليوم المحدد ليس بانتظار اعتماد الساعات." };
+          const review = (assignment.employeeReviews || []).find(item => item.employeeId === record.employeeId);
+          if (!review || review.status !== "pending_review") return { status: 409, error: "الموظف ليس ضمن قائمة المراجعة الحالية." };
+          const now = new Date().toISOString();
+          if (decision === "approve") {
+            record.status = "pending_payroll";
+            record.assignmentDayChangeRequested = false;
+            record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
+            record.hoursApprovedAt = now;
+            audit(record, "assignment_day_approved", actor, "اعتماد يوم " + record.date + " ضمن التبويب " + assignment.number);
+          } else {
+            record.status = "rejected_hours";
+            record.assignmentDayChangeRequested = true;
+            record.rejectionReason = reason.slice(0, 500);
+            record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+            record.rejectedAt = now;
+            audit(record, "assignment_day_returned", actor, reason);
+          }
+          const employeeRecords = (workspace.entries || []).filter(item => item.assignmentId === assignmentId && item.employeeId === record.employeeId && !item.voidedAt);
+          if (employeeRecords.length && employeeRecords.every(item => ["pending_payroll","approved"].includes(item.status))) {
+            review.status = "approved";
+            review.approvedAt = now;
+            review.approvedBy = { key: String(actor.key), name: actorName(actor) };
+            pushAssignmentReviewEvent(assignment, review, "approved", actor, "اعتماد جميع أيام الموظف.", now);
+          }
+          assignment.workflowStatus = (workspace.entries || []).some(item => item.assignmentId === assignmentId && item.status === "rejected_hours" && !item.voidedAt)
+            ? "needs_changes" : deriveAssignmentWorkflowStatus(assignment.employeeReviews);
+          assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
+          assignment.reviewHistory = Array.isArray(assignment.reviewHistory) ? assignment.reviewHistory : [];
+          assignment.reviewHistory.push({
+            action: decision === "approve" ? "day_approved" : "day_returned",
+            actionLabel: decision === "approve" ? "اعتماد يوم منفرد" : "إعادة يوم منفرد للتعديل",
+            comment: decision === "approve" ? "تم اعتماد " + record.date : reason.slice(0, 600),
+            at: now, actorName: actorName(actor), employeeId: record.employeeId
+          });
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم عملية مراجعة اليوم تجاوز حد التخزين الآمن." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, assignment, record };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, assignment: result.assignment, record: result.record })
           : response({ error: result.error }, result.status);
       }
       if (command === "assignment-tab-review") {
@@ -438,11 +522,18 @@ export class OvertimeStore {
               return { status: 409, error: "لا يمكن إرسال هذا السجل في حالته الحالية." };
             }
             record.status = "pending_hours";
+            record.assignmentDayChangeRequested = false;
             record.submittedAt = now;
             record.rejectionReason = "";
             record.rejectedBy = null;
             record.rejectedAt = "";
             audit(record, "resubmitted_for_hours_approval", actor, "إعادة إرسال السجل للمراجعة.");
+            const parentAssignment = record.assignmentId && (workspace.assignments || []).find(item => item.id === record.assignmentId);
+            if (parentAssignment) {
+              const hasReturnedDay = (workspace.entries || []).some(item => item.assignmentId === record.assignmentId && item.status === "rejected_hours" && !item.voidedAt);
+              parentAssignment.workflowStatus = hasReturnedDay ? "needs_changes" : deriveAssignmentWorkflowStatus(parentAssignment.employeeReviews);
+              parentAssignment.approvedAt = parentAssignment.workflowStatus === "approved" ? now : "";
+            }
           } else if (command === "approve-hours") {
             if (record.status !== "pending_hours") return { status: 409, error: "هذا السجل ليس بانتظار اعتماد الساعات." };
             record.status = "pending_payroll";
