@@ -408,3 +408,13 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-assignment-create-lock .btn{width:100%}
  .ot-filterbar{align-items:stretch}
 }
+
+
+/* Each record is a vertical field stack; the record cards sit side by side. */
+.ot-table tbody tr,
+.ot-assignment-matrix tbody tr,
+.ot-assignment-batch-table tbody tr{grid-template-columns:minmax(0,1fr)}
+.ot-import-preview table tbody tr{grid-template-columns:minmax(0,1fr)}
+.ot-table tbody td{min-height:0}
+.ot-table tbody td:before{font-size:.7rem}
+.ot-table tbody td+td{margin-top:0}
