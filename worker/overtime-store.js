@@ -163,7 +163,7 @@ export class OvertimeStore {
           return { status: 200, workspace: reset, cleared: counts, preserved: preserved };
         });
         return result.workspace
-          ? response({ ok: true, workspace: result.workspace, cleared: result.cleared })
+          ? response({ ok: true, workspace: result.workspace, cleared: result.cleared, preserved: result.preserved })
           : response({ error: result.error }, result.status);
       }
       if (command === "restore-from-excel") {
