@@ -533,8 +533,11 @@ function downloadBackupData(workspaces,filename){
 }
 function exportBackup(){if(!state.permissions.overtime_export){say("لا تملك صلاحية تصدير البيانات.",true);return;}downloadBackupData(state.spaces,"نسخة-احتياطية-الاجر-الاضافي.json");}
 function showLocalMigrationFallback(local,canCreate){
- showNoWorkspace("لم يتم ترحيل البيانات المحلية. ما زالت محفوظة في هذا المتصفح فقط. نزّل نسخة احتياطية قبل المتابعة.");
  var card=$("ot-access-card");
+ card.hidden=false;
+ var heading=card.querySelector("h2"),message=card.querySelector("p");
+ if(heading)heading.textContent="بيانات محلية قديمة";
+ if(message)message.textContent="عُثر على بيانات محفوظة في هذا المتصفح لم تُنقل بعد إلى الخادم المركزي. يمكنك ترحيلها أو تنزيل نسخة احتياطية للاحتفاظ بها.";
  card.querySelectorAll(".ot-local-migration-actions").forEach(function(node){node.remove();});
  var actions=document.createElement("div");
  actions.className="ot-local-migration-actions";
@@ -544,6 +547,7 @@ function showLocalMigrationFallback(local,canCreate){
   state.localBackupDone=true;
   TG.store.set("ot-local-backup-exported:"+state.ownerKey,true);
   if(create)create.disabled=false;
+  else if(state.spaces.length)card.hidden=true;
   say("تم طلب تنزيل النسخة المحلية. احتفظ بالملف لاستيرادها لاحقاً عند الحاجة.");
  });
  actions.appendChild(backup);
