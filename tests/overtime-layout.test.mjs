@@ -155,15 +155,15 @@ test("assignment tab renders tolerate missing optional controls without aborting
   assert.ok(assignments.includes('setDisabled("ot-assignment-print-current-tab",true)'));
 });
 
-test("master task deletion confirms the server save before rendering and never rolls back a successful deletion because of a UI error", () => {
+test("master task deletion is persisted before automatic page refresh and restores remaining task selection", () => {
   const deletion = assignments.slice(assignments.indexOf("function deleteMasterGroup()"), assignments.indexOf("function createAssignment("));
   assert.ok(deletion.includes("api.save().then(function(saved)"));
   assert.ok(deletion.includes("var fresh=data()"));
-  assert.ok(deletion.includes("try{\n   render();"));
-  assert.ok(deletion.includes("catch(renderError)"));
-  assert.ok(deletion.includes("حدّث الصفحة لإظهار القائمة الجديدة"));
+  assert.ok(deletion.includes("api.completeOperation("));
   assert.ok(deletion.includes('activeAssignmentId=nextTab?nextTab.id:""'));
-  assert.ok(html.includes('assets/overtime-assignments.js?v=21'));
+  assert.ok(assignments.includes("function assignmentOperationContext()"));
+  assert.ok(main.includes("function completeOperation(message,context)"));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=22'));
 });
 
 
