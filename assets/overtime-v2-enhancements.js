@@ -246,11 +246,12 @@
     const app=$("app"), metrics=app&&app.querySelector(".metrics");
     if (!app || $("ot2-policy-payroll")) return;
     const panel=document.createElement("section"); panel.id="ot2-policy-payroll"; panel.className="panel";
-    panel.innerHTML='<div class="section-head"><div><span>إعدادات الاحتساب والتسليم</span><h2>سياسة الأجر الإضافي وكشف المستحقات</h2><p>تُطبّق السياسة عند حفظ السجلات الجديدة أو تصحيحها. اعتماد المستحقات إجراء منفصل بعد اعتماد الساعات.</p></div></div><div class="form-grid"><label>ساعات الدوام اليومية<input id="ot2-daily-hours" type="number" min="1" max="12" step=".25"></label><label>قسمة الراتب الشهري<input id="ot2-month-divisor" type="number" min="1" max="31" step="1"></label><label>الحد اليومي الإجمالي<input id="ot2-daily-limit" type="number" min="1" max="24" step=".25"></label><label>ساعات رمضان<input id="ot2-ramadan-hours" type="number" min="1" max="12" step=".25"></label><label><span>تطبيق ساعات رمضان</span><input id="ot2-ramadan" type="checkbox"></label><label>معامل اليوم العادي<input id="ot2-factor-ordinary" type="number" min="1" max="5" step=".05"></label><label>معامل العمل الليلي<input id="ot2-factor-night" type="number" min="1" max="5" step=".05"></label><label>معامل الراحة الأسبوعية<input id="ot2-factor-rest" type="number" min="1" max="5" step=".05"></label><label>معامل العطلة الرسمية<input id="ot2-factor-holiday" type="number" min="1" max="5" step=".05"></label></div><div class="actions"><button id="ot2-save-policy" class="btn" type="button">حفظ سياسة الاحتساب</button><span class="ot2-hint" id="ot2-policy-hint"></span></div><hr><h3>كشف المستحقات</h3><div class="form-grid"><label>من شهر<input id="ot2-payroll-from" type="month"></label><label>إلى شهر<input id="ot2-payroll-to" type="month"></label><label>العملة<select id="ot2-payroll-currency"><option value="">جميع العملات</option><option>YER</option><option>USD</option><option>SAR</option><option>EUR</option><option>AED</option></select></label></div><div id="ot2-payroll-summary" class="cards"></div><div class="actions"><button id="ot2-payroll-approve" class="btn" type="button">اعتماد المستحقات للفترة</button><button id="ot2-payroll-reject" class="btn ot2-danger" type="button">إرجاع كشف المستحقات</button></div>';
+    panel.innerHTML='<div class="section-head"><div><span>إعدادات الاحتساب والتسليم</span><h2>سياسة الأجر الإضافي وكشف المستحقات</h2><p>تُطبّق السياسة عند حفظ السجلات الجديدة أو تصحيحها. اعتماد المستحقات إجراء منفصل بعد اعتماد الساعات.</p></div></div><div class="form-grid"><label>ساعات الدوام اليومية<input id="ot2-daily-hours" type="number" min="1" max="12" step=".25"></label><label>قسمة الراتب الشهري<input id="ot2-month-divisor" type="number" min="1" max="31" step="1"></label><label>الحد اليومي الإجمالي<input id="ot2-daily-limit" type="number" min="1" max="24" step=".25"></label><label>ساعات رمضان<input id="ot2-ramadan-hours" type="number" min="1" max="12" step=".25"></label><label><span>تطبيق ساعات رمضان</span><input id="ot2-ramadan" type="checkbox"></label><label>معامل اليوم العادي<input id="ot2-factor-ordinary" type="number" min="1" max="5" step=".05"></label><label>معامل العمل الليلي<input id="ot2-factor-night" type="number" min="1" max="5" step=".05"></label><label>معامل الراحة الأسبوعية<input id="ot2-factor-rest" type="number" min="1" max="5" step=".05"></label><label>معامل العطلة الرسمية<input id="ot2-factor-holiday" type="number" min="1" max="5" step=".05"></label></div><div class="actions"><button id="ot2-save-policy" class="btn" type="button">حفظ سياسة الاحتساب</button><span class="ot2-hint" id="ot2-policy-hint"></span></div><hr><h3>كشف المستحقات</h3><div class="form-grid"><label>من شهر<input id="ot2-payroll-from" type="month"></label><label>إلى شهر<input id="ot2-payroll-to" type="month"></label><label>العملة<select id="ot2-payroll-currency"><option value="">جميع العملات</option><option>YER</option><option>USD</option><option>SAR</option><option>EUR</option><option>AED</option></select></label></div><div id="ot2-payroll-summary" class="cards"></div><div class="actions"><button id="ot2-export-xlsx" class="btn ghost" type="button">تصدير تقرير Excel</button><button id="ot2-payroll-approve" class="btn" type="button">اعتماد المستحقات للفترة</button><button id="ot2-payroll-reject" class="btn ot2-danger" type="button">إرجاع كشف المستحقات</button></div>';
     if(metrics)metrics.after(panel); else app.prepend(panel);
     const month=new Date().toISOString().slice(0,7); $("ot2-payroll-from").value=month; $("ot2-payroll-to").value=month;
     $("ot2-save-policy").addEventListener("click",savePolicy);
     ["ot2-payroll-from","ot2-payroll-to","ot2-payroll-currency"].forEach(id=>$(id).addEventListener("change",renderPayrollSummary));
+    $("ot2-export-xlsx").addEventListener("click",exportExcelReport);
     $("ot2-payroll-approve").addEventListener("click",()=>runPayroll("approve"));
     $("ot2-payroll-reject").addEventListener("click",()=>runPayroll("reject"));
     renderPolicy(); renderPayrollSummary();
@@ -277,6 +278,26 @@
       await renderPolicy();
     } catch(error) { say(error.message,true); }
   }
+
+  async function exportExcelReport() {
+    if(!can("overtime_export")) return say("لا تملك صلاحية تصدير تقارير Excel.",true);
+    if(!window.XLSX) return say("مكتبة Excel غير متاحة حالياً.",true);
+    try {
+      const workspace=await current(),from=$("ot2-payroll-from").value,to=$("ot2-payroll-to").value,currency=$("ot2-payroll-currency").value;
+      const rows=(workspace.entries||[]).filter(row=>(!from||row.date>=from+"-01")&&(!to||row.date<=to+"-31")&&(!currency||row.currency===currency)&&!row.voidedAt&&row.status!=="voided");
+      const detail=rows.map(row=>({"التاريخ":row.date,"الرقم الوظيفي":row.employeeCode,"اسم الموظف":row.employeeName,"الإدارة":row.department,"الوظيفة":row.employeeJob,"مركز التكلفة":row.assignedCostCenter||row.originalCostCenter,"من":row.start,"إلى":row.end,"الاستراحة بالدقائق":row.breakMinutes,"الساعات":row.hours,"نوع اليوم":row.typeLabel,"الأجر بالساعة":row.hourlyRate,"المعامل":row.factor,"المبلغ":row.amount,"العملة":row.currency,"الحالة":row.status,"ملاحظة":row.note||""}));
+      const byEmployee=new Map();
+      rows.forEach(row=>{const key=[row.employeeId,row.currency].join("|");if(!byEmployee.has(key))byEmployee.set(key,{"الرقم الوظيفي":row.employeeCode,"اسم الموظف":row.employeeName,"الإدارة":row.department,"العملة":row.currency,"عدد السجلات":0,"إجمالي الساعات":0,"إجمالي المبلغ":0});const item=byEmployee.get(key);item["عدد السجلات"]++;item["إجمالي الساعات"]+=Number(row.hours||0);item["إجمالي المبلغ"]+=Number(row.amount||0);});
+      const byDepartment=new Map();
+      rows.forEach(row=>{const key=[row.department,row.currency].join("|");if(!byDepartment.has(key))byDepartment.set(key,{"الإدارة":row.department,"العملة":row.currency,"عدد السجلات":0,"إجمالي الساعات":0,"إجمالي المبلغ":0});const item=byDepartment.get(key);item["عدد السجلات"]++;item["إجمالي الساعات"]+=Number(row.hours||0);item["إجمالي المبلغ"]+=Number(row.amount||0);});
+      const book=XLSX.utils.book_new();
+      const add=(name,data)=>XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(data.length?data:[{"ملاحظة":"لا توجد بيانات"}]),name);
+      add("تفاصيل الساعات",detail); add("ملخص الموظفين",Array.from(byEmployee.values())); add("ملخص الإدارات",Array.from(byDepartment.values()));
+      XLSX.writeFile(book,"تقرير_الأجر_الإضافي_"+(from||"كل_الفترات")+"_"+(to||"").replace(/-/g,"")+".xlsx");
+      say("تم تصدير تقرير Excel بثلاث أوراق: التفاصيل، الموظفون، والإدارات.");
+    } catch(error) { say(error.message,true); }
+  }
+
   async function renderPayrollSummary() {
     const host=$("ot2-payroll-summary"); if(!host)return;
     try {
@@ -310,7 +331,7 @@
   function printCss() {
     if ($("ot2-print-style")) return;
     const style=document.createElement("style");style.id="ot2-print-style";
-    style.textContent="@media print{@page{size:A4 landscape;margin:10mm}body{background:#fff!important}.ot2{max-width:none;padding:0}.hero-actions,.steps,.toolbar,.form-grid,.day-nav,.actions,.ot2-extra,button{display:none!important}.panel{break-inside:avoid;border:0;padding:8px;margin:4px 0}.table-wrap{overflow:visible;border:0}table{min-width:0;width:100%;font-size:9px}th,td{padding:5px;border:1px solid #bbb}.hero{background:#fff!important;color:#111!important;box-shadow:none;border:1px solid #777;padding:10px}.hero p,.eyebrow{color:#333!important}.metrics{grid-template-columns:repeat(4,1fr)}.metrics article{border:1px solid #aaa;padding:6px}.metrics b{font-size:16px}}";
+    style.textContent="@media print{@page{size:A4 landscape;margin:10mm}#employees,#assignments,#daily{display:none!important}body{background:#fff!important}.ot2{max-width:none;padding:0}.hero-actions,.steps,.toolbar,.form-grid,.day-nav,.actions,.ot2-extra,button{display:none!important}.panel{break-inside:avoid;border:0;padding:8px;margin:4px 0}.table-wrap{overflow:visible;border:0}table{min-width:0;width:100%;font-size:9px}th,td{padding:5px;border:1px solid #bbb}.hero{background:#fff!important;color:#111!important;box-shadow:none;border:1px solid #777;padding:10px}.hero p,.eyebrow{color:#333!important}.metrics{grid-template-columns:repeat(4,1fr)}.metrics article{border:1px solid #aaa;padding:6px}.metrics b{font-size:16px}}";
     document.head.appendChild(style);
   }
   function observe() {
