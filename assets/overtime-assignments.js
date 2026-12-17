@@ -39,16 +39,16 @@ function renderCreateAvailability(){
  var sameDateAsEditedTask=!!editingGroupId&&!!masterEditSnapshot&&from===masterEditSnapshot.fromDate;
  var duplicate=!!from&&!sameDateAsEditedTask&&data().assignmentGroups.some(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
  var sets=duplicateMasterSets(),hasLegacyDuplicates=sets.length>0;
- button.disabled=!api.can("overtime_record")||(!editingGroupId&&!!duplicate);
+ button.disabled=!api.can(editingGroupId?"overtime_edit":"overtime_record")||(!editingGroupId&&!!duplicate);
  message.textContent=duplicate
-  ?"يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية "+from+". افتح التكليف الموجود لإضافة الإدارات والملحقات، أو اختر تاريخ بداية مختلفاً."
+  ?"تاريخ البداية "+from+" محجوز مسبقاً بتكليف رئيسي. افتح التكليف الموجود لإضافة الإدارات، أو اختر تاريخ بداية مختلفاً."
   :hasLegacyDuplicates
-   ?"تم العثور على "+sets.length+" تاريخ/تواريخ قديمة بها تكليفات رئيسية مكررة. يمكنك مواصلة العمل عليها، أو ضم التبويبات القديمة في تكليف واحد مع الاحتفاظ بالسجلات والاعتمادات."
-   :"يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لإعداد تكليف آخر، اختر تاريخ بداية مختلفاً. الإدارات المنسية تضاف كملحق إلى التكليف نفسه.";
+   ?"تم العثور على "+sets.length+" تاريخ/تواريخ قديمة مكررة. يمكنك ضم التبويبات القديمة مع الاحتفاظ بالسجلات والاعتمادات."
+   :"يُحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات لا يدخل في حجز التاريخ، ويمكن إضافتها بعد الإنشاء.";
  var mergeButton=$("ot-assignment-merge-duplicates");
  if(mergeButton){mergeButton.hidden=!hasLegacyDuplicates||!api.can("overtime_edit")||!api.can("overtime_record");mergeButton.disabled=!hasLegacyDuplicates;mergeButton.textContent="معالجة "+sets.length+" تاريخ مكرر وضم التبويبات";}
  if(editingGroupId){button.disabled=!api.can("overtime_edit")||!!duplicate;button.textContent="حفظ تعديلات التكليف";}
- else button.textContent="الخطوة 1: إنشاء التكليف والتبويبات";
+ else button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي";
 }
 function renderAssignmentSteps(){
  var host=$("ot-assignment-steps");if(!host)return;
@@ -374,7 +374,14 @@ function renderCenters(a){
 }
 function renderAssignmentPanel(){
  var a=currentAssignment();
- if(!a){$("ot-assignment-status").textContent="أنشئ بيان تكليف أولاً.";renderMatrix(null);renderCenters(null);return;}
+ if(!a){
+  var reserved=currentGroup();
+  $("ot-assignment-status").textContent=reserved?"تم حجز تاريخ التكليف "+reserved.number+". أضف إدارة من القسم أعلاه لبدء تسجيل الأيام.":"أنشئ التكليف الرئيسي أولاً.";
+  ["ot-assignment-date","ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-search","ot-assignment-search-all-centers","ot-assignment-apply-common","ot-assignment-clear-batch","ot-assignment-save-day","ot-assignment-special-day","ot-assignment-special-label","ot-assignment-day-note"].forEach(function(id){$(id).disabled=true;});
+  $("ot-assignment-submit").hidden=true;$("ot-assignment-submit").disabled=true;
+  $("ot-assignment-print-current-tab").disabled=true;
+  renderBatch();renderMatrix(null);renderCenters(null);return;
+ }
  var canEdit=editable(a),date=$("ot-assignment-date").value;
  $("ot-assignment-date").min=a.fromDate;$("ot-assignment-date").max=a.toDate;
  if(!date||date<a.fromDate||date>a.toDate)$("ot-assignment-date").value=a.fromDate;

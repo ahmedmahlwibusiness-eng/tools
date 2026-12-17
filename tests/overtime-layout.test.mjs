@@ -98,7 +98,7 @@ test("master assignment reserves its start date before departments are selected"
   assert.doesNotMatch(html, /id="ot-assignment-department-checks"/);
   assert.ok(assignments.includes("function addSelectedDepartments()"));
   assert.ok(assignments.includes("departments:[],tabIds:[]"));
-  assert.ok(assignments.includes('button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"'));
+  assert.ok(assignments.includes('button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"') || assignments.includes('else button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"'));
   assert.ok(assignments.includes('$("ot-assignment-add-departments").addEventListener("click",addSelectedDepartments)'));
   assert.ok(css.includes(".ot-assignment-department-linker"));
 });
