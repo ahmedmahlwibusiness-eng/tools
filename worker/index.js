@@ -3381,6 +3381,9 @@ async function handleOvertimeApi(request, url, env, cors) {
                (assignmentState === "needs_changes" && assignmentReview && assignmentReview.status === "changes_requested"));
             if (mayCorrectAssignmentRecord) requireOvertimePermission(context, "overtime_record");
             else requireOvertimePermission(context, "overtime_edit");
+            if (old.voidedAt || old.status === "voided") {
+              throw Object.assign(new Error("لا يمكن تعديل سجل سبق إلغاؤه. احتفظنا به كسجل تدقيق مستقل."), { status: 409 });
+            }
             if (old.assignmentId && !canChangeAssignmentEmployee(oldAssignment, old.employeeId)) {
               throw Object.assign(new Error("لا يمكن تعديل هذا الموظف أثناء المراجعة أو بعد الاعتماد. استخدم قائمة التعديلات المطلوبة."), { status: 409 });
             }
