@@ -147,3 +147,15 @@
 
 .ot-current-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.9rem 0}.ot-permission-item{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:11px;background:var(--soft);font-size:.8rem}.ot-permission-item strong{font-size:.72rem;white-space:nowrap}.ot-permission-item .is-granted{color:#16804a}.ot-permission-item .is-denied{color:var(--muted)}
 @media(max-width:640px){.ot-current-permissions{grid-template-columns:1fr}}
+
+
+/* Shared approval state and workflow controls */
+.ot-status{display:inline-flex;align-items:center;max-width:16rem;padding:.28rem .55rem;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:.72rem;font-weight:800;line-height:1.55}
+.ot-status-pending_hours,.ot-status-pending_payroll{color:#8a5a05;background:#fff7df;border-color:#f1d68b}
+.ot-status-approved{color:#176b43;background:#e8f6ee;border-color:#b9e2ca}
+.ot-status-rejected_hours,.ot-status-rejected_payroll{color:#a52e24;background:#fff0eb;border-color:#f0c2b9}
+.ot-status-draft{color:var(--muted)}
+#ot-records-body td:last-child{min-width:220px}
+#ot-records-body td:last-child .btn{margin:2px}
+#ot-approve-payroll{border-color:#16804a;color:#176b43}
+#ot-reject-payroll{border-color:#bd6b40;color:#98451f}
