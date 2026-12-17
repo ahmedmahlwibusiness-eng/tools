@@ -15,3 +15,29 @@ test("v2 page uses unique DOM ids for employee rows and assignment cards",()=>{c
 test("v2 prevents invalid resubmission of returned assignments and checks reviewer permission",()=>{assert.match(js,/t\.workflowStatus==="draft"\?\(can\("overtime_record"\)\?/);assert.match(js,/أعيد للتعديل/);assert.match(js,/!can\("overtime_approve_hours"\)/);});
 test("v2 protects both backup and report export with overtime_export permission",()=>{assert.equal((js.match(/!can\("overtime_export"\)/g)||[]).length,2);});
 test("v2 shows returned assignments as needing correction instead of resubmitting the whole tab",()=>{assert.ok(js.includes('t.workflowStatus==="draft"?(can("overtime_record")?'));assert.ok(js.includes('t.workflowStatus==="needs_changes"?'));});
+
+const enhancements=await readFile(new URL("../assets/overtime-v2-enhancements.js",import.meta.url),"utf8");
+test("v2 enhancement module parses and is loaded after the core workflow",()=>{
+  assert.doesNotThrow(()=>new Function(enhancements));
+  assert.match(html,/overtime-v2-enhancements\.js/);
+  assert.match(html,/xlsx@0\.18\.5/);
+});
+test("v2 employee management supports edit, deactivate, safe delete and Excel import",()=>{
+  for(const token of ["data-employee-edit","data-employee-toggle","data-employee-delete","employee-import-file","employee-template","overtime_manage_workspaces"])assert.ok(enhancements.includes(token),"missing "+token);
+  assert.match(enhancements,/لا يمكن حذف موظف لديه سجلات ساعات/);
+});
+test("v2 returned employee records can be corrected and resubmitted through the existing API",()=>{
+  assert.match(enhancements,/rejected_hours/);
+  assert.match(enhancements,/\/resubmit/);
+  assert.match(enhancements,/assignmentDayChangeRequested/);
+  assert.match(enhancements,/expectedRevision|revision/);
+});
+test("v2 backup restore validates workspace identity and downloads a safety backup first",()=>{
+  assert.match(enhancements,/overtime-workspace-backup-v1/);
+  assert.match(enhancements,/safety-before-restore/);
+  assert.match(enhancements,/restore-from-excel/);
+});
+test("v2 includes A4 print support and protects printing with export permission",()=>{
+  assert.match(enhancements,/size:A4 landscape/);
+  assert.match(enhancements,/overtime_export/);
+});
