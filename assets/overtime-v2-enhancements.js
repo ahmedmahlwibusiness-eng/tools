@@ -155,12 +155,14 @@
     const department = prompt("الإدارة:", employee.department || ""); if (department === null) return;
     const job = prompt("المسمى الوظيفي:", employee.job || ""); if (job === null) return;
     const costCenter = prompt("مركز التكلفة:", employee.costCenter || ""); if (costCenter === null) return;
-    const payLabel = employee.kind === "daily" ? "الأجر اليومي:" : "الراتب الشهري:";\n    const salaryText = prompt(payLabel, String(employee.kind === "daily" ? employee.dailyWage || 0 : employee.salary || 0)); if (salaryText === null) return;
+    const payLabel = employee.kind === "daily" ? "الأجر اليومي:" : "الراتب الشهري:";
+    const salaryText = prompt(payLabel, String(employee.kind === "daily" ? employee.dailyWage || 0 : employee.salary || 0)); if (salaryText === null) return;
     if (!code.trim() || !name.trim()) throw new Error("الرقم الوظيفي والاسم مطلوبان.");
     if ((workspace.employees || []).some(item => item.id !== id && String(item.code).toLowerCase() === code.trim().toLowerCase())) throw new Error("الرقم الوظيفي مستخدم لموظف آخر.");
     const salary = Number(salaryText); if (!Number.isFinite(salary) || salary < 0 || (employee.kind === "daily" && salary <= 0)) throw new Error("الراتب أو الأجر اليومي غير صحيح.");
     const before = {code:employee.code||"",name:employee.name||"",department:employee.department||"",job:employee.job||"",costCenter:employee.costCenter||"",salary:Number(employee.salary||0),dailyWage:Number(employee.dailyWage||0),kind:employee.kind||"official"};
-    Object.assign(employee, { code:code.trim(), name:name.trim(), department:department.trim(), job:job.trim(), costCenter:costCenter.trim() });\n    if (employee.kind === "daily") employee.dailyWage = salary; else { employee.salary = salary; employee.salaryMissing = salary <= 0; }
+    Object.assign(employee, { code:code.trim(), name:name.trim(), department:department.trim(), job:job.trim(), costCenter:costCenter.trim() });
+    if (employee.kind === "daily") employee.dailyWage = salary; else { employee.salary = salary; employee.salaryMissing = salary <= 0; }
     employee.history = Array.isArray(employee.history) ? employee.history : [];
     employee.history.push({at:new Date().toISOString(), action:"manual-update", by:"مستخدم", fields:["code","name","department","job","costCenter","salary"], before, after:{code:employee.code,name:employee.name,department:employee.department,job:employee.job,costCenter:employee.costCenter,salary:employee.salary,dailyWage:employee.dailyWage,kind:employee.kind}});
     employee.history = employee.history.slice(-50);
