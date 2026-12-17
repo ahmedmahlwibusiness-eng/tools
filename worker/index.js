@@ -1,5 +1,5 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
-import { OvertimeStore, validateAssignmentGroupStartDates } from "./overtime-store.js";
+import { OvertimeStore, validateAssignmentGroupStartDates, validateAssignmentTabRemovals } from "./overtime-store.js";
 export { OvertimeStore };
 // Deploy latest owner-recovery diagnostics and refreshed admin settings UI to production.
 // Keep the owner recovery email button testable even when relay settings need correction.
@@ -3377,6 +3377,8 @@ async function handleOvertimeApi(request, url, env, cors) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
       const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
+      const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
+      const previousEntries = previous.entries || [];
       validateAssignmentGroupStartDates(oldGroups, nextGroups);
       for (const group of nextGroups) {
         const old = oldGroups.find(value => value.id === group.id);
@@ -3395,9 +3397,11 @@ async function handleOvertimeApi(request, url, env, cors) {
           requireOvertimePermission(context, "overtime_edit");
         }
         const addedTabs = (group.tabIds || []).filter(id => !(old.tabIds || []).includes(id));
-        if (departmentsChanged && !addedTabs.length) {
-          throw Object.assign(new Error("لا يمكن تغيير قائمة الإدارات دون إنشاء تبويب إدارة مرتبط بالتكليف."), { status: 409 });
+        const removedTabs = (old.tabIds || []).filter(id => !(group.tabIds || []).includes(id));
+        if (departmentsChanged && !addedTabs.length && !removedTabs.length) {
+          throw Object.assign(new Error("لا يمكن تغيير قائمة الإدارات دون ربط تبويب إدارة بالتكليف."), { status: 409 });
         }
+        validateAssignmentTabRemovals(old, group, oldAssignments, nextAssignments, previousEntries);
         if (addedTabs.length) {
           const existingTabs = (old.tabIds || []).map(id => (previous.assignments || []).find(tab => tab.id === id)).filter(Boolean);
           const allExistingDraft = existingTabs.every(tab => (tab.workflowStatus || "draft") === "draft");
@@ -3425,7 +3429,6 @@ async function handleOvertimeApi(request, url, env, cors) {
           })) throw Object.assign(new Error("لا يمكن حذف تكليف رئيسي بدأ مسار مراجعته."), { status: 409 });
         }
       }
-      const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
       for (const item of nextAssignments) {
         const old = oldAssignments.find(value => value.id === item.id);
         if (!old) { requireOvertimePermission(context, "overtime_record"); continue; }

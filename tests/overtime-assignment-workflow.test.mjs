@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { deriveAssignmentWorkflowStatus, validateAssignmentGroupStartDates } from "../worker/overtime-store.js";
+import { deriveAssignmentWorkflowStatus, validateAssignmentGroupStartDates, validateAssignmentTabRemovals } from "../worker/overtime-store.js";
 
 test("legacy duplicate start dates remain editable while new duplicate master tasks are rejected", () => {
   const legacy = [
@@ -528,4 +528,30 @@ test("the workspace save route allows draft department tabs to be attached after
   assert.ok(worker.includes("allExistingDraft && newTabs.some"));
   assert.ok(worker.includes("allExistingApproved && newTabs.some"));
   assert.doesNotMatch(worker, /!String\(item\.title \|\| ""\)\.trim\(\) \|\| !departments\.length/);
+});
+
+
+test("an empty draft department can be removed without deleting its master task", () => {
+  const master = { id:"master_remove_empty", fromDate:"2026-12-20", departments:["الإنتاج"], tabIds:["tab_production"] };
+  const tab = { id:"tab_production", department:"الإنتاج", masterAssignmentId:master.id, workflowStatus:"draft", employeeReviews:[], reviewHistory:[] };
+  const next = { ...master, departments:[], tabIds:[] };
+  assert.equal(validateAssignmentTabRemovals(master,next,[tab],[],[]),true);
+});
+
+test("a department cannot be removed once an employee, hour record, review or approval exists", () => {
+  const master = { id:"master_protected", fromDate:"2026-12-20", departments:["الإنتاج"], tabIds:["tab_production"] };
+  const tab = { id:"tab_production", department:"الإنتاج", masterAssignmentId:master.id, workflowStatus:"draft", employeeReviews:[], reviewHistory:[] };
+  const next = { ...master, departments:[], tabIds:[] };
+  const hourRecord = { id:"entry_1", assignmentId:tab.id, employeeId:"employee_1", date:"2026-12-20" };
+  assert.throws(() => validateAssignmentTabRemovals(master,next,[tab],[],[hourRecord]), error => error && error.status===409);
+  assert.throws(() => validateAssignmentTabRemovals(master,next,[{...tab,employeeReviews:[{employeeId:"employee_1",status:"pending_review"}]}],[],[]), error => error && error.status===409);
+  assert.throws(() => validateAssignmentTabRemovals(master,next,[{...tab,workflowStatus:"approved"}],[],[]), error => error && error.status===409);
+});
+
+test("a department remains listed while another empty tab still belongs to it", () => {
+  const master = { id:"master_shared_department", fromDate:"2026-12-20", departments:["الإنتاج"], tabIds:["tab_a","tab_b"] };
+  const a = { id:"tab_a", department:"الإنتاج", masterAssignmentId:master.id, workflowStatus:"draft", employeeReviews:[], reviewHistory:[] };
+  const b = { id:"tab_b", department:"الإنتاج", masterAssignmentId:master.id, workflowStatus:"draft", employeeReviews:[], reviewHistory:[] };
+  const next = { ...master, tabIds:["tab_b"] };
+  assert.equal(validateAssignmentTabRemovals(master,next,[a,b],[b],[]),true);
 });

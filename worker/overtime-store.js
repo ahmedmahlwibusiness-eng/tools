@@ -43,6 +43,45 @@ export function validateAssignmentGroupStartDates(previousGroups, nextGroups) {
   }
   return true;
 }
+export function validateAssignmentTabRemovals(previousGroup, nextGroup, previousAssignments = [], nextAssignments = [], previousEntries = []) {
+  const oldIds = Array.isArray(previousGroup && previousGroup.tabIds) ? previousGroup.tabIds : [];
+  const newIds = new Set(Array.isArray(nextGroup && nextGroup.tabIds) ? nextGroup.tabIds : []);
+  const removedIds = oldIds.filter(id => !newIds.has(id));
+  if (!removedIds.length) {
+    const oldDepartments = Array.isArray(previousGroup && previousGroup.departments) ? previousGroup.departments : [];
+    const newDepartments = Array.isArray(nextGroup && nextGroup.departments) ? nextGroup.departments : [];
+    if (oldDepartments.some(value => !newDepartments.some(next => String(next).trim() === String(value).trim()))) {
+      throw Object.assign(new Error("لا يمكن حذف اسم إدارة من التكليف دون إزالة تبويبها الفارغ أولاً."), { status: 409 });
+    }
+    return true;
+  }
+  const oldTabs = removedIds.map(id => previousAssignments.find(tab => String(tab.id) === String(id))).filter(Boolean);
+  if (oldTabs.length !== removedIds.length || removedIds.some(id => nextAssignments.some(tab => String(tab.id) === String(id)))) {
+    throw Object.assign(new Error("تعذّر التحقق من تبويبات الإدارات المراد إزالتها."), { status: 409 });
+  }
+  for (const tab of oldTabs) {
+    if ((tab.workflowStatus || "draft") !== "draft" ||
+        (Array.isArray(tab.employeeReviews) && tab.employeeReviews.length > 0) ||
+        (Array.isArray(tab.reviewHistory) && tab.reviewHistory.length > 0) ||
+        previousEntries.some(entry => String(entry.assignmentId) === String(tab.id))) {
+      throw Object.assign(new Error("لا يمكن إزالة إدارة مرتبطة بموظف محدد أو بسجل ساعات أو بمراجعة. احتفظ بالتبويب ضمن التكليف."), { status: 409 });
+    }
+  }
+  const oldDepartments = Array.isArray(previousGroup && previousGroup.departments) ? previousGroup.departments : [];
+  const newDepartments = Array.isArray(nextGroup && nextGroup.departments) ? nextGroup.departments : [];
+  const remainingTabs = (Array.isArray(nextGroup && nextGroup.tabIds) ? nextGroup.tabIds : [])
+    .map(id => nextAssignments.find(tab => String(tab.id) === String(id))).filter(Boolean);
+  for (const department of oldDepartments) {
+    if (newDepartments.some(value => String(value).trim() === String(department).trim())) continue;
+    const removedThisDepartment = oldTabs.some(tab => String(tab.department || "").trim() === String(department).trim());
+    const stillHasTab = remainingTabs.some(tab => String(tab.department || "").trim() === String(department).trim());
+    if (!removedThisDepartment || stillHasTab) {
+      throw Object.assign(new Error("لا يمكن إزالة اسم إدارة قبل إزالة تبويبها الفارغ، أو أثناء وجود تبويب آخر تابع لها."), { status: 409 });
+    }
+  }
+  return true;
+}
+
 export function deriveAssignmentWorkflowStatus(reviews) {
   const list = Array.isArray(reviews) ? reviews : [];
   if (list.some(item => item && item.status === "changes_requested")) return "needs_changes";

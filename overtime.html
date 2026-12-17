@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=19">
+<link rel="stylesheet" href="assets/overtime.css?v=19&rev=1">
 </head>
 <body>
 <div id="chrome"></div>
@@ -83,30 +83,37 @@
 <section class="ot-panel" data-panel="assignments">
 <div class="ot-panel-heading"><div><h2>إعداد تكليف العمل الإضافي</h2><p>احجز تاريخ التكليف الرئيسي أولاً، ثم أضف الإدارات التي ستشارك فيه متى احتجت.</p></div><span class="ot-law-chip">التاريخ أولاً · الإدارات لاحقاً</span></div>
 <form id="ot-assignment-form" class="ot-card ot-assignment-header">
-<div class="ot-card-heading"><div><h3>إنشاء التكليف الرئيسي وحجز تاريخه</h3><p>يكفي تحديد الموضوع والفترة لحجز تاريخ البداية. لا يلزم اختيار أي إدارة في هذه المرحلة.</p></div><span class="ot-law-chip">تكليف رئيسي واحد لكل تاريخ بداية</span></div>
+<div class="ot-card-heading"><div><h3>بيانات التكليف الرئيسي</h3><p>بيانات التكليف وفتح التكليفات المحفوظة وتعديلها في مكان واحد. بعد الحفظ أضف الإدارات من القسم التالي.</p></div><span class="ot-law-chip">تاريخ بداية واحد لكل تكليف</span></div>
 <div class="ot-form-grid">
 <label>موضوع التكليف<input id="ot-assignment-title" maxlength="160" value="بيان تكليف عمل إضافي" required></label>
 <label>الفترة من تاريخ<input id="ot-assignment-from" type="date" required></label>
 <label>الفترة إلى تاريخ<input id="ot-assignment-to" type="date" required></label>
 <label class="ot-full">تفاصيل وسبب التكليف<textarea id="ot-assignment-description" rows="2" maxlength="800"></textarea></label>
-<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">يحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات وإضافتها يتم بعد إنشاء التكليف، ولا يؤثر في حجز التاريخ.</span>
-<button class="btn" id="ot-assignment-merge-duplicates" type="button" hidden>ضم التكليفات القديمة المتكررة بأمان</button></div>
-<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن تعديل التكليف</button></div>
-</div></form>
-<div class="ot-assignment-steps" id="ot-assignment-steps" aria-label="خطوات تنفيذ التكليف"></div>
-<article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
 <div class="ot-assignment-master-toolbar">
-<label>التكليف الرئيسي<select id="ot-assignment-master-select"><option value="">اختر التكليف الرئيسي</option></select></label>
-<div id="ot-assignment-active-label" class="ot-assignment-period">اختر تكليفاً رئيسياً.</div>
+<label>فتح تكليف محفوظ<select id="ot-assignment-master-select"><option value="">اختر تكليفاً محفوظاً</option></select></label>
+<div id="ot-assignment-active-label" class="ot-assignment-period">لا يوجد تكليف محدد.</div>
 <button class="btn" id="ot-assignment-edit-master" type="button" hidden>تعديل بيانات التكليف</button>
 <button class="btn" id="ot-assignment-delete-master" type="button" hidden>حذف التكليف الرئيسي</button>
 </div>
+<div class="ot-assignment-create-lock" id="ot-assignment-create-lock" role="status"><span id="ot-assignment-create-lock-message">يحجز تاريخ البداية لتكليف رئيسي واحد فقط. اختيار الإدارات وإضافتها يتم بعد إنشاء التكليف، ولا يؤثر في حجز التاريخ.</span>
+<button class="btn" id="ot-assignment-merge-duplicates" type="button" hidden>ضم التكليفات القديمة المتكررة بأمان</button></div>
+<div class="ot-form-actions"><button class="btn primary" id="ot-assignment-create" type="submit">حفظ بيانات التكليف وحجز التاريخ</button><button class="btn" id="ot-assignment-cancel-edit" type="button" hidden>تراجع عن التعديل</button></div>
+</div></form>
+<div class="ot-assignment-steps" id="ot-assignment-steps" aria-label="خطوات تنفيذ التكليف"></div>
+<article class="ot-card ot-assignment-workbench"><div class="ot-card-heading"><div><h3>تسجيل أيام العمل في تبويب الإدارة</h3><p>كل تبويب مستقل. اختر اليوم، ثم أضف الموظفين المشاركين في هذا اليوم والفترة المشتركة.</p></div><span id="ot-assignment-status" class="ot-muted">اختر تكليفاً وإدارة أولاً.</span></div>
 <div id="ot-assignment-master-dashboard" class="ot-assignment-master-dashboard"></div>
 <section class="ot-assignment-department-linker" id="ot-assignment-department-linker">
-  <div class="ot-card-heading"><div><h3>إضافة الإدارات للتكليف المحدد</h3><p>اختر إدارة واحدة أو أكثر بعد حجز تاريخ التكليف الرئيسي. يمكن إضافة الإدارات تباعاً، ولا تحتاج إلى إنشاء تكليف رئيسي جديد.</p></div><span class="ot-law-chip">اختيار مرن</span></div>
-  <div id="ot-assignment-add-department-checks" class="ot-department-check-grid"></div>
-  <div class="ot-form-actions"><span id="ot-assignment-department-linker-status" class="ot-muted">اختر تكليفاً رئيسياً أولاً.</span><button class="btn primary" id="ot-assignment-add-departments" type="button" disabled>إضافة الإدارات المحددة إلى التكليف</button></div>
+  <div class="ot-card-heading"><div><h3>إضافة إدارة إلى التكليف</h3><p>اختر إدارة واحدة في كل مرة. بعد إضافتها تظهر كتَبويب مستقل. لا يمكن إزالتها بعد اختيار موظف منها أو تسجيل ساعات له.</p></div><span class="ot-law-chip">إدارة واحدة في كل مرة</span></div>
+  <div class="ot-assignment-department-add-row">
+    <label for="ot-assignment-department-choice">الإدارة المراد إضافتها
+      <select id="ot-assignment-department-choice"><option value="">اختر الإدارة</option></select>
+    </label>
+    <button class="btn primary" id="ot-assignment-add-departments" type="button" disabled>إضافة الإدارة</button>
+  </div>
+  <p id="ot-assignment-department-linker-status" class="ot-muted" role="status">اختر التكليف الرئيسي أولاً.</p>
 </section>
+<div id="ot-assignment-department-add-department-checks"></div>
+<div id="ot-assignment-department-tabs"</section>
 <div id="ot-assignment-department-tabs" class="ot-assignment-department-tabs"></div>
 <select id="ot-assignment-select" hidden aria-hidden="true"><option value="">لا يوجد تبويب نشط</option></select>
 <div class="ot-assignment-day-controls">
@@ -333,7 +340,7 @@
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime.js?v=23"></script>
-<script src="assets/overtime-assignments.js?v=17"></script>
+<script src="assets/overtime.js?v=23&rev=1"></script>
+<script src="assets/overtime-assignments.js?v=17&rev=1"></script>
 </body>
 </html>

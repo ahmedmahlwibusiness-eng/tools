@@ -673,3 +673,32 @@ html,body{max-width:100%;overflow-x:clip}
 .ot-assignment-department-linker .ot-form-actions{justify-content:space-between;align-items:center;margin-top:.85rem}
 .ot-assignment-department-linker .ot-department-check-grid{margin:.35rem 0}
 @media(max-width:700px){.ot-assignment-department-linker .ot-form-actions{align-items:stretch;flex-direction:column}.ot-assignment-department-linker .ot-form-actions .btn{width:100%}}
+
+
+/* Compact master-task setup and one-at-a-time department assignment */
+.ot-assignment-header{padding:1rem}
+.ot-assignment-header .ot-card-heading{margin-bottom:.55rem}
+.ot-assignment-header .ot-form-grid{gap:.65rem}
+.ot-assignment-header .ot-assignment-master-toolbar{
+ display:grid;
+ grid-template-columns:minmax(230px,1fr) minmax(220px,1.5fr) auto auto;
+ align-items:end;
+ gap:.65rem;
+ margin:.4rem 0 .75rem;
+}
+.ot-assignment-header .ot-assignment-master-toolbar label{display:grid;gap:.35rem}
+.ot-assignment-header .ot-assignment-period{min-width:0;padding:.6rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--soft);overflow-wrap:anywhere}
+.ot-assignment-department-add-row{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:.65rem;align-items:end}
+.ot-assignment-department-add-row label{display:grid;gap:.35rem;font-weight:700}
+.ot-assignment-department-linker .ot-form-actions{margin-top:.65rem}
+.ot-department-tab-item{display:flex;align-items:stretch;gap:.35rem;min-width:0}
+.ot-department-tab-item .ot-department-tab{min-width:145px;flex:1}
+.ot-department-remove{border:1px solid var(--line);border-radius:10px;padding:.45rem .6rem;background:var(--soft);color:var(--muted);font:inherit;font-size:.72rem;cursor:pointer}
+.ot-department-remove:not(:disabled):hover{border-color:#b42318;color:#b42318;background:#fff1f0}
+.ot-department-remove:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:900px){.ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+ .ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:minmax(0,1fr)}
+ .ot-assignment-department-add-row{grid-template-columns:minmax(0,1fr)}
+ .ot-assignment-department-add-row .btn{width:100%}
+}
