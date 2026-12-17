@@ -98,7 +98,8 @@ test("master assignment reserves its start date before departments are selected 
   assert.doesNotMatch(html, /id="ot-assignment-department-checks"|id="ot-assignment-add-department-checks"/);
   assert.ok(assignments.includes("function addSelectedDepartments()"));
   assert.ok(assignments.includes("departments:[],tabIds:[]"));
-  assert.ok(assignments.includes('button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"') || assignments.includes('else button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"'));
+  assert.ok(assignments.includes("الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"));
+  assert.ok(assignments.includes("else button.textContent=duplicate?"));
   assert.ok(assignments.includes('$("ot-assignment-add-departments").addEventListener("click",addSelectedDepartments)'));
   assert.ok(css.includes(".ot-assignment-department-linker"));
 });
@@ -107,7 +108,7 @@ test("master assignment reserves its start date before departments are selected 
 test("master task toolbar and save controls span the full form width", () => {
   assert.ok(html.includes('id="ot-assignment-guidance"'));
   assert.ok(html.includes('assets/overtime.css?v=22'));
-  assert.ok(html.includes('assets/overtime-assignments.js?v=19'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=20'));
   assert.match(css, /\.ot-assignment-header \.ot-assignment-master-toolbar,[\s\S]*?grid-column:1\/-1/);
   assert.match(css, /\.ot-assignment-master-actions\{display:flex/);
 });
@@ -135,13 +136,13 @@ test("saved assignment picker exposes refresh and lists existing master tasks", 
   assert.ok(html.includes('id="ot-assignment-refresh-groups"'));
   assert.ok(html.includes('id="ot-assignment-master-list-status"'));
   assert.ok(assignments.includes('s.assignmentGroups.slice().sort'));
-  assert.ok(assignments.includes('id="ot-assignment-refresh-groups").addEventListener("click"'));
+  assert.ok(assignments.includes('$("ot-assignment-refresh-groups").addEventListener("click"'));
   assert.ok(main.includes('refreshWorkspace:refreshWorkspace'));
 });
 
 test("choosing an already-reserved task date opens that saved task instead of trapping the user", () => {
   assert.ok(assignments.includes('activeGroupId=String(duplicate.id)'));
   assert.ok(assignments.includes("تم فتح التكليف تلقائياً"));
-  assert.ok(assignments.includes("var sameOpenedTask=!!current"));
+  assert.ok(assignments.includes("sameOpenedTask=!!current"));
   assert.ok(assignments.includes("لا تنشئ تكليفاً آخر؛ أضف الإدارات"));
 });
