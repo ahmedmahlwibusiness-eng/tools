@@ -328,3 +328,65 @@
 #ot-assignment-review-list>section,#ot-assignment-changes-list>section{margin-bottom:1rem}
 @media(max-width:900px){.ot-assignment-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.ot-assignment-steps{grid-template-columns:1fr}.ot-assignment-step-status{display:none}.ot-assignment-step{padding:.6rem}}
+
+
+/* Vertical record cards across every overtime screen */
+html,body{max-width:100%;overflow-x:clip}
+.ot-shell{max-width:100%;overflow-x:clip}
+.ot-topbar,.ot-workspace-bar,.ot-hero,.ot-panel-heading{min-width:0;flex-wrap:wrap}
+.ot-workspace-select{min-width:min(100%,360px);max-width:100%}
+.ot-table-wrap{width:100%;max-width:100%;min-width:0;overflow:visible;border:0;border-radius:0;background:transparent}
+.ot-table,.ot-assignment-table,.ot-assignment-batch-table,.ot-assignment-matrix{display:block;width:100%;max-width:100%;min-width:0;border:0;border-collapse:separate;border-spacing:0;font-size:.84rem}
+.ot-table thead{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.ot-table tbody{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));align-items:stretch;gap:.8rem}
+.ot-table tbody tr{display:grid;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-content:start;gap:.45rem;padding:.7rem;border:1px solid var(--line);border-radius:15px;background:var(--card);box-shadow:0 2px 7px #17283a08}
+.ot-table tbody tr:hover{background:var(--card);border-color:color-mix(in srgb,var(--c1) 28%,var(--line))}
+.ot-table tbody td{display:flex;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:.22rem;padding:.48rem .55rem;white-space:normal;overflow-wrap:anywhere;word-break:normal;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:var(--soft);line-height:1.55}
+.ot-table tbody td:before{content:attr(data-label);display:block;color:var(--muted);font-size:.68rem;font-weight:800;line-height:1.35}
+.ot-table tbody td strong{overflow-wrap:anywhere}
+.ot-table tbody td small{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.ot-table tbody td .btn{max-width:100%;white-space:normal;line-height:1.45}
+.ot-table tbody td:last-child{align-items:flex-start;flex-direction:row;justify-content:flex-start;flex-wrap:wrap}
+.ot-table tbody td:last-child:before{flex-basis:100%}
+.ot-table tfoot{display:grid;width:100%;gap:.45rem;margin-top:.55rem}
+.ot-table tfoot tr{display:grid;grid-template-columns:minmax(0,1fr);padding:.55rem;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.ot-table tfoot td{display:block;padding:.45rem .55rem;white-space:normal;overflow-wrap:anywhere;font-weight:800;border:0;background:transparent}
+.ot-table td[colspan]{grid-column:1/-1}
+.ot-table td input,.ot-table td select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.ot-assignment-matrix-wrap{max-height:none;overflow:visible}
+.ot-assignment-matrix tbody{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.ot-assignment-matrix tbody tr{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.ot-assignment-matrix tbody td:has(.ot-matrix-day-entry){background:color-mix(in srgb,var(--c1) 4%,var(--soft))}
+.ot-assignment-matrix tfoot td,.ot-assignment-final-table tfoot td{font-weight:800;background:var(--soft);border:0}
+.ot-assignment-batch-table tbody tr{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+.ot-assignment-batch-table input{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+.ot-review-day-table tbody tr{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.ot-deleted-records .ot-table tbody{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.ot-import-preview{max-width:100%;min-width:0}
+.ot-import-preview table{display:block;width:100%;max-width:100%;min-width:0;border-collapse:separate}
+.ot-import-preview table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.ot-import-preview table tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:.6rem}
+.ot-import-preview table tbody tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.35rem;padding:.6rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.ot-import-preview table tbody td{display:flex;min-width:0;flex-direction:column;gap:.2rem;padding:.4rem .5rem;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px}
+.ot-import-preview table tbody td:before{content:attr(data-label);font-size:.68rem;font-weight:800;color:var(--muted)}
+.ot-import-preview table tbody td:last-child:before{display:block}
+@media(max-width:700px){
+ .ot-shell{width:calc(100% - 1rem);padding-top:.6rem}
+ .ot-topbar{align-items:flex-start;gap:.5rem}
+ .ot-topbar-title{margin-inline-end:0;flex:1}
+ .ot-workspace-bar{align-items:stretch;padding:.75rem}
+ .ot-workspace-select{min-width:0;width:100%}
+ .ot-workspace-actions{width:100%}
+ .ot-workspace-actions .btn{flex:1 1 auto}
+ .ot-table tbody{grid-template-columns:minmax(0,1fr)}
+ .ot-table tbody tr,.ot-assignment-matrix tbody tr{grid-template-columns:repeat(2,minmax(0,1fr));padding:.55rem}
+ .ot-table tbody td{padding:.42rem}
+ .ot-table tbody td:last-child{grid-column:1/-1}
+ .ot-import-preview table tbody{grid-template-columns:minmax(0,1fr)}
+ .ot-import-preview table tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:390px){
+ .ot-table tbody tr,.ot-assignment-matrix tbody tr,.ot-assignment-batch-table tbody tr{grid-template-columns:minmax(0,1fr)}
+ .ot-table tbody td:last-child{grid-column:auto}
+ .ot-tabs{max-width:100%}
+}
