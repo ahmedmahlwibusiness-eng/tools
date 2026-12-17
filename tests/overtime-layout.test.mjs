@@ -137,7 +137,7 @@ test("saved assignment picker exposes refresh and lists existing master tasks", 
   assert.ok(html.includes('id="ot-assignment-master-list-status"'));
   assert.ok(assignments.includes('s.assignmentGroups.slice().sort'));
   assert.ok(assignments.includes('$("ot-assignment-refresh-groups").addEventListener("click"'));
-  assert.ok(main.includes('refreshWorkspace:refreshWorkspace'));
+  assert.ok(client.includes('refreshWorkspace:refreshWorkspace'));
 });
 
 test("choosing an already-reserved task date opens that saved task instead of trapping the user", () => {
