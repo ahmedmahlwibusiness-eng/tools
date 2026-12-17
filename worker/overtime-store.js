@@ -140,7 +140,7 @@ export class OvertimeStore {
   }
 
   async persistWorkspace(key, workspace) {
-    await this.persistWorkspace(key, workspace);
+    await this.ctx.storage.put(key, workspace);
     await this.ctx.storage.put(SUMMARY_PREFIX + workspace.id, summarizeWorkspace(workspace));
   }
 
