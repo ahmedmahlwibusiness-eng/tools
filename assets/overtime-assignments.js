@@ -57,12 +57,17 @@ function beginEditMaster(){
 }
 function cancelEditMaster(){
  if(!editingGroupId)return;
- var g=groupById(editingGroupId);
+ var g=groupById(editingGroupId),snapshot=masterEditSnapshot;
  editingGroupId="";masterEditSnapshot=null;
- if(g){$("ot-assignment-title").value="بيان تكليف عمل إضافي";$("ot-assignment-description").value="";$("ot-assignment-from").value="";$("ot-assignment-to").value="";}
+ if(g){
+  $("ot-assignment-title").value=snapshot&&snapshot.title||g.title;
+  $("ot-assignment-description").value=snapshot&&snapshot.description||g.description||"";
+  $("ot-assignment-from").value=snapshot&&snapshot.fromDate||g.fromDate;
+  $("ot-assignment-to").value=snapshot&&snapshot.toDate||g.toDate;
+ }
  $("ot-assignment-cancel-edit").hidden=true;
  renderDepartmentChecks();renderCreateAvailability();renderAssignmentSelect();
- api.say("تم التراجع عن تعديل التكليف. لم تتغير البيانات المحفوظة.");
+ api.say("تم التراجع عن التعديل واستعادة بيانات التكليف المحفوظة كما كانت.");
 }
 function renderDepartmentChecks(){var host=$("ot-assignment-department-checks");if(!host)return;var selected=new Set(Array.from(host.querySelectorAll("[data-department-choice]:checked")).map(function(x){return x.value;}));if(editingGroupId){var g=groupById(editingGroupId);selected=new Set(g?g.departments:[]);}host.innerHTML=CENTERS.map(function(name){return"<label class='ot-department-check'><input type='checkbox' data-department-choice value='"+api.esc(name)+"' "+(selected.has(name)?"checked":"")+" "+(editingGroupId?"disabled":"")+"><span>"+api.esc(name)+"</span></label>";}).join("");}
 function selectedDepartments(){return Array.from(document.querySelectorAll("[data-department-choice]:checked")).map(function(x){return x.value;});}
