@@ -222,7 +222,7 @@
       row.appendChild(cell);
     });
     const head = body.closest("table") && body.closest("table").querySelector("thead tr");
-    if (head && !head.querySelector('[data-returned-head]')) { const th=document.createElement("th");th.textContent="إجراء";th.dataset.returnedHead="1";head.appendChild(th); }
+    if(head&&!head.querySelector('[data-entry-head]')){const th=document.createElement("th");th.textContent="إجراء";th.dataset.entryHead="1";th.dataset.returnedHead="1";head.appendChild(th);}
   }
   async function restoreBackup(event) {
     const file = event.target.files && event.target.files[0]; if (!file) return;
@@ -372,7 +372,7 @@
   function renderAssignmentActions() {
     const host=$("assignment-cards"); if(!host)return;
     host.querySelectorAll(".card").forEach(card=>{
-      if(card.querySelector("[data-group-edit]"))return;
+      if(card.dataset.ot2Actions==="1")return;
       const strong=card.querySelector("strong"); if(!strong)return;
       const number=(strong.textContent.split("—")[0]||"").trim();
       const group=(state.workspace&&state.workspace.assignmentGroups||[]).find(item=>String(item.number||"دون رقم")+" — "+String(item.title||"")===strong.textContent.trim()) ||
@@ -384,6 +384,7 @@
       if(can("overtime_record")) actions.insertAdjacentHTML("beforeend",'<button class="btn ghost" type="button" data-group-add-dept="'+esc(group.id)+'">إضافة إدارة</button>');
       if(can("overtime_delete")) actions.insertAdjacentHTML("beforeend",'<button class="btn ghost ot2-danger" type="button" data-group-delete="'+esc(group.id)+'">حذف التكليف</button>');
       if(!card.contains(actions))card.appendChild(actions);
+      card.dataset.ot2Actions="1";
     });
   }
   async function editDraftEntry(entryId) {
@@ -421,7 +422,7 @@
       row.appendChild(cell);
     });
     const head=body.closest("table")&&body.closest("table").querySelector("thead tr");
-    if(head&&!head.querySelector('[data-entry-head]')){const th=document.createElement("th");th.textContent="إجراء";th.dataset.entryHead="1";head.appendChild(th);}
+    if(head&&!head.querySelector('[data-entry-head]')){const th=document.createElement("th");th.textContent="إجراء";th.dataset.entryHead="1";th.dataset.returnedHead="1";head.appendChild(th);}
   }
 
   function printCss() {
