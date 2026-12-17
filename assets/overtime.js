@@ -182,6 +182,8 @@ function renderActivePanel(){
  var s=active();if(!s)return;
  var panel=document.querySelector(".ot-panel.is-active");
  var name=panel&&panel.dataset.panel||"dashboard";
+ var guide=$("ot-assignment-guidance");
+ if(guide)guide.hidden=!["assignments","assignment-review","assignment-changes","assignment-print","assignment-missed"].includes(name);
  if(["assignments","assignment-review","assignment-changes","assignment-print","assignment-missed"].includes(name)){
   document.dispatchEvent(new Event("ot-workspace-ready"));
   return;

@@ -61,7 +61,7 @@ test("operational overtime data no longer use browser IndexedDB or JSON import/e
   assert.ok(client.includes("نسخة احتياطية Excel"));
   assert.ok(client.includes("استعادة Excel"));
   assert.ok(client.includes('file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"'));
-  assert.ok(html.includes('assets/overtime.js?v=24'));
+  assert.ok(html.includes('assets/overtime.js?v=25'));
 });
 
 test("restore endpoint requires workspace-management permission and records the database restoration", () => {
