@@ -41,3 +41,8 @@ test("v2 includes A4 print support and protects printing with export permission"
   assert.match(enhancements,/size:A4 landscape/);
   assert.match(enhancements,/overtime_export/);
 });
+
+test("v2 exposes policy controls and payroll approval/rejection using existing permission gates",()=>{
+  for(const token of ["overtime_manage_policy","overtime_approve_payroll","/payroll/","dailyHours","monthDivisor","dailyLimit","factors"])assert.ok(enhancements.includes(token),"missing "+token);
+  assert.match(enhancements,/size:A4 landscape/);
+});
