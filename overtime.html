@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="assets/overtime.css?v=1">
 </head>
 <body><div id="chrome"></div>
-<main class="wrap overtime-wrap">
+<div id="ot-access" class="wrap"></div><main class="wrap overtime-wrap" hidden>
 <header class="ot-head"><div><a class="ot-back" href="./">← مركز الأدوات</a><h1>نظام الأجر الإضافي</h1><p>إدارة التكليفات وساعات العمل والمراجعة والمستحقات من مكان واحد.</p></div><div class="ot-head-actions"><button id="ot-export" class="ot-btn">تصدير البيانات</button><button id="ot-print" class="ot-btn secondary">طباعة</button></div></header>
 <div class="ot-notice" role="status" id="ot-notice"><b>وضع التشغيل الحالي:</b> البيانات تبقى في ذاكرة الصفحة فقط ولا تُحفظ في الموقع أو قاعدة بيانات. صدّر نسخة قبل إغلاق الصفحة.</div>
 <nav class="ot-nav" id="ot-nav" aria-label="أقسام النظام">
@@ -16,5 +16,5 @@
 <section id="ot-view" aria-live="polite"></section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script><script src="assets/config.js?v=10"></script><script src="assets/core.js?v=63"></script>
-<script src="assets/overtime.js?v=1"></script><script>TG.init()</script>
+<script src="assets/overtime.js?v=1"></script><script>TG.init();TG.gate(document.querySelector("#ot-access"),function(node){TG.allowedIds().then(function(ids){if(ids.indexOf("overtime")>=0){document.querySelector(".overtime-wrap").hidden=false;node.remove()}else node.appendChild(TG.deniedCard())})})</script>
 </body></html>
