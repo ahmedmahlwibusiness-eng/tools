@@ -626,7 +626,7 @@ function printReport(){
 }
 
 function safeBackupPart(value){
- return String(value||"شركة").trim().replace(/[\\\\/:*?"<>|]+/g,"-").replace(/\\s+/g,"-").slice(0,50)||"شركة";
+ return String(value||"شركة").trim().replace(/[\\\\/:*?"<>|]+/g,"-").replace(/\s+/g,"-").slice(0,50)||"شركة";
 }
 function downloadExcelBlob(blob,filename){
  var url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -643,7 +643,7 @@ function splitBackupPayload(payload){
  var chunks=[],offset=0,size=28000;
  while(offset<payload.length){
   var end=Math.min(payload.length,offset+size);
-  if(end<payload.length&&/^[\\uDC00-\\uDFFF]$/.test(payload.charAt(end)))end--;
+  if(end<payload.length&&/^[\uDC00-\uDFFF]$/.test(payload.charAt(end)))end--;
   chunks.push(payload.slice(offset,end));offset=end;
  }
  return chunks.length?chunks:[""];
@@ -790,7 +790,7 @@ function exportBackup(){
 }
 async function readExcelBackup(file){
  if(!window.XLSX)throw new Error("مكتبة Excel لم تُحمّل. حدّث الصفحة ثم أعد المحاولة.");
- if(!file||!file.name||!/\\.xlsx$/i.test(file.name))throw new Error("اختر ملف نسخة احتياطية بصيغة XLSX.");
+ if(!file||!file.name||!/\.xlsx$/i.test(file.name))throw new Error("اختر ملف نسخة احتياطية بصيغة XLSX.");
  if(file.size>20000000)throw new Error("حجم ملف النسخة أكبر من 20 ميجابايت.");
  var buffer=await file.arrayBuffer();
  var workbook=window.XLSX.read(buffer,{type:"array",cellDates:false});
