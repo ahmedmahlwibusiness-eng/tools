@@ -170,7 +170,9 @@ export class OvertimeStore {
           await this.ctx.storage.put(key, workspace);
           return { status: 200, workspace };
         });
-        return result.workspace ? response({ ok: true, workspace: result.workspace }, result.status) : response({ error: result.error }, result.status);
+        return result.error
+          ? response({ error: result.error, ...(result.workspace ? { workspace: result.workspace } : {}) }, result.status)
+          : response({ ok: true, workspace: result.workspace }, result.status);
       }
       if (command === "submit" || command === "approve-hours" || command === "reject-hours") {
         const id = String(input.id || "");
