@@ -92,10 +92,10 @@ test("overtime runs in one current company and reads the printed letterhead from
   assert.ok(client.includes("b.logoData&&b.showLogo!==false"));
 });
 
-test("master assignment reserves its start date before departments are selected", () => {
-  assert.ok(html.includes('id="ot-assignment-add-department-checks"'));
+test("master assignment reserves its start date before departments are selected and adds one department per action", () => {
+  assert.ok(html.includes('id="ot-assignment-department-choice"'));
   assert.ok(html.includes('id="ot-assignment-add-departments"'));
-  assert.doesNotMatch(html, /id="ot-assignment-department-checks"/);
+  assert.doesNotMatch(html, /id="ot-assignment-department-checks"|id="ot-assignment-add-department-checks"/);
   assert.ok(assignments.includes("function addSelectedDepartments()"));
   assert.ok(assignments.includes("departments:[],tabIds:[]"));
   assert.ok(assignments.includes('button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"') || assignments.includes('else button.textContent="الخطوة 1: حجز تاريخ وإنشاء التكليف الرئيسي"'));
