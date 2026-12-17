@@ -241,11 +241,18 @@ function reviewCard(a,r){
   "<div class='ot-review-days'>"+rows.map(function(x){return"<div><strong>"+api.esc(x.date)+"</strong><span>"+api.esc(x.start)+"–"+api.esc(x.end)+"</span><span>"+api.fmtHours(x.hours)+" ساعة</span><span>"+api.esc(x.typeLabel||TYPE_LABELS[x.type])+"</span><span>"+api.money(x.amount)+" "+api.esc(x.currency)+"</span>"+(x.specialDay?"<small>"+api.esc(x.specialLabel)+"</small>":"")+"</div>";}).join("")+"</div>"+
   reviewHistoryHtml(r)+"<div class='ot-form-actions'><button class='btn primary' data-review-approve='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>اعتماد هذا الموظف</button><button class='btn' data-review-return='"+api.esc(a.id)+"' data-review-employee='"+api.esc(r.employeeId)+"' type='button'>إعادة للتعديل</button></div></article>";
 }
+function tabHistoryHtml(assignment){
+ var history=Array.isArray(assignment.reviewHistory)?assignment.reviewHistory:[];
+ if(!history.length)return "";
+ return "<div class='ot-review-history ot-tab-history'>"+history.map(function(item){
+  return "<div class='ot-review-note'><strong>"+api.esc(item.actionLabel||item.action)+" · "+api.esc(item.actorName||"مستخدم")+"</strong><small>"+api.esc(item.at||"")+"</small><p>"+api.esc(item.comment||"")+"</p></div>";
+ }).join("")+"</div>";
+}
 function renderReviewQueue(){
  var s=data(),items=[];if(s)s.assignments.forEach(function(a){var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review";});if(pending.length)items.push({a:a,pending:pending});});
  $("ot-assignment-review-list").innerHTML=items.map(function(item){
   var a=item.a,g=a.masterAssignmentId?groupById(a.masterAssignmentId):null;
-  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(g?g.number:a.number)+" · "+api.esc(a.department)+(a.isSupplement?" · ملحق موظف منسي":"")+"</h3><p>"+api.esc(a.fromDate)+" إلى "+api.esc(a.toDate)+" · "+api.esc(a.title)+" · "+item.pending.length+" موظف بانتظار المراجعة</p></div><span class='ot-status'>"+workflowLabel(a)+"</span></div>"+item.pending.map(function(r){return reviewCard(a,r);}).join("")+
+  return"<section class='ot-review-assignment'><div class='ot-card-heading'><div><h3>"+api.esc(g?g.number:a.number)+" · "+api.esc(a.department)+(a.isSupplement?" · ملحق موظف منسي":"")+"</h3><p>"+api.esc(a.fromDate)+" إلى "+api.esc(a.toDate)+" · "+api.esc(a.title)+" · "+item.pending.length+" موظف بانتظار المراجعة</p></div><span class='ot-status'>"+workflowLabel(a)+"</span></div>"+tabHistoryHtml(a)+item.pending.map(function(r){return reviewCard(a,r);}).join("")+
   "<div class='ot-tab-review-actions'><label>ملاحظة عامة على التبويب<textarea id='ot-tab-comment-"+api.esc(a.id)+"' rows='2' maxlength='600' placeholder='اكتب ملاحظة على بيانات التبويب ككل'></textarea></label><div class='ot-form-actions'><button class='btn primary' data-review-all='"+api.esc(a.id)+"' type='button'>اعتماد جميع الموظفين المتبقين</button><button class='btn' data-tab-note='"+api.esc(a.id)+"' type='button'>حفظ ملاحظة على التبويب</button><button class='btn' data-tab-return='"+api.esc(a.id)+"' type='button'>إعادة التبويب للتعديل</button></div></div></section>";
  }).join("");
  $("ot-assignment-review-empty").classList.toggle("show",!items.length);
