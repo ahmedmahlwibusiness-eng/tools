@@ -296,7 +296,13 @@ export class OvertimeStore {
             });
             master.tabIds = Array.from(tabIds);
             master.departments = Array.from(departments);
+            master.tabIds.forEach(tabId => {
+              const tab = assignments.find(item => item.id === tabId);
+              tab.masterAssignmentId = master.id;
+              tab.masterNumber = master.number;
+            });
             master.mergedFrom = Array.from(new Set(master.mergedFrom)).slice(-100);
+            master.reviewHistory = master.reviewHistory.slice(-299);
             master.reviewHistory.push({
               action: "legacy_groups_merged",
               actionLabel: "دمج تكليفات رئيسية قديمة ذات تاريخ بداية واحد",
