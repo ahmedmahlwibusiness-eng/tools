@@ -292,3 +292,16 @@
 .ot-matrix-day-entry.is-voided{opacity:.6;text-decoration:line-through}
 @media(max-width:900px){.ot-master-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.ot-department-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ot-assignment-header .ot-form-grid,.ot-assignment-master-toolbar,.ot-department-check-grid{grid-template-columns:1fr}.ot-master-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Admin-only consolidated overtime settings */
+.ot-settings-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin:0 0 1rem;padding:.65rem;border:1px solid var(--line);border-radius:13px;background:var(--soft)}
+.ot-settings-nav button{border:1px solid var(--line);border-radius:10px;padding:.65rem 1rem;background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.ot-settings-nav button.is-active{background:var(--ot-primary);border-color:var(--ot-primary);color:#fff}
+.ot-settings-pane{display:none}
+.ot-settings-pane.is-active{display:block}
+.ot-assignment-beneficiary-note{padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--muted);font-size:.8rem;line-height:1.75}
+.ot-assignment-master-toolbar{grid-template-columns:minmax(220px,1fr) minmax(0,2fr) auto}
+.ot-assignment-master-toolbar #ot-assignment-delete-master{white-space:nowrap;align-self:end}
+.ot-assignment-batch-table{min-width:900px}
+@media(max-width:600px){.ot-assignment-master-toolbar{grid-template-columns:1fr}.ot-assignment-master-toolbar #ot-assignment-delete-master{width:100%}}
