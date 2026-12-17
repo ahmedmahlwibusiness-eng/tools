@@ -498,8 +498,8 @@ function importBackup(file){
   var valid=data.workspaces.filter(function(s){return s&&s.company&&Array.isArray(s.employees)&&Array.isArray(s.entries);});
   if(!valid.length)throw new Error("لا توجد مساحات عمل صالحة في الملف.");
   var oldIds=new Set(state.spaces.map(function(s){return s.id;}));
-  valid.forEach(function(s){s.ownerKey=state.ownerKey;s.id=oldIds.has(s.id)?uid("company_"):s.id;});
-  Promise.all(valid.map(putSpace)).then(function(){return listSpaces();}).then(function(items){state.spaces=items;state.active=items[items.length-1]||null;renderAll();say("تم استيراد "+valid.length+" مساحة عمل.");}).catch(function(e){say(e.message,true);});
+  valid.forEach(function(s){s.ownerKey=state.ownerKey;s.id=oldIds.has(s.id)||state.remoteIds.has(s.id)?uid("company_"):s.id;});
+  valid.reduce(function(chain,space){return chain.then(function(){return putSpace(space,{legacyImport:true});});},Promise.resolve()).then(function(){return listSpaces();}).then(function(items){state.spaces=items;state.remoteIds=new Set(items.map(function(x){return x.id;}));state.active=items[items.length-1]||null;renderAll();say("تم ترحيل "+valid.length+" مساحة عمل. السجلات القديمة محفوظة كمسودات آمنة.");}).catch(function(e){say(e.message,true);});
  }catch(e){say(e.message||"تعذّر استيراد النسخة الاحتياطية",true);}};
  reader.onerror=function(){say("تعذّرت قراءة الملف",true);};reader.readAsText(file);
 }
