@@ -9,7 +9,8 @@ var TYPES={
  rest:{label:"راحة أسبوعية",factor:"rest"},
  holiday:{label:"عطلة رسمية",factor:"holiday"}
 };
-var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null};
+var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{}};
+var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف السجلات غير المعتمدة",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع"};
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function currentMonth(){return today().slice(0,7);}
 function uid(prefix){var b=new Uint8Array(10);crypto.getRandomValues(b);return(prefix||"ot_")+Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,"0");}).join("");}
@@ -18,6 +19,27 @@ function num(v){var n=Number(v);return Number.isFinite(n)?n:0;}
 function money(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function fmtHours(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function say(message,bad){var el=$("ot-save-state");if(el){el.textContent=message;el.style.color=bad?"#b42318":"";}}
+function loadOvertimePermissions(){
+ var base=String((TG.C||{})["رابط خادم الذكاء الاصطناعي"]||"").trim().replace(/\\/$/,"");
+ return TG.getIdToken().then(function(token){
+  if(!base||!token)return {};
+  return fetch(base+"/api/permissions",{headers:{"Authorization":"Bearer "+token},cache:"no-store"}).then(function(response){
+   if(!response.ok)throw new Error("تعذّر تحميل صلاحيات الأجر الإضافي.");
+   return response.json();
+  }).then(function(data){return data&&data.overtimePermissions&&typeof data.overtimePermissions==="object"?data.overtimePermissions:{};});
+ }).catch(function(){return {};});
+}
+function renderCurrentPermissions(){
+ var host=$("ot-current-permissions");if(!host)return;
+ host.textContent="";
+ Object.keys(OVERTIME_PERMISSION_LABELS).forEach(function(id){
+  var row=document.createElement("div");row.className="ot-permission-item";
+  var label=document.createElement("span");label.textContent=OVERTIME_PERMISSION_LABELS[id];
+  var status=document.createElement("strong");var allowed=state.permissions[id]===true;
+  status.textContent=allowed?"ممنوحة":"غير ممنوحة";status.className=allowed?"is-granted":"is-denied";
+  row.appendChild(label);row.appendChild(status);host.appendChild(row);
+ });
+}
 function active(){return state.active;}
 function authData(){return TG.store.get("auth",{})||{};}
 function makeOwnerKey(){var a=authData();var value=a.uid||a.username||a.email||"";return value?"member:"+String(value).toLowerCase():"";}
@@ -400,7 +422,8 @@ function bind(){
 function start(){
  state.ownerKey=makeOwnerKey();state.ownerName=makeOwnerName();
  if(!state.ownerKey){$("ot-access-card").hidden=false;$("ot-access-card").querySelector("p").textContent="سجّل الدخول أولاً لفتح مساحة العمل الخاصة بحسابك.";return;}
- TG.allowedIds().then(function(ids){
+ Promise.all([TG.allowedIds(),loadOvertimePermissions()]).then(function(results){
+  var ids=results[0]||[];state.permissions=results[1]||{};renderCurrentPermissions();
   if(ids.indexOf("overtime")<0){$("ot-access-card").hidden=false;return;}
   return listSpaces().then(function(items){
    state.spaces=items;$("ot-app").hidden=false;
