@@ -3360,7 +3360,7 @@ async function handleOvertimeApi(request, url, env, cors) {
       });
       return json(result, 200, cors);
     }
-    const assignmentDayBatchMatch = path.match(/^\\/api\\/overtime\\/workspaces\\/([A-Za-z0-9_-]{1,100})\\/assignments\\/([A-Za-z0-9_-]{1,100})\\/entries\\/batch$/);
+    const assignmentDayBatchMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/entries\/batch$/);
     if (assignmentDayBatchMatch && request.method === "POST") {
       requireOvertimePermission(context, "overtime_record");
       const size = Number(request.headers.get("Content-Length") || 0);
@@ -3379,7 +3379,7 @@ async function handleOvertimeApi(request, url, env, cors) {
       const assignment = (previous.assignments || []).find(item => String(item.id) === assignmentId);
       if (!assignment) throw Object.assign(new Error("تبويب الإدارة غير موجود."), { status: 404 });
       const date = String(data.date || "");
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date < String(assignment.fromDate || "") || date > String(assignment.toDate || "")) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < String(assignment.fromDate || "") || date > String(assignment.toDate || "")) {
         throw Object.assign(new Error("تاريخ اليوم يجب أن يقع داخل فترة التكليف المحفوظة."), { status: 400 });
       }
       const source = { ...previous, entries: data.entries };
