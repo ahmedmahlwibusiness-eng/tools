@@ -328,6 +328,102 @@
     } catch(error) { say(error.message,true); }
   }
 
+
+  async function editAssignmentGroup(groupId) {
+    if(!can("overtime_edit")) throw new Error("لا تملك صلاحية تعديل التكليفات.");
+    const workspace=await current(), group=(workspace.assignmentGroups||[]).find(item=>item.id===groupId);
+    if(!group) throw new Error("التكليف الرئيسي غير موجود.");
+    const tabs=(group.tabIds||[]).map(id=>(workspace.assignments||[]).find(item=>item.id===id)).filter(Boolean);
+    if(tabs.some(tab=>(tab.workflowStatus||"draft")!=="draft")) throw new Error("لا يمكن تعديل التكليف بعد بدء المراجعة.");
+    const number=prompt("رقم التكليف:",group.number||""); if(number===null)return;
+    const title=prompt("عنوان التكليف:",group.title||""); if(title===null)return;
+    const fromDate=prompt("من تاريخ (YYYY-MM-DD):",group.fromDate||""); if(fromDate===null)return;
+    const toDate=prompt("إلى تاريخ (YYYY-MM-DD):",group.toDate||""); if(toDate===null)return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)||!/^\d{4}-\d{2}-\d{2}$/.test(toDate)||fromDate>toDate||!title.trim()) throw new Error("تحقق من عنوان التكليف وفترة التاريخ.");
+    Object.assign(group,{number:number.trim(),title:title.trim(),fromDate,toDate});
+    tabs.forEach(tab=>Object.assign(tab,{number:group.number,title:group.title,fromDate,toDate}));
+    await save(workspace,"تم تعديل التكليف الرئيسي وتحديث تبويبات الإدارات.");
+  }
+  async function deleteAssignmentGroup(groupId) {
+    if(!can("overtime_delete")) throw new Error("لا تملك صلاحية حذف التكليفات.");
+    const workspace=await current(), group=(workspace.assignmentGroups||[]).find(item=>item.id===groupId);
+    if(!group) throw new Error("التكليف الرئيسي غير موجود.");
+    const ids=new Set(group.tabIds||[]), tabs=(workspace.assignments||[]).filter(tab=>ids.has(tab.id));
+    if(tabs.some(tab=>(tab.workflowStatus||"draft")!=="draft")||(workspace.entries||[]).some(row=>ids.has(row.assignmentId))) throw new Error("لا يمكن حذف تكليف بدأ التسجيل أو المراجعة. احتفظ بالسجلات لأغراض التدقيق.");
+    if(!confirm("حذف التكليف الرئيسي وتبويباته؟ لن يتم حذف أي سجل ساعات.")) return;
+    workspace.assignments=workspace.assignments.filter(tab=>!ids.has(tab.id));
+    workspace.assignmentGroups=workspace.assignmentGroups.filter(item=>item.id!==groupId);
+    await save(workspace,"تم حذف التكليف الفارغ.");
+  }
+  async function addAssignmentDepartment(groupId) {
+    if(!can("overtime_record")) throw new Error("لا تملك صلاحية إضافة إدارة للتكليف.");
+    const workspace=await current(), group=(workspace.assignmentGroups||[]).find(item=>item.id===groupId);
+    if(!group) throw new Error("التكليف الرئيسي غير موجود.");
+    const tabs=(group.tabIds||[]).map(id=>(workspace.assignments||[]).find(item=>item.id===id)).filter(Boolean);
+    if(tabs.some(tab=>(tab.workflowStatus||"draft")!=="draft")) throw new Error("أكمل مراجعة التبويبات الحالية قبل إضافة إدارة جديدة.");
+    const department=prompt("اسم الإدارة الجديدة:"); if(department===null)return;
+    if(!department.trim()||(group.departments||[]).some(value=>value.trim()===department.trim())) throw new Error("اسم الإدارة فارغ أو مضاف مسبقاً.");
+    const id="asg_"+crypto.randomUUID().replace(/-/g,"");
+    workspace.assignments.push({id,number:group.number||"",department:department.trim(),fromDate:group.fromDate,toDate:group.toDate,title:group.title||"بيان تكليف عمل إضافي",description:"",status:"open",createdAt:new Date().toISOString(),createdBy:"مستخدم",workflowStatus:"draft",employeeReviews:[],reviewHistory:[],masterAssignmentId:group.id,masterNumber:group.number||""});
+    group.departments=Array.isArray(group.departments)?group.departments.concat([department.trim()]):[department.trim()];
+    group.tabIds=Array.isArray(group.tabIds)?group.tabIds.concat([id]):[id];
+    await save(workspace,"تمت إضافة تبويب الإدارة إلى التكليف الرئيسي.");
+  }
+  function renderAssignmentActions() {
+    const host=$("assignment-cards"); if(!host)return;
+    host.querySelectorAll(".card").forEach(card=>{
+      if(card.querySelector("[data-group-edit]"))return;
+      const strong=card.querySelector("strong"); if(!strong)return;
+      const number=(strong.textContent.split("—")[0]||"").trim();
+      const group=(state.workspace&&state.workspace.assignmentGroups||[]).find(item=>String(item.number||"دون رقم")+" — "+String(item.title||"")===strong.textContent.trim()) ||
+        (state.workspace&&state.workspace.assignmentGroups||[]).find(item=>String(item.number||"دون رقم")===number);
+      if(!group)return;
+      const actions=card.querySelector(".card-actions")||document.createElement("div");
+      actions.classList.add("card-actions");
+      if(can("overtime_edit")) actions.insertAdjacentHTML("beforeend",'<button class="btn ghost" type="button" data-group-edit="'+esc(group.id)+'">تعديل التكليف</button>');
+      if(can("overtime_record")) actions.insertAdjacentHTML("beforeend",'<button class="btn ghost" type="button" data-group-add-dept="'+esc(group.id)+'">إضافة إدارة</button>');
+      if(can("overtime_delete")) actions.insertAdjacentHTML("beforeend",'<button class="btn ghost ot2-danger" type="button" data-group-delete="'+esc(group.id)+'">حذف التكليف</button>');
+      if(!card.contains(actions))card.appendChild(actions);
+    });
+  }
+  async function editDraftEntry(entryId) {
+    if(!can("overtime_edit")) throw new Error("لا تملك صلاحية تعديل سجلات الساعات.");
+    const workspace=await current(), entry=(workspace.entries||[]).find(row=>row.id===entryId);
+    if(!entry||entry.status!=="draft") throw new Error("يمكن تعديل السجلات المسودة فقط من هذا الإجراء.");
+    const start=prompt("وقت البداية:",entry.start);if(start===null)return;
+    const end=prompt("وقت النهاية:",entry.end);if(end===null)return;
+    const breakText=prompt("الاستراحة بالدقائق:",String(entry.breakMinutes||0));if(breakText===null)return;
+    const note=prompt("البيان:",entry.note||"");if(note===null)return;
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end))throw new Error("وقت البداية أو النهاية غير صحيح.");
+    const breakMinutes=Number(breakText);if(!Number.isInteger(breakMinutes)||breakMinutes<0||breakMinutes>720)throw new Error("مدة الاستراحة غير صحيحة.");
+    Object.assign(entry,{start,end,breakMinutes,note});
+    await save(workspace,"تم تعديل سجل الساعات وإعادة احتساب المبلغ وفق السياسة المحفوظة.");
+  }
+  async function deleteDraftEntry(entryId) {
+    if(!can("overtime_delete")) throw new Error("لا تملك صلاحية حذف سجلات الساعات.");
+    const workspace=await current(), entry=(workspace.entries||[]).find(row=>row.id===entryId);
+    if(!entry||entry.status!=="draft") throw new Error("يمكن حذف السجلات المسودة فقط.");
+    if(!confirm("حذف سجل "+entry.employeeName+" بتاريخ "+entry.date+"؟"))return;
+    workspace.entries=workspace.entries.filter(row=>row.id!==entryId);
+    await save(workspace,"تم حذف سجل الساعات المسودة.");
+  }
+  function renderDraftEntryActions() {
+    const body=$("entries");if(!body)return;
+    const rows=state.workspace&&state.workspace.entries||[];
+    body.querySelectorAll("tr").forEach(row=>{
+      if(row.querySelector("[data-entry-edit]")||row.querySelector(".empty"))return;
+      const date=row.cells[0]&&row.cells[0].textContent.trim(),code=row.cells[1]&&row.cells[1].textContent.trim(),department=row.cells[3]&&row.cells[3].textContent.trim();
+      const record=rows.find(item=>item.date===date&&String(item.employeeCode||"")===code&&String(item.department||"")===department&&item.status==="draft");
+      if(!record)return;
+      const cell=document.createElement("td");cell.className="ot2-row-actions";
+      if(can("overtime_edit"))cell.insertAdjacentHTML("beforeend",'<button class="btn ghost" type="button" data-entry-edit="'+esc(record.id)+'">تعديل</button>');
+      if(can("overtime_delete"))cell.insertAdjacentHTML("beforeend",'<button class="btn ghost ot2-danger" type="button" data-entry-delete="'+esc(record.id)+'">حذف</button>');
+      row.appendChild(cell);
+    });
+    const head=body.closest("table")&&body.closest("table").querySelector("thead tr");
+    if(head&&!head.querySelector('[data-entry-head]')){const th=document.createElement("th");th.textContent="إجراء";th.dataset.entryHead="1";head.appendChild(th);}
+  }
+
   function printCss() {
     if ($("ot2-print-style")) return;
     const style=document.createElement("style");style.id="ot2-print-style";
@@ -335,18 +431,24 @@
     document.head.appendChild(style);
   }
   function observe() {
-    const employees=$("employee-rows"), entries=$("entries");
+    const employees=$("employee-rows"), entries=$("entries"), assignments=$("assignment-cards");
     if (employees && !employees.dataset.enhanced) { employees.dataset.enhanced="1"; new MutationObserver(renderEmployeeActions).observe(employees,{childList:true}); }
-    if (entries && !entries.dataset.enhanced) { entries.dataset.enhanced="1"; new MutationObserver(renderReturnedActions).observe(entries,{childList:true}); }
-    renderEmployeeActions(); renderReturnedActions();
+    if (entries && !entries.dataset.enhanced) { entries.dataset.enhanced="1"; new MutationObserver(()=>{renderReturnedActions();renderDraftEntryActions();}).observe(entries,{childList:true}); }
+    if (assignments && !assignments.dataset.enhanced) { assignments.dataset.enhanced="1"; new MutationObserver(renderAssignmentActions).observe(assignments,{childList:true}); }
+    renderEmployeeActions(); renderReturnedActions(); renderDraftEntryActions(); renderAssignmentActions();
   }
   document.addEventListener("click", async event => {
-    const edit=event.target.closest("[data-employee-edit]"), toggle=event.target.closest("[data-employee-toggle]"), del=event.target.closest("[data-employee-delete]"), returned=event.target.closest("[data-returned-edit]");
+    const edit=event.target.closest("[data-employee-edit]"), toggle=event.target.closest("[data-employee-toggle]"), del=event.target.closest("[data-employee-delete]"), returned=event.target.closest("[data-returned-edit]"), groupEdit=event.target.closest("[data-group-edit]"), groupDelete=event.target.closest("[data-group-delete]"), groupAdd=event.target.closest("[data-group-add-dept]"), entryEdit=event.target.closest("[data-entry-edit]"), entryDelete=event.target.closest("[data-entry-delete]");
     try {
       if (edit) { if (!can("overtime_manage_workspaces")) throw new Error("لا تملك صلاحية تعديل الموظفين."); await editEmployee(edit.dataset.employeeEdit); }
       else if (toggle) { if (!can("overtime_manage_workspaces")) throw new Error("لا تملك صلاحية إيقاف الموظفين."); await toggleEmployee(toggle.dataset.employeeToggle); }
       else if (del) { if (!can("overtime_manage_workspaces")) throw new Error("لا تملك صلاحية حذف الموظفين."); await deleteEmployee(del.dataset.employeeDelete); }
       else if (returned) await correctAndResubmit(returned.dataset.returnedEdit);
+      else if (groupEdit) await editAssignmentGroup(groupEdit.dataset.groupEdit);
+      else if (groupDelete) await deleteAssignmentGroup(groupDelete.dataset.groupDelete);
+      else if (groupAdd) await addAssignmentDepartment(groupAdd.dataset.groupAddDept);
+      else if (entryEdit) await editDraftEntry(entryEdit.dataset.entryEdit);
+      else if (entryDelete) await deleteDraftEntry(entryDelete.dataset.entryDelete);
     } catch (error) { say(error.message, true); }
   });
   async function init() {
