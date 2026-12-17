@@ -42,3 +42,10 @@ test("workspace writes use server revision checks and refresh on conflict", () =
   assert.match(js, /status === 409|تعديل مساحة العمل من مستخدم آخر/);
   assert.match(js, /loadWorkspace\(next\.id\)/);
 });
+
+
+test("rendering uses guarded DOM targets instead of unsafe null innerHTML writes", () => {
+  assert.match(js, /function setHTML\(id, value\)/);
+  assert.match(js, /Missing render target/);
+  assert.doesNotMatch(js, /\$\("lite-(employees|assignments|entries|employee-select|assignment-select)"\)\.innerHTML/);
+});
