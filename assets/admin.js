@@ -28,7 +28,7 @@ var memoSignLabels={
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
 var overtimePermissionIds=['overtime_view_all','overtime_record','overtime_edit','overtime_delete','overtime_approve_hours','overtime_approve_payroll','overtime_manage_policy','overtime_manage_brand','overtime_export','overtime_manage_workspaces'];
-var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false,overtime:false},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false,overtime:false,overtime_view_all:false,overtime_record:false,overtime_edit:false,overtime_delete:false,overtime_approve_hours:false,overtime_approve_payroll:false,overtime_manage_policy:false,overtime_manage_brand:false,overtime_export:false,overtime_manage_workspaces:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
