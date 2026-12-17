@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4338ca"><title>نظام الأجر الإضافي</title>
+<link rel="stylesheet" href="assets/tools.css?v=47">
+<link rel="stylesheet" href="assets/overtime.css?v=1">
+</head>
+<body><div id="chrome"></div>
+<main class="wrap overtime-wrap">
+<header class="ot-head"><div><a class="ot-back" href="./">← مركز الأدوات</a><h1>نظام الأجر الإضافي</h1><p>إدارة التكليفات وساعات العمل والمراجعة والمستحقات من مكان واحد.</p></div><div class="ot-head-actions"><button id="ot-export" class="ot-btn">تصدير البيانات</button><button id="ot-print" class="ot-btn secondary">طباعة</button></div></header>
+<div class="ot-notice" role="status" id="ot-notice"><b>وضع التشغيل الحالي:</b> البيانات تبقى في ذاكرة الصفحة فقط ولا تُحفظ في الموقع أو قاعدة بيانات. صدّر نسخة قبل إغلاق الصفحة.</div>
+<nav class="ot-nav" id="ot-nav" aria-label="أقسام النظام">
+<button class="active" data-view="dashboard">لوحة التحكم</button><button data-view="assignments">التكليفات</button><button data-view="daily">التسجيل اليومي</button><button data-view="review">المراجعة والاعتماد</button><button data-view="payroll">احتساب المستحقات</button><button data-view="reports">التقارير</button><button data-view="settings">السياسة والإعدادات</button>
+</nav>
+<section id="ot-view" aria-live="polite"></section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script><script src="assets/config.js?v=10"></script><script src="assets/core.js?v=62"></script>
+<script src="assets/overtime.js?v=1"></script><script>TG.init()</script>
+</body></html>
