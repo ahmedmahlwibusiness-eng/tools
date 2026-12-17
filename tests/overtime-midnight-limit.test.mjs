@@ -24,7 +24,7 @@ const worker = await readFile(new URL("../worker/index.js", import.meta.url), "u
 for (const [label, source] of [["browser", client], ["worker", worker]]) {
   const splitSource = extractFunction(source, "splitOvernightMinutes");
   const limitSource = extractFunction(source, "dailyLimitExceeded");
-  const helpers = new Function(splitSource + "\n" + limitSource + "\nreturn { splitOvernightMinutes, dailyLimitExceeded };")();
+  const helpers = new Function("const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;\n" + splitSource + "\n" + limitSource + "\nreturn { splitOvernightMinutes, dailyLimitExceeded };")();
 
   test(`${label}: splits 20:30–01:30 across two calendar dates`, () => {
     const split = helpers.splitOvernightMinutes(1230, 1530, 0);
