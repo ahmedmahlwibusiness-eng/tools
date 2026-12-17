@@ -595,6 +595,7 @@ async function confirmEmployeeImport(){
  if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية تحديث قاعدة الموظفين.",true);return;}
  if(!active()||active().id!==pending.workspaceId){say("تغيرت الشركة المحددة. أعد اختيار الملف بعد فتح الشركة الصحيحة.",true);return;}
  var button=$("ot-employee-import-confirm");if(!button)return;
+ if(!beginOperation("استيراد قاعدة الموظفين","يجري فحص النسخة الحالية ودمج صفوف Excel ثم حفظ التغييرات. يرجى عدم إغلاق الصفحة.",button))return;
  button.disabled=true;button.textContent="يجري حفظ الموظفين...";
  try{
   var latest=await overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(pending.workspaceId),"GET");
@@ -612,8 +613,8 @@ async function confirmEmployeeImport(){
   $("ot-employee-import-preview").hidden=true;
   $("ot-employee-import-filename").textContent="تم استيراد: "+pending.fileName;
   renderAll();
-  say("تم تحديث قاعدة الموظفين بنجاح: إضافة "+plan.added+" موظف، وتحديث "+plan.updated+" موظف. لم تُحذف السجلات غير الموجودة في الملف.");
- }catch(error){say(error.message||"تعذّر حفظ قاعدة الموظفين.",true);}
+  completeOperation("تم تحديث قاعدة الموظفين بنجاح: إضافة "+plan.added+" موظف، وتحديث "+plan.updated+" موظف. لم تُحذف السجلات غير الموجودة في الملف.",{panel:"settings",settingsPane:"database"});
+ }catch(error){failOperation(error,"تعذّر حفظ قاعدة الموظفين.");}
  finally{
   var current=$("ot-employee-import-confirm");
   if(current){current.disabled=false;current.textContent="اعتماد تحديث قاعدة الموظفين";}
@@ -1245,8 +1246,9 @@ async function importBackup(file){
 }
 async function confirmExcelRestore(){
  var pending=state.pendingExcelRestore,button=$("ot-excel-restore-confirm");
- if(!pending||!pending.backup)return;
+ if(!pending||!pending.backup||!button)return;
  if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية استعادة النسخ الاحتياطية.",true);return;}
+ if(!beginOperation("استعادة نسخة Excel","يجري تجهيز نسخة أمان من البيانات الحالية ثم استعادة بيانات الملف والتحقق من حفظها.",button))return;
  button.disabled=true;button.textContent="يجري تجهيز الاستعادة...";
  try{
   var backup=pending.backup,space=backup.workspace;
@@ -1269,8 +1271,8 @@ async function confirmExcelRestore(){
   var dialog=$("ot-excel-restore-dialog");if(dialog.open)dialog.close();
   state.pendingExcelRestore=null;
   selectTab("dashboard");
-  say(result.created?"أُعيد إنشاء الشركة من نسخة Excel واستُعيدت جميع تفاصيلها في قاعدة البيانات.":"تمت استعادة بيانات Excel بالكامل إلى قاعدة البيانات، مع حفظ حركة الاستعادة في سجل التدقيق.");
- }catch(error){say(error.message||"تعذّرت استعادة نسخة Excel.",true);}
+  completeOperation(result.created?"أُعيد إنشاء الشركة من نسخة Excel واستُعيدت جميع تفاصيلها في قاعدة البيانات.":"تمت استعادة بيانات Excel بالكامل إلى قاعدة البيانات، مع حفظ حركة الاستعادة في سجل التدقيق.",{panel:"dashboard"});
+ }catch(error){failOperation(error,"تعذّرت استعادة نسخة Excel.");}
  finally{button.disabled=false;button.textContent="تنزيل نسخة حالية ثم تنفيذ الاستعادة";}
 }
 
@@ -1316,13 +1318,14 @@ function closeResetWorkspaceDialog(){
 }
 async function confirmResetWorkspace(){
  var pending=state.pendingWorkspaceReset,button=$("ot-reset-workspace-confirm");
- if(!pending||!active()||active().id!==pending.id)return;
+ if(!pending||!button||!active()||active().id!==pending.id)return;
  if(!isOvertimeSystemAdmin()||!state.permissions.overtime_manage_workspaces){
   say("تصفير بيانات العمل متاح لمدير النظام فقط.",true);return;
  }
  if($("ot-reset-confirm-company").value.trim()!==pending.companyName){
   say("اكتب اسم الشركة المطابق تماماً لتأكيد التصفير.",true);return;
  }
+ if(!beginOperation("تصفير بيانات العمل","يجري التحقق من الشركة وتجهيز نسخة Excel احتياطية قبل تصفير سجلات العمل. يرجى عدم إغلاق الصفحة.",button))return;
  button.disabled=true;button.textContent="يجري تجهيز النسخة الاحتياطية...";
  try{
   var spaces=await listSpaces(),fresh=spaces.find(function(item){return item.id===pending.id;});
@@ -1349,8 +1352,8 @@ async function confirmResetWorkspace(){
   renderWorkspaceOptions();renderAll();selectTab("dashboard");
   closeResetWorkspaceDialog();
   var counts=result.cleared||{};
-  say("تم تصفير سجلات العمل الإضافي للشركة "+pending.companyName+". قاعدة الموظفين وتاريخهم، والسجلات المؤرشفة، وسجل العمليات، وملف الشركة، والهوية، وقواعد الاحتساب بقيت محفوظة. تم إفراغ "+(counts.entries||0)+" سجل ساعات و"+(counts.assignments||0)+" تبويب إداري و"+(counts.assignmentGroups||0)+" تكليف رئيسي.");
- }catch(error){say(error.message||"تعذّر تصفير بيانات العمل.",true);}
+  completeOperation("تم تصفير سجلات العمل الإضافي للشركة "+pending.companyName+". قاعدة الموظفين وتاريخهم، والسجلات المؤرشفة، وسجل العمليات، وملف الشركة، والهوية، وقواعد الاحتساب بقيت محفوظة. تم إفراغ "+(counts.entries||0)+" سجل ساعات و"+(counts.assignments||0)+" تبويب إداري و"+(counts.assignmentGroups||0)+" تكليف رئيسي.",{panel:"dashboard"});
+ }catch(error){failOperation(error,"تعذّر تصفير بيانات العمل.");}
  finally{button.disabled=$("ot-reset-confirm-company").value.trim()!==pending.companyName;button.textContent="تنزيل نسخة Excel ثم تصفير العمل";}
 }
 

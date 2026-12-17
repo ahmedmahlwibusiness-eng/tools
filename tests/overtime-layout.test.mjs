@@ -192,3 +192,12 @@ test("employee and standalone overtime record create/delete operations use the s
   assert.ok(client.includes('beginOperation("حذف ملف الموظف"'));
   assert.ok(client.includes('beginOperation("حذف سجل العمل الإضافي"'));
 });
+
+
+test("long Excel import, restore and reset operations use the animated operation controller", () => {
+  assert.ok(client.includes('beginOperation("استيراد قاعدة الموظفين"'));
+  assert.ok(client.includes('beginOperation("استعادة نسخة Excel"'));
+  assert.ok(client.includes('beginOperation("تصفير بيانات العمل"'));
+  assert.ok(client.includes('completeOperation(result.created?'));
+  assert.ok(client.includes('failOperation(error,"تعذّر تصفير بيانات العمل.")'));
+});
