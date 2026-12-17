@@ -165,4 +165,5 @@ function bind(){
  document.addEventListener("ot-workspace-ready",render);
 }
 bind();
+render();
 })();
