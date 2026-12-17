@@ -68,3 +68,16 @@ test("v2 supports permission-gated editing and deletion of draft hour entries",(
   assert.match(enhancements,/data-entry-delete/);
   assert.match(enhancements,/يمكن تعديل السجلات المسودة فقط/);
 });
+
+test("v2 supports daily-wage employees and employee-specific regular hours",()=>{
+  assert.match(html,/id="emp-kind"/);
+  assert.match(html,/id="emp-daily-wage"/);
+  assert.match(js,/kind==="daily"\?dailyWage/);
+  assert.match(js,/e\.dailyHours\|\|S\.w\.policy\.dailyHours/);
+});
+test("v2 daily entries support named special days and require a label",()=>{
+  assert.match(html,/id="daily-special-day"/);
+  assert.match(html,/id="daily-special-label"/);
+  assert.match(js,/specialDay:\$\("daily-special-day"\)\.checked/);
+  assert.match(js,/اسم اليوم المميز أو العطلة الرسمية/);
+});
