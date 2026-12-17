@@ -230,6 +230,72 @@
     } catch (error) { say(error.message, true); }
     finally { event.target.value = ""; }
   }
+
+  function addPolicyAndPayroll() {
+    const app=$("app"), metrics=app&&app.querySelector(".metrics");
+    if (!app || $("ot2-policy-payroll")) return;
+    const panel=document.createElement("section"); panel.id="ot2-policy-payroll"; panel.className="panel";
+    panel.innerHTML='<div class="section-head"><div><span>إعدادات الاحتساب والتسليم</span><h2>سياسة الأجر الإضافي وكشف المستحقات</h2><p>تُطبّق السياسة عند حفظ السجلات الجديدة أو تصحيحها. اعتماد المستحقات إجراء منفصل بعد اعتماد الساعات.</p></div></div><div class="form-grid"><label>ساعات الدوام اليومية<input id="ot2-daily-hours" type="number" min="1" max="12" step=".25"></label><label>قسمة الراتب الشهري<input id="ot2-month-divisor" type="number" min="1" max="31" step="1"></label><label>الحد اليومي الإجمالي<input id="ot2-daily-limit" type="number" min="1" max="24" step=".25"></label><label>ساعات رمضان<input id="ot2-ramadan-hours" type="number" min="1" max="12" step=".25"></label><label><span>تطبيق ساعات رمضان</span><input id="ot2-ramadan" type="checkbox"></label><label>معامل اليوم العادي<input id="ot2-factor-ordinary" type="number" min="1" max="5" step=".05"></label><label>معامل العمل الليلي<input id="ot2-factor-night" type="number" min="1" max="5" step=".05"></label><label>معامل الراحة الأسبوعية<input id="ot2-factor-rest" type="number" min="1" max="5" step=".05"></label><label>معامل العطلة الرسمية<input id="ot2-factor-holiday" type="number" min="1" max="5" step=".05"></label></div><div class="actions"><button id="ot2-save-policy" class="btn" type="button">حفظ سياسة الاحتساب</button><span class="ot2-hint" id="ot2-policy-hint"></span></div><hr><h3>كشف المستحقات</h3><div class="form-grid"><label>من شهر<input id="ot2-payroll-from" type="month"></label><label>إلى شهر<input id="ot2-payroll-to" type="month"></label><label>العملة<select id="ot2-payroll-currency"><option value="">جميع العملات</option><option>YER</option><option>USD</option><option>SAR</option><option>EUR</option><option>AED</option></select></label></div><div id="ot2-payroll-summary" class="cards"></div><div class="actions"><button id="ot2-payroll-approve" class="btn" type="button">اعتماد المستحقات للفترة</button><button id="ot2-payroll-reject" class="btn ot2-danger" type="button">إرجاع كشف المستحقات</button></div>';
+    if(metrics)metrics.after(panel); else app.prepend(panel);
+    const month=new Date().toISOString().slice(0,7); $("ot2-payroll-from").value=month; $("ot2-payroll-to").value=month;
+    $("ot2-save-policy").addEventListener("click",savePolicy);
+    ["ot2-payroll-from","ot2-payroll-to","ot2-payroll-currency"].forEach(id=>$(id).addEventListener("change",renderPayrollSummary));
+    $("ot2-payroll-approve").addEventListener("click",()=>runPayroll("approve"));
+    $("ot2-payroll-reject").addEventListener("click",()=>runPayroll("reject"));
+    renderPolicy(); renderPayrollSummary();
+  }
+  async function renderPolicy() {
+    try {
+      const workspace=await current(), policy=workspace.policy||{}, factors=policy.factors||{};
+      $("ot2-daily-hours").value=policy.dailyHours||8; $("ot2-month-divisor").value=policy.monthDivisor||30;
+      $("ot2-daily-limit").value=policy.dailyLimit||12; $("ot2-ramadan-hours").value=policy.ramadanHours||6;
+      $("ot2-ramadan").checked=policy.ramadan===true;
+      ["ordinary","night","rest","holiday"].forEach(key=>$("ot2-factor-"+key).value=factors[key]||({ordinary:1.5,night:2,rest:2,holiday:2}[key]));
+      $("ot2-policy-hint").textContent=can("overtime_manage_policy")?"تستطيع تعديل السياسة وفق صلاحيتك.":"عرض فقط — لا تملك صلاحية تعديل سياسة الاحتساب.";
+      $("ot2-save-policy").hidden=!can("overtime_manage_policy");
+      $("ot2-policy-payroll").querySelectorAll("input").forEach(input=>{if(input.type!=="checkbox")input.disabled=!can("overtime_manage_policy");else input.disabled=!can("overtime_manage_policy");});
+    } catch(error) { say(error.message,true); }
+  }
+  async function savePolicy() {
+    if(!can("overtime_manage_policy")) return say("لا تملك صلاحية إدارة سياسة الاحتساب.",true);
+    try {
+      const workspace=await current();
+      const num=(id,min,max)=>{const value=Number($(id).value);if(!Number.isFinite(value)||value<min||value>max)throw new Error("تحقق من قيم سياسة الاحتساب.");return value;};
+      workspace.policy={...(workspace.policy||{}),dailyHours:num("ot2-daily-hours",1,12),monthDivisor:num("ot2-month-divisor",1,31),dailyLimit:num("ot2-daily-limit",1,24),ramadanHours:num("ot2-ramadan-hours",1,12),ramadan:$("ot2-ramadan").checked,factors:{ordinary:num("ot2-factor-ordinary",1,5),night:num("ot2-factor-night",1,5),rest:num("ot2-factor-rest",1,5),holiday:num("ot2-factor-holiday",1,5)}};
+      await save(workspace,"تم حفظ سياسة الاحتساب. ستُستخدم عند تسجيل الساعات أو تصحيحها لاحقاً.");
+      await renderPolicy();
+    } catch(error) { say(error.message,true); }
+  }
+  async function renderPayrollSummary() {
+    const host=$("ot2-payroll-summary"); if(!host)return;
+    try {
+      const workspace=await current(),from=$("ot2-payroll-from").value,to=$("ot2-payroll-to").value,currency=$("ot2-payroll-currency").value;
+      if(from&&to&&from>to) throw new Error("شهر البداية يجب ألا يتجاوز شهر النهاية.");
+      const selected=(workspace.entries||[]).filter(row=>(!from||row.date>=from+"-01")&&(!to||row.date<=to+"-31")&&(!currency||row.currency===currency)&&!row.voidedAt&&row.status!=="voided");
+      const map={}; selected.forEach(row=>{const key=(row.currency||"YER")+"|"+(row.status||"draft");if(!map[key])map[key]={currency:row.currency||"YER",status:row.status||"draft",count:0,hours:0,amount:0};map[key].count++;map[key].hours+=Number(row.hours||0);map[key].amount+=Number(row.amount||0);});
+      const labels={draft:"مسودة",pending_hours:"بانتظار اعتماد الساعات",rejected_hours:"معاد للتعديل",pending_payroll:"بانتظار اعتماد المستحقات",approved:"معتمد نهائياً",rejected_payroll:"مرفوض مستحقات"};
+      host.innerHTML=Object.values(map).sort((a,b)=>a.currency.localeCompare(b.currency)||a.status.localeCompare(b.status)).map(item=>'<article class="card"><div><strong>'+esc(item.currency)+' · '+esc(labels[item.status]||item.status)+'</strong><small>'+item.count+' سجل · '+item.hours.toFixed(2)+' ساعة</small></div><strong>'+item.amount.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+' '+esc(item.currency)+'</strong></article>').join("")||'<div class="empty">لا توجد سجلات ضمن الفترة المحددة.</div>';
+      const pending=selected.filter(row=>row.status==="pending_payroll");
+      $("ot2-payroll-approve").disabled=!can("overtime_approve_payroll")||!pending.length;
+      $("ot2-payroll-reject").disabled=!can("overtime_approve_payroll")||!pending.length;
+      $("ot2-payroll-approve").hidden=!can("overtime_approve_payroll"); $("ot2-payroll-reject").hidden=!can("overtime_approve_payroll");
+    } catch(error) { host.textContent=error.message; }
+  }
+  async function runPayroll(action) {
+    if(!can("overtime_approve_payroll")) return say("لا تملك صلاحية اعتماد المستحقات.",true);
+    const from=$("ot2-payroll-from").value,to=$("ot2-payroll-to").value,currency=$("ot2-payroll-currency").value;
+    if(from&&to&&from>to) return say("شهر البداية يجب ألا يتجاوز شهر النهاية.",true);
+    const reason=action==="reject"?prompt("سبب إرجاع كشف المستحقات (إلزامي):"):"";
+    if(action==="reject"&&(!reason||!reason.trim())) return say("سبب إرجاع كشف المستحقات إلزامي.",true);
+    if(!confirm(action==="approve"?"هل تريد اعتماد جميع السجلات التي اجتازت اعتماد الساعات ضمن الفترة المحددة؟":"هل تريد إرجاع جميع السجلات التي تنتظر اعتماد المستحقات ضمن الفترة المحددة؟")) return;
+    try {
+      const workspace=await current();
+      const result=await request("/api/overtime/workspaces/"+encodeURIComponent(workspace.id)+"/payroll/"+action,"POST",{from,to,currency,reason});
+      say(action==="approve"?"تم اعتماد "+result.count+" سجلاً نهائياً.":"تم إرجاع "+result.count+" سجلاً مع تسجيل السبب.");
+      $("refresh").click(); setTimeout(renderPayrollSummary,500);
+    } catch(error) { say(error.message,true); }
+  }
+
   function printCss() {
     if ($("ot2-print-style")) return;
     const style=document.createElement("style");style.id="ot2-print-style";
@@ -253,11 +319,11 @@
   });
   async function init() {
     try {
-      await loadPermissions(); addStyles(); addEmployeeTools(); ensureRestoreAndPrint(); printCss();
+      await loadPermissions(); addStyles(); addEmployeeTools(); ensureRestoreAndPrint(); addPolicyAndPayroll(); printCss();
       const observer=new MutationObserver(() => { if (!$("app").hidden) { addEmployeeTools(); ensureRestoreAndPrint(); observe(); } });
       observer.observe($("app"),{childList:true,subtree:true});
-      const select=$("workspace"); if (select) select.addEventListener("change",()=>{current().then(()=>{observe();}).catch(error=>say(error.message,true));});
-      const refresh=$("refresh"); if (refresh) refresh.addEventListener("click",()=>{setTimeout(()=>current().then(observe).catch(()=>{}),400);});
+      const select=$("workspace"); if (select) select.addEventListener("change",()=>{current().then(()=>{observe();renderPolicy();renderPayrollSummary();}).catch(error=>say(error.message,true));});
+      const refresh=$("refresh"); if (refresh) refresh.addEventListener("click",()=>{setTimeout(()=>current().then(()=>{observe();renderPolicy();renderPayrollSummary();}).catch(()=>{}),400);});
       setTimeout(()=>current().then(observe).catch(()=>{}),800);
     } catch (error) { say(error.message, true); }
   }
