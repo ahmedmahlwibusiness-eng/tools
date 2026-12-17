@@ -24,9 +24,9 @@ function mergeHistoricalDuplicateGroups(){
  var sets=duplicateMasterSets();
  if(!sets.length){api.say("لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة.");return;}
  if(!api.can("overtime_edit")||!api.can("overtime_record")){api.say("تحتاج معالجة التكرارات إلى صلاحية تعديل التكليفات وتسجيلها.",true);return;}
- var details=sets.map(function(set){return set.date+": "+set.groups.map(function(g){return g.number||g.id;}).join(" + ");}).join("\\n");
- var message="سيتم ضم التبويبات التابعة للتكليفات التي تحمل تاريخ بداية واحداً تحت التكليف الأقدم.\\n\\n"+details+
-  "\\n\\nسيُحفظ رقم التكليف الأقدم، وتبقى أرقام التبويبات والسجلات وتواريخ المراجعة والاعتمادات كما هي. لن تُحذف ساعات أو مبالغ أو سجلات عمليات. هل تريد تنفيذ المعالجة؟";
+ var details=sets.map(function(set){return set.date+": "+set.groups.map(function(g){return g.number||g.id;}).join(" + ");}).join("؛ ");
+ var message="سيتم ضم تبويبات الإدارات التابعة للتكليفات التي تحمل تاريخ بداية واحداً تحت التكليف الأقدم. "+details+
+  " — سيُحفظ رقم التكليف الأقدم، وتبقى أرقام التبويبات والسجلات وتواريخ المراجعة والاعتمادات كما هي. لن تُحذف ساعات أو مبالغ أو سجلات عمليات. هل تريد تنفيذ المعالجة؟";
  if(!window.confirm(message))return;
  api.workflow("assignment-groups/merge-duplicates",{}).then(function(result){
   var count=Array.isArray(result.merged)?result.merged.length:0;
