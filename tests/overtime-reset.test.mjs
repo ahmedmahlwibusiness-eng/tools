@@ -149,7 +149,7 @@ test("workspace reset UI is system-admin-only, backs up first and requires typin
   assert.ok(client.includes("var backupOutput=await createExcelBackup(fresh)"));
   assert.ok(client.includes('"/reset-workspace"'));
   assert.ok(client.includes("confirmCompanyName:pending.companyName"));
-  assert.ok(worker.includes('"/reset-workspace"') || worker.includes("/reset-workspace"));
+  assert.ok(worker.includes("/reset-workspace"));
   assert.ok(worker.includes('requireOvertimePermission(context, "overtime_delete")'));
   assert.ok(worker.includes('requireOvertimePermission(context, "overtime_manage_policy")'));
   assert.ok(worker.includes('requireOvertimePermission(context, "overtime_manage_brand")'));
