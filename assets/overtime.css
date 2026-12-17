@@ -433,3 +433,39 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-excel-restore-summary{grid-template-columns:minmax(0,1fr)}
  .ot-restore-dialog-box .ot-form-actions{display:grid;grid-template-columns:1fr}
 }
+
+
+/* Unified single-primary-column record layout across the overtime workspace. */
+.ot-table tbody,
+.ot-assignment-matrix tbody,
+.ot-assignment-batch-table tbody,
+.ot-deleted-records .ot-table tbody,
+.ot-import-preview table tbody{
+ display:grid;
+ width:100%;
+ grid-template-columns:minmax(0,1fr)!important;
+}
+.ot-table tbody tr,
+.ot-assignment-matrix tbody tr,
+.ot-assignment-batch-table tbody tr,
+.ot-review-day-table tbody tr,
+.ot-import-preview table tbody tr{
+ display:grid;
+ width:100%;
+ min-width:0;
+ grid-template-columns:minmax(0,1fr)!important;
+}
+.ot-review-days{grid-template-columns:minmax(0,1fr)}
+.ot-review-days>div{grid-template-columns:minmax(0,1fr)!important}
+.ot-table tbody td,
+.ot-import-preview table tbody td{
+ width:100%;
+ box-sizing:border-box;
+}
+.ot-table tbody td:last-child{
+ grid-column:auto;
+ flex-direction:row;
+ align-items:center;
+ flex-wrap:wrap;
+}
+.ot-table tbody td:last-child:before{flex-basis:100%}
