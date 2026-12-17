@@ -3073,8 +3073,65 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       workflowStatus: previousAssignment && validWorkflowStatuses.has(previousAssignment.workflowStatus) ? previousAssignment.workflowStatus : "draft",
       employeeReviews, reviewHistory,
       submittedAt: String(previousAssignment && previousAssignment.submittedAt || "").slice(0, 40),
-      approvedAt: String(previousAssignment && previousAssignment.approvedAt || "").slice(0, 40)
+      approvedAt: String(previousAssignment && previousAssignment.approvedAt || "").slice(0, 40),
+      masterAssignmentId: String(item.masterAssignmentId || (previousAssignment && previousAssignment.masterAssignmentId) || "").slice(0, 100),
+      masterNumber: String(item.masterNumber || (previousAssignment && previousAssignment.masterNumber) || "").slice(0, 50),
+      isSupplement: item.isSupplement === true || (previousAssignment && previousAssignment.isSupplement === true),
+      supplementSequence: Math.max(0, Math.min(9999, Number(item.supplementSequence || (previousAssignment && previousAssignment.supplementSequence) || 0)))
     });
+  }
+  const assignmentGroupsInput = Array.isArray(source.assignmentGroups) ? source.assignmentGroups : [];
+  if (assignmentGroupsInput.length > 1000) throw Object.assign(new Error("تجاوز عدد التكليفات الرئيسية الحد المسموح."), { status: 413 });
+  const previousGroups = new Map((previous && previous.assignmentGroups || []).map(item => [String(item.id), item]));
+  const assignmentGroups = [];
+  const assignmentGroupIds = new Set();
+  for (const raw of assignmentGroupsInput) {
+    const item = raw && typeof raw === "object" ? raw : {};
+    const groupId = String(item.id || "");
+    const fromDate = String(item.fromDate || ""), toDate = String(item.toDate || "");
+    const validDate = value => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00Z")) &&
+      new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+    const departments = Array.from(new Set((Array.isArray(item.departments) ? item.departments : [])
+      .map(value => String(value || "").trim()).filter(Boolean))).slice(0, 80);
+    const tabIds = Array.from(new Set((Array.isArray(item.tabIds) ? item.tabIds : [])
+      .map(value => String(value || "")).filter(value => /^[A-Za-z0-9_-]{1,100}$/.test(value)))).slice(0, 200);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(groupId) || assignmentGroupIds.has(groupId) ||
+        !String(item.title || "").trim() || !departments.length ||
+        !validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
+      throw Object.assign(new Error("بيانات التكليف الرئيسي غير صحيحة."), { status: 400 });
+    }
+    assignmentGroupIds.add(groupId);
+    const previousGroup = previousGroups.get(groupId);
+    const reviewHistory = previousGroup && Array.isArray(previousGroup.reviewHistory)
+      ? previousGroup.reviewHistory.slice(-300).map(event => ({
+          action: String(event.action || "").slice(0, 40),
+          actionLabel: String(event.actionLabel || "").slice(0, 100),
+          comment: String(event.comment || "").slice(0, 600),
+          at: String(event.at || "").slice(0, 40),
+          actorName: String(event.actorName || "").slice(0, 100),
+          department: String(event.department || "").slice(0, 120),
+          employeeId: String(event.employeeId || "").slice(0, 100)
+        })) : [];
+    assignmentGroups.push({
+      id: groupId, number: String(item.number || "").slice(0, 50),
+      title: String(item.title || "").trim().slice(0, 160),
+      description: String(item.description || "").slice(0, 800),
+      fromDate, toDate, departments, tabIds,
+      createdAt: String(previousGroup && previousGroup.createdAt || item.createdAt || "").slice(0, 40),
+      createdBy: String(previousGroup && previousGroup.createdBy || item.createdBy || "").slice(0, 100),
+      reviewHistory
+    });
+  }
+  for (const assignment of assignments) {
+    if (assignment.masterAssignmentId && !assignmentGroupIds.has(assignment.masterAssignmentId)) {
+      throw Object.assign(new Error("التبويب مرتبط بتكليف رئيسي غير موجود."), { status: 400 });
+    }
+  }
+  for (const group of assignmentGroups) {
+    if (group.tabIds.some(id => !assignmentIds.has(id))) {
+      throw Object.assign(new Error("أحد تبويبات الإدارات في التكليف الرئيسي غير موجود."), { status: 400 });
+    }
   }
   const oldEntries = new Map((previous && previous.entries || []).map(entry => [String(entry.id), entry]));
   const entriesInput = Array.isArray(source.entries) ? source.entries : [];
@@ -3140,6 +3197,10 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const metadata = {
       assignmentId, assignmentNumber: String(row.assignmentNumber || "").slice(0, 40),
       assignmentDepartment: String(row.assignmentDepartment || "").slice(0, 120),
+      voidedAt: String(old && old.voidedAt || "").slice(0, 40),
+      voidedBy: old && old.voidedBy && typeof old.voidedBy === "object"
+        ? { key: String(old.voidedBy.key || "").slice(0, 180), name: String(old.voidedBy.name || "").slice(0, 100) } : null,
+      voidReason: String(old && old.voidReason || "").slice(0, 600),
       originalCostCenter: String(row.originalCostCenter || emp.costCenter || emp.department || "").slice(0, 120),
       assignedCostCenter: String(row.assignedCostCenter || "").slice(0, 120),
       isSummoned: row.isSummoned === true,
@@ -3177,7 +3238,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     });
   }
   return {
-    id, company, brand, policy, employees, entries, assignments,
+    id, company, brand, policy, employees, entries, assignments, assignmentGroups,
     revision: Number(source.revision) || 1,
     createdAt: previous && previous.createdAt || String(source.createdAt || new Date().toISOString()),
     updatedAt: new Date().toISOString()
@@ -3226,6 +3287,42 @@ async function handleOvertimeApi(request, url, env, cors) {
       const workspace = cleanOvertimeWorkspace(data.workspace, context.actor, previous);
       if (!overtimeSame(previous.company, workspace.company) || !overtimeSame(previous.employees, workspace.employees)) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
+      }
+      const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
+      for (const group of nextGroups) {
+        const old = oldGroups.find(value => value.id === group.id);
+        if (!old) { requireOvertimePermission(context, "overtime_record"); continue; }
+        const definitionChanged = ["number","title","description","fromDate","toDate"].some(field =>
+          String(old[field] == null ? "" : old[field]) !== String(group[field] == null ? "" : group[field])) ||
+          !overtimeSame(old.departments || [], group.departments || []);
+        if (definitionChanged) {
+          const existingTabs = (old.tabIds || []).map(id => (previous.assignments || []).find(tab => tab.id === id)).filter(Boolean);
+          if (existingTabs.some(tab => (tab.workflowStatus || "draft") !== "draft")) {
+            throw Object.assign(new Error("لا يمكن تعديل بيانات التكليف الرئيسي بعد بدء المراجعة."), { status: 409 });
+          }
+          requireOvertimePermission(context, "overtime_edit");
+        }
+        const addedTabs = (group.tabIds || []).filter(id => !(old.tabIds || []).includes(id));
+        if (addedTabs.length) {
+          const existingTabs = (old.tabIds || []).map(id => (previous.assignments || []).find(tab => tab.id === id)).filter(Boolean);
+          if (!existingTabs.length || existingTabs.some(tab => tab.workflowStatus !== "approved")) {
+            throw Object.assign(new Error("لا يمكن إضافة ملحق لموظف منسي قبل اعتماد جميع تبويبات التكليف الأصلي."), { status: 409 });
+          }
+          const newTabs = addedTabs.map(id => nextAssignments.find(tab => tab.id === id));
+          if (newTabs.some(tab => !tab || tab.masterAssignmentId !== group.id || tab.isSupplement !== true)) {
+            throw Object.assign(new Error("لا يمكن إضافة تبويب جديد إلى تكليف مكتمل إلا كملحق موظف منسي."), { status: 409 });
+          }
+          requireOvertimePermission(context, "overtime_record");
+        }
+      }
+      for (const old of oldGroups) {
+        if (!nextGroups.some(group => group.id === old.id)) {
+          requireOvertimePermission(context, "overtime_delete");
+          if ((old.tabIds || []).some(id => {
+            const tab = (previous.assignments || []).find(item => item.id === id);
+            return tab && tab.workflowStatus !== "draft";
+          })) throw Object.assign(new Error("لا يمكن حذف تكليف رئيسي بدأ مسار مراجعته."), { status: 409 });
+        }
       }
       const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
       for (const item of nextAssignments) {
