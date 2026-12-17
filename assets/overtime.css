@@ -744,3 +744,7 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-assignment-guidance{align-items:stretch;flex-direction:column}
  .ot-assignment-guidance .btn{width:100%}
 }
+
+/* Consistent control sizing in the saved master-task row. */
+.ot-assignment-header .ot-assignment-master-toolbar select{min-height:44px}
+.ot-assignment-header .ot-assignment-master-actions .btn{min-height:44px}
