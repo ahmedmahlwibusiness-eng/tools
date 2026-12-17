@@ -18,9 +18,15 @@ function groupStats(g){var tabs=groupTabs(g),emp={},approved={},pending={},retur
 function renderCreateAvailability(){
  var from=$("ot-assignment-from").value,lock=$("ot-assignment-create-lock"),button=$("ot-assignment-create");
  if(!button||!lock)return;
- var duplicate=from&&data().assignmentGroups.some(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
+ var sameDateAsEditedTask=!!editingGroupId&&!!masterEditSnapshot&&from===masterEditSnapshot.fromDate;
+ var duplicate=!!from&&!sameDateAsEditedTask&&data().assignmentGroups.some(function(g){return g.fromDate===from&&g.id!==editingGroupId;});
+ var legacyDuplicates=from&&data().assignmentGroups.filter(function(g){return g.fromDate===from;}).length>1;
  button.disabled=!api.can("overtime_record")||(!editingGroupId&&!!duplicate);
- lock.textContent=duplicate?"يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية "+from+". افتح التكليف الموجود أو اختر تاريخ بداية مختلفاً.":"يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لإعداد تكليف آخر، اختر تاريخ بداية مختلفاً. الإدارات المنسية تضاف كملحق إلى التكليف نفسه.";
+ lock.textContent=duplicate
+  ?"يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية "+from+". افتح التكليف الموجود لإضافة الإدارات والملحقات، أو اختر تاريخ بداية مختلفاً."
+  :legacyDuplicates
+   ?"تم العثور على تكليفات قديمة بتاريخ البداية نفسه. يمكنك متابعة تعديل سجلاتها وحفظها، لكن لا يمكن إنشاء تكليف رئيسي جديد بهذا التاريخ. عالج التكرار بضم التبويبات القديمة إلى تكليف واحد."
+   :"يُنشأ تكليف رئيسي واحد لكل تاريخ بداية. لإعداد تكليف آخر، اختر تاريخ بداية مختلفاً. الإدارات المنسية تضاف كملحق إلى التكليف نفسه.";
  if(editingGroupId){button.disabled=!api.can("overtime_edit")||!!duplicate;button.textContent="حفظ تعديلات التكليف";}
  else button.textContent="الخطوة 1: إنشاء التكليف والتبويبات";
 }
