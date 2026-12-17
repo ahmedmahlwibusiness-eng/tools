@@ -64,7 +64,7 @@ test("historical duplicate assignments can still be repaired safely", () => {
 });
 
 test("table action buttons remain inside each corresponding record row", () => {
-  assert.match(css, /\.ot-table tbody td \.btn\{font-size/);
+  assert.match(css, /\.ot-table td \.btn\{font-size/);
   assert.match(css, /\.ot-table tbody td:last-child\{/);
   assert.match(assignments, /data-review-day-approve/);
   assert.match(assignments, /data-correction-edit/);
