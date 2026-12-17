@@ -760,3 +760,49 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-assignment-header .ot-assignment-master-toolbar{grid-template-columns:minmax(0,1fr)}
  .ot-assignment-header #ot-assignment-refresh-groups{width:100%}
 }
+
+
+/* Unified animated feedback for operations that change saved data. */
+.ot-operation-overlay[hidden]{display:none!important}
+.ot-operation-overlay{
+ position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:1.2rem;
+ background:rgba(14,24,44,.48);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+ animation:ot-operation-fade-in .18s ease-out both;
+}
+.ot-operation-dialog{
+ width:min(440px,100%);box-sizing:border-box;display:grid;justify-items:center;gap:1rem;
+ padding:1.65rem 1.5rem;border:1px solid rgba(255,255,255,.55);border-radius:20px;
+ background:var(--card,#fff);box-shadow:0 24px 80px rgba(13,25,48,.24);text-align:center;
+}
+.ot-operation-indicator{
+ width:58px;height:58px;display:grid;place-items:center;border:5px solid rgba(58,75,190,.13);
+ border-top-color:var(--primary,#4438ca);border-right-color:var(--primary,#4438ca);
+ border-radius:50%;animation:ot-operation-spin .85s linear infinite;
+}
+.ot-operation-indicator span{display:none}
+.ot-operation-copy{display:grid;gap:.45rem}
+.ot-operation-copy h2{margin:0;color:var(--heading,#172554);font-size:1.05rem}
+.ot-operation-copy p{margin:0;color:var(--muted,#667085);font-size:.9rem;line-height:1.8}
+.ot-operation-progress{height:6px;width:100%;overflow:hidden;border-radius:20px;background:rgba(100,116,139,.16)}
+.ot-operation-progress span{
+ display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,var(--primary,#4438ca),#0f9f92);
+ animation:ot-operation-progress 1.35s ease-in-out infinite;
+}
+.ot-operation-dialog>small{color:var(--muted,#667085);font-size:.78rem}
+.ot-operation-overlay.is-success .ot-operation-indicator,.ot-operation-overlay.is-error .ot-operation-indicator{
+ animation:none;border:0;color:#fff;font-size:1.65rem;font-weight:800;
+}
+.ot-operation-overlay.is-success .ot-operation-indicator{background:#159568}
+.ot-operation-overlay.is-error .ot-operation-indicator{background:#c0392b}
+.ot-operation-overlay.is-success .ot-operation-indicator span,.ot-operation-overlay.is-error .ot-operation-indicator span{display:block}
+.ot-operation-overlay.is-success .ot-operation-indicator span::before{content:"✓"}
+.ot-operation-overlay.is-error .ot-operation-indicator span::before{content:"!"}
+.ot-operation-overlay.is-success .ot-operation-progress span{width:100%;animation:none}
+.ot-operation-overlay.is-error .ot-operation-progress{display:none}
+@keyframes ot-operation-spin{to{transform:rotate(360deg)}}
+@keyframes ot-operation-progress{0%{transform:translateX(-130%)}55%{transform:translateX(130%)}100%{transform:translateX(330%)}}
+@keyframes ot-operation-fade-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ .ot-operation-indicator,.ot-operation-progress span,.ot-operation-overlay{animation:none!important}
+ .ot-operation-progress span{width:70%}
+}

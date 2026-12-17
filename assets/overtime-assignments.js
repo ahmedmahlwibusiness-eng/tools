@@ -13,7 +13,26 @@ function setDisabled(id,value){
 var CENTERS=["ادارة العامة","ادارة الحسابات","ادارة الموارد البشرية","ادارة المبيعات","ادارة المخازن","ادارة المشتريات","ادارة انتاج","ادارة المشاريع","ادارة الصيانة","مخازن الحوش","إدارة الأمن والسلامة","إدارة الحركة","إدارة الحراسة","IT إدارة الاي تي"];
 var TYPE_LABELS={ordinary:"يوم عادي",night:"عمل ليلي",rest:"الجمعة / الراحة الأسبوعية",holiday:"يوم مميز"};
 var activeGroupId="",activeAssignmentId="",printGroupId="",missedEmployeeId="",batch=[],lastDate="",reviewTabSelection={},changesTabSelection={},editingGroupId="",masterEditSnapshot=null;
-var assignmentRecordIndex=null,assignmentSearchTimer=0;
+var assignmentRecordIndex=null,assignmentSearchTimer=0,assignmentReloadContextRestored=false;
+function restoreAssignmentReloadContext(s){
+ if(assignmentReloadContextRestored||!s)return;
+ var context=null;
+ try{context=JSON.parse(sessionStorage.getItem("ot-operation-reload-context")||"null");}catch(_){}
+ if(!context||context.panel!=="assignments")return;
+ assignmentReloadContextRestored=true;
+ var group=s.assignmentGroups.find(function(item){return String(item.id)===String(context.groupId||"");});
+ activeGroupId=group?group.id:"";
+ var tab=s.assignments.find(function(item){return String(item.id)===String(context.assignmentId||"")&&(!group||item.masterAssignmentId===group.id||item.id===group.id);});
+ activeAssignmentId=tab?tab.id:"";
+ if(context.date&&group&&context.date>=group.fromDate&&context.date<=group.toDate){
+  var dateInput=$("ot-assignment-date");if(dateInput)dateInput.value=context.date;
+  lastDate=context.date;
+ }
+}
+function assignmentOperationContext(){
+ var dateInput=$("ot-assignment-date");
+ return {panel:"assignments",groupId:activeGroupId,assignmentId:activeAssignmentId,date:dateInput&&dateInput.value||lastDate||""};
+}
 function data(){var s=api.getWorkspace();if(!s)return null;s.assignments=Array.isArray(s.assignments)?s.assignments:[];s.assignmentGroups=Array.isArray(s.assignmentGroups)?s.assignmentGroups:[];s.entries=Array.isArray(s.entries)?s.entries:[];s.employees=Array.isArray(s.employees)?s.employees:[];return s;}
 function norm(x){return String(x||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670]/g,"").replace(/\u0640/g,"").replace(/[إأآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g,"").toLowerCase();}
 function same(a,b){return norm(a)===norm(b);}
@@ -58,10 +77,11 @@ function mergeHistoricalDuplicateGroups(){
  var message="سيتم ضم تبويبات الإدارات التابعة للتكليفات التي تحمل تاريخ بداية واحداً تحت التكليف الأقدم. "+details+
   " — سيُحفظ رقم التكليف الأقدم، وتبقى أرقام التبويبات والسجلات وتواريخ المراجعة والاعتمادات كما هي. لن تُحذف ساعات أو مبالغ أو سجلات عمليات. هل تريد تنفيذ المعالجة؟";
  if(!window.confirm(message))return;
+ if(!api.beginOperation("معالجة التكليفات المكررة","يجري ضم التبويبات والسجلات مع الاحتفاظ بالأرقام والاعتمادات وسجل التدقيق.",$("ot-assignment-merge-duplicates")))return;
  api.workflow("assignment-groups/merge-duplicates",{}).then(function(result){
   var count=Array.isArray(result.merged)?result.merged.length:0;
-  api.say("تمت معالجة "+count+" تاريخ مكرر. جُمعت التبويبات تحت أرقام التكليفات الرئيسية الأقدم مع الاحتفاظ بالسجلات والاعتمادات.");
- }).catch(function(error){api.say(error.message,true);});
+  api.completeOperation("تمت معالجة "+count+" تاريخ مكرر، وحُفظت التبويبات والسجلات والاعتمادات تحت التكليفات الرئيسية.",assignmentOperationContext());
+ }).catch(function(error){api.failOperation(error,"تعذّرت معالجة التكليفات المكررة.");});
 }
 function renderCreateAvailability(){
  var from=$("ot-assignment-from").value,button=$("ot-assignment-create"),message=$("ot-assignment-create-lock-message");
@@ -251,18 +271,18 @@ function addSelectedDepartments(){
   createdBy:api.getState().ownerName||"مستخدم",masterAssignmentId:g.id,masterNumber:g.number,
   isSupplement:isSupplement,supplementType:isSupplement?"department":"",supplementSequence:isSupplement?supplementSequence:0
  };
+ if(!api.beginOperation("إضافة إدارة إلى التكليف","يجري إنشاء تبويب الإدارة وربطه بالتكليف الرئيسي.",$("ot-assignment-add-departments")))return;
  s.assignments.push(child);g.tabIds.push(child.id);
  if(!Array.isArray(g.departments))g.departments=[];
  if(!g.departments.some(function(name){return norm(name)===norm(department);}))g.departments.push(department);
  activeGroupId=g.id;activeAssignmentId=child.id;
  api.save().then(function(){
   $("ot-assignment-date").value=g.fromDate;lastDate=g.fromDate;batch=[];
-  render();api.selectTab("assignments");
-  api.say("تمت إضافة إدارة "+department+" إلى التكليف "+g.number+".");
+  api.completeOperation("تمت إضافة إدارة "+department+" إلى التكليف "+g.number+". ستظهر في قائمة الإدارات بعد التحديث.",assignmentOperationContext());
  }).catch(function(error){
   s.assignments=s.assignments.filter(function(a){return a.id!==child.id;});
   Object.keys(g).forEach(function(key){delete g[key];});Object.assign(g,snapshotGroup);
-  render();api.say(error.message||"تعذرت إضافة الإدارة؛ لم تُحفظ التغييرات.",true);
+  render();api.failOperation(error,"تعذرت إضافة الإدارة؛ لم تُحفظ التغييرات.");
  });
 }
 function removeDepartmentTab(assignmentId){
@@ -277,6 +297,7 @@ function removeDepartmentTab(assignmentId){
  if(!window.confirm("إزالة إدارة "+tab.department+" من التكليف "+g.number+"؟ لن تُحذف بيانات الموظفين أو أي سجل محفوظ."))return;
  var groupSnapshot=JSON.parse(JSON.stringify(g)),index=s.assignments.indexOf(tab),tabSnapshot=JSON.parse(JSON.stringify(tab));
  var removedId=tab.id;
+ if(!api.beginOperation("إزالة الإدارة","يجري تحديث ارتباطات الإدارات والتكليف الرئيسي.",null))return;
  g.tabIds=g.tabIds.filter(function(id){return id!==removedId;});
  var remainingTabs=groupTabs(g);
  if(!remainingTabs.some(function(a){return norm(a.department)===norm(tab.department);})){
@@ -285,11 +306,14 @@ function removeDepartmentTab(assignmentId){
  s.assignments=s.assignments.filter(function(a){return a.id!==removedId;});
  if(activeAssignmentId===removedId){var next=remainingTabs.find(function(a){return editable(a);})||remainingTabs[0];activeAssignmentId=next?next.id:"";}
  api.save().then(function(){
-  batch=[];render();api.say("تمت إزالة الإدارة الفارغة من التكليف. بقي رقم التكليف الرئيسي وتاريخه محفوظين.");
+  batch=[];
+  var remaining=groupTabs(g),next=remaining.find(function(item){return editable(item);})||remaining[0]||null;
+  activeAssignmentId=next?next.id:"";
+  api.completeOperation("تمت إزالة الإدارة الفارغة من التكليف. بقي رقم التكليف الرئيسي وتاريخه محفوظين.",assignmentOperationContext());
  }).catch(function(error){
   Object.keys(g).forEach(function(key){delete g[key];});Object.assign(g,groupSnapshot);
   s.assignments.splice(Math.max(0,index),0,tabSnapshot);
-  render();api.say(error.message||"تعذرت إزالة الإدارة.",true);
+  render();api.failOperation(error,"تعذرت إزالة الإدارة.");
  });
 }
 function confirmDiscardPendingBatch(action){
@@ -478,10 +502,11 @@ function saveDay(){
   });
  }
  if(exceeded&&!window.confirm("بعض الموظفين يتجاوزون حد ساعات اليوم المعتمد. سيُحفظ كل سجل مع علامة مراجعة. هل تريد المتابعة؟"))return;
+ if(!api.beginOperation("حفظ يوم العمل","يجري حفظ ساعات "+candidate.length+" موظفاً ليوم "+date+" في قاعدة البيانات المركزية.",$("ot-assignment-save-day")))return;
  candidate.forEach(function(r){s.entries.push(r);});
  s.entries.sort(function(x,y){return x.date.localeCompare(y.date)||x.start.localeCompare(y.start);});
- api.save().then(function(){batch=[];$("ot-assignment-day-note").value="";render();api.say("تم حفظ "+candidate.length+" موظفاً ليوم "+date+".");})
- .catch(function(err){var ids=candidate.map(function(r){return r.id;});s.entries=s.entries.filter(function(r){return ids.indexOf(r.id)<0;});api.say(err.message,true);});
+ api.save().then(function(){batch=[];$("ot-assignment-day-note").value="";api.completeOperation("تم حفظ "+candidate.length+" موظفاً ليوم "+date+". ستعود إلى الإدارة واليوم نفسيهما بعد التحديث.",assignmentOperationContext());})
+ .catch(function(err){var ids=candidate.map(function(r){return r.id;});s.entries=s.entries.filter(function(r){return ids.indexOf(r.id)<0;});api.failOperation(err,"تعذّر حفظ يوم العمل.");});
 }
 function summariesFromRecords(records){
  var map=Object.create(null);
@@ -765,9 +790,10 @@ function createMissedDepartmentSupplement(){
  if(!department||groupTabs(g).some(function(a){return same(a.department,department);})){api.say("الإدارة محددة مسبقاً في هذا التكليف أو لم يتم اختيارها.",true);return;}
  var sequence=groupTabs(g).filter(function(a){return a.isSupplement;}).length+1,number=g.number+"-إ"+String(sequence).padStart(2,"0");
  var child={id:api.uid("asg_"),number:number,department:department,fromDate:g.fromDate,toDate:g.toDate,title:g.title+" · إدارة منسية",description:"ملحق لإضافة الإدارة "+department+" إلى التكليف الرئيسي "+g.number+" دون إنشاء تكليف رئيسي جديد.",status:"open",workflowStatus:"draft",createdAt:new Date().toISOString(),createdBy:api.getState().ownerName||"مستخدم",masterAssignmentId:g.id,masterNumber:g.number,isSupplement:true,supplementType:"department",supplementSequence:sequence};
+ if(!api.beginOperation("إضافة الإدارة المنسية","يجري إنشاء تبويب الإدارة الملحق وربطه بالتكليف المعتمد.",$("ot-missed-create-department")))return;
  s.assignments.push(child);g.tabIds.push(child.id);activeGroupId=g.id;activeAssignmentId=child.id;
- api.save().then(function(){$("ot-assignment-date").value=g.fromDate;lastDate=g.fromDate;batch=[];render();api.selectTab("assignments");api.say("أضيف تبويب الإدارة "+department+" تحت التكليف الرئيسي "+g.number+".");})
- .catch(function(error){s.assignments=s.assignments.filter(function(a){return a.id!==child.id;});g.tabIds=g.tabIds.filter(function(id){return id!==child.id;});api.say(error.message,true);});
+ api.save().then(function(){$("ot-assignment-date").value=g.fromDate;lastDate=g.fromDate;batch=[];api.completeOperation("أضيف تبويب الإدارة "+department+" تحت التكليف الرئيسي "+g.number+".",assignmentOperationContext());})
+ .catch(function(error){s.assignments=s.assignments.filter(function(a){return a.id!==child.id;});g.tabIds=g.tabIds.filter(function(id){return id!==child.id;});api.failOperation(error,"تعذرت إضافة الإدارة المنسية.");});
 }
 function createMissedSupplement(){
  var s=data(),g=groupById($("ot-missed-master-select").value),department=$("ot-missed-employee-department").value,emp=api.employee(missedEmployeeId);
@@ -777,13 +803,15 @@ function createMissedSupplement(){
  if(groupRecords(g,true).some(function(r){return r.employeeId===emp.id&&!r.voidedAt;})){api.say("الموظف لديه سجلات بالفعل في هذا التكليف. لا يمكن إنشاء ملحق مكرر له.",true);return;}
  var sequence=groupTabs(g).filter(function(a){return a.isSupplement;}).length+1,number=g.number+"-م"+String(sequence).padStart(2,"0");
  var child={id:api.uid("asg_"),number:number,department:department,fromDate:g.fromDate,toDate:g.toDate,title:g.title+" · ملحق موظف منسي",description:"ملحق مستقل لإضافة الموظف "+emp.name+" بعد اكتمال مراجعة التبويبات الأصلية.",status:"open",workflowStatus:"draft",createdAt:new Date().toISOString(),createdBy:api.getState().ownerName||"مستخدم",masterAssignmentId:g.id,masterNumber:g.number,isSupplement:true,supplementType:"employee",supplementSequence:sequence};
+ if(!api.beginOperation("إضافة الموظف المنسي","يجري إنشاء ملحق الموظف وربطه بالإدارة والتكليف المعتمد.",$("ot-missed-create-supplement")))return;
  s.assignments.push(child);g.tabIds.push(child.id);activeGroupId=g.id;activeAssignmentId=child.id;
- api.save().then(function(){$("ot-assignment-date").value=g.fromDate;lastDate=g.fromDate;batch=[];render();api.selectTab("assignments");addEmployee(emp.id);api.say("تم إنشاء "+number+" للموظف "+emp.name+" تحت التكليف الرئيسي نفسه.");})
- .catch(function(e){s.assignments=s.assignments.filter(function(a){return a.id!==child.id;});g.tabIds=g.tabIds.filter(function(id){return id!==child.id;});api.say(e.message,true);});
+ api.save().then(function(){$("ot-assignment-date").value=g.fromDate;lastDate=g.fromDate;batch=[];api.completeOperation("تم إنشاء "+number+" للموظف "+emp.name+" تحت التكليف الرئيسي نفسه.",assignmentOperationContext());})
+ .catch(function(e){s.assignments=s.assignments.filter(function(a){return a.id!==child.id;});g.tabIds=g.tabIds.filter(function(id){return id!==child.id;});api.failOperation(e,"تعذر إنشاء ملحق الموظف المنسي.");});
 }
 function activeAssignmentPanel(){var panel=document.querySelector(".ot-panel.is-active");return panel&&panel.dataset.panel||"";}
 function render(){
  var s=data();if(!s)return;
+ restoreAssignmentReloadContext(s);
  assignmentRecordIndex=null;
  var panel=activeAssignmentPanel();
  if(panel==="assignments"){
@@ -816,6 +844,7 @@ function deleteMasterGroup(){
 
  var snapshot=JSON.parse(JSON.stringify(s)),deletedGroupId=g.id;
  var removedTabIds=new Set(tabs.map(function(a){return a.id;}));
+ if(!api.beginOperation("حذف التكليف الرئيسي","يجري حذف التكليف وتبويبات الإدارات ومسودات سجلاتها من قاعدة البيانات.",$("ot-assignment-delete-master")))return;
  var oldActiveGroupId=activeGroupId,oldActiveAssignmentId=activeAssignmentId;
  s.entries=s.entries.filter(function(record){return !removedTabIds.has(record.assignmentId);});
  s.assignments=s.assignments.filter(function(tab){return !removedTabIds.has(tab.id);});
@@ -833,15 +862,7 @@ function deleteMasterGroup(){
   if(masterSelect)masterSelect.value=activeGroupId;
   var departmentSelect=$("ot-assignment-select");
   if(departmentSelect)departmentSelect.value=activeAssignmentId;
-
-  // Persisted deletion remains successful even if a different UI widget needs refreshing.
-  try{
-   render();
-   api.say("تم حذف التكليف الرئيسي "+(g.number||"")+" وتبويباته بنجاح. بقيت قاعدة الموظفين والإعدادات وبقية التكليفات كما هي.");
-  }catch(renderError){
-   if(window.console&&console.error)console.error("حُذف التكليف في قاعدة البيانات، لكن تعذّر تحديث عرض الشاشة:",renderError);
-   api.say("تم حذف التكليف وحفظ العملية في قاعدة البيانات. حدّث الصفحة لإظهار القائمة الجديدة.",true);
-  }
+  api.completeOperation("تم حذف التكليف الرئيسي "+(g.number||"")+" وتبويباته بنجاح. بقيت قاعدة الموظفين والإعدادات وبقية التكليفات كما هي.",assignmentOperationContext());
  }).catch(function(error){
   var current=data();
   if(current){
@@ -852,7 +873,7 @@ function deleteMasterGroup(){
   activeAssignmentId=oldActiveAssignmentId;
   batch=[];
   try{render();}catch(renderError){if(window.console&&console.error)console.error("تعذّر تحديث الشاشة بعد التراجع عن حذف التكليف:",renderError);}
-  api.say(error.message||"تعذّر حذف التكليف الرئيسي. لم تُعتمد عملية الحذف.",true);
+  api.failOperation(error,"تعذّر حذف التكليف الرئيسي. لم تُعتمد عملية الحذف.");
  });
 }
 function createAssignment(ev){
@@ -881,14 +902,16 @@ function createAssignment(ev){
   var g=groupById(editingGroupId),tabs=groupTabs(g);
   if(!g||tabs.some(function(a){return (a.workflowStatus||"draft")!=="draft";})){api.say("لا يمكن تعديل بيانات التكليف بعد إرسال أحد تبويباته للمراجعة.",true);return;}
   if(!masterEditSnapshot)masterEditSnapshot=JSON.parse(JSON.stringify(g));
+  if(!api.beginOperation("حفظ تعديل التكليف","يجري تحديث بيانات التكليف الرئيسي وتبويبات الإدارات التابعة له.",$("ot-assignment-create")))return;
   g.title=title;g.description=$("ot-assignment-description").value.trim();g.fromDate=from;g.toDate=to;
   tabs.forEach(function(a){a.title=title;a.description=g.description;a.fromDate=from;a.toDate=to;});
   api.save().then(function(){
-   editingGroupId="";masterEditSnapshot=null;$("ot-assignment-cancel-edit").hidden=true;render();api.say("تم حفظ تعديل التكليف الرئيسي وتحديث تبويباته.");
+   editingGroupId="";masterEditSnapshot=null;
+   api.completeOperation("تم حفظ تعديل التكليف الرئيسي وتحديث تبويباته.",assignmentOperationContext());
   }).catch(function(error){
    var saved=groupById(editingGroupId);
    if(saved&&masterEditSnapshot){Object.assign(saved,masterEditSnapshot);groupTabs(saved).forEach(function(a){a.title=saved.title;a.description=saved.description;a.fromDate=saved.fromDate;a.toDate=saved.toDate;});}
-   $("ot-assignment-cancel-edit").hidden=false;render();api.say(error.message,true);
+   $("ot-assignment-cancel-edit").hidden=false;render();api.failOperation(error,"تعذّر حفظ تعديل التكليف الرئيسي.");
   });
   return;
  }
@@ -899,16 +922,16 @@ function createAssignment(ev){
   fromDate:from,toDate:to,departments:[],tabIds:[],createdAt:new Date().toISOString(),
   createdBy:api.getState().ownerName||"مستخدم",reviewHistory:[]
  };
+ if(!api.beginOperation("إنشاء التكليف الرئيسي","يجري حجز تاريخ التكليف وحفظ بياناته في قاعدة البيانات المركزية.",$("ot-assignment-create")))return;
  s.assignmentGroups.push(group);
  activeGroupId=groupId;activeAssignmentId="";batch=[];lastDate=from;
  api.save().then(function(){
   $("ot-assignment-date").value=from;
-  render();api.selectTab("assignments");
-  api.say("تم إنشاء التكليف الرئيسي "+number+" وحجز تاريخ "+from+". أضف الإدارات من قسم «إضافة الإدارات للتكليف المحدد».");
+  api.completeOperation("تم إنشاء التكليف الرئيسي "+number+" وحجز تاريخ "+from+". ستعود إلى التكليف بعد تحديث الصفحة لإضافة الإدارات.",assignmentOperationContext());
  }).catch(function(err){
   s.assignmentGroups=s.assignmentGroups.filter(function(x){return x.id!==groupId;});
   activeGroupId="";activeAssignmentId="";render();
-  api.say(err.message||"تعذر إنشاء التكليف الرئيسي وحجز تاريخه.",true);
+  api.failOperation(err,"تعذّر إنشاء التكليف الرئيسي وحجز تاريخه.");
  });
 }
 function submitAssignment(){

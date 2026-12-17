@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=22">
+<link rel="stylesheet" href="assets/overtime.css?v=23">
 </head>
 <body>
 <div id="chrome"></div>
@@ -345,13 +345,24 @@
     </div>
   </div>
 </dialog>
+<div id="ot-operation-overlay" class="ot-operation-overlay" hidden aria-hidden="true">
+  <div class="ot-operation-dialog" role="dialog" aria-modal="true" aria-labelledby="ot-operation-title">
+    <div id="ot-operation-indicator" class="ot-operation-indicator" aria-hidden="true"><span></span></div>
+    <div class="ot-operation-copy">
+      <h2 id="ot-operation-title">جارٍ تنفيذ العملية</h2>
+      <p id="ot-operation-detail">يتم حفظ البيانات في قاعدة البيانات المركزية. يرجى عدم إغلاق الصفحة.</p>
+    </div>
+    <div id="ot-operation-progress" class="ot-operation-progress" aria-hidden="true"><span></span></div>
+    <small id="ot-operation-status">جارٍ الاتصال بالخادم…</small>
+  </div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime.js?v=26"></script>
-<script src="assets/overtime-assignments.js?v=21"></script>
+<script src="assets/overtime.js?v=27"></script>
+<script src="assets/overtime-assignments.js?v=22"></script>
 </body>
 </html>

@@ -107,8 +107,8 @@ test("master assignment reserves its start date before departments are selected 
 
 test("master task toolbar and save controls span the full form width", () => {
   assert.ok(html.includes('id="ot-assignment-guidance"'));
-  assert.ok(html.includes('assets/overtime.css?v=22'));
-  assert.ok(html.includes('assets/overtime-assignments.js?v=21'));
+  assert.ok(html.includes('assets/overtime.css?v=23'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=22'));
   assert.match(css, /\.ot-assignment-header \.ot-assignment-master-toolbar,[\s\S]*?grid-column:1\/-1/);
   assert.match(css, /\.ot-assignment-master-actions\{display:flex/);
 });
@@ -164,4 +164,31 @@ test("master task deletion confirms the server save before rendering and never r
   assert.ok(deletion.includes("حدّث الصفحة لإظهار القائمة الجديدة"));
   assert.ok(deletion.includes('activeAssignmentId=nextTab?nextTab.id:""'));
   assert.ok(html.includes('assets/overtime-assignments.js?v=21'));
+});
+
+
+test("long data mutations display a blocking animated operation overlay and refresh after success", () => {
+  assert.ok(html.includes('id="ot-operation-overlay"'));
+  assert.ok(css.includes("@keyframes ot-operation-spin"));
+  assert.ok(css.includes("@keyframes ot-operation-progress"));
+  assert.ok(client.includes("function beginOperation(title,detail,button)"));
+  assert.ok(client.includes("function completeOperation(message,context)"));
+  assert.ok(client.includes("function failOperation(error,fallback)"));
+  assert.ok(client.includes("window.location.reload()"));
+  assert.ok(client.includes("ot-operation-reload-message"));
+});
+
+test("creating and deleting assignment data triggers progress feedback and restores active task context", () => {
+  assert.ok(assignments.includes('api.beginOperation("إنشاء التكليف الرئيسي"'));
+  assert.ok(assignments.includes('api.beginOperation("حذف التكليف الرئيسي"'));
+  assert.ok(assignments.includes('api.beginOperation("إضافة إدارة إلى التكليف"'));
+  assert.ok(assignments.includes('api.beginOperation("حفظ يوم العمل"'));
+  assert.ok(assignments.includes("function restoreAssignmentReloadContext(s)"));
+  assert.ok(assignments.includes("assignmentOperationContext()"));
+});
+
+test("employee and standalone overtime record create/delete operations use the same feedback", () => {
+  assert.ok(client.includes('beginOperation(isNewEmployee?"إضافة موظف جديد":"حفظ تعديل بيانات الموظف"'));
+  assert.ok(client.includes('beginOperation("حذف ملف الموظف"'));
+  assert.ok(client.includes('beginOperation("حذف سجل العمل الإضافي"'));
 });
