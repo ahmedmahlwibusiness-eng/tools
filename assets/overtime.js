@@ -147,9 +147,10 @@ function renderWorkspaceOptions(){
  if(state.active&&state.spaces.some(function(s){return s.id===state.active.id;}))select.value=state.active.id;
  var has=!!state.active;
  document.querySelectorAll("#ot-app .ot-tabs,#ot-app .ot-panel,#ot-app .ot-hero").forEach(function(n){n.hidden=!has;});
- $("ot-duplicate-workspace").disabled=!has;
+ $("ot-duplicate-workspace").disabled=!has||!state.permissions.overtime_manage_workspaces;
 }
 function createWorkspace(){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إنشاء الشركات أو الفروع.",true);return;}
  var name=window.prompt("اكتب اسم الشركة أو الفرع الجديد:","شركة جديدة");
  if(name===null)return;
  name=name.trim().slice(0,140);
@@ -158,6 +159,7 @@ function createWorkspace(){
  putSpace(s).then(function(){renderAll();}).catch(function(e){say(e.message,true);});
 }
 function duplicateWorkspace(){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إنشاء مساحة عمل جديدة.",true);return;}
  var s=active();if(!s)return;
  var name=window.prompt("اسم مساحة العمل المنسوخة:",(s.company.name||"شركة")+" – نسخة");
  if(name===null)return;
@@ -529,7 +531,7 @@ function downloadBackupData(workspaces,filename){
  var data={format:"tg-overtime-backup-v1",exportedAt:new Date().toISOString(),workspaces:workspaces};
  var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename||"نسخة-احتياطية-الاجر-الاضافي.json";a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
 }
-function exportBackup(){downloadBackupData(state.spaces,"نسخة-احتياطية-الاجر-الاضافي.json");}
+function exportBackup(){if(!state.permissions.overtime_export){say("لا تملك صلاحية تصدير البيانات.",true);return;}downloadBackupData(state.spaces,"نسخة-احتياطية-الاجر-الاضافي.json");}
 function showLocalMigrationFallback(local){
  showNoWorkspace("لم يتم ترحيل البيانات المحلية. ما زالت محفوظة في هذا المتصفح فقط. نزّل نسخة احتياطية قبل إنشاء مساحة جديدة أو إعادة المحاولة.");
  var card=$("ot-access-card"),actions=document.createElement("div");
@@ -551,6 +553,7 @@ function showLocalMigrationFallback(local){
  actions.appendChild(backup);actions.appendChild(create);card.appendChild(actions);
 }
 function importBackup(file){
+ if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية استيراد مساحات العمل.",true);return;}
  if(!file)return;var reader=new FileReader();
  reader.onload=function(){try{
   var data=JSON.parse(String(reader.result||""));if(data.format!=="tg-overtime-backup-v1"||!Array.isArray(data.workspaces))throw new Error("ملف النسخة الاحتياطية غير معروف.");
@@ -603,8 +606,8 @@ function bind(){
  $("ot-brand-form").addEventListener("submit",saveBrand);$("ot-brand-logo").addEventListener("change",function(){readLogo(this.files&&this.files[0]);});
  $("ot-brand-clear-logo").addEventListener("click",function(){state.logoDraft="";active().brand.logoData="";drawLogoPreview();refreshPreview();});
  ["ot-brand-company","ot-brand-branch","ot-brand-address","ot-brand-contact","ot-brand-primary","ot-brand-secondary","ot-brand-heading","ot-brand-show-logo","ot-brand-watermark"].forEach(function(id){$(id).addEventListener("input",refreshPreview);$(id).addEventListener("change",refreshPreview);});
- var backup=document.createElement("button");backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية";backup.addEventListener("click",exportBackup);
- var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var restore=document.createElement("label");restore.className="btn";restore.textContent="استيراد نسخة";var file=document.createElement("input");file.type="file";file.accept="application/json,.json";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);restore.addEventListener("click",function(){file.click();});bar.appendChild(restore);}
+ var backup=document.createElement("button");backup.id="ot-backup-export";backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية";backup.addEventListener("click",exportBackup);
+ var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var restore=document.createElement("label");restore.id="ot-backup-import";restore.className="btn";restore.textContent="استيراد نسخة";var file=document.createElement("input");file.type="file";file.accept="application/json,.json";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);restore.addEventListener("click",function(){file.click();});bar.appendChild(restore);}
 }
 function syncPermissionControls(){
  var p=state.permissions||{};
@@ -616,7 +619,8 @@ function syncPermissionControls(){
  $("ot-policy-reset").disabled=!p.overtime_manage_policy;
  $("ot-brand-form").querySelector("button[type=submit]").disabled=!p.overtime_manage_brand;
  $("ot-brand-clear-logo").disabled=!p.overtime_manage_brand;
- ["ot-export-records","ot-print-records","ot-export-report","ot-print-report"].forEach(function(id){$(id).disabled=!p.overtime_export;});
+ ["ot-export-records","ot-print-records","ot-export-report","ot-print-report","ot-backup-export"].forEach(function(id){$(id).disabled=!p.overtime_export;});
+ $("ot-backup-import").style.display=p.overtime_manage_workspaces?"":"none";
  $("ot-approve-payroll").disabled=!p.overtime_approve_payroll;
  $("ot-reject-payroll").disabled=!p.overtime_approve_payroll;
 }
