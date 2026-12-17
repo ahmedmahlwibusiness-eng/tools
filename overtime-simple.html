@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#24496a"><meta name="robots" content="noindex,nofollow">
-<title>الأجر الإضافي – الواجهة المبسطة</title>
+<title>إدارة الأجر الإضافي</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="assets/tools.css?v=47"><link rel="stylesheet" href="assets/overtime-lite.css?v=2">
+<link rel="stylesheet" href="assets/tools.css?v=47"><link rel="stylesheet" href="assets/overtime-lite.css?v=3">
 </head>
 <body>
 <div id="chrome"></div>
 <main class="lite-shell">
 <header class="lite-head">
-  <div class="lite-brand"><div class="lite-mark">◷</div><div><h1>إدارة الأجر الإضافي</h1><p>واجهة مبسطة للعمل المشترك بين الإدارات والمراجعين</p></div></div>
+  <div class="lite-brand"><div class="lite-mark">◷</div><div><h1>إدارة الأجر الإضافي</h1><p>مسار عمل منظم: الموظفون ← التكليفات ← تسجيل الساعات ← المراجعة</p></div></div>
   <div class="lite-actions"><a class="lite-btn secondary" href="overtime.html">الواجهة السابقة</a><button class="lite-btn" id="lite-refresh" type="button">تحديث البيانات</button></div>
 </header>
 <div class="lite-status" id="lite-status" role="status">جارٍ التحقق من الدخول والصلاحيات…</div>
@@ -19,45 +19,64 @@
 <div class="lite-error" id="lite-access-error" hidden></div>
 <div class="lite-permissions" id="lite-permissions"></div>
 <div id="lite-app" hidden>
-  <div class="lite-workspace"><label for="lite-workspace">الشركة / الفرع</label><select id="lite-workspace"></select><span style="color:#738494;font-size:12px">يتم تحميل مساحة واحدة فقط لتقليل حجم البيانات.</span></div>
+  <div class="lite-workspace"><label for="lite-workspace">الشركة / الفرع</label><select id="lite-workspace"></select><span>اختر الشركة أو الفرع الذي تريد العمل على بياناته.</span></div>
   <section class="lite-stats">
     <div class="lite-stat"><small>الموظفون</small><strong id="lite-stat-employees">0</strong></div>
     <div class="lite-stat"><small>التكليفات الرئيسية</small><strong id="lite-stat-assignments">0</strong></div>
     <div class="lite-stat"><small>إجمالي الساعات</small><strong id="lite-stat-hours">0</strong></div>
     <div class="lite-stat"><small>المبالغ المحسوبة</small><strong id="lite-stat-amount">0</strong></div>
   </section>
-  <section class="lite-grid">
+  <nav class="lite-flow" aria-label="مراحل العمل">
+    <a href="#step-employees"><b>1</b><span><strong>قاعدة الموظفين</strong><small>إضافة ومراجعة بيانات الموظفين</small></span></a>
+    <a href="#step-assignments"><b>2</b><span><strong>التكليف الرئيسي</strong><small>تحديد الفترة والإدارات المكلفة</small></span></a>
+    <a href="#step-hours"><b>3</b><span><strong>تسجيل ساعات العمل</strong><small>إدخال ساعات كل موظف يومياً</small></span></a>
+    <a href="#step-review"><b>4</b><span><strong>المراجعة والمتابعة</strong><small>إرسال السجلات ومتابعة حالتها</small></span></a>
+  </nav>
+
+  <section class="lite-step" id="step-employees">
+    <div class="lite-step-title"><span>المرحلة الأولى</span><h2>قاعدة الموظفين</h2><p>ابدأ بتجهيز بيانات الموظفين مرة واحدة، ثم استخدمها عند إعداد التكليفات وتسجيل الساعات.</p></div>
+    <div class="lite-grid">
+      <article class="lite-box">
+        <h3>إضافة موظف</h3><p class="hint">الرقم الوظيفي واسم الموظف أساسيان، وبقية البيانات تساعد في إعداد التقارير والاحتساب.</p>
+        <form class="lite-form" id="lite-employee-form">
+          <div class="lite-field"><label>الرقم الوظيفي *</label><input id="lite-emp-code" required maxlength="40"></div>
+          <div class="lite-field"><label>اسم الموظف *</label><input id="lite-emp-name" required maxlength="120"></div>
+          <div class="lite-field"><label>المسمى الوظيفي</label><input id="lite-emp-job"></div>
+          <div class="lite-field"><label>الإدارة</label><input id="lite-emp-department"></div>
+          <div class="lite-field"><label>مركز التكلفة</label><input id="lite-emp-cost"></div>
+          <div class="lite-field"><label>الراتب الشهري</label><input id="lite-emp-salary" type="number" min="0" step="0.01" value="0"></div>
+          <div class="lite-form-actions"><button class="lite-btn" id="lite-employee-submit" type="submit">إضافة الموظف</button></div>
+        </form>
+      </article>
+      <article class="lite-box">
+        <div class="lite-box-heading"><h3>سجل الموظفين</h3><span id="lite-employee-count"></span></div>
+        <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>المسمى الوظيفي</th><th>الإدارة</th><th>مركز التكلفة</th><th>الراتب</th><th>الحالة</th></tr></thead><tbody id="lite-employees"></tbody></table></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="lite-step" id="step-assignments">
+    <div class="lite-step-title"><span>المرحلة الثانية</span><h2>إنشاء التكليف الرئيسي</h2><p>حدد رقم وعنوان التكليف وفترته، ثم اختر الإدارات التي ستشارك في التنفيذ. ينشأ تبويب مستقل لكل إدارة.</p></div>
     <article class="lite-box">
-      <h2>إضافة موظف</h2><p class="hint">تتم إدارة قاعدة الموظفين مركزياً، ويستطيع المسؤول المخوّل تحديثها.</p>
-      <form class="lite-form" id="lite-employee-form">
-        <div class="lite-field"><label>الرقم الوظيفي *</label><input id="lite-emp-code" required maxlength="40"></div>
-        <div class="lite-field"><label>اسم الموظف *</label><input id="lite-emp-name" required maxlength="120"></div>
-        <div class="lite-field"><label>المسمى الوظيفي</label><input id="lite-emp-job"></div>
-        <div class="lite-field"><label>الإدارة</label><input id="lite-emp-department"></div>
-        <div class="lite-field"><label>مركز التكلفة</label><input id="lite-emp-cost"></div>
-        <div class="lite-field"><label>الراتب الشهري</label><input id="lite-emp-salary" type="number" min="0" step="0.01" value="0"></div>
-        <div class="lite-form-actions"><button class="lite-btn" id="lite-employee-submit" type="submit">إضافة الموظف</button></div>
-      </form>
-    </article>
-    <article class="lite-box">
-      <h2>إنشاء تكليف رئيسي</h2><p class="hint">اكتب الإدارات مفصولة بفاصلة، وسيُنشأ تبويب مستقل لكل إدارة.</p>
       <form class="lite-form" id="lite-assignment-form">
         <div class="lite-field"><label>رقم التكليف</label><input id="lite-ass-number" maxlength="50"></div>
         <div class="lite-field"><label>عنوان التكليف *</label><input id="lite-ass-title" required maxlength="160"></div>
         <div class="lite-field"><label>من تاريخ *</label><input id="lite-ass-from" type="date" required></div>
         <div class="lite-field"><label>إلى تاريخ *</label><input id="lite-ass-to" type="date" required></div>
-        <div class="lite-field full"><label>الإدارات المكلفة *</label><textarea id="lite-ass-departments" required placeholder="الشؤون المالية، الإنتاج، الصيانة"></textarea></div>
-        <div class="lite-form-actions"><button class="lite-btn" id="lite-assignment-submit" type="submit">إنشاء التكليف</button></div>
+        <div class="lite-field full"><label>الإدارات المكلفة *</label><textarea id="lite-ass-departments" required placeholder="الشؤون المالية، الإنتاج، الصيانة"></textarea><small>افصل بين أسماء الإدارات بفاصلة أو فاصلة عربية.</small></div>
+        <div class="lite-form-actions"><button class="lite-btn" id="lite-assignment-submit" type="submit">إنشاء التكليف والتبويبات</button></div>
       </form>
     </article>
-  </section>
-  <section class="lite-box">
-    <h2>التكليفات ومسار المراجعة</h2><div id="lite-assignments"></div>
-  </section>
-  <section class="lite-grid">
     <article class="lite-box">
-      <h2>تسجيل ساعات العمل</h2><p class="hint">يدعم العمل الذي ينتهي بعد منتصف الليل؛ مثال 21:30 إلى 02:00.</p>
-      <form class="lite-form" id="lite-entry-form">
+      <div class="lite-box-heading"><h3>التكليفات المحفوظة</h3><small>افتح تبويب الإدارة لمتابعة الإدخال أو المراجعة.</small></div>
+      <div id="lite-assignments"></div>
+    </article>
+  </section>
+
+  <section class="lite-step" id="step-hours">
+    <div class="lite-step-title"><span>المرحلة الثالثة</span><h2>تسجيل ساعات العمل اليومية</h2><p>اختر تبويب الإدارة والموظف والتاريخ، ثم أدخل وقت البداية والنهاية والاستراحة. يدعم النظام الورديات العابرة لمنتصف الليل.</p></div>
+    <article class="lite-box">
+      <form class="lite-form lite-entry-form" id="lite-entry-form">
         <div class="lite-field full"><label>التكليف / الإدارة *</label><select id="lite-assignment-select" required></select></div>
         <div class="lite-field full"><label>الموظف *</label><select id="lite-employee-select" required></select></div>
         <div class="lite-field"><label>تاريخ بداية الوردية *</label><input id="lite-entry-date" type="date" required></div>
@@ -67,15 +86,16 @@
         <div class="lite-field full"><label>ملاحظات</label><textarea id="lite-entry-note"></textarea></div>
         <div class="lite-form-actions"><button class="lite-btn" id="lite-entry-submit" type="submit">حفظ ساعات العمل</button></div>
       </form>
-    </article>
-    <article class="lite-box">
-      <h2>قاعدة الموظفين <span id="lite-employee-count" style="color:#7b8994;font-size:12px"></span></h2>
-      <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>المسمى</th><th>الإدارة</th><th>مركز التكلفة</th><th>الراتب</th><th>الحالة</th></tr></thead><tbody id="lite-employees"></tbody></table></div>
+      <div class="lite-tip">مثال: من 21:30 إلى 02:00 — يعتبر وقت النهاية في اليوم التالي تلقائياً عند كونه أسبق من وقت البداية.</div>
     </article>
   </section>
-  <section class="lite-box">
-    <h2>سجل ساعات العمل</h2>
-    <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>الإدارة</th><th>الوقت</th><th>الساعات</th><th>المبلغ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="lite-entries"></tbody></table></div>
+
+  <section class="lite-step" id="step-review">
+    <div class="lite-step-title"><span>المرحلة الرابعة</span><h2>المراجعة والمتابعة</h2><p>تابع السجلات حسب التاريخ والموظف والإدارة، وأرسل الساعات للمراجعة. تظهر حالة كل سجل بوضوح.</p></div>
+    <article class="lite-box">
+      <div class="lite-box-heading"><h3>سجل ساعات العمل</h3><small>أحدث السجلات تظهر أولاً.</small></div>
+      <div class="lite-table-wrap"><table class="lite-table"><thead><tr><th>التاريخ</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>الإدارة</th><th>الوقت</th><th>الساعات</th><th>المبلغ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="lite-entries"></tbody></table></div>
+    </article>
   </section>
 </div>
 </main>
