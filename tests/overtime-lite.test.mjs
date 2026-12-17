@@ -18,6 +18,7 @@ test("lightweight overtime UI uses the existing authenticated overtime API", () 
   assert.match(js, /\/api\/permissions/);
   assert.match(js, /\/api\/overtime\/workspaces\/summary/);
   assert.match(js, /\/api\/overtime\/workspaces\//);
+  assert.match(js, /assignments\/.*\/entries\/batch/);
   assert.match(js, /assignments\/.*\/submit/);
   assert.match(js, /employees\/.*\/review/);
 });
