@@ -139,7 +139,7 @@ function renderEntries() {
 }
 function renderFormOptions() {
   var w = active();
-  $("lite-employee-select").innerHTML = (w ? w.employees || [] : []).filter(function (e) { return e.isActive !== false; }).map(function (e) {
+  setHTML("lite-employee-select", (w ? w.employees || [] : []).filter(function (e) { return e.isActive !== false; }).map(function (e) {
     return '<option value="' + esc(e.id) + '">' + esc(e.name) + " — " + esc(e.code) + "</option>";
   }).join(""));
   setHTML("lite-assignment-select", (w ? w.assignments || [] : []).filter(function (a) { return a.workflowStatus === "draft" || a.workflowStatus === "needs_changes"; }).map(function (a) {
