@@ -340,8 +340,47 @@ function allowedIds(){
 function deniedCard(){return el('div',{'class':'auth-card'},[el('h2',{text:'هذه الأداة غير متاحة لحسابك'}),el('p',{text:'تواصل مع مدير الموقع إن كنت تحتاج إليها.'}),el('a',{'class':'btn',href:'./',text:'العودة للرئيسية'})])}
 /* التنقل الفردي لكل أداة أُلغي؛ تبقى الأدوات في بطاقات الصفحة الرئيسية. */
 function paintNav(){return;}
+var toolSearchQuery='';
+function renderToolCatalog(box,items){
+  var groups=[
+   {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'ai',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
+   {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
+   {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
+   {id:'work',title:'إدارة العمل والميزانيات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'budget',ids:['transfer_memos','budget']}
+  ];
+  var query=toolSearchQuery.trim().toLocaleLowerCase();
+  var visibleCount=0;
+  box.textContent='';
+  box.classList.remove('tool-cards');
+  box.classList.add('tool-catalog');
+  groups.forEach(function(group){
+   var groupItems=items.filter(function(item){return group.ids.indexOf(item.id)>=0&&(!query||(item.title+' '+item.description).toLocaleLowerCase().indexOf(query)>=0)});
+   if(!groupItems.length)return;
+   visibleCount+=groupItems.length;
+   var section=el('section',{'class':'tool-group','aria-labelledby':'tool-group-'+group.id});
+   var head=el('div',{'class':'tool-group-head'}),groupIcon=el('span',{'class':'tool-group-icon','aria-hidden':'true'});
+   groupIcon.appendChild(icon(group.icon));
+   var copy=el('div',{'class':'tool-group-copy'});
+   copy.appendChild(el('h2',{id:'tool-group-'+group.id,text:group.title}));
+   copy.appendChild(el('p',{text:group.description}));
+   head.appendChild(groupIcon);head.appendChild(copy);head.appendChild(el('span',{'class':'tool-group-count',text:groupItems.length+' أداة'}));
+   var grid=el('div',{'class':'tool-cards tool-group-grid'});
+   groupItems.forEach(function(item){
+    var a=el('a',{'class':'tool-card',href:item.url});
+    var cardIcon=el('span',{'class':'tool-card-icon','aria-hidden':'true'});cardIcon.innerHTML=item.icon||'';
+    a.appendChild(cardIcon);a.appendChild(el('h3',{text:item.title}));a.appendChild(el('p',{text:item.description}));
+    a.appendChild(el('span',{'class':'tool-card-cta',text:'فتح الأداة ←'}));grid.appendChild(a);
+   });
+   section.appendChild(head);section.appendChild(grid);box.appendChild(section);
+  });
+  var status=$('#tool-search-status');
+  if(status)status.textContent=query?(visibleCount?'يعرض '+visibleCount+' أداة':'لا توجد أدوات تطابق بحثك.'):(visibleCount?'عدد الأدوات المتاحة: '+visibleCount:'');
+  return visibleCount;
+}
 function paintCards(){
   var box=$('#tool-cards');if(!box)return;
+  var search=$('#tool-search-input');
+  if(search&&!search.dataset.bound){search.dataset.bound='true';search.addEventListener('input',function(){toolSearchQuery=search.value;renderToolCatalog(box,box._catalogItems||[])})}
   var base=workerBase();
   Promise.all([
    allowedIds(),
@@ -352,31 +391,20 @@ function paintCards(){
    })
   ]).then(function(results){
    var ids=results[0]||[],budgetAccess=results[1];
-   box.textContent='';
-   box.classList.remove('tool-catalog');
-   box.classList.add('tool-cards');
-   var any=0;
+   var catalogItems=[];
    TOOLS.forEach(function(t){
     if(ids.indexOf(t.id)<0)return;
-    any=1;
-    var a=el('a',{'class':'tool-card',href:t.u});
-    a.innerHTML=TI[t.id]||'';
-    a.appendChild(el('h2',{text:t.t}));
-    a.appendChild(el('p',{text:t.d}));
-    box.appendChild(a);
+    catalogItems.push({id:t.id,title:t.t,description:t.d,url:t.u,icon:TI[t.id]||''});
    });
    if(budgetAccess&&budgetAccess.canUse===true){
-    any=1;
-    var budgetCard=el('a',{'class':'tool-card budget-tool-card',href:'budget.html'});
-    budgetCard.innerHTML=TI.budget;
-    budgetCard.appendChild(el('h2',{text:'إنشاء موازنة تقديرية'}));
-    budgetCard.appendChild(el('p',{text:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.'}));
-    box.appendChild(budgetCard);
+    catalogItems.push({id:'budget',title:'إنشاء موازنة تقديرية',description:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.',url:'budget.html',icon:TI.budget});
    }
-   if(loggedIn())any=1;
-   if(!any)box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات متاحة لحسابك حالياً.'}));
+   box._catalogItems=catalogItems;
+   if(catalogItems.length)renderToolCatalog(box,catalogItems);
+   else{box.textContent='';box.classList.remove('tool-catalog');box.appendChild(el('p',{'class':'page-lead',text:loggedIn()?'لا توجد أدوات متاحة لحسابك حالياً.':'سجّل الدخول لعرض الأدوات المتاحة لحسابك.'}));}
   }).catch(function(){
    box.textContent='';
+   box.classList.remove('tool-catalog');
    box.appendChild(el('p',{'class':'page-lead',text:'تعذّر تحميل الأدوات. حدّث الصفحة وحاول مجدداً.'}));
   });
  }
@@ -1257,5 +1285,5 @@ function init(){
  if(loggedIn()&&!onLoginPage())loadRemindersWidget();
  chrome();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 
-window.TG={D:D,H:H,B:B,$:$,$:$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
+window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();
