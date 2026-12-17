@@ -144,3 +144,6 @@
 
 .ot-bad-flag{display:inline-block;padding:.18rem .45rem;border-radius:6px;background:#fff0eb;color:#ad3525;font-size:.72rem;font-weight:800}.ot-ok-flag{display:inline-block;padding:.18rem .45rem;border-radius:6px;background:#e8f6ee;color:#187346;font-size:.72rem;font-weight:800}.ot-calculation-preview.ot-preview-danger{border-color:#d97860;background:#fff4f0}
 .ot-workspace-actions label.btn{cursor:pointer}.ot-workspace-actions label.btn input{display:none}
+
+.ot-current-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.9rem 0}.ot-permission-item{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:11px;background:var(--soft);font-size:.8rem}.ot-permission-item strong{font-size:.72rem;white-space:nowrap}.ot-permission-item .is-granted{color:#16804a}.ot-permission-item .is-denied{color:var(--muted)}
+@media(max-width:640px){.ot-current-permissions{grid-template-columns:1fr}}
