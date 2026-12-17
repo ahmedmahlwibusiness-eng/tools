@@ -102,5 +102,5 @@ test('internal staff tool permissions render as fixed square tiles on desktop an
   assert.ok(adminCompactCss.includes('box-sizing:border-box'));
   assert.ok(adminCompactCss.includes('align-items:stretch'));
   assert.ok(adminCompactCss.includes('align-self:center'));
-  assert.ok(adminHtml.includes('assets/admin-compact.css?v=2'));
+  assert.ok(adminHtml.includes('assets/admin-compact.css?v=3'));
 });
