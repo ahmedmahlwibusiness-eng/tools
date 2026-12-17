@@ -146,3 +146,22 @@ test("choosing an already-reserved task date opens that saved task instead of tr
   assert.ok(assignments.includes("sameOpenedTask=!!current"));
   assert.ok(assignments.includes("لا تنشئ تكليفاً آخر؛ أضف الإدارات"));
 });
+
+
+test("assignment tab renders tolerate missing optional controls without aborting task deletion", () => {
+  assert.ok(assignments.includes("function setDisabled(id,value)"));
+  assert.ok(assignments.includes("if(!element){"));
+  assert.ok(assignments.includes('setDisabled("ot-assignment-submit",true)'));
+  assert.ok(assignments.includes('setDisabled("ot-assignment-print-current-tab",true)'));
+});
+
+test("master task deletion confirms the server save before rendering and never rolls back a successful deletion because of a UI error", () => {
+  const deletion = assignments.slice(assignments.indexOf("function deleteMasterGroup()"), assignments.indexOf("function createAssignment("));
+  assert.ok(deletion.includes("api.save().then(function(saved)"));
+  assert.ok(deletion.includes("var fresh=data()"));
+  assert.ok(deletion.includes("try{\n   render();"));
+  assert.ok(deletion.includes("catch(renderError)"));
+  assert.ok(deletion.includes("حدّث الصفحة لإظهار القائمة الجديدة"));
+  assert.ok(deletion.includes('activeAssignmentId=nextTab?nextTab.id:""'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=21'));
+});
