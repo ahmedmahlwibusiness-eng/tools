@@ -1,0 +1,272 @@
+/* Central, SQLite-backed Durable Object store for overtime workspaces and approvals. */
+const PREFIX = "overtime:workspace:";
+const MAX_WORKSPACE_BYTES = 1800000;
+
+function response(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+function clone(value) { return JSON.parse(JSON.stringify(value)); }
+function validId(value) { return /^[A-Za-z0-9_-]{1,100}$/.test(String(value || "")); }
+function actorName(actor) { return String(actor && actor.name || actor && actor.email || "مستخدم").slice(0, 100); }
+function audit(record, action, actor, details = "") {
+  record.events = Array.isArray(record.events) ? record.events : [];
+  record.events.push({
+    action,
+    at: new Date().toISOString(),
+    actorKey: String(actor && actor.key || "").slice(0, 180),
+    actorName: actorName(actor),
+    details: String(details || "").slice(0, 400)
+  });
+  if (record.events.length > 200) record.events = record.events.slice(-200);
+}
+function workspaceSize(workspace) {
+  return new TextEncoder().encode(JSON.stringify(workspace)).byteLength;
+}
+function filterPeriod(entry, input) {
+  const date = String(entry && entry.date || "");
+  const from = String(input.from || "");
+  const to = String(input.to || "");
+  const currency = String(input.currency || "");
+  return (!from || date >= from + "-01") &&
+    (!to || date <= to + "-31") &&
+    (!currency || entry.currency === currency);
+}
+
+export class OvertimeStore {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    if (request.method !== "POST") return response({ error: "Method not allowed" }, 405);
+    let input;
+    try { input = await request.json(); }
+    catch { return response({ error: "تعذّر قراءة بيانات الطلب." }, 400); }
+    try {
+      const command = String(input.command || "");
+      if (command === "list") {
+        const rows = await this.ctx.storage.list({ prefix: PREFIX, limit: 500 });
+        const workspaces = Array.from(rows.values()).sort((a, b) =>
+          String(a.company && a.company.name || "").localeCompare(String(b.company && b.company.name || ""), "ar")
+        );
+        return response({ ok: true, workspaces });
+      }
+      if (command === "get") {
+        const id = String(input.id || "");
+        if (!validId(id)) return response({ error: "معرّف مساحة العمل غير صالح." }, 400);
+        const workspace = await this.ctx.storage.get(PREFIX + id);
+        return workspace ? response({ ok: true, workspace }) : response({ error: "مساحة العمل غير موجودة." }, 404);
+      }
+      if (command === "create") {
+        const workspace = input.workspace && typeof input.workspace === "object" ? clone(input.workspace) : null;
+        const actor = input.actor || {};
+        if (!workspace || !validId(workspace.id) || !String(actor.key || "")) {
+          return response({ error: "بيانات مساحة العمل أو منشئها غير صالحة." }, 400);
+        }
+        const now = new Date().toISOString();
+        workspace.revision = 1;
+        workspace.createdAt = workspace.createdAt || now;
+        workspace.updatedAt = now;
+        workspace.createdByKey = String(actor.key).slice(0, 180);
+        workspace.createdBy = actorName(actor);
+        workspace.updatedByKey = String(actor.key).slice(0, 180);
+        workspace.updatedBy = actorName(actor);
+        workspace.deletedEntries = [];
+        workspace.entries = Array.isArray(workspace.entries) ? workspace.entries : [];
+        workspace.entries = workspace.entries.map(entry => {
+          const record = { ...entry };
+          record.status = input.legacyImport === true ? "draft" : "pending_hours";
+          record.createdByKey = String(actor.key).slice(0, 180);
+          record.createdBy = actorName(actor);
+          record.createdAt = record.createdAt || now;
+          record.submittedAt = input.legacyImport === true ? "" : now;
+          record.events = Array.isArray(record.events) ? record.events : [];
+          audit(record, input.legacyImport === true ? "imported_legacy" : "submitted_for_hours_approval", actor,
+            input.legacyImport === true ? "استيراد من نسخة محلية؛ يتطلب الإرسال للمراجعة." : "إرسال سجل جديد للمراجعة.");
+          return record;
+        });
+        if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return response({ error: "حجم مساحة العمل يتجاوز الحد الآمن للتخزين المركزي. قلّل حجم الشعار أو أرشف السجلات القديمة." }, 413);
+        const created = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + workspace.id;
+          if (await this.ctx.storage.get(key)) return false;
+          await this.ctx.storage.put(key, workspace);
+          return true;
+        });
+        return created ? response({ ok: true, workspace }, 201) : response({ error: "معرّف مساحة العمل مستخدم بالفعل." }, 409);
+      }
+      if (command === "save") {
+        const workspace = input.workspace && typeof input.workspace === "object" ? clone(input.workspace) : null;
+        const actor = input.actor || {};
+        if (!workspace || !validId(workspace.id) || !String(actor.key || "")) {
+          return response({ error: "بيانات مساحة العمل غير صالحة." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + workspace.id;
+          const previous = await this.ctx.storage.get(key);
+          if (!previous) return { status: 404, error: "مساحة العمل غير موجودة." };
+          if (Number(input.expectedRevision) !== Number(previous.revision || 1)) {
+            return { status: 409, error: "تم تعديل مساحة العمل من مستخدم آخر. حدّث البيانات ثم أعد المحاولة.", workspace: previous };
+          }
+          const now = new Date().toISOString();
+          const oldEntries = new Map((previous.entries || []).map(entry => [String(entry.id), entry]));
+          const incomingEntries = Array.isArray(workspace.entries) ? workspace.entries : [];
+          const incomingIds = new Set(incomingEntries.map(entry => String(entry && entry.id || "")));
+          const deletedEntries = Array.isArray(previous.deletedEntries) ? previous.deletedEntries.slice() : [];
+          for (const [entryId, oldRecord] of oldEntries) {
+            if (!incomingIds.has(entryId)) {
+              const archived = clone(oldRecord);
+              audit(archived, "deleted", actor, "حذف سجل عمل إضافي غير معتمد.");
+              deletedEntries.push({
+                ...archived,
+                deletedAt: now,
+                deletedBy: { key: String(actor.key).slice(0, 180), name: actorName(actor) }
+              });
+            }
+          }
+          workspace.deletedEntries = deletedEntries.slice(-500);
+          workspace.entries = incomingEntries.map(entry => {
+            const record = { ...entry };
+            const old = oldEntries.get(String(record.id));
+            if (!old) {
+              record.status = "pending_hours";
+              record.createdByKey = String(actor.key).slice(0, 180);
+              record.createdBy = actorName(actor);
+              record.createdAt = now;
+              record.submittedAt = now;
+              record.events = [];
+              audit(record, "submitted_for_hours_approval", actor, "إرسال سجل جديد للمراجعة.");
+              return record;
+            }
+            record.status = old.status || "pending_hours";
+            record.createdByKey = old.createdByKey || "";
+            record.createdBy = old.createdBy || "";
+            record.createdAt = old.createdAt || now;
+            record.events = Array.isArray(old.events) ? old.events : [];
+            record.hoursApprovedBy = old.hoursApprovedBy || null;
+            record.hoursApprovedAt = old.hoursApprovedAt || "";
+            record.payrollApprovedBy = old.payrollApprovedBy || null;
+            record.payrollApprovedAt = old.payrollApprovedAt || "";
+            record.payrollBatchId = old.payrollBatchId || "";
+            record.rejectionReason = old.rejectionReason || "";
+            record.rejectedBy = old.rejectedBy || null;
+            record.rejectedAt = old.rejectedAt || "";
+            const changed = ["employeeId","employeeCode","employeeName","department","date","start","end","breakMinutes","type","regularHours","hours","hourlyRate","factor","amount","currency","limitExceeded","limit","note"]
+              .some(field => JSON.stringify(record[field]) !== JSON.stringify(old[field]));
+            if (changed) audit(record, "edited", actor, "تعديل بيانات السجل.");
+            return record;
+          });
+          workspace.createdAt = previous.createdAt || workspace.createdAt || now;
+          workspace.createdByKey = previous.createdByKey || "";
+          workspace.createdBy = previous.createdBy || "";
+          workspace.revision = Number(previous.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key).slice(0, 180);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم مساحة العمل يتجاوز الحد الآمن للتخزين المركزي." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace };
+        });
+        return result.error
+          ? response({ error: result.error, ...(result.workspace ? { workspace: result.workspace } : {}) }, result.status)
+          : response({ ok: true, workspace: result.workspace }, result.status);
+      }
+      if (command === "submit" || command === "approve-hours" || command === "reject-hours") {
+        const id = String(input.id || "");
+        const entryId = String(input.entryId || "");
+        const actor = input.actor || {};
+        if (!validId(id) || !entryId || entryId.length > 100 || !String(actor.key || "")) {
+          return response({ error: "بيانات عملية الاعتماد غير صالحة." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id;
+          const workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const record = (workspace.entries || []).find(entry => String(entry.id) === entryId);
+          if (!record) return { status: 404, error: "سجل الساعات غير موجود." };
+          const now = new Date().toISOString();
+          if (command === "submit") {
+            if (!["draft", "rejected_hours", "rejected_payroll"].includes(record.status)) {
+              return { status: 409, error: "لا يمكن إرسال هذا السجل في حالته الحالية." };
+            }
+            record.status = "pending_hours";
+            record.submittedAt = now;
+            record.rejectionReason = "";
+            record.rejectedBy = null;
+            record.rejectedAt = "";
+            audit(record, "resubmitted_for_hours_approval", actor, "إعادة إرسال السجل للمراجعة.");
+          } else if (command === "approve-hours") {
+            if (record.status !== "pending_hours") return { status: 409, error: "هذا السجل ليس بانتظار اعتماد الساعات." };
+            record.status = "pending_payroll";
+            record.hoursApprovedBy = { key: String(actor.key), name: actorName(actor) };
+            record.hoursApprovedAt = now;
+            audit(record, "hours_approved", actor, "اعتماد ساعات العمل الإضافي.");
+          } else {
+            const reason = String(input.reason || "").trim();
+            if (record.status !== "pending_hours") return { status: 409, error: "هذا السجل ليس بانتظار اعتماد الساعات." };
+            if (!reason) return { status: 400, error: "سبب رفض الساعات إلزامي." };
+            record.status = "rejected_hours";
+            record.rejectionReason = reason.slice(0, 500);
+            record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+            record.rejectedAt = now;
+            audit(record, "hours_rejected", actor, reason);
+          }
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key);
+          workspace.updatedBy = actorName(actor);
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, record };
+        });
+        return result.workspace ? response({ ok: true, workspace: result.workspace, record: result.record }, 200) : response({ error: result.error }, result.status);
+      }
+      if (command === "approve-payroll" || command === "reject-payroll") {
+        const id = String(input.id || "");
+        const actor = input.actor || {};
+        if (!validId(id) || !String(actor.key || "")) return response({ error: "بيانات اعتماد المستحقات غير صالحة." }, 400);
+        const reason = String(input.reason || "").trim();
+        if (command === "reject-payroll" && !reason) return response({ error: "سبب رفض كشف المستحقات إلزامي." }, 400);
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id;
+          const workspace = await this.ctx.storage.get(key);
+          if (!workspace) return { status: 404, error: "مساحة العمل غير موجودة." };
+          const selected = (workspace.entries || []).filter(entry =>
+            entry.status === "pending_payroll" && filterPeriod(entry, input)
+          );
+          if (!selected.length) return { status: 409, error: "لا توجد سجلات بانتظار اعتماد المستحقات ضمن الفترة المحددة." };
+          const now = new Date().toISOString();
+          const batchId = "payroll_" + crypto.randomUUID();
+          for (const record of selected) {
+            if (command === "approve-payroll") {
+              record.status = "approved";
+              record.payrollApprovedBy = { key: String(actor.key), name: actorName(actor) };
+              record.payrollApprovedAt = now;
+              record.payrollBatchId = batchId;
+              audit(record, "payroll_approved", actor, "اعتماد السجل ضمن كشف المستحقات " + batchId);
+            } else {
+              record.status = "rejected_payroll";
+              record.rejectionReason = reason.slice(0, 500);
+              record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
+              record.rejectedAt = now;
+              audit(record, "payroll_rejected", actor, reason);
+            }
+          }
+          workspace.revision = Number(workspace.revision || 1) + 1;
+          workspace.updatedAt = now;
+          workspace.updatedByKey = String(actor.key);
+          workspace.updatedBy = actorName(actor);
+          if (workspaceSize(workspace) > MAX_WORKSPACE_BYTES) return { status: 413, error: "حجم كشف المستحقات يتجاوز الحد الآمن للتخزين." };
+          await this.ctx.storage.put(key, workspace);
+          return { status: 200, workspace, count: selected.length, batchId };
+        });
+        return result.workspace ? response({ ok: true, workspace: result.workspace, count: result.count, batchId: result.batchId || "" }) : response({ error: result.error }, result.status);
+      }
+      return response({ error: "عملية غير معروفة." }, 400);
+    } catch (error) {
+      return response({ error: error && error.message || "حدث خطأ في مخزن الأجر الإضافي." }, 500);
+    }
+  }
+}

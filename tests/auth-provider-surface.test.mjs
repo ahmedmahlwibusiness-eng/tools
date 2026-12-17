@@ -142,7 +142,7 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
   assert.ok(tasks.includes('var(--glass-panel-card-bg'));
   assert.ok(tasks.includes('var(--glass-panel-field-bg'));
   assert.ok(core.includes("tasks.js?v=1"));
-  assert.ok(core.includes("assets/appearance-panel.css?v=5"));
+  assert.ok(core.includes("assets/appearance-panel.css?v=6"));
 });
 
 
@@ -199,7 +199,7 @@ test('floating settings combine member password reset, internal password change,
   assert.ok(core.includes('/api/auth/internal/change-password'));
   assert.ok(core.includes('id:"appearance-panel"'));
   assert.ok(core.includes('text:"الإعدادات"'));
-  assert.ok(core.includes('appearance-panel.css?v=5'));
+  assert.ok(core.includes('appearance-panel.css?v=6'));
   assert.ok(core.includes("id:'settings-btn'"));
   assert.ok(toolsCss.includes('.appearance-panel{'));
 });

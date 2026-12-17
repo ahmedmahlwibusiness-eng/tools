@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4338ca">
+<meta name="robots" content="noindex,nofollow">
+<title>حساب الأجر الإضافي – مركز الأدوات</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=47">
+<link rel="stylesheet" href="assets/overtime.css?v=3">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="ot-shell" id="overtime-root">
+  <header class="ot-topbar">
+    <a class="ot-back" href="./">‹ العودة إلى الأدوات</a>
+    <div class="ot-topbar-title"><span class="ot-mark">◷</span><div><strong>حساب الأجر الإضافي</strong><small>إدارة الساعات والمستحقات</small></div></div>
+    <div class="ot-topbar-actions">
+      <span class="ot-save-state" id="ot-save-state" role="status">جاهز</span>
+      <button class="btn" id="ot-help-button" type="button">دليل الاستخدام</button>
+    </div>
+  </header>
+
+  <section class="ot-access-card" id="ot-access-card" hidden>
+    <h2>الأداة غير متاحة لهذا الحساب</h2>
+    <p>يجب منح الحساب صلاحية «حساب الأجر الإضافي» من لوحة إدارة مركز الأدوات.</p>
+    <a class="btn primary" href="admin.html">فتح لوحة الإدارة</a>
+  </section>
+
+  <div id="ot-app" hidden>
+    <section class="ot-workspace-bar">
+      <div class="ot-workspace-select">
+        <label for="ot-workspace-select">الشركة / مساحة العمل</label>
+        <select id="ot-workspace-select"></select>
+      </div>
+      <div class="ot-workspace-actions">
+        <button class="btn" id="ot-sync-workspaces" type="button">تحديث البيانات</button>
+        <button class="btn primary" id="ot-new-workspace" type="button">+ شركة جديدة</button>
+        <button class="btn" id="ot-duplicate-workspace" type="button">نسخ الإعدادات</button>
+      </div>
+    </section>
+
+    <section class="ot-hero">
+      <div class="ot-hero-copy">
+        <span class="ot-overline">إدارة الموارد البشرية والرواتب</span>
+        <h1>احتساب العمل الإضافي</h1>
+        <p>سجّل الساعات، راجع الأجر المستحق، واطبع الكشوف بهوية شركتك.</p>
+        <div class="ot-hero-meta"><span id="ot-company-label">لم تُحدد شركة بعد</span><span id="ot-period-label"></span></div>
+      </div>
+      <div class="ot-hero-mark" aria-hidden="true">◷</div>
+    </section>
+
+    <nav class="ot-tabs" aria-label="أقسام الأداة">
+      <button class="ot-tab is-active" data-tab="dashboard" type="button">لوحة التحكم</button>
+      <button class="ot-tab" data-tab="employees" type="button">الموظفون</button>
+      <button class="ot-tab" data-tab="entry" type="button">تسجيل ساعات</button>
+      <button class="ot-tab" data-tab="records" type="button">سجل الساعات</button>
+      <button class="ot-tab" data-tab="reports" type="button">التقارير</button>
+      <button class="ot-tab" data-tab="policy" type="button">قواعد الاحتساب</button>
+      <button class="ot-tab" data-tab="brand" type="button">هوية الشركة والطباعة</button>
+      <button class="ot-tab" data-tab="permissions" type="button">الصلاحيات</button>
+    </nav>
+
+    <section class="ot-panel is-active" data-panel="dashboard">
+      <div class="ot-panel-heading"><div><h2>ملخص الأداء</h2><p>مؤشرات ساعات العمل الإضافي للشركة والفترة المحددة.</p></div><div class="ot-inline-actions"><input id="ot-dashboard-month" type="month" aria-label="فترة لوحة التحكم"><button class="btn" id="ot-dashboard-refresh" type="button">تحديث</button></div></div>
+      <div class="ot-stats">
+        <article class="ot-stat"><span>الموظفون</span><strong id="ot-stat-employees">0</strong><small>في ملف الشركة</small></article>
+        <article class="ot-stat"><span>الساعات الإضافية</span><strong id="ot-stat-hours">0.00</strong><small>ساعة</small></article>
+        <article class="ot-stat"><span>إجمالي المستحقات</span><strong id="ot-stat-amount">0.00</strong><small id="ot-stat-currency">YER</small></article>
+        <article class="ot-stat"><span>سجلات الفترة</span><strong id="ot-stat-records">0</strong><small>سجل عمل إضافي</small></article>
+      </div>
+      <div class="ot-dashboard-grid">
+        <article class="ot-card"><div class="ot-card-heading"><h3>توزيع الساعات حسب النوع</h3><span class="ot-muted">الفترة المختارة</span></div><div id="ot-type-summary" class="ot-type-summary"></div></article>
+        <article class="ot-card"><div class="ot-card-heading"><h3>آخر السجلات</h3><button class="btn" data-goto="records" type="button">عرض السجل</button></div><div id="ot-latest-records" class="ot-latest-records"></div></article>
+      </div>
+      <div class="ot-notice"><strong>تنبيه قانوني وتشغيلي:</strong> معاملات المادة 56 محمّلة كإعدادات ابتدائية. يجب مراجعة الأجر الأساسي وطريقة استخراج أجر الساعة والعقد واللوائح المعمول بها قبل اعتماد كشف الرواتب. الأداة لا تصدر حكماً قانونياً على مشروعية جدول العمل.</div>
+    </section>
+
+    <section class="ot-panel" data-panel="employees">
+      <div class="ot-panel-heading"><div><h2>ملف الموظفين</h2><p>أدخل بيانات الأجر الأساسي وساعات الدوام القياسية لكل موظف.</p></div><button class="btn primary" id="ot-add-employee" type="button">+ إضافة موظف</button></div>
+      <div class="ot-card ot-form-card" id="ot-employee-form-card" hidden>
+        <h3 id="ot-employee-form-title">إضافة موظف</h3>
+        <form id="ot-employee-form" class="ot-form-grid">
+          <input type="hidden" id="ot-employee-id">
+          <label>الرقم الوظيفي<input id="ot-employee-code" maxlength="40" required></label>
+          <label>اسم الموظف<input id="ot-employee-name" maxlength="120" required></label>
+          <label>القسم / الإدارة<input id="ot-employee-department" maxlength="100"></label>
+          <label>المسمى الوظيفي<input id="ot-employee-job" maxlength="100"></label>
+          <label>الأجر الأساسي الشهري<input id="ot-employee-salary" type="number" min="0" step="0.01" required></label>
+          <label>ساعات الدوام اليومية<input id="ot-employee-daily-hours" type="number" min="1" max="12" step="0.25" value="8" required></label>
+          <label>العملة<select id="ot-employee-currency"><option value="YER">YER – ريال يمني</option><option value="SAR">SAR – ريال سعودي</option><option value="USD">USD – دولار</option><option value="EUR">EUR – يورو</option></select></label>
+          <label>تاريخ سريان الأجر<input id="ot-employee-effective" type="date"></label>
+          <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ الموظف</button><button class="btn" id="ot-employee-cancel" type="button">إلغاء</button></div>
+        </form>
+      </div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>القسم</th><th>الأجر الأساسي</th><th>أجر الساعة التقديري</th><th>إجراءات</th></tr></thead><tbody id="ot-employees-body"></tbody></table><div class="ot-empty" id="ot-employees-empty">لا توجد بيانات موظفين. أضف أول موظف للبدء.</div></div>
+    </section>
+
+    <section class="ot-panel" data-panel="entry">
+      <div class="ot-panel-heading"><div><h2>تسجيل ساعات العمل الإضافي</h2><p>أدخل وقت التكليف ونوع اليوم ليحسب النظام الساعات والمبلغ المتوقع.</p></div></div>
+      <form id="ot-entry-form" class="ot-card ot-entry-form">
+        <div class="ot-form-grid">
+          <label>الموظف<select id="ot-entry-employee" required><option value="">اختر الموظف</option></select></label>
+          <label>تاريخ بداية العمل<input id="ot-entry-date" type="date" required></label>
+          <label>وقت البداية<input id="ot-entry-start" type="time" required></label>
+          <label>وقت النهاية<input id="ot-entry-end" type="time" required></label>
+          <label>مدة الاستراحة بالدقائق<input id="ot-entry-break" type="number" min="0" max="720" step="1" value="0"></label>
+          <label>ساعات الدوام المعتادة في هذا اليوم<input id="ot-entry-regular" type="number" min="0" max="12" step="0.25" value="8"></label>
+          <label>نوع العمل الإضافي<select id="ot-entry-type" required><option value="ordinary">يوم عمل عادي – 150%</option><option value="night">عمل إضافي ليلي – 200%</option><option value="rest">يوم الراحة الأسبوعية – 200%</option><option value="holiday">عطلة / إجازة رسمية – 200%</option></select></label>
+          <label>مركز التكلفة<input id="ot-entry-cost-center" maxlength="80"></label>
+          <label class="ot-full">سبب التكليف / وصف العمل<textarea id="ot-entry-note" rows="3" maxlength="600" required></textarea></label>
+        </div>
+        <div class="ot-calculation-preview" id="ot-live-preview"><span>المعاينة الحسابية</span><strong id="ot-preview-hours">0.00 ساعة</strong><b id="ot-preview-amount">0.00</b><small id="ot-preview-rate">اختر موظفاً وأدخل الوقت لعرض الحساب.</small></div>
+        <div class="ot-form-actions"><button class="btn primary" type="submit" id="ot-entry-save">حفظ وإرسال لاعتماد الساعات</button><button class="btn" type="reset">مسح الحقول</button></div>
+      </form>
+    </section>
+
+    <section class="ot-panel" data-panel="records">
+      <div class="ot-panel-heading"><div><h2>سجل ساعات العمل الإضافي</h2><p>مراجعة السجلات المسجلة والبحث حسب الموظف والفترة ونوع العمل.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-export-records" type="button">تصدير CSV</button><button class="btn primary" id="ot-print-records" type="button">طباعة الكشف</button></div></div>
+      <div class="ot-filterbar">
+        <label>الشهر<input type="month" id="ot-record-month"></label>
+        <label>الموظف<select id="ot-record-employee"><option value="">جميع الموظفين</option></select></label>
+        <label>نوع العمل<select id="ot-record-type"><option value="">جميع الأنواع</option><option value="ordinary">عادي</option><option value="night">ليلي</option><option value="rest">راحة أسبوعية</option><option value="holiday">عطلة رسمية</option></select></label>
+        <button class="btn" id="ot-clear-record-filters" type="button">مسح الفلاتر</button>
+      </div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>من – إلى</th><th>الساعات</th><th>معامل</th><th>المستحق الإضافي</th><th>حالة الحد اليومي</th><th>حالة الاعتماد</th><th>إجراءات</th></tr></thead><tbody id="ot-records-body"></tbody></table><div class="ot-empty" id="ot-records-empty">لا توجد سجلات تطابق الفلاتر.</div></div>
+      <article class="ot-card ot-deleted-records" id="ot-deleted-records" hidden>
+        <div class="ot-card-heading"><div><h3>سجل السجلات المحذوفة</h3><p>لأغراض التدقيق، لا تُزال السجلات المحذوفة نهائياً من سجل العمليات المركزي.</p></div></div>
+        <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>تاريخ العمل</th><th>الساعات</th><th>المبلغ</th><th>من حذف</th><th>تاريخ الحذف</th><th>أثر العملية</th></tr></thead><tbody id="ot-deleted-records-body"></tbody></table></div>
+      </article>
+    </section>
+
+    <section class="ot-panel" data-panel="reports">
+      <div class="ot-panel-heading"><div><h2>التقارير والتحليلات</h2><p>ملخص مستحقات العمل الإضافي حسب الموظف والفترة، مع اعتماد جماعي للسجلات التي اجتازت اعتماد الساعات.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-approve-payroll" type="button">اعتماد كشف المستحقات</button><button class="btn" id="ot-reject-payroll" type="button">إعادة الكشف للمراجعة</button><button class="btn" id="ot-export-report" type="button">تصدير التقرير</button><button class="btn primary" id="ot-print-report" type="button">طباعة التقرير</button></div></div>
+      <div class="ot-filterbar"><label>من شهر<input id="ot-report-from" type="month"></label><label>إلى شهر<input id="ot-report-to" type="month"></label><label>العملة<select id="ot-report-currency"><option value="">جميع العملات</option><option value="YER">YER</option><option value="SAR">SAR</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label><button class="btn" id="ot-run-report" type="button">تحديث التقرير</button></div>
+      <div class="ot-stats ot-report-stats"><article class="ot-stat"><span>الساعات</span><strong id="ot-report-hours">0.00</strong></article><article class="ot-stat"><span>المستحقات</span><strong id="ot-report-amount">0.00</strong></article><article class="ot-stat"><span>عدد الموظفين</span><strong id="ot-report-people">0</strong></article><article class="ot-stat"><span>السجلات المتجاوزة للحد</span><strong id="ot-report-flags">0</strong></article></div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الساعات</th><th>المستحق الإضافي</th><th>العملة</th><th>عادي</th><th>ليلي / راحة / عطلة</th></tr></thead><tbody id="ot-report-body"></tbody></table><div class="ot-empty" id="ot-report-empty">لا توجد بيانات للفترة المحددة.</div></div>
+    </section>
+
+    <section class="ot-panel" data-panel="policy">
+      <div class="ot-panel-heading"><div><h2>قواعد الاحتساب</h2><p>تبدأ الشركة بالقيم المرجعية اليمنية، ويمكن تعديل القيم وفق سياسة معتمدة لا تنتقص من الحقوق القانونية.</p></div><span class="ot-law-chip">مرجع افتراضي: قانون العمل اليمني</span></div>
+      <form id="ot-policy-form" class="ot-card">
+        <div class="ot-policy-grid">
+          <label>معامل الأيام العادية<input id="ot-factor-ordinary" type="number" min="1" max="5" step="0.05"></label>
+          <label>معامل العمل الليلي الإضافي<input id="ot-factor-night" type="number" min="1" max="5" step="0.05"></label>
+          <label>معامل يوم الراحة الأسبوعية<input id="ot-factor-rest" type="number" min="1" max="5" step="0.05"></label>
+          <label>معامل العطلات الرسمية<input id="ot-factor-holiday" type="number" min="1" max="5" step="0.05"></label>
+          <label>مقسوم الراتب الشهري<input id="ot-month-divisor" type="number" min="1" max="31" step="0.5"></label>
+          <label>ساعات الدوام اليومية الافتراضية<input id="ot-default-daily-hours" type="number" min="1" max="12" step="0.25"></label>
+          <label>ساعات الدوام اليومية في رمضان<input id="ot-ramadan-hours" type="number" min="1" max="12" step="0.25"></label>
+          <label>الحد اليومي للعمل المعتاد والإضافي<input id="ot-daily-limit" type="number" min="1" max="24" step="0.25"></label>
+          <label class="ot-check-label"><input id="ot-ramadan-active" type="checkbox"> تفعيل ساعات رمضان للفترة الحالية</label>
+        </div>
+        <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ قواعد الاحتساب</button><button class="btn" id="ot-policy-reset" type="button">استعادة القيم المرجعية</button></div>
+      </form>
+      <div class="ot-law-notes"><h3>ملاحظات مرجعية</h3><ul><li>المادة 56: ساعة ونصف من الأجر الأساسي عن الساعة الإضافية في الأيام العادية.</li><li>المادة 56: ساعتان من الأجر الأساسي عن العمل الإضافي ليلاً وفي يوم الراحة الأسبوعية والعطلات والإجازات الرسمية، إضافة إلى ما يستحقه العامل عن تلك العطلات.</li><li>المادة 71: ساعات العمل الرسمية لا تزيد على 8 يومياً أو 48 أسبوعياً، وتنخفض في رمضان إلى 6 يومياً أو 36 أسبوعياً.</li><li>المادة 73: العمل الليلي بين 8 مساءً و5 صباحاً، مع حكم تداخل الساعات النهارية الذي ينص عليه القانون.</li><li>المادة 74: مجموع ساعات العمل المعتادة والإضافية لا يزيد على 12 ساعة في اليوم.</li><li>المادة 57: قد يستحق العامل بدل عمل ليلي أو بدل مناوبات وفق الشروط القانونية وعدد أيام العمل، ولا يجمع بين البدلين. لا تحسب هذه البدلات تلقائياً في هذه النسخة؛ يجب مراجعتها يدوياً قبل اعتماد الرواتب.</li><li>المادة 75: أحكام مستقلة للتعويض بأوقات راحة مدفوعة؛ تُراجع ويُسجل استحقاقها بصورة منفصلة عن مبلغ الأجر الإضافي. لا يُنشئ هذا الإصدار رصيد راحة تعويضية تلقائياً.</li></ul><p>طريقة استخراج أجر الساعة من الراتب الشهري (مقسوم الراتب وساعات اليوم) إعداد إداري قابل للتعديل، وليست نسبة إضافية مفروضة في المادة 56.</p></div>
+    </section>
+
+    <section class="ot-panel" data-panel="brand">
+      <div class="ot-panel-heading"><div><h2>هوية الشركة والطباعة</h2><p>خصص شعار الشركة وألوانها وبيانات الترويسة لتظهر على جميع الكشوف المطبوعة.</p></div><span class="ot-law-chip">A4 · PDF · طباعة</span></div>
+      <form id="ot-brand-form" class="ot-brand-layout">
+        <div class="ot-card ot-brand-controls">
+          <label>اسم الشركة<input id="ot-brand-company" maxlength="140" required></label>
+          <label>اسم الفرع<input id="ot-brand-branch" maxlength="140"></label>
+          <label>العنوان<input id="ot-brand-address" maxlength="220"></label>
+          <label>الهاتف / البريد<input id="ot-brand-contact" maxlength="160"></label>
+          <label>اللون الرئيسي<input id="ot-brand-primary" type="color" value="#24496a"></label>
+          <label>اللون الثانوي<input id="ot-brand-secondary" type="color" value="#a57e42"></label>
+          <label>لون العناوين<input id="ot-brand-heading" type="color" value="#19364f"></label>
+          <label>شعار الشركة<input id="ot-brand-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <div class="ot-logo-preview" id="ot-logo-preview"><span>معاينة الشعار</span></div>
+          <div class="ot-check-row"><label><input id="ot-brand-show-logo" type="checkbox" checked> إظهار الشعار</label><label><input id="ot-brand-watermark" type="checkbox"> علامة مائية خفيفة</label></div>
+          <div class="ot-form-actions"><button class="btn primary" type="submit">حفظ هوية الشركة</button><button class="btn" id="ot-brand-clear-logo" type="button">إزالة الشعار</button></div>
+        </div>
+        <div class="ot-card ot-brand-preview-card"><div class="ot-card-heading"><h3>معاينة ترويسة التقرير</h3><span class="ot-muted">تتحدث عند الحفظ</span></div><div class="ot-paper-preview" id="ot-paper-preview"></div><p class="ot-muted">كل شركة تحتفظ بهويتها المستقلة. تغيير الشعار أو الألوان لا يعدّل تقارير تم تصديرها سابقاً.</p></div>
+      </form>
+    </section>
+
+    <section class="ot-panel" data-panel="permissions">
+      <div class="ot-panel-heading"><div><h2>إدارة الصلاحيات</h2><p>التحكم في الوصول إلى الأداة يتم من لوحة إدارة مركز الأدوات.</p></div><a class="btn primary" href="admin.html">فتح إدارة الصلاحيات</a></div>
+      <div class="ot-card ot-permissions-note">
+        <h3>الصلاحيات الممنوحة لهذا الحساب</h3>
+        <p>يحدد مدير النظام الصلاحيات لكل مستخدم بصورة مستقلة من لوحة إدارة مركز الأدوات. لا يوجد مسار اعتماد ثابت مفروض على جميع الشركات؛ يمكن منح اعتماد الساعات واعتماد المستحقات لمستخدم واحد أو لمستخدمين مختلفين.</p>
+        <div id="ot-current-permissions" class="ot-current-permissions" aria-live="polite"><span>جارٍ تحميل صلاحيات الحساب…</span></div>
+        <div class="ot-permission-warning"><strong>حالة التشغيل:</strong> تُحفظ بيانات الشركات والموظفين والساعات مركزياً على خادم مركز الأدوات. تُسجل كل عملية اعتماد أو رفض باسم منفذها ووقتها، وتُفرض الصلاحيات داخل الخادم. السجلات القديمة المستوردة تبدأ كمسودات آمنة ولا تدخل كشف المستحقات حتى إرسالها ومراجعتها.</div>
+        <a class="btn primary" href="admin.html">إدارة صلاحيات المستخدمين</a>
+      </div>
+    </section>
+
+    <div class="ot-footnote">قاعدة بيانات مركزية مشتركة · قد تحتاج السجلات الكبيرة إلى أرشفة أو تصدير دوري. احتفظ بنسخ احتياطية منتظمة.</div>
+  </div>
+</main>
+<div id="overtime-print-sheet" aria-hidden="true"></div>
+<dialog id="ot-help-dialog" class="ot-dialog"><form method="dialog" class="ot-dialog-box"><button class="ot-dialog-close" value="close" aria-label="إغلاق">×</button><h2>دليل الاستخدام</h2><ol><li>أنشئ مساحة عمل لكل شركة أو فرع.</li><li>أدخل الموظفين والأجر الأساسي وساعات العمل القياسية.</li><li>سجّل كل تكليف إضافي وحدد نوع العمل والفترة.</li><li>راجع المعاينة ثم احفظ السجل.</li><li>خصص شعار الشركة وألوانها قبل طباعة الكشوف.</li><li>صدّر السجل إلى CSV أو اطبع تقرير A4.</li></ol><p>حافظ على نسخة احتياطية من بياناتك. التخزين محلي في هذه النسخة، ولا يستبدل نظام الموارد البشرية أو الرواتب المتكامل.</p><button class="btn primary" value="close">فهمت</button></form></dialog>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=62"></script>
+<script>TG.init()</script>
+<script src="assets/overtime.js?v=9"></script>
+</body>
+</html>
