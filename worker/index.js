@@ -3092,6 +3092,10 @@ async function handleOvertimeApi(request, url, env, cors) {
       const data = await request.json();
       const previousResult = await overtimeStoreCommand(env, { command: "get", id: workspaceMatch[1] });
       const previous = previousResult.workspace;
+      const submittedRevision = Number(data.workspace && data.workspace.revision);
+      if (!Number.isFinite(submittedRevision) || submittedRevision !== Number(previous.revision || 1)) {
+        return json({ error: { message: "تم تعديل مساحة العمل من مستخدم آخر. اضغط «تحديث البيانات» ثم راجع التغييرات قبل الحفظ." } }, 409, cors);
+      }
       const workspace = cleanOvertimeWorkspace(data.workspace, context.actor, previous);
       if (!overtimeSame(previous.company, workspace.company) || !overtimeSame(previous.employees, workspace.employees)) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
@@ -3123,7 +3127,7 @@ async function handleOvertimeApi(request, url, env, cors) {
         }
       }
       const result = await overtimeStoreCommand(env, {
-        command: "save", workspace, expectedRevision: Number(previous.revision) || 1, actor: context.actor
+        command: "save", workspace, expectedRevision: submittedRevision, actor: context.actor
       });
       return json(result, 200, cors);
     }
