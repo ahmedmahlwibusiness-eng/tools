@@ -3297,15 +3297,15 @@ async function handleOvertimeApi(request, url, env, cors) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
       const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
-      const seenNewGroupDates = new Set();
+      const seenGroupDates = new Set();
       for (const group of nextGroups) {
+        if (seenGroupDates.has(group.fromDate)) {
+          throw Object.assign(new Error("يوجد أكثر من تكليف رئيسي بتاريخ بداية واحد. استخدم التكليف نفسه لإضافة إدارات أو ملحقات، أو اختر تاريخ بداية مختلفاً."), { status: 409 });
+        }
+        seenGroupDates.add(group.fromDate);
         const old = oldGroups.find(value => value.id === group.id);
         if (!old) {
           requireOvertimePermission(context, "overtime_record");
-          if (oldGroups.some(value => value.fromDate === group.fromDate) || seenNewGroupDates.has(group.fromDate)) {
-            throw Object.assign(new Error("يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية هذا. اختر تاريخ بداية مختلفاً أو استكمل التكليف الموجود بإضافة تبويب تابع."), { status: 409 });
-          }
-          seenNewGroupDates.add(group.fromDate);
           continue;
         }
         const definitionChanged = ["number","title","description","fromDate","toDate"].some(field =>
