@@ -365,8 +365,14 @@ test("duplicate historical master tasks merge without losing tabs, reviews, or o
       }
     ]
   };
+  const sourceEntries = workspace.entries;
+  workspace.entries = [];
   const created = await call({ command: "create", workspace, actor });
   assert.equal(created.status, 201);
+  const storageKey = "overtime:workspace:" + workspaceId;
+  const storedWorkspace = values.get(storageKey);
+  storedWorkspace.entries = structuredClone(sourceEntries);
+  values.set(storageKey, structuredClone(storedWorkspace));
 
   const merged = await call({
     command: "assignment-groups-merge-duplicates",
@@ -438,12 +444,19 @@ test("duplicate master merge refuses broken tab links without persisting partial
     }],
     employees: [], entries: []
   };
+  const originalAssignments = workspace.assignments;
+  workspace.assignments = [{
+    id: "asg_invalid_b", number: "B-01", department: "B",
+    fromDate: "2026-12-08", toDate: "2026-12-15",
+    masterAssignmentId: "wrong-master", masterNumber: "X",
+    workflowStatus: "draft", employeeReviews: []
+  }];
   const created = await call({ command: "create", workspace, actor });
   assert.equal(created.status, 201);
-  const before = values.get("overtime:ws_merge_invalid");
+  const before = values.get("overtime:workspace:ws_merge_invalid");
   const result = await call({ command: "assignment-groups-merge-duplicates", id: workspace.id, actor });
   assert.equal(result.status, 409);
-  const after = values.get("overtime:ws_merge_invalid");
+  const after = values.get("overtime:workspace:ws_merge_invalid");
   assert.equal(after.revision, before.revision);
   assert.equal(after.assignmentGroups.length, 2);
   assert.equal(after.assignments[0].masterAssignmentId, "wrong-master");
