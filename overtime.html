@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=47">
-<link rel="stylesheet" href="assets/overtime.css?v=4">
+<link rel="stylesheet" href="assets/overtime.css?v=5">
 </head>
 <body>
 <div id="chrome"></div>
@@ -97,11 +97,14 @@
 <label>مركز التكلفة المستفيد<select id="ot-assignment-beneficiary-center" required></select></label><label>قيمة المواصلات<input id="ot-assignment-transport" type="number" min="0" step="0.01" value="0"></label><small id="ot-assignment-transport-note">تُسجل المواصلات مرة واحدة لكل موظف داخل بيان التكليف.</small></div>
 <div class="ot-assignment-day-grid"><label>تاريخ يوم العمل<input id="ot-assignment-date" type="date" required></label><label>من الساعة<input id="ot-assignment-start" type="time" required></label><label>إلى الساعة<input id="ot-assignment-end" type="time" required></label>
 <label>الاستراحة بالدقائق<input id="ot-assignment-break" type="number" min="0" max="720" value="0"></label><label>ساعات الدوام المعتادة<input id="ot-assignment-regular" type="number" min="0" max="12" step="0.25" value="8"></label>
-<label>تصنيف العمل<select id="ot-assignment-type"><option value="ordinary">أيام عادية</option><option value="night">عمل ليلي</option><option value="rest">جمعة / راحة أسبوعية</option><option value="holiday">استثنائي / عطلة رسمية</option></select></label><label class="ot-full">ملاحظات يوم العمل<textarea id="ot-assignment-note" rows="2" maxlength="600"></textarea></label></div>
+<input type="hidden" id="ot-assignment-type" value="ordinary"><div class="ot-auto-classification"><span>تصنيف العمل الذي حدده النظام</span><strong id="ot-assignment-classification">يتحدد تلقائياً حسب التاريخ وساعات العمل</strong><small>الجمعة تُعرف من التاريخ، والعمل الليلي من 20:00 إلى 05:00.</small></div>
+<label class="ot-assignment-special-check ot-assignment-check"><input id="ot-assignment-special-day" type="checkbox"> يوم استثنائي أو مميز</label>
+<label id="ot-assignment-special-label-wrap" class="ot-full" hidden>اسم المناسبة أو وصف اليوم المميز<input id="ot-assignment-special-label" type="text" maxlength="180" placeholder="مثال: جرد سنوي، عيد، ظرف طارئ، تشغيل استثنائي"></label>
+<label class="ot-full">ملاحظات يوم العمل<textarea id="ot-assignment-note" rows="2" maxlength="600"></textarea></label></div>
 <div class="ot-assignment-live"><span>الساعات المحتسبة</span><strong id="ot-assignment-live-hours">0.00</strong><span>المبلغ التقديري</span><strong id="ot-assignment-live-amount">0.00</strong></div>
 <div class="ot-form-actions"><button class="btn primary" id="ot-assignment-day-save" type="submit">إضافة يوم العمل للموظف</button><button class="btn" id="ot-assignment-finish-employee" type="button">إنهاء الموظف واختيار آخر</button></div></form></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>الكشف الإجمالي للموظفين</h3><p>إجمالي الساعات والمواصلات والمبالغ لكل موظف في بيان التكليف.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-assignment-export" type="button">تصدير CSV لبرنامج Excel</button><button class="btn primary" id="ot-assignment-print" type="button">طباعة البيان</button></div></div>
-<div class="ot-table-wrap"><table class="ot-table ot-assignment-table"><thead><tr><th>م</th><th>الرقم الوظيفي</th><th>الموظف / الوظيفة</th><th>مركزه الأصلي</th><th>مركز التكلفة المستفيد</th><th>إجمالي الساعات</th><th>عادي</th><th>ليلي</th><th>جمعة</th><th>استثنائي</th><th>المواصلات</th><th>إجمالي المبلغ</th></tr></thead><tbody id="ot-assignment-people-body"></tbody><tfoot id="ot-assignment-people-foot"></tfoot></table><div class="ot-empty" id="ot-assignment-people-empty">لا توجد سجلات موظفين في بيان التكليف الحالي.</div></div></article>
+<div class="ot-table-wrap"><table class="ot-table ot-assignment-table"><thead><tr><th>م</th><th>الرقم الوظيفي</th><th>الموظف / الوظيفة</th><th>مركزه الأصلي</th><th>مركز التكلفة المستفيد</th><th>إجمالي الساعات</th><th>عادي</th><th>ليلي</th><th>جمعة</th><th>استثنائي</th><th>الأيام المميزة</th><th>المواصلات</th><th>إجمالي المبلغ</th></tr></thead><tbody id="ot-assignment-people-body"></tbody><tfoot id="ot-assignment-people-foot"></tfoot></table><div class="ot-empty" id="ot-assignment-people-empty">لا توجد سجلات موظفين في بيان التكليف الحالي.</div></div></article>
 <article class="ot-card"><div class="ot-card-heading"><div><h3>إجمالي التكاليف حسب مركز التكلفة</h3><p>يُحمّل المبلغ على مركز التكلفة المستفيد مع الاحتفاظ بمركز الموظف الأصلي.</p></div></div>
 <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>مركز التكلفة</th><th>عدد الموظفين</th><th>إجمالي الساعات</th><th>أجر إضافي</th><th>المواصلات</th><th>الإجمالي</th><th>العملة</th></tr></thead><tbody id="ot-assignment-centers-body"></tbody></table><div class="ot-empty" id="ot-assignment-centers-empty">لا توجد تكاليف مسجلة بعد.</div></div></article></section>
     <section class="ot-panel" data-panel="employees">
@@ -140,7 +143,10 @@
           <label>وقت النهاية<input id="ot-entry-end" type="time" required></label>
           <label>مدة الاستراحة بالدقائق<input id="ot-entry-break" type="number" min="0" max="720" step="1" value="0"></label>
           <label>ساعات الدوام المعتادة في هذا اليوم<input id="ot-entry-regular" type="number" min="0" max="12" step="0.25" value="8"></label>
-          <label>نوع العمل الإضافي<select id="ot-entry-type" required><option value="ordinary">يوم عمل عادي – 150%</option><option value="night">عمل إضافي ليلي – 200%</option><option value="rest">يوم الراحة الأسبوعية – 200%</option><option value="holiday">عطلة / إجازة رسمية – 200%</option></select></label>
+          <input type="hidden" id="ot-entry-type" value="ordinary">
+          <div class="ot-auto-classification"><span>تصنيف العمل الذي حدده النظام</span><strong id="ot-entry-classification">يتحدد تلقائياً حسب التاريخ وساعات العمل</strong><small>يتعرف النظام على يوم الجمعة تلقائياً، ويصنف العمل الليلي عند تداخله مع الفترة 20:00 إلى 05:00.</small></div>
+          <label class="ot-check-label ot-special-day-check"><input id="ot-entry-special-day" type="checkbox"> يوم استثنائي أو مميز</label>
+          <label id="ot-entry-special-label-wrap" class="ot-full" hidden>اسم المناسبة أو وصف اليوم المميز<input id="ot-entry-special-label" type="text" maxlength="180" placeholder="مثال: جرد سنوي، عيد، ظرف طارئ، تشغيل استثنائي"></label>
           <label>مركز التكلفة<input id="ot-entry-cost-center" maxlength="80"></label>
           <label class="ot-full">سبب التكليف / وصف العمل<textarea id="ot-entry-note" rows="3" maxlength="600" required></textarea></label>
         </div>
@@ -157,7 +163,7 @@
         <label>نوع العمل<select id="ot-record-type"><option value="">جميع الأنواع</option><option value="ordinary">عادي</option><option value="night">ليلي</option><option value="rest">راحة أسبوعية</option><option value="holiday">عطلة رسمية</option></select></label>
         <button class="btn" id="ot-clear-record-filters" type="button">مسح الفلاتر</button>
       </div>
-      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>من – إلى</th><th>الساعات</th><th>معامل</th><th>المستحق الإضافي</th><th>حالة الحد اليومي</th><th>حالة الاعتماد</th><th>إجراءات</th></tr></thead><tbody id="ot-records-body"></tbody></table><div class="ot-empty" id="ot-records-empty">لا توجد سجلات تطابق الفلاتر.</div></div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>المناسبة الخاصة</th><th>من – إلى</th><th>الساعات</th><th>معامل</th><th>المستحق الإضافي</th><th>حالة الحد اليومي</th><th>حالة الاعتماد</th><th>إجراءات</th></tr></thead><tbody id="ot-records-body"></tbody></table><div class="ot-empty" id="ot-records-empty">لا توجد سجلات تطابق الفلاتر.</div></div>
       <article class="ot-card ot-deleted-records" id="ot-deleted-records" hidden>
         <div class="ot-card-heading"><div><h3>سجل السجلات المحذوفة</h3><p>لأغراض التدقيق، لا تُزال السجلات المحذوفة نهائياً من سجل العمليات المركزي.</p></div></div>
         <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>تاريخ العمل</th><th>الساعات</th><th>المبلغ</th><th>من حذف</th><th>تاريخ الحذف</th><th>أثر العملية</th></tr></thead><tbody id="ot-deleted-records-body"></tbody></table></div>
@@ -168,7 +174,7 @@
       <div class="ot-panel-heading"><div><h2>التقارير والتحليلات</h2><p>ملخص مستحقات العمل الإضافي حسب الموظف والفترة، مع اعتماد جماعي للسجلات التي اجتازت اعتماد الساعات.</p></div><div class="ot-inline-actions"><button class="btn" id="ot-approve-payroll" type="button">اعتماد كشف المستحقات</button><button class="btn" id="ot-reject-payroll" type="button">إعادة الكشف للمراجعة</button><button class="btn" id="ot-export-report" type="button">تصدير التقرير</button><button class="btn primary" id="ot-print-report" type="button">طباعة التقرير</button></div></div>
       <div class="ot-filterbar"><label>من شهر<input id="ot-report-from" type="month"></label><label>إلى شهر<input id="ot-report-to" type="month"></label><label>العملة<select id="ot-report-currency"><option value="">جميع العملات</option><option value="YER">YER</option><option value="SAR">SAR</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label><button class="btn" id="ot-run-report" type="button">تحديث التقرير</button></div>
       <div class="ot-stats ot-report-stats"><article class="ot-stat"><span>الساعات</span><strong id="ot-report-hours">0.00</strong></article><article class="ot-stat"><span>المستحقات</span><strong id="ot-report-amount">0.00</strong></article><article class="ot-stat"><span>عدد الموظفين</span><strong id="ot-report-people">0</strong></article><article class="ot-stat"><span>السجلات المتجاوزة للحد</span><strong id="ot-report-flags">0</strong></article></div>
-      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الساعات</th><th>المستحق الإضافي</th><th>العملة</th><th>عادي</th><th>ليلي / راحة / عطلة</th></tr></thead><tbody id="ot-report-body"></tbody></table><div class="ot-empty" id="ot-report-empty">لا توجد بيانات للفترة المحددة.</div></div>
+      <div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الساعات</th><th>المستحق الإضافي</th><th>العملة</th><th>عادي</th><th>ليلي / راحة / عطلة</th><th>الأيام المميزة</th></tr></thead><tbody id="ot-report-body"></tbody></table><div class="ot-empty" id="ot-report-empty">لا توجد بيانات للفترة المحددة.</div></div>
     </section>
 
     <section class="ot-panel" data-panel="policy">
@@ -231,8 +237,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=62"></script>
 <script>TG.init()</script>
-<script src="assets/overtime.js?v=10"></script>
+<script src="assets/overtime.js?v=11"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/overtime-assignments.js?v=1"></script>
+<script src="assets/overtime-assignments.js?v=2"></script>
 </body>
 </html>

@@ -211,3 +211,12 @@
 .ot-import-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.8rem}
 @media(max-width:900px){.ot-assignment-employee-details{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-assignment-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.ot-assignment-toolbar,.ot-employee-import{grid-template-columns:1fr}.ot-assignment-routing,.ot-assignment-day-grid{grid-template-columns:1fr}.ot-assignment-employee-details{grid-template-columns:1fr 1fr}.ot-assignment-employee-card{padding:.7rem}}
+
+/* Automatic workday classification and special-day description */
+.ot-auto-classification{display:flex;flex-direction:column;gap:.22rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:11px;background:var(--soft);min-width:0}
+.ot-auto-classification>span{font-size:.76rem;color:var(--muted)}
+.ot-auto-classification>strong{font-size:.9rem;color:var(--ot-heading,var(--text))}
+.ot-auto-classification>small{font-size:.72rem;line-height:1.55;color:var(--muted)}
+.ot-special-day-check,.ot-assignment-special-check{display:flex;align-items:center;gap:.55rem;padding:.7rem .8rem;border:1px dashed var(--line);border-radius:10px;background:var(--soft)}
+.ot-special-day-check input,.ot-assignment-special-check input{width:17px;height:17px;accent-color:var(--ot-primary)}
+#ot-entry-special-label,#ot-assignment-special-label{width:100%;margin-top:.35rem}

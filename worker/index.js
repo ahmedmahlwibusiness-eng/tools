@@ -3046,7 +3046,19 @@ function cleanOvertimeWorkspace(input, actor, previous) {
   const oldEntries = new Map((previous && previous.entries || []).map(entry => [String(entry.id), entry]));
   const entriesInput = Array.isArray(source.entries) ? source.entries : [];
   if (entriesInput.length > 20000) throw Object.assign(new Error("تجاوز عدد سجلات العمل الإضافي الحد المسموح."), { status: 413 });
-  const labels = { ordinary: "يوم عادي", night: "عمل ليلي", rest: "راحة أسبوعية", holiday: "عطلة رسمية" };
+  const labels = { ordinary: "يوم عادي", night: "عمل ليلي (20:00–05:00)", rest: "الجمعة / الراحة الأسبوعية", holiday: "يوم مميز" };
+  function classifyOvertimeType(date, start, end, specialDay) {
+    if (specialDay) return "holiday";
+    if (new Date(date + "T00:00:00Z").getUTCDay() === 5) return "rest";
+    let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+    let to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
+    if (to <= from) to += 1440;
+    for (let day = -1; day <= 1; day++) {
+      const nightStart = 1200 + day * 1440, nightEnd = 1740 + day * 1440;
+      if (Math.max(from, nightStart) < Math.min(to, nightEnd)) return "night";
+    }
+    return "ordinary";
+  }
   const entries = [];
   const entryIds = new Set();
   for (const raw of entriesInput) {
@@ -3055,7 +3067,9 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const emp = employees.find(item => item.id === String(row.employeeId || ""));
     const date = String(row.date || "");
     const start = String(row.start || ""), end = String(row.end || "");
-    const type = String(row.type || "");
+    let type = String(row.type || "");
+    const specialDay = row.specialDay === true;
+    const specialLabel = String(row.specialLabel || "").trim().slice(0, 180);
     const breakMinutes = Number(row.breakMinutes || 0);
     const regularHours = n(row.regularHours, policy.dailyHours, 0, 12);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(entryId) || entryIds.has(entryId) || !emp ||
@@ -3063,13 +3077,12 @@ function cleanOvertimeWorkspace(input, actor, previous) {
         new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date ||
         !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end) ||
         !Object.prototype.hasOwnProperty.call(labels, type) ||
+        (specialDay && !specialLabel) ||
         !Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > 720) {
       throw Object.assign(new Error("بيانات أحد سجلات الساعات غير صحيحة أو أن الموظف غير موجود."), { status: 400 });
     }
     entryIds.add(entryId);
     const old = oldEntries.get(entryId);
-    const inputsSame = old && ["employeeId","date","start","end","breakMinutes","type","regularHours"]
-      .every(field => String(old[field] == null ? "" : old[field]) === String(row[field] == null ? "" : row[field]));
     let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
     let to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
     if (from > 1439 || to > 1439) throw Object.assign(new Error("وقت بداية أو نهاية العمل غير صحيح."), { status: 400 });
@@ -3078,10 +3091,17 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const minutes = split.firstDayMinutes + split.nextDayMinutes;
     if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
     const hours = minutes / 60;
+    type = classifyOvertimeType(date, start, end, specialDay);
+    const typeLabel = specialDay ? "يوم مميز" : labels[type];
     const limit = n(row.limit, policy.dailyLimit, 1, 24);
     const firstDayHours = split.firstDayMinutes / 60;
     const nextDayHours = split.nextDayMinutes / 60;
     const limitExceeded = dailyLimitExceeded(firstDayHours, nextDayHours, regularHours, limit);
+    const inputsSame = old &&
+      ["employeeId","date","start","end","breakMinutes","regularHours"].every(field =>
+        String(old[field] == null ? "" : old[field]) === String(row[field] == null ? "" : row[field])) &&
+      old.type === type && (old.specialDay === true) === specialDay &&
+      String(old.specialLabel || "") === specialLabel;
     const assignmentId = String(row.assignmentId || "").slice(0, 100);
     if (assignmentId && !assignmentIds.has(assignmentId)) throw Object.assign(new Error("سجل الساعات مرتبط ببيان تكليف غير موجود."), { status: 400 });
     const metadata = {
@@ -3096,6 +3116,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       employeeJob: String(row.employeeJob || (old && old.employeeJob) || emp.job || "").slice(0, 100),
       employeeKind: String(row.employeeKind || (old && old.employeeKind) || emp.kind || "official").slice(0, 20),
       employeeDailyWage: n(row.employeeDailyWage, old ? Number(old.employeeDailyWage || 0) : emp.dailyWage, 0, 999999999999),
+      specialDay, specialLabel, typeLabel,
       limit, limitExceeded
     };
     if (inputsSame) {
@@ -3115,7 +3136,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       id: entryId, employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name,
       employeeJob: emp.job, employeeKind: emp.kind, employeeDailyWage: emp.dailyWage,
       department: emp.department, date, start, end, breakMinutes, hours, minutes,
-      type, typeLabel: labels[type], regularHours, hourlyRate, factor, amount,
+      type, typeLabel, regularHours, hourlyRate, factor, amount,
       currency: emp.currency, ...metadata, note: String(row.note || "").slice(0, 600),
       createdAt: old && old.createdAt || new Date().toISOString(),
       createdBy: old && old.createdBy || String(actor.name || "").slice(0, 100),
