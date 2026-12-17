@@ -20,7 +20,7 @@ function money(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,
 function fmtHours(v){return num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function say(message,bad){var el=$("ot-save-state");if(el){el.textContent=message;el.style.color=bad?"#b42318":"";}}
 function loadOvertimePermissions(){
- var base=String((TG.C||{})["رابط خادم الذكاء الاصطناعي"]||"").trim().replace(/\\/$/,"");
+ var base=String((TG.C||{})["رابط خادم الذكاء الاصطناعي"]||"").trim().replace(/\/$/,"");
  return TG.getIdToken().then(function(token){
   if(!base||!token)return {};
   return fetch(base+"/api/permissions",{headers:{"Authorization":"Bearer "+token},cache:"no-store"}).then(function(response){
