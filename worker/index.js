@@ -253,7 +253,7 @@ const OVERTIME_PERMISSION_IDS = [
   "overtime_manage_brand", "overtime_export", "overtime_manage_workspaces", "overtime_delete_approved"
 ];
 const OVERTIME_ADMIN_ONLY_PERMISSION_IDS = new Set([
-  "overtime_delete", "overtime_manage_policy", "overtime_manage_brand"
+  "overtime_delete", "overtime_delete_approved", "overtime_manage_policy", "overtime_manage_brand"
 ]);
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS, ...OVERTIME_PERMISSION_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
