@@ -8,7 +8,7 @@ var TYPES={
  rest:{label:"راحة أسبوعية",factor:"rest"},
  holiday:{label:"عطلة رسمية",factor:"holiday"}
 };
-var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),pendingExcelRestore:null};
+var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),pendingExcelRestore:null,pendingWorkspaceReset:null};
 var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف التكليفات والسجلات غير المعتمدة (مدير النظام فقط)",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع",overtime_delete_approved:"إلغاء أو تصحيح سجل بعد الاعتماد (مدير النظام فقط)"};
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function currentMonth(){return today().slice(0,7);}
@@ -883,6 +883,87 @@ async function confirmExcelRestore(){
  }catch(error){say(error.message||"تعذّرت استعادة نسخة Excel.",true);}
  finally{button.disabled=false;button.textContent="تنزيل نسخة حالية ثم تنفيذ الاستعادة";}
 }
+
+function resetWorkspaceDialogSummary(space){
+ var host=$("ot-reset-workspace-summary");host.textContent="";
+ var rows=[
+  ["الشركة",space.company&&space.company.name||"—"],
+  ["الموظفون",((space.employees||[]).length)+" موظف"],
+  ["سجلات ساعات العمل",((space.entries||[]).length)+" سجل"],
+  ["التكليفات الرئيسية",((space.assignmentGroups||[]).length)+" تكليف"],
+  ["تبويبات الإدارات",((space.assignments||[]).length)+" تبويب"],
+  ["السجلات المحذوفة",((space.deletedEntries||[]).length)+" سجل"],
+  ["حركات النظام السابقة",((space.systemEvents||[]).length)+" حركة"]
+ ];
+ rows.forEach(function(item){
+  var row=document.createElement("div"),label=document.createElement("strong"),value=document.createElement("span");
+  row.className="ot-restore-summary-row";label.textContent=item[0];value.textContent=String(item[1]);
+  row.appendChild(label);row.appendChild(value);host.appendChild(row);
+ });
+}
+function showResetWorkspaceDialog(){
+ if(!isOvertimeSystemAdmin()||!state.permissions.overtime_manage_workspaces){
+  say("تصفير بيانات العمل متاح لمدير النظام فقط.",true);return;
+ }
+ var space=active();if(!space){say("اختر الشركة المراد تصفير بياناتها أولاً.",true);return;}
+ state.pendingWorkspaceReset={id:space.id,revision:Number(space.revision||1),companyName:String(space.company&&space.company.name||"")};
+ $("ot-reset-confirm-company").value="";
+ $("ot-reset-workspace-confirm").disabled=true;
+ resetWorkspaceDialogSummary(space);
+ var dialog=$("ot-reset-workspace-dialog");
+ if(dialog.showModal)dialog.showModal();else dialog.setAttribute("open","open");
+}
+function updateResetConfirmation(){
+ var pending=state.pendingWorkspaceReset,input=$("ot-reset-confirm-company"),button=$("ot-reset-workspace-confirm");
+ if(!pending||!input||!button)return;
+ button.disabled=input.value.trim()!==pending.companyName;
+}
+function closeResetWorkspaceDialog(){
+ var dialog=$("ot-reset-workspace-dialog");if(dialog.open)dialog.close();else dialog.removeAttribute("open");
+ state.pendingWorkspaceReset=null;
+ $("ot-reset-confirm-company").value="";
+ $("ot-reset-workspace-confirm").disabled=true;
+}
+async function confirmResetWorkspace(){
+ var pending=state.pendingWorkspaceReset,button=$("ot-reset-workspace-confirm");
+ if(!pending||!active()||active().id!==pending.id)return;
+ if(!isOvertimeSystemAdmin()||!state.permissions.overtime_manage_workspaces){
+  say("تصفير بيانات العمل متاح لمدير النظام فقط.",true);return;
+ }
+ if($("ot-reset-confirm-company").value.trim()!==pending.companyName){
+  say("اكتب اسم الشركة المطابق تماماً لتأكيد التصفير.",true);return;
+ }
+ button.disabled=true;button.textContent="يجري تجهيز النسخة الاحتياطية...";
+ try{
+  var spaces=await listSpaces(),fresh=spaces.find(function(item){return item.id===pending.id;});
+  if(!fresh)throw new Error("الشركة المحددة لم تعد موجودة في قاعدة البيانات.");
+  if(Number(fresh.revision||1)!==pending.revision){
+   throw new Error("تغيرت بيانات الشركة بعد فتح نافذة التصفير. ألغِ العملية، حدّث البيانات، ثم راجع الأعداد من جديد.");
+  }
+  if(String(fresh.company&&fresh.company.name||"")!==pending.companyName){
+   throw new Error("تغير اسم الشركة منذ فتح نافذة التصفير. لم يتم حذف أي بيانات.");
+  }
+  var backupOutput=await createExcelBackup(fresh);
+  var backupBlob=new Blob([backupOutput],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  downloadExcelBlob(backupBlob,"نسخة-قبل-التصفير-"+safeBackupPart(fresh.company.name)+"-"+today()+".xlsx");
+  button.textContent="تم تجهيز النسخة، يجري تصفير البيانات...";
+  await new Promise(function(resolve){setTimeout(resolve,700);});
+  var result=await overtimeApi("/api/overtime/workspaces/"+encodeURIComponent(fresh.id)+"/reset-workspace","POST",{
+   expectedRevision:Number(fresh.revision||1),confirmCompanyName:pending.companyName
+  });
+  if(!result.workspace)throw new Error("لم يرجع الخادم بيانات الشركة بعد التصفير.");
+  var updated=await listSpaces();
+  state.spaces=updated;state.remoteIds=new Set(updated.map(function(item){return item.id;}));
+  state.active=updated.find(function(item){return item.id===fresh.id;})||result.workspace;
+  if(!updated.some(function(item){return item.id===fresh.id;}))state.spaces.push(result.workspace);
+  renderWorkspaceOptions();renderAll();selectTab("dashboard");
+  closeResetWorkspaceDialog();
+  var counts=result.cleared||{};
+  say("تم تصفير بيانات "+pending.companyName+" بنجاح. نسخة Excel الاحتياطية نُزّلت، وقاعدة البيانات وإعدادات الشركة بقيت محفوظة. تم إفراغ "+(counts.employees||0)+" موظف و"+(counts.entries||0)+" سجل ساعات و"+(counts.assignments||0)+" تبويب تكليف.");
+ }catch(error){say(error.message||"تعذّر تصفير بيانات العمل.",true);}
+ finally{button.disabled=$("ot-reset-confirm-company").value.trim()!==pending.companyName;button.textContent="تنزيل نسخة Excel ثم تصفير العمل";}
+}
+
 function isOvertimeSystemAdmin(){var p=state.permissions||{};return p.overtime_delete===true&&p.overtime_manage_policy===true&&p.overtime_manage_brand===true;}
 function selectSettingsPane(name){
  if(!isOvertimeSystemAdmin())return;
@@ -938,8 +1019,12 @@ function bind(){
  $("ot-brand-clear-logo").addEventListener("click",function(){state.logoDraft="";active().brand.logoData="";drawLogoPreview();refreshPreview();});
  ["ot-brand-company","ot-brand-branch","ot-brand-address","ot-brand-contact","ot-brand-primary","ot-brand-secondary","ot-brand-heading","ot-brand-show-logo","ot-brand-watermark"].forEach(function(id){$(id).addEventListener("input",refreshPreview);$(id).addEventListener("change",refreshPreview);});
  var backup=document.createElement("button");backup.id="ot-backup-export";backup.className="btn";backup.type="button";backup.textContent="نسخة احتياطية Excel";backup.addEventListener("click",exportBackup);
- var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var restore=document.createElement("label");restore.id="ot-backup-import";restore.className="btn";restore.textContent="استعادة Excel";var file=document.createElement("input");file.id="ot-backup-import-file";file.type="file";file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);bar.appendChild(restore);}
+ var bar=document.querySelector(".ot-workspace-actions");if(bar){bar.appendChild(backup);var reset=document.createElement("button");reset.id="ot-reset-workspace";reset.className="btn danger";reset.type="button";reset.textContent="تصفير بيانات العمل";reset.hidden=true;reset.addEventListener("click",showResetWorkspaceDialog);bar.appendChild(reset);var restore=document.createElement("label");restore.id="ot-backup-import";restore.className="btn";restore.textContent="استعادة Excel";var file=document.createElement("input");file.id="ot-backup-import-file";file.type="file";file.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";file.hidden=true;file.addEventListener("change",function(){importBackup(file.files&&file.files[0]);file.value="";});restore.appendChild(file);bar.appendChild(restore);}
  $("ot-excel-restore-confirm").addEventListener("click",confirmExcelRestore);
+ $("ot-reset-confirm-company").addEventListener("input",updateResetConfirmation);
+ $("ot-reset-workspace-confirm").addEventListener("click",confirmResetWorkspace);
+ $("ot-reset-workspace-cancel").addEventListener("click",closeResetWorkspaceDialog);
+ $("ot-reset-workspace-close").addEventListener("click",closeResetWorkspaceDialog);
 }
 function syncPermissionControls(){
  var p=state.permissions||{};
@@ -961,6 +1046,8 @@ function syncPermissionControls(){
  $("ot-brand-clear-logo").disabled=!p.overtime_manage_brand;
  ["ot-export-records","ot-print-records","ot-export-report","ot-print-report","ot-backup-export"].forEach(function(id){$(id).disabled=!p.overtime_export;});
  $("ot-backup-import").style.display=p.overtime_manage_workspaces?"":"none";
+ var resetButton=$("ot-reset-workspace");
+ if(resetButton){resetButton.hidden=!(adminOnlySettings&&p.overtime_manage_workspaces&&!!active());resetButton.disabled=!adminOnlySettings||!p.overtime_manage_workspaces||!active();}
  $("ot-approve-payroll").disabled=!p.overtime_approve_payroll;
  $("ot-reject-payroll").disabled=!p.overtime_approve_payroll;
 }
