@@ -10,6 +10,7 @@ const store = await readFile(new URL("../worker/overtime-store.js", import.meta.
 
 test("Excel backup and restore browser code parses", () => {
   assert.doesNotThrow(() => new vm.Script(client));
+  assert.doesNotThrow(() => new vm.Script(assignments));
 });
 
 test("full backup workbook includes readable business sheets and an integrity-checked restore payload", () => {
@@ -34,6 +35,16 @@ test("Excel restore verifies chunks and checksum before showing a confirmation d
   assert.ok(html.includes('id="ot-excel-restore-confirm"'));
   assert.ok(client.includes("function showExcelRestoreDialog"));
   assert.ok(client.includes("function confirmExcelRestore"));
+});
+
+
+test("operational exports for records, assignments and payroll are XLSX rather than CSV", () => {
+  assert.ok(client.includes("function exportXlsxSheet("));
+  assert.ok(client.includes("exportXlsx:exportXlsxRows"));
+  assert.ok(assignments.includes("api.exportXlsx"));
+  assert.doesNotMatch(assignments, /api\\.exportCsv/);
+  assert.match(html, /id="ot-export-records"[^>]*>تصدير Excel/);
+  assert.match(html, /id="ot-export-report"[^>]*>تصدير Excel/);
 });
 
 test("restore downloads the current database state before replacing a matching workspace", () => {
