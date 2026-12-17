@@ -230,6 +230,7 @@ export class OvertimeStore {
             assignment.submittedAt = now;
             for (const record of records) {
               record.status = "pending_hours";
+              record.assignmentDayChangeRequested = false;
               record.submittedAt = now;
               audit(record, "assignment_submitted", actor, "إرسال سجل الموظف ضمن بيان التكليف " + assignment.number);
             }
@@ -289,6 +290,7 @@ export class OvertimeStore {
               review.resubmittedAt = now;
               for (const record of employeeRecords) {
                 record.status = "pending_hours";
+                record.assignmentDayChangeRequested = false;
                 record.submittedAt = now;
                 record.rejectionReason = "";
                 record.rejectedBy = null;
@@ -325,9 +327,10 @@ export class OvertimeStore {
           if (!pending.length) return { status: 409, error: "لا يوجد موظفون بانتظار الاعتماد في هذا التبويب." };
           const records = (workspace.entries || []).filter(entry => entry.assignmentId === assignmentId && !entry.voidedAt);
           const blocked = pending.filter(review => records.some(record => record.employeeId === review.employeeId && record.status === "rejected_hours"));
-          if (blocked.length) return { status: 409, error: "توجد أيام معادة للتعديل. صححها وأعد إرسالها قبل الاعتماد الجماعي." };
+          const approvable = pending.filter(review => !blocked.includes(review));
+          if (!approvable.length) return { status: 409, error: "جميع الموظفين المتبقين لديهم أيام معادة للتعديل. صحح الأيام أولاً ثم أعد إرسالها." };
           let approvedDays = 0, approvedEmployees = 0;
-          for (const review of pending) {
+          for (const review of approvable) {
             const employeeRecords = records.filter(entry => entry.employeeId === review.employeeId);
             const pendingDays = employeeRecords.filter(record => record.status === "pending_hours");
             for (const record of pendingDays) {
@@ -350,8 +353,8 @@ export class OvertimeStore {
             ? "needs_changes" : deriveAssignmentWorkflowStatus(assignment.employeeReviews);
           assignment.approvedAt = assignment.workflowStatus === "approved" ? now : "";
           assignment.reviewHistory.push({
-            action: "bulk_approved", actionLabel: "اعتماد جميع الأيام المعلقة في التبويب",
-            comment: "تم اعتماد " + approvedDays + " يوماً لـ " + approvedEmployees + " موظفاً دفعة واحدة.",
+            action: "bulk_approved", actionLabel: "اعتماد جميع الأيام القابلة للاعتماد في التبويب",
+            comment: "تم اعتماد " + approvedDays + " يوماً لـ " + approvedEmployees + " موظفاً. بقي " + blocked.length + " موظفاً لديهم أيام معادة للتعديل.",
             at: now, actorName: actorName(actor), employeeId: ""
           });
           workspace.revision = Number(workspace.revision || 1) + 1;
@@ -456,6 +459,7 @@ export class OvertimeStore {
               pushAssignmentReviewEvent(assignment, review, "changes_requested", actor, comment, now);
               for (const record of (workspace.entries || []).filter(entry => entry.assignmentId === assignmentId && entry.employeeId === review.employeeId && !entry.voidedAt)) {
                 record.status = "rejected_hours";
+                record.assignmentDayChangeRequested = true;
                 record.rejectionReason = comment.slice(0, 500);
                 record.rejectedBy = { key: String(actor.key), name: actorName(actor) };
                 record.rejectedAt = now;
