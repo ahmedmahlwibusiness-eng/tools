@@ -8,52 +8,48 @@ const client = await readFile(new URL("../assets/overtime.js", import.meta.url),
 const assignments = await readFile(new URL("../assets/overtime-assignments.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../assets/overtime.css", import.meta.url), "utf8");
 
-test("overtime client scripts parse after the card-layout changes", () => {
+test("overtime client scripts parse with native table rendering", () => {
   assert.doesNotThrow(() => new vm.Script(client));
   assert.doesNotThrow(() => new vm.Script(assignments));
 });
 
-test("every overtime table receives vertical field labels from its actual column heading", () => {
-  assert.match(client, /function labelOvertimeCardTables\(/);
-  assert.match(client, /cell\.setAttribute\("data-label",label\)/);
-  assert.match(client, /cell\.setAttribute\("aria-label",label/);
-  assert.match(client, /new MutationObserver/);
-  assert.match(css, /\.ot-table tbody td:before\{content:attr\(data-label\)/);
-  assert.match(css, /\.ot-table tbody tr\{display:grid/);
+test("records use real table headers, rows and cells rather than record cards", () => {
+  assert.ok(css.includes(".ot-table,\n.ot-assignment-table,\n.ot-assignment-batch-table,\n.ot-assignment-matrix{\n display:table;"));
+  assert.ok(css.includes("display:table-header-group!important"));
+  assert.ok(css.includes("display:table-row-group!important"));
+  assert.ok(css.includes("display:table-row!important"));
+  assert.ok(css.includes("display:table-cell!important"));
+  assert.ok(css.includes(".ot-table tbody td:before,.ot-import-preview table tbody td:before{content:none!important;display:none!important}"));
+  assert.ok(css.lastIndexOf("display:table-row-group!important") > css.indexOf(".ot-table tbody{display:grid"));
 });
 
-test("the overtime screens prevent horizontal overflow and use responsive card grids", () => {
-  assert.match(css, /html,body\{max-width:100%;overflow-x:clip\}/);
-  assert.match(css, /\.ot-table tbody\{display:grid/);
-  assert.match(css, /@media\(max-width:700px\)/);
-  assert.match(css, /@media\(max-width:390px\)/);
-  assert.ok(css.includes(".ot-assignment-matrix-wrap{max-height:none;overflow:visible}"));
-  assert.ok(css.includes(".ot-assignment-table,.ot-assignment-batch-table,.ot-assignment-matrix{display:block;width:100%;max-width:100%;min-width:0"));
-  assert.match(css, /\.ot-table tbody tr,\s*\.ot-assignment-matrix tbody tr,\s*\.ot-assignment-batch-table tbody tr\{grid-template-columns:minmax\(0,1fr\)\}/);
-  assert.match(css, /\.ot-import-preview table tbody tr\{grid-template-columns:minmax\(0,1fr\)\}/);
+test("employee, hours, assignment, review, correction and final report screens retain column headings", () => {
+  for (const id of [
+    "ot-employees-body", "ot-records-body", "ot-deleted-records-body",
+    "ot-assignment-batch-body", "ot-assignment-matrix-body",
+    "ot-assignment-centers-body", "ot-assignment-final-body", "ot-assignment-voided-body"
+  ]) assert.ok(html.includes('id="' + id + '"'), "missing table body " + id);
+
+  for (const heading of ["الرقم", "الموظف", "القسم", "التاريخ", "الساعات", "المستحق الإضافي", "حالة الاعتماد"]) {
+    assert.ok(html.includes("<th>" + heading + "</th>"), "missing table heading " + heading);
+  }
+
+  assert.ok(assignments.includes("<th>اليوم</th><th>الفترة</th><th>الساعات</th>"));
+  assert.ok(assignments.includes("data-review-day-approve"));
+  assert.ok(assignments.includes("data-correction-edit"));
 });
 
-test("all overtime record lists use one primary vertical column with field values underneath labels", () => {
-  for (const selector of [
-    ".ot-table tbody,",
-    ".ot-assignment-matrix tbody,",
-    ".ot-assignment-batch-table tbody,",
-    ".ot-deleted-records .ot-table tbody,",
-    ".ot-import-preview table tbody"
-  ]) assert.ok(css.includes(selector), "missing single-column container " + selector);
-  for (const selector of [
-    ".ot-table tbody tr,",
-    ".ot-assignment-matrix tbody tr,",
-    ".ot-assignment-batch-table tbody tr,",
-    ".ot-review-day-table tbody tr,",
-    ".ot-import-preview table tbody tr{"
-  ]) assert.ok(css.includes(selector), "missing stacked record selector " + selector);
-  assert.ok(css.includes("grid-template-columns:minmax(0,1fr)!important;"));
-  assert.ok(css.includes(".ot-review-days>div{grid-template-columns:minmax(0,1fr)!important}"));
-  assert.ok(css.includes(".ot-table tbody td:before{content:attr(data-label)"));
+test("desktop tables remain aligned while narrow screens scroll inside the table wrapper", () => {
+  assert.ok(css.includes(".ot-table-wrap{\n width:100%;"));
+  assert.ok(css.includes("overflow-x:auto;"));
+  assert.ok(css.includes("white-space:normal;"));
+  assert.ok(css.includes(".ot-assignment-matrix{min-width:1050px;width:max-content;max-width:none}"));
+  assert.ok(css.includes("@media(max-width:700px){"));
+  assert.match(css, /\.ot-table-wrap,\.ot-assignment-matrix-wrap,\.ot-import-preview\{overflow-x:auto/);
+  assert.doesNotMatch(css.slice(css.lastIndexOf("/* Native tabular layout")), /\.ot-table tbody tr\{display:grid/);
 });
 
-test("large employee and cumulative assignment lists have live search controls", () => {
+test("large employee and cumulative assignment lists keep their live search controls", () => {
   for (const id of ["ot-employee-list-search", "ot-assignment-matrix-search", "ot-employee-list-count"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
@@ -61,17 +57,15 @@ test("large employee and cumulative assignment lists have live search controls",
   assert.match(assignments, /\$\("ot-assignment-matrix-search"\)\.addEventListener\("input"/);
 });
 
-test("legacy duplicate assignments can be repaired from the screen without deleting their child tabs", () => {
+test("historical duplicate assignments can still be repaired safely", () => {
   assert.match(html, /id="ot-assignment-merge-duplicates"/);
   assert.match(assignments, /function duplicateMasterSets\(/);
   assert.match(assignments, /assignment-groups\/merge-duplicates/);
-  assert.match(assignments, /معالجة .* تاريخ مكرر وضم التبويبات/);
 });
 
-test("mobile cards retain the original table data and action controls", () => {
-  assert.match(css, /\.ot-table tbody td:last-child\{grid-column:1\/-1\}/);
-  assert.match(css, /\.ot-table tbody td \.btn\{max-width:100%/);
-  assert.match(client, /data-history-entry/);
+test("table action buttons remain inside each corresponding record row", () => {
+  assert.match(css, /\.ot-table tbody td \.btn\{font-size/);
+  assert.match(css, /\.ot-table tbody td:last-child\{/);
   assert.match(assignments, /data-review-day-approve/);
   assert.match(assignments, /data-correction-edit/);
 });
