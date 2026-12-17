@@ -617,7 +617,7 @@ async function readAccess(env) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
     const perms = {};
-    for (const id of TOOL_IDS.filter(id => !AI_TOOL_IDS.includes(id)) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of TOOL_IDS.filter(id => !AI_TOOL_IDS.includes(id))) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     for (const id of AI_TOOL_IDS) {
       if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));

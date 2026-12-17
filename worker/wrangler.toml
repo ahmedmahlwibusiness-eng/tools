@@ -104,9 +104,6 @@ id = "d3049f2a753841f38450f76318cba869"
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
 
-[[previews.durable_objects.bindings]]
-name = "OVERTIME_STORE"
-class_name = "OvertimeStore"
 
 [[previews.ratelimits]]
 name = "AI_RATE_LIMIT"

@@ -81,19 +81,21 @@ function makeCheck(labelText,checked,onChange,extraClass){
  label.appendChild(input);label.appendChild(document.createTextNode(labelText));return label;
 }
 function renderDefaults(){
- var box=$('defaults');box.textContent='';
- var aiGroup=document.createElement('div');aiGroup.className='admin-default-group';
- var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
- var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';
- var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتصميم';
- var aiList=document.createElement('div');aiList.className='admin-default-list';
- var toolsList=document.createElement('div');toolsList.className='admin-default-list';
- Object.keys(labels).forEach(function(id){
-  var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check admin-default-check');
-  control.querySelector('input').dataset.tool=id;
- });
- aiGroup.appendChild(aiTitle);aiGroup.appendChild(aiList);
- toolsGroup.appendChild(toolsTitle);toolsGroup.appendChild(toolsList);
+  var box=$('defaults');box.textContent='';
+  var aiGroup=document.createElement('div');aiGroup.className='admin-default-group';
+  var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
+  var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';
+  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتصميم والتحويلات';
+  var aiList=document.createElement('div');aiList.className='admin-default-list';
+  var toolsList=document.createElement('div');toolsList.className='admin-default-list';
+  Object.keys(labels).forEach(function(id){
+   var control=makeCheck(labels[id],access.defaults[id]!==false,function(value){access.defaults[id]=value;markAccessDirty();renderDirectory()},'admin-check admin-default-check');
+   control.querySelector('input').dataset.tool=id;
+   (aiIds.indexOf(id)>=0?aiList:toolsList).appendChild(control);
+  });
+  aiGroup.appendChild(aiTitle);aiGroup.appendChild(aiList);
+  toolsGroup.appendChild(toolsTitle);toolsGroup.appendChild(toolsList);
+  box.appendChild(aiGroup);box.appendChild(toolsGroup);
 }
 function effective(email,id){
  var own=(access.users||{})[email]||{};
@@ -564,7 +566,10 @@ function renderManagementPermissions(){
    group.insertBefore(actions,group.children[1]);
   }
   addGroupActions(aiGroup,'أدوات الذكاء الاصطناعي',aiIds);
+  addGroupActions(toolsGroup,'أدوات الملفات والميزانية والتحويلات',allIds.filter(function(id){return aiIds.indexOf(id)<0&&memoSignIds.indexOf(id)<0}));
   addGroupActions(signGroup,'اعتمادات مذكرات التحويل',memoSignIds);
+  aiGroup.appendChild(aiList);toolsGroup.appendChild(toolsList);signGroup.appendChild(signList);
+  row.appendChild(aiGroup);row.appendChild(toolsGroup);row.appendChild(signGroup);box.appendChild(row);
  });
 }
 function setManagementGroup(username,ids,value){
