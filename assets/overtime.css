@@ -165,3 +165,8 @@
 .ot-deleted-records .ot-card-heading h3{color:#8f4637}
 .ot-deleted-records .ot-table{min-width:860px}
 .ot-deleted-records .ot-table tbody tr{background:#fffaf8}
+
+
+.ot-local-migration-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1rem}
+.ot-local-migration-actions .btn{min-height:42px}
+.ot-local-migration-actions .btn:disabled{opacity:.45;cursor:not-allowed}
