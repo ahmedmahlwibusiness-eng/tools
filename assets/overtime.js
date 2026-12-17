@@ -10,7 +10,7 @@ var TYPES={
  holiday:{label:"عطلة رسمية",factor:"holiday"}
 };
 var state={ownerKey:"",ownerName:"",spaces:[],active:null,editingEntry:"",editingEmployee:"",logoDraft:null,permissions:{},remoteIds:new Set(),localBackupDone:false};
-var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف السجلات غير المعتمدة",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع",overtime_delete_approved:"إلغاء أو تصحيح سجل بعد الاعتماد"};
+var OVERTIME_PERMISSION_LABELS={overtime_view_all:"عرض جميع بيانات الأجر الإضافي",overtime_record:"تسجيل ساعات العمل الإضافي",overtime_edit:"تعديل السجلات",overtime_delete:"حذف التكليفات والسجلات غير المعتمدة (مدير النظام فقط)",overtime_approve_hours:"اعتماد ساعات العمل الإضافي",overtime_approve_payroll:"اعتماد كشف المستحقات",overtime_manage_policy:"إدارة قواعد الاحتساب",overtime_manage_brand:"إدارة هوية الشركة",overtime_export:"تصدير وطباعة الكشوف",overtime_manage_workspaces:"إدارة الشركات والفروع",overtime_delete_approved:"إلغاء أو تصحيح سجل بعد الاعتماد"};
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function currentMonth(){return today().slice(0,7);}
 function uid(prefix){var b=new Uint8Array(10);crypto.getRandomValues(b);return(prefix||"ot_")+Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,"0");}).join("");}
@@ -365,7 +365,9 @@ function deleteEntry(id){
  if(!state.permissions.overtime_delete){say("لا تملك صلاحية حذف السجلات.",true);return;}
  var s=active(),record=s.entries.find(function(x){return x.id===id;});
  if(!record)return;
- if(["pending_payroll","approved"].indexOf(record.status)>=0){say("لا يمكن حذف سجل اجتاز اعتماد الساعات.",true);return;}
+ if(["pending_payroll","approved"].indexOf(record.status)>=0){say("لا يمكن حذف سجل اجتاز اعتماد الساعات أو المستحقات.",true);return;}
+ var assignment=record.assignmentId&&s.assignments.find(function(a){return a.id===record.assignmentId;});
+ if(assignment&&(assignment.workflowStatus||"draft")!=="draft"){say("لا يمكن حذف سجل تكليف أُرسل للمراجعة أو اعتمد؛ احتفظ به لأغراض التدقيق.",true);return;}
  if(!window.confirm("حذف سجل العمل الإضافي غير المعتمد؟"))return;
  s.entries=s.entries.filter(function(x){return x.id!==id;});
  putSpace(s).then(renderAll).catch(function(e){say(e.message,true);});
@@ -437,7 +439,8 @@ function renderRecords(){
   if(!managedByAssignment&&["draft","rejected_hours","rejected_payroll","pending_hours"].indexOf(status)>=0&&state.permissions.overtime_edit){
    actions.push("<button class='btn' data-edit-entry='"+esc(r.id)+"' type='button'>تعديل</button>");
   }
-  if(!managedByAssignment&&["pending_payroll","approved"].indexOf(status)<0&&state.permissions.overtime_delete){
+  var assignmentIsDraft=!assignment||(assignment.workflowStatus||"draft")==="draft";
+  if(assignmentIsDraft&&["pending_payroll","approved"].indexOf(status)<0&&state.permissions.overtime_delete){
    actions.push("<button class='btn' data-delete-entry='"+esc(r.id)+"' type='button'>حذف</button>");
   }
   actions.push("<button class='btn' data-history-entry='"+esc(r.id)+"' type='button'>السجل</button>");
@@ -677,7 +680,14 @@ function importBackup(file){
  }catch(e){say(e.message||"تعذّر استيراد النسخة الاحتياطية",true);}};
  reader.onerror=function(){say("تعذّرت قراءة الملف",true);};reader.readAsText(file);
 }
+function isOvertimeSystemAdmin(){var p=state.permissions||{};return p.overtime_delete===true&&p.overtime_manage_policy===true&&p.overtime_manage_brand===true;}
+function selectSettingsPane(name){
+ if(!isOvertimeSystemAdmin())return;
+ document.querySelectorAll("[data-settings-target]").forEach(function(b){var active=b.dataset.settingsTarget===name;b.classList.toggle("is-active",active);b.setAttribute("aria-selected",active?"true":"false");});
+ document.querySelectorAll("[data-settings-pane]").forEach(function(p){p.classList.toggle("is-active",p.dataset.settingsPane===name);});
+}
 function selectTab(name){
+ if(name==="settings"&&!isOvertimeSystemAdmin()){say("الإعدادات متاحة لمدير النظام فقط.",true);name="dashboard";}
  document.querySelectorAll(".ot-tab").forEach(function(b){b.classList.toggle("is-active",b.dataset.tab===name);});
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
@@ -686,6 +696,7 @@ window.TGOT={getWorkspace:function(){return active();},getState:function(){retur
 function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
+ $("ot-settings-nav").addEventListener("click",function(e){var b=e.target.closest("[data-settings-target]");if(b)selectSettingsPane(b.dataset.settingsTarget);});
  $("ot-workspace-select").addEventListener("change",function(){activateSpace(this.value);});
  $("ot-sync-workspaces").addEventListener("click",syncWorkspaces);
  $("ot-new-workspace").addEventListener("click",createWorkspace);$("ot-duplicate-workspace").addEventListener("click",duplicateWorkspace);
@@ -727,6 +738,9 @@ function bind(){
 function syncPermissionControls(){
  var p=state.permissions||{};
  $("ot-new-workspace").disabled=!p.overtime_manage_workspaces;
+ var adminOnlySettings=p.overtime_delete===true&&p.overtime_manage_policy===true&&p.overtime_manage_brand===true;
+ $("ot-settings-tab").hidden=!adminOnlySettings;
+ if(!adminOnlySettings&&document.querySelector(".ot-panel[data-panel='settings'].is-active"))selectTab("dashboard");
  $("ot-assignment-tab").hidden=!(p.overtime_record||p.overtime_edit||p.overtime_export);
  $("ot-assignment-review-tab").hidden=!p.overtime_approve_hours;
  $("ot-assignment-changes-tab").hidden=!p.overtime_record;
