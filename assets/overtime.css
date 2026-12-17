@@ -418,3 +418,18 @@ html,body{max-width:100%;overflow-x:clip}
 .ot-table tbody td{min-height:0}
 .ot-table tbody td:before{font-size:.7rem}
 .ot-table tbody td+td{margin-top:0}
+
+
+/* Excel full backup and restore workflow */
+.ot-excel-restore-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.5rem;margin:.9rem 0}
+.ot-restore-summary-row{display:flex;flex-direction:column;gap:.22rem;min-width:0;padding:.65rem .75rem;border:1px solid var(--ot-line);border-radius:11px;background:var(--ot-soft)}
+.ot-restore-summary-row strong{font-size:.72rem;color:var(--ot-muted)}
+.ot-restore-summary-row span{font-size:.88rem;font-weight:700;overflow-wrap:anywhere}
+.ot-restore-warning{margin:.65rem 0;padding:.8rem;border:1px solid #d6a64a;border-radius:12px;background:#fff9eb;color:#714d0f;line-height:1.75;font-size:.86rem}
+.ot-restore-dialog-box{width:min(760px,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto}
+.ot-workspace-actions label#ot-backup-import{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+@media(max-width:620px){
+ .ot-restore-dialog-box{width:calc(100vw - 1rem);padding:1rem}
+ .ot-excel-restore-summary{grid-template-columns:minmax(0,1fr)}
+ .ot-restore-dialog-box .ot-form-actions{display:grid;grid-template-columns:1fr}
+}
