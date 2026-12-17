@@ -94,3 +94,107 @@ test("assignment review stores a full correction and re-approval history", async
   assert.equal(approved.body.workspace.entries[0].status, "pending_payroll");
   assert.equal(approved.body.assignment.employeeReviews[0].history.length, 4);
 });
+
+test("tab notes, returning a tab, bulk approval and approved-record voiding keep an audit trail", async () => {
+  const { OvertimeStore } = await import("../worker/overtime-store.js");
+  const values = new Map();
+  const storage = {
+    get: async key => values.has(key) ? structuredClone(values.get(key)) : undefined,
+    put: async (key, value) => values.set(key, structuredClone(value)),
+    transaction: async callback => callback(),
+    list: async () => new Map()
+  };
+  const store = new OvertimeStore({ storage }, {});
+  const call = async payload => {
+    const response = await store.fetch(new Request("https://store.test/command", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  const inputActor = { key: "input-user", name: "مدخل البيانات" };
+  const reviewer = { key: "review-user", name: "المراجع" };
+  const workspace = {
+    id: "ws_bulk_review_test",
+    company: { name: "شركة اختبار" },
+    policy: {},
+    employees: [],
+    entries: [],
+    assignments: [{
+      id: "asg_bulk_review_test", number: "OT-TEST-002",
+      department: "إدارة الإنتاج", fromDate: "2026-12-01", toDate: "2026-12-03",
+      title: "اختبار اعتماد تبويب", workflowStatus: "draft",
+      employeeReviews: [], reviewHistory: []
+    }]
+  };
+  const created = await call({ command: "create", workspace, actor: inputActor });
+  assert.equal(created.status, 201);
+  const draft = structuredClone(created.body.workspace);
+  draft.entries = ["employee-1", "employee-2"].map((employeeId, index) => ({
+    id: "entry_bulk_" + index, employeeId, employeeCode: "1000" + index,
+    employeeName: "موظف " + (index + 1), date: "2026-12-01",
+    start: "20:00", end: "23:00", hours: 3, amount: 100 + index,
+    currency: "YER", type: "night", assignmentId: "asg_bulk_review_test",
+    transportAmount: 0, note: ""
+  }));
+  const saved = await call({
+    command: "save", workspace: draft,
+    expectedRevision: draft.revision, actor: inputActor
+  });
+  assert.equal(saved.status, 200);
+
+  const submitted = await call({
+    command: "assignment-submit", id: workspace.id,
+    assignmentId: "asg_bulk_review_test", actor: inputActor
+  });
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.body.assignment.employeeReviews.length, 2);
+
+  const tabNote = await call({
+    command: "assignment-tab-review", id: workspace.id,
+    assignmentId: "asg_bulk_review_test", decision: "note",
+    comment: "يرجى التأكد من وقت انتهاء جميع الموظفين.",
+    actor: reviewer
+  });
+  assert.equal(tabNote.status, 200);
+  assert.equal(tabNote.body.assignment.reviewHistory[0].action, "tab_note");
+
+  const returned = await call({
+    command: "assignment-tab-review", id: workspace.id,
+    assignmentId: "asg_bulk_review_test", decision: "return",
+    comment: "يوجد خطأ في بيانات الفترة، يرجى المراجعة.",
+    actor: reviewer
+  });
+  assert.equal(returned.status, 200);
+  assert.equal(returned.body.assignment.workflowStatus, "needs_changes");
+  assert.ok(returned.body.assignment.employeeReviews.every(r => r.status === "changes_requested"));
+
+  for (const employeeId of ["employee-1", "employee-2"]) {
+    const resubmitted = await call({
+      command: "assignment-resubmit", id: workspace.id,
+      assignmentId: "asg_bulk_review_test", employeeId, actor: inputActor
+    });
+    assert.equal(resubmitted.status, 200);
+  }
+  const bulkApproved = await call({
+    command: "assignment-review-bulk", id: workspace.id,
+    assignmentId: "asg_bulk_review_test", actor: reviewer
+  });
+  assert.equal(bulkApproved.status, 200);
+  assert.equal(bulkApproved.body.approvedCount, 2);
+  assert.equal(bulkApproved.body.assignment.workflowStatus, "approved");
+  assert.ok(bulkApproved.body.workspace.entries.every(r => r.status === "pending_payroll"));
+
+  const voided = await call({
+    command: "assignment-void-entry", id: workspace.id,
+    entryId: "entry_bulk_0",
+    reason: "إدخال مكرر حسب محضر المراجعة.",
+    actor: reviewer
+  });
+  assert.equal(voided.status, 200);
+  assert.equal(voided.body.record.status, "voided");
+  assert.equal(voided.body.record.voidReason, "إدخال مكرر حسب محضر المراجعة.");
+  assert.equal(voided.body.record.voidedBy.name, "المراجع");
+  assert.ok(voided.body.record.events.some(e => e.action === "approved_record_voided"));
+});
