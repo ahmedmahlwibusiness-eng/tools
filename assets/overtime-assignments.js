@@ -332,8 +332,8 @@ function renderReviewQueue(){
  var items=s?s.assignments.filter(function(a){return activeGroups.has(assignmentGroupKey(a));}):[];
  var groups=groupAssignments(items);
  $("ot-assignment-review-list").innerHTML=groups.map(function(group){
-  var selected=reviewTabSelection[group.key];
-  if(!group.items.some(function(a){return a.id===selected;}))selected=group.items[0].id;
+  var selected=reviewTabSelection[group.key],pendingDefault=pendingItems.find(function(a){return assignmentGroupKey(a)===group.key;});
+  if(!group.items.some(function(a){return a.id===selected;}))selected=pendingDefault?pendingDefault.id:group.items[0].id;
   reviewTabSelection[group.key]=selected;
   var a=group.items.find(function(x){return x.id===selected;});
   var pending=(a.employeeReviews||[]).filter(function(r){return r.status==="pending_review"&&assignmentRecords(a,true).some(function(x){return x.employeeId===r.employeeId&&x.status==="pending_hours"&&!x.voidedAt;});});
@@ -373,8 +373,8 @@ function renderChangesQueue(){
  var items=s?s.assignments.filter(function(a){return activeGroups.has(assignmentGroupKey(a));}):[];
  var groups=groupAssignments(items);
  $("ot-assignment-changes-list").innerHTML=groups.map(function(group){
-  var selected=changesTabSelection[group.key];
-  if(!group.items.some(function(a){return a.id===selected;}))selected=group.items[0].id;
+  var selected=changesTabSelection[group.key],changedDefault=changedItems.find(function(a){return assignmentGroupKey(a)===group.key;});
+  if(!group.items.some(function(a){return a.id===selected;}))selected=changedDefault?changedDefault.id:group.items[0].id;
   changesTabSelection[group.key]=selected;
   var a=group.items.find(function(x){return x.id===selected;}),reviews=(a.employeeReviews||[]).filter(function(r){return r.status==="changes_requested";});
   var dayIds=new Set(assignmentRecords(a,true).filter(function(r){return r.status==="rejected_hours"&&r.assignmentDayChangeRequested===true&&!r.voidedAt;}).map(function(r){return r.employeeId;}));
