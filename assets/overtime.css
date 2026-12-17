@@ -159,3 +159,9 @@
 #ot-records-body td:last-child .btn{margin:2px}
 #ot-approve-payroll{border-color:#16804a;color:#176b43}
 #ot-reject-payroll{border-color:#bd6b40;color:#98451f}
+
+
+.ot-deleted-records{margin-top:1rem;border-color:#e2c6bc}
+.ot-deleted-records .ot-card-heading h3{color:#8f4637}
+.ot-deleted-records .ot-table{min-width:860px}
+.ot-deleted-records .ot-table tbody tr{background:#fffaf8}
