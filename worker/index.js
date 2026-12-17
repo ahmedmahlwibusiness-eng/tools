@@ -2975,7 +2975,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const salary = Number(emp.salary);
     const currency = String(emp.currency || company.currency).toUpperCase();
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(empId) || !code || !name ||
-        !Number.isFinite(salary) || salary < 0 || !allowedCurrencies.has(currency)) {
+        !Number.isFinite(salary) || salary < 0 || salary > 999999999999 || !allowedCurrencies.has(currency)) {
       throw Object.assign(new Error("بيانات أحد الموظفين غير صحيحة. راجع الرقم الوظيفي والاسم والراتب والعملة."), { status: 400 });
     }
     const normalizedCode = code.toLocaleLowerCase("en");
@@ -3007,8 +3007,10 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const breakMinutes = Number(row.breakMinutes || 0);
     const regularHours = n(row.regularHours, policy.dailyHours, 0, 12);
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(entryId) || entryIds.has(entryId) || !emp ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(start) ||
-        !/^\d{2}:\d{2}$/.test(end) || !Object.prototype.hasOwnProperty.call(labels, type) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z")) ||
+        new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(end) ||
+        !Object.prototype.hasOwnProperty.call(labels, type) ||
         !Number.isFinite(breakMinutes) || breakMinutes < 0 || breakMinutes > 720) {
       throw Object.assign(new Error("بيانات أحد سجلات الساعات غير صحيحة أو أن الموظف غير موجود."), { status: 400 });
     }
@@ -3037,6 +3039,9 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const hourlyRate = emp.salary / (policy.monthDivisor * workHours);
     const factor = policy.factors[type];
     const amount = hourlyRate * hours * factor;
+    if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999999) {
+      throw Object.assign(new Error("المبلغ المحسوب خارج النطاق المسموح. راجع الراتب وساعات العمل."), { status: 400 });
+    }
     const totalDaily = regularHours + hours;
     entries.push({
       id: entryId, employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name,
