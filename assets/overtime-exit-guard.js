@@ -74,6 +74,28 @@ ready(function(){
   if(dirty){e.preventDefault();e.stopPropagation();requestExit(dest.href);}
  },true);
  window.addEventListener("beforeunload",function(e){if(!dirty)return;e.preventDefault();e.returnValue="لديك تغييرات لم تُحفظ في نسخة احتياطية. نزّل النسخة قبل إغلاق الصفحة.";return e.returnValue;});
+ var restoreButton=document.createElement("button");restoreButton.type="button";restoreButton.className="btn";restoreButton.id="ot-backup-restore";restoreButton.textContent="استعادة نسخة احتياطية";
+ var fileInput=document.createElement("input");fileInput.type="file";fileInput.accept=".json,application/json";fileInput.hidden=true;fileInput.id="ot-backup-restore-file";
+ if(top){top.insertBefore(restoreButton,badge.nextSibling);top.appendChild(fileInput);}
+ restoreButton.addEventListener("click",function(){if(dirty&&!window.confirm("لديك تغييرات غير مدرجة في نسخة احتياطية. هل تريد استبدالها بالنسخة المختارة؟"))return;fileInput.click();});
+ fileInput.addEventListener("change",function(){
+  var file=fileInput.files&&fileInput.files[0];if(!file)return;
+  var reader=new FileReader();
+  reader.onload=function(){
+   try{
+    var data=JSON.parse(String(reader.result||""));
+    if(!data||data.format!=="TG_OVERTIME_SESSION_BACKUP"||data.version!==1||!Array.isArray(data.workspaces)||!data.workspaces.length)throw new Error("ملف النسخة غير صالح أو غير مدعوم.");
+    data.workspaces.forEach(function(w){if(!w||!w.id||!w.company||!Array.isArray(w.employees)||!Array.isArray(w.entries)||!Array.isArray(w.assignments))throw new Error("بنية إحدى مساحات العمل داخل النسخة غير مكتملة.");});
+    var api=window.TGOT;if(!api||!api.getState)throw new Error("الأداة لم تكتمل تهيئتها.");
+    var state=api.getState();state.spaces=data.workspaces;state.active=data.workspaces.find(function(w){return w.id===data.activeWorkspaceId;})||data.workspaces[0];
+    state.remoteIds=new Set(data.workspaces.map(function(w){return w.id;}));
+    if(api.render)api.render();setClean();alert("تمت استعادة النسخة إلى جلسة العمل الحالية. احتفظ بالملف الأصلي كنسخة أمان.");
+   }catch(error){alert(error.message||"تعذرت استعادة النسخة.");}
+   fileInput.value="";
+  };
+  reader.onerror=function(){alert("تعذرت قراءة ملف النسخة الاحتياطية.");fileInput.value="";};
+  reader.readAsText(file,"utf-8");
+ });
  window.TGOT_BACKUP_GUARD={isDirty:function(){return dirty;},markDirty:setDirty,download:download};
 });
 })();
