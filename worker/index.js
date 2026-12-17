@@ -3069,8 +3069,9 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       summonFromCostCenter: String(row.summonFromCostCenter || "").slice(0, 120),
       transportAmount: n(row.transportAmount, 0, 0, 999999999999),
       transportCurrency: allowedCurrencies.has(String(row.transportCurrency || emp.currency).toUpperCase()) ? String(row.transportCurrency || emp.currency).toUpperCase() : emp.currency,
-      employeeJob: String(row.employeeJob || emp.job || "").slice(0, 100),
-      employeeKind: emp.kind, employeeDailyWage: emp.dailyWage
+      employeeJob: String(row.employeeJob || (old && old.employeeJob) || emp.job || "").slice(0, 100),
+      employeeKind: String(row.employeeKind || (old && old.employeeKind) || emp.kind || "official").slice(0, 20),
+      employeeDailyWage: n(row.employeeDailyWage, old ? Number(old.employeeDailyWage || 0) : emp.dailyWage, 0, 999999999999)
     };
     if (inputsSame) {
       entries.push({ ...old, ...metadata, note: String(row.note || "").slice(0, 600) });
@@ -3083,8 +3084,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const minutes = to - from - breakMinutes;
     if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
     const hours = minutes / 60;
-    const workHours = emp.kind === "daily" ? (emp.dailyHours || policy.dailyHours) :
-      (policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours));
+    const workHours = policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours);
     const hourlyRate = emp.kind === "daily" ? emp.dailyWage / workHours :
       emp.salary / (policy.monthDivisor * workHours);
     const factor = policy.factors[type];
