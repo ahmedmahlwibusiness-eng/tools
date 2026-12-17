@@ -258,7 +258,9 @@ function centerSummaries(a){
  return Object.keys(map).map(function(k){var x=map[k];x.peopleCount=Object.keys(x.people).length;return x;}).sort(function(a,b){return String(a.center).localeCompare(String(b.center),"ar");});
 }
 function renderMatrix(a){
- var rows=assignmentRecords(a),dates=Array.from(new Set(rows.map(function(r){return r.date;}))).sort(),people=summaries(a);
+ var rows=assignmentRecords(a),dates=Array.from(new Set(rows.map(function(r){return r.date;}))).sort(),allPeople=summaries(a);
+ var query=norm($("ot-assignment-matrix-search").value);
+ var people=allPeople.filter(function(p){return !query||norm([p.name,p.code,p.department,p.original].join(" ")).includes(query);});
  $("ot-assignment-matrix-head").innerHTML="<tr><th>م</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>القسم</th><th>مركز التكلفة الأصلي</th>"+dates.map(function(d){return"<th>"+api.esc(d)+"</th>";}).join("")+"<th>إجمالي الساعات</th></tr>";
  $("ot-assignment-matrix-body").innerHTML=people.map(function(p,i){
   var cells=dates.map(function(date){
@@ -267,8 +269,9 @@ function renderMatrix(a){
   }).join("");
   return"<tr><td>"+(i+1)+"</td><td>"+api.esc(p.code||"عامل يومي")+"</td><td><strong>"+api.esc(p.name)+"</strong><small style='display:block;color:var(--muted)'>"+api.esc(p.job)+"</small></td><td>"+api.esc(p.department)+"</td><td>"+api.esc(p.original)+"</td>"+cells+"<td><strong>"+api.fmtHours(p.hours)+"</strong></td></tr>";
  }).join("");
- $("ot-assignment-matrix-foot").innerHTML=people.length?"<tr><td colspan='"+(6+dates.length)+"'>عدد الموظفين: "+people.length+" · مجموع الساعات: "+api.fmtHours(people.reduce(function(n,p){return n+p.hours;},0))+"</td></tr>":"";
- $("ot-assignment-matrix-empty").classList.toggle("show",!rows.length);
+ $("ot-assignment-matrix-foot").innerHTML=people.length?"<tr><td colspan='"+(6+dates.length)+"'>الموظفون المعروضون: "+people.length+" من "+allPeople.length+" · مجموع ساعات المعروضين: "+api.fmtHours(people.reduce(function(n,p){return n+p.hours;},0))+"</td></tr>":"";
+ $("ot-assignment-matrix-empty").textContent=query?"لا توجد نتائج مطابقة للبحث داخل السجل التراكمي.":"لم يتم تسجيل أيام عمل في هذا التكليف بعد.";
+ $("ot-assignment-matrix-empty").classList.toggle("show",!people.length);
  $("ot-assignment-day-chips").innerHTML=dates.map(function(d){return"<button type='button' class='ot-day-chip' data-select-day='"+api.esc(d)+"'>"+api.esc(d)+" · "+rows.filter(function(r){return r.date===d;}).length+" موظف</button>";}).join("");
 }
 function renderCenters(a){
@@ -639,6 +642,7 @@ function bind(){
  $("ot-assignment-save-day").addEventListener("click",saveDay);
  $("ot-assignment-submit").addEventListener("click",submitAssignment);
  $("ot-assignment-print-current-tab").addEventListener("click",function(){printDetailed(currentAssignment());});
+ $("ot-assignment-matrix-search").addEventListener("input",function(){renderMatrix(currentAssignment());});
  $("ot-assignment-date").addEventListener("change",function(){if(this.value!==lastDate){batch=[];lastDate=this.value;}updateClassification();renderBatch();renderSearch();});
  ["ot-assignment-start","ot-assignment-end","ot-assignment-break","ot-assignment-regular","ot-assignment-special-day","ot-assignment-special-label"].forEach(function(id){$(id).addEventListener("input",function(){updateClassification();renderBatch();renderSearch();});$(id).addEventListener("change",function(){updateClassification();renderSearch();});});
  $("ot-assignment-review-list").addEventListener("click",function(e){
