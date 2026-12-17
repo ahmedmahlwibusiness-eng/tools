@@ -162,7 +162,7 @@ test("master task deletion is persisted before automatic page refresh and restor
   assert.ok(deletion.includes("api.completeOperation("));
   assert.ok(deletion.includes('activeAssignmentId=nextTab?nextTab.id:""'));
   assert.ok(assignments.includes("function assignmentOperationContext()"));
-  assert.ok(main.includes("function completeOperation(message,context)"));
+  assert.ok(client.includes("function completeOperation(message,context)"));
   assert.ok(html.includes('assets/overtime-assignments.js?v=22'));
 });
 
