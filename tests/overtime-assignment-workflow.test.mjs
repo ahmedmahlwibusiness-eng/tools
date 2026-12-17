@@ -292,3 +292,159 @@ test("individual day review, correction, and department bulk approval stay indep
   assert.equal(correctedDayApproved.body.assignment.employeeReviews.find(review => review.employeeId === "employee-1").status, "approved");
   assert.equal(correctedDayApproved.body.assignment.workflowStatus, "approved");
 });
+
+test("duplicate historical master tasks merge without losing tabs, reviews, or overtime records", async () => {
+  const { OvertimeStore } = await import("../worker/overtime-store.js");
+  const values = new Map();
+  const storage = {
+    get: async key => values.has(key) ? structuredClone(values.get(key)) : undefined,
+    put: async (key, value) => values.set(key, structuredClone(value)),
+    transaction: async callback => callback(),
+    list: async () => new Map()
+  };
+  const store = new OvertimeStore({ storage }, {});
+  const call = async payload => {
+    const response = await store.fetch(new Request("https://store.test/command", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  const actor = { key: "owner-user", name: "مدير النظام" };
+  const workspaceId = "ws_merge_legacy";
+  const firstGroup = {
+    id: "master_merge_first", number: "OT-20261208-001",
+    title: "تكليف ديسمبر", description: "", fromDate: "2026-12-08", toDate: "2026-12-15",
+    departments: ["ادارة العامة"], tabIds: ["asg_merge_first"],
+    createdAt: "2026-12-08T07:00:00.000Z", reviewHistory: []
+  };
+  const secondGroup = {
+    id: "master_merge_second", number: "OT-20261208-002",
+    title: "تكليف ديسمبر (نسخة مكررة)", description: "", fromDate: "2026-12-08", toDate: "2026-12-15",
+    departments: ["ادارة الحسابات"], tabIds: ["asg_merge_second"],
+    createdAt: "2026-12-08T08:00:00.000Z",
+    reviewHistory: [{
+      action: "tab_note", actionLabel: "ملاحظة تبويب",
+      comment: "تمت مراجعة مستند الإدارة.", at: "2026-12-10T10:00:00.000Z",
+      actorName: "المراجع", employeeId: ""
+    }]
+  };
+  const workspace = {
+    id: workspaceId, company: { name: "شركة اختبار" }, policy: {}, employees: [],
+    revision: 1,
+    assignmentGroups: [firstGroup, secondGroup],
+    assignments: [
+      {
+        id: "asg_merge_first", number: "OT-20261208-001-01",
+        department: "ادارة العامة", fromDate: firstGroup.fromDate, toDate: firstGroup.toDate,
+        title: firstGroup.title, workflowStatus: "pending_review",
+        masterAssignmentId: firstGroup.id, masterNumber: firstGroup.number,
+        employeeReviews: [{ employeeId: "employee-1", status: "pending_review", history: [] }]
+      },
+      {
+        id: "asg_merge_second", number: "OT-20261208-002-01",
+        department: "ادارة الحسابات", fromDate: secondGroup.fromDate, toDate: secondGroup.toDate,
+        title: secondGroup.title, workflowStatus: "draft",
+        masterAssignmentId: secondGroup.id, masterNumber: secondGroup.number,
+        employeeReviews: []
+      }
+    ],
+    entries: [
+      {
+        id: "entry_merge_first", employeeId: "employee-1", employeeName: "موظف أول",
+        date: "2026-12-10", start: "20:00", end: "22:00", hours: 2, amount: 100,
+        currency: "YER", type: "night", status: "pending_hours",
+        assignmentId: "asg_merge_first", events: []
+      },
+      {
+        id: "entry_merge_second", employeeId: "employee-2", employeeName: "موظف ثان",
+        date: "2026-12-11", start: "20:00", end: "22:00", hours: 2, amount: 90,
+        currency: "YER", type: "night", status: "draft",
+        assignmentId: "asg_merge_second", events: []
+      }
+    ]
+  };
+  const created = await call({ command: "create", workspace, actor });
+  assert.equal(created.status, 201);
+
+  const merged = await call({
+    command: "assignment-groups-merge-duplicates",
+    id: workspaceId,
+    actor
+  });
+  assert.equal(merged.status, 200);
+  assert.equal(merged.body.merged.length, 1);
+  assert.deepEqual(merged.body.merged[0].mergedNumbers, ["OT-20261208-002"]);
+  assert.equal(merged.body.workspace.assignmentGroups.length, 1);
+
+  const master = merged.body.workspace.assignmentGroups[0];
+  assert.equal(master.id, "master_merge_first");
+  assert.deepEqual(master.tabIds, ["asg_merge_first", "asg_merge_second"]);
+  assert.deepEqual(master.departments, ["ادارة العامة", "ادارة الحسابات"]);
+  assert.deepEqual(master.mergedFrom, ["OT-20261208-002"]);
+  assert.ok(master.reviewHistory.some(event => event.action === "tab_note"));
+  assert.ok(master.reviewHistory.some(event => event.action === "legacy_groups_merged"));
+
+  const moved = merged.body.workspace.assignments.find(item => item.id === "asg_merge_second");
+  assert.equal(moved.masterAssignmentId, master.id);
+  assert.equal(moved.masterNumber, master.number);
+  assert.equal(moved.number, "OT-20261208-002-01");
+  assert.equal(moved.workflowStatus, "draft");
+
+  assert.equal(merged.body.workspace.entries.length, 2);
+  assert.equal(merged.body.workspace.entries.find(entry => entry.id === "entry_merge_first").status, "pending_hours");
+  assert.equal(merged.body.workspace.entries.find(entry => entry.id === "entry_merge_second").status, "draft");
+
+  const again = await call({
+    command: "assignment-groups-merge-duplicates",
+    id: workspaceId,
+    actor
+  });
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error, "لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة.");
+});
+
+test("duplicate master merge refuses broken tab links without persisting partial changes", async () => {
+  const { OvertimeStore } = await import("../worker/overtime-store.js");
+  const values = new Map();
+  const storage = {
+    get: async key => values.has(key) ? structuredClone(values.get(key)) : undefined,
+    put: async (key, value) => values.set(key, structuredClone(value)),
+    transaction: async callback => callback(),
+    list: async () => new Map()
+  };
+  const store = new OvertimeStore({ storage }, {});
+  const call = async payload => {
+    const response = await store.fetch(new Request("https://store.test/command", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }));
+    return { status: response.status, body: await response.json() };
+  };
+  const actor = { key: "owner-user", name: "مدير النظام" };
+  const workspace = {
+    id: "ws_merge_invalid", company: { name: "شركة اختبار" }, policy: {},
+    assignmentGroups: [
+      { id: "master_invalid_a", number: "A", fromDate: "2026-12-08", toDate: "2026-12-15", departments: ["A"], tabIds: [] },
+      { id: "master_invalid_b", number: "B", fromDate: "2026-12-08", toDate: "2026-12-15", departments: ["B"], tabIds: ["asg_invalid_b"] }
+    ],
+    assignments: [{
+      id: "asg_invalid_b", number: "B-01", department: "B",
+      fromDate: "2026-12-08", toDate: "2026-12-15",
+      masterAssignmentId: "wrong-master", masterNumber: "X",
+      workflowStatus: "draft", employeeReviews: []
+    }],
+    employees: [], entries: []
+  };
+  const created = await call({ command: "create", workspace, actor });
+  assert.equal(created.status, 201);
+  const before = values.get("overtime:ws_merge_invalid");
+  const result = await call({ command: "assignment-groups-merge-duplicates", id: workspace.id, actor });
+  assert.equal(result.status, 409);
+  const after = values.get("overtime:ws_merge_invalid");
+  assert.equal(after.revision, before.revision);
+  assert.equal(after.assignmentGroups.length, 2);
+  assert.equal(after.assignments[0].masterAssignmentId, "wrong-master");
+});
