@@ -613,3 +613,43 @@ html,body{max-width:100%;overflow-x:clip}
  .ot-table tbody td:last-child{grid-column:auto}
  .ot-import-preview table{min-width:720px}
 }
+
+
+/* Destructive workspace reset: visible only to the system administrator. */
+.btn.danger{
+ border:1px solid #b42318;
+ background:#fff1f0;
+ color:#b42318;
+ font-weight:800;
+}
+.btn.danger:hover{background:#fee4e2;border-color:#912018}
+.ot-reset-dialog-box{
+ width:min(760px,calc(100vw - 2rem));
+ max-height:calc(100dvh - 2rem);
+ overflow:auto;
+}
+.ot-reset-dialog-box h2{color:#b42318}
+.ot-reset-confirm-label{
+ display:grid;
+ gap:.45rem;
+ margin:.8rem 0;
+ color:var(--text);
+ font-size:.86rem;
+ font-weight:800;
+}
+.ot-reset-confirm-label input{
+ width:100%;
+ box-sizing:border-box;
+ border:1px solid var(--line);
+ border-radius:10px;
+ padding:.75rem .85rem;
+ background:var(--bg);
+ color:var(--text);
+ font:inherit;
+}
+#ot-reset-workspace-confirm:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:620px){
+ .ot-reset-dialog-box{width:calc(100vw - 1rem);padding:1rem}
+ .ot-reset-dialog-box .ot-form-actions{display:grid;grid-template-columns:1fr}
+ .ot-reset-dialog-box .ot-form-actions .btn{width:100%;white-space:normal}
+}
