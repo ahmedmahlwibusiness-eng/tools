@@ -1,4 +1,4 @@
-name: Tests
+name: Tests # includes overtime permission regression coverage
 
 on:
   push:
