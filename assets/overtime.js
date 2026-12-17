@@ -355,11 +355,15 @@ function saveEntry(ev){
  resetEntryForm();putSpace(s).then(function(){renderAll();selectTab("records");}).catch(function(e){say(e.message,true);});
 }
 function resetEntryForm(){
- state.editingEntry="";$("ot-entry-form").reset();$("ot-entry-date").value=today();$("ot-entry-regular").value=active()?active().policy.dailyHours:8;$("ot-entry-special-label").value="";$("ot-entry-special-label-wrap").hidden=true;$("ot-entry-save").textContent="حفظ وإرسال لاعتماد الساعات";delete $("ot-entry-save").dataset.entryId;previewEntry();
+ state.editingEntry="";$("ot-entry-form").reset();$("ot-entry-date").value=today();$("ot-entry-regular").value=active()?active().policy.dailyHours:8;$("ot-entry-special-label").value="";$("ot-entry-special-label-wrap").hidden=true;$("ot-entry-save").textContent="حفظ وإرسال لاعتماد الساعات";delete $("ot-entry-save").dataset.entryId;
+ var cancel=$("ot-entry-cancel-edit");if(cancel)cancel.hidden=true;
+ previewEntry();
 }
 function editEntry(id){
  var r=active().entries.find(function(x){return x.id===id;});if(!r)return;
- selectTab("entry");state.editingEntry=id;$("ot-entry-employee").value=r.employeeId;$("ot-entry-date").value=r.date;$("ot-entry-start").value=r.start;$("ot-entry-end").value=r.end;$("ot-entry-break").value=r.breakMinutes;$("ot-entry-regular").value=r.regularHours;$("ot-entry-special-day").checked=r.specialDay===true;$("ot-entry-special-label").value=r.specialLabel||"";$("ot-entry-special-label-wrap").hidden=!r.specialDay;$("ot-entry-type").value=r.type;$("ot-entry-note").value=r.note;$("ot-entry-save").textContent="حفظ التعديلات";$("ot-entry-save").dataset.entryId=id;previewEntry();
+ selectTab("entry");state.editingEntry=id;$("ot-entry-employee").value=r.employeeId;$("ot-entry-date").value=r.date;$("ot-entry-start").value=r.start;$("ot-entry-end").value=r.end;$("ot-entry-break").value=r.breakMinutes;$("ot-entry-regular").value=r.regularHours;$("ot-entry-special-day").checked=r.specialDay===true;$("ot-entry-special-label").value=r.specialLabel||"";$("ot-entry-special-label-wrap").hidden=!r.specialDay;$("ot-entry-type").value=r.type;$("ot-entry-note").value=r.note;$("ot-entry-save").textContent="حفظ التعديلات";$("ot-entry-save").dataset.entryId=id;
+ var cancel=$("ot-entry-cancel-edit");if(cancel)cancel.hidden=false;
+ previewEntry();
 }
 function deleteEntry(id){
  if(!state.permissions.overtime_delete){say("لا تملك صلاحية حذف السجلات.",true);return;}
@@ -710,6 +714,7 @@ function bind(){
  ["ot-entry-employee","ot-entry-date","ot-entry-start","ot-entry-end","ot-entry-break","ot-entry-regular"].forEach(function(id){$(id).addEventListener("input",previewEntry);$(id).addEventListener("change",previewEntry);});
  ["ot-entry-special-day","ot-entry-special-label"].forEach(function(id){$(id).addEventListener("input",previewEntry);$(id).addEventListener("change",previewEntry);});
  $("ot-entry-form").addEventListener("reset",function(){setTimeout(resetEntryForm,0);});
+ $("ot-entry-cancel-edit").addEventListener("click",function(){resetEntryForm();selectTab("records");renderRecords();say("تم التراجع عن تعديل السجل دون حفظ.");});
  $("ot-records-body").addEventListener("click",function(e){
   var edit=e.target.closest("[data-edit-entry]"),del=e.target.closest("[data-delete-entry]");
   var submit=e.target.closest("[data-submit-entry]"),approve=e.target.closest("[data-approve-hours]");
