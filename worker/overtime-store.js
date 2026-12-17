@@ -25,6 +25,24 @@ function audit(record, action, actor, details = "") {
 function workspaceSize(workspace) {
   return new TextEncoder().encode(JSON.stringify(workspace)).byteLength;
 }
+export function validateAssignmentGroupStartDates(previousGroups, nextGroups) {
+  const previous = new Map((Array.isArray(previousGroups) ? previousGroups : [])
+    .map(group => [String(group.id || ""), group]));
+  const next = Array.isArray(nextGroups) ? nextGroups : [];
+  for (const group of next) {
+    const id = String(group.id || ""), old = previous.get(id);
+    const conflict = next.some(other =>
+      String(other.id || "") !== id && String(other.fromDate || "") === String(group.fromDate || "")
+    );
+    if (!old && conflict) {
+      throw Object.assign(new Error("يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية هذا. افتح التكليف الموجود لإضافة الإدارات أو الملحقات، أو اختر تاريخ بداية مختلفاً."), { status: 409 });
+    }
+    if (old && String(group.fromDate || "") !== String(old.fromDate || "") && conflict) {
+      throw Object.assign(new Error("لا يمكن تغيير تاريخ بداية التكليف إلى تاريخ مستخدم في تكليف رئيسي آخر."), { status: 409 });
+    }
+  }
+  return true;
+}
 export function deriveAssignmentWorkflowStatus(reviews) {
   const list = Array.isArray(reviews) ? reviews : [];
   if (list.some(item => item && item.status === "changes_requested")) return "needs_changes";
