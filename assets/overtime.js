@@ -98,7 +98,6 @@ function syncWorkspaces(){
   say("تم تحديث البيانات من الخادم.");
  }).catch(function(error){say(error.message,true);});
 }
-}
 function putSpace(space,options){
  options=options||{};
  space.updatedAt=new Date().toISOString();
