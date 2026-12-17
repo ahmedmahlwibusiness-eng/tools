@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const html=await readFile(new URL("../overtime-v2.html",import.meta.url),"utf8");
+const js=await readFile(new URL("../assets/overtime-v2.js",import.meta.url),"utf8");
+const css=await readFile(new URL("../assets/overtime-v2.css",import.meta.url),"utf8");
+test("v2 page retains the existing authenticated site bootstrap",()=>{assert.match(html,/assets\/config\.js/);assert.match(html,/assets\/core\.js/);assert.match(html,/TG\.init\(\)/);assert.match(html,/assets\/overtime-v2\.js/);});
+test("v2 JavaScript parses without syntax errors",()=>{assert.doesNotThrow(()=>new Function(js));});
+test("v2 workflow has employee, assignment, daily entry and review stages",()=>{for(const id of ["employee-form","assignment-form","daily-group","daily-tab","daily-employees","save-day","review-tabs","entries"])assert.ok(html.includes('id="'+id+'"'),"missing "+id);});
+test("v2 uses existing authenticated APIs and does not create browser persistence",()=>{assert.match(js,/TG\.getIdToken\(\)/);assert.match(js,/\/api\/permissions/);assert.match(js,/\/api\/overtime\/workspaces\/summary/);assert.match(js,/entries\/batch/);assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB/i);});
+test("v2 handles overnight shifts and provides backup/export",()=>{assert.match(js,/if\(diff<=0\)diff\+=1440/);assert.match(js,/overtime-workspace-backup-v1/);assert.match(js,/text\/csv/);});
+test("v2 includes responsive Arabic RTL styling and visible operation progress",()=>{assert.match(html,/dir="rtl"/);assert.match(css,/@media/);assert.match(css,/animation:spin/);});
