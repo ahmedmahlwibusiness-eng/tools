@@ -1307,7 +1307,8 @@ function syncPermissionControls(){
  var canDatabaseSettings=canOpenEmployeeDatabase();
  $("ot-settings-tab").hidden=!(adminOnlySettings||canDatabaseSettings);
  document.querySelectorAll("[data-settings-target]").forEach(function(button){button.hidden=button.dataset.settingsTarget==="database"?!p.overtime_view_all:!adminOnlySettings;});
- if(!adminOnlySettings&&document.querySelector(".ot-panel[data-panel='settings'].is-active"))selectTab("dashboard");
+ if(!p.overtime_view_all&&document.querySelector("[data-settings-pane='database'].is-active"))selectSettingsPane("policy");
+ if(!(adminOnlySettings||canDatabaseSettings)&&document.querySelector(".ot-panel[data-panel='settings'].is-active"))selectTab("dashboard");
  $("ot-assignment-tab").hidden=!(p.overtime_record||p.overtime_edit||p.overtime_export);
  $("ot-assignment-review-tab").hidden=!p.overtime_approve_hours;
  $("ot-assignment-changes-tab").hidden=!p.overtime_record;
