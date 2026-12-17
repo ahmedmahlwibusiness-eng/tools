@@ -108,7 +108,7 @@ test("master assignment reserves its start date before departments are selected 
 test("master task toolbar and save controls span the full form width", () => {
   assert.ok(html.includes('id="ot-assignment-guidance"'));
   assert.ok(html.includes('assets/overtime.css?v=23'));
-  assert.ok(html.includes('assets/overtime-assignments.js?v=22'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=23'));
   assert.match(css, /\.ot-assignment-header \.ot-assignment-master-toolbar,[\s\S]*?grid-column:1\/-1/);
   assert.match(css, /\.ot-assignment-master-actions\{display:flex/);
 });
@@ -155,7 +155,7 @@ test("assignment tab renders tolerate missing optional controls without aborting
   assert.ok(assignments.includes('setDisabled("ot-assignment-print-current-tab",true)'));
 });
 
-test("master task deletion is persisted before automatic page refresh and restores remaining task selection", () => {
+test("master task deletion is persisted and preserves remaining task selection without reloading the page", () => {
   const deletion = assignments.slice(assignments.indexOf("function deleteMasterGroup()"), assignments.indexOf("function createAssignment("));
   assert.ok(deletion.includes("api.save().then(function(saved)"));
   assert.ok(deletion.includes("var fresh=data()"));
@@ -163,19 +163,20 @@ test("master task deletion is persisted before automatic page refresh and restor
   assert.ok(deletion.includes('activeAssignmentId=nextTab?nextTab.id:""'));
   assert.ok(assignments.includes("function assignmentOperationContext()"));
   assert.ok(client.includes("function completeOperation(message,context)"));
-  assert.ok(html.includes('assets/overtime-assignments.js?v=22'));
+  assert.ok(html.includes('assets/overtime-assignments.js?v=23'));
 });
 
 
-test("long data mutations display a blocking animated operation overlay and refresh after success", () => {
+test("long data mutations show progress and update the interface without reloading the page", () => {
   assert.ok(html.includes('id="ot-operation-overlay"'));
   assert.ok(css.includes("@keyframes ot-operation-spin"));
   assert.ok(css.includes("@keyframes ot-operation-progress"));
   assert.ok(client.includes("function beginOperation(title,detail,button)"));
   assert.ok(client.includes("function completeOperation(message,context)"));
   assert.ok(client.includes("function failOperation(error,fallback)"));
-  assert.ok(client.includes("window.location.reload()"));
-  assert.ok(client.includes("ot-operation-reload-message"));
+  assert.ok(client.includes("function finishOperation(message)"));
+  assert.ok(client.includes("تم تحديث البيانات دون إعادة تحميل الصفحة."));
+  assert.doesNotMatch(client, /window\\.location\\.reload\\(\\)/);
 });
 
 test("creating and deleting assignment data triggers progress feedback and restores active task context", () => {
