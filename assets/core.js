@@ -594,11 +594,12 @@ function applyAppearance(){
  loadAppearanceFont(a.logoFont||a.headFont||"لاليزار","--logo");
  if(a.lh)root.style.setProperty("--lh",String(a.lh));else root.style.setProperty("--lh","1.9");
 }
-function saveAppearancePrefs(){var account=appearanceIdentity();appearancePrefs=mergeAppearancePrefs(appearancePrefs);appearancePrefsLoaded=!!account;if(account)store.set("prefs-account:"+account,appearancePrefs);applyAppearance();if(!account)return;if(appearanceSaveTimer)clearTimeout(appearanceSaveTimer);var snapshot=Object.assign({},appearancePrefs);appearanceSaveTimer=setTimeout(function(){appearanceSaveTimer=null;persistAccountAppearance(account,snapshot)},350)}
+function setAppearanceSaveStatus(message,state){var status=D.getElementById("appearance-save-status");if(!status)return;status.textContent=message;status.dataset.state=state||"saved"}
+function saveAppearancePrefs(){var account=appearanceIdentity();appearancePrefs=mergeAppearancePrefs(appearancePrefs);appearancePrefsLoaded=!!account;if(account)store.set("prefs-account:"+account,appearancePrefs);applyAppearance();if(appearanceSaveTimer)clearTimeout(appearanceSaveTimer);if(!account){setAppearanceSaveStatus("حُفظت على هذا الجهاز فقط","local");return}setAppearanceSaveStatus("جارٍ حفظ التغييرات…","saving");var snapshot=Object.assign({},appearancePrefs);appearanceSaveTimer=setTimeout(function(){appearanceSaveTimer=null;persistAccountAppearance(account,snapshot).then(function(saved){if(account!==appearanceIdentity())return;setAppearanceSaveStatus(saved?"تم الحفظ على حسابك ✓":"تعذّر الحفظ على الحساب",saved?"saved":"error")},function(){setAppearanceSaveStatus("تعذّر الحفظ على الحساب","error")})},350)}
 function appearancePanel(){
  if(!D.getElementById("appearance-panel-css")){
   var styleLink=el("link",{id:"appearance-panel-css",rel:"stylesheet"});
-  styleLink.href="assets/appearance-panel.css?v=5";D.head.appendChild(styleLink);
+  styleLink.href="assets/appearance-panel.css?v=6";D.head.appendChild(styleLink);
  }
  var saved=readAppearancePrefs(),panel=el("section",{"class":"appearance-panel",id:"appearance-panel",hidden:"hidden","aria-label":"إعدادات مركز الأدوات"});
  function field(title,control,help){
@@ -670,6 +671,7 @@ function appearancePanel(){
   },[el("i",{"aria-hidden":"true"}),el("span",{text:p.name})]));
  });
  var reset=btn("استعادة إعدادات المدونة الافتراضية",null,function(){
+  if(!window.confirm("هل تريد استعادة إعدادات المظهر الافتراضية؟ ستُستبدل خياراتك الحالية."))return;
   saved={mode:"light",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
   appearancePrefs=mergeAppearancePrefs(saved);appearancePrefsAccount=appearanceIdentity();appearancePrefsLoaded=true;saveAppearancePrefs();
   mode.value="light";background.value="grad";font.value="بلكس";
@@ -683,7 +685,8 @@ function appearancePanel(){
  panel.appendChild(el("div",{"class":"appearance-panel-head"},[
   el("div",{"class":"appearance-panel-title"},[
    el("strong",{text:"الإعدادات"}),
-   el("small",{text:"إدارة الحساب وكلمة المرور وتخصيص مظهر المركز"})
+   el("small",{text:"إدارة الحساب وكلمة المرور وتخصيص مظهر المركز"}),
+   el("small",{"class":"appearance-save-status","id":"appearance-save-status","role":"status","aria-live":"polite",text:appearanceIdentity()?"تم تحميل إعدادات حسابك":"حُفظت على هذا الجهاز فقط"})
   ]),
   el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true;var settingsButton=D.getElementById("settings-btn");if(settingsButton)settingsButton.setAttribute("aria-expanded","false")}})
  ]));

@@ -10,6 +10,9 @@
 .appearance-panel-title{display:grid;gap:.12rem;min-width:0}
 .appearance-panel-title strong{font-size:1.02rem}
 .appearance-panel-title small{color:var(--muted);font-size:.75rem;line-height:1.5}
+.appearance-panel-title .appearance-save-status{color:var(--c2);font-weight:700}
+.appearance-save-status[data-state="saving"]{color:var(--muted)}
+.appearance-save-status[data-state="error"]{color:#b42318}
 .appearance-help{
  padding:.65rem .75rem;
  border-radius:11px;

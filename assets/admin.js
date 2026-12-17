@@ -35,6 +35,7 @@ var base=String((window.TGC||{})['رابط خادم الذكاء الاصطنا�
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function markAccessDirty(){
  accessDirty=true;
+ var bar=$('member-permissions-save-bar');if(bar)bar.hidden=false;
  var message=$('save-msg');
  if(message)message.textContent='توجد تغييرات غير محفوظة. اضغط «حفظ الصلاحيات» قبل مغادرة الصفحة.';
 }
@@ -310,7 +311,7 @@ async function saveAll(){
   var result=await request('/api/admin/permissions','PUT',payload,adminToken);
   access=result.access||payload;
   if(!access.userNames)access.userNames={};
-  accessDirty=false;$('save-msg').textContent='تم حفظ صلاحيات الأعضاء والأسماء بنجاح ✓';
+  accessDirty=false;$('save-msg').textContent='تم حفظ صلاحيات الأعضاء والأسماء بنجاح ✓';$('member-permissions-save-bar').hidden=true;
   renderDefaults();renderDirectory();
  }catch(e){$('save-msg').textContent='تعذّر الحفظ: '+e.message}
  finally{$('save-all').disabled=false}
@@ -521,7 +522,11 @@ function markManagementDirty(){
 function renderManagementPermissions(){
  var box=$('management-permissions-list');if(!box)return;box.textContent='';
  if(!managementUsers.length){box.appendChild(makeEmpty('لا توجد حسابات موظفين عادية بعد. أنشئ حساباً من قسم حسابات الدخول الداخلية ليظهر هنا.'));return}
- managementUsers.forEach(function(user){
+ var search=String(($('management-search')||{}).value||'').trim().toLowerCase();
+ var filtered=managementUsers.filter(function(user){return [user.displayName,user.username,user.jobTitle].some(function(value){return String(value||'').toLowerCase().indexOf(search)>=0})});
+ var count=$('management-count');if(count)count.textContent='عرض '+filtered.length+' من '+managementUsers.length+' موظفين';
+ if(!filtered.length){box.appendChild(makeEmpty('لا توجد نتائج مطابقة. جرّب الاسم أو اسم الدخول أو المسمى الوظيفي.'));return}
+ filtered.forEach(function(user){
   var row=document.createElement('article');row.className='reminder-admin-row';
   var head=document.createElement('div');head.className='reminder-head';
   var name=document.createElement('strong');name.textContent=(user.displayName||user.username)+' — '+user.username;head.appendChild(name);
@@ -538,7 +543,8 @@ function renderManagementPermissions(){
   var signGroup=document.createElement('div');signGroup.className='admin-default-group';
   var signTitle=document.createElement('strong');signTitle.textContent='اعتمادات مذكرات التحويل';signGroup.appendChild(signTitle);
   var signList=document.createElement('div');signList.className='admin-default-list';
-  Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds).forEach(function(id){
+  var allIds=Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds);
+  allIds.forEach(function(id){
    var label=labels[id]||internalToolLabels[id]||memoSignLabels[id];
     var control=makeCheck(label,current[id]===true,function(value){
     if(!managementAccess.users[user.username])managementAccess.users[user.username]={};
@@ -547,13 +553,31 @@ function renderManagementPermissions(){
     if(!Object.keys(managementAccess.users[user.username]).length)delete managementAccess.users[user.username];
     markManagementDirty();
    },'admin-check admin-default-check');
+   control.querySelector('input').dataset.managementTool=id;
    if(aiIds.indexOf(id)>=0)aiList.appendChild(control);
    else if(memoSignIds.indexOf(id)>=0)signList.appendChild(control);
    else toolsList.appendChild(control);
   });
+  function addGroupActions(group,title,ids){
+   var actions=document.createElement('div');actions.className='permission-group-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label',title);
+   [['تحديد الكل',true],['مسح الكل',false]].forEach(function(action){
+    var button=document.createElement('button');button.type='button';button.className='btn';button.textContent=action[0];
+    button.addEventListener('click',function(){setManagementGroup(user.username,ids,action[1])});actions.appendChild(button);
+   });
+   group.insertBefore(actions,group.children[1]);
+  }
+  addGroupActions(aiGroup,'أدوات الذكاء الاصطناعي',aiIds);
+  addGroupActions(toolsGroup,'أدوات الملفات والميزانية والتحويلات',allIds.filter(function(id){return aiIds.indexOf(id)<0&&memoSignIds.indexOf(id)<0}));
+  addGroupActions(signGroup,'اعتمادات مذكرات التحويل',memoSignIds);
   aiGroup.appendChild(aiList);toolsGroup.appendChild(toolsList);signGroup.appendChild(signList);
   row.appendChild(aiGroup);row.appendChild(toolsGroup);row.appendChild(signGroup);box.appendChild(row);
  });
+}
+function setManagementGroup(username,ids,value){
+ var current=managementAccess.users[username]||{};
+ if(value){var next=Object.assign({},current);ids.forEach(function(id){next[id]=true});managementAccess.users[username]=next}
+ else{ids.forEach(function(id){delete current[id]});if(Object.keys(current).length)managementAccess.users[username]=current;else delete managementAccess.users[username]}
+ markManagementDirty();renderManagementPermissions();
 }
 async function loadManagementPermissions(){
  var status=$('management-permissions-status');if(!status)return;
@@ -727,7 +751,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('admin-panel').hidden=false;
   $('member-permissions-panel').hidden=!adminContext.canManageMemberPermissions;
   $('member-defaults-panel').hidden=!adminContext.canManageMemberPermissions;
-  $('member-permissions-save-bar').hidden=!adminContext.canManageMemberPermissions;
+  $('member-permissions-save-bar').hidden=!adminContext.canManageMemberPermissions||!accessDirty;
   $('global-reminders-panel').hidden=!adminContext.canManageGlobalSettings;
   $('internal-audit-panel').hidden=!adminContext.canManageGlobalSettings;
   $('management-permissions-panel').hidden=!adminContext.canManageInternalToolPermissions;
@@ -753,6 +777,7 @@ document.addEventListener('DOMContentLoaded',async function(){
  }
  if(adminContext.canManageInternalToolPermissions){
   $('save-management-permissions').addEventListener('click',saveManagementPermissions);
+  $('management-search').addEventListener('input',renderManagementPermissions);
   loadManagementPermissions();
  }
  $('bootstrap-owner').addEventListener('click',bootstrapInternalOwner);
