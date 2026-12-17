@@ -134,7 +134,7 @@ function defaultSpace(name){
   company:{name:name||"شركة جديدة",branch:"",address:"",contact:"",currency:"YER"},
   brand:{primary:"#24496a",secondary:"#a57e42",heading:"#19364f",logoData:"",showLogo:true,watermark:false},
   policy:{factors:{ordinary:1.5,night:2,rest:2,holiday:2},monthDivisor:30,dailyHours:8,ramadanHours:6,dailyLimit:12,ramadan:false},
-  employees:[],entries:[]};
+  employees:[],entries:[],assignments:[]};
 }
 function activateSpace(id){
  state.active=state.spaces.find(function(x){return x.id===id;})||null;
@@ -173,6 +173,7 @@ function renderAll(){
  $("ot-company-label").textContent=s.company.name+(s.company.branch?" · "+s.company.branch:"");
  $("ot-period-label").textContent="الفترة: "+(currentMonth());
  renderEmployeeOptions();renderEmployees();renderRecords();renderDashboard();renderReports();fillPolicyForm();fillBrandForm();refreshPreview();
+ document.dispatchEvent(new Event("ot-workspace-ready"));
  $("ot-dashboard-month").value=currentMonth();$("ot-record-month").value=currentMonth();$("ot-report-from").value=currentMonth();$("ot-report-to").value=currentMonth();
 }
 function applyBrand(){
@@ -185,12 +186,12 @@ function applyBrand(){
 function safeColor(value,fallback){return /^#[0-9a-f]{6}$/i.test(String(value||""))?String(value):fallback;}
 function employee(id){var s=active();return s&&s.employees.find(function(e){return e.id===id;});}
 function currentDailyHours(emp){var p=active().policy;return p.ramadan?num(p.ramadanHours):num(emp.dailyHours||p.dailyHours||8);}
-function hourlyRate(emp){var s=active(),days=num(s.policy.monthDivisor)||30,hours=num(currentDailyHours(emp))||8;return num(emp.salary)/(days*hours);}
+function hourlyRate(emp){var s=active(),hours=num(currentDailyHours(emp))||8;if(emp&&emp.kind==="daily")return num(emp.dailyWage)/hours;var days=num(s.policy.monthDivisor)||30;return num(emp&&emp.salary)/(days*hours);}
 function renderEmployeeOptions(){
  var s=active();if(!s)return;
  ["ot-entry-employee","ot-record-employee"].forEach(function(id){
   var select=$(id),old=select.value;var first=id==="ot-entry-employee"?'<option value="">اختر الموظف</option>':'<option value="">جميع الموظفين</option>';
-  select.innerHTML=first+s.employees.map(function(e){return'<option value="'+esc(e.id)+'">'+esc(e.name)+' – '+esc(e.code)+'</option>';}).join("");
+  select.innerHTML=first+s.employees.map(function(e){return'<option value="'+esc(e.id)+'">'+esc(e.name)+' – '+esc(e.code||"عامل يومي دون رقم")+(e.kind==="daily"?" · أجر يومي":"")+'</option>';}).join("");
   if(Array.from(select.options).some(function(o){return o.value===old;}))select.value=old;
  });
 }
@@ -202,10 +203,12 @@ function renderEmployees(){
   var actions=state.permissions.overtime_manage_workspaces
    ? "<button class='btn' data-edit-employee='"+esc(e.id)+"' type='button'>تعديل</button> <button class='btn' data-delete-employee='"+esc(e.id)+"' type='button'>حذف</button>"
    : "<span class='ot-muted'>عرض فقط</span>";
-  tr.innerHTML="<td>"+esc(e.code)+"</td><td><strong>"+esc(e.name)+"</strong><small style='display:block;color:var(--muted)'>"+esc(e.job||"")+"</small></td><td>"+esc(e.department||"—")+"</td><td>"+money(e.salary)+" "+esc(e.currency)+"</td><td>"+money(rate)+" "+esc(e.currency)+"</td><td>"+actions+"</td>";
+  var payLabel=e.kind==="daily"?"أجر يومي: "+money(e.dailyWage):"راتب شهري: "+money(e.salary);
+  tr.innerHTML="<td>"+esc(e.code||"—")+"</td><td><strong>"+esc(e.name)+"</strong><small style='display:block;color:var(--muted)'>"+(e.kind==="daily"?"عامل يومي":"موظف رسمي")+" · "+esc(e.job||"")+(e.phone?" · "+esc(e.phone):"")+"</small></td><td>"+esc(e.department||"—")+"</td><td>"+esc(e.costCenter||"—")+"</td><td>"+payLabel+" "+esc(e.currency)+(e.salaryMissing?" · راتب غير مكتمل":"")+"</td><td>"+money(rate)+" "+esc(e.currency)+" / ساعة</td><td>"+actions+"</td>";
   body.appendChild(tr);
  });
 }
+function updateEmployeeFormType(){var daily=$("ot-employee-kind").value==="daily";$("ot-employee-code-field").hidden=daily;$("ot-employee-code").required=!daily;$("ot-employee-salary-field").hidden=daily;$("ot-employee-salary").required=!daily;$("ot-employee-daily-wage-field").hidden=!daily;$("ot-employee-daily-wage").required=daily;}
 function showEmployeeForm(e){
  if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
  state.editingEmployee=e?e.id:"";
@@ -213,26 +216,33 @@ function showEmployeeForm(e){
  $("ot-employee-form-title").textContent=e?"تعديل بيانات الموظف":"إضافة موظف";
  $("ot-employee-id").value=e?e.id:"";
  $("ot-employee-code").value=e?e.code:"";
+ $("ot-employee-kind").value=e&&e.kind==="daily"?"daily":"official";
+ $("ot-employee-code").value=e?e.code||"":"";
  $("ot-employee-name").value=e?e.name:"";
+ $("ot-employee-phone").value=e?e.phone||"":"";
+ $("ot-employee-cost-center").value=e?e.costCenter||"":"";
  $("ot-employee-department").value=e?e.department||"":"";
  $("ot-employee-job").value=e?e.job||"":"";
- $("ot-employee-salary").value=e?e.salary:"";
+ $("ot-employee-salary").value=e&&e.kind!=="daily"?e.salary:"";
+ $("ot-employee-daily-wage").value=e&&e.kind==="daily"?e.dailyWage:"";
  $("ot-employee-daily-hours").value=e?e.dailyHours:active().policy.dailyHours;
+ updateEmployeeFormType();
  $("ot-employee-currency").value=e?e.currency:(active().company.currency||"YER");
  $("ot-employee-effective").value=e?e.effectiveDate||today():today();
  $("ot-employee-form-card").scrollIntoView({behavior:"smooth",block:"center"});
 }
 function saveEmployee(ev){
- ev.preventDefault();
- if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
- var s=active(),id=$("ot-employee-id").value,code=$("ot-employee-code").value.trim(),name=$("ot-employee-name").value.trim();
- if(!code||!name)return;
- if(s.employees.some(function(e){return e.code.toLowerCase()===code.toLowerCase()&&e.id!==id;})){say("الرقم الوظيفي مستخدم لموظف آخر",true);return;}
- var item={id:id||uid("emp_"),code:code.slice(0,40),name:name.slice(0,120),department:$("ot-employee-department").value.trim().slice(0,100),job:$("ot-employee-job").value.trim().slice(0,100),salary:num($("ot-employee-salary").value),dailyHours:num($("ot-employee-daily-hours").value),currency:$("ot-employee-currency").value,effectiveDate:$("ot-employee-effective").value||today()};
- if(item.salary<0||item.dailyHours<=0||item.dailyHours>12){say("تحقق من الراتب وساعات الدوام",true);return;}
+ ev.preventDefault();if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
+ var s=active(),id=$("ot-employee-id").value,kind=$("ot-employee-kind").value,code=$("ot-employee-code").value.trim(),name=$("ot-employee-name").value.trim();
+ if(!name){say("اسم الموظف أو العامل مطلوب.",true);return;}if(kind==="official"&&!code){say("الرقم الوظيفي مطلوب للموظف الرسمي.",true);return;}
+ if(code&&s.employees.some(function(e){return String(e.code||"").toLowerCase()===code.toLowerCase()&&e.id!==id;})){say("الرقم الوظيفي مستخدم لموظف آخر.",true);return;}
+ var dailyHours=num($("ot-employee-daily-hours").value),salary=kind==="daily"?0:num($("ot-employee-salary").value),dailyWage=kind==="daily"?num($("ot-employee-daily-wage").value):0;
+ if(dailyHours<=0||dailyHours>12||(kind==="official"&&salary<0)||(kind==="daily"&&dailyWage<=0)){say("تحقق من الراتب أو الأجر اليومي وساعات الدوام.",true);return;}
+ var oldEmployee=s.employees.find(function(e){return e.id===id;});
+ var item={id:id||uid("emp_"),kind:kind,code:kind==="official"?code.slice(0,40):"",name:name.slice(0,120),phone:$("ot-employee-phone").value.trim().slice(0,30),costCenter:$("ot-employee-cost-center").value.trim().slice(0,120),department:$("ot-employee-department").value.trim().slice(0,100),job:$("ot-employee-job").value.trim().slice(0,100),salary:salary,salaryMissing:kind==="official"&&salary<=0,dailyWage:dailyWage,dailyHours:dailyHours,currency:$("ot-employee-currency").value,effectiveDate:$("ot-employee-effective").value||today(),isActive:oldEmployee?oldEmployee.isActive!==false:true,history:oldEmployee&&Array.isArray(oldEmployee.history)?oldEmployee.history.slice():[]};
+ if(oldEmployee){var changedFields=["kind","code","name","phone","costCenter","department","job","salary","dailyWage","dailyHours","currency"].filter(function(k){return String(oldEmployee[k]||"")!==String(item[k]||"");});if(changedFields.length){item.history.push({at:new Date().toISOString(),by:state.ownerName,action:"manual-update",fields:changedFields,before:{kind:oldEmployee.kind||"official",code:oldEmployee.code||"",name:oldEmployee.name,phone:oldEmployee.phone||"",costCenter:oldEmployee.costCenter||"",department:oldEmployee.department||"",job:oldEmployee.job||"",salary:oldEmployee.salary||0,dailyWage:oldEmployee.dailyWage||0},after:{kind:item.kind,code:item.code,name:item.name,phone:item.phone,costCenter:item.costCenter,department:item.department,job:item.job,salary:item.salary,dailyWage:item.dailyWage}});item.history=item.history.slice(-50);}}
  var index=s.employees.findIndex(function(e){return e.id===item.id;});if(index<0)s.employees.push(item);else s.employees[index]=item;
- $("ot-employee-form-card").hidden=true;$("ot-employee-form").reset();
- putSpace(s).then(renderAll).catch(function(e){say(e.message,true);});
+ $("ot-employee-form-card").hidden=true;$("ot-employee-form").reset();putSpace(s).then(renderAll).catch(function(e){say(e.message,true);});
 }
 function removeEmployee(id){
  if(!state.permissions.overtime_manage_workspaces){say("لا تملك صلاحية إدارة بيانات الموظفين.",true);return;}
@@ -273,7 +283,7 @@ function saveEntry(ev){
  if(calc.limitExceeded&&!window.confirm("يتجاوز مجموع الدوام المعتاد والإضافي الحد اليومي المحدد ("+calc.limit+" ساعة). سيُحفظ السجل مع علامة تجاوز للمراجعة، دون إسقاط أجر الساعات المسجلة. هل تريد المتابعة؟"))return;
  var id=$("ot-entry-save").dataset.entryId||"";
  var old=s.entries.find(function(r){return r.id===id;});
- var rec={id:id||uid("entry_"),employeeId:emp.id,employeeCode:emp.code,employeeName:emp.name,department:emp.department||"",date:date,start:$("ot-entry-start").value,end:$("ot-entry-end").value,breakMinutes:num($("ot-entry-break").value),hours:calc.duration.hours,minutes:calc.duration.minutes,type:type,typeLabel:TYPES[type].label,regularHours:calc.regularHours,hourlyRate:calc.hourlyRate,factor:calc.factor,amount:calc.amount,currency:calc.currency,limitExceeded:calc.limitExceeded,limit:calc.limit,note:$("ot-entry-note").value.trim().slice(0,600),createdAt:old?old.createdAt:new Date().toISOString(),createdBy:old?old.createdBy:state.ownerName,updatedAt:new Date().toISOString()};
+ var rec={id:id||uid("entry_"),employeeId:emp.id,employeeCode:emp.code||"",employeeName:emp.name,department:emp.department||"",date:date,start:$("ot-entry-start").value,end:$("ot-entry-end").value,breakMinutes:num($("ot-entry-break").value),hours:calc.duration.hours,minutes:calc.duration.minutes,type:type,typeLabel:TYPES[type].label,regularHours:calc.regularHours,hourlyRate:calc.hourlyRate,factor:calc.factor,amount:calc.amount,currency:calc.currency,limitExceeded:calc.limitExceeded,limit:calc.limit,note:$("ot-entry-note").value.trim().slice(0,600),createdAt:old?old.createdAt:new Date().toISOString(),createdBy:old?old.createdBy:state.ownerName,updatedAt:new Date().toISOString(),assignmentId:old&&old.assignmentId||"",assignmentNumber:old&&old.assignmentNumber||"",assignmentDepartment:old&&old.assignmentDepartment||"",originalCostCenter:old&&old.originalCostCenter||emp.costCenter||"",assignedCostCenter:old&&old.assignedCostCenter||"",isSummoned:old&&old.isSummoned===true,summonFromCostCenter:old&&old.summonFromCostCenter||"",transportAmount:num(old&&old.transportAmount||0),transportCurrency:old&&old.transportCurrency||emp.currency,employeeJob:old&&old.employeeJob||emp.job||"",employeeKind:old&&old.employeeKind||emp.kind||"official",employeeDailyWage:num(old&&old.employeeDailyWage||emp.dailyWage||0)};
  if(old){var i=s.entries.findIndex(function(r){return r.id===id;});s.entries[i]=rec;}else s.entries.push(rec);
  s.entries.sort(function(a,b){return a.date.localeCompare(b.date)||a.start.localeCompare(b.start);});
  resetEntryForm();putSpace(s).then(function(){renderAll();selectTab("records");}).catch(function(e){say(e.message,true);});
@@ -603,6 +613,7 @@ function selectTab(name){
  document.querySelectorAll(".ot-panel").forEach(function(p){p.classList.toggle("is-active",p.dataset.panel===name);});
 }
 function showDialog(){var d=$("ot-help-dialog");if(d.showModal)d.showModal();else d.setAttribute("open","open");}
+window.TGOT={getWorkspace:function(){return active();},getState:function(){return state;},employee:function(id){return employee(id);},uid:uid,save:function(){return active()?putSpace(active()):Promise.reject(new Error("لا توجد مساحة عمل نشطة."));},render:function(){renderAll();},can:function(id){return state.permissions[id]===true;},calculate:function(emp,date,start,end,breakMinutes,regularHours,type){return calculation(emp,date,start,end,breakMinutes,regularHours,type);},today:today,money:money,fmtHours:fmtHours,esc:esc,say:say,selectTab:selectTab,printDocument:printDocument,exportCsv:exportCsv};
 function bind(){
  document.querySelectorAll(".ot-tab").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.tab);});});
  document.querySelectorAll("[data-goto]").forEach(function(b){b.addEventListener("click",function(){selectTab(b.dataset.goto);});});
@@ -611,6 +622,7 @@ function bind(){
  $("ot-new-workspace").addEventListener("click",createWorkspace);$("ot-duplicate-workspace").addEventListener("click",duplicateWorkspace);
  $("ot-help-button").addEventListener("click",showDialog);
  $("ot-add-employee").addEventListener("click",function(){showEmployeeForm(null);});
+ $("ot-employee-kind").addEventListener("change",updateEmployeeFormType);
  $("ot-employee-form").addEventListener("submit",saveEmployee);
  $("ot-employee-cancel").addEventListener("click",function(){$("ot-employee-form-card").hidden=true;});
  $("ot-employees-body").addEventListener("click",function(e){var edit=e.target.closest("[data-edit-employee]"),del=e.target.closest("[data-delete-employee]");if(edit)showEmployeeForm(employee(edit.dataset.editEmployee));if(del)removeEmployee(del.dataset.deleteEmployee);});

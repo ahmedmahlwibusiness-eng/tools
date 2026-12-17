@@ -2972,23 +2972,63 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const empId = String(emp.id || "");
     const code = String(emp.code || "").trim();
     const name = String(emp.name || "").trim();
-    const salary = Number(emp.salary);
+    const kind = emp.kind === "daily" ? "daily" : "official";
+    const salary = Number(emp.salary == null ? 0 : emp.salary);
+    const dailyWage = Number(emp.dailyWage == null ? 0 : emp.dailyWage);
     const currency = String(emp.currency || company.currency).toUpperCase();
-    if (!/^[A-Za-z0-9_-]{1,100}$/.test(empId) || !code || !name ||
-        !Number.isFinite(salary) || salary < 0 || salary > 999999999999 || !allowedCurrencies.has(currency)) {
-      throw Object.assign(new Error("بيانات أحد الموظفين غير صحيحة. راجع الرقم الوظيفي والاسم والراتب والعملة."), { status: 400 });
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(empId) || !name ||
+        (kind === "official" && !code) ||
+        !Number.isFinite(salary) || salary < 0 || salary > 999999999999 ||
+        !Number.isFinite(dailyWage) || dailyWage < 0 || dailyWage > 999999999999 ||
+        (kind === "daily" && dailyWage <= 0) || !allowedCurrencies.has(currency)) {
+      throw Object.assign(new Error("بيانات الموظف غير صحيحة. الموظف الرسمي يحتاج رقماً وظيفياً، والعامل اليومي يحتاج أجراً يومياً صحيحاً."), { status: 400 });
     }
     const normalizedCode = code.toLocaleLowerCase("en");
-    if (employeeIds.has(empId) || employeeCodes.has(normalizedCode)) {
+    if (employeeIds.has(empId) || (code && employeeCodes.has(normalizedCode))) {
       throw Object.assign(new Error("يوجد رقم وظيفي أو معرّف موظف مكرر."), { status: 400 });
     }
-    employeeIds.add(empId); employeeCodes.add(normalizedCode);
+    employeeIds.add(empId); if (code) employeeCodes.add(normalizedCode);
+    const history = Array.isArray(emp.history) ? emp.history.slice(-50).map(item => ({
+      at: String(item && item.at || "").slice(0, 40), by: String(item && item.by || "").slice(0, 100),
+      source: String(item && item.source || "").slice(0, 160), action: String(item && item.action || "").slice(0, 40),
+      fields: Array.isArray(item && item.fields) ? item.fields.slice(0, 20).map(value => String(value).slice(0, 40)) : [],
+      before: item && item.before && typeof item.before === "object" ? item.before : {},
+      after: item && item.after && typeof item.after === "object" ? item.after : {}
+    })) : [];
     employees.push({
-      id: empId, code: code.slice(0, 40), name: name.slice(0, 120),
-      department: String(emp.department || "").slice(0, 100),
-      job: String(emp.job || "").slice(0, 100),
-      salary, dailyHours: n(emp.dailyHours, policy.dailyHours, 1, 12),
-      currency, effectiveDate: String(emp.effectiveDate || "").slice(0, 20)
+      id: empId, kind, code: code.slice(0, 40), name: name.slice(0, 120),
+      phone: String(emp.phone || "").slice(0, 30), costCenter: String(emp.costCenter || "").slice(0, 120),
+      department: String(emp.department || "").slice(0, 100), job: String(emp.job || "").slice(0, 100),
+      salary, salaryMissing: emp.salaryMissing === true || (kind === "official" && salary <= 0),
+      dailyWage, dailyHours: n(emp.dailyHours, policy.dailyHours, 1, 12),
+      currency, effectiveDate: String(emp.effectiveDate || "").slice(0, 20),
+      isActive: emp.isActive !== false, lastImportedAt: String(emp.lastImportedAt || "").slice(0, 40), history
+    });
+  }
+  const assignmentsInput = Array.isArray(source.assignments) ? source.assignments : [];
+  if (assignmentsInput.length > 2000) throw Object.assign(new Error("تجاوز عدد بيانات التكليف الحد المسموح."), { status: 413 });
+  const assignments = [];
+  const assignmentIds = new Set();
+  for (const raw of assignmentsInput) {
+    const item = raw && typeof raw === "object" ? raw : {};
+    const assignmentId = String(item.id || "");
+    const department = String(item.department || "").trim();
+    const fromDate = String(item.fromDate || ""), toDate = String(item.toDate || "");
+    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value + "T00:00:00Z")) &&
+      new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(assignmentId) || assignmentIds.has(assignmentId) ||
+        !department || department.length > 120 || !validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
+      throw Object.assign(new Error("بيانات أحد بيانات التكليف غير صحيحة."), { status: 400 });
+    }
+    assignmentIds.add(assignmentId);
+    assignments.push({
+      id: assignmentId, number: String(item.number || "").slice(0, 40),
+      department: department.slice(0, 120), fromDate, toDate,
+      title: String(item.title || "بيان تكليف عمل إضافي").slice(0, 160),
+      description: String(item.description || "").slice(0, 600),
+      status: item.status === "closed" ? "closed" : "open",
+      createdAt: String(item.createdAt || "").slice(0, 40), createdBy: String(item.createdBy || "").slice(0, 100)
     });
   }
   const oldEntries = new Map((previous && previous.entries || []).map(entry => [String(entry.id), entry]));
@@ -3018,14 +3058,22 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const old = oldEntries.get(entryId);
     const inputsSame = old && ["employeeId","date","start","end","breakMinutes","type","regularHours"]
       .every(field => String(old[field] == null ? "" : old[field]) === String(row[field] == null ? "" : row[field]));
+    const assignmentId = String(row.assignmentId || "").slice(0, 100);
+    if (assignmentId && !assignmentIds.has(assignmentId)) throw Object.assign(new Error("سجل الساعات مرتبط ببيان تكليف غير موجود."), { status: 400 });
+    const metadata = {
+      assignmentId, assignmentNumber: String(row.assignmentNumber || "").slice(0, 40),
+      assignmentDepartment: String(row.assignmentDepartment || "").slice(0, 120),
+      originalCostCenter: String(row.originalCostCenter || emp.costCenter || emp.department || "").slice(0, 120),
+      assignedCostCenter: String(row.assignedCostCenter || "").slice(0, 120),
+      isSummoned: row.isSummoned === true,
+      summonFromCostCenter: String(row.summonFromCostCenter || "").slice(0, 120),
+      transportAmount: n(row.transportAmount, 0, 0, 999999999999),
+      transportCurrency: allowedCurrencies.has(String(row.transportCurrency || emp.currency).toUpperCase()) ? String(row.transportCurrency || emp.currency).toUpperCase() : emp.currency,
+      employeeJob: String(row.employeeJob || emp.job || "").slice(0, 100),
+      employeeKind: emp.kind, employeeDailyWage: emp.dailyWage
+    };
     if (inputsSame) {
-      entries.push({
-        ...old,
-        note: String(row.note || "").slice(0, 600),
-        department: emp.department,
-        employeeCode: emp.code,
-        employeeName: emp.name
-      });
+      entries.push({ ...old, ...metadata, note: String(row.note || "").slice(0, 600) });
       continue;
     }
     let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
@@ -3035,8 +3083,10 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const minutes = to - from - breakMinutes;
     if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
     const hours = minutes / 60;
-    const workHours = policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours);
-    const hourlyRate = emp.salary / (policy.monthDivisor * workHours);
+    const workHours = emp.kind === "daily" ? (emp.dailyHours || policy.dailyHours) :
+      (policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours));
+    const hourlyRate = emp.kind === "daily" ? emp.dailyWage / workHours :
+      emp.salary / (policy.monthDivisor * workHours);
     const factor = policy.factors[type];
     const amount = hourlyRate * hours * factor;
     if (!Number.isFinite(amount) || amount < 0 || amount > 999999999999999) {
@@ -3045,6 +3095,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const totalDaily = regularHours + hours;
     entries.push({
       id: entryId, employeeId: emp.id, employeeCode: emp.code, employeeName: emp.name,
+      employeeJob: emp.job, employeeKind: emp.kind, employeeDailyWage: emp.dailyWage,
       department: emp.department, date, start, end, breakMinutes, hours, minutes,
       type, typeLabel: labels[type], regularHours, hourlyRate, factor, amount,
       currency: emp.currency, limitExceeded: totalDaily > policy.dailyLimit + 0.001,
@@ -3055,7 +3106,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     });
   }
   return {
-    id, company, brand, policy, employees, entries,
+    id, company, brand, policy, employees, entries, assignments,
     revision: Number(source.revision) || 1,
     createdAt: previous && previous.createdAt || String(source.createdAt || new Date().toISOString()),
     updatedAt: new Date().toISOString()
@@ -3105,6 +3156,15 @@ async function handleOvertimeApi(request, url, env, cors) {
       if (!overtimeSame(previous.company, workspace.company) || !overtimeSame(previous.employees, workspace.employees)) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
+      const oldAssignments = previous.assignments || [], nextAssignments = workspace.assignments || [];
+      if (!overtimeSame(oldAssignments, nextAssignments)) {
+        for (const item of nextAssignments) {
+          const old = oldAssignments.find(value => value.id === item.id);
+          if (!old) requireOvertimePermission(context, "overtime_record");
+          else if (!overtimeSame(old, item)) requireOvertimePermission(context, "overtime_edit");
+        }
+        if (oldAssignments.some(old => !nextAssignments.some(item => item.id === old.id))) requireOvertimePermission(context, "overtime_delete");
+      }
       if (!overtimeSame(previous.policy, workspace.policy)) requireOvertimePermission(context, "overtime_manage_policy");
       if (!overtimeSame(previous.brand, workspace.brand)) requireOvertimePermission(context, "overtime_manage_brand");
       const oldEntries = new Map((previous.entries || []).map(entry => [String(entry.id), entry]));
@@ -3113,7 +3173,7 @@ async function handleOvertimeApi(request, url, env, cors) {
         const old = oldEntries.get(id);
         if (!old) requireOvertimePermission(context, "overtime_record");
         else {
-          const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","note"]
+          const changed = ["employeeId","date","start","end","breakMinutes","type","regularHours","note","assignmentId","assignmentNumber","assignmentDepartment","originalCostCenter","assignedCostCenter","isSummoned","summonFromCostCenter","transportAmount","transportCurrency","employeeJob","employeeKind","employeeDailyWage"]
             .some(field => String(old[field] == null ? "" : old[field]) !== String(entry[field] == null ? "" : entry[field]));
           if (changed) {
             requireOvertimePermission(context, "overtime_edit");
