@@ -119,3 +119,13 @@ test("assignment guidance changes with the selected task workflow", () => {
   assert.ok(assignments.includes("فتح التعديلات المطلوبة"));
   assert.ok(assignments.includes("data-assignment-step="));
 });
+
+
+test("guidance remains available and functional on review, corrections and report screens", () => {
+  assert.ok(html.indexOf('id="ot-assignment-guidance"') < html.indexOf('data-panel="dashboard"'));
+  assert.ok(assignments.includes('$("ot-assignment-guidance").addEventListener("click"'));
+  assert.ok(assignments.includes('data-guidance-step'));
+  assert.ok(assignments.includes('data-guidance-assignment'));
+  assert.ok(assignments.includes('panel==="assignment-review"){renderAssignmentSteps();renderReviewQueue();return;}'));
+  assert.ok(assignments.includes('panel==="assignment-changes"){renderAssignmentSteps();renderChangesQueue();return;}'));
+});
