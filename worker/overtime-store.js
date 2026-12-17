@@ -103,6 +103,68 @@ export class OvertimeStore {
         const workspace = await this.ctx.storage.get(PREFIX + id);
         return workspace ? response({ ok: true, workspace }) : response({ error: "مساحة العمل غير موجودة." }, 404);
       }
+      if (command === "restore-from-excel") {
+        const workspace = input.workspace && typeof input.workspace === "object" ? clone(input.workspace) : null;
+        const actor = input.actor || {};
+        const id = String(input.id || "");
+        if (!workspace || !validId(id) || workspace.id !== id || !String(actor.key || "")) {
+          return response({ error: "بيانات استعادة Excel غير صالحة أو أن معرّف الشركة لا يطابق الملف." }, 400);
+        }
+        const result = await this.ctx.storage.transaction(async () => {
+          const key = PREFIX + id;
+          const previous = await this.ctx.storage.get(key);
+          const expected = Number(input.expectedRevision || 0);
+          const actual = Number(previous && previous.revision || 0);
+          if (expected !== actual) {
+            return { status: 409, error: "تغيرت بيانات الشركة منذ فتح ملف الاستعادة. حدّث البيانات وأعد المحاولة قبل استبدالها." };
+          }
+          const now = new Date().toISOString();
+          const restored = clone(workspace);
+          const priorEvents = Array.isArray(previous && previous.systemEvents) ? previous.systemEvents : [];
+          const importedEvents = Array.isArray(restored.systemEvents) ? restored.systemEvents : [];
+          const known = new Set();
+          const systemEvents = [];
+          for (const event of priorEvents.concat(importedEvents)) {
+            const signature = [event.action, event.at, event.actorKey, event.details].map(value => String(value || "")).join("|");
+            if (known.has(signature)) continue;
+            known.add(signature);
+            systemEvents.push(event);
+          }
+          systemEvents.push({
+            action: "restored_from_excel",
+            at: now,
+            actorKey: String(actor.key).slice(0, 180),
+            actorName: actorName(actor),
+            details: "استعادة نسخة Excel كاملة. تاريخ إنشاء النسخة: " +
+              String(input.backupExportedAt || "غير محدد").slice(0, 40) +
+              "؛ اسم الملف: " + String(input.backupFileName || "نسخة Excel").replace(/[\\r\\n\\0]/g, " ").slice(0, 100) +
+              "؛ رقم الإصدار السابق في قاعدة البيانات: " + actual + "."
+          });
+          restored.systemEvents = systemEvents.slice(-300);
+          restored.id = id;
+          restored.revision = actual + 1;
+          restored.createdAt = String(previous && previous.createdAt || restored.createdAt || now);
+          restored.createdByKey = String(previous && previous.createdByKey || restored.createdByKey || actor.key).slice(0, 180);
+          restored.createdBy = String(previous && previous.createdBy || restored.createdBy || actorName(actor)).slice(0, 100);
+          restored.updatedAt = now;
+          restored.updatedByKey = String(actor.key).slice(0, 180);
+          restored.updatedBy = actorName(actor);
+          if (!Array.isArray(restored.deletedEntries)) restored.deletedEntries = [];
+          if (!Array.isArray(restored.entries)) restored.entries = [];
+          if (!Array.isArray(restored.employees) || !Array.isArray(restored.assignments) ||
+              !Array.isArray(restored.assignmentGroups)) {
+            return { status: 400, error: "ملف Excel لا يحتوي على جميع جداول الاستعادة المطلوبة." };
+          }
+          if (workspaceSize(restored) > MAX_WORKSPACE_BYTES) {
+            return { status: 413, error: "حجم البيانات بعد الاستعادة يتجاوز حد قاعدة البيانات. قلّل حجم الشعار أو أرشف السجلات القديمة." };
+          }
+          await this.ctx.storage.put(key, restored);
+          return { status: 200, workspace: restored, restored: true, created: !previous };
+        });
+        return result.workspace
+          ? response({ ok: true, workspace: result.workspace, restored: true, created: result.created })
+          : response({ error: result.error }, result.status);
+      }
       if (command === "create") {
         const workspace = input.workspace && typeof input.workspace === "object" ? clone(input.workspace) : null;
         const actor = input.actor || {};
