@@ -456,7 +456,7 @@
     try {
       await loadPermissions(); addStyles(); addEmployeeTools(); ensureRestoreAndPrint(); addPolicyAndPayroll(); printCss();
       const observer=new MutationObserver(() => { if (!$("app").hidden) { addEmployeeTools(); ensureRestoreAndPrint(); addPolicyAndPayroll(); observe(); renderPolicy(); renderPayrollSummary(); } });
-      observer.observe($("app"),{childList:true});
+      observer.observe($("app"),{childList:true,attributes:true,attributeFilter:["hidden"]});
       const select=$("workspace"); if (select) select.addEventListener("change",()=>{current().then(()=>{observe();renderPolicy();renderPayrollSummary();}).catch(error=>say(error.message,true));});
       const refresh=$("refresh"); if (refresh) refresh.addEventListener("click",()=>{setTimeout(()=>current().then(()=>{observe();renderPolicy();renderPayrollSummary();}).catch(()=>{}),400);});
       setTimeout(()=>current().then(()=>{observe();renderPolicy();renderPayrollSummary();}).catch(()=>{}),800);
