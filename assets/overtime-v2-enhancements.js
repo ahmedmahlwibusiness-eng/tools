@@ -203,7 +203,8 @@
       if (row.querySelector("[data-returned-edit]") || row.querySelector(".empty")) return;
       const date = row.cells[0] && row.cells[0].textContent.trim();
       const code = row.cells[1] && row.cells[1].textContent.trim();
-      const record = rows.find(item => item.date === date && String(item.employeeCode || "") === code && item.status === "rejected_hours" && item.assignmentDayChangeRequested);
+      const department = row.cells[3] && row.cells[3].textContent.trim();
+      const record = rows.find(item => item.date === date && String(item.employeeCode || "") === code && String(item.department || "") === department && item.status === "rejected_hours" && item.assignmentDayChangeRequested);
       if (!record) return;
       row.classList.add("ot2-returned");
       const cell = document.createElement("td"); cell.className = "ot2-row-actions";
