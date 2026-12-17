@@ -95,28 +95,39 @@
         department:["القسم","الادارة","الإدارة","department"],
         job:["المسمى الوظيفي","الوظيفة","job title","position","job"],
         costCenter:["مركز التكلفة","مركز الكلفة","cost center"],
-        salary:["الراتب الشهري","الراتب الاساسي","الراتب","basic salary","salary"]
+        phone:["رقم الجوال","رقم الهاتف","الجوال","الهاتف","phone","mobile"],
+        salary:["الراتب الشهري","الراتب الاساسي","الراتب","basic salary","monthly salary","salary"],
+        dailyWage:["الأجر اليومي","الاجر اليومي","اجر يومي","daily wage"],
+        dailyHours:["ساعات الدوام اليومية","ساعات الدوام","daily hours"],
+        kind:["نوع الموظف","نوع العامل","نوع","employee type","kind"]
       };
       const map = {};
       Object.keys(rows[0]).forEach(key => {
         const header = normalize(key);
         for (const field of Object.keys(aliases)) if (aliases[field].some(alias => normalize(alias) === header)) map[field] = key;
       });
-      if (!map.code || !map.name) throw new Error("لم أتعرف على عناوين الرقم الوظيفي واسم الموظف. استخدم النموذج المرفق.");
+      if (!map.name || (!map.code && !map.dailyWage)) throw new Error("لم أتعرف على عناوين اسم الموظف والرقم الوظيفي أو الأجر اليومي. استخدم النموذج المرفق.");
       const workspace = await current();
       const known = new Set((workspace.employees || []).map(emp => String(emp.code || "").trim().toLowerCase()));
       const incoming = [], duplicates = [];
       rows.forEach((row, index) => {
-        const code = String(row[map.code] || "").trim(), name = String(row[map.name] || "").trim();
-        if (!code || !name) return;
-        if (known.has(code.toLowerCase())) { duplicates.push(code); return; }
-        known.add(code.toLowerCase());
+        const code = String(map.code ? row[map.code] || "" : "").trim(), name = String(row[map.name] || "").trim();
+        const kindText = normalize(map.kind ? row[map.kind] : "");
+        const kind = kindText === "daily" || kindText.includes(normalize("يومي")) || (!code && !!map.dailyWage) ? "daily" : "official";
+        if (!name || (kind === "official" && !code)) return;
+        if (code && known.has(code.toLowerCase())) { duplicates.push(code); return; }
+        if (code) known.add(code.toLowerCase());
         const salary = Number(String(map.salary ? row[map.salary] : 0).replace(/[,،\s]/g, "")) || 0;
-        incoming.push({ id: "emp_" + crypto.randomUUID().replace(/-/g, ""), kind:"official", code, name,
+        const dailyWage = Number(String(map.dailyWage ? row[map.dailyWage] : 0).replace(/[,،\s]/g, "")) || 0;
+        if (kind === "daily" && dailyWage <= 0) return;
+        incoming.push({ id: "emp_" + crypto.randomUUID().replace(/-/g, ""), kind, code, name,
+          phone: map.phone ? String(row[map.phone] || "").trim() : "",
           department: map.department ? String(row[map.department] || "").trim() : "",
           job: map.job ? String(row[map.job] || "").trim() : "",
           costCenter: map.costCenter ? String(row[map.costCenter] || "").trim() : "",
-          salary, salaryMissing: salary <= 0, dailyWage:0, dailyHours:Number(workspace.policy.dailyHours || 8),
+          salary: kind === "official" ? salary : 0, salaryMissing: kind === "official" && salary <= 0,
+          dailyWage: kind === "daily" ? dailyWage : 0,
+          dailyHours: Number(map.dailyHours ? row[map.dailyHours] : workspace.policy.dailyHours || 8) || 8,
           currency:workspace.company.currency || "YER", isActive:true, history:[] });
       });
       if (!incoming.length) throw new Error("لم يتم العثور على موظفين جدد للإضافة. المكرر: " + duplicates.length);
