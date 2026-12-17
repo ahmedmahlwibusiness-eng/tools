@@ -2950,6 +2950,18 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     if (!Number.isFinite(valueNum)) return fallback;
     return Math.max(min, Math.min(max, valueNum));
   };
+  function splitOvernightMinutes(from, to, breakMinutes) {
+    const firstGross = Math.max(0, Math.min(to, 1440) - from);
+    const nextGross = Math.max(0, to - 1440);
+    const breakFirst = Math.min(Math.max(0, breakMinutes), firstGross);
+    const breakNext = Math.max(0, breakMinutes - breakFirst);
+    return { firstDayMinutes: firstGross - breakFirst, nextDayMinutes: nextGross - breakNext };
+  }
+  function dailyLimitExceeded(firstDayHours, nextDayHours, regularHours, limit) {
+    const firstDayTotal = regularHours + firstDayHours;
+    const nextDayTotal = nextDayHours;
+    return Math.max(firstDayTotal, nextDayTotal) > limit + 0.001;
+  }
   const policy = {
     factors: {
       ordinary: n(factorsIn.ordinary, 1.5, 1, 5),
@@ -3058,6 +3070,18 @@ function cleanOvertimeWorkspace(input, actor, previous) {
     const old = oldEntries.get(entryId);
     const inputsSame = old && ["employeeId","date","start","end","breakMinutes","type","regularHours"]
       .every(field => String(old[field] == null ? "" : old[field]) === String(row[field] == null ? "" : row[field]));
+    let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+    let to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
+    if (from > 1439 || to > 1439) throw Object.assign(new Error("وقت بداية أو نهاية العمل غير صحيح."), { status: 400 });
+    if (to <= from) to += 1440;
+    const split = splitOvernightMinutes(from, to, breakMinutes);
+    const minutes = split.firstDayMinutes + split.nextDayMinutes;
+    if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
+    const hours = minutes / 60;
+    const limit = n(row.limit, policy.dailyLimit, 1, 24);
+    const firstDayHours = split.firstDayMinutes / 60;
+    const nextDayHours = split.nextDayMinutes / 60;
+    const limitExceeded = dailyLimitExceeded(firstDayHours, nextDayHours, regularHours, limit);
     const assignmentId = String(row.assignmentId || "").slice(0, 100);
     if (assignmentId && !assignmentIds.has(assignmentId)) throw Object.assign(new Error("سجل الساعات مرتبط ببيان تكليف غير موجود."), { status: 400 });
     const metadata = {
@@ -3071,19 +3095,13 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       transportCurrency: allowedCurrencies.has(String(row.transportCurrency || emp.currency).toUpperCase()) ? String(row.transportCurrency || emp.currency).toUpperCase() : emp.currency,
       employeeJob: String(row.employeeJob || (old && old.employeeJob) || emp.job || "").slice(0, 100),
       employeeKind: String(row.employeeKind || (old && old.employeeKind) || emp.kind || "official").slice(0, 20),
-      employeeDailyWage: n(row.employeeDailyWage, old ? Number(old.employeeDailyWage || 0) : emp.dailyWage, 0, 999999999999)
+      employeeDailyWage: n(row.employeeDailyWage, old ? Number(old.employeeDailyWage || 0) : emp.dailyWage, 0, 999999999999),
+      limit, limitExceeded
     };
     if (inputsSame) {
       entries.push({ ...old, ...metadata, note: String(row.note || "").slice(0, 600) });
       continue;
     }
-    let from = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
-    let to = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
-    if (from > 1439 || to > 1439) throw Object.assign(new Error("وقت بداية أو نهاية العمل غير صحيح."), { status: 400 });
-    if (to <= from) to += 1440;
-    const minutes = to - from - breakMinutes;
-    if (minutes <= 0 || minutes > 1440) throw Object.assign(new Error("مدة العمل الإضافي غير صحيحة."), { status: 400 });
-    const hours = minutes / 60;
     const workHours = policy.ramadan ? policy.ramadanHours : (emp.dailyHours || policy.dailyHours);
     const hourlyRate = emp.kind === "daily" ? emp.dailyWage / workHours :
       emp.salary / (policy.monthDivisor * workHours);
@@ -3098,8 +3116,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       employeeJob: emp.job, employeeKind: emp.kind, employeeDailyWage: emp.dailyWage,
       department: emp.department, date, start, end, breakMinutes, hours, minutes,
       type, typeLabel: labels[type], regularHours, hourlyRate, factor, amount,
-      currency: emp.currency, limitExceeded: totalDaily > policy.dailyLimit + 0.001,
-      limit: policy.dailyLimit, note: String(row.note || "").slice(0, 600),
+      currency: emp.currency, ...metadata, note: String(row.note || "").slice(0, 600),
       createdAt: old && old.createdAt || new Date().toISOString(),
       createdBy: old && old.createdBy || String(actor.name || "").slice(0, 100),
       updatedAt: new Date().toISOString()

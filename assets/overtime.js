@@ -166,8 +166,20 @@ function duplicateWorkspace(){
  var copy=JSON.parse(JSON.stringify(s));copy.id=uid("company_");copy.company.name=name.trim().slice(0,140)||"نسخة جديدة";copy.employees=[];copy.entries=[];copy.createdAt=new Date().toISOString();copy.revision=1;
  putSpace(copy).then(renderAll).catch(function(e){say(e.message,true);});
 }
+function refreshLimitFlags(){
+ var s=active();if(!s)return;
+ s.entries.forEach(function(r){
+  var duration=getDuration(r.date,r.start,r.end,r.breakMinutes);
+  if(!duration)return;
+  var limit=num(r.limit)||num(s.policy.dailyLimit)||12;
+  var regular=r.regularHours==null?num(s.policy.dailyHours)||8:num(r.regularHours);
+  r.limitExceeded=dailyLimitExceeded(duration.firstDayHours,duration.nextDayHours,regular,limit);
+  r.limit=limit;
+ });
+}
 function renderAll(){
  var s=active();if(!s)return;
+ refreshLimitFlags();
  applyBrand();syncPermissionControls();
  renderWorkspaceOptions();
  $("ot-company-label").textContent=s.company.name+(s.company.branch?" · "+s.company.branch:"");
@@ -250,27 +262,46 @@ function removeEmployee(id){
  if(!window.confirm("حذف ملف هذا الموظف؟"))return;
  s.employees=s.employees.filter(function(e){return e.id!==id;});putSpace(s).then(renderAll);
 }
+function splitOvernightMinutes(from,to,breakMinutes){
+ var firstGross=Math.max(0,Math.min(to,1440)-from);
+ var nextGross=Math.max(0,to-1440);
+ var breakFirst=Math.min(Math.max(0,breakMinutes),firstGross);
+ var breakNext=Math.max(0,breakMinutes-breakFirst);
+ return {firstDayMinutes:firstGross-breakFirst,nextDayMinutes:nextGross-breakNext};
+}
+function dailyLimitExceeded(firstDayHours,nextDayHours,regularHours,limit){
+ var firstDayTotal=num(regularHours)+num(firstDayHours);
+ var nextDayTotal=num(nextDayHours);
+ return Math.max(firstDayTotal,nextDayTotal)>num(limit)+0.001;
+}
 function getDuration(date,start,end,breakMinutes){
  if(!date||!start||!end)return null;
  var a=start.split(":").map(Number),b=end.split(":").map(Number),from=a[0]*60+a[1],to=b[0]*60+b[1];
  if(to<=from)to+=1440;
- var minutes=to-from-num(breakMinutes);
+ if(from<0||from>=1440||to-from<=0||to-from>1440)return null;
+ var split=splitOvernightMinutes(from,to,num(breakMinutes));
+ var minutes=split.firstDayMinutes+split.nextDayMinutes;
  if(minutes<=0||minutes>1440)return null;
- return {minutes:minutes,hours:minutes/60,endDayOffset:to>=1440?1:0};
+ return {minutes:minutes,hours:minutes/60,firstDayMinutes:split.firstDayMinutes,nextDayMinutes:split.nextDayMinutes,
+  firstDayHours:split.firstDayMinutes/60,nextDayHours:split.nextDayMinutes/60,endDayOffset:to>1440?1:0};
 }
 function calculation(emp,date,start,end,breakMinutes,regularHours,type){
  var s=active(),duration=getDuration(date,start,end,breakMinutes);if(!emp||!duration)return null;
  var factors=s.policy.factors||{},factor=num(factors[type]||0);
  if(!factor)factor=type==="ordinary"?1.5:2;
  var rate=hourlyRate(emp),amount=rate*duration.hours*factor;
- var totalDaily=num(regularHours)+duration.hours,limit=num(s.policy.dailyLimit)||12;
- return {duration:duration,hourlyRate:rate,factor:factor,amount:amount,currency:emp.currency,regularHours:num(regularHours),totalDaily:totalDaily,limit:limit,limitExceeded:totalDaily>limit+0.001};
+ var limit=num(s.policy.dailyLimit)||12;
+ var startDayTotal=num(regularHours)+duration.firstDayHours,nextDayTotal=duration.nextDayHours;
+ var totalDaily=Math.max(startDayTotal,nextDayTotal);
+ return {duration:duration,hourlyRate:rate,factor:factor,amount:amount,currency:emp.currency,regularHours:num(regularHours),
+  startDayTotal:startDayTotal,nextDayTotal:nextDayTotal,totalDaily:totalDaily,limit:limit,
+  limitExceeded:dailyLimitExceeded(duration.firstDayHours,duration.nextDayHours,regularHours,limit)};
 }
 function previewEntry(){
  var emp=employee($("ot-entry-employee").value),calc=calculation(emp,$("ot-entry-date").value,$("ot-entry-start").value,$("ot-entry-end").value,$("ot-entry-break").value,$("ot-entry-regular").value,$("ot-entry-type").value);
  $("ot-preview-hours").textContent=calc?fmtHours(calc.duration.hours)+" ساعة":"0.00 ساعة";
  $("ot-preview-amount").textContent=calc?money(calc.amount)+" "+calc.currency:"0.00";
- $("ot-preview-rate").textContent=calc?"أجر الساعة "+money(calc.hourlyRate)+" × معامل "+calc.factor+(calc.limitExceeded?" · تنبيه: مجموع العمل يتجاوز "+calc.limit+" ساعة يومياً":""):"اختر موظفاً وأدخل وقتاً صحيحاً لعرض الحساب.";
+ $("ot-preview-rate").textContent=calc?"أجر الساعة "+money(calc.hourlyRate)+" × معامل "+calc.factor+(calc.limitExceeded?" · تنبيه: مجموع العمل في أحد اليومين يتجاوز "+calc.limit+" ساعة يومياً":""):"اختر موظفاً وأدخل وقتاً صحيحاً لعرض الحساب.";
  $("ot-live-preview").classList.toggle("ot-preview-danger",!!(calc&&calc.limitExceeded));
  return calc;
 }
