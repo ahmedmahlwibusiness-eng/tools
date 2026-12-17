@@ -622,7 +622,7 @@ async function readAccess(env) {
     const email = String(rawEmail).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !rawPerms || typeof rawPerms !== "object") continue;
     const perms = {};
-    for (const id of TOOL_IDS.filter(id => !AI_TOOL_IDS.includes(id))) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
+    for (const id of [...TOOL_IDS.filter(id => !AI_TOOL_IDS.includes(id)), ...OVERTIME_PERMISSION_IDS]) if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
     for (const id of AI_TOOL_IDS) {
       if (typeof rawPerms[id] === "boolean") perms[id] = rawPerms[id];
       else if (typeof rawPerms.ai === "boolean") perms[id] = rawPerms.ai && (legacyMode === "all" || legacyUsers.has(email));
@@ -1759,7 +1759,7 @@ function cleanAccessInput(data) {
   const legacyMode = data.aiMode === "all" ? "all" : "selected";
   const legacyUsers = new Set(Array.isArray(data.aiUsers) ? data.aiUsers.map(x => String(x).trim().toLowerCase()) : []);
   const defaults = {};
-  for (const id of TOOL_IDS) {
+  for (const id of ACCESS_PERMISSION_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
     else defaults[id] = ["budget", "whiteboard", "certificates", "overtime", ...OVERTIME_PERMISSION_IDS].includes(id) ? false : true;
