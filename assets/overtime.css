@@ -305,3 +305,26 @@
 .ot-assignment-master-toolbar #ot-assignment-delete-master{white-space:nowrap;align-self:end}
 .ot-assignment-batch-table{min-width:900px}
 @media(max-width:600px){.ot-assignment-master-toolbar{grid-template-columns:1fr}.ot-assignment-master-toolbar #ot-assignment-delete-master{width:100%}}
+
+
+/* Staged overtime assignment workflow */
+.ot-assignment-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:0 0 1rem}
+.ot-assignment-step{display:flex;align-items:center;gap:.55rem;min-width:0;padding:.75rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);text-align:right;font:inherit;cursor:pointer}
+.ot-assignment-step.is-done{border-color:#9ac8aa;background:#f1faf4}
+.ot-assignment-step.is-current{border-color:var(--ot-primary);box-shadow:inset 0 0 0 1px var(--ot-primary);background:var(--soft)}
+.ot-assignment-step-number{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:var(--soft);font-weight:900;color:var(--ot-primary)}
+.ot-assignment-step.is-done .ot-assignment-step-number{background:#d9f0e1;color:#176b43}
+.ot-assignment-step-copy{display:grid;gap:.14rem;min-width:0;flex:1}
+.ot-assignment-step-copy strong{font-size:.82rem}
+.ot-assignment-step-copy small{color:var(--muted);font-size:.68rem;line-height:1.5}
+.ot-assignment-step-status{font-size:.66rem;color:var(--muted);white-space:nowrap}
+.ot-assignment-create-lock{margin:.7rem 0;padding:.65rem .8rem;border:1px dashed var(--line);border-radius:10px;background:var(--soft);color:var(--muted);font-size:.78rem;line-height:1.7}
+.ot-queue-department-tabs{margin:.6rem 0 1rem;padding-bottom:.3rem}
+.ot-review-day-table{min-width:900px}
+.ot-review-day-table .ot-status{white-space:nowrap}
+.ot-review-employee>.ot-table-wrap{margin:.7rem 0}
+.ot-review-employee .ot-form-actions{justify-content:flex-start}
+.ot-correction-card .ot-table-wrap{margin:.7rem 0}
+#ot-assignment-review-list>section,#ot-assignment-changes-list>section{margin-bottom:1rem}
+@media(max-width:900px){.ot-assignment-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.ot-assignment-steps{grid-template-columns:1fr}.ot-assignment-step-status{display:none}.ot-assignment-step{padding:.6rem}}
