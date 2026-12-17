@@ -539,7 +539,7 @@ function renderManagementPermissions(){
   var aiTitle=document.createElement('strong');aiTitle.textContent='أدوات الذكاء الاصطناعي';aiGroup.appendChild(aiTitle);
   var aiList=document.createElement('div');aiList.className='admin-default-list';
   var toolsGroup=document.createElement('div');toolsGroup.className='admin-default-group';
-  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانية والتحويلات';toolsGroup.appendChild(toolsTitle);
+  var toolsTitle=document.createElement('strong');toolsTitle.textContent='أدوات الملفات والميزانيات والتحويلات والأجر الإضافي';toolsGroup.appendChild(toolsTitle);
   var toolsList=document.createElement('div');toolsList.className='admin-default-list';
   var signGroup=document.createElement('div');signGroup.className='admin-default-group';
   var signTitle=document.createElement('strong');signTitle.textContent='اعتمادات مذكرات التحويل';signGroup.appendChild(signTitle);
