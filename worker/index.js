@@ -3083,6 +3083,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       masterAssignmentId: String(item.masterAssignmentId || (previousAssignment && previousAssignment.masterAssignmentId) || "").slice(0, 100),
       masterNumber: String(item.masterNumber || (previousAssignment && previousAssignment.masterNumber) || "").slice(0, 50),
       isSupplement: item.isSupplement === true || (previousAssignment && previousAssignment.isSupplement === true),
+      supplementType: String(item.supplementType || (previousAssignment && previousAssignment.supplementType) || "").slice(0, 30),
       supplementSequence: Math.max(0, Math.min(9999, Number(item.supplementSequence || (previousAssignment && previousAssignment.supplementSequence) || 0)))
     });
   }
@@ -3209,6 +3210,7 @@ function cleanOvertimeWorkspace(input, actor, previous) {
       voidReason: String(old && old.voidReason || "").slice(0, 600),
       originalCostCenter: String(row.originalCostCenter || emp.costCenter || emp.department || "").slice(0, 120),
       assignedCostCenter: String(row.assignedCostCenter || "").slice(0, 120),
+      assignmentDayChangeRequested: !!(old && old.assignmentDayChangeRequested === true),
       isSummoned: row.isSummoned === true,
       summonFromCostCenter: String(row.summonFromCostCenter || "").slice(0, 120),
       transportAmount: n(row.transportAmount, 0, 0, 999999999999),
@@ -3295,9 +3297,17 @@ async function handleOvertimeApi(request, url, env, cors) {
         requireOvertimePermission(context, "overtime_manage_workspaces");
       }
       const oldGroups = previous.assignmentGroups || [], nextGroups = workspace.assignmentGroups || [];
+      const seenNewGroupDates = new Set();
       for (const group of nextGroups) {
         const old = oldGroups.find(value => value.id === group.id);
-        if (!old) { requireOvertimePermission(context, "overtime_record"); continue; }
+        if (!old) {
+          requireOvertimePermission(context, "overtime_record");
+          if (oldGroups.some(value => value.fromDate === group.fromDate) || seenNewGroupDates.has(group.fromDate)) {
+            throw Object.assign(new Error("يوجد تكليف رئيسي منشأ مسبقاً بتاريخ البداية هذا. اختر تاريخ بداية مختلفاً أو استكمل التكليف الموجود بإضافة تبويب تابع."), { status: 409 });
+          }
+          seenNewGroupDates.add(group.fromDate);
+          continue;
+        }
         const definitionChanged = ["number","title","description","fromDate","toDate"].some(field =>
           String(old[field] == null ? "" : old[field]) !== String(group[field] == null ? "" : group[field])) ||
           !overtimeSame(old.departments || [], group.departments || []);
@@ -3384,6 +3394,7 @@ async function handleOvertimeApi(request, url, env, cors) {
             const assignmentState = oldAssignment && (oldAssignment.workflowStatus || "draft");
             const mayCorrectAssignmentRecord = oldAssignment &&
               (assignmentState === "draft" ||
+               (old.assignmentDayChangeRequested === true && old.status === "rejected_hours") ||
                (assignmentState === "needs_changes" && assignmentReview && assignmentReview.status === "changes_requested"));
             if (mayCorrectAssignmentRecord) requireOvertimePermission(context, "overtime_record");
             else requireOvertimePermission(context, "overtime_edit");
@@ -3416,6 +3427,19 @@ async function handleOvertimeApi(request, url, env, cors) {
       requireOvertimePermission(context, "overtime_approve_hours");
       const [, workspaceId, assignmentId] = assignmentBulkReviewMatch;
       const result = await overtimeStoreCommand(env, { command: "assignment-review-bulk", id: workspaceId, assignmentId, actor: context.actor });
+      return json(result, 200, cors);
+    }
+    const assignmentDayReviewMatch = path.match(/^\\/api\\/overtime\\/workspaces\\/([A-Za-z0-9_-]{1,100})\\/assignments\\/([A-Za-z0-9_-]{1,100})\\/entries\\/([A-Za-z0-9_-]{1,100})\\/review$/);
+    if (assignmentDayReviewMatch && request.method === "POST") {
+      requireOvertimePermission(context, "overtime_approve_hours");
+      const [, workspaceId, assignmentId, entryId] = assignmentDayReviewMatch;
+      const data = await request.json();
+      const decision = data.decision === "approve" ? "approve" : "return";
+      if (decision === "return" && !String(data.reason || "").trim()) throw Object.assign(new Error("سبب طلب تعديل اليوم إلزامي."), { status: 400 });
+      const result = await overtimeStoreCommand(env, {
+        command: "assignment-day-review", id: workspaceId, assignmentId, entryId,
+        actor: context.actor, decision, reason: data.reason || ""
+      });
       return json(result, 200, cors);
     }
     const assignmentTabReviewMatch = path.match(/^\/api\/overtime\/workspaces\/([A-Za-z0-9_-]{1,100})\/assignments\/([A-Za-z0-9_-]{1,100})\/tab-review$/);
