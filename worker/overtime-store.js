@@ -218,13 +218,33 @@ export class OvertimeStore {
           const duplicateSets = Array.from(byDate.entries()).filter(([, items]) => items.length > 1);
           if (!duplicateSets.length) return { status: 409, error: "لا توجد تكليفات رئيسية مكررة تحتاج إلى معالجة." };
           for (const [, items] of duplicateSets) {
-            for (const source of items.slice(1)) {
-              for (const tabId of source.tabIds || []) {
+            const ordered = items.slice().sort((a, b) => {
+              const time = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+              return time || String(a.number || "").localeCompare(String(b.number || ""), "en", { numeric: true });
+            });
+            const canonicalId = ordered[0].id;
+            const mergedTabIds = new Set();
+            const mergedDepartments = new Set();
+            for (const group of items) {
+              for (const value of group.departments || []) {
+                const department = String(value || "").trim();
+                if (department) mergedDepartments.add(department);
+              }
+              for (const tabId of group.tabIds || []) {
                 const tab = assignments.find(item => item.id === tabId);
-                if (!tab || tab.masterAssignmentId !== source.id) {
+                if (!tab || (tab.masterAssignmentId && tab.masterAssignmentId !== group.id)) {
                   return { status: 409, error: "تعذّر ضم التبويب " + tabId + " لأن ارتباطه بالتكليف القديم غير سليم. لم تُحفظ أي تغييرات." };
                 }
+                mergedTabIds.add(tabId);
+                const department = String(tab.department || "").trim();
+                if (department) mergedDepartments.add(department);
               }
+            }
+            if (mergedTabIds.size > 200 || mergedDepartments.size > 80) {
+              return { status: 413, error: "تجاوز الدمج الحد الآمن لعدد التبويبات أو الإدارات. قسّم المعالجة إلى مجموعات أصغر قبل المتابعة." };
+            }
+            if (!ordered.some(group => group.id === canonicalId)) {
+              return { status: 409, error: "تعذّر تحديد التكليف الرئيسي الذي سيحتفظ بالتبويبات." };
             }
           }
           const now = new Date().toISOString();
