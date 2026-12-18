@@ -27,7 +27,7 @@ test('premium workspace navigation preserves permission-based tool visibility', 
   assert.ok(styles.includes('.workspace-search'));
   assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'));
   assert.ok(styles.includes('height:164px'));
-  assert.ok(styles.includes('#chrome,.site-foot{\n width:100%!important'));
+  assert.ok(styles.includes('#chrome,.site-foot,body.has-premium-sidebar #chrome{width:100%!important;margin:0!important;transition:none!important}'));
   assert.ok(styles.includes('padding-inline-start:var(--tg-sidebar-width,var(--tg-sidebar-collapsed))'));
   assert.ok(styles.includes('body.has-premium-sidebar'));
   assert.ok(styles.includes('padding:calc(var(--tg-header-height) + 1rem)'));
