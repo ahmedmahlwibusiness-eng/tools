@@ -67,7 +67,20 @@ ICON_SHAPES.menu='<path d="M4 6h16M4 12h16M4 18h16"/>';
 ICON_SHAPES['layout-dashboard']='<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>';
 ICON_SHAPES.sparkles='<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/>';
 ICON_SHAPES['panel-right-close']='<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M10 9l-3 3 3 3"/>';
-ICON_SHAPES['briefcase-business']='<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>';
+ICON_SHAPES['briefcase-business']='<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>';;
+ICON_SHAPES['message-circle']='<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>';
+ICON_SHAPES['pen-line']='<path d="m12 20 9-9-4-4-9 9-1 5zM16 7l4 4M4 20h4"/>';
+ICON_SHAPES['file-chart-column']='<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><path d="M8 17v-3M12 17v-6M16 17v-2"/>';
+ICON_SHAPES.languages='<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h2M14 21l5-12 5 12M16 17h6"/>';
+ICON_SHAPES['list-collapse']='<path d="M3 5h18M3 12h12M3 19h18M19 9l-4 3 4 3"/>';
+ICON_SHAPES.lightbulb='<path d="M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 4h-6c0-2 0-3-1-4z"/>';
+ICON_SHAPES['spell-check']='<path d="m4 19 4-14 4 14M5.5 14h5M14 14l2 2 4-5"/>';
+ICON_SHAPES['git-compare-arrows']='<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v7a2 2 0 0 0 2 2h7M18 15V8a2 2 0 0 0-2-2H9M14 9l2-3 2 3M10 15l-2 3-2-3"/>';
+ICON_SHAPES.workflow='<rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M6.5 9v4a2 2 0 0 0 2 2H17M17.5 15V9a2 2 0 0 0-2-2H10"/>';
+ICON_SHAPES.award='<circle cx="12" cy="8" r="6"/><path d="m8.2 13-1.2 9 5-3 5 3-1.2-9"/>';
+ICON_SHAPES['file-check-2']='<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><path d="m8 15 2.5 2.5L16 12"/>';
+ICON_SHAPES['clock-3']='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>';
+ICON_SHAPES.calculator='<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/>';
 function icon(id){
  var s=D.createElementNS('http://www.w3.org/2000/svg','svg');
  s.setAttribute('class','ic ic-'+String(id||'').replace(/[^a-z0-9-]/gi,''));
@@ -286,6 +299,12 @@ var TI={
 TI.whiteboard='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M8 22h8M12 19v3M8 9h8M8 13h4"/></svg>';
 TI.certificates='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H4V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="m15 19 2 3 2-3"/></svg>';
 TI.transfer_memos='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4M7 12h10M7 16h6"/><path d="m14 18 2 2 4-5"/></svg>';
+var TOOL_NAV_ICONS={
+ ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
+ ai_summarize:'list-collapse',ai_self:'target',ai_ideas:'lightbulb',ai_proofread:'spell-check',
+ pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',whiteboard:'workflow',
+ certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
+};
 var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
@@ -767,7 +786,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=5'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=6'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -870,12 +889,12 @@ function refreshPremiumSidebar(){
    }).map(function(tool){
     placed[tool.id]=true;var url=tool.u;
     var active=current===url.split('?')[0]&&(!url.includes('?')||query.get('tool')===new URLSearchParams(url.split('?')[1]).get('tool'));
-    return {t:tool.t,u:url,icon:tool.id==='budget'?'calculator':(TI[tool.id]?'sparkles':group.icon),active:active};
+    return {t:tool.t,u:url,icon:TOOL_NAV_ICONS[tool.id]||group.icon,active:active};
    });
    var section=premiumNavSection(group.title,group.icon,items);if(section)nav.appendChild(section);
   });
   var remaining=catalog.filter(function(tool){return !placed[tool.id]&&(tool.id==='budget'?extra.budget:ids.indexOf(tool.id)>=0)}).map(function(tool){
-   return {t:tool.t,u:tool.u,icon:'layout-dashboard',active:current===tool.u.split('?')[0]};
+   return {t:tool.t,u:tool.u,icon:TOOL_NAV_ICONS[tool.id]||'layout-dashboard',active:current===tool.u.split('?')[0]};
   });
   var more=premiumNavSection('أدوات أخرى','layout-dashboard',remaining);if(more)nav.appendChild(more);
   if(extra.admin){
