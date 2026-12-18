@@ -2479,3 +2479,82 @@ body:has(#login-slot) #login-slot{width:100%;min-width:0;max-width:100%}
  .auth-entry-visual{min-height:300px}
  .auth-entry-device-screen{height:160px}
 }
+
+
+/* ===== Login viewport and inner-panel scrolling ===== */
+html:has(#login-slot),body:has(#login-slot){
+  width:100%;height:100%;min-height:0;max-width:100%;overflow:hidden
+}
+body:has(#login-slot){
+  height:100vh;height:100dvh;min-height:0;display:flex;flex-direction:column
+}
+body:has(#login-slot) #chrome{flex:0 0 auto;min-width:0}
+body:has(#login-slot) main.wrap{
+  position:relative;flex:1 1 0%;min-height:0;height:auto;max-height:none;
+  width:min(1500px,calc(100% - 2rem));min-width:0;
+  margin-inline:auto;padding:.8rem 0 2.8rem;overflow:hidden;
+  display:flex;align-items:stretch;justify-content:center
+}
+body:has(#login-slot) .login-wrap{
+  width:100%;max-width:100%;height:100%;min-height:0;margin:0;
+  display:flex;flex:1 1 auto;flex-direction:column
+}
+body:has(#login-slot) #login-slot{
+  width:100%;max-width:100%;height:100%;min-height:0;display:flex;flex:1 1 auto
+}
+.auth-entry-layout{
+  width:100%;max-width:100%;height:100%;min-height:0;max-height:100%;
+  flex:1 1 auto;align-items:stretch;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);
+  gap:clamp(.8rem,1.5vw,1.5rem)
+}
+.auth-entry-card{
+  display:flex;flex-direction:column;align-self:stretch;
+  width:100%;height:100%;max-height:100%;min-height:0;min-width:0;
+  overflow:hidden;padding:clamp(.9rem,1.35vw,1.35rem);
+  gap:.65rem;border-radius:22px
+}
+.auth-entry-card>h2,.auth-entry-card>.auth-note,.auth-entry-card>.auth-tabs,
+.auth-entry-card>.auth-legacy-notice{flex:0 0 auto}
+.auth-entry-content{
+  display:flex;flex:1 1 auto;flex-direction:column;
+  width:100%;min-width:0;min-height:0;max-height:100%;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;scrollbar-width:thin;
+  padding-inline-end:.25rem
+}
+.auth-entry-content>.auth-login-panel{flex:0 0 auto;min-width:0}
+.auth-entry-content>.auth-login-panel[hidden]{display:none!important}
+.auth-entry-card .auth-entry-content .auth-login-panel{gap:.6rem}
+.auth-entry-card .auth-entry-content .auth-login-panel>p{margin:0}
+.auth-recovery-links{
+  position:absolute;inset-inline-start:50%;bottom:.35rem;transform:translateX(50%);
+  display:flex!important;flex-direction:row;justify-content:center;align-items:center;
+  gap:.6rem!important;width:max-content;max-width:94%;margin:0!important;
+  text-align:center;z-index:2
+}
+.auth-recovery-links a{font-size:.74rem;line-height:1.4}
+@media(max-width:1280px){
+  .auth-entry-layout{grid-template-columns:minmax(0,1.55fr) minmax(210px,.8fr)}
+  .auth-entry-visual{display:none}
+  .auth-entry-card{grid-column:1}
+  .auth-entry-benefits{grid-column:2}
+}
+@media(max-width:900px){
+  body:has(#login-slot) main.wrap{width:calc(100% - 1rem);padding:.55rem 0 2.45rem}
+  .auth-entry-layout{display:flex;flex-direction:column;justify-content:center;gap:0;max-width:680px}
+  .auth-entry-card{width:100%;height:100%;max-height:100%;padding:.9rem}
+  .auth-entry-benefits{display:none}
+}
+@media(max-width:520px){
+  .auth-entry-card{padding:.75rem;border-radius:17px;gap:.55rem}
+  .auth-entry-card h2{font-size:1.2rem}
+  .auth-entry-tabs{gap:.3rem}
+  .auth-entry-tabs .btn{min-height:4.1rem;padding:.4rem .2rem;font-size:.7rem}
+  .auth-entry-content{padding-inline-end:.15rem}
+  .auth-recovery-links{gap:.45rem!important;max-width:98%}
+  .auth-recovery-links a{font-size:.66rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .auth-entry-content{scroll-behavior:auto}
+}
