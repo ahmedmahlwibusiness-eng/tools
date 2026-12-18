@@ -43,3 +43,13 @@ test('custom course text is escaped before being rendered in the learner catalog
   assert.ok(academy.includes("esc(c.title)"));
   assert.ok(academy.includes("esc(c.description)"));
 });
+
+test('course audience is enforced by department and job title on listing and assessment', () => {
+  assert.ok(worker.includes('function academyCourseAudienceMatches(course, profile)'));
+  assert.ok(worker.includes('academyCourseAudienceMatches(course, learnerProfile)'));
+  assert.ok(worker.includes('course.status === "published" && academyCourseAudienceMatches(course, learnerProfile)'));
+  assert.ok(worker.includes('audienceDepartments:'));
+  assert.ok(worker.includes('audienceJobTitles:'));
+  assert.ok(academy.includes('name="audienceDepartments"'));
+  assert.ok(academy.includes('name="audienceJobTitles"'));
+});
