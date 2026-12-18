@@ -26,9 +26,9 @@ test('premium workspace navigation preserves permission-based tool visibility', 
   assert.ok(styles.includes('.workspace-hero'));
   assert.ok(styles.includes('.workspace-search'));
   assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'));
-  assert.ok(styles.includes('height:190px'));
+  assert.ok(styles.includes('height:164px'));
   assert.ok(styles.includes('#chrome,.site-foot{\n width:100%!important'));
-  assert.ok(styles.includes('margin-inline-start:0!important'));
+  assert.ok(styles.includes('padding-inline-start:var(--tg-sidebar-width,var(--tg-sidebar-collapsed))'));
   assert.ok(styles.includes('body.has-premium-sidebar'));
   assert.ok(styles.includes('padding:calc(var(--tg-header-height) + 1rem)'));
   assert.ok(styles.includes('z-index:10060!important'));
@@ -37,6 +37,6 @@ test('premium workspace navigation preserves permission-based tool visibility', 
   assert.ok(styles.includes('.tool-group-grid'));
   assert.ok(styles.includes('.admin-shell'));
   assert.ok(admin.includes('assets/core.js'));
-  assert.ok(home.includes('مركز قيادة الأعمال'));
+  assert.ok(home.includes('مساحة عملك المتكاملة'));
   assert.ok(home.includes('id="tool-search-input"'));
 });
