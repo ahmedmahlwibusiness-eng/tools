@@ -713,7 +713,7 @@ function appearancePanel(){
    el("small",{text:"إدارة الحساب وكلمة المرور وتخصيص مظهر المركز"}),
    el("small",{"class":"appearance-save-status","id":"appearance-save-status","role":"status","aria-live":"polite",text:appearanceIdentity()?"تم تحميل إعدادات حسابك":"حُفظت على هذا الجهاز فقط"})
   ]),
-  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true;var settingsButton=D.getElementById("settings-btn");if(settingsButton)settingsButton.setAttribute("aria-expanded","false")}})
+  el("button",{type:"button","class":"btn icon","aria-label":"إغلاق الإعدادات",title:"إغلاق",text:"×",onclick:function(){panel.hidden=true;["settings-btn","premium-nav-settings"].forEach(function(id){var settingsButton=D.getElementById(id);if(settingsButton)settingsButton.setAttribute("aria-expanded","false")})}})
  ]));
  var securityContent=[];
  var securityMessage=el("p",{"class":"settings-security-message",role:"status","aria-live":"polite"});
@@ -786,7 +786,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=7'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=8'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -843,7 +843,13 @@ function refreshPremiumSidebar(){
    el('nav',{'class':'premium-sidebar-nav','id':'premium-sidebar-nav','aria-label':'أقسام مركز الأدوات'}),
    el('div',{'class':'premium-sidebar-foot'},[
     premiumNavLink('مركز التواصل','chat.html','message-square',location.pathname.endsWith('/chat.html')),
-    el('button',{type:'button','class':'premium-nav-link premium-nav-settings',onclick:function(){var b=$('#settings-btn');if(b)b.click()},title:'إعدادات المظهر'},[icon('settings'),el('span',{'class':'premium-nav-label',text:'إعدادات المظهر'})])
+    (function(){
+     var settingsButton=el('button',{type:'button','class':'premium-nav-link premium-nav-settings',id:'premium-nav-settings','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
+      var openPanel=function(){var panel=D.getElementById('appearance-panel')||appearancePanel();panel.hidden=!panel.hidden;settingsButton.setAttribute('aria-expanded',String(!panel.hidden))};
+      if(!appearancePrefsLoaded)loadAccountAppearance().then(openPanel);else openPanel();
+     },title:'إعدادات المظهر'},[icon('settings'),el('span',{'class':'premium-nav-label',text:'إعدادات المظهر'})]);
+     return settingsButton;
+    })()
    ])
   ]);
   D.body.appendChild(premiumNavOverlay);D.body.appendChild(premiumNavRoot);
