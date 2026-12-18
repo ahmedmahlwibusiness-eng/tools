@@ -2527,13 +2527,6 @@ body:has(#login-slot) #login-slot{
 .auth-entry-content>.auth-login-panel[hidden]{display:none!important}
 .auth-entry-card .auth-entry-content .auth-login-panel{gap:.6rem}
 .auth-entry-card .auth-entry-content .auth-login-panel>p{margin:0}
-.auth-recovery-links{
-  position:absolute;inset-inline-start:50%;bottom:.35rem;transform:translateX(50%);
-  display:flex!important;flex-direction:row;justify-content:center;align-items:center;
-  gap:.6rem!important;width:max-content;max-width:94%;margin:0!important;
-  text-align:center;z-index:2
-}
-.auth-recovery-links a{font-size:.74rem;line-height:1.4}
 @media(max-width:1280px){
   .auth-entry-layout{grid-template-columns:minmax(0,1.55fr) minmax(210px,.8fr)}
   .auth-entry-visual{display:none}
@@ -2557,4 +2550,25 @@ body:has(#login-slot) #login-slot{
 }
 @media(prefers-reduced-motion:reduce){
   .auth-entry-content{scroll-behavior:auto}
+}
+
+
+/* Keep admin recovery actions inside the login card and outside its scroll area. */
+.auth-entry-card>.auth-entry-recovery-links{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:.65rem;width:100%;min-width:0;margin-top:.2rem;padding-top:.55rem;
+  border-top:1px solid rgba(129,140,248,.2)
+}
+.auth-entry-recovery-links[hidden]{display:none!important}
+.auth-entry-recovery-links a{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:2.1rem;padding:.35rem .75rem;border:1px solid #c7d2fe;
+  border-radius:11px;background:rgba(238,242,255,.8);color:#3f4693;
+  font-size:.78rem;font-weight:700;line-height:1.4;text-align:center;
+  white-space:normal
+}
+.auth-entry-recovery-links a:hover{border-color:#6366f1;background:#fff;color:#3730a3}
+@media(max-width:520px){
+ .auth-entry-card>.auth-entry-recovery-links{gap:.35rem;padding-top:.4rem}
+ .auth-entry-recovery-links a{flex:1 1 8.5rem;min-height:1.95rem;padding:.3rem .45rem;font-size:.7rem}
 }
