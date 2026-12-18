@@ -211,6 +211,7 @@ function parseAllowlist(value) {
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
 const CORE_PERSON_PREFIX = "core:v1:people:";
+const CORE_COMPANY_PREFIX = "core:v1:companies:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
@@ -3071,6 +3072,91 @@ export default {
         return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّرت معالجة سجل الشخص." } }, Number(error && error.status) || 400, cors);
+      }
+    }
+
+    // Preview-gated company directory; no accounts, employments, or org units are created here.
+    const coreCompaniesMatch = /^\/api\/core\/v1\/companies(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (coreCompaniesMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "دليل الشركات غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة دليل الشركات متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن دليل الشركات غير متاح." } }, 503, cors);
+      const companyId = coreCompaniesMatch[1] || "";
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      try {
+        if (request.method === "GET" && companyId) {
+          const company = await env.ACCESS_KV.get(CORE_COMPANY_PREFIX + companyId, "json");
+          if (!company) return json({ error: { message: "الشركة غير موجودة." } }, 404, cors);
+          return json({ company }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_COMPANY_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const companies = [];
+          for (const key of page.keys || []) {
+            const company = await env.ACCESS_KV.get(key.name, "json");
+            if (company) companies.push(company);
+          }
+          return json({ companies, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !companyId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات الشركة غير صحيحة." } }, 400, cors);
+          const name = String(data.name || "").trim().slice(0, 160);
+          const code = String(data.code || "").trim().toUpperCase().slice(0, 32);
+          const defaultCurrency = String(data.defaultCurrency || "YER").trim().toUpperCase().slice(0, 8);
+          if (!name) return json({ error: { message: "اسم الشركة مطلوب." } }, 400, cors);
+          if (!/^[A-Z0-9_-]{2,32}$/.test(code)) return json({ error: { message: "رمز الشركة يجب أن يتكون من 2 إلى 32 حرفاً أو رقماً أو شرطة." } }, 400, cors);
+          if (!/^[A-Z]{3,8}$/.test(defaultCurrency)) return json({ error: { message: "رمز العملة الافتراضية غير صالح." } }, 400, cors);
+          const now = new Date().toISOString();
+          const id = "com_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const company = { schemaVersion: 1, companyId: id, code, name, defaultCurrency, status: "active", createdAt: now, updatedAt: now, createdBy: actorRef, updatedBy: actorRef };
+          await env.ACCESS_KV.put(CORE_COMPANY_PREFIX + id, JSON.stringify(company));
+          await recordInternalAudit(env, actor, "core_company_created", id);
+          return json({ ok: true, company }, 201, cors);
+        }
+        if (request.method === "PUT" && companyId) {
+          const key = CORE_COMPANY_PREFIX + companyId;
+          const company = await env.ACCESS_KV.get(key, "json");
+          if (!company) return json({ error: { message: "الشركة غير موجودة." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "name")) {
+            const value = String(data.name || "").trim().slice(0, 160);
+            if (!value) return json({ error: { message: "اسم الشركة لا يمكن أن يكون فارغاً." } }, 400, cors);
+            company.name = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "code")) {
+            const value = String(data.code || "").trim().toUpperCase().slice(0, 32);
+            if (!/^[A-Z0-9_-]{2,32}$/.test(value)) return json({ error: { message: "رمز الشركة غير صالح." } }, 400, cors);
+            company.code = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "defaultCurrency")) {
+            const value = String(data.defaultCurrency || "").trim().toUpperCase().slice(0, 8);
+            if (!/^[A-Z]{3,8}$/.test(value)) return json({ error: { message: "رمز العملة الافتراضية غير صالح." } }, 400, cors);
+            company.defaultCurrency = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) return json({ error: { message: "حالة الشركة يجب أن تكون active أو inactive." } }, 400, cors);
+            company.status = data.status;
+          }
+          company.updatedAt = new Date().toISOString();
+          company.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(company));
+          await recordInternalAudit(env, actor, "core_company_updated", companyId);
+          return json({ ok: true, company }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة سجل الشركة." } }, Number(error && error.status) || 400, cors);
       }
     }
 
