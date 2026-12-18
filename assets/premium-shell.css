@@ -206,3 +206,36 @@ main.wrap,main.wrap.tools-home{width:calc(100% - 1.5rem)}.workspace-toolbar{grid
  .workspace-hero p{font-size:.76rem}
  .workspace-toolbar{margin:.9rem 0 .65rem}
 }
+
+
+/* Keep the global header visible when the navigation drawer is open */
+.site-head{
+ position:sticky!important;
+ top:0!important;
+ z-index:10060!important;
+}
+.premium-sidebar{
+ top:70px!important;
+ bottom:0!important;
+ height:auto!important;
+ max-height:calc(100dvh - 70px);
+}
+@media(max-width:900px){
+ .premium-sidebar{
+  top:112px!important;
+  bottom:0!important;
+  max-height:calc(100dvh - 112px);
+ }
+ body.premium-nav-open .premium-nav-overlay{
+  inset:112px 0 0!important;
+ }
+}
+@media(max-width:560px){
+ .premium-sidebar{
+  top:118px!important;
+  max-height:calc(100dvh - 118px);
+ }
+ body.premium-nav-open .premium-nav-overlay{
+  inset:118px 0 0!important;
+ }
+}
