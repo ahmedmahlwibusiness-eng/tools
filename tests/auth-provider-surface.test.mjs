@@ -16,7 +16,8 @@ const adminPage = await readFile(new URL('../admin.html', import.meta.url), 'utf
 const adminScript = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 
 test('primary owner can recover by a verified Gmail address without using Firebase password reset', () => {
-  assert.ok(loginPage.includes('owner-password-recovery.html'));
+  assert.ok(core.includes("href:'owner-password-recovery.html'"));
+  assert.ok(core.includes("href:'admin-recovery.html'"));
   assert.ok(ownerRecoveryPage.includes('/api/auth/internal/owner-recovery/request'));
   assert.ok(ownerRecoveryPage.includes('/api/auth/internal/owner-recovery/reset'));
   assert.ok(ownerRecoveryPage.includes('history.replaceState'));
