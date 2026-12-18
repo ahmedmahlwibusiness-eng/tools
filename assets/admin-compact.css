@@ -218,10 +218,12 @@
 .admin-tab-panel{display:grid;gap:1rem;min-width:0}
 .admin-tab-panel[hidden]{display:none!important}
 #internal-users-panel{gap:1.1rem}
-#internal-create-box,#internal-bootstrap-box{display:grid;gap:1rem}
+#internal-create-box,#internal-bootstrap-box{display:grid;gap:1rem;grid-column:1;grid-row:1}
 #internal-create-box .admin-grid,#internal-bootstrap-box .admin-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
 #internal-create-box .btn,#internal-bootstrap-box .btn{justify-self:start;min-width:150px}
-.admin-security-note{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.45rem .8rem;padding:1rem 1.1rem;border:1px solid #d9e9ed;border-radius:14px;background:linear-gradient(110deg,#f1f7fb,#eaf8f6);color:#29435c}
+.admin-create-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;align-items:stretch;gap:1rem;min-width:0}
+#internal-create-box[hidden],#internal-bootstrap-box[hidden]{display:none!important}
+.admin-security-note{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;align-content:start;grid-row:1;grid-column:2;align-items:center;gap:.45rem .8rem;padding:1rem 1.1rem;border:1px solid #d9e9ed;border-radius:14px;background:linear-gradient(110deg,#f1f7fb,#eaf8f6);color:#29435c}
 .admin-security-icon{grid-row:1/3;display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#d9efed;color:#0d8e88;font-size:1.5rem}
 .admin-security-note strong{font-size:.96rem}
 .admin-security-note p{margin:.15rem 0 0;color:#61758a;font-size:.82rem}
@@ -243,7 +245,9 @@
  .admin-tab{justify-content:flex-start;min-height:44px;padding:.55rem .6rem;font-size:.78rem}
  .admin-tab>span{font-size:.95rem}
  #internal-create-box .admin-grid,#internal-bootstrap-box .admin-grid{grid-template-columns:1fr}
- .admin-security-note{padding:.85rem;grid-template-columns:auto 1fr}
+ .admin-create-layout{grid-template-columns:1fr}
+ #internal-create-box,#internal-bootstrap-box{grid-column:1;grid-row:auto}
+ .admin-security-note{grid-column:1;grid-row:auto;padding:.85rem;grid-template-columns:auto 1fr}
  .admin-security-note ul{display:grid;gap:.25rem}
 }
 @media(prefers-reduced-motion:reduce){.admin-tab{transition:none}}
