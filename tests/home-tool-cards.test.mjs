@@ -8,7 +8,7 @@ const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8
 
 test('employee homepage groups tools and supports responsive search', () => {
   assert.ok(index.includes('assets/tools.css?v=48'), 'homepage must request the updated stylesheet');
-  assert.ok(index.includes('assets/core.js?v=64'), 'homepage must request the updated core script');
+  assert.ok(index.includes('assets/core.js?v=65'), 'homepage must request the updated core script');
   assert.ok(!index.includes('class="tool-search"'), 'large search panel must be removed from the catalogue');
   assert.ok(core.includes("id:'home-search-toggle'"), 'header must expose the search icon');
   assert.ok(core.includes("id:'home-search-panel'"), 'header search panel must be available');
