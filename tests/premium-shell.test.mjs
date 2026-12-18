@@ -9,6 +9,9 @@ const admin = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 test('premium workspace navigation preserves permission-based tool visibility', () => {
   assert.ok(core.includes('function refreshPremiumSidebar()'));
   assert.ok(core.includes('allowedIds()'));
+  assert.ok(core.includes('if(!loggedIn())'));
+  assert.ok(core.includes('premiumNavSection(group.title,group.icon,items)'));
+  assert.ok(core.includes("extra.admin"));
   assert.ok(core.includes("j.tools[t.id]===true") || core.includes("ids.indexOf(id)<0"));
   assert.ok(core.includes("premium-nav-expanded"));
   assert.ok(core.includes("premium-nav-open"));
