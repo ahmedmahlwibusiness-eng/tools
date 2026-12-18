@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#102b3f">
+<title>إدارة الشركات والهيكل التنظيمي</title>
+<link rel="stylesheet" href="assets/tools.css?v=45">
+<style>
+:root{--ec-ink:#153044;--ec-teal:#087e82;--ec-line:var(--line,#dce5e9)}
+.ec-shell{width:min(1320px,calc(100% - 2rem));margin:0 auto;padding:1.4rem 0 4rem;display:grid;gap:1rem}
+.ec-hero{border-radius:24px;padding:clamp(1.3rem,4vw,2.5rem);color:#fff;background:linear-gradient(120deg,#102b3f,#145b67 68%,#168b83);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;box-shadow:0 18px 45px #12344720}
+.ec-hero h1{margin:.3rem 0;font-size:clamp(1.5rem,3vw,2.2rem)}.ec-hero p{margin:.4rem 0;color:#d6e8e8}.ec-kicker{font-size:.8rem;letter-spacing:.04em;color:#a9e5dc}
+.ec-card{background:var(--card,#fff);border:1px solid var(--ec-line);border-radius:18px;padding:1.1rem;box-shadow:0 6px 24px #18384a0a}
+.ec-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:.9rem}.ec-head h2{font-size:1.1rem;margin:0}.ec-muted{color:var(--muted,#667782);font-size:.88rem}
+.ec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}.ec-field{display:grid;gap:.35rem;font-size:.88rem;font-weight:600}.ec-field input,.ec-field select{width:100%;min-width:0;padding:.72rem .8rem;border:1px solid var(--ec-line);border-radius:11px;background:var(--bg,#fff);color:var(--text,inherit);font:inherit}
+.ec-actions{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;margin-top:.85rem}.ec-btn{border:0;border-radius:11px;padding:.72rem 1rem;font:inherit;font-weight:700;cursor:pointer;background:#e8eff2;color:var(--ec-ink)}.ec-btn.primary{background:var(--ec-teal);color:#fff}.ec-btn:disabled{opacity:.55;cursor:wait}
+.ec-toolbar{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}.ec-toolbar select{min-width:min(100%,300px);padding:.7rem;border:1px solid var(--ec-line);border-radius:11px;background:var(--bg,#fff);color:inherit;font:inherit}
+.ec-tree{display:grid;gap:.55rem}.ec-node{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.8rem;border:1px solid var(--ec-line);border-radius:13px;background:var(--bg,#fff)}.ec-node-main{display:flex;align-items:center;gap:.65rem;min-width:0}.ec-node-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:#e4f3f0;color:#087e82;flex:none}.ec-node strong{display:block}.ec-node small{color:var(--muted,#667782)}.ec-pill{font-size:.73rem;padding:.22rem .55rem;border-radius:99px;background:#e8f4ef;color:#16714d}.ec-pill.off{background:#f8e9e7;color:#a33b32}
+.ec-status{padding:.8rem 1rem;border-radius:12px;background:var(--bg,#f4f7f8);color:var(--text,inherit);white-space:pre-wrap}.ec-status.bad{background:#fff0ee;color:#9b2c24}.ec-empty{text-align:center;padding:2rem;color:var(--muted,#667782);border:1px dashed var(--ec-line);border-radius:14px}
+@media(max-width:850px){.ec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.ec-shell{width:calc(100% - 1rem);padding-top:.5rem}.ec-grid{grid-template-columns:1fr}.ec-node{align-items:flex-start}.ec-node .ec-actions{margin:0}}
+</style>
+</head>
+<body>
+<main class="ec-shell">
+<header class="ec-hero"><div><span class="ec-kicker">ENTERPRISE CORE · PREVIEW</span><h1>إدارة الشركات والهيكل التنظيمي</h1><p>إنشاء الشركات والفروع والإدارات والأقسام في قاعدة النواة التجريبية.</p></div><a class="ec-btn" href="admin.html">العودة إلى لوحة المدير</a></header>
+<div id="ec-auth" class="ec-status">جارٍ التحقق من جلسة المدير…</div>
+<section id="ec-app" hidden>
+<div class="ec-card">
+ <div class="ec-head"><div><h2>الشركات</h2><div class="ec-muted">كل شركة لها نطاق تنظيمي مستقل.</div></div><span class="ec-pill">قاعدة المعاينة فقط</span></div>
+ <form id="ec-company-form">
+  <div class="ec-grid">
+   <label class="ec-field">اسم الشركة<input id="ec-company-name" maxlength="160" required placeholder="مثال: الشركة الصناعية"></label>
+   <label class="ec-field">رمز الشركة<input id="ec-company-code" maxlength="32" required dir="ltr" placeholder="COMPANY01"></label>
+   <label class="ec-field">العملة الافتراضية<select id="ec-company-currency"><option value="YER">YER — ريال يمني</option><option value="USD">USD — دولار أمريكي</option><option value="SAR">SAR — ريال سعودي</option><option value="AED">AED — درهم إماراتي</option></select></label>
+   <div class="ec-field"><span>الإجراء</span><button class="ec-btn primary" type="submit">＋ إضافة شركة</button></div>
+  </div>
+ </form>
+</div>
+<div class="ec-card">
+ <div class="ec-head"><div><h2>بناء الهيكل التنظيمي</h2><div class="ec-muted">أضف الفروع ثم الإدارات والأقسام والفرق، واربط كل وحدة بوحدتها الأم.</div></div></div>
+ <div class="ec-toolbar"><label class="ec-field" style="min-width:min(100%,320px)">الشركة المحددة<select id="ec-company-select"><option value="">اختر الشركة</option></select></label><button id="ec-refresh" class="ec-btn" type="button">تحديث البيانات</button></div>
+ <form id="ec-unit-form" style="margin-top:1rem">
+  <div class="ec-grid">
+   <label class="ec-field">اسم الوحدة<input id="ec-unit-name" maxlength="160" required placeholder="مثال: الشؤون المالية"></label>
+   <label class="ec-field">الرمز<input id="ec-unit-code" maxlength="32" required dir="ltr" placeholder="FIN"></label>
+   <label class="ec-field">نوع الوحدة<select id="ec-unit-type"><option value="branch">فرع</option><option value="department">إدارة</option><option value="section">قسم</option><option value="team">فريق / شعبة</option><option value="other">أخرى</option></select></label>
+   <label class="ec-field">تتبع الوحدة<select id="ec-unit-parent"><option value="">وحدة رئيسية</option></select></label>
+  </div>
+  <div class="ec-actions"><button id="ec-unit-save" class="ec-btn primary" type="submit">＋ إضافة إلى الهيكل</button></div>
+ </form>
+</div>
+<div class="ec-card">
+ <div class="ec-head"><div><h2>شجرة الوحدات التنظيمية</h2><div id="ec-count" class="ec-muted">اختر شركة لعرض هيكلها.</div></div></div>
+ <div id="ec-tree" class="ec-tree"><div class="ec-empty">لا توجد بيانات معروضة.</div></div>
+</div>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=68"></script><script src="assets/enterprise-admin.js?v=1"></script>
+</body></html>
