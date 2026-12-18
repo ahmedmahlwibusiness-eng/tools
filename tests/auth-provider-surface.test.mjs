@@ -72,7 +72,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=61'));
+  assert.ok(page.includes('assets/core.js?v=65'));
   assert.ok(page.includes('assets/tools.css?v=51'));
   assert.ok(core.includes("'class':'auth-entry-content'"));
   assert.ok(toolsCss.includes('.auth-entry-content{'));
@@ -159,7 +159,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("id:'home-search-toggle'"));
   assert.ok(core.includes("id:'home-search-panel'"));
   assert.ok(core.includes("id:'tool-search-input'"));
-  assert.ok(homePage.includes('assets/core.js?v=64'));
+  assert.ok(homePage.includes('assets/core.js?v=65'));
   assert.ok(homePage.includes('assets/tools.css?v=48'));
   assert.ok(!homePage.includes('class="tool-search"'));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
