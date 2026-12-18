@@ -2,14 +2,15 @@
 :root{--premium-navy:#14243a;--premium-navy-2:#1d344e;--premium-teal:#16a6a0;--premium-bg:#f3f6fa;--premium-ink:#172b43;--premium-muted:#66788d;--premium-line:#d9e2ec;--premium-shadow:0 10px 30px rgba(20,36,58,.07)}
 html{background:var(--premium-bg)}body{background:var(--premium-bg);color:var(--premium-ink);font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif}
 body.has-premium-sidebar{padding-inline-start:var(--premium-sidebar-width,264px);transition:padding .22s ease}body:not(.premium-nav-expanded){--premium-sidebar-width:76px}
-#chrome,.site-foot{width:calc(100% - var(--premium-sidebar-width,264px));margin-inline-start:var(--premium-sidebar-width,264px);transition:width .22s,margin .22s}
-body:not(.premium-nav-expanded) #chrome,body:not(.premium-nav-expanded) .site-foot{width:calc(100% - 76px);margin-inline-start:76px}
+#chrome,.site-foot{width:100%;margin-inline-start:0;transition:width .22s,margin .22s}
+body.has-premium-sidebar #chrome,body.has-premium-sidebar .site-foot{width:calc(100% - var(--premium-sidebar-width,264px));margin-inline-start:var(--premium-sidebar-width,264px)}
+body.has-premium-sidebar:not(.premium-nav-expanded) #chrome,body.has-premium-sidebar:not(.premium-nav-expanded) .site-foot{width:calc(100% - 76px);margin-inline-start:76px}
 .site-head{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.95);border:0;border-bottom:1px solid var(--premium-line);box-shadow:0 3px 16px rgba(20,36,58,.035);backdrop-filter:blur(14px)}
 .head-row{width:min(1600px,100% - 2.5rem);min-height:70px;padding-block:.65rem;gap:1rem}
 .site-name{font-family:inherit;font-size:1.1rem;font-weight:700;color:var(--premium-ink);background:none}.site-name:hover{color:var(--premium-teal)}.site-name-mark{display:none}.site-brand-heading{order:0;margin-inline-end:auto}
 .head-reminders{order:1;display:flex;align-items:center;gap:.45rem}.head-acts{order:2;display:flex;gap:.45rem;align-items:center}
 .head-acts .btn,.head-reminders .btn{min-height:39px;border:1px solid var(--premium-line);border-radius:9px;background:#fff;color:#40566e;padding:.45rem .75rem;font-size:.84rem;box-shadow:none}
-.head-acts .btn:hover,.head-reminders .btn:hover{border-color:#8bbfbe;color:var(--premium-teal);transform:none}.premium-nav-trigger{display:none!important}
+.head-acts .btn:hover,.head-reminders .btn:hover{border-color:#8bbfbe;color:var(--premium-teal);transform:none}.premium-nav-trigger{display:inline-flex!important;align-items:center;gap:.45rem}
 .premium-sidebar{position:fixed;inset-block:0;inset-inline-start:0;right:auto;width:264px!important;z-index:10020;display:flex;flex-direction:column;gap:1rem;padding:1.15rem .85rem;background:linear-gradient(180deg,#14243a,#172d45);color:#e9f0f7;border:0;box-shadow:10px 0 35px rgba(9,24,42,.12);transition:width .22s,transform .22s}
 [dir=rtl] .premium-sidebar{right:0;left:auto}body:not(.premium-nav-expanded) .premium-sidebar{width:76px!important;padding-inline:.7rem}
 .premium-sidebar-head{min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:.15rem .4rem .8rem;border-bottom:1px solid rgba(255,255,255,.13)}
@@ -52,7 +53,7 @@ main.wrap.tools-home{width:min(1500px,calc(100% - 3rem));padding-block:1.5rem 3r
 .admin-shell{width:min(1500px,calc(100% - 3rem));gap:1rem}.admin-hero{border-radius:15px;box-shadow:var(--premium-shadow)}.admin-card{padding:1.15rem}.admin-grid{gap:.75rem}
 .admin-field input,.admin-field select,.admin-field textarea,.directory-search{border-radius:9px;min-height:2.7rem}
 .site-foot{background:#fff;border-top:1px solid var(--premium-line);padding-block:1rem;color:var(--premium-muted)}.site-foot-row{width:min(1500px,100% - 3rem)}
-@media(max-width:900px){body.has-premium-sidebar{padding-inline-start:0}#chrome,.site-foot,body:not(.premium-nav-expanded) #chrome,body:not(.premium-nav-expanded) .site-foot{width:100%;margin-inline-start:0}
+@media(max-width:900px){body.has-premium-sidebar{padding-inline-start:0}#chrome,.site-foot,body.has-premium-sidebar #chrome,body.has-premium-sidebar .site-foot,body.has-premium-sidebar:not(.premium-nav-expanded) #chrome,body.has-premium-sidebar:not(.premium-nav-expanded) .site-foot{width:100%;margin-inline-start:0}
 .premium-sidebar{top:0;right:0;left:auto;bottom:0;width:min(86vw,320px)!important;padding:1rem;transform:translateX(110%);z-index:10050;box-shadow:-18px 0 50px rgba(15,30,48,.25)}
 [dir=rtl] .premium-sidebar{transform:translateX(110%)}body.premium-nav-open .premium-sidebar{transform:translateX(0)}
 body.premium-nav-open .premium-nav-overlay{display:block;position:fixed;inset:0;z-index:10040;border:0;background:rgba(15,23,42,.48);backdrop-filter:blur(2px)}
