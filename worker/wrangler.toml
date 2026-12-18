@@ -86,6 +86,7 @@ tag = "v4"
 new_sqlite_classes = ["OvertimeStore"]
 
 [previews.vars]
+CORE_DIRECTORY_ENABLED = "true"
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
