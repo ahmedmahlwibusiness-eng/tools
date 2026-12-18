@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="assets/tools.css?v=45"><link rel="stylesheet" href="assets/admin-compact.css?v=3">
 <style>
 :root{--admin-radius:20px}
-.admin-shell{width:min(1120px,100% - 2rem);margin:0 auto;padding:2rem 0 4rem;display:grid;gap:1.15rem}
-.admin-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.7rem;border-radius:26px;background:linear-gradient(120deg,color-mix(in srgb,var(--c1) 14%,var(--card)),color-mix(in srgb,var(--c2) 12%,var(--card)));border:1px solid var(--line)}
-.admin-hero:after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:color-mix(in srgb,var(--c1) 10%,transparent);inset-inline-end:-70px;top:-100px}
-.hero-copy{position:relative;z-index:1}.hero-tag{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--line);border-radius:99px;padding:.25rem .75rem;color:var(--link);font-size:.78rem;font-weight:700;background:var(--card)}
-.hero-copy h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:.55rem 0 .25rem}.hero-copy p{margin:0;color:var(--muted);max-width:48rem}
+.admin-shell{width:min(1500px,calc(100% - 3rem));margin:0 auto;padding:1.5rem 0 4rem;display:grid;gap:1rem}
+.admin-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;min-height:164px;padding:1.7rem 2rem;border-radius:18px;background:linear-gradient(112deg,#14243a,#1d3d57 64%,#146d70);border:0;color:#fff;box-shadow:0 18px 45px rgba(20,36,58,.14)}
+.admin-hero:after{content:"";position:absolute;width:250px;height:250px;border-radius:50%;border:1px solid rgba(125,226,218,.2);box-shadow:0 0 0 24px rgba(255,255,255,.025),0 0 0 48px rgba(255,255,255,.02);inset-inline-end:-75px;top:-115px;pointer-events:none}
+.hero-copy{position:relative;z-index:1}.hero-tag{display:inline-flex;align-items:center;gap:.45rem;border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:.3rem .8rem;color:#d7fffb;font-size:.76rem;font-weight:700;background:rgba(255,255,255,.1)}
+.hero-copy h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:.55rem 0 .25rem;color:#fff}.hero-copy p{margin:0;color:#d0dce7;max-width:48rem}
 .admin-panel{display:grid;gap:1rem}
 .admin-card{background:var(--card);border:1px solid var(--line);border-radius:var(--admin-radius);box-shadow:var(--shadow);padding:clamp(1rem,2.5vw,1.45rem);display:grid;gap:1rem;min-width:0}
 .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
@@ -74,13 +74,19 @@
   <h1>إعدادات مركز الأدوات</h1>
   <p>إدارة الحسابات والصلاحيات والتذكيرات من مكان واحد.</p>
  </div>
- <a class="btn" href="./">العودة إلى مركز الأدوات ←</a>
+ <a class="btn admin-back-link" href="./">العودة إلى مركز الأدوات ←</a>
 </header>
 
 <div id="admin-status" class="auth-card">جارٍ التحقق من صلاحيات المدير…</div>
 
 <section id="admin-panel" class="admin-panel" hidden>
-
+ <nav class="admin-tabs" aria-label="أقسام إعدادات مركز الأدوات" role="tablist">
+  <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="accounts"> <span>👥</span> الحسابات والصلاحيات</button>
+  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="access"><span>🛡️</span> إدارة الصلاحيات</button>
+  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="system"><span>⚙️</span> إعدادات النظام</button>
+  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="reminders"><span>🔔</span> التذكيرات والتنبيهات</button>
+ </nav>
+ <div class="admin-tab-panel" data-admin-panel="accounts">
  <section class="admin-card" id="internal-users-panel" aria-labelledby="internal-users-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -169,6 +175,7 @@
    <p id="owner-recovery-email-status" class="muted" role="status" aria-live="polite"></p>
    <p class="defaults-note">يتطلب ربط Gmail مرة واحدة. <a href="https://github.com/ahmedmahlwibusiness-eng/tools/blob/main/docs/GMAIL-RECOVERY-SETUP.md" target="_blank" rel="noopener">دليل الإعداد</a></p>
   </details>
+  <aside class="admin-security-note"><span class="admin-security-icon">✦</span><div><strong>إدارة آمنة ومتكاملة</strong><p>إدارة حسابات المستخدمين، وتحديد الصلاحيات والأدوار، ومراقبة الدخول والأنشطة.</p></div><ul><li>إدارة الحسابات الداخلية</li><li>تحديد الصلاحيات والأدوار</li><li>مراجعة سجل النشاط</li></ul></aside>
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
@@ -183,7 +190,8 @@
    <div id="internal-audit-list" class="directory-list"></div>
   </details>
  </section>
-
+ </div>
+ <div class="admin-tab-panel" data-admin-panel="system" hidden>
  <section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -280,7 +288,8 @@
   <p class="defaults-note">كل أداة مستقلة؛ صلاحية PDF وOCR مرتبطة بأداتها الرئيسية.</p>
   <div class="admin-grid" id="defaults"></div>
  </details>
-
+ </div>
+ <div class="admin-tab-panel" data-admin-panel="reminders" hidden>
 <details id="global-reminders-panel" class="admin-card admin-fold" aria-labelledby="reminders-title">
   <summary class="section-head admin-fold-summary">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -303,6 +312,7 @@
   </div>
   <div id="reminders-list" class="directory-list"></div>
  </details>
+ </div>
 
  <div class="save-bar" id="member-permissions-save-bar" hidden>
   <div><strong>حفظ صلاحيات الأعضاء</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل اسم أو صلاحية.</small></div>
@@ -313,4 +323,15 @@
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script><script src="assets/core.js?v=67"></script><script src="assets/admin.js?v=64"></script>
+<script>
+document.addEventListener("DOMContentLoaded",function(){
+ var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));
+ var panels=Array.from(document.querySelectorAll("[data-admin-panel]"));
+ tabs.forEach(function(tab){tab.addEventListener("click",function(){
+  var key=tab.getAttribute("data-admin-tab");
+  tabs.forEach(function(item){var active=item===tab;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));});
+  panels.forEach(function(panel){panel.hidden=panel.getAttribute("data-admin-panel")!==key;});
+ });});
+});
+</script>
 </body></html>
