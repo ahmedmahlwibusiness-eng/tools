@@ -767,7 +767,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=4'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=5'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -903,7 +903,7 @@ function chrome(){
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
  }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]):null;
- var acts=el('div',{'class':'head-acts','aria-label':'الحساب والإعدادات'},[acct,settings,backTools]);
+ var acts=el('div',{'class':'head-acts','aria-label':'الحساب والتنقل'},[acct,backTools]);
  var notifications=loggedIn()?el('button',{type:'button','class':'btn btn-nav-notifications',id:'app-notifications-toggle',title:'الإشعارات وطلبات الاعتماد','aria-label':'الإشعارات وطلبات الاعتماد','aria-haspopup':'dialog','aria-expanded':'false'},[
   icon('bell'),el('span',{'class':'btn-label',text:'الإشعارات'}),el('span',{'class':'app-notification-badge',id:'app-notification-badge',hidden:true,text:'0'})
  ]):null;
@@ -912,7 +912,7 @@ function chrome(){
   icon('users'),el('span',{'class':'btn-label',text:'المتصلون'}),el('span',{'class':'online-user-badge',id:'online-user-count',hidden:true,text:'0'})
  ]):null;
  var homeSearchToggle=null;
- var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications]);
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,onlineButton,notifications]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
