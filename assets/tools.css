@@ -2568,3 +2568,19 @@ body:has(#login-slot) #login-slot{
  .auth-entry-card>.auth-entry-recovery-links{gap:.35rem;padding-top:.4rem}
  .auth-entry-recovery-links a{flex:1 1 8.5rem;min-height:1.95rem;padding:.3rem .45rem;font-size:.7rem}
 }
+
+
+/* Keep the side illustrations and feature list independent of the active auth form. */
+@media(min-width:901px){
+  .auth-entry-layout{align-items:start}
+  .auth-entry-layout>.auth-entry-visual,
+  .auth-entry-layout>.auth-entry-benefits{
+    align-self:start;
+    height:440px;
+    min-height:440px;
+    max-height:440px;
+    box-sizing:border-box
+  }
+  .auth-entry-visual{place-items:center}
+  .auth-entry-benefits{align-content:center}
+}
