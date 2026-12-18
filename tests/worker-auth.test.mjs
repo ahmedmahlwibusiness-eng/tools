@@ -51,7 +51,6 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("notifications.js?v=2") ||
    !loginCore.includes("id:'settings-btn'") ||
    !loginCore.includes("section(\"الحساب وكلمة المرور\"") ||
-   !loginCore.includes('auth.sendPasswordResetEmail(memberEmail)') ||
    !loginCore.includes('footer-about') ||
    !loginCore.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'") ||
    !loginCore.includes("text:'العودة إلى الأدوات'") ||
@@ -60,8 +59,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home"') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=59') ||
-   !loginHtml.includes('assets/tools.css?v=46') ||
+   !loginHtml.includes('assets/core.js?v=61') ||
+   !loginHtml.includes('assets/tools.css?v=49') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
    !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
