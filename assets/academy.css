@@ -22,3 +22,14 @@
 .academy-notice{font-size:.84rem;color:var(--muted)}.academy-back{display:inline-flex;align-items:center;gap:.4rem;color:var(--link);font-weight:700}
 @media(max-width:850px){.academy-course-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.academy-feature-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.academy-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.academy-course-grid{grid-template-columns:1fr}.academy-hero-mark{display:none}.academy-hero{min-height:0}.academy-wrap{width:min(100% - 1rem,1240px)}}
+
+.academy-course-form{display:grid;gap:1rem}
+.academy-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.academy-form-grid label,.academy-course-form>label{display:grid;gap:.35rem;font-size:.88rem;font-weight:700}
+.academy-form-grid label.wide{grid-column:1/-1}
+.academy-course-form input,.academy-course-form select,.academy-course-form textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:.7rem .8rem;background:var(--card);color:var(--text);font:inherit;font-weight:400}
+.academy-course-form textarea{resize:vertical;line-height:1.7}
+.academy-course-form input:focus,.academy-course-form select:focus,.academy-course-form textarea:focus{outline:2px solid color-mix(in srgb,var(--c1) 55%,transparent);outline-offset:1px}
+.academy-publish{display:flex!important;align-items:center;gap:.55rem}
+.academy-publish input{width:auto}
+@media(max-width:620px){.academy-form-grid{grid-template-columns:1fr}.academy-form-grid label.wide{grid-column:auto}}
