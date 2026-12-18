@@ -326,6 +326,14 @@ var TOOLS=[
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
  {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},];
 
+/* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
+var TOOL_GROUPS=[
+ {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
+ {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
+ {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
+ {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']}
+];
+
 /* ---------- صلاحيات الأدوات (من Cloudflare Worker؛ permissions.js ملف قديم غير معتمد) ---------- */
 var permsP;
 /* يُحمَّل ملف الصلاحيات بمعرّف زمني حتى لا يعلق التعديل في كاش GitHub أو المتصفح */
@@ -367,12 +375,7 @@ function deniedCard(){return el('div',{'class':'auth-card'},[el('h2',{text:'هذ
 function paintNav(){return;}
 var toolSearchQuery='';
 function renderToolCatalog(box,items){
-  var groups=[
-   {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'ai',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
-   {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
-   {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
-   {id:'work',title:'إدارة العمل والميزانيات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'budget',ids:['transfer_memos','budget','overtime']}
-  ];
+  var groups=TOOL_GROUPS;
   var query=toolSearchQuery.trim().toLocaleLowerCase();
   var visibleCount=0;
   box.textContent='';
@@ -786,7 +789,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=8'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=9'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -879,19 +882,13 @@ function refreshPremiumSidebar(){
   var current=location.pathname.split('/').pop()||'index.html',query=new URLSearchParams(location.search);
   var home=premiumNavLink('الرئيسية','./','layout-dashboard',current==='index.html'||current==='');
   nav.appendChild(home);
-  var groups=[
-   {title:'الذكاء الاصطناعي',icon:'sparkles',match:function(t){return t.id.indexOf('ai_')===0}},
-   {title:'الملفات والبيانات',icon:'file-spreadsheet',match:function(t){return ['pdf','ocr','rec'].indexOf(t.id)>=0}},
-   {title:'التصميم والتخطيط',icon:'palette',match:function(t){return ['whiteboard','certificates'].indexOf(t.id)>=0}},
-   {title:'إدارة الأعمال',icon:'briefcase-business',match:function(t){return ['transfer_memos','budget','overtime'].indexOf(t.id)>=0}}
-  ];
-  var catalog=TOOLS.slice();if(extra.budget)catalog.push({id:'budget',t:'الموازنة التقديرية',u:'budget.html'});
+  var catalog=TOOLS.slice();if(extra.budget)catalog.push({id:'budget',t:'إنشاء موازنة تقديرية',u:'budget.html'});
   var placed={};
-  groups.forEach(function(group){
+  TOOL_GROUPS.forEach(function(group){
    var items=catalog.filter(function(tool){
     if(tool.id==='budget'&&!extra.budget)return false;
-    if(tool.id!=='budget'&&ids.indexOf(tool.id)<0)return false;
-    return group.match(tool);
+    if(tool.id!=='budget'&&(ids.indexOf(tool.id)<0||group.ids.indexOf(tool.id)<0))return false;
+    return group.ids.indexOf(tool.id)>=0;
    }).map(function(tool){
     placed[tool.id]=true;var url=tool.u;
     var active=current===url.split('?')[0]&&(!url.includes('?')||query.get('tool')===new URLSearchParams(url.split('?')[1]).get('tool'));
