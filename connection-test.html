@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#243b63">
+<title>اختبار الاتصال وتسجيل الدخول</title>
+<style>
+:root{color-scheme:light;--navy:#20385f;--blue:#3568a8;--line:#dce4ee;--muted:#64748b;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:#1e293b;line-height:1.7}
+main{max-width:850px;margin:36px auto;padding:0 16px}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 8px 28px #1831530d}
+h1{margin:0;color:var(--navy);font-size:25px}.intro{color:var(--muted);margin:8px 0 22px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+button,a.btn{border:0;border-radius:10px;padding:11px 17px;background:var(--blue);color:white;text-decoration:none;font:inherit;cursor:pointer}
+a.secondary,button.secondary{background:#e9eff7;color:var(--navy);border:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.name{font-weight:700}.detail{font-size:13px;color:var(--muted);margin-top:3px}.badge{white-space:nowrap;border-radius:30px;padding:3px 11px;font-size:13px;background:#eef2f7;color:#475569}
+.badge.ok{background:#dcfce7;color:#166534}.badge.bad{background:#fee2e2;color:#991b1b}.badge.warn{background:#fef3c7;color:#92400e}
+.note{font-size:13px;color:var(--muted);background:#f8fafc;border:1px solid var(--line);padding:12px 14px;border-radius:10px;margin-top:18px}
+footer{color:var(--muted);font-size:12px;text-align:center;margin:16px}
+</style>
+</head>
+<body>
+<main><section class="panel">
+<h1>اختبار الاتصال وتسجيل الدخول</h1>
+<p class="intro">هذه الصفحة تفحص إمكانية الوصول إلى خدمات المركز من اتصالك الحالي. شغّلها أولاً دون VPN، ثم كرر الاختبار باستخدام VPN للمقارنة.</p>
+<div class="actions">
+<button id="run">بدء فحص الاتصال</button>
+<a class="btn secondary" href="./login.html">الانتقال إلى تسجيل الدخول الفعلي</a>
+</div>
+<div id="results" aria-live="polite">
+<div class="row"><div><div class="name">الاتصال بواجهة Firebase</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
+<div class="row"><div><div class="name">واجهة مصادقة Firebase</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
+<div class="row"><div><div class="name">Cloudflare Worker</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
+<div class="row"><div><div class="name">واجهة صلاحيات المستخدم</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
+</div>
+<div class="note"><strong>تنبيه أمني:</strong> لا تدخل كلمة المرور في صفحة الفحص ولا ترسلها لأحد. الفحص لا ينشئ حساباً ولا يغيّر بياناتك. نجاح اختبار الاتصال لا يثبت وحده نجاح تسجيل الدخول؛ يجب تجربة الدخول الفعلي من الزر أعلاه.</div>
+<div class="note" id="summary">لم يتم إجراء الفحص بعد.</div>
+</section><footer>مركز أدوات - تطوير الذات</footer></main>
+<script>
+const FIREBASE_KEY = "AIzaSyCo3NGLGuqSS3tDxo18CZ2J5mqFjQcBXeQ";
+const FIREBASE_PROJECT = "tatwir-aldhaat-cef26";
+const WORKER = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev";
+const $ = (id) => document.getElementById(id);
+function row(title, detail, state, kind) {
+  return '<div class="row"><div><div class="name">'+title+'</div><div class="detail">'+detail+'</div></div><span class="badge '+(kind||'')+'">'+state+'</span></div>';
+}
+async function timedFetch(url, options={}, timeout=10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), timeout);
+  try { return await fetch(url,{...options,signal:controller.signal,cache:"no-store"}); }
+  finally { clearTimeout(timer); }
+}
+async function check(label, fn) {
+  try { return await fn(); }
+  catch(e) { return {ok:false, detail:e.name==="AbortError"?"انتهت مهلة الاتصال":(e.message||"تعذّر الاتصال")}; }
+}
+$("run").addEventListener("click", async()=>{
+  $("run").disabled=true; $("run").textContent="جارٍ الفحص...";
+  $("summary").textContent="جارٍ اختبار الخدمات...";
+  const results=[];
+  results.push(await check("gstatic",async()=>{
+    const r=await timedFetch("https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js",{method:"GET",mode:"cors"});
+    return {ok:r.ok,detail:"تحميل مكتبة Firebase: HTTP "+r.status};
+  }));
+  results.push(await check("identity",async()=>{
+    const r=await timedFetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(FIREBASE_KEY),{
+      method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:"{}"
+    });
+    let detail="استجابة خدمة المصادقة: HTTP "+r.status;
+    try { const j=await r.json(); if(j.error&&j.error.message) detail+=" — "+j.error.message; } catch {}
+    return {ok:r.status>0,detail};
+  }));
+  results.push(await check("worker",async()=>{
+    const r=await timedFetch(WORKER+"/tools/login.html",{method:"GET",mode:"cors"});
+    return {ok:r.ok,detail:"فتح صفحة الدخول من Worker: HTTP "+r.status};
+  }));
+  results.push(await check("permissions",async()=>{
+    const r=await timedFetch(WORKER+"/api/permissions",{method:"GET",mode:"cors",credentials:"omit"});
+    const ok=[200,401,403].includes(r.status);
+    return {ok,detail:"استجابة واجهة الصلاحيات: HTTP "+r.status+(r.status===401||r.status===403?" (الخادم وصل ورفض الطلب غير الموثّق، وهذا متوقع)":"")};
+  }));
+  const labels=[
+    ["تحميل مكتبة Firebase","gstatic"],
+    ["الوصول إلى خدمة مصادقة Firebase","identity"],
+    ["الوصول إلى صفحة مركز الأدوات على Worker","worker"],
+    ["الوصول إلى واجهة الصلاحيات على Worker","permissions"]
+  ];
+  $("results").innerHTML=results.map((r,i)=>row(labels[i][0],r.detail,r.ok?"يمكن الوصول":"تعذّر الوصول",r.ok?"ok":"bad")).join("");
+  const ok=results.filter(x=>x.ok).length;
+  $("summary").textContent="نتيجة الفحص: "+ok+" من "+results.length+" اختبارات اتصال ناجحة. هذه اختبارات وصول للشبكة وليست بديلاً عن تجربة تسجيل الدخول الفعلية.";
+  $("run").disabled=false; $("run").textContent="إعادة فحص الاتصال";
+});
+</script>
+</body></html>
