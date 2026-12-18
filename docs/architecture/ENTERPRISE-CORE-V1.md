@@ -65,6 +65,7 @@
 
 ## عقد الخدمات المقترح
 
+- `GET/POST /api/core/v1/companies` و`GET/PUT /api/core/v1/companies/:companyId`: دليل الشركات التجريبي في Preview.
 - `GET /api/identity/me`: هوية الحساب والشخص والملف الوظيفي والنطاق الحالي.
 - `GET /api/org/companies` و`GET /api/org/units`: قراءة الهيكل وفق نطاق المستخدم.
 - `GET /api/tools/catalog`: كتالوج الأدوات المسموح بعرض تعريفاتها.
