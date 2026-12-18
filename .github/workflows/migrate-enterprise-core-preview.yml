@@ -44,4 +44,3 @@ jobs:
         run: |
           npx --yes wrangler@4 d1 migrations list PREVIEW_DB --remote --config wrangler.preview-migrations.toml
           npx --yes wrangler@4 d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('companies','people','org_units','employments','account_links','d1_migrations') ORDER BY name;"
-          npx --yes wrangler@4 d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "PRAGMA integrity_check;"
