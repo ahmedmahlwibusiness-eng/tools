@@ -17,10 +17,14 @@ test('premium workspace navigation preserves permission-based tool visibility', 
   assert.ok(core.includes("premium-nav-expanded"));
   assert.ok(core.includes("premium-nav-open"));
   assert.ok(core.includes("premium-nav-expanded',premiumNavExpanded"));
-  assert.ok(core.includes("assets/premium-shell.css?v=2"));
+  assert.ok(core.includes("assets/premium-shell.css?v=3"));
   assert.ok(styles.includes('.premium-sidebar'));
   assert.ok(styles.includes('.workspace-hero'));
   assert.ok(styles.includes('.workspace-search'));
+  assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'));
+  assert.ok(styles.includes('height:190px'));
+  assert.ok(styles.includes('#chrome,.site-foot{\n width:100%!important'));
+  assert.ok(styles.includes('margin-inline-start:0!important'));
   assert.ok(styles.includes('body.has-premium-sidebar'));
   assert.ok(styles.includes('@media(max-width:900px)'));
   assert.ok(styles.includes('.tool-group-grid'));
