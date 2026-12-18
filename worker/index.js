@@ -2933,6 +2933,61 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Read-only compatibility identity endpoint. It does not create or link Person records.
+    if (url.pathname === "/api/core/v1/me") {
+      if (request.method !== "GET") return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
+      try {
+        const identity = await authenticated(request, env);
+        if (identity.internal === true) {
+          return json({
+            schemaVersion: "1.0",
+            account: {
+              provider: "internal",
+              providerSubject: String(identity.username || ""),
+              loginLabel: String(identity.displayName || identity.username || ""),
+              email: String(identity.email || ""),
+              status: "active",
+              role: String(identity.role || "user")
+            },
+            person: null,
+            employment: null,
+            legacyProfile: {
+              displayName: String(identity.displayName || identity.username || ""),
+              jobTitle: String(identity.jobTitle || ""),
+              department: ""
+            },
+            linkage: { status: "unlinked", reason: "لم يتم إنشاء ربط موحد لهذا الحساب بعد." }
+          }, 200, cors);
+        }
+        const claims = identity.claims || {};
+        const uid = String(claims.sub || "");
+        const member = uid && env.ACCESS_KV ? await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json") : null;
+        const isLegacyAdmin = parseAllowlist(env.ADMIN_EMAILS).has(String(identity.email || "").toLowerCase());
+        return json({
+          schemaVersion: "1.0",
+          account: {
+            provider: "firebase",
+            providerSubject: uid,
+            loginLabel: String(member && member.displayName || claims.name || identity.email || ""),
+            email: String(identity.email || ""),
+            status: member ? String(member.accountStatus || "active") : (isLegacyAdmin ? "active" : "unknown"),
+            approvalStatus: member ? String(member.approvalStatus || "approved") : (isLegacyAdmin ? "allowlisted-admin" : "unknown"),
+            role: isLegacyAdmin ? "legacy-admin" : "member"
+          },
+          person: null,
+          employment: null,
+          legacyProfile: {
+            displayName: String(member && member.displayName || claims.name || ""),
+            jobTitle: String(member && member.jobTitle || ""),
+            department: String(member && member.department || "")
+          },
+          linkage: { status: "unlinked", reason: "لم يتم إنشاء ربط موحد لهذا الحساب بعد." }
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر قراءة الهوية الحالية." } }, 401, cors);
+      }
+    }
+
 const origin = request.headers.get("Origin") || "";
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
     const toolsOrigins = new Set([
