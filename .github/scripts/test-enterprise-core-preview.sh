@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-CONFIG="wrangler.preview-migrations.toml"
+CONFIG="worker/wrangler.preview-migrations.toml"
 DB="PREVIEW_DB"
 STAMP="$(date -u +%Y%m%d%H%M%S)-${GITHUB_RUN_ID:-local}-${RANDOM}"
 COMPANY_A="test-company-a-${STAMP}"
