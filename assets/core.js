@@ -875,9 +875,9 @@ function refreshPremiumSidebar(){
    var section=premiumNavSection(group.title,group.icon,items);if(section)nav.appendChild(section);
   });
   var remaining=catalog.filter(function(tool){return !placed[tool.id]&&(tool.id==='budget'?extra.budget:ids.indexOf(tool.id)>=0)}).map(function(tool){
-   return {t:tool.t,u:tool.u,icon:'grid-3x3',active:current===tool.u.split('?')[0]};
+   return {t:tool.t,u:tool.u,icon:'layout-dashboard',active:current===tool.u.split('?')[0]};
   });
-  var more=premiumNavSection('أدوات أخرى','grid-3x3',remaining);if(more)nav.appendChild(more);
+  var more=premiumNavSection('أدوات أخرى','layout-dashboard',remaining);if(more)nav.appendChild(more);
   if(extra.admin){
    nav.appendChild(premiumNavSection('الإدارة', 'shield', [{t:'لوحة الإدارة',u:'admin.html',icon:'shield',active:current==='admin.html'}]));
   }
