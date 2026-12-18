@@ -120,7 +120,7 @@
 
 ## مسودة قاعدة البيانات
 
-أضيفت `docs/architecture/ENTERPRISE-CORE-D1-SCHEMA-DRAFT.sql` لتوثيق مخطط D1 المقترح لهوية الأشخاص والشركات والوحدات التنظيمية وعلاقات العمل وروابط الحسابات. هذه مسودة غير مطبقة؛ لا يوجد D1 binding ولا migration جديد. لن يبدأ إنشاء ملفات التوظيف قبل مراجعة المخطط واختبار قيد `UNIQUE(company_id, employee_number)` على Preview، وإثبات عزل بيانات كل شركة.
+أضيفت `docs/architecture/ENTERPRISE-CORE-D1-SCHEMA-DRAFT.sql` لتوثيق مخطط D1 المقترح لهوية الأشخاص والشركات والوحدات التنظيمية وعلاقات العمل وروابط الحسابات. هذه مسودة غير مطبقة؛ لا يوجد D1 binding ولا migration جديد. سجل الفحص المحلي في `docs/architecture/ENTERPRISE-CORE-D1-VALIDATION-RESULTS.md` يوثق نجاح اختبارات SQLite المحلية، لكنه لا يحل محل اختبار Cloudflare D1. لن يبدأ إنشاء ملفات التوظيف قبل مراجعة المخطط واختبار قيد `UNIQUE(company_id, employee_number)` على Preview، وإثبات عزل بيانات كل شركة.
 
 ## شروط القبول والسلامة
 
