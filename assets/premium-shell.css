@@ -239,3 +239,13 @@ main.wrap,main.wrap.tools-home{width:calc(100% - 1.5rem)}.workspace-toolbar{grid
   inset:118px 0 0!important;
  }
 }
+
+/* Sidebar alignment and recognizable icons in collapsed mode */
+@media(min-width:901px){.premium-sidebar{top:82px!important;max-height:calc(100dvh - 82px)!important}}
+body:not(.premium-nav-expanded) .premium-nav-link{min-height:44px;width:100%;display:flex;align-items:center;justify-content:center;padding:.55rem .25rem}
+body:not(.premium-nav-expanded) .premium-nav-link .ic{display:block;width:1.3rem;height:1.3rem;min-width:1.3rem;color:#a9bfd3}
+body:not(.premium-nav-expanded) .premium-nav-link.is-active .ic{color:#55d8ce}
+body:not(.premium-nav-expanded) .premium-nav-section{gap:.25rem}
+body:not(.premium-nav-expanded) .premium-nav-items{gap:.28rem}
+body:not(.premium-nav-expanded) .premium-nav-link:hover{background:rgba(255,255,255,.11)}
+.premium-nav-link{cursor:pointer}
