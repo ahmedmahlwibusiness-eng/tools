@@ -101,6 +101,12 @@ PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 
+[[previews.d1_databases]]
+binding = "CORE_DB"
+database_name = "tools-center-db"
+database_id = "97102c32-9332-4be0-96b5-1fd756eaa4a8"
+migrations_dir = "migrations"
+
 [[previews.durable_objects.bindings]]
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
