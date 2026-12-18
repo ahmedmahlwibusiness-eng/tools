@@ -767,7 +767,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=1'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=2'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -855,25 +855,29 @@ function refreshPremiumSidebar(){
   var home=premiumNavLink('الرئيسية','./','layout-dashboard',current==='index.html'||current==='');
   nav.appendChild(home);
   var groups=[
-   {title:'الذكاء الاصطناعي',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
-   {title:'الملفات والبيانات',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
-   {title:'التصميم والتخطيط',icon:'palette',ids:['whiteboard','certificates']},
-   {title:'إدارة الأعمال',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']}
+   {title:'الذكاء الاصطناعي',icon:'sparkles',match:function(t){return t.id.indexOf('ai_')===0}},
+   {title:'الملفات والبيانات',icon:'file-spreadsheet',match:function(t){return ['pdf','ocr','rec'].indexOf(t.id)>=0}},
+   {title:'التصميم والتخطيط',icon:'palette',match:function(t){return ['whiteboard','certificates'].indexOf(t.id)>=0}},
+   {title:'إدارة الأعمال',icon:'briefcase-business',match:function(t){return ['transfer_memos','budget','overtime'].indexOf(t.id)>=0}}
   ];
+  var catalog=TOOLS.slice();if(extra.budget)catalog.push({id:'budget',t:'الموازنة التقديرية',u:'budget.html'});
+  var placed={};
   groups.forEach(function(group){
-   var items=[];
-   group.ids.forEach(function(id){
-    if(id==='budget'&&extra.budget){
-     items.push({t:'الموازنة التقديرية',u:'budget.html',icon:'calculator',active:current==='budget.html'});
-     return;
-    }
-    if(ids.indexOf(id)<0)return;
-    var tool=TOOLS.find(function(t){return t.id===id});if(!tool)return;
-    var url=tool.u,active=current===url.split('?')[0]&&(!url.includes('?')||query.get('tool')===new URLSearchParams(url.split('?')[1]).get('tool'));
-    items.push({t:tool.t,u:url,icon:TI[id]?'sparkles':group.icon,active:active});
+   var items=catalog.filter(function(tool){
+    if(tool.id==='budget'&&!extra.budget)return false;
+    if(tool.id!=='budget'&&ids.indexOf(tool.id)<0)return false;
+    return group.match(tool);
+   }).map(function(tool){
+    placed[tool.id]=true;var url=tool.u;
+    var active=current===url.split('?')[0]&&(!url.includes('?')||query.get('tool')===new URLSearchParams(url.split('?')[1]).get('tool'));
+    return {t:tool.t,u:url,icon:tool.id==='budget'?'calculator':(TI[tool.id]?'sparkles':group.icon),active:active};
    });
    var section=premiumNavSection(group.title,group.icon,items);if(section)nav.appendChild(section);
   });
+  var remaining=catalog.filter(function(tool){return !placed[tool.id]&&(tool.id==='budget'?extra.budget:ids.indexOf(tool.id)>=0)}).map(function(tool){
+   return {t:tool.t,u:tool.u,icon:'grid-3x3',active:current===tool.u.split('?')[0]};
+  });
+  var more=premiumNavSection('أدوات أخرى','grid-3x3',remaining);if(more)nav.appendChild(more);
   if(extra.admin){
    nav.appendChild(premiumNavSection('الإدارة', 'shield', [{t:'لوحة الإدارة',u:'admin.html',icon:'shield',active:current==='admin.html'}]));
   }
@@ -907,13 +911,7 @@ function chrome(){
  var onlineButton=loggedIn()?el('button',{type:'button','class':'btn btn-nav-online',id:'online-users-toggle',title:'المستخدمون المتصلون الآن','aria-label':'المستخدمون المتصلون الآن','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){toggleOnlineUsersPanel(onlineButton)}},[
   icon('users'),el('span',{'class':'btn-label',text:'المتصلون'}),el('span',{'class':'online-user-badge',id:'online-user-count',hidden:true,text:'0'})
  ]):null;
- var homeSearchToggle=here==='index.html'||here===''?el('button',{type:'button','class':'btn btn-nav-search',id:'home-search-toggle',title:'البحث عن أداة','aria-label':'البحث عن أداة','aria-expanded':'false',onclick:function(){
-  var panel=D.getElementById('home-search-panel'),input=$('#tool-search-input');
-  if(!panel)return;
-  panel.hidden=!panel.hidden;
-  homeSearchToggle.setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden&&input){input.focus();input.select()}
- }},[icon('search')]):null;
+ var homeSearchToggle=null;
  var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
