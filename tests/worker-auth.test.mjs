@@ -15,6 +15,7 @@ const ownerPasswordRecoveryPage=await readFile(new URL('../owner-password-recove
 const gmailRelayScript=await readFile(new URL('../scripts/gmail-recovery-relay.gs',import.meta.url),'utf8');
 const gmailRecoverySetup=await readFile(new URL('../docs/GMAIL-RECOVERY-SETUP.md',import.meta.url),'utf8');
 const loginCore=await readFile(new URL('../assets/core.js',import.meta.url),'utf8');
+const loginCss=await readFile(new URL('../assets/tools.css',import.meta.url),'utf8');
 const pdfToolClient=await readFile(new URL('../assets/tools.js',import.meta.url),'utf8');
 const pdfReaderClient=await readFile(new URL('../assets/reader.js',import.meta.url),'utf8');
 const pdfPythonWorker=await readFile(new URL('../assets/pdf-python-worker.js',import.meta.url),'utf8');
@@ -82,8 +83,11 @@ if(!loginCore.includes('function iconForLabel(label)') ||
 
 if(!loginCore.includes("'class':'auth-entry-content'") ||
    !loginCore.includes("'class':'auth-entry-recovery-links'") ||
-   !loginCore.includes("adminRecoveryLinks.hidden=!isAdmin")) {
- throw new Error('login panel scroll container or administrator recovery placement is missing');
+   !loginCore.includes("adminRecoveryLinks.hidden=!isAdmin") ||
+   !loginCss.includes("height:auto;max-height:none") ||
+   !loginCss.includes("overflow:visible;overscroll-behavior:auto") ||
+   loginCss.includes("overflow-y:auto;overscroll-behavior-y:contain")) {
+ throw new Error('login form must grow naturally without an inner scrollbar');
 }
 if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
    !ownerRecoveryPage.includes('id="recovery-code"') ||
