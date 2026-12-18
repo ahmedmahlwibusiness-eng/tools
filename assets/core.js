@@ -1023,10 +1023,11 @@ function loginPage(){
    say(memberMsg,'');
    if(isRequest){memberRegisterForm.hidden=false;var first=memberRequestPanel.querySelector('input');if(first)first.focus()}
   }
+  var authContent=el('div',{'class':'auth-entry-content'},[memberPanel,memberRequestPanel,form]);
   var loginShell=el('section',{'class':'auth-card auth-entry-card'},[
    el('h2',{text:'تسجيل الدخول إلى مركز الأدوات'}),
    el('p',{'class':'auth-note',text:'اختر نوع الحساب للمتابعة.'}),
-   modeTabs,memberPanel,memberRequestPanel,form
+   modeTabs,authContent
   ]);
   selectLoginMode(requestedLoginMode);
   if(session&&session.refresh&&session.refresh!==SDK_SESSION){
