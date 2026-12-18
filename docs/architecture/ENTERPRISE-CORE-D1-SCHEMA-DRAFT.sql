@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS org_units (
   updated_at TEXT NOT NULL,
   created_by TEXT,
   updated_by TEXT,
-  UNIQUE (org_unit_id, company_id)
+  UNIQUE (org_unit_id, company_id),
   -- Unit-code uniqueness is intentionally not imposed until numbering rules are approved.
   FOREIGN KEY (company_id) REFERENCES companies(company_id),
   FOREIGN KEY (parent_org_unit_id, company_id)
