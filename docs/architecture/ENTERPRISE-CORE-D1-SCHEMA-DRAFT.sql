@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS companies (
   updated_at TEXT NOT NULL,
   created_by TEXT,
   updated_by TEXT,
-  UNIQUE (code)
+  -- Company-code uniqueness is intentionally not imposed until the business rule is approved.
 );
 
 CREATE TABLE IF NOT EXISTS people (
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS org_units (
   created_by TEXT,
   updated_by TEXT,
   UNIQUE (org_unit_id, company_id),
-  UNIQUE (company_id, code),
+  -- Unit-code uniqueness is intentionally not imposed until numbering rules are approved.
   FOREIGN KEY (company_id) REFERENCES companies(company_id),
   FOREIGN KEY (parent_org_unit_id, company_id)
     REFERENCES org_units(org_unit_id, company_id)
