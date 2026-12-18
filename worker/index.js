@@ -976,6 +976,28 @@ async function authenticated(request, env) {
   }
   return { claims, email, internal: false };
 }
+async function academyLearnerProfile(env, identity) {
+  if (identity && identity.internal === true) {
+    return { department: "", jobTitle: String(identity.jobTitle || "").trim() };
+  }
+  const uid = String(identity && identity.claims && identity.claims.sub || "").trim();
+  const member = uid && env.ACCESS_KV ? await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json") : null;
+  return {
+    department: String(member && member.department || "").trim(),
+    jobTitle: String(member && member.jobTitle || "").trim()
+  };
+}
+function academyCourseAudienceMatches(course, profile) {
+  const normalize = value => String(value || "").trim().toLowerCase();
+  const departments = Array.isArray(course && course.audienceDepartments)
+    ? course.audienceDepartments.map(normalize).filter(Boolean) : [];
+  const jobTitles = Array.isArray(course && course.audienceJobTitles)
+    ? course.audienceJobTitles.map(normalize).filter(Boolean) : [];
+  const department = normalize(profile && profile.department);
+  const jobTitle = normalize(profile && profile.jobTitle);
+  return (!departments.length || departments.includes(department)) &&
+    (!jobTitles.length || jobTitles.includes(jobTitle));
+}
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
@@ -3150,8 +3172,9 @@ const origin = request.headers.get("Origin") || "";
         const key = "academy-courses-v1";
         if (request.method === "GET") {
           const saved = await env.ACCESS_KV.get(key, "json");
+          const learnerProfile = canManage ? null : await academyLearnerProfile(env, identity);
           const courses = (Array.isArray(saved && saved.courses) ? saved.courses : [])
-            .filter(course => canManage || course.status === "published")
+            .filter(course => canManage || (course.status === "published" && academyCourseAudienceMatches(course, learnerProfile)))
             .map(course => {
               if (canManage || !course.lesson || !Array.isArray(course.lesson.quiz)) return course;
               return { ...course, lesson: { ...course.lesson, quiz: course.lesson.quiz.map(question => [question[0], question[1]]) } };
@@ -3194,6 +3217,10 @@ const origin = request.headers.get("Origin") || "";
             minutes: Math.max(5, Math.min(180, Math.round(Number(course.minutes) || 15))),
             status: course.status === "published" ? "published" : "draft",
             audience: String(course.audience || "جميع الموظفين").trim().slice(0, 100),
+            audienceDepartments: [...new Set((Array.isArray(course.audienceDepartments) ? course.audienceDepartments : [])
+              .map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, 30),
+            audienceJobTitles: [...new Set((Array.isArray(course.audienceJobTitles) ? course.audienceJobTitles : [])
+              .map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, 30),
             lesson: { title: lessonTitle, intro, points, example, quiz }
           };
         });
@@ -3226,6 +3253,10 @@ const origin = request.headers.get("Origin") || "";
         const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
         const course = (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item.id === track && item.status === "published");
         if (!course || !course.lesson || !Array.isArray(course.lesson.quiz)) return json({ error: { message: "الدورة غير متاحة أو لم تعد منشورة." } }, 404, cors);
+        const learnerProfile = await academyLearnerProfile(env, identity);
+        if (!academyCourseAudienceMatches(course, learnerProfile)) {
+          return json({ error: { message: "هذه الدورة مخصصة لقسم أو مسمى وظيفي آخر." } }, 403, cors);
+        }
         const questions = course.lesson.quiz;
         if (body.answers.length !== questions.length) return json({ error: { message: "عدد الإجابات لا يطابق عدد الأسئلة." } }, 400, cors);
         let correct = 0;
