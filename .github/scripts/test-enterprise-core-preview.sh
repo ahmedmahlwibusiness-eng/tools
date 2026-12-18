@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+CONFIG="wrangler.preview-migrations.toml"
+DB="PREVIEW_DB"
+STAMP="$(date -u +%Y%m%d%H%M%S)-${GITHUB_RUN_ID:-local}-${RANDOM}"
+COMPANY_A="test-company-a-${STAMP}"
+COMPANY_B="test-company-b-${STAMP}"
+PERSON="test-person-${STAMP}"
+ORG_A="test-org-a-${STAMP}"
+ORG_B="test-org-b-${STAMP}"
+EMP_A="test-employment-a-${STAMP}"
+EMP_B="test-employment-b-${STAMP}"
+EMP_DUP="test-employment-duplicate-${STAMP}"
+EMP_BAD_ORG="test-employment-bad-org-${STAMP}"
+NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+d1() {
+  npx --yes wrangler@4 d1 execute "$DB" --remote --config "$CONFIG" --command "$1"
+}
+
+cleanup() {
+  set +e
+  d1 "DELETE FROM employments WHERE employment_id IN ('$EMP_A','$EMP_B','$EMP_DUP','$EMP_BAD_ORG');" >/dev/null 2>&1
+  d1 "DELETE FROM org_units WHERE org_unit_id IN ('$ORG_A','$ORG_B');" >/dev/null 2>&1
+  d1 "DELETE FROM people WHERE person_id = '$PERSON';" >/dev/null 2>&1
+  d1 "DELETE FROM companies WHERE company_id IN ('$COMPANY_A','$COMPANY_B');" >/dev/null 2>&1
+}
+trap cleanup EXIT
+
+echo "Creating isolated temporary test fixtures..."
+d1 "INSERT INTO companies (company_id,code,name,created_at,updated_at) VALUES ('$COMPANY_A','TEST-A','Temporary test company A','$NOW','$NOW');"
+d1 "INSERT INTO companies (company_id,code,name,created_at,updated_at) VALUES ('$COMPANY_B','TEST-B','Temporary test company B','$NOW','$NOW');"
+d1 "INSERT INTO people (person_id,display_name,created_at,updated_at) VALUES ('$PERSON','Temporary shared person','$NOW','$NOW');"
+d1 "INSERT INTO org_units (org_unit_id,company_id,unit_type,code,name,created_at,updated_at) VALUES ('$ORG_A','$COMPANY_A','department','TEST-A','Test department A','$NOW','$NOW');"
+d1 "INSERT INTO org_units (org_unit_id,company_id,unit_type,code,name,created_at,updated_at) VALUES ('$ORG_B','$COMPANY_B','department','TEST-B','Test department B','$NOW','$NOW');"
+
+echo "Checking that one person can have employment in two companies using the same employee number..."
+d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,valid_from,created_at,updated_at) VALUES ('$EMP_A','$PERSON','$COMPANY_A','$ORG_A','00042','Test role A','2026-01-01','$NOW','$NOW');"
+d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,valid_from,created_at,updated_at) VALUES ('$EMP_B','$PERSON','$COMPANY_B','$ORG_B','00042','Test role B','2026-01-01','$NOW','$NOW');"
+
+echo "Checking that duplicate employee number within the same company is rejected..."
+if d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,valid_from,created_at,updated_at) VALUES ('$EMP_DUP','$PERSON','$COMPANY_A','$ORG_A','00042','Duplicate role','2026-01-01','$NOW','$NOW');"; then
+  echo "ERROR: duplicate employee number was unexpectedly accepted."
+  exit 1
+fi
+
+echo "Checking that an employment cannot reference another company's org unit..."
+if d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,valid_from,created_at,updated_at) VALUES ('$EMP_BAD_ORG','$PERSON','$COMPANY_A','$ORG_B','00043','Invalid org role','2026-01-01','$NOW','$NOW');"; then
+  echo "ERROR: cross-company org unit reference was unexpectedly accepted."
+  exit 1
+fi
+
+echo "Checking database foreign-key consistency..."
+d1 "PRAGMA foreign_key_check;"
+
+echo "All Enterprise Core preview D1 constraint tests passed. Temporary fixtures will now be removed."
