@@ -244,7 +244,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos", "overtime"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -269,6 +269,7 @@ const REMINDER_DONE_PREFIX = "reminder-done:";
 const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const TODO_DATA_PREFIX = "todo-data-v1:";
+const ACADEMY_PROGRESS_PREFIX = "academy-progress-v1:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -595,7 +596,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true },
     users: {}, userNames: {}
   };
 }
@@ -3127,6 +3128,82 @@ const origin = request.headers.get("Origin") || "";
         return json({ ok: true, subscribed: true }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات الخاصة." } }, 400, cors);
+      }
+    }
+
+    // Employee academy progress is private to the authenticated account.
+    if (url.pathname === "/api/academy/progress" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب ملف التعلم." } }, 401, cors);
+        const key = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(key, "json");
+          return json({
+            lessons: Array.isArray(saved && saved.lessons) ? saved.lessons : [],
+            attempts: Array.isArray(saved && saved.attempts) ? saved.attempts : [],
+            diagnostic: saved && saved.diagnostic || null,
+            updatedAt: String(saved && saved.updatedAt || "")
+          }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: { message: "بيانات ملف التعلم غير صالحة." } }, 400, cors);
+        const lessons = [...new Set((Array.isArray(body.lessons) ? body.lessons : []).map(x => String(x || "")).filter(x => /^[a-z]{3,24}$/.test(x)).slice(0, 100))];
+        const attempts = (Array.isArray(body.attempts) ? body.attempts : []).slice(-200).map(x => ({
+          track: String(x && x.track || "").slice(0, 32),
+          score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
+          at: String(x && x.at || "").slice(0, 40)
+        }));
+        const diagnostic = body.diagnostic && typeof body.diagnostic === "object" ? {
+          score: Math.max(0, Math.min(100, Math.round(Number(body.diagnostic.score) || 0))),
+          at: String(body.diagnostic.at || "").slice(0, 40)
+        } : null;
+        const cleaned = { lessons, attempts, diagnostic, updatedAt: new Date().toISOString() };
+        if (JSON.stringify(cleaned).length > 80000) return json({ error: { message: "حجم ملف التعلم أكبر من المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
+        return json(cleaned, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ ملف التعلم." } }, 400, cors);
+      }
+    }
+
+    // The academy overview exposes aggregate counts only; it never returns individual scores or identities.
+    if (url.pathname === "/api/academy/overview" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "هذه المؤشرات متاحة لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        let cursor;
+        let learners = 0, attempts = 0, completed = 0, scoreTotal = 0, scoreCount = 0;
+        do {
+          const page = await env.ACCESS_KV.list({ prefix: ACADEMY_PROGRESS_PREFIX, cursor, limit: 1000 });
+          for (const item of page.keys || []) {
+            const saved = await env.ACCESS_KV.get(item.name, "json");
+            if (!saved) continue;
+            learners++;
+            completed += Array.isArray(saved.lessons) ? saved.lessons.length : 0;
+            for (const attempt of Array.isArray(saved.attempts) ? saved.attempts : []) {
+              attempts++;
+              scoreTotal += Math.max(0, Math.min(100, Number(attempt.score) || 0));
+              scoreCount++;
+            }
+          }
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+        return json({ learners, attempts, completed, average: scoreCount ? Math.round(scoreTotal / scoreCount) : 0 }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل مؤشرات الأكاديمية." } }, 503, cors);
       }
     }
 
