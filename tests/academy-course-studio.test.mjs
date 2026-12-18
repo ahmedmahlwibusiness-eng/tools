@@ -12,7 +12,7 @@ test('academy course API authenticates users and enforces tool permission', () =
 });
 
 test('academy course publishing hides drafts and answer keys from learners', () => {
-  assert.ok(worker.includes('.filter(course => canManage || course.status === "published")'));
+  assert.ok(worker.includes('.filter(course => canManage || (course.status === "published" && academyCourseAudienceMatches(course, learnerProfile)))'));
   assert.ok(worker.includes('course.lesson.quiz.map(question => [question[0], question[1]])'));
   assert.ok(worker.includes('url.pathname === "/api/academy/attempt"'));
   assert.ok(worker.includes('verified: true'));
