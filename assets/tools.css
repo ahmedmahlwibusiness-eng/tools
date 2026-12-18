@@ -2408,3 +2408,74 @@ body:has(#login-slot) .login-wrap{width:100%;max-width:none;margin:0}
 @media(max-width:760px){body:has(#login-slot) main.wrap{width:calc(100% - 1.1rem);padding-block:1rem 2rem}.auth-entry-layout{display:flex;flex-direction:column;gap:1rem}.auth-entry-card{padding:1.2rem;border-radius:23px}.auth-entry-card h2{font-size:1.35rem}.auth-entry-tabs{gap:.35rem}.auth-entry-tabs .btn{min-height:5.2rem;padding:.55rem .3rem;font-size:.8rem}.auth-entry-tabs .btn .ic{width:1.3rem;height:1.3rem}.auth-entry-benefits{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.auth-entry-benefits h3,.auth-entry-benefits>p,.auth-entry-kicker{grid-column:1/-1}.auth-entry-benefit{min-height:2.8rem;padding:.45rem .6rem;font-size:.78rem}.auth-entry-benefit:last-child{grid-column:1/-1}}
 @media(max-width:420px){.auth-entry-tabs .btn{font-size:.72rem}.auth-entry-benefits{grid-template-columns:1fr}.auth-entry-benefit:last-child{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){.auth-entry-float{animation:none}.auth-entry-card *{transition:none!important}}
+
+
+/* ===== Login layout correction: prevent overflow and fit common screens ===== */
+html,body{max-width:100%;overflow-x:clip}
+body:has(#login-slot){width:100%;min-width:0}
+body:has(#login-slot) main.wrap{
+  width:min(1500px,calc(100% - 2rem));
+  min-width:0;
+  min-height:0;
+  flex:1 0 auto;
+  padding:clamp(.75rem,1.6vh,1.35rem) 0;
+  align-items:center;
+}
+body:has(#login-slot) .login-wrap,
+body:has(#login-slot) #login-slot{width:100%;min-width:0;max-width:100%}
+.auth-entry-layout{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.55fr) minmax(0,.9fr);
+  gap:clamp(.8rem,1.6vw,1.6rem);
+}
+.auth-entry-layout>*{min-width:0;max-width:100%}
+.auth-entry-card{min-width:0;padding:clamp(1.1rem,1.8vw,1.7rem);gap:.75rem;border-radius:24px}
+.auth-entry-card:before{inset:6px;border-radius:18px}
+.auth-entry-card h2{font-size:clamp(1.3rem,1.7vw,1.75rem)}
+.auth-entry-tabs{gap:.45rem;margin:.25rem 0}
+.auth-entry-tabs .btn{min-width:0;min-height:5.15rem;padding:.65rem .4rem;font-size:clamp(.78rem,.85vw,.9rem);line-height:1.4}
+.auth-entry-card .auth-login-panel{min-width:0;gap:.65rem}
+.auth-entry-card input{min-width:0;min-height:2.85rem;padding:.6rem .85rem}
+.auth-entry-card .btn.primary{min-height:3.1rem}
+.auth-entry-visual{min-width:0;min-height:350px}
+.auth-entry-device{max-width:100%}
+.auth-entry-benefits{min-width:0}
+.auth-entry-benefit{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1280px){
+ .auth-entry-layout{grid-template-columns:minmax(0,1.65fr) minmax(220px,.8fr);max-width:1050px;margin-inline:auto}
+ .auth-entry-visual{display:none}
+ .auth-entry-card{grid-column:1}
+ .auth-entry-benefits{grid-column:2}
+}
+@media(max-width:900px){
+ body:has(#login-slot) main.wrap{width:calc(100% - 1.25rem);padding-block:.75rem 1.25rem}
+ .auth-entry-layout{display:flex;flex-direction:column;gap:.85rem;max-width:680px}
+ .auth-entry-card{width:100%;padding:1.1rem}
+ .auth-entry-benefits{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .auth-entry-benefits h3,.auth-entry-benefits>p,.auth-entry-kicker{grid-column:1/-1}
+}
+@media(max-width:520px){
+ .auth-entry-tabs .btn{min-height:4.6rem;font-size:.72rem}
+ .auth-entry-card{padding:.95rem;border-radius:19px}
+ .auth-entry-benefits{grid-template-columns:1fr}
+ .auth-entry-benefit:last-child{grid-column:auto}
+}
+@media(min-width:761px) and (max-height:850px){
+ body:has(#login-slot) main.wrap{align-items:flex-start;padding-block:.65rem}
+ .auth-entry-layout{gap:1rem}
+ .auth-entry-card{padding:1rem 1.25rem;gap:.55rem}
+ .auth-entry-card h2{font-size:1.35rem}
+ .auth-entry-card>.auth-note{font-size:.86rem}
+ .auth-entry-tabs .btn{min-height:4.35rem;padding:.45rem .35rem}
+ .auth-entry-tabs .btn .ic{width:1.3rem;height:1.3rem}
+ .auth-entry-card .auth-login-panel{gap:.5rem}
+ .auth-entry-card .auth-login-panel label,.auth-entry-card .auth-password-field{gap:.25rem;font-size:.88rem}
+ .auth-entry-card input{min-height:2.55rem;padding:.45rem .8rem}
+ .auth-entry-card .btn.primary{min-height:2.8rem}
+ .auth-entry-benefits{gap:.45rem}
+ .auth-entry-benefit{min-height:2.65rem;padding:.4rem .65rem;font-size:.82rem}
+ .auth-entry-visual{min-height:300px}
+ .auth-entry-device-screen{height:160px}
+}
