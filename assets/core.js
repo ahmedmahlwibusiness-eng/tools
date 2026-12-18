@@ -1034,7 +1034,32 @@ function loginPage(){
   }else if(session&&session.refresh===SDK_SESSION){
    loginShell.insertBefore(el('div',{'class':'auth-legacy-notice'},[el('b',{text:'يوجد حساب عضو مسجل على هذا الجهاز'}),el('p',{'class':'auth-note',text:'يمكنك المتابعة بالحساب المسجل أو التبديل إلى الدخول الإداري.'}),btn('متابعة بالحساب القديم',null,goNext),btn('استخدام التسجيل المحلي',null,function(){authReady().then(function(a){return a.signOut()}).then(function(){saveSession(null);loginPage()}).catch(function(){saveSession(null);loginPage()})})]),modeTabs);
   }
-  slot.appendChild(loginShell);
+  var benefits=el('aside',{'class':'auth-entry-benefits','aria-label':'مزايا مركز الأدوات'},[
+   el('div',{'class':'auth-entry-kicker',text:'مساحة عملك الرقمية'}),
+   el('h3',{text:'كل أدواتك في مكان واحد'}),
+   el('p',{text:'بيئة عملية تساعدك على الإنجاز والتنظيم والتطوير المستمر.'}),
+   el('div',{'class':'auth-entry-benefit-list'},[
+    ['settings','أدوات الأعمال والإنتاجية'],
+    ['file-text','إدارة التقارير والبيانات'],
+    ['users','أدوات الفرق والتواصل'],
+    ['clipboard-check','التخطيط والمتابعة'],
+    ['layers','المزيد من الأدوات']
+   ].map(function(item){return el('div',{'class':'auth-entry-benefit'},[icon(item[0]),el('span',{text:item[1]})])}))
+  ]);
+  var visual=el('aside',{'class':'auth-entry-visual','aria-hidden':'true'},[
+   el('div',{'class':'auth-entry-orbit auth-entry-orbit-one'}),
+   el('div',{'class':'auth-entry-orbit auth-entry-orbit-two'}),
+   el('div',{'class':'auth-entry-device'},[
+    el('div',{'class':'auth-entry-device-top'},[icon('sparkle'),el('span',{text:'مركز أدوات'})]),
+    el('div',{'class':'auth-entry-device-screen'},[icon('settings'),el('strong',{text:'ابدأ إنجازك'})]),
+    el('div',{'class':'auth-entry-device-base'})
+   ]),
+   el('div',{'class':'auth-entry-float auth-entry-float-one'},[icon('clipboard-check')]),
+   el('div',{'class':'auth-entry-float auth-entry-float-two'},[icon('users')]),
+   el('div',{'class':'auth-entry-float auth-entry-float-three'},[icon('file-text')])
+  ]);
+  var layout=el('div',{'class':'auth-entry-layout'},[visual,loginShell,benefits]);
+  slot.appendChild(layout);
 }
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
