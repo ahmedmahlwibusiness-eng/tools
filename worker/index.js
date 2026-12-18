@@ -3138,6 +3138,13 @@ const origin = request.headers.get("Origin") || "";
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
       const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
       if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة المحتوى متاحة لمدير النظام فقط." } }, 403, cors);
       try {
         const key = "academy-courses-v1";
