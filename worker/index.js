@@ -3036,7 +3036,7 @@ export default {
             status: "active", createdAt: now, updatedAt: now,
             createdBy: actorRef, updatedBy: actorRef
           };
-          await env.ACCESS_KV.put(CORE_PERSON_PREFIX + id, JSON.stringify(person), { expirationTtl: undefined });
+          await env.ACCESS_KV.put(CORE_PERSON_PREFIX + id, JSON.stringify(person));
           await recordInternalAudit(env, actor, "core_person_created", id);
           return json({ ok: true, person }, 201, cors);
         }
