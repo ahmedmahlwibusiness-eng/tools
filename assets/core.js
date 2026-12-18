@@ -786,12 +786,39 @@ function chrome(){
  var onlineButton=loggedIn()?el('button',{type:'button','class':'btn btn-nav-online',id:'online-users-toggle',title:'المستخدمون المتصلون الآن','aria-label':'المستخدمون المتصلون الآن','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){toggleOnlineUsersPanel(onlineButton)}},[
   icon('users'),el('span',{'class':'btn-label',text:'المتصلون'}),el('span',{'class':'online-user-badge',id:'online-user-count',hidden:true,text:'0'})
  ]):null;
- var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والمتصلون والتذكيرات والإشعارات'},[blog,communications,onlineButton,notifications]);
+ var homeSearchToggle=here==='index.html'||here===''?el('button',{type:'button','class':'btn btn-nav-search',id:'home-search-toggle',title:'البحث عن أداة','aria-label':'البحث عن أداة','aria-expanded':'false',onclick:function(){
+  var panel=D.getElementById('home-search-panel'),input=$('#tool-search-input');
+  if(!panel)return;
+  panel.hidden=!panel.hidden;
+  homeSearchToggle.setAttribute('aria-expanded',String(!panel.hidden));
+  if(!panel.hidden&&input){input.focus();input.select()}
+ }},[icon('search')]):null;
+ var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications]);
  var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
   el('div',{'class':'wrap head-row'},[reminderSide,brand,acts])
  ]);
+ if(homeSearchToggle){
+  var searchInput=el('input',{id:'tool-search-input',type:'search',placeholder:'ابحث عن أداة: PDF، ترجمة، موازنة…',autocomplete:'off','aria-label':'ابحث عن أداة'});
+  var searchStatus=el('p',{id:'tool-search-status',role:'status','aria-live':'polite'});
+  var closeSearch=el('button',{type:'button','class':'home-search-close','aria-label':'إغلاق البحث',title:'إغلاق البحث',onclick:function(){
+   var panel=$('#home-search-panel');if(panel)panel.hidden=true;
+   homeSearchToggle.setAttribute('aria-expanded','false');homeSearchToggle.focus();
+  }},[icon('x')]);
+  var searchPanel=el('section',{'class':'home-search-panel',id:'home-search-panel',hidden:true,'aria-label':'البحث عن أداة'},[
+   el('div',{'class':'home-search-field'},[icon('search'),searchInput,closeSearch]),searchStatus
+  ]);
+  header.appendChild(searchPanel);
+  D.addEventListener('keydown',function(event){
+   if(event.key==='Escape'&&!searchPanel.hidden){searchPanel.hidden=true;homeSearchToggle.setAttribute('aria-expanded','false');homeSearchToggle.focus()}
+  });
+  D.addEventListener('click',function(event){
+   if(searchPanel.hidden)return;
+   if(searchPanel.contains(event.target)||homeSearchToggle.contains(event.target))return;
+   searchPanel.hidden=true;homeSearchToggle.setAttribute('aria-expanded','false');
+  });
+ }
  host.appendChild(header);
  if(loggedIn())startChatInboxWatch();
  var aboutFooter=el('a',{'class':'footer-about',href:'about.html'},[icon('info'),el('span',{text:'من أنا'})]);
