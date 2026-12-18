@@ -8,6 +8,9 @@ on:
       - "tests/**"
       - "assets/reminders.js"
       - "assets/core.js"
+      - "assets/academy.js"
+      - "assets/academy.css"
+      - "academy.html"
       - "assets/budget.js"
       - "assets/admin.js"
       - "sw.js"
@@ -64,3 +67,5 @@ jobs:
         run: node tests/worker-auth.test.mjs
       - name: Run authenticated online presence lifecycle tests
         run: node tests/presence.test.mjs
+      - name: Run employee academy course studio tests
+        run: node tests/academy-course-studio.test.mjs
