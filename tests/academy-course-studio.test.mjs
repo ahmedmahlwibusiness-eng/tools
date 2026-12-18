@@ -12,7 +12,7 @@ test('academy course API authenticates users and enforces tool permission', () =
 });
 
 test('academy course publishing hides drafts and answer keys from learners', () => {
-  assert.ok(worker.includes('.filter(course => canManage || course.status === "published")'));
+  assert.ok(worker.includes('.filter(course => canManage || (course.status === "published" && academyCourseAudienceMatches(course, learnerProfile)))'));
   assert.ok(worker.includes('course.lesson.quiz.map(question => [question[0], question[1]])'));
   assert.ok(worker.includes('url.pathname === "/api/academy/attempt"'));
   assert.ok(worker.includes('verified: true'));
@@ -42,4 +42,14 @@ test('course quiz completion requires a passing score of at least 70 percent', (
 test('custom course text is escaped before being rendered in the learner catalogue', () => {
   assert.ok(academy.includes("esc(c.title)"));
   assert.ok(academy.includes("esc(c.description)"));
+});
+
+test('course audience is enforced by department and job title on listing and assessment', () => {
+  assert.ok(worker.includes('function academyCourseAudienceMatches(course, profile)'));
+  assert.ok(worker.includes('academyCourseAudienceMatches(course, learnerProfile)'));
+  assert.ok(worker.includes('course.status === "published" && academyCourseAudienceMatches(course, learnerProfile)'));
+  assert.ok(worker.includes('audienceDepartments:'));
+  assert.ok(worker.includes('audienceJobTitles:'));
+  assert.ok(academy.includes('name="audienceDepartments"'));
+  assert.ok(academy.includes('name="audienceJobTitles"'));
 });
