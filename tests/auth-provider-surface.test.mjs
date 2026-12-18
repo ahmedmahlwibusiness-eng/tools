@@ -154,7 +154,7 @@ test('floating appearance and reminder panels use shared theme-aware glass surfa
 
 
 test('persistent header separates reminders, centered brand, and account controls', () => {
-  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'المدونة والمتصلون والتذكيرات والإشعارات'},[blog,communications,onlineButton,notifications])"));
+  assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications])"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("id:'home-search-toggle'"));
   assert.ok(core.includes("id:'home-search-panel'"));
@@ -190,7 +190,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(toolsCss.includes('grid-template-areas:"left brand right"'));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog{"));
   assert.ok(core.includes("var communications=loggedIn()?el('a'"));
-  assert.ok(core.includes("[blog,communications,onlineButton,notifications]"));
+  assert.ok(core.includes("[homeSearchToggle,blog,communications,onlineButton,notifications]"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-communications{"));
   assert.ok(toolsCss.includes("direction:ltr!important;"));
   assert.ok(toolsCss.includes(".head-reminders>.btn-nav-blog .btn-label{display:none}"));
