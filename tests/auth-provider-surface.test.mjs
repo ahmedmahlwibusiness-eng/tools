@@ -177,7 +177,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:item.url});"));
   assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
   assert.ok(homePage.includes('<h1 id="workspace-title">مركز قيادة الأعمال</h1>'));
-  assert.ok(homePage.includes('class="wrap tools-home"'));
+  assert.ok(homePage.includes('class="wrap tools-home enterprise-home"'));
   assert.ok(toolsCss.includes('position:sticky'));
   assert.ok(toolsCss.includes('position:relative!important;'));
   assert.ok(toolsCss.includes('width:100vw!important;'));
