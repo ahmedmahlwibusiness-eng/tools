@@ -82,13 +82,13 @@ if(!loginCore.includes('function iconForLabel(label)') ||
 
 if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
    !ownerRecoveryPage.includes('id="recovery-code"') ||
-   !loginHtml.includes('admin-recovery.html')) {
+   !loginCore.includes("href:'admin-recovery.html'")) {
  throw new Error('public owner recovery page or login link is missing');
 }
 if(!ownerPasswordRecoveryPage.includes('/api/auth/internal/owner-recovery/request') ||
    !ownerPasswordRecoveryPage.includes('/api/auth/internal/owner-recovery/reset') ||
    !ownerPasswordRecoveryPage.includes('history.replaceState') ||
-   !loginHtml.includes('owner-password-recovery.html') ||
+   !loginCore.includes("href:'owner-password-recovery.html'") ||
    !gmailRelayScript.includes('PropertiesService.getScriptProperties()') ||
    !gmailRelayScript.includes('GmailApp.sendEmail') ||
    !gmailRecoverySetup.includes('GMAIL_RELAY_SECRET')) {
