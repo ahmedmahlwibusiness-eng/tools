@@ -80,6 +80,11 @@ if(!loginCore.includes('function iconForLabel(label)') ||
  throw new Error('Member email/Google login or separate internal administrator login is incomplete');
 }
 
+if(!loginCore.includes("'class':'auth-entry-content'") ||
+   !loginCore.includes("'class':'auth-entry-recovery-links'") ||
+   !loginCore.includes("adminRecoveryLinks.hidden=!isAdmin")) {
+ throw new Error('login panel scroll container or administrator recovery placement is missing');
+}
 if(!ownerRecoveryPage.includes('/api/auth/internal/recover-owner') ||
    !ownerRecoveryPage.includes('id="recovery-code"') ||
    !loginCore.includes("href:'admin-recovery.html'")) {
