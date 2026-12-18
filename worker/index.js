@@ -3131,6 +3131,70 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+    // Academy course studio: only system administrators can author or publish learning content.
+    if (url.pathname === "/api/academy/courses" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة المحتوى متاحة لمدير النظام فقط." } }, 403, cors);
+      try {
+        const key = "academy-courses-v1";
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(key, "json");
+          const courses = (Array.isArray(saved && saved.courses) ? saved.courses : [])
+            .filter(course => canManage || course.status === "published");
+          return json({ courses, canManage }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.courses) || body.courses.length > 80) {
+          return json({ error: { message: "قائمة الدورات غير صالحة أو تجاوزت الحد المسموح." } }, 400, cors);
+        }
+        const ids = new Set();
+        const courses = body.courses.map((course, index) => {
+          if (!course || typeof course !== "object") throw new Error("بيانات إحدى الدورات غير صالحة.");
+          const id = String(course.id || "").trim();
+          if (!/^c[a-z0-9_-]{4,30}$/.test(id) || ids.has(id)) throw new Error("معرّف دورة غير صالح أو مكرر.");
+          ids.add(id);
+          const title = String(course.title || "").trim().slice(0, 120);
+          const description = String(course.description || "").trim().slice(0, 360);
+          const lesson = course.lesson && typeof course.lesson === "object" ? course.lesson : {};
+          const lessonTitle = String(lesson.title || "").trim().slice(0, 140);
+          const intro = String(lesson.intro || "").trim().slice(0, 1600);
+          const points = (Array.isArray(lesson.points) ? lesson.points : []).map(x => String(x || "").trim().slice(0, 500)).filter(Boolean).slice(0, 12);
+          const example = String(lesson.example || "").trim().slice(0, 1200);
+          const quiz = (Array.isArray(lesson.quiz) ? lesson.quiz : []).slice(0, 20).map(q => {
+            if (!Array.isArray(q) || !Array.isArray(q[1])) throw new Error("صيغة أحد أسئلة الدورة غير صحيحة.");
+            const question = String(q[0] || "").trim().slice(0, 400);
+            const options = q[1].map(x => String(x || "").trim().slice(0, 220)).filter(Boolean).slice(0, 5);
+            const answer = Number(q[2]);
+            const explanation = String(q[3] || "").trim().slice(0, 500);
+            if (!question || options.length < 2 || !Number.isInteger(answer) || answer < 0 || answer >= options.length) throw new Error("يرجى مراجعة السؤال والاختيارات والإجابة الصحيحة.");
+            return [question, options, answer, explanation];
+          });
+          if (!title || !description || !lessonTitle || !intro || points.length < 2 || !example || quiz.length < 3) {
+            throw new Error("كل دورة تحتاج عنواناً ووصفاً ودرساً ونقطتين على الأقل ومثالاً وثلاثة أسئلة على الأقل.");
+          }
+          return {
+            id, title, description,
+            icon: String(course.icon || "📘").slice(0, 8),
+            level: String(course.level || "تخصصي").slice(0, 40),
+            minutes: Math.max(5, Math.min(180, Math.round(Number(course.minutes) || 15))),
+            status: course.status === "published" ? "published" : "draft",
+            audience: String(course.audience || "جميع الموظفين").trim().slice(0, 100),
+            lesson: { title: lessonTitle, intro, points, example, quiz }
+          };
+        });
+        const saved = { courses, updatedAt: new Date().toISOString(), updatedBy: String(identity.email || identity.username || "admin").slice(0, 120) };
+        if (JSON.stringify(saved).length > 180000) return json({ error: { message: "حجم محتوى الدورات تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(saved));
+        return json({ courses, canManage: true, updatedAt: saved.updatedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ محتوى الأكاديمية." } }, 400, cors);
+      }
+    }
+
     // Employee academy progress is private to the authenticated account.
     if (url.pathname === "/api/academy/progress" && (request.method === "GET" || request.method === "PUT")) {
       let identity;
