@@ -210,6 +210,9 @@ function parseAllowlist(value) {
 
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
+const CORE_PERSON_PREFIX = "core:v1:people:";
+const CORE_COMPANY_PREFIX = "core:v1:companies:";
+const CORE_ORG_UNIT_PREFIX = "core:v1:org-units:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
@@ -2932,6 +2935,351 @@ export default {
     }
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
+
+    // Read-only compatibility identity endpoint. It does not create or link Person records.
+    if (url.pathname === "/api/core/v1/me") {
+      if (request.method !== "GET") return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
+      try {
+        const identity = await authenticated(request, env);
+        if (identity.internal === true) {
+          return json({
+            schemaVersion: "1.0",
+            account: {
+              provider: "internal",
+              providerSubject: String(identity.username || ""),
+              loginLabel: String(identity.displayName || identity.username || ""),
+              email: String(identity.email || ""),
+              status: "active",
+              role: String(identity.role || "user")
+            },
+            person: null,
+            employment: null,
+            legacyProfile: {
+              displayName: String(identity.displayName || identity.username || ""),
+              jobTitle: String(identity.jobTitle || ""),
+              department: ""
+            },
+            linkage: { status: "unlinked", reason: "لم يتم إنشاء ربط موحد لهذا الحساب بعد." }
+          }, 200, cors);
+        }
+        const claims = identity.claims || {};
+        const uid = String(claims.sub || "");
+        const member = uid && env.ACCESS_KV ? await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json") : null;
+        const isLegacyAdmin = parseAllowlist(env.ADMIN_EMAILS).has(String(identity.email || "").toLowerCase());
+        return json({
+          schemaVersion: "1.0",
+          account: {
+            provider: "firebase",
+            providerSubject: uid,
+            loginLabel: String(member && member.displayName || claims.name || identity.email || ""),
+            email: String(identity.email || ""),
+            status: member ? String(member.accountStatus || "active") : (isLegacyAdmin ? "active" : "unknown"),
+            approvalStatus: member ? String(member.approvalStatus || "approved") : (isLegacyAdmin ? "allowlisted-admin" : "unknown"),
+            role: isLegacyAdmin ? "legacy-admin" : "member"
+          },
+          person: null,
+          employment: null,
+          legacyProfile: {
+            displayName: String(member && member.displayName || claims.name || ""),
+            jobTitle: String(member && member.jobTitle || ""),
+            department: String(member && member.department || "")
+          },
+          linkage: { status: "unlinked", reason: "لم يتم إنشاء ربط موحد لهذا الحساب بعد." }
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر قراءة الهوية الحالية." } }, 401, cors);
+      }
+    }
+
+    // Preview-gated people directory. This stores people only; it never links login accounts.
+    const corePeopleMatch = /^\/api\/core\/v1\/people(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (corePeopleMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "دليل الأشخاص غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة دليل الأشخاص متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن دليل الأشخاص غير متاح." } }, 503, cors);
+      const personId = corePeopleMatch[1] || "";
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      try {
+        if (request.method === "GET" && personId) {
+          const person = await env.ACCESS_KV.get(CORE_PERSON_PREFIX + personId, "json");
+          if (!person) return json({ error: { message: "الشخص غير موجود." } }, 404, cors);
+          return json({ person }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_PERSON_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const people = [];
+          for (const key of page.keys || []) {
+            const person = await env.ACCESS_KV.get(key.name, "json");
+            if (person) people.push(person);
+          }
+          return json({ people, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !personId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            return json({ error: { message: "بيانات الشخص غير صحيحة." } }, 400, cors);
+          }
+          const displayName = String(data.displayName || "").trim().slice(0, 120);
+          if (!displayName) return json({ error: { message: "اسم الشخص مطلوب." } }, 400, cors);
+          const preferredName = String(data.preferredName || "").trim().slice(0, 80);
+          const now = new Date().toISOString();
+          const id = "per_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const person = {
+            schemaVersion: 1, personId: id, displayName, preferredName,
+            status: "active", createdAt: now, updatedAt: now,
+            createdBy: actorRef, updatedBy: actorRef
+          };
+          await env.ACCESS_KV.put(CORE_PERSON_PREFIX + id, JSON.stringify(person));
+          await recordInternalAudit(env, actor, "core_person_created", id);
+          return json({ ok: true, person }, 201, cors);
+        }
+        if (request.method === "PUT" && personId) {
+          const key = CORE_PERSON_PREFIX + personId;
+          const person = await env.ACCESS_KV.get(key, "json");
+          if (!person) return json({ error: { message: "الشخص غير موجود." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "displayName")) {
+            const value = String(data.displayName || "").trim().slice(0, 120);
+            if (!value) return json({ error: { message: "اسم الشخص لا يمكن أن يكون فارغاً." } }, 400, cors);
+            person.displayName = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "preferredName")) {
+            person.preferredName = String(data.preferredName || "").trim().slice(0, 80);
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) {
+              return json({ error: { message: "حالة الشخص يجب أن تكون active أو inactive." } }, 400, cors);
+            }
+            person.status = data.status;
+          }
+          person.updatedAt = new Date().toISOString();
+          person.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(person));
+          await recordInternalAudit(env, actor, "core_person_updated", personId);
+          return json({ ok: true, person }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة سجل الشخص." } }, Number(error && error.status) || 400, cors);
+      }
+    }
+
+    // Preview-gated company directory; no accounts, employments, or org units are created here.
+    const coreCompaniesMatch = /^\/api\/core\/v1\/companies(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (coreCompaniesMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "دليل الشركات غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة دليل الشركات متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن دليل الشركات غير متاح." } }, 503, cors);
+      const companyId = coreCompaniesMatch[1] || "";
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      try {
+        if (request.method === "GET" && companyId) {
+          const company = await env.ACCESS_KV.get(CORE_COMPANY_PREFIX + companyId, "json");
+          if (!company) return json({ error: { message: "الشركة غير موجودة." } }, 404, cors);
+          return json({ company }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_COMPANY_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const companies = [];
+          for (const key of page.keys || []) {
+            const company = await env.ACCESS_KV.get(key.name, "json");
+            if (company) companies.push(company);
+          }
+          return json({ companies, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !companyId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات الشركة غير صحيحة." } }, 400, cors);
+          const name = String(data.name || "").trim().slice(0, 160);
+          const code = String(data.code || "").trim().toUpperCase().slice(0, 32);
+          const defaultCurrency = String(data.defaultCurrency || "YER").trim().toUpperCase().slice(0, 8);
+          if (!name) return json({ error: { message: "اسم الشركة مطلوب." } }, 400, cors);
+          if (!/^[A-Z0-9_-]{2,32}$/.test(code)) return json({ error: { message: "رمز الشركة يجب أن يتكون من 2 إلى 32 حرفاً أو رقماً أو شرطة." } }, 400, cors);
+          if (!/^[A-Z]{3,8}$/.test(defaultCurrency)) return json({ error: { message: "رمز العملة الافتراضية غير صالح." } }, 400, cors);
+          const now = new Date().toISOString();
+          const id = "com_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const company = { schemaVersion: 1, companyId: id, code, name, defaultCurrency, status: "active", createdAt: now, updatedAt: now, createdBy: actorRef, updatedBy: actorRef };
+          await env.ACCESS_KV.put(CORE_COMPANY_PREFIX + id, JSON.stringify(company));
+          await recordInternalAudit(env, actor, "core_company_created", id);
+          return json({ ok: true, company }, 201, cors);
+        }
+        if (request.method === "PUT" && companyId) {
+          const key = CORE_COMPANY_PREFIX + companyId;
+          const company = await env.ACCESS_KV.get(key, "json");
+          if (!company) return json({ error: { message: "الشركة غير موجودة." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "name")) {
+            const value = String(data.name || "").trim().slice(0, 160);
+            if (!value) return json({ error: { message: "اسم الشركة لا يمكن أن يكون فارغاً." } }, 400, cors);
+            company.name = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "code")) {
+            const value = String(data.code || "").trim().toUpperCase().slice(0, 32);
+            if (!/^[A-Z0-9_-]{2,32}$/.test(value)) return json({ error: { message: "رمز الشركة غير صالح." } }, 400, cors);
+            company.code = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "defaultCurrency")) {
+            const value = String(data.defaultCurrency || "").trim().toUpperCase().slice(0, 8);
+            if (!/^[A-Z]{3,8}$/.test(value)) return json({ error: { message: "رمز العملة الافتراضية غير صالح." } }, 400, cors);
+            company.defaultCurrency = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) return json({ error: { message: "حالة الشركة يجب أن تكون active أو inactive." } }, 400, cors);
+            company.status = data.status;
+          }
+          company.updatedAt = new Date().toISOString();
+          company.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(company));
+          await recordInternalAudit(env, actor, "core_company_updated", companyId);
+          return json({ ok: true, company }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة سجل الشركة." } }, Number(error && error.status) || 400, cors);
+      }
+    }
+
+    // Preview-gated organization-unit directory; every operation is explicitly company-scoped.
+    const coreOrgUnitsMatch = /^\/api\/core\/v1\/org-units(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (coreOrgUnitsMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "الدليل التنظيمي غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة الهيكل التنظيمي متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الهيكل التنظيمي غير متاح." } }, 503, cors);
+      const orgUnitId = coreOrgUnitsMatch[1] || "";
+      const companyId = String(url.searchParams.get("companyId") || "").trim();
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      const validTypes = ["branch", "department", "section", "team", "other"];
+      const readCompany = async (id) => env.ACCESS_KV.get(CORE_COMPANY_PREFIX + id, "json");
+      const readUnit = async (id) => env.ACCESS_KV.get(CORE_ORG_UNIT_PREFIX + id, "json");
+      const validateParent = async (parentId, targetId, targetCompanyId) => {
+        if (!parentId) return null;
+        if (!/^[A-Za-z0-9_-]{8,80}$/.test(parentId)) throw Object.assign(new Error("معرف الوحدة التنظيمية الأب غير صالح."), { status: 400 });
+        let currentId = parentId;
+        const visited = new Set();
+        for (let depth = 0; currentId && depth < 100; depth++) {
+          if (currentId === targetId) throw Object.assign(new Error("لا يمكن جعل الوحدة أباً لنفسها أو لأحد أسلافها."), { status: 409 });
+          if (visited.has(currentId)) throw Object.assign(new Error("يوجد تسلسل هرمي دائري في البيانات."), { status: 409 });
+          visited.add(currentId);
+          const parent = await readUnit(currentId);
+          if (!parent || parent.companyId !== targetCompanyId || parent.status !== "active") {
+            throw Object.assign(new Error("الوحدة الأب غير موجودة أو لا تنتمي إلى الشركة نفسها أو غير نشطة."), { status: 400 });
+          }
+          currentId = parent.parentOrgUnitId || "";
+        }
+        if (currentId) throw Object.assign(new Error("تجاوز التسلسل التنظيمي الحد المسموح."), { status: 400 });
+        return parentId;
+      };
+      try {
+        if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId)) {
+          return json({ error: { message: "يجب تحديد الشركة بمعرف صالح لتنفيذ العملية." } }, 400, cors);
+        }
+        const company = await readCompany(companyId);
+        if (!company || company.status !== "active") return json({ error: { message: "الشركة غير موجودة أو غير نشطة." } }, 404, cors);
+        if (request.method === "GET" && orgUnitId) {
+          const unit = await readUnit(orgUnitId);
+          if (!unit || unit.companyId !== companyId) return json({ error: { message: "الوحدة التنظيمية غير موجودة ضمن هذه الشركة." } }, 404, cors);
+          return json({ orgUnit: unit }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_ORG_UNIT_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const orgUnits = [];
+          for (const key of page.keys || []) {
+            const unit = await readUnit(key.name.slice(CORE_ORG_UNIT_PREFIX.length));
+            if (unit && unit.companyId === companyId) orgUnits.push(unit);
+          }
+          return json({ orgUnits, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !orgUnitId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات الوحدة التنظيمية غير صحيحة." } }, 400, cors);
+          const name = String(data.name || "").trim().slice(0, 160);
+          const code = String(data.code || "").trim().toUpperCase().slice(0, 32);
+          const unitType = String(data.unitType || "").trim();
+          const parentOrgUnitId = String(data.parentOrgUnitId || "").trim();
+          if (!name) return json({ error: { message: "اسم الوحدة التنظيمية مطلوب." } }, 400, cors);
+          if (!/^[A-Z0-9_-]{1,32}$/.test(code)) return json({ error: { message: "رمز الوحدة غير صالح." } }, 400, cors);
+          if (!validTypes.includes(unitType)) return json({ error: { message: "نوع الوحدة التنظيمية غير صالح." } }, 400, cors);
+          await validateParent(parentOrgUnitId, "", companyId);
+          const now = new Date().toISOString();
+          const id = "org_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const unit = { schemaVersion: 1, orgUnitId: id, companyId, parentOrgUnitId: parentOrgUnitId || null, unitType, code, name, status: "active", validFrom: String(data.validFrom || now.slice(0,10)).slice(0,10), validTo: null, createdAt: now, updatedAt: now, createdBy: actorRef, updatedBy: actorRef };
+          await env.ACCESS_KV.put(CORE_ORG_UNIT_PREFIX + id, JSON.stringify(unit));
+          await recordInternalAudit(env, actor, "core_org_unit_created", id);
+          return json({ ok: true, orgUnit: unit }, 201, cors);
+        }
+        if (request.method === "PUT" && orgUnitId) {
+          const key = CORE_ORG_UNIT_PREFIX + orgUnitId;
+          const unit = await readUnit(orgUnitId);
+          if (!unit || unit.companyId !== companyId) return json({ error: { message: "الوحدة التنظيمية غير موجودة ضمن هذه الشركة." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "companyId")) return json({ error: { message: "لا يمكن نقل الوحدة التنظيمية بين الشركات؛ أنشئ سجلاً جديداً وفق إجراء نقل معتمد." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "name")) {
+            const value = String(data.name || "").trim().slice(0, 160);
+            if (!value) return json({ error: { message: "اسم الوحدة لا يمكن أن يكون فارغاً." } }, 400, cors);
+            unit.name = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "code")) {
+            const value = String(data.code || "").trim().toUpperCase().slice(0, 32);
+            if (!/^[A-Z0-9_-]{1,32}$/.test(value)) return json({ error: { message: "رمز الوحدة غير صالح." } }, 400, cors);
+            unit.code = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "unitType")) {
+            if (!validTypes.includes(data.unitType)) return json({ error: { message: "نوع الوحدة التنظيمية غير صالح." } }, 400, cors);
+            unit.unitType = data.unitType;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "parentOrgUnitId")) {
+            const parentId = String(data.parentOrgUnitId || "").trim();
+            await validateParent(parentId, orgUnitId, companyId);
+            unit.parentOrgUnitId = parentId || null;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) return json({ error: { message: "حالة الوحدة يجب أن تكون active أو inactive." } }, 400, cors);
+            unit.status = data.status;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "validTo")) unit.validTo = data.validTo ? String(data.validTo).slice(0,10) : null;
+          unit.updatedAt = new Date().toISOString();
+          unit.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(unit));
+          await recordInternalAudit(env, actor, "core_org_unit_updated", orgUnitId);
+          return json({ ok: true, orgUnit: unit }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة الوحدة التنظيمية." } }, Number(error && error.status) || 400, cors);
+      }
+    }
 
 const origin = request.headers.get("Origin") || "";
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
