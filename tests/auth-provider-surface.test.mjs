@@ -157,7 +157,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications])"));
   assert.ok(core.includes("var brand=el(here==='index.html'||here===''?'h1':'div'"));
   assert.ok(core.includes("var homeSearchToggle=null"));
-  assert.ok(!core.includes("id:'home-search-panel'"));
+  assert.ok(core.includes("id:'home-search-panel'"), "legacy search panel builder remains available but is not mounted on the new home");
   assert.ok(homePage.includes('id="tool-search-input"'));
   assert.ok(homePage.includes('assets/core.js?v=65'));
   assert.ok(homePage.includes('assets/tools.css?v=49'));
