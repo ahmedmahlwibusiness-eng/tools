@@ -18,6 +18,13 @@ a.secondary,button.secondary{background:#e9eff7;color:var(--navy);border:1px sol
 .name{font-weight:700}.detail{font-size:13px;color:var(--muted);margin-top:3px}.badge{white-space:nowrap;border-radius:30px;padding:3px 11px;font-size:13px;background:#eef2f7;color:#475569}
 .badge.ok{background:#dcfce7;color:#166534}.badge.bad{background:#fee2e2;color:#991b1b}.badge.warn{background:#fef3c7;color:#92400e}
 .note{font-size:13px;color:var(--muted);background:#f8fafc;border:1px solid var(--line);padding:12px 14px;border-radius:10px;margin-top:18px}
+.vpn-help{display:none;margin-top:20px;padding:18px;border:1px solid #f2c66d;border-radius:14px;background:#fffaf0}
+.vpn-help h2{margin:0 0 6px;color:#8a4b08;font-size:20px}.vpn-help p{margin:6px 0 12px}
+.vpn-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.vpn-card{display:block;padding:13px;border:1px solid #ead9b6;border-radius:11px;background:#fff;color:#20385f;text-decoration:none}
+.vpn-card strong{display:block;font-size:16px}.vpn-card span{font-size:12px;color:#64748b}
+.vpn-card.primary{border-color:#e5a32a;background:#fff4d8}
+.smallprint{font-size:12px;color:#6b5b42;margin-top:12px}
 footer{color:var(--muted);font-size:12px;text-align:center;margin:16px}
 </style>
 </head>
@@ -35,6 +42,18 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin:16px}
 <div class="row"><div><div class="name">Cloudflare Worker</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
 <div class="row"><div><div class="name">واجهة صلاحيات المستخدم</div><div class="detail">لم يبدأ الفحص بعد</div></div><span class="badge">بانتظار الفحص</span></div>
 </div>
+<section class="vpn-help" id="vpnHelp" aria-live="polite">
+<h2>تعذّر الاتصال بمركز الأدوات</h2>
+<p>قد تكون شبكتك لا تسمح بالوصول إلى إحدى الخدمات المطلوبة. جرّب تشغيل VPN من إضافة موثوقة للمتصفح، ثم ارجع إلى هذه الصفحة واضغط «إعادة فحص الاتصال».</p>
+<div class="vpn-links" id="vpnLinks">
+<a class="vpn-card primary" href="https://chromewebstore.google.com/detail/free-vpn-for-chrome-vpn-p/majdfhpaihoncoakbjgbdhglocklcgno" target="_blank" rel="noopener noreferrer"><strong>VeePN لمتصفح Chrome</strong><span>الإضافة الرسمية من متجر Chrome</span></a>
+<a class="vpn-card" href="https://addons.mozilla.org/en-US/firefox/addon/veepn-free-fast-security-vpn/" target="_blank" rel="noopener noreferrer"><strong>VeePN لمتصفح Firefox</strong><span>الإضافة الرسمية من Mozilla Add-ons</span></a>
+<a class="vpn-card" href="https://microsoftedge.microsoft.com/addons/detail/free-vpn-%D0%B1%D0%B5%D1%81%D0%BF%D0%BB%D0%B0%D1%82%D0%BD%D1%8B%D0%B9-vpn/panammoooggmlehahpcjckcncfeffcoi" target="_blank" rel="noopener noreferrer"><strong>VeePN لمتصفح Edge</strong><span>الإضافة الرسمية من Microsoft Edge Add-ons</span></a>
+<a class="vpn-card" href="https://veepn.com/vpn-apps/" target="_blank" rel="noopener noreferrer"><strong>متصفحات وأجهزة أخرى</strong><span>اختر نسختك من موقع VeePN الرسمي</span></a>
+</div>
+<div class="smallprint">تتوفر في VeePN خيارات مجانية محدودة؛ قد تختلف الخوادم والميزات المجانية. إضافة المتصفح تمرّر حركة المتصفح فقط، ولا تحمي بقية برامج الجهاز. ثبّت الإضافة من متجر المتصفح الرسمي فقط، وراجع الأذونات وسياسة الخصوصية قبل الاستخدام.</div>
+<div class="actions"><button type="button" class="secondary" id="retry">إعادة فحص الاتصال</button><a class="btn secondary" href="./login.html">جرّب الدخول الآن</a></div>
+</section>
 <div class="note"><strong>تنبيه أمني:</strong> لا تدخل كلمة المرور في صفحة الفحص ولا ترسلها لأحد. الفحص لا ينشئ حساباً ولا يغيّر بياناتك. نجاح اختبار الاتصال لا يثبت وحده نجاح تسجيل الدخول؛ يجب تجربة الدخول الفعلي من الزر أعلاه.</div>
 <div class="note" id="summary">لم يتم إجراء الفحص بعد.</div>
 </section><footer>مركز أدوات - تطوير الذات</footer></main>
@@ -56,8 +75,9 @@ async function check(label, fn) {
   try { return await fn(); }
   catch(e) { return {ok:false, detail:e.name==="AbortError"?"انتهت مهلة الاتصال":(e.message||"تعذّر الاتصال")}; }
 }
-$("run").addEventListener("click", async()=>{
-  $("run").disabled=true; $("run").textContent="جارٍ الفحص...";
+async function runChecks(){
+  $("run").disabled=true; $("retry").disabled=true;
+  $("run").textContent="جارٍ الفحص...";
   $("summary").textContent="جارٍ اختبار الخدمات...";
   const results=[];
   results.push(await check("gstatic",async()=>{
@@ -81,16 +101,15 @@ $("run").addEventListener("click", async()=>{
     const ok=[200,401,403].includes(r.status);
     return {ok,detail:"استجابة واجهة الصلاحيات: HTTP "+r.status+(r.status===401||r.status===403?" (الخادم وصل ورفض الطلب غير الموثّق، وهذا متوقع)":"")};
   }));
-  const labels=[
-    ["تحميل مكتبة Firebase","gstatic"],
-    ["الوصول إلى خدمة مصادقة Firebase","identity"],
-    ["الوصول إلى صفحة مركز الأدوات على Worker","worker"],
-    ["الوصول إلى واجهة الصلاحيات على Worker","permissions"]
-  ];
-  $("results").innerHTML=results.map((r,i)=>row(labels[i][0],r.detail,r.ok?"يمكن الوصول":"تعذّر الوصول",r.ok?"ok":"bad")).join("");
+  const labels=["تحميل مكتبة Firebase","الوصول إلى خدمة مصادقة Firebase","الوصول إلى صفحة مركز الأدوات على Worker","الوصول إلى واجهة الصلاحيات على Worker"];
+  $("results").innerHTML=results.map((r,i)=>row(labels[i],r.detail,r.ok?"يمكن الوصول":"تعذّر الوصول",r.ok?"ok":"bad")).join("");
   const ok=results.filter(x=>x.ok).length;
-  $("summary").textContent="نتيجة الفحص: "+ok+" من "+results.length+" اختبارات اتصال ناجحة. هذه اختبارات وصول للشبكة وليست بديلاً عن تجربة تسجيل الدخول الفعلية.";
-  $("run").disabled=false; $("run").textContent="إعادة فحص الاتصال";
-});
+  const workerOk=results[2].ok;
+  $("vpnHelp").style.display=workerOk?"none":"block";
+  $("summary").textContent="نتيجة الفحص: "+ok+" من "+results.length+" اختبارات اتصال ناجحة. "+(workerOk?"تم الوصول إلى صفحة المركز؛ جرّب تسجيل الدخول.":"تعذّر الوصول إلى Worker؛ جرّب VPN ثم أعد الفحص.")+" هذه اختبارات وصول وليست بديلاً عن تجربة تسجيل الدخول الفعلية.";
+  $("run").disabled=false; $("retry").disabled=false; $("run").textContent="إعادة فحص الاتصال";
+}
+$("run").addEventListener("click",runChecks);
+$("retry").addEventListener("click",runChecks);
 </script>
 </body></html>
