@@ -61,7 +61,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
    !loginHtml.includes('assets/core.js?v=61') ||
-   !loginHtml.includes('assets/tools.css?v=49') ||
+   !loginHtml.includes('assets/tools.css?v=50') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
    !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
