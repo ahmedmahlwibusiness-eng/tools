@@ -1,0 +1,31 @@
+name: Deploy connectivity diagnostics preview
+
+on:
+  push:
+    branches:
+      - diagnostics/login-connectivity-test
+    paths:
+      - "connection-test.html"
+      - "worker/diagnostics-preview.js"
+      - "worker/diagnostics-preview.wrangler.toml"
+      - ".github/workflows/deploy-connectivity-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    name: Deploy isolated diagnostics preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Deploy isolated preview Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          workingDirectory: worker
+          command: deploy --config diagnostics-preview.wrangler.toml
