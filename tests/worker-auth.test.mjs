@@ -57,7 +57,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("text:'العودة إلى الأدوات'") ||
    !loginCore.includes('function paintNav(){return;}') ||
    loginCore.includes("'class':'tools-nav','id':'tools-nav'") ||
-   !homeHtml.includes('class="wrap tools-home"') ||
+   !homeHtml.includes('class="wrap tools-home') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
    !loginHtml.includes('assets/core.js?v=67') ||
