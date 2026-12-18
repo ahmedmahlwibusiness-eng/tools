@@ -63,6 +63,11 @@ var ICON_SHAPES={
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>'
 };
+ICON_SHAPES.menu='<path d="M4 6h16M4 12h16M4 18h16"/>';
+ICON_SHAPES['layout-dashboard']='<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>';
+ICON_SHAPES.sparkles='<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/>';
+ICON_SHAPES['panel-right-close']='<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M10 9l-3 3 3 3"/>';
+ICON_SHAPES['briefcase-business']='<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>';
 function icon(id){
  var s=D.createElementNS('http://www.w3.org/2000/svg','svg');
  s.setAttribute('class','ic ic-'+String(id||'').replace(/[^a-z0-9-]/gi,''));
@@ -758,6 +763,122 @@ function appearancePanel(){
  D.body.appendChild(panel);updatePresets();applyAppearance();return panel;
 }
 if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventListener("change",function(){if(readAppearancePrefs().mode==="auto")applyAppearance()});
+/* ---------- التنقل الجانبي الموحد والهوية الاحترافية ---------- */
+var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
+function loadPremiumStyles(){
+ if(D.querySelector('link[data-premium-shell]'))return;
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=1'});
+ link.setAttribute('data-premium-shell','');D.head.appendChild(link);
+}
+function premiumNavCloseMobile(){
+ D.body.classList.remove('premium-nav-open');
+ if(premiumNavTrigger)premiumNavTrigger.setAttribute('aria-expanded',String(premiumNavExpanded));
+}
+function premiumNavToggle(){
+ var mobile=window.matchMedia&&window.matchMedia('(max-width: 900px)').matches;
+ if(mobile){
+  D.body.classList.toggle('premium-nav-open');
+  var open=D.body.classList.contains('premium-nav-open');
+  if(premiumNavTrigger)premiumNavTrigger.setAttribute('aria-expanded',String(open));
+ }else{
+  premiumNavExpanded=!premiumNavExpanded;
+  store.set('premium-nav-expanded',premiumNavExpanded);
+  D.body.classList.toggle('premium-nav-expanded',premiumNavExpanded);
+  if(premiumNavTrigger)premiumNavTrigger.setAttribute('aria-expanded',String(premiumNavExpanded));
+ }
+}
+function premiumNavLink(label,url,ico,active){
+ var a=el('a',{'class':'premium-nav-link'+(active?' is-active':''),href:url,title:label,'aria-label':label});
+ a.appendChild(icon(ico));a.appendChild(el('span',{'class':'premium-nav-label',text:label}));
+ if(active)a.setAttribute('aria-current','page');
+ return a;
+}
+function premiumNavSection(title,ico,items){
+ if(!items.length)return null;
+ var section=el('section',{'class':'premium-nav-section'});
+ section.appendChild(el('h3',{'class':'premium-nav-section-title',text:title}));
+ var list=el('div',{'class':'premium-nav-items'});
+ items.forEach(function(item){list.appendChild(premiumNavLink(item.t,item.u,item.icon||ico,item.active))});
+ section.appendChild(list);return section;
+}
+function refreshPremiumSidebar(){
+ if(!loggedIn()){
+  if(premiumNavRoot)premiumNavRoot.remove();if(premiumNavOverlay)premiumNavOverlay.remove();
+  if(premiumNavTrigger)premiumNavTrigger.remove();
+  premiumNavRoot=null;premiumNavOverlay=null;premiumNavTrigger=null;
+  D.body.classList.remove('has-premium-sidebar','premium-nav-expanded','premium-nav-open');
+  return;
+ }
+ if(!premiumNavRoot){
+  var triggerHost=$('.head-acts')||$('.admin-hero')||$('.admin-shell');
+  if(!triggerHost)return;
+  premiumNavTrigger=el('button',{type:'button','class':'btn premium-nav-trigger',id:'premium-nav-trigger',title:'فتح قائمة التنقل','aria-label':'فتح قائمة التنقل','aria-expanded':'false',onclick:premiumNavToggle},[icon('menu'),el('span',{'class':'btn-label',text:'القائمة'})]);
+  if(triggerHost.classList.contains('head-acts'))triggerHost.insertBefore(premiumNavTrigger,triggerHost.firstChild);
+  else triggerHost.insertBefore(premiumNavTrigger,triggerHost.firstChild);
+  premiumNavOverlay=el('button',{type:'button','class':'premium-nav-overlay','aria-label':'إغلاق قائمة التنقل',onclick:premiumNavCloseMobile});
+  premiumNavRoot=el('aside',{'class':'premium-sidebar','id':'premium-sidebar','aria-label':'التنقل الرئيسي'},[
+   el('div',{'class':'premium-sidebar-head'},[
+    el('span',{'class':'premium-sidebar-brand'},[icon('sparkles'),el('span',{text:'مساحة العمل'})]),
+    el('button',{type:'button','class':'premium-sidebar-collapse','title':'طي أو توسيع القائمة','aria-label':'طي أو توسيع القائمة',onclick:premiumNavToggle},[icon('panel-right-close')])
+   ]),
+   el('nav',{'class':'premium-sidebar-nav','id':'premium-sidebar-nav','aria-label':'أقسام مركز الأدوات'}),
+   el('div',{'class':'premium-sidebar-foot'},[
+    premiumNavLink('مركز التواصل','chat.html','message-square',location.pathname.endsWith('/chat.html')),
+    el('button',{type:'button','class':'premium-nav-link premium-nav-settings',onclick:function(){var b=$('#settings-btn');if(b)b.click()},title:'إعدادات المظهر'},[icon('settings'),el('span',{'class':'premium-nav-label',text:'إعدادات المظهر'})])
+   ])
+  ]);
+  D.body.appendChild(premiumNavOverlay);D.body.appendChild(premiumNavRoot);
+  D.body.classList.add('has-premium-sidebar');
+  D.body.classList.toggle('premium-nav-expanded',premiumNavExpanded);
+  D.addEventListener('keydown',function(e){if(e.key==='Escape')premiumNavCloseMobile()});
+  window.addEventListener('resize',function(){
+   if(!(window.matchMedia&&window.matchMedia('(max-width: 900px)').matches))premiumNavCloseMobile();
+  });
+ }
+ if(premiumNavBusy)return;
+ premiumNavBusy=true;
+ var base=workerBase();
+ Promise.all([
+  allowedIds(),
+  getToken().then(function(token){
+   if(!token||!base)return{budget:false,admin:false};
+   return Promise.all([
+    fetch(base+'/api/budgets/access',{headers:{'Authorization':'Bearer '+token},cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),
+    fetch(base+'/api/permissions',{headers:{'Authorization':'Bearer '+token},cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})
+   ]).then(function(results){return{budget:!!(results[0]&&results[0].canUse===true),admin:!!(results[1]&&results[1].isAdmin===true)}})
+  })
+ ]).then(function(results){
+  if(!premiumNavRoot||!loggedIn())return;
+  var ids=results[0]||[],extra=results[1]||{},nav=$('#premium-sidebar-nav');
+  if(!nav)return;nav.textContent='';
+  var current=location.pathname.split('/').pop()||'index.html',query=new URLSearchParams(location.search);
+  var home=premiumNavLink('الرئيسية','./','layout-dashboard',current==='index.html'||current==='');
+  nav.appendChild(home);
+  var groups=[
+   {title:'الذكاء الاصطناعي',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
+   {title:'الملفات والبيانات',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
+   {title:'التصميم والتخطيط',icon:'palette',ids:['whiteboard','certificates']},
+   {title:'إدارة الأعمال',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']}
+  ];
+  groups.forEach(function(group){
+   var items=[];
+   group.ids.forEach(function(id){
+    if(id==='budget'&&extra.budget){
+     items.push({t:'الموازنة التقديرية',u:'budget.html',icon:'calculator',active:current==='budget.html'});
+     return;
+    }
+    if(ids.indexOf(id)<0)return;
+    var tool=TOOLS.find(function(t){return t.id===id});if(!tool)return;
+    var url=tool.u,active=current===url.split('?')[0]&&(!url.includes('?')||query.get('tool')===new URLSearchParams(url.split('?')[1]).get('tool'));
+    items.push({t:tool.t,u:url,icon:TI[id]?'sparkles':group.icon,active:active});
+   });
+   var section=premiumNavSection(group.title,group.icon,items);if(section)nav.appendChild(section);
+  });
+  if(extra.admin){
+   nav.appendChild(premiumNavSection('الإدارة', 'shield', [{t:'لوحة الإدارة',u:'admin.html',icon:'shield',active:current==='admin.html'}]));
+  }
+ }).catch(function(){}).finally(function(){premiumNavBusy=false});
+}
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
@@ -1340,12 +1461,13 @@ function loadRemindersWidget(){
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
 function init(){
+ loadPremiumStyles();
  applyAppearance();
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
  if(loggedIn())loadAccountAppearance(true);
  if(loggedIn()&&!onLoginPage())loadRemindersWidget();
- chrome();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
+ chrome();refreshPremiumSidebar();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
 
 window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();
