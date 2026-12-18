@@ -95,6 +95,7 @@
    </div>
    <span class="status-pill">نظام دخول داخلي</span>
   </div>
+  <div class="admin-create-layout">
   <div id="internal-bootstrap-box" hidden>
    <div class="directory-empty" style="text-align:right">
     <strong>تهيئة مدير النظام الرئيسي لأول مرة</strong><br>
@@ -118,6 +119,8 @@
    </div>
    <p class="defaults-note">تُستخدم كلمة المرور الأولية لتسليم الحساب فقط. سيُطلب من المستخدم تغييرها عند أول دخول، ولا يمكن استعراض كلمة المرور المخزنة.</p>
    <button class="btn primary" id="create-internal-user" type="button">إنشاء الحساب</button>
+  </div>
+  <aside class="admin-security-note"><span class="admin-security-icon">✦</span><div><strong>إدارة آمنة ومتكاملة</strong><p>إدارة حسابات المستخدمين، وتحديد الصلاحيات والأدوار، ومراقبة الدخول والأنشطة.</p></div><ul><li>إدارة الحسابات الداخلية</li><li>تحديد الصلاحيات والأدوار</li><li>مراجعة سجل النشاط</li></ul></aside>
   </div>
   <div id="owner-replacement-box" class="admin-card" hidden style="margin-top:1rem">
    <details class="admin-subsection">
@@ -175,7 +178,7 @@
    <p id="owner-recovery-email-status" class="muted" role="status" aria-live="polite"></p>
    <p class="defaults-note">يتطلب ربط Gmail مرة واحدة. <a href="https://github.com/ahmedmahlwibusiness-eng/tools/blob/main/docs/GMAIL-RECOVERY-SETUP.md" target="_blank" rel="noopener">دليل الإعداد</a></p>
   </details>
-  <aside class="admin-security-note"><span class="admin-security-icon">✦</span><div><strong>إدارة آمنة ومتكاملة</strong><p>إدارة حسابات المستخدمين، وتحديد الصلاحيات والأدوار، ومراقبة الدخول والأنشطة.</p></div><ul><li>إدارة الحسابات الداخلية</li><li>تحديد الصلاحيات والأدوار</li><li>مراجعة سجل النشاط</li></ul></aside>
+  
   <div id="internal-users-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات الداخلية…</div>
   <div id="internal-users-list" class="directory-list"></div>
   <div id="internal-reset-output" class="directory-empty" hidden aria-live="polite"></div>
