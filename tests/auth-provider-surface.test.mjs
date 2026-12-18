@@ -73,10 +73,13 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
   assert.ok(page.includes('assets/core.js?v=61'));
-  assert.ok(page.includes('assets/tools.css?v=49'));
+  assert.ok(page.includes('assets/tools.css?v=51'));
   assert.ok(core.includes("'class':'auth-entry-content'"));
   assert.ok(toolsCss.includes('.auth-entry-content{'));
-  assert.ok(toolsCss.includes('overscroll-behavior-y:contain'));
+  assert.ok(toolsCss.includes('overflow:visible;overscroll-behavior:auto'));
+  assert.ok(!toolsCss.includes('overflow-y:auto;overscroll-behavior-y:contain'));
+  assert.ok(toolsCss.includes('.auth-entry-layout>.auth-entry-visual,\n  .auth-entry-layout>.auth-entry-benefits'));
+  assert.ok(toolsCss.includes('height:440px;\n    min-height:440px;\n    max-height:440px'));
 });
 
 test('homepage omits the processing/account notice and global footer shows blog copyright', () => {
