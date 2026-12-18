@@ -3151,7 +3151,11 @@ const origin = request.headers.get("Origin") || "";
         if (request.method === "GET") {
           const saved = await env.ACCESS_KV.get(key, "json");
           const courses = (Array.isArray(saved && saved.courses) ? saved.courses : [])
-            .filter(course => canManage || course.status === "published");
+            .filter(course => canManage || course.status === "published")
+            .map(course => {
+              if (canManage || !course.lesson || !Array.isArray(course.lesson.quiz)) return course;
+              return { ...course, lesson: { ...course.lesson, quiz: course.lesson.quiz.map(question => [question[0], question[1]]) } };
+            });
           return json({ courses, canManage }, 200, cors);
         }
         const body = await request.json();
@@ -3202,6 +3206,58 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+    // Custom-course assessments are scored on the server so answer keys never reach learners.
+    if (url.pathname === "/api/academy/attempt" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const body = await request.json();
+        const track = String(body && body.track || "");
+        if (!/^c[a-z0-9_-]{4,30}$/.test(track) || !Array.isArray(body.answers) || body.answers.length > 20) {
+          return json({ error: { message: "بيانات الاختبار غير صالحة." } }, 400, cors);
+        }
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const course = (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item.id === track && item.status === "published");
+        if (!course || !course.lesson || !Array.isArray(course.lesson.quiz)) return json({ error: { message: "الدورة غير متاحة أو لم تعد منشورة." } }, 404, cors);
+        const questions = course.lesson.quiz;
+        if (body.answers.length !== questions.length) return json({ error: { message: "عدد الإجابات لا يطابق عدد الأسئلة." } }, 400, cors);
+        let correct = 0;
+        const details = questions.map((question, index) => {
+          const answer = Number(body.answers[index]);
+          const ok = Number.isInteger(answer) && answer === Number(question[2]);
+          if (ok) correct++;
+          return { ok, explain: String(question[3] || "") };
+        });
+        const score = Math.round(correct / questions.length * 100);
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب ملف التعلم." } }, 401, cors);
+        const key = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const lessons = Array.isArray(saved.lessons) ? saved.lessons.slice() : [];
+        if (score >= 70 && !lessons.includes(track)) lessons.push(track);
+        const attempts = Array.isArray(saved.attempts) ? saved.attempts.slice() : [];
+        const at = new Date().toISOString();
+        attempts.push({ track, score, at, verified: true });
+        const cleaned = {
+          lessons: [...new Set(lessons)].slice(0, 100),
+          attempts: attempts.slice(-200),
+          diagnostic: saved.diagnostic || null,
+          updatedAt: at
+        };
+        await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
+        return json({ track, score, correct, total: questions.length, details, at, completed: score >= 70 }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر اعتماد نتيجة الاختبار." } }, 400, cors);
+      }
+    }
+
     // Employee academy progress is private to the authenticated account.
     if (url.pathname === "/api/academy/progress" && (request.method === "GET" || request.method === "PUT")) {
       let identity;
@@ -3228,12 +3284,22 @@ const origin = request.headers.get("Origin") || "";
         }
         const body = await request.json();
         if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: { message: "بيانات ملف التعلم غير صالحة." } }, 400, cors);
-        const lessons = [...new Set((Array.isArray(body.lessons) ? body.lessons : []).map(x => String(x || "")).filter(x => /^[a-z]{3,24}$/.test(x)).slice(0, 100))];
-        const attempts = (Array.isArray(body.attempts) ? body.attempts : []).slice(-200).map(x => ({
-          track: String(x && x.track || "").slice(0, 32),
-          score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
-          at: String(x && x.at || "").slice(0, 40)
-        }));
+        const previous = await env.ACCESS_KV.get(key, "json") || {};
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const customIds = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : []).map(course => String(course.id || "")));
+        const lessonsFromClient = (Array.isArray(body.lessons) ? body.lessons : [])
+          .map(x => String(x || "")).filter(x => /^[a-z]{3,24}$/.test(x) && !customIds.has(x)).slice(0, 100);
+        const verifiedCustomAttempts = (Array.isArray(previous.attempts) ? previous.attempts : [])
+          .filter(x => x && x.verified === true && customIds.has(String(x.track || "")));
+        const clientAttempts = (Array.isArray(body.attempts) ? body.attempts : []).slice(-200)
+          .map(x => ({
+            track: String(x && x.track || "").slice(0, 32),
+            score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
+            at: String(x && x.at || "").slice(0, 40)
+          })).filter(x => !customIds.has(x.track));
+        const attempts = [...clientAttempts, ...verifiedCustomAttempts].slice(-200);
+        const verifiedCompletions = verifiedCustomAttempts.filter(x => Number(x.score) >= 70).map(x => x.track);
+        const lessons = [...new Set([...lessonsFromClient, ...verifiedCompletions])].slice(0, 100);
         const diagnostic = body.diagnostic && typeof body.diagnostic === "object" ? {
           score: Math.max(0, Math.min(100, Math.round(Number(body.diagnostic.score) || 0))),
           at: String(body.diagnostic.at || "").slice(0, 40)
