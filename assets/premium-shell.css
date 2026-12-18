@@ -69,3 +69,140 @@ main.wrap,main.wrap.tools-home{width:calc(100% - 1.5rem)}.workspace-toolbar{grid
 .workspace-toolbar{margin:1.4rem 0 1rem}.tool-group-grid{grid-template-columns:1fr}.tool-group-grid .tool-card{min-height:135px;padding:.85rem}
 .site-foot-row{width:calc(100% - 1.5rem)}.admin-shell{width:calc(100% - 1rem);padding-top:1rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Layout correction: one header row, no duplicated sidebar offset, compact hero */
+.head-row{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ grid-template-rows:auto;
+ align-items:center;
+ justify-content:stretch;
+ flex-wrap:nowrap!important;
+ gap:clamp(.45rem,1vw,.9rem);
+ width:100%;
+ min-height:64px;
+ padding: .55rem clamp(1rem,1.6vw,1.6rem);
+ box-sizing:border-box;
+}
+.head-reminders{
+ grid-column:1;
+ grid-row:1;
+ justify-self:start;
+ display:flex;
+ align-items:center;
+ justify-content:flex-start;
+ flex-wrap:nowrap;
+ gap:.4rem;
+ min-width:0;
+ width:auto;
+ max-width:100%;
+}
+.site-brand-heading{
+ grid-column:2;
+ grid-row:1;
+ justify-self:center;
+ align-self:center;
+ min-width:0;
+ max-width:100%;
+ margin:0;
+ text-align:center;
+ white-space:nowrap;
+}
+.site-name{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ max-width:100%;
+ margin:0;
+ font-size:1.08rem;
+ line-height:1.25;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.head-acts{
+ grid-column:3;
+ grid-row:1;
+ justify-self:end;
+ display:flex;
+ align-items:center;
+ justify-content:flex-end;
+ flex-wrap:nowrap;
+ width:auto;
+ min-width:0;
+ max-width:100%;
+ gap:.4rem;
+ padding:0;
+}
+.head-acts>.btn,.head-reminders>.btn,.head-reminders>.tg-reminder-launcher{
+ flex:0 1 auto;
+ min-width:0;
+ max-width:100%;
+ min-height:38px;
+ padding:.4rem .65rem;
+ white-space:nowrap;
+}
+#chrome,.site-foot{
+ width:100%!important;
+ margin-inline-start:0!important;
+}
+.workspace-hero{
+ height:190px;
+ min-height:190px;
+ box-sizing:border-box;
+ padding:1.5rem clamp(1.4rem,3vw,2.5rem);
+ border-radius:16px;
+}
+.workspace-hero-mark{
+ width:132px;
+ height:132px;
+ margin-inline-end:2%;
+}
+.orbit-one{width:126px;height:82px}
+.orbit-two{width:96px;height:132px}
+.hero-mark-core{width:62px;height:62px;border-radius:17px;font-size:1.25rem}
+.workspace-hero h1{font-size:clamp(1.7rem,2.6vw,2.25rem);margin:.3rem 0 .35rem}
+.workspace-hero p{font-size:.9rem;line-height:1.65}
+.workspace-toolbar{margin:1.25rem 0 .85rem;gap:.8rem}
+.tool-catalog{gap:1.35rem}
+.tool-group{gap:.65rem}
+.tool-group-head{padding-bottom:.5rem}
+.tool-group-grid .tool-card{min-height:136px;padding:.9rem}
+@media(max-width:1120px) and (min-width:901px){
+ .head-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.35rem;padding-inline:.75rem}
+ .head-acts>.btn .btn-label,.head-reminders>.btn .btn-label{display:none}
+ .head-acts>.btn,.head-reminders>.btn{width:38px;min-width:38px;padding:.35rem;justify-content:center}
+ .site-name{font-size:.98rem}
+}
+@media(max-width:900px){
+ .head-row{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  justify-content:center;
+  gap:.5rem;
+  min-height:0;
+  padding:.6rem .65rem;
+ }
+ .site-brand-heading{order:0;width:100%;margin:0;white-space:normal}
+ .site-name{font-size:1rem;white-space:normal}
+ .head-reminders{order:1;justify-content:center;flex-wrap:wrap;width:auto}
+ .head-acts{order:2;justify-content:center;flex-wrap:wrap;width:auto}
+ .workspace-hero{height:176px;min-height:176px;padding:1.1rem 1.25rem}
+ .workspace-hero-mark{width:94px;height:94px;margin:0}
+ .orbit-one{width:92px;height:60px}.orbit-two{width:68px;height:96px}
+ .hero-mark-core{width:48px;height:48px;border-radius:14px;font-size:1rem}
+ .workspace-hero h1{font-size:1.55rem}
+ .workspace-hero p{font-size:.82rem}
+ .workspace-toolbar{margin:1.05rem 0 .75rem}
+}
+@media(max-width:560px){
+ .head-row{gap:.4rem}
+ .head-reminders,.head-acts{gap:.3rem}
+ .workspace-hero{height:auto;min-height:154px;padding:1rem}
+ .workspace-hero-mark{width:72px;height:72px}
+ .orbit-one{width:72px;height:48px}.orbit-two{width:54px;height:74px}
+ .hero-mark-core{width:40px;height:40px;font-size:.88rem}
+ .workspace-hero h1{font-size:1.32rem}
+ .workspace-hero p{font-size:.76rem}
+ .workspace-toolbar{margin:.9rem 0 .65rem}
+}
