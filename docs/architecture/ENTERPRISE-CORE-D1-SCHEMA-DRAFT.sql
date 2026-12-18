@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS employments (
     CHECK (employment_status IN ('active', 'on_leave', 'ended')),
   valid_from TEXT NOT NULL,
   valid_to TEXT,
-  manager_person_id TEXT,
+  manager_employment_id TEXT,
   cost_center_id TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -72,11 +72,14 @@ CREATE TABLE IF NOT EXISTS employments (
   updated_by TEXT,
   -- Employee numbers are unique within one company, never across the group.
   UNIQUE (company_id, employee_number),
+  UNIQUE (employment_id, company_id),
   FOREIGN KEY (person_id) REFERENCES people(person_id),
   FOREIGN KEY (company_id) REFERENCES companies(company_id),
   FOREIGN KEY (org_unit_id, company_id)
     REFERENCES org_units(org_unit_id, company_id),
-  FOREIGN KEY (manager_person_id) REFERENCES people(person_id),
+  FOREIGN KEY (manager_employment_id, company_id)
+    REFERENCES employments(employment_id, company_id),
+  CHECK (manager_employment_id IS NULL OR manager_employment_id <> employment_id),
   CHECK (valid_to IS NULL OR valid_to >= valid_from)
 );
 
@@ -86,6 +89,8 @@ CREATE INDEX IF NOT EXISTS idx_employments_company_status
   ON employments(company_id, employment_status);
 CREATE INDEX IF NOT EXISTS idx_employments_org_unit
   ON employments(company_id, org_unit_id);
+CREATE INDEX IF NOT EXISTS idx_employments_manager
+  ON employments(company_id, manager_employment_id);
 CREATE INDEX IF NOT EXISTS idx_org_units_company_parent
   ON org_units(company_id, parent_org_unit_id);
 
