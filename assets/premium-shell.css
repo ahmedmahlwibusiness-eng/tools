@@ -249,3 +249,29 @@ body:not(.premium-nav-expanded) .premium-nav-section{gap:.25rem}
 body:not(.premium-nav-expanded) .premium-nav-items{gap:.28rem}
 body:not(.premium-nav-expanded) .premium-nav-link:hover{background:rgba(255,255,255,.11)}
 .premium-nav-link{cursor:pointer}
+
+
+/* Full-height navigation drawer; header stays fixed and never shifts */
+#chrome{height:82px!important;min-height:82px!important;position:relative!important;z-index:10060!important}
+#chrome .site-head{
+ position:fixed!important;
+ top:0!important;left:0!important;right:0!important;
+ width:100vw!important;max-width:100vw!important;
+ margin:0!important;
+ z-index:10060!important;
+}
+#chrome .head-row{width:100%!important;max-width:none!important}
+.premium-sidebar{
+ top:0!important;bottom:0!important;height:100dvh!important;
+ max-height:100dvh!important;z-index:10050!important;
+}
+.premium-nav-overlay{z-index:10040!important}
+body.premium-nav-open .premium-nav-overlay{top:82px!important;inset-inline:0!important;bottom:0!important}
+@media(max-width:900px){
+ #chrome{height:112px!important;min-height:112px!important}
+ body.premium-nav-open .premium-nav-overlay{top:112px!important}
+}
+@media(max-width:560px){
+ #chrome{height:120px!important;min-height:120px!important}
+ body.premium-nav-open .premium-nav-overlay{top:120px!important}
+}
