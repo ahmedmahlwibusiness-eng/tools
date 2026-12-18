@@ -1,0 +1,8 @@
+# Dedicated migration target for the isolated Preview D1 database.
+# Use only with: wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml
+# This file intentionally contains no production database binding.
+[[d1_databases]]
+binding = "PREVIEW_DB"
+database_name = "tools-center-db"
+database_id = "97102c32-9332-4be0-96b5-1fd756eaa4a8"
+migrations_dir = "migrations"
