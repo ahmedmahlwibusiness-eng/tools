@@ -1043,7 +1043,7 @@ function loginPage(){
     ['file-text','إدارة التقارير والبيانات'],
     ['users','أدوات الفرق والتواصل'],
     ['clipboard-check','التخطيط والمتابعة'],
-    ['layers','المزيد من الأدوات']
+    ['file-spreadsheet','المزيد من الأدوات']
    ].map(function(item){return el('div',{'class':'auth-entry-benefit'},[icon(item[0]),el('span',{text:item[1]})])}))
   ]);
   var visual=el('aside',{'class':'auth-entry-visual','aria-hidden':'true'},[
