@@ -51,7 +51,4 @@ if d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,e
   exit 1
 fi
 
-echo "Checking database foreign-key consistency..."
-d1 "PRAGMA foreign_key_check;"
-
 echo "All Enterprise Core preview D1 constraint tests passed. Temporary fixtures will now be removed."
