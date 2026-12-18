@@ -210,6 +210,7 @@ function parseAllowlist(value) {
 
 const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
+const CORE_PERSON_PREFIX = "core:v1:people:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
@@ -2985,6 +2986,91 @@ export default {
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر قراءة الهوية الحالية." } }, 401, cors);
+      }
+    }
+
+    // Preview-gated people directory. This stores people only; it never links login accounts.
+    const corePeopleMatch = /^\/api\/core\/v1\/people(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (corePeopleMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "دليل الأشخاص غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة دليل الأشخاص متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن دليل الأشخاص غير متاح." } }, 503, cors);
+      const personId = corePeopleMatch[1] || "";
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      try {
+        if (request.method === "GET" && personId) {
+          const person = await env.ACCESS_KV.get(CORE_PERSON_PREFIX + personId, "json");
+          if (!person) return json({ error: { message: "الشخص غير موجود." } }, 404, cors);
+          return json({ person }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_PERSON_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const people = [];
+          for (const key of page.keys || []) {
+            const person = await env.ACCESS_KV.get(key.name, "json");
+            if (person) people.push(person);
+          }
+          return json({ people, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !personId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            return json({ error: { message: "بيانات الشخص غير صحيحة." } }, 400, cors);
+          }
+          const displayName = String(data.displayName || "").trim().slice(0, 120);
+          if (!displayName) return json({ error: { message: "اسم الشخص مطلوب." } }, 400, cors);
+          const preferredName = String(data.preferredName || "").trim().slice(0, 80);
+          const now = new Date().toISOString();
+          const id = "per_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const person = {
+            schemaVersion: 1, personId: id, displayName, preferredName,
+            status: "active", createdAt: now, updatedAt: now,
+            createdBy: actorRef, updatedBy: actorRef
+          };
+          await env.ACCESS_KV.put(CORE_PERSON_PREFIX + id, JSON.stringify(person), { expirationTtl: undefined });
+          await recordInternalAudit(env, actor, "core_person_created", id);
+          return json({ ok: true, person }, 201, cors);
+        }
+        if (request.method === "PUT" && personId) {
+          const key = CORE_PERSON_PREFIX + personId;
+          const person = await env.ACCESS_KV.get(key, "json");
+          if (!person) return json({ error: { message: "الشخص غير موجود." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "displayName")) {
+            const value = String(data.displayName || "").trim().slice(0, 120);
+            if (!value) return json({ error: { message: "اسم الشخص لا يمكن أن يكون فارغاً." } }, 400, cors);
+            person.displayName = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "preferredName")) {
+            person.preferredName = String(data.preferredName || "").trim().slice(0, 80);
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) {
+              return json({ error: { message: "حالة الشخص يجب أن تكون active أو inactive." } }, 400, cors);
+            }
+            person.status = data.status;
+          }
+          person.updatedAt = new Date().toISOString();
+          person.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(person));
+          await recordInternalAudit(env, actor, "core_person_updated", personId);
+          return json({ ok: true, person }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة سجل الشخص." } }, Number(error && error.status) || 400, cors);
       }
     }
 
