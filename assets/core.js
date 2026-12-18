@@ -1020,14 +1020,19 @@ function loginPage(){
    memberTab.setAttribute('aria-pressed',String(isMember));
    requestTab.setAttribute('aria-pressed',String(isRequest));
    adminTab.setAttribute('aria-pressed',String(isAdmin));
+   adminRecoveryLinks.hidden=!isAdmin;
    say(memberMsg,'');
    if(isRequest){memberRegisterForm.hidden=false;var first=memberRequestPanel.querySelector('input');if(first)first.focus()}
   }
   var authContent=el('div',{'class':'auth-entry-content'},[memberPanel,memberRequestPanel,form]);
+  var adminRecoveryLinks=el('div',{'class':'auth-entry-recovery-links',hidden:'hidden'},[
+   el('a',{href:'owner-password-recovery.html',text:'نسيت كلمة مرور المدير؟'}),
+   el('a',{href:'admin-recovery.html',text:'الاسترداد الطارئ برمز خاص'})
+  ]);
   var loginShell=el('section',{'class':'auth-card auth-entry-card'},[
    el('h2',{text:'تسجيل الدخول إلى مركز الأدوات'}),
    el('p',{'class':'auth-note',text:'اختر نوع الحساب للمتابعة.'}),
-   modeTabs,authContent
+   modeTabs,authContent,adminRecoveryLinks
   ]);
   selectLoginMode(requestedLoginMode);
   if(session&&session.refresh&&session.refresh!==SDK_SESSION){
