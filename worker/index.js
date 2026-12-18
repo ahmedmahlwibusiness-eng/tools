@@ -212,6 +212,7 @@ const ACCESS_KEY = "access-control-v1";
 const MEMBER_PREFIX = "member-directory:";
 const CORE_PERSON_PREFIX = "core:v1:people:";
 const CORE_COMPANY_PREFIX = "core:v1:companies:";
+const CORE_ORG_UNIT_PREFIX = "core:v1:org-units:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
@@ -3157,6 +3158,126 @@ export default {
         return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّرت معالجة سجل الشركة." } }, Number(error && error.status) || 400, cors);
+      }
+    }
+
+    // Preview-gated organization-unit directory; every operation is explicitly company-scoped.
+    const coreOrgUnitsMatch = /^\/api\/core\/v1\/org-units(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (coreOrgUnitsMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "الدليل التنظيمي غير مفعّل في هذه البيئة." } }, 404, cors);
+      }
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "إدارة الهيكل التنظيمي متاحة للإدارة المخوّلة فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الهيكل التنظيمي غير متاح." } }, 503, cors);
+      const orgUnitId = coreOrgUnitsMatch[1] || "";
+      const companyId = String(url.searchParams.get("companyId") || "").trim();
+      const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
+      const validTypes = ["branch", "department", "section", "team", "other"];
+      const readCompany = async (id) => env.ACCESS_KV.get(CORE_COMPANY_PREFIX + id, "json");
+      const readUnit = async (id) => env.ACCESS_KV.get(CORE_ORG_UNIT_PREFIX + id, "json");
+      const validateParent = async (parentId, targetId, targetCompanyId) => {
+        if (!parentId) return null;
+        if (!/^[A-Za-z0-9_-]{8,80}$/.test(parentId)) throw Object.assign(new Error("معرف الوحدة التنظيمية الأب غير صالح."), { status: 400 });
+        let currentId = parentId;
+        const visited = new Set();
+        for (let depth = 0; currentId && depth < 100; depth++) {
+          if (currentId === targetId) throw Object.assign(new Error("لا يمكن جعل الوحدة أباً لنفسها أو لأحد أسلافها."), { status: 409 });
+          if (visited.has(currentId)) throw Object.assign(new Error("يوجد تسلسل هرمي دائري في البيانات."), { status: 409 });
+          visited.add(currentId);
+          const parent = await readUnit(currentId);
+          if (!parent || parent.companyId !== targetCompanyId || parent.status !== "active") {
+            throw Object.assign(new Error("الوحدة الأب غير موجودة أو لا تنتمي إلى الشركة نفسها أو غير نشطة."), { status: 400 });
+          }
+          currentId = parent.parentOrgUnitId || "";
+        }
+        if (currentId) throw Object.assign(new Error("تجاوز التسلسل التنظيمي الحد المسموح."), { status: 400 });
+        return parentId;
+      };
+      try {
+        if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId)) {
+          return json({ error: { message: "يجب تحديد الشركة بمعرف صالح لتنفيذ العملية." } }, 400, cors);
+        }
+        const company = await readCompany(companyId);
+        if (!company || company.status !== "active") return json({ error: { message: "الشركة غير موجودة أو غير نشطة." } }, 404, cors);
+        if (request.method === "GET" && orgUnitId) {
+          const unit = await readUnit(orgUnitId);
+          if (!unit || unit.companyId !== companyId) return json({ error: { message: "الوحدة التنظيمية غير موجودة ضمن هذه الشركة." } }, 404, cors);
+          return json({ orgUnit: unit }, 200, cors);
+        }
+        if (request.method === "GET") {
+          const cursor = String(url.searchParams.get("cursor") || "");
+          if (cursor.length > 2048) return json({ error: { message: "مؤشر الصفحة غير صالح." } }, 400, cors);
+          const page = await env.ACCESS_KV.list({ prefix: CORE_ORG_UNIT_PREFIX, limit: 100, ...(cursor ? { cursor } : {}) });
+          const orgUnits = [];
+          for (const key of page.keys || []) {
+            const unit = await readUnit(key.name.slice(CORE_ORG_UNIT_PREFIX.length));
+            if (unit && unit.companyId === companyId) orgUnits.push(unit);
+          }
+          return json({ orgUnits, nextCursor: page.list_complete ? null : (page.cursor || null), listComplete: page.list_complete === true }, 200, cors);
+        }
+        if (request.method === "POST" && !orgUnitId) {
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات الوحدة التنظيمية غير صحيحة." } }, 400, cors);
+          const name = String(data.name || "").trim().slice(0, 160);
+          const code = String(data.code || "").trim().toUpperCase().slice(0, 32);
+          const unitType = String(data.unitType || "").trim();
+          const parentOrgUnitId = String(data.parentOrgUnitId || "").trim();
+          if (!name) return json({ error: { message: "اسم الوحدة التنظيمية مطلوب." } }, 400, cors);
+          if (!/^[A-Z0-9_-]{1,32}$/.test(code)) return json({ error: { message: "رمز الوحدة غير صالح." } }, 400, cors);
+          if (!validTypes.includes(unitType)) return json({ error: { message: "نوع الوحدة التنظيمية غير صالح." } }, 400, cors);
+          await validateParent(parentOrgUnitId, "", companyId);
+          const now = new Date().toISOString();
+          const id = "org_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const unit = { schemaVersion: 1, orgUnitId: id, companyId, parentOrgUnitId: parentOrgUnitId || null, unitType, code, name, status: "active", validFrom: String(data.validFrom || now.slice(0,10)).slice(0,10), validTo: null, createdAt: now, updatedAt: now, createdBy: actorRef, updatedBy: actorRef };
+          await env.ACCESS_KV.put(CORE_ORG_UNIT_PREFIX + id, JSON.stringify(unit));
+          await recordInternalAudit(env, actor, "core_org_unit_created", id);
+          return json({ ok: true, orgUnit: unit }, 201, cors);
+        }
+        if (request.method === "PUT" && orgUnitId) {
+          const key = CORE_ORG_UNIT_PREFIX + orgUnitId;
+          const unit = await readUnit(orgUnitId);
+          if (!unit || unit.companyId !== companyId) return json({ error: { message: "الوحدة التنظيمية غير موجودة ضمن هذه الشركة." } }, 404, cors);
+          const data = await request.json();
+          if (!data || typeof data !== "object" || Array.isArray(data)) return json({ error: { message: "بيانات التعديل غير صحيحة." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "companyId")) return json({ error: { message: "لا يمكن نقل الوحدة التنظيمية بين الشركات؛ أنشئ سجلاً جديداً وفق إجراء نقل معتمد." } }, 400, cors);
+          if (Object.prototype.hasOwnProperty.call(data, "name")) {
+            const value = String(data.name || "").trim().slice(0, 160);
+            if (!value) return json({ error: { message: "اسم الوحدة لا يمكن أن يكون فارغاً." } }, 400, cors);
+            unit.name = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "code")) {
+            const value = String(data.code || "").trim().toUpperCase().slice(0, 32);
+            if (!/^[A-Z0-9_-]{1,32}$/.test(value)) return json({ error: { message: "رمز الوحدة غير صالح." } }, 400, cors);
+            unit.code = value;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "unitType")) {
+            if (!validTypes.includes(data.unitType)) return json({ error: { message: "نوع الوحدة التنظيمية غير صالح." } }, 400, cors);
+            unit.unitType = data.unitType;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "parentOrgUnitId")) {
+            const parentId = String(data.parentOrgUnitId || "").trim();
+            await validateParent(parentId, orgUnitId, companyId);
+            unit.parentOrgUnitId = parentId || null;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "status")) {
+            if (!["active", "inactive"].includes(data.status)) return json({ error: { message: "حالة الوحدة يجب أن تكون active أو inactive." } }, 400, cors);
+            unit.status = data.status;
+          }
+          if (Object.prototype.hasOwnProperty.call(data, "validTo")) unit.validTo = data.validTo ? String(data.validTo).slice(0,10) : null;
+          unit.updatedAt = new Date().toISOString();
+          unit.updatedBy = actorRef;
+          await env.ACCESS_KV.put(key, JSON.stringify(unit));
+          await recordInternalAudit(env, actor, "core_org_unit_updated", orgUnitId);
+          return json({ ok: true, orgUnit: unit }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت معالجة الوحدة التنظيمية." } }, Number(error && error.status) || 400, cors);
       }
     }
 
