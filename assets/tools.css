@@ -2584,3 +2584,84 @@ body:has(#login-slot) #login-slot{
   .auth-entry-visual{place-items:center}
   .auth-entry-benefits{align-content:center}
 }
+
+
+/* Home catalogue refresh: compact header search and balanced tool cards. */
+.head-reminders>.btn-nav-search{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ width:2.65rem;min-width:2.65rem;height:2.55rem;min-height:2.55rem;
+ padding:.45rem;border:1px solid color-mix(in srgb,var(--c1) 32%,var(--line));
+ border-radius:13px;background:color-mix(in srgb,var(--c1) 8%,var(--card));
+ color:var(--link);cursor:pointer;transition:background .18s,border-color .18s,transform .18s
+}
+.head-reminders>.btn-nav-search:hover,.head-reminders>.btn-nav-search[aria-expanded=true]{
+ background:color-mix(in srgb,var(--c1) 17%,var(--card));border-color:var(--c1);transform:translateY(-1px)
+}
+.head-reminders>.btn-nav-search .ic{width:1.2rem;height:1.2rem}
+.home-search-panel{
+ position:absolute;z-index:10020;top:calc(100% + .55rem);inset-inline-end:clamp(.75rem,4vw,3.5rem);
+ width:min(34rem,calc(100vw - 1.5rem));
+ padding:.85rem;border:1px solid color-mix(in srgb,var(--c1) 22%,var(--line));
+ border-radius:17px;background:var(--card);
+ box-shadow:0 18px 48px rgba(25,35,80,.18);direction:rtl
+}
+.home-search-panel[hidden]{display:none!important}
+.home-search-field{
+ display:flex;align-items:center;gap:.6rem;min-width:0;padding:.35rem .55rem;
+ border:1px solid color-mix(in srgb,var(--c1) 28%,var(--line));
+ border-radius:13px;background:var(--bg)
+}
+.home-search-field>.ic{flex:0 0 auto;width:1.2rem;height:1.2rem;color:var(--link)}
+.home-search-field input{
+ flex:1 1 auto;width:100%;min-width:0;min-height:2.7rem;padding:.45rem .3rem;
+ border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:.94rem
+}
+.home-search-field input:focus-visible{outline:0}
+.home-search-close{
+ display:grid;place-items:center;flex:0 0 auto;width:2.15rem;height:2.15rem;
+ border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--muted);cursor:pointer
+}
+.home-search-close .ic{width:1.05rem;height:1.05rem}
+.home-search-panel>p{margin:.5rem .3rem 0;color:var(--muted);font-size:.78rem;line-height:1.6}
+main.wrap.tools-home{
+ width:min(1360px,calc(100% - 2.5rem));
+ min-height:calc(100vh - 10rem);
+ padding-block:clamp(1.4rem,3vw,2.6rem) 3rem
+}
+main.wrap.tools-home .page-title{margin-bottom:.35rem;font-size:clamp(1.8rem,3vw,2.35rem)}
+main.wrap.tools-home>.page-lead{margin-bottom:clamp(1.7rem,3vw,2.5rem);font-size:.98rem}
+main.wrap.tools-home>#tool-cards.tool-catalog{gap:2rem}
+main.wrap.tools-home .tool-group{gap:1rem}
+main.wrap.tools-home .tool-group-head{padding-bottom:.7rem;gap:.9rem}
+main.wrap.tools-home .tool-group-icon{width:2.8rem;height:2.8rem;border-radius:16px}
+main.wrap.tools-home .tool-group-copy h2{font-size:1.18rem}
+main.wrap.tools-home .tool-group-copy p{font-size:.84rem}
+main.wrap.tools-home .tool-group-grid{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
+ gap:1rem
+}
+main.wrap.tools-home .tool-group-grid .tool-card{
+ min-height:14rem;height:auto;aspect-ratio:auto;
+ padding:1.25rem;gap:.68rem;border-radius:20px;
+ transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease,background .2s ease
+}
+main.wrap.tools-home .tool-group-grid .tool-card:hover{
+ transform:translateY(-4px);
+ background:color-mix(in srgb,var(--card) 88%,var(--c1) 12%);
+ box-shadow:0 16px 34px color-mix(in srgb,var(--c1) 15%,transparent)
+}
+main.wrap.tools-home .tool-group-grid .tool-card h3{font-size:1.08rem;line-height:1.55}
+main.wrap.tools-home .tool-group-grid .tool-card p{font-size:.87rem;line-height:1.85}
+main.wrap.tools-home .tool-card-icon{width:3.35rem;height:3.35rem;border-radius:17px}
+main.wrap.tools-home .tool-card-icon>svg{width:1.85rem;height:1.85rem}
+@media(max-width:760px){
+ .home-search-panel{inset-inline:.6rem;width:auto;max-width:none}
+ main.wrap.tools-home{width:calc(100% - 1.1rem);padding-top:1.25rem}
+ main.wrap.tools-home .tool-group-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+ main.wrap.tools-home .tool-group-grid .tool-card{min-height:12.5rem;padding:1rem}
+}
+@media(max-width:480px){
+ .head-reminders>.btn-nav-search{width:2.2rem;min-width:2.2rem;height:2.2rem;min-height:2.2rem;padding:.3rem}
+ main.wrap.tools-home .tool-group-grid{grid-template-columns:1fr}
+ main.wrap.tools-home .tool-group-grid .tool-card{min-height:unset}
+}
