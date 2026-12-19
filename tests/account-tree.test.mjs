@@ -17,15 +17,34 @@ const Model = sandbox.window.AccountTreeModel;
 test('account tree exports the same five columns shown in the Excel reference', () => {
   const accounts = [
     { id: 'root', code: '2', name: 'نشاط صناعي' },
-    { id: 'finance', code: '22', name: 'الإدارة المالية', parentId: 'root' },
-    { id: 'accounting', code: '221', name: 'قسم الحسابات', parentId: 'finance' },
-    { id: 'ledger', code: '2211', name: 'الحسابات المالية', parentId: 'accounting' }
+    { id: 'finance', code: '22', name: 'الإدارة المالية', parentId: 'root', accountType: 'رئيسي' },
+    { id: 'accounting', code: '221', name: 'قسم الحسابات', parentId: 'finance', accountType: 'رئيسي' },
+    { id: 'ledger', code: '2211', name: 'الحسابات المالية', parentId: 'accounting', accountType: 'فرعي' }
   ];
   assert.deepEqual(Array.from(Model.exportRows(accounts), row => Array.from(row)), [
     ['2', 'نشاط صناعي', 1, 'رئيسي', '0'],
     ['22', 'الإدارة المالية', 2, 'رئيسي', '2'],
     ['221', 'قسم الحسابات', 3, 'رئيسي', '22'],
     ['2211', 'الحسابات المالية', 4, 'فرعي', '221']
+  ]);
+});
+
+test('a main account can be nested under another main account and keep its configured type', () => {
+  const accounts = [
+    { id: 'root', code: '1', name: 'الأصول', accountType: 'رئيسي' },
+    { id: 'group', code: '11', name: 'الأصول المتداولة', parentId: 'root', accountType: 'رئيسي' },
+    { id: 'cash', code: '111', name: 'النقدية', parentId: 'group', accountType: 'فرعي' },
+    { id: 'bank', code: '112', name: 'البنوك', parentId: 'group', accountType: 'رئيسي' },
+    { id: 'bank-local', code: '1121', name: 'بنك محلي', parentId: 'bank', accountType: 'فرعي' }
+  ];
+  assert.equal(Model.validate(accounts).valid, true);
+  const rows = Array.from(Model.exportRows(accounts), row => Array.from(row));
+  assert.deepEqual(rows.map(row => row.slice(0, 4)), [
+    ['1', 'الأصول', 1, 'رئيسي'],
+    ['11', 'الأصول المتداولة', 2, 'رئيسي'],
+    ['111', 'النقدية', 3, 'فرعي'],
+    ['112', 'البنوك', 3, 'رئيسي'],
+    ['1121', 'بنك محلي', 4, 'فرعي']
   ]);
 });
 
@@ -57,12 +76,16 @@ test('account level and child hierarchy are calculated from parent links', () =>
 test('account builder stays local and exposes Excel plus JSON backup and restore', () => {
   assert.match(page, /TG\.gate/);
   assert.match(page, /account_tree/);
+  assert.match(page, /يمكن أن يحتوي الحساب الرئيسي على حساب رئيسي آخر/);
+  assert.match(page, /الحساب الأب \/ المستوى الأعلى/);
   assert.match(app, /tg:account-tree:v1/);
   assert.match(app, /localStorage\.setItem/);
   assert.match(app, /exportWorkbook/);
   assert.match(app, /backupJson/);
   assert.match(app, /restoreJson/);
   assert.match(app, /importExcel/);
+  assert.match(app, /account.accountType/);
+  assert.match(app, /accountType === "رئيسي"/);
   assert.doesNotMatch(app, /fetch\s*\(/);
 });
 
