@@ -212,6 +212,8 @@
   var guideProgress = null;
   var guideTitle = null;
   var guideNextButton = null;
+  var guideVoiceButton = null;
+  var guideSpeechEnabled = false;
   var guideTarget = null;
   var guideTargetHandler = null;
   var guideGuardHandler = null;
@@ -386,6 +388,24 @@
     });
   }
 
+  function speakGuideInstruction(text) {
+    if (!guideSpeechEnabled || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    try {
+      window.speechSynthesis.cancel();
+      var utterance = new window.SpeechSynthesisUtterance(String(text || ''));
+      utterance.lang = 'ar-SA';
+      utterance.rate = 0.92;
+      utterance.pitch = 1.04;
+      var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      var arabicVoice = voices.find(function (voice) { return /^ar(?:-|$)/i.test(voice.lang || ''); });
+      if (arabicVoice) utterance.voice = arabicVoice;
+      utterance.onstart = function () { if (guideLayer) guideLayer.classList.add('is-speaking'); };
+      utterance.onend = function () { if (guideLayer) guideLayer.classList.remove('is-speaking'); };
+      utterance.onerror = function () { if (guideLayer) guideLayer.classList.remove('is-speaking'); };
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {}
+  }
+
   function createGuideLayer() {
     if (guideLayer) guideLayer.remove();
     guideLayer = D.createElement('div');
@@ -422,6 +442,22 @@
     var hint = D.createElement('small');
     hint.className = 'tg-guide-hint';
     hint.textContent = 'اضغط على العنصر المضيء؛ وبعد تنفيذ الخطوة سأنتقل معك تلقائياً. ويمكنك استخدام زر التالي للمتابعة يدوياً.';
+    guideVoiceButton = D.createElement('button');
+    guideVoiceButton.type = 'button';
+    guideVoiceButton.className = 'tg-guide-voice';
+    guideVoiceButton.textContent = '🔊 تشغيل الصوت';
+    guideVoiceButton.setAttribute('aria-pressed', 'false');
+    guideVoiceButton.hidden = !(window.speechSynthesis && window.SpeechSynthesisUtterance);
+    guideVoiceButton.addEventListener('click', function () {
+      guideSpeechEnabled = !guideSpeechEnabled;
+      guideVoiceButton.setAttribute('aria-pressed', String(guideSpeechEnabled));
+      guideVoiceButton.textContent = guideSpeechEnabled ? '🔇 إيقاف الصوت' : '🔊 تشغيل الصوت';
+      if (guideSpeechEnabled) speakGuideInstruction(guideInstruction.textContent);
+      else if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        guideLayer.classList.remove('is-speaking');
+      }
+    });
     guideNextButton = D.createElement('button');
     guideNextButton.type = 'button';
     guideNextButton.className = 'tg-guide-next';
@@ -432,7 +468,7 @@
     stopButton.textContent = 'إنهاء الجولة';
     var actions = D.createElement('div');
     actions.className = 'tg-guide-actions';
-    actions.append(guideNextButton, stopButton);
+    actions.append(guideVoiceButton, guideNextButton, stopButton);
     guideCard.append(topLine, guideInstruction, guideTargetLabel, hint, actions);
     guideLayer.append(guideSpotlight, guideCard);
     D.body.appendChild(guideLayer);
@@ -465,6 +501,8 @@
     guideLayer = guideSpotlight = guideCard = null;
     guidedTour = null;
     try { sessionStorage.removeItem(GUIDE_SESSION_KEY); } catch (error) {}
+    guideSpeechEnabled = false;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     setRobotState('idle');
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
@@ -537,6 +575,7 @@
       if (!guidedTour || guidedTour.map[step.target] !== node) return;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
         guideInstruction.textContent = step.instruction + ' بعد الانتهاء من الإدخال اضغط «تم، التالي».';
+        if (guideSpeechEnabled) speakGuideInstruction(guideInstruction.textContent);
         guideLayer.classList.add('is-walking');
         return;
       }
@@ -559,6 +598,7 @@
     }
     scheduleGuidePosition();
     window.setTimeout(scheduleGuidePosition, 260);
+    if (guideSpeechEnabled) speakGuideInstruction(step.instruction);
   }
 
   async function startGuidedTour(goal, completed, resuming) {
