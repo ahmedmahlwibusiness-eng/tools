@@ -1,0 +1,546 @@
+(function () {
+  "use strict";
+  var Model = window.AccountTreeModel;
+  if (!Model) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var STORAGE_KEY = "tg:account-tree:v1";
+  var accounts = [], selectedId = "", editingId = "", draftParentId = "";
+  var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false;
+  var FORM_FIELDS = {
+    code: "at-code", name: "at-name", nameEn: "at-name-en", classification: "at-classification",
+    accountType: "at-account-type", group: "at-group", analyticType: "at-analytic-type",
+    cashFlowType: "at-cash-flow", nature: "at-nature", reportType: "at-report-type",
+    lastReconciliation: "at-last-reconciliation", generalAccount: "at-general-account",
+    contractType: "at-contract-type", notes: "at-notes"
+  };
+  var CHECK_FIELDS = { useCostCenters: "at-use-centers", useProjects: "at-use-projects",
+    locked: "at-locked", productionLinked: "at-production-linked", stopped: "at-stopped" };
+  function stamp(value) {
+    if (!value) return "—";
+    try { return new Date(value).toLocaleString("ar", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+    catch (error) { return "—"; }
+  }
+  function toast(message, bad) {
+    var box = $("at-toast");
+    if (!box) return;
+    clearTimeout(toastTimer);
+    box.textContent = message;
+    box.classList.add("visible");
+    box.style.background = bad ? "#913f43" : "#182c3e";
+    toastTimer = setTimeout(function () { box.classList.remove("visible"); }, 3200);
+  }
+  function status(message, type) {
+    var el = $("at-status");
+    if (!el) return;
+    el.textContent = message;
+    el.className = "at-status" + (type ? " " + type : "");
+  }
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, accounts: accounts }));
+      status("تم الحفظ على هذا الجهاز", "ok");
+      return true;
+    } catch (error) {
+      status("تعذر الحفظ المحلي؛ قد تكون مساحة المتصفح ممتلئة.", "bad");
+      toast("تعذر حفظ الدليل في المتصفح. صدّر نسخة JSON قبل مغادرة الصفحة.", true);
+      return false;
+    }
+  }
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      accounts = Array.isArray(parsed) ? parsed.map(Model.normalizeAccount) :
+        (parsed && Array.isArray(parsed.accounts) ? parsed.accounts.map(Model.normalizeAccount) : []);
+      var validation = Model.validate(accounts);
+      if (!validation.valid) accounts = [];
+    } catch (error) { accounts = []; }
+  }
+  function byId() { return Model.indexById(accounts); }
+  function selectedAccount() { return accounts.find(function (item) { return item.id === selectedId; }) || null; }
+  function formParentId() {
+    return editingId ? (accounts.find(function (a) { return a.id === editingId; }) || {}).parentId || "" :
+      ( $("at-parent").value || draftParentId || "" );
+  }
+  function allDescendants(id) { return Model.descendants(accounts, id).map(function (a) { return a.id; }); }
+  function suggestedCode(parentId) {
+    var parent = parentId ? byId().get(parentId) : null;
+    var prefix = parent ? parent.code : "";
+    var siblings = accounts.filter(function (a) { return (a.parentId || "") === (parentId || ""); });
+    var used = new Set(siblings.map(function (a) { return a.code; }));
+    var n = 1, candidate = "";
+    do { candidate = prefix + String(n++); } while (used.has(candidate) && n < 10000);
+    return candidate;
+  }
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+  function element(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function childMap() {
+    var map = new Map();
+    accounts.forEach(function (account) {
+      var parent = account.parentId || "";
+      var list = map.get(parent) || [];
+      list.push(account);
+      map.set(parent, list);
+    });
+    map.forEach(function (list) { list.sort(Model.compareCode); });
+    return map;
+  }
+  function getVisibleIds(query) {
+    if (!query) return null;
+    var matching = new Set();
+    accounts.forEach(function (account) {
+      if ((account.code + " " + account.name + " " + account.nameEn).toLocaleLowerCase().indexOf(query) < 0) return;
+      var cursor = account, seen = new Set();
+      while (cursor && !seen.has(cursor.id)) {
+        matching.add(cursor.id); seen.add(cursor.id);
+        cursor = cursor.parentId ? byId().get(cursor.parentId) : null;
+      }
+    });
+    return matching;
+  }
+  function renderTree() {
+    var root = $("at-tree"), empty = $("at-tree-empty"), query = String(($("at-search").value || "")).trim().toLocaleLowerCase();
+    root.textContent = "";
+    if (!accounts.length) {
+      empty.classList.add("visible");
+      $("at-tree-count").textContent = "0 حساب";
+      return;
+    }
+    empty.classList.remove("visible");
+    var children = childMap(), visible = getVisibleIds(query), listRoot = element("ul");
+    function addLevel(parent, container) {
+      (children.get(parent || "") || []).forEach(function (account) {
+        if (visible && !visible.has(account.id)) return;
+        var kids = children.get(account.id) || [], li = element("li"), row = element("div", "at-tree-row");
+        var toggle = element("button", "at-tree-toggle", kids.length ? (collapsed[account.id] && !query ? "+" : "−") : "·");
+        toggle.type = "button";
+        toggle.disabled = !kids.length;
+        toggle.classList.toggle("spacer", !kids.length);
+        toggle.setAttribute("aria-label", kids.length ? ((collapsed[account.id] && !query) ? "فتح الفروع" : "طي الفروع") : "لا توجد فروع");
+        toggle.setAttribute("aria-expanded", kids.length ? String(!(collapsed[account.id] && !query)) : "false");
+        toggle.addEventListener("click", function (event) {
+          event.stopPropagation(); collapsed[account.id] = !collapsed[account.id]; renderTree();
+        });
+        var button = element("button", "at-tree-node" + (account.id === selectedId ? " selected" : ""));
+        button.type = "button"; button.setAttribute("role", "treeitem");
+        button.setAttribute("aria-selected", account.id === selectedId ? "true" : "false");
+        var code = element("span", "at-node-code", account.code);
+        var name = element("span", "at-node-name", account.name);
+        var kind = element("span", "at-node-kind", kids.length ? "رئيسي" : "فرعي");
+        button.appendChild(code); button.appendChild(name); button.appendChild(kind);
+        button.addEventListener("click", function () { selectAccount(account.id); });
+        row.appendChild(toggle); row.appendChild(button); li.appendChild(row);
+        if (kids.length && !(collapsed[account.id] && !query)) {
+          var nested = element("ul"); addLevel(account.id, nested); li.appendChild(nested);
+        }
+        container.appendChild(li);
+      });
+    }
+    addLevel("", listRoot);
+    // Orphaned records are never silently hidden; expose them at the root for review.
+    accounts.filter(function (a) { return a.parentId && !byId().has(a.parentId); }).forEach(function (account) {
+      var li = element("li"), row = element("div", "at-tree-row"), toggle = element("button", "at-tree-toggle spacer", "·");
+      toggle.type = "button"; toggle.disabled = true;
+      var button = element("button", "at-tree-node" + (account.id === selectedId ? " selected" : ""));
+      button.type = "button"; button.appendChild(element("span", "at-node-code", account.code));
+      button.appendChild(element("span", "at-node-name", account.name));
+      button.addEventListener("click", function () { selectAccount(account.id); });
+      row.appendChild(toggle); row.appendChild(button); li.appendChild(row); listRoot.appendChild(li);
+    });
+    root.appendChild(listRoot);
+    $("at-tree-count").textContent = accounts.length + " حساب";
+  }
+  function renderParentOptions(selectedParent) {
+    var select = $("at-parent"), prior = selectedParent || "";
+    select.textContent = "";
+    var rootOption = element("option", "", "— حساب رئيسي أعلى —");
+    rootOption.value = ""; select.appendChild(rootOption);
+    var excluded = editingId ? new Set([editingId].concat(allDescendants(editingId))) : new Set();
+    Model.sorted(accounts).forEach(function (account) {
+      if (excluded.has(account.id)) return;
+      var option = element("option", "", account.code + " — " + account.name);
+      option.value = account.id;
+      select.appendChild(option);
+    });
+    select.value = prior;
+  }
+  function setField(name, value) {
+    var el = $(FORM_FIELDS[name]);
+    if (el) el.value = value == null ? "" : String(value);
+  }
+  function setFormData(account) {
+    Object.keys(FORM_FIELDS).forEach(function (key) { setField(key, account ? account[key] : ""); });
+    Object.keys(CHECK_FIELDS).forEach(function (key) { $(CHECK_FIELDS[key]).checked = !!(account && account[key]); });
+    renderParentOptions(account ? account.parentId : draftParentId);
+    $("at-level").value = String(account ? Model.levelOf(account, byId()) : draftParentId ? Model.levelOf(byId().get(draftParentId), byId()) + 1 : 1);
+    $("at-level-badge").textContent = $("at-level").value;
+    $("at-form-title").textContent = account ? "تعديل بطاقة الحساب" : "بطاقة حساب جديدة";
+    $("at-form-hint").textContent = account ? "راجع بيانات الحساب وحدّث الحقول المطلوبة قبل الحفظ." : "أدخل رقم الحساب واسمه، ثم اربطه بحسابه الرئيسي إن وجد.";
+    $("at-save").textContent = account ? "حفظ التعديلات" : "حفظ الحساب";
+    $("at-delete").disabled = !account;
+    $("at-record-date").textContent = account ? "آخر تعديل: " + stamp(account.updatedAt) : "لم يتم الحفظ بعد";
+    $("at-created-by").textContent = account ? account.createdBy : "—";
+    $("at-updated-by").textContent = account ? account.updatedBy : "—";
+    $("at-created-at").textContent = account ? stamp(account.createdAt) : "—";
+    $("at-updated-at").textContent = account ? stamp(account.updatedAt) : "—";
+    updateParentLabel();
+    updateCodeWarning();
+  }
+  function updateParentLabel() {
+    var pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
+    $("at-parent-label").textContent = "الحساب الرئيسي: " + (parent ? parent.code + " — " + parent.name : "لا يوجد (حساب رئيسي)");
+    var level = pid && byId().has(pid) ? Model.levelOf(byId().get(pid), byId()) + 1 : 1;
+    $("at-level").value = String(editingId ? Model.levelOf(byId().get(editingId), byId()) : level);
+    $("at-level-badge").textContent = $("at-level").value;
+  }
+  function updateCodeWarning() {
+    var box = $("at-code-warning"), pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
+    var code = $("at-code").value.trim();
+    if (parent && code && parent.code && code.indexOf(parent.code) !== 0) {
+      box.textContent = "تنبيه تنظيمي: رقم الحساب لا يبدأ برقم الحساب الرئيسي (" + parent.code + "). يمكنك الحفظ، لكن راجع تسلسل الترقيم قبل التصدير.";
+      box.hidden = false;
+    } else { box.textContent = ""; box.hidden = true; }
+  }
+  function updateButtons() {
+    $("at-add-child").disabled = !selectedId;
+    $("at-add-sibling").disabled = !selectedId;
+    $("at-delete").disabled = !editingId;
+  }
+  function selectAccount(id) {
+    var account = accounts.find(function (a) { return a.id === id; });
+    if (!account) return;
+    selectedId = id; editingId = id; draftParentId = account.parentId || "";
+    setFormData(account); renderTree(); renderTable(); updateButtons();
+    if (activeTab !== "card") setTab("card");
+    status("تم فتح الحساب " + account.code, "ok");
+  }
+  function startNew(parentId) {
+    editingId = ""; draftParentId = parentId || ""; selectedId = parentId || "";
+    $("at-form").reset();
+    renderParentOptions(draftParentId);
+    $("at-classification").value = "other";
+    $("at-account-type").value = draftParentId ? "فرعي" : "رئيسي";
+    $("at-analytic-type").value = "none";
+    $("at-cash-flow").value = "none";
+    $("at-nature").value = "none";
+    $("at-report-type").value = "all";
+    $("at-contract-type").value = "none";
+    $("at-code").value = suggestedCode(draftParentId);
+    $("at-level").value = String(draftParentId && byId().has(draftParentId) ? Model.levelOf(byId().get(draftParentId), byId()) + 1 : 1);
+    $("at-level-badge").textContent = $("at-level").value;
+    $("at-form-title").textContent = "بطاقة حساب جديدة";
+    $("at-form-hint").textContent = "أدخل رقم الحساب واسمه، ثم اربطه بحسابه الرئيسي إن وجد.";
+    $("at-save").textContent = "حفظ الحساب";
+    $("at-delete").disabled = true;
+    $("at-record-date").textContent = "لم يتم الحفظ بعد";
+    $("at-created-by").textContent = "—"; $("at-updated-by").textContent = "—";
+    $("at-created-at").textContent = "—"; $("at-updated-at").textContent = "—";
+    updateParentLabel(); updateCodeWarning(); renderTree(); renderParentOptions(draftParentId); updateButtons();
+    $("at-code").focus();
+  }
+  function setTab(tab) {
+    activeTab = tab;
+    var card = tab === "card";
+    $("at-card-view").hidden = !card;
+    $("at-table-view").hidden = card;
+    $("at-tab-card").classList.toggle("active", card);
+    $("at-tab-table").classList.toggle("active", !card);
+    $("at-tab-card").setAttribute("aria-selected", String(card));
+    $("at-tab-table").setAttribute("aria-selected", String(!card));
+    if (!card) renderTable();
+  }
+  function renderTable() {
+    var body = $("at-table-body");
+    body.textContent = "";
+    var rows = Model.exportRows(accounts);
+    var sorted = Model.sorted(accounts);
+    rows.forEach(function (values, index) {
+      var account = sorted[index], tr = element("tr", account.id === selectedId ? "selected" : "");
+      values.forEach(function (value) { tr.appendChild(element("td", "", value)); });
+      tr.addEventListener("click", function () { selectAccount(account.id); });
+      body.appendChild(tr);
+    });
+    $("at-table-empty").hidden = !!rows.length;
+    $("at-table-count").textContent = rows.length + " حساب";
+  }
+  function renderStats() {
+    var map = byId(), parented = new Set(accounts.map(function (a) { return a.parentId; }).filter(Boolean));
+    var levels = accounts.map(function (a) { return Model.levelOf(a, map); });
+    $("at-stat-total").textContent = String(accounts.length);
+    $("at-stat-main").textContent = String(accounts.filter(function (a) { return parented.has(a.id); }).length);
+    $("at-stat-leaf").textContent = String(accounts.length - parented.size);
+    $("at-stat-level").textContent = String(levels.length ? Math.max.apply(null, levels) : 0);
+  }
+  function renderAll() {
+    renderTree(); renderTable(); renderStats(); updateButtons();
+  }
+  function readForm() {
+    var data = {};
+    Object.keys(FORM_FIELDS).forEach(function (key) { data[key] = $(FORM_FIELDS[key]).value.trim(); });
+    Object.keys(CHECK_FIELDS).forEach(function (key) { data[key] = $(CHECK_FIELDS[key]).checked; });
+    data.parentId = $("at-parent").value || "";
+    return data;
+  }
+  function saveAccount(event) {
+    event.preventDefault();
+    var data = readForm(), current = editingId ? accounts.find(function (a) { return a.id === editingId; }) : null;
+    if (!data.code || !data.name) { toast("رقم الحساب واسم الحساب حقول إلزامية.", true); return; }
+    if (accounts.some(function (a) { return a.code === data.code && a.id !== editingId; })) {
+      toast("رقم الحساب مستخدم بالفعل. اختر رقماً مختلفاً.", true); $("at-code").focus(); return;
+    }
+    if (editingId && data.parentId && (data.parentId === editingId || allDescendants(editingId).indexOf(data.parentId) >= 0)) {
+      toast("لا يمكن نقل الحساب إلى نفسه أو إلى أحد فروعه.", true); return;
+    }
+    if (data.parentId && !byId().has(data.parentId)) { toast("الحساب الرئيسي المحدد غير موجود.", true); return; }
+    var now = Date.now();
+    var record = Model.normalizeAccount(Object.assign({}, current || {}, data, {
+      id: current ? current.id : undefined,
+      createdAt: current ? current.createdAt : now,
+      updatedAt: now,
+      createdBy: current ? current.createdBy : "المستخدم الحالي",
+      updatedBy: "المستخدم الحالي"
+    }));
+    var next = current ? accounts.map(function (a) { return a.id === current.id ? record : a; }) : accounts.concat([record]);
+    var validation = Model.validate(next);
+    if (!validation.valid) { toast(validation.errors[0].message, true); status("تعذر الحفظ بسبب خطأ في بنية الدليل", "bad"); return; }
+    accounts = Model.sorted(next); selectedId = record.id; editingId = record.id; draftParentId = record.parentId;
+    persist(); renderAll(); setFormData(record);
+    if (validation.warnings.length) {
+      $("at-code-warning").textContent = validation.warnings[0].message;
+      $("at-code-warning").hidden = false;
+      toast("تم الحفظ مع تنبيه في ترقيم الحساب. راجع التنبيه قبل التصدير.");
+    } else { $("at-code-warning").hidden = true; toast("تم حفظ الحساب بنجاح."); }
+  }
+  function deleteAccount() {
+    var account = accounts.find(function (a) { return a.id === editingId; });
+    if (!account) return;
+    var childCount = Model.descendants(accounts, account.id).length;
+    var message = childCount ? "سيتم حذف الحساب " + account.code + " وجميع فروعه التابعة وعددها " + childCount + ". هل تريد المتابعة؟" :
+      "هل تريد حذف الحساب " + account.code + " — " + account.name + "؟";
+    if (!window.confirm(message)) return;
+    var remove = new Set([account.id].concat(allDescendants(account.id)));
+    accounts = accounts.filter(function (a) { return !remove.has(a.id); });
+    selectedId = ""; editingId = ""; draftParentId = "";
+    persist(); renderAll(); startNew("");
+    toast("تم حذف الحساب والفرع المحدد.");
+  }
+  function templateAccounts() {
+    var rows = [
+      ["1", "نشاط تجاري", "0"], ["2", "نشاط صناعي", "0"],
+      ["21", "مكتب المدير العام", "2"], ["22", "الإدارة المالية", "2"],
+      ["23", "إدارة الموارد البشرية والشؤون الإدارية", "2"], ["24", "إدارة المبيعات والتسويق", "2"],
+      ["25", "الإدارة الفنية", "2"], ["26", "إدارة المشتريات الخارجية والمراسلات التجارية", "2"],
+      ["221", "قسم الحسابات", "22"], ["2211", "الحسابات المالية", "221"],
+      ["2212", "حسابات المخازن", "221"], ["2213", "مراجعة الحسابات", "221"],
+      ["231", "الموارد البشرية", "23"], ["2311", "الموارد البشرية", "231"],
+      ["23111", "الموارد البشرية", "2311"], ["232", "الشؤون الإدارية", "23"],
+      ["2321", "الشؤون الإدارية", "232"], ["23211", "الشؤون الإدارية", "2321"]
+    ];
+    var codeIds = {}, list = [];
+    rows.forEach(function (row) {
+      var parentId = row[2] === "0" ? "" : (codeIds[row[2]] || "");
+      var a = Model.normalizeAccount({ code: row[0], name: row[1], parentId: parentId,
+        classification: row[0] === "1" || row[0] === "2" ? "other" : "expense",
+        accountType: parentId ? "فرعي" : "رئيسي" });
+      codeIds[row[0]] = a.id; list.push(a);
+    });
+    return list;
+  }
+  function loadSample() {
+    if (accounts.length && !window.confirm("سيتم استبدال الدليل الحالي بالنموذج التجريبي المأخوذ من الصورة. هل تريد المتابعة؟")) return;
+    accounts = templateAccounts(); collapsed = {}; selectedId = ""; editingId = "";
+    persist(); renderAll(); startNew("");
+    toast("تم تحميل نموذج الحسابات الظاهر في الصورة. يمكنك تعديله بالكامل.");
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), anchor = element("a");
+    anchor.href = url; anchor.download = name; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+  var CORE_HEADERS = ["رقم الحساب", "الاسم", "المستوى", "النوع", "الحساب الرئيسي"];
+  var DETAIL_HEADERS = ["رقم الحساب", "اسم الحساب", "الاسم الإنجليزي", "الحساب الرئيسي", "المستوى", "تصنيف الحساب",
+    "نوع الحساب", "مجموعة الحسابات", "نوع الحساب التحليلي", "نوع التدفق النقدي", "طبيعة الحساب", "نوع التقرير",
+    "تاريخ آخر مطابقة", "رقم الحساب العام", "استخدام مراكز التكلفة", "استخدام المشاريع", "نوع الحساب الاتفاقي",
+    "الحساب المقفل", "الربط مع نظام الإنتاج", "موقوف", "ملاحظات", "تاريخ الإدخال", "تاريخ آخر تعديل"];
+  function exportWorkbook() {
+    if (!accounts.length) { toast("لا توجد حسابات لتصديرها.", true); return; }
+    var coreRows = Model.exportRows(accounts), detailRows = Model.detailRows(accounts);
+    var filename = "دليل_الحسابات_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    if (window.XLSX && XLSX.utils && XLSX.writeFile) {
+      var workbook = XLSX.utils.book_new();
+      var summary = XLSX.utils.aoa_to_sheet([CORE_HEADERS].concat(coreRows));
+      summary["!cols"] = [{ wch: 17 }, { wch: 44 }, { wch: 12 }, { wch: 14 }, { wch: 18 }];
+      summary["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
+      summary["!autofilter"] = { ref: "A1:E" + (coreRows.length + 1) };
+      XLSX.utils.book_append_sheet(workbook, summary, "دليل الحسابات");
+      var details = XLSX.utils.aoa_to_sheet([DETAIL_HEADERS].concat(detailRows));
+      details["!cols"] = DETAIL_HEADERS.map(function (_, index) { return { wch: index === 1 ? 38 : 19 }; });
+      details["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
+      details["!autofilter"] = { ref: "A1:W" + (detailRows.length + 1) };
+      XLSX.utils.book_append_sheet(workbook, details, "تفاصيل الحسابات");
+      XLSX.writeFile(workbook, filename, { compression: true });
+      status("تم إعداد ملف Excel", "ok"); toast("تم تصدير دليل الحسابات إلى Excel بورقتين.");
+      return;
+    }
+    exportExcelXml(coreRows, detailRows, filename.replace(/\.xlsx$/, ".xls"));
+  }
+  function xmlEscape(value) {
+    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  }
+  function xmlSheet(name, headers, rows) {
+    var all = [headers].concat(rows), xml = '<Worksheet ss:Name="' + xmlEscape(name) + '"><Table>';
+    all.forEach(function (row, ri) {
+      xml += "<Row>";
+      row.forEach(function (cell) {
+        var type = typeof cell === "number" ? "Number" : "String";
+        xml += '<Cell' + (ri === 0 ? ' ss:StyleID="Header"' : "") + '><Data ss:Type="' + type + '">' + xmlEscape(cell) + "</Data></Cell>";
+      });
+      xml += "</Row>";
+    });
+    return xml + "</Table><WorksheetOptions xmlns=\"urn:schemas-microsoft-com:office:excel\"><DisplayRightToLeft/><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions></Worksheet>";
+  }
+  function exportExcelXml(coreRows, detailRows, filename) {
+    var xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
+      '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+      '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#087F83" ss:Pattern="Solid"/></Style></Styles>' +
+      xmlSheet("دليل الحسابات", CORE_HEADERS, coreRows) + xmlSheet("تفاصيل الحسابات", DETAIL_HEADERS, detailRows) +
+      "</Workbook>";
+    download(new Blob(["\ufeff", xml], { type: "application/vnd.ms-excel;charset=utf-8" }), filename);
+    status("تم إعداد ملف Excel المتوافق", "ok");
+    toast("تم التصدير بصيغة Excel متوافقة (XLS).");
+  }
+  function backupJson() {
+    var data = { schemaVersion: 1, exportedAt: new Date().toISOString(), accounts: accounts };
+    download(new Blob(["\ufeff", JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" }),
+      "نسخة_دليل_الحسابات_" + new Date().toISOString().slice(0, 10) + ".json");
+    toast("تم تنزيل النسخة الاحتياطية JSON.");
+  }
+  function restoreJson(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result || ""));
+        var incoming = Array.isArray(parsed) ? parsed : parsed.accounts;
+        if (!Array.isArray(incoming)) throw new Error("لا توجد قائمة حسابات في الملف.");
+        var normalized = incoming.map(Model.normalizeAccount), validation = Model.validate(normalized);
+        if (!validation.valid) throw new Error(validation.errors[0].message);
+        if (!window.confirm("سيتم استبدال الدليل الحالي بعدد " + normalized.length + " حساباً. هل تريد المتابعة؟")) return;
+        accounts = Model.sorted(normalized); selectedId = ""; editingId = ""; collapsed = {};
+        persist(); renderAll(); startNew(""); toast("تمت استعادة النسخة الاحتياطية بنجاح.");
+      } catch (error) { toast("تعذر استعادة الملف: " + error.message, true); }
+    };
+    reader.onerror = function () { toast("تعذر قراءة ملف النسخة الاحتياطية.", true); };
+    reader.readAsText(file, "utf-8");
+  }
+  function normalizeHeader(value) {
+    return String(value == null ? "" : value).replace(/[\u064b-\u065f\u0670\u0640]/g, "").replace(/\s+/g, "").toLowerCase();
+  }
+  function importExcel(file) {
+    if (!window.XLSX || !XLSX.read) { toast("مكتبة قراءة Excel غير متاحة حالياً. استورد نسخة JSON أو أعد المحاولة مع اتصال الإنترنت.", true); return; }
+    var reader = new FileReader();
+    reader.onload = function (event) {
+      try {
+        var workbook = XLSX.read(event.target.result, { type: "array", cellDates: false });
+        var sheet = workbook.Sheets[workbook.SheetNames[0]];
+        var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        if (!rows.length) throw new Error("ورقة Excel فارغة.");
+        var headers = rows[0].map(normalizeHeader);
+        function col(aliases) { return headers.findIndex(function (h) { return aliases.some(function (alias) { return h === normalizeHeader(alias); }); }); }
+        var codeCol = col(["رقمالحساب", "الحساب", "accountcode", "code"]);
+        var nameCol = col(["الاسم", "اسمالحساب", "accountname", "name"]);
+        var parentCol = col(["الحسابالرئيسي", "الحسابالاب", "parentaccount", "parent"]);
+        var typeCol = col(["النوع", "نوعالحساب", "accounttype"]);
+        var levelCol = col(["المستوى", "المرتبة", "level"]);
+        if (codeCol < 0 || nameCol < 0) throw new Error("لم نعثر على عمودي «رقم الحساب» و«الاسم» في أول ورقة.");
+        var raw = rows.slice(1).filter(function (row) { return String(row[codeCol] || "").trim() && String(row[nameCol] || "").trim(); });
+        if (!raw.length) throw new Error("لا توجد صفوف حسابات قابلة للاستيراد.");
+        var codeToId = {}, pending = raw.map(function (row) {
+          var code = String(row[codeCol]).trim(), a = Model.normalizeAccount({
+            code: code, name: String(row[nameCol]).trim(),
+            accountType: typeCol >= 0 ? String(row[typeCol] || "فرعي").trim() : "فرعي"
+          });
+          codeToId[code] = a.id;
+          return { row: row, account: a, parentCode: parentCol >= 0 ? String(row[parentCol] || "").trim() : "" };
+        });
+        pending.forEach(function (item) {
+          var parent = item.parentCode && item.parentCode !== "0" ? item.parentCode : "";
+          if (!parent && item.account.code.length > 1) {
+            var candidate = item.account.code.slice(0, -1);
+            while (candidate && !codeToId[candidate]) candidate = candidate.slice(0, -1);
+            parent = candidate;
+          }
+          item.account.parentId = parent ? (codeToId[parent] || "") : "";
+        });
+        var imported = pending.map(function (item) { return item.account; });
+        var validation = Model.validate(imported);
+        if (!validation.valid) throw new Error(validation.errors[0].message);
+        if (accounts.length && !window.confirm("سيتم استبدال الدليل الحالي بـ " + imported.length + " حساباً من ملف Excel. هل تريد المتابعة؟")) return;
+        accounts = Model.sorted(imported); selectedId = ""; editingId = ""; collapsed = {};
+        persist(); renderAll(); startNew("");
+        toast("تم استيراد " + imported.length + " حساباً من Excel.");
+        if (validation.warnings.length) toast("تم الاستيراد؛ توجد ملاحظات على ترقيم بعض الحسابات.");
+      } catch (error) { toast("تعذر استيراد Excel: " + error.message, true); }
+    };
+    reader.onerror = function () { toast("تعذر قراءة ملف Excel.", true); };
+    reader.readAsArrayBuffer(file);
+  }
+  function clearAll() {
+    if (!accounts.length) { toast("الدليل فارغ بالفعل."); return; }
+    if (!window.confirm("سيتم حذف جميع الحسابات المحفوظة محلياً في هذا المتصفح. تأكد من تنزيل نسخة JSON أولاً. هل تريد المتابعة؟")) return;
+    accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
+    try { localStorage.removeItem(STORAGE_KEY); } catch (error) {}
+    renderAll(); startNew(""); status("تم تصفير الدليل", "ok"); toast("تم تصفير دليل الحسابات. لم تُحذف أي إعدادات أو بيانات أخرى.");
+  }
+  function bind() {
+    $("at-form").addEventListener("submit", saveAccount);
+    $("at-add-root").addEventListener("click", function () { startNew(""); });
+    $("at-empty-add").addEventListener("click", function () { startNew(""); });
+    $("at-add-child").addEventListener("click", function () { if (selectedId) startNew(selectedId); });
+    $("at-add-sibling").addEventListener("click", function () {
+      var account = selectedAccount(); if (account) startNew(account.parentId || "");
+    });
+    $("at-new").addEventListener("click", function () { startNew(draftParentId); });
+    $("at-delete").addEventListener("click", deleteAccount);
+    $("at-search").addEventListener("input", renderTree);
+    $("at-parent").addEventListener("change", function () {
+      draftParentId = $("at-parent").value || "";
+      if (!editingId && (!$("at-code").value.trim() || $("at-code").value === suggestedCode(""))) $("at-code").value = suggestedCode(draftParentId);
+      updateParentLabel(); updateCodeWarning();
+      if (!editingId) $("at-account-type").value = draftParentId ? "فرعي" : "رئيسي";
+    });
+    $("at-code").addEventListener("input", updateCodeWarning);
+    $("at-tab-card").addEventListener("click", function () { setTab("card"); });
+    $("at-tab-table").addEventListener("click", function () { setTab("table"); });
+    $("at-export-excel").addEventListener("click", exportWorkbook);
+    $("at-table-export").addEventListener("click", exportWorkbook);
+    $("at-backup-json").addEventListener("click", backupJson);
+    $("at-restore-json").addEventListener("click", function () { $("at-json-file").click(); });
+    $("at-json-file").addEventListener("change", function () { if (this.files && this.files[0]) restoreJson(this.files[0]); this.value = ""; });
+    $("at-import-excel").addEventListener("click", function () { $("at-excel-file").click(); });
+    $("at-excel-file").addEventListener("change", function () { if (this.files && this.files[0]) importExcel(this.files[0]); this.value = ""; });
+    $("at-clear").addEventListener("click", clearAll);
+    $("at-expand-all").addEventListener("click", function () { collapsed = {}; renderTree(); });
+    $("at-collapse-all").addEventListener("click", function () {
+      var hasChildren = childMap(); collapsed = {};
+      hasChildren.forEach(function (children, id) { if (id) collapsed[id] = true; });
+      renderTree();
+    });
+    $("at-load-sample").addEventListener("click", loadSample);
+  }
+  function init() {
+    if (initialized) return;
+    initialized = true;
+    loadSaved(); bind(); renderAll(); startNew("");
+    if (accounts.length) status("تم تحميل " + accounts.length + " حساباً من الحفظ المحلي", "ok");
+  }
+  window.AccountTreeApp = { init: init, getAccounts: function () { return accounts.slice(); } };
+})();
