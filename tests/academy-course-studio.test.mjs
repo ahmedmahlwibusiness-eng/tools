@@ -195,3 +195,33 @@ test('academy competency report UI renders aggregated tables and exports CSV', (
   assert.ok(academy.includes('data-action="export-competency-report"'));
   assert.ok(academy.includes("var content='\\uFEFF'"));
 });
+
+test('employees can submit practical evidence only for their own development-plan goals', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/practical" && request.method === "POST"'));
+  assert.ok(worker.includes('const subject = String(identity && identity.claims && identity.claims.sub || "").trim()'));
+  assert.ok(worker.includes('find(item => item && item.id === planId)'));
+  assert.ok(worker.includes('applicationSummary.length < 20 || applicationSummary.length > 3000'));
+  assert.ok(worker.includes('parsed.protocol !== "https:"'));
+  assert.ok(worker.includes('item.planId === planId && item.status === "pending"'));
+  assert.ok(worker.includes('practicalSubmissions: practicalSubmissions.map'));
+});
+
+test('only academy administrators can approve or return practical evidence with an audit comment', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/practical/review" && request.method === "PUT"'));
+  assert.ok(worker.includes('مراجعة التطبيق العملي متاحة لمدير الأكاديمية فقط'));
+  assert.ok(worker.includes('["approved", "returned"].includes(decision)'));
+  assert.ok(worker.includes('managerComment.length < 5'));
+  assert.ok(worker.includes('target.reviewedBy'));
+  assert.ok(worker.includes('target.reviewedAt'));
+  assert.ok(academy.includes("api('/api/academy/practical/review','PUT'"));
+});
+
+test('academy practical evidence UI supports employee submission, review and history', () => {
+  assert.ok(academy.includes('function practicalSubmissionCenter(planId)'));
+  assert.ok(academy.includes('function reviewPracticalSubmission(submissionId,decision)'));
+  assert.ok(academy.includes('data-action="practical"'));
+  assert.ok(academy.includes('data-action="review-practical"'));
+  assert.ok(academy.includes('name="applicationSummary"'));
+  assert.ok(academy.includes('name="evidenceUrl"'));
+  assert.ok(academy.includes('practicalStatusLabel'));
+});
