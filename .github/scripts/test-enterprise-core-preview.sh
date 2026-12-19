@@ -51,4 +51,7 @@ if d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,e
   exit 1
 fi
 
+echo "Checking phase 2 workforce and access tables..."
+d1 "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('job_titles','cost_centers','employment_history','access_grants') ORDER BY name;"
+d1 "SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_job_titles_company_status','idx_cost_centers_company_parent','idx_access_grants_subject') ORDER BY name;"
 echo "All Enterprise Core preview D1 constraint tests passed. Temporary fixtures will now be removed."
