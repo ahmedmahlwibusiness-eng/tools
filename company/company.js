@@ -218,7 +218,7 @@ function renderSetupWizardStep() {
   var controls=$('.setup-wizard-controls');
   var actions=$('.setup-wizard-actions');
   if(setupWizardFinished){
-    position.textContent='اكتملت 7 خطوات';
+    position.textContent='اكتملت المتطلبات الأساسية';
     title.textContent='اكتملت التهيئة الأساسية';
     description.textContent='تم استيفاء المتطلبات الإلزامية للشركة. راجع بيانات المستخدمين الفعلية قبل بدء التشغيل.';
     status.textContent='مكتمل';status.dataset.state='done';
