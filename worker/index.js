@@ -321,6 +321,16 @@ const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
 const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_META = {
+  general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
+  accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] },
+  factory: { title: "فهم بيئة المصنع والإنتاج", answers: [1, 1, 1] },
+  communication: { title: "التواصل والكتابة الإدارية", answers: [1, 1, 1] },
+  digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] },
+  safety: { title: "السلامة والصحة المهنية", answers: [1, 1, 1] },
+  leadership: { title: "القيادة والعمل الجماعي", answers: [1, 1, 1] },
+  problem: { title: "التفكير والتحليل وحل المشكلات", answers: [1, 1, 1] }
+};
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -4474,14 +4484,23 @@ const origin = request.headers.get("Origin") || "";
         }
         const body = await request.json();
         const courseId = String(body && body.courseId || "").trim();
-        if (!/^c[a-z0-9_-]{4,30}$/.test(courseId)) return json({ error: { message: "الدورة غير صالحة لإصدار شهادة." } }, 400, cors);
+        const staticCourse = ACADEMY_STATIC_COURSE_META[courseId] || null;
+        if (!staticCourse && !/^c[a-z0-9_-]{4,30}$/.test(courseId)) {
+          return json({ error: { message: "الدورة غير صالحة لإصدار شهادة." } }, 400, cors);
+        }
         const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
-        const course = (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item && item.id === courseId);
-        if (!course) return json({ error: { message: "بيانات الدورة غير موجودة؛ لا يمكن إصدار شهادة." } }, 404, cors);
+        const course = staticCourse ? null :
+          (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item && item.id === courseId);
+        if (!staticCourse && !course) return json({ error: { message: "بيانات الدورة غير موجودة؛ لا يمكن إصدار شهادة." } }, 404, cors);
+        const courseTitle = staticCourse ? staticCourse.title : String(course.title || "");
         const subject = String(identity && identity.claims && identity.claims.sub || "");
         if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الإنجاز." } }, 401, cors);
-        const profile = await academyLearnerProfile(env, identity);
-        if (!academyCourseAudienceMatches(course, profile)) return json({ error: { message: "هذه الدورة غير مخصصة لملفك الوظيفي." } }, 403, cors);
+        if (course) {
+          const profile = await academyLearnerProfile(env, identity);
+          if (!academyCourseAudienceMatches(course, profile)) {
+            return json({ error: { message: "هذه الدورة غير مخصصة لملفك الوظيفي." } }, 403, cors);
+          }
+        }
         const employeeRecord = await academyProfileBySubject(env, subject);
         const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
         const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
@@ -4504,7 +4523,7 @@ const origin = request.headers.get("Origin") || "";
           identity.claims.name || identity.claims.displayName || identity.username ||
           identity.email && identity.email.split("@")[0] || "متدرب").trim().slice(0, 100);
         const certificate = {
-          id, courseId, courseTitle: String(course.title || "").slice(0, 120),
+          id, courseId, courseTitle: String(courseTitle || "").slice(0, 120),
           holderName, serialNumber, verificationCode,
           issuedAt, score: Number(passed[0].score) || 0, status: "valid",
           issuer: "أكاديمية تطوير الموظفين"
@@ -5167,7 +5186,6 @@ const origin = request.headers.get("Origin") || "";
         }
         const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
         const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
-        const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
         const verifiedPass = (Array.isArray(progress.attempts) ? progress.attempts : []).some(item =>
           item && item.verified === true && item.track === courseId && Number(item.score) >= 70);
         const isStaticCourse = ACADEMY_STATIC_COURSE_IDS.has(courseId);
@@ -5175,15 +5193,14 @@ const origin = request.headers.get("Origin") || "";
         const customCourse = (Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
           .find(item => item && item.id === courseId && item.status === "published");
         if (!isStaticCourse && !customCourse) return json({ error: { message: "الدورة غير موجودة أو لم تعد منشورة." } }, 404, cors);
-        if (!completedIds.has(courseId) && !verifiedPass) {
-          return json({ error: { message: "يمكنك تقييم الدورة بعد إكمالها فقط." } }, 403, cors);
+        if (!verifiedPass) {
+          return json({ error: { message: "يمكنك تقييم الدورة بعد اجتياز الاختبار الموثق على الخادم." } }, 403, cors);
         }
         if (customCourse) {
           const profile = await academyLearnerProfile(env, identity);
           if (!academyCourseAudienceMatches(customCourse, profile)) {
             return json({ error: { message: "هذه الدورة غير متاحة لملفك الوظيفي." } }, 403, cors);
           }
-          if (!verifiedPass) return json({ error: { message: "يلزم اجتياز اختبار الدورة الموثق قبل تقييمها." } }, 403, cors);
         }
         const title = customCourse ? String(customCourse.title || "") : ({
           general: "الثقافة المهنية وتطوير الذات",
@@ -5353,17 +5370,25 @@ const origin = request.headers.get("Origin") || "";
         }
         const body = await request.json();
         const track = String(body && body.track || "");
-        if (!/^c[a-z0-9_-]{4,30}$/.test(track) || !Array.isArray(body.answers) || body.answers.length > 20) {
+        const staticCourse = ACADEMY_STATIC_COURSE_META[track] || null;
+        if ((!staticCourse && !/^c[a-z0-9_-]{4,30}$/.test(track)) || !Array.isArray(body.answers) || body.answers.length > 20) {
           return json({ error: { message: "بيانات الاختبار غير صالحة." } }, 400, cors);
         }
         const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
-        const course = (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item.id === track && item.status === "published");
-        if (!course || !course.lesson || !Array.isArray(course.lesson.quiz)) return json({ error: { message: "الدورة غير متاحة أو لم تعد منشورة." } }, 404, cors);
-        const learnerProfile = await academyLearnerProfile(env, identity);
-        if (!academyCourseAudienceMatches(course, learnerProfile)) {
-          return json({ error: { message: "هذه الدورة مخصصة لقسم أو مسمى وظيفي آخر." } }, 403, cors);
+        const course = staticCourse ? null :
+          (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item.id === track && item.status === "published");
+        if (!staticCourse && (!course || !course.lesson || !Array.isArray(course.lesson.quiz))) {
+          return json({ error: { message: "الدورة غير متاحة أو لم تعد منشورة." } }, 404, cors);
         }
-        const questions = course.lesson.quiz;
+        if (course) {
+          const learnerProfile = await academyLearnerProfile(env, identity);
+          if (!academyCourseAudienceMatches(course, learnerProfile)) {
+            return json({ error: { message: "هذه الدورة مخصصة لقسم أو مسمى وظيفي آخر." } }, 403, cors);
+          }
+        }
+        const questions = staticCourse
+          ? staticCourse.answers.map(answer => ["", [], answer, "تم تصحيح الإجابة وفق محتوى الدرس."])
+          : course.lesson.quiz;
         if (body.answers.length !== questions.length) return json({ error: { message: "عدد الإجابات لا يطابق عدد الأسئلة." } }, 400, cors);
         let correct = 0;
         const details = questions.map((question, index) => {
@@ -5424,19 +5449,24 @@ const origin = request.headers.get("Origin") || "";
         const previous = await env.ACCESS_KV.get(key, "json") || {};
         const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
         const customIds = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : []).map(course => String(course.id || "")));
+        const verifiedCourseIds = new Set([...customIds, ...ACADEMY_STATIC_COURSE_IDS]);
         const lessonsFromClient = (Array.isArray(body.lessons) ? body.lessons : [])
-          .map(x => String(x || "")).filter(x => /^[a-z]{3,24}$/.test(x) && !customIds.has(x)).slice(0, 100);
-        const verifiedCustomAttempts = (Array.isArray(previous.attempts) ? previous.attempts : [])
-          .filter(x => x && x.verified === true && customIds.has(String(x.track || "")));
+          .map(x => String(x || "")).filter(x => /^[a-z]{3,24}$/.test(x) && !verifiedCourseIds.has(x)).slice(0, 100);
+        const verifiedCourseAttempts = (Array.isArray(previous.attempts) ? previous.attempts : [])
+          .filter(x => x && x.verified === true && verifiedCourseIds.has(String(x.track || "")));
+        const legacyStaticAttempts = (Array.isArray(previous.attempts) ? previous.attempts : [])
+          .filter(x => x && x.verified !== true && ACADEMY_STATIC_COURSE_IDS.has(String(x.track || ""))).slice(-100);
         const clientAttempts = (Array.isArray(body.attempts) ? body.attempts : []).slice(-200)
           .map(x => ({
             track: String(x && x.track || "").slice(0, 32),
             score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
             at: String(x && x.at || "").slice(0, 40)
-          })).filter(x => !customIds.has(x.track));
-        const attempts = [...clientAttempts, ...verifiedCustomAttempts].slice(-200);
-        const verifiedCompletions = verifiedCustomAttempts.filter(x => Number(x.score) >= 70).map(x => x.track);
-        const lessons = [...new Set([...lessonsFromClient, ...verifiedCompletions])].slice(0, 100);
+          })).filter(x => !verifiedCourseIds.has(x.track));
+        const attempts = [...clientAttempts, ...legacyStaticAttempts, ...verifiedCourseAttempts].slice(-200);
+        const verifiedCompletions = verifiedCourseAttempts.filter(x => Number(x.score) >= 70).map(x => x.track);
+        const legacyStaticLessons = (Array.isArray(previous.lessons) ? previous.lessons : [])
+          .map(String).filter(id => ACADEMY_STATIC_COURSE_IDS.has(id));
+        const lessons = [...new Set([...lessonsFromClient, ...legacyStaticLessons, ...verifiedCompletions])].slice(0, 100);
         const diagnostic = body.diagnostic && typeof body.diagnostic === "object" ? {
           score: Math.max(0, Math.min(100, Math.round(Number(body.diagnostic.score) || 0))),
           at: String(body.diagnostic.at || "").slice(0, 40)
