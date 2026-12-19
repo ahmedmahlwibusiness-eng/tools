@@ -4900,12 +4900,22 @@ const origin = request.headers.get("Origin") || "";
           .filter(x => x && x.verified === true && verifiedCourseIds.has(String(x.track || "")));
         const legacyStaticAttempts = (Array.isArray(previous.attempts) ? previous.attempts : [])
           .filter(x => x && x.verified !== true && ACADEMY_STATIC_COURSE_IDS.has(String(x.track || ""))).slice(-100);
+        const practicalTrackIds = new Set(["accounting_inventory_lab", "accounting_bank_journal_lab"]);
         const clientAttempts = (Array.isArray(body.attempts) ? body.attempts : []).slice(-200)
-          .map(x => ({
-            track: String(x && x.track || "").slice(0, 32),
-            score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
-            at: String(x && x.at || "").slice(0, 40)
-          })).filter(x => !verifiedCourseIds.has(x.track));
+          .map(x => {
+            const track = String(x && x.track || "").slice(0, 32);
+            const practical = practicalTrackIds.has(track) && x && x.practical === true;
+            return {
+              track,
+              score: Math.max(0, Math.min(100, Math.round(Number(x && x.score) || 0))),
+              at: String(x && x.at || "").slice(0, 40),
+              ...(practical ? {
+                practical: true,
+                competencies: [...new Set((Array.isArray(x.competencies) ? x.competencies : [])
+                  .map(value => String(value || "").trim().slice(0, 60)).filter(Boolean))].slice(0, 10)
+              } : {})
+            };
+          }).filter(x => !verifiedCourseIds.has(x.track));
         const attempts = [...clientAttempts, ...legacyStaticAttempts, ...verifiedCourseAttempts].slice(-200);
         const verifiedCompletions = verifiedCourseAttempts.filter(x => Number(x.score) >= 70).map(x => x.track);
         const legacyStaticLessons = (Array.isArray(previous.lessons) ? previous.lessons : [])
