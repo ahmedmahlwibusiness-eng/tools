@@ -321,3 +321,43 @@ test('static course answer keys stay in the Worker and all built-in quiz submiss
   assert.ok(!academy.includes('ok=v===q[2]'));
   assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
 });
+
+test('academy department managers are appointed by the system administrator and restricted to assigned departments', () => {
+  assert.ok(worker.includes('const ACADEMY_MANAGERS_KEY = "academy-managers-v1"'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/managers"'));
+  assert.ok(worker.includes('تعيين مديري الأقسام متاح لمدير النظام فقط'));
+  assert.ok(worker.includes('function academyManagerCanReviewProfile(grant, profile)'));
+  assert.ok(worker.includes('هذا الموظف خارج نطاق الأقسام المصرح لك بمراجعتها'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/access"'));
+  assert.ok(academy.includes('function academyManagersCenter()'));
+  assert.ok(academy.includes('data-action="manager-access"'));
+  assert.ok(academy.includes('if(!canReview){home();return}'));
+});
+
+test('academy review directory enriches employees from linked company employment records', () => {
+  assert.ok(worker.includes('async function academyLinkedEmploymentProfile(env, provider, subject)'));
+  assert.ok(worker.includes('const profile = await academyProfileBySubject(env, subject) || {}'));
+  assert.ok(worker.includes('employeeNumbers: Array.isArray(profile.employeeNumbers) ? profile.employeeNumbers : []'));
+  assert.ok(worker.includes('departments: academyCleanAudienceList(profile.departments'));
+});
+
+test('academy assignments support the eight built-in learning tracks', () => {
+  assert.ok(worker.includes('ACADEMY_STATIC_COURSE_META[courseId]'));
+  assert.ok(worker.includes('ACADEMY_STATIC_COURSE_IDS.has(String(item.track || ""))'));
+  assert.ok(academy.includes('var published=tracks.filter(function(course){return !/^c[a-z0-9_-]{4,30}$/.test(course.id)||course.status===\'published\'});'));
+});
+
+test('academy course studio edits existing courses without changing their identifiers', () => {
+  assert.ok(academy.includes('function studio(editing)'));
+  assert.ok(academy.includes('data-action="edit-course"'));
+  assert.ok(academy.includes('var index=customCourses.findIndex(function(c){return c.id===id})'));
+  assert.ok(academy.includes('Math.min(20,quizData.length||3)'));
+  assert.ok(academy.includes('if(index>=0)customCourses[index]=course;else customCourses.push(course)'));
+});
+
+test('department managers can link approved built-in tracks to development plans', () => {
+  assert.ok(worker.includes('ACADEMY_STATIC_COURSE_META[item.courseId]'));
+  assert.ok(worker.includes('ACADEMY_STATIC_COURSE_META[courseId]'));
+  assert.ok(worker.includes('...ACADEMY_STATIC_COURSE_IDS'));
+  assert.ok(academy.includes('var published=tracks.filter(function(course){return !/^c[a-z0-9_-]{4,30}$/.test(course.id)||course.status===\'published\'});'));
+});
