@@ -1848,57 +1848,75 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  }
  if(originalInternalAccess===undefined)kvData.delete('internal-tool-access-v1');else kvData.set('internal-tool-access-v1',originalInternalAccess);
 
- // Owner can delete an appointed assistant manager; assistants, owners and legacy admins cannot be deleted by this route.
+ // Only the system owner can delete internal employees, assistant admins, and department managers.
  const assistantAccessOriginal=kvData.get('internal-tool-access-v1');
  const assistantAccess=assistantAccessOriginal?JSON.parse(assistantAccessOriginal):{schemaVersion:1,users:{}};
  assistantAccess.users=assistantAccess.users||{};
  assistantAccess.users.deleteassistant={pdf:true,budget:true};
+ assistantAccess.users.deletemanager={budget:true};
  await kv.put('internal-tool-access-v1',JSON.stringify(assistantAccess));
  await kv.put('internal-user:deleteassistant',JSON.stringify({
   username:'deleteassistant',displayName:'مساعد للاختبار',role:'assistant',enabled:true,
   assistantScopes:['manage_tool_permissions','manage_academy_managers']
  }));
  await kv.put('internal-session:deleteassistant-1',JSON.stringify({username:'deleteassistant',expiresAt:Date.now()+60000}));
+ await kv.put('internal-user:deletemanager',JSON.stringify({
+  username:'deletemanager',displayName:'مدير الإدارة للاختبار',jobTitle:'مدير الإدارة',role:'admin',enabled:true
+ }));
+ await kv.put('internal-session:deletemanager-1',JSON.stringify({username:'deletemanager',expiresAt:Date.now()+60000}));
  const originalChatManagers=kvData.get('chat-group-managers-v1');
  const chatManagersFixture=originalChatManagers?JSON.parse(originalChatManagers):{usernames:[]};
  chatManagersFixture.usernames=Array.isArray(chatManagersFixture.usernames)?chatManagersFixture.usernames:[];
- if(!chatManagersFixture.usernames.includes('deleteassistant'))chatManagersFixture.usernames.push('deleteassistant');
+ for(const name of ['deleteassistant','deletemanager']) {
+  if(!chatManagersFixture.usernames.includes(name))chatManagersFixture.usernames.push(name);
+ }
  await kv.put('chat-group-managers-v1',JSON.stringify(chatManagersFixture));
  const originalAcademyManagers=kvData.get('academy-managers-v1');
  const academyManagersFixture=originalAcademyManagers?JSON.parse(originalAcademyManagers):{managers:[]};
  academyManagersFixture.managers=Array.isArray(academyManagersFixture.managers)?academyManagersFixture.managers:[];
  academyManagersFixture.managers.push({subject:'internal:deleteassistant',displayName:'مساعد للاختبار',departments:['الحسابات'],active:true});
+ academyManagersFixture.managers.push({subject:'internal:deletemanager',displayName:'مدير الإدارة للاختبار',departments:['الشؤون المالية'],active:true});
  await kv.put('academy-managers-v1',JSON.stringify(academyManagersFixture));
- await kv.put('internal-user:deletelegacyadmin',JSON.stringify({
-  username:'deletelegacyadmin',displayName:'مدير قديم للاختبار',role:'admin',enabled:true
- }));
- const assistantSelfDeleteDenied=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+ const assistantCannotDeleteAssistant=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
   method:'POST',headers:managerHeaders,body:JSON.stringify({username:'deleteassistant',confirmUsername:'deleteassistant'})
  }),env);
- const legacyAdminDeleteDenied=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
-  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'deletelegacyadmin',confirmUsername:'deletelegacyadmin'})
+ const assistantCannotDeleteManager=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+  method:'POST',headers:managerHeaders,body:JSON.stringify({username:'deletemanager',confirmUsername:'deletemanager'})
  }),env);
- if(assistantSelfDeleteDenied.status!==403||legacyAdminDeleteDenied.status!==403) {
-  throw new Error('an assistant or legacy admin was allowed to delete a manager account');
+ if(assistantCannotDeleteAssistant.status!==403||assistantCannotDeleteManager.status!==403) {
+  throw new Error('an assistant manager was allowed to delete another privileged account');
  }
  const deleteAssistantResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
   method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'deleteassistant',confirmUsername:'deleteassistant'})
  }),env);
  const deleteAssistant=await deleteAssistantResponse.json();
  const assistantAccessAfterDelete=JSON.parse(kvData.get('internal-tool-access-v1'));
- const chatManagersAfterDelete=JSON.parse(kvData.get('chat-group-managers-v1'));
- const academyManagersAfterDelete=JSON.parse(kvData.get('academy-managers-v1'));
+ const chatManagersAfterAssistantDelete=JSON.parse(kvData.get('chat-group-managers-v1'));
+ const academyManagersAfterAssistantDelete=JSON.parse(kvData.get('academy-managers-v1'));
  if(deleteAssistantResponse.status!==200||deleteAssistant.role!=='assistant'||
     kvData.has('internal-user:deleteassistant')||kvData.has('internal-session:deleteassistant-1')||
     assistantAccessAfterDelete.users.deleteassistant||
-    chatManagersAfterDelete.usernames.includes('deleteassistant')||
-    academyManagersAfterDelete.managers.some(item=>item.subject==='internal:deleteassistant')) {
+    chatManagersAfterAssistantDelete.usernames.includes('deleteassistant')||
+    academyManagersAfterAssistantDelete.managers.some(item=>item.subject==='internal:deleteassistant')) {
   throw new Error('owner assistant deletion did not revoke sessions and delegated manager grants: '+JSON.stringify(deleteAssistant));
+ }
+ const deleteManagerResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'deletemanager',confirmUsername:'deletemanager'})
+ }),env);
+ const deleteManager=await deleteManagerResponse.json();
+ const managerAccessAfterDelete=JSON.parse(kvData.get('internal-tool-access-v1'));
+ const chatManagersAfterManagerDelete=JSON.parse(kvData.get('chat-group-managers-v1'));
+ const academyManagersAfterManagerDelete=JSON.parse(kvData.get('academy-managers-v1'));
+ if(deleteManagerResponse.status!==200||deleteManager.role!=='admin'||
+    kvData.has('internal-user:deletemanager')||kvData.has('internal-session:deletemanager-1')||
+    managerAccessAfterDelete.users.deletemanager||
+    chatManagersAfterManagerDelete.usernames.includes('deletemanager')||
+    academyManagersAfterDelete.managers.some(item=>item.subject==='internal:deletemanager')) {
+  throw new Error('owner department-manager deletion did not revoke sessions and delegated manager grants: '+JSON.stringify(deleteManager));
  }
  if(assistantAccessOriginal===undefined)kvData.delete('internal-tool-access-v1');else kvData.set('internal-tool-access-v1',assistantAccessOriginal);
  if(originalChatManagers===undefined)kvData.delete('chat-group-managers-v1');else kvData.set('chat-group-managers-v1',originalChatManagers);
  if(originalAcademyManagers===undefined)kvData.delete('academy-managers-v1');else kvData.set('academy-managers-v1',originalAcademyManagers);
- kvData.delete('internal-user:deletelegacyadmin');
 
  // Email membership deletion tombstones the account even if an old Firebase ID token is presented.
  const originalEmailAccess=kvData.get('access-control-v1');
