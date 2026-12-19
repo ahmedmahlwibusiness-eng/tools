@@ -18,7 +18,7 @@ test('manager portal uses permission-derived scopes and does not expose admin gr
   assert.match(managerHtml, /مساحة مدير القسم/);
   assert.match(managerHtml, /id="em-company"/);
   assert.match(managerHtml, /id="em-employees"/);
-  assert.match(managerHtml, /assets\/enterprise-manager\.js\?v=1/);
+  assert.match(managerHtml, /assets\/enterprise-manager\.js\?v=2/);
   assert.match(managerJs, /\/api\/enterprise\/v1\/my-scopes/);
   assert.match(managerJs, /\/api\/enterprise\/v1\/employments\?companyId=/);
   assert.match(managerJs, /editableOrgUnits/);
@@ -32,7 +32,7 @@ test('employee link portal asks for company code and employee number and require
   assert.match(linkHtml, /id="el-company-code"/);
   assert.match(linkHtml, /id="el-employee-number"/);
   assert.match(linkHtml, /لا يفعّل الربط تلقائياً/);
-  assert.match(linkHtml, /assets\/enterprise-link\.js\?v=1/);
+  assert.match(linkHtml, /assets\/enterprise-link\.js\?v=2/);
   assert.match(linkJs, /companyCode:\s*companyCode/);
   assert.match(linkJs, /employeeNumber:\s*employeeNumber/);
   assert.match(linkJs, /\/api\/enterprise\/v1\/account-link-status/);
@@ -45,7 +45,7 @@ test('homepage exposes the two new enterprise self-service entry points', () => 
   assert.match(homeHtml, /href="enterprise-link\.html"/);
   assert.match(homeHtml, /href="enterprise-manager\.html"/);
   assert.match(homeHtml, /id="enterprise-lab-shortcut"[^>]*hidden/);
-  assert.match(homeHtml, /api\/enterprise\/v1\/lab-access/);
+  assert.match(homeHtml, /api\/enterprise-lab\/access/);
   assert.match(homeHtml, /TG\.getIdToken\(\)/);
   assert.match(homeHtml, /enterprise-lab\.html/);
 });
