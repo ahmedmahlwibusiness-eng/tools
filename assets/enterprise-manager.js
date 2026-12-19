@@ -62,8 +62,16 @@ function makeEditor(employee,container){
  }
  var number=document.createElement('input');number.required=true;number.maxLength=40;number.dir='ltr';number.value=employee.employee_number||'';
  field('الرقم الوظيفي',number);
- var title=document.createElement('input');title.required=true;title.maxLength=160;title.value=employee.job_title||'';
- field('المسمى الوظيفي',title);
+  var title=document.createElement('select');
+  var availableTitles=Array.isArray(currentCompany.jobTitles)?currentCompany.jobTitles:[];
+  addOption(title,'','اختر المسمى الوظيفي');
+  availableTitles.forEach(function(item){addOption(title,item.job_title_id,item.name+' · '+item.code)});
+  var currentCatalogTitle=availableTitles.find(function(item){
+   return (employee.job_title_id&&item.job_title_id===employee.job_title_id)||String(item.name||'').trim()===String(employee.job_title||'').trim();
+  });
+  if(currentCatalogTitle)title.value=currentCatalogTitle.job_title_id;
+  else if(employee.job_title){addOption(title,'__keep_current__',employee.job_title+' · المسمى الحالي غير موجود في الدليل');title.value='__keep_current__';}
+  field('المسمى الوظيفي',title);
  var status=document.createElement('select');
  [['active','على رأس العمل'],['on_leave','إجازة'],['ended','منتهية']].forEach(function(item){addOption(status,item[0],item[1])});
  status.value=employee.employment_status||'active';field('حالة العمل',status);
@@ -83,20 +91,26 @@ function makeEditor(employee,container){
  actions.appendChild(save);actions.appendChild(cancel);editor.appendChild(actions);
  editor.addEventListener('submit',async function(event){
   event.preventDefault();
-  if(!number.value.trim()||!title.value.trim()||!from.value){say('أكمل الرقم الوظيفي والمسمى وتاريخ بداية العمل.','bad');return}
+   var selectedJobTitle=availableTitles.find(function(item){return item.job_title_id===title.value});
+   var keepingCurrentTitle=title.value==='__keep_current__';
+   if(!number.value.trim()||(!selectedJobTitle&&!keepingCurrentTitle)||!from.value){say('اختر مسمى وظيفياً من دليل الشركة وأكمل الرقم وتاريخ بداية العمل.','bad');return}
   if(to.value&&to.value<from.value){say('تاريخ النهاية يجب ألا يسبق تاريخ البداية.','bad');return}
   if(!currentCompany.canEditUnassigned&&!unit.value){say('يجب اختيار وحدة تنظيمية تقع ضمن نطاق تعديلك.','bad');return}
   save.disabled=true;
   try{
    await api('/api/enterprise/v1/employments/'+encodeURIComponent(employee.employment_id)+'?companyId='+encodeURIComponent(selected),'PUT',{
-    employeeNumber:number.value.trim(),
-    jobTitleId:null,
-    jobTitle:title.value.trim(),
-    employmentStatus:status.value,
-    validFrom:from.value,
-    validTo:to.value||null,
-    orgUnitId:unit.value||null
-   });
+    var updatePayload={
+     employeeNumber:number.value.trim(),
+     employmentStatus:status.value,
+     validFrom:from.value,
+     validTo:to.value||null,
+     orgUnitId:unit.value||null
+    };
+    if(selectedJobTitle){
+     updatePayload.jobTitleId=selectedJobTitle.job_title_id;
+     updatePayload.jobTitle=selectedJobTitle.name;
+    }
+    await api('/api/enterprise/v1/employments/'+encodeURIComponent(employee.employment_id)+'?companyId='+encodeURIComponent(selected),'PUT',updatePayload);
    say('تم حفظ تعديل الموظف وتسجيل التغيير في السجل.','good');
    await loadEmployees();
   }catch(error){say(error.message,'bad')}
