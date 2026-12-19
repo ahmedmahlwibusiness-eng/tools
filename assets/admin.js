@@ -12,14 +12,14 @@ var labels={
  ai_report:'مساعد صانع التقارير',
  pdf:'تحويل PDF إلى Excel',
  ocr:'استخراج النص من الصور',
- rec:'مطابقة الملفات',
+ rec:'مطابقة الملفات',\n account_tree:'صانع شجرة دليل الحسابات',
  budget:'الموازنة التقديرية',
  whiteboard:'استوديو الإبداع والتخطيط الذكي',
  certificates:'مصمم الشهادات',
  overtime:'نظام الأجر الإضافي',
  employee_academy:'أكاديمية تطوير الموظفين',
 };
-var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
+var internalToolLabels={transfer_memos:'مذكرات التحويل',account_tree:'صانع شجرة دليل الحسابات',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
  memo_sign_audit:'توقيع: المراجعة والتدقيق',
@@ -28,7 +28,7 @@ var memoSignLabels={
 };
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
-var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
