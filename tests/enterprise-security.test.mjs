@@ -37,6 +37,11 @@ test('unit grants expand to descendants but not sibling branches', () => {
     allowedOrgUnitIds: scope.allowedOrgUnitIds,
     deniedOrgUnitIds: scope.deniedOrgUnitIds
   }, 'dept-b'), false);
+  assert.equal(enterpriseUnitAllowed({
+    allowed: true, companyWide: false,
+    allowedOrgUnitIds: scope.allowedOrgUnitIds,
+    deniedOrgUnitIds: scope.deniedOrgUnitIds
+  }, null), false);
 });
 
 test('explicit deny subtree overrides an overlapping allow subtree', () => {
