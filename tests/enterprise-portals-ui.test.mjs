@@ -17,6 +17,14 @@ const [managerHtml,managerJs,linkHtml,linkJs,homeHtml,adminHtml,adminJs,labHtml,
   readFile(new URL('../company/company.css', import.meta.url), 'utf8')
 ]);
 
+test('manager employee edits remain linked to the selected company job-title catalog', () => {
+  assert.match(managerJs, /currentCompany\.jobTitles/);
+  assert.match(managerJs, /jobTitleId=selectedJobTitle\.job_title_id/);
+  assert.match(managerJs, /jobTitle=selectedJobTitle\.name/);
+  assert.match(managerJs, /__keep_current__/);
+  assert.doesNotMatch(managerJs, /jobTitleId:null/);
+});
+
 test('manager portal uses permission-derived scopes and does not expose admin grant controls', () => {
   assert.match(managerHtml, /مساحة مدير القسم/);
   assert.match(managerHtml, /id="em-company"/);
