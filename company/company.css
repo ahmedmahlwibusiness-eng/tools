@@ -119,3 +119,45 @@ button,select{font:inherit}
 
 .setup-step-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:auto}
 .setup-step-action.secondary{background:#fff;color:#536a73;border-color:#dfe7e9}
+
+.setup-wizard{border:1px solid #d8e7e7;border-radius:15px;padding:17px;background:#f8fbfb;margin:15px 0 18px}
+.setup-wizard-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.setup-wizard-position{display:inline-block;font-size:10px;font-weight:800;color:#087f82;background:#e5f3f1;border-radius:30px;padding:5px 9px;margin-bottom:7px}
+.setup-wizard-heading h3{margin:0;font-size:18px;color:var(--company-ink)}
+.setup-wizard-heading p{margin:5px 0 0;color:var(--company-muted);font-size:11px;line-height:1.8}
+.setup-wizard-status{white-space:nowrap;border-radius:30px;padding:5px 9px;font-size:10px;font-weight:800;background:#edf1f2;color:#62747c}
+.setup-wizard-status[data-state="done"]{background:#e2f2e8;color:#23724d}
+.setup-wizard-status[data-state="blocked"]{background:#fff0ed;color:#a34a40}
+.setup-wizard-status[data-state="optional"]{background:#fff4d9;color:#88661f}
+.setup-wizard-track{height:7px;background:#e6eeee;border-radius:99px;overflow:hidden;margin:14px 0}
+.setup-wizard-track span{display:block;height:100%;width:0;background:linear-gradient(90deg,#087f82,#55b9a9);border-radius:inherit;transition:width .2s ease}
+.setup-wizard-check{border:1px solid #dce7e8;background:#fff;border-radius:12px;padding:14px;color:#536b73;font-size:12px;line-height:1.9}
+.setup-wizard-check[data-state="done"]{background:#f0f8f3;border-color:#d0e8d8;color:#276447}
+.setup-wizard-check[data-state="blocked"]{background:#fff8f6;border-color:#efd8d2;color:#8c4b41}
+.setup-wizard-check[data-state="optional"]{background:#fffbf1;border-color:#eee2c5;color:#795f2d}
+.setup-wizard-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.setup-wizard-actions a[aria-disabled="true"]{opacity:.55;pointer-events:none}
+.setup-wizard-controls{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:15px;padding-top:12px;border-top:1px solid #e6eded}
+.setup-wizard-nav,.setup-wizard-skip{background:#fff;color:#49616a;border:1px solid #dae5e6;padding:9px 13px;font-size:11px}
+.setup-wizard-nav:disabled,.setup-wizard-next:disabled,.setup-wizard-skip:disabled{opacity:.45;cursor:not-allowed}
+.setup-wizard-skip{margin-right:auto;background:#fff9e9;color:#806326;border-color:#eddfbd}
+.setup-wizard-next{padding:10px 18px;font-size:12px}
+.setup-guide-list-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:17px 2px 9px}
+.setup-guide-list-heading strong{font-size:12px}
+.setup-guide-list-heading span{font-size:10px;color:#87959b}
+.setup-guide-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.setup-guide-step{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid var(--company-line);border-radius:11px;background:#fff;min-width:0}
+.setup-guide-step[data-current="true"]{border-color:#80c4ba;box-shadow:0 0 0 2px #e4f3f0}
+.setup-guide-step[data-state="done"]{background:#f9fcfa;border-color:#d5e9dc}
+.setup-guide-step-index{width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;border-radius:8px;background:#edf2f3;color:#536a73;font-size:10px;font-weight:800}
+.setup-guide-step[data-state="done"] .setup-guide-step-index{background:#e4f3eb;color:#24734f}
+.setup-guide-step-body{min-width:0;flex:1}
+.setup-guide-step-body strong{display:block;font-size:11px;color:var(--company-ink)}
+.setup-guide-step-body small{display:block;color:var(--company-muted);font-size:9px;line-height:1.6;margin-top:3px}
+.setup-guide-step-state{white-space:nowrap;color:#7a8990;font-size:9px;font-weight:700}
+.setup-guide-step[data-state="done"] .setup-guide-step-state{color:#24734f}
+.setup-wizard-complete{padding:18px;border:1px solid #cce6d5;border-radius:13px;background:#f0f8f3;color:#276447}
+.setup-wizard-complete strong{display:block;font-size:15px}
+.setup-wizard-complete p{font-size:11px;line-height:1.8;margin:6px 0 0;color:#4c7560}
+[hidden]{display:none!important}
+@media(max-width:650px){.setup-guide-steps{grid-template-columns:1fr}.setup-wizard{padding:13px}.setup-wizard-controls{display:grid;grid-template-columns:1fr 1fr}.setup-wizard-next{grid-column:1/-1;grid-row:1}.setup-wizard-skip{margin-right:0}.setup-guide-list-heading{align-items:flex-start;flex-direction:column}.setup-wizard-heading{display:block}.setup-wizard-status{display:inline-block;margin-top:8px}}
