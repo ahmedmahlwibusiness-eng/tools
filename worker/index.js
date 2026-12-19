@@ -1176,6 +1176,20 @@ export function normalizeOrganizationDirectory(input) {
   }
   return { schemaVersion: 1, departments, jobTitles, specializations };
 }
+export function normalizeOrganizationValue(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase("ar")
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[\\u0622\\u0623\\u0625]/g, "ا")
+    .replace(/\\u0649/g, "ي")
+    .replace(/\\s+/g, " ").trim();
+}
+export function suggestOrganizationMatch(value, items) {
+  const normalized = normalizeOrganizationValue(value);
+  if (!normalized) return null;
+  const matches = (Array.isArray(items) ? items : []).filter(item =>
+    item && (normalizeOrganizationValue(item.name) === normalized || normalizeOrganizationValue(item.id) === normalized));
+  return matches.length === 1 ? matches[0] : null;
+}
 async function readOrganizationDirectory(env) {
   const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
@@ -6895,6 +6909,68 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         await recordInternalAudit(env, identity, "organization_directory_updated", "organization-directory");
         return json({ ok: true, directory }, 200, cors);
       } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الدليل التنظيمي." } }, 400, cors); }
+    }
+
+    if (url.pathname === "/api/organization/reconciliation" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!canManageMemberPermissions(identity, env) && !hasAssistantScope(identity, "manage_organization_directory")) {
+        return json({ error: { message: "عرض مطابقة ملفات الموظفين يتطلب تفويض إدارة الدليل التنظيمي." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن مركز الأدوات غير متاح." } }, 503, cors);
+      try {
+        const directory = await readOrganizationDirectory(env);
+        const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
+        const internalKeys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+        const employees = [];
+        for (const item of memberKeys.slice(0, 3000)) {
+          const member = await env.ACCESS_KV.get(item.name, "json");
+          if (!member || String(member.approvalStatus || "approved") !== "approved" ||
+              String(member.accountStatus || "active") !== "active") continue;
+          const uid = String(member.uid || String(item.name).slice(MEMBER_PREFIX.length)).trim();
+          if (!uid) continue;
+          const department = String(member.department || "").slice(0, 100);
+          const jobTitle = String(member.jobTitle || "").slice(0, 100);
+          employees.push({
+            subject: "member:" + uid,
+            displayName: String(member.displayName || member.email || uid).slice(0, 80),
+            source: "عضوية البريد",
+            department,
+            jobTitle,
+            departmentMatch: suggestOrganizationMatch(department, directory.departments),
+            jobTitleMatch: suggestOrganizationMatch(jobTitle, directory.jobTitles)
+          });
+        }
+        for (const item of internalKeys.slice(0, 1000)) {
+          const user = await env.ACCESS_KV.get(item.name, "json");
+          if (!user || user.role !== "user" || user.enabled !== true || !user.username) continue;
+          const department = String(user.department || "").slice(0, 100);
+          const jobTitle = String(user.jobTitle || "").slice(0, 100);
+          employees.push({
+            subject: "internal:" + String(user.username).toLowerCase(),
+            displayName: String(user.displayName || user.username).slice(0, 80),
+            source: "حساب داخلي",
+            department,
+            jobTitle,
+            departmentMatch: suggestOrganizationMatch(department, directory.departments),
+            jobTitleMatch: suggestOrganizationMatch(jobTitle, directory.jobTitles)
+          });
+        }
+        employees.sort((left, right) => left.displayName.localeCompare(right.displayName, "ar"));
+        const summary = {
+          total: employees.length,
+          departmentMatched: employees.filter(item => item.departmentMatch).length,
+          departmentUnmatched: employees.filter(item => item.department && !item.departmentMatch).length,
+          departmentEmpty: employees.filter(item => !item.department).length,
+          jobTitleMatched: employees.filter(item => item.jobTitleMatch).length,
+          jobTitleUnmatched: employees.filter(item => item.jobTitle && !item.jobTitleMatch).length,
+          jobTitleEmpty: employees.filter(item => !item.jobTitle).length
+        };
+        return json({ readOnly: true, directoryVersion: directory.schemaVersion, summary, employees }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إعداد تقرير المطابقة." } }, 503, cors);
+      }
     }
 
     if (url.pathname === "/api/admin/context" && request.method === "GET") {
