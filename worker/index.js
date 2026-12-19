@@ -5160,7 +5160,7 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "تقرير التدريب متاح لمدير النظام فقط." } }, 403, cors);
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "تقرير التدريب متاح لمدير النظام فقط." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
       try {
         const saved = await env.ACCESS_KV.get(ACADEMY_ASSIGNMENTS_KEY, "json") || {};
@@ -5228,7 +5228,7 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "نسخ بيانات الأكاديمية متاح لمدير النظام فقط." } }, 403, cors);
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "نسخ بيانات الأكاديمية متاح لمدير النظام فقط." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
       try {
         const exactKeys = ["academy-courses-v1", ACADEMY_MANAGERS_KEY, ACADEMY_COMPETENCIES_KEY, ACADEMY_ASSIGNMENTS_KEY, ACADEMY_CAREER_PATHS_KEY, ACADEMY_MATERIALS_KEY];
@@ -5250,7 +5250,7 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "استعادة بيانات الأكاديمية متاحة لمدير النظام فقط." } }, 403, cors);
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "استعادة بيانات الأكاديمية متاحة لمدير النظام فقط." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
       try {
         const body = await request.json(), backup = body && body.backup;
