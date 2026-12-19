@@ -81,3 +81,14 @@ test('academy competencies and assignments use the existing employee profile and
   assert.ok(worker.includes('completed: completedIds.has(item.courseId)'));
   assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments()])'));
 });
+
+test('academy assignments can be retired safely after their linked course is unpublished or removed', () => {
+  assert.ok(worker.includes('(!course && !previous)'));
+  assert.ok(worker.includes('course.status !== "published" && !previous'));
+  assert.ok(worker.includes('يمكن إيقاف أو تحديث تكليف سابق'));
+});
+
+test('competency course references survive unpublishing while learners only receive published links', () => {
+  assert.ok(worker.includes('filter(course => course && course.id).map(course => String(course.id || ""))'));
+  assert.ok(worker.includes('publishedCourseIds.has(String(id))'));
+});
