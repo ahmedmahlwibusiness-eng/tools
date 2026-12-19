@@ -158,11 +158,132 @@
     label.textContent = kind === 'user' ? 'أنت' : 'المساعد';
     var body = D.createElement('div');
     body.className = 'tg-assistant-message-body';
-    body.textContent = String(text || '');
+    if (kind === 'user') body.textContent = String(text || '');
     bubble.append(label, body);
     messages.appendChild(bubble);
     messages.scrollTop = messages.scrollHeight;
     return body;
+  }
+
+  function splitAnswerSections(answer) {
+    var lines = String(answer || '').replace(/\\r/g, '').split('\\n');
+    var sections = [], paragraph = [], steps = null, stepMode = false;
+    function flushParagraph() {
+      var text = paragraph.join('\\n').trim();
+      if (text) sections.push({ type: 'text', text: text });
+      paragraph = [];
+    }
+    function flushSteps() {
+      if (steps && steps.length) sections.push({ type: 'steps', items: steps });
+      steps = null;
+      stepMode = false;
+    }
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) {
+        if (stepMode) return;
+        if (paragraph.length && paragraph[paragraph.length - 1] !== '') paragraph.push('');
+        return;
+      }
+      var heading = /^(?:#+\\s*)?(?:الخطوات(?:\\s+العملية)?|خطوات\\s+(?:التنفيذ|الاستخدام|العمل)|طريقة\\s+الاستخدام)\\s*[:：]?$/i.test(line);
+      if (heading) {
+        flushParagraph();
+        if (!steps) steps = [];
+        stepMode = true;
+        return;
+      }
+      var numbered = /^([0-9٠-٩]{1,2})\\s*[.)、:\-]\\s*(.+)$/.exec(line);
+      var namedStep = /^(?:الخطوة|خطوة)\\s*(?:([0-9٠-٩]+)|(الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|الأخيرة))\\s*[:：.\-]?\\s*(.*)$/i.exec(line);
+      var bullet = /^[-•●▪]\\s+(.+)$/.exec(line);
+      if (numbered || namedStep || (stepMode && bullet)) {
+        flushParagraph();
+        if (!steps) steps = [];
+        stepMode = true;
+        var item = numbered ? numbered[2] : namedStep ? (namedStep[3] || namedStep[2] || '') : bullet[1];
+        if (item) steps.push(item.trim());
+        return;
+      }
+      if (stepMode) flushSteps();
+      paragraph.push(line);
+    });
+    flushParagraph();
+    flushSteps();
+    return sections.length ? sections : [{ type: 'text', text: String(answer || '') }];
+  }
+
+  function typeText(target, text) {
+    var chars;
+    if (window.Intl && typeof window.Intl.Segmenter === 'function') {
+      var segmenter = new window.Intl.Segmenter('ar', { granularity: 'grapheme' });
+      chars = Array.from(segmenter.segment(String(text || '')), function (part) { return part.segment; });
+    } else {
+      chars = Array.from(String(text || ''));
+    }
+    var node = D.createTextNode('');
+    target.appendChild(node);
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      node.textContent = String(text || '');
+      return Promise.resolve();
+    }
+    var index = 0;
+    return new Promise(function (resolve) {
+      function tick() {
+        if (index >= chars.length) {
+          resolve();
+          return;
+        }
+        node.appendData(chars[index++]);
+        messages.scrollTop = messages.scrollHeight;
+        window.setTimeout(tick, 11);
+      }
+      tick();
+    });
+  }
+
+  async function renderAssistantAnswer(answer, truncated) {
+    var sections = splitAnswerSections(answer);
+    for (var sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+      var section = sections[sectionIndex];
+      var bubble = D.createElement('article');
+      bubble.className = 'tg-assistant-message is-assistant' + (section.type === 'steps' ? ' is-steps' : '');
+      var label = D.createElement('small');
+      label.textContent = section.type === 'steps' ? 'دليل الخطوات' : 'المساعد';
+      bubble.appendChild(label);
+
+      if (section.type === 'steps') {
+        var title = D.createElement('div');
+        title.className = 'tg-assistant-steps-title';
+        title.innerHTML = '<span class="tg-assistant-steps-icon" aria-hidden="true">✓</span><strong>خطوات التنفيذ</strong>';
+        var list = D.createElement('ol');
+        list.className = 'tg-assistant-step-list';
+        bubble.append(title, list);
+        messages.appendChild(bubble);
+        for (var stepIndex = 0; stepIndex < section.items.length; stepIndex++) {
+          var item = D.createElement('li');
+          item.className = 'tg-assistant-step';
+          var number = D.createElement('span');
+          number.className = 'tg-assistant-step-number';
+          number.textContent = String(stepIndex + 1);
+          var text = D.createElement('span');
+          text.className = 'tg-assistant-step-text';
+          item.append(number, text);
+          list.appendChild(item);
+          await typeText(text, section.items[stepIndex]);
+        }
+      } else {
+        var body = D.createElement('div');
+        body.className = 'tg-assistant-message-body';
+        bubble.appendChild(body);
+        messages.appendChild(bubble);
+        await typeText(body, section.text);
+      }
+      messages.scrollTop = messages.scrollHeight;
+    }
+    if (truncated) {
+      var note = addMessage('قد تكون الإجابة مختصرة بسبب حد طول الرد.', 'assistant');
+      note.classList.add('tg-assistant-truncated');
+    }
   }
 
   function setBusy(value) {
@@ -221,7 +342,8 @@
     }).join('\n\n');
     var prompt = [
       'الدور: أنت المساعد الذكي العام لمركز أدوات تطوير الذات. أجب باللغة العربية الواضحة ما لم يطلب المستخدم لغة أخرى.',
-      'أجب عن الأسئلة العامة مباشرة وبأسلوب عملي. إذا طلب المستخدم شرح أداة أو زر أو خطوة، اشرحها بالترتيب مع توضيح ما الذي يفعله كل إجراء وما النتيجة المتوقعة.',
+      'أجب عن الأسئلة العامة مباشرة وبأسلوب عملي. إذا طلب المستخدم شرح أداة أو زر أو خطوة، افصل الشرح التمهيدي عن قسم مستقل بعنوان «خطوات التنفيذ»، واجعل كل خطوة مرقمة في سطر مستقل مع وصف واضح وما النتيجة المتوقعة.',
+      'عندما لا تكون هناك خطوات فعلية، لا تنشئ قائمة خطوات شكلية. اجعل الشرح الطبيعي فقرات قصيرة سهلة القراءة.',
       'استخدم سياق الصفحة الحالية وإرشادات الاستخدام عند صلتها بالسؤال، لكن لا تفترض أن السؤال مرتبط بها إذا كان عاماً.',
       'لا تخترع أزراراً أو خصائص أو نتائج غير مؤكدة. إذا كانت تفاصيل الواجهة غير معروفة، صرّح بذلك واسأل عن اسم الزر أو الجزء المقصود.',
       'لا تدّع أنك نفذت إجراءً داخل النظام. أنت مساعد إرشادي ولا تنفذ عمليات نيابة عن المستخدم.',
@@ -257,11 +379,11 @@
     if (!permissionKnown) refreshAccess();
     composer.focus();
   }
-  function closePanel() {
+  function closePanel(restoreFocus) {
     panel.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     trigger.classList.remove('is-open');
-    trigger.focus();
+    if (restoreFocus !== false) trigger.focus();
   }
 
   trigger.addEventListener('click', function () {
@@ -287,6 +409,9 @@
   });
   D.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !panel.hidden) closePanel();
+  });
+  D.addEventListener('pointerdown', function (event) {
+    if (!panel.hidden && !root.contains(event.target)) closePanel(false);
   });
 
   refreshAccess();
