@@ -134,6 +134,14 @@ test('guided tour highlights a target, waits for user action and follows same-or
   assert.match(css, /@keyframes tgGuideArmWalk/);
 });
 
+test('guided tour supports optional Arabic speech controlled by the user', () => {
+  assert.match(widget, /function speakGuideInstruction/);
+  assert.match(widget, /SpeechSynthesisUtterance/);
+  assert.match(widget, /guideVoiceButton/);
+  assert.match(css, /\\.tg-guide-voice/);
+  assert.match(css, /\\.is-speaking \\.tg-robot-mouth-open/);
+});
+
 test('guided tour uses only ai_assistant and never invokes page actions on its own', () => {
   assert.match(widget, /AI\\.ask\\(prompt, \\[\\], \\{ toolId: 'ai_assistant'/);
   assert.match(widget, /لا تجعل الروبوت ينقر نيابة عن المستخدم/);
