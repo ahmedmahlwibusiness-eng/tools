@@ -36,7 +36,11 @@ test('contextual guides exist for the main tools', () => {
 
 test('assistant context does not read form inputs or user-entered work data', () => {
   assert.doesNotMatch(widget, /querySelectorAll\(['"](?:input|textarea|select)/);
-  assert.doesNotMatch(widget, /localStorage|sessionStorage/);
+  assert.doesNotMatch(widget, /localStorage/);
+  const targetScanner = widget.slice(widget.indexOf('function collectGuideTargets'), widget.indexOf('function parseGuidedPlan'));
+  assert.doesNotMatch(targetScanner, /\\.value/);
+  assert.match(widget, /sessionStorage\\.setItem\\(GUIDE_SESSION_KEY/);
+  assert.match(widget, /sessionStorage\\.removeItem\\(GUIDE_SESSION_KEY/);
 });
 
 test('assistant output is inserted as plain text and widget is responsive', () => {
@@ -97,4 +101,42 @@ test('assistant uses an animated robot avatar and state-aware speaking motion', 
 test('assistant prompt requests a separate numbered execution section only when useful', () => {
   assert.ok(widget.includes('قسم مستقل بعنوان «خطوات التنفيذ»'));
   assert.ok(widget.includes('لا تنشئ قائمة خطوات شكلية'));
+});
+
+test('interactive guided tour builds targets from real visible controls', () => {
+  assert.match(widget, /function collectGuideTargets\\(\\)/);
+  assert.match(widget, /data-tg-guide-target/);
+  assert.match(widget, /isGuideElementVisible\\(node\\)/);
+  assert.match(widget, /guideElementLabel\\(node\\)/);
+  assert.match(widget, /requires_explicit_goal/);
+  assert.match(widget, /function parseGuidedPlan/);
+  assert.match(widget, /var node = byKey\\[target\\]/);
+  assert.match(widget, /function requestGuidedPlan/);
+});
+
+test('guided tour starts from natural language and a dedicated quick action', () => {
+  assert.match(widget, /function looksLikeGuidedRequest/);
+  assert.match(widget, /علمني عملياً/);
+  assert.match(widget, /await startGuidedTour\\(question, \\[\\], false\\)/);
+  assert.match(widget, /علمني عملياً كيف أستخدم الأداة الحالية/);
+});
+
+test('guided tour highlights a target, waits for user action and follows same-origin navigation', () => {
+  assert.match(widget, /function showGuidedStep/);
+  assert.match(widget, /tg-guide-spotlight/);
+  assert.match(widget, /node\\.addEventListener\\('click', guideTargetHandler, true\\)/);
+  assert.match(widget, /savePendingGuidedTour\\(destination\\)/);
+  assert.match(widget, /function readPendingGuidedTour/);
+  assert.match(widget, /data\\.pathname !== location\\.pathname/);
+  assert.match(css, /\\.tg-guide-spotlight/);
+  assert.match(css, /\\.tg-guide-card/);
+  assert.match(css, /@keyframes tgGuideHop/);
+  assert.match(css, /@keyframes tgGuideArmWalk/);
+});
+
+test('guided tour uses only ai_assistant and never invokes page actions on its own', () => {
+  assert.match(widget, /AI\\.ask\\(prompt, \\[\\], \\{ toolId: 'ai_assistant'/);
+  assert.match(widget, /لا تجعل الروبوت ينقر نيابة عن المستخدم/);
+  assert.match(widget, /guideGuardHandler/);
+  assert.match(widget, /advanceGuidedTour/);
 });
