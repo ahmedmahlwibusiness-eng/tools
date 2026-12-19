@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<meta name="robots" content="noindex,nofollow">
+<title>مركز ذكاء النظام | مركز الأدوات</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=49">
+<link rel="stylesheet" href="assets/system-intelligence.css?v=1">
+</head>
+<body class="system-intelligence-page">
+<div id="chrome"></div>
+<div id="si-gate" class="si-gate" role="status" aria-live="polite">
+ <div class="si-gate-mark">✦</div>
+ <strong>مركز ذكاء النظام</strong>
+ <span>جارٍ التحقق من صلاحيات الوصول…</span>
+</div>
+<main id="si-app" class="si-shell" hidden>
+ <header class="si-hero">
+  <div class="si-hero-copy">
+   <a class="si-back-link" href="admin.html">← العودة إلى لوحة الإدارة</a>
+   <span class="si-eyebrow">SYSTEM INTELLIGENCE · QUALITY & DIAGNOSTICS</span>
+   <h1>مركز ذكاء النظام</h1>
+   <p>مهندس جودة رقمي يفحص إعدادات مركز الأدوات وصفحاته وخدماته، ويحوّل نتائج الفحص إلى تقرير وخطة معالجة واضحة.</p>
+   <div class="si-hero-meta"><span class="si-live-dot"></span><span id="si-access-label">مساحة تشخيص إدارية</span><span class="si-meta-divider">•</span><span>الفحص الحالي للقراءة فقط</span></div>
+  </div>
+  <div class="si-hero-visual" aria-hidden="true">
+   <div class="si-orbit si-orbit-a"></div><div class="si-orbit si-orbit-b"></div>
+   <div class="si-orbit-core"><span>✦</span><i></i></div>
+   <div class="si-visual-chip si-chip-top">SYSTEM SCAN</div>
+   <div class="si-visual-chip si-chip-bottom">QUALITY ENGINE</div>
+  </div>
+ </header>
+
+ <section class="si-commandbar">
+  <div><strong>ابدأ تشخيصاً جديداً</strong><small>يفحص الخدمات والصفحات والأصول ومؤشرات العرض دون حفظ أو حذف أو تغيير إعدادات.</small></div>
+  <div class="si-command-actions">
+   <button id="si-run-visual" class="si-btn secondary" type="button"><span>◉</span> فحص بصري للصفحة الحالية</button>
+   <button id="si-run-all" class="si-btn primary" type="button"><span>✦</span> الفحص الشامل</button>
+  </div>
+ </section>
+
+ <section class="si-progress-panel" id="si-progress-panel" hidden>
+  <div class="si-progress-heading"><strong id="si-progress-title">جارٍ تنفيذ الفحص</strong><span id="si-progress-count">0%</span></div>
+  <div class="si-progress-track"><i id="si-progress-bar"></i></div>
+  <p id="si-progress-detail">يتم تجهيز أدوات التشخيص…</p>
+ </section>
+
+ <section class="si-kpi-grid" aria-label="ملخص نتائج الفحص">
+  <article class="si-kpi-card"><div class="si-kpi-icon blue">⌘</div><div><small>حالة النظام</small><strong id="si-kpi-health">لم يُفحص بعد</strong><span id="si-kpi-health-note">ابدأ الفحص الشامل</span></div></article>
+  <article class="si-kpi-card"><div class="si-kpi-icon teal">▤</div><div><small>الصفحات المفحوصة</small><strong id="si-kpi-pages">—</strong><span>صفحات واجهة المركز</span></div></article>
+  <article class="si-kpi-card"><div class="si-kpi-icon amber">⚠</div><div><small>الملاحظات المكتشفة</small><strong id="si-kpi-findings">—</strong><span id="si-kpi-severity">تظهر بعد الفحص</span></div></article>
+  <article class="si-kpi-card"><div class="si-kpi-icon violet">✓</div><div><small>الاختبارات الناجحة</small><strong id="si-kpi-passed">—</strong><span>من فحوصات التوافق الآمنة</span></div></article>
+ </section>
+
+ <section class="si-grid-two">
+  <article class="si-panel">
+   <div class="si-panel-head"><div><span class="si-section-kicker">INFRASTRUCTURE</span><h2>سلامة الخدمات والإعدادات</h2><p>حالة ربط الخدمات كما يعلنها الخادم، دون إظهار المفاتيح أو الأسرار.</p></div><span class="si-panel-icon">◈</span></div>
+   <div id="si-service-list" class="si-service-list"><div class="si-empty">لم يتم تشغيل فحص الخدمات بعد.</div></div>
+  </article>
+  <article class="si-panel">
+   <div class="si-panel-head"><div><span class="si-section-kicker">VISUAL DIAGNOSTICS</span><h2>المؤشرات البصرية للواجهة</h2><p>يفحص أبعاد الصفحة الحالية والعناصر الظاهرة وتسميات الوصول ومؤشرات القص والتمدد.</p></div><span class="si-panel-icon">◉</span></div>
+   <div id="si-visual-list" class="si-service-list"><div class="si-empty">اضغط «فحص بصري للصفحة الحالية» أو ابدأ الفحص الشامل.</div></div>
+  </article>
+ </section>
+
+ <section class="si-panel">
+  <div class="si-panel-head"><div><span class="si-section-kicker">PAGE & ASSET AUDIT</span><h2>فحص صفحات المركز وملفاتها</h2><p>يتحقق من استجابة صفحات HTML، وبنية الصفحة الأساسية، وتوفر ملفات JavaScript وCSS المرتبطة بها.</p></div><span class="si-count" id="si-page-count">لم يبدأ الفحص</span></div>
+  <div id="si-page-list" class="si-page-grid"><div class="si-empty">ستظهر هنا نتيجة فحص الصفحات والأصول المحلية.</div></div>
+ </section>
+
+ <section class="si-panel">
+  <div class="si-panel-head si-findings-head"><div><span class="si-section-kicker">FINDINGS & RECOMMENDATIONS</span><h2>الاختلالات والتوصيات</h2><p>كل ملاحظة مرتبطة بمصدرها وأثرها وخطوة المعالجة المقترحة.</p></div><div class="si-filter-row" role="group" aria-label="تصفية الملاحظات"><button type="button" class="si-filter active" data-si-filter="all">الكل</button><button type="button" class="si-filter" data-si-filter="high">حرج / مرتفع</button><button type="button" class="si-filter" data-si-filter="medium">متوسط</button><button type="button" class="si-filter" data-si-filter="low">منخفض</button><button type="button" class="si-filter" data-si-filter="info">معلومات</button></div></div>
+  <div id="si-findings-list" class="si-findings-list"><div class="si-empty">لم يتم رصد ملاحظات بعد. شغّل الفحص لإعداد خطة المعالجة.</div></div>
+ </section>
+
+ <section class="si-panel si-report-panel">
+  <div class="si-panel-head"><div><span class="si-section-kicker">DIAGNOSTIC REPORT</span><h2>تقرير التشخيص وخطة المعالجة</h2><p>يمكن تنزيل النتائج بصيغة JSON أو CSV، أو طباعتها كملف PDF من المتصفح.</p></div><span class="si-panel-icon">▧</span></div>
+  <div class="si-report-summary" id="si-report-summary"><strong>لا يوجد تقرير بعد</strong><span>سيظهر الملخص بعد اكتمال الفحص.</span></div>
+  <div class="si-report-actions">
+   <button id="si-export-json" class="si-btn secondary" type="button" disabled>تنزيل التقرير JSON</button>
+   <button id="si-export-csv" class="si-btn secondary" type="button" disabled>تنزيل جدول الملاحظات CSV</button>
+   <button id="si-print-report" class="si-btn secondary" type="button" disabled>طباعة التقرير / PDF</button>
+  </div>
+  <p class="si-safety-note"><strong>حدود التشغيل في هذه المرحلة:</strong> هذا الإصدار يشخّص ويقترح فقط. لا ينقر أزرار العمل، ولا ينشئ أو يعدّل أو يحذف بيانات، ولا يغيّر الإعدادات أو ينشر كوداً. اختبار المسارات التفاعلية الحقيقية ولقطات Playwright ومقارنة الصور مرحلة تالية مستقلة.</p>
+ </section>
+ <footer class="si-footer"><span>مركز ذكاء النظام · مركز الأدوات</span><a href="admin.html">لوحة الإدارة</a></footer>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=73"></script>
+<script>TG.init()</script>
+<script src="assets/system-intelligence.js?v=1"></script>
+</body>
+</html>
