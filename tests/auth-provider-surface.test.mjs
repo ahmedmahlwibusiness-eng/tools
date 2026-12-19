@@ -159,7 +159,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var homeSearchToggle=null"));
   assert.ok(core.includes("id:'home-search-panel'"), "legacy search panel builder remains available but is not mounted on the new home");
   assert.ok(homePage.includes('id="tool-search-input"'));
-  assert.ok(homePage.includes('assets/core.js?v=71'));
+  assert.ok(homePage.includes('assets/core.js?v=72'));
   assert.ok(homePage.includes('assets/tools.css?v=49'));
   assert.ok(!homePage.includes('class="tool-search"'));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
@@ -221,7 +221,7 @@ test('floating settings combine member password reset, internal password change,
 
 
 test('tool pages provide a visible return-to-tools link in the header', () => {
-  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html'].indexOf(here)>=0;"));
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
