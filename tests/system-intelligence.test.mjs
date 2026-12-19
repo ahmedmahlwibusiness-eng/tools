@@ -48,8 +48,8 @@ test('delegated system intelligence is read-only and cannot mutate settings or w
   assert.doesNotMatch(script, /localStorage|indexedDB\.open/);
   assert.match(worker, /"manage_system_intelligence"/);
   assert.match(worker, /canManageSystemIntelligence\(auth, env\)/);
-  assert.match(worker, /hasAssistantScope\(auth, "manage_system_intelligence"\)/);
-  assert.match(worker, /system-health.*GET/);
+  assert.match(worker, /hasAssistantScope\(identity, "manage_system_intelligence"\)/);
+  assert.ok(worker.includes('if (url.pathname === "/api/admin/system-health" && request.method === "GET")'));
 });
 
 test('dashboard runs safe page and asset checks plus current-page layout diagnostics', () => {
