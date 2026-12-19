@@ -92,3 +92,30 @@ test('competency course references survive unpublishing while learners only rece
   assert.ok(worker.includes('filter(course => course && course.id).map(course => String(course.id || ""))'));
   assert.ok(worker.includes('publishedCourseIds.has(String(id))'));
 });
+
+test('academy directory and self-evaluation endpoints are authenticated and scoped', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/directory"'));
+  assert.ok(worker.includes('قائمة الموظفين متاحة لمدير الأكاديمية فقط'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/evaluation"'));
+  assert.ok(worker.includes('لا يمكنك تعديل التقييم الذاتي لموظف آخر'));
+  assert.ok(worker.includes('academy-evaluation-v1:'));
+  assert.ok(worker.includes('academyCompetenciesForProfile(env, profile)'));
+});
+
+test('manager review and development plans are protected and tied to employee competencies', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/review"'));
+  assert.ok(worker.includes('مراجعة الموظفين وخطط التطوير متاحة لمدير الأكاديمية فقط'));
+  assert.ok(worker.includes('لا يمكن اعتماد المدير لتقييمه الشخصي'));
+  assert.ok(worker.includes('academyCourseAudienceMatches(course, profile)'));
+  assert.ok(worker.includes('managerHistory: history.slice(-8)'));
+  assert.ok(worker.includes('developmentPlan, updatedAt: at'));
+});
+
+test('academy UI exposes separate self-assessment and manager-review flows', () => {
+  assert.ok(academy.includes('function evaluationCenter'));
+  assert.ok(academy.includes('function managerReviewCenter'));
+  assert.ok(academy.includes('data-action="self-evaluation"'));
+  assert.ok(academy.includes('data-action="manager-reviews"'));
+  assert.ok(academy.includes("api('/api/academy/review','PUT'"));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])'));
+});
