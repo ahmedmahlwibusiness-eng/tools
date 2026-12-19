@@ -951,6 +951,41 @@ const managerContext=await managerContextResponse.json();
 if(managerContextResponse.status!==200||managerContext.role!=='assistant'||managerContext.canManageInternalToolPermissions!==true||managerContext.canManageMemberPermissions!==false) {
  throw new Error('appointed manager permission context is incomplete: '+JSON.stringify(managerContext));
 }
+
+const managerSystemHealthDenied=await worker.fetch(new Request('https://worker.test/api/admin/system-health',{headers:managerHeaders}),env);
+if(managerSystemHealthDenied.status!==403) throw new Error('assistant without system intelligence scope accessed system diagnostics');
+
+const inspectorCreate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ method:'POST',headers:ownerHeaders,
+ body:JSON.stringify({action:'create',username:'sysinspector',displayName:'مفتش النظام',jobTitle:'مساعد مدير النظام',password:'InspectorTempPass-2026!',role:'assistant',assistantScopes:['manage_system_intelligence']})
+}),env);
+if(inspectorCreate.status!==201) throw new Error('owner could not create a diagnostics-only assistant: '+inspectorCreate.status+' '+JSON.stringify(await inspectorCreate.json()));
+const inspectorLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'sysinspector',password:'InspectorTempPass-2026!'})
+}),env);
+const inspectorLogin=await inspectorLoginResponse.json();
+if(inspectorLoginResponse.status!==200) throw new Error('diagnostics assistant could not log in');
+const inspectorPasswordChange=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+inspectorLogin.token,'Content-Type':'application/json'},
+ body:JSON.stringify({newPassword:'InspectorPrivatePass-2026!'})
+}),env);
+const inspectorPasswordBody=await inspectorPasswordChange.json();
+if(inspectorPasswordChange.status!==200||!inspectorPasswordBody.token) throw new Error('diagnostics assistant could not set a private password');
+const inspectorHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+inspectorPasswordBody.token,'Content-Type':'application/json'};
+const inspectorContextResponse=await worker.fetch(new Request('https://worker.test/api/admin/context',{headers:inspectorHeaders}),env);
+const inspectorContext=await inspectorContextResponse.json();
+if(inspectorContextResponse.status!==200||inspectorContext.role!=='assistant'||inspectorContext.canManageSystemIntelligence!==true||inspectorContext.canManageMemberPermissions!==false||inspectorContext.canManageInternalToolPermissions!==false) {
+ throw new Error('diagnostics assistant received unexpected permissions: '+JSON.stringify(inspectorContext));
+}
+const inspectorHealthResponse=await worker.fetch(new Request('https://worker.test/api/admin/system-health',{headers:inspectorHeaders}),env);
+const inspectorHealth=await inspectorHealthResponse.json();
+if(inspectorHealthResponse.status!==200||!Array.isArray(inspectorHealth.checks)||inspectorHealth.checks.some(item=>/PRIVATE_KEY|GEMINI_API_KEY/.test(JSON.stringify(item)))) {
+ throw new Error('delegated diagnostics did not return safe health checks');
+}
+const inspectorSettings=await worker.fetch(new Request('https://worker.test/api/admin/system-settings',{headers:inspectorHeaders}),env);
+if(inspectorSettings.status!==403) throw new Error('diagnostics assistant accessed owner-only system settings');
+
 const managerMemberPermissions=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{headers:managerHeaders}),env);
 const managerMemberDirectory=await worker.fetch(new Request('https://worker.test/api/admin/users',{headers:managerHeaders}),env);
 const managerPublicReminders=await worker.fetch(new Request('https://worker.test/api/admin/reminders',{headers:managerHeaders}),env);
