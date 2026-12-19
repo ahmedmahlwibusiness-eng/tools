@@ -313,6 +313,7 @@ const INTERNAL_USER_PREFIX = "internal-user:";
 const ORGANIZATION_DIRECTORY_KEY = "organization-directory-v1";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
+const INTERNAL_AUDIT_V2_PREFIX = "internal-audit-v2:";
 const APP_NOTIFICATION_PREFIX = "app-notifications:";
 const CHAT_CONVERSATION_PREFIX = "chat-conversation:";
 const CHAT_MEMBERSHIP_PREFIX = "chat-membership:";
@@ -1144,18 +1145,36 @@ async function sendOwnerRecoveryEmail(env, message) {
   return true;
 }
 
+function maskOwnerRecoveryEmail(value) {
+  const email = String(value || "").trim().toLowerCase();
+  const at = email.lastIndexOf("@");
+  if (at <= 0) return "";
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return visible + "***@" + domain;
+}
+
 async function recordInternalAudit(env, actor, action, target) {
   if (!env.ACCESS_KV) return false;
   try {
-    const id = Date.now().toString(36) + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(8)));
+    const now = new Date();
+    // Invert the fixed-width millisecond timestamp so KV's lexicographic
+    // ordering returns the newest audit events first without a full scan.
+    const reverseTimestamp = String(9999999999999 - now.getTime()).padStart(13, "0");
+    const id = reverseTimestamp + "-" + b64urlEncode(crypto.getRandomValues(new Uint8Array(8)));
     const record = {
-      id, at: new Date().toISOString(),
+      schemaVersion: 2,
+      id,
+      at: now.toISOString(),
       actor: String(actor && (actor.username || actor.email) || "system").slice(0, 120),
       actorType: actor && actor.internal === true ? "internal" : "legacy",
+      actorRole: String(actor && actor.role || (actor && actor.internal === true ? "user" : "member")).slice(0, 32),
       action: String(action || "activity").slice(0, 60),
-      target: String(target || "").slice(0, 120)
+      target: String(target || "").slice(0, 120),
+      result: "success"
     };
-    await env.ACCESS_KV.put(INTERNAL_AUDIT_PREFIX + id, JSON.stringify(record), { expirationTtl: 15552000 });
+    await env.ACCESS_KV.put(INTERNAL_AUDIT_V2_PREFIX + id, JSON.stringify(record), { expirationTtl: 15552000 });
     return true;
   } catch { return false; }
 }
@@ -6794,11 +6813,75 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
       if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "سجل النشاط متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن سجل النشاط غير متاح." } }, 503, cors);
       try {
-        const page = await env.ACCESS_KV.list({ prefix: INTERNAL_AUDIT_PREFIX, limit: 100 });
-        const events = await Promise.all((page.keys || []).map(item => env.ACCESS_KV.get(item.name, "json")));
+        const requestedLimit = Number(url.searchParams.get("limit") || 50);
+        const limit = Number.isFinite(requestedLimit) ? Math.max(10, Math.min(100, Math.floor(requestedLimit))) : 50;
+        const actionFilter = String(url.searchParams.get("action") || "").trim().toLowerCase().slice(0, 60);
+        const actorFilter = String(url.searchParams.get("actor") || "").trim().toLowerCase().slice(0, 120);
+        const fromText = String(url.searchParams.get("from") || "").trim();
+        const toText = String(url.searchParams.get("to") || "").trim();
+        const parseDateBound = (value, endOfDay) => {
+          if (!value) return null;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+          const timestamp = Date.parse(value + (endOfDay ? "T23:59:59.999Z" : "T00:00:00.000Z"));
+          return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value ? timestamp : NaN;
+        };
+        const fromMs = parseDateBound(fromText, false);
+        const toMs = parseDateBound(toText, true);
+        if (Number.isNaN(fromMs) || Number.isNaN(toMs) || fromMs !== null && toMs !== null && fromMs > toMs) {
+          return json({ error: { message: "نطاق تاريخ سجل النشاط غير صحيح." } }, 400, cors);
+        }
+
+        let state = { phase: "v2", cursor: "" };
+        const pageToken = String(url.searchParams.get("pageToken") || "");
+        if (pageToken) {
+          if (pageToken.length > 2048) return json({ error: { message: "رمز صفحة سجل النشاط غير صالح." } }, 400, cors);
+          try {
+            const parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(pageToken)));
+            if (!parsed || !["v2", "legacy", "done"].includes(parsed.phase) ||
+                parsed.cursor !== undefined && typeof parsed.cursor !== "string") throw new Error("invalid cursor");
+            state = { phase: parsed.phase, cursor: String(parsed.cursor || "") };
+          } catch {
+            return json({ error: { message: "رمز صفحة سجل النشاط غير صالح أو منتهي." } }, 400, cors);
+          }
+        }
+
+        let events = [];
+        let scans = 0;
+        while (state.phase !== "done" && events.length < limit && scans < 6) {
+          const phase = state.phase;
+          const prefix = phase === "v2" ? INTERNAL_AUDIT_V2_PREFIX : INTERNAL_AUDIT_PREFIX;
+          const page = await env.ACCESS_KV.list({
+            prefix, limit: Math.max(1, limit - events.length),
+            ...(state.cursor ? { cursor: state.cursor } : {})
+          });
+          const pageEvents = await Promise.all((page.keys || []).map(item => env.ACCESS_KV.get(item.name, "json")));
+          const matching = pageEvents.filter(Boolean).filter(event => {
+            const at = Date.parse(String(event.at || ""));
+            if (!Number.isFinite(at)) return false;
+            if (fromMs !== null && at < fromMs) return false;
+            if (toMs !== null && at > toMs) return false;
+            if (actionFilter && !String(event.action || "").toLowerCase().includes(actionFilter)) return false;
+            if (actorFilter && !(String(event.actor || "").toLowerCase().includes(actorFilter) ||
+                String(event.actorRole || "").toLowerCase().includes(actorFilter))) return false;
+            return true;
+          }).sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)));
+          events.push(...matching);
+          if (page.list_complete) {
+            state = { phase: phase === "v2" ? "legacy" : "done", cursor: "" };
+          } else {
+            state = { phase, cursor: String(page.cursor || "") };
+          }
+          scans++;
+        }
+        const nextPageToken = state.phase === "done" ? "" : base64UrlBytes(enc.encode(JSON.stringify(state)));
         return json({
-          events: events.filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100)
+          events,
+          nextPageToken: nextPageToken || null,
+          hasMore: state.phase !== "done",
+          pageSize: events.length,
+          filters: { action: actionFilter, actor: actorFilter, from: fromText, to: toText }
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل سجل النشاط." } }, 503, cors);
@@ -8159,12 +8242,25 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
           if (session && Number(session.expiresAt) > now) activeSessions++;
         }
         const backedUpKeys = allKeys.filter(item => !isSecurityBackupExcludedKey(item.name)).length;
+        const ownerRecoveryProfile = await env.ACCESS_KV.get(INTERNAL_OWNER_RECOVERY_EMAIL_KEY, "json");
+        const ownerRecoveryEmailVerified = Boolean(ownerRecoveryProfile && ownerRecoveryProfile.email && ownerRecoveryProfile.verifiedAt);
+        const ownerRecoveryMailConfigured = Boolean(
+          String(env.GMAIL_RELAY_URL || "").trim() &&
+          String(env.GMAIL_RELAY_SECRET || "").trim().length >= 32
+        );
         return json({
           generatedAt: new Date(now).toISOString(),
           internalActive, internalDisabled, internalAssistants,
           emailActive, emailSuspended, activeSessions,
           backupRecordCount: backedUpKeys,
           excludedEphemeralCount: allKeys.length - backedUpKeys,
+          ownerRecovery: {
+            emailVerified: ownerRecoveryEmailVerified,
+            maskedEmail: ownerRecoveryEmailVerified ? maskOwnerRecoveryEmail(ownerRecoveryProfile.email) : "",
+            mailRelayConfigured: ownerRecoveryMailConfigured,
+            ready: ownerRecoveryEmailVerified && ownerRecoveryMailConfigured,
+            updatedAt: ownerRecoveryProfile && ownerRecoveryProfile.updatedAt || ""
+          },
           sessionRevocationAvailable: true,
           backupEncryption: "AES-256-GCM / PBKDF2-SHA-256"
         }, 200, cors);
