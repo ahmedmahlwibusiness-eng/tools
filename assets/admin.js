@@ -523,18 +523,40 @@ function internalAuditCsvCell(value){
  var first=text.trim().charAt(0);if(first==='='||first==='+'||first==='-'||first==='@')text="'"+text;
  return '"'+text.replace(/"/g,'""')+'"';
 }
-function exportInternalAudit(){
- if(!internalAuditEvents.length){$('internal-audit-status').textContent='لا توجد سجلات محمّلة للتصدير.';return;}
- var headers=['التاريخ','الإجراء','المنفذ','نوع الحساب','الصلاحية','الحساب المستهدف','النتيجة'];
- var rows=internalAuditEvents.map(function(event){
-  return [event.at||'',internalAuditActionLabel(event.action),event.actor||'',event.actorType||'',internalAuditRoleLabel(event.actorRole),event.target||'',event.result||'success'];
- });
- var csv='\\ufeff'+[headers].concat(rows).map(function(row){return row.map(internalAuditCsvCell).join(',')}).join('\\r\\n');
- var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
- var url=URL.createObjectURL(blob),link=document.createElement('a');
- link.href=url;link.download='tools-center-audit-'+new Date().toISOString().slice(0,10)+'.csv';
- document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
- $('internal-audit-status').textContent='تم تجهيز ملف CSV يحتوي على '+internalAuditEvents.length+' سجل محمّل.';
+async function exportInternalAudit(){
+ var button=$('export-internal-audit'),status=$('internal-audit-status');
+ if(!button||!status)return;
+ button.disabled=true;
+ status.textContent='جارٍ تجهيز جميع صفحات سجل النشاط المطابقة للتصفية…';
+ try{
+  var baseParams=new URLSearchParams(internalAuditQuery(true));
+  baseParams.set('limit','100');
+  var allEvents=[],cursor=null,pages=0;
+  do{
+   var pageParams=new URLSearchParams(baseParams.toString());
+   if(cursor)pageParams.set('pageToken',cursor);
+   var result=await request('/api/admin/internal-audit?'+pageParams.toString(),'GET',null,adminToken);
+   var pageEvents=Array.isArray(result.events)?result.events:[];
+   allEvents=allEvents.concat(pageEvents);
+   cursor=result.nextPageToken||null;
+   pages++;
+   status.textContent='جارٍ جمع السجلات للتصدير: '+allEvents.length+' سجل…';
+   if(allEvents.length>50000)throw new Error('نتائج التصفية تتجاوز 50,000 سجل. ضيّق نطاق التاريخ أو استخدم تصديراً أصغر.');
+   if(pages>1000)throw new Error('تجاوز تصدير السجل الحد الآمن لعدد الصفحات.');
+  }while(cursor);
+  if(!allEvents.length){status.textContent='لا توجد سجلات مطابقة للتصدير.';return;}
+  var headers=['التاريخ','الإجراء','المنفذ','نوع الحساب','الصلاحية','الحساب المستهدف','النتيجة'];
+  var rows=allEvents.map(function(event){
+   return [event.at||'',internalAuditActionLabel(event.action),event.actor||'',event.actorType||'',internalAuditRoleLabel(event.actorRole),event.target||'',event.result||'success'];
+  });
+  var csv='\\ufeff'+[headers].concat(rows).map(function(row){return row.map(internalAuditCsvCell).join(',')}).join('\\r\\n');
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  var url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='tools-center-audit-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  status.textContent='تم تصدير جميع السجلات المطابقة: '+allEvents.length+' سجل.';
+ }catch(error){status.textContent='تعذّر تصدير سجل النشاط: '+error.message}
+ finally{button.disabled=false}
 }
 function internalRoleLabel(role){return role==='owner'?'مالك النظام':role==='admin'?'مدير الإدارة':role==='assistant'?'مساعد مدير النظام':'موظف'}
 function renderInternalUsers(){
