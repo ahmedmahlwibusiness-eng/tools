@@ -90,10 +90,10 @@ test('account builder stays local and exposes Excel plus JSON backup and restore
 });
 
 test('account tree is listed on the tools-center home page in its accounting group', () => {
-  assert.match(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree\\.html'/);
-  assert.match(core, /id:'accounts',title:'المحاسبة والدليل'/);
-  assert.match(core, /ids:\\['account_tree'\\]/);
-  assert.match(core, /account_tree:'list-collapse'/);
+  assert.ok(core.includes("id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html'"));
+  assert.ok(core.includes("id:'accounts',title:'المحاسبة والدليل'"));
+  assert.ok(core.includes("ids:['account_tree']"));
+  assert.ok(core.includes("account_tree:'list-collapse'"));
 });
 test('account tree permission is enforced by Worker and denied by default', () => {
   assert.match(worker, /"account_tree"/);
