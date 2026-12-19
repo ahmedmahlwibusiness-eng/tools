@@ -3013,8 +3013,17 @@ export default {
               const parentId = Object.prototype.hasOwnProperty.call(data,"parentCostCenterId")?(String(data.parentCostCenterId||"").trim()||null):current.parent_cost_center_id;
               if (parentId===id) return json({error:{message:"لا يمكن جعل مركز التكلفة أباً لنفسه."}},409,cors);
               if (parentId) {
-                const parent=await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=?").bind(parentId,companyId).first();
-                if(!parent)return json({error:{message:"مركز التكلفة الأب غير موجود ضمن الشركة."}},400,cors);
+                const parent=await env.CORE_DB.prepare("SELECT cost_center_id,status FROM cost_centers WHERE cost_center_id=? AND company_id=?").bind(parentId,companyId).first();
+                if(!parent || parent.status!=="active")return json({error:{message:"مركز التكلفة الأب غير موجود أو غير نشط ضمن الشركة."}},400,cors);
+                let ancestorId=parentId;
+                const visited=new Set([id]);
+                for(let depth=0;ancestorId && depth<100;depth++){
+                  if(visited.has(ancestorId))return json({error:{message:"لا يمكن إنشاء دورة في التسلسل الهرمي لمراكز التكلفة."}},409,cors);
+                  visited.add(ancestorId);
+                  const ancestor=await env.CORE_DB.prepare("SELECT parent_cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=?").bind(ancestorId,companyId).first();
+                  ancestorId=ancestor?ancestor.parent_cost_center_id:null;
+                }
+                if(ancestorId)return json({error:{message:"تجاوز تسلسل مراكز التكلفة الحد الآمن للمستويات."}},409,cors);
               }
               await env.CORE_DB.prepare("UPDATE cost_centers SET parent_cost_center_id=?,code=?,name=?,status=?,updated_at=?,updated_by=? WHERE cost_center_id=? AND company_id=?")
                 .bind(parentId,code,name,status,new Date().toISOString(),actorRef,id,companyId).run();
@@ -3213,7 +3222,9 @@ export default {
               ["cost_center_changed","costCenterId"],["status_changed","employmentStatus"],["dates_changed","validFrom"]
             ];
             for (const [changeType,key] of historyChanges) {
-              const changed = key==="validFrom" ? (before.validFrom!==after.validFrom || before.validTo!==after.validTo) : JSON.stringify(before[key])!==JSON.stringify(after[key]);
+              const changed = key==="validFrom" ? (before.validFrom!==after.validFrom || before.validTo!==after.validTo) :
+                key==="jobTitleId" ? (before.jobTitleId!==after.jobTitleId || before.jobTitle!==after.jobTitle) :
+                JSON.stringify(before[key])!==JSON.stringify(after[key]);
               if (!changed) continue;
               const historyId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
               await env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?)")
