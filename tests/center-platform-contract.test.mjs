@@ -121,6 +121,32 @@ test('assistant account creation and scope changes are owner-controlled', () => 
   assert.ok(adminScript.includes('data-assistant-scope'));
 });
 
+test('owner security centre exposes guarded backup, restore, session revocation and account deletion flows', () => {
+  for (const route of [
+    '/api/admin/security/overview',
+    '/api/admin/security/backup',
+    '/api/admin/security/restore',
+    '/api/admin/security/sessions/revoke',
+    '/api/admin/internal-users/delete',
+    '/api/admin/users/delete'
+  ]) assert.ok(workerSource.includes(route), 'missing security route ' + route);
+  assert.ok(workerSource.includes('isSecurityBackupExcludedKey'));
+  assert.ok(workerSource.includes('deleteFirebaseAuthIdentity'));
+  assert.ok(workerSource.includes('accountStatus === "deleted"'));
+  assert.ok(adminPage.includes('id="security-backup-panel"'));
+  for (const id of [
+    'security-overview-status','security-backup-passphrase','create-security-backup',
+    'security-restore-file','inspect-security-backup','execute-security-restore',
+    'revoke-all-employee-sessions'
+  ]) assert.ok(adminPage.includes('id="' + id + '"'), 'missing security UI control ' + id);
+  assert.ok(adminScript.includes('AES-GCM'));
+  assert.ok(adminScript.includes('PBKDF2'));
+  assert.ok(adminScript.includes("request('/api/admin/users/delete','POST'"));
+  assert.ok(adminScript.includes("request('/api/admin/internal-users/delete','POST'"));
+  assert.ok(adminScript.includes("request('/api/admin/security/restore','POST'"));
+  assert.ok(adminScript.includes("request('/api/admin/security/sessions/revoke','POST'"));
+});
+
 test('academy page participates in the shared tools navigation', () => {
   assert.ok(core.includes("'academy.html'"));
   assert.ok(adminPage.includes('assets/core.js'));
