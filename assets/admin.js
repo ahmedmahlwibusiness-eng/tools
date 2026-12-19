@@ -520,7 +520,7 @@ async function loadInternalAudit(reset){
 }
 function internalAuditCsvCell(value){
  var text=String(value==null?'':value);
- if(/^\\s*[=+\\-@]/.test(text))text="'"+text;
+ var first=text.trim().charAt(0);if(first==='='||first==='+'||first==='-'||first==='@')text="'"+text;
  return '"'+text.replace(/"/g,'""')+'"';
 }
 function exportInternalAudit(){
