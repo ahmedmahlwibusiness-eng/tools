@@ -107,7 +107,8 @@
   function employeeHourlyRate(employee, policy) {
     var daily = number(employee && employee.dailyWage, 0);
     if (daily > 0) return daily / Math.max(1, number(policy && policy.hoursPerDay, 8));
-    return number(employee && employee.hourlyRate, number(policy && policy.hourlyRate, 0));
+    var personal = number(employee && employee.hourlyRate, 0);
+    return personal > 0 ? personal : number(policy && policy.hourlyRate, 0);
   }
   function calculateAmount(entry, employee, policy) {
     policy = policy || defaults().policy;
