@@ -406,3 +406,16 @@ test('accounting competency assessment has three levels and per-domain results',
   assert.ok(worker.includes('domainResults, at, completed'));
   assert.ok(worker.includes('domainResults } : {})'));
 });
+
+test('accounting assessments draw randomized questions from a server-only bank and consume one-time challenges', () => {
+  assert.ok(worker.includes('const ACADEMY_ACCOUNTING_QUESTION_BANK ='));
+  assert.ok(worker.includes('url.pathname === "/api/academy/quiz"'));
+  assert.ok(worker.includes('selected.sort(() => Math.random() - 0.5)'));
+  assert.ok(worker.includes('expirationTtl: 1800'));
+  assert.ok(worker.includes('challenge.subjectHash !== subjectHash'));
+  assert.ok(worker.includes('await env.ACCESS_KV.delete(challengeKey)'));
+  assert.ok(worker.includes('const questionDomains = questions.map'));
+  assert.ok(academy.includes("api('/api/academy/quiz','POST',{track:t.id})"));
+  assert.ok(academy.includes('challengeId:challengeId||undefined'));
+  assert.ok(!academy.includes('ACADEMY_ACCOUNTING_QUESTION_BANK'));
+});
