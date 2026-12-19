@@ -323,7 +323,12 @@ const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "factory", "
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
-  accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] },
+  accounting: { title: "مدخل إلى المحاسبة الصناعية", answers: [2, 1, 1] },
+  accounting_materials: { title: "تصنيف عناصر التكلفة الصناعية", answers: [1, 0, 2] },
+  accounting_centers: { title: "مراكز التكلفة والمسؤولية", answers: [1, 2, 2] },
+  accounting_flow: { title: "دورة المواد والإنتاج والمخزون", answers: [0, 2, 1] },
+  accounting_unit_cost: { title: "احتساب تكلفة الإنتاج وتكلفة الوحدة", answers: [1, 1, 3] },
+  accounting_variance: { title: "الرقابة على التكلفة وتحليل الانحرافات", answers: [2, 0, 1] },
   factory: { title: "فهم بيئة المصنع والإنتاج", answers: [1, 1, 1] },
   communication: { title: "التواصل والكتابة الإدارية", answers: [1, 1, 1] },
   digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] },
