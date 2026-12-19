@@ -99,6 +99,19 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(page, /assets\/account-tree\.css\?v=3/);
 });
 
+test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
+  const treePanel = page.slice(page.indexOf('<aside class="at-tree-panel"'), page.indexOf('</aside>'));
+  const workspace = page.slice(page.indexOf('<section class="at-workspace"'), page.indexOf('</section>', page.indexOf('<section class="at-workspace"')));
+  assert.doesNotMatch(treePanel, /at-tree-actions|at-tree-subactions|at-add-root|at-expand-all/);
+  assert.match(workspace, /at-tree-commandbar/);
+  for (const id of ['at-add-root','at-add-child','at-add-sibling','at-expand-all','at-collapse-all','at-load-sample']) {
+    assert.match(workspace, new RegExp('id="' + id + '"'));
+  }
+  assert.match(css, /grid-template-columns:minmax\(310px, 330px\)/);
+  assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.at-check-stack\s*\{[\s\S]*?flex-direction:row/);
+});
+
 test('account tree is listed on the tools-center home page in its accounting group', () => {
   assert.ok(core.includes("id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html'"));
   assert.ok(core.includes("id:'accounts',title:'المحاسبة والدليل'"));
