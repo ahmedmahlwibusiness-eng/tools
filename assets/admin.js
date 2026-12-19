@@ -319,6 +319,24 @@ function renderMemberRequests(){
   var jobTitle=requestField('المسمى الوظيفي',application.jobTitle||'',100,'مثال: محاسب، مدير موارد بشرية');
   var department=requestField('القسم',application.department||'',100,'مثال: الشؤون المالية');
   row.appendChild(fields);
+  if(user.role==='assistant'&&adminContext&&adminContext.canManageMemberPermissions){
+   var scopeBox=document.createElement('div');scopeBox.className='admin-grid';
+   var scopeTitle=document.createElement('strong');scopeTitle.textContent='تفويضات المساعد';scopeBox.appendChild(scopeTitle);
+   var scopeInputs=[];
+   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_organization_directory','إدارة دليل الأقسام والمسميات والتخصصات'],['manage_academy_managers','إدارة مديري الأكاديمية']].forEach(function(item){
+    var label=document.createElement('label');label.className='admin-check';var input=document.createElement('input');input.type='checkbox';input.value=item[0];input.checked=(user.assistantScopes||[]).includes(item[0]);label.appendChild(input);label.appendChild(document.createTextNode(item[1]));scopeBox.appendChild(label);scopeInputs.push(input);
+   });
+   var scopeSave=document.createElement('button');scopeSave.type='button';scopeSave.className='btn';scopeSave.textContent='حفظ تفويضات المساعد';
+   scopeSave.addEventListener('click',function(){
+    scopeSave.disabled=true;
+    var scopes=scopeInputs.filter(function(input){return input.checked}).map(function(input){return input.value});
+    request('/api/admin/internal-users/assistant-scopes','PUT',{username:user.username,assistantScopes:scopes},adminToken)
+     .then(function(result){user.assistantScopes=result.assistantScopes;$('internal-users-status').textContent='تم تحديث تفويضات المساعد '+user.username+'.';if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit()})
+     .catch(function(error){$('internal-users-status').textContent='تعذّر تحديث التفويضات: '+error.message})
+     .finally(function(){scopeSave.disabled=false});
+   });
+   scopeBox.appendChild(scopeSave);row.appendChild(scopeBox);
+  }
   var actions=document.createElement('div');actions.className='reminder-actions';
   var approve=document.createElement('button');approve.type='button';approve.className='btn primary';approve.textContent='قبول العضوية';approve.disabled=!application.emailVerified;
   approve.title=application.emailVerified?'':'يجب على صاحب الحساب تأكيد البريد أولاً';
@@ -445,7 +463,7 @@ function renderInternalUsers(){
    });
    actions.appendChild(reset);
   }
-  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions&&user.role==='admin'){
+  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions&&(user.role==='admin'||user.role==='assistant')){
    var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=user.enabled?'إيقاف الحساب':'تفعيل الحساب';
    toggle.addEventListener('click',function(){
     toggle.disabled=true;
