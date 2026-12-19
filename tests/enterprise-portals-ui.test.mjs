@@ -66,6 +66,13 @@ test('company ERP is a separate portal and is not linked from the tools center',
   assert.match(companyCss, /company-sidebar/);
 });
 
+test('system admin console renders the organizational hierarchy targets used by its controller', () => {
+  assert.match(adminHtml, /id="ec-count"/);
+  assert.match(adminHtml, /id="ec-tree"/);
+  assert.match(adminJs, /\$\('ec-count'\)\.textContent/);
+  assert.match(adminJs, /\$\('ec-tree'\)\.textContent/);
+});
+
 test('system admin console reviews incoming account-link requests without requesting links for its own session', () => {
   assert.match(adminHtml, /طلبات ربط الحسابات الواردة/);
   assert.doesNotMatch(adminHtml, /id="ec-link-person"/);
