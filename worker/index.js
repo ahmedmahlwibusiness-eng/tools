@@ -835,6 +835,9 @@ async function readInternalSession(token, env, request) {
     email: internalUserEmail(user.username), internal: true,
     username: user.username, displayName: user.displayName || user.username,
     jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
+    employeeNumber: String(user.employeeNumber || "").trim().slice(0, 50),
+    department: String(user.department || "").trim().slice(0, 100),
+    specialization: String(user.specialization || "").trim().slice(0, 120),
     role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : user.role === "assistant" ? "assistant" : "user",
     assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers"].includes(scope)) : [],
     mustChangePassword: user.mustChangePassword === true
@@ -5792,6 +5795,9 @@ const origin = request.headers.get("Origin") || "";
           token: issued.token, expiresIn: issued.expiresIn, expiresAt: issued.expiresAt,
           user: { username: user.username, displayName: user.displayName || user.username,
             jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
+            employeeNumber: String(user.employeeNumber || "").trim().slice(0, 50),
+            department: String(user.department || "").trim().slice(0, 100),
+            specialization: String(user.specialization || "").trim().slice(0, 120),
             role: user.role || "user", mustChangePassword: user.mustChangePassword === true }
         }, 200, cors);
       } catch (error) {
