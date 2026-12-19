@@ -312,6 +312,8 @@ const REMINDER_NOTES_PREFIX = "reminder-notes:";
 const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const TODO_DATA_PREFIX = "todo-data-v1:";
 const ACADEMY_PROGRESS_PREFIX = "academy-progress-v1:";
+const ACADEMY_COMPETENCIES_KEY = "academy-competencies-v1";
+const ACADEMY_ASSIGNMENTS_KEY = "academy-assignments-v1";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -1040,6 +1042,20 @@ function academyCourseAudienceMatches(course, profile) {
   return (!departments.length || departments.includes(department)) &&
     (!jobTitles.length || jobTitles.includes(jobTitle));
 }
+function academyAudienceListMatches(profile, departments, jobTitles) {
+  const normalize = value => String(value || "").trim().toLowerCase();
+  const allowedDepartments = Array.isArray(departments) ? departments.map(normalize).filter(Boolean) : [];
+  const allowedJobTitles = Array.isArray(jobTitles) ? jobTitles.map(normalize).filter(Boolean) : [];
+  const department = normalize(profile && profile.department);
+  const jobTitle = normalize(profile && profile.jobTitle);
+  return (!allowedDepartments.length || allowedDepartments.includes(department)) &&
+    (!allowedJobTitles.length || allowedJobTitles.includes(jobTitle));
+}
+function academyCleanAudienceList(values, limit = 30) {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, limit);
+}
+
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
@@ -4282,6 +4298,161 @@ const origin = request.headers.get("Origin") || "";
         return json({ ok: true, subscribed: true }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات الخاصة." } }, 400, cors);
+      }
+    }
+
+    // Employee competency standards: administrators maintain the matrix; learners see only standards matching their profile.
+    if (url.pathname === "/api/academy/competencies" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
+      if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة مصفوفة الكفاءات متاحة لمدير النظام فقط." } }, 403, cors);
+      try {
+        if (request.method === "GET") {
+          const saved = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json");
+          const all = Array.isArray(saved && saved.competencies) ? saved.competencies : [];
+          const profile = canManage ? null : await academyLearnerProfile(env, identity);
+          const competencies = all.filter(item => canManage || (item.active === true &&
+            academyAudienceListMatches(profile, item.departments, item.jobTitles)));
+          return json({ competencies, canManage, updatedAt: String(saved && saved.updatedAt || "") }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.competencies) || body.competencies.length > 300) {
+          return json({ error: { message: "قائمة الكفاءات غير صالحة أو تجاوزت الحد المسموح." } }, 400, cors);
+        }
+        const ids = new Set();
+        const courseCatalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const knownCourses = new Set((Array.isArray(courseCatalog && courseCatalog.courses) ? courseCatalog.courses : [])
+          .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+        const competencies = body.competencies.map(item => {
+          if (!item || typeof item !== "object") throw new Error("بيانات إحدى الكفاءات غير صالحة.");
+          const id = String(item.id || "").trim();
+          if (!/^cmp_[a-z0-9_-]{4,36}$/.test(id) || ids.has(id)) throw new Error("معرّف كفاءة غير صالح أو مكرر.");
+          ids.add(id);
+          const title = String(item.title || "").trim().slice(0, 120);
+          const description = String(item.description || "").trim().slice(0, 700);
+          const category = String(item.category || "مهنية").trim().slice(0, 60);
+          const requiredLevel = Math.max(1, Math.min(5, Math.round(Number(item.requiredLevel) || 1)));
+          const courseIds = [...new Set((Array.isArray(item.courseIds) ? item.courseIds : [])
+            .map(value => String(value || "").trim()).filter(value => knownCourses.has(value)))].slice(0, 20);
+          if (!title || !description) throw new Error("كل كفاءة تحتاج اسماً ووصفاً واضحاً.");
+          return {
+            id, title, description, category, requiredLevel,
+            departments: academyCleanAudienceList(item.departments),
+            jobTitles: academyCleanAudienceList(item.jobTitles),
+            courseIds, active: item.active !== false
+          };
+        });
+        const saved = { competencies, updatedAt: new Date().toISOString(), updatedBy: String(identity.email || identity.username || "admin").slice(0, 120) };
+        if (JSON.stringify(saved).length > 160000) return json({ error: { message: "حجم مصفوفة الكفاءات تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(ACADEMY_COMPETENCIES_KEY, JSON.stringify(saved));
+        return json({ competencies, canManage: true, updatedAt: saved.updatedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ مصفوفة الكفاءات." } }, 400, cors);
+      }
+    }
+
+    // Training assignments are centrally stored and filtered by the authenticated employee profile.
+    if (url.pathname === "/api/academy/assignments" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
+      if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة التكليفات التدريبية متاحة لمدير النظام فقط." } }, 403, cors);
+      try {
+        const saved = await env.ACCESS_KV.get(ACADEMY_ASSIGNMENTS_KEY, "json");
+        const all = Array.isArray(saved && saved.assignments) ? saved.assignments : [];
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const courses = Array.isArray(catalog && catalog.courses) ? catalog.courses : [];
+        if (request.method === "GET") {
+          if (canManage) {
+            const adminAssignments = all.map(item => {
+              const course = courses.find(candidate => candidate.id === item.courseId);
+              return { ...item, courseTitle: String(course && course.title || "دورة غير متاحة") };
+            });
+            return json({ assignments: adminAssignments, canManage: true, updatedAt: String(saved && saved.updatedAt || "") }, 200, cors);
+          }
+          const subject = String(identity && identity.claims && identity.claims.sub || "");
+          if (!subject) return json({ error: { message: "تعذّر تحديد صاحب التكليف." } }, 401, cors);
+          const profile = await academyLearnerProfile(env, identity);
+          const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+          const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
+          const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
+          const verifiedAttempts = (Array.isArray(progress.attempts) ? progress.attempts : []).filter(item =>
+            item && item.verified === true && /^c[a-z0-9_-]{4,30}$/.test(String(item.track || "")));
+          const assignments = all.filter(item => item && item.active === true &&
+            academyAudienceListMatches(profile, item.targetDepartments, item.targetJobTitles) &&
+            (!Array.isArray(item.targetSubjects) || !item.targetSubjects.length || item.targetSubjects.includes(subject)))
+            .map(item => {
+              const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published");
+              if (!course || !academyCourseAudienceMatches(course, profile)) return null;
+              const attempts = verifiedAttempts.filter(attempt => attempt.track === item.courseId)
+                .sort((left, right) => String(right.at || "").localeCompare(String(left.at || "")));
+              return {
+                id: item.id, title: item.title, courseId: item.courseId,
+                courseTitle: String(course.title || ""), dueAt: item.dueAt || "",
+                mandatory: item.mandatory === true, note: String(item.note || ""),
+                createdAt: String(item.createdAt || ""),
+                completed: completedIds.has(item.courseId),
+                latestScore: attempts.length ? Math.max(0, Math.min(100, Number(attempts[0].score) || 0)) : null,
+                lastAttemptAt: attempts.length ? String(attempts[0].at || "") : ""
+              };
+            }).filter(Boolean);
+          return json({ assignments, canManage: false, updatedAt: String(saved && saved.updatedAt || "") }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.assignments) || body.assignments.length > 500) {
+          return json({ error: { message: "قائمة التكليفات غير صالحة أو تجاوزت الحد المسموح." } }, 400, cors);
+        }
+        const previousById = new Map(all.map(item => [String(item.id || ""), item]));
+        const ids = new Set();
+        const assignments = body.assignments.map(item => {
+          if (!item || typeof item !== "object") throw new Error("بيانات أحد التكليفات غير صالحة.");
+          const id = String(item.id || "").trim();
+          if (!/^as_[a-z0-9_-]{4,36}$/.test(id) || ids.has(id)) throw new Error("معرّف تكليف غير صالح أو مكرر.");
+          ids.add(id);
+          const title = String(item.title || "").trim().slice(0, 140);
+          const courseId = String(item.courseId || "").trim();
+          const course = courses.find(candidate => candidate.id === courseId && candidate.status === "published");
+          if (!title || !course) throw new Error("اختر دورة منشورة واكتب عنواناً واضحاً للتكليف.");
+          const dueAt = String(item.dueAt || "").trim();
+          if (dueAt && !/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) throw new Error("تاريخ استحقاق التكليف غير صالح.");
+          const previous = previousById.get(id);
+          const createdAt = String(previous && previous.createdAt || item.createdAt || new Date().toISOString()).slice(0, 40);
+          return {
+            id, title, courseId,
+            targetDepartments: academyCleanAudienceList(item.targetDepartments),
+            targetJobTitles: academyCleanAudienceList(item.targetJobTitles),
+            targetSubjects: [...new Set((Array.isArray(item.targetSubjects) ? item.targetSubjects : [])
+              .map(value => String(value || "").trim().slice(0, 160)).filter(Boolean))].slice(0, 100),
+            dueAt, mandatory: item.mandatory === true,
+            note: String(item.note || "").trim().slice(0, 500),
+            active: item.active !== false, createdAt
+          };
+        });
+        const next = { assignments, updatedAt: new Date().toISOString(), updatedBy: String(identity.email || identity.username || "admin").slice(0, 120) };
+        if (JSON.stringify(next).length > 180000) return json({ error: { message: "حجم التكليفات التدريبية تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(ACADEMY_ASSIGNMENTS_KEY, JSON.stringify(next));
+        return json({ assignments, canManage: true, updatedAt: next.updatedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ التكليفات التدريبية." } }, 400, cors);
       }
     }
 
