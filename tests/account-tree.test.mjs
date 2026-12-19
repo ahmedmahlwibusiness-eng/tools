@@ -126,6 +126,45 @@ test('the page exposes three independent tree builders with separate local data 
   assert.match(app, /detailRowsForMode/);
 });
 
+test('organization tree visual layout positions every unit by hierarchy and connects parent branches', () => {
+  const units = [
+    { id: 'root', code: '1', name: 'الإدارة العامة', modeType: 'إدارة عامة' },
+    { id: 'finance', code: '11', name: 'الإدارة المالية', parentId: 'root', modeType: 'إدارة' },
+    { id: 'operations', code: '12', name: 'إدارة التشغيل', parentId: 'root', modeType: 'إدارة' },
+    { id: 'accounts', code: '111', name: 'قسم الحسابات', parentId: 'finance', modeType: 'قسم' },
+    { id: 'costs', code: '1111', name: 'التكاليف', parentId: 'accounts', modeType: 'وظيفة' },
+    { id: 'hr', code: '2', name: 'الموارد البشرية', modeType: 'إدارة' }
+  ];
+  const layout = Model.organizationLayout(units);
+  const byId = new Map(layout.nodes.map(node => [node.id, node]));
+  assert.equal(layout.nodes.length, units.length);
+  assert.equal(layout.edges.length, 4);
+  assert.ok(byId.get('root').y < byId.get('finance').y);
+  assert.ok(byId.get('finance').y < byId.get('accounts').y);
+  assert.ok(byId.get('accounts').y < byId.get('costs').y);
+  assert.ok(byId.get('finance').x < byId.get('operations').x);
+  assert.ok(byId.get('hr').x > byId.get('root').x);
+  assert.ok(layout.width > 0 && layout.height > 0);
+  assert.equal(layout.nodes.find(node => node.id === 'accounts').modeType, 'قسم');
+});
+
+test('organization canvas is available only in the organizational tree mode and offers board navigation', () => {
+  for (const id of ['at-tab-chart','at-org-chart-view','at-org-chart-svg','at-org-chart-fit',
+    'at-org-chart-zoom-in','at-org-chart-zoom-out','at-org-chart-fullscreen',
+    'at-org-chart-selection','at-org-chart-open-card']) {
+    assert.match(page, new RegExp('id="' + id + '"'));
+  }
+  assert.match(app, /function renderOrgChart/);
+  assert.match(app, /function orgChartFit/);
+  assert.match(app, /function orgChartZoom/);
+  assert.match(app, /function orgChartPointerMove/);
+  assert.match(app, /Model\.organizationLayout\(accounts\)/);
+  assert.match(app, /treeMode !== "org_structure"/);
+  assert.match(css, /\.at-org-chart-canvas/);
+  assert.match(css, /\.at-org-card/);
+  assert.match(css, /:fullscreen/);
+});
+
 test('image reader uses local Arabic OCR and provides editable review before importing', () => {
   assert.match(page, /id="at-read-image"/);
   assert.ok(page.includes('accept="image/*"'));
