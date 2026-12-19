@@ -319,7 +319,7 @@ const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
-const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "factory", "communication", "digital", "safety", "leadership", "problem"]);
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
