@@ -244,10 +244,10 @@ function renderSetupWizardStep() {
   open.hidden=false;open.href=step.href;open.textContent=step.action;
   secondary.hidden=!step.secondaryHref;secondary.href=step.secondaryHref||'#';secondary.textContent=step.secondaryAction||'';
   back.disabled=setupWizardIndex===0;back.textContent='السابق';
-  skip.hidden=!step.optional||step.done;
-  next.disabled=(!step.done||!!setupGuideError);
+  skip.hidden=!step.optional||step.done||skipped;
+  next.disabled=((!step.done&&!skipped)||!!setupGuideError);
   next.textContent=setupWizardIndex===setupWizardSteps.length-1?'إنهاء التهيئة':'التالي';
-  if(skipped)next.disabled=true;
+
 }
 function advanceSetupWizard() {
   var step=setupWizardSteps[setupWizardIndex];
