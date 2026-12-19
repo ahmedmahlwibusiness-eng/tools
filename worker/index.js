@@ -319,7 +319,7 @@ const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
-const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "factory", "communication", "digital", "safety", "leadership", "problem"]);
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
@@ -329,6 +329,7 @@ const ACADEMY_STATIC_COURSE_META = {
   accounting_flow: { title: "دورة المواد والإنتاج والمخزون", answers: [0, 2, 1] },
   accounting_unit_cost: { title: "احتساب تكلفة الإنتاج وتكلفة الوحدة", answers: [1, 1, 3] },
   accounting_variance: { title: "الرقابة على التكلفة وتحليل الانحرافات", answers: [2, 0, 1] },
+  accounting_workshop: { title: "ورشة تطبيقية: من المستند إلى تكلفة المنتج", answers: [2, 0, 1, 2, 2, 0] },
   factory: { title: "فهم بيئة المصنع والإنتاج", answers: [1, 1, 1] },
   communication: { title: "التواصل والكتابة الإدارية", answers: [1, 1, 1] },
   digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] },
