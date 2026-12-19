@@ -289,3 +289,22 @@ test('built-in tracks can receive official certificates and feedback only after 
   assert.ok(academy.includes('var eligible=tracks.filter(function(course)'));
   assert.ok(academy.includes("var course=tracks.find(function(item){return item.id===courseId})"));
 });
+
+test('the diagnostic assessment is server-graded and its correct answers are not shipped to the browser', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/diagnostic" && request.method === "POST"'));
+  assert.ok(worker.includes('const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0]'));
+  assert.ok(worker.includes('verified: true'));
+  assert.ok(worker.includes('previous.diagnostic && typeof previous.diagnostic === "object"'));
+  assert.ok(academy.includes("api('/api/academy/diagnostic','POST'"));
+  assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4]\]/.test(academy));
+  assert.ok(!academy.includes('Number(x.value)===q[2]'));
+});
+
+test('static course answer keys stay in the Worker and all built-in quiz submissions use its attempt endpoint', () => {
+  assert.ok(worker.includes('general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] }'));
+  assert.ok(worker.includes('accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] }'));
+  assert.ok(worker.includes('digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] }'));
+  assert.ok(academy.includes("api('/api/academy/attempt','POST'"));
+  assert.ok(!academy.includes('ok=v===q[2]'));
+  assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
+});
