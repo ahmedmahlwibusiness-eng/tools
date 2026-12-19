@@ -315,7 +315,7 @@ test('academy learner targeting is sourced from the Tools Center profile only', 
 
 test('static course answer keys stay in the Worker and all built-in quiz submissions use its attempt endpoint', () => {
   assert.ok(worker.includes('general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] }'));
-  assert.ok(worker.includes('accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] }'));
+  assert.ok(worker.includes('accounting: { title: "مدخل إلى المحاسبة الصناعية", answers: [2, 1, 1] }'));
   assert.ok(worker.includes('digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] }'));
   assert.ok(academy.includes("api('/api/academy/attempt','POST'"));
   assert.ok(!academy.includes('ok=v===q[2]'));
@@ -351,7 +351,7 @@ test('academy review directory reads profiles from Tools Center membership only'
   assert.ok(!worker.includes('account_links'));
 });
 
-test('academy assignments support the eight built-in learning tracks', () => {
+test('academy assignments support the built-in learning tracks including industrial accounting', () => {
   assert.ok(worker.includes('ACADEMY_STATIC_COURSE_META[courseId]'));
   assert.ok(worker.includes('ACADEMY_STATIC_COURSE_IDS.has(String(item.track || ""))'));
   assert.ok(academy.includes('var published=tracks.filter(function(course){return !/^c[a-z0-9_-]{4,30}$/.test(course.id)||course.status===\'published\'});'));
