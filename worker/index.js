@@ -110,6 +110,63 @@ async function createFirebaseCustomToken(uid, env) {
   return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
 }
 
+async function createFirebaseAdminAccessToken(env) {
+  const serviceEmail = String(env.FIREBASE_SERVICE_ACCOUNT_EMAIL || "").trim();
+  const privateKey = String(env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY || "");
+  if (!serviceEmail || !privateKey) throw new Error("بيانات حساب خدمة Firebase غير مكتملة.");
+  if (!cachedServiceSigningKey || cachedServiceSigningEmail !== serviceEmail) {
+    cachedServiceSigningKey = await crypto.subtle.importKey(
+      "pkcs8", pemBytes(privateKey),
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false, ["sign"]
+    );
+    cachedServiceSigningEmail = serviceEmail;
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlJson({ alg: "RS256", typ: "JWT" });
+  const payload = base64UrlJson({
+    iss: serviceEmail,
+    sub: serviceEmail,
+    aud: "https://oauth2.googleapis.com/token",
+    scope: "https://www.googleapis.com/auth/cloud-platform",
+    iat: now,
+    exp: now + 3600
+  });
+  const unsigned = header + "." + payload;
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cachedServiceSigningKey, enc.encode(unsigned));
+  const assertion = unsigned + "." + base64UrlBytes(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") +
+      "&assertion=" + encodeURIComponent(assertion)
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.access_token) {
+    throw new Error(String(body.error_description || body.error || "تعذّر الحصول على تفويض حساب خدمة Firebase."));
+  }
+  return String(body.access_token);
+}
+async function deleteFirebaseAuthIdentity(uid, env) {
+  try {
+    const projectId = String(env.FIREBASE_PROJECT_ID || "").trim();
+    if (!projectId) throw new Error("معرّف مشروع Firebase غير مضبوط.");
+    const accessToken = await createFirebaseAdminAccessToken(env);
+    const response = await fetch("https://identitytoolkit.googleapis.com/v1/projects/" +
+      encodeURIComponent(projectId) + "/accounts:delete", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ localId: uid })
+      });
+    if (response.ok) return { deleted: true, reason: "" };
+    const body = await response.json().catch(() => ({}));
+    const message = String(body.error && body.error.message || "Firebase رفض حذف حساب المصادقة.");
+    return { deleted: false, reason: message.slice(0, 240) };
+  } catch (error) {
+    return { deleted: false, reason: String(error && error.message || "تعذّر حذف هوية Firebase.").slice(0, 240) };
+  }
+}
+
 function json(data, status, cors = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -530,6 +587,94 @@ async function listAllKvKeys(kv, prefix) {
   } while (cursor);
   return keys;
 }
+const SECURITY_BACKUP_FORMAT = "tools-center-backup";
+const SECURITY_BACKUP_EXCLUDED_PREFIXES = [
+  INTERNAL_SESSION_PREFIX, INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX,
+  ONLINE_PRESENCE_PREFIX, REMINDER_PUSH_PREFIX, REMINDER_PRIVATE_PUSH_PREFIX
+];
+function isSecurityBackupExcludedKey(key) {
+  const value = String(key || "");
+  return value === INTERNAL_BOOTSTRAP_KEY || SECURITY_BACKUP_EXCLUDED_PREFIXES.some(prefix => value.startsWith(prefix));
+}
+async function cleanupAccountPrivateData(env, subject, actorKey, accountNamespace, username, email) {
+  const subjectHash = await sha256Hex(String(subject || ""));
+  const actorHash = await sha256Hex(String(actorKey || ""));
+  const accountHash = await sha256Hex(String(accountNamespace || ""));
+  const exactKeys = [
+    ACCOUNT_APPEARANCE_PREFIX + accountHash,
+    APP_NOTIFICATION_PREFIX + actorHash,
+    TODO_DATA_PREFIX + subjectHash,
+    REMINDER_DONE_PREFIX + subjectHash,
+    REMINDER_NOTES_PREFIX + subjectHash,
+    ACADEMY_PROGRESS_PREFIX + subjectHash,
+    ACADEMY_EVALUATION_PREFIX + subjectHash,
+    ACADEMY_CERTIFICATES_PREFIX + subjectHash,
+    ACADEMY_FEEDBACK_PREFIX + subjectHash,
+    TRANSFER_MEMO_SETTINGS_PREFIX + actorHash,
+    TRANSFER_MEMO_SIGNATURE_PREFIX + actorHash,
+    ONLINE_PRESENCE_PREFIX + actorHash
+  ];
+  const keys = new Set(exactKeys);
+  for (const prefix of [CHAT_MEMBERSHIP_PREFIX + actorHash + ":", REMINDER_PRIVATE_PUSH_PREFIX + subjectHash + ":"]) {
+    for (const item of await listAllKvKeys(env.ACCESS_KV, prefix)) keys.add(item.name);
+  }
+  for (const key of keys) await env.ACCESS_KV.delete(key);
+
+  if (username) {
+    const normalized = String(username).toLowerCase();
+    const internalAccess = await readInternalAccess(env);
+    if (internalAccess.users && Object.prototype.hasOwnProperty.call(internalAccess.users, normalized)) {
+      delete internalAccess.users[normalized];
+      await env.ACCESS_KV.put(INTERNAL_ACCESS_KEY, JSON.stringify(internalAccess));
+    }
+    const groupManagers = await env.ACCESS_KV.get(CHAT_GROUP_MANAGERS_KEY, "json");
+    if (groupManagers && Array.isArray(groupManagers.usernames) && groupManagers.usernames.includes(normalized)) {
+      groupManagers.usernames = groupManagers.usernames.filter(value => value !== normalized);
+      groupManagers.updatedAt = new Date().toISOString();
+      await env.ACCESS_KV.put(CHAT_GROUP_MANAGERS_KEY, JSON.stringify(groupManagers));
+    }
+  }
+
+  if (email) {
+    const access = await readAccess(env);
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (access.users) delete access.users[normalizedEmail];
+    if (access.userNames) delete access.userNames[normalizedEmail];
+    await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
+  }
+
+  const accountActorKey = String(actorKey || "");
+  if (accountActorKey) {
+    const budgetKeys = await listAllKvKeys(env.ACCESS_KV, BUDGET_PREFIX);
+    for (const item of budgetKeys) {
+      const record = await env.ACCESS_KV.get(item.name, "json");
+      if (!record) continue;
+      const editors = Array.isArray(record.editors) ? record.editors : [];
+      const viewers = Array.isArray(record.viewers) ? record.viewers : [];
+      const nextEditors = editors.filter(value => value !== accountActorKey);
+      const nextViewers = viewers.filter(value => value !== accountActorKey);
+      if (nextEditors.length !== editors.length || nextViewers.length !== viewers.length) {
+        record.editors = nextEditors;
+        record.viewers = nextViewers;
+        record.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(item.name, JSON.stringify(record));
+      }
+    }
+  }
+  return { removedPrivateKeys: keys.size };
+}
+async function revokeAllNonOwnerInternalSessions(env, ownerUsername) {
+  const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_SESSION_PREFIX);
+  let revoked = 0;
+  for (const item of keys) {
+    const session = await env.ACCESS_KV.get(item.name, "json");
+    if (!session || session.username === ownerUsername) continue;
+    await env.ACCESS_KV.delete(item.name);
+    revoked++;
+  }
+  return revoked;
+}
+
 async function sendScheduledPushes(env, prefix, payload, skipForSubscription) {
   let sent = 0, subscribers = 0, removed = 0;
   const keys = await listAllKvKeys(env.ACCESS_KV, prefix);
@@ -809,8 +954,8 @@ async function createInternalSession(env, user) {
   return { token, expiresIn: INTERNAL_SESSION_TTL_SECONDS, expiresAt };
 }
 async function revokeInternalSessions(env, username) {
-  const page = await env.ACCESS_KV.list({ prefix: INTERNAL_SESSION_PREFIX, limit: 1000 });
-  for (const item of page.keys || []) {
+  const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_SESSION_PREFIX);
+  for (const item of keys) {
     const session = await env.ACCESS_KV.get(item.name, "json");
     if (session && session.username === username) await env.ACCESS_KV.delete(item.name);
   }
@@ -1050,6 +1195,9 @@ async function authenticated(request, env) {
       throw new Error("طلب عضويتك قيد مراجعة الإدارة. ستتمكن من الدخول بعد الموافقة.");
     }
     const accountStatus = String(member.accountStatus || "active");
+    if (accountStatus === "deleted" || String(member.approvalStatus || "") === "deleted") {
+      throw new Error("تم حذف عضويتك من مركز الأدوات. تواصل مع مدير النظام إذا كان الحذف غير مقصود.");
+    }
     if (accountStatus !== "active") {
       throw new Error("تم إيقاف عضويتك مؤقتاً. تواصل مع إدارة مركز الأدوات.");
     }
@@ -2384,7 +2532,8 @@ async function listTrackedUsers(env, cursor) {
   const page = await env.ACCESS_KV.list(options);
   const users = await Promise.all((page.keys || []).map(async item => {
     const record = await env.ACCESS_KV.get(item.name, "json");
-    if (!record || !record.email) return null;
+    if (!record || !record.email || String(record.accountStatus || "active") === "deleted" ||
+        String(record.approvalStatus || "approved") === "deleted") return null;
     const email = String(record.email).trim().toLowerCase();
     return {
       email,
