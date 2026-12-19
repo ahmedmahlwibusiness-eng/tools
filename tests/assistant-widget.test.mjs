@@ -105,6 +105,8 @@ test('assistant prompt requests a separate numbered execution section only when 
 
 test('interactive guided tour builds targets from real visible controls', () => {
   assert.match(widget, /function collectGuideTargets\(\)/);
+  assert.match(widget, /function guideElementContext/);
+  assert.match(widget, /area: area/);
   assert.match(widget, /function isGuideField/);
   assert.match(widget, /var kind = isGuideField\(node\)/);
   assert.match(widget, /if \(isGuideField\(node\)\)/);
@@ -120,6 +122,7 @@ test('interactive guided tour builds targets from real visible controls', () => 
 test('guided tour starts from natural language and a dedicated quick action', () => {
   assert.match(widget, /function looksLikeGuidedRequest/);
   assert.match(widget, /علمني عملياً/);
+  assert.ok(widget.includes('كيف|على|طريقة|الضغط'));
   assert.match(widget, /await startGuidedTour\(question, \[\], false\)/);
   assert.match(widget, /علمني عملياً كيف أستخدم الأداة الحالية/);
 });
