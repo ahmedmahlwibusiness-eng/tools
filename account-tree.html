@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/account-tree.css?v=3">
+<link rel="stylesheet" href="assets/account-tree.css?v=4">
 </head>
 <body>
 <div id="chrome"></div>
@@ -49,16 +49,6 @@
         <span class="at-tree-mark" aria-hidden="true">⌘</span>
       </div>
       <label class="at-search"><span aria-hidden="true">⌕</span><input id="at-search" type="search" placeholder="ابحث برقم الحساب أو اسمه" aria-label="البحث في شجرة الحسابات"></label>
-      <div class="at-tree-actions">
-        <button id="at-add-root" type="button" class="at-tool-btn"><b>＋</b> حساب رئيسي</button>
-        <button id="at-add-child" type="button" class="at-tool-btn" disabled><b>↳</b> إضافة تحت المحدد</button>
-        <button id="at-add-sibling" type="button" class="at-tool-btn" disabled><b>＋</b> بجوار المحدد</button>
-      </div>
-      <div class="at-tree-subactions">
-        <button id="at-expand-all" type="button">فتح الفروع</button>
-        <button id="at-collapse-all" type="button">طيّ الفروع</button>
-        <button id="at-load-sample" type="button">نموذج الصورة</button>
-      </div>
       <div class="at-tree-legend"><span><i class="dot main"></i> رئيسي</span><span><i class="dot sub"></i> فرعي</span><span id="at-tree-count">0 حساب</span></div>
       <div id="at-tree" class="at-tree" role="tree" aria-label="تسلسل الحسابات"></div>
       <div id="at-tree-empty" class="at-tree-empty"><b>لا توجد حسابات بعد</b><span>ابدأ بإضافة حساب رئيسي، أو حمّل النموذج التجريبي المطابق للجدول في الصورة.</span><button id="at-empty-add" type="button">＋ إنشاء أول حساب</button></div>
@@ -70,6 +60,15 @@
         <div class="at-view-tabs" role="tablist" aria-label="طريقة عرض الدليل">
           <button id="at-tab-card" type="button" role="tab" aria-selected="true" class="active">بطاقة الحساب</button>
           <button id="at-tab-table" type="button" role="tab" aria-selected="false">عرض Excel</button>
+        </div>
+        <div class="at-tree-commandbar" role="toolbar" aria-label="إجراءات شجرة الحسابات">
+          <button id="at-add-root" type="button" class="at-tool-btn"><b>＋</b> حساب رئيسي</button>
+          <button id="at-add-child" type="button" class="at-tool-btn" disabled><b>↳</b> إضافة تحت المحدد</button>
+          <button id="at-add-sibling" type="button" class="at-tool-btn" disabled><b>＋</b> بجوار المحدد</button>
+          <span class="at-command-separator" aria-hidden="true"></span>
+          <button id="at-expand-all" type="button" class="at-tool-btn utility">فتح الكل</button>
+          <button id="at-collapse-all" type="button" class="at-tool-btn utility">طيّ الكل</button>
+          <button id="at-load-sample" type="button" class="at-tool-btn sample">نموذج الصورة</button>
         </div>
         <div class="at-toolbar-actions">
           <span id="at-status" class="at-status" role="status" aria-live="polite">جاهز</span>
