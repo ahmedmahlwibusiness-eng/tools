@@ -194,11 +194,34 @@
    <summary class="section-head admin-subsection-summary">
     <div><h3 id="internal-audit-title">سجل نشاط الحسابات</h3><p>عرض آخر عمليات الحسابات.</p></div>
    </summary>
+   <div class="admin-grid" style="margin:.75rem 0">
+    <label class="admin-field">بحث باسم المستخدم أو الإجراء<input id="internal-audit-actor-filter" type="search" maxlength="120" placeholder="اسم المستخدم أو جزء من الإجراء"></label>
+    <label class="admin-field">نوع الإجراء
+     <select id="internal-audit-action-filter">
+      <option value="">كل الإجراءات</option>
+      <option value="user_created">إنشاء حساب</option>
+      <option value="user_deleted">حذف حساب</option>
+      <option value="member_deleted">حذف عضوية بريدية</option>
+      <option value="account_enabled">تفعيل حساب</option>
+      <option value="account_disabled">إيقاف حساب</option>
+      <option value="sessions_revoked">إنهاء الجلسات</option>
+      <option value="password_reset_completed">إعادة تعيين كلمة المرور</option>
+      <option value="owner_password_reset_requested">طلب استرداد المالك</option>
+      <option value="owner_password_reset_completed">إتمام استرداد المالك</option>
+      <option value="owner_recovery_email_verified">توثيق بريد الاسترداد</option>
+     </select>
+    </label>
+    <label class="admin-field">من تاريخ<input id="internal-audit-from" type="date"></label>
+    <label class="admin-field">إلى تاريخ<input id="internal-audit-to" type="date"></label>
+   </div>
    <div class="directory-toolbar admin-audit-toolbar">
+    <button class="btn primary" id="filter-internal-audit" type="button">تطبيق البحث والتصفية</button>
     <button class="btn" id="refresh-internal-audit" type="button">تحديث السجل</button>
+    <button class="btn" id="export-internal-audit" type="button">تصدير CSV</button>
    </div>
    <div id="internal-audit-status" class="muted" aria-live="polite">جارٍ تحميل سجل النشاط…</div>
    <div id="internal-audit-list" class="directory-list"></div>
+   <div class="directory-actions"><small class="muted">يعرض السجل الأحدث أولاً. التصفح محمي لمالك النظام وتُحذف السجلات تلقائياً بعد 180 يوماً.</small><button class="btn" id="internal-audit-load-more" type="button" hidden>تحميل المزيد</button></div>
   </details>
  </section>
  </div>
@@ -257,6 +280,10 @@
    <article class="admin-card"><small class="muted">الأعضاء بالبريد النشطون</small><strong id="security-email-active">—</strong></article>
    <article class="admin-card"><small class="muted">جلسات الدخول الداخلية</small><strong id="security-active-sessions">—</strong></article>
    <article class="admin-card"><small class="muted">سجلات النسخ المتاحة</small><strong id="security-backup-records">—</strong></article>
+  </div>
+  <div class="admin-card" id="security-owner-recovery-health" style="margin-top:1rem">
+   <div class="section-head"><div><h3>جاهزية استرداد حساب المالك</h3><p>فحص البريد البديل وربط Gmail قبل الحاجة إلى استعادة الحساب.</p></div><span class="status-pill">فحص تلقائي</span></div>
+   <p id="security-owner-recovery-status" class="directory-empty" role="status" aria-live="polite">جارٍ فحص إعدادات استرداد حساب المالك…</p>
   </div>
   <div class="directory-actions">
    <small id="security-overview-status" class="muted" role="status" aria-live="polite">لم يتم تحميل حالة الأمان بعد.</small>
@@ -396,7 +423,7 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=72"></script><script src="assets/admin.js?v=70"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=72"></script><script src="assets/admin.js?v=71"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
  var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));
