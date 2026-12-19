@@ -321,6 +321,7 @@ const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
 const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
   accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] },
@@ -5356,6 +5357,48 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+    // The diagnostic assessment is also graded on the Worker; correct answers never reach the browser.
+    if (url.pathname === "/api/academy/diagnostic" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.answers) || body.answers.length !== ACADEMY_DIAGNOSTIC_ANSWERS.length) {
+          return json({ error: { message: "أرسل إجابات الأسئلة الثمانية كاملة." } }, 400, cors);
+        }
+        let correct = 0;
+        for (let index = 0; index < ACADEMY_DIAGNOSTIC_ANSWERS.length; index++) {
+          const answer = Number(body.answers[index]);
+          if (!Number.isInteger(answer) || answer < 0 || answer > 4) {
+            return json({ error: { message: "إحدى إجابات تحديد المستوى غير صالحة." } }, 400, cors);
+          }
+          if (answer === ACADEMY_DIAGNOSTIC_ANSWERS[index]) correct++;
+        }
+        const score = Math.round(correct / ACADEMY_DIAGNOSTIC_ANSWERS.length * 100);
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب التقييم." } }, 401, cors);
+        const key = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const at = new Date().toISOString();
+        const history = Array.isArray(saved.diagnosticHistory) ? saved.diagnosticHistory.slice(-19) : [];
+        if (saved.diagnostic && saved.diagnostic.verified === true) history.push(saved.diagnostic);
+        const diagnostic = { score, correct, total: ACADEMY_DIAGNOSTIC_ANSWERS.length, at, verified: true };
+        await env.ACCESS_KV.put(key, JSON.stringify({
+          ...saved, diagnostic, diagnosticHistory: history.slice(-20), updatedAt: at
+        }));
+        return json(diagnostic, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تصحيح اختبار تحديد المستوى." } }, 400, cors);
+      }
+    }
+
     // Custom-course assessments are scored on the server so answer keys never reach learners.
     if (url.pathname === "/api/academy/attempt" && request.method === "POST") {
       let identity;
@@ -5467,11 +5510,13 @@ const origin = request.headers.get("Origin") || "";
         const legacyStaticLessons = (Array.isArray(previous.lessons) ? previous.lessons : [])
           .map(String).filter(id => ACADEMY_STATIC_COURSE_IDS.has(id));
         const lessons = [...new Set([...lessonsFromClient, ...legacyStaticLessons, ...verifiedCompletions])].slice(0, 100);
-        const diagnostic = body.diagnostic && typeof body.diagnostic === "object" ? {
-          score: Math.max(0, Math.min(100, Math.round(Number(body.diagnostic.score) || 0))),
-          at: String(body.diagnostic.at || "").slice(0, 40)
-        } : null;
-        const cleaned = { lessons, attempts, diagnostic, updatedAt: new Date().toISOString() };
+        // Diagnostic scores are written only by /api/academy/diagnostic and cannot be supplied by the browser.
+        const diagnostic = previous.diagnostic && previous.diagnostic.verified === true ? previous.diagnostic : null;
+        const cleaned = {
+          lessons, attempts, diagnostic,
+          diagnosticHistory: Array.isArray(previous.diagnosticHistory) ? previous.diagnosticHistory.slice(-20) : [],
+          updatedAt: new Date().toISOString()
+        };
         if (JSON.stringify(cleaned).length > 80000) return json({ error: { message: "حجم ملف التعلم أكبر من المسموح." } }, 413, cors);
         await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
         return json(cleaned, 200, cors);
