@@ -293,7 +293,7 @@ test('transfer memo renders a responsive A4 document with a blank default sheet 
   assert.ok(core.includes("id:'transfer_memos'"));
   assert.ok(admin.includes("memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'"));
   const memberLabels = admin.match(/var labels=\{([\s\S]*?)\n\};/)?.[1] || '';
-  assert.ok(!memberLabels.includes('transfer_memos:'));
+  assert.ok(memberLabels.includes("transfer_memos:'مذكرات التحويل'"));
   assert.ok(!memberLabels.includes('memo_sign_accounts:'));
   assert.ok(admin.includes("var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'}"));
   assert.ok(admin.includes('Object.keys(labels).concat(Object.keys(internalToolLabels),memoSignIds)'));
