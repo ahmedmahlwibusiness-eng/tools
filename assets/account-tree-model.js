@@ -90,10 +90,7 @@
       if (account.parentId) {
         if (account.parentId === account.id) errors.push({ id: account.id, field: "parentId", message: "لا يمكن أن يكون الحساب أباً لنفسه." });
         else if (!byId.has(account.parentId)) errors.push({ id: account.id, field: "parentId", message: "الحساب الرئيسي المحدد غير موجود." });
-        else {
-          var parent = byId.get(account.parentId);
-          if (code && parent.code && code.indexOf(parent.code) !== 0) warnings.push({ id: account.id, field: "code", message: "رقم الحساب لا يبدأ برقم الحساب الرئيسي؛ راجع تسلسل الدليل." });
-        }
+
       }
     });
     list.forEach(function (account) {
