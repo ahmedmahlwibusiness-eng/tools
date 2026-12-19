@@ -78,13 +78,14 @@
  </div>
 </div>
 <div class="ec-card">
- <div class="ec-head"><div><h2>منح الصلاحيات على مستوى الشركة</h2><div class="ec-muted">إضافة منح مقيّدة بالشركة، وإلغاؤها دون حذف سجل التدقيق.</div></div></div>
+ <div class="ec-head"><div><h2>منح الصلاحيات على مستوى الشركة أو الوحدة</h2><div class="ec-muted">اختر كل الشركة أو وحدة تنظيمية محددة؛ المنح على الوحدة تشمل وحداتها التابعة، والمنع الصريح يتقدم على السماح.</div></div></div>
  <div class="ec-grid">
   <label class="ec-field">نوع المستفيد<select id="ec-grant-subject-type"><option value="account">حساب</option><option value="person">شخص</option><option value="role">دور</option></select></label>
   <label class="ec-field">معرّف المستفيد<input id="ec-grant-subject" maxlength="128" required placeholder="UID أو person_id أو role"></label>
   <label class="ec-field">نوع المورد<select id="ec-grant-resource-type"><option value="tool">أداة</option><option value="module">وحدة</option><option value="record">سجل</option></select></label>
   <label class="ec-field">معرّف المورد<input id="ec-grant-resource" maxlength="100" required placeholder="overtime"></label>
   <label class="ec-field">الأفعال المسموحة<input id="ec-grant-actions" placeholder="view,create,edit"></label>
+  <label class="ec-field">نطاق الوحدة التنظيمية<select id="ec-grant-unit"><option value="">كل الشركة</option></select></label>
   <label class="ec-field">الأثر<select id="ec-grant-effect"><option value="allow">سماح</option><option value="deny">منع</option></select></label>
   <label class="ec-field">تاريخ البداية<input id="ec-grant-from" type="date" required></label>
   <label class="ec-field">تاريخ النهاية<input id="ec-grant-to" type="date"></label>
