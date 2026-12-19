@@ -130,6 +130,9 @@ test('image reader uses local Arabic OCR and provides editable review before imp
   assert.match(app, /Tesseract\.createWorker\("ara\+eng"/);
   assert.match(app, /function extractImageRecords/);
   assert.match(app, /function applyImageImport/);
+  assert.match(app, /data-image-parent/);
+  assert.match(app, /data-image-type/);
+  assert.match(app, /parentCode: row.parentCode/);
   assert.doesNotMatch(app, /fetch\s*\(/);
 });
 
