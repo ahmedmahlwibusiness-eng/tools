@@ -166,7 +166,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("[acct,settings,backTools]"));
   assert.ok(core.includes("blog,communications,onlineButton,notifications"));
   assert.ok(core.includes("id:'app-notifications-toggle'"));
-  assert.ok(core.includes("notifications.js?v=2"));
+  assert.ok(core.includes("notifications.js?v=3"));
   assert.ok(core.includes("المدونة والمتصلون والتذكيرات"));
   assert.ok(!core.includes("[acct,blog,settings,backTools]"));
   assert.ok(core.includes("id:'settings-btn'"));
