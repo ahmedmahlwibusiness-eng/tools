@@ -3194,6 +3194,10 @@ export default {
         }
 
         if (enterprisePeopleMatch) {
+          // Person records are group-wide identities shared across companies. Until every
+          // people query is constrained through a company employment join, keep this
+          // directory administrator-only to prevent cross-company identity disclosure.
+          if (!isPrivileged) return json({error:{message:"دليل الأشخاص العام متاح لمدير النظام فقط؛ يمكن عرض بيانات الموظف من خلال علاقة العمل المصرح بها داخل الشركة."}},403,cors);
           const personId = enterprisePeopleMatch[1] || "";
           if (request.method === "GET" && personId) {
             const person = await env.CORE_DB.prepare("SELECT * FROM people WHERE person_id=?").bind(personId).first();
