@@ -1165,6 +1165,25 @@
     anchor.href = url; anchor.download = name; document.body.appendChild(anchor); anchor.click(); anchor.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
   }
+  var EXCEL_ENUM_LABELS = {
+    classification: { asset:"الأصول", liability:"الالتزامات", equity:"حقوق الملكية", revenue:"الإيرادات", expense:"المصروفات", cost:"التكاليف", other:"أخرى" },
+    analyticType: { none:"غير تحليلي", customer:"عملاء", supplier:"موردون", employee:"موظفون", bank:"بنوك", cash:"نقدية", inventory:"مخزون", asset:"أصل ثابت", other:"أخرى" },
+    cashFlowType: { none:"غير محدد", operating:"تشغيلي", investing:"استثماري", financing:"تمويلي" },
+    nature: { none:"غير محدد", debit:"مدين", credit:"دائن" },
+    reportType: { all:"جميع التقارير", balance:"الميزانية العمومية", income:"قائمة الدخل", cashflow:"التدفقات النقدية", notes:"الإيضاحات" },
+    contractType: { none:"غير محدد", contract:"حساب تعاقدي", retention:"ضمانات / محتجزات", advance:"دفعات مقدمة", other:"أخرى" }
+  };
+  function excelEnumLabel(group, value) {
+    var map = EXCEL_ENUM_LABELS[group] || {};
+    return Object.prototype.hasOwnProperty.call(map,String(value)) ? map[String(value)] : (value || "");
+  }
+  function excelEnumValue(group, value, fallback) {
+    var map = EXCEL_ENUM_LABELS[group] || {}, text = String(value == null ? "" : value).trim();
+    if (Object.prototype.hasOwnProperty.call(map,text)) return text;
+    var key = Object.keys(map).find(function (candidate) { return map[candidate] === text; });
+    return key || text || fallback;
+  }
+
   function detailRowsForMode() {
     var list = Model.sorted(accounts), index = Model.indexById(list);
     function dateCell(value) {
@@ -1175,9 +1194,10 @@
       return list.map(function (a) {
         return [
           a.code, a.name, a.nameEn, Model.parentCode(a, index), Model.levelOf(a, index), a.accountType,
-          a.classification, a.group, a.analyticType, a.cashFlowType, a.nature, a.reportType,
+          excelEnumLabel("classification",a.classification), a.group, excelEnumLabel("analyticType",a.analyticType),
+          excelEnumLabel("cashFlowType",a.cashFlowType), excelEnumLabel("nature",a.nature), excelEnumLabel("reportType",a.reportType),
           a.lastReconciliation, a.generalAccount, a.useCostCenters ? "نعم" : "لا",
-          a.useProjects ? "نعم" : "لا", a.contractType, a.notes, a.createdBy, a.updatedBy,
+          a.useProjects ? "نعم" : "لا", excelEnumLabel("contractType",a.contractType), a.notes, a.createdBy, a.updatedBy,
           dateCell(a.createdAt), dateCell(a.updatedAt)
         ];
       });
@@ -1282,7 +1302,11 @@
     ];
     if (treeMode === "accounts") {
       rows.push(["تصنيف الحساب", "الأصول، الالتزامات، حقوق الملكية، الإيرادات، المصروفات، التكاليف، أخرى."]);
+      rows.push(["نوع الحساب التحليلي", "غير تحليلي، عملاء، موردون، موظفون، بنوك، نقدية، مخزون، أصل ثابت، أخرى."]);
+      rows.push(["نوع التدفق النقدي", "غير محدد، تشغيلي، استثماري، تمويلي."]);
       rows.push(["طبيعة الحساب", "مدين أو دائن أو غير محدد."]);
+      rows.push(["نوع التقرير", "جميع التقارير، الميزانية العمومية، قائمة الدخل، التدفقات النقدية، الإيضاحات."]);
+      rows.push(["نوع الحساب الاتفاقي", "غير محدد، حساب تعاقدي، ضمانات / محتجزات، دفعات مقدمة، أخرى."]);
     } else if (treeMode === "cost_centers") {
       rows.push(["نوع مركز التكلفة", "إنتاجي، إداري، خدمي، تسويقي، مشروع، مشترك."]);
     } else {
@@ -1431,13 +1455,14 @@
           var updatedAt = dateCell(cell(row,updatedAtCol),createdAt);
           var account = Model.normalizeAccount({
             code: code, name: textCell(row,nameCol), nameEn: textCell(row,nameEnCol),
-            accountType: textCell(row,typeCol), classification: textCell(row,classificationCol) || "other",
-            group: textCell(row,groupCol), analyticType: textCell(row,analyticCol) || "none",
-            cashFlowType: textCell(row,cashFlowCol) || "none", nature: textCell(row,natureCol) || "none",
-            reportType: textCell(row,reportCol) || "all", lastReconciliation: dateTextCell(row,reconciliationCol),
+            accountType: textCell(row,typeCol), classification: excelEnumValue("classification",textCell(row,classificationCol),"other"),
+            group: textCell(row,groupCol), analyticType: excelEnumValue("analyticType",textCell(row,analyticCol),"none"),
+            cashFlowType: excelEnumValue("cashFlowType",textCell(row,cashFlowCol),"none"),
+            nature: excelEnumValue("nature",textCell(row,natureCol),"none"),
+            reportType: excelEnumValue("reportType",textCell(row,reportCol),"all"), lastReconciliation: dateTextCell(row,reconciliationCol),
             generalAccount: textCell(row,generalAccountCol),
             useCostCenters: boolCell(cell(row,costCentersCol)), useProjects: boolCell(cell(row,projectsCol)),
-            contractType: textCell(row,contractTypeCol) || "none", modeType: textCell(row,modeTypeCol),
+            contractType: excelEnumValue("contractType",textCell(row,contractTypeCol),"none"), modeType: textCell(row,modeTypeCol),
             responsible: textCell(row,responsibleCol), modeExtra: textCell(row,extraCol),
             branch: textCell(row,branchCol), notes: textCell(row,notesCol),
             createdBy: textCell(row,createdByCol) || "استيراد Excel",
