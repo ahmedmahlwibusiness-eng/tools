@@ -27,6 +27,10 @@
       useCostCenters: raw.useCostCenters === true,
       useProjects: raw.useProjects === true,
       contractType: text(raw.contractType, 50) || "none",
+      modeType: text(raw.modeType, 80),
+      responsible: text(raw.responsible, 140),
+      modeExtra: text(raw.modeExtra, 100),
+      branch: text(raw.branch, 120),
       locked: raw.locked === true,
       productionLinked: raw.productionLinked === true,
       stopped: raw.stopped === true,
@@ -125,7 +129,7 @@
         a.code, a.name, a.nameEn, parentCode(a, byId), levelOf(a, byId), a.classification,
         a.accountType, a.group, a.analyticType, a.cashFlowType, a.nature, a.reportType,
         a.lastReconciliation, a.generalAccount, a.useCostCenters ? "نعم" : "لا",
-        a.useProjects ? "نعم" : "لا", a.contractType, a.locked ? "نعم" : "لا",
+        a.useProjects ? "نعم" : "لا", a.contractType, a.modeType, a.responsible, a.modeExtra, a.branch, a.locked ? "نعم" : "لا",
         a.productionLinked ? "نعم" : "لا", a.stopped ? "نعم" : "لا", a.notes,
         new Date(a.createdAt).toISOString(), new Date(a.updatedAt).toISOString()
       ];
