@@ -116,7 +116,7 @@
   top:max(102px,calc(env(safe-area-inset-top,0px) + 94px));
   right:auto;
   bottom:16px;
-  width:min(570px,calc(100vw - 40px));
+  width:min(440px,calc(100vw - 40px));
   height:auto;
   max-height:none;
   min-height:0;
