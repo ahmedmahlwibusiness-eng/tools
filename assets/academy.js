@@ -23,7 +23,7 @@ function loadCompetencies(){return api('/api/academy/competencies').then(functio
 function saveCompetencies(){return api('/api/academy/competencies','PUT',{competencies:competencies}).then(function(j){competencies=Array.isArray(j.competencies)?j.competencies:[];return j})}
 function loadAssignments(){return api('/api/academy/assignments').then(function(j){academyAssignments=Array.isArray(j.assignments)?j.assignments:[];return academyAssignments})}
 function saveAssignments(){return api('/api/academy/assignments','PUT',{assignments:academyAssignments}).then(function(j){academyAssignments=Array.isArray(j.assignments)?j.assignments:[];return j})}
-function splitAudience(value){return String(value||'').split(/[,،\\n]+/).map(function(x){return x.trim()}).filter(Boolean)}
+function splitAudience(value){return String(value||'').split(/[,،\n]+/).map(function(x){return x.trim()}).filter(Boolean)}
 function competencyLevelLabel(value){return ['','تأسيسي','مبتدئ','متوسط','متقدم','خبير'][Math.max(1,Math.min(5,Number(value)||1))]}
 function done(id){return progress.lessons.indexOf(id)>=0}
 function scoreLevel(n){return n<50?'يحتاج إلى تأسيس':n<70?'نامٍ':n<85?'متمكن':n<95?'متقدم':'إتقان مرتفع'}
