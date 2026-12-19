@@ -319,7 +319,7 @@ const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
-const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "accounting_comprehensive", "factory", "communication", "digital", "safety", "leadership", "problem"]);
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
@@ -330,6 +330,7 @@ const ACADEMY_STATIC_COURSE_META = {
   accounting_unit_cost: { title: "احتساب تكلفة الإنتاج وتكلفة الوحدة", answers: [1, 1, 3] },
   accounting_variance: { title: "الرقابة على التكلفة وتحليل الانحرافات", answers: [2, 0, 1] },
   accounting_workshop: { title: "ورشة تطبيقية: من المستند إلى تكلفة المنتج", answers: [2, 0, 1, 2, 2, 0] },
+  accounting_comprehensive: { title: "الاختبار الشامل لأقسام الحسابات", answers: [1, 1, 2, 2, 1, 1, 2, 0, 0, 1, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2], explanations: ["المستلزمات المخزنة أصل متداول يثبت مديناً، ويخفض الصندوق عند الدفع فيثبت دائناً.","قسط الشهر 12,000 ÷ 12 = 1,000 ريال؛ يثبت مصروفاً مديناً ويخفض التأمين المقدم الدائن.","صافي المواد = 520 − 30 = 490 كجم.","تكلفة الوحدة = 9,380 ÷ 140 = 67 ريالاً.","يجب التحقق من مستندات الحركة والقطع الزمني ووحدة القياس قبل اعتماد أي تسوية.","المستند المعتمد يربط الصنف والكمية بأمر الإنتاج ويتيح تتبع التكلفة.","المستحق = (10 − 2) × 500 = 4,000 ريال.","المطابقة الثلاثية تربط أمر الشراء بالاستلام وفاتورة المورد قبل الاعتماد.","البيع الآجل يزيد ذمم العملاء مديناً ويثبت إيراد المبيعات دائناً.","التحصيل يزيد النقدية ويخفض رصيد العميل المدين سابقاً.","العمولة مصروف مدين، وانخفاض رصيد البنك يثبت دائناً.","التسوية تفسر الفروق وتحدد الإيداعات والشيكات والرسوم والبنود غير المسجلة.","تكلفة الأصل تشمل سعر الشراء والتكاليف المباشرة اللازمة لجعله جاهزاً: 120,000 + 10,000 = 130,000.","الإهلاك السنوي = (120,000 − 20,000) ÷ 5 = 20,000 ريال.","صافي الأجر = 60,000 − 5,000 = 55,000 ريال.","يجب التحقق من التكليف والساعات والاعتماد وتطبيق السياسة قبل احتساب المستحق.","التجاوز = 125,000 − 100,000 = 25,000 ريال؛ النسبة = 25,000 ÷ 100,000 = 25%.","تحليل الانحراف يتطلب مقارنة متجانسة وفحص السعر والكمية والكفاءة والأسباب المدعومة.","الربح التشغيلي = 500,000 − 320,000 − 100,000 = 80,000 ريال.","شراء أصل طويل الأجل نقداً تدفق استثماري خارج."] },
   factory: { title: "فهم بيئة المصنع والإنتاج", answers: [1, 1, 1] },
   communication: { title: "التواصل والكتابة الإدارية", answers: [1, 1, 1] },
   digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] },
@@ -4767,7 +4768,7 @@ const origin = request.headers.get("Origin") || "";
           const answer = Number(body.answers[index]);
           const ok = Number.isInteger(answer) && answer === Number(question[2]);
           if (ok) correct++;
-          return { ok, explain: String(question[3] || "") };
+          return { ok, explain: String(question[3] || (staticCourse && Array.isArray(staticCourse.explanations) ? staticCourse.explanations[index] : "") || "تم تصحيح الإجابة وفق محتوى الدرس.") };
         });
         const score = Math.round(correct / questions.length * 100);
         const subject = String(identity && identity.claims && identity.claims.sub || "");
