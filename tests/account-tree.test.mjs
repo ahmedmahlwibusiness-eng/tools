@@ -21,7 +21,7 @@ test('account tree exports the same five columns shown in the Excel reference', 
     { id: 'accounting', code: '221', name: 'قسم الحسابات', parentId: 'finance' },
     { id: 'ledger', code: '2211', name: 'الحسابات المالية', parentId: 'accounting' }
   ];
-  assert.deepEqual(Model.exportRows(accounts).map(row => Array.from(row)), [
+  assert.deepEqual(Array.from(Model.exportRows(accounts), row => Array.from(row)), [
     ['2', 'نشاط صناعي', 1, 'رئيسي', '0'],
     ['22', 'الإدارة المالية', 2, 'رئيسي', '2'],
     ['221', 'قسم الحسابات', 3, 'رئيسي', '22'],
@@ -51,7 +51,7 @@ test('account level and child hierarchy are calculated from parent links', () =>
   ];
   const index = Model.indexById(accounts);
   assert.equal(Model.levelOf(index.get('c'), index), 3);
-  assert.deepEqual(Model.descendants(accounts, 'a').map(a => a.id).sort(), ['b', 'c']);
+  assert.deepEqual(Array.from(Model.descendants(accounts, 'a'), a => a.id).sort(), ['b', 'c']);
 });
 
 test('account builder stays local and exposes Excel plus JSON backup and restore', () => {
