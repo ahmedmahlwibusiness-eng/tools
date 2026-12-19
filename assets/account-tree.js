@@ -935,7 +935,7 @@
       }));
       group.appendChild(orgSvg("rect", {
         x:node.x + 1, y:node.y + 1, width:node.width - 2, height:7, rx:4,
-        class:"at-org-card-accent", fill:orgChartNodeAccent(node.level)
+        class:"at-org-card-accent", fill:orgChartNodeAccent(node.level), style:"fill:" + orgChartNodeAccent(node.level)
       }));
       group.appendChild(orgSvg("text", {
         x:node.x + node.width - 16, y:node.y + 28, class:"at-org-card-code",
