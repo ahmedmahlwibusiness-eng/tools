@@ -637,6 +637,17 @@ async function cleanupAccountPrivateData(env, subject, actorKey, accountNamespac
       groupManagers.updatedAt = new Date().toISOString();
       await env.ACCESS_KV.put(CHAT_GROUP_MANAGERS_KEY, JSON.stringify(groupManagers));
     }
+    // Remove a deleted internal assistant from employee-academy department manager grants.
+    const academyManagers = await env.ACCESS_KV.get(ACADEMY_MANAGERS_KEY, "json");
+    if (academyManagers && Array.isArray(academyManagers.managers)) {
+      const subject = "internal:" + normalized;
+      const nextManagers = academyManagers.managers.filter(item => String(item && item.subject || "") !== subject);
+      if (nextManagers.length !== academyManagers.managers.length) {
+        academyManagers.managers = nextManagers;
+        academyManagers.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(ACADEMY_MANAGERS_KEY, JSON.stringify(academyManagers));
+      }
+    }
   }
 
   if (email) {
@@ -7986,7 +7997,9 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "حذف الحسابات الداخلية متاح لمالك النظام فقط." } }, 403, cors);
+      if (auth.internal !== true || auth.role !== "owner" || !canManageMemberPermissions(auth, env)) {
+        return json({ error: { message: "حذف المستخدم أو مساعد مدير النظام متاح لمالك النظام الداخلي فقط." } }, 403, cors);
+      }
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات غير متاح." } }, 503, cors);
       try {
         const body = await request.json();
@@ -7997,22 +8010,25 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const key = INTERNAL_USER_PREFIX + username;
         const user = await env.ACCESS_KV.get(key, "json");
         if (!user) return json({ error: { message: "الحساب الداخلي غير موجود." } }, 404, cors);
-        if (user.role !== "user") {
-          return json({ error: { message: "الحذف المباشر متاح للمستخدمين العاديين فقط. حساب المالك والمساعد والمدير القديم محمي." } }, 403, cors);
+        if (user.role !== "user" && user.role !== "assistant") {
+          return json({ error: { message: "يمكن حذف المستخدم العادي أو مساعد مدير النظام فقط. حساب المالك والمدير القديم محمي." } }, 403, cors);
         }
+        const deletingAssistant = user.role === "assistant";
         user.enabled = false;
         user.deletionPending = true;
         user.deletionRequestedAt = user.deletionRequestedAt || new Date().toISOString();
         user.deletionRequestedBy = user.deletionRequestedBy || String(auth.username || auth.email || "system").slice(0, 120);
         await env.ACCESS_KV.put(key, JSON.stringify(user));
-        await recordInternalAudit(env, auth, "internal_user_deletion_started", username);
+        await recordInternalAudit(env, auth,
+          deletingAssistant ? "internal_assistant_deletion_started" : "internal_user_deletion_started", username);
         await revokeInternalSessions(env, username);
         const cleanup = await cleanupAccountPrivateData(
           env, "internal:" + username, "i:" + username, "internal:" + username, username, ""
         );
-        await recordInternalAudit(env, auth, "internal_user_deleted", username);
+        await recordInternalAudit(env, auth,
+          deletingAssistant ? "internal_assistant_deleted" : "internal_user_deleted", username);
         await env.ACCESS_KV.delete(key);
-        return json({ ok: true, username, deleted: true, revokedSessions: true,
+        return json({ ok: true, username, role: user.role, deleted: true, revokedSessions: true,
           removedPrivateKeys: cleanup.removedPrivateKeys }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حذف الحساب الداخلي." } }, 400, cors);
