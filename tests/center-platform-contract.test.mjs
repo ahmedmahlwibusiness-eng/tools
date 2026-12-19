@@ -144,9 +144,13 @@ test('owner security centre exposes guarded backup, restore, session revocation 
   assert.ok(adminScript.includes("request('/api/admin/users/delete','POST'"));
   assert.ok(adminScript.includes("request('/api/admin/internal-users/delete','POST'"));
   assert.ok(adminScript.includes("user.role==='assistant'?'حذف مساعد المدير'"));
+  assert.ok(adminScript.includes("user.role==='admin'?'حذف مدير الإدارة'"));
   assert.ok(workerSource.includes('auth.internal !== true || auth.role !== "owner"'));
   assert.ok(workerSource.includes('user.role !== "user" && user.role !== "assistant"'));
+  assert.ok(workerSource.includes('user.role !== "user" && user.role !== "assistant" && user.role !== "admin"'));
   assert.ok(workerSource.includes('internal_assistant_deleted'));
+  assert.ok(workerSource.includes('internal_manager_deleted'));
+  assert.ok(adminScript.includes("internal_manager_deleted:'حذف مدير الإدارة'"));
   assert.ok(workerSource.includes('ACADEMY_MANAGERS_KEY'));
   assert.ok(adminScript.includes("internal_assistant_deleted:'حذف مساعد مدير النظام'"));
   assert.ok(adminScript.includes("request('/api/admin/security/restore','POST'"));
