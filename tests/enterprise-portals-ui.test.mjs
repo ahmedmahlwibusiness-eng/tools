@@ -70,7 +70,7 @@ test('system admin console renders the organizational hierarchy targets used by 
   assert.match(adminHtml, /id="ec-count"/);
   assert.match(adminHtml, /id="ec-tree"/);
   assert.match(adminJs, /\$\('ec-count'\)\.textContent/);
-  assert.match(adminJs, /\$\('ec-tree'\)\.textContent/);
+  assert.match(adminJs, /var box=\$\('ec-tree'\);box\.textContent/);
 });
 
 test('system admin console reviews incoming account-link requests without requesting links for its own session', () => {
