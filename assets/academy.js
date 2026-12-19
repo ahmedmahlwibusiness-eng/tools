@@ -213,6 +213,35 @@ function evaluationCenter(){
   saveSelfEvaluation(assessments).then(function(){evaluationCenter()}).catch(function(error){status.textContent='تعذر حفظ التقييم: '+error.message});
  });
 }
+
+function practicalSubmissionCenter(planId){
+ view='practical';
+ var plan=(evaluation.developmentPlan||[]).find(function(item){return item.id===planId});
+ if(!plan){$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><p>هدف التطوير غير موجود في خطتك.</p><button class="academy-action" data-action="self-evaluation">العودة</button></section></div>';return}
+ var submissions=(evaluation.practicalSubmissions||[]).filter(function(item){return item.planId===planId}).sort(function(x,y){return String(y.submittedAt||'').localeCompare(String(x.submittedAt||''))});
+ var pending=submissions.some(function(item){return item.status==='pending'});
+ var rows=submissions.length?'<div class="academy-course-grid">'+submissions.map(function(item){
+  return '<article class="academy-course"><div class="academy-course-top"><span class="academy-tag">'+practicalStatusLabel(item.status)+'</span><small>'+esc(item.submittedAt?new Date(item.submittedAt).toLocaleString('ar'):'')+'</small></div><h3>تقرير التطبيق العملي</h3><p>'+esc(item.applicationSummary)+'</p>'+(item.evidenceUrl?'<p><a href="'+esc(item.evidenceUrl)+'" target="_blank" rel="noopener noreferrer">فتح دليل التطبيق المرفق برابط خارجي ↗</a></p>':'<small class="academy-muted">لم يرفق رابط دليل خارجي.</small>')+(item.managerComment?'<div class="academy-evaluation-feedback"><b>ملاحظة المدير</b><p>'+esc(item.managerComment)+'</p></div>':'')+'</article>';
+ }).join('')+'</div>':'<div class="academy-empty">لم ترسل تقرير تطبيق عملي لهذا الهدف بعد.</div>';
+ var form=pending?'<div class="academy-notice">يوجد تقرير بانتظار مراجعة المدير. لن تتمكن من إرسال تقرير آخر لهذا الهدف قبل صدور القرار.</div>':'<form id="academy-practical-form" class="academy-course-form"><label>ماذا طبقت في العمل؟<textarea name="applicationSummary" rows="6" minlength="20" maxlength="3000" required placeholder="اكتب المهمة التي نفذتها، والخطوات التي اتبعتها، والنتيجة التي وصلت إليها، وما تعلمته منها."></textarea></label><label>رابط دليل اختياري (HTTPS)<input name="evidenceUrl" type="url" maxlength="2048" placeholder="https://..."></label><p class="academy-muted">أرفق رابطاً آمناً إلى تقرير أو مستند عمل مصرح بمشاركته. لا تضع كلمات مرور أو روابط تتطلب مشاركة بيانات الدخول.</p><div class="academy-toolbar"><button class="academy-action primary" type="submit">إرسال التطبيق العملي للمراجعة</button><span class="academy-notice" id="academy-practical-status"></span></div></form>';
+ $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<div class="academy-toolbar"><a class="academy-back" href="#" data-action="self-evaluation">← العودة إلى خطة التطوير</a><span class="academy-tag">إثبات التطبيق العملي</span></div><section class="academy-panel"><h2>'+esc(plan.title)+'</h2><p>'+esc(plan.note||'تطبيق المهارة في بيئة العمل وتوثيق النتيجة.')+'</p><div class="academy-employee-profile"><span>الموعد المستهدف: '+esc(plan.dueAt||'غير محدد')+'</span><span>الدورة المرتبطة: '+esc(plan.courseTitle||'لا توجد')+'</span></div></section><section class="academy-panel"><h2>سجل التطبيق العملي</h2>'+rows+'</section><section class="academy-panel"><h2>إرسال تقرير التطبيق</h2><p class="academy-muted">اكتب وصفاً واضحاً للعمل الذي نفذته والنتيجة. سيظهر التقرير لمدير الأكاديمية للمراجعة والاعتماد أو الإعادة.</p>'+form+'</section></div>';
+ var formEl=$('academy-practical-form');
+ if(formEl)formEl.addEventListener('submit',function(e){
+  e.preventDefault();var data=new FormData(formEl),status=$('academy-practical-status');
+  var payload={planId:planId,applicationSummary:String(data.get('applicationSummary')||'').trim(),evidenceUrl:String(data.get('evidenceUrl')||'').trim()};
+  status.textContent='جارٍ إرسال تقرير التطبيق العملي…';
+  api('/api/academy/practical','POST',payload).then(function(){return loadEvaluation()}).then(function(){practicalSubmissionCenter(planId)}).catch(function(error){status.textContent='تعذر الإرسال: '+error.message});
+ });
+}
+function reviewPracticalSubmission(submissionId,decision){
+ if(!canManage||!selectedReviewSubject)return;
+ var comment=window.prompt(decision==='approved'?'اكتب ملاحظة الاعتماد على التطبيق العملي:':'اكتب ما يحتاج الموظف إلى استكماله أو تعديله:');
+ if(comment===null)return;
+ if(comment.trim().length<5){alert('اكتب تعليقاً لا يقل عن خمسة أحرف حتى يفهم الموظف قرار المراجعة.');return}
+ api('/api/academy/practical/review','PUT',{subject:selectedReviewSubject,submissionId:submissionId,decision:decision,comment:comment.trim()})
+ .then(function(){return loadEvaluation(selectedReviewSubject)}).then(function(){renderManagerReview()})
+ .catch(function(error){alert('تعذرت مراجعة التطبيق العملي: '+error.message)});
+}
 function managerReviewCenter(){
  if(!canManage){home();return}
  view='manager-review';
@@ -294,6 +323,6 @@ function exportCompetencyReport(){
 }
 
 function loadAdminSummary(){return api('/api/academy/overview').then(function(j){adminSummary=j;home()}).catch(function(){})}
-document.addEventListener('click',function(e){var b=e.target.closest('[data-action]');if(!b)return;e.preventDefault();var a=b.dataset.action,id=b.dataset.id,t=tracks.find(function(x){return x.id===id});if(a==='home')home();else if(a==='open'&&t)lesson(t);else if(a==='lesson'&&t)lesson(t);else if(a==='quiz'&&t)quiz(t);else if(a==='diagnostic')diagnostic();else if(a==='challenge')challenge();else if(a==='history')history();else if(a==='certificates')certificates();else if(a==='issue-certificate')issueCertificate(id);else if(a==='print-certificate')printCertificate(id);else if(a==='print-now')window.print();else if(a==='studio')studio();else if(a==='self-evaluation')evaluationCenter();else if(a==='manager-reviews')managerReviewCenter();else if(a==='competency-report')competencyReportCenter();else if(a==='export-competency-report')exportCompetencyReport();else if(a==='remove-plan')removeDevelopmentPlanItem(id);else if(a==='save-review-plan'){var f=$('academy-manager-review-form');if(f)saveManagerReview(f)}else if(a==='competencies')competencyMatrix();else if(a==='edit-competency'&&canManage)competencyMatrix(competencies.find(function(x){return x.id===id}));else if(a==='delete-competency')deleteCompetency(id);else if(a==='assignments')assignmentsCenter();else if(a==='toggle-assignment')changeAssignment(id);else if(a==='toggle-course')changeCourse(id,false);else if(a==='delete-course')changeCourse(id,true)});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-action]');if(!b)return;e.preventDefault();var a=b.dataset.action,id=b.dataset.id,t=tracks.find(function(x){return x.id===id});if(a==='home')home();else if(a==='open'&&t)lesson(t);else if(a==='lesson'&&t)lesson(t);else if(a==='quiz'&&t)quiz(t);else if(a==='diagnostic')diagnostic();else if(a==='challenge')challenge();else if(a==='history')history();else if(a==='certificates')certificates();else if(a==='issue-certificate')issueCertificate(id);else if(a==='print-certificate')printCertificate(id);else if(a==='print-now')window.print();else if(a==='studio')studio();else if(a==='self-evaluation')evaluationCenter();else if(a==='manager-reviews')managerReviewCenter();else if(a==='practical')practicalSubmissionCenter(id);else if(a==='review-practical')reviewPracticalSubmission(id,b.dataset.decision);else if(a==='competency-report')competencyReportCenter();else if(a==='export-competency-report')exportCompetencyReport();else if(a==='remove-plan')removeDevelopmentPlanItem(id);else if(a==='save-review-plan'){var f=$('academy-manager-review-form');if(f)saveManagerReview(f)}else if(a==='competencies')competencyMatrix();else if(a==='edit-competency'&&canManage)competencyMatrix(competencies.find(function(x){return x.id===id}));else if(a==='delete-competency')deleteCompetency(id);else if(a==='assignments')assignmentsCenter();else if(a==='toggle-assignment')changeAssignment(id);else if(a==='toggle-course')changeCourse(id,false);else if(a==='delete-course')changeCourse(id,true)});
 TG.gate($('academy-gate'),function(){load().then(loadCourses).then(function(){return Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])}).then(function(){home();return api('/api/academy/overview').then(function(j){adminSummary=j;home()}).catch(function(){})}).catch(function(err){$('academy-gate').innerHTML='<div class="auth-card"><h2>تعذر تحميل الأكاديمية</h2><p>'+esc(err.message)+'</p><button class="btn primary" onclick="location.reload()">إعادة المحاولة</button></div>'})});
 })();
