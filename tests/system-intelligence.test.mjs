@@ -6,6 +6,9 @@ import { spawnSync } from 'node:child_process';
 const page = await readFile(new URL('../system-intelligence.html', import.meta.url), 'utf8');
 const script = await readFile(new URL('../assets/system-intelligence.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../assets/system-intelligence.css', import.meta.url), 'utf8');
+const aiScript = await readFile(new URL('../assets/system-intelligence-ai.js', import.meta.url), 'utf8');
+const e2eScript = await readFile(new URL('../scripts/system-intelligence-e2e.mjs', import.meta.url), 'utf8');
+const e2eWorkflow = await readFile(new URL('../.github/workflows/system-intelligence-e2e.yml', import.meta.url), 'utf8');
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
@@ -80,4 +83,45 @@ test('dashboard UI styles are responsive and include report print layout', () =>
   assert.match(css, /@media print/);
   assert.match(css, /\.si-kpi-grid/);
   assert.match(css, /\.si-findings-list/);
+});
+
+test('AI vision analyzer and E2E lab scripts parse successfully', () => {
+  for (const source of [
+    new URL('../assets/system-intelligence-ai.js', import.meta.url),
+    new URL('../scripts/system-intelligence-e2e.mjs', import.meta.url)
+  ]) {
+    const result = spawnSync(process.execPath, ['--check', source.pathname], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+  }
+});
+
+test('image analysis requires an explicit user upload and click, and never saves the image', () => {
+  assert.match(page, /id="si-ai-image-file"/);
+  assert.match(page, /id="si-ai-analyze"/);
+  assert.match(aiScript, /5\*1024\*1024/);
+  assert.match(aiScript, /window\.AI\.ask/);
+  assert.match(aiScript, /تم إرسال الصورة بطلب صريح للتحليل/);
+  assert.doesNotMatch(aiScript, /localStorage|indexedDB|fetch\s*\(/);
+});
+
+test('repair approvals create a review plan only and cannot apply or deploy code', () => {
+  assert.match(page, /si-export-repair-plan/);
+  assert.match(aiScript, /اعتماد ضمن خطة المراجعة/);
+  assert.match(aiScript, /applied:false/);
+  assert.match(aiScript, /لا يعني تعديل الملفات أو نشرها/);
+  assert.doesNotMatch(aiScript, /github\.com\/repos|git push|wrangler deploy|method\s*:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i);
+});
+
+test('Playwright workflow is main-only, uses dummy data, blocks external network and compares prior commit screenshots', () => {
+  assert.match(e2eWorkflow, /branches:\s*\n\s*- main/);
+  assert.match(e2eWorkflow, /workflow_dispatch/);
+  assert.match(e2eWorkflow, /upload-artifact@v4/);
+  assert.match(e2eWorkflow, /retention-days: 30/);
+  assert.match(e2eScript, /chromium\.launch/);
+  assert.match(e2eScript, /pixelmatch/);
+  assert.match(e2eScript, /blockedbyclient/);
+  assert.match(e2eScript, /playwright-dummy-token/);
+  assert.match(e2eScript, /synthetic-screen\.png/);
+  assert.match(e2eScript, /E2E_BASELINE_DIR/);
+  assert.match(e2eScript, /system-intelligence-dashboard-mobile\.png/);
 });
