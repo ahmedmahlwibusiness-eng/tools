@@ -2,6 +2,7 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
+var labMode=new URLSearchParams(window.location.search).get('lab')==='1';
 var token='',companies=[],selected='',currentCompany=null,employees=[],loading=false;
 var unitTypes={branch:'فرع',department:'إدارة',section:'قسم',team:'فريق',other:'أخرى'};
 var statusNames={active:'على رأس العمل',on_leave:'إجازة',ended:'منتهية'};
@@ -9,6 +10,7 @@ function say(message,kind){var box=$('em-status');box.textContent=message;box.cl
 function node(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n}
 function addOption(select,value,label){var o=document.createElement('option');o.value=value;o.textContent=label;select.appendChild(o)}
 async function api(path,method,data){
+ if(labMode)path=path.replace(/^\/api\/enterprise\/v1(?=\/|$)/,'/api/enterprise-lab/v1');
  var options={method:method||'GET',headers:{Authorization:'Bearer '+token}};
  if(data!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}
  var response=await fetch(base+path,options);
