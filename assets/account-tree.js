@@ -681,11 +681,17 @@
       name.setAttribute("data-image-name", String(index)); name.setAttribute("aria-label", "اسم العنصر");
       parent.setAttribute("data-image-parent", String(index)); parent.setAttribute("aria-label", "العنصر الأعلى");
       var rootOption = element("option", "", "دون عنصر أعلى"); rootOption.value = ""; parent.appendChild(rootOption);
+      pendingImageRecords.forEach(function (candidateRecord, candidateIndex) {
+        if (candidateIndex === index) return;
+        var option = element("option", "", String(candidateRecord.code) + " — " + String(candidateRecord.name));
+        option.value = String(candidateRecord.code);
+        parent.appendChild(option);
+      });
       type.setAttribute("data-image-type", String(index)); type.setAttribute("aria-label", "نوع العقدة");
       [["رئيسي","رئيسي"],["فرعي","فرعي"]].forEach(function (pair) {
         var option = element("option", "", pair[0]); option.value = pair[1]; type.appendChild(option);
       });
-      // Suggest a parent from a numeric code prefix, but leave it editable and never force the type.
+      // Suggest a parent from a numeric code prefix; the parent and type remain freely editable.
       var candidate = String(record.code || "").slice(0, -1), suggestedParent = "";
       while (candidate.length) {
         var parentRecord = pendingImageRecords.find(function (item, i) {
@@ -768,14 +774,16 @@
       item._pendingParentCode = row.parentCode;
       return item;
     });
+    var missingParent = "";
     pending.forEach(function (item) {
       var parentCode = item._pendingParentCode;
       delete item._pendingParentCode;
       if (parentCode) {
-        if (!codeToId[parentCode]) throw new Error("العنصر الأعلى " + parentCode + " غير موجود ضمن الصفوف المستخرجة.");
-        item.parentId = codeToId[parentCode];
+        if (!codeToId[parentCode]) missingParent = parentCode;
+        else item.parentId = codeToId[parentCode];
       }
     });
+    if (missingParent) { toast("العنصر الأعلى " + missingParent + " غير موجود بعد تعديل الرموز. راجع الاختيارات.", true); return; }
     var validation = Model.validate(pending);
     if (!validation.valid) { toast(validation.errors[0].message, true); return; }
     if (accounts.length && !window.confirm("سيتم استبدال محتوى هذه الشجرة بـ " + pending.length + " عنصراً مستخرجاً من الصورة. هل تريد المتابعة؟")) return;
