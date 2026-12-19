@@ -4414,7 +4414,8 @@ const origin = request.headers.get("Origin") || "";
         if (!snapshot.ok) return json({ error: { message: "تعذّر قراءة المشروع المشترك." } }, 503, cors);
         const data = await snapshot.json();
         return json({ state: data.state, role: share.role === "edit" || share.role === "owner" ? share.role : "view",
-          version: Number(data.version) || 1, mode: share.mode || data.state && data.state.mode || "" }, 200, cors);
+          version: Number(data.version) || 1, mode: share.mode || data.state && data.state.mode || "",
+          ownerName: String(roomRecord.ownerName || "صاحب العمل").slice(0, 80) }, 200, cors);
       }
       if (request.method === "DELETE") {
         try {
