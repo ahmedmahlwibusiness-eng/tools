@@ -3033,6 +3033,23 @@ export default {
         json({enabled:false,message:"الخدمات المؤسسية غير متاحة في هذه البيئة حالياً."},404,cors);
     }
 
+    // Private Preview lab gate. Only the system owner (or a legacy allowlisted system admin)
+    // can enter; production remains unavailable while CORE_DIRECTORY_ENABLED is unset.
+    if (url.pathname === "/api/enterprise/v1/lab-access") {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
+        return json({ error: { message: "مختبر النظام متاح في بيئة الاختبار فقط." } }, 404, cors);
+      }
+      if (!env.CORE_DB) return json({ error: { message: "قاعدة الاختبار غير متاحة." } }, 503, cors);
+      if (request.method !== "GET") return json({ error: { message: "طريقة الطلب غير مدعومة." } }, 405, cors);
+      let actor;
+      try { actor = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!canManageMemberPermissions(actor, env)) {
+        return json({ error: { message: "مختبر النظام مخصص لمدير النظام فقط." } }, 403, cors);
+      }
+      return json({ allowed: true, environment: "preview", role: "system_admin" }, 200, cors);
+    }
+
     // A member can inspect only requests created by the authenticated provider identity.
     if (url.pathname === "/api/enterprise/v1/account-link-status") {
       if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") return json({error:{message:"خدمة الربط المؤسسي متاحة في المعاينة فقط حالياً."}},404,cors);
