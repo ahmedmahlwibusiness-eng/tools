@@ -1503,6 +1503,32 @@ function loadNotificationsWidget(){
  s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-notification-loader','');D.head.appendChild(s)
 }
+function loadAssistantWidget(){
+ if(!loggedIn()||onLoginPage()||D.querySelector('script[data-tg-assistant-bootstrap]'))return;
+ var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
+ var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
+ var cssUrl=new URL('assistant-widget.css?v=1',base).href;
+ if(!D.querySelector('link[data-tg-assistant-style]')){
+  var style=el('link',{rel:'stylesheet',href:cssUrl});
+  style.setAttribute('data-tg-assistant-style','');D.head.appendChild(style);
+ }
+ var marker=D.createElement('meta');marker.setAttribute('data-tg-assistant-bootstrap','');D.head.appendChild(marker);
+ function mount(){
+  if(D.querySelector('script[data-tg-assistant-loader]')||window.TGAssistantWidget)return;
+  var widget=D.createElement('script');
+  widget.src=new URL('assistant-widget.js?v=1',base).href;
+  widget.async=true;widget.setAttribute('data-tg-assistant-loader','');
+  D.head.appendChild(widget);
+ }
+ if(window.AI){mount();return}
+ var existing=D.querySelector('script[src*="assets/engine-ai.js"]');
+ if(existing){existing.addEventListener('load',mount,{once:true});return}
+ var engine=D.createElement('script');
+ engine.src=new URL('engine-ai.js?v=7',base).href;
+ engine.async=true;engine.onload=mount;
+ engine.onerror=function(){if(window.console)console.warn('تعذّر تحميل محرك المساعد الذكي.')};
+ D.head.appendChild(engine);
+}
 function loadRemindersWidget(){
  if(!loggedIn()||onLoginPage())return;
  if(D.querySelector('script[data-tg-reminder-loader]'))return;
@@ -1520,7 +1546,7 @@ function init(){
  if(AUTH_KEY){try{authClient()}catch(e){}}
  if(loggedIn())loadAccountAppearance(true);
  if(loggedIn()&&!onLoginPage())loadRemindersWidget();
- chrome();refreshPremiumSidebar();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}
+ chrome();refreshPremiumSidebar();loadNotificationsWidget();if(loggedIn()&&!onLoginPage())loadAssistantWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}
  loadPublicSystemSettings().then(function(){
   if(loggedIn())loadAccountAppearance(true);else resetAppearanceForGuest();
   var siteText=D.querySelector('.site-name > span:first-child');
