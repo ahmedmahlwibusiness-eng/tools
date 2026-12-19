@@ -80,7 +80,7 @@ test('academy competencies and assignments use the existing employee profile and
   assert.ok(worker.includes('await academyLearnerProfile(env, identity)'));
   assert.ok(worker.includes('item && item.verified === true'));
   assert.ok(worker.includes('completed: completedIds.has(item.courseId)'));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadCareerPaths(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
 test('academy assignments can be retired safely after their linked course is unpublished or removed', () => {
@@ -118,7 +118,7 @@ test('academy UI exposes separate self-assessment and manager-review flows', () 
   assert.ok(academy.includes('data-action="self-evaluation"'));
   assert.ok(academy.includes('data-action="manager-reviews"'));
   assert.ok(academy.includes("api('/api/academy/review','PUT'"));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadCareerPaths(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
 test('employees only self-assess competencies matched to their own profile', () => {
@@ -257,7 +257,7 @@ test('academy learners can rate completed courses and administrators see an aggr
   assert.ok(academy.includes('function renderFeedbackSummary()'));
   assert.ok(academy.includes('data-action="feedback"'));
   assert.ok(academy.includes('data-action="feedback-summary"'));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadCareerPaths(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
 test('all built-in academy tracks, including the industrial accounting curriculum, are graded on the Worker and answer keys are absent from browser assets', () => {
