@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/account-tree.css?v=7">
+<link rel="stylesheet" href="assets/account-tree.css?v=8">
 </head>
 <body>
 <div id="chrome"></div>
@@ -67,6 +67,7 @@
         <div class="at-view-tabs" role="tablist" aria-label="طريقة عرض الدليل">
           <button id="at-tab-card" type="button" role="tab" aria-selected="true" class="active">بطاقة الحساب</button>
           <button id="at-tab-table" type="button" role="tab" aria-selected="false">عرض Excel</button>
+          <button id="at-tab-chart" type="button" role="tab" aria-selected="false" hidden>عرض الهيكل</button>
         </div>
         <div class="at-tree-commandbar" role="toolbar" aria-label="إجراءات شجرة الحسابات">
           <button id="at-add-root" type="button" class="at-tool-btn"><b>＋</b> حساب رئيسي</button>
@@ -146,6 +147,47 @@
         <p id="at-table-empty" class="at-empty-table" hidden>لا توجد عناصر لعرضها. أضف عنصراً من الشجرة.</p>
         <div class="at-table-foot"><span id="at-table-count">0 حساب</span><span>هذا العرض مطابق لترتيب أعمدة نموذج Excel المرفق.</span></div>
       </section>
+      <section id="at-org-chart-view" class="at-org-chart-view" role="tabpanel" aria-labelledby="at-tab-chart" hidden>
+        <div class="at-org-chart-heading">
+          <div class="at-org-chart-title">
+            <span class="at-eyebrow">ORGANIZATION CANVAS</span>
+            <h2>لوحة الهيكل الإداري</h2>
+            <p>استعرض الإدارات والأقسام والوظائف في مساحة مرئية واحدة. اسحب الخلفية للتحريك، واستخدم عجلة الماوس للتكبير والتصغير.</p>
+          </div>
+          <div class="at-org-chart-tools" role="toolbar" aria-label="أدوات لوحة الهيكل">
+            <button id="at-org-chart-fit" type="button" class="at-btn secondary small" title="إظهار الهيكل كاملاً">ملاءمة الشاشة</button>
+            <button id="at-org-chart-zoom-out" type="button" class="at-btn secondary small" aria-label="تصغير">−</button>
+            <span id="at-org-chart-zoom-label" class="at-org-chart-zoom-label">100%</span>
+            <button id="at-org-chart-zoom-in" type="button" class="at-btn secondary small" aria-label="تكبير">＋</button>
+            <button id="at-org-chart-fullscreen" type="button" class="at-btn primary small">ملء الشاشة</button>
+          </div>
+        </div>
+        <div class="at-org-chart-summary">
+          <span id="at-org-chart-count">0 وحدة إدارية</span>
+          <span id="at-org-chart-hint">اضغط على أي وحدة لعرض تفاصيلها أو فتح بطاقتها.</span>
+        </div>
+        <div id="at-org-chart-canvas" class="at-org-chart-canvas">
+          <div id="at-org-chart-empty" class="at-org-chart-empty" hidden>
+            <span class="at-org-chart-empty-icon">⌘</span>
+            <strong>لا توجد وحدات لعرضها بعد</strong>
+            <span>أضف الإدارة الرئيسية ثم أنشئ الإدارات والأقسام والشعب والوظائف. ستظهر العلاقات تلقائياً على هذه اللوحة.</span>
+            <button id="at-org-chart-add-root" type="button" class="at-btn primary small">＋ إضافة أول وحدة</button>
+          </div>
+          <svg id="at-org-chart-svg" class="at-org-chart-svg" role="img" aria-label="رسم الهيكل الإداري" xmlns="http://www.w3.org/2000/svg">
+            <title>الهيكل الإداري</title>
+            <desc>مخطط هرمي قابل للتحريك والتكبير، يوضح الوحدات الإدارية وعلاقات التبعية.</desc>
+          </svg>
+          <div class="at-org-chart-canvas-caption"><span>اسحب مساحة الرسم للتحريك</span><span>عجلة الماوس للتكبير والتصغير</span></div>
+        </div>
+        <div id="at-org-chart-selection" class="at-org-chart-selection" hidden>
+          <div class="at-org-chart-selected-icon">⌂</div>
+          <div class="at-org-chart-selected-details">
+            <strong id="at-org-chart-selected-name">—</strong>
+            <span id="at-org-chart-selected-meta">—</span>
+          </div>
+          <button id="at-org-chart-open-card" type="button" class="at-btn primary small">فتح البطاقة</button>
+        </div>
+      </section>
     </section>
   </section>
   <div id="at-toast" class="at-toast" role="status" aria-live="polite"></div>
@@ -221,8 +263,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=71"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/account-tree-model.js?v=3"></script>
-<script src="assets/account-tree.js?v=7"></script>
+<script src="assets/account-tree-model.js?v=4"></script>
+<script src="assets/account-tree.js?v=8"></script>
 <script>
 TG.init();
 var sharedTreeToken = new URLSearchParams(location.search).get('share');
