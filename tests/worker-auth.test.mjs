@@ -1745,15 +1745,24 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
     !securityOverview.ownerRecovery||securityOverview.ownerRecovery.ready!==false) {
   throw new Error('owner security overview did not return valid counters: '+JSON.stringify(securityOverview));
  }
- const securityBackupResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/backup',{headers:ownerHeaders}),env);
- const securityBackup=await securityBackupResponse.json();
- if(securityBackupResponse.status!==200||securityBackup.format!=='tools-center-backup'||securityBackup.version!==1||
-    !Array.isArray(securityBackup.records)||securityBackup.records.some(record=>record.key.startsWith('internal-session:')||record.key.startsWith('internal-owner-password-reset:')||
-    record.key==='internal-auth:owner-recovery-email-pending'||record.key==='internal-auth:legacy-admins-disabled')) {
-  throw new Error('security backup format failed or included a session/reset credential');
- }
- if(!securityBackup.records.some(record=>record.key==='internal-user:siteowner')||
-    !securityBackup.records.some(record=>record.key==='access-control-v1')) {
+ let securityBackupCursor=null,securityBackupRecords=[],securityBackupPages=0,securityBackupFormatValid=true;
+ do {
+  const securityBackupUrl='https://worker.test/api/admin/security/backup'+(securityBackupCursor?'?pageToken='+encodeURIComponent(securityBackupCursor):'');
+  const securityBackupResponse=await worker.fetch(new Request(securityBackupUrl,{headers:ownerHeaders}),env);
+  const securityBackup=await securityBackupResponse.json();
+  if(securityBackupResponse.status!==200||securityBackup.format!=='tools-center-backup'||securityBackup.version!==1||
+     !Array.isArray(securityBackup.records)||securityBackup.records.some(record=>record.key.startsWith('internal-session:')||record.key.startsWith('internal-owner-password-reset:')||
+     record.key==='internal-auth:owner-recovery-email-pending'||record.key==='internal-auth:legacy-admins-disabled')) {
+   securityBackupFormatValid=false;
+   throw new Error('security backup format failed or included a session/reset credential');
+  }
+  securityBackupRecords=securityBackupRecords.concat(securityBackup.records);
+  securityBackupCursor=securityBackup.nextPageToken||null;
+  securityBackupPages++;
+  if(securityBackupPages>1000)throw new Error('security backup did not terminate while following pages');
+ } while(securityBackupCursor);
+ if(!securityBackupFormatValid||!securityBackupRecords.some(record=>record.key==='internal-user:siteowner')||
+    !securityBackupRecords.some(record=>record.key==='access-control-v1')) {
   throw new Error('security backup omitted essential account or access-control records');
  }
 
