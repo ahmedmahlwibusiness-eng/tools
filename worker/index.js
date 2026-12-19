@@ -5075,12 +5075,13 @@ const origin = request.headers.get("Origin") || "";
         if (request.method === "GET") {
           const profile = canManage ? null : await academyLearnerProfile(env, identity);
           const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
-          const publishedCourses = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
-            .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+          const publishedCourses = new Map((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
+            .filter(course => course && course.status === "published").map(course => [String(course.id || ""), course]));
           const materials = all.filter(item => canManage || (
             item && item.active === true && item.status === "published" &&
             academyAudienceListMatches(profile, item.departments, item.jobTitles) &&
-            (!item.courseId || (ACADEMY_STATIC_COURSE_IDS.has(item.courseId) || publishedCourses.has(item.courseId)))
+            (!item.courseId || ACADEMY_STATIC_COURSE_IDS.has(item.courseId) ||
+              (publishedCourses.has(item.courseId) && academyCourseAudienceMatches(publishedCourses.get(item.courseId), profile)))
           ));
           return json({ materials, canManage, updatedAt: String(saved.updatedAt || "") }, 200, cors);
         }
