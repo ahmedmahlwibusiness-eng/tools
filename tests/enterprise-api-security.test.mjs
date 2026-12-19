@@ -62,8 +62,8 @@ class TestKv {
 }
 
 class EnterpriseD1Mock {
-  constructor({ companies, units, employments, grants, history, people = [], accountLinkRequests = [] }) {
-    Object.assign(this, { companies, units, employments, grants, history, people, accountLinkRequests });
+  constructor({ companies, units, employments, grants, history, people = [], accountLinkRequests = [], jobTitles = [] }) {
+    Object.assign(this, { companies, units, employments, grants, history, people, accountLinkRequests, jobTitles });
   }
   prepare(sql) {
     const db = this;
@@ -120,6 +120,9 @@ class EnterpriseD1Mock {
         return null;
       },
       async all() {
+        if (sql.includes("FROM job_titles WHERE company_id=? AND status='active'")) {
+          return { results: db.jobTitles.filter(row => row.company_id === bindings[0] && row.status === 'active') };
+        }
         if (sql.includes('SELECT company_id,subject_type,subject_id,actions_json FROM access_grants')) {
           return { results: db.grants };
         }
@@ -238,6 +241,10 @@ const db = new EnterpriseD1Mock({
   units,
   employments,
   grants: [scopeGrant, denyGrant, globalViewGrant, globalDenyGrant],
+  jobTitles: [
+    { job_title_id: 'job-accountant-001', company_id: companyA, code: 'ACCOUNTANT', name: 'محاسب', status: 'active' },
+    { job_title_id: 'job-other-001', company_id: companyB, code: 'OTHER', name: 'وظيفة شركة أخرى', status: 'active' }
+  ],
   history: [
     { history_id: 'history-allowed', employment_id: 'employee-a1-01', company_id: companyA, change_type: 'created' },
     { history_id: 'history-denied', employment_id: 'employee-a2-01', company_id: companyA, change_type: 'created' }
@@ -279,6 +286,9 @@ test('manager scope discovery returns only the company and organizational units 
   assert.equal(payload.companies[0].canEdit, true);
   assert.deepEqual(payload.companies[0].editableOrgUnits.map(unit => unit.org_unit_id).sort(), [
     'dept-a-0001', 'section-a1-001'
+  ]);
+  assert.deepEqual(payload.companies[0].jobTitles, [
+    { job_title_id: 'job-accountant-001', company_id: companyA, code: 'ACCOUNTANT', name: 'محاسب', status: 'active' }
   ]);
 });
 
