@@ -132,11 +132,12 @@ async function runDashboardScenarios(browser,origin){
  });
  await page.goto(origin+'/system-intelligence.html',{waitUntil:'domcontentloaded',timeout:20000});
  await page.locator('#si-app').waitFor({state:'visible',timeout:10000});
- await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-initial-desktop.png'),fullPage:true,animations:'disabled'});
  await page.locator('#si-run-all').click();
  await page.waitForFunction(()=>document.querySelector('#si-export-json')&&!document.querySelector('#si-export-json').disabled,{timeout:45000});
  const pagesText=await page.locator('#si-page-count').innerText();
  if(!/صفحة مفحوصة/.test(pagesText))throw new Error('The system intelligence audit did not finish its page scan.');
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-report-desktop.png'),fullPage:true,animations:'disabled'});
  const downloadPromise=page.waitForEvent('download');
  await page.locator('#si-export-json').click();
  const download=await downloadPromise,reportPath=path.join(ARTIFACTS,'playwright-dummy-diagnostic-report.json');
@@ -149,6 +150,7 @@ async function runDashboardScenarios(browser,origin){
  if(await page.locator('#si-ai-analyze').isDisabled())throw new Error('Image analyzer did not enable for a valid synthetic image.');
  await page.locator('#si-ai-analyze').click();
  await page.getByText('اكتمل التحليل. راجع المقترحات أدناه؛ لم يتم تطبيق أي تغيير.').waitFor({timeout:15000});
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-proposals-desktop.png'),fullPage:true,animations:'disabled'});
  const firstProposal=page.locator('.si-repair-card').first();
  await firstProposal.waitFor({state:'visible',timeout:5000});
  const planDownloadPromise=page.waitForEvent('download');
