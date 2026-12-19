@@ -1,0 +1,210 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+
+const ROOT=process.cwd();
+const ARTIFACTS=path.resolve(process.env.E2E_ARTIFACTS_DIR||'artifacts/system-intelligence-e2e');
+const BASELINE_DIR=process.env.E2E_BASELINE_DIR?path.resolve(process.env.E2E_BASELINE_DIR):'';
+const VIEWS=[{id:'desktop',width:1440,height:1000},{id:'mobile',width:390,height:844}];
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.json':'application/json; charset=utf-8','.woff2':'font/woff2'};
+async function mkdir(dir){await fs.mkdir(dir,{recursive:true})}
+function safeName(value){return path.basename(value).replace(/[^a-z0-9._-]/gi,'-').replace(/\.html$/i,'')}
+function startStaticServer(root,port){
+ const absolute=path.resolve(root);
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url||'/', 'http://127.0.0.1:'+port);
+   let relative=decodeURIComponent(url.pathname).replace(/^\/+/, '');
+   if(!relative)relative='index.html';
+   const candidate=path.resolve(absolute,relative);
+   if(candidate!==absolute&&!candidate.startsWith(absolute+path.sep)){res.writeHead(403);res.end('Forbidden');return}
+   const stat=await fs.stat(candidate).catch(()=>null);
+   if(!stat||!stat.isFile()){res.writeHead(404,{'Content-Type':'text/plain'});res.end('Not found');return}
+   const body=await fs.readFile(candidate);
+   res.writeHead(200,{'Content-Type':TYPES[path.extname(candidate).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});
+   res.end(body);
+  }catch(error){res.writeHead(500);res.end(String(error.message||error))}
+ });
+ return new Promise((resolve,reject)=>{
+  server.once('error',reject);server.listen(port,'127.0.0.1',()=>resolve({server,origin:'http://127.0.0.1:'+port}));
+ });
+}
+async function rootPages(root){
+ const entries=await fs.readdir(root,{withFileTypes:true});
+ return entries.filter(x=>x.isFile()&&x.name.endsWith('.html')).map(x=>x.name).sort();
+}
+async function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+async function captureProject(browser,root,port,label){
+ const host=await startStaticServer(root,port);
+ const results=[];
+ const folder=path.join(ARTIFACTS,label);
+ await mkdir(folder);
+ try{
+  const pages=await rootPages(root);
+  for(const filename of pages){
+   for(const view of VIEWS){
+    const context=await browser.newContext({viewport:{width:view.width,height:view.height},deviceScaleFactor:1,isMobile:view.id==='mobile',hasTouch:view.id==='mobile'});
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(String(error.message||error).slice(0,240)));
+    let navigationStatus=0,navigationError='';
+    await page.route('**/*',route=>{
+     const url=new URL(route.request().url());
+     if(url.origin!==host.origin)return route.abort('blockedbyclient');
+     return route.continue();
+    });
+    try{
+     const response=await page.goto(host.origin+'/'+filename,{waitUntil:'domcontentloaded',timeout:20000});
+     navigationStatus=response?response.status():0;
+     await wait(300);
+    }catch(error){navigationError=String(error.message||error).slice(0,320)}
+    const metrics=await page.evaluate(()=>{
+     const visible=node=>{const s=getComputedStyle(node),r=node.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0};
+     const controls=[...document.querySelectorAll('button,a[href],input,select,textarea,[role="button"]')].filter(visible);
+     const unlabeled=controls.filter(node=>!node.getAttribute('aria-label')&&!node.getAttribute('title')&&!(node.textContent||'').trim()&&!(node.labels&&node.labels.length)).length;
+     return {title:document.title||'',lang:document.documentElement.lang||'',dir:document.documentElement.dir||'',
+      viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
+      horizontalOverflow:document.documentElement.scrollWidth>innerWidth+4,
+      h1Count:document.querySelectorAll('h1').length,mainCount:document.querySelectorAll('main').length,
+      visibleControls:controls.length,unlabeledControls:unlabeled,bodyHeight:document.documentElement.scrollHeight};
+    }).catch(()=>({}));
+    const stem=safeName(filename)+'-'+view.id;
+    const screenshot=path.join(folder,stem+'.png');
+    try{await page.screenshot({path:screenshot,fullPage:true,animations:'disabled',timeout:15000})}
+    catch(error){navigationError=(navigationError+' | screenshot: '+error.message).slice(0,500)}
+    results.push({file:filename,view:view.id,url:host.origin+'/'+filename,status:navigationStatus,error:navigationError,pageErrors:errors,metrics,screenshot:path.relative(ARTIFACTS,screenshot)});
+    await context.close();
+   }
+  }
+  return {label,origin:host.origin,pages:pages.length,results};
+ }finally{await new Promise(resolve=>host.server.close(resolve))}
+}
+async function compareScreenshots(current,baseline){
+ const diffs=[],baseResults=new Map((baseline&&baseline.results||[]).map(x=>[x.file+'|'+x.view,x]));
+ const diffDir=path.join(ARTIFACTS,'diff');await mkdir(diffDir);
+ for(const now of current.results){
+  const before=baseResults.get(now.file+'|'+now.view);
+  if(!before||!before.screenshot)continue;
+  const currentPath=path.join(ARTIFACTS,now.screenshot),oldPath=path.join(ARTIFACTS,before.screenshot);
+  let a,b;
+  try{a=PNG.sync.read(await fs.readFile(currentPath));b=PNG.sync.read(await fs.readFile(oldPath))}catch(ignore){continue}
+  if(a.width!==b.width||a.height!==b.height){
+   diffs.push({file:now.file,view:now.view,dimensionChanged:true,previous:{width:b.width,height:b.height},current:{width:a.width,height:a.height},changedPixelPercent:100});
+   continue;
+  }
+  const output=new PNG({width:a.width,height:a.height});
+  const changed=pixelmatch(b.data,a.data,output.data,a.width,a.height,{threshold:0.12,includeAA:false});
+  const percent=Number((changed/(a.width*a.height)*100).toFixed(3));
+  const diffFile=path.join(diffDir,safeName(now.file)+'-'+now.view+'-diff.png');
+  await fs.writeFile(diffFile,PNG.sync.write(output));
+  diffs.push({file:now.file,view:now.view,dimensionChanged:false,changedPixels:changed,changedPixelPercent:percent,diffScreenshot:path.relative(ARTIFACTS,diffFile)});
+ }
+ return diffs;
+}
+async function runDashboardScenarios(browser,origin){
+ const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
+ const page=await context.newPage(),blocked=[],mockWorker='http://127.0.0.1:4173/mock-worker';
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==origin){blocked.push(url.origin);return route.abort('blockedbyclient')}
+  return route.continue();
+ });
+ await page.route('**/assets/config.js*',route=>route.fulfill({status:200,contentType:'text/javascript',
+  body:'window.TGC={"رابط خادم الذكاء الاصطناعي":"'+mockWorker+'"};'}));
+ await page.route('**/assets/core.js*',route=>route.fulfill({status:200,contentType:'text/javascript',
+  body:'window.TG={C:window.TGC,loggedIn:function(){return true},getIdToken:async function(){return "playwright-dummy-token"},init:function(){}};window.AI={ask:async function(prompt,images,opt){window.__mockAiCall={imageCount:images.length,mime:images[0]&&images[0].mime,toolId:opt&&opt.toolId};return {text:JSON.stringify({summary:"تم تحليل لقطة الاختبار التجريبية",visualAssessment:"الصورة التجريبية مقروءة؛ لا توجد بيانات حقيقية.",observations:[{title:"اختبار بصري تجريبي",details:"تم تمرير صورة اصطناعية إلى محرك الاختبار.",severity:"low"}],proposedChanges:[{title:"تحسين تجريبي للواجهة",file:"assets/example.css",reason:"مقترح ناتج عن اختبار المحلل الوهمي.",change:"إضافة تنسيق توضيحي بعد مراجعة الملف.",risk:"منخفض — اختبار فقط.",severity:"low",patch:".example { outline: 1px solid currentColor; }"}]})}}};'
+ }));
+ await page.route('**/mock-worker/api/**',async route=>{
+  const url=new URL(route.request().url()),path=url.pathname;let body={ok:true};
+  if(path==='/mock-worker/api/admin/context')body={isAssistant:false,role:'owner',isOwner:true,canManageMemberPermissions:true,canManageInternalToolPermissions:true,canManageGlobalSettings:true,canManageSystemIntelligence:true};
+  else if(path==='/mock-worker/api/admin/system-health')body={generatedAt:new Date().toISOString(),checks:[
+   {id:'storage',label:'مخزن ACCESS_KV',ready:true,detail:'ربط اختباري جاهز'},
+   {id:'assets',label:'ملفات الواجهة',ready:true,detail:'ملفات محلية متاحة'},
+   {id:'firebase',label:'Firebase',ready:true,detail:'إعداد تجريبي'},
+   {id:'ai',label:'الذكاء الاصطناعي',ready:true,detail:'استجابة محاكية'},
+   {id:'python',label:'خدمة Python',ready:false,detail:'مثال على إعداد اختباري غير مكتمل'}
+  ]};
+  else if(path==='/mock-worker/api/admin/system-settings')body={settings:{modules:{ai_assistant:true,pdf:true,employee_academy:true,overtime:false},security:{sessionMinutes:720,auditRetentionDays:180},backup:{reminderDays:30,lastExportAt:new Date().toISOString()},appearance:{defaultSize:100}}};
+  await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(body)});
+ });
+ await page.goto(origin+'/system-intelligence.html',{waitUntil:'domcontentloaded',timeout:20000});
+ await page.locator('#si-app').waitFor({state:'visible',timeout:10000});
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.locator('#si-run-all').click();
+ await page.waitForFunction(()=>document.querySelector('#si-export-json')&&!document.querySelector('#si-export-json').disabled,{timeout:45000});
+ const pagesText=await page.locator('#si-page-count').innerText();
+ if(!/صفحة مفحوصة/.test(pagesText))throw new Error('The system intelligence audit did not finish its page scan.');
+ const downloadPromise=page.waitForEvent('download');
+ await page.locator('#si-export-json').click();
+ const download=await downloadPromise,reportPath=path.join(ARTIFACTS,'playwright-dummy-diagnostic-report.json');
+ await download.saveAs(reportPath);
+ const report=JSON.parse(await fs.readFile(reportPath,'utf8'));
+ if(!report.summary||report.summary.pages<1)throw new Error('The diagnostic report did not include page scan results.');
+ await page.locator('[data-si-filter="high"]').click();
+ const fileBuffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64');
+ await page.locator('#si-ai-image-file').setInputFiles({name:'synthetic-screen.png',mimeType:'image/png',buffer:fileBuffer});
+ if(await page.locator('#si-ai-analyze').isDisabled())throw new Error('Image analyzer did not enable for a valid synthetic image.');
+ await page.locator('#si-ai-analyze').click();
+ await page.getByText('اكتمل التحليل. راجع المقترحات أدناه؛ لم يتم تطبيق أي تغيير.').waitFor({timeout:15000});
+ const firstProposal=page.locator('.si-repair-card').first();
+ await firstProposal.waitFor({state:'visible',timeout:5000});
+ const planDownloadPromise=page.waitForEvent('download');
+ await firstProposal.getByRole('button',{name:'اعتماد ضمن خطة المراجعة'}).click();
+ await page.locator('#si-export-repair-plan').click();
+ const planDownload=await planDownloadPromise,planPath=path.join(ARTIFACTS,'playwright-dummy-approved-repair-plan.json');
+ await planDownload.saveAs(planPath);
+ const plan=JSON.parse(await fs.readFile(planPath,'utf8'));
+ if(plan.applied!==false||plan.approvedCount<1)throw new Error('Repair-plan approval was not correctly marked as review-only.');
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-mobile.png'),fullPage:true,animations:'disabled'});
+ const mobile=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:document.documentElement.scrollWidth>innerWidth+4}));
+ await fs.writeFile(path.join(ARTIFACTS,'dashboard-dummy-scenario.json'),JSON.stringify({
+  status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,
+  aiImageMockCalls:await page.evaluate(()=>window.__mockAiCall||null),
+  approvedRepairPlanCount:plan.approvedCount,mobile,blockedExternalOrigins:[...new Set(blocked)]
+ },null,2));
+ await context.close();
+ return {status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,approvedRepairPlanCount:plan.approvedCount,mobile,blockedExternalOrigins:[...new Set(blocked)]};
+}
+function htmlReport(payload){
+ const rows=payload.current.results.map(item=>{
+  const metric=item.metrics||{};
+  return '<tr><td>'+item.file+'</td><td>'+item.view+'</td><td>'+(item.status||'-')+'</td><td>'+(metric.horizontalOverflow?'نعم':'لا')+'</td><td>'+(item.pageErrors||[]).length+'</td><td>'+(item.error||'')+'</td></tr>';
+ }).join('');
+ const comparisons=(payload.comparisons||[]).map(x=>'<tr><td>'+x.file+'</td><td>'+x.view+'</td><td>'+x.changedPixelPercent+'%</td><td>'+(x.dimensionChanged?'تغير المقاس':'مقاس ثابت')+'</td></tr>').join('');
+ return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير مختبر Playwright</title><style>body{font:15px Arial,sans-serif;max-width:1200px;margin:32px auto;padding:0 16px;color:#17283b}h1,h2{margin-top:28px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #d6dde5;padding:8px;text-align:right}th{background:#edf4f7}.status{padding:10px;border-radius:10px;background:#e9f7ef}</style><h1>مختبر الجودة واختبار الواجهات</h1><p class="status">حالة السيناريو التفاعلي: '+payload.scenarios.status+'</p><p>الصفحات: '+payload.current.pages+' · لقطات الشاشة: '+payload.current.results.length+' · المقارنات: '+(payload.comparisons||[]).length+'</p><h2>فحص الصفحات والأجهزة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>HTTP</th><th>تمدد أفقي</th><th>أخطاء JavaScript</th><th>ملاحظات</th></tr></thead><tbody>'+rows+'</tbody></table><h2>مقارنة النسخة السابقة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>نسبة اختلاف البكسلات</th><th>المقاس</th></tr></thead><tbody>'+(comparisons||'<tr><td colspan="4">لا توجد نسخة سابقة للمقارنة.</td></tr>')+'</tbody></table><p>هذا التقرير ناتج عن بيانات تجريبية في متصفح محلي. تم حظر الاتصالات الخارجية أثناء فحص صفحات الواجهة.</p></html>';
+}
+async function main(){
+ await mkdir(ARTIFACTS);
+ const browser=await chromium.launch({headless:true});
+ let current,baseline=null,comparisons=[];
+ try{
+  if(BASELINE_DIR){try{baseline=await captureProject(browser,BASELINE_DIR,4174,'baseline')}catch(error){console.warn('Baseline capture skipped:',error.message)}}
+  current=await captureProject(browser,ROOT,4173,'current');
+  if(baseline)comparisons=await compareScreenshots(current,baseline);
+  const scenariosHost=await startStaticServer(ROOT,4173);let scenarios;
+  try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
+  const navigationFailures=current.results.filter(x=>x.status!==200);
+  const newlyOverflowing=current.results.filter(now=>{
+   if(!now.metrics||!now.metrics.horizontalOverflow)return false;
+   const before=baseline&&baseline.results.find(x=>x.file===now.file&&x.view===now.view);
+   return !before||!before.metrics||!before.metrics.horizontalOverflow;
+  });
+  const payload={
+   schemaVersion:1,generatedAt:new Date().toISOString(),
+   environment:{browser:'Chromium via Playwright',target:'local repository snapshot',externalNetwork:'blocked',worktreeBaseline:!!baseline},
+   current,baseline:baseline?{pages:baseline.pages,resultsCount:baseline.results.length}:null,
+   comparisons,scenarios,
+   summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length}
+  };
+  await fs.writeFile(path.join(ARTIFACTS,'system-intelligence-e2e.json'),JSON.stringify(payload,null,2));
+  await fs.writeFile(path.join(ARTIFACTS,'index.html'),htmlReport(payload));
+  console.log(JSON.stringify({summary:payload.summary,scenarios},null,2));
+  if(navigationFailures.length)throw new Error('One or more HTML pages failed to load from the local repository snapshot.');
+  if(scenarios.status!=='passed')throw new Error('The dummy-data Playwright scenario did not pass.');
+ }finally{await browser.close()}
+}
+main().catch(error=>{console.error(error);process.exitCode=1});
