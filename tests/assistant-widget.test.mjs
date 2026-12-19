@@ -41,30 +41,29 @@ test('assistant context does not read form inputs or user-entered work data', ()
 
 test('assistant output is inserted as plain text and widget is responsive', () => {
   assert.match(widget, /body\.textContent\s*=/);
-  assert.match(widget, /answerBody\.textContent\s*=/);
+  assert.ok(widget.includes('node.appendData'));
   assert.match(css, /@media\(max-width:540px\)/);
   assert.match(css, /prefers-reduced-motion/);
 });
 
-
 test('outside pointer click closes the assistant without hijacking focus', () => {
-  assert.match(widget, /addEventListener\\('pointerdown'/);
-  assert.match(widget, /!root\\.contains\\(event\\.target\\)/);
-  assert.match(widget, /closePanel\\(false\\)/);
+  assert.ok(widget.includes("addEventListener('pointerdown'"));
+  assert.ok(widget.includes('!root.contains(event.target)'));
+  assert.ok(widget.includes('closePanel(false)'));
 });
 
 test('assistant responses are typed by grapheme and step lists use a separate message', () => {
-  assert.match(widget, /function typeText\\(target, text\\)/);
-  assert.match(widget, /Intl\\.Segmenter/);
-  assert.match(widget, /window\\.setTimeout\\(tick, 11\\)/);
-  assert.match(widget, /renderAssistantAnswer\\(answer, !!result\\.truncated\\)/);
-  assert.match(widget, /className = 'tg-assistant-message is-assistant' \\+ \\(section\\.type === 'steps'/);
+  assert.ok(widget.includes('function typeText(target, text)'));
+  assert.ok(widget.includes('Intl.Segmenter'));
+  assert.ok(widget.includes('window.setTimeout(tick, 11)'));
+  assert.ok(widget.includes('renderAssistantAnswer(answer, !!result.truncated)'));
+  assert.ok(widget.includes("section.type === 'steps' ? ' is-steps' : ''"));
   assert.ok(widget.includes("className = 'tg-assistant-step-list'"));
-  assert.match(css, /\\.tg-assistant-message\\.is-steps/);
-  assert.match(css, /\\.tg-assistant-step-number/);
+  assert.ok(css.includes('.tg-assistant-message.is-steps'));
+  assert.ok(css.includes('.tg-assistant-step-number'));
 });
 
 test('assistant prompt requests a separate numbered execution section only when useful', () => {
-  assert.match(widget, /قسم مستقل بعنوان «خطوات التنفيذ»/);
-  assert.match(widget, /لا تنشئ قائمة خطوات شكلية/);
+  assert.ok(widget.includes('قسم مستقل بعنوان «خطوات التنفيذ»'));
+  assert.ok(widget.includes('لا تنشئ قائمة خطوات شكلية'));
 });
