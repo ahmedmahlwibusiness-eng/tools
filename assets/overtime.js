@@ -9,6 +9,7 @@ var view = 'dashboard';
 var selectedAssignment = '';
 var selectedDate = '';
 var selectedDepartment = '';
+var isExported = false;
 function id() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'ot-' + Date.now() + '-' + Math.random().toString(36).slice(2); }
 function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); }
 function fmt(value) { return Number(value || 0).toLocaleString('ar-YE', {minimumFractionDigits:0, maximumFractionDigits:2}); }
@@ -17,7 +18,7 @@ function notice(message, kind) {
   node.setAttribute('role','status'); node.textContent = message; root.prepend(node);
   window.setTimeout(function () { if (node.parentNode) node.remove(); }, 6500);
 }
-function log(action, detail) { state.audit.unshift({id:id(),at:new Date().toISOString(),action:action,detail:String(detail || '')}); state.audit=state.audit.slice(0,5000); }
+function log(action, detail) { state.audit.unshift({id:id(),at:new Date().toISOString(),action:action,detail:String(detail || '')}); state.audit=state.audit.slice(0,5000); isExported=false; }
 function panel(title, body, extra) { return '<section class="ot-panel '+(extra || '')+'"><h2>'+title+'</h2>'+body+'</section>'; }
 function field(label, name, type, value, extra) { return '<div class="ot-field"><label for="'+name+'">'+label+'</label><input id="'+name+'" name="'+name+'" type="'+(type || 'text')+'" value="'+esc(value == null ? '' : value)+'" '+(extra || '')+'></div>'; }
 function button(label, action, cls) { return '<button type="button" class="ot-btn '+(cls || 'primary')+'" data-action="'+esc(action)+'">'+label+'</button>'; }
@@ -189,7 +190,7 @@ function workbookSheets(XLSX) {
   return wb;
 }
 function dateFileName(prefix){return prefix+'-'+new Date().toISOString().slice(0,10)+'.xlsx';}
-function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):(window.TG&&TG.lib?TG.lib('xlsx').then(function(){return window.XLSX;}):Promise.reject(new Error('مكتبة Excel غير متاحة.')));}
+function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(window.TG&&TG.LIBS&&typeof TG.LIBS.xlsx==='string')TG.LIBS.xlsx=[TG.LIBS.xlsx,'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];return window.TG&&TG.lib?TG.lib('xlsx').then(function(){return window.XLSX;}):Promise.reject(new Error('مكتبة Excel غير متاحة.'));}
 function exportWorkbook(onlyPayroll) {
   loadXLSX().then(function(XLSX){
     var wb;
@@ -198,13 +199,13 @@ function exportWorkbook(onlyPayroll) {
       var rows=[['التسلسل','الرقم الوظيفي','اسم الموظف','المسمى الوظيفي','مركز التكلفة','الإدارة','التاريخ','الساعات','بدل المواصلات','الإجمالي النهائي']];
       approved.forEach(function(e,i){rows.push([i+1,e.employeeNumber||'عامل يومية',e.employeeName,e.jobTitle||'',e.costCenter||'',e.department,e.date,e.hours,e.transportAllowance,amount(e)]);});
       wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'كشف المستحقات');XLSX.writeFile(wb,dateFileName('كشف-الأجر-الإضافي'));
-    } else {wb=workbookSheets(XLSX);XLSX.writeFile(wb,dateFileName('نسخة-الأجر-الإضافي'));}
+    } else {wb=workbookSheets(XLSX);XLSX.writeFile(wb,dateFileName('نسخة-الأجر-الإضافي'));isExported=true;}
     notice(onlyPayroll?'تم تنزيل كشف المستحقات Excel.':'تم تنزيل نسخة Excel كاملة تشمل ورقة الاستعادة.');
   }).catch(function(error){notice(error.message||'تعذر تحميل مكتبة Excel. تحقق من الاتصال ثم أعد المحاولة.','error');});
 }
 function exportJSON() {
   TG.dl(new Blob([JSON.stringify(state,null,2)],{type:'application/json;charset=utf-8'}),'نسخة-الأجر-الإضافي-'+new Date().toISOString().slice(0,10)+'.json');
-  notice('تم تنزيل نسخة JSON الاحتياطية.');
+  isExported=true;notice('تم تنزيل نسخة JSON الاحتياطية.');
 }
 function parseBackupWorkbook(XLSX,workbook) {
   var sheetName=workbook.SheetNames.find(function(name){return name==='نسخة احتياطية';});
@@ -291,7 +292,7 @@ function events() {
     else if(t.id==='daily-date'){selectedDate=t.value;render();}
     else if(t.id==='i-logo'&&t.files&&t.files[0]){
       var file=t.files[0];if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>2*1024*1024)return notice('الشعار يجب أن يكون PNG أو JPG أو WEBP وبحجم أقل من 2 ميجابايت.','error');
-      var reader=new FileReader();reader.onload=function(){state.identity.logoDataUrl=String(reader.result||'');var img=$('#ot-logo-preview');if(img){img.src=state.identity.logoDataUrl;img.hidden=false;}notice('تم تحميل الشعار في الذاكرة المحلية. صدّر نسخة Excel للاحتفاظ به.');};reader.readAsDataURL(file);
+      var reader=new FileReader();reader.onload=function(){state.identity.logoDataUrl=String(reader.result||'');isExported=false;var img=$('#ot-logo-preview');if(img){img.src=state.identity.logoDataUrl;img.hidden=false;}notice('تم تحميل الشعار في الذاكرة المحلية. صدّر نسخة Excel للاحتفاظ به.');};reader.readAsDataURL(file);
     }
   });
   document.addEventListener('submit',function(event){
@@ -309,7 +310,7 @@ function events() {
   $('#ot-clear').addEventListener('click',clearWorkData);
   $('#ot-print').addEventListener('click',function(){window.print();});
   window.addEventListener('beforeunload',function(event){
-    if(state.assignments.length||state.employees.length||state.entries.length){event.preventDefault();event.returnValue='لديك بيانات عمل في الذاكرة لم تصدّرها بعد.';}
+    if((state.assignments.length||state.employees.length||state.entries.length)&&!isExported){event.preventDefault();event.returnValue='لديك بيانات عمل في الذاكرة لم تصدّرها بعد.';}
   });
 }
 $('#ot-nav').addEventListener('click',function(event){var item=event.target.closest('[data-view]');if(!item)return;view=item.dataset.view;render();});
