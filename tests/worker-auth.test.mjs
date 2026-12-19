@@ -1706,6 +1706,148 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
+
+ // Security centre overview and backup exclude short-lived credentials and sessions.
+ await kv.put('internal-session:security-backup-test',JSON.stringify({username:'accountant1',expiresAt:Date.now()+60000}));
+ const securityOverviewResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/overview',{headers:ownerHeaders}),env);
+ const securityOverview=await securityOverviewResponse.json();
+ if(securityOverviewResponse.status!==200||!Number.isInteger(securityOverview.internalActive)||!Number.isInteger(securityOverview.emailActive)||
+    !Number.isInteger(securityOverview.activeSessions)||!Number.isInteger(securityOverview.backupRecordCount)) {
+  throw new Error('owner security overview did not return valid counters: '+JSON.stringify(securityOverview));
+ }
+ const securityBackupResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/backup',{headers:ownerHeaders}),env);
+ const securityBackup=await securityBackupResponse.json();
+ if(securityBackupResponse.status!==200||securityBackup.format!=='tools-center-backup'||securityBackup.version!==1||
+    !Array.isArray(securityBackup.records)||securityBackup.records.some(record=>record.key.startsWith('internal-session:')||record.key.startsWith('internal-owner-password-reset:'))) {
+  throw new Error('security backup format failed or included a session/reset credential');
+ }
+ if(!securityBackup.records.some(record=>record.key==='internal-user:siteowner')||
+    !securityBackup.records.some(record=>record.key==='access-control-v1')) {
+  throw new Error('security backup omitted essential account or access-control records');
+ }
+
+ // Restore merges by default, supports explicit overwrite, and protects the live owner/bootstrap/session records.
+ kvData.set('security-restore-existing-test','current-value');
+ const restoreMergeResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/restore',{
+  method:'POST',headers:ownerHeaders,
+  body:JSON.stringify({records:[
+   {key:'security-restore-existing-test',value:'backup-value'},
+   {key:'security-restore-new-test',value:'new-value'},
+   {key:'internal-auth:bootstrap-complete',value:'{"username":"fake"}'},
+   {key:'internal-user:siteowner',value:'{"username":"tampered","role":"user"}'},
+   {key:'internal-session:security-backup-test',value:'{"username":"stolen"}'}
+  ],overwrite:false})
+ }),env);
+ const restoreMerge=await restoreMergeResponse.json();
+ if(restoreMergeResponse.status!==200||restoreMerge.restored!==1||restoreMerge.skipped!==4||
+    kvData.get('security-restore-existing-test')!=='current-value'||kvData.get('security-restore-new-test')!=='new-value') {
+  throw new Error('default security restore did not merge without overwriting existing or protected records: '+JSON.stringify(restoreMerge));
+ }
+ const restoreOverwriteResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/restore',{
+  method:'POST',headers:ownerHeaders,
+  body:JSON.stringify({records:[{key:'security-restore-existing-test',value:'overwritten-value'}],overwrite:true})
+ }),env);
+ const restoreOverwrite=await restoreOverwriteResponse.json();
+ if(restoreOverwriteResponse.status!==200||restoreOverwrite.overwritten!==1||kvData.get('security-restore-existing-test')!=='overwritten-value') {
+  throw new Error('explicit security restore overwrite failed: '+JSON.stringify(restoreOverwrite));
+ }
+ const ownerRecordBeforeRestore=kvData.get('internal-user:siteowner');
+ if(!ownerRecordBeforeRestore||JSON.parse(ownerRecordBeforeRestore).role!=='owner') throw new Error('security restore modified the live system owner');
+ kvData.delete('security-restore-existing-test');kvData.delete('security-restore-new-test');
+ kvData.delete('internal-session:security-backup-test');
+
+ // Per-user session revocation keeps the current owner session.
+ await kv.put('internal-session:security-revoke-employee',JSON.stringify({username:'accountant1',expiresAt:Date.now()+60000}));
+ await kv.put('internal-session:security-revoke-owner',JSON.stringify({username:'siteowner',expiresAt:Date.now()+60000}));
+ const revokeEmployeesResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/sessions/revoke',{
+  method:'POST',headers:ownerHeaders,body:'{}'
+ }),env);
+ const revokeEmployees=await revokeEmployeesResponse.json();
+ if(revokeEmployeesResponse.status!==200||revokeEmployees.revokedSessions<1||
+    kvData.has('internal-session:security-revoke-employee')||!kvData.has('internal-session:security-revoke-owner')) {
+  throw new Error('employee session revocation failed or removed the owner session: '+JSON.stringify(revokeEmployees));
+ }
+ kvData.delete('internal-session:security-revoke-owner');
+
+ // Internal ordinary-user deletion is protected, confirmed, revokes sessions and removes user grants.
+ const originalInternalAccess=kvData.get('internal-tool-access-v1');
+ const internalAccessFixture=originalInternalAccess?JSON.parse(originalInternalAccess):{schemaVersion:1,users:{}};
+ internalAccessFixture.users=internalAccessFixture.users||{};
+ internalAccessFixture.users.deletefixture={pdf:true};
+ await kv.put('internal-tool-access-v1',JSON.stringify(internalAccessFixture));
+ await kv.put('internal-user:deletefixture',JSON.stringify({username:'deletefixture',displayName:'حساب للاختبار',role:'user',enabled:true}));
+ await kv.put('internal-session:deletefixture-1',JSON.stringify({username:'deletefixture',expiresAt:Date.now()+60000}));
+ const selfDeleteResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'siteowner',confirmUsername:'siteowner'})
+ }),env);
+ const mismatchDeleteResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'deletefixture',confirmUsername:'wrong-name'})
+ }),env);
+ if(selfDeleteResponse.status!==409||mismatchDeleteResponse.status!==400) throw new Error('internal user deletion did not protect owner or enforce exact confirmation');
+ const deleteInternalResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/delete',{
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'deletefixture',confirmUsername:'deletefixture'})
+ }),env);
+ const deleteInternal=await deleteInternalResponse.json();
+ const internalAccessAfterDelete=JSON.parse(kvData.get('internal-tool-access-v1'));
+ if(deleteInternalResponse.status!==200||kvData.has('internal-user:deletefixture')||kvData.has('internal-session:deletefixture-1')||
+    internalAccessAfterDelete.users.deletefixture||deleteInternal.deleted!==true) {
+  throw new Error('ordinary internal account deletion failed to remove its account, sessions and grants: '+JSON.stringify(deleteInternal));
+ }
+ if(originalInternalAccess===undefined)kvData.delete('internal-tool-access-v1');else kvData.set('internal-tool-access-v1',originalInternalAccess);
+
+ // Email membership deletion tombstones the account even if an old Firebase ID token is presented.
+ const originalEmailAccess=kvData.get('access-control-v1');
+ const emailAccessFixture=originalEmailAccess?JSON.parse(originalEmailAccess):{schemaVersion:2,defaults:{},users:{},userNames:{}};
+ emailAccessFixture.users=emailAccessFixture.users||{};emailAccessFixture.userNames=emailAccessFixture.userNames||{};
+ emailAccessFixture.users['deletefixture@example.com']={pdf:true};
+ emailAccessFixture.userNames['deletefixture@example.com']='عضو للحذف';
+ await kv.put('access-control-v1',JSON.stringify(emailAccessFixture));
+ await kv.put('member-directory:deletefixture-uid',JSON.stringify({
+  uid:'deletefixture-uid',email:'deletefixture@example.com',displayName:'عضو للحذف',
+  emailVerified:true,approvalStatus:'approved',accountStatus:'active',createdAt:now
+ }));
+ await kv.put('member-request:deletefixture-uid',JSON.stringify({uid:'deletefixture-uid',email:'deletefixture@example.com',status:'approved'}));
+ const realFetch=globalThis.fetch;
+ let firebaseDeleteCalled=false;
+ globalThis.fetch=async function(resource,options){
+  const target=String(resource);
+  if(target.includes('oauth2.googleapis.com/token')) {
+   return new Response(JSON.stringify({access_token:'test-firebase-admin-token'}),{status:200,headers:{'Content-Type':'application/json'}});
+  }
+  if(target.includes('identitytoolkit.googleapis.com/v1/projects/')&&target.endsWith('/accounts:delete')) {
+   const requestBody=JSON.parse(options&&options.body||'{}');
+   if(requestBody.localId!=='deletefixture-uid')throw new Error('Firebase Auth delete used an unexpected UID');
+   firebaseDeleteCalled=true;
+   return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}});
+  }
+  return realFetch(resource,options);
+ };
+ let deleteEmailResponse,deleteEmail;
+ try{
+  deleteEmailResponse=await worker.fetch(new Request('https://worker.test/api/admin/users/delete',{
+   method:'POST',headers:ownerHeaders,
+   body:JSON.stringify({uid:'deletefixture-uid',confirmEmail:'deletefixture@example.com'})
+  }),env);
+  deleteEmail=await deleteEmailResponse.json();
+ }finally{globalThis.fetch=realFetch}
+ const emailTombstone=JSON.parse(kvData.get('member-directory:deletefixture-uid'));
+ const emailAccessAfterDelete=JSON.parse(kvData.get('access-control-v1'));
+ const deletedEmailToken=await makeFirebaseTokenFor('deletefixture@example.com','deletefixture-uid',true);
+ const deletedEmailAccess=await worker.fetch(new Request('https://worker.test/api/permissions',{
+  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+deletedEmailToken}
+ }),env);
+ const deletedEmailDirectory=await worker.fetch(new Request('https://worker.test/api/admin/users',{headers:ownerHeaders}),env);
+ const deletedEmailDirectoryBody=await deletedEmailDirectory.json();
+ if(deleteEmailResponse.status!==200||!deleteEmail.deleted||!deleteEmail.firebaseIdentityDeleted||!firebaseDeleteCalled||
+    emailTombstone.accountStatus!=='deleted'||emailTombstone.approvalStatus!=='deleted'||
+    kvData.has('member-request:deletefixture-uid')||emailAccessAfterDelete.users['deletefixture@example.com']||
+    emailAccessAfterDelete.userNames['deletefixture@example.com']||deletedEmailAccess.status!==401||
+    deletedEmailDirectoryBody.users.some(user=>user.uid==='deletefixture-uid')) {
+  throw new Error('email member deletion failed, or an old token retained access: '+JSON.stringify({deleteEmail,status:deleteEmailResponse.status,blocked:deletedEmailAccess.status}));
+ }
+ if(originalEmailAccess===undefined)kvData.delete('access-control-v1');else kvData.set('access-control-v1',originalEmailAccess);
+ console.log('securityOverview=passed, encryptedBackupSource=passed, backupRestoreMergeAndOverwrite=passed, ownerSessionProtected=passed, internalUserDeletion=passed, emailMemberDeletion=passed, deletedEmailTokenBlocked=passed');
+
 // Deactivate the temporary approver/admin accounts created by the budget tests so the legacy-owner recovery test can model a sole administrator.
 for (const username of ['budgetreviewer','backupadmin','opsmanager']) {
  const disabled=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/status',{
