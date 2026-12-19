@@ -411,6 +411,9 @@ test('accounting assessments draw randomized questions from a server-only bank a
   assert.ok(worker.includes('const ACADEMY_ACCOUNTING_QUESTION_BANK ='));
   assert.ok(worker.includes('url.pathname === "/api/academy/quiz"'));
   assert.ok(worker.includes('selected.sort(() => Math.random() - 0.5)'));
+  assert.ok(worker.includes('const difficulty = track === "accounting_foundation" ? "foundation"'));
+  assert.ok(worker.includes('pool.filter(question => question[4] === difficulty)'));
+  assert.ok(worker.includes('const perDomain = track === "accounting_comprehensive" ? 2 : 1'));
   assert.ok(worker.includes('expirationTtl: 1800'));
   assert.ok(worker.includes('challenge.subjectHash !== subjectHash'));
   assert.ok(worker.includes('await env.ACCESS_KV.delete(challengeKey)'));
