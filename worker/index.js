@@ -4467,6 +4467,7 @@ const origin = request.headers.get("Origin") || "";
         if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الإنجاز." } }, 401, cors);
         const profile = await academyLearnerProfile(env, identity);
         if (!academyCourseAudienceMatches(course, profile)) return json({ error: { message: "هذه الدورة غير مخصصة لملفك الوظيفي." } }, 403, cors);
+        const employeeRecord = await academyProfileBySubject(env, subject);
         const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
         const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
         const passed = (Array.isArray(progress.attempts) ? progress.attempts : []).filter(item =>
@@ -4484,8 +4485,9 @@ const origin = request.headers.get("Origin") || "";
         const id = "cert_" + base64UrlBytes(crypto.getRandomValues(new Uint8Array(12))).toLowerCase();
         const serialNumber = "ACD-" + year + "-" + base64UrlBytes(crypto.getRandomValues(new Uint8Array(8))).toUpperCase();
         const verificationCode = academyRandomToken("ACV-", 24);
-        const holderName = String(identity.displayName || identity.claims.name || identity.claims.displayName ||
-          identity.username || identity.email && identity.email.split("@")[0] || "متدرب").trim().slice(0, 100);
+        const holderName = String(employeeRecord && employeeRecord.displayName || identity.displayName ||
+          identity.claims.name || identity.claims.displayName || identity.username ||
+          identity.email && identity.email.split("@")[0] || "متدرب").trim().slice(0, 100);
         const certificate = {
           id, courseId, courseTitle: String(course.title || "").slice(0, 120),
           holderName, serialNumber, verificationCode,
