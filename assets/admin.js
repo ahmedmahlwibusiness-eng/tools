@@ -553,6 +553,24 @@ function renderInternalUsers(){
   }else if(user.role==='owner'){
    var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف من هذه القائمة.';actions.appendChild(ownerTag);
   }
+  if(user.role==='user'&&adminContext&&adminContext.isOwner===true){
+   var deleteInternal=document.createElement('button');deleteInternal.type='button';deleteInternal.className='btn';deleteInternal.textContent='حذف المستخدم';
+   deleteInternal.addEventListener('click',async function(){
+    var typed=window.prompt('لحذف الحساب الداخلي، اكتب اسم المستخدم كما يظهر تماماً:\n'+user.username,'');
+    if(typed===null)return;
+    if(String(typed).trim().toLowerCase()!==user.username){$('internal-users-status').textContent='لم يتم الحذف: اسم المستخدم غير مطابق.';return}
+    if(!confirm('سيتم حذف الحساب الداخلي '+user.username+' وإلغاء جميع جلساته وصلاحياته وبياناته الخاصة. ستبقى السجلات المشتركة وسجل التدقيق. لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟'))return;
+    deleteInternal.disabled=true;$('internal-users-status').textContent='جارٍ حذف الحساب الداخلي…';
+    try{
+     await request('/api/admin/internal-users/delete','POST',{username:user.username,confirmUsername:user.username},adminToken);
+     $('internal-users-status').textContent='تم حذف الحساب '+user.username+' وإلغاء جلساته وصلاحياته.';
+     await Promise.all([loadInternalUsers(),loadManagementPermissions()]);
+     if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+    }catch(error){$('internal-users-status').textContent='تعذّر حذف الحساب: '+error.message}
+    finally{deleteInternal.disabled=false}
+   });
+   actions.appendChild(deleteInternal);
+  }
   row.appendChild(actions);box.appendChild(row);
  });
 }
