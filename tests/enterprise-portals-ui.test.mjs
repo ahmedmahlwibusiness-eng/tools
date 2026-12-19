@@ -38,6 +38,8 @@ test('employee link portal asks for company code and employee number and require
 });
 
 test('homepage exposes the two new enterprise self-service entry points', () => {
+  assert.match(homeHtml, /<nav class="workspace-enterprise-shortcuts"[^>]*hidden/);
+  assert.match(homeHtml, /fetch\(base\+'\/api\/enterprise\/v1\/status'/);
   assert.match(homeHtml, /href="enterprise-link\.html"/);
   assert.match(homeHtml, /href="enterprise-manager\.html"/);
 });
