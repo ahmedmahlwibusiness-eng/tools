@@ -395,6 +395,22 @@ test('industrial accounting workday simulation covers factory scenarios and save
   for (const topic of ['استلام مواد خام','مطابقة فاتورة مورد','صرف مواد لأمر إنتاج','تسوية بنك','فرق جرد']) assert.ok(academy.includes(topic));
 });
 
+test('accounting lab runs a gated seven-stage factory cost workflow and saves the final result', () => {
+  assert.ok(academy.includes('function accountingLabStages()'));
+  assert.ok(academy.includes('function accountingLabLauncher()'));
+  assert.ok(academy.includes('function startAccountingLab()'));
+  assert.ok(academy.includes('function checkAccountingLab(e)'));
+  assert.ok(academy.includes('function renderAccountingLabReport()'));
+  assert.ok(academy.includes('data-action="start-accounting-lab"'));
+  assert.ok(academy.includes('data-action="next-accounting-lab"'));
+  assert.ok(academy.includes("track:'accounting_lab'"));
+  assert.ok(academy.includes('إعداد قيد تكلفة الإنتاج'));
+  assert.ok(academy.includes('مطابقة فاتورة المورد'));
+  assert.ok(academy.includes('تقرير تكلفة أمر الإنتاج'));
+  assert.ok(academy.includes("stage.check(values)"));
+  assert.ok(academy.includes('لن تنتقل إلى المرحلة التالية قبل اجتيازها'));
+});
+
 test('comprehensive accounting assessment covers ten accounting domains and is server graded', () => {
   assert.ok(academy.includes("id:'accounting_comprehensive'"));
   for (const domain of ['المحاسبة المالية','محاسبة التكاليف','المخزون','المشتريات والموردون','المبيعات والعملاء','الخزينة والبنوك','الأصول الثابتة','الرواتب والأجور','الموازنات والرقابة','التقارير المالية']) {
