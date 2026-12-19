@@ -96,7 +96,7 @@ test('competency course references survive unpublishing while learners only rece
 
 test('academy directory and self-evaluation endpoints are authenticated and scoped', () => {
   assert.ok(worker.includes('url.pathname === "/api/academy/directory"'));
-  assert.ok(worker.includes('قائمة الموظفين متاحة لمدير الأكاديمية فقط'));
+  assert.ok(worker.includes('قائمة الموظفين متاحة لمدير الأكاديمية أو المساعد المفوض'));
   assert.ok(worker.includes('url.pathname === "/api/academy/evaluation"'));
   assert.ok(worker.includes('لا يمكنك تعديل التقييم الذاتي لموظف آخر'));
   assert.ok(worker.includes('academy-evaluation-v1:'));
