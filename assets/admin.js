@@ -491,7 +491,7 @@ function renderInternalUsers(){
   var row=document.createElement('article');row.className='reminder-admin-row';
   var head=document.createElement('div');head.className='reminder-head';
   var title=document.createElement('strong');title.textContent=(user.displayName||user.username)+' — '+user.username;head.appendChild(title);
-  var status=document.createElement('span');status.className='status-pill'+(user.enabled?'':' pending');status.textContent=user.enabled?'نشط':'موقوف';head.appendChild(status);
+  var status=document.createElement('span');status.className='status-pill'+(user.enabled?'':' pending');status.textContent=user.deletionPending?'الحذف قيد الإكمال':user.enabled?'نشط':'موقوف';head.appendChild(status);
   row.appendChild(head);
   var meta=document.createElement('small');meta.className='muted';
   meta.textContent=internalRoleLabel(user.role)+(user.jobTitle?' · '+user.jobTitle:' · لم يحدد المسمى الوظيفي')+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
@@ -518,7 +518,7 @@ function renderInternalUsers(){
    profile.appendChild(profileSave);row.appendChild(profile);
   }
   var actions=document.createElement('div');actions.className='reminder-actions';
-  if((user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){
+  if(!user.deletionPending&&(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){
    var reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='إصدار رمز استرداد';
    reset.addEventListener('click',function(){
     reset.disabled=true;
@@ -530,7 +530,7 @@ function renderInternalUsers(){
    });
    actions.appendChild(reset);
   }
-  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions&&(user.role==='admin'||user.role==='assistant')){
+  if(!user.deletionPending&&(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions&&(user.role==='admin'||user.role==='assistant'))){
    var toggle=document.createElement('button');toggle.type='button';toggle.className='btn';toggle.textContent=user.enabled?'إيقاف الحساب':'تفعيل الحساب';
    toggle.addEventListener('click',function(){
     toggle.disabled=true;
@@ -555,7 +555,7 @@ function renderInternalUsers(){
    var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف من هذه القائمة.';actions.appendChild(ownerTag);
   }
   if(user.role==='user'&&adminContext&&adminContext.isOwner===true){
-   var deleteInternal=document.createElement('button');deleteInternal.type='button';deleteInternal.className='btn';deleteInternal.textContent='حذف المستخدم';
+   var deleteInternal=document.createElement('button');deleteInternal.type='button';deleteInternal.className='btn';deleteInternal.textContent=user.deletionPending?'استكمال الحذف':'حذف المستخدم';
    deleteInternal.addEventListener('click',async function(){
     var typed=window.prompt('لحذف الحساب الداخلي، اكتب اسم المستخدم كما يظهر تماماً:\n'+user.username,'');
     if(typed===null)return;
