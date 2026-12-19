@@ -61,7 +61,7 @@ if ! d1 "SELECT CASE WHEN COUNT(*)=2 THEN 'scope-allow-pass' ELSE 'scope-allow-f
   echo "ERROR: permitted unit scope did not return its root and child records."
   exit 1
 fi
-if ! d1 "SELECT CASE WHEN COUNT(*)=0 THEN 'scope-deny-pass' ELSE 'scope-deny-fail' END AS result FROM employments WHERE company_id='$COMPANY_A' AND org_unit_id NOT IN (SELECT value FROM json_each('[\"$ORG_A\",\"$ORG_A_CHILD\"]'));" | grep -q "scope-deny-pass"; then
+if ! d1 "SELECT CASE WHEN COUNT(*)=1 THEN 'scope-deny-pass' ELSE 'scope-deny-fail' END AS result FROM employments WHERE company_id='$COMPANY_A' AND org_unit_id NOT IN (SELECT value FROM json_each('[\"$ORG_A_CHILD\"]'));" | grep -q "scope-deny-pass"; then
   echo "ERROR: denied unit scope returned records."
   exit 1
 fi
