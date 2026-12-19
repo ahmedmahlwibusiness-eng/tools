@@ -4547,6 +4547,106 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+
+    // Employees submit practical application evidence for an existing individual development goal.
+    if (url.pathname === "/api/academy/practical" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل التطوير العملي غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const subject = String(identity && identity.claims && identity.claims.sub || "").trim();
+        if (!subject) return json({ error: { message: "تعذّر تحديد حساب الموظف." } }, 401, cors);
+        const body = await request.json();
+        const planId = String(body && body.planId || "").trim();
+        const applicationSummary = String(body && body.applicationSummary || "").trim();
+        const evidenceUrl = String(body && body.evidenceUrl || "").trim();
+        if (!/^dp_[a-z0-9_-]{4,36}$/.test(planId) || applicationSummary.length < 20 || applicationSummary.length > 3000) {
+          return json({ error: { message: "اختر هدفاً من خطة التطوير واكتب وصفاً للتطبيق العملي من 20 إلى 3000 حرف." } }, 400, cors);
+        }
+        if (evidenceUrl) {
+          let parsed;
+          try { parsed = new URL(evidenceUrl); } catch { parsed = null; }
+          if (!parsed || parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password || evidenceUrl.length > 2048) {
+            return json({ error: { message: "رابط الدليل يجب أن يكون رابط HTTPS صحيحاً، من دون بيانات دخول." } }, 400, cors);
+          }
+        }
+        const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const plan = (Array.isArray(saved.developmentPlan) ? saved.developmentPlan : []).find(item => item && item.id === planId);
+        if (!plan) return json({ error: { message: "هدف التطوير غير موجود في خطتك الحالية." } }, 404, cors);
+        const submissions = Array.isArray(saved.practicalSubmissions) ? saved.practicalSubmissions : [];
+        if (submissions.some(item => item && item.planId === planId && item.status === "pending")) {
+          return json({ error: { message: "لديك تقرير تطبيق عملي قيد المراجعة لهذا الهدف. انتظر رد المدير قبل إرسال تقرير آخر." } }, 409, cors);
+        }
+        const at = new Date().toISOString();
+        const submission = {
+          id: "pr_" + base64UrlBytes(crypto.getRandomValues(new Uint8Array(12))).toLowerCase(),
+          planId, competencyId: String(plan.competencyId || ""),
+          title: String(plan.title || "").slice(0, 160),
+          applicationSummary: applicationSummary.slice(0, 3000),
+          evidenceUrl, submittedAt: at, status: "pending"
+        };
+        const next = {
+          ...saved,
+          practicalSubmissions: [...submissions, submission].slice(-150),
+          updatedAt: at
+        };
+        if (JSON.stringify(next).length > 180000) return json({ error: { message: "حجم سجلات التطبيق العملي أكبر من المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(next));
+        return json({ ok: true, submission }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إرسال تقرير التطبيق العملي." } }, 400, cors);
+      }
+    }
+
+    // Only academy administrators can approve or return an employee's practical application evidence.
+    if (url.pathname === "/api/academy/practical/review" && request.method === "PUT") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) {
+        return json({ error: { message: "مراجعة التطبيق العملي متاحة لمدير الأكاديمية فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل التطبيق العملي غير متاح حالياً." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const subject = String(body && body.subject || "").trim();
+        const submissionId = String(body && body.submissionId || "").trim();
+        const decision = String(body && body.decision || "").trim();
+        const managerComment = String(body && body.comment || "").trim().slice(0, 1000);
+        const ownSubject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject || subject === ownSubject) return json({ error: { message: "لا يمكن للمدير اعتماد التطبيق العملي لحسابه الشخصي." } }, 403, cors);
+        if (!/^pr_[a-z0-9_-]{12,40}$/.test(submissionId) || !["approved", "returned"].includes(decision) || managerComment.length < 5) {
+          return json({ error: { message: "أدخل تقريراً صحيحاً وقراراً واضحاً وتعليقاً من خمسة أحرف على الأقل." } }, 400, cors);
+        }
+        const profile = await academyProfileBySubject(env, subject);
+        if (!profile) return json({ error: { message: "الموظف غير موجود أو أن حسابه موقوف." } }, 404, cors);
+        const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const submissions = Array.isArray(saved.practicalSubmissions) ? saved.practicalSubmissions.slice() : [];
+        const target = submissions.find(item => item && item.id === submissionId);
+        if (!target) return json({ error: { message: "تقرير التطبيق العملي غير موجود." } }, 404, cors);
+        if (target.status !== "pending") return json({ error: { message: "تمت مراجعة هذا التقرير مسبقاً. أرسل الموظف تقريراً جديداً بعد الإعادة عند الحاجة." } }, 409, cors);
+        const at = new Date().toISOString();
+        target.status = decision;
+        target.reviewedAt = at;
+        target.reviewedBy = String(identity.displayName || identity.username || identity.email || "admin").slice(0, 120);
+        target.managerComment = managerComment;
+        const next = { ...saved, practicalSubmissions: submissions, updatedAt: at };
+        if (JSON.stringify(next).length > 180000) return json({ error: { message: "حجم سجل التطبيق العملي أكبر من المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(next));
+        return json({ ok: true, submission: target }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت مراجعة التطبيق العملي." } }, 400, cors);
+      }
+    }
+
     // Employees own their self-assessments. Administrators may read one employee's record for review.
     if (url.pathname === "/api/academy/evaluation" && (request.method === "GET" || request.method === "PUT")) {
       let identity;
@@ -4585,18 +4685,24 @@ const origin = request.headers.get("Origin") || "";
           const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
           const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
           const courses = Array.isArray(catalog && catalog.courses) ? catalog.courses : [];
+          const practicalSubmissions = Array.isArray(saved.practicalSubmissions) ? saved.practicalSubmissions : [];
           const developmentPlan = (Array.isArray(saved.developmentPlan) ? saved.developmentPlan : []).map(item => {
             const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published" &&
               academyCourseAudienceMatches(candidate, profile));
             const archivedCourse = canManage
               ? courses.find(candidate => candidate.id === item.courseId)
               : null;
+            const latestPractical = practicalSubmissions.filter(submission => submission && submission.planId === item.id)
+              .sort((left, right) => String(right.submittedAt || "").localeCompare(String(left.submittedAt || "")))[0] || null;
             return {
               ...item,
               courseId: course || (canManage && archivedCourse) ? String(item.courseId || "") : "",
               courseTitle: String(course && course.title || archivedCourse && archivedCourse.title || ""),
               courseAvailable: Boolean(course),
-              completed: Boolean(course && item.courseId && completedIds.has(item.courseId))
+              completed: Boolean(course && item.courseId && completedIds.has(item.courseId)),
+              practicalStatus: String(latestPractical && latestPractical.status || "none"),
+              practicalSubmittedAt: String(latestPractical && latestPractical.submittedAt || ""),
+              practicalReviewComment: String(latestPractical && latestPractical.managerComment || "")
             };
           });
           return json({
@@ -4607,6 +4713,19 @@ const origin = request.headers.get("Origin") || "";
             managerReviews: Array.isArray(saved.managerReviews) ? saved.managerReviews : [],
             managerReviewedAt: String(saved.managerReviewedAt || ""),
             developmentPlan,
+            practicalSubmissions: practicalSubmissions.map(submission => ({
+              id: String(submission.id || ""),
+              planId: String(submission.planId || ""),
+              competencyId: String(submission.competencyId || ""),
+              title: String(submission.title || ""),
+              applicationSummary: String(submission.applicationSummary || ""),
+              evidenceUrl: String(submission.evidenceUrl || ""),
+              submittedAt: String(submission.submittedAt || ""),
+              status: String(submission.status || "pending"),
+              reviewedAt: String(submission.reviewedAt || ""),
+              reviewedBy: String(submission.reviewedBy || ""),
+              managerComment: String(submission.managerComment || "")
+            })),
             updatedAt: String(saved.updatedAt || "")
           }, 200, cors);
         }
