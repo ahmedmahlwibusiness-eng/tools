@@ -511,7 +511,8 @@
   function applyModeUI() {
     var cfg = currentMode();
     $("at-page-title").textContent = cfg.title;
-    $("at-download-template").textContent = "تنزيل نموذج Excel · " + cfg.sheetName;
+    $("at-download-template").textContent = "تنزيل نموذج Excel";
+    $("at-download-template").title = "تنزيل نموذج Excel المنسق لـ " + cfg.sheetName;
     $("at-kicker").textContent = cfg.kicker;
     $("at-page-subtitle").textContent = cfg.subtitle;
     $("at-tree-kicker").textContent = cfg.treeKicker;
@@ -1410,6 +1411,15 @@
           var time = Date.parse(String(value));
           return Number.isFinite(time) ? time : fallback;
         }
+        function dateTextCell(row, index) {
+          var value = cell(row,index);
+          if (value === "" || value === null || value === undefined) return "";
+          if (typeof value === "number" && value > 20000 && value < 100000) {
+            return new Date(Date.UTC(1899,11,30) + value * 86400000).toISOString().slice(0,10);
+          }
+          var parsed = Date.parse(String(value));
+          return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0,10) : textCell(row,index);
+        }
         var raw = rows.slice(1).filter(function (row) {
           return textCell(row,codeCol) && textCell(row,nameCol);
         });
@@ -1424,7 +1434,7 @@
             accountType: textCell(row,typeCol), classification: textCell(row,classificationCol) || "other",
             group: textCell(row,groupCol), analyticType: textCell(row,analyticCol) || "none",
             cashFlowType: textCell(row,cashFlowCol) || "none", nature: textCell(row,natureCol) || "none",
-            reportType: textCell(row,reportCol) || "all", lastReconciliation: textCell(row,reconciliationCol),
+            reportType: textCell(row,reportCol) || "all", lastReconciliation: dateTextCell(row,reconciliationCol),
             generalAccount: textCell(row,generalAccountCol),
             useCostCenters: boolCell(cell(row,costCentersCol)), useProjects: boolCell(cell(row,projectsCol)),
             contractType: textCell(row,contractTypeCol) || "none", modeType: textCell(row,modeTypeCol),
