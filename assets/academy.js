@@ -105,7 +105,7 @@ function diagnostic(){
  $('academy-diagnostic').addEventListener('submit',function(e){
   e.preventDefault();
   var answers=qs.map(function(q,i){var x=document.querySelector('input[name="d'+i+'"]:checked');return x?Number(x.value):-1});
-  var form=$('academy-diagnostic'),button=form&&form.querySelector('button[type="submit]'),result=$('academy-diagnostic-result');
+  var form=$('academy-diagnostic'),button=form&&form.querySelector('button[type="submit"]'),result=$('academy-diagnostic-result');
   if(button)button.disabled=true;
   if(result){result.className='academy-result';result.innerHTML='<p class="academy-notice">جارٍ تصحيح اختبار تحديد المستوى واعتماد النتيجة…</p>'}
   api('/api/academy/diagnostic','POST',{answers:answers}).then(function(data){
@@ -116,6 +116,7 @@ function diagnostic(){
    if(button)button.disabled=false;
   });
  });
+}
 function challenge(){alert('ابدأ بمراجعة: 1) كمية الإنتاج ومزيج المنتجات، 2) معدل الاستهلاك المعياري والفعلي، 3) الهالك والمرتجعات وتوقيت الصرف. بعد ذلك قارن النتائج وحدد سبباً مدعوماً بالأدلة.') }
 function history(){view='history';$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="home">← العودة</a><article class="academy-panel"><h2>سجل اختباراتك</h2>'+(progress.attempts.length?'<table class="academy-admin-table"><thead><tr><th>المسار</th><th>النتيجة</th><th>التاريخ</th></tr></thead><tbody>'+progress.attempts.slice().reverse().map(function(a){var t=tracks.find(function(x){return x.id===a.track});return '<tr><td>'+esc(t?t.title:a.track)+'</td><td>'+a.score+'%</td><td>'+new Date(a.at).toLocaleDateString('ar')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="academy-empty">لم تنفذ اختبارات بعد. ابدأ أحد المسارات التعليمية.</div>')+'</article></div>'}
 
