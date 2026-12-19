@@ -88,7 +88,9 @@ test('account builder stays local and exposes Excel plus JSON backup and restore
   assert.match(app, /importExcel/);
   assert.match(app, /account.accountType/);
   assert.match(app, /accountType === "رئيسي"/);
-  assert.doesNotMatch(app, /fetch\s*\(/);
+  assert.match(app, /function collabRequest/);
+  assert.match(app, /\/api\/account-trees\/share/);
+  assert.match(app, /tg:account-tree-collab:/);
 });
 
 test('account directory uses a compact Onyx-style one-screen desktop layout', () => {
@@ -96,7 +98,8 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /overflow:hidden/);
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
-  assert.ok(page.includes('assets/account-tree.css?v=6'));
+  assert.ok(page.includes('assets/account-tree.css?v=7'));
+  assert.ok(page.includes('assets/account-tree.js?v=6'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
@@ -135,13 +138,38 @@ test('image reader uses local Arabic OCR and provides editable review before imp
   assert.match(app, /candidateRecord.code/);
   assert.match(app, /parent.value = suggestedParent/);
   assert.match(app, /parentCode: row.parentCode/);
-  assert.doesNotMatch(app, /fetch\s*\(/);
+  assert.match(app, /Tesseract.createWorker/);
 });
 
 test('unneeded KPI row and lower account status checkboxes are removed', () => {
   assert.doesNotMatch(page, /class="at-summary"/);
   assert.doesNotMatch(page, /at-locked|at-production-linked|at-stopped/);
   assert.match(page, /at-mode-switcher/);
+});
+
+test('shared tree page supports guest entry, view/edit roles, link management and cursor indicators', () => {
+  for (const id of ['at-share-open','at-share-dialog','at-share-role','at-share-create','at-share-links',
+    'at-share-end','at-guest-dialog','at-guest-name','at-guest-enter','at-collab-layer','at-collab-count']) {
+    assert.match(page, new RegExp('id="' + id + '"'));
+  }
+  assert.match(page, /if \(sharedTreeToken\)/);
+  assert.match(app, /function collabJoinShared/);
+  assert.match(app, /function collabCreateShare/);
+  assert.match(app, /function collabRevokeLink/);
+  assert.match(app, /function collabEndSession/);
+  assert.match(app, /function collabSendCursor/);
+  assert.match(app, /function collabRenderCursors/);
+  assert.match(app, /function collabIsReadOnly/);
+  assert.match(app, /expectedVersion:collab.version/);
+});
+
+test('shared tree permissions are enforced by UI and conflicting edits cannot silently overwrite', () => {
+  assert.match(app, /هذا الرابط للعرض فقط/);
+  assert.match(app, /collab.conflicted = true/);
+  assert.match(app, /function collabReloadLatest/);
+  assert.match(css, /\.at-remote-cursor/);
+  assert.match(css, /\.at-share-dialog/);
+  assert.match(css, /\.at-guest-dialog/);
 });
 
 test('account tree is listed on the tools-center home page in its accounting group', () => {
