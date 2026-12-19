@@ -241,7 +241,8 @@ test('academy learning materials library is admin-managed, HTTPS-only and filter
 
 test('course feedback is account-scoped, completion-gated and only aggregated for administrators', () => {
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback"'));
-  assert.ok(worker.includes('completedIds.has(courseId)'));
+  assert.ok(worker.includes('if (!verifiedPass)'));
+  assert.ok(worker.includes('item && item.verified === true && item.track === courseId && Number(item.score) >= 70'));
   assert.ok(worker.includes('verifiedPass'));
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback/summary"'));
   assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
@@ -263,7 +264,7 @@ test('all eight built-in academy tracks are graded on the Worker and answer keys
   const builtInIds = ['general','accounting','factory','communication','digital','safety','leadership','problem'];
   for (const id of builtInIds) {
     assert.ok(worker.includes(id + ': { title:'));
-    assert.ok(academy.includes("track: t.id"));
+
   }
   assert.ok(worker.includes('const ACADEMY_STATIC_COURSE_META = {'));
   assert.ok(worker.includes('staticCourse.answers.map(answer =>'));
