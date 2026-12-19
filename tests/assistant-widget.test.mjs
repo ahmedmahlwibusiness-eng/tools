@@ -45,3 +45,26 @@ test('assistant output is inserted as plain text and widget is responsive', () =
   assert.match(css, /@media\(max-width:540px\)/);
   assert.match(css, /prefers-reduced-motion/);
 });
+
+
+test('outside pointer click closes the assistant without hijacking focus', () => {
+  assert.match(widget, /addEventListener\\('pointerdown'/);
+  assert.match(widget, /!root\\.contains\\(event\\.target\\)/);
+  assert.match(widget, /closePanel\\(false\\)/);
+});
+
+test('assistant responses are typed by grapheme and step lists use a separate message', () => {
+  assert.match(widget, /function typeText\\(target, text\\)/);
+  assert.match(widget, /Intl\\.Segmenter/);
+  assert.match(widget, /window\\.setTimeout\\(tick, 11\\)/);
+  assert.match(widget, /renderAssistantAnswer\\(answer, !!result\\.truncated\\)/);
+  assert.match(widget, /className = 'tg-assistant-message is-assistant' \\+ \\(section\\.type === 'steps'/);
+  assert.match(widget, /className = 'tg-assistant-step-list'/);
+  assert.match(css, /\\.tg-assistant-message\\.is-steps/);
+  assert.match(css, /\\.tg-assistant-step-number/);
+});
+
+test('assistant prompt requests a separate numbered execution section only when useful', () => {
+  assert.match(widget, /قسم مستقل بعنوان «خطوات التنفيذ»/);
+  assert.match(widget, /لا تنشئ قائمة خطوات شكلية/);
+});
