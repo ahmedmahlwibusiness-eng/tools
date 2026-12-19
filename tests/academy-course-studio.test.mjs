@@ -469,3 +469,51 @@ test('practical inventory and purchasing and bank reconciliation labs save evide
   assert.ok(worker.includes('const practicalTrackIds = new Set(["accounting_inventory_lab", "accounting_bank_journal_lab"])'));
   assert.ok(worker.includes('competencies: [...new Set((Array.isArray(x.competencies) ? x.competencies : [])'));
 });
+
+
+test('factory-wide built-in courses cover warehouse production quality maintenance procurement and HR', () => {
+  for (const id of ['warehouse_ops', 'production_ops', 'quality_control', 'maintenance_planning', 'procurement_ops', 'hr_operations']) {
+    assert.ok(academy.includes("id:'" + id + "'"));
+    assert.ok(worker.includes('  ' + id + ': { title:'));
+    assert.ok(worker.includes('"' + id + '"'));
+  }
+  assert.ok(academy.includes('function academyRoleTemplates(profile)'));
+  assert.ok(academy.includes('function seedFactoryCompetencies()'));
+  assert.ok(academy.includes('loadReviewDirectory()'));
+});
+
+test('career paths are centrally stored, audience-filtered and restricted to system administrators for edits', () => {
+  assert.ok(worker.includes('ACADEMY_CAREER_PATHS_KEY'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/career-paths"'));
+  assert.ok(worker.includes('academyAudienceListMatches(profile, item.department ? [item.department] : [], item.currentJobTitle ? [item.currentJobTitle] : [])'));
+  assert.ok(worker.includes('إدارة المسارات الوظيفية متاحة لمدير النظام فقط'));
+  assert.ok(academy.includes('function careerPathsPanel()'));
+  assert.ok(academy.includes('function careerPathsCenter()'));
+  assert.ok(academy.includes("api('/api/academy/career-paths','PUT'"));
+});
+
+test('training compliance report aggregates assignment completion and suppresses small departments', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/training-report"'));
+  assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
+  assert.ok(worker.includes('item.subjects.size >= 3'));
+  assert.ok(worker.includes('employeeCount: employeeSet.size'));
+  assert.ok(academy.includes('function trainingReportCenter()'));
+  assert.ok(academy.includes('function exportTrainingReport()'));
+});
+
+test('academy backup is admin-only, limited to academy namespaces and excludes temporary quiz challenges', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/backup"'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/restore"'));
+  assert.ok(worker.includes('RESTORE_ACADEMY_BACKUP'));
+  assert.ok(worker.includes('academy-career-paths-v1'));
+  assert.ok(worker.includes('ACADEMY_CERTIFICATE_CODE_PREFIX'));
+  assert.ok(!worker.includes('academy-quiz-challenge:"'));
+  assert.ok(academy.includes('function academyBackupCenter()'));
+  assert.ok(academy.includes('function downloadAcademyBackup()'));
+});
+
+test('academy learner dashboard shows imminent and overdue assignment reminders', () => {
+  assert.ok(academy.includes('function academyAlertsPanel()'));
+  assert.ok(academy.includes("learnerAssignments+academyAlertsPanel()+careerPathsPanel()"));
+  assert.ok(academy.includes("late?'متأخر':'موعد قريب'"));
+});
