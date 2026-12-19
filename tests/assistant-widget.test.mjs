@@ -144,15 +144,15 @@ test('guided tour refreshes the page after the last planned step instead of endi
   const start = widget.indexOf('function advanceGuidedTour');
   const end = widget.indexOf('function showGuidedPlanEmpty', start);
   const advance = widget.slice(start, end);
-  assert.match(advance, /guidedTour\\.index >= guidedTour\\.steps\\.length/);
-  assert.match(advance, /regenerateGuidedPlan\\(\\)/);
-  assert.doesNotMatch(advance, /endGuidedTour/);
-  assert.match(widget, /function showGuidedPlanEmpty/);
-  assert.match(widget, /guidedTour\\.waitingForPlan = true/);
-  assert.match(widget, /if \\(guidedTour\\.waitingForPlan\\) regenerateGuidedPlan\\(\\)/);
-  assert.match(widget, /if \\(!guidedTour \\|\\| guidedTour\\.waitingForPlan\\) return/);
-  assert.match(widget, /guideNextButton\\.textContent = 'تم، التالي'/);
-  assert.match(widget, /guideNextButton\\.textContent = 'إعادة فحص الصفحة'/);
+  assert.ok(advance.includes('guidedTour.index >= guidedTour.steps.length'));
+  assert.ok(advance.includes('regenerateGuidedPlan();'));
+  assert.equal(advance.includes('endGuidedTour'), false);
+  assert.ok(widget.includes('function showGuidedPlanEmpty'));
+  assert.ok(widget.includes('guidedTour.waitingForPlan = true'));
+  assert.ok(widget.includes('if (guidedTour.waitingForPlan) regenerateGuidedPlan()'));
+  assert.ok(widget.includes('if (!guidedTour || guidedTour.waitingForPlan) return'));
+  assert.ok(widget.includes("guideNextButton.textContent = 'تم، التالي'"));
+  assert.ok(widget.includes("guideNextButton.textContent = 'إعادة فحص الصفحة'"));
 });
 
 test('guided tour supports optional Arabic speech controlled by the user', () => {
