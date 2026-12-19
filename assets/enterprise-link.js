@@ -2,9 +2,11 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
+var labMode=new URLSearchParams(window.location.search).get('lab')==='1';
 var token='';
 function say(message,kind){$('el-status').textContent=message;$('el-status').className='el-status'+(kind?' '+kind:'')}
 async function api(path,method,data){
+ if(labMode)path=path.replace(/^\/api\/enterprise\/v1(?=\/|$)/,'/api/enterprise-lab/v1');
  var options={method:method||'GET',headers:{Authorization:'Bearer '+token}};
  if(data!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}
  var response=await fetch(base+path,options);
