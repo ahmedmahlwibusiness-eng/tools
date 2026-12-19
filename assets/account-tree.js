@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var STORAGE_KEY = "tg:account-tree:v1";
   var accounts = [], selectedId = "", editingId = "", draftParentId = "";
-  var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false;
+  var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false, codeTouched = false;
   var FORM_FIELDS = {
     code: "at-code", name: "at-name", nameEn: "at-name-en", classification: "at-classification",
     accountType: "at-account-type", group: "at-group", analyticType: "at-analytic-type",
@@ -224,7 +224,7 @@
     status("تم فتح الحساب " + account.code, "ok");
   }
   function startNew(parentId) {
-    editingId = ""; draftParentId = parentId || ""; selectedId = parentId || "";
+    editingId = ""; draftParentId = parentId || ""; codeTouched = false; selectedId = parentId || "";
     $("at-form").reset();
     renderParentOptions(draftParentId);
     $("at-classification").value = "other";
@@ -513,11 +513,11 @@
     $("at-search").addEventListener("input", renderTree);
     $("at-parent").addEventListener("change", function () {
       draftParentId = $("at-parent").value || "";
-      if (!editingId && (!$("at-code").value.trim() || $("at-code").value === suggestedCode(""))) $("at-code").value = suggestedCode(draftParentId);
+      if (!editingId && !codeTouched) $("at-code").value = suggestedCode(draftParentId);
       updateParentLabel(); updateCodeWarning();
       if (!editingId) $("at-account-type").value = draftParentId ? "فرعي" : "رئيسي";
     });
-    $("at-code").addEventListener("input", updateCodeWarning);
+    $("at-code").addEventListener("input", function () { codeTouched = true; updateCodeWarning(); });
     $("at-tab-card").addEventListener("click", function () { setTab("card"); });
     $("at-tab-table").addEventListener("click", function () { setTab("table"); });
     $("at-export-excel").addEventListener("click", exportWorkbook);
