@@ -92,18 +92,30 @@ function renderResult(pct,details,score,t){
 function diagnostic(){
  view='diagnostic';
  var qs=[
- ['ما الهدف من مركز التكلفة؟',['تجميع وتحليل التكاليف حسب الجهة أو النشاط','تغيير العملة','إلغاء المستندات'],0],
- ['عند وجود فرق جرد، ما البداية الصحيحة؟',['اتهام المسؤول','مطابقة تاريخ القطع وحركات الاستلام والصرف','تعديل الرصيد مباشرة'],1],
- ['ما الذي يساعد على تقليل توقف الإنتاج؟',['تجاهل الصيانة','التخطيط للمواد والصيانة ومتابعة الأعطال','زيادة التقارير فقط'],1],
- ['ما العنصر الأساسي في التقرير المهني؟',['رأي دون دليل','مشكلة محددة وبيانات وتحليل وتوصية','كثرة الصفحات'],1],
- ['كيف تتعامل مع خطر في موقع العمل؟',['تجاهله','الابتعاد والتنبيه والإبلاغ حسب الإجراء','محاولة إصلاحه دون تدريب'],1],
- ['ما أول خطوة في حل مشكلة متكررة؟',['شراء نظام جديد','وصف المشكلة وجمع بيانات موثوقة','تحديد شخص للومه'],1],
- ['لماذا نراجع مصدر البيانات؟',['لتحسين الألوان','لضمان صحة النتائج قبل اتخاذ القرار','لتقليل عدد الصفحات'],1],
- ['ما أفضل أسلوب للتعاون بين الأقسام؟',['تحديد المخرجات والمسؤول والمواعيد ومشاركة المعلومات','العمل بمعزل','تبادل اللوم'],0]
+ ['ما الهدف من مركز التكلفة؟',['تجميع وتحليل التكاليف حسب الجهة أو النشاط','تغيير العملة','إلغاء المستندات']],
+ ['عند وجود فرق جرد، ما البداية الصحيحة؟',['اتهام المسؤول','مطابقة تاريخ القطع وحركات الاستلام والصرف','تعديل الرصيد مباشرة']],
+ ['ما الذي يساعد على تقليل توقف الإنتاج؟',['تجاهل الصيانة','التخطيط للمواد والصيانة ومتابعة الأعطال','زيادة التقارير فقط']],
+ ['ما العنصر الأساسي في التقرير المهني؟',['رأي دون دليل','مشكلة محددة وبيانات وتحليل وتوصية','كثرة الصفحات']],
+ ['كيف تتعامل مع خطر في موقع العمل؟',['تجاهله','الابتعاد والتنبيه والإبلاغ حسب الإجراء','محاولة إصلاحه دون تدريب']],
+ ['ما أول خطوة في حل مشكلة متكررة؟',['شراء نظام جديد','وصف المشكلة وجمع بيانات موثوقة','تحديد شخص للومه']],
+ ['لماذا نراجع مصدر البيانات؟',['لتحسين الألوان','لضمان صحة النتائج قبل اتخاذ القرار','لتقليل عدد الصفحات']],
+ ['ما أفضل أسلوب للتعاون بين الأقسام؟',['تحديد المخرجات والمسؤول والمواعيد ومشاركة المعلومات','العمل بمعزل','تبادل اللوم']]
  ];
  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="home">← العودة</a><article class="academy-lesson"><h2>اختبار تحديد المستوى</h2><p class="academy-muted">هذا اختبار مبدئي يساعدك على اختيار ما تدرسه أولاً. لا يؤثر في تقييمك الوظيفي.</p><form id="academy-diagnostic" class="academy-quiz">'+qs.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+q[0]+'</legend>'+q[1].map(function(o,j){return '<label class="academy-option"><input type="radio" name="d'+i+'" value="'+j+'" required><span>'+o+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">احسب مستواي</button></form><div id="academy-diagnostic-result"></div></article></div>';
- $('academy-diagnostic').addEventListener('submit',function(e){e.preventDefault();var n=0;qs.forEach(function(q,i){var x=document.querySelector('input[name="d'+i+'"]:checked');if(x&&Number(x.value)===q[2])n++});var pct=Math.round(n/qs.length*100);progress.diagnostic={score:pct,at:new Date().toISOString()};save().then(function(){}).catch(function(){});$('academy-diagnostic-result').className='academy-result';$('academy-diagnostic-result').innerHTML='<strong>'+pct+'%</strong><b>'+scoreLevel(pct)+'</b><p>هذه نتيجة إرشادية وليست حكماً على كفاءتك. ابدأ بالمسارات التي تحتاج إلى تعزيزها، ثم أعد الاختبار بعد التعلم.</p><button class="academy-action primary" data-action="home">عرض المسارات المقترحة</button>'});
-}
+ $('academy-diagnostic').addEventListener('submit',function(e){
+  e.preventDefault();
+  var answers=qs.map(function(q,i){var x=document.querySelector('input[name="d'+i+'"]:checked');return x?Number(x.value):-1});
+  var form=$('academy-diagnostic'),button=form&&form.querySelector('button[type="submit]'),result=$('academy-diagnostic-result');
+  if(button)button.disabled=true;
+  if(result){result.className='academy-result';result.innerHTML='<p class="academy-notice">جارٍ تصحيح اختبار تحديد المستوى واعتماد النتيجة…</p>'}
+  api('/api/academy/diagnostic','POST',{answers:answers}).then(function(data){
+   progress.diagnostic=data;
+   if(result)result.innerHTML='<strong>'+Number(data.score||0)+'%</strong><b>'+scoreLevel(Number(data.score)||0)+'</b><p>هذه نتيجة إرشادية مصححة على الخادم، وليست حكماً على كفاءتك الوظيفية. استخدمها لاختيار المسارات التي تحتاج إلى تعزيزها، ثم أعد الاختبار بعد التعلم.</p><button class="academy-action primary" data-action="home">عرض المسارات المقترحة</button>';
+  }).catch(function(error){
+   if(result)result.innerHTML='<p class="academy-notice">تعذر تصحيح الاختبار: '+esc(error.message)+'</p>';
+   if(button)button.disabled=false;
+  });
+ });
 function challenge(){alert('ابدأ بمراجعة: 1) كمية الإنتاج ومزيج المنتجات، 2) معدل الاستهلاك المعياري والفعلي، 3) الهالك والمرتجعات وتوقيت الصرف. بعد ذلك قارن النتائج وحدد سبباً مدعوماً بالأدلة.') }
 function history(){view='history';$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="home">← العودة</a><article class="academy-panel"><h2>سجل اختباراتك</h2>'+(progress.attempts.length?'<table class="academy-admin-table"><thead><tr><th>المسار</th><th>النتيجة</th><th>التاريخ</th></tr></thead><tbody>'+progress.attempts.slice().reverse().map(function(a){var t=tracks.find(function(x){return x.id===a.track});return '<tr><td>'+esc(t?t.title:a.track)+'</td><td>'+a.score+'%</td><td>'+new Date(a.at).toLocaleDateString('ar')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="academy-empty">لم تنفذ اختبارات بعد. ابدأ أحد المسارات التعليمية.</div>')+'</article></div>'}
 
