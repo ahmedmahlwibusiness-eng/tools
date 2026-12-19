@@ -50,6 +50,10 @@
 .ot-policy-period{display:inline-flex;padding:10px;border:1px dashed var(--ot-line);border-radius:9px;direction:ltr;justify-content:flex-start}
 .ot-logo-preview{display:block;max-width:160px;max-height:100px;object-fit:contain;margin-top:8px;border:1px solid var(--ot-line);border-radius:8px;padding:5px}
 .ot-audit-list{padding-inline-start:22px;line-height:2}
+.ot-payroll-brand{display:flex;align-items:center;gap:14px;padding:14px;margin-bottom:14px;border:1px solid var(--ot-line);border-radius:12px}
+.ot-payroll-brand img{max-width:104px;max-height:72px;object-fit:contain}
+.ot-payroll-brand strong,.ot-payroll-brand span,.ot-payroll-brand small{display:block}
+.ot-payroll-brand strong{font-size:20px}.ot-payroll-brand span,.ot-payroll-brand small{color:var(--muted,#64748b);margin-top:3px}
 @media(max-width:1000px){.ot-workflow{grid-template-columns:repeat(3,minmax(0,1fr))}.ot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.ot-workflow{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-form{grid-template-columns:1fr}.ot-wide{grid-column:auto}.ot-head-actions{width:100%}.ot-head-actions button{flex:1 1 42%}.ot-panel{padding:13px}.ot-table{min-width:860px}}
 @media(max-width:380px){.ot-grid{grid-template-columns:1fr}.ot-workflow{grid-template-columns:1fr}.ot-head-actions button{flex:1 1 100%}}
