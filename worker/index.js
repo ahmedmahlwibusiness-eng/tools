@@ -1178,10 +1178,10 @@ export function normalizeOrganizationDirectory(input) {
 }
 export function normalizeOrganizationValue(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase("ar")
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
-    .replace(/[\\u0622\\u0623\\u0625]/g, "ا")
-    .replace(/\\u0649/g, "ي")
-    .replace(/\\s+/g, " ").trim();
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u0622\u0623\u0625]/g, "ا")
+    .replace(/\u0649/g, "ي")
+    .replace(/\s+/g, " ").trim();
 }
 export function suggestOrganizationMatch(value, items) {
   const normalized = normalizeOrganizationValue(value);
