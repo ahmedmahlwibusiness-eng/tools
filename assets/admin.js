@@ -248,15 +248,17 @@ function renderDirectory(){
   }
   var nameInput=profileField('الاسم الظاهر',user.displayName||(access.userNames||{})[email]||'',80,'اسم العضو');
   var jobTitleInput=profileField('المسمى الوظيفي',user.jobTitle||'',100,'مثال: محاسب، مدير مالي');
+  var employeeNumberInput=profileField('الرقم الوظيفي',user.employeeNumber||'',50,'اختياري');
   var departmentInput=profileField('القسم',user.department||'',100,'مثال: الشؤون المالية');
-  if(user.internal){nameInput.disabled=true;jobTitleInput.disabled=true;departmentInput.disabled=true;}
+  var specializationInput=profileField('التخصص',user.specialization||'',120,'مثال: المحاسبة المالية');
+  if(user.internal){nameInput.disabled=true;jobTitleInput.disabled=true;employeeNumberInput.disabled=true;departmentInput.disabled=true;specializationInput.disabled=true;}
   else{
    var saveProfile=document.createElement('button');saveProfile.type='button';saveProfile.className='btn';saveProfile.textContent='حفظ بيانات الحساب';
    saveProfile.addEventListener('click',function(){
     saveProfile.disabled=true;
-    request('/api/admin/users/profile','POST',{uid:user.uid,displayName:nameInput.value.trim(),jobTitle:jobTitleInput.value.trim(),department:departmentInput.value.trim()},adminToken)
+    request('/api/admin/users/profile','POST',{uid:user.uid,displayName:nameInput.value.trim(),jobTitle:jobTitleInput.value.trim(),employeeNumber:employeeNumberInput.value.trim(),department:departmentInput.value.trim(),specialization:specializationInput.value.trim()},adminToken)
      .then(function(){
-      user.displayName=nameInput.value.trim();user.jobTitle=jobTitleInput.value.trim();user.department=departmentInput.value.trim();
+      user.displayName=nameInput.value.trim();user.jobTitle=jobTitleInput.value.trim();user.employeeNumber=employeeNumberInput.value.trim();user.department=departmentInput.value.trim();user.specialization=specializationInput.value.trim();
       access.userNames=access.userNames||{};
       if(user.displayName)access.userNames[email]=user.displayName;else delete access.userNames[email];
       $('directory-status').textContent='تم تحديث بيانات الحساب المرتبط بالبريد '+email+' بنجاح.';
@@ -433,7 +435,7 @@ async function saveAll(){
 }
 
 function internalAuditActionLabel(action){
- var labels={login:'تسجيل دخول',owner_bootstrap:'تهيئة مالك النظام',user_created:'إنشاء حساب',profile_updated:'تحديث المسمى الوظيفي والبيانات',management_permissions_updated:'تحديث صلاحيات موظفي الإدارة',password_reset_issued:'إصدار رمز استرداد',password_reset_completed:'إعادة تعيين كلمة المرور',password_changed:'تغيير كلمة المرور',account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات'};
+ var labels={login:'تسجيل دخول',owner_bootstrap:'تهيئة مالك النظام',user_created:'إنشاء حساب',profile_updated:'تحديث الملف الوظيفي',management_permissions_updated:'تحديث صلاحيات موظفي الإدارة',password_reset_issued:'إصدار رمز استرداد',password_reset_completed:'إعادة تعيين كلمة المرور',password_changed:'تغيير كلمة المرور',account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات'};
  return labels[action]||action;
 }
 async function loadInternalAudit(){
@@ -480,10 +482,13 @@ function renderInternalUsers(){
    }
    var profileName=profileField('الاسم الظاهر',user.displayName||user.username,80);
    var profileTitle=profileField('المسمى الوظيفي',user.jobTitle||'',100);
-   var profileSave=document.createElement('button');profileSave.type='button';profileSave.className='btn';profileSave.textContent='حفظ بيانات الحساب';
+   var profileEmployeeNumber=profileField('الرقم الوظيفي',user.employeeNumber||'',50);
+    var profileDepartment=profileField('القسم',user.department||'',100);
+    var profileSpecialization=profileField('التخصص',user.specialization||'',120);
+    var profileSave=document.createElement('button');profileSave.type='button';profileSave.className='btn';profileSave.textContent='حفظ بيانات الحساب';
    profileSave.addEventListener('click',function(){
     profileSave.disabled=true;
-    request('/api/admin/internal-users/profile','POST',{username:user.username,displayName:profileName.value.trim(),jobTitle:profileTitle.value.trim()},adminToken)
+    request('/api/admin/internal-users/profile','POST',{username:user.username,displayName:profileName.value.trim(),jobTitle:profileTitle.value.trim(),employeeNumber:profileEmployeeNumber.value.trim(),department:profileDepartment.value.trim(),specialization:profileSpecialization.value.trim()},adminToken)
      .then(function(){ $('internal-users-status').textContent='تم تحديث بيانات '+user.username+' بنجاح.';return loadInternalUsers() })
      .catch(function(error){$('internal-users-status').textContent='تعذّر تحديث البيانات: '+error.message})
      .finally(function(){profileSave.disabled=false});
@@ -560,6 +565,9 @@ async function loadInternalUsers(){
    $('replace-owner').disabled=!canReplaceOwner;
   $('internal-role-field').hidden=!canCreateAdmins;
   if(!canCreateAdmins)$('internal-role').value='user';
+  var assistantRoleOption=$('internal-assistant-role-option');
+  if(assistantRoleOption)assistantRoleOption.hidden=!(adminContext&&adminContext.isOwner===true);
+  if(!(adminContext&&adminContext.isOwner===true)&&$('internal-role').value==='assistant')$('internal-role').value='user';
   if(internalSetupRequired&&!result.canBootstrap){
    status.textContent='لم يتم إنشاء مدير النظام الرئيسي بعد. استخدم حساب مدير الموقع الحالي لإتمام التهيئة مرة واحدة.';
   }else{
@@ -614,13 +622,13 @@ async function bootstrapInternalOwner(){
 }
 async function createInternalUser(){
  var username=$('internal-username').value.trim(),password=$('internal-password').value;
- var displayName=$('internal-display-name').value.trim(),jobTitle=$('internal-job-title').value.trim(),role=$('internal-role').value;
+ var displayName=$('internal-display-name').value.trim(),jobTitle=$('internal-job-title').value.trim(),employeeNumber=$('internal-employee-number').value.trim(),department=$('internal-department').value.trim(),specialization=$('internal-specialization').value.trim(),role=$('internal-role').value;
  if(!username||password.length<10){$('internal-users-status').textContent='أدخل اسم مستخدم وكلمة مرور أولية لا تقل عن 10 أحرف.';return}
  var button=$('create-internal-user');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء الحساب…';
  try{
   var assistantScopes=role==='assistant'?Array.prototype.filter.call(document.querySelectorAll('[data-assistant-scope]:checked'),function(input){return true}).map(function(input){return input.value}):[];
-  await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,jobTitle,role,assistantScopes},adminToken);
-  $('internal-username').value='';$('internal-display-name').value='';$('internal-job-title').value='';$('internal-password').value='';document.querySelectorAll('[data-assistant-scope]').forEach(function(input){input.checked=false});$('assistant-scopes-box').hidden=true;$('internal-role').value='user';
+  await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,jobTitle,employeeNumber,department,specialization,role,assistantScopes},adminToken);
+  $('internal-username').value='';$('internal-display-name').value='';$('internal-job-title').value='';$('internal-employee-number').value='';$('internal-department').value='';$('internal-specialization').value='';$('internal-password').value='';document.querySelectorAll('[data-assistant-scope]').forEach(function(input){input.checked=false});$('assistant-scopes-box').hidden=true;$('internal-role').value='user';
   $('internal-users-status').textContent='تم إنشاء الحساب. يجب على المستخدم تغيير كلمة المرور عند أول دخول.';
   await loadInternalUsers();
   if(adminContext&&adminContext.canManageMemberPermissions)await loadRegisteredUsers(true);
