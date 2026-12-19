@@ -133,7 +133,7 @@
 
   var privacy = D.createElement('p');
   privacy.className = 'tg-assistant-privacy';
-  privacy.textContent = 'يُرسل سؤالك وخلاصة تعليمات الصفحة فقط إلى خدمة الذكاء الاصطناعي. لا تدخل كلمات المرور أو بيانات الموظفين أو المستندات السرية.';
+  privacy.textContent = 'يُرسل سؤالك وسياق الصفحة ومقتطفات المحادثة الجارية إلى خدمة الذكاء الاصطناعي. لا تدخل كلمات المرور أو بيانات الموظفين أو المستندات السرية.';
 
   panel.append(header, contextTag, messages, quickActions, form, privacy);
   root.append(trigger, panel);
