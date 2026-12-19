@@ -282,7 +282,7 @@
     }
     if (truncated) {
       var note = addMessage('قد تكون الإجابة مختصرة بسبب حد طول الرد.', 'assistant');
-      note.classList.add('tg-assistant-truncated');
+      note.closest('.tg-assistant-message').classList.add('tg-assistant-truncated');
     }
   }
 
@@ -369,7 +369,7 @@
     } finally {
       setBusy(false);
       messages.scrollTop = messages.scrollHeight;
-      composer.focus();
+      if (!panel.hidden) composer.focus();
     }
   }
 
