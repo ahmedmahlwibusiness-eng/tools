@@ -119,3 +119,20 @@ test('academy UI exposes separate self-assessment and manager-review flows', () 
   assert.ok(academy.includes("api('/api/academy/review','PUT'"));
   assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])'));
 });
+
+test('employees only self-assess competencies matched to their own profile', () => {
+  assert.ok(worker.includes('competencies: applicableCompetencies'));
+  assert.ok(worker.includes('const applicableCompetencies = await academyCompetenciesForProfile(env, profile)'));
+  assert.ok(academy.includes('var selfCompetencies=Array.isArray(evaluation.competencies)?evaluation.competencies:competencies'));
+  assert.ok(academy.includes("(selfCompetencies.length?'<form id=\"academy-self-evaluation-form\""));
+});
+
+test('manager development course choices respect the employee course audience', () => {
+  assert.ok(academy.includes("course.status==='published'&&courseMatchesProfile(course,employee)"));
+  assert.ok(worker.includes('academyCourseAudienceMatches(course, profile)'));
+});
+
+test('academy directory includes approved members even when uid must be recovered from the KV key', () => {
+  assert.ok(worker.includes('String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length))'));
+  assert.ok(worker.includes('String(member.approvalStatus || "approved") !== "approved"'));
+});
