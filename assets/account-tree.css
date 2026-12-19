@@ -174,3 +174,208 @@
  .at-tree-node{min-height:30px}
  .at-tree-icon,.at-tree-icon svg{width:15px;height:15px}
 }
+
+
+/* Onyx-inspired compact workstation: the account tree and account card fit in one desktop view. */
+@media (min-width: 1100px) and (min-height: 650px) {
+  html, body { height:100%; overflow:hidden; }
+  body { overflow:hidden !important; }
+  #account-tree-app.at-shell {
+    height:calc(100vh - 92px);
+    max-height:calc(100vh - 92px);
+    min-height:0;
+    margin:6px auto 8px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .at-page-head {
+    flex:0 0 auto;
+    min-height:68px;
+    padding:8px 15px;
+    border-radius:12px;
+    align-items:center;
+  }
+  .at-back { margin-bottom:3px; font-size:.62rem; }
+  .at-title-row { gap:9px; }
+  .at-title-icon { width:35px; height:35px; border-radius:10px; font-size:23px; }
+  .at-title-row h1 { font-size:1.12rem; margin:0; }
+  .at-title-row p { display:none; }
+  .at-kicker { font-size:.53rem; }
+  .at-head-actions { gap:5px; max-width:none; flex-wrap:nowrap; }
+  .at-head-actions .at-btn { min-height:30px; padding:0 9px; font-size:.61rem; }
+
+  .at-summary {
+    flex:0 0 42px;
+    min-height:42px;
+    margin:0;
+    gap:7px;
+  }
+  .at-stat {
+    min-width:0;
+    padding:4px 10px;
+    border-radius:8px;
+    box-shadow:none;
+  }
+  .at-stat span { font-size:.58rem; }
+  .at-stat strong { margin-top:0; font-size:.93rem; }
+  .at-local-note { display:none; }
+
+  .at-layout {
+    flex:1 1 auto;
+    min-height:0;
+    height:auto;
+    grid-template-columns:minmax(255px, 285px) minmax(0, 1fr);
+    gap:9px;
+    align-items:stretch;
+  }
+  .at-tree-panel, .at-workspace {
+    min-height:0;
+    height:100%;
+    border-radius:11px;
+  }
+  .at-tree-panel {
+    padding:10px 10px 8px;
+    overflow:hidden;
+  }
+  .at-panel-title h2 { font-size:.88rem; }
+  .at-panel-title p { font-size:.58rem; }
+  .at-tree-mark { width:29px; height:29px; font-size:19px; }
+  .at-search { min-height:31px; margin:8px 0 6px; padding:0 8px; }
+  .at-search input { font-size:.63rem; }
+  .at-tree-actions { gap:4px; }
+  .at-tool-btn { min-height:29px; font-size:.59rem; }
+  .at-tree-subactions { margin:5px 0; gap:3px; }
+  .at-tree-subactions button { padding:3px 4px; font-size:.55rem; }
+  .at-tree-legend { padding:5px 2px; font-size:.53rem; }
+  .at-tree { min-height:0; flex:1 1 auto; margin-top:5px; padding:6px 3px; }
+  .at-tree-row { min-height:25px; }
+  .at-tree-node { min-height:24px; padding:1px 4px; }
+  .at-tree-node .at-node-name { font-size:.61rem; }
+  .at-tree-foot { display:none; }
+  .at-tree-empty { min-height:100px; }
+
+  .at-workspace { overflow:hidden; }
+  .at-toolbar { min-height:39px; padding:5px 10px; }
+  .at-view-tabs { padding:2px; }
+  .at-view-tabs button { min-height:26px; padding:0 9px; font-size:.61rem; }
+  .at-toolbar-actions { gap:7px; }
+  .at-status { font-size:.57rem; }
+  .at-btn.small { min-height:26px; padding:0 8px; font-size:.59rem; }
+
+  .at-card-view {
+    height:calc(100% - 39px);
+    min-height:0;
+    overflow:hidden;
+    padding:9px 13px 7px;
+  }
+  .at-form-heading { margin-bottom:6px; }
+  .at-form-heading h2 { font-size:.94rem; }
+  .at-form-heading p { display:none; }
+  .at-level-pill { min-width:59px; padding:4px 8px; border-radius:7px; }
+  .at-level-pill span { font-size:.51rem; }
+  .at-level-pill strong { font-size:.85rem; }
+
+  .at-ident-grid {
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:5px 9px;
+  }
+  .at-ident-grid .at-span-2 { grid-column:auto; }
+  .at-field { gap:2px; font-size:.59rem; line-height:1.35; }
+  .at-field input, .at-field select, .at-field textarea {
+    min-height:30px;
+    padding:4px 8px;
+    border-radius:5px;
+    font-size:.64rem;
+  }
+  .at-field select { padding-inline-end:6px; }
+  .at-field-help { font-size:.49rem; line-height:1.25; }
+  .at-section-divider {
+    gap:8px;
+    margin:8px 0 6px;
+    font-size:.66rem;
+  }
+  .at-detail-grid {
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    gap:5px 10px;
+    padding:0;
+  }
+  .at-field-column { display:contents; }
+  .at-check-field {
+    min-height:30px;
+    padding:4px 6px;
+    gap:6px;
+    border-radius:5px;
+  }
+  .at-check-field label { gap:4px; font-size:.55rem; }
+  .at-check-field input { width:12px; height:12px; }
+  .at-check-stack { gap:4px; padding:5px 7px; }
+  .at-notes { margin-top:6px; }
+  .at-field textarea { min-height:31px; max-height:31px; resize:none; }
+  .at-form-actions {
+    margin-top:7px;
+    padding-top:6px;
+    gap:7px;
+  }
+  .at-record-meta { gap:1px; font-size:.52rem; }
+  .at-buttons { gap:5px; }
+  .at-buttons .at-btn { min-height:29px; padding:0 10px; font-size:.61rem; }
+  .at-audit { display:none; }
+  .at-warning { margin-top:5px; padding:5px 8px; font-size:.56rem; }
+  .at-table-view { height:calc(100% - 39px); min-height:0; padding:10px 13px; overflow:auto; }
+}
+
+@media (min-width: 1100px) and (max-height: 780px) {
+  #account-tree-app.at-shell {
+    height:calc(100vh - 82px);
+    max-height:calc(100vh - 82px);
+  }
+  .at-stat { padding:3px 8px; }
+  .at-field input, .at-field select { min-height:27px; }
+  .at-detail-grid { gap:3px 8px; }
+  .at-section-divider { margin:6px 0 4px; }
+  .at-form-actions { margin-top:5px; padding-top:4px; }
+}
+@media (max-width: 1099px), (max-height: 649px) {
+  html, body { height:auto; overflow:auto; }
+  #account-tree-app.at-shell { height:auto; max-height:none; }
+}
+
+/* Main selectors use the soft ivory/yellow field fill from classic Onyx ERP forms. */
+#account-tree-app .at-field select,
+#account-tree-app #at-parent,
+#account-tree-app #at-classification,
+#account-tree-app #at-account-type,
+#account-tree-app #at-group,
+#account-tree-app #at-analytic-type,
+#account-tree-app #at-cash-flow,
+#account-tree-app #at-nature,
+#account-tree-app #at-report-type,
+#account-tree-app #at-contract-type {
+  background-color:#fff8df;
+  border-color:#d9cda6;
+  color:#354657;
+}
+#account-tree-app .at-field select:focus {
+  background-color:#fff3c8;
+  border-color:#b89a55;
+  box-shadow:0 0 0 2px #c6a85b24;
+}
+#account-tree-app .at-ident-grid {
+  padding:7px 8px;
+  border:1px solid #e4dfca;
+  border-radius:7px;
+  background:#fbfaf3;
+}
+#account-tree-app .at-detail-grid {
+  padding:7px 8px;
+  border:1px solid #e4dfca;
+  border-radius:7px;
+  background:#fbfaf3;
+}
+#account-tree-app .at-section-divider { color:#465766; }
+#account-tree-app .at-level-pill {
+  background:#f4f1e4;
+  border-color:#ded5b6;
+}
