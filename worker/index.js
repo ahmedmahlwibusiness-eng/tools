@@ -3414,6 +3414,7 @@ export default {
             const validTo = Object.prototype.hasOwnProperty.call(data,"validTo") ? (String(data.validTo || "").trim() || null) : current.valid_to;
             const managerId = Object.prototype.hasOwnProperty.call(data,"managerEmploymentId") ? (String(data.managerEmploymentId || "").trim() || null) : current.manager_employment_id;
             const costCenter = Object.prototype.hasOwnProperty.call(data,"costCenterId") ? (String(data.costCenterId || "").trim().slice(0,80) || null) : current.cost_center_id;
+            if (!isPrivileged && enterpriseAccess && !enterpriseAccess.companyWide && !orgUnitId) return json({error:{message:"لا يمكن نقل الموظف خارج نطاق وحدتك التنظيمية إلى سجل دون قسم."}},403,cors);
             if (requestedJobTitleId) {
               const catalogTitle = await env.CORE_DB.prepare("SELECT name FROM job_titles WHERE job_title_id=? AND company_id=? AND status='active'").bind(requestedJobTitleId,selectedCompany).first();
               if (!catalogTitle) return json({error:{message:"المسمى الوظيفي المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
