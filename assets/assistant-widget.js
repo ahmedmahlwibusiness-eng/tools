@@ -303,7 +303,6 @@
       if (!instruction) return null;
       return { target: target, instruction: instruction };
     }).filter(Boolean).slice(0, 12);
-    if (!steps.length) throw new Error('لم أجد أزراراً ظاهرة كافية لبناء جولة موثوقة لهذه المهمة. حدّد اسم الأداة أو افتح الجزء الذي تريد تعلمه أولاً.');
     return {
       title: String(data.title || 'جولة تعليمية').trim().slice(0, 90),
       intro: String(data.intro || 'سأرشدك إلى العناصر الظاهرة بالترتيب.').trim().slice(0, 260),
@@ -489,7 +488,11 @@
     guideLayer.append(guideSpotlight, guideCard);
     D.body.appendChild(guideLayer);
 
-    guideNextButton.addEventListener('click', advanceGuidedTour);
+    guideNextButton.addEventListener('click', function () {
+      if (!guidedTour) return;
+      if (guidedTour.waitingForPlan) regenerateGuidedPlan();
+      else advanceGuidedTour();
+    });
     stopButton.addEventListener('click', function () { endGuidedTour('أوقفت الجولة. يمكنك طلب جولة جديدة متى شئت.'); });
     guideGuardHandler = function (event) {
       if (!guidedTour) return;
@@ -535,15 +538,32 @@
       var node = guidedTour.map[step.target];
       guidedTour.completed.push({
         instruction: step.instruction,
-        target: guideElementLabel(node)
+        target: guideElementLabel(node),
+        area: node ? guideElementContext(node) : ''
       });
     }
     guidedTour.index += 1;
     if (guidedTour.index >= guidedTour.steps.length) {
-      endGuidedTour('أحسنت! انتهت الجولة العملية. يمكنك الآن تنفيذ المهمة بنفسك، أو طلب شرح خطوة لم تتضح لك.');
+      regenerateGuidedPlan();
       return;
     }
     showGuidedStep();
+  }
+
+  function showGuidedPlanEmpty(message) {
+    if (!guidedTour) return;
+    removeGuideTargetListener();
+    guideTarget = null;
+    guidedTour.waitingForPlan = true;
+    guideLayer.classList.remove('is-thinking', 'is-walking', 'is-speaking');
+    guideInstruction.textContent = message || 'أنجزنا الخطوة السابقة. لم أجد خطوة تالية واضحة في العناصر الظاهرة حالياً. افتح الجزء التالي من الأداة أو أخبرني بما ظهر لديك، ثم اضغط إعادة فحص.';
+    guideTargetLabel.textContent = 'لا تضغط على زر غير مضاء. يمكنك إعادة فحص الصفحة بعد ظهور الخطوة التالية.';
+    guideProgress.textContent = 'بانتظار ظهور الخطوة التالية';
+    guideNextButton.textContent = 'إعادة فحص الصفحة';
+    guideSpotlight.style.width = '0px';
+    guideSpotlight.style.height = '0px';
+    guideSpotlight.style.opacity = '0';
+    setRobotState('idle');
   }
 
   async function regenerateGuidedPlan() {
@@ -555,14 +575,20 @@
     setRobotState('thinking');
     try {
       var result = await requestGuidedPlan(guidedTour.goal, guidedTour.completed);
+      guidedTour.title = result.plan.title || guidedTour.title;
       guidedTour.steps = result.plan.steps;
       guidedTour.map = result.map;
       guidedTour.index = 0;
       guideLayer.classList.remove('is-thinking');
+      if (!guidedTour.steps.length) {
+        showGuidedPlanEmpty('لم أجد خطوة تالية واضحة من العناصر الظاهرة. ربما اكتملت هذه المرحلة أو أن الصفحة تنتظر إجراءً منك. يمكنك إعادة الفحص بعد ظهور العنصر التالي.');
+        return;
+      }
+      guidedTour.waitingForPlan = false;
       setRobotState('idle');
       showGuidedStep();
     } catch (error) {
-      endGuidedTour(error.message || 'تعذر العثور على الخطوة التالية. يمكنك متابعة المهمة يدوياً.');
+      showGuidedPlanEmpty((error && error.message ? error.message + ' ' : '') + 'يمكنك إعادة الفحص بعد التأكد من اكتمال الإجراء السابق.');
     }
   }
 
@@ -570,7 +596,7 @@
     if (!guidedTour) return;
     var step = guidedTour.steps[guidedTour.index];
     if (!step) {
-      endGuidedTour('أحسنت! انتهت الجولة العملية.');
+      showGuidePlanEmpty('أنجزنا الخطوات المعروضة. أعيد فحص الصفحة للبحث عن الإجراء التالي.');
       return;
     }
     var node = guidedTour.map[step.target];
@@ -585,8 +611,10 @@
     guideTitle.textContent = guidedTour.title || 'مرشدك خطوة بخطوة';
     guideInstruction.textContent = step.instruction;
     guideTargetLabel.textContent = 'المكان المطلوب: ' + guideElementLabel(node);
-    guideProgress.textContent = 'الخطوة ' + String(guidedTour.index + 1) + ' من ' + String(guidedTour.steps.length) + ' · ' + guidedTour.title;
-    guideNextButton.textContent = guidedTour.index === guidedTour.steps.length - 1 ? 'إنهاء الجولة' : 'تم، التالي';
+    guideProgress.textContent = 'الخطوة ' + String(guidedTour.completed.length + guidedTour.index + 1) + ' · ' + guidedTour.title;
+    guideNextButton.textContent = 'تم، التالي';
+    guideSpotlight.style.opacity = '1';
+    guidedTour.waitingForPlan = false;
     guideTargetHandler = function () {
       if (!guidedTour || guidedTour.map[step.target] !== node) return;
       if (isGuideField(node)) {
@@ -644,7 +672,8 @@
         intro: result.plan.intro,
         steps: result.plan.steps,
         map: result.map,
-        index: 0
+        index: 0,
+        waitingForPlan: false
       };
       createGuideLayer();
       guideInstruction.textContent = guidedTour.intro;
