@@ -286,7 +286,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -658,7 +658,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, account_tree: false, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true },
     users: {}, userNames: {}
   };
 }
@@ -1969,7 +1969,7 @@ function cleanAccessInput(data) {
   for (const id of ACCESS_PERMISSION_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = ["budget", "whiteboard", "certificates", "overtime"].includes(id) ? false : true;
+    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime"].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
