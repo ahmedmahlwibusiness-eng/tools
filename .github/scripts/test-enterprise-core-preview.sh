@@ -20,6 +20,7 @@ COST_A="test-cost-a-${STAMP}"
 HISTORY_A="test-history-a-${STAMP}"
 HISTORY_NUMBER="test-history-number-${STAMP}"
 LINK_REQUEST_A="test-link-request-a-${STAMP}"
+LINK_REQUEST_DUP="test-link-request-duplicate-${STAMP}"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 d1() {
@@ -29,6 +30,7 @@ d1() {
 cleanup() {
   set +e
   d1 "DELETE FROM account_link_requests WHERE request_id = '$LINK_REQUEST_A';" >/dev/null 2>&1
+  d1 "DELETE FROM account_link_requests WHERE request_id = '$LINK_REQUEST_DUP';" >/dev/null 2>&1
   d1 "DELETE FROM employment_history WHERE history_id IN ('$HISTORY_A','$HISTORY_NUMBER');" >/dev/null 2>&1
   d1 "DELETE FROM employments WHERE employment_id IN ('$EMP_A','$EMP_A_CHILD','$EMP_B','$EMP_DUP','$EMP_BAD_ORG');" >/dev/null 2>&1
   d1 "DELETE FROM cost_centers WHERE cost_center_id = '$COST_A';" >/dev/null 2>&1
@@ -87,8 +89,13 @@ d1 "SELECT history_id,change_type FROM employment_history WHERE history_id='$HIS
 echo "Checking that account-link requests remain pending until reviewed..."
 d1 "INSERT INTO account_link_requests (request_id,company_id,person_id,provider,provider_subject_hash,status,requested_at,requested_by) VALUES ('$LINK_REQUEST_A','$COMPANY_A','$PERSON','firebase','test-subject-hash-$STAMP','pending','$NOW','preview-test');"
 d1 "SELECT request_id,status FROM account_link_requests WHERE request_id='$LINK_REQUEST_A' AND status='pending';"
+echo "Checking that the same account cannot hold two pending requests..."
+if d1 "INSERT INTO account_link_requests (request_id,company_id,person_id,provider,provider_subject_hash,status,requested_at,requested_by) VALUES ('$LINK_REQUEST_DUP','$COMPANY_A','$PERSON','firebase','test-subject-hash-$STAMP','pending','$NOW','preview-test');"; then
+  echo "ERROR: duplicate pending account-link request was unexpectedly accepted."
+  exit 1
+fi
 
 echo "Checking phase 2 workforce and access tables..."
 d1 "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('job_titles','cost_centers','employment_history','access_grants','account_link_requests') ORDER BY name;"
-d1 "SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_job_titles_company_status','idx_cost_centers_company_parent','idx_access_grants_subject') ORDER BY name;"
+d1 "SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_job_titles_company_status','idx_cost_centers_company_parent','idx_access_grants_subject','idx_account_link_requests_one_pending_per_account') ORDER BY name;"
 echo "All Enterprise Core preview D1 constraint tests passed. Temporary fixtures will now be removed."
