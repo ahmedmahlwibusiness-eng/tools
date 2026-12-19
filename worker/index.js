@@ -314,6 +314,7 @@ const TODO_DATA_PREFIX = "todo-data-v1:";
 const ACADEMY_PROGRESS_PREFIX = "academy-progress-v1:";
 const ACADEMY_COMPETENCIES_KEY = "academy-competencies-v1";
 const ACADEMY_ASSIGNMENTS_KEY = "academy-assignments-v1";
+const ACADEMY_EVALUATION_PREFIX = "academy-evaluation-v1:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -1056,6 +1057,39 @@ function academyCleanAudienceList(values, limit = 30) {
   return [...new Set(values.map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, limit);
 }
 
+async function academyProfileBySubject(env, subject) {
+  const value = String(subject || "").trim();
+  if (!value || value.length > 160) return null;
+  if (value.startsWith("internal:")) {
+    const username = value.slice("internal:".length).trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{1,39}$/.test(username)) return null;
+    const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+    if (!user || user.enabled !== true) return null;
+    return {
+      subject: "internal:" + username,
+      displayName: String(user.displayName || username).slice(0, 80),
+      department: "",
+      jobTitle: String(user.jobTitle || "").slice(0, 100),
+      internal: true
+    };
+  }
+  const member = await env.ACCESS_KV.get(MEMBER_PREFIX + value, "json");
+  if (!member || String(member.approvalStatus || "approved") !== "approved" ||
+      String(member.accountStatus || "active") !== "active") return null;
+  return {
+    subject: value,
+    displayName: String(member.displayName || member.email || value).slice(0, 80),
+    department: String(member.department || "").slice(0, 100),
+    jobTitle: String(member.jobTitle || "").slice(0, 100),
+    internal: false
+  };
+}
+async function academyCompetenciesForProfile(env, profile) {
+  const saved = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json");
+  const all = Array.isArray(saved && saved.competencies) ? saved.competencies : [];
+  return all.filter(item => item && item.active === true &&
+    academyAudienceListMatches(profile, item.departments, item.jobTitles));
+}
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
@@ -4298,6 +4332,255 @@ const origin = request.headers.get("Origin") || "";
         return json({ ok: true, subscribed: true }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ اشتراك الإشعارات الخاصة." } }, 400, cors);
+      }
+    }
+
+    // The academy directory is restricted to academy administrators and returns only fields needed for training reviews.
+    if (url.pathname === "/api/academy/directory" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "قائمة الموظفين متاحة لمدير الأكاديمية فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "دليل الموظفين غير متاح حالياً." } }, 503, cors);
+      try {
+        const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
+        const internalKeys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+        const employees = [];
+        for (const item of memberKeys.slice(0, 3000)) {
+          const member = await env.ACCESS_KV.get(item.name, "json");
+          if (!member || String(member.approvalStatus || "approved") !== "approved" ||
+              String(member.accountStatus || "active") !== "active") continue;
+          employees.push({
+            subject: String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length)),
+            displayName: String(member.displayName || member.email || member.uid || item.name).slice(0, 80),
+            department: String(member.department || "").slice(0, 100),
+            jobTitle: String(member.jobTitle || "").slice(0, 100),
+            internal: false
+          });
+        }
+        for (const item of internalKeys.slice(0, 1000)) {
+          const user = await env.ACCESS_KV.get(item.name, "json");
+          if (!user || !user.username || user.enabled !== true) continue;
+          employees.push({
+            subject: "internal:" + String(user.username),
+            displayName: String(user.displayName || user.username).slice(0, 80),
+            department: "",
+            jobTitle: String(user.jobTitle || "").slice(0, 100),
+            internal: true
+          });
+        }
+        employees.sort((left, right) => left.displayName.localeCompare(right.displayName, "ar"));
+        return json({ employees, total: employees.length }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل دليل الموظفين." } }, 503, cors);
+      }
+    }
+
+    // Employees own their self-assessments. Administrators may read one employee's record for review.
+    if (url.pathname === "/api/academy/evaluation" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل تقييم الأكاديمية غير متاح حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
+      try {
+        const ownSubject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!ownSubject) return json({ error: { message: "تعذّر تحديد حساب الموظف." } }, 401, cors);
+        const requestedSubject = String(url.searchParams.get("subject") || "").trim();
+        if (request.method === "PUT" && requestedSubject && requestedSubject !== ownSubject) {
+          return json({ error: { message: "لا يمكنك تعديل التقييم الذاتي لموظف آخر." } }, 403, cors);
+        }
+        if (requestedSubject && requestedSubject !== ownSubject && !canManage) {
+          return json({ error: { message: "عرض تقييم موظف آخر متاح لمدير الأكاديمية فقط." } }, 403, cors);
+        }
+        const subject = requestedSubject || ownSubject;
+        const profile = subject === ownSubject
+          ? { ...await academyLearnerProfile(env, identity), subject, displayName: String(identity.displayName || identity.claims.name || identity.email || identity.username || "").slice(0, 80), internal: identity.internal === true }
+          : await academyProfileBySubject(env, subject);
+        if (!profile) return json({ error: { message: "الموظف غير موجود أو أن حسابه موقوف." } }, 404, cors);
+        const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        if (request.method === "GET") {
+          const applicableCompetencies = await academyCompetenciesForProfile(env, profile);
+          const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+          const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
+          const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
+          const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+          const courses = Array.isArray(catalog && catalog.courses) ? catalog.courses : [];
+          const developmentPlan = (Array.isArray(saved.developmentPlan) ? saved.developmentPlan : []).map(item => {
+            const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published" &&
+              academyCourseAudienceMatches(candidate, profile));
+            const archivedCourse = canManage
+              ? courses.find(candidate => candidate.id === item.courseId)
+              : null;
+            return {
+              ...item,
+              courseId: course || (canManage && archivedCourse) ? String(item.courseId || "") : "",
+              courseTitle: String(course && course.title || archivedCourse && archivedCourse.title || ""),
+              courseAvailable: Boolean(course),
+              completed: Boolean(course && item.courseId && completedIds.has(item.courseId))
+            };
+          });
+          return json({
+            employee: canManage ? profile : null,
+            competencies: applicableCompetencies,
+            selfAssessments: Array.isArray(saved.selfAssessments) ? saved.selfAssessments : [],
+            selfSubmittedAt: String(saved.selfSubmittedAt || ""),
+            managerReviews: Array.isArray(saved.managerReviews) ? saved.managerReviews : [],
+            managerReviewedAt: String(saved.managerReviewedAt || ""),
+            developmentPlan,
+            updatedAt: String(saved.updatedAt || "")
+          }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.assessments) || body.assessments.length > 300) {
+          return json({ error: { message: "قائمة التقييم الذاتي غير صالحة." } }, 400, cors);
+        }
+        const competencies = await academyCompetenciesForProfile(env, profile);
+        const allowed = new Map(competencies.map(item => [String(item.id), item]));
+        const seen = new Set();
+        const assessments = body.assessments.map(item => {
+          if (!item || typeof item !== "object") throw new Error("أحد عناصر التقييم غير صالح.");
+          const competencyId = String(item.competencyId || "").trim();
+          const competency = allowed.get(competencyId);
+          const level = Number(item.level);
+          if (!competency || seen.has(competencyId) || !Number.isInteger(level) || level < 1 || level > 5) {
+            throw new Error("تحقق من الكفاءات المختارة ومستوى التقييم (من 1 إلى 5).");
+          }
+          seen.add(competencyId);
+          return {
+            competencyId, level,
+            comment: String(item.comment || "").trim().slice(0, 800),
+            submittedAt: new Date().toISOString()
+          };
+        });
+        const at = new Date().toISOString();
+        const history = Array.isArray(saved.selfHistory) ? saved.selfHistory.slice(-8) : [];
+        if (Array.isArray(saved.selfAssessments) && saved.selfAssessments.length) {
+          history.push({
+            submittedAt: String(saved.selfSubmittedAt || saved.updatedAt || ""),
+            assessments: saved.selfAssessments
+          });
+        }
+        const next = {
+          ...saved, selfAssessments: assessments, selfSubmittedAt: at,
+          selfHistory: history.slice(-8), updatedAt: at
+        };
+        if (JSON.stringify(next).length > 120000) return json({ error: { message: "حجم التقييم الذاتي أكبر من المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(next));
+        return json({
+          selfAssessments: assessments, selfSubmittedAt: at,
+          managerReviews: Array.isArray(next.managerReviews) ? next.managerReviews : [],
+          developmentPlan: Array.isArray(next.developmentPlan) ? next.developmentPlan : [],
+          updatedAt: at
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ التقييم الذاتي." } }, 400, cors);
+      }
+    }
+
+    // Only academy administrators can write manager reviews and individual development plans.
+    if (url.pathname === "/api/academy/review" && request.method === "PUT") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) {
+        return json({ error: { message: "مراجعة الموظفين وخطط التطوير متاحة لمدير الأكاديمية فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل تقييم الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const subject = String(body && body.subject || "").trim();
+        const profile = await academyProfileBySubject(env, subject);
+        if (!profile) return json({ error: { message: "الموظف غير موجود أو أن حسابه موقوف." } }, 404, cors);
+        const ownSubject = String(identity && identity.claims && identity.claims.sub || "");
+        if (subject === ownSubject) return json({ error: { message: "لا يمكن اعتماد المدير لتقييمه الشخصي." } }, 403, cors);
+        if (!Array.isArray(body.reviews) || body.reviews.length > 300 ||
+            !Array.isArray(body.developmentPlan) || body.developmentPlan.length > 100) {
+          return json({ error: { message: "بيانات مراجعة المدير أو خطة التطوير غير صالحة." } }, 400, cors);
+        }
+        const competencies = await academyCompetenciesForProfile(env, profile);
+        const allowed = new Map(competencies.map(item => [String(item.id), item]));
+        const reviewIds = new Set();
+        const managerReviews = body.reviews.map(item => {
+          if (!item || typeof item !== "object") throw new Error("أحد عناصر مراجعة المدير غير صالح.");
+          const competencyId = String(item.competencyId || "").trim();
+          const competency = allowed.get(competencyId);
+          const level = Number(item.level);
+          if (!competency || reviewIds.has(competencyId) || !Number.isInteger(level) || level < 1 || level > 5) {
+            throw new Error("تحقق من الكفاءات المختارة ومستوى تقييم المدير (من 1 إلى 5).");
+          }
+          reviewIds.add(competencyId);
+          return {
+            competencyId, level,
+            comment: String(item.comment || "").trim().slice(0, 1000),
+            reviewedAt: new Date().toISOString()
+          };
+        });
+        const courseCatalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const courseList = Array.isArray(courseCatalog && courseCatalog.courses) ? courseCatalog.courses : [];
+        const previousRecord = await env.ACCESS_KV.get(ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject), "json") || {};
+        const previousPlans = new Map((Array.isArray(previousRecord.developmentPlan) ? previousRecord.developmentPlan : [])
+          .map(item => [String(item.id || ""), item]));
+        const planIds = new Set();
+        const developmentPlan = body.developmentPlan.map(item => {
+          if (!item || typeof item !== "object") throw new Error("أحد عناصر خطة التطوير غير صالح.");
+          const id = String(item.id || "").trim();
+          const competencyId = String(item.competencyId || "").trim();
+          const competency = allowed.get(competencyId);
+          const title = String(item.title || "").trim().slice(0, 160);
+          const courseId = String(item.courseId || "").trim();
+          const dueAt = String(item.dueAt || "").trim();
+          const previousPlan = previousPlans.get(id);
+          const course = courseId ? courseList.find(candidate => candidate.id === courseId) : null;
+          if (!/^dp_[a-z0-9_-]{4,36}$/.test(id) || planIds.has(id) || !competency || !title) {
+            throw new Error("راجع معرّف الخطة والكفاءة والهدف المطلوب.");
+          }
+          if (courseId && (!course && !(previousPlan && previousPlan.courseId === courseId))) {
+            throw new Error("الدورة المرتبطة غير موجودة. اختر دورة منشورة جديدة أو أزل الرابط القديم.");
+          }
+          if (course && course.status !== "published" && !(previousPlan && previousPlan.courseId === courseId)) {
+            throw new Error("اختر دورة منشورة فقط داخل خطة التطوير.");
+          }
+          if (course && course.status === "published" && !academyCourseAudienceMatches(course, profile)) {
+            throw new Error("الدورة المرتبطة غير متاحة لقسم أو مسمى هذا الموظف.");
+          }
+          if (dueAt && !/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) throw new Error("تاريخ خطة التطوير غير صالح.");
+          planIds.add(id);
+          return {
+            id, competencyId, title, courseId,
+            dueAt, note: String(item.note || "").trim().slice(0, 500),
+            createdAt: String(item.createdAt || previousPlan && previousPlan.createdAt || new Date().toISOString()).slice(0, 40)
+          };
+        });
+        const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
+        const previous = await env.ACCESS_KV.get(key, "json") || {};
+        const at = new Date().toISOString();
+        const history = Array.isArray(previous.managerHistory) ? previous.managerHistory.slice(-8) : [];
+        if (Array.isArray(previous.managerReviews) && previous.managerReviews.length) {
+          history.push({
+            reviewedAt: String(previous.managerReviewedAt || previous.updatedAt || ""),
+            reviewedBy: String(previous.reviewedBy || ""),
+            reviews: previous.managerReviews
+          });
+        }
+        const next = {
+          ...previous, managerReviews, managerReviewedAt: at,
+          managerHistory: history.slice(-8), reviewedBy: String(identity.displayName || identity.username || identity.email || "admin").slice(0, 120),
+          developmentPlan, updatedAt: at
+        };
+        if (JSON.stringify(next).length > 160000) return json({ error: { message: "حجم مراجعة الموظف وخطة التطوير تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(next));
+        return json({ ok: true, managerReviewedAt: at, managerReviews, developmentPlan }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ مراجعة المدير وخطة التطوير." } }, 400, cors);
       }
     }
 
