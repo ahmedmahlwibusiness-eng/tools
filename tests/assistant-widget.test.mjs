@@ -65,6 +65,16 @@ test('assistant responses are typed by grapheme and step lists use a separate me
   assert.ok(css.includes('.tg-assistant-step-number'));
 });
 
+test('assistant panel prioritizes the conversation area and compacts fixed sections', () => {
+  assert.match(css, /width:min\(570px,calc\(100vw - 40px\)\)/);
+  assert.match(css, /bottom:16px/);
+  assert.match(css, /max-height:none/);
+  assert.match(css, /min-height:0/);
+  assert.match(css, /\.tg-assistant-context[\\s\\S]*?min-height:27px/);
+  assert.match(css, /\.tg-assistant-messages[\\s\\S]*?flex:1 1 auto/);
+  assert.match(css, /\.tg-assistant-message-body[\\s\\S]*?font-size:14px/);
+});
+
 test('assistant uses an animated robot avatar and state-aware speaking motion', () => {
   assert.match(widget, /function robotMarkup\(\)/);
   assert.match(widget, /tg-assistant-trigger-robot/);
