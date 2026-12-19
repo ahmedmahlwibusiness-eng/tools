@@ -79,7 +79,7 @@ test('academy competencies and assignments use the existing employee profile and
   assert.ok(worker.includes('await academyLearnerProfile(env, identity)'));
   assert.ok(worker.includes('item && item.verified === true'));
   assert.ok(worker.includes('completed: completedIds.has(item.courseId)'));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])'));
 });
 
 test('academy assignments can be retired safely after their linked course is unpublished or removed', () => {
