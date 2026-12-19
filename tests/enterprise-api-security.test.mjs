@@ -395,6 +395,23 @@ test('company-wide view grant can be narrowed by a denied subtree while preservi
   assert.equal(deniedChild.status, 404);
 });
 
+test('public enterprise availability probe exposes preview-only availability without exposing database details', async () => {
+  const enabled = await request('/api/enterprise/v1/status', scopedToken);
+  const enabledBody = await body(enabled);
+  assert.equal(enabled.status, 200);
+  assert.deepEqual(enabledBody, { enabled: true, environment: 'preview' });
+
+  const disabledEnv = { ...env, CORE_DIRECTORY_ENABLED: 'false' };
+  const disabled = await worker.fetch(new Request(
+    'https://enterprise-test.example/api/enterprise/v1/status',
+    { headers: headersFor(scopedToken) }
+  ), disabledEnv);
+  const disabledBody = await body(disabled);
+  assert.equal(disabled.status, 404);
+  assert.equal(disabledBody.enabled, false);
+  assert.equal(disabledBody.databaseId, undefined);
+});
+
 test('enterprise API remains inaccessible when the preview feature flag is disabled', async () => {
   const disabledEnv = { ...env, CORE_DIRECTORY_ENABLED: 'false' };
   const response = await worker.fetch(new Request(
