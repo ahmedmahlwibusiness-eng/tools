@@ -631,3 +631,12 @@
   .at-image-dialog-actions>div {width:100%}
   .at-image-dialog-actions .at-btn {flex:1}
 }
+
+.at-image-preview-table td:nth-child(3){min-width:165px}
+.at-image-preview-table td:nth-child(4){min-width:86px}
+.at-image-preview-table select{
+  width:100%;min-width:0;min-height:32px;padding:5px 7px;
+  border:1px solid #d9cda6;border-radius:6px;background:#fff8df;color:#354657;
+  font:500 .66rem "IBM Plex Sans Arabic",sans-serif;
+}
+.at-image-preview-table select:focus{outline:0;border-color:#b89a55;box-shadow:0 0 0 2px #c6a85b24}
