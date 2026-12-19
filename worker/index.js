@@ -319,7 +319,7 @@ const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
-const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "accounting_comprehensive", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "accounting_comprehensive", "accounting_foundation", "accounting_intermediate", "factory", "communication", "digital", "safety", "leadership", "problem"]);
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
@@ -330,6 +330,8 @@ const ACADEMY_STATIC_COURSE_META = {
   accounting_unit_cost: { title: "احتساب تكلفة الإنتاج وتكلفة الوحدة", answers: [1, 1, 3] },
   accounting_variance: { title: "الرقابة على التكلفة وتحليل الانحرافات", answers: [2, 0, 1] },
   accounting_workshop: { title: "ورشة تطبيقية: من المستند إلى تكلفة المنتج", answers: [2, 0, 1, 2, 2, 0] },
+  accounting_foundation: { title: "تقييم المحاسب – المستوى التأسيسي", answers: [1, 2, 1, 2, 0, 1, 2, 2, 0, 0], explanations: ["المستلزمات المخزنة أصل متداول يثبت مديناً، ويخفض الصندوق عند الدفع فيثبت دائناً.","صافي المواد = 520 − 30 = 490 كجم.","يجب التحقق من مستندات الحركة والقطع الزمني ووحدة القياس قبل اعتماد أي تسوية.","المستحق = (10 − 2) × 500 = 4,000 ريال.","البيع الآجل يزيد ذمم العملاء مديناً ويثبت إيراد المبيعات دائناً.","العمولة مصروف مدين، وانخفاض رصيد البنك يثبت دائناً.","تكلفة الأصل تشمل سعر الشراء والتكاليف المباشرة اللازمة لجعله جاهزاً: 120,000 + 10,000 = 130,000.","صافي الأجر = 60,000 − 5,000 = 55,000 ريال.","التجاوز = 125,000 − 100,000 = 25,000 ريال؛ النسبة = 25,000 ÷ 100,000 = 25%.","الربح التشغيلي = 500,000 − 320,000 − 100,000 = 80,000 ريال."], domains: ["المحاسبة المالية والعامة","محاسبة التكاليف","المخزون","المشتريات والموردون","المبيعات والعملاء","الخزينة والبنوك","الأصول الثابتة","الرواتب والأجور","الموازنات والرقابة","التقارير المالية"] },
+  accounting_intermediate: { title: "تقييم المحاسب – المستوى المتوسط", answers: [1, 2, 1, 0, 1, 1, 0, 1, 1, 2], explanations: ["قسط الشهر 12,000 ÷ 12 = 1,000 ريال؛ يثبت مصروفاً مديناً ويخفض التأمين المقدم الدائن.","تكلفة الوحدة = 9,380 ÷ 140 = 67 ريالاً.","المستند المعتمد يربط الصنف والكمية بأمر الإنتاج ويتيح تتبع التكلفة.","المطابقة الثلاثية تربط أمر الشراء بالاستلام وفاتورة المورد قبل الاعتماد.","التحصيل يزيد النقدية ويخفض رصيد العميل المدين سابقاً.","التسوية تفسر الفروق وتحدد الإيداعات والشيكات والرسوم والبنود غير المسجلة.","الإهلاك السنوي = (120,000 − 20,000) ÷ 5 = 20,000 ريال.","يجب التحقق من التكليف والساعات والاعتماد وتطبيق السياسة قبل احتساب المستحق.","تحليل الانحراف يتطلب مقارنة متجانسة وفحص السعر والكمية والكفاءة والأسباب المدعومة.","شراء أصل طويل الأجل نقداً تدفق استثماري خارج."], domains: ["المحاسبة المالية والعامة","محاسبة التكاليف","المخزون","المشتريات والموردون","المبيعات والعملاء","الخزينة والبنوك","الأصول الثابتة","الرواتب والأجور","الموازنات والرقابة","التقارير المالية"] },
   accounting_comprehensive: { title: "الاختبار الشامل لأقسام الحسابات", answers: [1, 1, 2, 2, 1, 1, 2, 0, 0, 1, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2], explanations: ["المستلزمات المخزنة أصل متداول يثبت مديناً، ويخفض الصندوق عند الدفع فيثبت دائناً.","قسط الشهر 12,000 ÷ 12 = 1,000 ريال؛ يثبت مصروفاً مديناً ويخفض التأمين المقدم الدائن.","صافي المواد = 520 − 30 = 490 كجم.","تكلفة الوحدة = 9,380 ÷ 140 = 67 ريالاً.","يجب التحقق من مستندات الحركة والقطع الزمني ووحدة القياس قبل اعتماد أي تسوية.","المستند المعتمد يربط الصنف والكمية بأمر الإنتاج ويتيح تتبع التكلفة.","المستحق = (10 − 2) × 500 = 4,000 ريال.","المطابقة الثلاثية تربط أمر الشراء بالاستلام وفاتورة المورد قبل الاعتماد.","البيع الآجل يزيد ذمم العملاء مديناً ويثبت إيراد المبيعات دائناً.","التحصيل يزيد النقدية ويخفض رصيد العميل المدين سابقاً.","العمولة مصروف مدين، وانخفاض رصيد البنك يثبت دائناً.","التسوية تفسر الفروق وتحدد الإيداعات والشيكات والرسوم والبنود غير المسجلة.","تكلفة الأصل تشمل سعر الشراء والتكاليف المباشرة اللازمة لجعله جاهزاً: 120,000 + 10,000 = 130,000.","الإهلاك السنوي = (120,000 − 20,000) ÷ 5 = 20,000 ريال.","صافي الأجر = 60,000 − 5,000 = 55,000 ريال.","يجب التحقق من التكليف والساعات والاعتماد وتطبيق السياسة قبل احتساب المستحق.","التجاوز = 125,000 − 100,000 = 25,000 ريال؛ النسبة = 25,000 ÷ 100,000 = 25%.","تحليل الانحراف يتطلب مقارنة متجانسة وفحص السعر والكمية والكفاءة والأسباب المدعومة.","الربح التشغيلي = 500,000 − 320,000 − 100,000 = 80,000 ريال.","شراء أصل طويل الأجل نقداً تدفق استثماري خارج."] },
   factory: { title: "فهم بيئة المصنع والإنتاج", answers: [1, 1, 1] },
   communication: { title: "التواصل والكتابة الإدارية", answers: [1, 1, 1] },
@@ -4771,6 +4773,13 @@ const origin = request.headers.get("Origin") || "";
           return { ok, explain: String(question[3] || (staticCourse && Array.isArray(staticCourse.explanations) ? staticCourse.explanations[index] : "") || "تم تصحيح الإجابة وفق محتوى الدرس.") };
         });
         const score = Math.round(correct / questions.length * 100);
+        const domainResults = staticCourse && Array.isArray(staticCourse.domains)
+          ? [...new Set(staticCourse.domains)].map(domain => {
+              const indexes = staticCourse.domains.map((value, index) => value === domain ? index : -1).filter(index => index >= 0);
+              const domainCorrect = indexes.filter(index => details[index] && details[index].ok).length;
+              return { domain, correct: domainCorrect, total: indexes.length, score: Math.round(domainCorrect / Math.max(1, indexes.length) * 100) };
+            })
+          : [];
         const subject = String(identity && identity.claims && identity.claims.sub || "");
         if (!subject) return json({ error: { message: "تعذّر تحديد صاحب ملف التعلم." } }, 401, cors);
         const key = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
@@ -4779,7 +4788,7 @@ const origin = request.headers.get("Origin") || "";
         if (score >= 70 && !lessons.includes(track)) lessons.push(track);
         const attempts = Array.isArray(saved.attempts) ? saved.attempts.slice() : [];
         const at = new Date().toISOString();
-        attempts.push({ track, score, at, verified: true });
+        attempts.push({ track, score, at, verified: true, ...(domainResults.length ? { domainResults } : {}) });
         const cleaned = {
           lessons: [...new Set(lessons)].slice(0, 100),
           attempts: attempts.slice(-200),
@@ -4787,7 +4796,7 @@ const origin = request.headers.get("Origin") || "";
           updatedAt: at
         };
         await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
-        return json({ track, score, correct, total: questions.length, details, at, completed: score >= 70 }, 200, cors);
+        return json({ track, score, correct, total: questions.length, details, domainResults, at, completed: score >= 70 }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر اعتماد نتيجة الاختبار." } }, 400, cors);
       }
