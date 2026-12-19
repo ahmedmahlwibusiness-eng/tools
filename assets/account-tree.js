@@ -53,6 +53,440 @@
       sheetName: "الهيكل الإداري", detailSheetName: "تفاصيل الهيكل"
     }
   };
+  var shareFromUrl = String(new URLSearchParams(window.location.search).get("share") || "").slice(0, 180);
+  var collab = {
+    active:false, isOwner:false, token:"", ownerToken:"", role:"", mode:"",
+    name:"", clientId:"", color:"#287c82", version:1, socket:null,
+    remoteUsers:{}, remoteCursors:{}, links:[], saveTimer:0, lastCursorAt:0,
+    syncingRemote:false, pendingSnapshot:null, conflicted:false, joinResolve:null
+  };
+  function collabBase() {
+    return String((window.TG && window.TG.C || {})["رابط خادم الذكاء الاصطناعي"] || "").trim().replace(/\/+$/, "");
+  }
+  async function collabRequest(method, path, payload, needsLogin) {
+    var base = collabBase();
+    if (!base) throw new Error("عنوان خادم المشاركة غير مضبوط.");
+    var headers = {};
+    if (payload !== undefined && payload !== null) headers["Content-Type"] = "application/json";
+    if (needsLogin) {
+      var TG = window.TG;
+      var token = TG && TG.getIdToken ? await TG.getIdToken() : "";
+      if (!token) throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً لإدارة روابط المشاركة.");
+      headers.Authorization = "Bearer " + token;
+    }
+    var response = await fetch(base + path, {
+      method:method, headers:headers,
+      body:payload === undefined || payload === null ? undefined : JSON.stringify(payload),
+      cache:"no-store"
+    });
+    var result = {};
+    try { result = await response.json(); } catch (ignore) {}
+    if (!response.ok) {
+      var error = new Error(result && result.error && result.error.message || "تعذّر تنفيذ طلب المشاركة (" + response.status + ").");
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+  function collabAccountName() {
+    var TG = window.TG, auth = TG && TG.store && TG.store.get ? TG.store.get("auth", {}) || {} : {};
+    return String(auth.displayName || auth.name || auth.username || "").trim().slice(0,48);
+  }
+  function collabRandomGuestName() {
+    return "ضيف-" + String(Math.floor(Math.random() * 9000) + 1000);
+  }
+  function collabGuestName() {
+    var known = collabAccountName();
+    if (known) return Promise.resolve(known);
+    var cacheKey = "at-collab-guest:" + (shareFromUrl || "local");
+    try {
+      var cached = sessionStorage.getItem(cacheKey);
+      if (cached) return Promise.resolve(cached.slice(0,48));
+    } catch (ignore) {}
+    return new Promise(function (resolve) {
+      collab.joinResolve = resolve;
+      $("at-guest-name").value = collabRandomGuestName();
+      $("at-guest-error").hidden = true;
+      $("at-guest-dialog").showModal();
+      $("at-guest-name").focus();
+      $("at-guest-name").select();
+    });
+  }
+  function collabIsReadOnly() {
+    return collab.active && (collab.role === "view" || collab.conflicted);
+  }
+  function collabCanEdit() {
+    return !collab.active || (!collabIsReadOnly() && (collab.role === "edit" || collab.role === "owner"));
+  }
+  function collabLinkUrl(token) {
+    var url = new URL(window.location.href);
+    url.searchParams.delete("share");
+    url.searchParams.set("share", token);
+    url.hash = "";
+    return url.toString();
+  }
+  function collabApplyUI() {
+    var readOnly = collabIsReadOnly(), guest = collab.active && !collab.isOwner;
+    $("account-tree-app").classList.toggle("at-readonly", readOnly);
+    $("at-collab-count").hidden = !collab.active;
+    $("at-share-open").hidden = guest;
+    $("at-share-open").textContent = collab.active && collab.isOwner ? "إدارة المشاركة" : "مشاركة العمل";
+    $("at-share-end").hidden = !(collab.active && collab.isOwner);
+    $("at-share-create").textContent = collab.active && collab.isOwner ? "إنشاء رابط إضافي" : "إنشاء رابط مشاركة";
+    $("at-collab-conflict").hidden = !collab.conflicted;
+    $("at-form").querySelectorAll("input,select,textarea,button").forEach(function (control) {
+      control.disabled = readOnly;
+    });
+    ["at-add-root","at-add-child","at-add-sibling","at-delete","at-new","at-save",
+      "at-import-excel","at-clear","at-restore-json","at-read-image","at-image-apply"].forEach(function (id) {
+      var control = $(id); if (control) control.disabled = readOnly;
+    });
+    document.querySelectorAll("[data-tree-mode]").forEach(function (button) {
+      button.disabled = collab.active;
+    });
+    $("at-expand-all").disabled = false;
+    $("at-collapse-all").disabled = false;
+    $("at-search").disabled = false;
+    $("at-export-excel").disabled = false;
+    $("at-table-export").disabled = false;
+    $("at-backup-json").disabled = false;
+    collabRenderPresence();
+  }
+  function collabRenderPresence() {
+    var count = Object.keys(collab.remoteUsers || {}).length + (collab.active ? 1 : 0);
+    $("at-collab-count").textContent = count + " مشارك متصل";
+    var host = $("at-share-presence");
+    if (!host) return;
+    host.textContent = "";
+    if (!collab.active) { host.hidden = true; return; }
+    host.hidden = false;
+    var self = document.createElement("span");
+    self.className = "at-share-presence-person";
+    var dot = document.createElement("i");
+    dot.className = "at-share-presence-dot"; dot.style.background = collab.color;
+    var label = document.createElement("strong");
+    label.textContent = (collab.name || "أنت") + (collab.isOwner ? " (المالك)" : " (أنت)");
+    self.append(dot,label); host.appendChild(self);
+    Object.keys(collab.remoteUsers || {}).forEach(function (id) {
+      var person = collab.remoteUsers[id], item = document.createElement("span");
+      item.className = "at-share-presence-person";
+      var mark = document.createElement("i");
+      mark.className = "at-share-presence-dot";
+      mark.style.background = /^#[0-9a-f]{6}$/i.test(person.color || "") ? person.color : "#287c82";
+      var name = document.createElement("span");
+      name.textContent = String(person.name || "مشارك").slice(0,48);
+      item.append(mark,name); host.appendChild(item);
+    });
+  }
+  function collabRenderCursors() {
+    var host = $("at-collab-layer");
+    if (!host) return;
+    host.textContent = "";
+    var rect = $("account-tree-app").getBoundingClientRect();
+    Object.keys(collab.remoteCursors || {}).forEach(function (id) {
+      var cursor = collab.remoteCursors[id];
+      if (!cursor || !Number.isFinite(Number(cursor.x)) || !Number.isFinite(Number(cursor.y))) return;
+      var wrap = document.createElement("div");
+      wrap.className = "at-remote-cursor";
+      wrap.style.left = (Math.max(0, Math.min(1, Number(cursor.x))) * rect.width) + "px";
+      wrap.style.top = (Math.max(0, Math.min(1, Number(cursor.y))) * rect.height) + "px";
+      var color = /^#[0-9a-f]{6}$/i.test(cursor.color || "") ? cursor.color : "#287c82";
+      var pointer = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      pointer.setAttribute("viewBox","0 0 24 28");
+      var path = document.createElementNS("http://www.w3.org/2000/svg","path");
+      path.setAttribute("d","M3 2 21 16l-8 1.5-3.4 7.4z");
+      path.setAttribute("fill",color); path.setAttribute("stroke","#fff"); path.setAttribute("stroke-width","1.5");
+      pointer.appendChild(path);
+      var name = document.createElement("span");
+      name.className = "at-remote-cursor-label";
+      name.style.background = color;
+      name.textContent = String(cursor.name || "مشارك").slice(0,48);
+      wrap.append(pointer,name); host.appendChild(wrap);
+    });
+  }
+  function collabConnect(token) {
+    if (collab.socket) { try { collab.socket.close(); } catch (ignore) {} collab.socket = null; }
+    if (!collab.active || !token) return;
+    var base = collabBase();
+    if (!base) return;
+    var url = new URL(base + "/api/account-trees/live");
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.searchParams.set("token",token);
+    try { collab.socket = new WebSocket(url.toString()); }
+    catch (error) { status("تعذّر بدء الاتصال المباشر.", "bad"); return; }
+    var socket = collab.socket;
+    socket.onopen = function () {
+      if (socket !== collab.socket) return;
+      socket.send(JSON.stringify({type:"presence",clientId:collab.clientId,name:collab.name,color:collab.color}));
+      status("متصل بمساحة العمل المباشرة.", "ok");
+      collabApplyUI();
+    };
+    socket.onmessage = function (event) {
+      var message;
+      try { message = JSON.parse(event.data); } catch (ignore) { return; }
+      if (message.type === "presence") {
+        collab.remoteUsers = message.users || {};
+        delete collab.remoteUsers[collab.clientId];
+        collabRenderPresence();
+      } else if (message.type === "cursor" && message.clientId !== collab.clientId) {
+        collab.remoteCursors[message.clientId] = message;
+        collabRenderCursors();
+      } else if (message.type === "leave") {
+        delete collab.remoteUsers[message.clientId];
+        delete collab.remoteCursors[message.clientId];
+        collabRenderPresence(); collabRenderCursors();
+      } else if (message.type === "state-refresh" && message.clientId !== collab.clientId) {
+        collabFetchLatest();
+      }
+    };
+    socket.onclose = function () {
+      if (socket !== collab.socket || !collab.active) return;
+      status("انقطع الاتصال؛ جارٍ إعادة الاتصال…");
+      window.setTimeout(function () {
+        if (collab.active && collab.token === token) collabConnect(token);
+      }, 2500);
+    };
+    socket.onerror = function () { status("تعذّر الاتصال المباشر مؤقتاً.", "bad"); };
+  }
+  function collabSendCursor(event) {
+    if (!collab.active || !collab.socket || collab.socket.readyState !== 1) return;
+    var now = Date.now();
+    if (now - collab.lastCursorAt < 70) return;
+    collab.lastCursorAt = now;
+    var rect = $("account-tree-app").getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var x = (event.clientX - rect.left) / rect.width;
+    var y = (event.clientY - rect.top) / rect.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    try {
+      collab.socket.send(JSON.stringify({
+        type:"cursor",clientId:collab.clientId,name:collab.name,color:collab.color,x:x,y:y
+      }));
+    } catch (ignore) {}
+  }
+  function collabFormFocused() {
+    var active = document.activeElement;
+    return !!(active && $("at-form").contains(active) &&
+      /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+  }
+  function collabApplySnapshot(snapshot, message) {
+    if (!snapshot || !snapshot.state || snapshot.mode && snapshot.mode !== treeMode) return;
+    collab.syncingRemote = true;
+    try {
+      accounts = Array.isArray(snapshot.state.accounts) ? snapshot.state.accounts.map(Model.normalizeAccount) : [];
+      collab.version = Number(snapshot.version) || collab.version;
+      collab.pendingSnapshot = null;
+      collab.conflicted = false;
+      selectedId = accounts.some(function (a) { return a.id === selectedId; }) ? selectedId : "";
+      editingId = selectedId;
+      draftParentId = selectedId ? (accounts.find(function (a) { return a.id === selectedId; }) || {}).parentId || "" : "";
+      localStorage.setItem(currentStorageKey(), JSON.stringify({schemaVersion:2,treeMode:treeMode,accounts:accounts}));
+      renderAll();
+      setFormData(selectedAccount());
+      if (!selectedAccount()) {
+        editingId = "";
+        $("at-form-title").textContent = "بطاقة عنصر جديدة";
+      }
+      status(message || "وصل تحديث جديد من مساحة العمل.", "ok");
+    } finally {
+      collab.syncingRemote = false;
+      collabApplyUI();
+    }
+  }
+  async function collabFetchLatest() {
+    if (!collab.active || !collab.token) return;
+    try {
+      var snapshot = await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(collab.token));
+      if (collabFormFocused()) {
+        collab.pendingSnapshot = snapshot;
+        status("وصل تحديث من مشارك آخر. سيظهر بعد إنهاء تحرير الحقل الحالي.");
+      } else collabApplySnapshot(snapshot,"تم استلام التحديث المباشر.");
+    } catch (error) { status(error.message || "تعذّر تحميل التحديث.", "bad"); }
+  }
+  function collabFocusOut() {
+    window.setTimeout(function () {
+      if (collab.pendingSnapshot && !collabFormFocused()) {
+        collabApplySnapshot(collab.pendingSnapshot,"تم تطبيق التحديث الذي وصل أثناء التحرير.");
+      }
+    },80);
+  }
+  function collabQueueSave() {
+    if (!collab.active || !collabCanEdit() || collab.syncingRemote || !collab.token) return;
+    clearTimeout(collab.saveTimer);
+    collab.saveTimer = window.setTimeout(collabSaveNow,450);
+    status("جارٍ مزامنة التغييرات…");
+  }
+  async function collabSaveNow() {
+    if (!collab.active || !collabCanEdit() || collab.syncingRemote || !collab.token) return;
+    var snapshot = {mode:treeMode,accounts:JSON.parse(JSON.stringify(accounts))};
+    try {
+      var result = await collabRequest("POST","/api/account-trees/share?token=" + encodeURIComponent(collab.token),{
+        state:snapshot,expectedVersion:collab.version,clientId:collab.clientId,name:collab.name
+      });
+      collab.version = Number(result.version) || collab.version + 1;
+      status("تمت مزامنة التغييرات مع المشاركين.", "ok");
+      collab.conflicted = false;
+      collabApplyUI();
+    } catch (error) {
+      if (error.status === 409) {
+        collab.conflicted = true;
+        status("تعارضت تعديلاتك مع تحديث آخر. احتفظ بنسخة من تعديلك ثم حمّل آخر نسخة.", "bad");
+        collabApplyUI();
+      } else status(error.message || "تعذّرت مزامنة التعديلات.", "bad");
+    }
+  }
+  async function collabReloadLatest() {
+    try {
+      var snapshot = await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(collab.token));
+      collabApplySnapshot(snapshot,"تم تحميل آخر نسخة محفوظة.");
+    } catch (error) { toast(error.message || "تعذّر تحميل آخر نسخة.",true); }
+  }
+  function collabStopSocket() {
+    if (collab.socket) { try { collab.socket.close(); } catch (ignore) {} }
+    collab.socket = null; collab.remoteUsers = {}; collab.remoteCursors = {};
+    var layer = $("at-collab-layer"); if (layer) layer.textContent = "";
+  }
+  function collabShowLink(token, role) {
+    var url = collabLinkUrl(token);
+    $("at-share-url").value = url;
+    $("at-share-url").dataset.token = token;
+    $("at-share-result").hidden = false;
+    $("at-share-result-hint").textContent = role === "edit"
+      ? "الرابط يمنح صاحبه صلاحية العرض والتعديل، ويمكنك إلغاؤه في أي وقت."
+      : "الرابط يمنح صاحبه صلاحية العرض فقط دون تعديل بيانات الشجرة.";
+  }
+  async function collabCreateShare() {
+    var button = $("at-share-create"), role = $("at-share-role").value === "edit" ? "edit" : "view";
+    button.disabled = true;
+    try {
+      if (collab.active && collab.isOwner) {
+        var invite = await collabRequest("POST","/api/account-trees/manage?token=" + encodeURIComponent(collab.ownerToken),{role:role},true);
+        collabShowLink(invite.linkToken,role);
+      } else {
+        if (!window.TG || !window.TG.loggedIn || !window.TG.loggedIn()) throw new Error("يجب تسجيل الدخول لإنشاء مساحة مشاركة.");
+        var created = await collabRequest("POST","/api/account-trees/share",{role:role,state:{mode:treeMode,accounts:accounts}},true);
+        collab.active = true; collab.isOwner = true; collab.role = "owner"; collab.mode = treeMode;
+        collab.ownerToken = created.ownerToken; collab.token = created.ownerToken;
+        collab.version = Number(created.version) || 1; collab.name = collabAccountName() || "صاحب العمل";
+        collab.clientId = collabMakeClientId();
+        try {
+          localStorage.setItem("tg:account-tree-collab:" + treeMode, JSON.stringify({ownerToken:collab.ownerToken,mode:treeMode}));
+        } catch (ignore) {}
+        collabShowLink(created.linkToken,role);
+        collabConnect(collab.token);
+        collabApplyUI();
+      }
+      await collabLoadLinks();
+      toast("تم إنشاء رابط المشاركة. انسخه وأرسله إلى المشارك.");
+    } catch (error) {
+      toast(error.message || "تعذّر إنشاء رابط المشاركة.",true);
+      status(error.message || "تعذّر إنشاء رابط المشاركة.","bad");
+    } finally { button.disabled = false; }
+  }
+  function collabMakeClientId() {
+    if (window.crypto && window.crypto.randomUUID) return "at_" + window.crypto.randomUUID();
+    return "at_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,10);
+  }
+  async function collabLoadLinks() {
+    if (!collab.active || !collab.isOwner || !collab.ownerToken) return;
+    var result = await collabRequest("GET","/api/account-trees/manage?token=" + encodeURIComponent(collab.ownerToken),null,true);
+    collab.links = Array.isArray(result.links) ? result.links : [];
+    var host = $("at-share-links");
+    host.textContent = "";
+    $("at-share-links-count").textContent = String(collab.links.length);
+    if (!collab.links.length) {
+      var empty = document.createElement("p"); empty.className="at-share-empty"; empty.textContent="لم تُنشأ روابط مشاركة بعد."; host.appendChild(empty);
+    } else collab.links.forEach(function (link) {
+      var row=document.createElement("div");row.className="at-share-link-item";
+      var meta=document.createElement("div");meta.className="at-share-link-meta";
+      var name=document.createElement("strong");name.textContent=link.role==="edit"?"عرض وتعديل":"عرض فقط";
+      var date=document.createElement("small");date.textContent=link.createdAt?new Date(link.createdAt).toLocaleString("ar"):"رابط مشاركة";
+      meta.append(name,date);
+      var actions=document.createElement("div");actions.className="at-share-link-actions";
+      var copy=document.createElement("button");copy.type="button";copy.className="at-btn secondary";copy.textContent="نسخ";
+      copy.addEventListener("click",function(){collabCopy(collabLinkUrl(link.token));});
+      var revokeButton=document.createElement("button");revokeButton.type="button";revokeButton.className="at-btn danger";revokeButton.textContent="إلغاء";
+      revokeButton.addEventListener("click",function(){collabRevokeLink(link.token);});
+      actions.append(copy,revokeButton);row.append(meta,actions);host.appendChild(row);
+    });
+    collabRenderPresence();
+  }
+  async function collabRevokeLink(token) {
+    if (!collab.isOwner || !window.confirm("هل تريد إلغاء هذا الرابط؟ سيفقد صاحبه إمكانية الدخول فوراً.")) return;
+    try {
+      await collabRequest("DELETE","/api/account-trees/manage?token=" + encodeURIComponent(collab.ownerToken),{linkToken:token},true);
+      await collabLoadLinks();
+      toast("تم إلغاء رابط المشاركة.");
+    } catch (error) { toast(error.message || "تعذّر إلغاء الرابط.",true); }
+  }
+  async function collabEndSession() {
+    if (!collab.isOwner || !window.confirm("سيتم إغلاق مساحة المشاركة وإلغاء جميع الروابط وإخراج كل المشاركين. هل تريد المتابعة؟")) return;
+    try {
+      await collabRequest("DELETE","/api/account-trees/manage?token=" + encodeURIComponent(collab.ownerToken),{all:true},true);
+      try { localStorage.removeItem("tg:account-tree-collab:" + treeMode); } catch (ignore) {}
+      collab.active=false; collab.isOwner=false; collab.token=""; collab.ownerToken=""; collab.role="";
+      collab.version=1; collab.conflicted=false; collabStopSocket(); collabApplyUI();
+      $("at-share-dialog").close();
+      toast("تم إنهاء جلسة المشاركة وإلغاء روابطها. بقيت نسختك المحلية محفوظة.");
+      status("تم إنهاء المشاركة. ما زالت الشجرة محفوظة محلياً.");
+    } catch (error) { toast(error.message || "تعذّر إنهاء جلسة المشاركة.",true); }
+  }
+  function collabCopy(value) {
+    if (!value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function(){toast("تم نسخ الرابط.");}).catch(function(){collabFallbackCopy(value);});
+    } else collabFallbackCopy(value);
+  }
+  function collabFallbackCopy(value) {
+    var input=document.createElement("textarea");input.value=value;input.style.position="fixed";input.style.opacity="0";
+    document.body.appendChild(input);input.select();
+    try { document.execCommand("copy"); toast("تم نسخ الرابط."); } catch (ignore) { toast("تعذّر النسخ تلقائياً. انسخ الرابط من الحقل."); }
+    input.remove();
+  }
+  async function collabJoinShared(linkToken) {
+    status("جارٍ فتح مساحة العمل المشتركة…");
+    try {
+      var snapshot = await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(linkToken));
+      var mode = snapshot.mode || snapshot.state && snapshot.state.mode;
+      if (!MODE_CONFIG[mode]) throw new Error("نوع الشجرة في رابط المشاركة غير معروف.");
+      treeMode = mode; applyModeUI();
+      accounts = Array.isArray(snapshot.state.accounts) ? snapshot.state.accounts.map(Model.normalizeAccount) : [];
+      selectedId="";editingId="";draftParentId="";collapsed={};
+      collab.active=true;collab.isOwner=false;collab.token=linkToken;collab.role=snapshot.role==="edit"?"edit":"view";
+      collab.mode=mode;collab.version=Number(snapshot.version)||1;collab.name=await collabGuestName();
+      collab.clientId=collabMakeClientId();
+      var userHash=linkToken.slice(0,16);
+      collab.color=["#287c82","#6955c9","#b56c30","#367f61","#a44c68"][parseInt(userHash.slice(0,2),16)%5]||"#287c82";
+      try { sessionStorage.setItem("at-collab-guest:" + linkToken,collab.name); } catch(ignore) {}
+      renderAll();setFormData(null);collabConnect(linkToken);collabApplyUI();
+      $("at-share-open").hidden=true;
+      status(collab.role==="edit"?"دخلت بصلاحية العرض والتعديل.":"دخلت بصلاحية العرض فقط.","ok");
+    } catch (error) {
+      collab.active=false;collabStopSocket();
+      $("at-guest-dialog").close();
+      status(error.message || "تعذّر الانضمام إلى مساحة العمل.","bad");
+      toast(error.message || "رابط المشاركة غير صالح أو تم إلغاؤه.",true);
+    }
+  }
+  async function collabResumeOwner() {
+    var saved=null;
+    try { saved=JSON.parse(localStorage.getItem("tg:account-tree-collab:" + treeMode)||"null"); } catch(ignore) {}
+    if (!saved || !saved.ownerToken) return;
+    try {
+      var snapshot=await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(saved.ownerToken));
+      collab.active=true;collab.isOwner=true;collab.token=saved.ownerToken;collab.ownerToken=saved.ownerToken;
+      collab.role="owner";collab.mode=treeMode;collab.version=Number(snapshot.version)||1;
+      collab.name=collabAccountName()||"صاحب العمل";collab.clientId=collabMakeClientId();collab.color="#287c82";
+      accounts=Array.isArray(snapshot.state.accounts)?snapshot.state.accounts.map(Model.normalizeAccount):[];
+      selectedId="";editingId="";draftParentId="";
+      renderAll();setFormData(null);collabConnect(collab.token);collabApplyUI();
+      status("تمت استعادة جلسة المشاركة. يمكنك متابعة إدارتها.","ok");
+    } catch (error) {
+      try { localStorage.removeItem("tg:account-tree-collab:" + treeMode); } catch(ignore) {}
+      status("لم تعد جلسة المشاركة السابقة متاحة. بقيت نسختك المحلية محفوظة.");
+    }
+  }
+
   function currentMode() { return MODE_CONFIG[treeMode] || MODE_CONFIG.accounts; }
   function currentStorageKey() { return currentMode().storageKey; }
   function applyModeUI() {
