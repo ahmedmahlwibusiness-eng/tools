@@ -396,7 +396,7 @@ function renderMemberRequests(){
    var scopeBox=document.createElement('div');scopeBox.className='admin-grid';
    var scopeTitle=document.createElement('strong');scopeTitle.textContent='تفويضات المساعد';scopeBox.appendChild(scopeTitle);
    var scopeInputs=[];
-   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_organization_directory','إدارة دليل الأقسام والمسميات والتخصصات'],['manage_academy_managers','إدارة مديري الأكاديمية']].forEach(function(item){
+   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_organization_directory','إدارة دليل الأقسام والمسميات والتخصصات'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)']].forEach(function(item){
     var label=document.createElement('label');label.className='admin-check';var input=document.createElement('input');input.type='checkbox';input.value=item[0];input.checked=(user.assistantScopes||[]).includes(item[0]);label.appendChild(input);label.appendChild(document.createTextNode(item[1]));scopeBox.appendChild(label);scopeInputs.push(input);
    });
    var scopeSave=document.createElement('button');scopeSave.type='button';scopeSave.className='btn';scopeSave.textContent='حفظ تفويضات المساعد';
@@ -1242,6 +1242,10 @@ document.addEventListener('DOMContentLoaded',async function(){
  if(!adminToken){say('انتهت جلسة الدخول. سجّل الدخول مجدداً.',true);return}
  try{
   adminContext=await request('/api/admin/context','GET',null,adminToken);
+  var intelligenceLink=$('system-intelligence-link');
+  if(intelligenceLink)intelligenceLink.hidden=!(adminContext.canManageSystemIntelligence===true);
+  var intelligenceShortcut=$('system-intelligence-shortcut');
+  if(intelligenceShortcut)intelligenceShortcut.hidden=!(adminContext.canManageSystemIntelligence===true);
   $('admin-panel').hidden=false;
   if(adminContext.isAssistant){
    document.querySelectorAll('[data-admin-tab]').forEach(function(tab){var key=tab.getAttribute('data-admin-tab');var allowed=(key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory);tab.hidden=!allowed;if(allowed&&((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&!adminContext.canManageInternalToolPermissions))){tab.classList.add('is-active');tab.setAttribute('aria-selected','true')}});
