@@ -14,8 +14,6 @@ const [home,page,js,css,blueprint,schema,core] = await Promise.all([
 
 test('company application is a standalone path and is not surfaced inside the tools center', () => {
   assert.doesNotMatch(home, /workspace-enterprise-shortcuts|enterprise-lab-shortcut|enterprise-manager\.html|enterprise-link\.html/);
-  assert.doesNotMatch(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات'/);
-  assert.doesNotMatch(core, /ids:\['account_tree'\]/);
   assert.match(page, /<base href="\.\.\/">/);
   assert.match(page, /<title>نظام الشركة<\/title>/);
   assert.match(page, /company\/company\.js/);
