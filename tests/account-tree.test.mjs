@@ -96,7 +96,7 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /overflow:hidden/);
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
-  assert.ok(page.includes('assets/account-tree.css?v=4'));
+  assert.ok(page.includes('assets/account-tree.css?v=5'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
@@ -104,12 +104,39 @@ test('tree actions are moved to the workspace toolbar and leave the tree panel c
   const workspace = page.slice(page.indexOf('<section class="at-workspace"'), page.indexOf('</section>', page.indexOf('<section class="at-workspace"')));
   assert.doesNotMatch(treePanel, /at-tree-actions|at-tree-subactions|at-add-root|at-expand-all/);
   assert.match(workspace, /at-tree-commandbar/);
-  for (const id of ['at-add-root','at-add-child','at-add-sibling','at-expand-all','at-collapse-all','at-load-sample']) {
+  for (const id of ['at-add-root','at-add-child','at-add-sibling','at-expand-all','at-collapse-all','at-read-image']) {
     assert.match(workspace, new RegExp('id="' + id + '"'));
   }
   assert.match(css, /grid-template-columns:minmax\(310px, 330px\)/);
   assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css, /\.at-check-stack\s*\{[\s\S]*?flex-direction:row/);
+});
+
+test('the page exposes three independent tree builders with separate local data stores', () => {
+  for (const mode of ['accounts','cost_centers','org_structure']) {
+    assert.match(page, new RegExp('data-tree-mode="' + mode + '"'));
+  }
+  assert.match(app, /tg:cost-center-tree:v1/);
+  assert.match(app, /tg:org-structure-tree:v1/);
+  assert.match(app, /function switchTreeMode/);
+  assert.match(app, /localStorage\.setItem\(currentStorageKey\(\)/);
+  assert.match(app, /detailRowsForMode/);
+});
+
+test('image reader uses local Arabic OCR and provides editable review before importing', () => {
+  assert.match(page, /id="at-read-image"/);
+  assert.match(page, /accept="image\\/\\*"/);
+  assert.match(page, /id="at-image-dialog"/);
+  assert.match(app, /Tesseract\.createWorker\("ara\+eng"/);
+  assert.match(app, /function extractImageRecords/);
+  assert.match(app, /function applyImageImport/);
+  assert.doesNotMatch(app, /fetch\s*\(/);
+});
+
+test('unneeded KPI row and lower account status checkboxes are removed', () => {
+  assert.doesNotMatch(page, /class="at-summary"/);
+  assert.doesNotMatch(page, /at-locked|at-production-linked|at-stopped/);
+  assert.match(page, /at-mode-switcher/);
 });
 
 test('account tree is listed on the tools-center home page in its accounting group', () => {
