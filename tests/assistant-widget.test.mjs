@@ -74,9 +74,9 @@ test('assistant panel prioritizes the conversation area and compacts fixed secti
   assert.match(css, /bottom:16px/);
   assert.match(css, /max-height:none/);
   assert.match(css, /min-height:0/);
-  assert.match(css, /\.tg-assistant-context[\\s\\S]*?min-height:27px/);
-  assert.match(css, /\.tg-assistant-messages[\\s\\S]*?flex:1 1 auto/);
-  assert.match(css, /\.tg-assistant-message-body[\\s\\S]*?font-size:14px/);
+  assert.match(css, /\.tg-assistant-context[\s\S]*?min-height:27px/);
+  assert.match(css, /\.tg-assistant-messages[\s\S]*?flex:1 1 auto/);
+  assert.match(css, /\.tg-assistant-message-body[\s\S]*?font-size:14px/);
 });
 
 test('assistant uses an animated robot avatar and state-aware speaking motion', () => {
