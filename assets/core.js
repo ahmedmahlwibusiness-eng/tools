@@ -1552,7 +1552,7 @@ function init(){
  initTransferReceiver();
  if(AUTH_KEY){try{authClient()}catch(e){}}
  if(loggedIn())loadAccountAppearance(true);
- if(loggedIn()&&!onLoginPage())loadRemindersWidget();
+ if(loggedIn()&&!onLoginPage()){loadRemindersWidget();loadSystemInspectorWidget();}
  chrome();refreshPremiumSidebar();loadNotificationsWidget();if(loggedIn()&&!onLoginPage())loadAssistantWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}
  loadPublicSystemSettings().then(function(){
   if(loggedIn())loadAccountAppearance(true);else resetAppearanceForGuest();
