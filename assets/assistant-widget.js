@@ -495,7 +495,7 @@
     });
     stopButton.addEventListener('click', function () { endGuidedTour('أوقفت الجولة. يمكنك طلب جولة جديدة متى شئت.'); });
     guideGuardHandler = function (event) {
-      if (!guidedTour) return;
+      if (!guidedTour || guidedTour.waitingForPlan) return;
       if (guideCard && guideCard.contains(event.target)) return;
       if (guideTarget && (guideTarget === event.target || guideTarget.contains(event.target))) return;
       event.preventDefault();
@@ -596,7 +596,7 @@
     if (!guidedTour) return;
     var step = guidedTour.steps[guidedTour.index];
     if (!step) {
-      showGuidePlanEmpty('أنجزنا الخطوات المعروضة. أعيد فحص الصفحة للبحث عن الإجراء التالي.');
+      showGuidedPlanEmpty('أنجزنا الخطوات المعروضة. أعيد فحص الصفحة للبحث عن الإجراء التالي.');
       return;
     }
     var node = guidedTour.map[step.target];
