@@ -34,7 +34,13 @@
     var n = Number(value);
     return Number.isFinite(n) ? n : (fallback || 0);
   }
-  function validDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')); }
+  function validDate(value) {
+    var text = String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+    var parts = text.split('-').map(Number);
+    var date = new Date(parts[0], parts[1] - 1, parts[2]);
+    return date.getFullYear() === parts[0] && date.getMonth() === parts[1] - 1 && date.getDate() === parts[2];
+  }
   function validTime(value) { return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function dateKey(date) {
