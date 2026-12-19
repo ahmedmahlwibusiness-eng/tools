@@ -478,35 +478,41 @@
     anchor.href = url; anchor.download = name; document.body.appendChild(anchor); anchor.click(); anchor.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
   }
-  var CORE_HEADERS = ["رقم الحساب", "الاسم", "المستوى", "النوع", "الحساب الرئيسي"];
-  var DETAIL_HEADERS = ["رقم الحساب", "اسم الحساب", "الاسم الإنجليزي", "الحساب الرئيسي", "المستوى", "تصنيف الحساب",
-    "نوع الحساب", "مجموعة الحسابات", "نوع الحساب التحليلي", "نوع التدفق النقدي", "طبيعة الحساب", "نوع التقرير",
-    "تاريخ آخر مطابقة", "رقم الحساب العام", "استخدام مراكز التكلفة", "استخدام المشاريع", "نوع الحساب الاتفاقي",
-    "الحساب المقفل", "الربط مع نظام الإنتاج", "موقوف", "ملاحظات", "تاريخ الإدخال", "تاريخ آخر تعديل"];
+  function detailRowsForMode() {
+    var list = Model.sorted(accounts), index = Model.indexById(list);
+    if (treeMode === "accounts") return Model.detailRows(accounts);
+    return list.map(function (a) {
+      return [
+        a.code, a.name, a.nameEn, Model.parentCode(a, index), Model.levelOf(a, index), a.accountType,
+        a.modeType, a.responsible, a.modeExtra, a.branch, a.notes,
+        new Date(a.createdAt).toISOString(), new Date(a.updatedAt).toISOString()
+      ];
+    });
+  }
   function exportWorkbook() {
-    if (!accounts.length) { toast("لا توجد حسابات لتصديرها.", true); return; }
-    var coreRows = Model.exportRows(accounts), detailRows = Model.detailRows(accounts);
-    var filename = "دليل_الحسابات_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    if (!accounts.length) { toast("لا توجد عناصر لتصديرها.", true); return; }
+    var cfg = currentMode(), coreRows = Model.exportRows(accounts), detailRows = detailRowsForMode();
+    var headers = cfg.headers, detailHeaders = cfg.detailHeaders;
+    var filename = cfg.sheetName.replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".xlsx";
     if (window.XLSX && XLSX.utils && XLSX.writeFile) {
       var workbook = XLSX.utils.book_new();
-      var summary = XLSX.utils.aoa_to_sheet([CORE_HEADERS].concat(coreRows));
-      summary["!cols"] = [{ wch: 17 }, { wch: 44 }, { wch: 12 }, { wch: 14 }, { wch: 18 }];
+      var summary = XLSX.utils.aoa_to_sheet([headers].concat(coreRows));
+      summary["!cols"] = headers.map(function (_, index) { return { wch: index === 1 ? 42 : 18 }; });
       summary["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
       summary["!autofilter"] = { ref: "A1:E" + (coreRows.length + 1) };
-      XLSX.utils.book_append_sheet(workbook, summary, "دليل الحسابات");
-      var details = XLSX.utils.aoa_to_sheet([DETAIL_HEADERS].concat(detailRows));
-      details["!cols"] = DETAIL_HEADERS.map(function (_, index) { return { wch: index === 1 ? 38 : 19 }; });
+      XLSX.utils.book_append_sheet(workbook, summary, cfg.sheetName);
+      var details = XLSX.utils.aoa_to_sheet([detailHeaders].concat(detailRows));
+      details["!cols"] = detailHeaders.map(function (_, index) { return { wch: index === 1 ? 38 : 19 }; });
       details["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
-      details["!autofilter"] = { ref: "A1:W" + (detailRows.length + 1) };
-      XLSX.utils.book_append_sheet(workbook, details, "تفاصيل الحسابات");
+      var lastColumn = XLSX.utils.encode_col(detailHeaders.length - 1);
+      details["!autofilter"] = { ref: "A1:" + lastColumn + (detailRows.length + 1) };
+      XLSX.utils.book_append_sheet(workbook, details, cfg.detailSheetName);
       XLSX.writeFile(workbook, filename, { compression: true });
-      status("تم إعداد ملف Excel", "ok"); toast("تم تصدير دليل الحسابات إلى Excel بورقتين.");
+      status("تم إعداد ملف Excel", "ok");
+      toast("تم تصدير " + cfg.sheetName + " إلى Excel بورقتين.");
       return;
     }
-    exportExcelXml(coreRows, detailRows, filename.replace(/\.xlsx$/, ".xls"));
-  }
-  function xmlEscape(value) {
-    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+    exportExcelXml(coreRows, detailRows, filename.replace(/\.xlsx$/, ".xls"), headers, detailHeaders, cfg.sheetName, cfg.detailSheetName);
   }
   function xmlSheet(name, headers, rows) {
     var all = [headers].concat(rows), xml = '<Worksheet ss:Name="' + xmlEscape(name) + '"><Table>';
@@ -520,34 +526,40 @@
     });
     return xml + "</Table><WorksheetOptions xmlns=\"urn:schemas-microsoft-com:office:excel\"><DisplayRightToLeft/><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions></Worksheet>";
   }
-  function exportExcelXml(coreRows, detailRows, filename) {
+  function exportExcelXml(coreRows, detailRows, filename, headers, detailHeaders, sheetName, detailSheetName) {
     var xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
       '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#087F83" ss:Pattern="Solid"/></Style></Styles>' +
-      xmlSheet("دليل الحسابات", CORE_HEADERS, coreRows) + xmlSheet("تفاصيل الحسابات", DETAIL_HEADERS, detailRows) +
+      xmlSheet(sheetName, headers, coreRows) + xmlSheet(detailSheetName, detailHeaders, detailRows) +
       "</Workbook>";
     download(new Blob(["\ufeff", xml], { type: "application/vnd.ms-excel;charset=utf-8" }), filename);
     status("تم إعداد ملف Excel المتوافق", "ok");
     toast("تم التصدير بصيغة Excel متوافقة (XLS).");
   }
-  function backupJson() {
-    var data = { schemaVersion: 1, exportedAt: new Date().toISOString(), accounts: accounts };
+    function backupJson() {
+    var cfg = currentMode();
+    var data = { schemaVersion: 2, treeMode: treeMode, exportedAt: new Date().toISOString(), accounts: accounts };
     download(new Blob(["\ufeff", JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" }),
-      "نسخة_دليل_الحسابات_" + new Date().toISOString().slice(0, 10) + ".json");
-    toast("تم تنزيل النسخة الاحتياطية JSON.");
+      "نسخة_" + cfg.sheetName.replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".json");
+    toast("تم تنزيل النسخة الاحتياطية لهذه الشجرة.");
   }
   function restoreJson(file) {
     var reader = new FileReader();
     reader.onload = function () {
       try {
         var parsed = JSON.parse(String(reader.result || ""));
+        if (parsed && parsed.treeMode && MODE_CONFIG[parsed.treeMode] && parsed.treeMode !== treeMode) {
+          if (!window.confirm("النسخة تخص «" + MODE_CONFIG[parsed.treeMode].sheetName + "». هل تريد الانتقال إلى هذه الشجرة واستعادتها؟")) return;
+          switchTreeMode(parsed.treeMode);
+        }
         var incoming = Array.isArray(parsed) ? parsed : parsed.accounts;
-        if (!Array.isArray(incoming)) throw new Error("لا توجد قائمة حسابات في الملف.");
+        if (!Array.isArray(incoming)) throw new Error("لا توجد قائمة عناصر في الملف.");
         var normalized = incoming.map(Model.normalizeAccount), validation = Model.validate(normalized);
         if (!validation.valid) throw new Error(validation.errors[0].message);
-        if (!window.confirm("سيتم استبدال الدليل الحالي بعدد " + normalized.length + " حساباً. هل تريد المتابعة؟")) return;
+        if (!window.confirm("سيتم استبدال بيانات هذه الشجرة بعدد " + normalized.length + " عنصراً. هل تريد المتابعة؟")) return;
         accounts = Model.sorted(normalized); selectedId = ""; editingId = ""; collapsed = {};
-        persist(); renderAll(); startNew(""); toast("تمت استعادة النسخة الاحتياطية بنجاح.");
+        persist(); renderAll(); startNew("");
+        toast("تمت استعادة النسخة الاحتياطية بنجاح.");
       } catch (error) { toast("تعذر استعادة الملف: " + error.message, true); }
     };
     reader.onerror = function () { toast("تعذر قراءة ملف النسخة الاحتياطية.", true); };
