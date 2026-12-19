@@ -4281,6 +4281,10 @@ const origin = request.headers.get("Origin") || "";
           return json({ ok: true, links, mode: owner.mode, roomId: owner.roomId }, 200, cors);
         }
         if (request.method === "POST") {
+          const listedLinks = await env.ACCESS_KV.list({ prefix: ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":", limit: 50 });
+          if ((listedLinks.keys || []).length >= 50) {
+            return json({ error: { message: "وصلت إلى الحد الأقصى وهو 50 رابط مشاركة لهذه الشجرة." } }, 429, cors);
+          }
           const data = await request.json().catch(() => ({}));
           const role = data && data.role === "edit" ? "edit" : "view";
           const linkToken = orgChartToken(), linkHash = await sha256Hex(linkToken);
