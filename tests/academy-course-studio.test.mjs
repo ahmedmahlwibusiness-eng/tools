@@ -507,7 +507,8 @@ test('academy backup is admin-only, limited to academy namespaces and excludes t
   assert.ok(worker.includes('RESTORE_ACADEMY_BACKUP'));
   assert.ok(worker.includes('academy-career-paths-v1'));
   assert.ok(worker.includes('ACADEMY_CERTIFICATE_CODE_PREFIX'));
-  assert.ok(!worker.includes('academy-quiz-challenge:"'));
+  const backupRoute = worker.split('url.pathname === "/api/academy/backup"')[1].split('url.pathname === "/api/academy/restore"')[0];
+  assert.ok(!backupRoute.includes('academy-quiz-challenge:'));
   assert.ok(academy.includes('function academyBackupCenter()'));
   assert.ok(academy.includes('function downloadAcademyBackup()'));
 });
