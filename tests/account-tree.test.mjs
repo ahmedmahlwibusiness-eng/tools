@@ -125,7 +125,7 @@ test('the page exposes three independent tree builders with separate local data 
 
 test('image reader uses local Arabic OCR and provides editable review before importing', () => {
   assert.match(page, /id="at-read-image"/);
-  assert.match(page, /accept="image\\/\\*"/);
+  assert.ok(page.includes('accept="image/*"'));
   assert.match(page, /id="at-image-dialog"/);
   assert.match(app, /Tesseract\.createWorker\("ara\+eng"/);
   assert.match(app, /function extractImageRecords/);
