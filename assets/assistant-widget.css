@@ -74,3 +74,38 @@
 @keyframes tgRobotMouth{from{transform:scaleY(.48)}to{transform:scaleY(1.18)}}
 @media(max-width:540px){#tg-global-assistant .tg-assistant-trigger-robot{width:70px;height:70px;border-radius:22px}#tg-global-assistant .tg-assistant-trigger-copy{min-width:83px;padding:8px 10px}#tg-global-assistant .tg-assistant-head-robot{width:48px;height:48px;border-radius:14px}}
 @media(prefers-reduced-motion:reduce){#tg-global-assistant .tg-robot-art,#tg-global-assistant .tg-robot-wave-arm,#tg-global-assistant .tg-robot-antenna-light,#tg-global-assistant .tg-robot-mouth-open{animation:none!important;transition:none!important}}
+
+
+/* Follow-up fixes: keep the robot and its chat above the site chrome. */
+#tg-global-assistant{z-index:2147483000}
+#tg-global-assistant .tg-assistant-panel{top:max(96px,calc(env(safe-area-inset-top, 0px) + 88px));right:auto;bottom:82px;height:auto;max-height:640px;min-height:360px}
+#tg-global-assistant .tg-assistant-header{flex:none}
+#tg-global-assistant .tg-assistant-context{flex:none}
+#tg-global-assistant .tg-assistant-quick-actions,#tg-global-assistant .tg-assistant-form,#tg-global-assistant .tg-assistant-privacy{flex:none}
+#tg-global-assistant .tg-assistant-messages{min-height:0}
+#tg-global-assistant .tg-robot-art{animation:tgRobotBob 2.2s ease-in-out infinite!important}
+#tg-global-assistant .tg-robot-wave-arm{transform-box:view-box;transform-origin:68.33% 73.33%;animation:tgRobotWave 2.7s ease-in-out infinite!important;will-change:transform}
+#tg-global-assistant .tg-robot-head-group{transform-box:view-box;transform-origin:50% 50%}
+#tg-global-assistant.is-thinking .tg-robot-wave-arm{animation:tgRobotThinkWave 2.4s ease-in-out infinite!important;transform-origin:68.33% 73.33%}
+#tg-global-assistant.is-speaking .tg-robot-wave-arm{animation:tgRobotGesture 1.05s ease-in-out infinite!important;transform-origin:68.33% 73.33%}
+#tg-global-assistant.is-speaking .tg-robot-head-group{animation:tgRobotTalk .44s ease-in-out infinite alternate}
+#tg-global-assistant.is-speaking .tg-robot-mouth-open{opacity:1;animation:tgRobotMouth .16s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+#tg-global-assistant .tg-assistant-message-body.is-typing:after,
+#tg-global-assistant .tg-assistant-step-text.is-typing:after{content:"▍";display:inline-block;margin-inline-start:2px;color:#3187ab;font-weight:800;animation:tgRobotCaret .72s steps(2,end) infinite}
+@keyframes tgRobotWave{0%,43%,100%{transform:rotate(0)}50%{transform:rotate(-28deg)}57%{transform:rotate(19deg)}64%{transform:rotate(-25deg)}71%{transform:rotate(16deg)}78%{transform:rotate(-7deg)}}
+@keyframes tgRobotThinkWave{0%,100%{transform:rotate(0)}35%{transform:rotate(-12deg)}68%{transform:rotate(9deg)}}
+@keyframes tgRobotGesture{0%,100%{transform:rotate(-4deg)}30%{transform:rotate(-23deg)}65%{transform:rotate(17deg)}}
+@keyframes tgRobotTalk{from{transform:translateY(0) rotate(-1deg)}to{transform:translateY(-2px) rotate(1deg)}}
+@keyframes tgRobotCaret{0%,49%{opacity:1}50%,100%{opacity:0}}
+@media(max-width:540px){
+ #tg-global-assistant .tg-assistant-panel{top:max(72px,calc(env(safe-area-inset-top, 0px) + 64px));right:10px;left:10px;bottom:70px;width:auto;height:auto;max-height:630px;min-height:320px}
+}
+@media(prefers-reduced-motion:reduce){
+ #tg-global-assistant .tg-assistant-panel,#tg-global-assistant .tg-assistant-trigger{animation:none;transition:none}
+ #tg-global-assistant .tg-robot-art{animation:tgRobotBob 4s ease-in-out infinite!important}
+ #tg-global-assistant .tg-robot-wave-arm{animation:tgRobotWave 4.2s ease-in-out infinite!important}
+ #tg-global-assistant.is-thinking .tg-robot-wave-arm{animation:tgRobotThinkWave 4.2s ease-in-out infinite!important}
+ #tg-global-assistant.is-speaking .tg-robot-wave-arm{animation:tgRobotGesture 1.8s ease-in-out infinite!important}
+ #tg-global-assistant.is-speaking .tg-robot-head-group{animation:tgRobotTalk .9s ease-in-out infinite alternate}
+ #tg-global-assistant.is-speaking .tg-robot-mouth-open{animation:tgRobotMouth .32s ease-in-out infinite alternate}
+}
