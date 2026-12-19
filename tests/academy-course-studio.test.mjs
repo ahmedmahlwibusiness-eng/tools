@@ -402,7 +402,7 @@ test('accounting competency assessment has three levels and per-domain results',
   }
   assert.ok(academy.includes('function accountingDomainPerformance'));
   assert.ok(academy.includes('domainResults:Array.isArray(result.domainResults)'));
-  assert.ok(worker.includes('const domainResults = staticCourse'));
+  assert.ok(worker.includes('const questionDomains = questions.map'));
   assert.ok(worker.includes('domainResults, at, completed'));
   assert.ok(worker.includes('domainResults } : {})'));
 });
