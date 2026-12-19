@@ -3382,7 +3382,8 @@ export default {
           const unitRows=await env.CORE_DB.prepare("SELECT org_unit_id,parent_org_unit_id,unit_type,code,name,status FROM org_units WHERE company_id=? AND status='active' ORDER BY unit_type,name COLLATE NOCASE").bind(companyId).all();
           const visibleUnits=(unitRows.results||[]).filter(unit=>enterpriseUnitAllowed(access,unit.org_unit_id));
           const editableUnits=(unitRows.results||[]).filter(unit=>enterpriseUnitAllowed(editable,unit.org_unit_id));
-          companies.push({...company,canEdit:!!editable.allowed,companyWide:!!access.companyWide,canEditUnassigned:!!editable.companyWide,orgUnits:visibleUnits,editableOrgUnits:editableUnits});
+          const jobTitleRows=await env.CORE_DB.prepare("SELECT job_title_id,code,name FROM job_titles WHERE company_id=? AND status='active' ORDER BY name COLLATE NOCASE").bind(companyId).all();
+          companies.push({...company,canEdit:!!editable.allowed,companyWide:!!access.companyWide,canEditUnassigned:!!editable.companyWide,orgUnits:visibleUnits,editableOrgUnits:editableUnits,jobTitles:jobTitleRows.results||[]});
         }
         return json({companies},200,cors);
       } catch(error) {
