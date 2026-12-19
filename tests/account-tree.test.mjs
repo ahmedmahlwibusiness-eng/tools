@@ -90,6 +90,14 @@ test('account builder stays local and exposes Excel plus JSON backup and restore
   assert.doesNotMatch(app, /fetch\s*\(/);
 });
 
+test('account directory uses a compact Onyx-style one-screen desktop layout', () => {
+  assert.match(css, /min-height: 650px/);
+  assert.match(css, /overflow:hidden/);
+  assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /background-color:#fff8df/);
+  assert.match(page, /assets\/account-tree\.css\?v=3/);
+});
+
 test('account tree is listed on the tools-center home page in its accounting group', () => {
   assert.ok(core.includes("id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html'"));
   assert.ok(core.includes("id:'accounts',title:'المحاسبة والدليل'"));
