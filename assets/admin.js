@@ -826,7 +826,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   adminContext=await request('/api/admin/context','GET',null,adminToken);
   $('admin-panel').hidden=false;
   if(adminContext.isAssistant){
-   document.querySelectorAll('[data-admin-tab]').forEach(function(tab){var key=tab.getAttribute('data-admin-tab');var allowed=(key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory);tab.hidden=!allowed;if(allowed&&key==='access'){tab.classList.add('is-active');tab.setAttribute('aria-selected','true')}});
+   document.querySelectorAll('[data-admin-tab]').forEach(function(tab){var key=tab.getAttribute('data-admin-tab');var allowed=(key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory);tab.hidden=!allowed;if(allowed&&((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&!adminContext.canManageInternalToolPermissions))){tab.classList.add('is-active');tab.setAttribute('aria-selected','true')}});
    document.querySelectorAll('[data-admin-panel]').forEach(function(panel){var key=panel.getAttribute('data-admin-panel');panel.hidden=!((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory));});
    $('internal-users-panel').hidden=true;$('organization-directory-panel').hidden=!adminContext.canManageOrganizationDirectory;
   }
