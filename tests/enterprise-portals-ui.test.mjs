@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [managerHtml,managerJs,linkHtml,linkJs,homeHtml,adminHtml,adminJs,labHtml,labJs] = await Promise.all([
+const [managerHtml,managerJs,linkHtml,linkJs,homeHtml,adminHtml,adminJs,labHtml,labJs,companyHtml,companyJs,companyCss] = await Promise.all([
   readFile(new URL('../enterprise-manager.html', import.meta.url), 'utf8'),
   readFile(new URL('../assets/enterprise-manager.js', import.meta.url), 'utf8'),
   readFile(new URL('../enterprise-link.html', import.meta.url), 'utf8'),
@@ -11,7 +11,10 @@ const [managerHtml,managerJs,linkHtml,linkJs,homeHtml,adminHtml,adminJs,labHtml,
   readFile(new URL('../enterprise-admin.html', import.meta.url), 'utf8'),
   readFile(new URL('../assets/enterprise-admin.js', import.meta.url), 'utf8'),
   readFile(new URL('../enterprise-lab.html', import.meta.url), 'utf8'),
-  readFile(new URL('../assets/enterprise-lab.js', import.meta.url), 'utf8')
+  readFile(new URL('../assets/enterprise-lab.js', import.meta.url), 'utf8'),
+  readFile(new URL('../company/index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../company/company.js', import.meta.url), 'utf8'),
+  readFile(new URL('../company/company.css', import.meta.url), 'utf8')
 ]);
 
 test('manager portal uses permission-derived scopes and does not expose admin grant controls', () => {
@@ -26,6 +29,7 @@ test('manager portal uses permission-derived scopes and does not expose admin gr
   assert.match(managerJs, /employment_number_changed|employee_number_changed/);
   assert.doesNotMatch(managerJs, /\/api\/enterprise\/v1\/grants/);
   assert.doesNotMatch(managerJs, /innerHTML\s*=/);
+  assert.match(managerHtml, /href="company\/">العودة إلى نظام الشركة/);
 });
 
 test('employee link portal asks for company code and employee number and requires manager approval', () => {
@@ -37,17 +41,29 @@ test('employee link portal asks for company code and employee number and require
   assert.match(linkJs, /employeeNumber:\s*employeeNumber/);
   assert.match(linkJs, /\/api\/enterprise\/v1\/account-link-status/);
   assert.match(linkJs, /\/api\/enterprise\/v1\/account-link-requests/);
+  assert.match(linkHtml, /href="company\/">العودة إلى نظام الشركة/);
 });
 
-test('homepage exposes the two new enterprise self-service entry points', () => {
-  assert.match(homeHtml, /<nav class="workspace-enterprise-shortcuts"[^>]*hidden/);
-  assert.match(homeHtml, /fetch\(base\+'\/api\/enterprise\/v1\/status'/);
-  assert.match(homeHtml, /href="enterprise-link\.html"/);
-  assert.match(homeHtml, /href="enterprise-manager\.html"/);
-  assert.match(homeHtml, /id="enterprise-lab-shortcut"[^>]*hidden/);
-  assert.match(homeHtml, /api\/enterprise-lab\/access/);
-  assert.match(homeHtml, /TG\.getIdToken\(\)/);
-  assert.match(homeHtml, /enterprise-lab\.html/);
+test('company ERP is a separate portal and is not linked from the tools center', () => {
+  assert.doesNotMatch(homeHtml, /workspace-enterprise-shortcuts/);
+  assert.doesNotMatch(homeHtml, /enterprise-lab/);
+  assert.doesNotMatch(homeHtml, /enterprise-manager/);
+  assert.doesNotMatch(homeHtml, /enterprise-link/);
+  assert.match(companyHtml, /<base href="\.\.\/">/);
+  assert.match(companyHtml, /<title>نظام الشركة<\/title>/);
+  assert.doesNotMatch(companyHtml, /مركز الأدوات/);
+  assert.doesNotMatch(companyHtml, /href="\.\/"/);
+  assert.match(companyHtml, /href="enterprise-admin\.html\?lab=1"/);
+  assert.match(companyHtml, /id="company-select"/);
+  assert.match(companyHtml, /الحسابات والمالية/);
+  assert.match(companyHtml, /الموارد البشرية/);
+  assert.match(companyHtml, /المخازن والمخزون/);
+  assert.match(companyHtml, /الأصول الثابتة/);
+  assert.match(companyHtml, /التقارير/);
+  assert.match(companyJs, /api\/admin\/context/);
+  assert.match(companyJs, /canManageMemberPermissions/);
+  assert.match(companyJs, /api\/enterprise\/v1\/companies/);
+  assert.match(companyCss, /company-sidebar/);
 });
 
 test('system admin console reviews incoming account-link requests without requesting links for its own session', () => {
@@ -57,6 +73,7 @@ test('system admin console reviews incoming account-link requests without reques
   assert.match(adminJs, /account-link-requests/);
   assert.doesNotMatch(adminJs, /ec-link-person/);
   assert.doesNotMatch(adminJs, /ec-link-request/);
+  assert.match(adminHtml, /href="company\/">العودة إلى نظام الشركة/);
 });
 
 test('Preview lab landing page reveals test links only after a server-side system-admin check', () => {
@@ -66,6 +83,7 @@ test('Preview lab landing page reveals test links only after a server-side syste
   assert.match(labHtml, /enterprise-manager\.html/);
   assert.match(labHtml, /enterprise-link\.html/);
   assert.match(labHtml, /بيانات تجريبية فقط/);
+  assert.match(labHtml, /href="company\/">العودة إلى نظام الشركة/);
   assert.match(labJs, /\/api\/enterprise-lab\/access/);
   assert.match(adminJs, /labMode/);
   assert.match(managerJs, /labMode/);
