@@ -66,6 +66,13 @@ function renderOrganizationDirectory(){
     var input=document.createElement('input');input.type='text';input.maxLength=maxLength;input.value=value||'';label.appendChild(input);grid.appendChild(label);return input;
    }
    var id=field('المعرّف الثابت',item.id,64),name=field('الاسم الظاهر',item.name,100);
+   if(kind==='departments'){
+    var parentLabel=document.createElement('label');parentLabel.className='admin-field';parentLabel.appendChild(document.createTextNode('القسم الأعلى (اختياري)'));
+    var parentSelect=document.createElement('select');var rootOption=document.createElement('option');rootOption.value='';rootOption.textContent='قسم رئيسي';parentSelect.appendChild(rootOption);
+    (organizationDirectory.departments||[]).forEach(function(candidate){if(candidate.id===item.id)return;var option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.name||candidate.id;option.selected=candidate.id===item.parentId;parentSelect.appendChild(option)});
+    parentLabel.appendChild(parentSelect);grid.appendChild(parentLabel);
+    parentSelect.addEventListener('change',function(){item.parentId=parentSelect.value});
+   }
    var activeLabel=document.createElement('label');activeLabel.className='admin-check';
    var active=document.createElement('input');active.type='checkbox';active.checked=item.active!==false;
    activeLabel.appendChild(active);activeLabel.appendChild(document.createTextNode('متاح للاختيار'));
