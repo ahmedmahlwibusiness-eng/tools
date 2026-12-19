@@ -54,9 +54,17 @@ function renderBranches() {
   select.disabled=!units.some(function(unit){return unit.unit_type==='branch'&&unit.status==='active';});
 }
 function renderSummary() {
+  var branchId=$('#branch-select').value;
+  var visibleUnitIds=new Set();
+  if(branchId){
+    visibleUnitIds.add(branchId);
+    var changed=true;
+    while(changed){changed=false;units.forEach(function(unit){if(unit.parent_org_unit_id&&visibleUnitIds.has(unit.parent_org_unit_id)&&!visibleUnitIds.has(unit.org_unit_id)){visibleUnitIds.add(unit.org_unit_id);changed=true;}});}
+  }
+  var visibleEmployees=branchId?employments.filter(function(employee){return visibleUnitIds.has(employee.org_unit_id);}):employments;
   $('#metric-companies').textContent=String(companies.length);
-  $('#metric-units').textContent=String(units.length);
-  $('#metric-employees').textContent=String(employments.length);
+  $('#metric-units').textContent=String(branchId?Array.from(visibleUnitIds).length:units.length);
+  $('#metric-employees').textContent=String(visibleEmployees.length);
   var company=companies.find(function(item){return item.company_id===selectedCompany;});
   $('#setup-summary').textContent=company
     ? company.name+' ('+company.code+') · '+units.filter(function(x){return x.unit_type==='branch';}).length+' فروع · '+units.length+' وحدات تنظيمية · '+employments.length+' علاقات عمل.'
@@ -65,8 +73,11 @@ function renderSummary() {
 function loadCompany() {
   units=[];employments=[];
   if(!selectedCompany){renderBranches();renderSummary();return Promise.resolve();}
+  var unitRequest=systemAdmin
+    ? api('/api/enterprise/v1/org-units?companyId='+encodeURIComponent(selectedCompany))
+    : Promise.resolve({orgUnits:(companies.find(function(company){return company.company_id===selectedCompany;})||{}).orgUnits||[]});
   return Promise.all([
-    api('/api/enterprise/v1/org-units?companyId='+encodeURIComponent(selectedCompany)),
+    unitRequest,
     api('/api/enterprise/v1/employments?companyId='+encodeURIComponent(selectedCompany))
   ]).then(function(results){units=results[0].orgUnits||[];employments=results[1].employments||[];renderBranches();renderSummary();});
 }
@@ -88,8 +99,8 @@ function showSection(id) {
   document.querySelectorAll('[data-module]').forEach(function(button){button.classList.remove('active');});
 }
 function login() {
-  if(!window.TG||!TG.loggedIn()){say('سجّل الدخول بحساب مدير النظام للوصول إلى بوابة الشركة.');$('#company-login').hidden=false;return;}
-  say('جارٍ التحقق من صلاحية إدارة الشركة…');
+  if(!window.TG||!TG.loggedIn()){say('سجّل الدخول بحساب مخوّل للوصول إلى نظام الشركة.');$('#company-login').hidden=false;return;}
+  say('جارٍ التحقق من صلاحية الدخول ونطاق الشركة…');
   TG.getIdToken().then(function(value){
     if(!value)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
     token=value;
@@ -118,6 +129,7 @@ function login() {
 }
 $('#company-login').addEventListener('click',function(){if(window.TG)TG.goLogin();});
 $('#company-select').addEventListener('change',function(){selectedCompany=this.value;loadCompany().catch(function(error){$('#company-alert').textContent=error.message;});});
+$('#branch-select').addEventListener('change',renderSummary);
 document.querySelectorAll('[data-module]').forEach(function(button){button.addEventListener('click',function(){showModule(button.dataset.module);});});
 document.querySelectorAll('[data-section]').forEach(function(link){link.addEventListener('click',function(event){event.preventDefault();showSection(link.dataset.section);});});
 document.addEventListener('DOMContentLoaded',function(){if(!base){say('إعداد رابط خادم الشركة غير متاح.',true);return;}login();});
