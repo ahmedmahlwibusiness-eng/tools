@@ -25,5 +25,5 @@ test('system admin can assign overtime to internal staff accounts', () => {
 
 test('overtime page requires an authenticated account and explicit permission', () => {
   assert.match(page, /TG\.gate/);
-  assert.match(page, /ids\.indexOf\("overtime"\)/);
+  assert.match(page, /ids\.indexOf\(["']overtime["']\)/);
 });
