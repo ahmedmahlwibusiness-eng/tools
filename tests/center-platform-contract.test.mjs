@@ -102,8 +102,8 @@ test('new internal accounts cannot be created with the legacy admin role', () =>
 
 test('employee profile fields are stored and editable for both internal and email accounts', () => {
   for (const field of ['employeeNumber', 'department', 'specialization']) {
-    assert.ok(workerSource.includes(field + ': String(user.' + field), 'missing internal user field ' + field));
-    assert.ok(workerSource.includes('member.' + field + ' = String(data.' + field), 'missing email member update for ' + field));
+    assert.ok(workerSource.includes(field + ': String(user.' + field), 'missing internal user field ' + field);
+    assert.ok(workerSource.includes('member.' + field + ' = String(data.' + field), 'missing email member update for ' + field);
   }
   assert.ok(adminPage.includes('id="internal-employee-number"'));
   assert.ok(adminPage.includes('id="internal-department"'));
