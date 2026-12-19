@@ -167,3 +167,10 @@ test('academy certificate UI provides a print view and a QR verification link', 
   assert.ok(academy.includes('data-action="issue-certificate"'));
   assert.ok(academy.includes('data-action="print-certificate"'));
 });
+
+test('academy certificates use the saved employee display name and preserve a private ownership index', () => {
+  assert.ok(worker.includes('const employeeRecord = await academyProfileBySubject(env, subject)'));
+  assert.ok(worker.includes('employeeRecord && employeeRecord.displayName'));
+  assert.ok(worker.includes('ACADEMY_CERTIFICATE_ID_PREFIX'));
+  assert.ok(worker.includes('subjectHash, verificationCodeHash: codeHash'));
+});
