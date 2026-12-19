@@ -16,7 +16,7 @@
       nameEn: text(raw.nameEn, 140),
       parentId: text(raw.parentId, 100),
       classification: text(raw.classification, 60) || "other",
-      accountType: text(raw.accountType, 20) || "فرعي",
+      accountType: text(raw.accountType, 20) || (text(raw.parentId, 100) ? "فرعي" : "رئيسي"),
       group: text(raw.group, 90),
       analyticType: text(raw.analyticType, 60) || "none",
       cashFlowType: text(raw.cashFlowType, 40) || "none",
@@ -112,12 +112,11 @@
   function exportRows(accounts) {
     var list = sorted(accounts), byId = indexById(list);
     return list.map(function (account) {
-      var children = list.some(function (item) { return item.parentId === account.id; });
       return [
         account.code,
         account.name,
         levelOf(account, byId),
-        children ? "رئيسي" : "فرعي",
+        account.accountType,
         parentCode(account, byId)
       ];
     });
