@@ -47,6 +47,7 @@ jobs:
           node --check assets/budget.js
           node --check assets/budget-reports.js
           node --check assets/admin.js
+          node --check assets/enterprise-admin.js
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
           node --check assets/certificate.js
