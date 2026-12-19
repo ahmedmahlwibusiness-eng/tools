@@ -30,7 +30,7 @@ test('overtime page provides full Excel backup and restore controls plus local r
 
 test('overtime state is held in memory and is not sent to external storage', () => {
   assert.doesNotMatch(app,/localStorage|sessionStorage|indexedDB|fetch\s*\(/);
-  assert.match(page,/لا تُحفظ تلقائياً على الخادم/);
+  assert.match(page,/لا تُرسل البيانات إلى قاعدة بيانات أو على الخادم/);
   assert.match(app,/beforeunload/);
 });
 
