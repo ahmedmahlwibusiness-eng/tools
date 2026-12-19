@@ -10,7 +10,6 @@ crons = ["* * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://ahmedmahlwibusiness-eng.github.io"
-ENTERPRISE_LAB_ENABLED = "true"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
@@ -86,13 +85,7 @@ new_sqlite_classes = ["OrgChartRoom"]
 tag = "v4"
 new_sqlite_classes = ["OvertimeStore"]
 
-[[d1_databases]]
-binding = "CORE_PREVIEW_DB"
-database_name = "tools-center-db"
-database_id = "97102c32-9332-4be0-96b5-1fd756eaa4a8"
-
 [previews.vars]
-CORE_DIRECTORY_ENABLED = "true"
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
@@ -107,15 +100,9 @@ PUSH_TARGET_URL = "https://ahmedmahlwibusiness-eng.github.io/tools/"
 binding = "ACCESS_KV"
 id = "d3049f2a753841f38450f76318cba869"
 
-[[previews.d1_databases]]
-binding = "CORE_DB"
-database_name = "tools-center-db"
-database_id = "97102c32-9332-4be0-96b5-1fd756eaa4a8"
-
 [[previews.durable_objects.bindings]]
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
-
 
 [[previews.ratelimits]]
 name = "AI_RATE_LIMIT"
