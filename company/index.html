@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#132b3b">
+  <meta name="description" content="نظام إدارة الشركة المتكامل: الحسابات والموارد البشرية والمخازن والأصول والتقارير.">
+  <base href="../">
+  <title>نظام الشركة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+  <link rel="stylesheet" href="company/company.css?v=1">
+</head>
+<body class="company-body">
+  <div id="chrome" hidden></div>
+  <main class="company-app">
+    <section id="company-auth" class="company-auth" aria-live="polite">
+      <div class="auth-panel">
+        <span class="company-mark">ERP</span>
+        <p class="eyebrow">ENTERPRISE MANAGEMENT SYSTEM</p>
+        <h1>نظام الشركة</h1>
+        <p>منصة مستقلة لإدارة أعمال الشركة ووحداتها التشغيلية والمالية.</p>
+        <div id="company-auth-status" class="company-status" role="status">جارٍ التحقق من جلسة الدخول…</div>
+        <button id="company-login" class="company-primary" type="button" hidden>تسجيل الدخول</button>
+      </div>
+    </section>
+
+    <section id="company-workspace" hidden>
+      <header class="company-topbar">
+        <div class="company-brand">
+          <div class="company-brand-mark">ERP</div>
+          <div><strong>نظام الشركة</strong><small>إدارة مؤسسية متكاملة</small></div>
+        </div>
+        <div class="company-context">
+          <label>الشركة
+            <select id="company-select" aria-label="الشركة"><option value="">تحميل الشركات…</option></select>
+          </label>
+          <label>الفرع
+            <select id="branch-select" aria-label="الفرع" disabled><option value="">كل الفروع</option></select>
+          </label>
+          <span class="company-environment" id="company-environment">بيئة معاينة</span>
+          <button id="company-signout" class="company-quiet" type="button">تسجيل الخروج</button>
+        </div>
+      </header>
+
+      <div class="company-layout">
+        <aside class="company-sidebar">
+          <div class="sidebar-caption">مساحة الشركة</div>
+          <a class="sidebar-link active" href="#overview" data-section="overview"><span>▦</span> لوحة الشركة</a>
+          <a class="sidebar-link" href="#setup" data-section="setup"><span>⌘</span> الشركات والفروع</a>
+          <div class="sidebar-caption">الأنظمة الرئيسية</div>
+          <button class="sidebar-link" type="button" data-module="accounting"><span>▤</span> الحسابات والمالية <small>قيد التأسيس</small></button>
+          <button class="sidebar-link" type="button" data-module="hr"><span>♙</span> الموارد البشرية <small>أساس جزئي</small></button>
+          <button class="sidebar-link" type="button" data-module="inventory"><span>▦</span> المخازن والمخزون <small>قيد التأسيس</small></button>
+          <button class="sidebar-link" type="button" data-module="assets"><span>▣</span> الأصول الثابتة <small>قيد التأسيس</small></button>
+          <button class="sidebar-link" type="button" data-module="reports"><span>▥</span> التقارير <small>قيد التأسيس</small></button>
+          <div class="sidebar-caption">إدارة النظام</div>
+          <a class="sidebar-link" href="#permissions" data-section="permissions"><span>⚿</span> الصلاحيات وسير العمل</a>
+        </aside>
+
+        <section class="company-content">
+          <div class="content-head">
+            <div>
+              <p class="eyebrow">COMPANY OVERVIEW</p>
+              <h1 id="view-title">لوحة الشركة</h1>
+              <p id="view-description">نظرة موحدة على الأنظمة والبيانات التابعة للشركة المحددة.</p>
+            </div>
+            <a class="company-primary link-button" href="enterprise-admin.html?lab=1">إعداد الشركة والهيكل</a>
+          </div>
+
+          <div id="company-alert" class="company-alert" role="status">البيانات المؤسسية تعمل حالياً في بيئة المعاينة المنفصلة.</div>
+
+          <div id="overview-view">
+            <div class="company-metrics">
+              <article class="metric-card"><span>الشركات المسجلة</span><strong id="metric-companies">—</strong><small>في سجل المجموعة</small></article>
+              <article class="metric-card"><span>الفروع والوحدات</span><strong id="metric-units">—</strong><small>ضمن الشركة المحددة</small></article>
+              <article class="metric-card"><span>علاقات العمل</span><strong id="metric-employees">—</strong><small>سجلات الموظفين الوظيفية</small></article>
+              <article class="metric-card"><span>الفترة المالية</span><strong>غير مفعّلة</strong><small>تُنشأ ضمن وحدة الحسابات</small></article>
+            </div>
+
+            <section class="company-panel">
+              <div class="panel-heading"><div><h2>أنظمة الشركة</h2><p>كل نظام يعمل على بيانات الشركة نفسها، ولا يُدار كأداة منفصلة داخل مركز الأدوات.</p></div></div>
+              <div class="module-grid">
+                <article class="module-card module-foundation">
+                  <div class="module-symbol">▤</div><div class="module-meta"><span class="state-pill partial">أساس موجود</span><h3>الحسابات والمالية</h3><p>دليل الحسابات، القيود اليومية، الأستاذ العام، ميزان المراجعة، والقوائم المالية.</p></div>
+                  <small>المرحلة التالية: ربط الدليل بدفتر الأستاذ والقيود والترحيل.</small>
+                </article>
+                <article class="module-card module-foundation">
+                  <div class="module-symbol">♙</div><div class="module-meta"><span class="state-pill partial">أساس جزئي</span><h3>الموارد البشرية</h3><p>ملف الموظف، الهيكل الإداري، الوظائف، مراكز التكلفة، الحضور والإجازات والرواتب.</p></div>
+                  <small>الموجود: سجل الأشخاص وعلاقات العمل وبعض الصلاحيات. لم تكتمل دورة الموارد البشرية.</small>
+                </article>
+                <article class="module-card">
+                  <div class="module-symbol">▦</div><div class="module-meta"><span class="state-pill planned">قيد التأسيس</span><h3>المخازن والمخزون</h3><p>الأصناف والوحدات والمواقع، الاستلام والصرف والتحويل والجرد والتقييم.</p></div>
+                  <small>سيُربط كل مستودع بفرع ومراكز تكلفة وحسابات المخزون.</small>
+                </article>
+                <article class="module-card">
+                  <div class="module-symbol">▣</div><div class="module-meta"><span class="state-pill planned">قيد التأسيس</span><h3>الأصول الثابتة</h3><p>سجل الأصول، الإضافات، المواقع والعهد، الإهلاك، النقل والاستبعاد.</p></div>
+                  <small>سترتبط الأصول بدليل الحسابات ومراكز التكلفة والقيود المالية.</small>
+                </article>
+                <article class="module-card">
+                  <div class="module-symbol">▥</div><div class="module-meta"><span class="state-pill planned">قيد التأسيس</span><h3>التقارير والتحليل</h3><p>تقارير مالية وتشغيلية وإدارية موحدة حسب الشركة والفرع والفترة والقسم.</p></div>
+                  <small>لا تُعرض تقارير مالية قبل اكتمال مصادر البيانات والترحيل المحاسبي.</small>
+                </article>
+              </div>
+            </section>
+
+            <section class="company-panel">
+              <div class="panel-heading"><div><h2>الترابط بين الأنظمة</h2><p>المعاملة التشغيلية تُسجل مرة واحدة، ثم تنعكس في الوحدات ذات العلاقة.</p></div></div>
+              <div class="integration-flow">
+                <div><strong>الموارد البشرية</strong><small>الرواتب والاستحقاقات</small></div><b>←</b>
+                <div><strong>المحاسبة</strong><small>القيود والترحيل</small></div><b>←</b>
+                <div><strong>التقارير</strong><small>النتائج المالية</small></div>
+              </div>
+              <div class="integration-flow">
+                <div><strong>المخازن</strong><small>الحركة والتكلفة</small></div><b>←</b>
+                <div><strong>المحاسبة</strong><small>المخزون والتكلفة</small></div><b>←</b>
+                <div><strong>التقارير</strong><small>الرصيد والانحراف</small></div>
+              </div>
+              <div class="integration-flow">
+                <div><strong>الأصول</strong><small>الإضافة والإهلاك</small></div><b>←</b>
+                <div><strong>المحاسبة</strong><small>الأصل ومجمع الإهلاك</small></div><b>←</b>
+                <div><strong>التقارير</strong><small>القيمة الدفترية</small></div>
+              </div>
+            </section>
+          </div>
+
+          <div id="module-view" class="company-panel" hidden>
+            <div class="panel-heading"><div><h2 id="module-title"></h2><p id="module-description"></p></div></div>
+            <div id="module-status" class="module-status"></div>
+            <a class="company-primary link-button" href="enterprise-admin.html?lab=1">إدارة بيانات الشركة والهيكل المؤسسي</a>
+          </div>
+
+          <div id="setup-view" class="company-panel" hidden>
+            <div class="panel-heading"><div><h2>الشركات والفروع والوحدات</h2><p>هذه هي البيانات المرجعية المشتركة التي تعتمد عليها جميع أنظمة الشركة.</p></div></div>
+            <div id="setup-summary" class="setup-summary">اختر شركة لعرض ملخص هيكلها.</div>
+            <a class="company-primary link-button" href="enterprise-admin.html?lab=1">فتح إعدادات الشركة والموظفين</a>
+          </div>
+
+          <div id="permissions-view" class="company-panel" hidden>
+            <div class="panel-heading"><div><h2>الصلاحيات وسير العمل</h2><p>تُبنى الصلاحيات على الشركة والفرع والوحدة التنظيمية والنظام والإجراء.</p></div></div>
+            <div class="permission-grid">
+              <div><strong>مدير النظام</strong><small>إعداد الشركات والسياسات وتفويض المديرين.</small></div>
+              <div><strong>مدير الفرع</strong><small>إدارة بيانات الفرع ضمن النطاق الممنوح.</small></div>
+              <div><strong>مدير القسم</strong><small>متابعة موظفي القسم وعملياته دون تجاوز نطاقه.</small></div>
+              <div><strong>المحاسب ومستخدمو الأنظمة</strong><small>صلاحيات مستقلة للعرض والإدخال والمراجعة والاعتماد.</small></div>
+            </div>
+          </div>
+
+          <footer class="company-footer">نظام الشركة المستقل · بيانات المعاينة منفصلة عن بيانات الإنتاج · لا توجد صلة تنقل المستخدم إلى مركز الأدوات.</footer>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="assets/config.js?v=10"></script>
+  <script src="assets/core.js?v=69"></script>
+  <script src="company/company.js?v=1"></script>
+  <script>TG.init();</script>
+</body>
+</html>
