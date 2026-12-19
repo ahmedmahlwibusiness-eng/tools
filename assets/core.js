@@ -297,12 +297,12 @@ var TI={
  rec:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
  budget:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M7 7h4v4H7zM13 7h4M13 10h4M7 14h10M7 17h10"/></svg>'};
 TI.whiteboard='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M8 22h8M12 19v3M8 9h8M8 13h4"/></svg>';
-TI.certificates='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H4V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="m15 19 2 3 2-3"/></svg>';
+TI.account_tree='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12H18.5v4.5"/></svg>';\nTI.certificates='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H4V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="m15 19 2 3 2-3"/></svg>';
 TI.transfer_memos='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4M7 12h10M7 16h6"/><path d="m14 18 2 2 4-5"/></svg>';
 var TOOL_NAV_ICONS={
  ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
  ai_summarize:'list-collapse',ai_self:'target',ai_ideas:'lightbulb',ai_proofread:'spell-check',
- pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',whiteboard:'workflow',
+ pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',whiteboard:'workflow',
  certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
 };
 var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
@@ -320,7 +320,7 @@ var TOOLS=[
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
 
- {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},
+ {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},\n {id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html',d:'أنشئ دليل الحسابات الهرمي ببطاقات رئيسية وفرعية، وراجع تسلسله، وصدّر كشفاً منظماً إلى Excel.'},
  {id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html',d:'صمّم الكليشات والهياكل التنظيمية وشجر العلاقات وخرائط الأفكار وسير العمل والإنفوجرافيك، واستخدم مساعد Nano Banana.'},
  {id:'certificates',t:'مصمم الشهادات',u:'certificate-designer.html',d:'صمّم شهادات احترافية بهوية شركتك وأصدر دفعات من الأسماء عبر CSV.'},
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
@@ -330,7 +330,7 @@ var TOOLS=[
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
 var TOOL_GROUPS=[
  {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
- {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
+ {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},\n {id:'accounts',title:'المحاسبة والدليل',description:'إنشاء دليل حسابات هرمي ومراجعته وتصديره إلى Excel.',icon:'calculator',ids:['account_tree']},
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
  {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']},
  {id:'learning',title:'التعلم والتطوير المهني',description:'طوّر مهاراتك وافهم بيئة المصنع واختبر تقدمك.',icon:'book-open',ids:['employee_academy']}
