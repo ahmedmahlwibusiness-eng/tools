@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <meta name="robots" content="noindex"><title>إعدادات مركز الأدوات</title>
-<link rel="stylesheet" href="assets/tools.css?v=45"><link rel="stylesheet" href="assets/admin-compact.css?v=4">
+<link rel="stylesheet" href="assets/tools.css?v=45"><link rel="stylesheet" href="assets/admin-compact.css?v=4"><link rel="stylesheet" href="assets/admin-modern.css?v=1">
 <style>
 :root{--admin-radius:20px}
 .admin-shell{width:min(1500px,calc(100% - 3rem));margin:0 auto;padding:1.5rem 0 4rem;display:grid;gap:1rem}
@@ -77,8 +77,42 @@
 .reminder-admin-row .reminder-actions{display:flex;gap:.45rem;flex-wrap:wrap}
 </style>
 </head>
-<body>
-<main class="admin-shell">
+<body class="admin-page">
+<div class="admin-app" id="admin-app">
+ <aside class="admin-sidebar" id="admin-sidebar" aria-label="التنقل الإداري">
+  <a class="admin-brand" href="./" aria-label="العودة إلى مركز الأدوات">
+   <span class="admin-brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 48 48" fill="none"><path d="M24 3 44 14.5 24 26 4 14.5 24 3Z" fill="#38BDF8"/><path d="M4 23.5 24 35 44 23.5" stroke="#A78BFA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 32.5 24 44 44 32.5" stroke="#7C3AED" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   </span>
+   <span class="admin-brand-copy"><strong>مركز الأدوات</strong><small>تطوير الذات وتنمية المهارات</small></span>
+  </a>
+  <div class="admin-sidebar-label">مساحة الإدارة</div>
+  <nav class="admin-side-nav" aria-label="أقسام الإعدادات">
+   <button type="button" data-admin-nav-target="accounts"><span class="admin-side-icon">♙</span><span>المستخدمون والحسابات</span></button>
+   <button type="button" data-admin-nav-target="access"><span class="admin-side-icon">▣</span><span>الصلاحيات والأدوار</span></button>
+   <button type="button" data-admin-nav-target="system"><span class="admin-side-icon">⌘</span><span>الدليل والتنظيم</span></button>
+   <button type="button" data-admin-nav-target="general"><span class="admin-side-icon">⚙</span><span>الإعدادات العامة</span></button>
+   <button type="button" data-admin-nav-target="reminders"><span class="admin-side-icon">♧</span><span>التنبيهات والتذكيرات</span></button>
+  </nav>
+  <div class="admin-sidebar-bottom">
+   <a href="enterprise-admin.html"><span>▦</span> إدارة الشركات والأقسام</a>
+   <a href="./"><span>↩</span> العودة إلى مركز الأدوات</a>
+   <div class="admin-sidebar-footnote"><span class="admin-live-dot"></span> لوحة إدارة مركز الأدوات</div>
+  </div>
+ </aside>
+ <button class="admin-sidebar-backdrop" id="admin-sidebar-backdrop" type="button" aria-label="إغلاق القائمة"></button>
+ <div class="admin-main">
+  <header class="admin-topbar">
+   <div class="admin-topbar-leading">
+    <button class="admin-menu-toggle" id="admin-menu-toggle" type="button" aria-label="فتح قائمة الإدارة" aria-expanded="false">☰</button>
+    <div class="admin-breadcrumb"><span>مركز الأدوات</span><i>/</i><strong>الإعدادات والإدارة</strong></div>
+   </div>
+   <div class="admin-topbar-actions">
+    <span class="admin-topbar-state"><span class="admin-live-dot"></span> مساحة إدارية آمنة</span>
+    <a class="admin-topbar-home" href="./">فتح المركز <span aria-hidden="true">↗</span></a>
+   </div>
+  </header>
+  <main class="admin-shell">
 <header class="admin-hero">
  <div class="hero-copy">
   <span class="hero-tag">⚙ لوحة المدير الرئيسية</span>
@@ -91,6 +125,16 @@
 <div id="admin-status" class="auth-card">جارٍ التحقق من صلاحيات المدير…</div>
 
 <section id="admin-panel" class="admin-panel" hidden>
+ <section class="admin-overview" id="admin-overview" hidden aria-label="اختصارات الإدارة">
+  <div class="admin-overview-heading"><div><span class="admin-overview-eyebrow">نظرة عامة</span><h2>إدارة المركز من مكان واحد</h2><p>اختر المجال الذي تريد إدارته، وستبقى إعداداتك ضمن مساحة موحدة.</p></div><span class="admin-overview-mark" aria-hidden="true">✦</span></div>
+  <div class="admin-summary-grid">
+   <button type="button" class="admin-summary-card" data-admin-nav-target="accounts"><span class="admin-summary-icon users">♙</span><span class="admin-summary-copy"><strong>المستخدمون والحسابات</strong><small>حسابات الدخول الداخلية والعضويات</small></span><span class="admin-summary-arrow">←</span></button>
+   <button type="button" class="admin-summary-card" data-admin-nav-target="access"><span class="admin-summary-icon shield">▣</span><span class="admin-summary-copy"><strong>الصلاحيات والأدوار</strong><small>تحديد الأدوات والمهام المسموح بها</small></span><span class="admin-summary-arrow">←</span></button>
+   <button type="button" class="admin-summary-card" data-admin-nav-target="system"><span class="admin-summary-icon tools">⌘</span><span class="admin-summary-copy"><strong>الدليل والتنظيم</strong><small>الأقسام والمسميات والهيكل الإداري</small></span><span class="admin-summary-arrow">←</span></button>
+   <button type="button" class="admin-summary-card" data-admin-nav-target="reminders"><span class="admin-summary-icon alerts">♧</span><span class="admin-summary-copy"><strong>التنبيهات والتذكيرات</strong><small>إدارة الرسائل والتنبيهات العامة</small></span><span class="admin-summary-arrow">←</span></button>
+   <button type="button" class="admin-summary-card" data-admin-nav-target="general"><span class="admin-summary-icon settings">⚙</span><span class="admin-summary-copy"><strong>الإعدادات العامة</strong><small>هوية المركز والمظهر والوحدات والأمان</small></span><span class="admin-summary-arrow">←</span></button>
+  </div>
+ </section>
  <nav class="admin-tabs" aria-label="أقسام إعدادات مركز الأدوات" role="tablist">
   <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="accounts"> <span>👥</span> الحسابات والصلاحيات</button>
   <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="access"><span>🛡️</span> إدارة الصلاحيات</button>
@@ -499,7 +543,9 @@
   <button class="btn primary" id="save-all" type="button">حفظ الصلاحيات</button>
  </div>
 </section>
-</main>
+  </main>
+ </div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=9"></script><script src="assets/core.js?v=73"></script><script src="assets/admin.js?v=72"></script>
@@ -507,11 +553,58 @@
 document.addEventListener("DOMContentLoaded",function(){
  var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));
  var panels=Array.from(document.querySelectorAll("[data-admin-panel]"));
+ var adminPanel=document.getElementById("admin-panel");
+ var overview=document.getElementById("admin-overview");
+ var navItems=Array.from(document.querySelectorAll("[data-admin-nav-target]"));
+ var app=document.getElementById("admin-app");
+ var menuToggle=document.getElementById("admin-menu-toggle");
+ var backdrop=document.getElementById("admin-sidebar-backdrop");
+ function syncNavigation(){
+  navItems.forEach(function(item){
+   var key=item.getAttribute("data-admin-nav-target");
+   var source=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")===key;});
+   var unavailable=!source||source.hidden||adminPanel.hidden;
+   item.hidden=unavailable;
+   item.disabled=unavailable;
+   var active=!!source&&source.classList.contains("is-active");
+   item.classList.toggle("is-active",active);
+   if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
+  });
+  var accounts=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")==="accounts";});
+  overview.hidden=adminPanel.hidden||!accounts||accounts.hidden||!accounts.classList.contains("is-active");
+ }
+ function openTab(key){
+  var target=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")===key;});
+  if(!target||target.hidden||adminPanel.hidden)return;
+  target.click();
+  syncNavigation();
+  closeMobileMenu();
+ }
+ function closeMobileMenu(){
+  app.classList.remove("sidebar-open");
+  if(menuToggle)menuToggle.setAttribute("aria-expanded","false");
+ }
  tabs.forEach(function(tab){tab.addEventListener("click",function(){
   var key=tab.getAttribute("data-admin-tab");
   tabs.forEach(function(item){var active=item===tab;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));});
   panels.forEach(function(panel){panel.hidden=panel.getAttribute("data-admin-panel")!==key;});
+  syncNavigation();
  });});
+ navItems.forEach(function(item){item.addEventListener("click",function(){openTab(item.getAttribute("data-admin-nav-target"));});});
+ if(menuToggle)menuToggle.addEventListener("click",function(){
+  var opening=!app.classList.contains("sidebar-open");
+  app.classList.toggle("sidebar-open",opening);
+  menuToggle.setAttribute("aria-expanded",String(opening));
+ });
+ if(backdrop)backdrop.addEventListener("click",closeMobileMenu);
+ document.addEventListener("keydown",function(event){if(event.key==="Escape")closeMobileMenu();});
+ if(window.MutationObserver){
+  var observer=new MutationObserver(syncNavigation);
+  observer.observe(adminPanel,{attributes:true,attributeFilter:["hidden"]});
+  var tabNav=document.querySelector(".admin-tabs");
+  if(tabNav)observer.observe(tabNav,{subtree:true,attributes:true,attributeFilter:["hidden","class"]});
+ }
+ syncNavigation();
 });
 </script>
 </body></html>
