@@ -5110,6 +5110,137 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+
+    // Aggregated competency gaps for academy administrators. No employee names or individual scores are returned.
+    if (url.pathname === "/api/academy/competency-report" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) {
+        return json({ error: { message: "تقارير فجوات الكفاءات متاحة لمدير الأكاديمية فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const matrix = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json");
+        const competencies = (Array.isArray(matrix && matrix.competencies) ? matrix.competencies : [])
+          .filter(item => item && item.active === true);
+        const metrics = new Map(competencies.map(item => [String(item.id), {
+          competencyId: String(item.id), title: String(item.title || ""),
+          category: String(item.category || "مهنية"), requiredLevel: Math.max(1, Math.min(5, Number(item.requiredLevel) || 1)),
+          assignedEmployees: 0, selfAssessed: 0, managerAssessed: 0,
+          selfTotal: 0, managerTotal: 0, gapCount: 0, managerBelowTargetCount: 0,
+          managerMissingCount: 0
+        }]));
+        const groups = new Map();
+        let employees = 0, selfReviewed = 0, managerReviewed = 0;
+        const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
+        const internalKeys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+        const profiles = [];
+        for (const item of memberKeys.slice(0, 5000)) {
+          const member = await env.ACCESS_KV.get(item.name, "json");
+          if (!member || String(member.approvalStatus || "approved") !== "approved" ||
+              String(member.accountStatus || "active") !== "active") continue;
+          const subject = String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length));
+          if (!subject) continue;
+          profiles.push({
+            subject, displayName: String(member.displayName || member.email || subject).slice(0, 80),
+            department: String(member.department || "").trim().slice(0, 100),
+            jobTitle: String(member.jobTitle || "").trim().slice(0, 100)
+          });
+        }
+        for (const item of internalKeys.slice(0, 1000)) {
+          const user = await env.ACCESS_KV.get(item.name, "json");
+          if (!user || !user.username || user.enabled !== true) continue;
+          profiles.push({
+            subject: "internal:" + String(user.username),
+            displayName: String(user.displayName || user.username).slice(0, 80),
+            department: "", jobTitle: String(user.jobTitle || "").trim().slice(0, 100)
+          });
+        }
+        for (const profile of profiles) {
+          const assigned = competencies.filter(item =>
+            academyAudienceListMatches(profile, item.departments, item.jobTitles));
+          if (!assigned.length) continue;
+          employees++;
+          const evaluationKey = ACADEMY_EVALUATION_PREFIX + await sha256Hex(profile.subject);
+          const record = await env.ACCESS_KV.get(evaluationKey, "json") || {};
+          const selfMap = new Map((Array.isArray(record.selfAssessments) ? record.selfAssessments : [])
+            .map(item => [String(item.competencyId || ""), item]));
+          const managerMap = new Map((Array.isArray(record.managerReviews) ? record.managerReviews : [])
+            .map(item => [String(item.competencyId || ""), item]));
+          if (record.selfSubmittedAt && selfMap.size) selfReviewed++;
+          if (record.managerReviewedAt && managerMap.size) managerReviewed++;
+          const groupKey = (profile.department || "قسم غير محدد") + "||" + (profile.jobTitle || "مسمى غير محدد");
+          if (!groups.has(groupKey)) groups.set(groupKey, {
+            department: profile.department || "غير محدد",
+            jobTitle: profile.jobTitle || "غير محدد",
+            employeeCount: 0, assignedCompetencies: 0, managerAssessed: 0,
+            managerTotal: 0, gapCount: 0, managerMissingCount: 0
+          });
+          const group = groups.get(groupKey);
+          group.employeeCount++;
+          for (const competency of assigned) {
+            const id = String(competency.id);
+            const metric = metrics.get(id);
+            if (!metric) continue;
+            metric.assignedEmployees++;
+            group.assignedCompetencies++;
+            const self = selfMap.get(id);
+            const manager = managerMap.get(id);
+            const selfLevel = self && Number.isInteger(Number(self.level)) ? Math.max(1, Math.min(5, Number(self.level))) : null;
+            const managerLevel = manager && Number.isInteger(Number(manager.level)) ? Math.max(1, Math.min(5, Number(manager.level))) : null;
+            if (selfLevel !== null) { metric.selfAssessed++; metric.selfTotal += selfLevel; }
+            if (managerLevel !== null) {
+              metric.managerAssessed++; metric.managerTotal += managerLevel;
+              group.managerAssessed++; group.managerTotal += managerLevel;
+            } else {
+              metric.managerMissingCount++; group.managerMissingCount++;
+            }
+            const observed = managerLevel !== null ? managerLevel : selfLevel;
+            if (observed === null || observed < metric.requiredLevel) {
+              metric.gapCount++; group.gapCount++;
+            }
+            if (managerLevel !== null && managerLevel < metric.requiredLevel) metric.managerBelowTargetCount++;
+          }
+        }
+        const competencyReport = [...metrics.values()].filter(item => item.assignedEmployees > 0).map(item => ({
+          competencyId: item.competencyId, title: item.title, category: item.category,
+          requiredLevel: item.requiredLevel, assignedEmployees: item.assignedEmployees,
+          selfAssessed: item.selfAssessed, managerAssessed: item.managerAssessed,
+          selfAverage: item.selfAssessed ? Math.round(item.selfTotal / item.selfAssessed * 10) / 10 : null,
+          managerAverage: item.managerAssessed ? Math.round(item.managerTotal / item.managerAssessed * 10) / 10 : null,
+          gapCount: item.gapCount, managerBelowTargetCount: item.managerBelowTargetCount,
+          managerMissingCount: item.managerMissingCount
+        })).sort((left, right) => right.gapCount - left.gapCount || left.title.localeCompare(right.title, "ar"));
+        const visibleGroups = [...groups.values()].filter(group => group.employeeCount >= 3).map(group => ({
+          department: group.department, jobTitle: group.jobTitle, employeeCount: group.employeeCount,
+          managerAssessed: group.managerAssessed,
+          managerAverage: group.managerAssessed ? Math.round(group.managerTotal / group.managerAssessed * 10) / 10 : null,
+          gapCount: group.gapCount, managerMissingCount: group.managerMissingCount
+        })).sort((left, right) => right.gapCount - left.gapCount);
+        const totals = competencyReport.reduce((sum, item) => ({
+          assigned: sum.assigned + item.assignedEmployees,
+          gaps: sum.gaps + item.gapCount,
+          missingManager: sum.missingManager + item.managerMissingCount
+        }), { assigned: 0, gaps: 0, missingManager: 0 });
+        return json({
+          employeeCount: employees,
+          employeesWithSelfAssessment: selfReviewed,
+          employeesWithManagerReview: managerReviewed,
+          competencyCount: competencyReport.length,
+          assignmentCount: totals.assigned,
+          gapCount: totals.gaps,
+          managerMissingCount: totals.missingManager,
+          competencies: competencyReport,
+          groups: visibleGroups,
+          suppressedGroups: [...groups.values()].filter(group => group.employeeCount < 3).length,
+          updatedAt: new Date().toISOString()
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إعداد تقرير فجوات الكفاءات." } }, 503, cors);
+      }
+    }
+
     // The academy overview exposes aggregate counts only; it never returns individual scores or identities.
     if (url.pathname === "/api/academy/overview" && request.method === "GET") {
       let identity;
