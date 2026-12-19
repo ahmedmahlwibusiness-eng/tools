@@ -1494,7 +1494,7 @@ async function readOrganizationDirectory(env) {
   const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
-const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers"];
+const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers", "manage_system_intelligence"];
 export function cleanAssistantScopes(input) {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
@@ -1514,6 +1514,9 @@ function canManageMemberPermissions(identity, env) {
 }
 function canManageInternalToolPermissions(identity, env) {
   return !!(identity && (isAdmin(identity.email, env, identity) || hasAssistantScope(identity, "manage_tool_permissions")));
+}
+function canManageSystemIntelligence(identity, env) {
+  return !!(identity && (canManageMemberPermissions(identity, env) || hasAssistantScope(identity, "manage_system_intelligence")));
 }
 function isBudgetManager(identity, env) {
   return !!(identity && isAdmin(identity.email, env, identity));
@@ -7695,7 +7698,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "فحص حالة النظام متاح لمالك النظام فقط." } }, 403, cors);
+      if (!canManageSystemIntelligence(auth, env)) return json({ error: { message: "فحص ذكاء النظام متاح لمالك النظام أو المساعد المفوض بهذه الصلاحية فقط." } }, 403, cors);
       const checks = [
         { id: "storage", label: "مخزن البيانات ACCESS_KV", ready: !!env.ACCESS_KV, detail: env.ACCESS_KV ? "مرتبط بالخادم" : "غير مرتبط" },
         { id: "assets", label: "ملفات واجهة الموقع", ready: !!env.ASSETS, detail: env.ASSETS ? "ربط الأصول متاح" : "ربط الأصول غير متاح" },
@@ -7713,7 +7716,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
       const assistant = auth.internal === true && auth.role === "assistant";
-      if (!isAdmin(auth.email, env, auth) && !(assistant && Array.isArray(auth.assistantScopes) && (auth.assistantScopes.includes("manage_tool_permissions") || auth.assistantScopes.includes("manage_organization_directory")))) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية أو المساعد المفوض." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth) && !(assistant && Array.isArray(auth.assistantScopes) && (auth.assistantScopes.includes("manage_tool_permissions") || auth.assistantScopes.includes("manage_organization_directory") || auth.assistantScopes.includes("manage_system_intelligence")))) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية أو المساعد المفوض." } }, 403, cors);
       return json({
         isAssistant: assistant,
         canManageOrganizationDirectory: canManageMemberPermissions(auth, env) || hasAssistantScope(auth, "manage_organization_directory"),
@@ -7722,6 +7725,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         isOwner: auth.internal === true ? auth.role === "owner" : true,
         canManageMemberPermissions: canManageMemberPermissions(auth, env),
         canManageInternalToolPermissions: canManageInternalToolPermissions(auth, env),
+        canManageSystemIntelligence: canManageSystemIntelligence(auth, env),
         canManageGlobalSettings: canManageMemberPermissions(auth, env)
       }, 200, cors);
     }
