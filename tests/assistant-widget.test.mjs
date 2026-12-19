@@ -55,7 +55,9 @@ test('outside pointer click closes the assistant without hijacking focus', () =>
 test('assistant responses are typed by grapheme and step lists use a separate message', () => {
   assert.ok(widget.includes('function typeText(target, text)'));
   assert.ok(widget.includes('Intl.Segmenter'));
-  assert.ok(widget.includes('window.setTimeout(tick, 11)'));
+  assert.ok(widget.includes('var baseDelay = reduced ? 34 : 28;'));
+  assert.ok(widget.includes('target.classList.add(\'is-typing\')'));
+  assert.ok(widget.includes('/[.!?؟۔]/.test(character)'));
   assert.ok(widget.includes('renderAssistantAnswer(answer, !!result.truncated)'));
   assert.ok(widget.includes("section.type === 'steps' ? ' is-steps' : ''"));
   assert.ok(widget.includes("className = 'tg-assistant-step-list'"));
@@ -74,6 +76,11 @@ test('assistant uses an animated robot avatar and state-aware speaking motion', 
   assert.match(css, /@keyframes tgRobotWave/);
   assert.match(css, /@keyframes tgRobotMouth/);
   assert.match(css, /\.is-speaking \.tg-robot-mouth-open/);
+  assert.match(css, /z-index:2147483000/);
+  assert.match(css, /max-height:640px/);
+  assert.match(css, /@keyframes tgRobotGesture/);
+  assert.match(css, /@keyframes tgRobotTalk/);
+  assert.match(css, /is-typing:after/);
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
 
