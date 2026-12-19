@@ -331,7 +331,13 @@ const kv={
  async get(k,type){const v=kvData.get(k); if(v===undefined)return null; return type==='json'?JSON.parse(v):v},
  async put(k,v){kvData.set(k,String(v))},
  async delete(k){return kvData.delete(k)},
- async list({prefix=''}){return {keys:[...kvData.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name})),list_complete:true}}
+ async list({prefix='',limit=1000,cursor=''}) {
+  const names=[...kvData.keys()].filter(k=>k.startsWith(prefix)).sort();
+  const start=cursor?Math.max(0,Number(cursor)||0):0;
+  const selected=names.slice(start,start+limit);
+  const next=start+selected.length;
+  return {keys:selected.map(name=>({name})),list_complete:next>=names.length,cursor:String(next)};
+ }
 };
 env.ACCESS_KV=kv;
 env.ADMIN_EMAILS='admin@example.com';
@@ -952,7 +958,28 @@ const listedAccount=activeDirectory.users.find(user=>user.username==='accountant
 if(activeDirectoryResponse.status!==200||!listedAccount||listedAccount.activeSessions!==1) throw new Error('active session count was not reported to the account manager');
 const auditResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit',{headers:ownerHeaders}),env);
 const auditBody=await auditResponse.json();
-if(auditResponse.status!==200||!Array.isArray(auditBody.events)||!auditBody.events.some(event=>event.action==='user_created'&&event.target==='accountant1')) throw new Error('internal activity audit was not recorded or accessible');
+if(auditResponse.status!==200||!Array.isArray(auditBody.events)||!auditBody.events.some(event=>event.action==='user_created'&&event.target==='accountant1'&&event.actorRole==='owner')) throw new Error('internal activity audit was not recorded with its actor role or accessible');
+const auditFixtureAt=new Date(Date.now()+1000).toISOString();
+const auditReverseTimestamp=String(9999999999999-(Date.now()+1000)).padStart(13,'0');
+for(let i=0;i<12;i++){
+ const key='internal-audit-v2:'+auditReverseTimestamp+'-'+String(i).padStart(2,'0');
+ kvData.set(key,JSON.stringify({schemaVersion:2,id:key.slice('internal-audit-v2:'.length),at:auditFixtureAt,
+  actor:'audit-fixture',actorType:'internal',actorRole:'user',action:'fixture_probe',target:'fixture-'+i,result:'success'}));
+}
+const auditToday=auditFixtureAt.slice(0,10);
+const auditPageOneResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit?limit=10&actor=audit-fixture&action=fixture_probe&from='+auditToday+'&to='+auditToday,{headers:ownerHeaders}),env);
+const auditPageOne=await auditPageOneResponse.json();
+if(auditPageOneResponse.status!==200||auditPageOne.events.length!==10||!auditPageOne.nextPageToken||auditPageOne.events.some(event=>event.actor!=='audit-fixture')) {
+ throw new Error('filtered audit page did not return the expected first 10 matching rows: '+JSON.stringify(auditPageOne));
+}
+const auditPageTwoResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit?limit=10&actor=audit-fixture&action=fixture_probe&from='+auditToday+'&to='+auditToday+'&pageToken='+encodeURIComponent(auditPageOne.nextPageToken),{headers:ownerHeaders}),env);
+const auditPageTwo=await auditPageTwoResponse.json();
+if(auditPageTwoResponse.status!==200||auditPageTwo.events.length!==2||
+   auditPageOne.events.some(first=>auditPageTwo.events.some(second=>second.id===first.id))) {
+ throw new Error('audit pagination skipped or repeated fixture events: '+JSON.stringify(auditPageTwo));
+}
+const auditInvalidCursor=await worker.fetch(new Request('https://worker.test/api/admin/internal-audit?pageToken=not-a-valid-cursor',{headers:ownerHeaders}),env);
+if(auditInvalidCursor.status!==400) throw new Error('audit endpoint accepted a malformed page token');
 // Budget approval workflow: the owner designates one active internal administrator.
 const budgetPayload={
  title:'ميزانية التشغيل 2027',companyName:'شركة الاختبار',periodType:'monthly',
@@ -1714,7 +1741,8 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  const securityOverviewResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/overview',{headers:ownerHeaders}),env);
  const securityOverview=await securityOverviewResponse.json();
  if(securityOverviewResponse.status!==200||!Number.isInteger(securityOverview.internalActive)||!Number.isInteger(securityOverview.emailActive)||
-    !Number.isInteger(securityOverview.activeSessions)||!Number.isInteger(securityOverview.backupRecordCount)) {
+    !Number.isInteger(securityOverview.activeSessions)||!Number.isInteger(securityOverview.backupRecordCount)||
+    !securityOverview.ownerRecovery||securityOverview.ownerRecovery.ready!==false) {
   throw new Error('owner security overview did not return valid counters: '+JSON.stringify(securityOverview));
  }
  const securityBackupResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/backup',{headers:ownerHeaders}),env);
@@ -2012,6 +2040,15 @@ const ownerEmailConfirm=await worker.fetch(new Request('https://worker.test/api/
  body:JSON.stringify({code:ownerVerificationCode})
 }),env);
 if(ownerEmailConfirm.status!==200) throw new Error('owner recovery mailbox verification failed: '+await ownerEmailConfirm.text());
+const ownerRecoverySecurityOverview=await worker.fetch(new Request('https://worker.test/api/admin/security/overview',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerSecureSession.token}
+}),env);
+const ownerRecoverySecurityOverviewBody=await ownerRecoverySecurityOverview.json();
+if(ownerRecoverySecurityOverview.status!==200||ownerRecoverySecurityOverviewBody.ownerRecovery.ready!==true||
+ !ownerRecoverySecurityOverviewBody.ownerRecovery.emailVerified||!ownerRecoverySecurityOverviewBody.ownerRecovery.mailRelayConfigured||
+ ownerRecoverySecurityOverviewBody.ownerRecovery.maskedEmail!=='ow***@example.com') {
+ throw new Error('security overview did not report the verified owner recovery path accurately: '+JSON.stringify(ownerRecoverySecurityOverviewBody.ownerRecovery));
+}
 const ownerRecoverySettings=await worker.fetch(new Request('https://worker.test/api/auth/internal/owner-recovery/settings',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+recoveredOwnerSecureSession.token}
 }),env);
