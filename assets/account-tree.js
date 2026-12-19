@@ -544,8 +544,10 @@
     $("at-table-count").textContent = accounts.length + " " + cfg.plural;
   }
   function switchTreeMode(nextMode) {
+    if (collab.active) { toast("أنه جلسة المشاركة قبل الانتقال إلى شجرة أخرى.", true); return; }
     if (!MODE_CONFIG[nextMode] || nextMode === treeMode) return;
     persist();
+    try { localStorage.setItem("tg:account-tree-last-mode", nextMode); } catch (ignore) {}
     treeMode = nextMode;
     accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
     $("at-search").value = "";
@@ -588,7 +590,8 @@
   function persist() {
     try {
       localStorage.setItem(currentStorageKey(), JSON.stringify({ schemaVersion: 2, treeMode: treeMode, accounts: accounts }));
-      status("تم الحفظ على هذا الجهاز", "ok");
+      status(collab.active ? "تم الحفظ محلياً؛ جارٍ إرسال التحديث للمشاركين…" : "تم الحفظ على هذا الجهاز", "ok");
+      collabQueueSave();
       return true;
     } catch (error) {
       status("تعذر الحفظ المحلي؛ قد تكون مساحة المتصفح ممتلئة.", "bad");
@@ -763,9 +766,12 @@
     var box = $("at-code-warning"); box.textContent = ""; box.hidden = true;
   }
   function updateButtons() {
-    $("at-add-child").disabled = !selectedId;
-    $("at-add-sibling").disabled = !selectedId;
-    $("at-delete").disabled = !editingId;
+    var locked = !collabCanEdit();
+    $("at-add-child").disabled = locked || !selectedId;
+    $("at-add-sibling").disabled = locked || !selectedId;
+    $("at-add-root").disabled = locked;
+    $("at-delete").disabled = locked || !editingId;
+    collabApplyUI();
   }
   function selectAccount(id) {
     var account = accounts.find(function (a) { return a.id === id; });
@@ -776,6 +782,7 @@
     status("تم فتح الحساب " + account.code, "ok");
   }
   function startNew(parentId) {
+    if (!collabCanEdit()) { toast("صلاحية هذا الرابط لا تسمح بالتعديل.", true); return; }
     editingId = ""; draftParentId = parentId || ""; codeTouched = false; selectedId = parentId || "";
     $("at-form").reset();
     renderParentOptions(draftParentId);
@@ -838,6 +845,7 @@
   }
   function saveAccount(event) {
     event.preventDefault();
+    if (!collabCanEdit()) { toast("هذا الرابط للعرض فقط؛ لا يمكنك حفظ تعديلات.", true); return; }
     var data = readForm(), current = editingId ? accounts.find(function (a) { return a.id === editingId; }) : null;
     if (!data.code || !data.name) { toast(currentMode().codeLabel + " و" + currentMode().nameLabel + " حقول إلزامية.", true); return; }
     if (accounts.some(function (a) { return a.code === data.code && a.id !== editingId; })) {
@@ -852,8 +860,8 @@
       id: current ? current.id : undefined,
       createdAt: current ? current.createdAt : now,
       updatedAt: now,
-      createdBy: current ? current.createdBy : "المستخدم الحالي",
-      updatedBy: "المستخدم الحالي"
+      createdBy: current ? current.createdBy : (collab.active ? collab.name : "المستخدم الحالي"),
+      updatedBy: collab.active ? collab.name : "المستخدم الحالي"
     }));
     var next = current ? accounts.map(function (a) { return a.id === current.id ? record : a; }) : accounts.concat([record]);
     var validation = Model.validate(next);
@@ -867,6 +875,7 @@
     } else { $("at-code-warning").hidden = true; toast("تم حفظ العنصر بنجاح."); }
   }
   function deleteAccount() {
+    if (!collabCanEdit()) { toast("صلاحية هذا الرابط لا تسمح بالحذف.", true); return; }
     var account = accounts.find(function (a) { return a.id === editingId; });
     if (!account) return;
     var childCount = Model.descendants(accounts, account.id).length;
@@ -978,6 +987,7 @@
     toast("تم تنزيل النسخة الاحتياطية لهذه الشجرة.");
   }
   function restoreJson(file) {
+    if (!collabCanEdit()) { toast("هذا الرابط لا يسمح باستعادة نسخة أو استبدال البيانات.", true); return; }
     var reader = new FileReader();
     reader.onload = function () {
       try {
@@ -1003,6 +1013,7 @@
     return String(value == null ? "" : value).replace(/[\u064b-\u065f\u0670\u0640]/g, "").replace(/\s+/g, "").toLowerCase();
   }
   function importExcel(file) {
+    if (!collabCanEdit()) { toast("هذا الرابط لا يسمح باستيراد أو تغيير البيانات.", true); return; }
     if (!window.XLSX || !XLSX.read) { toast("مكتبة قراءة Excel غير متاحة حالياً. استورد نسخة JSON أو أعد المحاولة مع اتصال الإنترنت.", true); return; }
     var reader = new FileReader();
     reader.onload = function (event) {
@@ -1184,6 +1195,7 @@
     }
   }
   function applyImageImport() {
+    if (!collabCanEdit()) { toast("هذا الرابط لا يسمح باستيراد أو تغيير البيانات.", true); return; }
     var rows = Array.from($("at-image-preview-body").querySelectorAll("tr")).map(function (tr) {
       return {
         code: (tr.querySelector("[data-image-code]") || {}).value || "",
@@ -1228,6 +1240,7 @@
     toast("تم إدخال " + accounts.length + " عنصراً من الصورة. راجع العلاقات والأنواع قبل الاعتماد النهائي.");
   }
   function clearAll() {
+    if (!collabCanEdit()) { toast("هذا الرابط لا يسمح بتصفير الشجرة.", true); return; }
     if (!accounts.length) { toast("هذه الشجرة فارغة بالفعل."); return; }
     if (!window.confirm("سيتم حذف جميع عناصر هذه الشجرة المحفوظة محلياً في هذا المتصفح. تأكد من تنزيل نسخة JSON أولاً. هل تريد المتابعة؟")) return;
     accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
@@ -1275,12 +1288,37 @@
     document.querySelectorAll("[data-tree-mode]").forEach(function (button) {
       button.addEventListener("click", function () { switchTreeMode(button.getAttribute("data-tree-mode")); });
     });
+    $("at-share-open").addEventListener("click", function () {
+      $("at-share-dialog").showModal();
+      if (collab.active && collab.isOwner) collabLoadLinks().catch(function(error){toast(error.message || "تعذّر تحميل روابط المشاركة.",true);});
+    });
+    $("at-share-close").addEventListener("click", function () { $("at-share-dialog").close(); });
+    $("at-share-create").addEventListener("click", collabCreateShare);
+    $("at-share-copy").addEventListener("click", function () { collabCopy($("at-share-url").value); });
+    $("at-share-end").addEventListener("click", collabEndSession);
+    $("at-guest-enter").addEventListener("click", function () {
+      var name = String($("at-guest-name").value || "").trim().slice(0,48);
+      if (name.length < 2) { $("at-guest-error").textContent = "اكتب اسماً لا يقل عن حرفين."; $("at-guest-error").hidden = false; return; }
+      if (collab.joinResolve) { var resolve = collab.joinResolve; collab.joinResolve = null; $("at-guest-dialog").close(); resolve(name); }
+    });
+    $("at-guest-dialog").addEventListener("cancel", function (event) { event.preventDefault(); });
+    $("at-collab-reload").addEventListener("click", collabReloadLatest);
+    $("at-collab-backup").addEventListener("click", backupJson);
+    $("account-tree-app").addEventListener("pointermove", collabSendCursor, {passive:true});
+    document.addEventListener("focusout", collabFocusOut);
   }
   function init() {
     if (initialized) return;
     initialized = true;
+    try {
+      var lastMode = localStorage.getItem("tg:account-tree-last-mode");
+      if (MODE_CONFIG[lastMode]) treeMode = lastMode;
+    } catch (ignore) {}
     loadSaved(); applyModeUI(); bind(); renderAll(); startNew("");
-    if (accounts.length) status("تم تحميل " + accounts.length + " حساباً من الحفظ المحلي", "ok");
+    if (accounts.length) status("تم تحميل " + accounts.length + " عنصراً من الحفظ المحلي", "ok");
+    if (shareFromUrl) collabJoinShared(shareFromUrl);
+    else collabResumeOwner();
+    collabApplyUI();
   }
   window.AccountTreeApp = { init: init, getAccounts: function () { return accounts.slice(); } };
 })();
