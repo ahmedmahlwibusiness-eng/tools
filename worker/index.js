@@ -590,11 +590,13 @@ async function listAllKvKeys(kv, prefix) {
 const SECURITY_BACKUP_FORMAT = "tools-center-backup";
 const SECURITY_BACKUP_EXCLUDED_PREFIXES = [
   INTERNAL_SESSION_PREFIX, INTERNAL_OWNER_PASSWORD_RESET_UID_PREFIX,
+  INTERNAL_OWNER_RECOVERY_EMAIL_PENDING_KEY,
   ONLINE_PRESENCE_PREFIX, REMINDER_PUSH_PREFIX, REMINDER_PRIVATE_PUSH_PREFIX
 ];
 function isSecurityBackupExcludedKey(key) {
   const value = String(key || "");
-  return value === INTERNAL_BOOTSTRAP_KEY || SECURITY_BACKUP_EXCLUDED_PREFIXES.some(prefix => value.startsWith(prefix));
+  return value === INTERNAL_BOOTSTRAP_KEY || value === INTERNAL_LEGACY_ADMINS_DISABLED_KEY ||
+    SECURITY_BACKUP_EXCLUDED_PREFIXES.some(prefix => value.startsWith(prefix));
 }
 async function cleanupAccountPrivateData(env, subject, actorKey, accountNamespace, username, email) {
   const subjectHash = await sha256Hex(String(subject || ""));
@@ -8069,9 +8071,11 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         if (!uid || uid.length > 160) return json({ error: { message: "معرّف عضو البريد غير صالح." } }, 400, cors);
         const memberKey = MEMBER_PREFIX + uid;
         const member = await env.ACCESS_KV.get(memberKey, "json");
-        if (!member || String(member.accountStatus || "active") === "deleted") {
-          return json({ error: { message: "عضوية البريد غير موجودة أو محذوفة مسبقاً." } }, 404, cors);
+        if (!member) {
+          return json({ error: { message: "عضوية البريد غير موجودة." } }, 404, cors);
         }
+        const alreadyDeleted = String(member.accountStatus || "active") === "deleted" ||
+          String(member.approvalStatus || "") === "deleted";
         const email = String(member.email || "").trim().toLowerCase();
         if (!email || String(body.confirmEmail || "").trim().toLowerCase() !== email) {
           return json({ error: { message: "اكتب البريد الإلكتروني كاملاً لتأكيد الحذف." } }, 400, cors);
@@ -8079,15 +8083,16 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         if (isAdmin(email, env)) {
           return json({ error: { message: "لا يمكن حذف حساب بريد ضمن قائمة مديري الموقع. أزل صلاحية الإدارة القديمة من إعدادات الهوية أولاً." } }, 403, cors);
         }
-        const firebaseDeletion = await deleteFirebaseAuthIdentity(uid, env);
-        const cleanup = await cleanupAccountPrivateData(env, uid, "f:" + uid, "firebase:" + uid, "", email);
-        await env.ACCESS_KV.delete(MEMBER_REQUEST_PREFIX + uid);
         const now = new Date().toISOString();
         await env.ACCESS_KV.put(memberKey, JSON.stringify({
           uid, email, approvalStatus: "deleted", accountStatus: "deleted",
-          deletedAt: now, deletedBy: String(auth.username || auth.email || "system").slice(0, 120)
+          deletedAt: member.deletedAt || now,
+          deletedBy: member.deletedBy || String(auth.username || auth.email || "system").slice(0, 120)
         }));
-        await recordInternalAudit(env, auth, "email_member_deleted", email);
+        const cleanup = await cleanupAccountPrivateData(env, uid, "f:" + uid, "firebase:" + uid, "", email);
+        await env.ACCESS_KV.delete(MEMBER_REQUEST_PREFIX + uid);
+        const firebaseDeletion = await deleteFirebaseAuthIdentity(uid, env);
+        if (!alreadyDeleted) await recordInternalAudit(env, auth, "email_member_deleted", email);
         return json({
           ok: true, uid, email, deleted: true, firebaseIdentityDeleted: firebaseDeletion.deleted,
           firebaseIdentityNote: firebaseDeletion.deleted ? "" : firebaseDeletion.reason,
@@ -8243,6 +8248,9 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const records = Array.isArray(body.records) ? body.records : [];
         if (!records.length || records.length > 6) return json({ error: { message: "تحتوي كل دفعة استعادة على سجل واحد إلى ستة سجلات فقط." } }, 400, cors);
         const overwrite = body.overwrite === true;
+        const bootstrapOwner = await env.ACCESS_KV.get(INTERNAL_BOOTSTRAP_KEY, "json");
+        const protectedOwnerUsername = String(bootstrapOwner && bootstrapOwner.username ||
+          (auth.internal === true && auth.role === "owner" ? auth.username : "")).trim().toLowerCase();
         const seen = new Set();
         let restored = 0, skipped = 0, overwritten = 0;
         for (const record of records) {
@@ -8258,7 +8266,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
             skipped++;
             continue;
           }
-          if (overwrite && auth.internal === true && key === INTERNAL_USER_PREFIX + auth.username) {
+          if (overwrite && protectedOwnerUsername && key === INTERNAL_USER_PREFIX + protectedOwnerUsername) {
             skipped++;
             continue;
           }
