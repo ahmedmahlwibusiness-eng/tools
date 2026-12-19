@@ -147,6 +147,16 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(inspector, /canManageSystemIntelligence===true/);
   assert.match(inspector, /tg-si-inspector-open/);
   assert.match(inspector, /tg-si-inspector-export/);
+  assert.match(inspector, /schemaVersion:2/);
+  assert.match(inspector, /تفرد معرفات العناصر/);
+  assert.match(inspector, /الأزرار والروابط الفارغة/);
+  assert.match(inspector, /تحميل الصور/);
+  assert.match(inspector, /function signature\(report\)/);
+  assert.match(inspector, /أُجري فحص أولي تلقائي خفيف/);
+  assert.match(inspector, /تحديد الموضع/);
+  assert.match(inspector, /summary\.score/);
+  assert.doesNotMatch(inspector, /localStorage|indexedDB|FormData/);
+
   assert.match(inspector, /لا يقرأ قيم الحقول/);
   assert.doesNotMatch(inspector, /localStorage|indexedDB|FormData/);
   assert.doesNotMatch(inspector, /\.value\b/);
