@@ -72,6 +72,14 @@ class EnterpriseD1Mock {
       bind(...values) { bindings = values; return this; },
       async first() {
         if (sql.includes('FROM account_links')) return null;
+        if (sql.includes('FROM account_link_requests WHERE provider=? AND provider_subject_hash=?')) return null;
+        if (sql.includes('FROM companies WHERE code=? AND status=\'active\'')) {
+          return db.companies.find(row => row.code === bindings[0] && row.status === 'active') || null;
+        }
+        if (sql.includes('SELECT e.person_id,p.status AS person_status,e.employment_status FROM employments')) {
+          const row=db.employments.find(item=>item.company_id===bindings[0]&&item.employee_number===bindings[1]);
+          return row?{person_id:row.person_id,person_status:row.person_status||'active',employment_status:row.employment_status||'active'}:null;
+        }
         if (sql.includes('FROM companies WHERE company_id=?')) {
           return db.companies.find(row => row.company_id === bindings[0]) || null;
         }
@@ -98,6 +106,12 @@ class EnterpriseD1Mock {
         return null;
       },
       async all() {
+        if (sql.includes('SELECT company_id,subject_type,subject_id,actions_json FROM access_grants')) {
+          return { results: db.grants };
+        }
+        if (sql.includes('FROM account_link_requests r JOIN companies')) {
+          return { results: [] };
+        }
         if (sql.includes('FROM access_grants')) {
           return { results: db.grants.filter(row => row.company_id === bindings[0]) };
         }
@@ -135,16 +149,16 @@ const companyA = 'company-A-0001';
 const companyB = 'company-B-0001';
 const today = new Date().toISOString().slice(0, 10);
 const units = [
-  { org_unit_id: 'dept-a-0001', company_id: companyA, parent_org_unit_id: null, name: 'A' },
-  { org_unit_id: 'section-a1-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A1' },
-  { org_unit_id: 'section-a2-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A2 denied' },
-  { org_unit_id: 'dept-b-0001', company_id: companyA, parent_org_unit_id: null, name: 'B' },
-  { org_unit_id: 'section-b1-001', company_id: companyA, parent_org_unit_id: 'dept-b-0001', name: 'B1' },
-  { org_unit_id: 'dept-other-01', company_id: companyB, parent_org_unit_id: null, name: 'Other company' }
+  { org_unit_id: 'dept-a-0001', company_id: companyA, parent_org_unit_id: null, unit_type:'department', code:'A', status:'active', name: 'A' },
+  { org_unit_id: 'section-a1-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', unit_type:'section', code:'A1', status:'active', name: 'A1' },
+  { org_unit_id: 'section-a2-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', unit_type:'section', code:'A2', status:'active', name: 'A2 denied' },
+  { org_unit_id: 'dept-b-0001', company_id: companyA, parent_org_unit_id: null, unit_type:'department', code:'B', status:'active', name: 'B' },
+  { org_unit_id: 'section-b1-001', company_id: companyA, parent_org_unit_id: 'dept-b-0001', unit_type:'section', code:'B1', status:'active', name: 'B1' },
+  { org_unit_id: 'dept-other-01', company_id: companyB, parent_org_unit_id: null, unit_type:'department', code:'OTHER', status:'active', name: 'Other company' }
 ];
 const employments = [
   { employment_id: 'employee-a-001', company_id: companyA, org_unit_id: 'dept-a-0001', employee_number: '001', display_name: 'Allowed root', job_title: 'Test role', job_title_id: null, employment_status: 'active', valid_from: '2020-01-01', valid_to: null, manager_employment_id: null, cost_center_id: null, updated_at: '2026-12-19T00:00:00.000Z' },
-  { employment_id: 'employee-a1-01', company_id: companyA, org_unit_id: 'section-a1-001', employee_number: '002', display_name: 'Allowed child' },
+  { employment_id: 'employee-a1-01', company_id: companyA, person_id:'person-a1-001', person_status:'active', org_unit_id: 'section-a1-001', employee_number: '002', employment_status:'active', display_name: 'Allowed child' },
   { employment_id: 'employee-a2-01', company_id: companyA, org_unit_id: 'section-a2-001', employee_number: '003', display_name: 'Denied child' },
   { employment_id: 'employee-b-001', company_id: companyA, org_unit_id: 'dept-b-0001', employee_number: '004', display_name: 'Sibling' },
   { employment_id: 'employee-b1-001', company_id: companyA, org_unit_id: 'section-b1-001', employee_number: '004A', display_name: 'Sibling child' },
@@ -204,8 +218,8 @@ kv.values.set('member-directory:global-viewer-001', JSON.stringify({
 
 const db = new EnterpriseD1Mock({
   companies: [
-    { company_id: companyA, status: 'active' },
-    { company_id: companyB, status: 'active' }
+    { company_id: companyA, code:'ACMEA', name:'شركة الاختبار أ', default_currency:'YER', status: 'active' },
+    { company_id: companyB, code:'ACMEB', name:'شركة الاختبار ب', default_currency:'USD', status: 'active' }
   ],
   units,
   employments,
@@ -237,6 +251,45 @@ async function request(path, token, init = {}) {
   return worker.fetch(new Request('https://enterprise-test.example' + path, { ...init, headers }), env);
 }
 async function body(response) { return response.json(); }
+
+test('manager scope discovery returns only the company and organizational units granted to the account', async () => {
+  const response = await request('/api/enterprise/v1/my-scopes', scopedToken);
+  const payload = await body(response);
+  assert.equal(response.status, 200);
+  assert.equal(payload.companies.length, 1);
+  assert.equal(payload.companies[0].company_id, companyA);
+  assert.deepEqual(payload.companies[0].orgUnits.map(unit => unit.org_unit_id).sort(), [
+    'dept-a-0001', 'section-a1-001'
+  ]);
+  assert.equal(payload.companies[0].canEdit, true);
+  assert.deepEqual(payload.companies[0].editableOrgUnits.map(unit => unit.org_unit_id).sort(), [
+    'dept-a-0001', 'section-a1-001'
+  ]);
+});
+
+test('employee self-service account link uses company code and employee number, not client person identifiers', async () => {
+  const valid = await request('/api/enterprise/v1/account-link-requests', scopedToken, {
+    method: 'POST',
+    body: JSON.stringify({ companyCode: 'ACMEA', employeeNumber: '002' })
+  });
+  const validBody = await body(valid);
+  assert.equal(valid.status, 201);
+  assert.equal(validBody.status, 'pending');
+  assert.match(validBody.message, /لن يتم ربط الحساب قبل اعتماده/);
+
+  const spoofed = await request('/api/enterprise/v1/account-link-requests', scopedToken, {
+    method: 'POST',
+    body: JSON.stringify({ companyId: companyA, personId: 'someone-else-person' })
+  });
+  assert.equal(spoofed.status, 400);
+});
+
+test('account-link status is private to the authenticated account and preview-gated', async () => {
+  const response = await request('/api/enterprise/v1/account-link-status', scopedToken);
+  const payload = await body(response);
+  assert.equal(response.status, 200);
+  assert.deepEqual(payload.requests, []);
+});
 
 test('scoped member can list only its allowed unit and descendants, with deny subtree taking precedence', async () => {
   const response = await request('/api/enterprise/v1/employments?companyId=' + companyA, scopedToken);
