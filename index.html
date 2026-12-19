@@ -64,7 +64,7 @@
 (function(){
  'use strict';
  var link=document.getElementById('enterprise-lab-shortcut');
- var base=String(window.TGC&&window.TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\\/+$/,'');
+ var base=String(window.TGC&&window.TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
  if(!link||!base||!window.TG||!TG.loggedIn())return;
  TG.getIdToken().then(function(token){
   if(!token)return null;
