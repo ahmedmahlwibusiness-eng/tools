@@ -4286,7 +4286,7 @@ const origin = request.headers.get("Origin") || "";
           const linkToken = orgChartToken(), linkHash = await sha256Hex(linkToken);
           const createdAt = new Date().toISOString();
           await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({
-            roomId: owner.roomId, role, kind: "link", documentKind: "account-tree", ownerKey: actor, mode: owner.mode
+            roomId: owner.roomId, role, kind: "link", documentKind: "account-tree", ownerKey: actor, ownerHash, mode: owner.mode
           }));
           await env.ACCESS_KV.put(ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":" + linkHash, JSON.stringify({
             roomId: owner.roomId, ownerKey: actor, ownerHash, linkHash, linkToken, role, createdAt
@@ -4382,7 +4382,7 @@ const origin = request.headers.get("Origin") || "";
             roomId, role: "owner", kind: "owner", documentKind, ownerKey: actor, mode
           }));
           await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({
-            roomId, role: requestedRole, kind: "link", documentKind, ownerKey: actor, mode
+            roomId, role: requestedRole, kind: "link", documentKind, ownerKey: actor, ownerHash, mode
           }));
           if (isAccountTree) {
             await env.ACCESS_KV.put(ACCOUNT_TREE_OWNER_PREFIX + ownerHash, JSON.stringify({
@@ -4426,10 +4426,8 @@ const origin = request.headers.get("Origin") || "";
           if (env.ORG_CHART_ROOMS) {
             await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + tokenHash, { method: "POST" }));
           }
-          if (isAccountTree) {
-            const ownerHash = await sha256Hex(String(data && data.ownerToken || ""));
-            // The owner-management endpoint is the supported path for account-tree invitation revocation.
-            await env.ACCESS_KV.delete(ACCOUNT_TREE_LINK_PREFIX + share.ownerKey + ":" + tokenHash);
+          if (isAccountTree && share.ownerHash) {
+            await env.ACCESS_KV.delete(ACCOUNT_TREE_LINK_PREFIX + share.ownerHash + ":" + tokenHash);
           }
           return json({ ok: true, revoked: true }, 200, cors);
         } catch (error) {
