@@ -379,3 +379,117 @@
   background:#f4f1e4;
   border-color:#ded5b6;
 }
+
+
+/* Visual refinement: keep all tree commands in the account toolbar, never above the tree. */
+@media (min-width: 1100px) {
+  .at-layout { grid-template-columns:minmax(310px, 330px) minmax(0,1fr); }
+  .at-tree-panel { padding:11px 10px 9px; }
+  .at-tree { flex:1 1 auto; min-height:0; margin-top:7px; }
+  .at-tree-commandbar {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex:1 1 auto;
+    min-width:0;
+    gap:4px;
+    overflow-x:auto;
+    scrollbar-width:none;
+    white-space:nowrap;
+  }
+  .at-tree-commandbar::-webkit-scrollbar { display:none; }
+  .at-tree-commandbar .at-tool-btn {
+    flex:0 0 auto;
+    min-height:27px;
+    padding:0 8px;
+    border-radius:6px;
+    font-size:.57rem;
+    white-space:nowrap;
+  }
+  .at-tree-commandbar .at-tool-btn.utility {
+    background:#f6f7f6;
+    border-color:#dfe5e5;
+    color:#60717d;
+  }
+  .at-tree-commandbar .at-tool-btn.sample {
+    background:#f8f3e6;
+    border-color:#e8dbb9;
+    color:#8a6b35;
+  }
+  .at-command-separator {
+    width:1px;
+    height:19px;
+    margin:0 2px;
+    background:#e4e9eb;
+    flex:0 0 1px;
+  }
+  .at-toolbar {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-height:40px;
+    padding:5px 8px;
+  }
+  .at-view-tabs { flex:0 0 auto; }
+  .at-toolbar-actions { flex:0 0 auto; }
+  .at-ident-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:5px 8px;
+  }
+  .at-ident-grid .at-span-2 { grid-column:auto; }
+  .at-detail-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:4px 8px;
+  }
+  .at-check-stack {
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:flex-start;
+    gap:5px 8px;
+    min-height:30px;
+    padding:4px 6px;
+  }
+  .at-check-stack label { white-space:nowrap; }
+  .at-field { font-size:.62rem; }
+  .at-field input, .at-field select { min-height:29px; }
+  .at-field-help { font-size:.5rem; }
+  .at-section-divider { margin:7px 0 5px; }
+  .at-form-heading { margin-bottom:5px; }
+  .at-notes { margin-top:5px; }
+  .at-notes textarea { min-height:27px; max-height:27px; }
+  .at-form-actions { margin-top:5px; padding-top:5px; }
+}
+
+@media (min-width: 1100px) and (max-width: 1450px) {
+  .at-tree-commandbar .at-tool-btn { padding:0 6px; font-size:.54rem; }
+  .at-layout { grid-template-columns:minmax(290px, 305px) minmax(0,1fr); }
+  .at-ident-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .at-ident-grid .at-span-2 { grid-column:span 2; }
+  .at-detail-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+@media (min-width: 1100px) and (max-height: 780px) {
+  .at-toolbar { min-height:37px; }
+  .at-tree-commandbar .at-tool-btn { min-height:24px; }
+  .at-ident-grid { gap:3px 7px; }
+  .at-detail-grid { gap:3px 7px; }
+  .at-check-stack { min-height:27px; padding:3px 5px; }
+  .at-field { font-size:.59rem; }
+  .at-field input, .at-field select { min-height:26px; }
+}
+
+@media (max-width: 1099px) {
+  .at-tree-commandbar {
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-wrap:wrap;
+    padding:6px 8px;
+    border-top:1px solid #edf1f4;
+    border-bottom:1px solid #edf1f4;
+    background:#fafcfc;
+  }
+  .at-tree-commandbar .at-tool-btn { min-height:30px; padding:0 9px; }
+  .at-command-separator { display:none; }
+}
