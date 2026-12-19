@@ -562,7 +562,7 @@ async function createInternalUser(){
  try{
   var assistantScopes=role==='assistant'?Array.prototype.filter.call(document.querySelectorAll('[data-assistant-scope]:checked'),function(input){return true}).map(function(input){return input.value}):[];
   await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,jobTitle,role,assistantScopes},adminToken);
-  $('internal-username').value='';$('internal-display-name').value='';$('internal-job-title').value='';$('internal-password').value='';
+  $('internal-username').value='';$('internal-display-name').value='';$('internal-job-title').value='';$('internal-password').value='';document.querySelectorAll('[data-assistant-scope]').forEach(function(input){input.checked=false});$('assistant-scopes-box').hidden=true;$('internal-role').value='user';
   $('internal-users-status').textContent='تم إنشاء الحساب. يجب على المستخدم تغيير كلمة المرور عند أول دخول.';
   await loadInternalUsers();
   if(adminContext&&adminContext.canManageMemberPermissions)await loadRegisteredUsers(true);
