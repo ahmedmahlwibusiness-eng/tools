@@ -5376,7 +5376,7 @@ const origin = request.headers.get("Origin") || "";
         let correct = 0;
         for (let index = 0; index < ACADEMY_DIAGNOSTIC_ANSWERS.length; index++) {
           const answer = Number(body.answers[index]);
-          if (!Number.isInteger(answer) || answer < 0 || answer > 4) {
+          if (!Number.isInteger(answer) || answer < 0 || answer > 2) {
             return json({ error: { message: "إحدى إجابات تحديد المستوى غير صالحة." } }, 400, cors);
           }
           if (answer === ACADEMY_DIAGNOSTIC_ANSWERS[index]) correct++;
@@ -5511,7 +5511,7 @@ const origin = request.headers.get("Origin") || "";
           .map(String).filter(id => ACADEMY_STATIC_COURSE_IDS.has(id));
         const lessons = [...new Set([...lessonsFromClient, ...legacyStaticLessons, ...verifiedCompletions])].slice(0, 100);
         // Diagnostic scores are written only by /api/academy/diagnostic and cannot be supplied by the browser.
-        const diagnostic = previous.diagnostic && previous.diagnostic.verified === true ? previous.diagnostic : null;
+        const diagnostic = previous.diagnostic && typeof previous.diagnostic === "object" ? previous.diagnostic : null;
         const cleaned = {
           lessons, attempts, diagnostic,
           diagnosticHistory: Array.isArray(previous.diagnosticHistory) ? previous.diagnosticHistory.slice(-20) : [],
