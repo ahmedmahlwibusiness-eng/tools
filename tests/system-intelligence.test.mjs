@@ -75,6 +75,7 @@ test('dashboard produces downloadable JSON and CSV reports and a printable repor
   assert.match(page, /si-export-json/);
   assert.match(page, /si-export-csv/);
   assert.match(page, /si-print-report/);
+  assert.match(page, /actions\/workflows\/system-intelligence-e2e\.yml/);
 });
 
 test('dashboard UI styles are responsive and include report print layout', () => {
@@ -124,4 +125,6 @@ test('Playwright workflow is main-only, uses dummy data, blocks external network
   assert.match(e2eScript, /synthetic-screen\.png/);
   assert.match(e2eScript, /E2E_BASELINE_DIR/);
   assert.match(e2eScript, /system-intelligence-dashboard-mobile\.png/);
+  assert.match(e2eScript, /system-intelligence-dashboard-report-desktop\.png/);
+  assert.match(e2eScript, /system-intelligence-dashboard-proposals-desktop\.png/);
 });
