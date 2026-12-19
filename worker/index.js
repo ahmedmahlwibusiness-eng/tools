@@ -3025,6 +3025,52 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Authenticated self-service directory scope: return only companies and units
+    // visible through the caller's active enterprise_directory view grants.
+    if (url.pathname === "/api/enterprise/v1/my-scopes") {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") return json({error:{message:"الدليل المؤسسي متاح في بيئة المعاينة فقط حالياً."}},404,cors);
+      if (!env.CORE_DB) return json({error:{message:"قاعدة النواة المؤسسية غير مربوطة بهذه البيئة."}},503,cors);
+      if (request.method !== "GET") return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+      let actor;
+      try { actor = await authenticated(request,env); }
+      catch(error) { return json({error:{message:error.message||"سجّل الدخول أولاً."}},401,cors); }
+      if (canManageMemberPermissions(actor,env)) return json({companies:[],systemAdmin:true},200,cors);
+      try {
+        const subjectIds=[], subject=String(actor.claims&&actor.claims.sub||"").trim();
+        if (subject) subjectIds.push({type:"account",id:subject});
+        const provider=actor.internal===true?"internal":"firebase";
+        if (actor.internal===true) subjectIds.push({type:"role",id:String(actor.role||"user")});
+        else subjectIds.push({type:"role",id:"member"});
+        if (subject) {
+          const subjectHash=await sha256Hex("enterprise-account-link:v1:"+provider+":"+subject);
+          const linked=await env.CORE_DB.prepare("SELECT person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active' LIMIT 1").bind(provider,subjectHash).first();
+          if (linked&&linked.person_id) subjectIds.push({type:"person",id:String(linked.person_id)});
+        }
+        const today=new Date().toISOString().slice(0,10);
+        const grantRows=await env.CORE_DB.prepare("SELECT company_id,subject_type,subject_id,actions_json FROM access_grants WHERE resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?)").bind(today,today).all();
+        const visibleCompanyIds=new Set();
+        for (const grant of grantRows.results||[]) {
+          if (!subjectIds.some(item=>item.type===grant.subject_type&&item.id===grant.subject_id)) continue;
+          let actions=[];try{actions=JSON.parse(grant.actions_json||"[]")}catch{}
+          if (Array.isArray(actions)&&actions.includes("view")) visibleCompanyIds.add(String(grant.company_id||""));
+        }
+        const companies=[];
+        for (const companyId of [...visibleCompanyIds].filter(Boolean).slice(0,100)) {
+          const company=await env.CORE_DB.prepare("SELECT company_id,code,name,default_currency,status FROM companies WHERE company_id=? AND status='active'").bind(companyId).first();
+          if (!company) continue;
+          const access=await getEnterpriseDirectoryAccess(env,actor,companyId,"view");
+          if (!access.allowed) continue;
+          const editable=await getEnterpriseDirectoryAccess(env,actor,companyId,"edit");
+          const unitRows=await env.CORE_DB.prepare("SELECT org_unit_id,parent_org_unit_id,unit_type,code,name,status FROM org_units WHERE company_id=? AND status='active' ORDER BY unit_type,name COLLATE NOCASE").bind(companyId).all();
+          const visibleUnits=(unitRows.results||[]).filter(unit=>enterpriseUnitAllowed(access,unit.org_unit_id));
+          companies.push({...company,canEdit:!!editable.allowed,orgUnits:visibleUnits});
+        }
+        return json({companies},200,cors);
+      } catch(error) {
+        return json({error:{message:error.message||"تعذر تحميل نطاق الصلاحيات."}},400,cors);
+      }
+    }
+
     // Preview-only D1-backed enterprise directory. Production remains untouched until a separate rollout decision.
     const accountLinkRequestMatch = /^\/api\/enterprise\/v1\/account-link-requests(?:\/([A-Za-z0-9_-]{8,100}))?$/.exec(url.pathname);
     if (accountLinkRequestMatch) {
