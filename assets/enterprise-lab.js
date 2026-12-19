@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded',async function(){
  try{
   var token=await TG.getIdToken();
   if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مرة أخرى.');
-  var response=await fetch(base+'/api/enterprise/v1/lab-access',{
+  var response=await fetch(base+'/api/enterprise-lab/access',{
    method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store'
   });
   var result=await response.json().catch(function(){return{}});
