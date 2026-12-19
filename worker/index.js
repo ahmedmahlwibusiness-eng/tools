@@ -4351,8 +4351,8 @@ const origin = request.headers.get("Origin") || "";
           if (!member || !member.uid || String(member.approvalStatus || "approved") !== "approved" ||
               String(member.accountStatus || "active") !== "active") continue;
           employees.push({
-            subject: String(member.uid),
-            displayName: String(member.displayName || member.email || member.uid).slice(0, 80),
+            subject: String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length)),
+            displayName: String(member.displayName || member.email || member.uid || item.name).slice(0, 80),
             department: String(member.department || "").slice(0, 100),
             jobTitle: String(member.jobTitle || "").slice(0, 100),
             internal: false
@@ -4414,11 +4414,13 @@ const origin = request.headers.get("Origin") || "";
           const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
           const courses = Array.isArray(catalog && catalog.courses) ? catalog.courses : [];
           const developmentPlan = (Array.isArray(saved.developmentPlan) ? saved.developmentPlan : []).map(item => {
-            const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published");
+            const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published" &&
+              academyCourseAudienceMatches(candidate, profile));
             return {
               ...item,
+              courseId: course ? String(item.courseId || "") : "",
               courseTitle: String(course && course.title || ""),
-              completed: Boolean(item.courseId && completedIds.has(item.courseId))
+              completed: Boolean(course && item.courseId && completedIds.has(item.courseId))
             };
           });
           return json({
@@ -4517,8 +4519,10 @@ const origin = request.headers.get("Origin") || "";
           };
         });
         const courseCatalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
-        const publishedCourses = new Set((Array.isArray(courseCatalog && courseCatalog.courses) ? courseCatalog.courses : [])
-          .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+        const courseList = Array.isArray(courseCatalog && courseCatalog.courses) ? courseCatalog.courses : [];
+        const previousRecord = await env.ACCESS_KV.get(ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject), "json") || {};
+        const previousPlans = new Map((Array.isArray(previousRecord.developmentPlan) ? previousRecord.developmentPlan : [])
+          .map(item => [String(item.id || ""), item]));
         const planIds = new Set();
         const developmentPlan = body.developmentPlan.map(item => {
           if (!item || typeof item !== "object") throw new Error("أحد عناصر خطة التطوير غير صالح.");
@@ -4528,16 +4532,26 @@ const origin = request.headers.get("Origin") || "";
           const title = String(item.title || "").trim().slice(0, 160);
           const courseId = String(item.courseId || "").trim();
           const dueAt = String(item.dueAt || "").trim();
+          const previousPlan = previousPlans.get(id);
+          const course = courseId ? courseList.find(candidate => candidate.id === courseId) : null;
           if (!/^dp_[a-z0-9_-]{4,36}$/.test(id) || planIds.has(id) || !competency || !title) {
             throw new Error("راجع معرّف الخطة والكفاءة والهدف المطلوب.");
           }
-          if (courseId && !publishedCourses.has(courseId)) throw new Error("اختر دورة منشورة فقط داخل خطة التطوير.");
+          if (courseId && (!course && !(previousPlan && previousPlan.courseId === courseId))) {
+            throw new Error("الدورة المرتبطة غير موجودة. اختر دورة منشورة جديدة أو أزل الرابط القديم.");
+          }
+          if (course && course.status !== "published" && !(previousPlan && previousPlan.courseId === courseId)) {
+            throw new Error("اختر دورة منشورة فقط داخل خطة التطوير.");
+          }
+          if (course && course.status === "published" && !academyCourseAudienceMatches(course, profile)) {
+            throw new Error("الدورة المرتبطة غير متاحة لقسم أو مسمى هذا الموظف.");
+          }
           if (dueAt && !/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) throw new Error("تاريخ خطة التطوير غير صالح.");
           planIds.add(id);
           return {
             id, competencyId, title, courseId,
             dueAt, note: String(item.note || "").trim().slice(0, 500),
-            createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 40)
+            createdAt: String(item.createdAt || previousPlan && previousPlan.createdAt || new Date().toISOString()).slice(0, 40)
           };
         });
         const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
