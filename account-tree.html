@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/account-tree.css?v=8">
+<link rel="stylesheet" href="assets/account-tree.css?v=9">
 </head>
 <body>
 <div id="chrome"></div>
@@ -25,6 +25,7 @@
     </div>
     <div class="at-head-actions">
       <button id="at-export-excel" class="at-btn primary" type="button">تصدير Excel</button>
+      <button id="at-download-template" class="at-btn secondary" type="button">تنزيل نموذج Excel · دليل الحسابات</button>
       <button id="at-import-excel" class="at-btn secondary" type="button">استيراد Excel</button>
       <button id="at-backup-json" class="at-btn secondary" type="button">نسخة احتياطية JSON</button>
       <button id="at-restore-json" class="at-btn secondary" type="button">استعادة JSON</button>
@@ -264,7 +265,7 @@
 <script src="assets/core.js?v=71"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="assets/account-tree-model.js?v=4"></script>
-<script src="assets/account-tree.js?v=8"></script>
+<script src="assets/account-tree.js?v=9"></script>
 <script>
 TG.init();
 var sharedTreeToken = new URLSearchParams(location.search).get('share');
