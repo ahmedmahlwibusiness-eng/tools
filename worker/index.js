@@ -1077,6 +1077,22 @@ async function getEnterpriseDirectoryAccess(env, identity, companyId, action) {
   }
   return {allowed:companyWide||scopes.allowedOrgUnitIds.size>0,companyWide,allowedOrgUnitIds:scopes.allowedOrgUnitIds,deniedOrgUnitIds:scopes.deniedOrgUnitIds};
 }
+async function managerChainConflicts(env, companyId, managerId, targetEmploymentId) {
+  if (!managerId) return false;
+  const result = await env.CORE_DB.prepare(`WITH RECURSIVE manager_chain(employment_id,manager_employment_id,depth,path,cycle) AS (
+    SELECT employment_id,manager_employment_id,0,'|'||employment_id||'|',0
+    FROM employments WHERE employment_id=? AND company_id=?
+    UNION ALL
+    SELECT e.employment_id,e.manager_employment_id,c.depth+1,c.path||e.employment_id||'|',
+      CASE WHEN instr(c.path,'|'||e.employment_id||'|')>0 THEN 1 ELSE 0 END
+    FROM employments e JOIN manager_chain c ON e.employment_id=c.manager_employment_id AND e.company_id=?
+    WHERE c.manager_employment_id IS NOT NULL AND c.depth<100 AND c.cycle=0
+  )
+  SELECT MAX(CASE WHEN employment_id=? THEN 1 ELSE 0 END) AS reaches_target,
+         MAX(cycle) AS cycle_detected,MAX(depth) AS max_depth FROM manager_chain`)
+    .bind(managerId,companyId,companyId,targetEmploymentId||"").first();
+  return !!(result && (Number(result.reaches_target||0)===1 || Number(result.cycle_detected||0)===1 || Number(result.max_depth||0)>=100));
+}
 function canManageMemberPermissions(identity, env) {
   return !!(identity && (identity.internal === true
     ? identity.role === "owner"
@@ -3301,8 +3317,8 @@ export default {
           const companyId = String(url.searchParams.get("companyId") || "").trim();
           const employmentId = String(url.searchParams.get("employmentId") || "").trim();
           if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId) || !employmentId || !/^[A-Za-z0-9_-]{8,100}$/.test(employmentId)) return json({error:{message:"حدد الشركة وعلاقة العمل لعرض السجل."}},400,cors);
-          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=?").bind(employmentId,companyId).first();
-          if (!employment) return json({error:{message:"علاقة العمل غير موجودة ضمن الشركة المحددة."}},404,cors);
+          const employment = await env.CORE_DB.prepare("SELECT employment_id,org_unit_id FROM employments WHERE employment_id=? AND company_id=?").bind(employmentId,companyId).first();
+          if (!employment || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,employment.org_unit_id))) return json({error:{message:"علاقة العمل غير موجودة ضمن نطاقك المصرح به."}},404,cors);
           const history = await env.CORE_DB.prepare("SELECT history_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by FROM employment_history WHERE employment_id=? AND company_id=? ORDER BY effective_date DESC,created_at DESC LIMIT 250").bind(employmentId,companyId).all();
           return json({history:history.results||[]},200,cors);
         }
@@ -3315,10 +3331,22 @@ export default {
           if (!company || company.status !== "active") return json({error:{message:"الشركة غير موجودة أو غير نشطة."}},404,cors);
           if (request.method === "GET" && employmentId) {
             const row = await env.CORE_DB.prepare("SELECT e.*,p.display_name,p.preferred_name,o.name AS org_unit_name FROM employments e JOIN people p ON p.person_id=e.person_id LEFT JOIN org_units o ON o.org_unit_id=e.org_unit_id AND o.company_id=e.company_id WHERE e.employment_id=? AND e.company_id=?").bind(employmentId,selectedCompany).first();
-            return row ? json({employment:row},200,cors) : json({error:{message:"علاقة العمل غير موجودة ضمن الشركة المحددة."}},404,cors);
+            if (!row || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,row.org_unit_id))) return json({error:{message:"علاقة العمل غير موجودة ضمن نطاقك المصرح به."}},404,cors);
+            return json({employment:row},200,cors);
           }
           if (request.method === "GET") {
-            const result = await env.CORE_DB.prepare("SELECT e.*,p.display_name,p.preferred_name,o.name AS org_unit_name FROM employments e JOIN people p ON p.person_id=e.person_id LEFT JOIN org_units o ON o.org_unit_id=e.org_unit_id AND o.company_id=e.company_id WHERE e.company_id=? ORDER BY e.employee_number COLLATE NOCASE LIMIT 1000").bind(selectedCompany).all();
+            let listSql = "SELECT e.*,p.display_name,p.preferred_name,o.name AS org_unit_name FROM employments e JOIN people p ON p.person_id=e.person_id LEFT JOIN org_units o ON o.org_unit_id=e.org_unit_id AND o.company_id=e.company_id WHERE e.company_id=? ORDER BY e.employee_number COLLATE NOCASE LIMIT 1000";
+            let listBindings = [selectedCompany];
+            if (!isPrivileged && enterpriseAccess) {
+              if (enterpriseAccess.companyWide && enterpriseAccess.deniedOrgUnitIds.size) {
+                listSql = "WITH RECURSIVE blocked_units(org_unit_id) AS (SELECT value FROM json_each(?) UNION SELECT child.org_unit_id FROM org_units child JOIN blocked_units parent ON child.parent_org_unit_id=parent.org_unit_id WHERE child.company_id=?) " + listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND (e.org_unit_id IS NULL OR e.org_unit_id NOT IN (SELECT org_unit_id FROM blocked_units))");
+                listBindings = [JSON.stringify([...enterpriseAccess.deniedOrgUnitIds]),selectedCompany,selectedCompany];
+              } else if (!enterpriseAccess.companyWide) {
+                listSql = "WITH RECURSIVE allowed_units(org_unit_id) AS (SELECT value FROM json_each(?) UNION SELECT child.org_unit_id FROM org_units child JOIN allowed_units parent ON child.parent_org_unit_id=parent.org_unit_id WHERE child.company_id=?) " + listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND e.org_unit_id IN (SELECT org_unit_id FROM allowed_units)");
+                listBindings = [JSON.stringify([...enterpriseAccess.allowedOrgUnitIds]),selectedCompany,selectedCompany];
+              }
+            }
+            const result = await env.CORE_DB.prepare(listSql).bind(...listBindings).all();
             return json({employments:result.results || []},200,cors);
           }
           if (request.method === "POST" && !employmentId) {
@@ -3470,11 +3498,13 @@ export default {
         if (!company || company.status !== "active") return json({error:{message:"الشركة غير موجودة أو غير نشطة."}},404,cors);
         if (request.method === "GET" && orgUnitId) {
           const row = await env.CORE_DB.prepare("SELECT * FROM org_units WHERE org_unit_id=? AND company_id=?").bind(orgUnitId,selectedCompany).first();
-          return row ? json({orgUnit:row},200,cors) : json({error:{message:"الوحدة التنظيمية غير موجودة ضمن هذه الشركة."}},404,cors);
+          if (!row || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,row.org_unit_id))) return json({error:{message:"الوحدة التنظيمية غير موجودة ضمن نطاقك المصرح به."}},404,cors);
+          return json({orgUnit:row},200,cors);
         }
         if (request.method === "GET") {
           const result = await env.CORE_DB.prepare("SELECT * FROM org_units WHERE company_id=? ORDER BY unit_type,name COLLATE NOCASE").bind(selectedCompany).all();
-          return json({orgUnits:result.results||[]},200,cors);
+          const visibleUnits=(result.results||[]).filter(unit=>isPrivileged||enterpriseUnitAllowed(enterpriseAccess,unit.org_unit_id));
+          return json({orgUnits:visibleUnits},200,cors);
         }
         if (request.method === "POST" && !orgUnitId) {
           const data = await request.json();
