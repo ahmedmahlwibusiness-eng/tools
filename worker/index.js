@@ -3025,6 +3025,33 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Owner-visible lab gateway: authenticate with the existing account store,
+    // but route enterprise data operations to the isolated Preview D1 binding only.
+    const enterpriseLabMatch = /^\/api\/enterprise-lab(\/.*)?$/.exec(url.pathname);
+    if (enterpriseLabMatch) {
+      if (String(env.ENTERPRISE_LAB_ENABLED || "").toLowerCase() !== "true" || !env.CORE_PREVIEW_DB) {
+        return json({ error: { message: "مختبر النظام غير متاح حالياً." } }, 404, cors);
+      }
+      try { await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      const suffix = enterpriseLabMatch[1] || "";
+      let targetPath = "";
+      if (suffix === "/access") targetPath = "/api/enterprise/v1/lab-access";
+      else if (suffix === "/v1" || suffix.startsWith("/v1/")) targetPath = "/api/enterprise" + suffix;
+      else return json({ error: { message: "مسار مختبر النظام غير موجود." } }, 404, cors);
+      const targetUrl = new URL(request.url);
+      targetUrl.pathname = targetPath;
+      const previewEnv = {
+        ...env,
+        CORE_DIRECTORY_ENABLED: "true",
+        CORE_DB: env.CORE_PREVIEW_DB,
+        ENTERPRISE_LAB_ENABLED: "false"
+      };
+      // The target path is now outside /api/enterprise-lab; ordinary enterprise
+      // handlers enforce their existing per-role, company and unit scope checks.
+      return this.fetch(new Request(targetUrl.toString(), request), previewEnv);
+    }
+
     // Public availability probe: reveal only whether this Preview-only feature is enabled.
     if (url.pathname === "/api/enterprise/v1/status") {
       if (request.method !== "GET") return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
