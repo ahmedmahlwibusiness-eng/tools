@@ -371,3 +371,15 @@ test('department managers can link approved built-in tracks to development plans
   assert.ok(worker.includes('...ACADEMY_STATIC_COURSE_IDS'));
   assert.ok(academy.includes('var published=tracks.filter(function(course){return !/^c[a-z0-9_-]{4,30}$/.test(course.id)||course.status===\'published\'});'));
 });
+
+test('industrial accounting workshop includes an interactive calculation simulation with feedback and retry', () => {
+  assert.ok(academy.includes('function workshopSimulation()'));
+  assert.ok(academy.includes('function checkWorkshop()'));
+  assert.ok(academy.includes('function resetWorkshop()'));
+  assert.ok(academy.includes('data-action="check-workshop"'));
+  assert.ok(academy.includes('data-action="reset-workshop"'));
+  assert.ok(academy.includes('academy-workshop-feedback'));
+  assert.ok(academy.includes("t.id==='accounting_workshop'?workshopSimulation()"));
+  assert.ok(academy.includes('490,\'صافي المواد = 520 − 30 = 490 كجم.\''));
+  assert.ok(academy.includes('9380,\'إجمالي الأمر = 5,880 + 1,400 + 2,100 = 9,380 ريال.\''));
+});
