@@ -81,10 +81,6 @@ function renderPeople(){
  var first=document.createElement('option');first.value='';first.textContent='اختر الشخص';select.appendChild(first);
  people.forEach(function(p){var o=document.createElement('option');o.value=p.person_id;o.textContent=p.display_name+(p.preferred_name?' · '+p.preferred_name:'');select.appendChild(o)});
  if(people.some(function(p){return p.person_id===old}))select.value=old;
- var linkSelect=$('ec-link-person'),linkOld=linkSelect.value;linkSelect.textContent='';
- var linkFirst=document.createElement('option');linkFirst.value='';linkFirst.textContent='اختر الشخص';linkSelect.appendChild(linkFirst);
- people.filter(function(p){return p.status==='active'}).forEach(function(p){var o=document.createElement('option');o.value=p.person_id;o.textContent=p.display_name+(p.preferred_name?' · '+p.preferred_name:'');linkSelect.appendChild(o)});
- if(people.some(function(p){return p.person_id===linkOld&&p.status==='active'}))linkSelect.value=linkOld;
  var box=$('ec-people-list');box.textContent='';
  if(!people.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent='لا توجد سجلات أشخاص بعد.';box.appendChild(empty);return}
  people.forEach(function(p){
@@ -197,13 +193,6 @@ async function loadAccountLinkRequests(){
   });
  }catch(error){var fail=document.createElement('div');fail.className='ec-status bad';fail.textContent=error.message;box.appendChild(fail)}
 }
-$('ec-link-request').addEventListener('click',async function(){
- if(!selected){status('اختر الشركة أولاً.',true);return}
- var personId=$('ec-link-person').value;if(!personId){status('اختر سجل الشخص أولاً.',true);return}
- this.disabled=true;
- try{var result=await request('/api/enterprise/v1/account-link-requests','POST',{companyId:selected,personId:personId});status(result.status==='pending'?'تم إرسال طلب الربط، وهو بانتظار مراجعة الإدارة.':'تم استلام طلب الربط.');await loadAccountLinkRequests()}
- catch(error){status(error.message,true)}finally{this.disabled=false}
-});
 $('ec-link-refresh').addEventListener('click',async function(){this.disabled=true;try{await loadAccountLinkRequests();status('تم تحديث طلبات الربط.')}finally{this.disabled=false}});
 $('ec-person-form').addEventListener('submit',async function(e){
  e.preventDefault();var button=this.querySelector('button[type=submit]');button.disabled=true;
