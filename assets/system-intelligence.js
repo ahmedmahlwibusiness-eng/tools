@@ -416,6 +416,7 @@ function finalizeReport(){
   findings:state.findings
  };
  state.lastReport=report;
+ try{window.dispatchEvent(new CustomEvent('si:report-ready',{detail:report}))}catch(ignore){}
  var title=high?'التقرير يوصي بمعالجة ملاحظات مرتفعة':medium?'التقرير يتضمن ملاحظات تحتاج مراجعة':'التقرير لا يظهر عوائق مرتفعة ضمن النطاق المفحوص';
  text($('si-report-summary').querySelector('strong'),title);
  text($('si-report-summary').querySelector('span'),'تاريخ التقرير: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(report.generatedAt))+' · '+report.summary.tests+' اختباراً · '+report.summary.pages+' صفحة.');
