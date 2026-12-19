@@ -118,8 +118,8 @@ class EnterpriseD1Mock {
         if (sql.includes('SELECT org_unit_id,parent_org_unit_id FROM org_units')) {
           return { results: db.units.filter(row => row.company_id === bindings[0]) };
         }
-        if (sql.includes('SELECT * FROM org_units WHERE company_id=?')) {
-          return { results: db.units.filter(row => row.company_id === bindings[0]) };
+        if (sql.includes('FROM org_units WHERE company_id=?')) {
+          return { results: db.units.filter(row => row.company_id === bindings[0] && row.status !== 'inactive') };
         }
         if (sql.includes('FROM employment_history')) {
           return { results: db.history.filter(row =>
