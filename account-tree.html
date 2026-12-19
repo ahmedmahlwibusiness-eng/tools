@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/account-tree.css?v=6">
+<link rel="stylesheet" href="assets/account-tree.css?v=7">
 </head>
 <body>
 <div id="chrome"></div>
@@ -222,20 +222,27 @@
 <script src="assets/core.js?v=71"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="assets/account-tree-model.js?v=3"></script>
-<script src="assets/account-tree.js?v=5"></script>
+<script src="assets/account-tree.js?v=6"></script>
 <script>
 TG.init();
-TG.gate(document.querySelector('#at-access'), function(node) {
-  TG.allowedIds().then(function(ids) {
-    if (ids.indexOf('account_tree') >= 0) {
-      document.querySelector('#account-tree-app').hidden = false;
-      node.remove();
-      window.AccountTreeApp.init();
-    } else {
-      node.appendChild(TG.deniedCard());
-    }
+var sharedTreeToken = new URLSearchParams(location.search).get('share');
+if (sharedTreeToken) {
+  document.querySelector('#account-tree-app').hidden = false;
+  document.querySelector('#at-access').remove();
+  window.AccountTreeApp.init();
+} else {
+  TG.gate(document.querySelector('#at-access'), function(node) {
+    TG.allowedIds().then(function(ids) {
+      if (ids.indexOf('account_tree') >= 0) {
+        document.querySelector('#account-tree-app').hidden = false;
+        node.remove();
+        window.AccountTreeApp.init();
+      } else {
+        node.appendChild(TG.deniedCard());
+      }
+    });
   });
-});
+}
 </script>
 </body>
 </html>
