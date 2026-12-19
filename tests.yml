@@ -1,0 +1,53 @@
+name: Tests # includes overtime permission regression coverage
+
+on:
+  push:
+    branches:
+      - main
+      - feature/independent-ai-permissions
+      - foundation-v2-core
+      - feature/smart-creative-studio
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/tools.js
+          node --check assets/chat.js
+          node --check assets/tools-recon.js
+          node --check assets/engine-ai.js
+          node --check assets/reader.js
+          node --check assets/ai-studio.js
+          node --check assets/report-assistant.js
+          node --check assets/admin.js
+          node --check assets/account-tree-model.js
+          node --check assets/account-tree.js
+          node --check assets/transfer-memos.js
+          node --check assets/brand-kit.js
+          node --check assets/whiteboard.js
+          node --check assets/certificate.js
+          node --check assets/budget.js
+          node --check assets/budget-reports.js
+          node --check assets/overtime.js
+          node --check assets/reminders.js
+          node --check assets/tasks.js
+          node --check assets/engine-recon.js
+          node --check assets/engine-ocr.js
+          node --input-type=module --check < worker/index.js
+          node --input-type=module --check < worker/services/python-client.js
+      - name: Run project tests
+        run: node --test tests/*.test.mjs
