@@ -10,7 +10,12 @@ var employments = [];
 var jobTitles = [];
 var costCenters = [];
 var grants = [];
+var accountLinkRequests = [];
 var setupGuideError = '';
+var setupWizardIndex = null;
+var setupWizardSkipped = {};
+var setupWizardFinished = false;
+var setupWizardSteps = [];
 var selectedCompany = '';
 var systemAdmin = false;
 var labMode = true;
@@ -75,7 +80,7 @@ function renderSummary() {
     : 'لا توجد شركة محددة. أنشئ الشركة أولاً من إعدادات الشركات.';
 }
 function loadCompany() {
-  units=[];employments=[];jobTitles=[];costCenters=[];grants=[];setupGuideError='';
+  units=[];employments=[];jobTitles=[];costCenters=[];grants=[];accountLinkRequests=[];setupGuideError='';
   if(!selectedCompany){renderBranches();renderSummary();renderSetupGuide();return Promise.resolve();}
   var unitRequest=systemAdmin
     ? api('/api/enterprise/v1/org-units?companyId='+encodeURIComponent(selectedCompany))
@@ -89,13 +94,17 @@ function loadCompany() {
     renderBranches();renderSummary();
     if(!systemAdmin){renderSetupGuide();return;}
     return Promise.all([
-      api('/api/enterprise/v1/job-titles?companyId='+encodeURIComponent(selectedCompany)),
-      api('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selectedCompany)),
-      api('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selectedCompany))
+      api('/api/enterprise/v1/job-titles?companyId='+encodeURIComponent(selectedCompany)).catch(function(error){return {__error:error.message,items:[]};}),
+      api('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selectedCompany)).catch(function(error){return {__error:error.message,items:[]};}),
+      api('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selectedCompany)).catch(function(error){return {__error:error.message,grants:[]};}),
+      api('/api/enterprise/v1/account-link-requests?companyId='+encodeURIComponent(selectedCompany)).catch(function(error){return {__error:error.message,requests:[]};})
     ]).then(function(catalogs){
       jobTitles=Array.isArray(catalogs[0].items)?catalogs[0].items:[];
       costCenters=Array.isArray(catalogs[1].items)?catalogs[1].items:[];
       grants=Array.isArray(catalogs[2].grants)?catalogs[2].grants:[];
+      accountLinkRequests=Array.isArray(catalogs[3].requests)?catalogs[3].requests:[];
+      var failed=catalogs.filter(function(item){return item&&item.__error;}).map(function(item){return item.__error;});
+      if(failed.length)setupGuideError=failed.join(' · ');
       renderSetupGuide();
     }).catch(function(error){
       setupGuideError=error.message||'تعذر قراءة بعض قوائم الإعداد.';
