@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const modelSource = await readFile(new URL('../assets/account-tree-model.js', import.meta.url), 'utf8');
+const page = await readFile(new URL('../account-tree.html', import.meta.url), 'utf8');
+const app = await readFile(new URL('../assets/account-tree.js', import.meta.url), 'utf8');
+const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
+
+const sandbox = { window: {}, Date, Math };
+vm.runInNewContext(modelSource, sandbox, { filename: 'account-tree-model.js' });
+const Model = sandbox.window.AccountTreeModel;
+
+test('account tree exports the same five columns shown in the Excel reference', () => {
+  const accounts = [
+    { id: 'root', code: '2', name: 'نشاط صناعي' },
+    { id: 'finance', code: '22', name: 'الإدارة المالية', parentId: 'root' },
+    { id: 'accounting', code: '221', name: 'قسم الحسابات', parentId: 'finance' },
+    { id: 'ledger', code: '2211', name: 'الحسابات المالية', parentId: 'accounting' }
+  ];
+  assert.deepEqual(Model.exportRows(accounts).map(row => Array.from(row)), [
+    ['2', 'نشاط صناعي', 1, 'رئيسي', '0'],
+    ['22', 'الإدارة المالية', 2, 'رئيسي', '2'],
+    ['221', 'قسم الحسابات', 3, 'رئيسي', '22'],
+    ['2211', 'الحسابات المالية', 4, 'فرعي', '221']
+  ]);
+});
+
+test('account validation rejects duplicate codes, missing parents and circular links', () => {
+  assert.equal(Model.validate([
+    { id: 'a', code: '1', name: 'الأصول' },
+    { id: 'b', code: '1', name: 'الأصول الأخرى' }
+  ]).valid, false);
+  assert.equal(Model.validate([
+    { id: 'a', code: '1', name: 'الأصول', parentId: 'missing' }
+  ]).valid, false);
+  assert.equal(Model.validate([
+    { id: 'a', code: '1', name: 'الأصول', parentId: 'b' },
+    { id: 'b', code: '11', name: 'الأصول المتداولة', parentId: 'a' }
+  ]).valid, false);
+});
+
+test('account level and child hierarchy are calculated from parent links', () => {
+  const accounts = [
+    { id: 'a', code: '2', name: 'النشاط الصناعي' },
+    { id: 'b', code: '22', name: 'الإدارة المالية', parentId: 'a' },
+    { id: 'c', code: '221', name: 'الحسابات', parentId: 'b' }
+  ];
+  const index = Model.indexById(accounts);
+  assert.equal(Model.levelOf(index.get('c'), index), 3);
+  assert.deepEqual(Model.descendants(accounts, 'a').map(a => a.id).sort(), ['b', 'c']);
+});
+
+test('account builder stays local and exposes Excel plus JSON backup and restore', () => {
+  assert.match(page, /TG\.gate/);
+  assert.match(page, /account_tree/);
+  assert.match(app, /tg:account-tree:v1/);
+  assert.match(app, /localStorage\.setItem/);
+  assert.match(app, /exportWorkbook/);
+  assert.match(app, /backupJson/);
+  assert.match(app, /restoreJson/);
+  assert.match(app, /importExcel/);
+  assert.doesNotMatch(app, /fetch\s*\(/);
+});
+
+test('account tree is registered in the catalogue and offered as a separate tool group', () => {
+  assert.match(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree\.html'/);
+  assert.match(core, /ids:\['account_tree'\]/);
+  assert.match(core, /account_tree:'list-collapse'/);
+});
+
+test('account tree permission is enforced by Worker and denied by default', () => {
+  assert.match(worker, /"account_tree"/);
+  assert.match(worker, /account_tree: false/);
+  assert.match(worker, /\["account_tree", "budget", "whiteboard"/);
+});
+
+test('admin can grant account tree to registered and internal users', () => {
+  assert.match(admin, /account_tree:'صانع شجرة دليل الحسابات'/);
+  assert.match(admin, /internalToolLabels=\{[^}]*account_tree:'صانع شجرة دليل الحسابات'/);
+  assert.match(admin, /account_tree:false/);
+});
