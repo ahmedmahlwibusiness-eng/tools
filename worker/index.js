@@ -5211,7 +5211,8 @@ const origin = request.headers.get("Origin") || "";
         for (let offset = 0; offset < profiles.length; offset += 40) {
           await Promise.all(profiles.slice(offset, offset + 40).map(analyzeProfile));
         }
-        const competencyReport = [...metrics.values()].filter(item => item.assignedEmployees > 0).map(item => ({
+        const allCompetencyMetrics = [...metrics.values()].filter(item => item.assignedEmployees > 0);
+        const competencyReport = allCompetencyMetrics.filter(item => item.assignedEmployees >= 3).map(item => ({
           competencyId: item.competencyId, title: item.title, category: item.category,
           requiredLevel: item.requiredLevel, assignedEmployees: item.assignedEmployees,
           selfAssessed: item.selfAssessed, managerAssessed: item.managerAssessed,
@@ -5241,6 +5242,7 @@ const origin = request.headers.get("Origin") || "";
           managerMissingCount: totals.missingManager,
           competencies: competencyReport,
           groups: visibleGroups,
+          suppressedCompetencies: allCompetencyMetrics.length - competencyReport.length,
           suppressedGroups: [...groups.values()].filter(group => group.employeeCount < 3).length,
           updatedAt: new Date().toISOString()
         }, 200, cors);
