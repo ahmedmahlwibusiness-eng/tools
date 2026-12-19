@@ -1507,7 +1507,7 @@ function loadAssistantWidget(){
  if(!loggedIn()||onLoginPage()||D.querySelector('script[data-tg-assistant-bootstrap]'))return;
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
  var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
- var cssUrl=new URL('assistant-widget.css?v=8',base).href;
+ var cssUrl=new URL('assistant-widget.css?v=9',base).href;
  if(!D.querySelector('link[data-tg-assistant-style]')){
   var style=el('link',{rel:'stylesheet',href:cssUrl});
   style.setAttribute('data-tg-assistant-style','');D.head.appendChild(style);
@@ -1516,7 +1516,7 @@ function loadAssistantWidget(){
  function mount(){
   if(D.querySelector('script[data-tg-assistant-loader]')||window.TGAssistantWidget)return;
   var widget=D.createElement('script');
-  widget.src=new URL('assistant-widget.js?v=8',base).href;
+  widget.src=new URL('assistant-widget.js?v=9',base).href;
   widget.async=true;widget.setAttribute('data-tg-assistant-loader','');
   D.head.appendChild(widget);
  }
