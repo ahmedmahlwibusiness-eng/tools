@@ -225,3 +225,35 @@ test('academy practical evidence UI supports employee submission, review and his
   assert.ok(academy.includes('name="evidenceUrl"'));
   assert.ok(academy.includes('practicalStatusLabel'));
 });
+
+test('academy learning materials library is admin-managed, HTTPS-only and filtered by learner profile', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/materials"'));
+  assert.ok(worker.includes('إدارة مكتبة المواد متاحة لمدير النظام فقط'));
+  assert.ok(worker.includes('academySafeHttpsUrl(item.url, 2048)'));
+  assert.ok(worker.includes('academyAudienceListMatches(profile, item.departments, item.jobTitles)'));
+  assert.ok(worker.includes('academyCourseAudienceMatches(publishedCourses.get(item.courseId), profile)'));
+  assert.ok(worker.includes('previous && previous.courseId === courseId'));
+  assert.ok(academy.includes('function learningLibrary(editId)'));
+  assert.ok(academy.includes('data-action="toggle-material"'));
+  assert.ok(academy.includes('target="_blank" rel="noopener noreferrer"'));
+  assert.ok(academy.includes('لا يتم رفع الملفات إلى خادم الأكاديمية في هذه المرحلة'));
+});
+
+test('course feedback is account-scoped, completion-gated and only aggregated for administrators', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/feedback"'));
+  assert.ok(worker.includes('completedIds.has(courseId)'));
+  assert.ok(worker.includes('verifiedPass'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/feedback/summary"'));
+  assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
+  assert.ok(worker.includes('all.filter(item => item.count >= 3)'));
+  assert.ok(!worker.includes('comment: String(item.comment || "")\n          }))'));
+});
+
+test('academy learners can rate completed courses and administrators see an aggregated rating dashboard', () => {
+  assert.ok(academy.includes('function feedbackCenter(courseId)'));
+  assert.ok(academy.includes('function courseFeedbackSummary()'));
+  assert.ok(academy.includes('function renderFeedbackSummary()'));
+  assert.ok(academy.includes('data-action="feedback"'));
+  assert.ok(academy.includes('data-action="feedback-summary"'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
+});
