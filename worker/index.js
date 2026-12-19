@@ -5136,31 +5136,34 @@ const origin = request.headers.get("Origin") || "";
         const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
         const internalKeys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
         const profiles = [];
-        for (const item of memberKeys.slice(0, 5000)) {
-          const member = await env.ACCESS_KV.get(item.name, "json");
-          if (!member || String(member.approvalStatus || "approved") !== "approved" ||
-              String(member.accountStatus || "active") !== "active") continue;
-          const subject = String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length));
-          if (!subject) continue;
-          profiles.push({
-            subject, displayName: String(member.displayName || member.email || subject).slice(0, 80),
-            department: String(member.department || "").trim().slice(0, 100),
-            jobTitle: String(member.jobTitle || "").trim().slice(0, 100)
-          });
-        }
-        for (const item of internalKeys.slice(0, 1000)) {
-          const user = await env.ACCESS_KV.get(item.name, "json");
-          if (!user || !user.username || user.enabled !== true) continue;
-          profiles.push({
-            subject: "internal:" + String(user.username),
-            displayName: String(user.displayName || user.username).slice(0, 80),
-            department: "", jobTitle: String(user.jobTitle || "").trim().slice(0, 100)
-          });
-        }
-        for (const profile of profiles) {
+        const [memberProfiles, internalProfiles] = await Promise.all([
+          Promise.all(memberKeys.slice(0, 5000).map(async item => {
+            const member = await env.ACCESS_KV.get(item.name, "json");
+            if (!member || String(member.approvalStatus || "approved") !== "approved" ||
+                String(member.accountStatus || "active") !== "active") return null;
+            const subject = String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length));
+            if (!subject) return null;
+            return {
+              subject,
+              department: String(member.department || "").trim().slice(0, 100),
+              jobTitle: String(member.jobTitle || "").trim().slice(0, 100)
+            };
+          })),
+          Promise.all(internalKeys.slice(0, 1000).map(async item => {
+            const user = await env.ACCESS_KV.get(item.name, "json");
+            if (!user || !user.username || user.enabled !== true) return null;
+            return {
+              subject: "internal:" + String(user.username),
+              department: "",
+              jobTitle: String(user.jobTitle || "").trim().slice(0, 100)
+            };
+          }))
+        ]);
+        profiles.push(...memberProfiles.filter(Boolean), ...internalProfiles.filter(Boolean));
+        const analyzeProfile = async profile => {
           const assigned = competencies.filter(item =>
             academyAudienceListMatches(profile, item.departments, item.jobTitles));
-          if (!assigned.length) continue;
+          if (!assigned.length) return;
           employees++;
           const evaluationKey = ACADEMY_EVALUATION_PREFIX + await sha256Hex(profile.subject);
           const record = await env.ACCESS_KV.get(evaluationKey, "json") || {};
@@ -5202,6 +5205,9 @@ const origin = request.headers.get("Origin") || "";
             }
             if (managerLevel !== null && managerLevel < metric.requiredLevel) metric.managerBelowTargetCount++;
           }
+        };
+        for (let offset = 0; offset < profiles.length; offset += 40) {
+          await Promise.all(profiles.slice(offset, offset + 40).map(analyzeProfile));
         }
         const competencyReport = [...metrics.values()].filter(item => item.assignedEmployees > 0).map(item => ({
           competencyId: item.competencyId, title: item.title, category: item.category,
