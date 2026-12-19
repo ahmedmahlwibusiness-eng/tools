@@ -142,7 +142,7 @@
       var control = $(id); if (control) control.disabled = readOnly;
     });
     document.querySelectorAll("[data-tree-mode]").forEach(function (button) {
-      button.disabled = collab.active;
+      button.disabled = collab.active || collab.revoked;
     });
     $("at-expand-all").disabled = false;
     $("at-collapse-all").disabled = false;
@@ -284,6 +284,7 @@
       collab.version = Number(snapshot.version) || collab.version;
       collab.pendingSnapshot = null;
       collab.conflicted = false;
+      collab.saveAgain = false;
       selectedId = accounts.some(function (a) { return a.id === selectedId; }) ? selectedId : "";
       editingId = selectedId;
       draftParentId = selectedId ? (accounts.find(function (a) { return a.id === selectedId; }) || {}).parentId || "" : "";
@@ -312,7 +313,7 @@
   }
   function collabFocusOut() {
     window.setTimeout(function () {
-      if (collab.pendingSnapshot && !collabFormFocused()) {
+      if (collab.pendingSnapshot && !collab.conflicted && !collabFormFocused()) {
         collabApplySnapshot(collab.pendingSnapshot,"تم تطبيق التحديث الذي وصل أثناء التحرير.");
       }
     },80);
@@ -338,7 +339,7 @@
       collabApplyUI();
     } catch (error) {
       if (error.status === 409) {
-        collab.conflicted = true;
+        collab.conflicted = true; collab.saveAgain = false;
         status("تعارضت تعديلاتك مع تحديث آخر. احتفظ بنسخة من تعديلك ثم حمّل آخر نسخة.", "bad");
         collabApplyUI();
       } else status(error.message || "تعذّرت مزامنة التعديلات.", "bad");
@@ -381,7 +382,7 @@
       } else {
         if (!window.TG || !window.TG.loggedIn || !window.TG.loggedIn()) throw new Error("يجب تسجيل الدخول لإنشاء مساحة مشاركة.");
         var created = await collabRequest("POST","/api/account-trees/share",{role:role,state:{mode:treeMode,accounts:accounts}},true);
-        collab.active = true; collab.isOwner = true; collab.role = "owner"; collab.mode = treeMode;
+        collab.active = true; collab.revoked = false; collab.isOwner = true; collab.role = "owner"; collab.mode = treeMode;
         collab.ownerToken = created.ownerToken; collab.token = created.ownerToken;
         collab.version = Number(created.version) || 1; collab.name = collabAccountName() || "صاحب العمل";
         collab.clientId = collabMakeClientId();
@@ -469,7 +470,7 @@
       treeMode = mode; applyModeUI();
       accounts = Array.isArray(snapshot.state.accounts) ? snapshot.state.accounts.map(Model.normalizeAccount) : [];
       selectedId="";editingId="";draftParentId="";collapsed={};
-      collab.active=true;collab.isOwner=false;collab.token=linkToken;collab.role=snapshot.role==="edit"?"edit":"view";
+      collab.active=true;collab.revoked=false;collab.isOwner=false;collab.token=linkToken;collab.role=snapshot.role==="edit"?"edit":"view";
       collab.mode=mode;collab.version=Number(snapshot.version)||1;collab.name=await collabGuestName();
       collab.clientId=collabMakeClientId();
       var userHash=linkToken.slice(0,16);
@@ -491,7 +492,7 @@
     if (!saved || !saved.ownerToken) return;
     try {
       var snapshot=await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(saved.ownerToken));
-      collab.active=true;collab.isOwner=true;collab.token=saved.ownerToken;collab.ownerToken=saved.ownerToken;
+      collab.active=true;collab.revoked=false;collab.isOwner=true;collab.token=saved.ownerToken;collab.ownerToken=saved.ownerToken;
       collab.role="owner";collab.mode=treeMode;collab.version=Number(snapshot.version)||1;
       collab.name=collabAccountName()||"صاحب العمل";collab.clientId=collabMakeClientId();collab.color="#287c82";
       accounts=Array.isArray(snapshot.state.accounts)?snapshot.state.accounts.map(Model.normalizeAccount):[];
@@ -561,7 +562,7 @@
     $("at-table-count").textContent = accounts.length + " " + cfg.plural;
   }
   function switchTreeMode(nextMode) {
-    if (collab.active) { toast("أنه جلسة المشاركة قبل الانتقال إلى شجرة أخرى.", true); return; }
+    if (collab.active || collab.revoked) { toast("لا يمكن تغيير نوع الشجرة أثناء المشاركة أو بعد إلغاء رابطها.", true); return; }
     if (!MODE_CONFIG[nextMode] || nextMode === treeMode) return;
     persist();
     try { localStorage.setItem("tg:account-tree-last-mode", nextMode); } catch (ignore) {}
