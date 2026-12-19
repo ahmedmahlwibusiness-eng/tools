@@ -244,6 +244,50 @@
   </div>
  </section>
  </div>
+ <section class="admin-card" id="security-backup-panel" hidden aria-labelledby="security-backup-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🛡️</span>
+    <div><h2 id="security-backup-title">مركز الأمان والنسخ الاحتياطي</h2><p>مراقبة الحسابات والجلسات وحفظ بيانات مركز الأدوات واستعادتها.</p></div>
+   </div>
+   <span class="status-pill">مالك النظام فقط</span>
+  </div>
+  <div id="security-overview-cards" class="admin-grid" aria-live="polite">
+   <article class="admin-card"><small class="muted">الحسابات الداخلية النشطة</small><strong id="security-internal-active">—</strong></article>
+   <article class="admin-card"><small class="muted">الأعضاء بالبريد النشطون</small><strong id="security-email-active">—</strong></article>
+   <article class="admin-card"><small class="muted">جلسات الدخول الداخلية</small><strong id="security-active-sessions">—</strong></article>
+   <article class="admin-card"><small class="muted">سجلات النسخ المتاحة</small><strong id="security-backup-records">—</strong></article>
+  </div>
+  <div class="directory-actions">
+   <small id="security-overview-status" class="muted" role="status" aria-live="polite">لم يتم تحميل حالة الأمان بعد.</small>
+   <button class="btn" type="button" id="refresh-security-overview">تحديث الحالة</button>
+   <button class="btn" type="button" id="revoke-all-employee-sessions">إنهاء جلسات الموظفين</button>
+  </div>
+  <div class="admin-card" style="margin-top:1rem">
+   <div class="section-head"><div><h3>إنشاء نسخة احتياطية مشفرة</h3><p>تتضمن سجلات مركز الأدوات وإعداداته وحساباته، دون جلسات الدخول أو رموز الاسترداد المؤقتة.</p></div></div>
+   <div class="admin-grid">
+    <label class="admin-field">كلمة مرور تشفير النسخة<input id="security-backup-passphrase" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="12 حرفاً على الأقل"></label>
+    <div class="admin-field"><strong>حماية النسخة</strong><small class="muted">تشفير AES-256-GCM ومفتاح مشتق من كلمة المرور باستخدام PBKDF2. لا تحفظ كلمة المرور داخل المركز؛ احتفظ بها منفصلة عن الملف.</small></div>
+   </div>
+   <div class="directory-actions"><span id="security-backup-status" class="muted" role="status" aria-live="polite">لا توجد عملية نسخ نشطة.</span><button class="btn primary" type="button" id="create-security-backup">إنشاء وتنزيل النسخة المشفرة</button></div>
+  </div>
+  <div class="admin-card" style="margin-top:1rem">
+   <div class="section-head"><div><h3>فحص واستعادة نسخة احتياطية</h3><p>افحص محتويات الملف أولاً، ثم اختر طريقة الاستعادة. لا يبدأ أي تغيير قبل ضغط زر الاستعادة.</p></div></div>
+   <div class="admin-grid">
+    <label class="admin-field">ملف النسخة المشفرة<input id="security-restore-file" type="file" accept=".json,application/json"></label>
+    <label class="admin-field">كلمة مرور فك التشفير<input id="security-restore-passphrase" type="password" maxlength="128" autocomplete="current-password" placeholder="كلمة مرور النسخة"></label>
+   </div>
+   <label class="admin-check"><input id="security-restore-overwrite" type="checkbox"> استبدال السجلات الموجودة عند تعارض المفاتيح (إجراء حساس)</label>
+   <p class="defaults-note">الوضع الافتراضي يضيف السجلات المفقودة ويتجاوز المفاتيح الموجودة. لا تحذف الاستعادة أي سجل حالي. عند تفعيل الاستبدال، لا يتم استبدال حساب المالك الحالي أو مؤشر تهيئة المالك أو جلسات الدخول.</p>
+   <div class="directory-actions">
+    <button class="btn" type="button" id="inspect-security-backup">فحص الملف وفك تشفيره</button>
+    <button class="btn primary" type="button" id="execute-security-restore" disabled>تنفيذ الاستعادة</button>
+   </div>
+   <div id="security-restore-preview" class="directory-empty" hidden aria-live="polite"></div>
+   <p id="security-restore-status" class="muted" role="status" aria-live="polite"></p>
+  </div>
+  <p class="defaults-note">تُخزَّن النسخة على جهازك بعد التشفير. رموز الجلسات والتواجد والاشتراكات المؤقتة لا تُستعاد؛ سيحتاج المستخدمون إلى تسجيل الدخول مجدداً.</p>
+ </section>
  <div class="admin-tab-panel" data-admin-panel="access" hidden>
  <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
   <div class="section-head">
@@ -306,7 +350,7 @@
   <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
   <div id="directory-list" class="directory-list"></div>
   <div class="directory-actions">
-   <small class="muted">يُعدَّل الاسم والمسمى الوظيفي في ملف العضو داخل مركز الأدوات، ولا تتغير بيانات تسجيل الدخول لدى Firebase.</small>
+   <small class="muted">حذف العضوية يزيل صلاحياتها وبياناتها الخاصة من مركز الأدوات، ويحاول حذف هوية Firebase أيضاً عند توافر تفويض الخدمة.</small>
    <button class="btn" type="button" id="load-more-users" hidden>تحميل المزيد</button>
   </div>
  </details>
