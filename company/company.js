@@ -198,6 +198,7 @@ function renderSetupGuide() {
   if(setupWizardIndex<0)setupWizardIndex=0;
   if(setupWizardIndex>=steps.length)setupWizardIndex=steps.length-1;
   renderSetupWizardStep();
+  renderSetupGuideListCurrent();
   if(setupGuideError){
     var warning=document.createElement('div');warning.className='setup-guide-loading';warning.textContent='تعذر فحص بعض القوائم: '+setupGuideError+' · لن يتم اعتماد حالة الخطوة حتى تنجح إعادة الفحص.';stepsBox.appendChild(warning);
   }
@@ -317,15 +318,40 @@ function login() {
     $('#company-auth').hidden=true;$('#company-workspace').hidden=false;
     $('#company-environment').textContent=systemAdmin?'بيئة معاينة · مدير النظام':'نطاق الشركة المصرح';
     $('#company-alert').textContent=systemAdmin?'هذه نسخة تأسيسية مستقلة. البيانات المؤسسية الحالية في قاعدة المعاينة، وليست قاعدة إنتاج.':'تُعرض لك الشركات والوحدات التي منحتك الإدارة صلاحية الوصول إليها فقط.';
+    if(systemAdmin&&window.location.hash==='#setup-guide-panel')$('#setup-guide-panel').scrollIntoView({behavior:'smooth',block:'start'});
   }).catch(function(error){say(error.message||'تعذر فتح نظام الشركة.',true);$('#company-login').hidden=false;});
 }
 $('#company-login').addEventListener('click',function(){if(window.TG)TG.goLogin();});
-$('#company-select').addEventListener('change',function(){selectedCompany=this.value;loadCompany().catch(function(error){$('#company-alert').textContent=error.message;});});
+$('#company-select').addEventListener('change',function(){
+  selectedCompany=this.value;setupWizardIndex=null;setupWizardSkipped={};setupWizardFinished=false;
+  loadCompany().catch(function(error){$('#company-alert').textContent=error.message;});
+});
 $('#branch-select').addEventListener('change',renderSummary);
 $('#setup-guide-refresh').addEventListener('click',function(){
   var button=this;button.disabled=true;button.textContent='جارٍ تحديث البيانات…';
+  setupWizardIndex=null;setupWizardFinished=false;
   loadCompany().catch(function(error){$('#setup-guide-summary').textContent=error.message||'تعذر تحديث بيانات التهيئة.';$('#setup-guide-summary').dataset.state='blocked';})
     .finally(function(){button.disabled=false;button.textContent='تحديث حالة الإعداد';});
+});
+$('#setup-wizard-back').addEventListener('click',function(){
+  if(setupWizardFinished){setupWizardFinished=false;setupWizardIndex=setupWizardSteps.length-1;}
+  else if(setupWizardIndex>0)setupWizardIndex--;
+  renderSetupWizardStep();renderSetupGuideListCurrent();
+});
+$('#setup-wizard-next').addEventListener('click',function(){
+  if(setupWizardFinished){setupWizardFinished=false;setupWizardIndex=0;renderSetupWizardStep();renderSetupGuideListCurrent();return;}
+  advanceSetupWizard();
+});
+$('#setup-wizard-skip').addEventListener('click',function(){
+  var step=setupWizardSteps[setupWizardIndex];
+  if(!step||!step.optional||step.done)return;
+  setupWizardSkipped[step.id]=true;
+  if(setupWizardIndex<setupWizardSteps.length-1)setupWizardIndex++;
+  else {
+    var required=setupWizardSteps.filter(function(item){return item.required;});
+    setupWizardFinished=required.every(function(item){return item.done;});
+  }
+  renderSetupWizardStep();renderSetupGuideListCurrent();
 });
 document.querySelectorAll('[data-module]').forEach(function(button){button.addEventListener('click',function(){showModule(button.dataset.module);});});
 document.querySelectorAll('[data-section]').forEach(function(link){link.addEventListener('click',function(event){event.preventDefault();showSection(link.dataset.section);});});
