@@ -2937,6 +2937,86 @@ export default {
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
     // Preview-only D1-backed enterprise directory. Production remains untouched until a separate rollout decision.
+    const accountLinkRequestMatch = /^\/api\/enterprise\/v1\/account-link-requests(?:\/([A-Za-z0-9_-]{8,100}))?$/.exec(url.pathname);
+    if (accountLinkRequestMatch) {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") return json({error:{message:"إدارة الربط المؤسسي متاحة في بيئة المعاينة فقط حالياً."}},404,cors);
+      if (!env.CORE_DB) return json({error:{message:"قاعدة النواة المؤسسية غير مربوطة بهذه البيئة."}},503,cors);
+      let actor;
+      try { actor = await authenticated(request,env); }
+      catch(error) { return json({error:{message:error.message||"سجّل الدخول أولاً."}},401,cors); }
+      const requestId = accountLinkRequestMatch[1] || "";
+      const actorSubject = String(actor && actor.claims && actor.claims.sub || "").trim();
+      if (!actorSubject) return json({error:{message:"تعذر تحديد هوية الحساب الموثّق."}},401,cors);
+      const provider = actor.internal === true ? "internal" : "firebase";
+      const subjectHash = await sha256Hex("enterprise-account-link:v1:"+provider+":"+actorSubject);
+      const actorRef = String(actor.username || actor.email || "account").slice(0,120);
+      try {
+        if (request.method === "POST" && !requestId) {
+          const data = await request.json();
+          const companyId = String(data.companyId||"").trim();
+          const personId = String(data.personId||"").trim();
+          if (!/^[A-Za-z0-9_-]{8,80}$/.test(companyId) || !/^[A-Za-z0-9_-]{8,100}$/.test(personId)) return json({error:{message:"اختر الشركة وسجل الشخص المطلوب ربط الحساب به."}},400,cors);
+          const company = await env.CORE_DB.prepare("SELECT company_id FROM companies WHERE company_id=? AND status='active'").bind(companyId).first();
+          if (!company) return json({error:{message:"الشركة غير موجودة أو غير نشطة."}},404,cors);
+          const person = await env.CORE_DB.prepare("SELECT person_id FROM people WHERE person_id=? AND status='active'").bind(personId).first();
+          if (!person) return json({error:{message:"سجل الشخص غير موجود أو غير نشط."}},404,cors);
+          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE person_id=? AND company_id=? LIMIT 1").bind(personId,companyId).first();
+          if (!employment) return json({error:{message:"لا توجد علاقة عمل لهذا الشخص في الشركة المحددة."}},400,cors);
+          const existing = await env.CORE_DB.prepare("SELECT account_link_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active'").bind(provider,subjectHash).first();
+          if (existing) return json({error:{message:"هذا الحساب مرتبط بالفعل بسجل شخص. راجع مدير النظام إذا كان الربط يحتاج تصحيحاً."}},409,cors);
+          const pending = await env.CORE_DB.prepare("SELECT request_id FROM account_link_requests WHERE company_id=? AND person_id=? AND provider=? AND provider_subject_hash=? AND status='pending'").bind(companyId,personId,provider,subjectHash).first();
+          if (pending) return json({ok:true,requestId:pending.request_id,status:"pending",message:"طلب الربط موجود مسبقاً وينتظر مراجعة الإدارة."},200,cors);
+          const id = "alr_"+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const now = new Date().toISOString();
+          await env.CORE_DB.prepare("INSERT INTO account_link_requests (request_id,company_id,person_id,provider,provider_subject_hash,status,requested_at,requested_by) VALUES (?,?,?,?,?,'pending',?,?)")
+            .bind(id,companyId,personId,provider,subjectHash,now,actorRef).run();
+          await recordInternalAudit(env,actor,"enterprise_account_link_requested",id);
+          return json({ok:true,requestId:id,status:"pending"},201,cors);
+        }
+        if (request.method === "GET" && !requestId) {
+          if (!canManageMemberPermissions(actor,env)) return json({error:{message:"عرض طلبات ربط الحسابات متاح لمدير النظام فقط."}},403,cors);
+          const companyId = String(url.searchParams.get("companyId")||"").trim();
+          if (!/^[A-Za-z0-9_-]{8,80}$/.test(companyId)) return json({error:{message:"حدد الشركة لعرض طلبات الربط."}},400,cors);
+          const rows = await env.CORE_DB.prepare("SELECT r.request_id,r.company_id,r.person_id,p.display_name,r.provider,r.status,r.requested_at,r.requested_by,r.reviewed_at,r.reviewed_by,r.review_note FROM account_link_requests r JOIN people p ON p.person_id=r.person_id WHERE r.company_id=? ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END,r.requested_at DESC LIMIT 300").bind(companyId).all();
+          return json({requests:rows.results||[]},200,cors);
+        }
+        if (request.method === "PUT" && requestId) {
+          if (!canManageMemberPermissions(actor,env)) return json({error:{message:"اعتماد أو رفض طلبات الربط متاح لمدير النظام فقط."}},403,cors);
+          const data = await request.json();
+          const decision = String(data.decision||"").trim();
+          const note = String(data.note||"").trim().slice(0,500);
+          if (!["approve","reject"].includes(decision)) return json({error:{message:"اختر الموافقة أو الرفض."}},400,cors);
+          const row = await env.CORE_DB.prepare("SELECT * FROM account_link_requests WHERE request_id=?").bind(requestId).first();
+          if (!row) return json({error:{message:"طلب الربط غير موجود."}},404,cors);
+          if (row.status !== "pending") return json({error:{message:"تمت مراجعة هذا الطلب مسبقاً ولا يمكن تغييره."}},409,cors);
+          const now = new Date().toISOString();
+          if (decision === "reject") {
+            await env.CORE_DB.prepare("UPDATE account_link_requests SET status='rejected',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'")
+              .bind(now,actorRef,note,requestId).run();
+            await recordInternalAudit(env,actor,"enterprise_account_link_rejected",requestId);
+            return json({ok:true,status:"rejected"},200,cors);
+          }
+          const company = await env.CORE_DB.prepare("SELECT company_id FROM companies WHERE company_id=? AND status='active'").bind(row.company_id).first();
+          const person = await env.CORE_DB.prepare("SELECT person_id FROM people WHERE person_id=? AND status='active'").bind(row.person_id).first();
+          if (!company || !person) return json({error:{message:"الشركة أو الشخص لم يعد نشطاً؛ لم يتم اعتماد الربط."}},409,cors);
+          const already = await env.CORE_DB.prepare("SELECT account_link_id,person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active'").bind(row.provider,row.provider_subject_hash).first();
+          if (already) return json({error:{message:"هذا الحساب مرتبط بسجل آخر بالفعل؛ راجع الربط الحالي قبل اتخاذ إجراء."}},409,cors);
+          const linkId = "alink_"+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          const batch = await env.CORE_DB.batch([
+            env.CORE_DB.prepare("INSERT INTO account_links (account_link_id,person_id,provider,provider_subject_hash,status,linked_at,linked_by) VALUES (?,?,?,?,'active',?,?)").bind(linkId,row.person_id,row.provider,row.provider_subject_hash,now,actorRef),
+            env.CORE_DB.prepare("UPDATE account_link_requests SET status='approved',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'").bind(now,actorRef,note,requestId)
+          ]);
+          if (!batch || batch.some(result=>result && result.success===false)) return json({error:{message:"تعذر إتمام اعتماد الربط؛ لم يتم تأكيد العملية."}},500,cors);
+          await recordInternalAudit(env,actor,"enterprise_account_link_approved",requestId);
+          return json({ok:true,status:"approved",accountLinkId:linkId},200,cors);
+        }
+        return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+      } catch(error) {
+        if (String(error && error.message||"").includes("UNIQUE constraint failed")) return json({error:{message:"الحساب مرتبط بالفعل أو يوجد طلب مكرر."}},409,cors);
+        return json({error:{message:error.message||"تعذر معالجة طلب ربط الحساب."}},400,cors);
+      }
+    }
+
     const enterpriseCompanyMatch = /^\/api\/enterprise\/v1\/companies(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterpriseOrgMatch = /^\/api\/enterprise\/v1\/org-units(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterprisePeopleMatch = /^\/api\/enterprise\/v1\/people(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
