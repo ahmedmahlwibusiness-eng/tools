@@ -1707,8 +1707,10 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
 
 
 
- // Security centre overview and backup exclude short-lived credentials and sessions.
+ // Security centre overview and backup exclude short-lived credentials, recovery codes and security freeze controls.
  await kv.put('internal-session:security-backup-test',JSON.stringify({username:'accountant1',expiresAt:Date.now()+60000}));
+ await kv.put('internal-auth:owner-recovery-email-pending',JSON.stringify({email:'pending@example.com',codeHash:'temporary-code-hash',expiresAt:Date.now()+60000}));
+ await kv.put('internal-auth:legacy-admins-disabled',JSON.stringify({disabledAt:new Date().toISOString()}));
  const securityOverviewResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/overview',{headers:ownerHeaders}),env);
  const securityOverview=await securityOverviewResponse.json();
  if(securityOverviewResponse.status!==200||!Number.isInteger(securityOverview.internalActive)||!Number.isInteger(securityOverview.emailActive)||
@@ -1718,7 +1720,8 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  const securityBackupResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/backup',{headers:ownerHeaders}),env);
  const securityBackup=await securityBackupResponse.json();
  if(securityBackupResponse.status!==200||securityBackup.format!=='tools-center-backup'||securityBackup.version!==1||
-    !Array.isArray(securityBackup.records)||securityBackup.records.some(record=>record.key.startsWith('internal-session:')||record.key.startsWith('internal-owner-password-reset:'))) {
+    !Array.isArray(securityBackup.records)||securityBackup.records.some(record=>record.key.startsWith('internal-session:')||record.key.startsWith('internal-owner-password-reset:')||
+    record.key==='internal-auth:owner-recovery-email-pending'||record.key==='internal-auth:legacy-admins-disabled')) {
   throw new Error('security backup format failed or included a session/reset credential');
  }
  if(!securityBackup.records.some(record=>record.key==='internal-user:siteowner')||
@@ -1753,8 +1756,18 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  }
  const ownerRecordBeforeRestore=kvData.get('internal-user:siteowner');
  if(!ownerRecordBeforeRestore||JSON.parse(ownerRecordBeforeRestore).role!=='owner') throw new Error('security restore modified the live system owner');
+ const externalOwnerRestoreResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/restore',{
+  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+  body:JSON.stringify({records:[{key:'internal-user:siteowner',value:'{"username":"tampered","role":"user"}'}],overwrite:true})
+ }),env);
+ const externalOwnerRestore=await externalOwnerRestoreResponse.json();
+ if(externalOwnerRestoreResponse.status!==200||externalOwnerRestore.skipped!==1||
+    JSON.parse(kvData.get('internal-user:siteowner')).role!=='owner') {
+  throw new Error('restore from a legacy email administrator could overwrite the current internal owner: '+JSON.stringify(externalOwnerRestore));
+ }
  kvData.delete('security-restore-existing-test');kvData.delete('security-restore-new-test');
  kvData.delete('internal-session:security-backup-test');
+ kvData.delete('internal-auth:owner-recovery-email-pending');kvData.delete('internal-auth:legacy-admins-disabled');
 
  // Per-user session revocation affects only the named test account and preserves the owner session.
  await kv.put('internal-user:revoke-fixture',JSON.stringify({username:'revoke-fixture',role:'user',enabled:true}));
