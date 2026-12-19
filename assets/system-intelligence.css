@@ -126,3 +126,9 @@
 .si-repair-card-actions .si-btn{min-height:34px;padding:.45rem .68rem;font-size:.72rem}
 .si-repair-actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.9rem}
 @media(max-width:600px){.si-ai-upload-row{display:grid;grid-template-columns:1fr}.si-ai-upload-row .si-btn{width:100%}.si-repair-card-head{display:grid}}
+
+.si-e2e-shortcut{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.si-e2e-copy{display:grid;gap:.22rem;max-width:800px}
+.si-e2e-copy strong{font-size:.92rem}
+.si-e2e-copy small{color:var(--muted);font-size:.75rem;line-height:1.75}
+@media(max-width:600px){.si-e2e-shortcut{align-items:stretch}.si-e2e-shortcut .si-btn{width:100%}}
