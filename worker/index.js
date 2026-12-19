@@ -4690,6 +4690,48 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+    // Issue randomized accounting quizzes. Correct answers remain in the private challenge record.
+    if (url.pathname === "/api/academy/quiz" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const body = await request.json();
+        const track = String(body && body.track || "");
+        if (!["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track)) {
+          return json({ error: { message: "هذا المسار لا يستخدم بنك الأسئلة المحاسبي." } }, 400, cors);
+        }
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الاختبار." } }, 401, cors);
+        const subjectHash = await sha256Hex(subject);
+        const perDomain = track === "accounting_comprehensive" ? 2 : 1;
+        const selected = [];
+        for (const [domain, pool] of Object.entries(ACADEMY_ACCOUNTING_QUESTION_BANK)) {
+          const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+          shuffled.slice(0, perDomain).forEach(question => selected.push({ question, domain }));
+        }
+        selected.sort(() => Math.random() - 0.5);
+        const challengeId = crypto.randomUUID();
+        const storedQuestions = selected.map(({ question, domain }) => ({
+          prompt: question[0], options: question[1], answer: question[2], explanation: question[3], domain
+        }));
+        const challenge = { subjectHash, track, questions: storedQuestions, createdAt: Date.now() };
+        await env.ACCESS_KV.put("academy-quiz-challenge:" + await sha256Hex(challengeId), JSON.stringify(challenge), { expirationTtl: 1800 });
+        return json({
+          challengeId, track, total: storedQuestions.length,
+          questions: storedQuestions.map((question, index) => ({ id: String(index + 1), prompt: question.prompt, options: question.options, domain: question.domain }))
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تجهيز الاختبار." } }, 400, cors);
+      }
+    }
+
     // The diagnostic assessment is also graded on the Worker; correct answers never reach the browser.
     if (url.pathname === "/api/academy/diagnostic" && request.method === "POST") {
       let identity;
@@ -4762,9 +4804,24 @@ const origin = request.headers.get("Origin") || "";
             return json({ error: { message: "هذه الدورة مخصصة لقسم أو مسمى وظيفي آخر." } }, 403, cors);
           }
         }
-        const questions = staticCourse
-          ? staticCourse.answers.map(answer => ["", [], answer, "تم تصحيح الإجابة وفق محتوى الدرس."])
-          : course.lesson.quiz;
+        let questions;
+        let challengeKey = "";
+        if (["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track)) {
+          const challengeId = String(body && body.challengeId || "");
+          if (!challengeId) return json({ error: { message: "انتهت جلسة الاختبار. ابدأ محاولة جديدة." } }, 400, cors);
+          challengeKey = "academy-quiz-challenge:" + await sha256Hex(challengeId);
+          const challenge = await env.ACCESS_KV.get(challengeKey, "json");
+          const subject = String(identity && identity.claims && identity.claims.sub || "");
+          const subjectHash = subject ? await sha256Hex(subject) : "";
+          if (!challenge || challenge.track !== track || challenge.subjectHash !== subjectHash || Date.now() - Number(challenge.createdAt || 0) > 30 * 60 * 1000) {
+            return json({ error: { message: "جلسة الاختبار غير صالحة أو انتهت. أعد فتح الاختبار." } }, 400, cors);
+          }
+          questions = challenge.questions.map(question => [question.prompt, question.options, question.answer, question.explanation, question.domain]);
+        } else {
+          questions = staticCourse
+            ? staticCourse.answers.map(answer => ["", [], answer, "تم تصحيح الإجابة وفق محتوى الدرس."])
+            : course.lesson.quiz;
+        }
         if (body.answers.length !== questions.length) return json({ error: { message: "عدد الإجابات لا يطابق عدد الأسئلة." } }, 400, cors);
         let correct = 0;
         const details = questions.map((question, index) => {
@@ -4774,9 +4831,10 @@ const origin = request.headers.get("Origin") || "";
           return { ok, explain: String(question[3] || (staticCourse && Array.isArray(staticCourse.explanations) ? staticCourse.explanations[index] : "") || "تم تصحيح الإجابة وفق محتوى الدرس.") };
         });
         const score = Math.round(correct / questions.length * 100);
-        const domainResults = staticCourse && Array.isArray(staticCourse.domains)
-          ? [...new Set(staticCourse.domains)].map(domain => {
-              const indexes = staticCourse.domains.map((value, index) => value === domain ? index : -1).filter(index => index >= 0);
+        const questionDomains = questions.map((question, index) => String(question[4] || (staticCourse && staticCourse.domains && staticCourse.domains[index]) || ""));
+        const domainResults = questionDomains.some(Boolean)
+          ? [...new Set(questionDomains.filter(Boolean))].map(domain => {
+              const indexes = questionDomains.map((value, index) => value === domain ? index : -1).filter(index => index >= 0);
               const domainCorrect = indexes.filter(index => details[index] && details[index].ok).length;
               return { domain, correct: domainCorrect, total: indexes.length, score: Math.round(domainCorrect / Math.max(1, indexes.length) * 100) };
             })
@@ -4797,6 +4855,7 @@ const origin = request.headers.get("Origin") || "";
           updatedAt: at
         };
         await env.ACCESS_KV.put(key, JSON.stringify(cleaned));
+        if (challengeKey) await env.ACCESS_KV.delete(challengeKey);
         return json({ track, score, correct, total: questions.length, details, domainResults, at, completed: score >= 70 }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر اعتماد نتيجة الاختبار." } }, 400, cors);
