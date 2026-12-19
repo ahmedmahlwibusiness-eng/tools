@@ -134,6 +134,66 @@ function printCertificate(id){
  }else if(qr){qr.textContent='رمز التحقق: '+certificate.verificationCode}
 }
 
+
+function learningKindLabel(kind){return kind==='video'?'فيديو':kind==='document'?'مستند':'رابط تعليمي'}
+function learningLibrary(editId){
+ view='library';
+ var editing=editId?learningMaterials.find(function(item){return item.id===editId}):null;
+ if(editId&&!editing){learningLibrary();return}
+ var cards=learningMaterials.length?learningMaterials.map(function(item){
+  var linked=item.courseId?tracks.find(function(t){return t.id===item.courseId}):null;
+  var targets=[(item.departments||[]).join('، '),(item.jobTitles||[]).join('، ')].filter(Boolean).join(' · ');
+  return '<article class="academy-course"><div class="academy-course-top"><span class="academy-tag">'+learningKindLabel(item.kind)+'</span><span class="academy-tag">'+(item.status==='published'?'منشور':'مسودة')+'</span></div><h3>'+esc(item.title)+'</h3><p>'+esc(item.description)+'</p><div class="academy-course-foot"><small>'+esc(item.category||'عام')+'</small><small>'+esc(linked?linked.title:item.courseId?'دورة مؤرشفة':'غير مرتبط بدورة')+'</small></div>'+(targets?'<small class="academy-muted">الفئة: '+esc(targets)+'</small>':'<small class="academy-muted">الفئة: كل الموظفين</small>')+'<a class="academy-resource-link" href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة التعليمية ↗</a>'+(canManage?'<div class="academy-toolbar"><button class="academy-action" data-action="edit-material" data-id="'+esc(item.id)+'">تعديل</button><button class="academy-action" data-action="toggle-material" data-id="'+esc(item.id)+'">'+(item.status==='published'?'إيقاف النشر':'نشر المادة')+'</button><button class="academy-action" data-action="delete-material" data-id="'+esc(item.id)+'">حذف</button></div>':'')+'</article>';
+ }).join(''):'<div class="academy-empty">لا توجد مواد تعليمية متاحة في المكتبة حالياً.</div>';
+ var courseChoices=tracks.filter(function(course){return !/^c[a-z0-9_-]{4,30}$/.test(course.id)||course.status==='published'});
+ var form=canManage?'<section class="academy-panel"><h2>'+(editing?'تعديل مادة تعليمية':'إضافة مادة تعليمية')+'</h2><p class="academy-muted">أضف رابط فيديو أو مستند أو مصدر تعليمي آمن يبدأ بـ HTTPS. لا يتم رفع الملفات إلى خادم الأكاديمية في هذه المرحلة.</p><form id="academy-material-form" class="academy-course-form"><input type="hidden" name="id" value="'+esc(editing&&editing.id||'')+'"><div class="academy-form-grid"><label>عنوان المادة<input name="title" maxlength="120" required value="'+esc(editing&&editing.title||'')+'" placeholder="مثال: دليل إعداد التسوية البنكية"></label><label>نوع المادة<select name="kind"><option value="link"'+(editing&&editing.kind==='link'?' selected':'')+'>رابط تعليمي</option><option value="video"'+(editing&&editing.kind==='video'?' selected':'')+'>فيديو</option><option value="document"'+(editing&&editing.kind==='document'?' selected':'')+'>مستند</option></select></label><label>التصنيف<input name="category" maxlength="60" value="'+esc(editing&&editing.category||'عام')+'" placeholder="محاسبة، سلامة، إنتاج..."></label><label>رابط HTTPS<input name="url" type="url" maxlength="2048" required value="'+esc(editing&&editing.url||'')+'" placeholder="https://..."></label><label>المسار أو الدورة المرتبطة<select name="courseId"><option value="">غير مرتبط بمسار</option>'+courseChoices.map(function(course){return '<option value="'+esc(course.id)+'"'+(editing&&editing.courseId===course.id?' selected':'')+'>'+esc(course.title)+'</option>'}).join('')+(editing&&editing.courseId&&!courseChoices.some(function(course){return course.id===editing.courseId})?'<option value="'+esc(editing.courseId)+'" selected>ارتباط سابق / دورة مؤرشفة</option>':'')+'</select></label><label>الأقسام المستهدفة<input name="departments" maxlength="1200" value="'+esc(editing&&Array.isArray(editing.departments)?editing.departments.join('، '):'')+'" placeholder="اتركه فارغاً لكل الأقسام"></label><label>المسميات الوظيفية المستهدفة<input name="jobTitles" maxlength="1200" value="'+esc(editing&&Array.isArray(editing.jobTitles)?editing.jobTitles.join('، '):'')+'" placeholder="اتركه فارغاً لكل الوظائف"></label><label class="wide">وصف المادة<textarea name="description" rows="3" maxlength="700" required>'+esc(editing&&editing.description||'')+'</textarea></label></div><label class="academy-publish"><input type="checkbox" name="publish"'+(editing&&editing.status!=='published'?'':' checked')+'> نشر المادة فور الحفظ</label><div class="academy-toolbar"><button class="academy-action primary" type="submit">'+(editing?'حفظ التعديلات':'إضافة إلى المكتبة')+'</button><button class="academy-action" type="button" data-action="library">إلغاء</button><span class="academy-notice" id="academy-material-status"></span></div></form></section>':'';
+ $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<div class="academy-toolbar"><div><a class="academy-back" href="#" data-action="home">← العودة للأكاديمية</a><p class="academy-muted">مواد وروابط تعليمية مرتبطة بالمسارات والكفاءات.</p></div><span class="academy-tag">المكتبة التعليمية</span></div><section class="academy-panel"><h2>'+(canManage?'إدارة المواد التعليمية':'مواد التعلم المتاحة لك')+'</h2><p class="academy-muted">'+(canManage?'تحكم في النشر والتصنيف والفئات المستهدفة.':'تظهر هنا المواد المنشورة المطابقة لقسمك ومسمّاك الوظيفي.')+'</p><div class="academy-course-grid">'+cards+'</div></section>'+form+'</div>';
+ var formEl=$('academy-material-form');
+ if(formEl)formEl.addEventListener('submit',function(e){
+  e.preventDefault();var data=new FormData(formEl),id=String(data.get('id')||'');
+  var item={id:id||'mat_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:String(data.get('title')||'').trim(),description:String(data.get('description')||'').trim(),kind:String(data.get('kind')||'link'),category:String(data.get('category')||'عام').trim(),url:String(data.get('url')||'').trim(),courseId:String(data.get('courseId')||''),departments:splitAudience(data.get('departments')),jobTitles:splitAudience(data.get('jobTitles')),status:data.get('publish')==='on'?'published':'draft',active:true};
+  var index=learningMaterials.findIndex(function(x){return x.id===id});
+  if(index>=0)learningMaterials[index]=Object.assign({},learningMaterials[index],item);else learningMaterials.unshift(item);
+  var status=$('academy-material-status');status.textContent='جارٍ حفظ المادة…';
+  saveMaterials().then(function(){learningLibrary()}).catch(function(error){status.textContent='تعذر الحفظ: '+error.message;loadMaterials().catch(function(){})});
+ });
+}
+function toggleMaterial(id){
+ if(!canManage)return;var item=learningMaterials.find(function(x){return x.id===id});if(!item)return;
+ item.status=item.status==='published'?'draft':'published';
+ saveMaterials().then(function(){learningLibrary()}).catch(function(error){alert('تعذر تحديث المادة: '+error.message)});
+}
+function deleteMaterial(id){
+ if(!canManage)return;var item=learningMaterials.find(function(x){return x.id===id});if(!item)return;
+ if(!confirm('هل تريد حذف المادة التعليمية «'+item.title+'»؟'))return;
+ learningMaterials=learningMaterials.filter(function(x){return x.id!==id});
+ saveMaterials().then(function(){learningLibrary()}).catch(function(error){alert('تعذر حذف المادة: '+error.message);loadMaterials().then(learningLibrary)});
+}
+function feedbackCenter(courseId){
+ view='feedback';
+ var course=tracks.find(function(item){return item.id===courseId});
+ if(!course){home();return}
+ var previous=myCourseFeedback.find(function(item){return item.courseId===courseId});
+ var completed=done(courseId)||progress.attempts.some(function(item){return item&&item.verified===true&&item.track===courseId&&Number(item.score)>=70});
+ $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<div class="academy-toolbar"><a class="academy-back" href="#" data-action="home">← العودة للأكاديمية</a><span class="academy-tag">تقييم الدورة</span></div><section class="academy-panel"><h2>'+esc(course.title)+'</h2><p class="academy-muted">يساعدنا تقييمك على تحسين المحتوى وطريقة التدريب. التقييم لا يؤثر في ملفك الوظيفي.</p>'+(previous?'<div class="academy-evaluation-feedback"><b>تقييمك الحالي: '+previous.rating+'/5</b><p>'+esc(previous.comment||'لم تضف تعليقاً.')+'</p><small>'+esc(previous.updatedAt?new Date(previous.updatedAt).toLocaleString('ar'):'')+'</small></div>':'')+(completed?'<form id="academy-feedback-form" class="academy-course-form"><label>كيف تقيّم هذه الدورة؟<select name="rating" required>'+[5,4,3,2,1].map(function(n){return '<option value="'+n+'"'+(previous&&Number(previous.rating)===n?' selected':'')+'>'+n+' من 5 '+(n===5?'— ممتاز':n===4?'— جيد جداً':n===3?'— جيد':n===2?'— يحتاج تحسين':'— ضعيف')+'</option>'}).join('')+'</select></label><label>ملاحظة اختيارية<textarea name="comment" rows="3" maxlength="1000" placeholder="ما الذي أعجبك؟ وما الذي تقترح تحسينه؟">'+esc(previous&&previous.comment||'')+'</textarea></label><div class="academy-toolbar"><button class="academy-action primary" type="submit">حفظ التقييم</button><span class="academy-notice" id="academy-feedback-status"></span></div></form>':'<div class="academy-empty">يتاح تقييم الدورة بعد إكمالها واجتياز الاختبار.</div>')+'</section></div>';
+ var form=$('academy-feedback-form');
+ if(form)form.addEventListener('submit',function(e){e.preventDefault();var data=new FormData(form),status=$('academy-feedback-status');status.textContent='جارٍ حفظ التقييم…';submitCourseFeedback(courseId,Number(data.get('rating')),String(data.get('comment')||'')).then(function(){feedbackCenter(courseId)}).catch(function(error){status.textContent='تعذر حفظ التقييم: '+error.message})});
+}
+function courseFeedbackSummary(){
+ if(!canManage){home();return}
+ view='feedback-summary';
+ $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تقييمات الدورات</h2><p class="academy-muted">جارٍ تحميل النتائج المجمعة…</p></section></div>';
+ api('/api/academy/feedback/summary').then(function(data){feedbackSummary=data;renderFeedbackSummary()}).catch(function(error){$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تعذر تحميل التقييمات</h2><p>'+esc(error.message)+'</p><button class="academy-action" data-action="home">العودة للأكاديمية</button></section></div>'});
+}
+function renderFeedbackSummary(){
+ if(!canManage||!feedbackSummary){home();return}
+ view='feedback-summary';
+ var rows=(feedbackSummary.courses||[]).map(function(item){
+  return '<article class="academy-course"><div class="academy-course-top"><span class="academy-tag">'+Number(item.count)+' تقييمات</span><strong>'+Number(item.average).toFixed(1)+' / 5</strong></div><h3>'+esc(item.courseTitle)+'</h3><div class="academy-rating-distribution">'+item.distribution.map(function(count,index){return '<div><small>'+ (index+1)+' نجمة</small><i><b style="width:'+Math.round(Number(count)/Math.max(1,item.count)*100)+'%"></b></i><small>'+Number(count)+'</small></div>'}).reverse().join('')+'</div></article>';
+ }).join('');
+ $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<div class="academy-toolbar"><a class="academy-back" href="#" data-action="home">← العودة للأكاديمية</a><span class="academy-tag">جودة المحتوى التدريبي</span></div><section class="academy-panel"><h2>ملخص تقييمات الدورات</h2><p class="academy-muted">عدد التقييمات المسجلة: '+Number(feedbackSummary.totalRatings||0)+' · الدورات المحجوبة لقلة التقييمات: '+Number(feedbackSummary.suppressedCourses||0)+'. لا تعرض اللوحة أسماء الموظفين أو التعليقات الفردية.</p><div class="academy-course-grid">'+(rows||'<div class="academy-empty">لم تتوفر بعد ثلاثة تقييمات على الأقل لأي دورة.</div>')+'</div></section></div>';
+}
+
 function studio(){
  if(!canManage){home();return}
  view='studio';
