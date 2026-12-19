@@ -260,8 +260,8 @@ test('academy learners can rate completed courses and administrators see an aggr
   assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
-test('all eight built-in academy tracks are graded on the Worker and answer keys are absent from browser assets', () => {
-  const builtInIds = ['general','accounting','factory','communication','digital','safety','leadership','problem'];
+test('all built-in academy tracks, including the industrial accounting curriculum, are graded on the Worker and answer keys are absent from browser assets', () => {
+  const builtInIds = ['general','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','factory','communication','digital','safety','leadership','problem'];
   for (const id of builtInIds) {
     assert.ok(worker.includes(id + ': { title:'));
 
