@@ -43,3 +43,10 @@
 .academy-course-form input[type=date]{direction:ltr;text-align:right}
 @media(max-width:850px){.academy-competency-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.academy-competency-grid{grid-template-columns:1fr}}
+
+.academy-evaluation-feedback{padding:.75rem;border-radius:12px;background:color-mix(in srgb,var(--c2) 8%,var(--card));border:1px solid var(--line);font-size:.86rem}
+.academy-evaluation-feedback p{margin:.35rem 0 0;color:var(--muted)}
+.academy-employee-profile{display:flex;flex-wrap:wrap;gap:.45rem 1rem;align-items:center;color:var(--muted);font-size:.86rem}
+.academy-employee-profile b{color:var(--text);font-size:1rem}
+.academy-course-form select{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:.7rem .8rem;background:var(--card);color:var(--text);font:inherit}
+.academy-course-form label{min-width:0}
