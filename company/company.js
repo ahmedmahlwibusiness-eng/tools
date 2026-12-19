@@ -5,8 +5,10 @@ var base = String((window.TGC || {})['رابط خادم الذكاء الاصط�
 var token = '';
 var companies = [];
 var units = [];
+var allowedUnits = [];
 var employments = [];
 var selectedCompany = '';
+var systemAdmin = false;
 var labMode = true;
 var moduleInfo = {
   accounting: {title:'الحسابات والمالية',description:'النظام المالي الرئيسي للشركة.',status:'يحتاج تأسيس دفتر الأستاذ والقيود اليومية والفترات المالية وربط المعاملات التشغيلية بحساباتها.',next:'يبدأ العمل بتثبيت دليل الحسابات على مستوى الشركة، ثم بناء القيود والترحيل وميزان المراجعة والقوائم المالية.'},
@@ -94,17 +96,24 @@ function login() {
     return fetch(base+'/api/admin/context',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
   }).then(function(response){
     return response.json().catch(function(){return {};}).then(function(context){
-      if(!response.ok||context.canManageMemberPermissions!==true)throw new Error('الوصول إلى إعداد شركة جديدة متاح حالياً لمدير النظام فقط.');
-      return api('/api/enterprise/v1/companies');
+      systemAdmin = response.ok && context.canManageMemberPermissions===true;
+      if(systemAdmin) return api('/api/enterprise/v1/companies');
+      return api('/api/enterprise/v1/my-scopes').then(function(scopes){
+        companies=Array.isArray(scopes.companies)?scopes.companies:[];
+        if(!companies.length) throw new Error('لا توجد شركة أو وحدة تنظيمية ممنوحة لحسابك. اطلب من مدير النظام منحك صلاحية الدخول إلى الشركة.');
+        allowedUnits=companies.reduce(function(all,company){return all.concat(Array.isArray(company.orgUnits)?company.orgUnits:[]);},[]);
+        return {companies:companies};
+      });
     });
   }).then(function(result){
-    companies=Array.isArray(result.companies)?result.companies:[];
+    companies=Array.isArray(result.companies)?result.companies:companies;
+    ['#company-admin-setup-top','#company-admin-setup-module','#company-admin-setup-setup'].forEach(function(selector){var link=$(selector);if(link)link.hidden=!systemAdmin;});
     renderCompanyOptions();
     return loadCompany();
   }).then(function(){
     $('#company-auth').hidden=true;$('#company-workspace').hidden=false;
-    $('#company-environment').textContent='بيئة معاينة منفصلة';
-    $('#company-alert').textContent='هذه نسخة تأسيسية مستقلة. البيانات المؤسسية الحالية في قاعدة المعاينة، وليست قاعدة إنتاج.';
+    $('#company-environment').textContent=systemAdmin?'بيئة معاينة · مدير النظام':'نطاق الشركة المصرح';
+    $('#company-alert').textContent=systemAdmin?'هذه نسخة تأسيسية مستقلة. البيانات المؤسسية الحالية في قاعدة المعاينة، وليست قاعدة إنتاج.':'تُعرض لك الشركات والوحدات التي منحتك الإدارة صلاحية الوصول إليها فقط.';
   }).catch(function(error){say(error.message||'تعذر فتح نظام الشركة.',true);$('#company-login').hidden=false;});
 }
 $('#company-login').addEventListener('click',function(){if(window.TG)TG.goLogin();});
