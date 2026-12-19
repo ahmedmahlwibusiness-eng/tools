@@ -63,6 +63,20 @@ test('assistant responses are typed by grapheme and step lists use a separate me
   assert.ok(css.includes('.tg-assistant-step-number'));
 });
 
+test('assistant uses an animated robot avatar and state-aware speaking motion', () => {
+  assert.match(widget, /function robotMarkup\(\)/);
+  assert.match(widget, /tg-assistant-trigger-robot/);
+  assert.match(widget, /tg-assistant-head-robot/);
+  assert.match(widget, /function setRobotState\(state\)/);
+  assert.match(widget, /setRobotState\('thinking'\)/);
+  assert.match(widget, /setRobotState\('speaking'\)/);
+  assert.match(widget, /setRobotState\('idle'\)/);
+  assert.match(css, /@keyframes tgRobotWave/);
+  assert.match(css, /@keyframes tgRobotMouth/);
+  assert.match(css, /\.is-speaking \.tg-robot-mouth-open/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+});
+
 test('assistant prompt requests a separate numbered execution section only when useful', () => {
   assert.ok(widget.includes('قسم مستقل بعنوان «خطوات التنفيذ»'));
   assert.ok(widget.includes('لا تنشئ قائمة خطوات شكلية'));
