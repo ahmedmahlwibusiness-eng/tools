@@ -301,6 +301,18 @@ test('the diagnostic assessment is server-graded and its correct answers are not
   assert.ok(!academy.includes('Number(x.value)===q[2]'));
 });
 
+test('linked enterprise employment supplies department and job-title targeting to the academy in Preview', () => {
+  assert.ok(worker.includes('async function academyLinkedEmploymentProfile(env, provider, subject)'));
+  assert.ok(worker.includes('if (!env.CORE_DB || !subject || !["firebase", "internal"].includes(provider)) return null'));
+  assert.ok(worker.includes('"enterprise-account-link:v1:" + provider + ":" + subject'));
+  assert.ok(worker.includes('FROM account_links l JOIN employments e ON e.person_id=l.person_id'));
+  assert.ok(worker.includes("e.employment_status IN ('active','on_leave')"));
+  assert.ok(worker.includes('function academyMergeLinkedEmploymentProfile(profile, linked)'));
+  assert.ok(worker.includes('profile && profile.departments'));
+  assert.ok(worker.includes('profile && profile.jobTitles'));
+  assert.ok(worker.includes('await academyLinkedEmploymentProfile(env, provider, subject)'));
+});
+
 test('static course answer keys stay in the Worker and all built-in quiz submissions use its attempt endpoint', () => {
   assert.ok(worker.includes('general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] }'));
   assert.ok(worker.includes('accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] }'));
