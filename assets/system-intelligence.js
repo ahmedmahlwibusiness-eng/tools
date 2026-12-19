@@ -194,7 +194,7 @@ function analyzeSystemSettings(payload,health){
  state.tests++;state.passed++;
 }
 function visualAudit(){
- state.visual=[];var findings=[];
+ state.visual=[];var findingStart=state.findings.length;
  var width=D.documentElement.scrollWidth,viewport=window.innerWidth||D.documentElement.clientWidth;
  var overflow=width>viewport+4;
  function record(label,ok,detail,severity,title,recommendation){
@@ -226,7 +226,7 @@ function visualAudit(){
  var emptyForms=Array.prototype.slice.call(D.querySelectorAll('form')).filter(function(form){return !form.getAttribute('aria-label')&&!form.querySelector('h2,h3,legend,label')});
  record('تعريف النماذج',emptyForms.length===0,emptyForms.length?emptyForms.length+' نموذج لا يحمل عنواناً أو تسمية واضحة.':'النماذج الظاهرة تحتوي على عنوان أو تسمية.','low','يوجد نموذج بلا تعريف واضح','أضف عنواناً مناسباً أو aria-label للنموذج.');
  if(!D.querySelector('meta[name="viewport"]'))record('إعداد عرض الجوال',false,'صفحة الفحص الحالية لا تحتوي على إعداد viewport.','medium','إعداد عرض الجوال غير موجود','أضف meta viewport ليتم ضبط عرض الصفحة على الأجهزة المحمولة.');
- if(!findings.length)state.visual.push({label:'فحص هندسة العرض',detail:'لم يتم رصد اختلالات ضمن القياسات الحالية.',severity:'info',status:'سليم'});
+ if(state.findings.length===findingStart)state.visual.push({label:'فحص هندسة العرض',detail:'لم يتم رصد اختلالات ضمن القياسات الحالية.',severity:'info',status:'سليم'});
  return state.visual;
 }
 function uniqueLocalAssets(pages){
@@ -394,6 +394,7 @@ function toggleButtons(disabled){
 function runVisualOnly(){
  if(state.busy)return;
  state.findings=[];state.visual=[];state.services=[];state.pages=[];state.passed=0;state.tests=0;state.lastReport=null;
+ setProgress(100,'اكتمل الفحص البصري','تم تحليل هندسة العرض والعناصر الظاهرة للصفحة الحالية.');
  visualAudit();finishProgress('اكتمل الفحص البصري للصفحة الحالية.');finalizeReport();renderAll();
 }
 function renderAll(){
