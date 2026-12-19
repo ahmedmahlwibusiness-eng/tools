@@ -98,7 +98,6 @@ function makeEditor(employee,container){
   if(!currentCompany.canEditUnassigned&&!unit.value){say('يجب اختيار وحدة تنظيمية تقع ضمن نطاق تعديلك.','bad');return}
   save.disabled=true;
   try{
-   await api('/api/enterprise/v1/employments/'+encodeURIComponent(employee.employment_id)+'?companyId='+encodeURIComponent(selected),'PUT',{
     var updatePayload={
      employeeNumber:number.value.trim(),
      employmentStatus:status.value,
