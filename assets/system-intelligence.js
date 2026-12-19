@@ -5,7 +5,7 @@ var D=document,$=function(id){return D.getElementById(id)};
 var TG=window.TG||{},C=TG.C||window.TGC||{};
 var base=String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||'').trim().replace(/\/+$/,'');
 var PAGE_PATHS=[
- ['index.html','الرئيسية'],['about.html','حول المركز'],['account-tree.html','منشئ الأشجار'],
+ ['index.html','الرئيسية'],['system-intelligence.html','مركز ذكاء النظام'],['about.html','حول المركز'],['account-tree.html','منشئ الأشجار'],
  ['admin.html','لوحة الإدارة'],['academy.html','أكاديمية الموظفين'],['academy-verify.html','التحقق من الشهادات'],
  ['budget.html','الموازنة التقديرية'],['budget-reports.html','تقارير الموازنة'],['pdf-to-excel.html','تحويل PDF إلى Excel'],
  ['image-to-text.html','استخراج النص من الصور'],['reconcile.html','مطابقة الملفات'],['transfer-memos.html','مذكرات التحويل'],
