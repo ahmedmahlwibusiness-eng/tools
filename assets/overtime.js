@@ -310,7 +310,7 @@ function events() {
   $('#ot-clear').addEventListener('click',clearWorkData);
   $('#ot-print').addEventListener('click',function(){window.print();});
   window.addEventListener('beforeunload',function(event){
-    if((state.assignments.length||state.employees.length||state.entries.length)&&!isExported){event.preventDefault();event.returnValue='لديك بيانات عمل في الذاكرة لم تصدّرها بعد.';}
+    if((state.assignments.length||state.employees.length||state.entries.length||state.audit.length)&&!isExported){event.preventDefault();event.returnValue='لديك بيانات عمل في الذاكرة لم تصدّرها بعد.';}
   });
 }
 $('#ot-nav').addEventListener('click',function(event){var item=event.target.closest('[data-view]');if(!item)return;view=item.dataset.view;render();});
