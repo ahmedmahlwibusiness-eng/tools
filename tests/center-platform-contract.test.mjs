@@ -90,6 +90,28 @@ test('assistant delegation is limited to the supported scopes and never implies 
   assert.equal(hasAssistantScope({internal:false,role:'assistant',assistantScopes:['manage_tool_permissions']},'manage_tool_permissions'), false);
 });
 
+test('new internal accounts cannot be created with the legacy admin role', () => {
+  assert.ok(adminPage.includes('<option value="user">مستخدم عادي</option>'));
+  assert.ok(adminPage.includes('<option value="assistant" id="internal-assistant-role-option">'));
+  assert.ok(!adminPage.includes('<option value="admin">مدير الإدارة (صلاحيات واسعة)</option>'));
+  assert.ok(workerSource.includes('if (requestedRole === "admin") return json'));
+  assert.ok(workerSource.includes('const role = requestedRole === "assistant" ? "assistant" : "user";'));
+  assert.ok(workerSource.includes('role: user.role || "user"'));
+  assert.ok(workerSource.includes('user.role === "owner" || user.role === "admin"'));
+});
+
+test('employee profile fields are stored and editable for both internal and email accounts', () => {
+  for (const field of ['employeeNumber', 'department', 'specialization']) {
+    assert.ok(workerSource.includes(field + ': String(user.' + field), 'missing internal user field ' + field));
+    assert.ok(workerSource.includes('member.' + field + ' = String(data.' + field), 'missing email member update for ' + field));
+  }
+  assert.ok(adminPage.includes('id="internal-employee-number"'));
+  assert.ok(adminPage.includes('id="internal-department"'));
+  assert.ok(adminPage.includes('id="internal-specialization"'));
+  assert.ok(adminScript.includes('profileEmployeeNumber'));
+  assert.ok(adminScript.includes('profileSpecialization'));
+});
+
 test('assistant account creation and scope changes are owner-controlled', () => {
   assert.ok(workerSource.includes('requestedRole === "assistant"'));
   assert.ok(workerSource.includes('auth.role === "owner"'));
