@@ -84,16 +84,16 @@
     var errors = [], warnings = [], ids = new Set(), codes = new Map(), byId = indexById(list);
     list.forEach(function (account) {
       if (!account || typeof account !== "object") return;
-      if (!account.id || ids.has(account.id)) errors.push({ id: account.id, field: "id", message: "معرّف الحساب مكرر أو فارغ." });
+      if (!account.id || ids.has(account.id)) errors.push({ id: account.id, field: "id", message: "معرّف العنصر مكرر أو فارغ." });
       ids.add(account.id);
-      if (!text(account.code, 40)) errors.push({ id: account.id, field: "code", message: "رقم الحساب مطلوب." });
-      if (!text(account.name, 140)) errors.push({ id: account.id, field: "name", message: "اسم الحساب مطلوب." });
+      if (!text(account.code, 40)) errors.push({ id: account.id, field: "code", message: "رمز العنصر مطلوب." });
+      if (!text(account.name, 140)) errors.push({ id: account.id, field: "name", message: "اسم العنصر مطلوب." });
       var code = text(account.code, 40);
-      if (code && codes.has(code)) errors.push({ id: account.id, field: "code", message: "رقم الحساب " + code + " مستخدم لأكثر من حساب." });
+      if (code && codes.has(code)) errors.push({ id: account.id, field: "code", message: "رمز العنصر " + code + " مستخدم لأكثر من عنصر." });
       if (code) codes.set(code, account.id);
       if (account.parentId) {
-        if (account.parentId === account.id) errors.push({ id: account.id, field: "parentId", message: "لا يمكن أن يكون الحساب أباً لنفسه." });
-        else if (!byId.has(account.parentId)) errors.push({ id: account.id, field: "parentId", message: "الحساب الرئيسي المحدد غير موجود." });
+        if (account.parentId === account.id) errors.push({ id: account.id, field: "parentId", message: "لا يمكن أن يكون العنصر أباً لنفسه." });
+        else if (!byId.has(account.parentId)) errors.push({ id: account.id, field: "parentId", message: "العنصر الأعلى المحدد غير موجود." });
 
       }
     });
@@ -101,7 +101,7 @@
       var visited = new Set(), cursor = account;
       while (cursor && cursor.parentId) {
         if (visited.has(cursor.id)) {
-          errors.push({ id: account.id, field: "parentId", message: "يوجد ارتباط دائري في شجرة الحسابات." });
+          errors.push({ id: account.id, field: "parentId", message: "يوجد ارتباط دائري في الشجرة." });
           break;
         }
         visited.add(cursor.id);
