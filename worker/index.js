@@ -5092,12 +5092,14 @@ const origin = request.headers.get("Origin") || "";
         const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
         const publishedCourses = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
           .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+        const previousById = new Map(all.map(item => [String(item.id || ""), item]));
         const ids = new Set();
         const materials = body.materials.map(item => {
           if (!item || typeof item !== "object") throw new Error("بيانات إحدى المواد التعليمية غير صالحة.");
           const id = String(item.id || "").trim();
           if (!/^mat_[a-z0-9_-]{4,36}$/.test(id) || ids.has(id)) throw new Error("معرّف مادة غير صالح أو مكرر.");
           ids.add(id);
+          const previous = previousById.get(id);
           const title = String(item.title || "").trim().slice(0, 120);
           const description = String(item.description || "").trim().slice(0, 700);
           const category = String(item.category || "عام").trim().slice(0, 60);
@@ -5105,8 +5107,9 @@ const origin = request.headers.get("Origin") || "";
           const url = academySafeHttpsUrl(item.url, 2048);
           const courseId = String(item.courseId || "").trim();
           if (!title || !description || !url) throw new Error("كل مادة تحتاج عنواناً ووصفاً ورابط HTTPS صحيحاً.");
-          if (courseId && !ACADEMY_STATIC_COURSE_IDS.has(courseId) && !publishedCourses.has(courseId)) {
-            throw new Error("اربط المادة بمسار أساسي أو دورة منشورة فقط.");
+          if (courseId && !ACADEMY_STATIC_COURSE_IDS.has(courseId) && !publishedCourses.has(courseId) &&
+              !(previous && previous.courseId === courseId)) {
+            throw new Error("اربط المادة بمسار أساسي أو دورة منشورة فقط. يمكن الاحتفاظ بالرابط السابق لمادة موجودة عند أرشفة الدورة.");
           }
           return {
             id, title, description, category, kind, url, courseId,
