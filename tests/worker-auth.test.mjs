@@ -1756,18 +1756,19 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  kvData.delete('security-restore-existing-test');kvData.delete('security-restore-new-test');
  kvData.delete('internal-session:security-backup-test');
 
- // Per-user session revocation keeps the current owner session.
- await kv.put('internal-session:security-revoke-employee',JSON.stringify({username:'accountant1',expiresAt:Date.now()+60000}));
+ // Per-user session revocation affects only the named test account and preserves the owner session.
+ await kv.put('internal-user:revoke-fixture',JSON.stringify({username:'revoke-fixture',role:'user',enabled:true}));
+ await kv.put('internal-session:security-revoke-employee',JSON.stringify({username:'revoke-fixture',expiresAt:Date.now()+60000}));
  await kv.put('internal-session:security-revoke-owner',JSON.stringify({username:'siteowner',expiresAt:Date.now()+60000}));
  const revokeEmployeesResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/sessions/revoke',{
-  method:'POST',headers:ownerHeaders,body:'{}'
+  method:'POST',headers:ownerHeaders,body:JSON.stringify({username:'revoke-fixture'})
  }),env);
  const revokeEmployees=await revokeEmployeesResponse.json();
- if(revokeEmployeesResponse.status!==200||revokeEmployees.revokedSessions<1||
+ if(revokeEmployeesResponse.status!==200||!kvData.has('internal-user:revoke-fixture')||
     kvData.has('internal-session:security-revoke-employee')||!kvData.has('internal-session:security-revoke-owner')) {
-  throw new Error('employee session revocation failed or removed the owner session: '+JSON.stringify(revokeEmployees));
+  throw new Error('single-account session revocation failed or removed the owner session: '+JSON.stringify(revokeEmployees));
  }
- kvData.delete('internal-session:security-revoke-owner');
+ kvData.delete('internal-session:security-revoke-owner');kvData.delete('internal-user:revoke-fixture');
 
  // Internal ordinary-user deletion is protected, confirmed, revokes sessions and removes user grants.
  const originalInternalAccess=kvData.get('internal-tool-access-v1');
