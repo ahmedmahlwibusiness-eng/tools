@@ -81,3 +81,16 @@ test('new shift validation requires a valid date and well-formed segment hours',
   assert.throws(()=>OT.validateNewEntry({employeeId:'e1',date:'not-a-date',segments:[{hours:1,nightHours:0}]},state),/التاريخ/);
   assert.throws(()=>OT.validateNewEntry({employeeId:'e1',date:'2026-12-19',segments:[{hours:1,nightHours:2}]},state),/توزيع الساعات/);
 });
+
+test('impossible calendar dates are rejected', () => {
+  assert.equal(OT.validDate('2026-02-29'),false);
+  assert.equal(OT.validDate('2026-12-19'),true);
+});
+
+test('policy hourly rate is used when an employee has no individual rate', () => {
+  const state = base();
+  state.policy.hourlyRate = 120;
+  assert.equal(OT.employeeHourlyRate({dailyWage:0,hourlyRate:0},state.policy),120);
+  const entry = {transportAllowance:0,segments:[{hours:1,nightHours:0,multiplier:1.5}]};
+  assert.equal(OT.calculateAmount(entry,{dailyWage:0,hourlyRate:0},state.policy),180);
+});
