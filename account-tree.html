@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/account-tree.css?v=1">
+<link rel="stylesheet" href="assets/account-tree.css?v=2">
 </head>
 <body>
 <div id="chrome"></div>
@@ -51,7 +51,7 @@
       <label class="at-search"><span aria-hidden="true">⌕</span><input id="at-search" type="search" placeholder="ابحث برقم الحساب أو اسمه" aria-label="البحث في شجرة الحسابات"></label>
       <div class="at-tree-actions">
         <button id="at-add-root" type="button" class="at-tool-btn"><b>＋</b> حساب رئيسي</button>
-        <button id="at-add-child" type="button" class="at-tool-btn" disabled><b>↳</b> حساب فرعي</button>
+        <button id="at-add-child" type="button" class="at-tool-btn" disabled><b>↳</b> إضافة تحت المحدد</button>
         <button id="at-add-sibling" type="button" class="at-tool-btn" disabled><b>＋</b> بجوار المحدد</button>
       </div>
       <div class="at-tree-subactions">
@@ -62,7 +62,7 @@
       <div class="at-tree-legend"><span><i class="dot main"></i> رئيسي</span><span><i class="dot sub"></i> فرعي</span><span id="at-tree-count">0 حساب</span></div>
       <div id="at-tree" class="at-tree" role="tree" aria-label="تسلسل الحسابات"></div>
       <div id="at-tree-empty" class="at-tree-empty"><b>لا توجد حسابات بعد</b><span>ابدأ بإضافة حساب رئيسي، أو حمّل النموذج التجريبي المطابق للجدول في الصورة.</span><button id="at-empty-add" type="button">＋ إنشاء أول حساب</button></div>
-      <p class="at-tree-foot">ترتبط الحسابات الفرعية بالحساب الرئيسي المختار. ويُحسب المستوى تلقائياً من موقع الحساب في الشجرة.</p>
+      <p class="at-tree-foot">اختر الأب بحرية من أي مستوى. نوع الحساب (رئيسي أو فرعي) تحدده أنت ولا يقيّد التفرّع؛ ويُحسب المستوى من موقعه في الشجرة.</p>
     </aside>
 
     <section class="at-workspace" aria-label="بيانات الحساب">
@@ -84,7 +84,7 @@
         </div>
         <form id="at-form" autocomplete="off">
           <div class="at-ident-grid">
-            <label class="at-field">الحساب الرئيسي<select id="at-parent"><option value="">— حساب رئيسي أعلى —</option></select></label>
+            <label class="at-field">الحساب الأب / المستوى الأعلى<select id="at-parent"><option value="">— دون حساب أب —</option></select><small class="at-field-help">يمكن وضع الحساب تحت أي حساب من أي نوع أو مستوى.</small></label>
             <label class="at-field">رقم الحساب <span class="required">*</span><input id="at-code" maxlength="40" required placeholder="مثال: 2211" inputmode="numeric"></label>
             <label class="at-field at-span-2">اسم الحساب <span class="required">*</span><input id="at-name" maxlength="140" required placeholder="اكتب اسم الحساب بالعربية"></label>
             <label class="at-field at-span-2">الاسم الإنجليزي<input id="at-name-en" maxlength="140" placeholder="Account name in English"></label>
@@ -96,7 +96,7 @@
               <label class="at-field">تصنيف الحساب<select id="at-classification">
                 <option value="asset">الأصول</option><option value="liability">الالتزامات</option><option value="equity">حقوق الملكية</option><option value="revenue">الإيرادات</option><option value="expense">المصروفات</option><option value="cost">التكاليف</option><option value="other">أخرى</option>
               </select></label>
-              <label class="at-field">نوع الحساب<select id="at-account-type"><option value="رئيسي">رئيسي</option><option value="فرعي">فرعي</option></select></label>
+              <label class="at-field">نوع الحساب<select id="at-account-type"><option value="رئيسي">رئيسي</option><option value="فرعي">فرعي</option></select><small class="at-field-help">حدّد النوع بنفسك؛ يمكن أن يحتوي الحساب الرئيسي على حساب رئيسي آخر أو حساب فرعي.</small></label>
               <label class="at-field">مجموعة الحسابات<select id="at-group">
                 <option value="">— غير محدد —</option><option>الأصول المتداولة</option><option>الأصول الثابتة</option><option>الالتزامات المتداولة</option><option>الالتزامات طويلة الأجل</option><option>حقوق الملكية</option><option>الإيرادات التشغيلية</option><option>الإيرادات الأخرى</option><option>المصروفات التشغيلية</option><option>التكاليف الصناعية</option><option>تكلفة المبيعات</option>
               </select></label>
@@ -145,8 +145,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=69"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="assets/account-tree-model.js?v=1"></script>
-<script src="assets/account-tree.js?v=1"></script>
+<script src="assets/account-tree-model.js?v=2"></script>
+<script src="assets/account-tree.js?v=2"></script>
 <script>
 TG.init();
 TG.gate(document.querySelector('#at-access'), function(node) {
