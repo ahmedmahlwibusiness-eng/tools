@@ -37,6 +37,12 @@
 <a class="workspace-enterprise-shortcut" href="enterprise-link.html"><span class="shortcut-icon" aria-hidden="true">↔</span><span><strong>ربط حسابك الوظيفي</strong><small>ارسل طلب ربط حساب الدخول بسجلك الوظيفي</small></span></a>
 <a class="workspace-enterprise-shortcut" href="enterprise-manager.html"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>مساحة مدير القسم</strong><small>متابعة الموظفين وفق نطاق الصلاحيات الممنوحة</small></span></a>
 </nav>
+<nav class="workspace-enterprise-shortcuts" aria-label="مختبر النظام" hidden>
+<a id="enterprise-lab-shortcut" class="workspace-enterprise-shortcut" href="#" hidden>
+ <span class="shortcut-icon" aria-hidden="true">🧪</span>
+ <span><strong>مختبر النظام – نسخة الاختبار</strong><small>إدارة الشركات والموظفين والصلاحيات في بيئة منفصلة</small></span>
+</a>
+</nav>
 <div class="tool-catalog" id="tool-cards"></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
@@ -54,5 +60,27 @@
 </script>
 <script src="assets/core.js?v=68"></script>
 <script>TG.init()</script>
+<script>
+(function(){
+ 'use strict';
+ var link=document.getElementById('enterprise-lab-shortcut');
+ var previewBase='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
+ if(!link||!window.TG||!TG.loggedIn())return;
+ TG.getIdToken().then(function(token){
+  if(!token)return null;
+  return fetch(previewBase+'/api/enterprise/v1/lab-access',{
+   method:'GET',headers:{'Authorization':'Bearer '+token},cache:'no-store'
+  }).then(function(response){
+   if(!response.ok)return null;
+   return response.json();
+  });
+ }).then(function(result){
+  if(!result||result.allowed!==true||result.environment!=='preview'||result.role!=='system_admin')return;
+  link.href=previewBase+'/tools/enterprise-lab.html';
+  link.hidden=false;
+  link.parentNode.hidden=false;
+ }).catch(function(){});
+})();
+</script>
 </body>
 </html>
