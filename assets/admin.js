@@ -1004,9 +1004,9 @@ async function loadSecurityOverview(){
   $('security-backup-records').textContent=String(result.backupRecordCount||0);
   var recoveryStatus=$('security-owner-recovery-status'),recovery=result.ownerRecovery||{};
   if(recoveryStatus){
-   if(recovery.ready===true)recoveryStatus.textContent='جاهز للاسترداد عبر البريد: '+(recovery.maskedEmail||'بريد موثّق')+'. ربط Gmail يعمل.';
+   if(recovery.ready===true)recoveryStatus.textContent='جاهز للاسترداد عبر البريد: '+(recovery.maskedEmail||'بريد موثّق')+'. إعدادات ربط Gmail مكتملة حسب الفحص الآلي.';
    else if(!recovery.emailVerified&&!recovery.mailRelayConfigured)recoveryStatus.textContent='غير جاهز بعد: لم يتم توثيق بريد الاسترداد ولم يكتمل ربط Gmail. افتح إعدادات حساب المالك لإكمال الخطوتين.';
-   else if(!recovery.emailVerified)recoveryStatus.textContent='ربط Gmail متوفر، لكن لا يوجد بريد استرداد موثّق. أضف البريد وأكّد رمز التحقق من إعدادات حساب المالك.';
+   else if(!recovery.emailVerified)recoveryStatus.textContent='إعدادات Gmail موجودة، لكن لا يوجد بريد استرداد موثّق. أضف البريد وأكّد رمز التحقق من إعدادات حساب المالك.';
    else recoveryStatus.textContent='البريد موثّق ('+(recovery.maskedEmail||'')+'), لكن إعداد Gmail غير مكتمل. أكمل GMAIL_RELAY_URL وGMAIL_RELAY_SECRET في إعدادات Cloudflare.';
   }
   status.textContent='آخر فحص: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(result.generatedAt))+
