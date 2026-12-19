@@ -668,18 +668,44 @@
     pendingImageRecords = records.slice();
     var body = $("at-image-preview-body");
     body.textContent = "";
+    var rowsByCode = new Map();
     pendingImageRecords.forEach(function (record, index) {
       var tr = document.createElement("tr");
-      var codeCell = document.createElement("td"), nameCell = document.createElement("td"), removeCell = document.createElement("td");
-      var code = document.createElement("input"), name = document.createElement("input"), remove = document.createElement("button");
-      code.type = "text"; code.value = record.code; code.setAttribute("data-image-code", String(index)); code.setAttribute("aria-label", "رمز العنصر");
-      name.type = "text"; name.value = record.name; name.setAttribute("data-image-name", String(index)); name.setAttribute("aria-label", "اسم العنصر");
-      remove.type = "button"; remove.className = "at-image-remove"; remove.textContent = "×"; remove.setAttribute("aria-label", "حذف السطر");
+      var codeCell = element("td"), nameCell = element("td"), parentCell = element("td");
+      var typeCell = element("td"), removeCell = element("td");
+      var code = element("input"), name = element("input");
+      var parent = element("select"), type = element("select"), remove = element("button");
+      code.type = "text"; code.value = record.code;
+      code.setAttribute("data-image-code", String(index)); code.setAttribute("aria-label", "رمز العنصر");
+      name.type = "text"; name.value = record.name;
+      name.setAttribute("data-image-name", String(index)); name.setAttribute("aria-label", "اسم العنصر");
+      parent.setAttribute("data-image-parent", String(index)); parent.setAttribute("aria-label", "العنصر الأعلى");
+      var rootOption = element("option", "", "دون عنصر أعلى"); rootOption.value = ""; parent.appendChild(rootOption);
+      type.setAttribute("data-image-type", String(index)); type.setAttribute("aria-label", "نوع العقدة");
+      [["رئيسي","رئيسي"],["فرعي","فرعي"]].forEach(function (pair) {
+        var option = element("option", "", pair[0]); option.value = pair[1]; type.appendChild(option);
+      });
+      // Suggest a parent from a numeric code prefix, but leave it editable and never force the type.
+      var candidate = String(record.code || "").slice(0, -1), suggestedParent = "";
+      while (candidate.length) {
+        var parentRecord = pendingImageRecords.find(function (item, i) {
+          return i !== index && String(item.code) === candidate;
+        });
+        if (parentRecord) { suggestedParent = candidate; break; }
+        candidate = candidate.slice(0, -1);
+      }
+      parent.value = suggestedParent;
+      type.value = suggestedParent ? "فرعي" : "رئيسي";
+      rowsByCode.set(String(record.code), record);
+      remove.type = "button"; remove.className = "at-image-remove"; remove.textContent = "×";
+      remove.setAttribute("aria-label", "حذف السطر");
       remove.addEventListener("click", function () { tr.remove(); });
-      codeCell.appendChild(code); nameCell.appendChild(name); removeCell.appendChild(remove);
-      tr.appendChild(codeCell); tr.appendChild(nameCell); tr.appendChild(removeCell); body.appendChild(tr);
+      codeCell.appendChild(code); nameCell.appendChild(name);
+      parentCell.appendChild(parent); typeCell.appendChild(type); removeCell.appendChild(remove);
+      [codeCell,nameCell,parentCell,typeCell,removeCell].forEach(function (cell) { tr.appendChild(cell); });
+      body.appendChild(tr);
     });
-    $("at-image-preview-hint").textContent = "استخرج محرك القراءة " + records.length + " عنصراً. راجع الرمز والاسم وصحّح أي قراءة غير دقيقة قبل الاستيراد.";
+    $("at-image-preview-hint").textContent = "استخرج محرك القراءة " + records.length + " عنصراً. راجع الرمز والاسم والعنصر الأعلى ونوع كل عقدة قبل الاستيراد.";
     var dialog = $("at-image-dialog");
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
@@ -721,32 +747,33 @@
     var rows = Array.from($("at-image-preview-body").querySelectorAll("tr")).map(function (tr) {
       return {
         code: (tr.querySelector("[data-image-code]") || {}).value || "",
-        name: (tr.querySelector("[data-image-name]") || {}).value || ""
+        name: (tr.querySelector("[data-image-name]") || {}).value || "",
+        parentCode: (tr.querySelector("[data-image-parent]") || {}).value || "",
+        accountType: (tr.querySelector("[data-image-type]") || {}).value || "رئيسي"
       };
-    }).map(function (row) { return { code: row.code.trim(), name: row.name.trim() }; })
-      .filter(function (row) { return row.code && row.name; });
+    }).map(function (row) {
+      return {
+        code: row.code.trim(), name: row.name.trim(),
+        parentCode: row.parentCode.trim(), accountType: row.accountType
+      };
+    }).filter(function (row) { return row.code && row.name; });
     if (!rows.length) { toast("لا توجد صفوف صالحة للاستيراد.", true); return; }
-    var codeToId = {};
-    var pending = rows.map(function (row) {
+    var codeToId = {}, pending = rows.map(function (row) {
       var item = Model.normalizeAccount({
-        code: row.code, name: row.name,
-        accountType: "رئيسي",
+        code: row.code, name: row.name, accountType: row.accountType,
         modeType: (currentMode().modeTypeOptions || [])[0] || "",
         createdBy: "استيراد صورة", updatedBy: "استيراد صورة"
       });
       codeToId[item.code] = item.id;
+      item._pendingParentCode = row.parentCode;
       return item;
     });
     pending.forEach(function (item) {
-      if (!/^\d+$/.test(item.code)) return;
-      var candidate = item.code.slice(0, -1), parentCode = "";
-      while (candidate.length) {
-        if (codeToId[candidate]) { parentCode = candidate; break; }
-        candidate = candidate.slice(0, -1);
-      }
+      var parentCode = item._pendingParentCode;
+      delete item._pendingParentCode;
       if (parentCode) {
+        if (!codeToId[parentCode]) throw new Error("العنصر الأعلى " + parentCode + " غير موجود ضمن الصفوف المستخرجة.");
         item.parentId = codeToId[parentCode];
-        item.accountType = "فرعي";
       }
     });
     var validation = Model.validate(pending);
