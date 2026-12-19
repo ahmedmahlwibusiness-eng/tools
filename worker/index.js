@@ -3130,7 +3130,8 @@ export default {
             if (!data || typeof data !== "object" || Array.isArray(data)) return json({error:{message:"بيانات علاقة العمل غير صحيحة."}},400,cors);
             const personId = String(data.personId || "").trim();
             const employeeNumber = String(data.employeeNumber || "").trim().slice(0,40);
-            const jobTitle = String(data.jobTitle || "").trim().slice(0,160);
+            const requestedJobTitleId = String(data.jobTitleId || "").trim() || null;
+            let jobTitle = String(data.jobTitle || "").trim().slice(0,160);
             const orgUnitId = String(data.orgUnitId || "").trim() || null;
             const validFrom = String(data.validFrom || "").trim();
             const validTo = String(data.validTo || "").trim() || null;
@@ -3140,9 +3141,19 @@ export default {
             if (!personId || !employeeNumber || !jobTitle || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || (validTo && !/^\d{4}-\d{2}-\d{2}$/.test(validTo)) || (validTo && validTo < validFrom) || !["active","on_leave","ended"].includes(employmentStatus)) return json({error:{message:"أكمل الشخص والرقم الوظيفي والمسمى وتاريخ المباشرة وتحقق من الحالة والتواريخ."}},400,cors);
             const person = await env.CORE_DB.prepare("SELECT person_id,status FROM people WHERE person_id=?").bind(personId).first();
             if (!person || person.status !== "active") return json({error:{message:"الشخص غير موجود أو غير نشط."}},400,cors);
+            if (requestedJobTitleId) {
+              const catalogTitle = await env.CORE_DB.prepare("SELECT name FROM job_titles WHERE job_title_id=? AND company_id=? AND status='active'").bind(requestedJobTitleId,selectedCompany).first();
+              if (!catalogTitle) return json({error:{message:"المسمى الوظيفي المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
+              jobTitle = catalogTitle.name;
+            }
+            if (!jobTitle) return json({error:{message:"اختر مسمى وظيفياً صالحاً."}},400,cors);
             if (orgUnitId) {
               const unit = await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=? AND status='active'").bind(orgUnitId,selectedCompany).first();
               if (!unit) return json({error:{message:"القسم المحدد غير موجود أو لا يتبع الشركة المختارة."}},400,cors);
+            }
+            if (costCenterId) {
+              const center = await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=? AND status='active'").bind(costCenterId,selectedCompany).first();
+              if (!center) return json({error:{message:"مركز التكلفة المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
             }
             if (managerEmploymentId) {
               const manager = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerEmploymentId,selectedCompany).first();
@@ -3150,8 +3161,11 @@ export default {
             }
             const now = new Date().toISOString();
             const id = "emp_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
-            await env.CORE_DB.prepare("INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,employment_status,valid_from,valid_to,manager_employment_id,cost_center_id,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-              .bind(id,personId,selectedCompany,orgUnitId,employeeNumber,jobTitle,employmentStatus,validFrom,validTo,managerEmploymentId,costCenterId,now,now,actorRef,actorRef).run();
+            await env.CORE_DB.prepare("INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title_id,job_title,employment_status,valid_from,valid_to,manager_employment_id,cost_center_id,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+              .bind(id,personId,selectedCompany,orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,employmentStatus,validFrom,validTo,managerEmploymentId,costCenterId,now,now,actorRef,actorRef).run();
+            const createdHistoryId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
+            await env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES (?,?,?,'created',NULL,?,?,?,?)")
+              .bind(createdHistoryId,id,selectedCompany,JSON.stringify({employeeNumber,jobTitleId:requestedJobTitleId,jobTitle,orgUnitId,managerEmploymentId,costCenterId,employmentStatus,validFrom,validTo}),validFrom,now,actorRef).run();
             await recordInternalAudit(env,actor,"enterprise_employment_created",id);
             return json({ok:true,employment:{employment_id:id,person_id:personId,company_id:selectedCompany,employee_number:employeeNumber,job_title:jobTitle,employment_status:employmentStatus}},201,cors);
           }
@@ -3162,13 +3176,19 @@ export default {
             const current = await env.CORE_DB.prepare("SELECT * FROM employments WHERE employment_id=? AND company_id=?").bind(employmentId,selectedCompany).first();
             if (!current) return json({error:{message:"علاقة العمل غير موجودة."}},404,cors);
             const employeeNumber = Object.prototype.hasOwnProperty.call(data,"employeeNumber") ? String(data.employeeNumber || "").trim().slice(0,40) : current.employee_number;
-            const jobTitle = Object.prototype.hasOwnProperty.call(data,"jobTitle") ? String(data.jobTitle || "").trim().slice(0,160) : current.job_title;
+            const requestedJobTitleId = Object.prototype.hasOwnProperty.call(data,"jobTitleId") ? (String(data.jobTitleId || "").trim() || null) : current.job_title_id;
+            let jobTitle = Object.prototype.hasOwnProperty.call(data,"jobTitle") ? String(data.jobTitle || "").trim().slice(0,160) : current.job_title;
             const orgUnitId = Object.prototype.hasOwnProperty.call(data,"orgUnitId") ? (String(data.orgUnitId || "").trim() || null) : current.org_unit_id;
             const status = Object.prototype.hasOwnProperty.call(data,"employmentStatus") ? String(data.employmentStatus) : current.employment_status;
             const validFrom = Object.prototype.hasOwnProperty.call(data,"validFrom") ? String(data.validFrom) : current.valid_from;
             const validTo = Object.prototype.hasOwnProperty.call(data,"validTo") ? (String(data.validTo || "").trim() || null) : current.valid_to;
             const managerId = Object.prototype.hasOwnProperty.call(data,"managerEmploymentId") ? (String(data.managerEmploymentId || "").trim() || null) : current.manager_employment_id;
             const costCenter = Object.prototype.hasOwnProperty.call(data,"costCenterId") ? (String(data.costCenterId || "").trim().slice(0,80) || null) : current.cost_center_id;
+            if (requestedJobTitleId) {
+              const catalogTitle = await env.CORE_DB.prepare("SELECT name FROM job_titles WHERE job_title_id=? AND company_id=? AND status='active'").bind(requestedJobTitleId,selectedCompany).first();
+              if (!catalogTitle) return json({error:{message:"المسمى الوظيفي المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
+              jobTitle = catalogTitle.name;
+            }
             if (!employeeNumber || !jobTitle || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || (validTo && (!/^\d{4}-\d{2}-\d{2}$/.test(validTo) || validTo < validFrom)) || !["active","on_leave","ended"].includes(status)) return json({error:{message:"بيانات علاقة العمل المعدلة غير صالحة."}},400,cors);
             if (orgUnitId) {
               const unit = await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=?").bind(orgUnitId,selectedCompany).first();
@@ -3179,9 +3199,26 @@ export default {
               const manager = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerId,selectedCompany).first();
               if (!manager) return json({error:{message:"المسؤول المباشر غير موجود ضمن الشركة نفسها أو غير نشط."}},400,cors);
             }
+            if (costCenter) {
+              const center = await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=? AND status='active'").bind(costCenter,selectedCompany).first();
+              if (!center) return json({error:{message:"مركز التكلفة المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
+            }
             const now = new Date().toISOString();
-            await env.CORE_DB.prepare("UPDATE employments SET org_unit_id=?,employee_number=?,job_title=?,employment_status=?,valid_from=?,valid_to=?,manager_employment_id=?,cost_center_id=?,updated_at=?,updated_by=? WHERE employment_id=? AND company_id=?")
-              .bind(orgUnitId,employeeNumber,jobTitle,status,validFrom,validTo,managerId,costCenter,now,actorRef,employmentId,selectedCompany).run();
+            const before = {orgUnitId:current.org_unit_id,jobTitleId:current.job_title_id,jobTitle:current.job_title,managerEmploymentId:current.manager_employment_id,costCenterId:current.cost_center_id,employmentStatus:current.employment_status,validFrom:current.valid_from,validTo:current.valid_to};
+            const after = {orgUnitId,jobTitleId:requestedJobTitleId,jobTitle,managerEmploymentId:managerId,costCenterId:costCenter,employmentStatus:status,validFrom,validTo};
+            await env.CORE_DB.prepare("UPDATE employments SET org_unit_id=?,employee_number=?,job_title_id=?,job_title=?,employment_status=?,valid_from=?,valid_to=?,manager_employment_id=?,cost_center_id=?,updated_at=?,updated_by=? WHERE employment_id=? AND company_id=?")
+              .bind(orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,status,validFrom,validTo,managerId,costCenter,now,actorRef,employmentId,selectedCompany).run();
+            const historyChanges = [
+              ["org_unit_changed","orgUnitId"],["job_title_changed","jobTitleId"],["manager_changed","managerEmploymentId"],
+              ["cost_center_changed","costCenterId"],["status_changed","employmentStatus"],["dates_changed","validFrom"]
+            ];
+            for (const [changeType,key] of historyChanges) {
+              const changed = key==="validFrom" ? (before.validFrom!==after.validFrom || before.validTo!==after.validTo) : JSON.stringify(before[key])!==JSON.stringify(after[key]);
+              if (!changed) continue;
+              const historyId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
+              await env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?)")
+                .bind(historyId,employmentId,selectedCompany,changeType,JSON.stringify({[key]:before[key],jobTitle:before.jobTitle}),JSON.stringify({[key]:after[key],jobTitle:after.jobTitle}),validFrom,now,actorRef).run();
+            }
             await recordInternalAudit(env,actor,"enterprise_employment_updated",employmentId);
             return json({ok:true},200,cors);
           }
