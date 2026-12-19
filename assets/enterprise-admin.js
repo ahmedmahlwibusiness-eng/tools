@@ -105,7 +105,14 @@ function renderEmployments(){
   var main=document.createElement('div');main.className='ec-node-main';var icon=document.createElement('span');icon.className='ec-node-icon';icon.textContent='▣';main.appendChild(icon);
   var info=document.createElement('div');var title=document.createElement('strong');title.textContent=e.employee_number+' · '+e.display_name;info.appendChild(title);
   var meta=document.createElement('small');meta.textContent=e.job_title+' · '+(e.org_unit_name||'بدون قسم')+' · '+e.valid_from;info.appendChild(meta);main.appendChild(info);row.appendChild(main);
-  var state=document.createElement('span');state.className='ec-pill'+(e.employment_status==='active'?'': ' off');state.textContent=({active:'على رأس العمل',on_leave:'إجازة',ended:'منتهية'})[e.employment_status]||e.employment_status;row.appendChild(state);box.appendChild(row);
+  var state=document.createElement('span');state.className='ec-pill'+(e.employment_status==='active'?'': ' off');state.textContent=({active:'على رأس العمل',on_leave:'إجازة',ended:'منتهية'})[e.employment_status]||e.employment_status;row.appendChild(state);
+  var historyButton=document.createElement('button');historyButton.type='button';historyButton.className='ec-btn';historyButton.textContent='سجل التغييرات';
+  historyButton.addEventListener('click',async function(){historyButton.disabled=true;try{
+   var result=await request('/api/enterprise/v1/employment-history?companyId='+encodeURIComponent(selected)+'&employmentId='+encodeURIComponent(e.employment_id));
+   var lines=(result.history||[]).map(function(h){var labels={created:'إنشاء علاقة العمل',org_unit_changed:'تغيير القسم',job_title_changed:'تغيير المسمى الوظيفي',manager_changed:'تغيير المسؤول المباشر',cost_center_changed:'تغيير مركز التكلفة',status_changed:'تغيير الحالة',dates_changed:'تغيير التواريخ'};return (labels[h.change_type]||h.change_type)+' · '+h.effective_date+' · '+h.created_by});
+   alert(lines.length?lines.join('\\n'):'لا يوجد سجل تغييرات مسجل بعد.');
+  }catch(error){status(error.message,true)}finally{historyButton.disabled=false}});
+  row.appendChild(historyButton);box.appendChild(row);
  });
 }
 async function loadEmployments(){
