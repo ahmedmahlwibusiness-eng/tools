@@ -3025,6 +3025,26 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // A member can inspect only requests created by the authenticated provider identity.
+    if (url.pathname === "/api/enterprise/v1/account-link-status") {
+      if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") return json({error:{message:"خدمة الربط المؤسسي متاحة في المعاينة فقط حالياً."}},404,cors);
+      if (!env.CORE_DB) return json({error:{message:"قاعدة النواة المؤسسية غير مربوطة بهذه البيئة."}},503,cors);
+      if (request.method !== "GET") return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+      let actor;
+      try { actor=await authenticated(request,env); }
+      catch(error) { return json({error:{message:error.message||"سجّل الدخول أولاً."}},401,cors); }
+      const subject=String(actor&&actor.claims&&actor.claims.sub||"").trim();
+      if(!subject) return json({error:{message:"تعذر تحديد هوية الحساب الموثق."}},401,cors);
+      const provider=actor.internal===true?"internal":"firebase";
+      const subjectHash=await sha256Hex("enterprise-account-link:v1:"+provider+":"+subject);
+      try {
+        const rows=await env.CORE_DB.prepare("SELECT r.request_id,r.status,r.requested_at,r.reviewed_at,r.review_note,c.code AS company_code,c.name AS company_name,p.display_name FROM account_link_requests r JOIN companies c ON c.company_id=r.company_id JOIN people p ON p.person_id=r.person_id WHERE r.provider=? AND r.provider_subject_hash=? ORDER BY r.requested_at DESC LIMIT 10").bind(provider,subjectHash).all();
+        return json({requests:rows.results||[]},200,cors);
+      } catch(error) {
+        return json({error:{message:error.message||"تعذر تحميل حالة طلبات الربط."}},400,cors);
+      }
+    }
+
     // Authenticated self-service directory scope: return only companies and units
     // visible through the caller's active enterprise_directory view grants.
     if (url.pathname === "/api/enterprise/v1/my-scopes") {
