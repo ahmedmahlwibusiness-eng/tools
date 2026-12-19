@@ -1756,6 +1756,7 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
  }
  const ownerRecordBeforeRestore=kvData.get('internal-user:siteowner');
  if(!ownerRecordBeforeRestore||JSON.parse(ownerRecordBeforeRestore).role!=='owner') throw new Error('security restore modified the live system owner');
+ kvData.delete('internal-auth:legacy-admins-disabled');
  const externalOwnerRestoreResponse=await worker.fetch(new Request('https://worker.test/api/admin/security/restore',{
   method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
   body:JSON.stringify({records:[{key:'internal-user:siteowner',value:'{"username":"tampered","role":"user"}'}],overwrite:true})
@@ -1765,6 +1766,7 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
     JSON.parse(kvData.get('internal-user:siteowner')).role!=='owner') {
   throw new Error('restore from a legacy email administrator could overwrite the current internal owner: '+JSON.stringify(externalOwnerRestore));
  }
+ kvData.set('internal-auth:legacy-admins-disabled',JSON.stringify({disabledAt:new Date().toISOString()}));
  kvData.delete('security-restore-existing-test');kvData.delete('security-restore-new-test');
  kvData.delete('internal-session:security-backup-test');
  kvData.delete('internal-auth:owner-recovery-email-pending');kvData.delete('internal-auth:legacy-admins-disabled');
