@@ -880,7 +880,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   loadRegisteredUsers(true);
   loadMemberRequests();
  }
- loadInternalUsers();
+ if(!adminContext.isAssistant)loadInternalUsers();
  if(adminContext.isOwner===true&&adminContext.role==='owner'){
   $('save-budget-multi-stage').addEventListener('click',saveBudgetMultiStageSetting);
   loadBudgetMultiStageSetting();
