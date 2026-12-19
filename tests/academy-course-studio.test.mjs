@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const academy = await readFile(new URL('../assets/academy.js', import.meta.url), 'utf8');
+const verificationPage = await readFile(new URL('../academy-verify.html', import.meta.url), 'utf8');
 
 test('academy course API authenticates users and enforces tool permission', () => {
   assert.ok(worker.includes('url.pathname === "/api/academy/courses"'));
@@ -135,4 +136,34 @@ test('manager development course choices respect the employee course audience', 
 test('academy directory includes approved members even when uid must be recovered from the KV key', () => {
   assert.ok(worker.includes('String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length))'));
   assert.ok(worker.includes('String(member.approvalStatus || "approved") !== "approved"'));
+});
+
+test('academy certificates require a verified passing attempt and enforce learner permission', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/certificates/issue"'));
+  assert.ok(worker.includes('item && item.verified === true && item.track === courseId && Number(item.score) >= 70'));
+  assert.ok(worker.includes('لا يمكن إصدار الشهادة قبل اجتياز الاختبار'));
+  assert.ok(worker.includes('ACADEMY_CERTIFICATES_PREFIX'));
+  assert.ok(worker.includes('ACADEMY_CERTIFICATE_CODE_PREFIX'));
+  assert.ok(academy.includes("api('/api/academy/certificates/issue','POST'") || academy.includes("api('/api/academy/certificates/issue'"));
+});
+
+test('public certificate verification exposes only verification fields and supports revocation', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/certificate/verify"'));
+  assert.ok(worker.includes('serialNumber: String(certificate.serialNumber || "")'));
+  assert.ok(worker.includes('holderName: String(certificate.holderName || "")'));
+  assert.ok(worker.includes('status: valid ? "valid" : "revoked"'));
+  assert.ok(worker.includes('url.pathname === "/api/academy/certificates/revoke"'));
+  assert.ok(worker.includes('if (!/^cert_[A-Za-z0-9_-]{12,40}$/.test(id) || !reason)'));
+  assert.ok(verificationPage.includes('/api/academy/certificate/verify?code='));
+  assert.ok(!verificationPage.includes('emailAddress'));
+  assert.ok(!verificationPage.includes('claims.sub'));
+});
+
+test('academy certificate UI provides a print view and a QR verification link', () => {
+  assert.ok(academy.includes('function renderCertificates()'));
+  assert.ok(academy.includes('function printCertificate(id)'));
+  assert.ok(academy.includes('window.QRCode.toCanvas'));
+  assert.ok(academy.includes('academy-verify.html?code='));
+  assert.ok(academy.includes('data-action="issue-certificate"'));
+  assert.ok(academy.includes('data-action="print-certificate"'));
 });
