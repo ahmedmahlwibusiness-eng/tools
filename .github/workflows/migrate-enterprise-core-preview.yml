@@ -44,7 +44,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx --yes wrangler@4 d1 migrations list PREVIEW_DB --remote --config wrangler.preview-migrations.toml
-          npx --yes wrangler@4 d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('companies','people','org_units','employments','account_links','job_titles','cost_centers','employment_history','access_grants','d1_migrations') ORDER BY name;"
+          npx --yes wrangler@4 d1 execute PREVIEW_DB --remote --config wrangler.preview-migrations.toml --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('companies','people','org_units','employments','account_links','job_titles','cost_centers','employment_history','access_grants','account_link_requests','d1_migrations') ORDER BY name;"
 
       - name: Test Enterprise Core company isolation and constraints
         working-directory: .
