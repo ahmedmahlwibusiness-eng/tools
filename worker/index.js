@@ -7029,7 +7029,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
             if (!user || !user.username) continue;
             allUsers.push({ username: user.username, displayName: user.displayName || user.username,
               jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
-              role: user.role || "user", enabled: user.enabled === true,
+              role: user.role || "user", assistantScopes: user.role === "assistant" ? cleanAssistantScopes(user.assistantScopes) : [], enabled: user.enabled === true,
               mustChangePassword: user.mustChangePassword === true,
               createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
               lastLoginAt: user.lastLoginAt || "", activeSessions: activeSessions.get(user.username) || 0 });
