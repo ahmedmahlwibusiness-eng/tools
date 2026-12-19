@@ -80,12 +80,17 @@ class EnterpriseD1Mock {
             row.employment_id === bindings[0] && row.company_id === bindings[1]
           ) || null;
         }
+        if (sql.includes('SELECT * FROM employments WHERE employment_id=? AND company_id=?')) {
+          return db.employments.find(row =>
+            row.employment_id === bindings[0] && row.company_id === bindings[1]
+          ) || null;
+        }
         if (sql.includes('SELECT employment_id,org_unit_id FROM employments')) {
           return db.employments.find(row =>
             row.employment_id === bindings[0] && row.company_id === bindings[1]
           ) || null;
         }
-        if (sql.includes('SELECT * FROM org_units WHERE org_unit_id=? AND company_id=?')) {
+        if (sql.includes('FROM org_units WHERE org_unit_id=? AND company_id=?')) {
           return db.units.find(row =>
             row.org_unit_id === bindings[0] && row.company_id === bindings[1]
           ) || null;
@@ -137,7 +142,7 @@ const units = [
   { org_unit_id: 'dept-other-01', company_id: companyB, parent_org_unit_id: null, name: 'Other company' }
 ];
 const employments = [
-  { employment_id: 'employee-a-001', company_id: companyA, org_unit_id: 'dept-a-0001', employee_number: '001', display_name: 'Allowed root' },
+  { employment_id: 'employee-a-001', company_id: companyA, org_unit_id: 'dept-a-0001', employee_number: '001', display_name: 'Allowed root', job_title: 'Test role', job_title_id: null, employment_status: 'active', valid_from: '2020-01-01', valid_to: null, manager_employment_id: null, cost_center_id: null, updated_at: '2026-12-19T00:00:00.000Z' },
   { employment_id: 'employee-a1-01', company_id: companyA, org_unit_id: 'section-a1-001', employee_number: '002', display_name: 'Allowed child' },
   { employment_id: 'employee-a2-01', company_id: companyA, org_unit_id: 'section-a2-001', employee_number: '003', display_name: 'Denied child' },
   { employment_id: 'employee-b-001', company_id: companyA, org_unit_id: 'dept-b-0001', employee_number: '004', display_name: 'Sibling' },
@@ -247,6 +252,26 @@ test('scoped member cannot fetch sibling, denied descendant, or unassigned emplo
   }
   const allowed = await request('/api/enterprise/v1/employments/employee-a1-01?companyId=' + companyA, scopedToken);
   assert.equal(allowed.status, 200);
+});
+
+test('scoped member cannot update out-of-scope employment or move a record outside its scope', async () => {
+  const directDenied = await request('/api/enterprise/v1/employments/employee-a2-01?companyId=' + companyA, scopedToken, {
+    method: 'PUT',
+    body: JSON.stringify({ employeeNumber: 'CHANGED' })
+  });
+  assert.equal(directDenied.status, 404);
+
+  const moveToSibling = await request('/api/enterprise/v1/employments/employee-a-001?companyId=' + companyA, scopedToken, {
+    method: 'PUT',
+    body: JSON.stringify({ orgUnitId: 'dept-b-0001' })
+  });
+  assert.equal(moveToSibling.status, 400);
+
+  const moveToUnassigned = await request('/api/enterprise/v1/employments/employee-a-001?companyId=' + companyA, scopedToken, {
+    method: 'PUT',
+    body: JSON.stringify({ orgUnitId: null })
+  });
+  assert.equal(moveToUnassigned.status, 403);
 });
 
 test('scoped member cannot fetch employment history outside its unit scope', async () => {
