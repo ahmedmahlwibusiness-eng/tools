@@ -1093,6 +1093,23 @@ async function managerChainConflicts(env, companyId, managerId, targetEmployment
     .bind(managerId,companyId,companyId,targetEmploymentId||"").first();
   return !!(result && (Number(result.reaches_target||0)===1 || Number(result.cycle_detected||0)===1 || Number(result.max_depth||0)>=100));
 }
+async function managerChainConflicts(env, companyId, managerId, targetEmploymentId) {
+  if (!managerId) return false;
+  const result = await env.CORE_DB.prepare(`WITH RECURSIVE manager_chain(employment_id,manager_employment_id,depth,path,cycle) AS (
+    SELECT employment_id,manager_employment_id,0,'|'||employment_id||'|',0
+    FROM employments WHERE employment_id=? AND company_id=?
+    UNION ALL
+    SELECT e.employment_id,e.manager_employment_id,c.depth+1,c.path||e.employment_id||'|',
+      CASE WHEN instr(c.path,'|'||e.employment_id||'|')>0 THEN 1 ELSE 0 END
+    FROM employments e JOIN manager_chain c ON e.employment_id=c.manager_employment_id AND e.company_id=?
+    WHERE c.manager_employment_id IS NOT NULL AND c.depth<100 AND c.cycle=0
+  )
+  SELECT MAX(CASE WHEN employment_id=? THEN 1 ELSE 0 END) AS reaches_target,
+         MAX(cycle) AS cycle_detected,MAX(depth) AS max_depth FROM manager_chain`)
+    .bind(managerId,companyId,companyId,targetEmploymentId||"").first();
+  return !!(result && (Number(result.reaches_target||0)===1 ||
+    Number(result.cycle_detected||0)===1 || Number(result.max_depth||0)>=100));
+}
 function canManageMemberPermissions(identity, env) {
   return !!(identity && (identity.internal === true
     ? identity.role === "owner"
@@ -3380,16 +3397,21 @@ export default {
               if (!center) return json({error:{message:"مركز التكلفة المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
             }
             if (managerEmploymentId) {
-              const manager = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerEmploymentId,selectedCompany).first();
-              if (!manager) return json({error:{message:"المسؤول المباشر يجب أن يكون موظفاً نشطاً في الشركة نفسها."}},400,cors);
+              const manager = await env.CORE_DB.prepare("SELECT employment_id,org_unit_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerEmploymentId,selectedCompany).first();
+              if (!manager || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,manager.org_unit_id))) return json({error:{message:"المسؤول المباشر يجب أن يكون موظفاً نشطاً ضمن النطاق المصرح به في الشركة نفسها."}},400,cors);
+              if (await managerChainConflicts(env,selectedCompany,managerEmploymentId,"")) return json({error:{message:"لا يمكن تعيين مسؤول ينتج عن تسلسله الإداري حلقة أو عمق غير آمن."}},409,cors);
             }
             const now = new Date().toISOString();
             const id = "emp_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
-            await env.CORE_DB.prepare("INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title_id,job_title,employment_status,valid_from,valid_to,manager_employment_id,cost_center_id,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-              .bind(id,personId,selectedCompany,orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,employmentStatus,validFrom,validTo,managerEmploymentId,costCenterId,now,now,actorRef,actorRef).run();
             const createdHistoryId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
-            await env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES (?,?,?,'created',NULL,?,?,?,?)")
-              .bind(createdHistoryId,id,selectedCompany,JSON.stringify({employeeNumber,jobTitleId:requestedJobTitleId,jobTitle,orgUnitId,managerEmploymentId,costCenterId,employmentStatus,validFrom,validTo}),validFrom,now,actorRef).run();
+            const createdBatch = await env.CORE_DB.batch([
+              env.CORE_DB.prepare("INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title_id,job_title,employment_status,valid_from,valid_to,manager_employment_id,cost_center_id,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                .bind(id,personId,selectedCompany,orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,employmentStatus,validFrom,validTo,managerEmploymentId,costCenterId,now,now,actorRef,actorRef),
+              env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) SELECT ?,e.employment_id,e.company_id,'created',NULL,?,?,?,? FROM employments e WHERE e.employment_id=? AND e.company_id=?")
+                .bind(createdHistoryId,JSON.stringify({employeeNumber,jobTitleId:requestedJobTitleId,jobTitle,orgUnitId,managerEmploymentId,costCenterId,employmentStatus,validFrom,validTo}),validFrom,now,actorRef,id,selectedCompany)
+            ]);
+            if (Number(createdBatch?.[0]?.meta?.changes||0)!==1 || Number(createdBatch?.[1]?.meta?.changes||0)!==1)
+              return json({error:{message:"لم تكتمل عملية إنشاء علاقة العمل وسجلها؛ لم يتم اعتماد العملية."}},409,cors);
             await recordInternalAudit(env,actor,"enterprise_employment_created",id);
             return json({ok:true,employment:{employment_id:id,person_id:personId,company_id:selectedCompany,employee_number:employeeNumber,job_title:jobTitle,employment_status:employmentStatus}},201,cors);
           }
@@ -3398,7 +3420,7 @@ export default {
             if (!data || typeof data !== "object" || Array.isArray(data)) return json({error:{message:"بيانات التعديل غير صحيحة."}},400,cors);
             if (Object.prototype.hasOwnProperty.call(data,"companyId") || Object.prototype.hasOwnProperty.call(data,"personId")) return json({error:{message:"لا يمكن تغيير الشركة أو الشخص المرتبط بعلاقة العمل؛ أنشئ إجراء نقل معتمداً."}},400,cors);
             const current = await env.CORE_DB.prepare("SELECT * FROM employments WHERE employment_id=? AND company_id=?").bind(employmentId,selectedCompany).first();
-            if (!current) return json({error:{message:"علاقة العمل غير موجودة."}},404,cors);
+            if (!current || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,current.org_unit_id))) return json({error:{message:"علاقة العمل غير موجودة ضمن نطاقك المصرح به."}},404,cors);
             const employeeNumber = Object.prototype.hasOwnProperty.call(data,"employeeNumber") ? String(data.employeeNumber || "").trim().slice(0,40) : current.employee_number;
             const requestedJobTitleId = Object.prototype.hasOwnProperty.call(data,"jobTitleId") ? (String(data.jobTitleId || "").trim() || null) : current.job_title_id;
             let jobTitle = Object.prototype.hasOwnProperty.call(data,"jobTitle") ? String(data.jobTitle || "").trim().slice(0,160) : current.job_title;
@@ -3416,35 +3438,42 @@ export default {
             if (!employeeNumber || !jobTitle || !isValidIsoDate(validFrom) || (validTo && (!isValidIsoDate(validTo) || validTo < validFrom)) || !["active","on_leave","ended"].includes(status)) return json({error:{message:"بيانات علاقة العمل المعدلة غير صالحة."}},400,cors);
             if (orgUnitId) {
               const unit = await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=?").bind(orgUnitId,selectedCompany).first();
-              if (!unit) return json({error:{message:"القسم لا يتبع الشركة المحددة."}},400,cors);
+              if (!unit || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,unit.org_unit_id))) return json({error:{message:"القسم لا يتبع الشركة أو يقع خارج نطاقك المصرح به."}},400,cors);
             }
             if (managerId) {
               if (managerId === employmentId) return json({error:{message:"لا يمكن تعيين الموظف مسؤولاً مباشراً عن نفسه."}},400,cors);
-              const manager = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerId,selectedCompany).first();
-              if (!manager) return json({error:{message:"المسؤول المباشر غير موجود ضمن الشركة نفسها أو غير نشط."}},400,cors);
+              const manager = await env.CORE_DB.prepare("SELECT employment_id,org_unit_id FROM employments WHERE employment_id=? AND company_id=? AND employment_status='active'").bind(managerId,selectedCompany).first();
+              if (!manager || (!isPrivileged && !enterpriseUnitAllowed(enterpriseAccess,manager.org_unit_id))) return json({error:{message:"المسؤول المباشر غير موجود ضمن الشركة نفسها أو خارج نطاقك المصرح به."}},400,cors);
+              if (await managerChainConflicts(env,selectedCompany,managerId,employmentId)) return json({error:{message:"سيؤدي هذا التعديل إلى حلقة في التسلسل الإداري أو تجاوز العمق الآمن."}},409,cors);
             }
             if (costCenter) {
               const center = await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=? AND status='active'").bind(costCenter,selectedCompany).first();
               if (!center) return json({error:{message:"مركز التكلفة المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
             }
             const now = new Date().toISOString();
-            const before = {orgUnitId:current.org_unit_id,jobTitleId:current.job_title_id,jobTitle:current.job_title,managerEmploymentId:current.manager_employment_id,costCenterId:current.cost_center_id,employmentStatus:current.employment_status,validFrom:current.valid_from,validTo:current.valid_to};
-            const after = {orgUnitId,jobTitleId:requestedJobTitleId,jobTitle,managerEmploymentId:managerId,costCenterId:costCenter,employmentStatus:status,validFrom,validTo};
-            await env.CORE_DB.prepare("UPDATE employments SET org_unit_id=?,employee_number=?,job_title_id=?,job_title=?,employment_status=?,valid_from=?,valid_to=?,manager_employment_id=?,cost_center_id=?,updated_at=?,updated_by=? WHERE employment_id=? AND company_id=?")
-              .bind(orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,status,validFrom,validTo,managerId,costCenter,now,actorRef,employmentId,selectedCompany).run();
+            const before = {employeeNumber:current.employee_number,orgUnitId:current.org_unit_id,jobTitleId:current.job_title_id,jobTitle:current.job_title,managerEmploymentId:current.manager_employment_id,costCenterId:current.cost_center_id,employmentStatus:current.employment_status,validFrom:current.valid_from,validTo:current.valid_to};
+            const after = {employeeNumber,orgUnitId,jobTitleId:requestedJobTitleId,jobTitle,managerEmploymentId:managerId,costCenterId:costCenter,employmentStatus:status,validFrom,validTo};
+            const now = new Date(Math.max(Date.now(),Date.parse(current.updated_at||0)+1)).toISOString();
+            const updateStatement = env.CORE_DB.prepare("UPDATE employments SET org_unit_id=?,employee_number=?,job_title_id=?,job_title=?,employment_status=?,valid_from=?,valid_to=?,manager_employment_id=?,cost_center_id=?,updated_at=?,updated_by=? WHERE employment_id=? AND company_id=? AND updated_at=?")
+              .bind(orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,status,validFrom,validTo,managerId,costCenter,now,actorRef,employmentId,selectedCompany,current.updated_at);
             const historyChanges = [
-              ["org_unit_changed","orgUnitId"],["job_title_changed","jobTitleId"],["manager_changed","managerEmploymentId"],
+              ["employee_number_changed","employeeNumber"],["org_unit_changed","orgUnitId"],["job_title_changed","jobTitleId"],["manager_changed","managerEmploymentId"],
               ["cost_center_changed","costCenterId"],["status_changed","employmentStatus"],["dates_changed","validFrom"]
             ];
+            const updateStatements = [updateStatement];
             for (const [changeType,key] of historyChanges) {
               const changed = key==="validFrom" ? (before.validFrom!==after.validFrom || before.validTo!==after.validTo) :
                 key==="jobTitleId" ? (before.jobTitleId!==after.jobTitleId || before.jobTitle!==after.jobTitle) :
                 JSON.stringify(before[key])!==JSON.stringify(after[key]);
               if (!changed) continue;
               const historyId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
-              await env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?)")
-                .bind(historyId,employmentId,selectedCompany,changeType,JSON.stringify({[key]:before[key],jobTitle:before.jobTitle}),JSON.stringify({[key]:after[key],jobTitle:after.jobTitle}),validFrom,now,actorRef).run();
+              updateStatements.push(env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) SELECT ?,e.employment_id,e.company_id,?,?,?,?,?,? FROM employments e WHERE e.employment_id=? AND e.company_id=? AND e.updated_at=?")
+                .bind(historyId,changeType,JSON.stringify({[key]:before[key],jobTitle:before.jobTitle,employeeNumber:before.employeeNumber}),JSON.stringify({[key]:after[key],jobTitle:after.jobTitle,employeeNumber:after.employeeNumber}),validFrom,now,actorRef,employmentId,selectedCompany,now));
             }
+            const updateBatch = await env.CORE_DB.batch(updateStatements);
+            if (Number(updateBatch?.[0]?.meta?.changes||0)!==1 ||
+                updateBatch.slice(1).some(result=>Number(result?.meta?.changes||0)!==1))
+              return json({error:{message:"تعارض تعديل متزامن أو تعذر حفظ سجل التغييرات؛ أعد تحميل بيانات الموظف قبل المحاولة."}},409,cors);
             await recordInternalAudit(env,actor,"enterprise_employment_updated",employmentId);
             return json({ok:true},200,cors);
           }
