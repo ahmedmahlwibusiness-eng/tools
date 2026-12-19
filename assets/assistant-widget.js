@@ -232,6 +232,13 @@
     return !style || (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0');
   }
 
+  function isGuideField(node) {
+    if (!node) return false;
+    if (node.tagName === 'SELECT' || node.tagName === 'TEXTAREA') return true;
+    if (node.tagName !== 'INPUT') return false;
+    return !/^(button|submit|reset|image)$/i.test(node.type || 'text');
+  }
+
   function guideElementLabel(node) {
     var label = node.getAttribute('aria-label') || node.getAttribute('title') || '';
     if (!label && node.labels && node.labels.length) {
@@ -257,7 +264,7 @@
       }
       var label = guideElementLabel(node);
       if (!label) return;
-      var kind = /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName) ? 'field' : (node.tagName === 'A' ? 'link' : 'button');
+      var kind = isGuideField(node) ? 'field' : (node.tagName === 'A' ? 'link' : 'button');
       var risk = /(?:حذف|مسح\s*نهائي|إلغاء\s*الحساب|إزالة\s*نهائية|ترحيل\s*نهائي|اعتماد\s*نهائي)/i.test(label);
       var key = 'T' + String(items.length + 1);
       node.setAttribute('data-tg-guide-target', key);
@@ -573,7 +580,7 @@
     guideNextButton.textContent = guidedTour.index === guidedTour.steps.length - 1 ? 'إنهاء الجولة' : 'تم، التالي';
     guideTargetHandler = function () {
       if (!guidedTour || guidedTour.map[step.target] !== node) return;
-      if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
+      if (isGuideField(node)) {
         guideInstruction.textContent = step.instruction + ' بعد الانتهاء من الإدخال اضغط «تم، التالي».';
         if (guideSpeechEnabled) speakGuideInstruction(guideInstruction.textContent);
         guideLayer.classList.add('is-walking');
