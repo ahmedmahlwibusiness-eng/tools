@@ -73,7 +73,7 @@ test('company ERP is a separate portal and is not linked from the tools center',
   assert.match(companyJs, /api\('\/api\/enterprise\/v1\/my-scopes'\)/);
   assert.match(companyJs, /api\/enterprise\/v1\/companies/);
   assert.match(companyHtml, /company\/company\.js\?v=4/);
-  assert.match(companyHtml, /company\/company\.css\?v=2/);
+  assert.match(companyHtml, /company\/company\.css\?v=3/);
   assert.match(adminHtml, /id="ec-company-section"/);
   assert.match(adminHtml, /id="ec-unit-section"/);
   assert.match(adminHtml, /id="ec-person-section"/);
