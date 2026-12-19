@@ -137,22 +137,35 @@ function lesson(t){
 }
 function quiz(t){
  view='quiz';activeTrack=t;
- $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="lesson" data-id="'+t.id+'">← العودة إلى الدرس</a><article class="academy-lesson"><h2>اختبار: '+esc(t.title)+'</h2><p class="academy-muted">اختر إجابة واحدة لكل سؤال. سيتم تصحيح الاختبار واعتماد نتيجته من الخادم.</p><form id="academy-quiz-form" class="academy-quiz">'+t.lesson.quiz.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+esc(q[0])+'</legend>'+q[1].map(function(opt,j){return '<label class="academy-option"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(opt)+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">اعتماد الإجابات وعرض النتيجة</button></form><div id="academy-quiz-result"></div></article></div>';
- $('academy-quiz-form').addEventListener('submit',function(e){
-  e.preventDefault();
-  var answers=t.lesson.quiz.map(function(q,i){var picked=document.querySelector('input[name="q'+i+'"]:checked');return picked?Number(picked.value):-1});
-  var form=$('academy-quiz-form'),submit=form&&form.querySelector('button[type="submit"]'),status=$('academy-quiz-result');
-  if(submit)submit.disabled=true;
-  if(status)status.innerHTML='<p class="academy-notice">جارٍ تصحيح الاختبار واعتماد النتيجة…</p>';
-  api('/api/academy/attempt','POST',{track:t.id,answers:answers}).then(function(result){
-   progress.attempts.push({track:t.id,score:result.score,at:result.at,verified:true,domainResults:Array.isArray(result.domainResults)?result.domainResults:[]});
-   if(result.completed&&!done(t.id))progress.lessons.push(t.id);
-   renderResult(result.score,result.details,result.correct,t);
-  }).catch(function(err){
-   if(status)status.innerHTML='<p class="academy-notice">تعذر اعتماد الاختبار: '+esc(err.message)+'</p>';
-   if(submit)submit.disabled=false;
+ var quizQuestions=t.lesson.quiz,challengeId='';
+ function renderQuiz(){
+  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="lesson" data-id="'+t.id+'">← العودة إلى الدرس</a><article class="academy-lesson"><h2>اختبار: '+esc(t.title)+'</h2><p class="academy-muted">'+(challengeId?'تم اختيار الأسئلة عشوائياً من بنك الأسئلة. ':'')+'اختر إجابة واحدة لكل سؤال. سيتم تصحيح الاختبار واعتماد نتيجته من الخادم.</p><form id="academy-quiz-form" class="academy-quiz">'+quizQuestions.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+esc(q[0])+'</legend>'+q[1].map(function(opt,j){return '<label class="academy-option"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(opt)+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">اعتماد الإجابات وعرض النتيجة</button></form><div id="academy-quiz-result"></div></article></div>';
+  $('academy-quiz-form').addEventListener('submit',function(e){
+   e.preventDefault();
+   var answers=quizQuestions.map(function(q,i){var picked=document.querySelector('input[name="q'+i+'"]:checked');return picked?Number(picked.value):-1});
+   var form=$('academy-quiz-form'),submit=form&&form.querySelector('button[type="submit"]'),status=$('academy-quiz-result');
+   if(submit)submit.disabled=true;
+   if(status)status.innerHTML='<p class="academy-notice">جارٍ تصحيح الاختبار واعتماد النتيجة…</p>';
+   api('/api/academy/attempt','POST',{track:t.id,answers:answers,challengeId:challengeId||undefined}).then(function(result){
+    progress.attempts.push({track:t.id,score:result.score,at:result.at,verified:true,domainResults:Array.isArray(result.domainResults)?result.domainResults:[]});
+    if(result.completed&&!done(t.id))progress.lessons.push(t.id);
+    renderResult(result.score,result.details,result.correct,t);
+   }).catch(function(err){
+    if(status)status.innerHTML='<p class="academy-notice">تعذر اعتماد الاختبار: '+esc(err.message)+'</p>';
+    if(submit)submit.disabled=false;
+   });
   });
- });
+ }
+ var usesBank=['accounting_foundation','accounting_intermediate','accounting_comprehensive'].indexOf(t.id)>=0;
+ if(usesBank){
+  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تجهيز اختبار متجدد</h2><p class="academy-notice">جارٍ اختيار أسئلة متنوعة من بنك الأسئلة…</p></section></div>';
+  api('/api/academy/quiz','POST',{track:t.id}).then(function(data){
+   challengeId=data.challengeId;
+   quizQuestions=(Array.isArray(data.questions)?data.questions:[]).map(function(item){return [item.prompt,item.options]});
+   if(!challengeId||!quizQuestions.length)throw new Error('لم تصل أسئلة الاختبار بصورة صحيحة.');
+   renderQuiz();
+  }).catch(function(error){$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تعذر تجهيز الاختبار</h2><p>'+esc(error.message)+'</p><button class="academy-action" data-action="home">العودة للأكاديمية</button></section></div>'});
+ }else renderQuiz();
 }
 function renderResult(pct,details,score,t){
  var box=$('academy-quiz-result');box.className='academy-result';box.innerHTML='<span class="academy-tag">نتيجة الاختبار</span><strong>'+pct+'%</strong><b>'+score+' من '+details.length+' إجابات صحيحة · '+scoreLevel(pct)+'</b>'+details.map(function(d,i){return '<p>'+(i+1)+'. '+(d.ok?'✓ إجابة صحيحة':'راجع هذه النقطة')+' — '+esc(d.explain)+'</p>'}).join('')+(pct>=70?'<button class="academy-action primary" id="academy-complete">تسجيل إكمال الدرس</button>':'<p><strong>لم تصل إلى درجة الاجتياز (70%).</strong> راجع الدرس وحاول مرة أخرى؛ لن يسجل الدرس مكتملاً قبل اجتياز الاختبار.</p>')+'<button class="academy-action" id="academy-retry">إعادة الاختبار</button>';
