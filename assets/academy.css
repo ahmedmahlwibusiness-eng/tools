@@ -92,3 +92,13 @@
 .academy-practical-history .academy-course{min-width:0}
 .academy-practical-history textarea{width:100%;min-height:120px;resize:vertical}
 @media(max-width:620px){.academy-practical-history .academy-toolbar{align-items:stretch}.academy-practical-history .academy-action{width:100%}}
+
+.academy-resource-link{display:inline-flex;align-items:center;gap:.35rem;width:max-content;max-width:100%;padding:.55rem .8rem;border:1px solid var(--line);border-radius:11px;color:var(--link);font-weight:700;font-size:.86rem;overflow-wrap:anywhere}
+.academy-resource-link:hover{border-color:var(--c1);background:color-mix(in srgb,var(--c1) 7%,var(--card))}
+.academy-course-actions{display:flex;gap:.45rem;flex-wrap:wrap}
+.academy-course-actions button{flex:1}
+.academy-rating-distribution{display:grid;gap:.4rem}
+.academy-rating-distribution>div{display:grid;grid-template-columns:52px minmax(50px,1fr) 28px;align-items:center;gap:.5rem;font-size:.78rem;color:var(--muted)}
+.academy-rating-distribution i{height:8px;display:block;background:var(--line);border-radius:99px;overflow:hidden}
+.academy-rating-distribution b{display:block;height:100%;background:var(--c2);border-radius:99px}
+@media(max-width:560px){.academy-course-actions{display:grid;grid-template-columns:1fr}.academy-resource-link{width:100%;justify-content:center}}

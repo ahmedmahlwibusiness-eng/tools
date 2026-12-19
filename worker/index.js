@@ -318,6 +318,9 @@ const ACADEMY_EVALUATION_PREFIX = "academy-evaluation-v1:";
 const ACADEMY_CERTIFICATES_PREFIX = "academy-certificates-v1:";
 const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
+const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
+const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "factory", "communication", "digital", "safety", "leadership", "problem"]);
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -1059,6 +1062,18 @@ function academyCleanAudienceList(values, limit = 30) {
   if (!Array.isArray(values)) return [];
   return [...new Set(values.map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, limit);
 }
+function academySafeHttpsUrl(value, maxLength = 2048) {
+  const input = String(value || "").trim();
+  if (!input || input.length > maxLength) return "";
+  try {
+    const parsed = new URL(input);
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return "";
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
 
 function academyRandomToken(prefix, byteLength = 18) {
   return String(prefix || "") + base64UrlBytes(crypto.getRandomValues(new Uint8Array(byteLength))).toUpperCase();
@@ -5035,6 +5050,212 @@ const origin = request.headers.get("Origin") || "";
         return json({ assignments, canManage: true, updatedAt: next.updatedAt }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ التكليفات التدريبية." } }, 400, cors);
+      }
+    }
+
+
+    // Learning materials library: admin-managed HTTPS links, filtered by course and employee audience.
+    if (url.pathname === "/api/academy/materials" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مكتبة الأكاديمية غير متاحة حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
+      if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة مكتبة المواد متاحة لمدير النظام فقط." } }, 403, cors);
+      try {
+        const saved = await env.ACCESS_KV.get(ACADEMY_MATERIALS_KEY, "json") || {};
+        const all = Array.isArray(saved.materials) ? saved.materials : [];
+        if (request.method === "GET") {
+          const profile = canManage ? null : await academyLearnerProfile(env, identity);
+          const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+          const publishedCourses = new Map((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
+            .filter(course => course && course.status === "published").map(course => [String(course.id || ""), course]));
+          const materials = all.filter(item => canManage || (
+            item && item.active === true && item.status === "published" &&
+            academyAudienceListMatches(profile, item.departments, item.jobTitles) &&
+            (!item.courseId || ACADEMY_STATIC_COURSE_IDS.has(item.courseId) ||
+              (publishedCourses.has(item.courseId) && academyCourseAudienceMatches(publishedCourses.get(item.courseId), profile)))
+          ));
+          return json({ materials, canManage, updatedAt: String(saved.updatedAt || "") }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.materials) || body.materials.length > 300) {
+          return json({ error: { message: "قائمة المواد التعليمية غير صالحة أو تجاوزت الحد المسموح." } }, 400, cors);
+        }
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const publishedCourses = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
+          .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+        const previousById = new Map(all.map(item => [String(item.id || ""), item]));
+        const ids = new Set();
+        const materials = body.materials.map(item => {
+          if (!item || typeof item !== "object") throw new Error("بيانات إحدى المواد التعليمية غير صالحة.");
+          const id = String(item.id || "").trim();
+          if (!/^mat_[a-z0-9_-]{4,36}$/.test(id) || ids.has(id)) throw new Error("معرّف مادة غير صالح أو مكرر.");
+          ids.add(id);
+          const previous = previousById.get(id);
+          const title = String(item.title || "").trim().slice(0, 120);
+          const description = String(item.description || "").trim().slice(0, 700);
+          const category = String(item.category || "عام").trim().slice(0, 60);
+          const kind = ["video", "document", "link"].includes(item.kind) ? item.kind : "link";
+          const url = academySafeHttpsUrl(item.url, 2048);
+          const courseId = String(item.courseId || "").trim();
+          if (!title || !description || !url) throw new Error("كل مادة تحتاج عنواناً ووصفاً ورابط HTTPS صحيحاً.");
+          if (courseId && !ACADEMY_STATIC_COURSE_IDS.has(courseId) && !publishedCourses.has(courseId) &&
+              !(previous && previous.courseId === courseId)) {
+            throw new Error("اربط المادة بمسار أساسي أو دورة منشورة فقط. يمكن الاحتفاظ بالرابط السابق لمادة موجودة عند أرشفة الدورة.");
+          }
+          return {
+            id, title, description, category, kind, url, courseId,
+            departments: academyCleanAudienceList(item.departments),
+            jobTitles: academyCleanAudienceList(item.jobTitles),
+            status: item.status === "published" ? "published" : "draft",
+            active: item.active !== false
+          };
+        });
+        const next = {
+          materials,
+          updatedAt: new Date().toISOString(),
+          updatedBy: String(identity.email || identity.username || "admin").slice(0, 120)
+        };
+        if (JSON.stringify(next).length > 160000) return json({ error: { message: "حجم مكتبة المواد تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(ACADEMY_MATERIALS_KEY, JSON.stringify(next));
+        return json({ materials, canManage: true, updatedAt: next.updatedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ مكتبة المواد." } }, 400, cors);
+      }
+    }
+
+    // Course feedback is account-scoped and may be submitted only after the learner completes the course.
+    if (url.pathname === "/api/academy/feedback" && (request.method === "GET" || request.method === "POST")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة تقييم الدورات غير متاحة حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد حساب الموظف." } }, 401, cors);
+        const key = ACADEMY_FEEDBACK_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const feedback = Array.isArray(saved.feedback) ? saved.feedback : [];
+        if (request.method === "GET") {
+          return json({ feedback: feedback.map(item => ({
+            courseId: String(item.courseId || ""),
+            courseTitle: String(item.courseTitle || ""),
+            rating: Math.max(1, Math.min(5, Number(item.rating) || 1)),
+            comment: String(item.comment || ""),
+            updatedAt: String(item.updatedAt || "")
+          })) }, 200, cors);
+        }
+        const body = await request.json();
+        const courseId = String(body && body.courseId || "").trim();
+        const rating = Number(body && body.rating);
+        const comment = String(body && body.comment || "").trim().slice(0, 1000);
+        if (!courseId || !Number.isInteger(rating) || rating < 1 || rating > 5 || (body.comment && comment.length < 5)) {
+          return json({ error: { message: "اختر تقييماً من نجمة إلى خمس نجوم، واكتب تعليقاً واضحاً إذا رغبت." } }, 400, cors);
+        }
+        const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+        const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
+        const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
+        const verifiedPass = (Array.isArray(progress.attempts) ? progress.attempts : []).some(item =>
+          item && item.verified === true && item.track === courseId && Number(item.score) >= 70);
+        const isStaticCourse = ACADEMY_STATIC_COURSE_IDS.has(courseId);
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const customCourse = (Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
+          .find(item => item && item.id === courseId && item.status === "published");
+        if (!isStaticCourse && !customCourse) return json({ error: { message: "الدورة غير موجودة أو لم تعد منشورة." } }, 404, cors);
+        if (!completedIds.has(courseId) && !verifiedPass) {
+          return json({ error: { message: "يمكنك تقييم الدورة بعد إكمالها فقط." } }, 403, cors);
+        }
+        if (customCourse) {
+          const profile = await academyLearnerProfile(env, identity);
+          if (!academyCourseAudienceMatches(customCourse, profile)) {
+            return json({ error: { message: "هذه الدورة غير متاحة لملفك الوظيفي." } }, 403, cors);
+          }
+          if (!verifiedPass) return json({ error: { message: "يلزم اجتياز اختبار الدورة الموثق قبل تقييمها." } }, 403, cors);
+        }
+        const title = customCourse ? String(customCourse.title || "") : ({
+          general: "الثقافة المهنية وتطوير الذات",
+          accounting: "المهارات المالية والمحاسبية",
+          factory: "فهم بيئة المصنع والإنتاج",
+          communication: "التواصل والكتابة الإدارية",
+          digital: "المهارات الرقمية وتحليل البيانات",
+          safety: "السلامة والصحة المهنية",
+          leadership: "القيادة والعمل الجماعي",
+          problem: "التفكير والتحليل وحل المشكلات"
+        }[courseId] || courseId);
+        const at = new Date().toISOString();
+        const prior = feedback.find(item => item && item.courseId === courseId);
+        const nextFeedback = {
+          courseId, courseTitle: title, rating,
+          comment, createdAt: String(prior && prior.createdAt || at),
+          updatedAt: at
+        };
+        const next = { feedback: [...feedback.filter(item => item && item.courseId !== courseId), nextFeedback].slice(-100), updatedAt: at };
+        if (JSON.stringify(next).length > 50000) return json({ error: { message: "تجاوز سجل التقييمات الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(key, JSON.stringify(next));
+        return json({ ok: true, feedback: nextFeedback }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ تقييم الدورة." } }, 400, cors);
+      }
+    }
+
+    // Administrators see only aggregated ratings; individual comments and identities are never exposed here.
+    if (url.pathname === "/api/academy/feedback/summary" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) {
+        return json({ error: { message: "ملخص تقييمات الدورات متاح لمدير الأكاديمية فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة تقييم الدورات غير متاحة حالياً." } }, 503, cors);
+      try {
+        const records = await listAllKvKeys(env.ACCESS_KV, ACADEMY_FEEDBACK_PREFIX);
+        const totals = new Map();
+        for (let offset = 0; offset < records.length; offset += 40) {
+          const page = await Promise.all(records.slice(offset, offset + 40).map(item =>
+            env.ACCESS_KV.get(item.name, "json")));
+          for (const saved of page) {
+            for (const item of Array.isArray(saved && saved.feedback) ? saved.feedback : []) {
+              const courseId = String(item.courseId || "");
+              if (!courseId) continue;
+              if (!totals.has(courseId)) totals.set(courseId, {
+                courseId, courseTitle: String(item.courseTitle || ""), count: 0, total: 0,
+                distribution: [0, 0, 0, 0, 0]
+              });
+              const target = totals.get(courseId);
+              const rating = Math.max(1, Math.min(5, Math.round(Number(item.rating) || 1)));
+              target.count++;
+              target.total += rating;
+              target.distribution[rating - 1]++;
+            }
+          }
+        }
+        const all = [...totals.values()];
+        const visible = all.filter(item => item.count >= 3).map(item => ({
+          courseId: item.courseId, courseTitle: item.courseTitle,
+          count: item.count, average: Math.round(item.total / item.count * 10) / 10,
+          distribution: item.distribution
+        })).sort((left, right) => left.average - right.average);
+        return json({
+          courses: visible,
+          suppressedCourses: all.length - visible.length,
+          totalRatings: all.reduce((sum, item) => sum + item.count, 0),
+          updatedAt: new Date().toISOString()
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إعداد ملخص تقييم الدورات." } }, 503, cors);
       }
     }
 
