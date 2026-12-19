@@ -80,8 +80,16 @@
       var nightFrom = timeOn(dayStart, nightStart);
       var nightTo = timeOn(dayStart, nightEnd);
       if (nightTo.getTime() <= nightFrom.getTime()) nightTo.setDate(nightTo.getDate() + 1);
+      var previousDay = new Date(dayStart.getTime());
+      previousDay.setDate(previousDay.getDate() - 1);
+      var previousNightFrom = timeOn(previousDay, nightStart);
+      var previousNightTo = timeOn(previousDay, nightEnd);
+      if (previousNightTo.getTime() <= previousNightFrom.getTime()) previousNightTo.setDate(previousNightTo.getDate() + 1);
       var total = (pieceEnd.getTime() - cursor.getTime()) / 60000;
-      var night = overlapMinutes(cursor, pieceEnd, nightFrom, nightTo);
+      var night = Math.max(
+        overlapMinutes(cursor, pieceEnd, nightFrom, nightTo),
+        overlapMinutes(cursor, pieceEnd, previousNightFrom, previousNightTo)
+      );
       var type = special ? 'exceptional' : (holidaySet.has(day) ? 'holiday' : (dayStart.getDay() === 5 ? 'friday' : 'normal'));
       var multiplier = special ? exceptionalMultiplier :
         (type === 'holiday' ? number(policy.holidayMultiplier, 3) :
