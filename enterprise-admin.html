@@ -98,10 +98,11 @@
  <div class="ec-grid">
   <label class="ec-field">الشخص<select id="ec-emp-person" required><option value="">اختر الشخص</option></select></label>
   <label class="ec-field">الرقم الوظيفي<input id="ec-emp-number" maxlength="40" required dir="ltr" placeholder="10001"></label>
-  <label class="ec-field">المسمى الوظيفي<input id="ec-emp-title" maxlength="160" required placeholder="محاسب"></label>
+  <label class="ec-field">المسمى الوظيفي<select id="ec-emp-title" required><option value="">اختر المسمى</option></select></label>
   <label class="ec-field">القسم / الوحدة<select id="ec-emp-unit"><option value="">بدون تحديد</option></select></label>
+  <label class="ec-field">المسؤول المباشر<select id="ec-emp-manager"><option value="">بدون تحديد</option></select></label>
   <label class="ec-field">تاريخ المباشرة<input id="ec-emp-from" type="date" required></label>
-  <label class="ec-field">مركز التكلفة<input id="ec-emp-cost" maxlength="80" placeholder="اختياري"></label>
+  <label class="ec-field">مركز التكلفة<select id="ec-emp-cost"><option value="">بدون تحديد</option></select></label>
   <div class="ec-field"><span>الإجراء</span><button id="ec-emp-save" class="ec-btn primary" type="button">＋ إنشاء علاقة عمل</button></div>
  </div>
  <div id="ec-employment-count" class="ec-muted" style="margin-top:1rem">اختر شركة لعرض الموظفين.</div>
