@@ -4348,7 +4348,7 @@ const origin = request.headers.get("Origin") || "";
         const employees = [];
         for (const item of memberKeys.slice(0, 3000)) {
           const member = await env.ACCESS_KV.get(item.name, "json");
-          if (!member || !member.uid || String(member.approvalStatus || "approved") !== "approved" ||
+          if (!member || String(member.approvalStatus || "approved") !== "approved" ||
               String(member.accountStatus || "active") !== "active") continue;
           employees.push({
             subject: String(member.uid || String(item.name || "").slice(MEMBER_PREFIX.length)),
@@ -4417,10 +4417,14 @@ const origin = request.headers.get("Origin") || "";
           const developmentPlan = (Array.isArray(saved.developmentPlan) ? saved.developmentPlan : []).map(item => {
             const course = courses.find(candidate => candidate.id === item.courseId && candidate.status === "published" &&
               academyCourseAudienceMatches(candidate, profile));
+            const archivedCourse = canManage
+              ? courses.find(candidate => candidate.id === item.courseId)
+              : null;
             return {
               ...item,
-              courseId: course ? String(item.courseId || "") : "",
-              courseTitle: String(course && course.title || ""),
+              courseId: course || (canManage && archivedCourse) ? String(item.courseId || "") : "",
+              courseTitle: String(course && course.title || archivedCourse && archivedCourse.title || ""),
+              courseAvailable: Boolean(course),
               completed: Boolean(course && item.courseId && completedIds.has(item.courseId))
             };
           });
