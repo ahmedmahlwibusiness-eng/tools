@@ -7895,6 +7895,38 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       }
     }
 
+    if (url.pathname === "/api/admin/internal-users/delete" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "حذف الحسابات الداخلية متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات غير متاح." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const username = normalizeInternalUsername(body.username);
+        const confirmUsername = String(body.confirmUsername || "").trim().toLowerCase();
+        if (confirmUsername !== username) return json({ error: { message: "اكتب اسم المستخدم كاملاً لتأكيد الحذف." } }, 400, cors);
+        if (auth.internal === true && auth.username === username) return json({ error: { message: "لا يمكنك حذف الحساب الذي تستخدمه حالياً." } }, 409, cors);
+        const key = INTERNAL_USER_PREFIX + username;
+        const user = await env.ACCESS_KV.get(key, "json");
+        if (!user) return json({ error: { message: "الحساب الداخلي غير موجود." } }, 404, cors);
+        if (user.role !== "user") {
+          return json({ error: { message: "الحذف المباشر متاح للمستخدمين العاديين فقط. حساب المالك والمساعد والمدير القديم محمي." } }, 403, cors);
+        }
+        await revokeInternalSessions(env, username);
+        const cleanup = await cleanupAccountPrivateData(
+          env, "internal:" + username, "i:" + username, "internal:" + username, username, ""
+        );
+        await recordInternalAudit(env, auth, "internal_user_deleted", username);
+        await env.ACCESS_KV.delete(key);
+        return json({ ok: true, username, deleted: true, revokedSessions: true,
+          removedPrivateKeys: cleanup.removedPrivateKeys }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حذف الحساب الداخلي." } }, 400, cors);
+      }
+    }
+
+
     if (url.pathname === "/api/admin/member-requests" && request.method === "GET") {
       let auth;
       try { auth = await authenticated(request, env); }
@@ -8025,6 +8057,48 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       }
     }
 
+    if (url.pathname === "/api/admin/users/delete" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "حذف عضويات البريد متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأعضاء غير متاح." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const uid = String(body.uid || "").trim();
+        if (!uid || uid.length > 160) return json({ error: { message: "معرّف عضو البريد غير صالح." } }, 400, cors);
+        const memberKey = MEMBER_PREFIX + uid;
+        const member = await env.ACCESS_KV.get(memberKey, "json");
+        if (!member || String(member.accountStatus || "active") === "deleted") {
+          return json({ error: { message: "عضوية البريد غير موجودة أو محذوفة مسبقاً." } }, 404, cors);
+        }
+        const email = String(member.email || "").trim().toLowerCase();
+        if (!email || String(body.confirmEmail || "").trim().toLowerCase() !== email) {
+          return json({ error: { message: "اكتب البريد الإلكتروني كاملاً لتأكيد الحذف." } }, 400, cors);
+        }
+        if (isAdmin(email, env)) {
+          return json({ error: { message: "لا يمكن حذف حساب بريد ضمن قائمة مديري الموقع. أزل صلاحية الإدارة القديمة من إعدادات الهوية أولاً." } }, 403, cors);
+        }
+        const firebaseDeletion = await deleteFirebaseAuthIdentity(uid, env);
+        const cleanup = await cleanupAccountPrivateData(env, uid, "f:" + uid, "firebase:" + uid, "", email);
+        await env.ACCESS_KV.delete(MEMBER_REQUEST_PREFIX + uid);
+        const now = new Date().toISOString();
+        await env.ACCESS_KV.put(memberKey, JSON.stringify({
+          uid, email, approvalStatus: "deleted", accountStatus: "deleted",
+          deletedAt: now, deletedBy: String(auth.username || auth.email || "system").slice(0, 120)
+        }));
+        await recordInternalAudit(env, auth, "email_member_deleted", email);
+        return json({
+          ok: true, uid, email, deleted: true, firebaseIdentityDeleted: firebaseDeletion.deleted,
+          firebaseIdentityNote: firebaseDeletion.deleted ? "" : firebaseDeletion.reason,
+          removedPrivateKeys: cleanup.removedPrivateKeys
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حذف عضوية البريد." } }, 400, cors);
+      }
+    }
+
+
     if (url.pathname === "/api/admin/users" && request.method === "GET") {
       let auth;
       try { auth = await authenticated(request, env); }
@@ -8037,6 +8111,176 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         return json({ error: { message: error.message || "تعذّر تحميل قائمة الأعضاء." } }, 503, cors);
       }
     }
+
+    if (url.pathname === "/api/admin/security/overview" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "مركز الأمان متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن بيانات النظام غير متاح." } }, 503, cors);
+      try {
+        const [internalKeys, memberKeys, sessionKeys, allKeys] = await Promise.all([
+          listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX),
+          listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX),
+          listAllKvKeys(env.ACCESS_KV, INTERNAL_SESSION_PREFIX),
+          listAllKvKeys(env.ACCESS_KV, "")
+        ]);
+        let internalActive = 0, internalDisabled = 0, internalAssistants = 0, activeSessions = 0;
+        for (const item of internalKeys) {
+          const user = await env.ACCESS_KV.get(item.name, "json");
+          if (!user) continue;
+          if (user.enabled === true) internalActive++;
+          else internalDisabled++;
+          if (user.role === "assistant" && user.enabled === true) internalAssistants++;
+        }
+        let emailActive = 0, emailSuspended = 0;
+        for (const item of memberKeys) {
+          const member = await env.ACCESS_KV.get(item.name, "json");
+          if (!member || member.accountStatus === "deleted" || member.approvalStatus === "deleted") continue;
+          if (String(member.accountStatus || "active") === "active" && String(member.approvalStatus || "approved") === "approved") emailActive++;
+          else emailSuspended++;
+        }
+        const now = Date.now();
+        for (const item of sessionKeys) {
+          const session = await env.ACCESS_KV.get(item.name, "json");
+          if (session && Number(session.expiresAt) > now) activeSessions++;
+        }
+        const backedUpKeys = allKeys.filter(item => !isSecurityBackupExcludedKey(item.name)).length;
+        return json({
+          generatedAt: new Date(now).toISOString(),
+          internalActive, internalDisabled, internalAssistants,
+          emailActive, emailSuspended, activeSessions,
+          backupRecordCount: backedUpKeys,
+          excludedEphemeralCount: allKeys.length - backedUpKeys,
+          sessionRevocationAvailable: true,
+          backupEncryption: "AES-256-GCM / PBKDF2-SHA-256"
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل ملخص الأمان." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/security/sessions/revoke" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "إنهاء جلسات الموظفين متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الجلسات غير متاح." } }, 503, cors);
+      try {
+        const body = await request.json().catch(() => ({}));
+        const username = String(body.username || "").trim().toLowerCase();
+        if (username) {
+          const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + normalizeInternalUsername(username), "json");
+          if (!user) return json({ error: { message: "الحساب الداخلي غير موجود." } }, 404, cors);
+          if (user.role === "owner" || auth.internal === true && auth.username === username) {
+            return json({ error: { message: "لا يمكن إنهاء جلسة مالك النظام أو جلسة الحساب الحالي من هذه العملية." } }, 403, cors);
+          }
+          await revokeInternalSessions(env, username);
+          await recordInternalAudit(env, auth, "sessions_revoked", username);
+          return json({ ok: true, username, revoked: true }, 200, cors);
+        }
+        const revoked = await revokeAllNonOwnerInternalSessions(env, auth.internal === true ? auth.username : "");
+        await recordInternalAudit(env, auth, "all_employee_sessions_revoked", String(revoked));
+        return json({ ok: true, revokedSessions: revoked }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنهاء جلسات الموظفين." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/security/backup" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "تنزيل النسخة الاحتياطية متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن النسخ الاحتياطي غير متاح." } }, 503, cors);
+      try {
+        const cursor = String(url.searchParams.get("pageToken") || "");
+        if (cursor.length > 4096) return json({ error: { message: "مؤشر صفحة النسخة غير صالح." } }, 400, cors);
+        const page = await env.ACCESS_KV.list({ prefix: "", limit: 6, ...(cursor ? { cursor } : {}) });
+        const records = [];
+        let totalChars = 0;
+        for (const item of page.keys || []) {
+          const key = String(item.name || "");
+          if (!key || isSecurityBackupExcludedKey(key)) continue;
+          const value = await env.ACCESS_KV.get(key);
+          if (value === null || value === undefined) continue;
+          const raw = String(value);
+          if (raw.length > 3500000) {
+            return json({ error: { message: "تعذّر تضمين سجل كبير جداً في النسخة: " + key.slice(0, 100) + ". احتفظ بنسخة ذلك الملف بصورة مستقلة." } }, 413, cors);
+          }
+          totalChars += raw.length;
+          if (totalChars > 4200000) {
+            return json({ error: { message: "حجم صفحة النسخة تجاوز الحد الآمن. أعد المحاولة أو قسّم النسخ على دفعات." } }, 413, cors);
+          }
+          records.push({
+            key, value: raw,
+            expiration: Number(item.expiration) > 0 ? Number(item.expiration) : null,
+            metadata: item.metadata && typeof item.metadata === "object" ? item.metadata : null
+          });
+        }
+        if (!cursor) await recordInternalAudit(env, auth, "security_backup_exported", "بدء تنزيل نسخة مشفرة");
+        return json({
+          format: SECURITY_BACKUP_FORMAT, version: 1,
+          generatedAt: new Date().toISOString(),
+          records, nextPageToken: page.list_complete ? null : (page.cursor || null),
+          pageRecordCount: records.length
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إنشاء صفحة النسخة الاحتياطية." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/security/restore" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "استعادة النسخة الاحتياطية متاحة لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الاستعادة غير متاح." } }, 503, cors);
+      try {
+        const raw = await request.text();
+        if (raw.length > 4700000) return json({ error: { message: "دفعة الاستعادة كبيرة جداً. قسّمها إلى دفعات أصغر." } }, 413, cors);
+        const body = JSON.parse(raw || "{}");
+        const records = Array.isArray(body.records) ? body.records : [];
+        if (!records.length || records.length > 6) return json({ error: { message: "تحتوي كل دفعة استعادة على سجل واحد إلى ستة سجلات فقط." } }, 400, cors);
+        const overwrite = body.overwrite === true;
+        const seen = new Set();
+        let restored = 0, skipped = 0, overwritten = 0;
+        for (const record of records) {
+          if (!record || typeof record !== "object") return json({ error: { message: "توجد بيانات سجل غير صحيحة في النسخة." } }, 400, cors);
+          const key = String(record.key || "");
+          const value = record.value;
+          if (!key || key.length > 512 || /[\u0000-\u001f]/.test(key) || typeof value !== "string" || value.length > 3500000) {
+            return json({ error: { message: "اسم أو قيمة أحد سجلات النسخة غير صالحة." } }, 400, cors);
+          }
+          if (seen.has(key)) return json({ error: { message: "تكرر مفتاح داخل دفعة الاستعادة: " + key.slice(0, 100) } }, 400, cors);
+          seen.add(key);
+          if (isSecurityBackupExcludedKey(key) || key === INTERNAL_BOOTSTRAP_KEY) {
+            skipped++;
+            continue;
+          }
+          if (overwrite && auth.internal === true && key === INTERNAL_USER_PREFIX + auth.username) {
+            skipped++;
+            continue;
+          }
+          const existing = await env.ACCESS_KV.get(key);
+          if (existing !== null && existing !== undefined) {
+            if (!overwrite) { skipped++; continue; }
+            overwritten++;
+          }
+          const options = {};
+          const expiration = Number(record.expiration);
+          if (Number.isFinite(expiration) && expiration > Math.floor(Date.now() / 1000)) options.expiration = Math.floor(expiration);
+          if (record.metadata && typeof record.metadata === "object" && !Array.isArray(record.metadata)) options.metadata = record.metadata;
+          await env.ACCESS_KV.put(key, value, options);
+          restored++;
+        }
+        await recordInternalAudit(env, auth, "security_backup_restored", "استعادة دفعة: " + restored + " سجل");
+        return json({ ok: true, restored, skipped, overwritten, overwrite }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت استعادة دفعة النسخة." } }, 400, cors);
+      }
+    }
+
 
     if (url.pathname === "/api/admin/permissions" && (request.method === "GET" || request.method === "PUT")) {
       let auth;
