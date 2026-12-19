@@ -2,17 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [home,page,js,css,blueprint,schema] = await Promise.all([
+const [home,page,js,css,blueprint,schema,core] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../company/index.html', import.meta.url), 'utf8'),
   readFile(new URL('../company/company.js', import.meta.url), 'utf8'),
   readFile(new URL('../company/company.css', import.meta.url), 'utf8'),
   readFile(new URL('../docs/COMPANY_ERP_BLUEPRINT_AR.md', import.meta.url), 'utf8'),
-  readFile(new URL('../docs/company-erp-schema-preview-draft.sql', import.meta.url), 'utf8')
+  readFile(new URL('../docs/company-erp-schema-preview-draft.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../assets/core.js', import.meta.url), 'utf8')
 ]);
 
 test('company application is a standalone path and is not surfaced inside the tools center', () => {
   assert.doesNotMatch(home, /workspace-enterprise-shortcuts|enterprise-lab-shortcut|enterprise-manager\.html|enterprise-link\.html/);
+  assert.doesNotMatch(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات'/);
+  assert.doesNotMatch(core, /ids:\['account_tree'\]/);
   assert.match(page, /<base href="\.\.\/">/);
   assert.match(page, /<title>نظام الشركة<\/title>/);
   assert.match(page, /company\/company\.js/);
