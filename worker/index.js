@@ -850,6 +850,9 @@ async function saveInternalAccount(env, username, data) {
   const user = {
     username, displayName: String(data.displayName || username).trim().slice(0, 80) || username,
     jobTitle: String(data.jobTitle || "").trim().slice(0, 100),
+    employeeNumber: String(data.employeeNumber || "").trim().slice(0, 50),
+    department: String(data.department || "").trim().slice(0, 100),
+    specialization: String(data.specialization || "").trim().slice(0, 120),
     role: data.role === "owner" ? "owner" : data.role === "admin" ? "admin" : data.role === "assistant" ? "assistant" : "user",
     assistantScopes: data.role === "assistant" ? cleanAssistantScopes(data.assistantScopes) : [],
     enabled: true, mustChangePassword: data.mustChangePassword !== false,
@@ -2384,7 +2387,9 @@ async function listTrackedUsers(env, cursor) {
       email,
       displayName: String(record.displayName || email.split("@")[0] || email).slice(0, 80),
       jobTitle: String(record.jobTitle || "").slice(0, 100),
+      employeeNumber: String(record.employeeNumber || "").slice(0, 50),
       department: String(record.department || "").slice(0, 100),
+      specialization: String(record.specialization || "").slice(0, 120),
       uid: String(record.uid || String(item.name || "").slice(MEMBER_PREFIX.length)).trim(),
       isAdmin: isAdmin(email, env),
       emailVerified: record.emailVerified === true,
@@ -2404,6 +2409,10 @@ async function listTrackedUsers(env, cursor) {
       users.push({
         email: internalUserEmail(user.username), username: user.username,
         displayName: user.displayName || user.username, internal: true,
+        jobTitle: String(user.jobTitle || "").slice(0, 100),
+        employeeNumber: String(user.employeeNumber || "").slice(0, 50),
+        department: String(user.department || "").slice(0, 100),
+        specialization: String(user.specialization || "").slice(0, 120),
         isAdmin: user.role === "owner" || user.role === "admin",
         role: user.role || "user", enabled: user.enabled === true,
         emailVerified: true, createdAt: user.createdAt || "",
@@ -7364,13 +7373,19 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         }
         const displayName = String(data.displayName === undefined ? user.displayName : data.displayName).trim().slice(0, 80);
         const jobTitle = String(data.jobTitle === undefined ? user.jobTitle || "" : data.jobTitle).trim().slice(0, 100);
+        const employeeNumber = String(data.employeeNumber === undefined ? user.employeeNumber || "" : data.employeeNumber).trim().slice(0, 50);
+        const department = String(data.department === undefined ? user.department || "" : data.department).trim().slice(0, 100);
+        const specialization = String(data.specialization === undefined ? user.specialization || "" : data.specialization).trim().slice(0, 120);
         if (!displayName) return json({ error: { message: "الاسم الظاهر مطلوب." } }, 400, cors);
         user.displayName = displayName;
         user.jobTitle = jobTitle;
+        user.employeeNumber = employeeNumber;
+        user.department = department;
+        user.specialization = specialization;
         user.updatedAt = new Date().toISOString();
         await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
         await recordInternalAudit(env, auth, "profile_updated", username);
-        return json({ ok: true, user: { username, displayName, jobTitle, role: user.role } }, 200, cors);
+        return json({ ok: true, user: { username, displayName, jobTitle, employeeNumber, department, specialization, role: user.role } }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحديث بيانات الحساب." } }, 400, cors);
       }
@@ -7399,6 +7414,9 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
             if (!user || !user.username) continue;
             allUsers.push({ username: user.username, displayName: user.displayName || user.username,
               jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
+              employeeNumber: String(user.employeeNumber || "").trim().slice(0, 50),
+              department: String(user.department || "").trim().slice(0, 100),
+              specialization: String(user.specialization || "").trim().slice(0, 120),
               role: user.role || "user", assistantScopes: user.role === "assistant" ? cleanAssistantScopes(user.assistantScopes) : [], enabled: user.enabled === true,
               mustChangePassword: user.mustChangePassword === true,
               createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
@@ -7428,19 +7446,18 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const username = normalizeInternalUsername(data.username);
         if (data.action !== "create") return json({ error: { message: "نوع العملية غير معروف." } }, 400, cors);
         const requestedRole = data.role;
+        if (requestedRole === "admin") return json({ error: { message: "إنشاء حساب مدير إدارة مستقل لم يعد متاحاً. الحسابات الجديدة تكون مستخدمين عاديين، أو مساعد مدير النظام بتفويض من المالك." } }, 400, cors);
         if (requestedRole === "assistant" && !(auth.internal === true && auth.role === "owner")) return json({ error: { message: "إنشاء حساب مساعد وتحديد تفويضاته متاح لمالك النظام الرئيسي فقط." } }, 403, cors);
-        const role = requestedRole === "assistant" ? "assistant" : requestedRole === "admin" ? "admin" : "user";
+        const role = requestedRole === "assistant" ? "assistant" : "user";
         const assistantScopes = role === "assistant" ? cleanAssistantScopes(data.assistantScopes) : [];
         if (role === "assistant" && !assistantScopes.length) return json({ error: { message: "حدد تفويضاً واحداً على الأقل للمساعد." } }, 400, cors);
-        if (role === "admin" && auth.internal && auth.role !== "owner") {
-          return json({ error: { message: "إنشاء مدير جديد متاح لمدير النظام الرئيسي فقط." } }, 403, cors);
-        }
         if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
           return json({ error: { message: "اسم المستخدم مستخدم بالفعل." } }, 409, cors);
         }
         const user = await saveInternalAccount(env, username, { ...data, role, assistantScopes, mustChangePassword: true });
         await recordInternalAudit(env, auth, "user_created", username);
         return json({ ok: true, user: { username: user.username, displayName: user.displayName, jobTitle: user.jobTitle,
+          employeeNumber: user.employeeNumber, department: user.department, specialization: user.specialization,
           role: user.role, assistantScopes: user.assistantScopes || [], enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إنشاء الحساب." } }, 400, cors);
@@ -7808,7 +7825,9 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         }
         member.displayName = String(data.displayName || "").trim().slice(0, 80);
         member.jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+        member.employeeNumber = String(data.employeeNumber === undefined ? member.employeeNumber || "" : data.employeeNumber).trim().slice(0, 50);
         member.department = String(data.department || "").trim().slice(0, 100);
+        member.specialization = String(data.specialization === undefined ? member.specialization || "" : data.specialization).trim().slice(0, 120);
         member.updatedAt = new Date().toISOString();
         await env.ACCESS_KV.put(key, JSON.stringify(member));
         const access = await readAccess(env);
@@ -7817,7 +7836,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         else delete access.userNames[member.email];
         await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
         await recordInternalAudit(env, auth, "member_profile_updated", member.email);
-        return json({ ok: true, member: { uid, email: member.email, displayName: member.displayName, jobTitle: member.jobTitle, department: member.department } }, 200, cors);
+        return json({ ok: true, member: { uid, email: member.email, displayName: member.displayName, jobTitle: member.jobTitle, employeeNumber: member.employeeNumber, department: member.department, specialization: member.specialization } }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحديث بيانات العضو." } }, 400, cors);
       }
