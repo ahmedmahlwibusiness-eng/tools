@@ -133,10 +133,16 @@
         var button = element("button", "at-tree-node" + (account.id === selectedId ? " selected" : ""));
         button.type = "button"; button.setAttribute("role", "treeitem");
         button.setAttribute("aria-selected", account.id === selectedId ? "true" : "false");
+        var nodeType = account.accountType === "رئيسي" ? "main" : "sub";
+        var nodeIcon = element("span", "at-tree-icon is-" + nodeType);
+        nodeIcon.setAttribute("aria-hidden", "true");
+        nodeIcon.innerHTML = nodeType === "main"
+          ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.3 5.1h5.1l1.5 1.6h8.8a1 1 0 0 1 1 1v7.5a1.2 1.2 0 0 1-1.2 1.2H2.5a1.2 1.2 0 0 1-1.2-1.2V6.3a1.2 1.2 0 0 1 1-1.2Z"/><path d="M1.8 8h16.4"/></svg>'
+          : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.1h8.4l3.5 3.5v12.2H4a1.2 1.2 0 0 1-1.2-1.2V3.3A1.2 1.2 0 0 1 4 2.1Z"/><path d="M12.2 2.3v3.8H16M6.2 9h7.4M6.2 12h7.4M6.2 15h4.3"/></svg>';
         var code = element("span", "at-node-code", account.code);
         var name = element("span", "at-node-name", account.name);
-        var kind = element("span", "at-node-kind", kids.length ? "رئيسي" : "فرعي");
-        button.appendChild(code); button.appendChild(name); button.appendChild(kind);
+        var kind = element("span", "at-node-kind " + nodeType, account.accountType);
+        button.appendChild(nodeIcon); button.appendChild(code); button.appendChild(name); button.appendChild(kind);
         button.addEventListener("click", function () { selectAccount(account.id); });
         row.appendChild(toggle); row.appendChild(button); li.appendChild(row);
         if (kids.length && !(collapsed[account.id] && !query)) {
@@ -197,18 +203,14 @@
   }
   function updateParentLabel() {
     var pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
-    $("at-parent-label").textContent = "الحساب الرئيسي: " + (parent ? parent.code + " — " + parent.name : "لا يوجد (حساب رئيسي)");
+    $("at-parent-label").textContent = "الحساب الأعلى / الأب: " + (parent ? parent.code + " — " + parent.name : "لا يوجد (في المستوى الأعلى)");
     var level = pid && byId().has(pid) ? Model.levelOf(byId().get(pid), byId()) + 1 : 1;
     $("at-level").value = String(editingId ? Model.levelOf(byId().get(editingId), byId()) : level);
     $("at-level-badge").textContent = $("at-level").value;
   }
   function updateCodeWarning() {
-    var box = $("at-code-warning"), pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
-    var code = $("at-code").value.trim();
-    if (parent && code && parent.code && code.indexOf(parent.code) !== 0) {
-      box.textContent = "تنبيه تنظيمي: رقم الحساب لا يبدأ برقم الحساب الرئيسي (" + parent.code + "). يمكنك الحفظ، لكن راجع تسلسل الترقيم قبل التصدير.";
-      box.hidden = false;
-    } else { box.textContent = ""; box.hidden = true; }
+    // Account codes are independent of their parent path and remain user-defined.
+    var box = $("at-code-warning"); box.textContent = ""; box.hidden = true;
   }
   function updateButtons() {
     $("at-add-child").disabled = !selectedId;
@@ -228,7 +230,7 @@
     $("at-form").reset();
     renderParentOptions(draftParentId);
     $("at-classification").value = "other";
-    $("at-account-type").value = draftParentId ? "فرعي" : "رئيسي";
+    $("at-account-type").value = "رئيسي";
     $("at-analytic-type").value = "none";
     $("at-cash-flow").value = "none";
     $("at-nature").value = "none";
@@ -276,8 +278,8 @@
     var map = byId(), parented = new Set(accounts.map(function (a) { return a.parentId; }).filter(Boolean));
     var levels = accounts.map(function (a) { return Model.levelOf(a, map); });
     $("at-stat-total").textContent = String(accounts.length);
-    $("at-stat-main").textContent = String(accounts.filter(function (a) { return parented.has(a.id); }).length);
-    $("at-stat-leaf").textContent = String(accounts.length - parented.size);
+    $("at-stat-main").textContent = String(accounts.filter(function (a) { return a.accountType === "رئيسي"; }).length);
+    $("at-stat-leaf").textContent = String(accounts.filter(function (a) { return a.accountType !== "رئيسي"; }).length);
     $("at-stat-level").textContent = String(levels.length ? Math.max.apply(null, levels) : 0);
   }
   function renderAll() {
@@ -466,19 +468,20 @@
         var codeToId = {}, pending = raw.map(function (row) {
           var code = String(row[codeCol]).trim(), a = Model.normalizeAccount({
             code: code, name: String(row[nameCol]).trim(),
-            accountType: typeCol >= 0 ? String(row[typeCol] || "فرعي").trim() : "فرعي"
+            accountType: typeCol >= 0 ? String(row[typeCol] || "").trim() : ""
           });
           codeToId[code] = a.id;
           return { row: row, account: a, parentCode: parentCol >= 0 ? String(row[parentCol] || "").trim() : "" };
         });
         pending.forEach(function (item) {
           var parent = item.parentCode && item.parentCode !== "0" ? item.parentCode : "";
-          if (!parent && item.account.code.length > 1) {
+          if (parentCol < 0 && !parent && item.account.code.length > 1) {
             var candidate = item.account.code.slice(0, -1);
             while (candidate && !codeToId[candidate]) candidate = candidate.slice(0, -1);
             parent = candidate;
           }
           item.account.parentId = parent ? (codeToId[parent] || "") : "";
+          if (!item.account.accountType) item.account.accountType = item.account.parentId ? "فرعي" : "رئيسي";
         });
         var imported = pending.map(function (item) { return item.account; });
         var validation = Model.validate(imported);
@@ -515,7 +518,6 @@
       draftParentId = $("at-parent").value || "";
       if (!editingId && !codeTouched) $("at-code").value = suggestedCode(draftParentId);
       updateParentLabel(); updateCodeWarning();
-      if (!editingId) $("at-account-type").value = draftParentId ? "فرعي" : "رئيسي";
     });
     $("at-code").addEventListener("input", function () { codeTouched = true; updateCodeWarning(); });
     $("at-tab-card").addEventListener("click", function () { setTab("card"); });
