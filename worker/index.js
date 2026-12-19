@@ -3063,7 +3063,8 @@ export default {
           const editable=await getEnterpriseDirectoryAccess(env,actor,companyId,"edit");
           const unitRows=await env.CORE_DB.prepare("SELECT org_unit_id,parent_org_unit_id,unit_type,code,name,status FROM org_units WHERE company_id=? AND status='active' ORDER BY unit_type,name COLLATE NOCASE").bind(companyId).all();
           const visibleUnits=(unitRows.results||[]).filter(unit=>enterpriseUnitAllowed(access,unit.org_unit_id));
-          companies.push({...company,canEdit:!!editable.allowed,orgUnits:visibleUnits});
+          const editableUnits=(unitRows.results||[]).filter(unit=>enterpriseUnitAllowed(editable,unit.org_unit_id));
+          companies.push({...company,canEdit:!!editable.allowed,companyWide:!!access.companyWide,canEditUnassigned:!!editable.companyWide,orgUnits:visibleUnits,editableOrgUnits:editableUnits});
         }
         return json({companies},200,cors);
       } catch(error) {
