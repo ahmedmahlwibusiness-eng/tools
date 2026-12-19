@@ -104,13 +104,19 @@ function login() {
   TG.getIdToken().then(function(value){
     if(!value)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
     token=value;
-    return fetch(base+'/api/admin/context',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-  }).then(function(response){
-    return response.json().catch(function(){return {};}).then(function(context){
-      systemAdmin = response.ok && context.canManageMemberPermissions===true;
-      if(systemAdmin) return api('/api/enterprise/v1/companies');
+    // Ask the isolated Preview environment to identify its administrator directly.
+    // This avoids relying on the production admin context for a Preview-only ERP portal.
+    return api('/api/enterprise/v1/lab-access').then(function(){
+      systemAdmin=true;
+      return api('/api/enterprise/v1/companies');
+    }).catch(function(){
+      systemAdmin=false;
       return api('/api/enterprise/v1/my-scopes').then(function(scopes){
         companies=Array.isArray(scopes.companies)?scopes.companies:[];
+        if(scopes.systemAdmin===true){
+          systemAdmin=true;
+          return api('/api/enterprise/v1/companies');
+        }
         if(!companies.length) throw new Error('لا توجد شركة أو وحدة تنظيمية ممنوحة لحسابك. اطلب من مدير النظام منحك صلاحية الدخول إلى الشركة.');
         allowedUnits=companies.reduce(function(all,company){return all.concat(Array.isArray(company.orgUnits)?company.orgUnits:[]);},[]);
         return {companies:companies};
