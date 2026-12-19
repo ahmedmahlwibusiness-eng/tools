@@ -465,7 +465,9 @@ function internalAuditActionLabel(action){
   account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات',
   owner_recovery_email_verification_sent:'إرسال رمز توثيق بريد الاسترداد',
   owner_recovery_email_verified:'توثيق بريد الاسترداد',owner_password_reset_requested:'طلب استرداد كلمة مرور المالك',
-  owner_password_reset_completed:'إتمام استرداد كلمة مرور المالك'
+  owner_password_reset_completed:'إتمام استرداد كلمة مرور المالك',
+  internal_assistant_deletion_started:'بدء حذف مساعد مدير النظام',
+  internal_assistant_deleted:'حذف مساعد مدير النظام'
  };
  return labels[action]||action;
 }
@@ -572,7 +574,7 @@ function renderInternalUsers(){
   var meta=document.createElement('small');meta.className='muted';
   meta.textContent=internalRoleLabel(user.role)+(user.jobTitle?' · '+user.jobTitle:' · لم يحدد المسمى الوظيفي')+' · '+(user.lastLoginAt?'آخر دخول: '+formatDate(user.lastLoginAt):'لم يسجل الدخول بعد')+' · الجلسات النشطة: '+Number(user.activeSessions||0)+(user.mustChangePassword?' · يتطلب تغيير كلمة المرور':'');
   row.appendChild(meta);
-  if(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions){
+  if(!user.deletionPending&&(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)){
    var profile=document.createElement('div');profile.className='admin-grid';
    function profileField(labelText,value,maxLength){
     var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
@@ -628,19 +630,24 @@ function renderInternalUsers(){
    });
    actions.appendChild(revoke);
   }else if(user.role==='owner'){
-   var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف من هذه القائمة.';actions.appendChild(ownerTag);
+   var ownerTag=document.createElement('span');ownerTag.className='muted';ownerTag.textContent='الحساب الرئيسي محمي من الإيقاف والحذف.';actions.appendChild(ownerTag);
+  }else if(user.role==='admin'){
+   var legacyAdminTag=document.createElement('span');legacyAdminTag.className='muted';legacyAdminTag.textContent='حساب مدير قديم محمي؛ لا يُحذف من هذه القائمة.';actions.appendChild(legacyAdminTag);
   }
-  if(user.role==='user'&&adminContext&&adminContext.isOwner===true){
-   var deleteInternal=document.createElement('button');deleteInternal.type='button';deleteInternal.className='btn';deleteInternal.textContent=user.deletionPending?'استكمال الحذف':'حذف المستخدم';
+  if((user.role==='user'||user.role==='assistant')&&adminContext&&adminContext.isOwner===true&&adminContext.role==='owner'){
+   var deleteInternal=document.createElement('button');deleteInternal.type='button';deleteInternal.className='btn';
+   deleteInternal.textContent=user.deletionPending?'استكمال الحذف':user.role==='assistant'?'حذف مساعد المدير':'حذف المستخدم';
    deleteInternal.addEventListener('click',async function(){
-    var typed=window.prompt('لحذف الحساب الداخلي، اكتب اسم المستخدم كما يظهر تماماً:\n'+user.username,'');
+    var label=user.role==='assistant'?'مساعد مدير النظام':'المستخدم';
+    var typed=window.prompt('لحذف '+label+' نهائياً، اكتب اسم المستخدم كما يظهر تماماً:\n'+user.username,'');
     if(typed===null)return;
     if(String(typed).trim().toLowerCase()!==user.username){$('internal-users-status').textContent='لم يتم الحذف: اسم المستخدم غير مطابق.';return}
-    if(!confirm('سيتم حذف الحساب الداخلي '+user.username+' وإلغاء جميع جلساته وصلاحياته وبياناته الخاصة. ستبقى السجلات المشتركة وسجل التدقيق. لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟'))return;
-    deleteInternal.disabled=true;$('internal-users-status').textContent='جارٍ حذف الحساب الداخلي…';
+    var consequences='سيتم حذف '+label+' '+user.username+'، وإنهاء جميع جلساته وإزالة صلاحياته وتفويضاته وبياناته الخاصة. ستبقى بيانات العمل المشتركة وسجل التدقيق. لا يمكن التراجع عن هذا الإجراء.';
+    if(!confirm(consequences+' هل تريد المتابعة؟'))return;
+    deleteInternal.disabled=true;$('internal-users-status').textContent='جارٍ حذف '+label+'…';
     try{
-     await request('/api/admin/internal-users/delete','POST',{username:user.username,confirmUsername:user.username},adminToken);
-     $('internal-users-status').textContent='تم حذف الحساب '+user.username+' وإلغاء جلساته وصلاحياته.';
+     var deleted=await request('/api/admin/internal-users/delete','POST',{username:user.username,confirmUsername:user.username},adminToken);
+     $('internal-users-status').textContent='تم حذف '+(deleted.role==='assistant'?'مساعد مدير النظام ':'الحساب ')+user.username+' وإنهاء جلساته وإلغاء تفويضاته.';
      await Promise.all([loadInternalUsers(),loadManagementPermissions()]);
      if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
     }catch(error){$('internal-users-status').textContent='تعذّر حذف الحساب: '+error.message}
