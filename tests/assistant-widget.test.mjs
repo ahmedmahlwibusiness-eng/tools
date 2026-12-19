@@ -59,7 +59,7 @@ test('assistant responses are typed by grapheme and step lists use a separate me
   assert.match(widget, /window\\.setTimeout\\(tick, 11\\)/);
   assert.match(widget, /renderAssistantAnswer\\(answer, !!result\\.truncated\\)/);
   assert.match(widget, /className = 'tg-assistant-message is-assistant' \\+ \\(section\\.type === 'steps'/);
-  assert.match(widget, /className = 'tg-assistant-step-list'/);
+  assert.ok(widget.includes("className = 'tg-assistant-step-list'"));
   assert.match(css, /\\.tg-assistant-message\\.is-steps/);
   assert.match(css, /\\.tg-assistant-step-number/);
 });
