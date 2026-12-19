@@ -139,6 +139,7 @@ const units = [
   { org_unit_id: 'section-a1-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A1' },
   { org_unit_id: 'section-a2-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A2 denied' },
   { org_unit_id: 'dept-b-0001', company_id: companyA, parent_org_unit_id: null, name: 'B' },
+  { org_unit_id: 'section-b1-001', company_id: companyA, parent_org_unit_id: 'dept-b-0001', name: 'B1' },
   { org_unit_id: 'dept-other-01', company_id: companyB, parent_org_unit_id: null, name: 'Other company' }
 ];
 const employments = [
@@ -146,6 +147,7 @@ const employments = [
   { employment_id: 'employee-a1-01', company_id: companyA, org_unit_id: 'section-a1-001', employee_number: '002', display_name: 'Allowed child' },
   { employment_id: 'employee-a2-01', company_id: companyA, org_unit_id: 'section-a2-001', employee_number: '003', display_name: 'Denied child' },
   { employment_id: 'employee-b-001', company_id: companyA, org_unit_id: 'dept-b-0001', employee_number: '004', display_name: 'Sibling' },
+  { employment_id: 'employee-b1-001', company_id: companyA, org_unit_id: 'section-b1-001', employee_number: '004A', display_name: 'Sibling child' },
   { employment_id: 'employee-null1', company_id: companyA, org_unit_id: null, employee_number: '005', display_name: 'Unassigned' },
   { employment_id: 'employee-other', company_id: companyB, org_unit_id: 'dept-other-01', employee_number: '006', display_name: 'Other company' }
 ];
@@ -334,8 +336,10 @@ test('company-wide view grant can be narrowed by a denied subtree while preservi
   const payload = await body(response);
   assert.equal(response.status, 200);
   assert.deepEqual(payload.employments.map(row => row.employment_id).sort(), [
-    'employee-a-001', 'employee-a1-01', 'employee-null1'
+    'employee-a-001', 'employee-a1-01', 'employee-a2-01', 'employee-null1'
   ]);
+  const deniedChild = await request('/api/enterprise/v1/employments/employee-b1-001?companyId=' + companyA, globalToken);
+  assert.equal(deniedChild.status, 404);
 });
 
 test('enterprise API remains inaccessible when the preview feature flag is disabled', async () => {
