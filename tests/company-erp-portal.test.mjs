@@ -42,20 +42,29 @@ test('company context checks system-admin authority in Preview and keeps scoped 
 
 test('system setup advisor guides administrators through live company readiness checks', () => {
   assert.match(page, /id="setup-guide-panel" class="company-panel setup-guide" hidden/);
-  assert.match(page, /id="setup-guide-progress-count">0 من 5/);
+  assert.match(page, /id="setup-guide-progress-count">0 من 6/);
   assert.match(page, /id="setup-guide-steps"/);
   assert.match(page, /هذه اللوحة تفحص بيانات بيئة المعاينة فقط/);
   assert.match(js, /function renderSetupGuide\(\)/);
   assert.match(js, /function setupGrantHasAction\(grant, action\)/);
+  assert.match(js, /function setupGrantScopeKey\(grant\)/);
+  assert.match(js, /function setupManagerPermissionReady\(\)/);
   assert.match(js, /setupGrantIncludesView/);
   assert.match(js, /setupGrantIncludesEdit/);
-  assert.match(js, /hasViewGrant&&hasEditGrant/);
+  assert.match(js, /managerPermissionReady/);
+  assert.match(js, /accountLinkRequests\.filter\(function\(item\)\{return item\.status==='approved';\}\)/);
   assert.match(js, /job-titles\?companyId=/);
   assert.match(js, /cost-centers\?companyId=/);
   assert.match(js, /grants\?companyId=/);
   assert.match(js, /\['active','on_leave'\]\.includes\(item\.employment_status\)/);
   assert.match(js, /grant\.valid_to&&grant\.valid_to<today/);
   assert.match(js, /secondaryAction:'إنشاء علاقة العمل'/);
+  assert.match(js, /function renderSetupWizardStep\(\)/);
+  assert.match(js, /function advanceSetupWizard\(\)/);
+  assert.match(js, /account-link-requests\?companyId=/);
+  assert.match(js, /setup-wizard-skip/);
+  assert.match(js, /setup-wizard-next/);
+  assert.match(js, /setupWizardSkipped\[step.id\]=true/);
   assert.match(js, /setup-guide-refresh/);
   assert.match(css, /setup-guide-steps/);
   assert.match(css, /setup-step-actions/);
