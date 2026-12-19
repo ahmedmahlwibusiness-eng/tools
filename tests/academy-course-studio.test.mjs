@@ -261,14 +261,14 @@ test('academy learners can rate completed courses and administrators see an aggr
 });
 
 test('all built-in academy tracks, including the industrial accounting curriculum, are graded on the Worker and answer keys are absent from browser assets', () => {
-  const builtInIds = ['general','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop','accounting_comprehensive','factory','communication','digital','safety','leadership','problem'];
+  const builtInIds = ['general','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop','accounting_comprehensive','accounting_foundation','accounting_intermediate','factory','communication','digital','safety','leadership','problem'];
   for (const id of builtInIds) {
     assert.ok(worker.includes(id + ': { title:'));
 
   }
   assert.ok(worker.includes('const ACADEMY_STATIC_COURSE_META = {'));
   assert.ok(worker.includes('staticCourse.answers.map(answer =>'));
-  assert.ok(worker.includes('attempts.push({ track, score, at, verified: true })'));
+  assert.ok(worker.includes('attempts.push({ track, score, at, verified: true, ...(domainResults.length ? { domainResults } : {}) })'));
   assert.ok(academy.includes("api('/api/academy/attempt','POST'") || academy.includes("api('/api/academy/attempt'"));
   assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
   assert.ok(!academy.includes('ok=v===q[2]'));
