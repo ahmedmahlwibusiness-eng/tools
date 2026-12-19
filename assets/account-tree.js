@@ -305,9 +305,9 @@
     renderParentOptions(account ? account.parentId : draftParentId);
     $("at-level").value = String(account ? Model.levelOf(account, byId()) : draftParentId ? Model.levelOf(byId().get(draftParentId), byId()) + 1 : 1);
     $("at-level-badge").textContent = $("at-level").value;
-    $("at-form-title").textContent = account ? "تعديل بطاقة الحساب" : "بطاقة حساب جديدة";
-    $("at-form-hint").textContent = account ? "راجع بيانات الحساب وحدّث الحقول المطلوبة قبل الحفظ." : "أدخل رقم الحساب واسمه، ثم اربطه بحسابه الرئيسي إن وجد.";
-    $("at-save").textContent = account ? "حفظ التعديلات" : "حفظ الحساب";
+    $("at-form-title").textContent = account ? "تعديل بطاقة العنصر" : "بطاقة عنصر جديدة";
+    $("at-form-hint").textContent = account ? "راجع بيانات العنصر وحدّث الحقول المطلوبة قبل الحفظ." : "أدخل الرمز والاسم، ثم اربطه بالعنصر الأعلى إن وجد.";
+    $("at-save").textContent = account ? "حفظ التعديلات" : "حفظ العنصر";
     $("at-delete").disabled = !account;
     $("at-record-date").textContent = account ? "آخر تعديل: " + stamp(account.updatedAt) : "لم يتم الحفظ بعد";
     $("at-created-by").textContent = account ? account.createdBy : "—";
@@ -317,7 +317,7 @@
     updateParentLabel();
     updateCodeWarning();
   }
-  function updateParentLabel() {
+    function updateParentLabel() {
     var pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
     $("at-parent-label").textContent = currentMode().parentLabel + ": " + (parent ? parent.code + " — " + parent.name : "لا يوجد (في المستوى الأعلى)");
     var level = pid && byId().has(pid) ? Model.levelOf(byId().get(pid), byId()) + 1 : 1;
@@ -352,12 +352,13 @@
     $("at-nature").value = "none";
     $("at-report-type").value = "all";
     $("at-contract-type").value = "none";
+    if ($("at-mode-type").options.length) $("at-mode-type").selectedIndex = 0;
     $("at-code").value = suggestedCode(draftParentId);
     $("at-level").value = String(draftParentId && byId().has(draftParentId) ? Model.levelOf(byId().get(draftParentId), byId()) + 1 : 1);
     $("at-level-badge").textContent = $("at-level").value;
-    $("at-form-title").textContent = "بطاقة حساب جديدة";
-    $("at-form-hint").textContent = "أدخل رقم الحساب واسمه، ثم اربطه بحسابه الرئيسي إن وجد.";
-    $("at-save").textContent = "حفظ الحساب";
+    $("at-form-title").textContent = "بطاقة جديدة";
+    $("at-form-hint").textContent = "أدخل الرمز والاسم، ثم اختر العنصر الأعلى إن وجد.";
+    $("at-save").textContent = "حفظ العنصر";
     $("at-delete").disabled = true;
     $("at-record-date").textContent = "لم يتم الحفظ بعد";
     $("at-created-by").textContent = "—"; $("at-updated-by").textContent = "—";
@@ -365,7 +366,7 @@
     updateParentLabel(); updateCodeWarning(); renderTree(); renderParentOptions(draftParentId); updateButtons();
     $("at-code").focus();
   }
-  function setTab(tab) {
+    function setTab(tab) {
     activeTab = tab;
     var card = tab === "card";
     $("at-card-view").hidden = !card;
@@ -388,20 +389,13 @@
       body.appendChild(tr);
     });
     $("at-table-empty").hidden = !!rows.length;
-    $("at-table-count").textContent = rows.length + " حساب";
+    $("at-table-count").textContent = rows.length + " " + currentMode().plural;
   }
-  function renderStats() {
-    var map = byId();
-    var levels = accounts.map(function (a) { return Model.levelOf(a, map); });
-    $("at-stat-total").textContent = String(accounts.length);
-    $("at-stat-main").textContent = String(accounts.filter(function (a) { return a.accountType === "رئيسي"; }).length);
-    $("at-stat-leaf").textContent = String(accounts.filter(function (a) { return a.accountType !== "رئيسي"; }).length);
-    $("at-stat-level").textContent = String(levels.length ? Math.max.apply(null, levels) : 0);
+    function renderAll() {
+    renderTree(); renderTable(); updateButtons();
+    $("at-tree-count").textContent = accounts.length + " " + currentMode().plural;
   }
-  function renderAll() {
-    renderTree(); renderTable(); renderStats(); updateButtons();
-  }
-  function readForm() {
+    function readForm() {
     var data = {};
     Object.keys(FORM_FIELDS).forEach(function (key) { data[key] = $(FORM_FIELDS[key]).value.trim(); });
     Object.keys(CHECK_FIELDS).forEach(function (key) { data[key] = $(CHECK_FIELDS[key]).checked; });
@@ -411,14 +405,14 @@
   function saveAccount(event) {
     event.preventDefault();
     var data = readForm(), current = editingId ? accounts.find(function (a) { return a.id === editingId; }) : null;
-    if (!data.code || !data.name) { toast("رقم الحساب واسم الحساب حقول إلزامية.", true); return; }
+    if (!data.code || !data.name) { toast(currentMode().codeLabel + " و" + currentMode().nameLabel + " حقول إلزامية.", true); return; }
     if (accounts.some(function (a) { return a.code === data.code && a.id !== editingId; })) {
-      toast("رقم الحساب مستخدم بالفعل. اختر رقماً مختلفاً.", true); $("at-code").focus(); return;
+      toast("هذا الرمز مستخدم بالفعل. اختر رمزاً مختلفاً.", true); $("at-code").focus(); return;
     }
     if (editingId && data.parentId && (data.parentId === editingId || allDescendants(editingId).indexOf(data.parentId) >= 0)) {
       toast("لا يمكن نقل الحساب إلى نفسه أو إلى أحد فروعه.", true); return;
     }
-    if (data.parentId && !byId().has(data.parentId)) { toast("الحساب الرئيسي المحدد غير موجود.", true); return; }
+    if (data.parentId && !byId().has(data.parentId)) { toast("العنصر الأعلى المحدد غير موجود.", true); return; }
     var now = Date.now();
     var record = Model.normalizeAccount(Object.assign({}, current || {}, data, {
       id: current ? current.id : undefined,
@@ -436,7 +430,7 @@
       $("at-code-warning").textContent = validation.warnings[0].message;
       $("at-code-warning").hidden = false;
       toast("تم الحفظ مع تنبيه في ترقيم الحساب. راجع التنبيه قبل التصدير.");
-    } else { $("at-code-warning").hidden = true; toast("تم حفظ الحساب بنجاح."); }
+    } else { $("at-code-warning").hidden = true; toast("تم حفظ العنصر بنجاح."); }
   }
   function deleteAccount() {
     var account = accounts.find(function (a) { return a.id === editingId; });
