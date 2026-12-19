@@ -322,6 +322,12 @@ test('static course answer keys stay in the Worker and all built-in quiz submiss
   assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
 });
 
+test('academy manager assistant access does not grant academy-wide course administration or department review', () => {
+  assert.ok(worker.includes('canManage: admin, canManageManagers: canManageAcademyManagers, canReview: admin || Boolean(grant)'));
+  assert.ok(academy.includes('canManageManagers= j.canManageManagers===true') || academy.includes('canManageManagers=j.canManageManagers===true'));
+  assert.ok(academy.includes('if(!canManageManagers){home();return}'));
+});
+
 test('academy department managers are appointed by the system administrator and restricted to assigned departments', () => {
   assert.ok(worker.includes('const ACADEMY_MANAGERS_KEY = "academy-managers-v1"'));
   assert.ok(worker.includes('url.pathname === "/api/academy/managers"'));
