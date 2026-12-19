@@ -1005,6 +1005,34 @@ function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
 }
+async function hasEnterpriseDirectoryGrant(env, identity, companyId, action) {
+  if (!env.CORE_DB || !identity || !companyId || !["view","create","edit"].includes(action)) return false;
+  const subjectIds = [];
+  const subject = String(identity.claims && identity.claims.sub || "").trim();
+  if (subject) subjectIds.push({type:"account",id:subject});
+  if (identity.internal === true) {
+    subjectIds.push({type:"role",id:String(identity.role || "user")});
+  } else {
+    subjectIds.push({type:"role",id:"member"});
+    const provider = "firebase";
+    const subjectHash = await sha256Hex("enterprise-account-link:v1:"+provider+":"+subject);
+    const linked = await env.CORE_DB.prepare("SELECT person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active' LIMIT 1").bind(provider,subjectHash).first();
+    if (linked && linked.person_id) subjectIds.push({type:"person",id:String(linked.person_id)});
+  }
+  const today = new Date().toISOString().slice(0,10);
+  const rows = await env.CORE_DB.prepare("SELECT subject_type,subject_id,actions_json,effect,valid_from,valid_to FROM access_grants WHERE company_id=? AND resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND org_unit_id IS NULL AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?)")
+    .bind(companyId,today,today).all();
+  let allowed = false;
+  for (const grant of rows.results || []) {
+    if (!subjectIds.some(item=>item.type===grant.subject_type && item.id===grant.subject_id)) continue;
+    let actions = [];
+    try { actions = JSON.parse(grant.actions_json || "[]"); } catch {}
+    if (!Array.isArray(actions) || !actions.includes(action)) continue;
+    if (grant.effect === "deny") return false;
+    if (grant.effect === "allow") allowed = true;
+  }
+  return allowed;
+}
 function canManageMemberPermissions(identity, env) {
   return !!(identity && (identity.internal === true
     ? identity.role === "owner"
@@ -3033,11 +3061,17 @@ export default {
       let actor;
       try { actor = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
-      if (!canManageMemberPermissions(actor, env)) {
-        return json({ error: { message: "إدارة الشركات والأقسام متاحة لمالك النظام أو الإدارة المخوّلة فقط." } }, 403, cors);
+      const companyId = enterpriseCompanyMatch ? (enterpriseCompanyMatch[1] || "") : String(url.searchParams.get("companyId") || "").trim();
+      const isEnterpriseGrantManagement = !!enterpriseGrantsMatch;
+      const isGlobalCompanyDirectory = !!enterpriseCompanyMatch && !enterpriseCompanyMatch[1];
+      const action = request.method === "GET" ? "view" : request.method === "POST" ? "create" : request.method === "PUT" ? "edit" : "";
+      const isPrivileged = canManageMemberPermissions(actor, env);
+      if (isGlobalCompanyDirectory && !isPrivileged) return json({error:{message:"عرض جميع الشركات متاح لمدير النظام فقط."}},403,cors);
+      if ((isEnterpriseGrantManagement || !action) && !isPrivileged) return json({error:{message:"إدارة منح الصلاحيات متاحة لمدير النظام فقط."}},403,cors);
+      if (!isPrivileged && !(await hasEnterpriseDirectoryGrant(env,actor,companyId,action))) {
+        return json({ error: { message: "لا تملك صلاحية تنفيذ هذا الإجراء في الشركة المحددة. يلزم منح صلاحية دليل الشركة لك." } }, 403, cors);
       }
       const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
-      const companyId = enterpriseCompanyMatch ? (enterpriseCompanyMatch[1] || "") : "";
       const orgUnitId = enterpriseOrgMatch ? (enterpriseOrgMatch[1] || "") : "";
       try {
         if (enterpriseJobTitlesMatch || enterpriseCostCentersMatch) {
