@@ -466,4 +466,6 @@ test('practical inventory and purchasing and bank reconciliation labs save evide
   assert.ok(academy.includes('إثبات الرسوم البنكية'));
   assert.ok(worker.includes('const clientAttempts ='));
   assert.ok(worker.includes('!verifiedCourseIds.has(x.track)'));
+  assert.ok(worker.includes('const practicalTrackIds = new Set(["accounting_inventory_lab", "accounting_bank_journal_lab"])'));
+  assert.ok(worker.includes('competencies: [...new Set((Array.isArray(x.competencies) ? x.competencies : [])'));
 });
