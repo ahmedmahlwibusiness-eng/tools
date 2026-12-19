@@ -118,3 +118,9 @@
 .academy-lab-report-grid span{font-size:.78rem;color:var(--muted)}
 .academy-lab-report-grid strong{font-size:1rem}
 @media(max-width:560px){.academy-lab-report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.academy-lab-step-list{grid-template-columns:1fr}}
+
+.academy-practical-lab-card{min-width:0}
+#academy-practical-lab-host{display:grid;gap:1rem}
+#academy-practical-lab-form{margin-top:.8rem}
+#academy-practical-lab-form input{width:100%;min-width:0}
+@media(max-width:560px){#academy-practical-lab-form .academy-lab-actions{display:grid;grid-template-columns:1fr}.academy-practical-lab-form label{min-width:0}}
