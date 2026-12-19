@@ -4,17 +4,133 @@
   if (!Model) return;
   var $ = function (id) { return document.getElementById(id); };
   var STORAGE_KEY = "tg:account-tree:v1";
+  var treeMode = "accounts";
   var accounts = [], selectedId = "", editingId = "", draftParentId = "";
   var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false, codeTouched = false;
+  var pendingImageRecords = [];
+  var MODE_CONFIG = {
+    accounts: {
+      storageKey: STORAGE_KEY, title: "صانع شجرة دليل الحسابات", kicker: "ACCOUNT DIRECTORY",
+      subtitle: "أنشئ دليل الحسابات متعدد المستويات، ونظّم الحسابات الرئيسية والفرعية.",
+      treeTitle: "شجرة الحسابات", treeSubtitle: "اختر حساباً لعرض بطاقته أو إضافة حسابات تحته.",
+      treeKicker: "ACCOUNT TREE", plural: "حساب", codeLabel: "رقم الحساب", nameLabel: "اسم الحساب",
+      parentLabel: "الحساب الأعلى / الأب", rootLabel: "حساب رئيسي", emptyTitle: "لا توجد حسابات بعد",
+      emptyHint: "ابدأ بإنشاء الحساب الرئيسي الأول أو اقرأ بيانات دليل من صورة.",
+      accountDetails: true, modeTypeLabel: "", responsibleLabel: "", extraLabel: "", branchLabel: "",
+      notesLabel: "ملاحظات الحساب", tableTitle: "كشف دليل الحسابات", tableDescription: "كشف الحسابات مع المستوى والحساب الرئيسي لكل سجل.",
+      headers: ["رقم الحساب", "اسم الحساب", "المستوى", "نوع الحساب", "الحساب الرئيسي"],
+      detailHeaders: ["رقم الحساب", "اسم الحساب", "الاسم الإنجليزي", "الحساب الرئيسي", "المستوى", "تصنيف الحساب", "نوع الحساب", "مجموعة الحسابات", "نوع الحساب التحليلي", "نوع التدفق النقدي", "طبيعة الحساب", "نوع التقرير", "تاريخ آخر مطابقة", "رقم الحساب العام", "استخدام مراكز التكلفة", "استخدام المشاريع", "نوع الحساب الاتفاقي", "نوع البيانات الإضافية", "المسؤول", "بيان إضافي", "الموقع / الفرع", "الحساب المقفل", "الربط مع نظام الإنتاج", "موقوف", "ملاحظات", "تاريخ الإدخال", "تاريخ آخر تعديل"],
+      sheetName: "دليل الحسابات", detailSheetName: "تفاصيل الحسابات"
+    },
+    cost_centers: {
+      storageKey: "tg:cost-center-tree:v1", title: "إنشاء شجرة مراكز التكلفة", kicker: "COST CENTER TREE",
+      subtitle: "أنشئ مراكز التكلفة واربطها بالإدارات والأقسام ومراكز التشغيل.",
+      treeTitle: "شجرة مراكز التكلفة", treeSubtitle: "اختر مركزاً لعرض بياناته أو إضافة مراكز تحته.",
+      treeKicker: "COST CENTERS", plural: "مركز", codeLabel: "رمز مركز التكلفة", nameLabel: "اسم مركز التكلفة",
+      parentLabel: "مركز التكلفة الأعلى", rootLabel: "مركز رئيسي", emptyTitle: "لا توجد مراكز تكلفة بعد",
+      emptyHint: "ابدأ بإنشاء مركز تكلفة رئيسي، ثم أضف المراكز التابعة.",
+      accountDetails: false, modeTypeLabel: "نوع مركز التكلفة", responsibleLabel: "المسؤول عن المركز",
+      extraLabel: "أساس التوزيع", branchLabel: "الموقع / الفرع", notesLabel: "ملاحظات مركز التكلفة",
+      modeTypeOptions: ["إنتاجي", "إداري", "خدمي", "تسويقي", "مشروع", "مشترك"],
+      tableTitle: "كشف مراكز التكلفة", tableDescription: "رموز المراكز ومستوياتها ومراكز التكلفة الأعلى.",
+      headers: ["رمز مركز التكلفة", "اسم مركز التكلفة", "المستوى", "نوع العقدة", "مركز التكلفة الأعلى"],
+      detailHeaders: ["رمز المركز", "اسم المركز", "الاسم الإنجليزي", "المركز الأعلى", "المستوى", "نوع العقدة", "نوع مركز التكلفة", "المسؤول", "أساس التوزيع", "الموقع / الفرع", "ملاحظات", "تاريخ الإدخال", "تاريخ آخر تعديل"],
+      sheetName: "مراكز التكلفة", detailSheetName: "تفاصيل المراكز"
+    },
+    org_structure: {
+      storageKey: "tg:org-structure-tree:v1", title: "إنشاء شجرة الهيكل الإداري", kicker: "ORGANIZATION TREE",
+      subtitle: "ابنِ الهيكل الإداري من الإدارات والأقسام والشعب وحتى الوظائف.",
+      treeTitle: "شجرة الهيكل الإداري", treeSubtitle: "اختر إدارة أو قسماً أو وظيفة لعرض بياناتها.",
+      treeKicker: "ORGANIZATION", plural: "وحدة", codeLabel: "رمز الوحدة", nameLabel: "اسم الإدارة / الوظيفة",
+      parentLabel: "الوحدة الإدارية الأعلى", rootLabel: "وحدة رئيسية", emptyTitle: "لا يوجد هيكل إداري بعد",
+      emptyHint: "ابدأ بالإدارة الرئيسية ثم أضف الإدارات والأقسام والشعب والوظائف.",
+      accountDetails: false, modeTypeLabel: "نوع الوحدة التنظيمية", responsibleLabel: "شاغل الوظيفة / المسؤول",
+      extraLabel: "الرقم الوظيفي", branchLabel: "الفرع / الموقع", notesLabel: "ملاحظات تنظيمية",
+      modeTypeOptions: ["إدارة عامة", "إدارة", "قسم", "شعبة", "وحدة", "وظيفة"],
+      tableTitle: "كشف الهيكل الإداري", tableDescription: "الوحدات الإدارية ومستوياتها والجهة التي تتبع لها.",
+      headers: ["رمز الوحدة", "اسم الإدارة / الوظيفة", "المستوى", "نوع العقدة", "الوحدة الإدارية الأعلى"],
+      detailHeaders: ["رمز الوحدة", "اسم الوحدة", "الاسم الإنجليزي", "الوحدة الأعلى", "المستوى", "نوع العقدة", "نوع الوحدة", "شاغل الوظيفة / المسؤول", "الرقم الوظيفي", "الفرع / الموقع", "ملاحظات", "تاريخ الإدخال", "تاريخ آخر تعديل"],
+      sheetName: "الهيكل الإداري", detailSheetName: "تفاصيل الهيكل"
+    }
+  };
+  function currentMode() { return MODE_CONFIG[treeMode] || MODE_CONFIG.accounts; }
+  function currentStorageKey() { return currentMode().storageKey; }
+  function applyModeUI() {
+    var cfg = currentMode();
+    $("at-page-title").textContent = cfg.title;
+    $("at-kicker").textContent = cfg.kicker;
+    $("at-page-subtitle").textContent = cfg.subtitle;
+    $("at-tree-kicker").textContent = cfg.treeKicker;
+    $("at-tree-title").textContent = cfg.treeTitle;
+    $("at-tree-subtitle").textContent = cfg.treeSubtitle;
+    $("at-parent-field-label").textContent = cfg.parentLabel;
+    $("at-code-field-label").textContent = cfg.codeLabel;
+    $("at-name-field-label").textContent = cfg.nameLabel;
+    $("at-name-en-field-label").textContent = "الاسم بالإنجليزية";
+    $("at-notes-label").textContent = cfg.notesLabel;
+    $("at-tree-foot").textContent = cfg.accountDetails
+      ? "يمكنك وضع الحساب تحت أي مستوى، وتحديد نوعه الرئيسي أو الفرعي بصورة مستقلة."
+      : "يمكنك ربط أي عنصر بأي مستوى أعلى، ويُحسب المستوى تلقائياً من موقعه في الشجرة.";
+    $("at-tree-empty").querySelector("b").textContent = cfg.emptyTitle;
+    $("at-tree-empty").querySelector("span").textContent = cfg.emptyHint;
+    $("at-empty-add").textContent = "＋ إنشاء أول عنصر";
+    $("at-search").placeholder = "ابحث " + cfg.codeLabel + " أو الاسم";
+    $("at-add-root").innerHTML = "<b>＋</b> " + cfg.rootLabel;
+    $("at-add-child").innerHTML = "<b>↳</b> إضافة تحت المحدد";
+    $("at-clear").textContent = "تصفير هذه الشجرة";
+    $("at-form-kicker").textContent = cfg.kicker;
+    $("at-form-title").textContent = "بطاقة جديدة";
+    $("at-form-hint").textContent = "أدخل الرمز والاسم، ثم اختر العنصر الأعلى إن وجد.";
+    $("at-save").textContent = "حفظ العنصر";
+    $("at-parent-label").textContent = cfg.parentLabel + ": —";
+    $("at-table-title").textContent = cfg.tableTitle;
+    $("at-table-description").textContent = cfg.tableDescription;
+    $("at-table-code-head").textContent = cfg.headers[0];
+    $("at-table-name-head").textContent = cfg.headers[1];
+    $("at-table-parent-head").textContent = cfg.headers[4];
+    $("at-table-empty").textContent = "لا توجد عناصر لعرضها. أضف عنصراً من الشجرة.";
+    $("at-mode-details").hidden = cfg.accountDetails;
+    $("at-account-details").hidden = !cfg.accountDetails;
+    $("at-account-section-title").hidden = !cfg.accountDetails;
+    $("at-mode-type-label").textContent = cfg.modeTypeLabel;
+    $("at-mode-responsible-label").textContent = cfg.responsibleLabel;
+    $("at-mode-extra-label").textContent = cfg.extraLabel;
+    $("at-mode-branch-label").textContent = cfg.branchLabel;
+    $("at-mode-type").textContent = "";
+    (cfg.modeTypeOptions || []).forEach(function (value) {
+      var option = document.createElement("option");
+      option.value = value; option.textContent = value; $("at-mode-type").appendChild(option);
+    });
+    document.querySelectorAll("[data-tree-mode]").forEach(function (button) {
+      var active = button.getAttribute("data-tree-mode") === treeMode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    $("at-tree-count").textContent = accounts.length + " " + cfg.plural;
+    $("at-table-count").textContent = accounts.length + " " + cfg.plural;
+  }
+  function switchTreeMode(nextMode) {
+    if (!MODE_CONFIG[nextMode] || nextMode === treeMode) return;
+    persist();
+    treeMode = nextMode;
+    accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
+    $("at-search").value = "";
+    loadSaved();
+    applyModeUI();
+    renderAll();
+    startNew("");
+    status("تم فتح " + currentMode().treeTitle, "ok");
+  }
+
   var FORM_FIELDS = {
     code: "at-code", name: "at-name", nameEn: "at-name-en", classification: "at-classification",
     accountType: "at-account-type", group: "at-group", analyticType: "at-analytic-type",
+    modeType: "at-mode-type", responsible: "at-mode-responsible", modeExtra: "at-mode-extra", branch: "at-mode-branch",
     cashFlowType: "at-cash-flow", nature: "at-nature", reportType: "at-report-type",
     lastReconciliation: "at-last-reconciliation", generalAccount: "at-general-account",
     contractType: "at-contract-type", notes: "at-notes"
   };
-  var CHECK_FIELDS = { useCostCenters: "at-use-centers", useProjects: "at-use-projects",
-    locked: "at-locked", productionLinked: "at-production-linked", stopped: "at-stopped" };
+  var CHECK_FIELDS = { useCostCenters: "at-use-centers", useProjects: "at-use-projects" };
   function stamp(value) {
     if (!value) return "—";
     try { return new Date(value).toLocaleString("ar", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
@@ -37,7 +153,7 @@
   }
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, accounts: accounts }));
+      localStorage.setItem(currentStorageKey(), JSON.stringify({ schemaVersion: 2, treeMode: treeMode, accounts: accounts }));
       status("تم الحفظ على هذا الجهاز", "ok");
       return true;
     } catch (error) {
@@ -48,7 +164,7 @@
   }
   function loadSaved() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = localStorage.getItem(currentStorageKey());
       var parsed = raw ? JSON.parse(raw) : null;
       accounts = Array.isArray(parsed) ? parsed.map(Model.normalizeAccount) :
         (parsed && Array.isArray(parsed.accounts) ? parsed.accounts.map(Model.normalizeAccount) : []);
@@ -203,7 +319,7 @@
   }
   function updateParentLabel() {
     var pid = $("at-parent").value, parent = pid ? byId().get(pid) : null;
-    $("at-parent-label").textContent = "الحساب الأعلى / الأب: " + (parent ? parent.code + " — " + parent.name : "لا يوجد (في المستوى الأعلى)");
+    $("at-parent-label").textContent = currentMode().parentLabel + ": " + (parent ? parent.code + " — " + parent.name : "لا يوجد (في المستوى الأعلى)");
     var level = pid && byId().has(pid) ? Model.levelOf(byId().get(pid), byId()) + 1 : 1;
     $("at-level").value = String(editingId ? Model.levelOf(byId().get(editingId), byId()) : level);
     $("at-level-badge").textContent = $("at-level").value;
