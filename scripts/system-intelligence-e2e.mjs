@@ -66,6 +66,7 @@ async function captureProject(browser,root,port,label){
      const controls=[...document.querySelectorAll('button,a[href],input,select,textarea,[role="button"]')].filter(visible);
      const unlabeled=controls.filter(node=>!node.getAttribute('aria-label')&&!node.getAttribute('title')&&!(node.textContent||'').trim()&&!(node.labels&&node.labels.length)).length;
      return {title:document.title||'',lang:document.documentElement.lang||'',dir:document.documentElement.dir||'',
+      authenticationGate:document.title==='تسجيل الدخول إلى مركز الأدوات',
       viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
       horizontalOverflow:document.documentElement.scrollWidth>innerWidth+4,
       h1Count:document.querySelectorAll('h1').length,runtimeHeadingExpected:!!document.querySelector('[data-si-runtime-heading]'),mainCount:document.querySelectorAll('main').length,
@@ -254,7 +255,7 @@ async function main(){
   try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin);inspector=await runGlobalInspectorScenario(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
   const navigationFailures=current.results.filter(x=>x.status!==200);
   const headingExceptions=new Set(['academy.html','login.html','admin-recovery.html','owner-password-recovery.html']);
-  const missingHeadings=current.results.filter(x=>x.view==='desktop'&&!headingExceptions.has(x.file)&&!(x.metrics&&x.metrics.h1Count>0)&&!(x.metrics&&x.metrics.runtimeHeadingExpected)).map(x=>x.file);
+  const missingHeadings=current.results.filter(x=>x.view==='desktop'&&!headingExceptions.has(x.file)&&!(x.metrics&&x.metrics.authenticationGate)&&!(x.metrics&&x.metrics.h1Count>0)&&!(x.metrics&&x.metrics.runtimeHeadingExpected)).map(x=>x.file);
   const newlyOverflowing=current.results.filter(now=>{
    if(!now.metrics||!now.metrics.horizontalOverflow)return false;
    const before=baseline&&baseline.results.find(x=>x.file===now.file&&x.view===now.view);

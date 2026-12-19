@@ -172,3 +172,10 @@ test('missing backup registration is reported as unverified information, not pro
   assert.match(script, /هذا لا يثبت عدم وجود نسخة محفوظة خارج المركز/);
   assert.match(script, /تاريخ سجل النسخ الاحتياطي غير صالح/);
 });
+
+
+test('Playwright page heading checks distinguish the unauthenticated login gate from a missing tool heading', () => {
+  assert.match(e2eScript, /authenticationGate:document\.title===.تسجيل الدخول إلى مركز الأدوات/);
+  assert.match(e2eScript, /!\(x\.metrics&&x\.metrics\.authenticationGate\)/);
+  assert.match(e2eScript, /runtimeHeadingExpected/);
+});
