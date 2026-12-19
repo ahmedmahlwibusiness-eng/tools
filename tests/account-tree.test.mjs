@@ -78,8 +78,8 @@ test('account builder stays local and exposes Excel plus JSON backup and restore
   assert.match(page, /TG\.gate/);
   assert.match(page, /account_tree/);
   assert.ok(page.includes('assets/core.js?v=71'));
-  assert.match(page, /يمكن أن يحتوي الحساب الرئيسي على حساب رئيسي آخر/);
-  assert.match(page, /الحساب الأب \/ المستوى الأعلى/);
+  assert.match(page, /يمكن وضع العنصر تحت أي مستوى من الشجرة/);
+  assert.match(page, /الحساب الأعلى \/ الأب/);
   assert.match(app, /tg:account-tree:v1/);
   assert.match(app, /localStorage\.setItem/);
   assert.match(app, /exportWorkbook/);
