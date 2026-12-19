@@ -46,11 +46,14 @@ test('system setup advisor guides administrators through live company readiness 
   assert.match(page, /id="setup-guide-steps"/);
   assert.match(page, /هذه اللوحة تفحص بيانات بيئة المعاينة فقط/);
   assert.match(js, /function renderSetupGuide\(\)/);
-  assert.match(js, /function setupGrantIncludesView\(grant\)/);
+  assert.match(js, /function setupGrantHasAction\(grant, action\)/);
+  assert.match(js, /setupGrantIncludesView/);
+  assert.match(js, /setupGrantIncludesEdit/);
+  assert.match(js, /hasViewGrant&&hasEditGrant/);
   assert.match(js, /job-titles\?companyId=/);
   assert.match(js, /cost-centers\?companyId=/);
   assert.match(js, /grants\?companyId=/);
-  assert.match(js, /employment_status==='active'/);
+  assert.match(js, /\['active','on_leave'\]\.includes\(item\.employment_status\)/);
   assert.match(js, /grant\.valid_to&&grant\.valid_to<today/);
   assert.match(js, /secondaryAction:'إنشاء علاقة العمل'/);
   assert.match(js, /setup-guide-refresh/);
