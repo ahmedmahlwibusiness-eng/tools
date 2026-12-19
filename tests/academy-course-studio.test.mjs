@@ -174,3 +174,22 @@ test('academy certificates use the saved employee display name and preserve a pr
   assert.ok(worker.includes('ACADEMY_CERTIFICATE_ID_PREFIX'));
   assert.ok(worker.includes('subjectHash, verificationCodeHash: codeHash'));
 });
+
+test('academy competency gap report is admin-only and returns aggregated metrics without identities', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/competency-report"'));
+  assert.ok(worker.includes('تقارير فجوات الكفاءات متاحة لمدير الأكاديمية فقط'));
+  assert.ok(worker.includes('managerBelowTargetCount'));
+  assert.ok(worker.includes('managerMissingCount'));
+  assert.ok(worker.includes('employeeCount: employees'));
+  assert.ok(worker.includes('group.employeeCount >= 3'));
+  assert.ok(worker.includes('suppressedGroups:'));
+});
+
+test('academy competency report UI renders aggregated tables and exports CSV', () => {
+  assert.ok(academy.includes('function competencyReportCenter()'));
+  assert.ok(academy.includes('function renderCompetencyReport()'));
+  assert.ok(academy.includes('function exportCompetencyReport()'));
+  assert.ok(academy.includes('data-action="competency-report"'));
+  assert.ok(academy.includes('data-action="export-competency-report"'));
+  assert.ok(academy.includes("var content='\\uFEFF'"));
+});
