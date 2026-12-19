@@ -80,6 +80,6 @@ test('account tree permission is enforced by Worker and denied by default', () =
 
 test('admin can grant account tree to registered and internal users', () => {
   assert.match(admin, /account_tree:'صانع شجرة دليل الحسابات'/);
-  assert.match(admin, /internalToolLabels=\{[^}]*account_tree:'صانع شجرة دليل الحسابات'/);
+  assert.match(admin, /internalToolLabels\.account_tree='صانع شجرة دليل الحسابات'/);
   assert.match(admin, /account_tree:false/);
 });
