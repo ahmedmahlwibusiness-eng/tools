@@ -66,9 +66,9 @@ test('account builder stays local and exposes Excel plus JSON backup and restore
   assert.doesNotMatch(app, /fetch\s*\(/);
 });
 
-test('account tree is registered in the catalogue and offered as a separate tool group', () => {
-  assert.match(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree\.html'/);
-  assert.match(core, /ids:\['account_tree'\]/);
+test('local account-tree prototype is not exposed as a tools-center product', () => {
+  assert.doesNotMatch(core, /id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree\.html'/);
+  assert.doesNotMatch(core, /ids:\['account_tree'\]/);
   assert.match(core, /account_tree:'list-collapse'/);
 });
 
