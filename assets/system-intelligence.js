@@ -1,0 +1,468 @@
+/* System Intelligence Center — safe diagnostics and reporting only. */
+(function(){
+'use strict';
+var D=document,$=function(id){return D.getElementById(id)};
+var TG=window.TG||{},C=TG.C||window.TGC||{};
+var base=String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||'').trim().replace(/\/+$/,'');
+var PAGE_PATHS=[
+ ['index.html','الرئيسية'],['about.html','حول المركز'],['account-tree.html','منشئ الأشجار'],
+ ['admin.html','لوحة الإدارة'],['academy.html','أكاديمية الموظفين'],['academy-verify.html','التحقق من الشهادات'],
+ ['budget.html','الموازنة التقديرية'],['budget-reports.html','تقارير الموازنة'],['pdf-to-excel.html','تحويل PDF إلى Excel'],
+ ['image-to-text.html','استخراج النص من الصور'],['reconcile.html','مطابقة الملفات'],['transfer-memos.html','مذكرات التحويل'],
+ ['overtime.html','الأجر الإضافي'],['org-chart.html','الهيكل التنظيمي'],['member-status.html','حالة العضوية'],
+ ['ai-studio.html','استوديو الذكاء الاصطناعي'],['ai-tool.html','أدوات الذكاء الاصطناعي'],['chat.html','مركز التواصل'],
+ ['whiteboard.html','السبورة الذكية'],['certificate-designer.html','مصمم الشهادات'],['privacy.html','الخصوصية'],
+ ['login.html','تسجيل الدخول'],['admin-recovery.html','استرداد الإدارة'],['owner-password-recovery.html','استرداد المالك']
+];
+var state={context:null,owner:false,findings:[],services:[],pages:[],visual:[],lastReport:null,filter:'all',busy:false,passed:0,tests:0};
+var severityText={high:'مرتفع',medium:'متوسط',low:'منخفض',info:'معلومة'};
+function text(el,value){if(el)el.textContent=String(value==null?'':value)}
+function gate(message,bad){
+ var box=$('si-gate');box.textContent='';
+ var mark=D.createElement('div');mark.className='si-gate-mark';mark.textContent=bad?'!':'✦';
+ var title=D.createElement('strong');title.textContent=bad?'تعذر فتح مركز ذكاء النظام':'مركز ذكاء النظام';
+ var note=D.createElement('span');note.textContent=message;
+ box.append(mark,title,note);
+}
+function setProgress(percent,title,detail){
+ var panel=$('si-progress-panel');panel.hidden=false;
+ text($('si-progress-title'),title||'جارٍ تنفيذ الفحص');
+ text($('si-progress-count'),Math.max(0,Math.min(100,Math.round(percent)))+'%');
+ $('si-progress-bar').style.width=Math.max(0,Math.min(100,percent))+'%';
+ text($('si-progress-detail'),detail||'');
+}
+function finishProgress(message){
+ $('si-progress-bar').style.width='100%';
+ text($('si-progress-count'),'100%');
+ text($('si-progress-detail'),message||'اكتمل الفحص.');
+ window.setTimeout(function(){if(!$('si-progress-panel').hidden)$('si-progress-panel').hidden=true},1200);
+}
+function addFinding(area,severity,title,message,recommendation,page){
+ state.findings.push({
+  area:area,severity:severity,title:String(title||'ملاحظة'),
+  message:String(message||''),recommendation:String(recommendation||''),
+  page:page?String(page):''
+ });
+}
+function api(path,method){
+ return Promise.resolve().then(async function(){
+  if(!base)throw new Error('عنوان خادم مركز الأدوات غير مضبوط.');
+  var token=TG.getIdToken?await TG.getIdToken():'';
+  if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
+  var response=await fetch(base+path,{method:method||'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store'});
+  var body=await response.json().catch(function(){return{}});
+  if(!response.ok)throw new Error(body&&body.error&&body.error.message||'تعذر إكمال الفحص ('+response.status+').');
+  return body;
+ });
+}
+function requestWithTimeout(url,options,timeoutMs){
+ var controller=window.AbortController?new AbortController():null;
+ var timer=controller?window.setTimeout(function(){controller.abort()},timeoutMs||9000):0;
+ var opts=Object.assign({},options||{});
+ if(controller)opts.signal=controller.signal;
+ return fetch(url,opts).finally(function(){if(timer)window.clearTimeout(timer)});
+}
+function stateClass(severity){
+ return severity==='high'?'bad':severity==='medium'?'warn':severity==='low'?'info':'info';
+}
+function serviceItem(label,detail,severity,tag){
+ var item=D.createElement('div');item.className='si-service-item';
+ var mark=D.createElement('span');mark.className='si-service-mark';mark.textContent=severity==='high'?'!':severity==='medium'?'△':severity==='low'?'·':'✓';
+ var body=D.createElement('div');var title=D.createElement('strong');title.textContent=label;
+ var note=D.createElement('small');note.textContent=detail||'';body.append(title,note);
+ var stateNode=D.createElement('span');stateNode.className='si-state '+stateClass(severity);stateNode.textContent=tag||severityText[severity]||'معلومات';
+ item.append(mark,body,stateNode);return item;
+}
+function renderServices(){
+ var box=$('si-service-list');box.textContent='';
+ if(!state.services.length){box.appendChild(empty('لم تتوفر نتائج فحص الخدمات.'));return}
+ state.services.forEach(function(item){
+  box.appendChild(serviceItem(item.label,item.detail,item.severity,item.status));
+ });
+}
+function empty(message){
+ var box=D.createElement('div');box.className='si-empty';box.textContent=message;return box;
+}
+function renderVisual(){
+ var box=$('si-visual-list');box.textContent='';
+ if(!state.visual.length){box.appendChild(empty('لم يتم فحص مؤشرات العرض بعد.'));return}
+ state.visual.forEach(function(item){box.appendChild(serviceItem(item.label,item.detail,item.severity,item.status))});
+}
+function renderPages(){
+ var box=$('si-page-list');box.textContent='';
+ text($('si-page-count'),state.pages.length?state.pages.length+' صفحة مفحوصة':'لم يبدأ الفحص');
+ if(!state.pages.length){box.appendChild(empty('ستظهر هنا نتيجة فحص الصفحات والأصول المحلية.'));return}
+ state.pages.forEach(function(page){
+  var card=D.createElement('article');card.className='si-page-item';
+  var title=D.createElement('strong');title.textContent=page.label;
+  var note=D.createElement('small');note.textContent=page.path+' · '+(page.status?'HTTP '+page.status:'تعذر الاتصال');
+  var stateNode=D.createElement('span');stateNode.className='si-state '+(page.ok?'ok':'bad');stateNode.textContent=page.ok?'استجابة ناجحة':'تحتاج مراجعة';
+  card.append(title,note,stateNode);box.appendChild(card);
+ });
+}
+function renderFindings(){
+ var box=$('si-findings-list');box.textContent='';
+ var list=state.findings.filter(function(item){return state.filter==='all'||item.severity===state.filter});
+ if(!list.length){box.appendChild(empty(state.findings.length?'لا توجد ملاحظات ضمن مستوى التصفية المحدد.':'لم يتم رصد ملاحظات بعد.'));return}
+ list.forEach(function(item){
+  var card=D.createElement('article');card.className='si-finding';card.dataset.severity=item.severity;
+  var bar=D.createElement('i');bar.className='si-finding-bar';
+  var body=D.createElement('div');body.className='si-finding-content';
+  var title=D.createElement('strong');title.textContent=item.title;
+  var msg=D.createElement('p');msg.textContent=item.message;
+  body.append(title,msg);
+  if(item.recommendation){var rec=D.createElement('small');rec.textContent='التوصية: '+item.recommendation;body.appendChild(rec)}
+  if(item.page){var page=D.createElement('small');page.textContent='المصدر: '+item.page;body.appendChild(page)}
+  var badge=D.createElement('span');badge.className='si-severity';badge.textContent=severityText[item.severity]||'معلومة';
+  card.append(bar,body,badge);box.appendChild(card);
+ });
+}
+function updateKpis(){
+ var high=state.findings.filter(function(f){return f.severity==='high'}).length;
+ var medium=state.findings.filter(function(f){return f.severity==='medium'}).length;
+ var low=state.findings.filter(function(f){return f.severity==='low'}).length;
+ text($('si-kpi-pages'),state.pages.length?String(state.pages.length):'—');
+ text($('si-kpi-findings'),String(state.findings.length));
+ text($('si-kpi-severity'),high+' مرتفع · '+medium+' متوسط · '+low+' منخفض');
+ text($('si-kpi-passed'),String(state.passed)+' / '+String(state.tests));
+ var health=high?'يحتاج معالجة':medium?'مستقر مع ملاحظات':state.findings.length?'جيد':'سليم ضمن نطاق الفحص';
+ text($('si-kpi-health'),health);
+ text($('si-kpi-health-note'),high?'توجد ملاحظات مرتفعة الأولوية':medium?'راجع الملاحظات المتوسطة':'لا توجد ملاحظات مرتفعة');
+}
+function runBrowserChecks(){
+ var entries=[];
+ function push(label,ok,detail,severityIfBad){
+  state.tests++;
+  if(ok)state.passed++;
+  else addFinding('بيئة المتصفح',severityIfBad||'low',label,detail,'تأكد من استخدام متصفح حديث وتحديثه عند الحاجة.');
+  entries.push({label:label,detail:detail,severity:ok?'info':(severityIfBad||'low'),status:ok?'متاح':'غير متاح'});
+ }
+ push('اتصال المتصفح',navigator.onLine!==false,navigator.onLine===false?'المتصفح يبلغ أنه غير متصل بالإنترنت.':'المتصفح متصل بالشبكة.','medium');
+ push('واجهة Fetch',typeof window.fetch==='function','تُستخدم لطلب صفحات المركز والخدمات.','high');
+ push('التشفير الآمن Web Crypto',!!(window.crypto&&window.crypto.subtle),'مطلوب لبعض عمليات التحقق والتشفير داخل المتصفح.','medium');
+ push('التخزين المحلي IndexedDB',!!window.indexedDB,'تحتاج بعض أدوات المركز إلى تخزين محلي داخل المتصفح.','low');
+ push('اتصال WebSocket',typeof window.WebSocket==='function','يدعم ميزات الاتصال المباشر عند استخدامها.','low');
+ push('قارئ الصوت العربي',!!(window.speechSynthesis&&window.SpeechSynthesisUtterance),'ميزة اختيارية لقراءة تعليمات المساعد بصوت مسموع.','info');
+ state.services=state.services.concat(entries);
+}
+function analyzeSystemHealth(data){
+ var checks=Array.isArray(data&&data.checks)?data.checks:[];
+ state.services=state.services.concat(checks.map(function(check){
+  var severity=check.ready?'info':(['storage','assets','firebase'].includes(check.id)?'high':(['firebase-admin','ai','python'].includes(check.id)?'medium':'low'));
+  state.tests++;if(check.ready)state.passed++;
+  if(!check.ready){
+   var recommendation={
+    storage:'راجع ربط ACCESS_KV في إعدادات Worker قبل الاعتماد على عمليات التخزين.',
+    assets:'راجع ربط ملفات ASSETS ومسار نشر مجلد الأدوات.',
+    firebase:'تحقق من FIREBASE_PROJECT_ID ومطابقته لمشروع Firebase المستخدم.',
+    'firebase-admin':'أكمل إعداد حساب خدمة Firebase إذا كنت تحتاج إدارة هويات الحسابات.',
+    push:'راجع إعداد مفاتيح VAPID إذا كانت إشعارات الأجهزة مطلوبة.',
+    ai:'تحقق من إعداد GEMINI_API_KEY إذا كانت أدوات الذكاء الاصطناعي مفعلة.',
+    python:'أضف عنوان خدمة Python إذا كانت الوظائف التي تعتمد عليها تتطلبها.'
+   }[check.id]||'راجع إعداد الخدمة من لوحة الاستضافة.';
+   addFinding('الخدمات والبنية',severity,'إعداد غير مكتمل: '+check.label,check.detail||'الخدمة غير مهيأة حسب إعداد الخادم.',recommendation);
+  }
+  return {label:check.label,detail:check.detail,severity:severity,status:check.ready?'مهيأ':'راجع الإعداد'};
+ }));
+ if(!checks.length)addFinding('الخدمات والبنية','high','لم يرجع الخادم قائمة فحوصات الخدمات','استجاب الخادم دون بيانات فحص صالحة.','تحقق من إصدار Worker والمسار /api/admin/system-health.');
+}
+function analyzeSystemSettings(payload,health){
+ var settings=payload&&payload.settings;
+ if(!settings||typeof settings!=='object'){
+  addFinding('توافق الإعدادات','medium','لم يتم تحميل إعدادات النظام','لم تتوفر بنية الإعدادات المتوقعة.','تحقق من مسار إعدادات النظام وإذن مالك النظام.');
+  return;
+ }
+ var modules=settings.modules||{},security=settings.security||{},backup=settings.backup||{},appearance=settings.appearance||{};
+ var known=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread','pdf','ocr','rec','account_tree','budget','whiteboard','certificates','transfer_memos','overtime','employee_academy'];
+ var missing=known.filter(function(id){return typeof modules[id]!=='boolean'});
+ if(missing.length)addFinding('توافق الإعدادات','medium','بعض الوحدات تفتقد حالة تشغيل صريحة','الوحدات التالية غير محددة: '+missing.join('، '),'راجع إعدادات الوحدات وحدد حالة واضحة لكل وحدة.');
+ var aiEnabled=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'].some(function(id){return modules[id]===true});
+ var aiReady=(health.checks||[]).some(function(item){return item.id==='ai'&&item.ready===true});
+ if(aiEnabled&&!aiReady)addFinding('توافق الإعدادات','high','أدوات الذكاء الاصطناعي مفعلة لكن الخدمة غير مهيأة','هناك أداة ذكاء اصطناعي واحدة على الأقل مفعلة بينما إعداد خدمة الذكاء الاصطناعي غير جاهز.','راجع مفتاح خدمة الذكاء الاصطناعي أو أوقف الأدوات التي لا تريد إتاحتها مؤقتاً.');
+ if(modules.overtime===false)addFinding('توافق الإعدادات','info','وحدة الأجر الإضافي متوقفة','الوحدة مضبوطة على الإيقاف في إعدادات النظام.','اتركها متوقفة حتى اكتمال إعادة بنائها واختبارها.');
+ var session=Number(security.sessionMinutes),retention=Number(security.auditRetentionDays),reminder=Number(backup.reminderDays),size=Number(appearance.defaultSize);
+ if(!Number.isFinite(session)||session<30||session>1440)addFinding('توافق الإعدادات','medium','مدة الجلسة خارج النطاق الآمن المتوقع','القيمة الحالية لا تقع بين 30 و1440 دقيقة.','اضبط مدة الجلسة بين 30 و1440 دقيقة.');
+ if(!Number.isFinite(retention)||retention<30||retention>365)addFinding('توافق الإعدادات','medium','مدة الاحتفاظ بسجل التدقيق غير متوافقة','القيمة الحالية لا تقع بين 30 و365 يوماً.','اضبط مدة الاحتفاظ بسجل التدقيق بين 30 و365 يوماً.');
+ if(!Number.isFinite(reminder)||reminder<1||reminder>365)addFinding('توافق الإعدادات','low','تكرار تذكير النسخ الاحتياطي غير متوافق','القيمة الحالية لا تقع بين يوم واحد و365 يوماً.','حدد مدة تذكير صحيحة للنسخ الاحتياطي.');
+ if(!Number.isFinite(size)||size<85||size>150)addFinding('توافق الإعدادات','low','حجم الخط الافتراضي خارج النطاق','حجم الخط الافتراضي المتوقع من 85% إلى 150%.','اختر حجماً بين 85% و150%.');
+ if(!backup.lastExportAt)addFinding('النسخ الاحتياطي','low','لا يوجد تاريخ مسجل لتنزيل آخر نسخة احتياطية','لم يسجل مركز الأدوات عملية تنزيل نسخة مشفرة في إعداداته.','أنشئ نسخة احتياطية مشفرة واحفظ الملف وكلمة مروره في مكانين آمنين منفصلين.');
+ else{
+  var ageDays=(Date.now()-Date.parse(backup.lastExportAt))/86400000;
+  if(Number.isFinite(ageDays)&&ageDays>reminder)addFinding('النسخ الاحتياطي','medium','قد تكون النسخة الاحتياطية بحاجة إلى تحديث','مر على آخر تنزيل مسجل '+Math.floor(ageDays)+' يوماً.','أنشئ نسخة احتياطية جديدة قبل تغييرات التطوير الكبيرة.');
+ }
+ state.services.push({label:'توافق إعدادات النظام',detail:'تم فحص حالات الوحدات والمظهر والسياسات والنسخ الاحتياطي.',severity:'info',status:'تم الفحص'});
+ state.tests++;state.passed++;
+}
+function visualAudit(){
+ state.visual=[];var findings=[];
+ var width=D.documentElement.scrollWidth,viewport=window.innerWidth||D.documentElement.clientWidth;
+ var overflow=width>viewport+4;
+ function record(label,ok,detail,severity,title,recommendation){
+  state.tests++;if(ok)state.passed++;
+  state.visual.push({label:label,detail:detail,severity:ok?'info':severity,status:ok?'سليم':'مراجعة'});
+  if(!ok)addFinding('الفحص البصري',severity,title||label,detail,recommendation||'راجع تخطيط الصفحة والعنصر المشار إليه.');
+ }
+ record('التمدد الأفقي للصفحة',!overflow,'عرض المحتوى '+width+'px مقابل عرض الشاشة '+viewport+'px.', 'medium','يوجد تمدد أفقي يتجاوز عرض الشاشة','راجع العناصر العريضة والجداول والقوائم الثابتة، وتحقق من قواعد overflow على الشاشات الصغيرة.');
+ var clipped=Array.prototype.slice.call(D.querySelectorAll('body *')).filter(function(node){
+  if(node.closest('[hidden]')||node.getAttribute('aria-hidden')==='true')return false;
+  var style=window.getComputedStyle(node);if(style.display==='none'||style.visibility==='hidden'||style.position!=='fixed')return false;
+  var r=node.getBoundingClientRect();return r.width>0&&r.height>0&&(r.left<-3||r.top<-3||r.right>viewport+3||r.bottom>(window.innerHeight||0)+3);
+ });
+ record('العناصر الثابتة خارج إطار الشاشة',clipped.length===0,clipped.length?clipped.length+' عنصر ثابت يتجاوز حدود إطار العرض.':'لم يتم رصد عنصر ثابت مقصوص خارج إطار العرض.','medium','قد توجد عناصر ثابتة مقصوصة','راجع موضع القائمة الجانبية والرؤوس والنوافذ العائمة، خصوصاً على الشاشات الصغيرة.');
+ var controls=Array.prototype.slice.call(D.querySelectorAll('button,a[href],input,select,textarea,[role="button"]')).filter(function(node){
+  if(node.closest('[hidden]')||node.disabled||node.getAttribute('aria-hidden')==='true')return false;
+  var r=node.getBoundingClientRect(),style=window.getComputedStyle(node);
+  return r.width>0&&r.height>0&&style.display!=='none'&&style.visibility!=='hidden';
+ });
+ var unlabeled=controls.filter(function(node){
+  var aria=node.getAttribute('aria-label')||node.getAttribute('title')||'';
+  var content=(node.textContent||'').replace(/\s+/g,'').trim();
+  var labelled=node.labels&&node.labels.length;
+  return !aria&&!content&&!labelled;
+ });
+ record('تسمية عناصر التحكم',unlabeled.length===0,unlabeled.length?unlabeled.length+' عنصر تحكم ظاهر دون اسم أو تسمية وصول واضحة.':'عناصر التحكم الظاهرة تحمل تسميات أو نصوصاً مفهومة.','low','بعض عناصر التحكم بلا تسمية واضحة','أضف aria-label للأزرار الأيقونية واربط كل حقل إدخال بعنصر label.');
+ var missingAlt=Array.prototype.slice.call(D.querySelectorAll('img:not([alt])')).filter(function(img){return !img.closest('[aria-hidden="true"]')&&img.getBoundingClientRect().width>0});
+ record('النص البديل للصور',missingAlt.length===0,missingAlt.length?missingAlt.length+' صورة ظاهرة دون خاصية alt.':'كل الصور المرئية لها خاصية alt أو تم إخفاؤها عن قارئ الشاشة.','low','صور بلا وصف بديل','أضف نصاً بديلاً موجزاً للصور المهمة، واستخدم alt فارغاً للصور الزخرفية.');
+ var emptyForms=Array.prototype.slice.call(D.querySelectorAll('form')).filter(function(form){return !form.getAttribute('aria-label')&&!form.querySelector('h2,h3,legend,label')});
+ record('تعريف النماذج',emptyForms.length===0,emptyForms.length?emptyForms.length+' نموذج لا يحمل عنواناً أو تسمية واضحة.':'النماذج الظاهرة تحتوي على عنوان أو تسمية.','low','يوجد نموذج بلا تعريف واضح','أضف عنواناً مناسباً أو aria-label للنموذج.');
+ if(!D.querySelector('meta[name="viewport"]'))record('إعداد عرض الجوال',false,'صفحة الفحص الحالية لا تحتوي على إعداد viewport.','medium','إعداد عرض الجوال غير موجود','أضف meta viewport ليتم ضبط عرض الصفحة على الأجهزة المحمولة.');
+ if(!findings.length)state.visual.push({label:'فحص هندسة العرض',detail:'لم يتم رصد اختلالات ضمن القياسات الحالية.',severity:'info',status:'سليم'});
+ return state.visual;
+}
+function uniqueLocalAssets(pages){
+ var map=Object.create(null);
+ pages.forEach(function(page){(page.assets||[]).forEach(function(asset){map[asset.url]=asset})});
+ return Object.keys(map).map(function(key){return map[key]});
+}
+async function scanPage(page){
+ var url=new URL(page[0],location.href);
+ var result={path:page[0],label:page[1],status:0,ok:false,title:'',assets:[],issues:[]};
+ try{
+  var response=await requestWithTimeout(url.href,{method:'GET',cache:'no-store',credentials:'same-origin'},10000);
+  result.status=response.status;
+  if(!response.ok){
+   result.issues.push('HTTP '+response.status);
+   addFinding('صفحات المركز','high','تعذر تحميل صفحة '+page[1],'الصفحة '+page[0]+' أعادت HTTP '+response.status+'.','تحقق من الملف ومسار النشر وقواعد Worker/Assets.',page[0]);
+   state.tests++;return result;
+  }
+  var markup=await response.text();
+  var doc=new DOMParser().parseFromString(markup,'text/html');
+  result.title=doc.title||'';
+  if(!doc.title.trim()){
+   result.issues.push('العنوان مفقود');
+   addFinding('صفحات المركز','low','صفحة بلا عنوان واضح',page[0]+' لا تحتوي على عنوان document.title.','أضف title يصف الصفحة باللغة المناسبة.',page[0]);
+  }
+  if(!doc.querySelector('meta[name="viewport"]')){
+   result.issues.push('viewport مفقود');
+   addFinding('توافق الأجهزة','medium','إعداد viewport مفقود','قد لا تعرض الصفحة '+page[1]+' عرضاً مناسباً على الجوال.','أضف meta viewport مع width=device-width.',page[0]);
+  }
+  if(!doc.querySelector('main')&&!['login.html','admin-recovery.html','owner-password-recovery.html'].includes(page[0])){
+   result.issues.push('main مفقود');
+   addFinding('بنية الصفحة','low','عنصر المحتوى الرئيسي غير موجود','لم يتم العثور على عنصر main في '+page[0]+'.','استخدم عنصر main واحداً لاحتواء المحتوى الرئيسي.',page[0]);
+  }
+  if(!doc.querySelector('h1')&&!['academy.html','login.html','admin-recovery.html','owner-password-recovery.html'].includes(page[0])){
+   result.issues.push('h1 مفقود');
+   addFinding('إمكانية الوصول','low','عنوان الصفحة الرئيسي غير موجود في المصدر','لم يتم العثور على h1 في '+page[0]+'.','أضف عنواناً رئيسياً واضحاً، أو تأكد أن الصفحة تضيفه عند التهيئة.',page[0]);
+  }
+  var htmlNode=doc.documentElement;
+  if((htmlNode.getAttribute('dir')||'').toLowerCase()!=='rtl'){
+   result.issues.push('اتجاه RTL غير محدد');
+   addFinding('اللغة والاتجاه','low','اتجاه RTL غير محدد على عنصر HTML','الصفحة '+page[0]+' لا تحدد dir="rtl" على مستوى المستند.','اضبط dir="rtl" إذا كانت الصفحة عربية.',page[0]);
+  }
+  if((htmlNode.getAttribute('lang')||'').toLowerCase().indexOf('ar')!==0){
+   result.issues.push('لغة العربية غير محددة');
+   addFinding('اللغة والاتجاه','low','وسم اللغة العربية غير مضبوط','الصفحة '+page[0]+' لا تعلن lang="ar".','حدد lang="ar" حتى تعمل أدوات القراءة واللغة بصورة صحيحة.',page[0]);
+  }
+  var refs=Array.prototype.slice.call(doc.querySelectorAll('script[src],link[rel~="stylesheet"][href]'));
+  refs.forEach(function(node){
+   var raw=node.getAttribute('src')||node.getAttribute('href');if(!raw)return;
+   try{
+    var assetUrl=new URL(raw,url.href);
+    if(assetUrl.origin!==location.origin)return;
+    if(!/\.(?:css|js|mjs)$/i.test(assetUrl.pathname))return;
+    result.assets.push({url:assetUrl.href,label:assetUrl.pathname.split('/').pop()});
+   }catch(ignore){}
+  });
+  result.ok=result.issues.length===0;
+  state.tests++;if(result.ok)state.passed++;
+ }catch(error){
+  result.issues.push(String(error&&error.name==='AbortError'?'انتهت مهلة الاتصال':error&&error.message||'فشل الاتصال').slice(0,140));
+  addFinding('صفحات المركز','high','فشل فحص صفحة '+page[1],page[0]+': '+result.issues[0],'تحقق من اتصال الصفحة ومسارها، ثم أعد الفحص.',page[0]);
+  state.tests++;
+ }
+ return result;
+}
+async function checkAsset(asset){
+ try{
+  var response=await requestWithTimeout(asset.url,{method:'HEAD',cache:'no-store',credentials:'same-origin'},7000);
+  if(response.status===405||response.status===501){
+   response=await requestWithTimeout(asset.url,{method:'GET',cache:'no-store',credentials:'same-origin'},7000);
+   if(response.body&&response.body.cancel)response.body.cancel().catch(function(){});
+  }
+  return {asset:asset,ok:response.ok,status:response.status};
+ }catch(error){return{asset:asset,ok:false,status:0,error:String(error&&error.message||'تعذر الاتصال').slice(0,120)}}
+}
+function setPageProgress(done,total){
+ var pct=35+(done/Math.max(1,total))*50;
+ setProgress(pct,'فحص الصفحات والملفات','تم فحص '+done+' من '+total+' صفحات.');
+}
+async function mapLimit(items,limit,handler,onProgress){
+ var results=new Array(items.length),cursor=0,done=0;
+ var workers=Array.from({length:Math.min(limit,items.length)},async function(){
+  while(true){
+   var index=cursor++;if(index>=items.length)return;
+   results[index]=await handler(items[index],index);
+   done++;if(onProgress)onProgress(done,items.length);
+  }
+ });
+ await Promise.all(workers);return results;
+}
+function analyzePageAssetResults(results){
+ var bad=results.filter(function(item){return !item.ok});
+ state.tests+=results.length;state.passed+=results.length-bad.length;
+ bad.forEach(function(item){
+  addFinding('ملفات الواجهة','high','ملف واجهة غير متاح',item.asset.label+' أعاد '+(item.status||item.error||'فشل الاتصال')+'.','راجع مسار الملف وحالة النشر وإصدار التخزين المؤقت.',item.asset.url);
+ });
+ if(results.length>0&&bad.length===0)addFinding('ملفات الواجهة','info','الملفات المحلية المفحوصة متاحة','تم اختبار '+results.length+' ملف CSS/JavaScript محلياً دون أخطاء HTTP.','لا يلزم إجراء حالياً.');
+}
+function analyzeSystemSettingsDisabled(data){
+ if(!state.owner)return;
+ var settings=data&&data.settings,modules=settings&&settings.modules;
+ if(!modules)return;
+ var modulesList=Object.keys(modules);
+ text($('si-access-label'),'مالك النظام · فحص الإعدادات والخدمات والتوافق');
+ var enabled=modulesList.filter(function(k){return modules[k]===true}).length;
+ var disabled=modulesList.filter(function(k){return modules[k]===false}).length;
+ state.services.push({label:'الوحدات المفعلة',detail:enabled+' مفعلة · '+disabled+' متوقفة. حالة الأجر الإضافي المتوقفة لا تعتبر خطأ تلقائياً.',severity:'info',status:'تمت المراجعة'});
+ state.tests++;state.passed++;
+}
+async function runFullAudit(){
+ if(state.busy)return;state.busy=true;toggleButtons(true);
+ state.findings=[];state.services=[];state.pages=[];state.visual=[];state.passed=0;state.tests=0;state.lastReport=null;
+ renderFindings();renderServices();renderPages();renderVisual();updateKpis();
+ try{
+  setProgress(3,'تهيئة الفحص','يتم التحقق من إعدادات الخدمات والصلاحيات.');
+  var health;
+  try{
+   health=await api('/api/admin/system-health','GET');
+   analyzeSystemHealth(health);
+  }catch(error){
+   addFinding('الخدمات والبنية','high','تعذر قراءة حالة خدمات الخادم',error.message,'تحقق من تفويض ذكاء النظام واتصال Worker، ثم أعد الفحص.');
+   state.tests++;
+  }
+  setProgress(18,'مراجعة إعدادات النظام','تتم قراءة الإعدادات العامة للمالك فقط دون إرسال أو تغيير أي قيمة.');
+  if(state.owner){
+   try{
+    var settings=await api('/api/admin/system-settings','GET');
+    analyzeSystemSettings(settings,health||{checks:[]});analyzeSystemSettingsDisabled(settings);
+   }catch(error){
+    addFinding('توافق الإعدادات','medium','تعذر قراءة الإعدادات العامة',error.message,'راجع صلاحيات مالك النظام وربط ACCESS_KV.');
+    state.tests++;
+   }
+  }else{
+   state.services.push({label:'خصوصية إعدادات المالك',detail:'المساعد المفوض لا يقرأ إعدادات النظام الحساسة؛ يستطيع فحص الخدمات والصفحات فقط.',severity:'info',status:'مقيد'});
+  }
+  setProgress(24,'فحص المتصفح والواجهة','يتم تحليل أبعاد الصفحة الحالية وعناصر التحكم الظاهرة.');
+  runBrowserChecks();
+  visualAudit();
+  renderServices();renderVisual();
+  setProgress(30,'جرد صفحات المركز','يتم فحص صفحات الواجهة دون تنفيذ أي عملية عمل داخلها.');
+  state.pages=await mapLimit(PAGE_PATHS,4,scanPage,setPageProgress);
+  var assets=uniqueLocalAssets(state.pages);
+  var assetCap=120;
+  if(assets.length>assetCap)addFinding('ملفات الواجهة','info','تم تقنين عدد ملفات الأصول المفحوصة','تم العثور على '+assets.length+' مرجعاً محلياً؛ سيتم اختبار أول '+assetCap+' فقط في هذه الجولة.','يمكن تقسيم الفحص إلى مجموعات عند زيادة عدد الصفحات.');
+  assets=assets.slice(0,assetCap);
+  if(assets.length){
+   setProgress(86,'اختبار ملفات CSS وJavaScript','يتم التحقق من استجابة الملفات المحلية.');
+   var assetResults=await mapLimit(assets,8,checkAsset);
+   analyzePageAssetResults(assetResults);
+  }
+  if(!state.findings.length)addFinding('نتيجة عامة','info','لم يتم رصد اختلالات ضمن الفحوصات الحالية','اجتازت الصفحات والخدمات والمؤشرات التي شملها هذا الفحص الاختبارات الآمنة.','يمكن الانتقال لاحقاً إلى اختبارات تفاعلية معزولة لكل أداة.');
+  finishProgress('اكتمل الفحص الشامل.');
+  finalizeReport();
+ }catch(error){
+  addFinding('الفحص العام','high','توقف الفحص قبل اكتماله',String(error&&error.message||error),'أعد الفحص؛ وإذا تكرر الخطأ فتحقق من سجل Worker.');
+  finishProgress('توقف الفحص مع وجود خطأ.');
+  finalizeReport();
+ }finally{
+  state.busy=false;toggleButtons(false);renderAll();
+ }
+}
+function toggleButtons(disabled){
+ ['si-run-all','si-run-visual'].forEach(function(id){if($(id))$(id).disabled=disabled});
+}
+function runVisualOnly(){
+ if(state.busy)return;
+ state.findings=[];state.visual=[];state.services=[];state.pages=[];state.passed=0;state.tests=0;state.lastReport=null;
+ visualAudit();finishProgress('اكتمل الفحص البصري للصفحة الحالية.');finalizeReport();renderAll();
+}
+function renderAll(){
+ renderServices();renderVisual();renderPages();renderFindings();updateKpis();
+}
+function finalizeReport(){
+ var high=state.findings.filter(function(f){return f.severity==='high'}).length;
+ var medium=state.findings.filter(function(f){return f.severity==='medium'}).length;
+ var low=state.findings.filter(function(f){return f.severity==='low'}).length;
+ var info=state.findings.filter(function(f){return f.severity==='info'}).length;
+ var report={
+  schemaVersion:1,generatedAt:new Date().toISOString(),
+  environment:{page:location.pathname,screenWidth:window.innerWidth,screenHeight:window.innerHeight,role:state.owner?'owner':'delegated-assistant'},
+  scope:['فحص صحة إعدادات الخدمات','مراجعة إعدادات عامة للمالك فقط','فحص صفحات HTML','فحص ملفات CSS وJavaScript المحلية','تحليل بنية العرض للصفحة الحالية','فحص قدرات المتصفح'],
+  summary:{pages:state.pages.length,findings:state.findings.length,high:high,medium:medium,low:low,info:info,passed:state.passed,tests:state.tests},
+  services:state.services.map(function(x){return{label:x.label,detail:x.detail,severity:x.severity,status:x.status}}),
+  visual:state.visual.map(function(x){return{label:x.label,detail:x.detail,severity:x.severity,status:x.status}}),
+  pages:state.pages.map(function(x){return{path:x.path,label:x.label,status:x.status,ok:x.ok,title:x.title,issues:x.issues}}),
+  findings:state.findings
+ };
+ state.lastReport=report;
+ var title=high?'التقرير يوصي بمعالجة ملاحظات مرتفعة':medium?'التقرير يتضمن ملاحظات تحتاج مراجعة':'التقرير لا يظهر عوائق مرتفعة ضمن النطاق المفحوص';
+ text($('si-report-summary').querySelector('strong'),title);
+ text($('si-report-summary').querySelector('span'),'تاريخ التقرير: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(report.generatedAt))+' · '+report.summary.tests+' اختباراً · '+report.summary.pages+' صفحة.');
+ ['si-export-json','si-export-csv','si-print-report'].forEach(function(id){$(id).disabled=false});
+ renderAll();
+}
+function downloadFile(filename,content,mime){
+ var blob=new Blob([content],{type:mime+';charset=utf-8'});
+ var url=URL.createObjectURL(blob),link=D.createElement('a');
+ link.href=url;link.download=filename;D.body.appendChild(link);link.click();link.remove();
+ window.setTimeout(function(){URL.revokeObjectURL(url)},1200);
+}
+function exportJson(){
+ if(!state.lastReport)return;
+ downloadFile('system-intelligence-report-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state.lastReport,null,2),'application/json');
+}
+function exportCsv(){
+ if(!state.lastReport)return;
+ var rows=[['المجال','الخطورة','العنوان','التفاصيل','التوصية','الصفحة']];
+ state.lastReport.findings.forEach(function(item){rows.push([item.area,severityText[item.severity]||item.severity,item.title,item.message,item.recommendation,item.page||''])});
+ var csv='\uFEFF'+rows.map(function(row){return row.map(function(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+ downloadFile('system-intelligence-findings-'+new Date().toISOString().slice(0,10)+'.csv',csv,'text/csv');
+}
+function bindFilters(){
+ Array.prototype.forEach.call(D.querySelectorAll('[data-si-filter]'),function(button){
+  button.addEventListener('click',function(){
+   D.querySelectorAll('[data-si-filter]').forEach(function(item){item.classList.toggle('active',item===button)});
+   state.filter=button.getAttribute('data-si-filter');renderFindings();
+  });
+ });
+}
+async function initialize(){
+ if(!base){gate('عنوان خادم مركز الأدوات غير مضبوط في config.js.',true);return}
+ if(!TG.loggedIn||!TG.loggedIn()){gate('سجّل الدخول بحساب إداري مفوض لفتح مركز ذكاء النظام.',true);return}
+ try{
+  var context=await api('/api/admin/context','GET');
+  state.context=context;
+  state.owner=context.canManageMemberPermissions===true;
+  if(!context.canManageSystemIntelligence){gate('ليس لديك تفويض فحص ذكاء النظام. اطلب من مالك النظام تفعيل «فحص النظام وإعداد تقارير التشخيص» ضمن تفويضات المساعد.',true);return}
+  $('si-gate').hidden=true;$('si-app').hidden=false;
+  text($('si-access-label'),state.owner?'مالك النظام · صلاحيات تشخيص كاملة':'مساعد مفوض · تشخيص وقراءة فقط');
+  $('si-run-all').addEventListener('click',runFullAudit);
+  $('si-run-visual').addEventListener('click',runVisualOnly);
+  $('si-export-json').addEventListener('click',exportJson);
+  $('si-export-csv').addEventListener('click',exportCsv);
+  $('si-print-report').addEventListener('click',function(){if(state.lastReport)window.print()});
+  bindFilters();
+ }catch(error){gate(error.message||'تعذر التحقق من التفويض الإداري.',true)}
+}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
+})();
