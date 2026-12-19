@@ -209,6 +209,14 @@
    <section><h3>التخصصات</h3><div id="org-specializations-list" class="directory-list"></div><button class="btn" type="button" data-org-add="specializations">إضافة تخصص</button></section>
   </div>
   <div class="directory-actions"><span id="organization-directory-status" class="muted" aria-live="polite">جارٍ تحميل الدليل…</span><button class="btn primary" type="button" id="save-organization-directory">حفظ الدليل التنظيمي</button></div>
+  <section class="admin-card" id="organization-reconciliation-panel" aria-labelledby="organization-reconciliation-title">
+   <div class="section-head"><div><h3 id="organization-reconciliation-title">مراجعة مطابقة ملفات الموظفين</h3><p>يفحص بيانات العضويات والحسابات الداخلية مقابل الدليل. المطابقة هنا اقتراح قراءة فقط ولا تعدّل ملفات الموظفين.</p></div><span class="status-pill">قراءة فقط</span></div>
+   <div class="directory-actions"><button class="btn" type="button" id="run-organization-reconciliation">فحص بيانات الموظفين</button><span id="organization-reconciliation-status" class="muted" aria-live="polite">لم يتم تشغيل الفحص بعد.</span></div>
+   <div id="organization-reconciliation-summary" class="admin-grid" hidden></div>
+   <div class="directory-toolbar"><input id="organization-reconciliation-search" class="directory-search" type="search" placeholder="ابحث بالاسم أو القسم أو المسمى…" aria-label="البحث في تقرير المطابقة"><select id="organization-reconciliation-filter" aria-label="تصفية نتائج المطابقة"><option value="all">كل السجلات</option><option value="matched">تطابق كامل</option><option value="partial">تطابق جزئي</option><option value="unmatched">تحتاج مراجعة</option></select></div>
+   <div id="organization-reconciliation-list" class="directory-list"></div>
+   <p class="defaults-note">لا يوجد زر اعتماد في هذه المرحلة. بعد مراجعة التقرير سنجهز خطوة منفصلة لتطبيق التغييرات التي توافق عليها فقط.</p>
+  </section>
  </section>
  <section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
   <div class="section-head">
@@ -341,7 +349,7 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=72"></script><script src="assets/admin.js?v=67"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=72"></script><script src="assets/admin.js?v=70"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
  var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));
