@@ -49,9 +49,11 @@ test('system setup advisor guides administrators through live company readiness 
   assert.match(js, /function setupGrantHasAction\(grant, action\)/);
   assert.match(js, /function setupGrantScopeKey\(grant\)/);
   assert.match(js, /function setupManagerPermissionReady\(\)/);
-  assert.match(js, /setupGrantIncludesView/);
-  assert.match(js, /setupGrantIncludesEdit/);
+  assert.match(js, /setupGrantScopeKey/);
+  assert.match(js, /setupManagerPermissionReady/);
   assert.match(js, /managerPermissionReady/);
+  assert.match(js, /setupGrantHasAction\(item,'view'\)/);
+  assert.match(js, /setupGrantHasAction\(item,'edit'\)/);
   assert.match(js, /accountLinkRequests\.filter\(function\(item\)\{return item\.status==='approved';\}\)/);
   assert.match(js, /job-titles\?companyId=/);
   assert.match(js, /cost-centers\?companyId=/);
