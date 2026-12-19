@@ -70,7 +70,7 @@ test('assistant responses are typed by grapheme and step lists use a separate me
 });
 
 test('assistant panel prioritizes the conversation area and compacts fixed sections', () => {
-  assert.match(css, /width:min\(570px,calc\(100vw - 40px\)\)/);
+  assert.match(css, /width:min\(440px,calc\(100vw - 40px\)\)/);
   assert.match(css, /bottom:16px/);
   assert.match(css, /max-height:none/);
   assert.match(css, /min-height:0/);
