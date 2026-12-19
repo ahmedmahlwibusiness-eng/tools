@@ -3026,15 +3026,22 @@ export default {
           }
           const company = await env.CORE_DB.prepare("SELECT company_id FROM companies WHERE company_id=? AND status='active'").bind(row.company_id).first();
           const person = await env.CORE_DB.prepare("SELECT person_id FROM people WHERE person_id=? AND status='active'").bind(row.person_id).first();
-          if (!company || !person) return json({error:{message:"الشركة أو الشخص لم يعد نشطاً؛ لم يتم اعتماد الربط."}},409,cors);
+          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE company_id=? AND person_id=? LIMIT 1").bind(row.company_id,row.person_id).first();
+          if (!company || !person || !employment) return json({error:{message:"الشركة أو الشخص أو علاقة العمل لم تعد نشطة؛ لم يتم اعتماد الربط."}},409,cors);
           const already = await env.CORE_DB.prepare("SELECT account_link_id,person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active'").bind(row.provider,row.provider_subject_hash).first();
           if (already) return json({error:{message:"هذا الحساب مرتبط بسجل آخر بالفعل؛ راجع الربط الحالي قبل اتخاذ إجراء."}},409,cors);
           const linkId = "alink_"+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+          // Both statements run in one D1 transaction. The INSERT is conditional on the request
+          // still being pending, preventing an approval racing with a rejection from creating a link.
           const batch = await env.CORE_DB.batch([
-            env.CORE_DB.prepare("INSERT INTO account_links (account_link_id,person_id,provider,provider_subject_hash,status,linked_at,linked_by) VALUES (?,?,?,?,'active',?,?)").bind(linkId,row.person_id,row.provider,row.provider_subject_hash,now,actorRef),
-            env.CORE_DB.prepare("UPDATE account_link_requests SET status='approved',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'").bind(now,actorRef,note,requestId)
+            env.CORE_DB.prepare("INSERT INTO account_links (account_link_id,person_id,provider,provider_subject_hash,status,linked_at,linked_by) SELECT ?,r.person_id,r.provider,r.provider_subject_hash,'active',?,? FROM account_link_requests r WHERE r.request_id=? AND r.status='pending' AND r.company_id=? AND r.person_id=?")
+              .bind(linkId,now,actorRef,requestId,row.company_id,row.person_id),
+            env.CORE_DB.prepare("UPDATE account_link_requests SET status='approved',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'")
+              .bind(now,actorRef,note,requestId)
           ]);
-          if (!batch || batch.some(result=>result && result.success===false)) return json({error:{message:"تعذر إتمام اعتماد الربط؛ لم يتم تأكيد العملية."}},500,cors);
+          const inserted = Number(batch && batch[0] && batch[0].meta && batch[0].meta.changes || 0);
+          const reviewed = Number(batch && batch[1] && batch[1].meta && batch[1].meta.changes || 0);
+          if (inserted !== 1 || reviewed !== 1) return json({error:{message:"تغيرت حالة الطلب أثناء المراجعة؛ حدّث القائمة قبل المحاولة مرة أخرى."}},409,cors);
           await recordInternalAudit(env,actor,"enterprise_account_link_approved",requestId);
           return json({ok:true,status:"approved",accountLinkId:linkId},200,cors);
         }
