@@ -38,6 +38,7 @@ var reminders=[],editingReminderId='';
 var organizationDirectory={schemaVersion:1,departments:[],jobTitles:[],specializations:[]};
 var organizationReconciliation=[];
 var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
+var pendingSecurityRestore=null,securityRestoreRunning=false;
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function markAccessDirty(){
@@ -902,6 +903,144 @@ async function confirmOwnerRecoveryEmail(){
  }finally{button.disabled=false}
 }
 
+
+function securityBytesToBase64(bytes){
+ var binary='';for(var i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+ return btoa(binary);
+}
+function securityBase64ToBytes(value){
+ var binary=atob(String(value||'')),bytes=new Uint8Array(binary.length);
+ for(var i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes;
+}
+async function securityBackupKey(passphrase,salt,iterations){
+ var material=await crypto.subtle.importKey('raw',new TextEncoder().encode(passphrase),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function loadSecurityOverview(){
+ var status=$('security-overview-status');if(!status)return;
+ status.textContent='جارٍ فحص الحسابات والجلسات ومخزن البيانات…';
+ try{
+  var result=await request('/api/admin/security/overview','GET',null,adminToken);
+  $('security-internal-active').textContent=String(result.internalActive||0);
+  $('security-email-active').textContent=String(result.emailActive||0);
+  $('security-active-sessions').textContent=String(result.activeSessions||0);
+  $('security-backup-records').textContent=String(result.backupRecordCount||0);
+  status.textContent='آخر فحص: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(result.generatedAt))+
+   ' · حسابات موقوفة: '+(result.internalDisabled||0)+' · عضويات معلقة/موقوفة: '+(result.emailSuspended||0)+
+   ' · سجلات مؤقتة لا تدخل النسخة: '+(result.excludedEphemeralCount||0);
+ }catch(error){status.textContent='تعذّر تحميل مركز الأمان: '+error.message}
+}
+async function createSecurityBackup(){
+ var button=$('create-security-backup'),status=$('security-backup-status');
+ var passphrase=$('security-backup-passphrase').value;
+ if(passphrase.length<12){status.textContent='اختر كلمة مرور لا تقل عن 12 حرفاً لحماية النسخة.';return}
+ button.disabled=true;status.textContent='جارٍ جمع السجلات من الخادم…';
+ try{
+  var records=[],cursor=null,pages=0;
+  do{
+   var url='/api/admin/security/backup'+(cursor?'?pageToken='+encodeURIComponent(cursor):'');
+   var page=await request(url,'GET',null,adminToken);
+   if(page.format!=='tools-center-backup'||page.version!==1||!Array.isArray(page.records))throw new Error('استجابة النسخة الاحتياطية غير صالحة.');
+   records=records.concat(page.records);cursor=page.nextPageToken||null;pages++;
+   if(records.length>100000||pages>20000)throw new Error('تجاوز عدد السجلات الحد الآمن للنسخ.');
+   status.textContent='تم جمع '+records.length+' سجل…';
+  }while(cursor);
+  if(!records.length)throw new Error('لا توجد سجلات لحفظها.');
+  status.textContent='جارٍ تشفير '+records.length+' سجل على هذا الجهاز…';
+  var iterations=310000,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  var key=await securityBackupKey(passphrase,salt,iterations);
+  var payload={format:'tools-center-backup',version:1,createdAt:new Date().toISOString(),recordCount:records.length,records:records};
+  var clear=new TextEncoder().encode(JSON.stringify(payload));
+  var encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,clear);
+  var envelope={format:'tools-center-encrypted-backup',version:1,algorithm:'AES-256-GCM',kdf:'PBKDF2-SHA-256',iterations:iterations,salt:securityBytesToBase64(salt),iv:securityBytesToBase64(iv),ciphertext:securityBytesToBase64(new Uint8Array(encrypted)),createdAt:payload.createdAt,recordCount:records.length};
+  var blob=new Blob([JSON.stringify(envelope)],{type:'application/json'});
+  var objectUrl=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=objectUrl;link.download='tools-center-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);
+  $('security-backup-passphrase').value='';
+  status.textContent='تم إنشاء النسخة المشفرة وتنزيلها. احتفظ بكلمة المرور منفصلة عن الملف.';
+  await loadSecurityOverview();if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+ }catch(error){status.textContent='تعذّر إنشاء النسخة: '+error.message}
+ finally{button.disabled=false}
+}
+async function inspectSecurityBackup(){
+ var fileInput=$('security-restore-file'),passphrase=$('security-restore-passphrase');
+ var preview=$('security-restore-preview'),button=$('execute-security-restore'),status=$('security-restore-status');
+ pendingSecurityRestore=null;button.disabled=true;preview.hidden=true;
+ if(!fileInput.files||!fileInput.files[0]){status.textContent='اختر ملف النسخة المشفرة أولاً.';return}
+ if(!passphrase.value){status.textContent='أدخل كلمة مرور النسخة.';return}
+ status.textContent='جارٍ قراءة الملف والتحقق من التشفير…';
+ try{
+  var file=fileInput.files[0];
+  if(file.size>250*1024*1024)throw new Error('حجم ملف النسخة يتجاوز الحد الأقصى المسموح للفحص.');
+  var envelope=JSON.parse(await file.text());
+  if(envelope.format!=='tools-center-encrypted-backup'||envelope.version!==1||envelope.algorithm!=='AES-256-GCM'||envelope.kdf!=='PBKDF2-SHA-256')throw new Error('صيغة النسخة غير مدعومة أو غير صحيحة.');
+  var iterations=Number(envelope.iterations);
+  if(!Number.isInteger(iterations)||iterations<100000||iterations>1000000)throw new Error('إعدادات اشتقاق مفتاح النسخة غير آمنة أو غير مدعومة.');
+  var key=await securityBackupKey(passphrase.value,securityBase64ToBytes(envelope.salt),iterations);
+  var clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:securityBase64ToBytes(envelope.iv)},key,securityBase64ToBytes(envelope.ciphertext));
+  var payload=JSON.parse(new TextDecoder().decode(clear));
+  if(payload.format!=='tools-center-backup'||payload.version!==1||!Array.isArray(payload.records))throw new Error('محتوى النسخة بعد فك التشفير غير صالح.');
+  if(payload.records.length>100000)throw new Error('عدد سجلات النسخة يتجاوز الحد الآمن.');
+  var byteLength=0,seen=new Set();
+  payload.records.forEach(function(record){
+   if(!record||typeof record.key!=='string'||typeof record.value!=='string')throw new Error('توجد سجلات غير صحيحة داخل النسخة.');
+   if(seen.has(record.key))throw new Error('يتكرر مفتاح داخل النسخة: '+record.key.slice(0,80));
+   seen.add(record.key);byteLength+=record.key.length+record.value.length;
+  });
+  if(byteLength>220*1024*1024)throw new Error('حجم بيانات النسخة بعد فك التشفير يتجاوز الحد الآمن.');
+  pendingSecurityRestore=payload;preview.hidden=false;
+  preview.textContent='النسخة صالحة بعد فك التشفير. عدد السجلات: '+payload.records.length+
+   ' · تاريخ الإنشاء: '+(payload.createdAt||envelope.createdAt||'غير معروف')+
+   ' · الحجم التقريبي: '+Math.round(byteLength/1024)+' كيلوبايت. لم يتم تغيير أي بيانات حتى الآن.';
+  button.disabled=false;status.textContent='نجح الفحص. راجع نمط الاستعادة ثم نفّذها عند التأكد.';
+ }catch(error){pendingSecurityRestore=null;status.textContent='فشل فحص النسخة أو كلمة المرور: '+error.message}
+}
+async function executeSecurityRestore(){
+ var button=$('execute-security-restore'),status=$('security-restore-status');
+ if(!pendingSecurityRestore||securityRestoreRunning)return;
+ var overwrite=$('security-restore-overwrite').checked;
+ if(!confirm(overwrite
+  ?'أنت على وشك استبدال السجلات الحالية التي تحمل المفاتيح نفسها. سيظل حساب المالك الحالي وجلساته ومؤشر تهيئته محمياً. هل تريد المتابعة؟'
+  :'ستضاف السجلات المفقودة فقط، وستُترك السجلات الموجودة كما هي. هل تريد المتابعة؟'))return;
+ if(overwrite&&!confirm('تأكيد إضافي: هل راجعت تاريخ النسخة وتأكدت أنها تخص هذا المركز وتريد استبدال السجلات المتعارضة؟'))return;
+ securityRestoreRunning=true;button.disabled=true;
+ var records=pendingSecurityRestore.records,restored=0,skipped=0,overwritten=0,offset=0;
+ try{
+  while(offset<records.length){
+   var batch=[],batchSize=2;
+   while(offset<records.length&&batch.length<6){
+    var candidate=records[offset],candidateSize=JSON.stringify(candidate).length;
+    if(candidateSize>4200000)throw new Error('يوجد سجل كبير جداً لا يمكن إرساله ضمن دفعة استعادة واحدة.');
+    if(batch.length&&batchSize+candidateSize>4200000)break;
+    batch.push(candidate);batchSize+=candidateSize;offset++;
+   }
+   var result=await request('/api/admin/security/restore','POST',{records:batch,overwrite:overwrite},adminToken);
+   restored+=Number(result.restored)||0;skipped+=Number(result.skipped)||0;overwritten+=Number(result.overwritten)||0;
+   status.textContent='جارٍ الاستعادة: '+offset+' من '+records.length+' سجل…';
+  }
+  pendingSecurityRestore=null;
+  $('security-restore-preview').hidden=true;$('security-restore-file').value='';$('security-restore-passphrase').value='';
+  status.textContent='اكتملت الاستعادة. أضيف '+restored+' · تم تجاوز '+skipped+' · تم استبدال '+overwritten+'. أعِد تحميل الصفحات المفتوحة لتحديث بياناتها.';
+  await loadSecurityOverview();loadInternalUsers();loadRegisteredUsers(true);
+  if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+ }catch(error){
+  status.textContent='توقفت الاستعادة بعد '+offset+' من '+records.length+' سجل. أضيف '+restored+' وتم تجاوز '+skipped+'. السبب: '+error.message+' يمكنك إعادة استيراد الملف؛ النمط الافتراضي يتجاوز ما سبق استعادته.';
+ }finally{securityRestoreRunning=false;button.disabled=!pendingSecurityRestore}
+}
+async function revokeAllEmployeeSessions(){
+ var button=$('revoke-all-employee-sessions'),status=$('security-overview-status');
+ if(!confirm('سيتم إنهاء جميع جلسات الحسابات الداخلية باستثناء جلسة مالك النظام الحالية. سيحتاج الموظفون إلى تسجيل الدخول مجدداً. هل تريد المتابعة؟'))return;
+ button.disabled=true;status.textContent='جارٍ إنهاء جلسات حسابات الموظفين…';
+ try{
+  var result=await request('/api/admin/security/sessions/revoke','POST',{},adminToken);
+  status.textContent='تم إنهاء '+(result.revokedSessions||0)+' جلسة داخلية. لم تتأثر جلسة مالك النظام.';
+  await loadSecurityOverview();if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+ }catch(error){status.textContent='تعذّر إنهاء الجلسات: '+error.message}
+ finally{button.disabled=false}
+}
+
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){say('رابط خادم الذكاء الاصطناعي غير مضبوط في config.js.',true);return}
  if(!window.TG||!TG.loggedIn()){
@@ -925,6 +1064,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('internal-audit-panel').hidden=!adminContext.canManageGlobalSettings;
   $('management-permissions-panel').hidden=!adminContext.canManageInternalToolPermissions;
   $('budget-approval-mode-panel').hidden=!(adminContext.isOwner===true&&adminContext.role==='owner');
+  $('security-backup-panel').hidden=!(adminContext.isOwner===true&&adminContext.canManageMemberPermissions);
   if(adminContext.canManageMemberPermissions){
    access=await request('/api/admin/permissions','GET',null,adminToken);
    if(!access.defaults)access.defaults={};if(!access.users)access.users={};if(!access.userNames)access.userNames={};
@@ -975,6 +1115,14 @@ document.addEventListener('DOMContentLoaded',async function(){
  if(adminContext.isOwner===true&&adminContext.role==='owner'){
   $('save-budget-multi-stage').addEventListener('click',saveBudgetMultiStageSetting);
   loadBudgetMultiStageSetting();
+ }
+ if(adminContext.isOwner===true&&adminContext.canManageMemberPermissions){
+  $('refresh-security-overview').addEventListener('click',loadSecurityOverview);
+  $('revoke-all-employee-sessions').addEventListener('click',revokeAllEmployeeSessions);
+  $('create-security-backup').addEventListener('click',createSecurityBackup);
+  $('inspect-security-backup').addEventListener('click',inspectSecurityBackup);
+  $('execute-security-restore').addEventListener('click',executeSecurityRestore);
+  loadSecurityOverview();
  }
  if(adminContext.canManageGlobalSettings){
   loadInternalAudit();
