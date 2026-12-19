@@ -182,6 +182,8 @@ test('academy competency gap report is admin-only and returns aggregated metrics
   assert.ok(worker.includes('managerMissingCount'));
   assert.ok(worker.includes('employeeCount: employees'));
   assert.ok(worker.includes('group.employeeCount >= 3'));
+  assert.ok(worker.includes('item.assignedEmployees >= 3'));
+  assert.ok(worker.includes('suppressedCompetencies: allCompetencyMetrics.length - competencyReport.length'));
   assert.ok(worker.includes('suppressedGroups:'));
 });
 
