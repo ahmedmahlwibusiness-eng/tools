@@ -252,6 +252,7 @@ const MEMBER_PREFIX = "member-directory:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
+const ORGANIZATION_DIRECTORY_KEY = "organization-directory-v1";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
 const APP_NOTIFICATION_PREFIX = "app-notifications:";
@@ -1133,6 +1134,49 @@ async function academyCompetenciesForProfile(env, profile) {
   const all = Array.isArray(saved && saved.competencies) ? saved.competencies : [];
   return all.filter(item => item && item.active === true &&
     academyAudienceListMatches(profile, item.departments, item.jobTitles));
+}
+export function normalizeOrganizationDirectory(input) {
+  const source = input && typeof input === "object" ? input : {};
+  const cleanList = (items, label, allowParent) => {
+    if (!Array.isArray(items) || items.length > 300) throw new Error("قائمة " + label + " غير صالحة أو تجاوزت 300 عنصر.");
+    const seenIds = new Set(), seenNames = new Set();
+    return items.map((raw, index) => {
+      const item = raw && typeof raw === "object" ? raw : {};
+      const id = String(item.id || "").trim().toLowerCase();
+      const name = String(item.name || "").trim().replace(/\\s+/g, " ");
+      if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(id)) throw new Error("معرّف غير صالح في قائمة " + label + " عند العنصر " + (index + 1) + ".");
+      if (!name || name.length > 100) throw new Error("اسم غير صالح في قائمة " + label + " عند العنصر " + (index + 1) + ".");
+      const normalizedName = name.toLocaleLowerCase("ar");
+      if (seenIds.has(id)) throw new Error("المعرّف " + id + " مكرر في قائمة " + label + ".");
+      if (seenNames.has(normalizedName)) throw new Error("الاسم " + name + " مكرر في قائمة " + label + ".");
+      seenIds.add(id); seenNames.add(normalizedName);
+      const result = { id, name, active: item.active !== false };
+      if (allowParent) result.parentId = String(item.parentId || "").trim().toLowerCase();
+      return result;
+    });
+  };
+  const departments = cleanList(source.departments || [], "الأقسام", true);
+  const jobTitles = cleanList(source.jobTitles || [], "المسميات الوظيفية", false);
+  const specializations = cleanList(source.specializations || [], "التخصصات", false);
+  const departmentIds = new Set(departments.map(item => item.id));
+  const byId = new Map(departments.map(item => [item.id, item]));
+  for (const item of departments) {
+    if (item.parentId && !departmentIds.has(item.parentId)) throw new Error("القسم الأب غير موجود للقسم: " + item.name + ".");
+    if (item.parentId === item.id) throw new Error("لا يمكن أن يكون القسم أباً لنفسه.");
+    const visited = new Set([item.id]);
+    let parent = item.parentId;
+    while (parent) {
+      if (visited.has(parent)) throw new Error("تم اكتشاف دورة في التسلسل الهرمي للأقسام.");
+      visited.add(parent);
+      const ancestor = byId.get(parent);
+      parent = ancestor ? ancestor.parentId : "";
+    }
+  }
+  return { schemaVersion: 1, departments, jobTitles, specializations };
+}
+async function readOrganizationDirectory(env) {
+  const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
+  return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
@@ -6821,6 +6865,23 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تنفيذ عملية مذكرة التحويل." } }, error.status || 400, cors);
       }
+    }
+
+    if (url.pathname === "/api/organization/directory" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (request.method === "GET") return json(await readOrganizationDirectory(env), 200, cors);
+      if (!canManageMemberPermissions(identity, env)) return json({ error: { message: "إدارة الدليل التنظيمي متاحة لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن مركز الأدوات غير متاح." } }, 503, cors);
+      try {
+        const directory = normalizeOrganizationDirectory(await request.json());
+        directory.updatedAt = new Date().toISOString();
+        directory.updatedBy = identity.internal === true ? identity.username : String(identity.email || "").slice(0, 160);
+        await env.ACCESS_KV.put(ORGANIZATION_DIRECTORY_KEY, JSON.stringify(directory));
+        await recordInternalAudit(env, identity, "organization_directory_updated", "organization-directory");
+        return json({ ok: true, directory }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ الدليل التنظيمي." } }, 400, cors); }
     }
 
     if (url.pathname === "/api/admin/context" && request.method === "GET") {
