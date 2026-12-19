@@ -24,63 +24,16 @@
 <div id="chrome"></div>
 <main class="wrap tools-home enterprise-home">
 <style>
-.workspace-enterprise-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:0 0 1.2rem}
-.workspace-enterprise-shortcut{display:flex;align-items:center;gap:.8rem;padding:1rem 1.1rem;border:1px solid var(--line,#dce5e9);border-radius:16px;background:var(--card,#fff);color:inherit;text-decoration:none;box-shadow:0 5px 18px #18384a08;transition:transform .18s ease,border-color .18s ease}
-.workspace-enterprise-shortcut:hover{transform:translateY(-2px);border-color:#087e82}
-.workspace-enterprise-shortcut .shortcut-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#e4f3f0;color:#087e82;font-size:1.2rem;flex:none}
-.workspace-enterprise-shortcut strong,.workspace-enterprise-shortcut small{display:block}.workspace-enterprise-shortcut small{color:var(--muted,#667782);margin-top:.2rem;font-size:.82rem}
-@media(max-width:600px){.workspace-enterprise-shortcuts{grid-template-columns:1fr}}
+}
 </style>
 <section class="workspace-hero" aria-labelledby="workspace-title"><div class="workspace-hero-copy"><span class="workspace-eyebrow">WORKSPACE / مركز العمل</span><h1 id="workspace-title">مساحة عملك المتكاملة</h1><p>كل أدواتك ومهامك في مكان واحد، بصلاحياتك وإعداداتك الخاصة.</p></div><div class="workspace-hero-mark" aria-hidden="true"><span class="hero-orbit orbit-one"></span><span class="hero-orbit orbit-two"></span><span class="hero-mark-core">TG</span></div></section>
 <section class="workspace-toolbar" aria-label="البحث في الأدوات"><div class="workspace-section-title"><div><span class="section-kicker">DISCOVER</span><h2>مساحة الأدوات</h2><p>ابحث عن الأداة المطلوبة أو تصفح الأقسام.</p></div></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input id="tool-search-input" type="search" placeholder="ابحث باسم الأداة أو وظيفتها..." autocomplete="off" aria-label="ابحث في الأدوات"><kbd>/</kbd></label><p id="tool-search-status" role="status" aria-live="polite"></p></section>
-<nav class="workspace-enterprise-shortcuts" aria-label="خدمات الموظفين والإدارة" hidden>
-<a class="workspace-enterprise-shortcut" href="enterprise-link.html"><span class="shortcut-icon" aria-hidden="true">↔</span><span><strong>ربط حسابك الوظيفي</strong><small>ارسل طلب ربط حساب الدخول بسجلك الوظيفي</small></span></a>
-<a class="workspace-enterprise-shortcut" href="enterprise-manager.html"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>مساحة مدير القسم</strong><small>متابعة الموظفين وفق نطاق الصلاحيات الممنوحة</small></span></a>
-</nav>
-<nav class="workspace-enterprise-shortcuts" aria-label="مختبر النظام" hidden>
-<a id="enterprise-lab-shortcut" class="workspace-enterprise-shortcut" href="#" hidden>
- <span class="shortcut-icon" aria-hidden="true">🧪</span>
- <span><strong>مختبر النظام – نسخة الاختبار</strong><small>إدارة الشركات والموظفين والصلاحيات في بيئة منفصلة</small></span>
-</a>
-</nav>
 <div class="tool-catalog" id="tool-cards"></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
-<script>
-(function(){
- var nav=document.querySelector('.workspace-enterprise-shortcuts');
- var base=String(window.TGC&&window.TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
- if(!nav||!base)return;
- fetch(base+'/api/enterprise/v1/status').then(function(response){
-  if(response.ok)nav.hidden=false;
- }).catch(function(){});
-})();
-</script>
 <script src="assets/core.js?v=69"></script>
 <script>TG.init()</script>
-<script>
-(function(){
- 'use strict';
- var link=document.getElementById('enterprise-lab-shortcut');
- var base=String(window.TGC&&window.TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
- if(!link||!base||!window.TG||!TG.loggedIn())return;
- TG.getIdToken().then(function(token){
-  if(!token)return null;
-  return fetch(base+'/api/enterprise-lab/access',{
-   method:'GET',headers:{'Authorization':'Bearer '+token},cache:'no-store'
-  }).then(function(response){
-   if(!response.ok)return null;
-   return response.json();
-  });
- }).then(function(result){
-  if(!result||result.allowed!==true||result.environment!=='preview'||result.role!=='system_admin')return;
-  link.href='enterprise-lab.html';
-  link.hidden=false;
-  link.parentNode.hidden=false;
- }).catch(function(){});
-})();
-</script>
 </body>
 </html>
