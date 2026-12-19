@@ -166,10 +166,10 @@
   }
 
   function splitAnswerSections(answer) {
-    var lines = String(answer || '').replace(/\\r/g, '').split('\\n');
+    var lines = String(answer || '').replace(/\r/g, '').split('\n');
     var sections = [], paragraph = [], steps = null, stepMode = false;
     function flushParagraph() {
-      var text = paragraph.join('\\n').trim();
+      var text = paragraph.join('\n').trim();
       if (text) sections.push({ type: 'text', text: text });
       paragraph = [];
     }
@@ -185,21 +185,21 @@
         if (paragraph.length && paragraph[paragraph.length - 1] !== '') paragraph.push('');
         return;
       }
-      var heading = /^(?:#+\\s*)?(?:الخطوات(?:\\s+العملية)?|خطوات\\s+(?:التنفيذ|الاستخدام|العمل)|طريقة\\s+الاستخدام)\\s*[:：]?$/i.test(line);
+      var heading = /^(?:#+\s*)?(?:الخطوات(?:\s+العملية)?|خطوات\s+(?:التنفيذ|الاستخدام|العمل)|طريقة\s+الاستخدام)\s*[:：]?$/i.test(line);
       if (heading) {
         flushParagraph();
         if (!steps) steps = [];
         stepMode = true;
         return;
       }
-      var numbered = /^([0-9٠-٩]{1,2})\\s*[.)、:\-]\\s*(.+)$/.exec(line);
-      var namedStep = /^(?:الخطوة|خطوة)\\s*(?:([0-9٠-٩]+)|(الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|الأخيرة))\\s*[:：.\-]?\\s*(.*)$/i.exec(line);
-      var bullet = /^[-•●▪]\\s+(.+)$/.exec(line);
+      var numbered = /^([0-9٠-٩]{1,2})\s*[.)،:\-]\s*(.+)$/.exec(line);
+      var namedStep = /^(?:الخطوة|خطوة)\s*(?:[0-9٠-٩]+|الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|الأخيرة)\s*[:：.\-]\s*(.+)$/i.exec(line);
+      var bullet = /^[-•●▪]\s+(.+)$/.exec(line);
       if (numbered || namedStep || (stepMode && bullet)) {
         flushParagraph();
         if (!steps) steps = [];
         stepMode = true;
-        var item = numbered ? numbered[2] : namedStep ? (namedStep[3] || namedStep[2] || '') : bullet[1];
+        var item = numbered ? numbered[2] : namedStep ? namedStep[1] : bullet[1];
         if (item) steps.push(item.trim());
         return;
       }
@@ -212,18 +212,18 @@
   }
 
   function typeText(target, text) {
-    var chars;
+    var value = String(text || ''), chars;
     if (window.Intl && typeof window.Intl.Segmenter === 'function') {
       var segmenter = new window.Intl.Segmenter('ar', { granularity: 'grapheme' });
-      chars = Array.from(segmenter.segment(String(text || '')), function (part) { return part.segment; });
+      chars = Array.from(segmenter.segment(value), function (part) { return part.segment; });
     } else {
-      chars = Array.from(String(text || ''));
+      chars = Array.from(value);
     }
     var node = D.createTextNode('');
     target.appendChild(node);
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
-      node.textContent = String(text || '');
+      node.textContent = value;
       return Promise.resolve();
     }
     var index = 0;
@@ -360,7 +360,8 @@
       var result = await AI.ask(prompt, [], { toolId: 'ai_assistant', temperature: 0.3, maxOutputTokens: 4096 });
       var answer = String(result && result.text || '').trim();
       if (!answer) throw new Error('لم تصل إجابة من الخدمة. أعد المحاولة.');
-      answerBody.textContent = answer + (result.truncated ? '\n\n(قد تكون الإجابة مختصرة بسبب حد طول الرد.)' : '');
+      answerBody.closest('.tg-assistant-message').remove();
+      await renderAssistantAnswer(answer, !!result.truncated);
       conversation.push({ role: 'user', text: question }, { role: 'assistant', text: answer });
       if (conversation.length > 12) conversation = conversation.slice(-12);
     } catch (error) {
