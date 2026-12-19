@@ -80,7 +80,7 @@ test('academy competencies and assignments use the existing employee profile and
   assert.ok(worker.includes('await academyLearnerProfile(env, identity)'));
   assert.ok(worker.includes('item && item.verified === true'));
   assert.ok(worker.includes('completed: completedIds.has(item.courseId)'));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
 test('academy assignments can be retired safely after their linked course is unpublished or removed', () => {
@@ -118,7 +118,7 @@ test('academy UI exposes separate self-assessment and manager-review flows', () 
   assert.ok(academy.includes('data-action="self-evaluation"'));
   assert.ok(academy.includes('data-action="manager-reviews"'));
   assert.ok(academy.includes("api('/api/academy/review','PUT'"));
-  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation()])'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
 });
 
 test('employees only self-assess competencies matched to their own profile', () => {
@@ -246,7 +246,7 @@ test('course feedback is account-scoped, completion-gated and only aggregated fo
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback/summary"'));
   assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
   assert.ok(worker.includes('all.filter(item => item.count >= 3)'));
-  assert.ok(worker.includes('count: item.count, total: 0'));
+  assert.ok(worker.includes('count: 0, total: 0'));
   assert.ok(worker.includes('distribution: [0, 0, 0, 0, 0]'));
 });
 
