@@ -7446,7 +7446,10 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const username = normalizeInternalUsername(data.username);
         if (data.action !== "create") return json({ error: { message: "نوع العملية غير معروف." } }, 400, cors);
         const requestedRole = data.role;
-        if (requestedRole === "admin") return json({ error: { message: "إنشاء حساب مدير إدارة مستقل لم يعد متاحاً. الحسابات الجديدة تكون مستخدمين عاديين، أو مساعد مدير النظام بتفويض من المالك." } }, 400, cors);
+        if (requestedRole === "admin") {
+          const status = auth.internal === true && auth.role !== "owner" ? 403 : 400;
+          return json({ error: { message: "إنشاء حساب مدير إدارة مستقل لم يعد متاحاً. الحسابات الجديدة تكون مستخدمين عاديين، أو مساعد مدير النظام بتفويض من المالك." } }, status, cors);
+        }
         if (requestedRole === "assistant" && !(auth.internal === true && auth.role === "owner")) return json({ error: { message: "إنشاء حساب مساعد وتحديد تفويضاته متاح لمالك النظام الرئيسي فقط." } }, 403, cors);
         const role = requestedRole === "assistant" ? "assistant" : "user";
         const assistantScopes = role === "assistant" ? cleanAssistantScopes(data.assistantScopes) : [];
