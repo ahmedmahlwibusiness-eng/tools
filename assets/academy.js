@@ -145,7 +145,7 @@ function quiz(t){
   if(submit)submit.disabled=true;
   if(status)status.innerHTML='<p class="academy-notice">جارٍ تصحيح الاختبار واعتماد النتيجة…</p>';
   api('/api/academy/attempt','POST',{track:t.id,answers:answers}).then(function(result){
-   progress.attempts.push({track:t.id,score:result.score,at:result.at,verified:true});
+   progress.attempts.push({track:t.id,score:result.score,at:result.at,verified:true,domainResults:Array.isArray(result.domainResults)?result.domainResults:[]});
    if(result.completed&&!done(t.id))progress.lessons.push(t.id);
    renderResult(result.score,result.details,result.correct,t);
   }).catch(function(err){
@@ -156,7 +156,11 @@ function quiz(t){
 }
 function renderResult(pct,details,score,t){
  var box=$('academy-quiz-result');box.className='academy-result';box.innerHTML='<span class="academy-tag">نتيجة الاختبار</span><strong>'+pct+'%</strong><b>'+score+' من '+details.length+' إجابات صحيحة · '+scoreLevel(pct)+'</b>'+details.map(function(d,i){return '<p>'+(i+1)+'. '+(d.ok?'✓ إجابة صحيحة':'راجع هذه النقطة')+' — '+esc(d.explain)+'</p>'}).join('')+(pct>=70?'<button class="academy-action primary" id="academy-complete">تسجيل إكمال الدرس</button>':'<p><strong>لم تصل إلى درجة الاجتياز (70%).</strong> راجع الدرس وحاول مرة أخرى؛ لن يسجل الدرس مكتملاً قبل اجتياز الاختبار.</p>')+'<button class="academy-action" id="academy-retry">إعادة الاختبار</button>';
- var completeButton=$('academy-complete');if(completeButton)completeButton.addEventListener('click',function(){if(pct<70)return;if(!done(t.id))progress.lessons.push(t.id);save().then(home).catch(function(e){alert('تعذر حفظ الإنجاز: '+e.message)})});
+ if(t&&/^accounting_/.test(t.id)&&Array.isArray(progress.attempts[progress.attempts.length-1]&&progress.attempts[progress.attempts.length-1].domainResults)){
+ var domains=progress.attempts[progress.attempts.length-1].domainResults;
+ box.innerHTML+='<h3>نتائج المجالات المحاسبية</h3><div class="academy-competency-grid">'+domains.map(function(item){return '<article class="academy-competency"><h4>'+esc(item.domain)+'</h4><strong>'+Number(item.score)+'%</strong><small>'+Number(item.correct)+' من '+Number(item.total)+' إجابات صحيحة</small></article>'}).join('')+'</div><p class="academy-muted">استخدم المجالات الأقل من 70% لتحديد الدروس التي تحتاج إلى مراجعتها.</p>';
+}
+var completeButton=$('academy-complete');if(completeButton)completeButton.addEventListener('click',function(){if(pct<70)return;if(!done(t.id))progress.lessons.push(t.id);save().then(home).catch(function(e){alert('تعذر حفظ الإنجاز: '+e.message)})});
  $('academy-retry').addEventListener('click',function(){quiz(t)});
 }
 function diagnostic(){
