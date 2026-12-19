@@ -23,6 +23,7 @@ test('system intelligence page loads the shared Arabic center shell and diagnost
   assert.match(page, /system-intelligence\.css/);
   assert.match(page, /system-intelligence\.js/);
   assert.match(page, /TG\.init\(\)/);
+  assert.match(script, /system-intelligence\.html/);
 });
 
 test('diagnostics dashboard is linked from admin only when the system intelligence scope is granted', () => {
