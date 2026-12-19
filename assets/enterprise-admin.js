@@ -2,10 +2,12 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
+var labMode=new URLSearchParams(window.location.search).get('lab')==='1';
 var token='',companies=[],units=[],people=[],employments=[],jobTitles=[],costCenters=[],grants=[],selected='';
 var typeLabels={branch:'فرع',department:'إدارة',section:'قسم',team:'فريق / شعبة',other:'أخرى'};
 function status(message,bad){$('ec-auth').textContent=message;$('ec-auth').className='ec-status'+(bad?' bad':'')}
 function request(path,method,data){
+ if(labMode)path=path.replace(/^\/api\/enterprise\/v1(?=\/|$)/,'/api/enterprise-lab/v1');
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'تعذّر تنفيذ الطلب ('+r.status+')');return j})});
 }
