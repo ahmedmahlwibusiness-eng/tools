@@ -72,7 +72,7 @@ test('company ERP is a separate portal and is not linked from the tools center',
   assert.match(companyJs, /scopes\.systemAdmin===true/);
   assert.match(companyJs, /api\('\/api\/enterprise\/v1\/my-scopes'\)/);
   assert.match(companyJs, /api\/enterprise\/v1\/companies/);
-  assert.match(companyHtml, /company\/company\.js\?v=3/);
+  assert.match(companyHtml, /company\/company\.js\?v=4/);
   assert.match(companyHtml, /company\/company\.css\?v=2/);
   assert.match(adminHtml, /id="ec-company-section"/);
   assert.match(adminHtml, /id="ec-unit-section"/);
@@ -98,7 +98,7 @@ test('system admin console reviews incoming account-link requests without reques
   assert.match(adminJs, /account-link-requests/);
   assert.doesNotMatch(adminJs, /ec-link-person/);
   assert.doesNotMatch(adminJs, /ec-link-request/);
-  assert.match(adminHtml, /href="company\/">العودة إلى نظام الشركة/);
+  assert.match(adminHtml, /href="company\/#setup-guide-panel">العودة إلى معالج التهيئة/);
 });
 
 test('Preview lab landing page reveals test links only after a server-side system-admin check', () => {
