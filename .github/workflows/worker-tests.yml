@@ -57,7 +57,7 @@ jobs:
           node --check scripts/generate-vapid.mjs
       - name: Check Worker and service worker JavaScript syntax
         run: |
-          node --check worker/index.js
+          node --input-type=module --check < worker/index.js
           node --check sw.js
       - name: Run public reminders and push subscription tests
         run: node tests/reminders-public.test.mjs
