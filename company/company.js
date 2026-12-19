@@ -103,15 +103,17 @@ function loadCompany() {
     });
   });
 }
-function setupGrantIncludesView(grant) {
+function setupGrantHasAction(grant, action) {
   var today=new Date().toISOString().slice(0,10);
   if(!grant||grant.status!=='active'||grant.effect!=='allow'||grant.resource_type!=='tool'||grant.resource_id!=='enterprise_directory')return false;
   if(grant.valid_from&&grant.valid_from>today)return false;
   if(grant.valid_to&&grant.valid_to<today)return false;
   var actions=[];
   try{actions=JSON.parse(grant.actions_json||'[]')}catch(error){actions=[]}
-  return Array.isArray(actions)&&actions.includes('view');
+  return Array.isArray(actions)&&actions.includes(action);
 }
+function setupGrantIncludesView(grant){return setupGrantHasAction(grant,'view')}
+function setupGrantIncludesEdit(grant){return setupGrantHasAction(grant,'edit')}
 function renderSetupGuide() {
   var panel=$('#setup-guide-panel');
   if(!panel)return;
@@ -128,12 +130,13 @@ function renderSetupGuide() {
   var today=new Date().toISOString().slice(0,10);
   var activeEmployees=employments.filter(function(item){return item.employment_status==='active'&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
   var hasViewGrant=grants.some(setupGrantIncludesView);
+  var hasEditGrant=grants.some(setupGrantIncludesEdit);
   var checks=[
     !!company,
     departments.length>0,
     activeTitles.length>0,
     activeEmployees.length>0,
-    hasViewGrant
+    hasViewGrant&&hasEditGrant
   ];
   var complete=checks.filter(Boolean).length;
   var total=checks.length;
@@ -156,7 +159,7 @@ function renderSetupGuide() {
     {number:'03',title:'المسميات الوظيفية',description:'أنشئ المسميات المعتمدة لكل وظيفة قبل تسجيل علاقات العمل، واربط كل موظف بمسمى من الدليل.',done:activeTitles.length>0,required:true,meta:activeTitles.length+' مسمى وظيفي نشط',action:'إعداد المسميات',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
     {number:'04',title:'مراكز التكلفة',description:'أنشئ مراكز التكلفة واربطها بالفروع والإدارات وفق دليل التكاليف المعتمد؛ هذه الخطوة مهمة للموازنة والتقارير.',done:activeCosts.length>0,required:false,meta:activeCosts.length+' مركز تكلفة نشط',action:'إعداد مراكز التكلفة',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
     {number:'05',title:'الأشخاص والموظفون',description:'أنشئ سجل الشخص أولاً، ثم أنشئ علاقة العمل وحدد الرقم الوظيفي والقسم والمسمى ومركز التكلفة والمسؤول المباشر.',done:activeEmployees.length>0,required:true,meta:activeEmployees.length+' علاقة عمل نشطة من أصل '+employments.length,action:'إضافة سجل شخص',href:'enterprise-admin.html?lab=1#ec-person-section',secondaryAction:'إنشاء علاقة العمل',secondaryHref:'enterprise-admin.html?lab=1#ec-employment-section'},
-    {number:'06',title:'صلاحيات المديرين',description:'امنح كل مدير صلاحية العرض أو التعديل على الشركة أو وحدته فقط. اختبر الصلاحية بحساب المدير نفسه قبل الاعتماد.',done:hasViewGrant,required:true,meta:grants.filter(setupGrantIncludesView).length+' منحة عرض نشطة على دليل الشركة',action:'إعداد الصلاحيات',href:'enterprise-admin.html?lab=1#ec-grants-section'},
+    {number:'06',title:'صلاحيات المديرين',description:'امنح كل مدير صلاحية العرض أو التعديل على الشركة أو وحدته فقط. اختبر الصلاحية بحساب المدير نفسه قبل الاعتماد.',done:hasViewGrant&&hasEditGrant,required:true,meta:grants.filter(setupGrantIncludesView).length+' منحة عرض · '+grants.filter(setupGrantIncludesEdit).length+' منحة تعديل نشطة',action:'إعداد الصلاحيات',href:'enterprise-admin.html?lab=1#ec-grants-section'},
     {number:'07',title:'ربط حسابات الموظفين',description:'بعد إنشاء علاقة العمل، يرسل الموظف طلب ربط من حسابه باستخدام رمز الشركة والرقم الوظيفي. راجع الطلب وتحقق من الهوية قبل اعتماده.',done:false,required:false,meta:activeEmployees.length?'يبدأ بعد إنشاء الموظفين؛ لا تربط حساب المدير بسجل موظف تجريبي.':'أضف الموظفين أولاً ثم ابدأ ربط حساباتهم.',action:'مراجعة طلبات الربط',href:'enterprise-admin.html?lab=1#ec-links-section'}
   ];
   steps.forEach(function(step){
