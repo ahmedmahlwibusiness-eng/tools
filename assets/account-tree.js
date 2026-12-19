@@ -55,8 +55,8 @@
   };
   var shareFromUrl = String(new URLSearchParams(window.location.search).get("share") || "").slice(0, 180);
   var collab = {
-    active:false, isOwner:false, token:"", ownerToken:"", role:"", mode:"",
-    name:"", clientId:"", color:"#287c82", version:1, socket:null,
+    active:false, isOwner:false, revoked:false, token:"", ownerToken:"", role:"", mode:"",
+    name:"", clientId:"", color:"#287c82", version:1, socket:null, saving:false, saveAgain:false,
     remoteUsers:{}, remoteCursors:{}, links:[], saveTimer:0, lastCursorAt:0,
     syncingRemote:false, pendingSnapshot:null, conflicted:false, joinResolve:null
   };
@@ -113,10 +113,10 @@
     });
   }
   function collabIsReadOnly() {
-    return collab.active && (collab.role === "view" || collab.conflicted);
+    return collab.revoked || (collab.active && (collab.role === "view" || collab.conflicted));
   }
   function collabCanEdit() {
-    return !collab.active || (!collabIsReadOnly() && (collab.role === "edit" || collab.role === "owner"));
+    return (!collab.active && !collab.revoked) || (!collabIsReadOnly() && (collab.role === "edit" || collab.role === "owner"));
   }
   function collabLinkUrl(token) {
     var url = new URL(window.location.href);
@@ -239,8 +239,15 @@
         collabFetchLatest();
       }
     };
-    socket.onclose = function () {
+    socket.onclose = function (event) {
       if (socket !== collab.socket || !collab.active) return;
+      if (event && event.code === 1008) {
+        collab.active = false; collab.revoked = true; collab.role = "view";
+        collab.remoteUsers = {}; collab.remoteCursors = {};
+        collabRenderCursors(); collabApplyUI();
+        status("تم إلغاء رابط المشاركة أو إنهاء الجلسة. أصبحت المساحة للقراءة فقط.", "bad");
+        return;
+      }
       status("انقطع الاتصال؛ جارٍ إعادة الاتصال…");
       window.setTimeout(function () {
         if (collab.active && collab.token === token) collabConnect(token);
@@ -280,7 +287,7 @@
       selectedId = accounts.some(function (a) { return a.id === selectedId; }) ? selectedId : "";
       editingId = selectedId;
       draftParentId = selectedId ? (accounts.find(function (a) { return a.id === selectedId; }) || {}).parentId || "" : "";
-      localStorage.setItem(currentStorageKey(), JSON.stringify({schemaVersion:2,treeMode:treeMode,accounts:accounts}));
+      try { localStorage.setItem(currentStorageKey(), JSON.stringify({schemaVersion:2,treeMode:treeMode,accounts:accounts})); } catch (ignore) {}
       renderAll();
       setFormData(selectedAccount());
       if (!selectedAccount()) {
@@ -318,6 +325,8 @@
   }
   async function collabSaveNow() {
     if (!collab.active || !collabCanEdit() || collab.syncingRemote || !collab.token) return;
+    if (collab.saving) { collab.saveAgain = true; return; }
+    collab.saving = true;
     var snapshot = {mode:treeMode,accounts:JSON.parse(JSON.stringify(accounts))};
     try {
       var result = await collabRequest("POST","/api/account-trees/share?token=" + encodeURIComponent(collab.token),{
@@ -333,6 +342,12 @@
         status("تعارضت تعديلاتك مع تحديث آخر. احتفظ بنسخة من تعديلك ثم حمّل آخر نسخة.", "bad");
         collabApplyUI();
       } else status(error.message || "تعذّرت مزامنة التعديلات.", "bad");
+    } finally {
+      collab.saving = false;
+      if (collab.saveAgain && collab.active && !collab.conflicted) {
+        collab.saveAgain = false;
+        collabQueueSave();
+      }
     }
   }
   async function collabReloadLatest() {
@@ -424,7 +439,7 @@
     try {
       await collabRequest("DELETE","/api/account-trees/manage?token=" + encodeURIComponent(collab.ownerToken),{all:true},true);
       try { localStorage.removeItem("tg:account-tree-collab:" + treeMode); } catch (ignore) {}
-      collab.active=false; collab.isOwner=false; collab.token=""; collab.ownerToken=""; collab.role="";
+      collab.active=false; collab.revoked=false; collab.isOwner=false; collab.token=""; collab.ownerToken=""; collab.role="";
       collab.version=1; collab.conflicted=false; collabStopSocket(); collabApplyUI();
       $("at-share-dialog").close();
       toast("تم إنهاء جلسة المشاركة وإلغاء روابطها. بقيت نسختك المحلية محفوظة.");
@@ -447,6 +462,7 @@
     status("جارٍ فتح مساحة العمل المشتركة…");
     try {
       var snapshot = await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(linkToken));
+      if (snapshot.ownerName) $("at-guest-description").textContent = "شاركك " + snapshot.ownerName + " هذه الشجرة. اكتب الاسم الذي سيظهر له ولبقية المشاركين.";
       var mode = snapshot.mode || snapshot.state && snapshot.state.mode;
       if (!MODE_CONFIG[mode]) throw new Error("نوع الشجرة في رابط المشاركة غير معروف.");
       treeMode = mode; applyModeUI();
