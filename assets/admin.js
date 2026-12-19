@@ -36,6 +36,7 @@ var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLo
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
 var organizationDirectory={schemaVersion:1,departments:[],jobTitles:[],specializations:[]};
+var organizationReconciliation=[];
 var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
@@ -103,6 +104,45 @@ function addOrganizationItem(kind){
  var prefix=kind==='departments'?'dept':kind==='jobTitles'?'job':'spec';
  organizationDirectory[kind].push({id:prefix+'-'+(organizationDirectory[kind].length+1),name:'',active:true,parentId:''});
  renderOrganizationDirectory();
+}
+function renderOrganizationReconciliation(){
+ var box=$('organization-reconciliation-list');if(!box)return;box.textContent='';
+ var query=String($('organization-reconciliation-search').value||'').trim().toLocaleLowerCase('ar');
+ var filter=$('organization-reconciliation-filter').value;
+ var rows=organizationReconciliation.filter(function(item){
+  var departmentOk=!!item.departmentMatch,jobOk=!!item.jobTitleMatch;
+  var status=departmentOk&&jobOk?'matched':(!departmentOk&&!jobOk?'unmatched':'partial');
+  var text=[item.displayName,item.department,item.jobTitle,item.source].join(' ').toLocaleLowerCase('ar');
+  return (!query||text.indexOf(query)>=0)&&(filter==='all'||filter===status);
+ });
+ if(!rows.length){box.appendChild(makeEmpty(organizationReconciliation.length?'لا توجد سجلات مطابقة لخيارات البحث.':'اضغط «فحص بيانات الموظفين» لعرض تقرير المطابقة.'));return}
+ rows.forEach(function(item){
+  var row=document.createElement('section');row.className='directory-row';
+  var title=document.createElement('strong');title.textContent=item.displayName+' · '+item.source;row.appendChild(title);
+  function detail(label,value,match){
+   var line=document.createElement('div');line.className='directory-meta';
+   var raw=document.createElement('span');raw.textContent=label+': '+(value||'غير محدد');line.appendChild(raw);
+   var result=document.createElement('span');result.className='status-pill'+(match?'':' pending');
+   result.textContent=match?'مطابقة مقترحة: '+match.name:(value?'لا يوجد تطابق مطابق في الدليل':'البيان فارغ');line.appendChild(result);
+   row.appendChild(line);
+  }
+  detail('القسم الحالي',item.department,item.departmentMatch);
+  detail('المسمى الحالي',item.jobTitle,item.jobTitleMatch);
+  box.appendChild(row);
+ });
+}
+function loadOrganizationReconciliation(){
+ var button=$('run-organization-reconciliation'),status=$('organization-reconciliation-status');
+ button.disabled=true;status.textContent='جارٍ قراءة ملفات الموظفين ومقارنتها بالدليل…';
+ request('/api/organization/reconciliation','GET',null,adminToken).then(function(data){
+  organizationReconciliation=Array.isArray(data.employees)?data.employees:[];
+  var summary=data.summary||{},summaryBox=$('organization-reconciliation-summary');summaryBox.hidden=false;summaryBox.textContent='';
+  [['إجمالي الموظفين',summary.total],['تطابق الأقسام',summary.departmentMatched],['أقسام تحتاج مراجعة',Number(summary.departmentUnmatched||0)+Number(summary.departmentEmpty||0)],['تطابق المسميات',summary.jobTitleMatched],['مسميات تحتاج مراجعة',Number(summary.jobTitleUnmatched||0)+Number(summary.jobTitleEmpty||0)]].forEach(function(pair){
+   var card=document.createElement('div');card.className='directory-empty';var strong=document.createElement('strong');strong.textContent=String(pair[1]||0);var label=document.createElement('div');label.textContent=pair[0];card.appendChild(strong);card.appendChild(label);summaryBox.appendChild(card);
+  });
+  renderOrganizationReconciliation();status.textContent='اكتمل الفحص. لم يتم تعديل أي ملف موظف.';
+ }).catch(function(error){status.textContent='تعذّر إكمال الفحص: '+error.message})
+ .finally(function(){button.disabled=false});
 }
 function renderBudgetMultiStageSummary(settings){
  var enabled=settings.multiStageEnabled===true;
@@ -849,6 +889,9 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('save-organization-directory').addEventListener('click',saveOrganizationDirectory);
   Array.prototype.forEach.call(document.querySelectorAll('[data-org-add]'),function(button){button.addEventListener('click',function(){addOrganizationItem(button.getAttribute('data-org-add'))})});
   loadOrganizationDirectory();
+  $('run-organization-reconciliation').addEventListener('click',loadOrganizationReconciliation);
+  $('organization-reconciliation-search').addEventListener('input',renderOrganizationReconciliation);
+  $('organization-reconciliation-filter').addEventListener('change',renderOrganizationReconciliation);
  }
  if(adminContext.canManageMemberPermissions){
   $('save-all').addEventListener('click',saveAll);
