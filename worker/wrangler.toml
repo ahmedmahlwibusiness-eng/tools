@@ -10,6 +10,7 @@ crons = ["* * * * *"]
 
 [vars]
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://ahmedmahlwibusiness-eng.github.io"
+ENTERPRISE_LAB_ENABLED = "true"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 LEGACY_TOOLS_ORIGIN = "https://ahmedmahlwibusiness-eng.github.io"
@@ -84,6 +85,11 @@ new_sqlite_classes = ["OrgChartRoom"]
 [[migrations]]
 tag = "v4"
 new_sqlite_classes = ["OvertimeStore"]
+
+[[d1_databases]]
+binding = "CORE_PREVIEW_DB"
+database_name = "tools-center-db"
+database_id = "97102c32-9332-4be0-96b5-1fd756eaa4a8"
 
 [previews.vars]
 CORE_DIRECTORY_ENABLED = "true"
