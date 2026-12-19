@@ -145,6 +145,18 @@ test('owner security centre exposes guarded backup, restore, session revocation 
   assert.ok(adminScript.includes("request('/api/admin/internal-users/delete','POST'"));
   assert.ok(adminScript.includes("request('/api/admin/security/restore','POST'"));
   assert.ok(adminScript.includes("request('/api/admin/security/sessions/revoke','POST'"));
+  assert.ok(workerSource.includes('INTERNAL_AUDIT_V2_PREFIX'));
+  assert.ok(workerSource.includes('ownerRecovery:'));
+  assert.ok(workerSource.includes('nextPageToken'));
+  assert.ok(workerSource.includes('actionFilter') && workerSource.includes('actorFilter'));
+  for (const id of [
+    'internal-audit-actor-filter','internal-audit-action-filter','internal-audit-from',
+    'internal-audit-to','filter-internal-audit','export-internal-audit','internal-audit-load-more',
+    'security-owner-recovery-status'
+  ]) assert.ok(adminPage.includes('id="' + id + '"'), 'missing audit/recovery UI control ' + id);
+  assert.ok(adminScript.includes('function exportInternalAudit()'));
+  assert.ok(adminScript.includes('function internalAuditCsvCell(value)'));
+  assert.ok(adminScript.includes('result.ownerRecovery||{}'));
 });
 
 test('academy page participates in the shared tools navigation', () => {
