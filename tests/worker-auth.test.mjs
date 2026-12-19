@@ -825,18 +825,18 @@ if(internalDirectoryResponse.status!==200||internalDirectory.setupRequired!==fal
 if(JSON.stringify(internalDirectory).includes('OwnerPrivatePassword-2026!')||JSON.stringify(internalDirectory).includes(storedOwner.password.hash)) throw new Error('password hash or password leaked into the admin user directory');
 const internalCreateResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  method:'POST',headers:ownerHeaders,
- body:JSON.stringify({action:'create',username:'accountant1',displayName:'مستخدم تجريبي',jobTitle:'محاسب',password:'TemporaryPass-2026!',role:'user'})
+ body:JSON.stringify({action:'create',username:'accountant1',displayName:'مستخدم تجريبي',jobTitle:'محاسب',employeeNumber:'1001',department:'الحسابات',specialization:'محاسبة مالية',password:'TemporaryPass-2026!',role:'user'})
 }),env);
 if(internalCreateResponse.status!==201) throw new Error('internal user creation failed: '+internalCreateResponse.status+' '+JSON.stringify(await internalCreateResponse.json()));
 const internalCreateStored=JSON.parse(kvData.get('internal-user:accountant1'));
-if(internalCreateStored.jobTitle!=='محاسب') throw new Error('internal employee job title was not persisted');
+if(internalCreateStored.jobTitle!=='محاسب'||internalCreateStored.employeeNumber!=='1001'||internalCreateStored.department!=='الحسابات'||internalCreateStored.specialization!=='محاسبة مالية') throw new Error('internal employee profile fields were not persisted');
 if(JSON.stringify(internalCreateStored).includes('TemporaryPass-2026!')) throw new Error('temporary user password was stored in plaintext');
 const internalUserLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
  body:JSON.stringify({username:'accountant1',password:'TemporaryPass-2026!'})
 }),env);
 const internalUserLogin=await internalUserLoginResponse.json();
-if(internalUserLoginResponse.status!==200||internalUserLogin.user.mustChangePassword!==true||internalUserLogin.user.jobTitle!=='محاسب') throw new Error('internal user login or first-login password policy failed');
+if(internalUserLoginResponse.status!==200||internalUserLogin.user.mustChangePassword!==true||internalUserLogin.user.jobTitle!=='محاسب'||internalUserLogin.user.employeeNumber!=='1001'||internalUserLogin.user.department!=='الحسابات'||internalUserLogin.user.specialization!=='محاسبة مالية') throw new Error('internal user login or extended profile policy failed');
 const internalUserChangeResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+internalUserLogin.token,'Content-Type':'application/json'},
  body:JSON.stringify({newPassword:'MyPrivatePassword-2026!'})
@@ -859,17 +859,22 @@ if(internalUserPermissions.status!==200||internalPermissions.isAdmin!==false||in
 
 const managerCreateResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  method:'POST',headers:ownerHeaders,
- body:JSON.stringify({action:'create',username:'opsmanager',displayName:'مدير الإدارة',jobTitle:'مدير الإدارة',password:'ManagerTempPass-2026!',role:'admin'})
+ body:JSON.stringify({action:'create',username:'opsmanager',displayName:'مساعد مدير النظام',jobTitle:'مساعد مدير النظام',password:'ManagerTempPass-2026!',role:'assistant',assistantScopes:['manage_tool_permissions']})
 }),env);
 if(managerCreateResponse.status!==201) throw new Error('owner could not create the appointed management manager: '+managerCreateResponse.status+' '+JSON.stringify(await managerCreateResponse.json()));
 const managerStored=JSON.parse(kvData.get('internal-user:opsmanager'));
-if(managerStored.role!=='admin'||managerStored.jobTitle!=='مدير الإدارة') throw new Error('appointed manager role or job title was not stored');
+const ownerLegacyAdminAttempt=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
+ method:'POST',headers:ownerHeaders,
+ body:JSON.stringify({action:'create',username:'oldstyleadmin',displayName:'مدير قديم',password:'LegacyStylePass-2026!',role:'admin'})
+}),env);
+if(ownerLegacyAdminAttempt.status!==400) throw new Error('owner could create a new legacy admin role instead of using the assistant role');
+if(managerStored.role!=='assistant'||managerStored.jobTitle!=='مساعد مدير النظام'||!managerStored.assistantScopes.includes('manage_tool_permissions')) throw new Error('assistant role, delegation or job title was not stored');
 const managerLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
  body:JSON.stringify({username:'opsmanager',password:'ManagerTempPass-2026!'})
 }),env);
 const managerLogin=await managerLoginResponse.json();
-if(managerLoginResponse.status!==200||managerLogin.user.role!=='admin'||managerLogin.user.jobTitle!=='مدير الإدارة') throw new Error('appointed manager could not log in or receive job title');
+if(managerLoginResponse.status!==200||managerLogin.user.role!=='assistant'||managerLogin.user.jobTitle!=='مساعد مدير النظام') throw new Error('assistant could not log in or receive role and job title');
 const managerPasswordChange=await worker.fetch(new Request('https://worker.test/api/auth/internal/change-password',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+managerLogin.token,'Content-Type':'application/json'},
  body:JSON.stringify({newPassword:'ManagerPrivatePass-2026!'})
@@ -879,7 +884,7 @@ if(managerPasswordChange.status!==200||!managerPasswordChangeBody.token) throw n
 const managerHeaders={Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+managerPasswordChangeBody.token,'Content-Type':'application/json'};
 const managerContextResponse=await worker.fetch(new Request('https://worker.test/api/admin/context',{headers:managerHeaders}),env);
 const managerContext=await managerContextResponse.json();
-if(managerContextResponse.status!==200||managerContext.canManageInternalToolPermissions!==true||managerContext.canManageMemberPermissions!==false) {
+if(managerContextResponse.status!==200||managerContext.role!=='assistant'||managerContext.canManageInternalToolPermissions!==true||managerContext.canManageMemberPermissions!==false) {
  throw new Error('appointed manager permission context is incomplete: '+JSON.stringify(managerContext));
 }
 const managerMemberPermissions=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{headers:managerHeaders}),env);
@@ -890,10 +895,7 @@ if(managerMemberPermissions.status!==403||managerMemberDirectory.status!==403||m
  throw new Error('appointed manager accessed member permissions, public directory, global reminders or owner audit');
 }
 const managerInternalDirectoryResponse=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:managerHeaders}),env);
-const managerInternalDirectory=await managerInternalDirectoryResponse.json();
-if(managerInternalDirectoryResponse.status!==200||!managerInternalDirectory.users.some(u=>u.username==='accountant1')||managerInternalDirectory.users.some(u=>u.role!=='user')) {
- throw new Error('appointed manager did not receive a staff-only internal account directory: '+JSON.stringify(managerInternalDirectory));
-}
+if(managerInternalDirectoryResponse.status!==403) throw new Error('assistant accessed the owner-only internal account administration directory');
 const managerPermissionsGet=await worker.fetch(new Request('https://worker.test/api/admin/management-permissions',{headers:managerHeaders}),env);
 const managerPermissionsGetBody=await managerPermissionsGet.json();
 if(managerPermissionsGet.status!==200||!managerPermissionsGetBody.users.some(u=>u.username==='accountant1'&&u.jobTitle==='محاسب')) {
@@ -920,11 +922,11 @@ if(managerGrantToOwner.status!==400) throw new Error('appointed manager granted 
 const managerCannotCreateAdmin=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  method:'POST',headers:managerHeaders,body:JSON.stringify({action:'create',username:'anothermanager',displayName:'مدير آخر',password:'AnotherTempPass-2026!',role:'admin'})
 }),env);
-if(managerCannotCreateAdmin.status!==403) throw new Error('appointed manager was allowed to appoint another manager');
+if(managerCannotCreateAdmin.status!==403) throw new Error('assistant was allowed to create a privileged legacy manager account');
 const managerProfileUpdate=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/profile',{
  method:'POST',headers:managerHeaders,body:JSON.stringify({username:'accountant1',displayName:'مستخدم تجريبي',jobTitle:'محاسب أول'})
 }),env);
-if(managerProfileUpdate.status!==200) throw new Error('appointed manager could not update an employee job title');
+if(managerProfileUpdate.status!==403) throw new Error('assistant could edit employee profiles outside the delegated tool-permission scope');
 const managerOwnerProfile=await worker.fetch(new Request('https://worker.test/api/admin/internal-users/profile',{
  method:'POST',headers:managerHeaders,body:JSON.stringify({username:'siteowner',displayName:'محاولة',jobTitle:'مدير'})
 }),env);
@@ -937,10 +939,7 @@ const managerOwnerDisable=await worker.fetch(new Request('https://worker.test/ap
 if(managerOwnerProfile.status!==403||managerOwnerReset.status!==403||managerOwnerDisable.status!==403) {
  throw new Error('appointed manager modified or disabled the system owner');
 }
-const refreshedStaffDirectory=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{headers:managerHeaders}),env);
-const refreshedStaffDirectoryBody=await refreshedStaffDirectory.json();
-if(!refreshedStaffDirectoryBody.users.some(u=>u.username==='accountant1'&&u.jobTitle==='محاسب أول')) throw new Error('updated employee job title was not reflected in management directory');
-console.log('managementPermissionSeparation=passed, managerCanAssignEmployeeTools=passed, managerCannotManagePublicMembers=passed, managerCannotPromoteOrModifyManagers=passed, jobTitlePersistence=passed');
+console.log('assistantScopeSeparation=passed, assistantCanAssignEmployeeTools=passed, assistantCannotManagePublicMembers=passed, assistantCannotPromoteOrModifyOwner=passed, ownerRetainsProfileControl=passed');
 
 const internalOwnerList=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
