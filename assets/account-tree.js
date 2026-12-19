@@ -626,12 +626,144 @@
     reader.onerror = function () { toast("تعذر قراءة ملف Excel.", true); };
     reader.readAsArrayBuffer(file);
   }
+  function loadTesseractLibrary() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+      script.async = true;
+      script.onload = function () {
+        if (window.Tesseract) resolve(window.Tesseract);
+        else reject(new Error("لم يتم تحميل محرك قراءة الصور."));
+      };
+      script.onerror = function () { reject(new Error("تعذر تحميل محرك قراءة الصور. تحقق من اتصال الإنترنت ثم أعد المحاولة.")); };
+      document.head.appendChild(script);
+    });
+  }
+  function normalizeOcrDigits(value) {
+    return String(value || "")
+      .replace(/[٠-٩]/g, function (d) { return String("٠١٢٣٤٥٦٧٨٩".indexOf(d)); })
+      .replace(/[۰-۹]/g, function (d) { return String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)); });
+  }
+  function extractImageRecords(ocrText) {
+    var lines = String(ocrText || "").split(/\r?\n/), seen = new Set(), rows = [];
+    lines.forEach(function (rawLine) {
+      var line = normalizeOcrDigits(rawLine).replace(/\s+/g, " ").trim();
+      if (!line || /^(رقم الحساب|اسم الحساب|الحساب الرئيسي|رقم|الاسم|account|description|total|page)\b/i.test(line)) return;
+      var matches = line.match(/\d{1,16}/g) || [];
+      if (!matches.length) return;
+      matches.sort(function (a, b) { return b.length - a.length; });
+      var code = matches[0];
+      if (seen.has(code)) return;
+      var name = line.replace(code, " ").replace(/[|:;،,._\-ـ]+/g, " ").replace(/\s+/g, " ").trim();
+      name = name.replace(/^(?:رقم|كود|رمز)\s*/i, "").trim();
+      if (name.length < 2 || /^\d+$/.test(name)) return;
+      if (/^(المجموع|الاجمالي|الإجمالي|التاريخ|صفحة|الصفحة|رقم الحساب|اسم الحساب)/.test(name)) return;
+      seen.add(code);
+      rows.push({ code: code, name: name });
+    });
+    return rows;
+  }
+  function showImagePreview(records) {
+    pendingImageRecords = records.slice();
+    var body = $("at-image-preview-body");
+    body.textContent = "";
+    pendingImageRecords.forEach(function (record, index) {
+      var tr = document.createElement("tr");
+      var codeCell = document.createElement("td"), nameCell = document.createElement("td"), removeCell = document.createElement("td");
+      var code = document.createElement("input"), name = document.createElement("input"), remove = document.createElement("button");
+      code.type = "text"; code.value = record.code; code.setAttribute("data-image-code", String(index)); code.setAttribute("aria-label", "رمز العنصر");
+      name.type = "text"; name.value = record.name; name.setAttribute("data-image-name", String(index)); name.setAttribute("aria-label", "اسم العنصر");
+      remove.type = "button"; remove.className = "at-image-remove"; remove.textContent = "×"; remove.setAttribute("aria-label", "حذف السطر");
+      remove.addEventListener("click", function () { tr.remove(); });
+      codeCell.appendChild(code); nameCell.appendChild(name); removeCell.appendChild(remove);
+      tr.appendChild(codeCell); tr.appendChild(nameCell); tr.appendChild(removeCell); body.appendChild(tr);
+    });
+    $("at-image-preview-hint").textContent = "استخرج محرك القراءة " + records.length + " عنصراً. راجع الرمز والاسم وصحّح أي قراءة غير دقيقة قبل الاستيراد.";
+    var dialog = $("at-image-dialog");
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "open");
+  }
+  async function readImage(file) {
+    if (!file || !/^image\//i.test(file.type || "")) { toast("اختر ملف صورة بصيغة PNG أو JPG أو صورة مدعومة.", true); return; }
+    status("جارٍ تجهيز قارئ الصورة…");
+    toast("ستتم قراءة الصورة داخل المتصفح. قد يحتاج تحميل محرك اللغة العربية عند أول استخدام.");
+    var worker = null;
+    try {
+      var Tesseract = await loadTesseractLibrary();
+      worker = await Tesseract.createWorker("ara+eng", 1, {
+        langPath: "https://tessdata.projectnaptha.com/4.0.0",
+        logger: function (message) {
+          if (message && message.status === "recognizing text" && typeof message.progress === "number") {
+            status("قراءة الصورة " + Math.round(message.progress * 100) + "%");
+          } else if (message && message.status === "loading language traineddata") {
+            status("تحميل بيانات اللغة العربية…");
+          }
+        }
+      });
+      var result = await worker.recognize(file);
+      var records = extractImageRecords(result && result.data ? result.data.text : "");
+      await worker.terminate(); worker = null;
+      if (!records.length) {
+        status("لم يتم استخراج عناصر", "bad");
+        toast("لم أتعرف على رموز وأسماء كافية في الصورة. استخدم صورة أوضح أو استيراد Excel.", true);
+        return;
+      }
+      status("تمت قراءة الصورة", "ok");
+      showImagePreview(records);
+    } catch (error) {
+      if (worker) { try { await worker.terminate(); } catch (ignore) {} }
+      status("تعذرت قراءة الصورة", "bad");
+      toast("تعذرت قراءة الصورة: " + (error.message || "خطأ غير معروف"), true);
+    }
+  }
+  function applyImageImport() {
+    var rows = Array.from($("at-image-preview-body").querySelectorAll("tr")).map(function (tr) {
+      return {
+        code: (tr.querySelector("[data-image-code]") || {}).value || "",
+        name: (tr.querySelector("[data-image-name]") || {}).value || ""
+      };
+    }).map(function (row) { return { code: row.code.trim(), name: row.name.trim() }; })
+      .filter(function (row) { return row.code && row.name; });
+    if (!rows.length) { toast("لا توجد صفوف صالحة للاستيراد.", true); return; }
+    var codeToId = {};
+    var pending = rows.map(function (row) {
+      var item = Model.normalizeAccount({
+        code: row.code, name: row.name,
+        accountType: "رئيسي",
+        modeType: (currentMode().modeTypeOptions || [])[0] || "",
+        createdBy: "استيراد صورة", updatedBy: "استيراد صورة"
+      });
+      codeToId[item.code] = item.id;
+      return item;
+    });
+    pending.forEach(function (item) {
+      if (!/^\d+$/.test(item.code)) return;
+      var candidate = item.code.slice(0, -1), parentCode = "";
+      while (candidate.length) {
+        if (codeToId[candidate]) { parentCode = candidate; break; }
+        candidate = candidate.slice(0, -1);
+      }
+      if (parentCode) {
+        item.parentId = codeToId[parentCode];
+        item.accountType = "فرعي";
+      }
+    });
+    var validation = Model.validate(pending);
+    if (!validation.valid) { toast(validation.errors[0].message, true); return; }
+    if (accounts.length && !window.confirm("سيتم استبدال محتوى هذه الشجرة بـ " + pending.length + " عنصراً مستخرجاً من الصورة. هل تريد المتابعة؟")) return;
+    accounts = Model.sorted(pending);
+    selectedId = ""; editingId = ""; collapsed = {};
+    $("at-image-dialog").close(); pendingImageRecords = [];
+    persist(); renderAll(); startNew("");
+    toast("تم إدخال " + accounts.length + " عنصراً من الصورة. راجع العلاقات والأنواع قبل الاعتماد النهائي.");
+  }
   function clearAll() {
-    if (!accounts.length) { toast("الدليل فارغ بالفعل."); return; }
-    if (!window.confirm("سيتم حذف جميع الحسابات المحفوظة محلياً في هذا المتصفح. تأكد من تنزيل نسخة JSON أولاً. هل تريد المتابعة؟")) return;
+    if (!accounts.length) { toast("هذه الشجرة فارغة بالفعل."); return; }
+    if (!window.confirm("سيتم حذف جميع عناصر هذه الشجرة المحفوظة محلياً في هذا المتصفح. تأكد من تنزيل نسخة JSON أولاً. هل تريد المتابعة؟")) return;
     accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
-    try { localStorage.removeItem(STORAGE_KEY); } catch (error) {}
-    renderAll(); startNew(""); status("تم تصفير الدليل", "ok"); toast("تم تصفير دليل الحسابات. لم تُحذف أي إعدادات أو بيانات أخرى.");
+    try { localStorage.removeItem(currentStorageKey()); } catch (error) {}
+    renderAll(); startNew(""); status("تم تصفير الشجرة", "ok"); toast("تم تصفير هذه الشجرة فقط؛ لم تُحذف الأشجار الأخرى أو الإعدادات.");
   }
   function bind() {
     $("at-form").addEventListener("submit", saveAccount);
@@ -666,12 +798,19 @@
       hasChildren.forEach(function (children, id) { if (id) collapsed[id] = true; });
       renderTree();
     });
-    $("at-load-sample").addEventListener("click", loadSample);
+    $("at-read-image").addEventListener("click", function () { $("at-image-file").click(); });
+    $("at-image-file").addEventListener("change", function () { if (this.files && this.files[0]) readImage(this.files[0]); this.value = ""; });
+    $("at-image-apply").addEventListener("click", applyImageImport);
+    $("at-image-cancel").addEventListener("click", function () { $("at-image-dialog").close(); pendingImageRecords = []; });
+    $("at-image-dialog").addEventListener("cancel", function () { pendingImageRecords = []; });
+    document.querySelectorAll("[data-tree-mode]").forEach(function (button) {
+      button.addEventListener("click", function () { switchTreeMode(button.getAttribute("data-tree-mode")); });
+    });
   }
   function init() {
     if (initialized) return;
     initialized = true;
-    loadSaved(); bind(); renderAll(); startNew("");
+    loadSaved(); applyModeUI(); bind(); renderAll(); startNew("");
     if (accounts.length) status("تم تحميل " + accounts.length + " حساباً من الحفظ المحلي", "ok");
   }
   window.AccountTreeApp = { init: init, getAccounts: function () { return accounts.slice(); } };
