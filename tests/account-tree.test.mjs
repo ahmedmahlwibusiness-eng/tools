@@ -98,8 +98,8 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /overflow:hidden/);
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
-  assert.ok(page.includes('assets/account-tree.css?v=8'));
-  assert.ok(page.includes('assets/account-tree.js?v=8'));
+  assert.ok(page.includes('assets/account-tree.css?v=9'));
+  assert.ok(page.includes('assets/account-tree.js?v=9'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
@@ -124,6 +124,46 @@ test('the page exposes three independent tree builders with separate local data 
   assert.match(app, /function switchTreeMode/);
   assert.match(app, /localStorage\.setItem\(currentStorageKey\(\)/);
   assert.match(app, /detailRowsForMode/);
+});
+
+test('Excel exports show every main field from the selected tree in the first worksheet', () => {
+  for (const header of ['تصنيف الحساب','مجموعة الحسابات','نوع الحساب التحليلي','استخدام مراكز التكلفة',
+    'نوع مركز التكلفة','أساس التوزيع','نوع الوحدة التنظيمية','الرقم الوظيفي','شاغل الوظيفة / المسؤول',
+    'مدخل السجل','معدل السجل']) {
+    assert.ok(app.includes(header), 'Missing Excel main field: ' + header);
+  }
+  assert.match(app, /function detailRowsForMode/);
+  assert.match(app, /XLSX\.utils\.aoa_to_sheet\(\[primaryHeaders\]\.concat\(primaryRows\)\)/);
+  assert.match(app, /XLSX\.utils\.book_append_sheet\(workbook, primary, cfg\.sheetName\)/);
+  assert.match(app, /function excelSheetOptions/);
+  assert.match(app, /RTL: true/);
+  assert.match(app, /DisplayRightToLeft/);
+  assert.match(app, /function exportExcelXml/);
+});
+
+test('a matching RTL Excel template can be downloaded for every active tree type', () => {
+  assert.match(page, /id="at-download-template"/);
+  assert.match(app, /function downloadExcelTemplate/);
+  assert.match(app, /templateInstructions\(cfg\)/);
+  assert.match(app, /XLSX\.utils\.aoa_to_sheet\(\[headers\]\)/);
+  assert.match(app, /XLSX\.utils\.book_append_sheet\(workbook, template, cfg\.sheetName\)/);
+  assert.match(app, /تعليمات الاستخدام/);
+  assert.match(app, /تنزيل نموذج Excel · /);
+  assert.match(app, /addEventListener\("click", downloadExcelTemplate\)/);
+  assert.match(app, /preferredSheet = currentMode\(\)\.sheetName/);
+});
+
+test('Excel import round-trips main account, cost-center and organization fields', () => {
+  for (const field of ['nameEn','classification','analyticType','cashFlowType','nature','reportType',
+    'lastReconciliation','generalAccount','useCostCenters','useProjects','contractType',
+    'modeType','responsible','modeExtra','branch','notes','createdBy','updatedBy']) {
+    assert.match(app, new RegExp(field));
+  }
+  assert.match(app, /function dateCell/);
+  assert.match(app, /function boolCell/);
+  assert.match(app, /missingParents/);
+  assert.match(app, /normalizeHeader/);
+  assert.match(app, /لم أجد الرمز الأعلى/);
 });
 
 test('organization tree visual layout positions every unit by hierarchy and connects parent branches', () => {
