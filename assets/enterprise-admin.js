@@ -2,7 +2,7 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
-var token='',companies=[],units=[],selected='';
+var token='',companies=[],units=[],people=[],employments=[],selected='';
 var typeLabels={branch:'فرع',department:'إدارة',section:'قسم',team:'فريق / شعبة',other:'أخرى'};
 function status(message,bad){$('ec-auth').textContent=message;$('ec-auth').className='ec-status'+(bad?' bad':'')}
 function request(path,method,data){
@@ -21,7 +21,8 @@ async function loadCompanies(){
  var result=await request('/api/enterprise/v1/companies');
  companies=Array.isArray(result.companies)?result.companies:[];
  companyOptions();
- if(selected)await loadUnits();else renderUnits();
+ await loadPeople();
+ if(selected){await loadUnits();await loadEmployments()}else{renderUnits();renderEmployments()}
 }
 function renderParentOptions(){
  var select=$('ec-unit-parent'),old=select.value;select.textContent='';
@@ -56,11 +57,76 @@ function renderUnits(){
  addBranch('',0,new Set());
 }
 async function loadUnits(){
- if(!selected){units=[];renderUnits();return}
+ if(!selected){units=[];renderUnits();renderEmployments();return}
  var result=await request('/api/enterprise/v1/org-units?companyId='+encodeURIComponent(selected));
  units=Array.isArray(result.orgUnits)?result.orgUnits:[];
- renderUnits();
+ renderUnits();renderEmployments();
 }
+
+function renderPeople(){
+ $('ec-people-count').textContent='عدد الأشخاص: '+people.length+' · الحد المعروض 500 سجل';
+ var select=$('ec-emp-person'),old=select.value;select.textContent='';
+ var first=document.createElement('option');first.value='';first.textContent='اختر الشخص';select.appendChild(first);
+ people.forEach(function(p){var o=document.createElement('option');o.value=p.person_id;o.textContent=p.display_name+(p.preferred_name?' · '+p.preferred_name:'');select.appendChild(o)});
+ if(people.some(function(p){return p.person_id===old}))select.value=old;
+ var box=$('ec-people-list');box.textContent='';
+ if(!people.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent='لا توجد سجلات أشخاص بعد.';box.appendChild(empty);return}
+ people.forEach(function(p){
+  var row=document.createElement('article');row.className='ec-node';
+  var main=document.createElement('div');main.className='ec-node-main';
+  var icon=document.createElement('span');icon.className='ec-node-icon';icon.textContent='👤';main.appendChild(icon);
+  var info=document.createElement('div');var title=document.createElement('strong');title.textContent=p.display_name;info.appendChild(title);
+  var meta=document.createElement('small');meta.textContent=(p.preferred_name||'لا يوجد اسم مفضل')+' · '+p.person_id;info.appendChild(meta);main.appendChild(info);row.appendChild(main);
+  var actions=document.createElement('div');actions.className='ec-actions';var state=document.createElement('span');state.className='ec-pill'+(p.status==='active'?'':' off');state.textContent=p.status==='active'?'نشط':'موقوف';actions.appendChild(state);
+  var toggle=document.createElement('button');toggle.type='button';toggle.className='ec-btn';toggle.textContent=p.status==='active'?'إيقاف':'تفعيل';
+  toggle.addEventListener('click',async function(){toggle.disabled=true;try{await request('/api/enterprise/v1/people/'+encodeURIComponent(p.person_id),'PUT',{status:p.status==='active'?'inactive':'active'});await loadPeople();status('تم تحديث حالة الشخص.')}catch(e){status(e.message,true)}finally{toggle.disabled=false}});
+  actions.appendChild(toggle);row.appendChild(actions);box.appendChild(row);
+ });
+}
+async function loadPeople(){
+ var result=await request('/api/enterprise/v1/people');
+ people=Array.isArray(result.people)?result.people:[];
+ renderPeople();
+}
+function renderEmployments(){
+ $('ec-employment-count').textContent=selected?'عدد علاقات العمل: '+employments.length:'اختر شركة لعرض الموظفين.';
+ var unit=$('ec-emp-unit'),old=unit.value;unit.textContent='';
+ var first=document.createElement('option');first.value='';first.textContent='بدون تحديد';unit.appendChild(first);
+ units.filter(function(u){return u.status==='active'}).forEach(function(u){var o=document.createElement('option');o.value=u.org_unit_id;o.textContent=u.name+' · '+(typeLabels[u.unit_type]||u.unit_type);unit.appendChild(o)});
+ if(units.some(function(u){return u.org_unit_id===old}))unit.value=old;
+ var box=$('ec-employment-list');box.textContent='';
+ if(!selected||!employments.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent=selected?'لا توجد علاقات عمل لهذه الشركة بعد.':'اختر شركة لعرض الموظفين.';box.appendChild(empty);return}
+ employments.forEach(function(e){
+  var row=document.createElement('article');row.className='ec-node';
+  var main=document.createElement('div');main.className='ec-node-main';var icon=document.createElement('span');icon.className='ec-node-icon';icon.textContent='▣';main.appendChild(icon);
+  var info=document.createElement('div');var title=document.createElement('strong');title.textContent=e.employee_number+' · '+e.display_name;info.appendChild(title);
+  var meta=document.createElement('small');meta.textContent=e.job_title+' · '+(e.org_unit_name||'بدون قسم')+' · '+e.valid_from;info.appendChild(meta);main.appendChild(info);row.appendChild(main);
+  var state=document.createElement('span');state.className='ec-pill'+(e.employment_status==='active'?'': ' off');state.textContent=({active:'على رأس العمل',on_leave:'إجازة',ended:'منتهية'})[e.employment_status]||e.employment_status;row.appendChild(state);box.appendChild(row);
+ });
+}
+async function loadEmployments(){
+ if(!selected){employments=[];renderEmployments();return}
+ var result=await request('/api/enterprise/v1/employments?companyId='+encodeURIComponent(selected));
+ employments=Array.isArray(result.employments)?result.employments:[];
+ renderEmployments();
+}
+$('ec-person-form').addEventListener('submit',async function(e){
+ e.preventDefault();var button=this.querySelector('button[type=submit]');button.disabled=true;
+ try{await request('/api/enterprise/v1/people','POST',{displayName:$('ec-person-name').value.trim(),preferredName:$('ec-person-preferred').value.trim()});$('ec-person-name').value='';$('ec-person-preferred').value='';await loadPeople();status('تم إنشاء سجل الشخص في قاعدة النواة التجريبية.')}catch(error){status(error.message,true)}finally{button.disabled=false}
+});
+$('ec-emp-save').addEventListener('click',async function(){
+ if(!selected){status('اختر الشركة أولاً.',true);return}
+ this.disabled=true;
+ try{
+  await request('/api/enterprise/v1/employments?companyId='+encodeURIComponent(selected),'POST',{
+   personId:$('ec-emp-person').value,employeeNumber:$('ec-emp-number').value.trim(),jobTitle:$('ec-emp-title').value.trim(),
+   orgUnitId:$('ec-emp-unit').value||null,validFrom:$('ec-emp-from').value,costCenterId:$('ec-emp-cost').value.trim()
+  });
+  $('ec-emp-number').value='';$('ec-emp-title').value='';$('ec-emp-cost').value='';
+  await loadEmployments();status('تم إنشاء علاقة العمل وربط الموظف بالشركة المحددة.');
+ }catch(error){status(error.message,true)}finally{this.disabled=false}
+});
+
 $('ec-company-form').addEventListener('submit',async function(e){
  e.preventDefault();var button=e.submitter||this.querySelector('button[type=submit]');button.disabled=true;
  try{
@@ -78,7 +144,7 @@ $('ec-unit-form').addEventListener('submit',async function(e){
   await loadUnits();status('تمت إضافة الوحدة التنظيمية بنجاح.');
  }catch(error){status(error.message,true)}finally{button.disabled=false}
 });
-$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();status('تم تحميل هيكل الشركة المحددة.')}catch(e){status(e.message,true)}});
+$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();await loadEmployments();status('تم تحميل هيكل الشركة المحددة وموظفيها.')}catch(e){status(e.message,true)}});
 $('ec-refresh').addEventListener('click',async function(){this.disabled=true;try{await loadCompanies();status('تم تحديث بيانات الشركات والوحدات.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){status('رابط الخادم غير مضبوط في إعدادات الموقع.',true);return}
