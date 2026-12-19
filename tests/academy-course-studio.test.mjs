@@ -301,16 +301,16 @@ test('the diagnostic assessment is server-graded and its correct answers are not
   assert.ok(!academy.includes('Number(x.value)===q[2]'));
 });
 
-test('linked enterprise employment supplies department and job-title targeting to the academy in Preview', () => {
-  assert.ok(worker.includes('async function academyLinkedEmploymentProfile(env, provider, subject)'));
-  assert.ok(worker.includes('if (!env.CORE_DB || !subject || !["firebase", "internal"].includes(provider)) return null'));
-  assert.ok(worker.includes('"enterprise-account-link:v1:" + provider + ":" + subject'));
-  assert.ok(worker.includes('FROM account_links l JOIN employments e ON e.person_id=l.person_id'));
-  assert.ok(worker.includes("e.employment_status IN ('active','on_leave')"));
-  assert.ok(worker.includes('function academyMergeLinkedEmploymentProfile(profile, linked)'));
-  assert.ok(worker.includes('profile && profile.departments'));
-  assert.ok(worker.includes('profile && profile.jobTitles'));
-  assert.ok(worker.includes('await academyLinkedEmploymentProfile(env, provider, subject)'));
+test('academy learner targeting is sourced from the Tools Center profile only', () => {
+  assert.ok(worker.includes('async function academyLearnerProfile(env, identity)'));
+  assert.ok(worker.includes('env.ACCESS_KV.get(MEMBER_PREFIX + subject, "json")'));
+  assert.ok(worker.includes('String(member && member.department || "").trim()'));
+  assert.ok(worker.includes('String(member && member.jobTitle || "").trim()'));
+  assert.ok(worker.includes('departments: department ? [department] : []'));
+  assert.ok(worker.includes('jobTitles: jobTitle ? [jobTitle] : []'));
+  assert.ok(!worker.includes('CORE_DB'));
+  assert.ok(!worker.includes('account_links'));
+  assert.ok(!worker.includes('academyLinkedEmploymentProfile'));
 });
 
 test('static course answer keys stay in the Worker and all built-in quiz submissions use its attempt endpoint', () => {
@@ -334,11 +334,15 @@ test('academy department managers are appointed by the system administrator and 
   assert.ok(academy.includes('if(!canReview){home();return}'));
 });
 
-test('academy review directory enriches employees from linked company employment records', () => {
-  assert.ok(worker.includes('async function academyLinkedEmploymentProfile(env, provider, subject)'));
-  assert.ok(worker.includes('const profile = await academyProfileBySubject(env, subject) || {}'));
-  assert.ok(worker.includes('employeeNumbers: Array.isArray(profile.employeeNumbers) ? profile.employeeNumbers : []'));
+test('academy review directory reads profiles from Tools Center membership only', () => {
+  assert.ok(worker.includes('async function academyProfileBySubject(env, subject)'));
+  assert.ok(worker.includes('const member = await env.ACCESS_KV.get(MEMBER_PREFIX + value, "json")'));
+  assert.ok(worker.includes('displayName: String(member.displayName || member.email || value).slice(0, 80)'));
+  assert.ok(worker.includes('departments: department ? [department] : []'));
   assert.ok(worker.includes('departments: academyCleanAudienceList(profile.departments'));
+  assert.ok(!worker.includes('CORE_DB'));
+  assert.ok(!worker.includes('CORE_COMPANY_PREFIX'));
+  assert.ok(!worker.includes('account_links'));
 });
 
 test('academy assignments support the eight built-in learning tracks', () => {
