@@ -116,3 +116,6 @@ button,select{font:inherit}
 .setup-guide-next-state{flex:0 0 auto;border-radius:20px;background:#e6ecef;color:#536b75;padding:5px 9px;font-size:10px;font-weight:800}
 .setup-guide-footnote{font-size:10px;color:#8a969c;line-height:1.8;margin:12px 2px 0}
 @media(max-width:650px){.setup-guide-steps{grid-template-columns:1fr}.setup-guide-next{align-items:flex-start;flex-direction:column}.setup-guide-header{display:block}.setup-guide-refresh{margin-top:10px;width:100%}}
+
+.setup-step-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:auto}
+.setup-step-action.secondary{background:#fff;color:#536a73;border-color:#dfe7e9}
