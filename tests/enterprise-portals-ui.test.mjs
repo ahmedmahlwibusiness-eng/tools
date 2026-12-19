@@ -66,7 +66,13 @@ test('Preview lab landing page reveals test links only after a server-side syste
   assert.match(labHtml, /enterprise-manager\.html/);
   assert.match(labHtml, /enterprise-link\.html/);
   assert.match(labHtml, /بيانات تجريبية فقط/);
-  assert.match(labJs, /\/api\/enterprise\/v1\/lab-access/);
+  assert.match(labJs, /\/api\/enterprise-lab\/access/);
+  assert.match(adminJs, /labMode/);
+  assert.match(managerJs, /labMode/);
+  assert.match(linkJs, /labMode/);
+  assert.match(adminJs, /enterprise-lab\/v1/);
+  assert.match(managerJs, /enterprise-lab\/v1/);
+  assert.match(linkJs, /enterprise-lab\/v1/);
   assert.match(labJs, /result\.role!=='system_admin'/);
   assert.match(labJs, /app\.hidden=false/);
 });
