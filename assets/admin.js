@@ -457,17 +457,48 @@ async function saveAll(){
 }
 
 function internalAuditActionLabel(action){
- var labels={login:'تسجيل دخول',owner_bootstrap:'تهيئة مالك النظام',user_created:'إنشاء حساب',profile_updated:'تحديث الملف الوظيفي',management_permissions_updated:'تحديث صلاحيات موظفي الإدارة',password_reset_issued:'إصدار رمز استرداد',password_reset_completed:'إعادة تعيين كلمة المرور',password_changed:'تغيير كلمة المرور',account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات'};
+ var labels={
+  login:'تسجيل دخول',owner_bootstrap:'تهيئة مالك النظام',user_created:'إنشاء حساب',user_deleted:'حذف حساب',
+  member_deleted:'حذف عضوية بريدية',profile_updated:'تحديث الملف الوظيفي',
+  management_permissions_updated:'تحديث صلاحيات موظفي الإدارة',password_reset_issued:'إصدار رمز استرداد',
+  password_reset_completed:'إعادة تعيين كلمة المرور',password_changed:'تغيير كلمة المرور',
+  account_enabled:'تفعيل حساب',account_disabled:'إيقاف حساب',sessions_revoked:'إنهاء الجلسات',
+  owner_recovery_email_verification_sent:'إرسال رمز توثيق بريد الاسترداد',
+  owner_recovery_email_verified:'توثيق بريد الاسترداد',owner_password_reset_requested:'طلب استرداد كلمة مرور المالك',
+  owner_password_reset_completed:'إتمام استرداد كلمة مرور المالك'
+ };
  return labels[action]||action;
 }
-async function loadInternalAudit(){
- var status=$('internal-audit-status'),box=$('internal-audit-list');if(!status||!box)return;
- status.textContent='جارٍ تحميل سجل النشاط…';
+var internalAuditEvents=[],internalAuditNextPageToken=null,internalAuditLoading=false;
+function internalAuditRoleLabel(role){
+ return role==='owner'?'مالك النظام':role==='assistant'?'مساعد مدير النظام':role==='admin'?'مدير قديم':role==='user'?'مستخدم داخلي':role==='member'?'عضو بالبريد':'غير محدد';
+}
+function internalAuditQuery(reset){
+ var params=new URLSearchParams();
+ params.set('limit','50');
+ var actor=$('internal-audit-actor-filter'),action=$('internal-audit-action-filter');
+ var from=$('internal-audit-from'),to=$('internal-audit-to');
+ if(actor&&actor.value.trim())params.set('actor',actor.value.trim());
+ if(action&&action.value)params.set('action',action.value);
+ if(from&&from.value)params.set('from',from.value);
+ if(to&&to.value)params.set('to',to.value);
+ if(!reset&&internalAuditNextPageToken)params.set('pageToken',internalAuditNextPageToken);
+ return params.toString();
+}
+async function loadInternalAudit(reset){
+ var status=$('internal-audit-status'),box=$('internal-audit-list'),more=$('internal-audit-load-more');
+ if(!status||!box||internalAuditLoading)return;
+ if(reset!==false){internalAuditEvents=[];internalAuditNextPageToken=null;box.textContent='';}
+ internalAuditLoading=true;
+ status.textContent=internalAuditNextPageToken?'جارٍ تحميل السجلات التالية…':'جارٍ تحميل سجل النشاط وتطبيق عوامل التصفية…';
+ if(more)more.disabled=true;
  try{
-  var result=await request('/api/admin/internal-audit','GET',null,adminToken);
+  var result=await request('/api/admin/internal-audit?'+internalAuditQuery(reset===false),'GET',null,adminToken);
   var events=Array.isArray(result.events)?result.events:[];
-  box.textContent='';
-  if(!events.length)box.appendChild(makeEmpty('لا توجد أحداث مسجلة حتى الآن.'));
+  internalAuditEvents=internalAuditEvents.concat(events);
+  internalAuditNextPageToken=result.nextPageToken||null;
+  if(reset!==false)box.textContent='';
+  if(!internalAuditEvents.length)box.appendChild(makeEmpty(result.hasMore?'لا توجد نتائج مطابقة في هذه الصفحة؛ يمكنك تحميل الصفحة التالية.':'لا توجد سجلات مطابقة لعوامل التصفية.'));
   events.forEach(function(event){
    var row=document.createElement('article');row.className='reminder-admin-row';
    var head=document.createElement('div');head.className='reminder-head';
@@ -476,11 +507,34 @@ async function loadInternalAudit(){
    row.appendChild(head);
    var meta=document.createElement('small');meta.className='muted';
    var date=event.at?new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.at)):'';
-   meta.textContent=(event.target?'الحساب: '+event.target+' · ':'')+date;
-   row.appendChild(meta);box.appendChild(row);
+   meta.textContent='الصلاحية: '+internalAuditRoleLabel(event.actorRole)+(event.target?' · المستهدف: '+event.target:'')+' · '+date;
+   row.appendChild(meta);
+   box.appendChild(row);
   });
-  status.textContent='آخر '+events.length+' عملية محفوظة. تُحتفظ السجلات لمدة 180 يوماً.';
- }catch(error){status.textContent='تعذّر تحميل سجل النشاط: '+error.message;box.textContent=''}
+  status.textContent='المعروض '+internalAuditEvents.length+' سجل'+(internalAuditNextPageToken?' · توجد صفحات أخرى':' · وصلت إلى أحدث/أقدم السجلات المطابقة')+'. مدة الاحتفاظ 180 يوماً.';
+  if(more){more.hidden=!internalAuditNextPageToken;more.disabled=false;}
+ }catch(error){
+  status.textContent='تعذّر تحميل سجل النشاط: '+error.message;
+  if(more)more.disabled=false;
+ }finally{internalAuditLoading=false;}
+}
+function internalAuditCsvCell(value){
+ var text=String(value==null?'':value);
+ if(/^\\s*[=+\\-@]/.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+}
+function exportInternalAudit(){
+ if(!internalAuditEvents.length){$('internal-audit-status').textContent='لا توجد سجلات محمّلة للتصدير.';return;}
+ var headers=['التاريخ','الإجراء','المنفذ','نوع الحساب','الصلاحية','الحساب المستهدف','النتيجة'];
+ var rows=internalAuditEvents.map(function(event){
+  return [event.at||'',internalAuditActionLabel(event.action),event.actor||'',event.actorType||'',internalAuditRoleLabel(event.actorRole),event.target||'',event.result||'success'];
+ });
+ var csv='\\ufeff'+[headers].concat(rows).map(function(row){return row.map(internalAuditCsvCell).join(',')}).join('\\r\\n');
+ var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+ var url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='tools-center-audit-'+new Date().toISOString().slice(0,10)+'.csv';
+ document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ $('internal-audit-status').textContent='تم تجهيز ملف CSV يحتوي على '+internalAuditEvents.length+' سجل محمّل.';
 }
 function internalRoleLabel(role){return role==='owner'?'مالك النظام':role==='admin'?'مدير الإدارة':role==='assistant'?'مساعد مدير النظام':'موظف'}
 function renderInternalUsers(){
@@ -926,6 +980,13 @@ async function loadSecurityOverview(){
   $('security-email-active').textContent=String(result.emailActive||0);
   $('security-active-sessions').textContent=String(result.activeSessions||0);
   $('security-backup-records').textContent=String(result.backupRecordCount||0);
+  var recoveryStatus=$('security-owner-recovery-status'),recovery=result.ownerRecovery||{};
+  if(recoveryStatus){
+   if(recovery.ready===true)recoveryStatus.textContent='جاهز للاسترداد عبر البريد: '+(recovery.maskedEmail||'بريد موثّق')+'. ربط Gmail يعمل.';
+   else if(!recovery.emailVerified&&!recovery.mailRelayConfigured)recoveryStatus.textContent='غير جاهز بعد: لم يتم توثيق بريد الاسترداد ولم يكتمل ربط Gmail. افتح إعدادات حساب المالك لإكمال الخطوتين.';
+   else if(!recovery.emailVerified)recoveryStatus.textContent='ربط Gmail متوفر، لكن لا يوجد بريد استرداد موثّق. أضف البريد وأكّد رمز التحقق من إعدادات حساب المالك.';
+   else recoveryStatus.textContent='البريد موثّق ('+(recovery.maskedEmail||'')+'), لكن إعداد Gmail غير مكتمل. أكمل GMAIL_RELAY_URL وGMAIL_RELAY_SECRET في إعدادات Cloudflare.';
+  }
   status.textContent='آخر فحص: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(result.generatedAt))+
    ' · حسابات موقوفة: '+(result.internalDisabled||0)+' · عضويات معلقة/موقوفة: '+(result.emailSuspended||0)+
    ' · سجلات مؤقتة لا تدخل النسخة: '+(result.excludedEphemeralCount||0);
@@ -1126,7 +1187,10 @@ document.addEventListener('DOMContentLoaded',async function(){
  }
  if(adminContext.canManageGlobalSettings){
   loadInternalAudit();
-  $('refresh-internal-audit').addEventListener('click',loadInternalAudit);
+  $('refresh-internal-audit').addEventListener('click',function(){loadInternalAudit(true)});
+  $('filter-internal-audit').addEventListener('click',function(){loadInternalAudit(true)});
+  $('internal-audit-load-more').addEventListener('click',function(){loadInternalAudit(false)});
+  $('export-internal-audit').addEventListener('click',exportInternalAudit);
  }
  var recoveryPassword=$('owner-recovery-current-password');
  var recoveryPasswordToggle=$('owner-recovery-password-toggle');
