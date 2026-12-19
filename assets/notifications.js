@@ -53,6 +53,7 @@ function updateBadge(){
   button.title=unread?'لديك '+unread+' إشعار غير مقروء':'الإشعارات وطلبات الاعتماد';
 }
 function render(){
+  updateBadge();
   if(!panel)return;
   var list=panel.querySelector('.app-notification-list');
   var count=panel.querySelector('.app-notification-count');
@@ -98,7 +99,6 @@ function render(){
     });
   }
   list.scrollTop=old;
-  updateBadge();
 }
 function positionPanel(){
   if(!panel||panel.hidden)return;
@@ -200,6 +200,10 @@ D.addEventListener('keydown',function(event){
 load(false);
 timer=window.setInterval(function(){
   if(D.visibilityState!=='hidden')load(false);
-},30000);
+},5000);
+D.addEventListener('visibilitychange',function(){
+  if(D.visibilityState==='visible')load(false);
+});
+window.addEventListener('focus',function(){load(false)});
 window.addEventListener('beforeunload',function(){if(timer)window.clearInterval(timer)});
 })();
