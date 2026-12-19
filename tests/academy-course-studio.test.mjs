@@ -241,7 +241,8 @@ test('academy learning materials library is admin-managed, HTTPS-only and filter
 
 test('course feedback is account-scoped, completion-gated and only aggregated for administrators', () => {
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback"'));
-  assert.ok(worker.includes('completedIds.has(courseId)'));
+  assert.ok(worker.includes('if (!verifiedPass)'));
+  assert.ok(worker.includes('item && item.verified === true && item.track === courseId && Number(item.score) >= 70'));
   assert.ok(worker.includes('verifiedPass'));
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback/summary"'));
   assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
@@ -257,4 +258,54 @@ test('academy learners can rate completed courses and administrators see an aggr
   assert.ok(academy.includes('data-action="feedback"'));
   assert.ok(academy.includes('data-action="feedback-summary"'));
   assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments(),loadEvaluation(),loadMaterials(),loadCourseFeedback()])'));
+});
+
+test('all eight built-in academy tracks are graded on the Worker and answer keys are absent from browser assets', () => {
+  const builtInIds = ['general','accounting','factory','communication','digital','safety','leadership','problem'];
+  for (const id of builtInIds) {
+    assert.ok(worker.includes(id + ': { title:'));
+
+  }
+  assert.ok(worker.includes('const ACADEMY_STATIC_COURSE_META = {'));
+  assert.ok(worker.includes('staticCourse.answers.map(answer =>'));
+  assert.ok(worker.includes('attempts.push({ track, score, at, verified: true })'));
+  assert.ok(academy.includes("api('/api/academy/attempt','POST'") || academy.includes("api('/api/academy/attempt'"));
+  assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
+  assert.ok(!academy.includes('ok=v===q[2]'));
+});
+
+test('legacy built-in progress remains visible but client-side attempts cannot become verified completions', () => {
+  assert.ok(worker.includes('const verifiedCourseIds = new Set([...customIds, ...ACADEMY_STATIC_COURSE_IDS])'));
+  assert.ok(worker.includes('!verifiedCourseIds.has(x)'));
+  assert.ok(worker.includes('legacyStaticAttempts'));
+  assert.ok(worker.includes('legacyStaticLessons'));
+  assert.ok(worker.includes('verifiedCourseAttempts.filter(x => Number(x.score) >= 70)'));
+});
+
+test('built-in tracks can receive official certificates and feedback only after a fresh server-verified pass', () => {
+  assert.ok(worker.includes('const staticCourse = ACADEMY_STATIC_COURSE_META[courseId] || null'));
+  assert.ok(worker.includes('const courseTitle = staticCourse ? staticCourse.title'));
+  assert.ok(worker.includes('item && item.verified === true && item.track === courseId && Number(item.score) >= 70'));
+  assert.ok(worker.includes('if (!verifiedPass)'));
+  assert.ok(academy.includes('var eligible=tracks.filter(function(course)'));
+  assert.ok(academy.includes("var course=tracks.find(function(item){return item.id===courseId})"));
+});
+
+test('the diagnostic assessment is server-graded and its correct answers are not shipped to the browser', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/diagnostic" && request.method === "POST"'));
+  assert.ok(worker.includes('const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0]'));
+  assert.ok(worker.includes('verified: true'));
+  assert.ok(worker.includes('previous.diagnostic && typeof previous.diagnostic === "object"'));
+  assert.ok(academy.includes("api('/api/academy/diagnostic','POST'"));
+  assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4]\]/.test(academy));
+  assert.ok(!academy.includes('Number(x.value)===q[2]'));
+});
+
+test('static course answer keys stay in the Worker and all built-in quiz submissions use its attempt endpoint', () => {
+  assert.ok(worker.includes('general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] }'));
+  assert.ok(worker.includes('accounting: { title: "المهارات المالية والمحاسبية", answers: [2, 1, 1] }'));
+  assert.ok(worker.includes('digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] }'));
+  assert.ok(academy.includes("api('/api/academy/attempt','POST'"));
+  assert.ok(!academy.includes('ok=v===q[2]'));
+  assert.ok(!/\['[^']*',\s*\[[^\]]*\],\s*[0-4],\s*'[^']*'\]/.test(academy));
 });
