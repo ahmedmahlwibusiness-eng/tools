@@ -961,7 +961,7 @@ const inspectorCreate=await worker.fetch(new Request('https://worker.test/api/ad
 }),env);
 if(inspectorCreate.status!==201) throw new Error('owner could not create a diagnostics-only assistant: '+inspectorCreate.status+' '+JSON.stringify(await inspectorCreate.json()));
 const inspectorLoginResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
- method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.77'},
  body:JSON.stringify({username:'sysinspector',password:'InspectorTempPass-2026!'})
 }),env);
 const inspectorLogin=await inspectorLoginResponse.json();
