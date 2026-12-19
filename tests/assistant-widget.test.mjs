@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const widget = await readFile(new URL('../assets/assistant-widget.js', import.meta.url), 'utf8');
+const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const css = await readFile(new URL('../assets/assistant-widget.css', import.meta.url), 'utf8');
+
+test('global assistant is mounted through the shared core on authenticated pages', () => {
+  assert.match(core, /function loadAssistantWidget\(\)/);
+  assert.match(core, /loadAssistantWidget\(\)/);
+  assert.match(widget, /tg-global-assistant/);
+  assert.match(widget, /G\.loggedIn\(\)/);
+});
+
+test('assistant sends through existing ai_assistant permission and Gemini engine', () => {
+  assert.match(widget, /toolId:\s*'ai_assistant'/);
+  assert.match(widget, /AI\.ask\(prompt/);
+  assert.match(widget, /G\.allowedIds\(\)/);
+  assert.match(widget, /ai_assistant/);
+});
+
+test('contextual guides exist for the main tools', () => {
+  for (const route of ['account-tree.html', 'pdf-to-excel.html', 'image-to-text.html', 'reconcile.html', 'budget.html', 'overtime.html', 'admin.html', 'academy.html']) {
+    assert.ok(widget.includes("'" + route + "'"), 'missing route guide: ' + route);
+  }
+  assert.match(widget, /pageContext\(\)/);
+});
+
+test('assistant context does not read form inputs or user-entered work data', () => {
+  assert.doesNotMatch(widget, /querySelectorAll\(['"](?:input|textarea|select)/);
+  assert.doesNotMatch(widget, /localStorage|sessionStorage/);
+  assert.match(widget, /لا يقرأ/); // privacy boundary is kept in the source-level contract
+});
+
+test('assistant output is inserted as plain text and widget is responsive', () => {
+  assert.match(widget, /body\.textContent\s*=/);
+  assert.match(widget, /answerBody\.textContent\s*=/);
+  assert.match(css, /@media\(max-width:540px\)/);
+  assert.match(css, /prefers-reduced-motion/);
+});
