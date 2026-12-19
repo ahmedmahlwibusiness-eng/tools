@@ -568,7 +568,7 @@ async function bootstrapInternalOwner(){
   await request('/api/admin/internal-users/bootstrap','POST',{username,password,displayName,jobTitle},adminToken);
   $('owner-password').value='';$('internal-bootstrap-box').hidden=true;
   $('internal-users-status').textContent='تم إنشاء الحساب الرئيسي. سجّل الخروج من الحساب الحالي ثم ادخل بالحساب الجديد؛ سيُطلب منك تعيين كلمة مرور خاصة.';
-  await if(!adminContext.isAssistant)loadInternalUsers();await loadInternalAudit();
+  await loadInternalUsers();await loadInternalAudit();
  }catch(error){$('internal-users-status').textContent='تعذّر إنشاء الحساب الرئيسي: '+error.message}
  finally{button.disabled=false}
 }
