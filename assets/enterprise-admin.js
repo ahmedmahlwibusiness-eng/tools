@@ -2,7 +2,7 @@
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim().replace(/\/+$/,'');
-var token='',companies=[],units=[],people=[],employments=[],selected='';
+var token='',companies=[],units=[],people=[],employments=[],jobTitles=[],costCenters=[],grants=[],selected='';
 var typeLabels={branch:'فرع',department:'إدارة',section:'قسم',team:'فريق / شعبة',other:'أخرى'};
 function status(message,bad){$('ec-auth').textContent=message;$('ec-auth').className='ec-status'+(bad?' bad':'')}
 function request(path,method,data){
@@ -22,7 +22,7 @@ async function loadCompanies(){
  companies=Array.isArray(result.companies)?result.companies:[];
  companyOptions();
  await loadPeople();
- if(selected){await loadUnits();await loadEmployments()}else{renderUnits();renderEmployments()}
+ if(selected){await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants()}else{renderUnits();renderEmployments()}
 }
 function renderParentOptions(){
  var select=$('ec-unit-parent'),old=select.value;select.textContent='';
@@ -110,6 +110,37 @@ async function loadEmployments(){
  employments=Array.isArray(result.employments)?result.employments:[];
  renderEmployments();
 }
+
+async function loadCatalogs(){
+ if(!selected)return;
+ var jobs=await request('/api/enterprise/v1/job-titles?companyId='+encodeURIComponent(selected));
+ var costs=await request('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selected));
+ jobTitles=Array.isArray(jobs.items)?jobs.items:[];costCenters=Array.isArray(costs.items)?costs.items:[];
+ renderCatalogs();
+}
+function renderCatalogs(){
+ function list(id,items,kind){
+  var box=$(id);box.textContent='';
+  if(!items.length){var e=document.createElement('div');e.className='ec-empty';e.textContent='لا توجد سجلات.';box.appendChild(e);return}
+  items.forEach(function(x){var row=document.createElement('article');row.className='ec-node';var info=document.createElement('div');var strong=document.createElement('strong');strong.textContent=x.name;info.appendChild(strong);var small=document.createElement('small');small.textContent=x.code+' · '+(x.status==='active'?'نشط':'موقوف');info.appendChild(small);row.appendChild(info);var b=document.createElement('button');b.className='ec-btn';b.type='button';b.textContent=x.status==='active'?'إيقاف':'تفعيل';b.addEventListener('click',async function(){b.disabled=true;try{await request('/api/enterprise/v1/'+kind+'/'+encodeURIComponent(x[kind==='job-titles'?'job_title_id':'cost_center_id'])+'?companyId='+encodeURIComponent(selected),'PUT',{status:x.status==='active'?'inactive':'active'});await loadCatalogs()}catch(e){status(e.message,true)}finally{b.disabled=false}});row.appendChild(b);box.appendChild(row)})
+ }
+ list('ec-job-list',jobTitles,'job-titles');list('ec-cc-list',costCenters,'cost-centers');
+ var p=$('ec-cc-parent'),old=p.value;p.textContent='';var root=document.createElement('option');root.value='';root.textContent='مركز رئيسي';p.appendChild(root);
+ costCenters.filter(function(c){return c.status==='active'}).forEach(function(c){var o=document.createElement('option');o.value=c.cost_center_id;o.textContent=c.name+' · '+c.code;p.appendChild(o)});
+ if(costCenters.some(function(c){return c.cost_center_id===old}))p.value=old;
+}
+async function loadGrants(){
+ if(!selected)return;var result=await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected));grants=Array.isArray(result.grants)?result.grants:[];renderGrants();
+}
+function renderGrants(){
+ var box=$('ec-grant-list');box.textContent='';
+ if(!grants.length){var e=document.createElement('div');e.className='ec-empty';e.textContent='لا توجد منح صلاحيات لهذه الشركة.';box.appendChild(e);return}
+ grants.forEach(function(g){var row=document.createElement('article');row.className='ec-node';var info=document.createElement('div');var strong=document.createElement('strong');strong.textContent=g.resource_id+' · '+g.subject_id;info.appendChild(strong);var small=document.createElement('small');small.textContent=g.subject_type+' · '+g.effect+' · '+g.actions_json+' · '+g.status;info.appendChild(small);row.appendChild(info);if(g.status==='active'){var b=document.createElement('button');b.type='button';b.className='ec-btn';b.textContent='إلغاء المنح';b.addEventListener('click',async function(){b.disabled=true;try{await request('/api/enterprise/v1/grants/'+encodeURIComponent(g.grant_id)+'?companyId='+encodeURIComponent(selected),'PUT',{});await loadGrants();status('تم إلغاء المنح مع الاحتفاظ بسجلها.')}catch(e){status(e.message,true)}finally{b.disabled=false}});row.appendChild(b)}box.appendChild(row)})
+}
+$('ec-job-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/job-titles?companyId='+encodeURIComponent(selected),'POST',{code:$('ec-job-code').value.trim(),name:$('ec-job-name').value.trim()});$('ec-job-code').value='';$('ec-job-name').value='';await loadCatalogs();status('تمت إضافة المسمى الوظيفي.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
+$('ec-cc-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selected),'POST',{code:$('ec-cc-code').value.trim(),name:$('ec-cc-name').value.trim(),parentCostCenterId:$('ec-cc-parent').value||null});$('ec-cc-code').value='';$('ec-cc-name').value='';await loadCatalogs();status('تمت إضافة مركز التكلفة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
+$('ec-grant-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected),'POST',{subjectType:$('ec-grant-subject-type').value,subjectId:$('ec-grant-subject').value.trim(),resourceType:$('ec-grant-resource-type').value,resourceId:$('ec-grant-resource').value.trim(),actions:$('ec-grant-actions').value.split(',').map(function(x){return x.trim()}).filter(Boolean),effect:$('ec-grant-effect').value,validFrom:$('ec-grant-from').value,validTo:$('ec-grant-to').value,reason:$('ec-grant-reason').value.trim()});$('ec-grant-subject').value='';$('ec-grant-resource').value='';$('ec-grant-actions').value='';$('ec-grant-reason').value='';await loadGrants();status('تم تسجيل منح الصلاحية ضمن الشركة المحددة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
+
 $('ec-person-form').addEventListener('submit',async function(e){
  e.preventDefault();var button=this.querySelector('button[type=submit]');button.disabled=true;
  try{await request('/api/enterprise/v1/people','POST',{displayName:$('ec-person-name').value.trim(),preferredName:$('ec-person-preferred').value.trim()});$('ec-person-name').value='';$('ec-person-preferred').value='';await loadPeople();status('تم إنشاء سجل الشخص في قاعدة النواة التجريبية.')}catch(error){status(error.message,true)}finally{button.disabled=false}
@@ -144,7 +175,7 @@ $('ec-unit-form').addEventListener('submit',async function(e){
   await loadUnits();status('تمت إضافة الوحدة التنظيمية بنجاح.');
  }catch(error){status(error.message,true)}finally{button.disabled=false}
 });
-$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();await loadEmployments();status('تم تحميل هيكل الشركة المحددة وموظفيها.')}catch(e){status(e.message,true)}});
+$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants();status('تم تحميل هيكل الشركة والموظفين والمسميات ومراكز التكلفة والصلاحيات.')}catch(e){status(e.message,true)}});
 $('ec-refresh').addEventListener('click',async function(){this.disabled=true;try{await loadCompanies();status('تم تحديث بيانات الشركات والوحدات.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){status('رابط الخادم غير مضبوط في إعدادات الموقع.',true);return}
