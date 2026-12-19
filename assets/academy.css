@@ -79,3 +79,10 @@
  .academy-certificate-inner{min-height:158mm!important;padding:6mm!important}
  .academy-no-print{display:none!important}
 }
+
+.academy-table-scroll{width:100%;overflow-x:auto}
+.academy-table-scroll table{min-width:760px}
+.academy-admin-table td small{display:block;color:var(--muted);font-size:.76rem;margin-top:.2rem}
+.academy-gap-bar{margin-top:.3rem;width:86px;height:7px;overflow:hidden;border-radius:99px;background:var(--line)}
+.academy-gap-bar i{display:block;height:100%;background:var(--c2);border-radius:99px}
+.academy-report-toolbar{align-items:flex-start}
