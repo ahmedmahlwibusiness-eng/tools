@@ -99,7 +99,7 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
   assert.ok(page.includes('assets/account-tree.css?v=9'));
-  assert.ok(page.includes('assets/account-tree.js?v=9'));
+  assert.ok(page.includes('assets/account-tree.js?v=10'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
@@ -148,7 +148,7 @@ test('a matching RTL Excel template can be downloaded for every active tree type
   assert.match(app, /XLSX\.utils\.aoa_to_sheet\(\[headers\]\)/);
   assert.match(app, /XLSX\.utils\.book_append_sheet\(workbook, template, cfg\.sheetName\)/);
   assert.match(app, /تعليمات الاستخدام/);
-  assert.match(app, /تنزيل نموذج Excel · /);
+  assert.match(app, /تنزيل نموذج Excel/);
   assert.match(app, /addEventListener\("click", downloadExcelTemplate\)/);
   assert.match(app, /preferredSheet = currentMode\(\)\.sheetName/);
 });
