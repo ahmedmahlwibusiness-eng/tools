@@ -42,6 +42,8 @@ jobs:
           node --check assets/reminders.js
           node --check assets/tasks.js
           node --check assets/core.js
+          node --check assets/account-tree-model.js
+          node --check assets/account-tree.js
           node --check assets/academy.js
           node --check assets/chat.js
           node --check assets/budget.js
