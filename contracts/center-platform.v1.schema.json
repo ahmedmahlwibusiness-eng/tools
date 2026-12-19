@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ahmedmahlwibusiness-eng.github.io/tools/contracts/center-platform.v1.schema.json",
+  "title": "Tools Center Platform Contract",
+  "description": "Shared compatibility contract for the Tools Center. It does not define or connect the separate ERP system.",
+  "type": "object",
+  "required": [
+    "contractVersion",
+    "roles",
+    "userProfile",
+    "permissionActions",
+    "toolRequirements",
+    "dataBoundaries"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "roles": {
+      "type": "object",
+      "required": [
+        "owner",
+        "assistant",
+        "user"
+      ],
+      "properties": {
+        "owner": {
+          "const": "system_owner"
+        },
+        "assistant": {
+          "const": "system_assistant"
+        },
+        "user": {
+          "const": "user"
+        },
+        "legacyStoredRole": {
+          "const": "admin"
+        },
+        "legacyHandling": {
+          "const": "preserve_without_automatic_privilege_change"
+        }
+      },
+      "additionalProperties": false
+    },
+    "userProfile": {
+      "type": "object",
+      "required": [
+        "userId",
+        "displayName",
+        "jobTitle",
+        "department",
+        "status"
+      ],
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Stable internal identifier; must not be derived from job title."
+        },
+        "employeeNumber": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "specialization": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "directManagerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended",
+            "pending"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "permissionActions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "view",
+          "create",
+          "edit",
+          "delete",
+          "approve",
+          "manage"
+        ]
+      }
+    },
+    "toolRequirements": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "identity",
+          "tool_access",
+          "organization_directory",
+          "notifications",
+          "audit_log",
+          "settings",
+          "backup_export"
+        ]
+      }
+    },
+    "dataBoundaries": {
+      "type": "object",
+      "required": [
+        "toolDataIsolated",
+        "academyBelongsToCenter",
+        "erpIsIndependent"
+      ],
+      "properties": {
+        "toolDataIsolated": {
+          "const": true
+        },
+        "academyBelongsToCenter": {
+          "const": true
+        },
+        "erpIsIndependent": {
+          "const": true
+        },
+        "noImplicitCrossToolAccess": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
