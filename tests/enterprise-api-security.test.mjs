@@ -1,0 +1,327 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../worker/index.js';
+
+const textEncoder = new TextEncoder();
+const base64url = bytes => Buffer.from(bytes).toString('base64url');
+const encodeJson = value => base64url(textEncoder.encode(JSON.stringify(value)));
+const nowSeconds = Math.floor(Date.now() / 1000);
+const projectId = 'enterprise-api-security-test';
+
+const signingKeys = await crypto.subtle.generateKey({
+  name: 'RSASSA-PKCS1-v1_5',
+  modulusLength: 2048,
+  publicExponent: new Uint8Array([1, 0, 1]),
+  hash: 'SHA-256'
+}, true, ['sign', 'verify']);
+const jwk = await crypto.subtle.exportKey('jwk', signingKeys.publicKey);
+jwk.kid = 'enterprise-api-test-key';
+jwk.alg = 'RS256';
+jwk.use = 'sig';
+
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async input => {
+  if (String(input).includes('securetoken@system.gserviceaccount.com')) {
+    return new Response(JSON.stringify({ keys: [jwk] }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300' }
+    });
+  }
+  return originalFetch(input);
+};
+
+async function firebaseToken(uid, email) {
+  const header = encodeJson({ alg: 'RS256', typ: 'JWT', kid: jwk.kid });
+  const payload = encodeJson({
+    aud: projectId,
+    iss: 'https://securetoken.google.com/' + projectId,
+    sub: uid,
+    email,
+    email_verified: true,
+    firebase: { sign_in_provider: 'password', identities: { email: [email] } },
+    iat: nowSeconds,
+    auth_time: nowSeconds,
+    exp: nowSeconds + 3600
+  });
+  const unsigned = header + '.' + payload;
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5', signingKeys.privateKey, textEncoder.encode(unsigned)
+  );
+  return unsigned + '.' + base64url(new Uint8Array(signature));
+}
+
+class TestKv {
+  constructor() { this.values = new Map(); }
+  async get(key, type) {
+    const value = this.values.get(key);
+    if (value === undefined) return null;
+    return type === 'json' && typeof value === 'string' ? JSON.parse(value) : value;
+  }
+  async put(key, value) { this.values.set(key, value); }
+  async delete(key) { return this.values.delete(key); }
+}
+
+class EnterpriseD1Mock {
+  constructor({ companies, units, employments, grants, history }) {
+    Object.assign(this, { companies, units, employments, grants, history });
+  }
+  prepare(sql) {
+    const db = this;
+    let bindings = [];
+    return {
+      bind(...values) { bindings = values; return this; },
+      async first() {
+        if (sql.includes('FROM account_links')) return null;
+        if (sql.includes('FROM companies WHERE company_id=?')) {
+          return db.companies.find(row => row.company_id === bindings[0]) || null;
+        }
+        if (sql.includes('FROM employments e JOIN people p') && sql.includes('WHERE e.employment_id=?')) {
+          return db.employments.find(row =>
+            row.employment_id === bindings[0] && row.company_id === bindings[1]
+          ) || null;
+        }
+        if (sql.includes('SELECT employment_id,org_unit_id FROM employments')) {
+          return db.employments.find(row =>
+            row.employment_id === bindings[0] && row.company_id === bindings[1]
+          ) || null;
+        }
+        if (sql.includes('SELECT * FROM org_units WHERE org_unit_id=? AND company_id=?')) {
+          return db.units.find(row =>
+            row.org_unit_id === bindings[0] && row.company_id === bindings[1]
+          ) || null;
+        }
+        return null;
+      },
+      async all() {
+        if (sql.includes('FROM access_grants')) {
+          return { results: db.grants.filter(row => row.company_id === bindings[0]) };
+        }
+        if (sql.includes('SELECT org_unit_id,parent_org_unit_id FROM org_units')) {
+          return { results: db.units.filter(row => row.company_id === bindings[0]) };
+        }
+        if (sql.includes('SELECT * FROM org_units WHERE company_id=?')) {
+          return { results: db.units.filter(row => row.company_id === bindings[0]) };
+        }
+        if (sql.includes('FROM employment_history')) {
+          return { results: db.history.filter(row =>
+            row.employment_id === bindings[0] && row.company_id === bindings[1]
+          ) };
+        }
+        if (sql.includes('FROM employments e JOIN people p')) {
+          const companyId = bindings[0];
+          let rows = db.employments.filter(row => row.company_id === companyId);
+          if (sql.includes('e.org_unit_id IN (SELECT value FROM json_each(?))')) {
+            const ids = new Set(JSON.parse(bindings[1]));
+            rows = rows.filter(row => ids.has(row.org_unit_id));
+          } else if (sql.includes('e.org_unit_id NOT IN (SELECT value FROM json_each(?))')) {
+            const ids = new Set(JSON.parse(bindings[1]));
+            rows = rows.filter(row => row.org_unit_id === null || !ids.has(row.org_unit_id));
+          }
+          return { results: rows };
+        }
+        return { results: [] };
+      },
+      async run() { return { meta: { changes: 1 } }; }
+    };
+  }
+}
+
+const companyA = 'company-A-0001';
+const companyB = 'company-B-0001';
+const today = new Date().toISOString().slice(0, 10);
+const units = [
+  { org_unit_id: 'dept-a-0001', company_id: companyA, parent_org_unit_id: null, name: 'A' },
+  { org_unit_id: 'section-a1-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A1' },
+  { org_unit_id: 'section-a2-001', company_id: companyA, parent_org_unit_id: 'dept-a-0001', name: 'A2 denied' },
+  { org_unit_id: 'dept-b-0001', company_id: companyA, parent_org_unit_id: null, name: 'B' },
+  { org_unit_id: 'dept-other-01', company_id: companyB, parent_org_unit_id: null, name: 'Other company' }
+];
+const employments = [
+  { employment_id: 'employee-a-001', company_id: companyA, org_unit_id: 'dept-a-0001', employee_number: '001', display_name: 'Allowed root' },
+  { employment_id: 'employee-a1-01', company_id: companyA, org_unit_id: 'section-a1-001', employee_number: '002', display_name: 'Allowed child' },
+  { employment_id: 'employee-a2-01', company_id: companyA, org_unit_id: 'section-a2-001', employee_number: '003', display_name: 'Denied child' },
+  { employment_id: 'employee-b-001', company_id: companyA, org_unit_id: 'dept-b-0001', employee_number: '004', display_name: 'Sibling' },
+  { employment_id: 'employee-null1', company_id: companyA, org_unit_id: null, employee_number: '005', display_name: 'Unassigned' },
+  { employment_id: 'employee-other', company_id: companyB, org_unit_id: 'dept-other-01', employee_number: '006', display_name: 'Other company' }
+];
+const scopeGrant = {
+  grant_id: 'grant-scope-001',
+  company_id: companyA,
+  subject_type: 'account',
+  subject_id: 'scoped-user-001',
+  resource_type: 'tool',
+  resource_id: 'enterprise_directory',
+  actions_json: JSON.stringify(['view', 'edit']),
+  org_unit_id: 'dept-a-0001',
+  effect: 'allow',
+  status: 'active',
+  valid_from: '2020-01-01',
+  valid_to: null
+};
+const denyGrant = {
+  ...scopeGrant,
+  grant_id: 'grant-deny-001',
+  org_unit_id: 'section-a2-001',
+  effect: 'deny'
+};
+const globalViewGrant = {
+  ...scopeGrant,
+  grant_id: 'grant-global-001',
+  subject_id: 'global-viewer-001',
+  actions_json: JSON.stringify(['view']),
+  org_unit_id: null,
+  effect: 'allow'
+};
+const globalDenyGrant = {
+  ...globalViewGrant,
+  grant_id: 'grant-global-deny-001',
+  org_unit_id: 'dept-b-0001',
+  effect: 'deny'
+};
+
+const kv = new TestKv();
+kv.values.set('member-directory:scoped-user-001', JSON.stringify({
+  uid: 'scoped-user-001',
+  email: 'scoped@example.test',
+  emailVerified: true,
+  accountStatus: 'active',
+  approvalStatus: 'approved'
+}));
+kv.values.set('member-directory:global-viewer-001', JSON.stringify({
+  uid: 'global-viewer-001',
+  email: 'global@example.test',
+  emailVerified: true,
+  accountStatus: 'active',
+  approvalStatus: 'approved'
+}));
+
+const db = new EnterpriseD1Mock({
+  companies: [
+    { company_id: companyA, status: 'active' },
+    { company_id: companyB, status: 'active' }
+  ],
+  units,
+  employments,
+  grants: [scopeGrant, denyGrant, globalViewGrant, globalDenyGrant],
+  history: [
+    { history_id: 'history-allowed', employment_id: 'employee-a1-01', company_id: companyA, change_type: 'created' },
+    { history_id: 'history-denied', employment_id: 'employee-a2-01', company_id: companyA, change_type: 'created' }
+  ]
+});
+const env = {
+  ALLOWED_ORIGINS: 'https://enterprise-test.example',
+  TOOLS_ORIGIN: 'https://enterprise-test.example',
+  FIREBASE_PROJECT_ID: projectId,
+  ADMIN_EMAILS: 'system-admin@example.test',
+  ACCESS_KV: kv,
+  CORE_DIRECTORY_ENABLED: 'true',
+  CORE_DB: db
+};
+
+const scopedToken = await firebaseToken('scoped-user-001', 'scoped@example.test');
+const globalToken = await firebaseToken('global-viewer-001', 'global@example.test');
+const headersFor = token => ({
+  Origin: env.TOOLS_ORIGIN,
+  Authorization: 'Bearer ' + token
+});
+async function request(path, token, init = {}) {
+  const headers = new Headers({ ...headersFor(token), ...(init.headers || {}) });
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  return worker.fetch(new Request('https://enterprise-test.example' + path, { ...init, headers }), env);
+}
+async function body(response) { return response.json(); }
+
+test('scoped member can list only its allowed unit and descendants, with deny subtree taking precedence', async () => {
+  const response = await request('/api/enterprise/v1/employments?companyId=' + companyA, scopedToken);
+  const payload = await body(response);
+  assert.equal(response.status, 200);
+  assert.deepEqual(payload.employments.map(row => row.employment_id).sort(), [
+    'employee-a-001', 'employee-a1-01'
+  ]);
+});
+
+test('scoped member cannot fetch sibling, denied descendant, or unassigned employment by direct identifier', async () => {
+  for (const id of ['employee-a2-01', 'employee-b-001', 'employee-null1']) {
+    const response = await request('/api/enterprise/v1/employments/' + id + '?companyId=' + companyA, scopedToken);
+    assert.equal(response.status, 404, 'unexpected direct read access to ' + id);
+  }
+  const allowed = await request('/api/enterprise/v1/employments/employee-a1-01?companyId=' + companyA, scopedToken);
+  assert.equal(allowed.status, 200);
+});
+
+test('scoped member cannot fetch employment history outside its unit scope', async () => {
+  const denied = await request('/api/enterprise/v1/employment-history?companyId=' + companyA + '&employmentId=employee-a2-01', scopedToken);
+  assert.equal(denied.status, 404);
+  const allowed = await request('/api/enterprise/v1/employment-history?companyId=' + companyA + '&employmentId=employee-a1-01', scopedToken);
+  const payload = await body(allowed);
+  assert.equal(allowed.status, 200);
+  assert.equal(payload.history.length, 1);
+  assert.equal(payload.history[0].history_id, 'history-allowed');
+});
+
+test('scoped member sees only allowed organization units and cannot fetch denied units directly', async () => {
+  const list = await request('/api/enterprise/v1/org-units?companyId=' + companyA, scopedToken);
+  const listBody = await body(list);
+  assert.equal(list.status, 200);
+  assert.deepEqual(listBody.orgUnits.map(row => row.org_unit_id).sort(), [
+    'dept-a-0001', 'section-a1-001'
+  ]);
+  const directDenied = await request('/api/enterprise/v1/org-units/section-a2-001?companyId=' + companyA, scopedToken);
+  assert.equal(directDenied.status, 404);
+});
+
+test('scoped grants do not permit cross-company access, writes, global people search, or grant management', async () => {
+  const crossCompany = await request('/api/enterprise/v1/employments?companyId=' + companyB, scopedToken);
+  assert.equal(crossCompany.status, 403);
+
+  const create = await request('/api/enterprise/v1/employments?companyId=' + companyA, scopedToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      personId: 'person-001',
+      employeeNumber: '999',
+      jobTitle: 'Test',
+      validFrom: today,
+      orgUnitId: 'dept-a-0001'
+    })
+  });
+  assert.equal(create.status, 403);
+
+  const people = await request('/api/enterprise/v1/people', scopedToken);
+  assert.equal(people.status, 403);
+
+  const grants = await request('/api/enterprise/v1/grants?companyId=' + companyA, scopedToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      subjectType: 'account',
+      subjectId: 'attacker-controlled-account',
+      resourceType: 'tool',
+      resourceId: 'enterprise_directory',
+      actions: ['view', 'edit'],
+      effect: 'allow',
+      reason: 'must not be accepted'
+    })
+  });
+  assert.equal(grants.status, 403);
+});
+
+test('company-wide view grant can be narrowed by a denied subtree while preserving unassigned records', async () => {
+  const response = await request('/api/enterprise/v1/employments?companyId=' + companyA, globalToken);
+  const payload = await body(response);
+  assert.equal(response.status, 200);
+  assert.deepEqual(payload.employments.map(row => row.employment_id).sort(), [
+    'employee-a-001', 'employee-a1-01', 'employee-null1'
+  ]);
+});
+
+test('enterprise API remains inaccessible when the preview feature flag is disabled', async () => {
+  const disabledEnv = { ...env, CORE_DIRECTORY_ENABLED: 'false' };
+  const response = await worker.fetch(new Request(
+    'https://enterprise-test.example/api/enterprise/v1/employments?companyId=' + companyA,
+    { headers: headersFor(scopedToken) }
+  ), disabledEnv);
+  assert.equal(response.status, 404);
+});
+
+test.after(() => {
+  globalThis.fetch = originalFetch;
+});
