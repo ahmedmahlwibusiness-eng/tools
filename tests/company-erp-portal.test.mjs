@@ -29,13 +29,14 @@ test('company portal covers accounting, HR, inventory, assets and company report
   assert.match(page,/company-admin-setup-top/);
 });
 
-test('company context respects system-admin authority and scoped member visibility', () => {
-  assert.match(js,/api\/admin\/context/);
-  assert.match(js,/canManageMemberPermissions/);
-  assert.match(js,/api\/enterprise\/v1\/my-scopes/);
+test('company context checks system-admin authority in Preview and keeps scoped member visibility', () => {
+  assert.match(js,/api\('\/api\/enterprise\/v1\/lab-access'\)/);
+  assert.match(js,/scopes\.systemAdmin===true/);
+  assert.match(js,/api\('\/api\/enterprise\/v1\/my-scopes'\)/);
   assert.match(js,/company\.orgUnits/);
   assert.match(js,/api\/enterprise\/v1\/employments\?companyId=/);
   assert.match(js,/branch_org_unit_id|parent_org_unit_id/);
+  assert.doesNotMatch(js,/api\/admin\/context/);
   assert.doesNotMatch(js,/localStorage|sessionStorage/);
 });
 
