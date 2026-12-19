@@ -6958,6 +6958,25 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       }
     }
 
+    if (url.pathname === "/api/admin/internal-users/assistant-scopes" && request.method === "PUT") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "تعديل تفويضات المساعد متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات غير متاح." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user || user.role !== "assistant") return json({ error: { message: "حساب المساعد غير موجود." } }, 404, cors);
+        user.assistantScopes = cleanAssistantScopes(data.assistantScopes);
+        user.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+        await recordInternalAudit(env, auth, "assistant_scopes_updated", username);
+        return json({ ok: true, username, assistantScopes: user.assistantScopes }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر تحديث تفويضات المساعد." } }, 400, cors); }
+    }
+
     if (url.pathname === "/api/admin/internal-users/profile" && request.method === "POST") {
       let auth;
       try { auth = await authenticated(request, env); }
