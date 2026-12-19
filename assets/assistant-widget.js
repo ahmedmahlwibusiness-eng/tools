@@ -221,7 +221,7 @@
   var GUIDE_SESSION_KEY = 'tg:assistant:guided-tour';
 
   function looksLikeGuidedRequest(question) {
-    return /(?:علمني\s*عملياً|علّمني\s*عملياً|أرشدني\s*(?:عملياً|بالضغط|خطوة)|ارشدني\s*(?:عملياً|بالضغط|خطوة)|جولة\s*تفاعلية|خطوات\s*عملية|أين\s*أضغط|وين\s*أضغط|خذني\s*خطوة|امشِ?\s*معي|رافقني\s*خطوة)/i.test(String(question || ''));
+    return /(?:علمني\s*عملياً|علّمني\s*عملياً|أرشدني\s*(?:عملياً|بالضغط|خطوة)|ارشدني\s*(?:عملياً|بالضغط|خطوة)|جولة\s*تفاعلية|خطوات\s*عملية|أين\s*أضغط|وين\s*أضغط|خذني\s*خطوة|امشِ?\s*معي|رافقني\s*خطوة|(?:علمني|علّمني)\s+(?:كيف|على|طريقة|الضغط)|(?:أرشدني|ارشدني)\s+(?:كيف|إلى|على)|(?:دلني|دلّني)\s+(?:على|إلى|كيف))/i.test(String(question || ''));
   }
 
   function isGuideElementVisible(node) {
@@ -248,6 +248,13 @@
     return String(label || '').replace(/\s+/g, ' ').trim().slice(0, 110);
   }
 
+  function guideElementContext(node) {
+    var scope = node.closest('[role="tabpanel"],.admin-tab-panel,fieldset,section');
+    if (!scope) return '';
+    var heading = scope.querySelector('h2,legend');
+    return heading ? String(heading.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 70) : '';
+  }
+
   function collectGuideTargets() {
     var selector = 'button,a[href],[role="button"],summary,input[type="button"],input[type="submit"],input:not([type="hidden"]):not([type="password"]):not([type="button"]):not([type="submit"]),select,textarea';
     var nodes = Array.prototype.slice.call(D.querySelectorAll(selector));
@@ -264,12 +271,13 @@
       }
       var label = guideElementLabel(node);
       if (!label) return;
+      var area = guideElementContext(node);
       var kind = isGuideField(node) ? 'field' : (node.tagName === 'A' ? 'link' : 'button');
       var risk = /(?:حذف|مسح\s*نهائي|إلغاء\s*الحساب|إزالة\s*نهائية|ترحيل\s*نهائي|اعتماد\s*نهائي)/i.test(label);
       var key = 'T' + String(items.length + 1);
       node.setAttribute('data-tg-guide-target', key);
       map[key] = node;
-      items.push({ key: key, label: label, type: kind, requires_explicit_goal: risk });
+      items.push({ key: key, label: label, area: area, type: kind, requires_explicit_goal: risk });
     });
     return { items: items, map: map };
   }
@@ -309,7 +317,7 @@
       'أنت محرك إعداد جولة تعليمية تفاعلية داخل واجهة مركز أدوات عربية.',
       'أعد JSON صالحاً فقط دون Markdown أو أسوار كود. البنية: {"title":"عنوان قصير","intro":"جملة تشجيعية قصيرة","steps":[{"target":"T1","instruction":"تعليمات واضحة بصيغة: اضغط على... أو أدخل..."}]}.',
       'اختر target حصراً من المفاتيح الموجودة في قائمة العناصر التالية. لا تخترع مفاتيح أو أزراراً أو روابط أو حقولاً. لا تذكر أي عنصر غير موجود في القائمة.',
-      'رتب الخطوات كما ينفذ المستخدم المهمة فعلياً. اجعل كل خطوة تستهدف عنصراً واحداً فقط. اشرح للمستخدم ماذا يفعل وما المتوقع بعد الضغط، بجملة قصيرة.',
+      'استخدم اسم القسم area لتمييز الأزرار المتشابهة مثل حفظ وإضافة. رتب الخطوات كما ينفذ المستخدم المهمة فعلياً. اجعل كل خطوة تستهدف عنصراً واحداً فقط. اشرح ماذا يفعل وما المتوقع بعد الضغط بجملة قصيرة.',
       'لا تجعل الروبوت ينقر نيابة عن المستخدم. المستخدم هو من يضغط ويكتب. لا تطلب من المستخدم مشاركة كلمات مرور أو بيانات سرية.',
       'لا تستخدم أي عنصر موسوم requires_explicit_goal إلا إذا كان الهدف يطلب صراحة إجراء ذلك النوع من الإجراءات. تجنب الحذف والمسح والإلغاء النهائي أو الاعتماد النهائي ما لم يكن هو المقصود الواضح.',
       'إذا كان هدف المهمة غير قابل للتنفيذ من العناصر الظاهرة، أعد steps كمصفوفة فارغة ولا تخمّن عناصر.',
