@@ -210,6 +210,7 @@
   var guideInstruction = null;
   var guideTargetLabel = null;
   var guideProgress = null;
+  var guideTitle = null;
   var guideNextButton = null;
   var guideTarget = null;
   var guideTargetHandler = null;
@@ -218,7 +219,7 @@
   var GUIDE_SESSION_KEY = 'tg:assistant:guided-tour';
 
   function looksLikeGuidedRequest(question) {
-    return /(?:علمني\\s*عملياً|علّمني\\s*عملياً|أرشدني\\s*(?:عملياً|بالضغط|خطوة)|ارشدني\\s*(?:عملياً|بالضغط|خطوة)|جولة\\s*تفاعلية|خطوات\\s*عملية|أين\\s*أضغط|وين\\s*أضغط|خذني\\s*خطوة|امشِ?\\s*معي|رافقني\\s*خطوة)/i.test(String(question || ''));
+    return /(?:علمني\s*عملياً|علّمني\s*عملياً|أرشدني\s*(?:عملياً|بالضغط|خطوة)|ارشدني\s*(?:عملياً|بالضغط|خطوة)|جولة\s*تفاعلية|خطوات\s*عملية|أين\s*أضغط|وين\s*أضغط|خذني\s*خطوة|امشِ?\s*معي|رافقني\s*خطوة)/i.test(String(question || ''));
   }
 
   function isGuideElementVisible(node) {
@@ -234,15 +235,8 @@
     if (!label && node.labels && node.labels.length) {
       label = Array.prototype.map.call(node.labels, function (item) { return item.textContent || ''; }).join(' ');
     }
-    if (!label && /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
-      var id = node.id;
-      if (id) {
-        var explicit = D.querySelector('label[for="' + id.replace(/["\\\\]/g, '\\\\  function addMessage(text, kind) {') + '"]');
-        if (explicit) label = explicit.textContent || '';
-      }
-    }
     if (!label && !/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) label = node.textContent || '';
-    return String(label || '').replace(/\\s+/g, ' ').trim().slice(0, 110);
+    return String(label || '').replace(/\s+/g, ' ').trim().slice(0, 110);
   }
 
   function collectGuideTargets() {
@@ -262,7 +256,7 @@
       var label = guideElementLabel(node);
       if (!label) return;
       var kind = /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName) ? 'field' : (node.tagName === 'A' ? 'link' : 'button');
-      var risk = /(?:حذف|مسح\\s*نهائي|إلغاء\\s*الحساب|إزالة\\s*نهائية|ترحيل\\s*نهائي|اعتماد\\s*نهائي)/i.test(label);
+      var risk = /(?:حذف|مسح\s*نهائي|إلغاء\s*الحساب|إزالة\s*نهائية|ترحيل\s*نهائي|اعتماد\s*نهائي)/i.test(label);
       var key = 'T' + String(items.length + 1);
       node.setAttribute('data-tg-guide-target', key);
       map[key] = node;
@@ -272,14 +266,14 @@
   }
 
   function parseGuidedPlan(raw, inventory, goal) {
-    var text = String(raw || '').trim().replace(/^\\s*```(?:json)?/i, '').replace(/```\\s*$/i, '').trim();
+    var text = String(raw || '').trim().replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/i, '').trim();
     var start = text.indexOf('{'), end = text.lastIndexOf('}');
     if (start < 0 || end <= start) throw new Error('لم أستطع تجهيز خطة الجولة التفاعلية. أعد صياغة طلبك مع تحديد المهمة.');
     var data;
     try { data = JSON.parse(text.slice(start, end + 1)); }
     catch (error) { throw new Error('وصلت خطة الجولة بصيغة غير مفهومة. أعد المحاولة.'); }
     var byKey = inventory.map;
-    var allowRisk = /(?:حذف|مسح|إلغاء\\s*الحساب|إزالة|ترحيل|اعتماد\\s*نهائي)/i.test(goal);
+    var allowRisk = /(?:حذف|مسح|إلغاء\s*الحساب|إزالة|ترحيل|اعتماد\s*نهائي)/i.test(goal);
     var steps = (Array.isArray(data.steps) ? data.steps : []).map(function (step) {
       if (!step || typeof step !== 'object') return null;
       var target = String(step.target || '').trim();
@@ -314,7 +308,7 @@
       'هدف المستخدم:\n' + goal,
       completed && completed.length ? 'خطوات أُنجزت بالفعل، لا تكررها؛ أكمل من بعدها:\n' + JSON.stringify(completed) : '',
       'العناصر التفاعلية المتاحة (المفاتيح والعناوين فقط، دون قيم حقول المستخدم):\n' + JSON.stringify(inventory.items)
-    ].filter(Boolean).join('\\n\\n');
+    ].filter(Boolean).join('\n\n');
     if (prompt.length > 18000) prompt = prompt.slice(0, 18000);
     var result = await AI.ask(prompt, [], { toolId: 'ai_assistant', temperature: 0.1, maxOutputTokens: 2200 });
     var plan = parseGuidedPlan(result && result.text, inventory, goal);
@@ -415,6 +409,7 @@
     heading.className = 'tg-guide-heading';
     var title = D.createElement('strong');
     title.className = 'tg-guide-title';
+    guideTitle = title;
     var meta = D.createElement('small');
     meta.className = 'tg-guide-meta';
     guideProgress = meta;
@@ -533,6 +528,7 @@
     guideTarget = node;
     guideLayer.classList.remove('is-thinking');
     guideLayer.classList.add('is-walking');
+    guideTitle.textContent = guidedTour.title || 'مرشدك خطوة بخطوة';
     guideInstruction.textContent = step.instruction;
     guideTargetLabel.textContent = 'المكان المطلوب: ' + guideElementLabel(node);
     guideProgress.textContent = 'الخطوة ' + String(guidedTour.index + 1) + ' من ' + String(guidedTour.steps.length) + ' · ' + guidedTour.title;
