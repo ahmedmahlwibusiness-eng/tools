@@ -3340,11 +3340,11 @@ export default {
             let listBindings = [selectedCompany];
             if (!isPrivileged && enterpriseAccess) {
               if (enterpriseAccess.companyWide && enterpriseAccess.deniedOrgUnitIds.size) {
-                listSql = "WITH RECURSIVE blocked_units(org_unit_id) AS (SELECT value FROM json_each(?) UNION SELECT child.org_unit_id FROM org_units child JOIN blocked_units parent ON child.parent_org_unit_id=parent.org_unit_id WHERE child.company_id=?) " + listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND (e.org_unit_id IS NULL OR e.org_unit_id NOT IN (SELECT org_unit_id FROM blocked_units))");
-                listBindings = [JSON.stringify([...enterpriseAccess.deniedOrgUnitIds]),selectedCompany,selectedCompany];
+                listSql = listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND (e.org_unit_id IS NULL OR e.org_unit_id NOT IN (SELECT value FROM json_each(?)))");
+                listBindings = [selectedCompany,JSON.stringify([...enterpriseAccess.deniedOrgUnitIds])];
               } else if (!enterpriseAccess.companyWide) {
-                listSql = "WITH RECURSIVE allowed_units(org_unit_id) AS (SELECT value FROM json_each(?) UNION SELECT child.org_unit_id FROM org_units child JOIN allowed_units parent ON child.parent_org_unit_id=parent.org_unit_id WHERE child.company_id=?) " + listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND e.org_unit_id IN (SELECT org_unit_id FROM allowed_units)");
-                listBindings = [JSON.stringify([...enterpriseAccess.allowedOrgUnitIds]),selectedCompany,selectedCompany];
+                listSql = listSql.replace("WHERE e.company_id=?", "WHERE e.company_id=? AND e.org_unit_id IN (SELECT value FROM json_each(?))");
+                listBindings = [selectedCompany,JSON.stringify([...enterpriseAccess.allowedOrgUnitIds])];
               }
             }
             const result = await env.CORE_DB.prepare(listSql).bind(...listBindings).all();
