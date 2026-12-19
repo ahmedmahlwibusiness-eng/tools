@@ -22,7 +22,7 @@ async function loadCompanies(){
  companies=Array.isArray(result.companies)?result.companies:[];
  companyOptions();
  await loadPeople();
- if(selected){await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants()}else{renderUnits();renderEmployments()}
+ if(selected){await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants();await loadAccountLinkRequests()}else{renderUnits();renderEmployments()}
 }
 function renderParentOptions(){
  var select=$('ec-unit-parent'),old=select.value;select.textContent='';
@@ -69,6 +69,10 @@ function renderPeople(){
  var first=document.createElement('option');first.value='';first.textContent='اختر الشخص';select.appendChild(first);
  people.forEach(function(p){var o=document.createElement('option');o.value=p.person_id;o.textContent=p.display_name+(p.preferred_name?' · '+p.preferred_name:'');select.appendChild(o)});
  if(people.some(function(p){return p.person_id===old}))select.value=old;
+ var linkSelect=$('ec-link-person'),linkOld=linkSelect.value;linkSelect.textContent='';
+ var linkFirst=document.createElement('option');linkFirst.value='';linkFirst.textContent='اختر الشخص';linkSelect.appendChild(linkFirst);
+ people.filter(function(p){return p.status==='active'}).forEach(function(p){var o=document.createElement('option');o.value=p.person_id;o.textContent=p.display_name+(p.preferred_name?' · '+p.preferred_name:'');linkSelect.appendChild(o)});
+ if(people.some(function(p){return p.person_id===linkOld&&p.status==='active'}))linkSelect.value=linkOld;
  var box=$('ec-people-list');box.textContent='';
  if(!people.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent='لا توجد سجلات أشخاص بعد.';box.appendChild(empty);return}
  people.forEach(function(p){
@@ -158,6 +162,37 @@ $('ec-job-add').addEventListener('click',async function(){if(!selected){status('
 $('ec-cc-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selected),'POST',{code:$('ec-cc-code').value.trim(),name:$('ec-cc-name').value.trim(),parentCostCenterId:$('ec-cc-parent').value||null});$('ec-cc-code').value='';$('ec-cc-name').value='';await loadCatalogs();status('تمت إضافة مركز التكلفة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 $('ec-grant-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected),'POST',{subjectType:$('ec-grant-subject-type').value,subjectId:$('ec-grant-subject').value.trim(),resourceType:$('ec-grant-resource-type').value,resourceId:$('ec-grant-resource').value.trim(),actions:$('ec-grant-actions').value.split(',').map(function(x){return x.trim()}).filter(Boolean),effect:$('ec-grant-effect').value,validFrom:$('ec-grant-from').value,validTo:$('ec-grant-to').value,reason:$('ec-grant-reason').value.trim()});$('ec-grant-subject').value='';$('ec-grant-resource').value='';$('ec-grant-actions').value='';$('ec-grant-reason').value='';await loadGrants();status('تم تسجيل منح الصلاحية ضمن الشركة المحددة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 
+async function loadAccountLinkRequests(){
+ var box=$('ec-link-list');box.textContent='';
+ if(!selected){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent='اختر شركة لعرض طلبات الربط.';box.appendChild(empty);return}
+ try{
+  var result=await request('/api/enterprise/v1/account-link-requests?companyId='+encodeURIComponent(selected));
+  var rows=Array.isArray(result.requests)?result.requests:[];
+  if(!rows.length){var none=document.createElement('div');none.className='ec-empty';none.textContent='لا توجد طلبات ربط لهذه الشركة.';box.appendChild(none);return}
+  rows.forEach(function(item){
+   var row=document.createElement('article');row.className='ec-node';
+   var info=document.createElement('div');var title=document.createElement('strong');title.textContent=item.display_name+' · '+({firebase:'حساب Firebase',internal:'حساب داخلي'}[item.provider]||item.provider);info.appendChild(title);
+   var meta=document.createElement('small');meta.textContent='الحالة: '+({pending:'بانتظار المراجعة',approved:'معتمد',rejected:'مرفوض',cancelled:'ملغى'}[item.status]||item.status)+' · تاريخ الطلب: '+item.requested_at+' · '+item.requested_by;info.appendChild(meta);row.appendChild(info);
+   if(item.status==='pending'){
+    var actions=document.createElement('div');actions.className='ec-actions';
+    var approve=document.createElement('button');approve.type='button';approve.className='ec-btn primary';approve.textContent='اعتماد الربط';
+    approve.addEventListener('click',async function(){if(!confirm('هل تؤكد ربط حساب مقدم الطلب بسجل '+item.display_name+'؟'))return;approve.disabled=true;try{await request('/api/enterprise/v1/account-link-requests/'+encodeURIComponent(item.request_id),'PUT',{decision:'approve'});await loadAccountLinkRequests();status('تم اعتماد طلب الربط.')}catch(e){status(e.message,true)}finally{approve.disabled=false}});
+    var reject=document.createElement('button');reject.type='button';reject.className='ec-btn';reject.textContent='رفض الطلب';
+    reject.addEventListener('click',async function(){var note=prompt('سبب الرفض (اختياري):','');if(note===null)return;reject.disabled=true;try{await request('/api/enterprise/v1/account-link-requests/'+encodeURIComponent(item.request_id),'PUT',{decision:'reject',note:note});await loadAccountLinkRequests();status('تم رفض طلب الربط.')}catch(e){status(e.message,true)}finally{reject.disabled=false}});
+    actions.appendChild(approve);actions.appendChild(reject);row.appendChild(actions);
+   }
+   box.appendChild(row);
+  });
+ }catch(error){var fail=document.createElement('div');fail.className='ec-status bad';fail.textContent=error.message;box.appendChild(fail)}
+}
+$('ec-link-request').addEventListener('click',async function(){
+ if(!selected){status('اختر الشركة أولاً.',true);return}
+ var personId=$('ec-link-person').value;if(!personId){status('اختر سجل الشخص أولاً.',true);return}
+ this.disabled=true;
+ try{var result=await request('/api/enterprise/v1/account-link-requests','POST',{companyId:selected,personId:personId});status(result.status==='pending'?'تم إرسال طلب الربط، وهو بانتظار مراجعة الإدارة.':'تم استلام طلب الربط.');await loadAccountLinkRequests()}
+ catch(error){status(error.message,true)}finally{this.disabled=false}
+});
+$('ec-link-refresh').addEventListener('click',async function(){this.disabled=true;try{await loadAccountLinkRequests();status('تم تحديث طلبات الربط.')}finally{this.disabled=false}});
 $('ec-person-form').addEventListener('submit',async function(e){
  e.preventDefault();var button=this.querySelector('button[type=submit]');button.disabled=true;
  try{await request('/api/enterprise/v1/people','POST',{displayName:$('ec-person-name').value.trim(),preferredName:$('ec-person-preferred').value.trim()});$('ec-person-name').value='';$('ec-person-preferred').value='';await loadPeople();status('تم إنشاء سجل الشخص في قاعدة النواة التجريبية.')}catch(error){status(error.message,true)}finally{button.disabled=false}
@@ -194,7 +229,7 @@ $('ec-unit-form').addEventListener('submit',async function(e){
   await loadUnits();status('تمت إضافة الوحدة التنظيمية بنجاح.');
  }catch(error){status(error.message,true)}finally{button.disabled=false}
 });
-$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants();status('تم تحميل هيكل الشركة والموظفين والمسميات ومراكز التكلفة والصلاحيات.')}catch(e){status(e.message,true)}});
+$('ec-company-select').addEventListener('change',async function(){selected=this.value;try{await loadUnits();await loadEmployments();await loadCatalogs();await loadGrants();await loadAccountLinkRequests();status('تم تحميل بيانات الشركة وطلبات الربط.')}catch(e){status(e.message,true)}});
 $('ec-refresh').addEventListener('click',async function(){this.disabled=true;try{await loadCompanies();status('تم تحديث بيانات الشركات والوحدات.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){status('رابط الخادم غير مضبوط في إعدادات الموقع.',true);return}
