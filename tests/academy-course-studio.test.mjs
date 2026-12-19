@@ -261,7 +261,7 @@ test('academy learners can rate completed courses and administrators see an aggr
 });
 
 test('all built-in academy tracks, including the industrial accounting curriculum, are graded on the Worker and answer keys are absent from browser assets', () => {
-  const builtInIds = ['general','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop','factory','communication','digital','safety','leadership','problem'];
+  const builtInIds = ['general','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop','accounting_comprehensive','factory','communication','digital','safety','leadership','problem'];
   for (const id of builtInIds) {
     assert.ok(worker.includes(id + ': { title:'));
 
@@ -382,4 +382,15 @@ test('industrial accounting workshop includes an interactive calculation simulat
   assert.ok(academy.includes("t.id==='accounting_workshop'?workshopSimulation()"));
   assert.ok(academy.includes('490,\'صافي المواد = 520 − 30 = 490 كجم.\''));
   assert.ok(academy.includes('9380,\'إجمالي الأمر = 5,880 + 1,400 + 2,100 = 9,380 ريال.\''));
+});
+
+test('comprehensive accounting assessment covers ten accounting domains and is server graded', () => {
+  assert.ok(academy.includes("id:'accounting_comprehensive'"));
+  for (const domain of ['المحاسبة المالية','محاسبة التكاليف','المخزون','المشتريات والموردون','المبيعات والعملاء','الخزينة والبنوك','الأصول الثابتة','الرواتب والأجور','الموازنات والرقابة','التقارير المالية']) {
+    assert.ok(academy.includes(domain));
+  }
+  assert.ok(worker.includes('accounting_comprehensive: { title: "الاختبار الشامل لأقسام الحسابات"'));
+  assert.ok(worker.includes('accounting_comprehensive'));
+  assert.ok(worker.includes('staticCourse.explanations[index]'));
+  assert.ok(!academy.includes('accounting_comprehensive: { title:'));
 });
