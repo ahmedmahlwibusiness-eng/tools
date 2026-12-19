@@ -114,8 +114,11 @@
     <label class="admin-field">اسم المستخدم<input id="internal-username" type="text" minlength="3" maxlength="32" autocomplete="username" placeholder="اسم فريد للدخول" dir="auto"></label>
     <label class="admin-field">الاسم الظاهر<input id="internal-display-name" type="text" maxlength="80" placeholder="اسم الموظف أو المستخدم"></label>
     <label class="admin-field">المسمى الوظيفي<input id="internal-job-title" type="text" maxlength="100" placeholder="مثال: محاسب، مسؤول موارد بشرية"></label>
+    <label class="admin-field">الرقم الوظيفي (اختياري)<input id="internal-employee-number" type="text" maxlength="50" placeholder="رقم الموظف أو اتركه فارغاً" dir="auto"></label>
+    <label class="admin-field">القسم<input id="internal-department" type="text" maxlength="100" placeholder="مثال: الحسابات"></label>
+    <label class="admin-field">التخصص<input id="internal-specialization" type="text" maxlength="120" placeholder="مثال: المحاسبة المالية"></label>
     <label class="admin-field">كلمة المرور الأولية<input id="internal-password" type="password" minlength="10" maxlength="128" autocomplete="new-password" placeholder="10 أحرف على الأقل"></label>
-    <label class="admin-field" id="internal-role-field">نوع الحساب<select id="internal-role"><option value="user">موظف</option><option value="assistant">مساعد مدير النظام</option><option value="admin">مدير الإدارة (صلاحيات واسعة)</option></select></label>
+    <label class="admin-field" id="internal-role-field">نوع الحساب<select id="internal-role"><option value="user">مستخدم عادي</option><option value="assistant" id="internal-assistant-role-option">مساعد مدير النظام</option></select><small class="muted">المسمى الوظيفي يصف وظيفة المستخدم ولا يمنحه صلاحيات إدارية.</small></label>
     <div class="admin-field" id="assistant-scopes-box" hidden><span>تفويضات المساعد (يحددها مالك النظام)</span>
      <label class="admin-check"><input type="checkbox" data-assistant-scope value="manage_tool_permissions"> إدارة صلاحيات أدوات الموظفين</label>
      <label class="admin-check"><input type="checkbox" data-assistant-scope value="manage_organization_directory"> إدارة دليل الأقسام والمسميات والتخصصات</label>
