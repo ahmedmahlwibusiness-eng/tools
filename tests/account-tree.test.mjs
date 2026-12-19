@@ -147,7 +147,7 @@ test('a matching RTL Excel template can be downloaded for every active tree type
   assert.match(app, /templateInstructions\(cfg\)/);
   assert.match(app, /XLSX\.utils\.aoa_to_sheet\(\[headers\]\)/);
   assert.match(app, /XLSX\.utils\.book_append_sheet\(workbook, template, cfg\.sheetName\)/);
-  assert.match(app, /تعليمات الاستخدام/);
+  assert.match(app, /تعليمات استخدام النموذج/);
   assert.match(app, /تنزيل نموذج Excel/);
   assert.match(app, /addEventListener\("click", downloadExcelTemplate\)/);
   assert.match(app, /preferredSheet = currentMode\(\)\.sheetName/);
