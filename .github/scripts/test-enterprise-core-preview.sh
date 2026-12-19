@@ -13,6 +13,9 @@ EMP_A="test-employment-a-${STAMP}"
 EMP_B="test-employment-b-${STAMP}"
 EMP_DUP="test-employment-duplicate-${STAMP}"
 EMP_BAD_ORG="test-employment-bad-org-${STAMP}"
+JOB_A="test-job-a-${STAMP}"
+COST_A="test-cost-a-${STAMP}"
+HISTORY_A="test-history-a-${STAMP}"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 d1() {
@@ -21,7 +24,10 @@ d1() {
 
 cleanup() {
   set +e
+  d1 "DELETE FROM employment_history WHERE history_id = '$HISTORY_A';" >/dev/null 2>&1
   d1 "DELETE FROM employments WHERE employment_id IN ('$EMP_A','$EMP_B','$EMP_DUP','$EMP_BAD_ORG');" >/dev/null 2>&1
+  d1 "DELETE FROM cost_centers WHERE cost_center_id = '$COST_A';" >/dev/null 2>&1
+  d1 "DELETE FROM job_titles WHERE job_title_id = '$JOB_A';" >/dev/null 2>&1
   d1 "DELETE FROM org_units WHERE org_unit_id IN ('$ORG_A','$ORG_B');" >/dev/null 2>&1
   d1 "DELETE FROM people WHERE person_id = '$PERSON';" >/dev/null 2>&1
   d1 "DELETE FROM companies WHERE company_id IN ('$COMPANY_A','$COMPANY_B');" >/dev/null 2>&1
@@ -34,6 +40,10 @@ d1 "INSERT INTO companies (company_id,code,name,created_at,updated_at) VALUES ('
 d1 "INSERT INTO people (person_id,display_name,created_at,updated_at) VALUES ('$PERSON','Temporary shared person','$NOW','$NOW');"
 d1 "INSERT INTO org_units (org_unit_id,company_id,unit_type,code,name,created_at,updated_at) VALUES ('$ORG_A','$COMPANY_A','department','TEST-A','Test department A','$NOW','$NOW');"
 d1 "INSERT INTO org_units (org_unit_id,company_id,unit_type,code,name,created_at,updated_at) VALUES ('$ORG_B','$COMPANY_B','department','TEST-B','Test department B','$NOW','$NOW');"
+
+echo "Creating company-scoped job title and cost center catalog fixtures..."
+d1 "INSERT INTO job_titles (job_title_id,company_id,code,name,created_at,updated_at) VALUES ('$JOB_A','$COMPANY_A','TEST-ROLE','Temporary catalog role','$NOW','$NOW');"
+d1 "INSERT INTO cost_centers (cost_center_id,company_id,code,name,created_at,updated_at) VALUES ('$COST_A','$COMPANY_A','TEST-COST','Temporary cost center','$NOW','$NOW');"
 
 echo "Checking that one person can have employment in two companies using the same employee number..."
 d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,employee_number,job_title,valid_from,created_at,updated_at) VALUES ('$EMP_A','$PERSON','$COMPANY_A','$ORG_A','00042','Test role A','2026-01-01','$NOW','$NOW');"
@@ -50,6 +60,10 @@ if d1 "INSERT INTO employments (employment_id,person_id,company_id,org_unit_id,e
   echo "ERROR: cross-company org unit reference was unexpectedly accepted."
   exit 1
 fi
+
+echo "Checking that employment history accepts a company-scoped event..."
+d1 "INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES ('$HISTORY_A','$EMP_A','$COMPANY_A','created',NULL,'{}','2026-01-01','$NOW','preview-test');"
+d1 "SELECT history_id,employment_id,company_id,change_type FROM employment_history WHERE history_id='$HISTORY_A' AND employment_id='$EMP_A' AND company_id='$COMPANY_A';"
 
 echo "Checking phase 2 workforce and access tables..."
 d1 "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('job_titles','cost_centers','employment_history','access_grants') ORDER BY name;"
