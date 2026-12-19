@@ -68,9 +68,11 @@ test('company ERP is a separate portal and is not linked from the tools center',
   assert.match(companyHtml, /المخازن والمخزون/);
   assert.match(companyHtml, /الأصول الثابتة/);
   assert.match(companyHtml, /التقارير/);
-  assert.match(companyJs, /api\/admin\/context/);
-  assert.match(companyJs, /canManageMemberPermissions/);
+  assert.match(companyJs, /api\('\/api\/enterprise\/v1\/lab-access'\)/);
+  assert.match(companyJs, /scopes\.systemAdmin===true/);
+  assert.match(companyJs, /api\('\/api\/enterprise\/v1\/my-scopes'\)/);
   assert.match(companyJs, /api\/enterprise\/v1\/companies/);
+  assert.match(companyHtml, /company\/company\.js\?v=2/);
   assert.match(companyCss, /company-sidebar/);
 });
 
