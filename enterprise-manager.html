@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#102b3f">
+<title>مساحة مدير القسم</title>
+<link rel="stylesheet" href="assets/tools.css?v=45">
+<style>
+:root{--em-ink:#153044;--em-teal:#087e82;--em-line:var(--line,#dce5e9)}
+.em-shell{width:min(1160px,calc(100% - 2rem));margin:0 auto;padding:1.2rem 0 4rem;display:grid;gap:1rem}
+.em-hero{border-radius:22px;padding:clamp(1.25rem,4vw,2.25rem);color:#fff;background:linear-gradient(120deg,#102b3f,#145b67 68%,#168b83);display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;box-shadow:0 16px 38px #12344720}
+.em-hero h1{margin:.3rem 0;font-size:clamp(1.45rem,3vw,2rem)}.em-hero p{margin:.35rem 0;color:#d8e9e8}.em-kicker{font-size:.78rem;color:#a9e5dc}
+.em-card{background:var(--card,#fff);border:1px solid var(--em-line);border-radius:18px;padding:1rem;box-shadow:0 6px 24px #18384a0a}
+.em-head{display:flex;justify-content:space-between;align-items:center;gap:.7rem;flex-wrap:wrap;margin-bottom:.8rem}.em-head h2{font-size:1.08rem;margin:0}.em-muted{color:var(--muted,#667782);font-size:.88rem}
+.em-status{padding:.8rem 1rem;border-radius:12px;background:var(--bg,#f3f7f8);white-space:pre-wrap}.em-status.bad{background:#fff0ee;color:#9b2c24}.em-status.good{background:#e9f6ef;color:#17633f}
+.em-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}.em-field{display:grid;gap:.35rem;font-size:.88rem;font-weight:650}.em-field input,.em-field select{width:100%;min-width:0;padding:.72rem .8rem;border:1px solid var(--em-line);border-radius:11px;background:var(--bg,#fff);color:var(--text,inherit);font:inherit}
+.em-btn{border:0;border-radius:11px;padding:.68rem .95rem;font:inherit;font-weight:700;cursor:pointer;background:#e8eff2;color:var(--em-ink)}.em-btn.primary{background:var(--em-teal);color:#fff}.em-btn:disabled{opacity:.55;cursor:wait}.em-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.em-list{display:grid;gap:.7rem}.em-person{border:1px solid var(--em-line);border-radius:14px;padding:.9rem;background:var(--bg,#fff)}.em-person-top{display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;flex-wrap:wrap}.em-name{font-weight:800}.em-meta{display:block;color:var(--muted,#667782);font-size:.85rem;margin-top:.25rem}
+.em-pill{display:inline-flex;padding:.2rem .55rem;border-radius:99px;background:#e5f4ed;color:#17633f;font-size:.75rem}.em-pill.off{background:#f8e9e7;color:#a33b32}
+.em-editor{margin-top:.8rem;padding:.8rem;border-radius:12px;background:var(--bg,#f5f8f9);border:1px solid var(--em-line)}.em-empty{text-align:center;padding:2rem;border:1px dashed var(--em-line);border-radius:14px;color:var(--muted,#667782)}
+@media(max-width:760px){.em-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){.em-shell{width:calc(100% - 1rem);padding-top:.5rem}.em-grid{grid-template-columns:1fr}.em-person-top{display:grid}}
+</style>
+</head>
+<body>
+<main class="em-shell">
+<header class="em-hero">
+ <div><span class="em-kicker">ENTERPRISE CORE · MANAGER WORKSPACE</span><h1>مساحة مدير القسم</h1><p>اعرض الموظفين ضمن نطاق صلاحياتك، وعدّل البيانات المسموح بها فقط.</p></div>
+ <div class="em-actions"><a class="em-btn" href="enterprise-link.html">طلب ربط حساب الموظف</a><a class="em-btn" href="index.html">العودة إلى مركز الأدوات</a></div>
+</header>
+<div id="em-status" class="em-status">جارٍ التحقق من جلسة الدخول…</div>
+<section id="em-app" hidden>
+ <div class="em-card">
+  <div class="em-head"><div><h2>الشركات المتاحة لك</h2><div class="em-muted">تظهر هنا الشركات التي لديك صلاحية عرض دليلها فقط.</div></div><button id="em-refresh" class="em-btn" type="button">تحديث</button></div>
+  <div class="em-grid">
+   <label class="em-field">الشركة<select id="em-company"><option value="">جارٍ التحميل…</option></select></label>
+   <label class="em-field">بحث في الموظفين<input id="em-search" type="search" placeholder="الرقم الوظيفي أو الاسم"></label>
+   <div class="em-field"><span>نطاق الصلاحية</span><div id="em-scope-note" class="em-muted">سيظهر نطاق الصلاحية بعد اختيار الشركة.</div></div>
+  </div>
+ </div>
+ <div class="em-card">
+  <div class="em-head"><div><h2>موظفو الشركة</h2><div id="em-count" class="em-muted">اختر شركة لعرض الموظفين.</div></div></div>
+  <div id="em-employees" class="em-list"><div class="em-empty">لا توجد بيانات معروضة.</div></div>
+ </div>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=9"></script>
+<script src="assets/core.js?v=68"></script>
+<script src="assets/enterprise-manager.js?v=1"></script>
+</body></html>
