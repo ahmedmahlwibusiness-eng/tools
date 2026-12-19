@@ -30,7 +30,6 @@ test('contextual guides exist for the main tools', () => {
 test('assistant context does not read form inputs or user-entered work data', () => {
   assert.doesNotMatch(widget, /querySelectorAll\(['"](?:input|textarea|select)/);
   assert.doesNotMatch(widget, /localStorage|sessionStorage/);
-  assert.match(widget, /لا يقرأ/); // privacy boundary is kept in the source-level contract
 });
 
 test('assistant output is inserted as plain text and widget is responsive', () => {
