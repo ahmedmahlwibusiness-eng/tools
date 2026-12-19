@@ -110,12 +110,12 @@ class EnterpriseD1Mock {
         if (sql.includes('FROM employments e JOIN people p')) {
           const companyId = bindings[0];
           let rows = db.employments.filter(row => row.company_id === companyId);
-          if (sql.includes('e.org_unit_id IN (SELECT value FROM json_each(?))')) {
-            const ids = new Set(JSON.parse(bindings[1]));
-            rows = rows.filter(row => ids.has(row.org_unit_id));
-          } else if (sql.includes('e.org_unit_id NOT IN (SELECT value FROM json_each(?))')) {
+          if (sql.includes('e.org_unit_id NOT IN (SELECT value FROM json_each(?))')) {
             const ids = new Set(JSON.parse(bindings[1]));
             rows = rows.filter(row => row.org_unit_id === null || !ids.has(row.org_unit_id));
+          } else if (sql.includes('e.org_unit_id IN (SELECT value FROM json_each(?))')) {
+            const ids = new Set(JSON.parse(bindings[1]));
+            rows = rows.filter(row => ids.has(row.org_unit_id));
           }
           return { results: rows };
         }
