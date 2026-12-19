@@ -64,11 +64,11 @@
 (function(){
  'use strict';
  var link=document.getElementById('enterprise-lab-shortcut');
- var previewBase='https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev';
- if(!link||!window.TG||!TG.loggedIn())return;
+ var base=String(window.TGC&&window.TGC['رابط خادم الذكاء الاصطناعي']||'').replace(/\\/+$/,'');
+ if(!link||!base||!window.TG||!TG.loggedIn())return;
  TG.getIdToken().then(function(token){
   if(!token)return null;
-  return fetch(previewBase+'/api/enterprise/v1/lab-access',{
+  return fetch(base+'/api/enterprise-lab/access',{
    method:'GET',headers:{'Authorization':'Bearer '+token},cache:'no-store'
   }).then(function(response){
    if(!response.ok)return null;
@@ -76,7 +76,7 @@
   });
  }).then(function(result){
   if(!result||result.allowed!==true||result.environment!=='preview'||result.role!=='system_admin')return;
-  link.href=previewBase+'/tools/enterprise-lab.html';
+  link.href='enterprise-lab.html';
   link.hidden=false;
   link.parentNode.hidden=false;
  }).catch(function(){});
