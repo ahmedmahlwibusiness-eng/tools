@@ -1,4 +1,43 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
+
+export function isValidIsoDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+}
+export function expandOrgUnitScope(orgUnits, allowRoots = [], denyRoots = []) {
+  const children = new Map(), known = new Set();
+  for (const unit of Array.isArray(orgUnits) ? orgUnits : []) {
+    const id = String(unit && unit.org_unit_id || "");
+    if (!id) continue;
+    known.add(id);
+    const parent = String(unit.parent_org_unit_id || "");
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(id);
+  }
+  const expand = roots => {
+    const found = new Set();
+    const queue = [...new Set((roots || []).map(x=>String(x||"")).filter(x=>known.has(x)))];
+    for (let i=0;i<queue.length;i++) {
+      const id=queue[i];
+      if (found.has(id)) continue;
+      found.add(id);
+      if (found.size>10000) throw new Error("تجاوز نطاق الوحدات التنظيمية الحد الآمن.");
+      for (const child of children.get(id)||[]) if(!found.has(child)) queue.push(child);
+    }
+    return found;
+  };
+  const allowedOrgUnitIds=expand(allowRoots), deniedOrgUnitIds=expand(denyRoots);
+  for(const id of deniedOrgUnitIds) allowedOrgUnitIds.delete(id);
+  return {allowedOrgUnitIds,deniedOrgUnitIds};
+}
+export function enterpriseUnitAllowed(access, orgUnitId) {
+  if(!access || !access.allowed) return false;
+  const id=String(orgUnitId||"");
+  if(!id) return access.companyWide===true;
+  if(access.deniedOrgUnitIds && access.deniedOrgUnitIds.has(id)) return false;
+  return access.companyWide===true || !!(access.allowedOrgUnitIds && access.allowedOrgUnitIds.has(id));
+}
 // Deploy latest owner-recovery diagnostics and refreshed admin settings UI to production.
 // Keep the owner recovery email button testable even when relay settings need correction.
 // Production deploy: safely consume the Google Apps Script ContentService redirect after Gmail sends.
@@ -1005,33 +1044,38 @@ function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
 }
-async function hasEnterpriseDirectoryGrant(env, identity, companyId, action) {
-  if (!env.CORE_DB || !identity || !companyId || !["view","create","edit"].includes(action)) return false;
-  const subjectIds = [];
-  const subject = String(identity.claims && identity.claims.sub || "").trim();
-  if (subject) subjectIds.push({type:"account",id:subject});
-  if (identity.internal === true) {
-    subjectIds.push({type:"role",id:String(identity.role || "user")});
-  } else {
-    subjectIds.push({type:"role",id:"member"});
-    const provider = "firebase";
-    const subjectHash = await sha256Hex("enterprise-account-link:v1:"+provider+":"+subject);
-    const linked = await env.CORE_DB.prepare("SELECT person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active' LIMIT 1").bind(provider,subjectHash).first();
-    if (linked && linked.person_id) subjectIds.push({type:"person",id:String(linked.person_id)});
+async function getEnterpriseDirectoryAccess(env, identity, companyId, action) {
+  const denied={allowed:false,companyWide:false,allowedOrgUnitIds:new Set(),deniedOrgUnitIds:new Set()};
+  if(!env.CORE_DB||!identity||!companyId||!["view","create","edit"].includes(action)) return denied;
+  const subjectIds=[], subject=String(identity.claims&&identity.claims.sub||"").trim();
+  if(subject) subjectIds.push({type:"account",id:subject});
+  const provider=identity.internal===true?"internal":"firebase";
+  if(identity.internal===true) subjectIds.push({type:"role",id:String(identity.role||"user")});
+  else subjectIds.push({type:"role",id:"member"});
+  if(subject){
+    const subjectHash=await sha256Hex("enterprise-account-link:v1:"+provider+":"+subject);
+    const linked=await env.CORE_DB.prepare("SELECT person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active' LIMIT 1").bind(provider,subjectHash).first();
+    if(linked&&linked.person_id) subjectIds.push({type:"person",id:String(linked.person_id)});
   }
-  const today = new Date().toISOString().slice(0,10);
-  const rows = await env.CORE_DB.prepare("SELECT subject_type,subject_id,actions_json,effect,valid_from,valid_to FROM access_grants WHERE company_id=? AND resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND org_unit_id IS NULL AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?)")
-    .bind(companyId,today,today).all();
-  let allowed = false;
-  for (const grant of rows.results || []) {
-    if (!subjectIds.some(item=>item.type===grant.subject_type && item.id===grant.subject_id)) continue;
-    let actions = [];
-    try { actions = JSON.parse(grant.actions_json || "[]"); } catch {}
-    if (!Array.isArray(actions) || !actions.includes(action)) continue;
-    if (grant.effect === "deny") return false;
-    if (grant.effect === "allow") allowed = true;
+  const today=new Date().toISOString().slice(0,10);
+  const rows=await env.CORE_DB.prepare("SELECT subject_type,subject_id,actions_json,org_unit_id,effect FROM access_grants WHERE company_id=? AND resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?)").bind(companyId,today,today).all();
+  const matching=[];
+  for(const grant of rows.results||[]){
+    if(!subjectIds.some(item=>item.type===grant.subject_type&&item.id===grant.subject_id)) continue;
+    let actions=[];try{actions=JSON.parse(grant.actions_json||"[]")}catch{}
+    if(Array.isArray(actions)&&actions.includes(action)) matching.push(grant);
   }
-  return allowed;
+  if(matching.some(g=>!g.org_unit_id&&g.effect==="deny")) return denied;
+  const companyWide=matching.some(g=>!g.org_unit_id&&g.effect==="allow");
+  const allowRoots=matching.filter(g=>g.org_unit_id&&g.effect==="allow").map(g=>g.org_unit_id);
+  const denyRoots=matching.filter(g=>g.org_unit_id&&g.effect==="deny").map(g=>g.org_unit_id);
+  if(!companyWide&&!allowRoots.length) return denied;
+  let scopes={allowedOrgUnitIds:new Set(),deniedOrgUnitIds:new Set()};
+  if(allowRoots.length||denyRoots.length){
+    const units=await env.CORE_DB.prepare("SELECT org_unit_id,parent_org_unit_id FROM org_units WHERE company_id=?").bind(companyId).all();
+    scopes=expandOrgUnitScope(units.results||[],allowRoots,denyRoots);
+  }
+  return {allowed:companyWide||scopes.allowedOrgUnitIds.size>0,companyWide,allowedOrgUnitIds:scopes.allowedOrgUnitIds,deniedOrgUnitIds:scopes.deniedOrgUnitIds};
 }
 function canManageMemberPermissions(identity, env) {
   return !!(identity && (identity.internal === true
@@ -3019,8 +3063,9 @@ export default {
           if (row.status !== "pending") return json({error:{message:"تمت مراجعة هذا الطلب مسبقاً ولا يمكن تغييره."}},409,cors);
           const now = new Date().toISOString();
           if (decision === "reject") {
-            await env.CORE_DB.prepare("UPDATE account_link_requests SET status='rejected',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'")
+            const rejected=await env.CORE_DB.prepare("UPDATE account_link_requests SET status='rejected',reviewed_at=?,reviewed_by=?,review_note=? WHERE request_id=? AND status='pending'")
               .bind(now,actorRef,note,requestId).run();
+            if(Number(rejected&&rejected.meta&&rejected.meta.changes||0)!==1) return json({error:{message:"تغيرت حالة الطلب أثناء المراجعة؛ حدّث القائمة قبل المحاولة مرة أخرى."}},409,cors);
             await recordInternalAudit(env,actor,"enterprise_account_link_rejected",requestId);
             return json({ok:true,status:"rejected"},200,cors);
           }
@@ -3073,10 +3118,15 @@ export default {
       const isGlobalCompanyDirectory = !!enterpriseCompanyMatch && !enterpriseCompanyMatch[1];
       const action = request.method === "GET" ? "view" : request.method === "POST" ? "create" : request.method === "PUT" ? "edit" : "";
       const isPrivileged = canManageMemberPermissions(actor, env);
+      let enterpriseAccess = null;
       if (isGlobalCompanyDirectory && !isPrivileged) return json({error:{message:"عرض جميع الشركات متاح لمدير النظام فقط."}},403,cors);
       if ((isEnterpriseGrantManagement || !action) && !isPrivileged) return json({error:{message:"إدارة منح الصلاحيات متاحة لمدير النظام فقط."}},403,cors);
-      if (!isPrivileged && !(await hasEnterpriseDirectoryGrant(env,actor,companyId,action))) {
-        return json({ error: { message: "لا تملك صلاحية تنفيذ هذا الإجراء في الشركة المحددة. يلزم منح صلاحية دليل الشركة لك." } }, 403, cors);
+      if (!isPrivileged) {
+        enterpriseAccess = await getEnterpriseDirectoryAccess(env,actor,companyId,action);
+        const scopedReadOrEdit = !!((enterpriseEmploymentMatch&&["GET","PUT"].includes(request.method)) ||
+          (enterpriseEmploymentHistoryMatch&&request.method==="GET") || (enterpriseOrgMatch&&request.method==="GET"));
+        if(!enterpriseAccess.allowed || (!enterpriseAccess.companyWide&&!scopedReadOrEdit))
+          return json({error:{message:"لا تملك صلاحية تنفيذ هذا الإجراء في نطاق الشركة أو الوحدة التنظيمية المحددة."}},403,cors);
       }
       const actorRef = String(actor.username || actor.email || "system").slice(0, 120);
       const orgUnitId = enterpriseOrgMatch ? (enterpriseOrgMatch[1] || "") : "";
@@ -3175,7 +3225,7 @@ export default {
             const orgUnitId=String(data.orgUnitId||"").trim()||null;
             const validFrom=String(data.validFrom||new Date().toISOString().slice(0,10));
             const validTo=String(data.validTo||"").trim()||null;
-            if(!subjectId||!resourceId||!actions.length||!reason||!["account","person","role"].includes(subjectType)||!["tool","module","record"].includes(resourceType)||!["allow","deny"].includes(effect)||!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)||(validTo&&(!/^\d{4}-\d{2}-\d{2}$/.test(validTo)||validTo<validFrom)))return json({error:{message:"بيانات منح الصلاحية غير مكتملة أو غير صالحة."}},400,cors);
+            if(!subjectId||!resourceId||!actions.length||!reason||!["account","person","role"].includes(subjectType)||!["tool","module","record"].includes(resourceType)||!["allow","deny"].includes(effect)||!isValidIsoDate(validFrom)||(validTo&&(!isValidIsoDate(validTo)||validTo<validFrom)))return json({error:{message:"بيانات منح الصلاحية غير مكتملة أو غير صالحة."}},400,cors);
             if(orgUnitId){const unit=await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=? AND status='active'").bind(orgUnitId,companyId).first();if(!unit)return json({error:{message:"الوحدة التنظيمية لا تتبع الشركة المحددة."}},400,cors)}
             const now=new Date().toISOString(),id="grt_"+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
             await env.CORE_DB.prepare("INSERT INTO access_grants (grant_id,company_id,subject_type,subject_id,resource_type,resource_id,actions_json,org_unit_id,effect,status,valid_from,valid_to,reason,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?)")
@@ -3234,7 +3284,7 @@ export default {
             const status = Object.prototype.hasOwnProperty.call(data,"status") ? String(data.status) : current.status;
             if (!displayName || !["active","inactive"].includes(status)) return json({error:{message:"اسم الشخص أو حالته غير صالح."}},400,cors);
             if (status === "inactive") {
-              const active = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE person_id=? AND employment_status='active' LIMIT 1").bind(personId).first();
+              const active = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE person_id=? AND employment_status IN ('active','on_leave') LIMIT 1").bind(personId).first();
               if (active) return json({error:{message:"لا يمكن إيقاف سجل الشخص لوجود علاقة عمل نشطة. أنهِ علاقة العمل أولاً."}},409,cors);
             }
             const now = new Date().toISOString();
@@ -3284,7 +3334,7 @@ export default {
             const employmentStatus = String(data.employmentStatus || "active");
             const managerEmploymentId = String(data.managerEmploymentId || "").trim() || null;
             const costCenterId = String(data.costCenterId || "").trim().slice(0,80) || null;
-            if (!personId || !employeeNumber || !jobTitle || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || (validTo && !/^\d{4}-\d{2}-\d{2}$/.test(validTo)) || (validTo && validTo < validFrom) || !["active","on_leave","ended"].includes(employmentStatus)) return json({error:{message:"أكمل الشخص والرقم الوظيفي والمسمى وتاريخ المباشرة وتحقق من الحالة والتواريخ."}},400,cors);
+            if (!personId || !employeeNumber || !jobTitle || !isValidIsoDate(validFrom) || (validTo && !isValidIsoDate(validTo)) || (validTo && validTo < validFrom) || !["active","on_leave","ended"].includes(employmentStatus)) return json({error:{message:"أكمل الشخص والرقم الوظيفي والمسمى وتاريخ المباشرة وتحقق من الحالة والتواريخ."}},400,cors);
             const person = await env.CORE_DB.prepare("SELECT person_id,status FROM people WHERE person_id=?").bind(personId).first();
             if (!person || person.status !== "active") return json({error:{message:"الشخص غير موجود أو غير نشط."}},400,cors);
             if (requestedJobTitleId) {
@@ -3335,7 +3385,7 @@ export default {
               if (!catalogTitle) return json({error:{message:"المسمى الوظيفي المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
               jobTitle = catalogTitle.name;
             }
-            if (!employeeNumber || !jobTitle || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || (validTo && (!/^\d{4}-\d{2}-\d{2}$/.test(validTo) || validTo < validFrom)) || !["active","on_leave","ended"].includes(status)) return json({error:{message:"بيانات علاقة العمل المعدلة غير صالحة."}},400,cors);
+            if (!employeeNumber || !jobTitle || !isValidIsoDate(validFrom) || (validTo && (!isValidIsoDate(validTo) || validTo < validFrom)) || !["active","on_leave","ended"].includes(status)) return json({error:{message:"بيانات علاقة العمل المعدلة غير صالحة."}},400,cors);
             if (orgUnitId) {
               const unit = await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=?").bind(orgUnitId,selectedCompany).first();
               if (!unit) return json({error:{message:"القسم لا يتبع الشركة المحددة."}},400,cors);
