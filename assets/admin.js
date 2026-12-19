@@ -18,6 +18,7 @@ var labels={
  whiteboard:'استوديو الإبداع والتخطيط الذكي',
  certificates:'مصمم الشهادات',
  overtime:'نظام الأجر الإضافي',
+ transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
