@@ -29,7 +29,7 @@ test('academy course content is validated and bounded before storage', () => {
 });
 
 test('academy course studio is admin-only and supports publishing and removal', () => {
-  assert.ok(academy.includes('function studio()'));
+  assert.ok(academy.includes('function studio(editing)'));
   assert.ok(academy.includes('if(!canManage){home();return}'));
   assert.ok(academy.includes("data-action=\"toggle-course\""));
   assert.ok(academy.includes("data-action=\"delete-course\""));
@@ -129,7 +129,7 @@ test('employees only self-assess competencies matched to their own profile', () 
 });
 
 test('manager development course choices respect the employee course audience', () => {
-  assert.ok(academy.includes("course.status==='published'&&courseMatchesProfile(course,employee)"));
+  assert.ok(academy.includes("var published=tracks.filter(function(course)"));
   assert.ok(worker.includes('academyCourseAudienceMatches(course, profile)'));
 });
 

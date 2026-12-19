@@ -4744,7 +4744,7 @@ const origin = request.headers.get("Origin") || "";
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
       const admin = isAdmin(identity.email || "", env, identity);
       const grant = admin ? null : await academyManagerGrant(env, identity);
-      if (!admin && !grant) return json({ error: { message: "قائمة الموظفين متاحة لمدير الأكاديمية أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
+      if (!admin && !grant) return json({ error: { message: "قائمة الموظفين متاحة لمدير الأكاديمية فقط أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "دليل الموظفين غير متاح حالياً." } }, 503, cors);
       try {
         const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
@@ -5032,7 +5032,7 @@ const origin = request.headers.get("Origin") || "";
       const canManage = isAdmin(identity.email || "", env, identity);
       const managerGrant = canManage ? null : await academyManagerGrant(env, identity);
       if (!canManage && !managerGrant) {
-        return json({ error: { message: "مراجعة التطبيق العملي متاحة لمدير الأكاديمية أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
+        return json({ error: { message: "مراجعة التطبيق العملي متاحة لمدير الأكاديمية فقط أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
       }
       if (!env.ACCESS_KV) return json({ error: { message: "سجل التطبيق العملي غير متاح حالياً." } }, 503, cors);
       try {
@@ -5216,7 +5216,7 @@ const origin = request.headers.get("Origin") || "";
       const canManage = isAdmin(identity.email || "", env, identity);
       const managerGrant = canManage ? null : await academyManagerGrant(env, identity);
       if (!canManage && !managerGrant) {
-        return json({ error: { message: "مراجعة الموظفين وخطط التطوير متاحة لمدير الأكاديمية أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
+        return json({ error: { message: "مراجعة الموظفين وخطط التطوير متاحة لمدير الأكاديمية فقط أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
       }
       if (!env.ACCESS_KV) return json({ error: { message: "سجل تقييم الأكاديمية غير متاح حالياً." } }, 503, cors);
       try {
@@ -5467,7 +5467,7 @@ const origin = request.headers.get("Origin") || "";
           const course = resolveCourse(courseId);
           const previous = previousById.get(id);
           if (!title || (!course && !previous) || (course && course.status !== "published" && !previous)) {
-            throw new Error("التكليف الجديد يجب أن يرتبط بدورة منشورة أو بأحد المسارات الأساسية. يمكن تحديث تكليف سابق حتى بعد أرشفة دورته.");
+            throw new Error("التكليف الجديد يجب أن يرتبط بدورة منشورة أو بأحد المسارات الأساسية. يمكن إيقاف أو تحديث تكليف سابق حتى بعد أرشفة دورته.");
           }
           const dueAt = String(item.dueAt || "").trim();
           if (dueAt && !/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) throw new Error("تاريخ استحقاق التكليف غير صالح.");

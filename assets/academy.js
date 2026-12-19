@@ -232,7 +232,7 @@ function studio(editing){
  var questionCount=Math.max(3,Math.min(20,quizData.length||3));
  var questionBlocks=[];
  for(var qi=0;qi<questionCount;qi++){
-  var q=quizData[qi]||['',[],0,''];
+  var q=quizData[qi]||[];
   questionBlocks.push('<fieldset class="academy-question"><legend>السؤال '+(qi+1)+'</legend><label>نص السؤال<input name="q'+(qi+1)+'" required maxlength="400" value="'+esc(q[0]||'')+'"></label><label>الاختيارات<input name="o'+(qi+1)+'" required value="'+esc((q[1]||[]).join(' | '))+'" placeholder="اختيار أول | اختيار ثانٍ | اختيار ثالث"></label><label>رقم الإجابة الصحيحة<select name="a'+(qi+1)+'">'+(q[1]||['الأول','الثاني','الثالث']).map(function(_,index){return '<option value="'+index+'"'+(Number(q[2])===index?' selected':'')+'>'+(index+1)+'</option>'}).join('')+'</select></label><label>تفسير الإجابة<textarea name="e'+(qi+1)+'" rows="2" maxlength="500">'+esc(q[3]||'')+'</textarea></label></fieldset>');
  }
  var levels=['أساسي','عام','تخصصي','متقدم','تطويري'];
