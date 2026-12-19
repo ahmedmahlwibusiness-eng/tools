@@ -4371,7 +4371,7 @@ const origin = request.headers.get("Origin") || "";
           const roomId = crypto.randomUUID();
           const linkToken = orgChartToken(), ownerToken = orgChartToken();
           const ownerHash = await sha256Hex(ownerToken), linkHash = await sha256Hex(linkToken);
-          const ownerName = String(identity.displayName || identity.claims && identity.claims.name || identity.username || identity.email || "صاحب المشروع").slice(0, 80);
+          const ownerName = String(identity.displayName || identity.claims && identity.claims.name || identity.username || "صاحب الشجرة").slice(0, 80);
           const documentKind = expectedDocumentKind;
           const mode = isAccountTree ? cleanState.mode : "";
           const roomRecord = { roomId, ownerKey: actor, ownerName, documentKind, mode, createdAt: new Date().toISOString() };
