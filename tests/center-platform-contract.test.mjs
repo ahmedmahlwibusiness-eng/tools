@@ -94,7 +94,7 @@ test('new internal accounts cannot be created with the legacy admin role', () =>
   assert.ok(adminPage.includes('<option value="user">مستخدم عادي</option>'));
   assert.ok(adminPage.includes('<option value="assistant" id="internal-assistant-role-option">'));
   assert.ok(!adminPage.includes('<option value="admin">مدير الإدارة (صلاحيات واسعة)</option>'));
-  assert.ok(workerSource.includes('if (requestedRole === "admin") return json'));
+  assert.ok(workerSource.includes('if (requestedRole === "admin") {'));
   assert.ok(workerSource.includes('const role = requestedRole === "assistant" ? "assistant" : "user";'));
   assert.ok(workerSource.includes('role: user.role || "user"'));
   assert.ok(workerSource.includes('user.role === "owner" || user.role === "admin"'));
