@@ -322,7 +322,6 @@ var TOOLS=[
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
 
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},
- {id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html',d:'أنشئ دليل الحسابات الهرمي ببطاقات رئيسية وفرعية، وراجع تسلسله، وصدّر كشفاً منظماً إلى Excel.'},
  {id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html',d:'صمّم الكليشات والهياكل التنظيمية وشجر العلاقات وخرائط الأفكار وسير العمل والإنفوجرافيك، واستخدم مساعد Nano Banana.'},
  {id:'certificates',t:'مصمم الشهادات',u:'certificate-designer.html',d:'صمّم شهادات احترافية بهوية شركتك وأصدر دفعات من الأسماء عبر CSV.'},
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
@@ -333,7 +332,6 @@ var TOOLS=[
 var TOOL_GROUPS=[
  {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
  {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
- {id:'accounts',title:'المحاسبة والدليل',description:'إنشاء دليل حسابات هرمي ومراجعته وتصديره إلى Excel.',icon:'calculator',ids:['account_tree']},
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
  {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']},
  {id:'learning',title:'التعلم والتطوير المهني',description:'طوّر مهاراتك وافهم بيئة المصنع واختبر تقدمك.',icon:'book-open',ids:['employee_academy']}
