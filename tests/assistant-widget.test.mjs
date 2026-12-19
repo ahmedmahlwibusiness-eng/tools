@@ -105,6 +105,9 @@ test('assistant prompt requests a separate numbered execution section only when 
 
 test('interactive guided tour builds targets from real visible controls', () => {
   assert.match(widget, /function collectGuideTargets\(\)/);
+  assert.match(widget, /function isGuideField/);
+  assert.match(widget, /var kind = isGuideField\(node\)/);
+  assert.match(widget, /if \(isGuideField\(node\)\)/);
   assert.match(widget, /data-tg-guide-target/);
   assert.match(widget, /isGuideElementVisible\(node\)/);
   assert.match(widget, /guideElementLabel\(node\)/);
