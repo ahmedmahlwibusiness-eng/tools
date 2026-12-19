@@ -81,7 +81,7 @@ fi
 echo "Checking that employment history accepts a company-scoped event..."
 d1 "INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES ('$HISTORY_A','$EMP_A','$COMPANY_A','created',NULL,'{}','2026-01-01','$NOW','preview-test');"
 d1 "SELECT history_id,employment_id,company_id,change_type FROM employment_history WHERE history_id='$HISTORY_A' AND employment_id='$EMP_A' AND company_id='$COMPANY_A';"
-d1 "INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES ('$HISTORY_NUMBER','$EMP_A','$COMPANY_A','employee_number_changed','{"employeeNumber":"00041"}','{"employeeNumber":"00042"}','2026-01-01','$NOW','preview-test');"
+d1 "INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) VALUES ('$HISTORY_NUMBER','$EMP_A','$COMPANY_A','employee_number_changed',json_object('employeeNumber','00041'),json_object('employeeNumber','00042'),'2026-01-01','$NOW','preview-test');"
 d1 "SELECT history_id,change_type FROM employment_history WHERE history_id='$HISTORY_NUMBER' AND change_type='employee_number_changed';"
 
 echo "Checking that account-link requests remain pending until reviewed..."
