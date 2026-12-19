@@ -3434,12 +3434,11 @@ export default {
               const center = await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=? AND status='active'").bind(costCenter,selectedCompany).first();
               if (!center) return json({error:{message:"مركز التكلفة المحدد غير موجود أو غير نشط ضمن الشركة."}},400,cors);
             }
-            const now = new Date().toISOString();
             const before = {employeeNumber:current.employee_number,orgUnitId:current.org_unit_id,jobTitleId:current.job_title_id,jobTitle:current.job_title,managerEmploymentId:current.manager_employment_id,costCenterId:current.cost_center_id,employmentStatus:current.employment_status,validFrom:current.valid_from,validTo:current.valid_to};
             const after = {employeeNumber,orgUnitId,jobTitleId:requestedJobTitleId,jobTitle,managerEmploymentId:managerId,costCenterId:costCenter,employmentStatus:status,validFrom,validTo};
-            const now = new Date(Math.max(Date.now(),Date.parse(current.updated_at||0)+1)).toISOString();
+            const updateTimestamp = new Date(Math.max(Date.now(),Date.parse(current.updated_at||0)+1)).toISOString();
             const updateStatement = env.CORE_DB.prepare("UPDATE employments SET org_unit_id=?,employee_number=?,job_title_id=?,job_title=?,employment_status=?,valid_from=?,valid_to=?,manager_employment_id=?,cost_center_id=?,updated_at=?,updated_by=? WHERE employment_id=? AND company_id=? AND updated_at=?")
-              .bind(orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,status,validFrom,validTo,managerId,costCenter,now,actorRef,employmentId,selectedCompany,current.updated_at);
+              .bind(orgUnitId,employeeNumber,requestedJobTitleId,jobTitle,status,validFrom,validTo,managerId,costCenter,updateTimestamp,actorRef,employmentId,selectedCompany,current.updated_at);
             const historyChanges = [
               ["employee_number_changed","employeeNumber"],["org_unit_changed","orgUnitId"],["job_title_changed","jobTitleId"],["manager_changed","managerEmploymentId"],
               ["cost_center_changed","costCenterId"],["status_changed","employmentStatus"],["dates_changed","validFrom"]
@@ -3452,7 +3451,7 @@ export default {
               if (!changed) continue;
               const historyId = "eh_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(12)));
               updateStatements.push(env.CORE_DB.prepare("INSERT INTO employment_history (history_id,employment_id,company_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by) SELECT ?,e.employment_id,e.company_id,?,?,?,?,?,? FROM employments e WHERE e.employment_id=? AND e.company_id=? AND e.updated_at=?")
-                .bind(historyId,changeType,JSON.stringify({[key]:before[key],jobTitle:before.jobTitle,employeeNumber:before.employeeNumber}),JSON.stringify({[key]:after[key],jobTitle:after.jobTitle,employeeNumber:after.employeeNumber}),validFrom,now,actorRef,employmentId,selectedCompany,now));
+                .bind(historyId,changeType,JSON.stringify({[key]:before[key],jobTitle:before.jobTitle,employeeNumber:before.employeeNumber}),JSON.stringify({[key]:after[key],jobTitle:after.jobTitle,employeeNumber:after.employeeNumber}),validFrom,updateTimestamp,actorRef,employmentId,selectedCompany,updateTimestamp));
             }
             const updateBatch = await env.CORE_DB.batch(updateStatements);
             if (Number(updateBatch?.[0]?.meta?.changes||0)!==1 ||
