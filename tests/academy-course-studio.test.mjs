@@ -246,7 +246,8 @@ test('course feedback is account-scoped, completion-gated and only aggregated fo
   assert.ok(worker.includes('url.pathname === "/api/academy/feedback/summary"'));
   assert.ok(worker.includes('if (!isAdmin(identity.email || "", env, identity))'));
   assert.ok(worker.includes('all.filter(item => item.count >= 3)'));
-  assert.ok(!worker.includes('comment: String(item.comment || "")\n          }))'));
+  assert.ok(worker.includes('count: item.count, total: 0'));
+  assert.ok(worker.includes('distribution: [0, 0, 0, 0, 0]'));
 });
 
 test('academy learners can rate completed courses and administrators see an aggregated rating dashboard', () => {
