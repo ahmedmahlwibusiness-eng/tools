@@ -53,3 +53,31 @@ test('course audience is enforced by department and job title on listing and ass
   assert.ok(academy.includes('name="audienceDepartments"'));
   assert.ok(academy.includes('name="audienceJobTitles"'));
 });
+
+test('academy competency matrix is admin-managed and filtered for learners', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/competencies"'));
+  assert.ok(worker.includes('إدارة مصفوفة الكفاءات متاحة لمدير النظام فقط'));
+  assert.ok(worker.includes('academyAudienceListMatches(profile, item.departments, item.jobTitles)'));
+  assert.ok(worker.includes('ACADEMY_COMPETENCIES_KEY'));
+  assert.ok(academy.includes('function competencyMatrix'));
+  assert.ok(academy.includes('name="requiredLevel"'));
+});
+
+test('academy training assignments are centrally stored, audience-filtered, and based on published courses', () => {
+  assert.ok(worker.includes('url.pathname === "/api/academy/assignments"'));
+  assert.ok(worker.includes('إدارة التكليفات التدريبية متاحة لمدير النظام فقط'));
+  assert.ok(worker.includes('candidate.status === "published"'));
+  assert.ok(worker.includes('item.active === true'));
+  assert.ok(worker.includes('ACADEMY_ASSIGNMENTS_KEY'));
+  assert.ok(worker.includes('item.targetSubjects.includes(subject)'));
+  assert.ok(academy.includes('function assignmentsCenter'));
+  assert.ok(academy.includes('name="targetDepartments"'));
+  assert.ok(academy.includes('name="targetJobTitles"'));
+});
+
+test('academy competencies and assignments use the existing employee profile and require verified course completion', () => {
+  assert.ok(worker.includes('await academyLearnerProfile(env, identity)'));
+  assert.ok(worker.includes('item && item.verified === true'));
+  assert.ok(worker.includes('completed: completedIds.has(item.courseId)'));
+  assert.ok(academy.includes('Promise.all([loadCompetencies(),loadAssignments()])'));
+});
