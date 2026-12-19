@@ -511,6 +511,7 @@
   function applyModeUI() {
     var cfg = currentMode();
     $("at-page-title").textContent = cfg.title;
+    $("at-download-template").textContent = "تنزيل نموذج Excel · " + cfg.sheetName;
     $("at-kicker").textContent = cfg.kicker;
     $("at-page-subtitle").textContent = cfg.subtitle;
     $("at-tree-kicker").textContent = cfg.treeKicker;
@@ -1347,7 +1348,9 @@
     reader.readAsText(file, "utf-8");
   }
   function normalizeHeader(value) {
-    return String(value == null ? "" : value).replace(/[\u064b-\u065f\u0670\u0640]/g, "").replace(/\s+/g, "").toLowerCase();
+    return String(value == null ? "" : value)
+      .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+      .replace(/[\s_\-\/\\()]+/g, "").toLowerCase();
   }
   function importExcel(file) {
     if (!collabCanEdit()) { toast("هذا الرابط لا يسمح باستيراد أو تغيير البيانات.", true); return; }
@@ -1356,53 +1359,102 @@
     reader.onload = function (event) {
       try {
         var workbook = XLSX.read(event.target.result, { type: "array", cellDates: false });
-        var sheet = workbook.Sheets[workbook.SheetNames[0]];
+        var preferredSheet = currentMode().sheetName;
+        var sheetName = workbook.SheetNames.indexOf(preferredSheet) >= 0 ? preferredSheet : workbook.SheetNames[0];
+        var sheet = workbook.Sheets[sheetName];
         var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
         if (!rows.length) throw new Error("ورقة Excel فارغة.");
         var headers = rows[0].map(normalizeHeader);
-        function col(aliases) { return headers.findIndex(function (h) { return aliases.some(function (alias) { return h === normalizeHeader(alias); }); }); }
-        var codeCol = col(["رمزمركزالتكلفة", "رمزالوحدة", "رقمالحساب", "رمزالحساب", "الكود", "الحساب", "accountcode", "costcentercode", "unitcode", "code"]);
-        var nameCol = col(["اسممركزالتكلفة", "اسمالوحدة", "اسمالادارة", "اسمالوظيفة", "اسمالحساب", "الاسم", "accountname", "costcentername", "name"]);
-        var parentCol = col(["مركزالتكلفةالاعلى", "الوحدةالاداريةالاعلى", "المركزالاعلى", "الحسابالرئيسي", "الحسابالاب", "parentaccount", "parent"]);
-        var typeCol = col(["نوعالعقدة", "النوع", "نوعالحساب", "accounttype"]);
-        var modeTypeCol = col(["نوعمركزالتكلفة", "نوعالوحدةالتنظيمية", "نوعالوحدة", "modeType"]);
-        var responsibleCol = col(["المسؤول", "شاغلالوظيفة", "المسؤولعنالمركز", "responsible"]);
-        var extraCol = col(["اساستوزيع", "الرقمالوظيفي", "بياناضافي", "modeExtra"]);
-        var branchCol = col(["الموقع", "الفرع", "الموقعالفرع", "branch"]);
-        var levelCol = col(["المستوى", "المرتبة", "level"]);
-        if (codeCol < 0 || nameCol < 0) throw new Error("لم نعثر على عمودي الرمز والاسم في أول ورقة.");
-        var raw = rows.slice(1).filter(function (row) { return String(row[codeCol] || "").trim() && String(row[nameCol] || "").trim(); });
-        if (!raw.length) throw new Error("لا توجد صفوف حسابات قابلة للاستيراد.");
-        var codeToId = {}, pending = raw.map(function (row) {
-          var code = String(row[codeCol]).trim(), a = Model.normalizeAccount({
-            code: code, name: String(row[nameCol]).trim(),
-            accountType: typeCol >= 0 ? String(row[typeCol] || "").trim() : "",
-            modeType: modeTypeCol >= 0 ? String(row[modeTypeCol] || "").trim() : "",
-            responsible: responsibleCol >= 0 ? String(row[responsibleCol] || "").trim() : "",
-            modeExtra: extraCol >= 0 ? String(row[extraCol] || "").trim() : "",
-            branch: branchCol >= 0 ? String(row[branchCol] || "").trim() : ""
+        function col(aliases) {
+          return headers.findIndex(function (header) {
+            return aliases.some(function (alias) { return header === normalizeHeader(alias); });
           });
-          codeToId[code] = a.id;
-          return { row: row, account: a, parentCode: parentCol >= 0 ? String(row[parentCol] || "").trim() : "" };
-        });
-        pending.forEach(function (item) {
-          var parent = item.parentCode && item.parentCode !== "0" ? item.parentCode : "";
-          if (parentCol < 0 && !parent && item.account.code.length > 1) {
-            var candidate = item.account.code.slice(0, -1);
-            while (candidate && !codeToId[candidate]) candidate = candidate.slice(0, -1);
-            parent = candidate;
+        }
+        var codeCol = col(["رقم الحساب","رمز الحساب","الكود","الحساب","رمز مركز التكلفة","رمز المركز","رمز الوحدة","accountcode","costcentercode","unitcode","code"]);
+        var nameCol = col(["اسم الحساب","اسم مركز التكلفة","اسم المركز","اسم الوحدة","اسم الإدارة / الوظيفة","الاسم","accountname","costcentername","unitname","name"]);
+        var parentCol = col(["الحساب الرئيسي","الحساب الأعلى","مركز التكلفة الأعلى","المركز الأعلى","الوحدة الإدارية الأعلى","الوحدة الأعلى","parentaccount","parent"]);
+        var typeCol = col(["نوع الحساب","نوع العقدة","النوع","accounttype"]);
+        var modeTypeCol = col(["نوع مركز التكلفة","نوع الوحدة التنظيمية","نوع الوحدة","modeType"]);
+        var responsibleCol = col(["المسؤول عن المركز","المسؤول","شاغل الوظيفة / المسؤول","شاغل الوظيفة","responsible"]);
+        var extraCol = col(["أساس التوزيع","الرقم الوظيفي","بيان إضافي","modeExtra"]);
+        var branchCol = col(["الموقع / الفرع","الفرع / الموقع","الموقع","الفرع","branch"]);
+        var nameEnCol = col(["الاسم الإنجليزي","الاسم بالإنجليزية","English name","nameEn"]);
+        var classificationCol = col(["تصنيف الحساب","classification"]);
+        var groupCol = col(["مجموعة الحسابات","المجموعة","group"]);
+        var analyticCol = col(["نوع الحساب التحليلي","analyticType"]);
+        var cashFlowCol = col(["نوع التدفق النقدي","cashFlowType"]);
+        var natureCol = col(["طبيعة الحساب","nature"]);
+        var reportCol = col(["نوع التقرير","reportType"]);
+        var reconciliationCol = col(["تاريخ آخر مطابقة","lastReconciliation"]);
+        var generalAccountCol = col(["رقم الحساب العام","generalAccount"]);
+        var costCentersCol = col(["استخدام مراكز التكلفة","useCostCenters"]);
+        var projectsCol = col(["استخدام المشاريع","useProjects"]);
+        var contractTypeCol = col(["نوع الحساب الاتفاقي","contractType"]);
+        var notesCol = col(["ملاحظات الحساب","ملاحظات مركز التكلفة","ملاحظات تنظيمية","ملاحظات","notes"]);
+        var createdByCol = col(["مدخل السجل","createdBy"]);
+        var updatedByCol = col(["معدل السجل","معدل البيانات","updatedBy"]);
+        var createdAtCol = col(["تاريخ الإدخال","createdAt"]);
+        var updatedAtCol = col(["تاريخ آخر تعديل","updatedAt"]);
+        if (codeCol < 0 || nameCol < 0) throw new Error("لم نعثر على عمودي الرمز والاسم في ورقة البيانات. استخدم نموذج Excel الخاص بهذه الشجرة.");
+        function cell(row, index) { return index >= 0 ? row[index] : ""; }
+        function textCell(row, index) { return String(cell(row,index) == null ? "" : cell(row,index)).trim(); }
+        function boolCell(value) {
+          var normalized = normalizeHeader(value);
+          return ["نعم","yes","true","1","مستخدم","فعال"].indexOf(normalized) >= 0;
+        }
+        function dateCell(value, fallback) {
+          if (value === "" || value === null || value === undefined) return fallback;
+          if (typeof value === "number" && value > 20000 && value < 100000) {
+            return Math.round(Date.UTC(1899,11,30) + value * 86400000);
           }
-          item.account.parentId = parent ? (codeToId[parent] || "") : "";
-          if (typeCol < 0 || !String(item.row[typeCol] || "").trim()) item.account.accountType = item.account.parentId ? "فرعي" : "رئيسي";
+          var time = Date.parse(String(value));
+          return Number.isFinite(time) ? time : fallback;
+        }
+        var raw = rows.slice(1).filter(function (row) {
+          return textCell(row,codeCol) && textCell(row,nameCol);
         });
+        if (!raw.length) throw new Error("لا توجد صفوف بيانات قابلة للاستيراد في ورقة «" + sheetName + "».");
+        var codeToId = Object.create(null);
+        var pending = raw.map(function (row) {
+          var code = textCell(row,codeCol);
+          var createdAt = dateCell(cell(row,createdAtCol),Date.now());
+          var updatedAt = dateCell(cell(row,updatedAtCol),createdAt);
+          var account = Model.normalizeAccount({
+            code: code, name: textCell(row,nameCol), nameEn: textCell(row,nameEnCol),
+            accountType: textCell(row,typeCol), classification: textCell(row,classificationCol) || "other",
+            group: textCell(row,groupCol), analyticType: textCell(row,analyticCol) || "none",
+            cashFlowType: textCell(row,cashFlowCol) || "none", nature: textCell(row,natureCol) || "none",
+            reportType: textCell(row,reportCol) || "all", lastReconciliation: textCell(row,reconciliationCol),
+            generalAccount: textCell(row,generalAccountCol),
+            useCostCenters: boolCell(cell(row,costCentersCol)), useProjects: boolCell(cell(row,projectsCol)),
+            contractType: textCell(row,contractTypeCol) || "none", modeType: textCell(row,modeTypeCol),
+            responsible: textCell(row,responsibleCol), modeExtra: textCell(row,extraCol),
+            branch: textCell(row,branchCol), notes: textCell(row,notesCol),
+            createdBy: textCell(row,createdByCol) || "استيراد Excel",
+            updatedBy: textCell(row,updatedByCol) || textCell(row,createdByCol) || "استيراد Excel",
+            createdAt: createdAt, updatedAt: updatedAt
+          });
+          if (Object.prototype.hasOwnProperty.call(codeToId,code)) throw new Error("الرمز «" + code + "» مكرر في ملف Excel.");
+          codeToId[code] = account.id;
+          return { row:row, account:account, parentCode:textCell(row,parentCol) };
+        });
+        var missingParents = [];
+        pending.forEach(function (item) {
+          var parentCode = item.parentCode;
+          if (!parentCode || parentCode === "0" || parentCode === "—" || parentCode === "-") item.account.parentId = "";
+          else if (codeToId[parentCode]) item.account.parentId = codeToId[parentCode];
+          else missingParents.push(parentCode);
+          if (typeCol < 0 || !textCell(item.row,typeCol)) item.account.accountType = item.account.parentId ? "فرعي" : "رئيسي";
+        });
+        if (missingParents.length) throw new Error("لم أجد الرمز الأعلى «" + missingParents[0] + "» داخل ملف Excel. تأكد من إدراج جميع الوحدات الأعلى.");
         var imported = pending.map(function (item) { return item.account; });
         var validation = Model.validate(imported);
         if (!validation.valid) throw new Error(validation.errors[0].message);
-        if (accounts.length && !window.confirm("سيتم استبدال بيانات هذه الشجرة بـ " + imported.length + " عنصراً من ملف Excel. هل تريد المتابعة؟")) return;
+        if (accounts.length && !window.confirm("سيتم استبدال بيانات هذه الشجرة بـ " + imported.length + " سجلاً من ملف Excel. هل تريد المتابعة؟")) return;
         accounts = Model.sorted(imported); selectedId = ""; editingId = ""; collapsed = {};
         persist(); renderAll(); startNew("");
-        toast("تم استيراد " + imported.length + " عنصراً من Excel.");
-        if (validation.warnings.length) toast("تم الاستيراد؛ توجد ملاحظات على ترقيم بعض الحسابات.");
+        toast("تم استيراد " + imported.length + " سجلاً بجميع حقوله الرئيسية من Excel.");
+        if (validation.warnings.length) toast("تم الاستيراد؛ توجد ملاحظات على بعض الرموز.");
       } catch (error) { toast("تعذر استيراد Excel: " + error.message, true); }
     };
     reader.onerror = function () { toast("تعذر قراءة ملف Excel.", true); };
@@ -1626,6 +1678,7 @@
       if (activeTab === "chart" && document.fullscreenElement === $("at-org-chart-view")) orgChartFit();
     });
     $("at-export-excel").addEventListener("click", exportWorkbook);
+    $("at-download-template").addEventListener("click", downloadExcelTemplate);
     $("at-table-export").addEventListener("click", exportWorkbook);
     $("at-backup-json").addEventListener("click", backupJson);
     $("at-restore-json").addEventListener("click", function () { $("at-json-file").click(); });
