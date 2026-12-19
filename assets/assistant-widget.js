@@ -272,20 +272,23 @@
     var node = D.createTextNode('');
     target.appendChild(node);
     var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      node.textContent = value;
-      return Promise.resolve();
-    }
+    var baseDelay = reduced ? 34 : 28;
+    target.classList.add('is-typing');
     var index = 0;
     return new Promise(function (resolve) {
       function tick() {
         if (index >= chars.length) {
+          target.classList.remove('is-typing');
           resolve();
           return;
         }
-        node.appendData(chars[index++]);
+        var character = chars[index++];
+        node.appendData(character);
         messages.scrollTop = messages.scrollHeight;
-        window.setTimeout(tick, 11);
+        var delay = baseDelay;
+        if (/[.!?؟۔]/.test(character)) delay += reduced ? 180 : 165;
+        else if (/[,،;؛:]/.test(character)) delay += reduced ? 95 : 85;
+        window.setTimeout(tick, delay);
       }
       tick();
     });
