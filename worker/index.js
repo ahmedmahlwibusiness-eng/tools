@@ -4711,9 +4711,11 @@ const origin = request.headers.get("Origin") || "";
         if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الاختبار." } }, 401, cors);
         const subjectHash = await sha256Hex(subject);
         const perDomain = track === "accounting_comprehensive" ? 2 : 1;
+        const difficulty = track === "accounting_foundation" ? "foundation" : track === "accounting_intermediate" ? "intermediate" : "";
         const selected = [];
         for (const [domain, pool] of Object.entries(ACADEMY_ACCOUNTING_QUESTION_BANK)) {
-          const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+          const eligible = difficulty ? pool.filter(question => question[4] === difficulty) : pool;
+          const shuffled = eligible.slice().sort(() => Math.random() - 0.5);
           shuffled.slice(0, perDomain).forEach(question => selected.push({ question, domain }));
         }
         selected.sort(() => Math.random() - 0.5);
