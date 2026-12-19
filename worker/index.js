@@ -3556,8 +3556,9 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      const admin = isAdmin(identity.email || "", env, identity) || hasAssistantScope(identity, "manage_academy_managers");
-      if (!admin) {
+      const admin = isAdmin(identity.email || "", env, identity);
+      const canManageAcademyManagers = admin || hasAssistantScope(identity, "manage_academy_managers");
+      if (!canManageAcademyManagers) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
         if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
@@ -3565,7 +3566,7 @@ const origin = request.headers.get("Origin") || "";
         }
       }
       const grant = admin ? null : await academyManagerGrant(env, identity);
-      return json({ canManage: admin, canManageManagers: admin, canReview: admin || Boolean(grant), managerDepartments: grant ? academyCleanAudienceList(grant.departments) : [] }, 200, cors);
+      return json({ canManage: admin, canManageManagers: canManageAcademyManagers, canReview: canManageAcademyManagers || Boolean(grant), managerDepartments: grant ? academyCleanAudienceList(grant.departments) : [] }, 200, cors);
     }
 
     if (url.pathname === "/api/academy/managers" && (request.method === "GET" || request.method === "PUT")) {
