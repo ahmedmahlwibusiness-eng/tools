@@ -22,7 +22,7 @@ function saveCourses(){return api('/api/academy/courses','PUT',{courses:customCo
 function loadCompetencies(){return api('/api/academy/competencies').then(function(j){competencies=Array.isArray(j.competencies)?j.competencies:[];return competencies})}
 function saveCompetencies(){return api('/api/academy/competencies','PUT',{competencies:competencies}).then(function(j){competencies=Array.isArray(j.competencies)?j.competencies:[];return j})}
 function loadAssignments(){return api('/api/academy/assignments').then(function(j){academyAssignments=Array.isArray(j.assignments)?j.assignments:[];return academyAssignments})}
-function saveAssignments(){return api('/api/academy/assignments','PUT',{assignments:academyAssignments}).then(function(j){academyAssignments=Array.isArray(j.assignments)?j.assignments:[];return j})}
+function saveAssignments(){return api('/api/academy/assignments','PUT',{assignments:academyAssignments}).then(function(j){academyAssignments=(Array.isArray(j.assignments)?j.assignments:[]).map(function(item){var course=tracks.find(function(t){return t.id===item.courseId});return Object.assign({},item,{courseTitle:course?course.title:item.courseTitle||''})});return j})}
 function splitAudience(value){return String(value||'').split(/[,،\n]+/).map(function(x){return x.trim()}).filter(Boolean)}
 function competencyLevelLabel(value){return ['','تأسيسي','مبتدئ','متوسط','متقدم','خبير'][Math.max(1,Math.min(5,Number(value)||1))]}
 function done(id){return progress.lessons.indexOf(id)>=0}
@@ -101,7 +101,7 @@ function competencyMatrix(editing){
   var formEl=$('academy-competency-form');
   if(formEl)formEl.addEventListener('submit',function(e){
    e.preventDefault();var data=new FormData(formEl),id=String(data.get('id')||'');
-   var item={id:id||'cmp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:String(data.get('title')||'').trim(),category:String(data.get('category')||'مهنية').trim(),description:String(data.get('description')||'').trim(),departments:splitAudience(data.get('departments')),jobTitles:splitAudience(data.get('jobTitles')),requiredLevel:Number(data.get('requiredLevel')||3),courseIds:String(data.get('courseIds')||'').split(/[，,\\n]+/).map(function(x){return x.trim()}).filter(Boolean),active:data.get('active')==='on'};
+   var item={id:id||'cmp_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:String(data.get('title')||'').trim(),category:String(data.get('category')||'مهنية').trim(),description:String(data.get('description')||'').trim(),departments:splitAudience(data.get('departments')),jobTitles:splitAudience(data.get('jobTitles')),requiredLevel:Number(data.get('requiredLevel')||3),courseIds:String(data.get('courseIds')||'').split(/[，,\n]+/).map(function(x){return x.trim()}).filter(Boolean),active:data.get('active')==='on'};
    var index=competencies.findIndex(function(x){return x.id===id});
    if(index>=0)competencies[index]=item;else competencies.push(item);
    var status=$('academy-competency-status');status.textContent='جارٍ حفظ مصفوفة الكفاءات…';
