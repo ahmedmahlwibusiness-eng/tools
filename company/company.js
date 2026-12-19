@@ -108,7 +108,6 @@ function login() {
   }).catch(function(error){say(error.message||'تعذر فتح نظام الشركة.',true);$('#company-login').hidden=false;});
 }
 $('#company-login').addEventListener('click',function(){if(window.TG)TG.goLogin();});
-$('#company-signout').addEventListener('click',function(){if(window.TG)TG.goLogin();});
 $('#company-select').addEventListener('change',function(){selectedCompany=this.value;loadCompany().catch(function(error){$('#company-alert').textContent=error.message;});});
 document.querySelectorAll('[data-module]').forEach(function(button){button.addEventListener('click',function(){showModule(button.dataset.module);});});
 document.querySelectorAll('[data-section]').forEach(function(link){link.addEventListener('click',function(event){event.preventDefault();showSection(link.dataset.section);});});
