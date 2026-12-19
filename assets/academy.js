@@ -287,7 +287,7 @@ function exportCompetencyReport(){
  (competencyReport.competencies||[]).forEach(function(item){rows.push(['كفاءة','',''+item.title,item.requiredLevel,item.assignedEmployees,item.selfAverage===null?'':item.selfAverage,item.managerAverage===null?'':item.managerAverage,item.gapCount,item.managerMissingCount])});
  (competencyReport.groups||[]).forEach(function(item){rows.push(['مجموعة',item.department,item.jobTitle,'',item.employeeCount,'',item.managerAverage===null?'':item.managerAverage,item.gapCount,item.managerMissingCount])});
  function csv(value){var text=String(value==null?'':value);return '"'+text.replace(/"/g,'""')+'"'}
- var content='\\ufeff'+rows.map(function(row){return row.map(csv).join(',')}).join('\\r\\n');
+ var content='\uFEFF'+rows.map(function(row){return row.map(csv).join(',')}).join('\r\n');
  var blob=new Blob([content],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='academy-competency-gap-report.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
