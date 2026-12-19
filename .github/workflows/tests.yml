@@ -34,6 +34,9 @@ jobs:
           node --check assets/ai-studio.js
           node --check assets/report-assistant.js
           node --check assets/admin.js
+          node --check assets/enterprise-admin.js
+          node --check assets/enterprise-manager.js
+          node --check assets/enterprise-link.js
           node --check assets/transfer-memos.js
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
