@@ -3067,12 +3067,16 @@ export default {
           if (linked&&linked.person_id) subjectIds.push({type:"person",id:String(linked.person_id)});
         }
         const today=new Date().toISOString().slice(0,10);
-        const grantRows=await env.CORE_DB.prepare("SELECT company_id,subject_type,subject_id,actions_json FROM access_grants WHERE resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?)").bind(today,today).all();
         const visibleCompanyIds=new Set();
-        for (const grant of grantRows.results||[]) {
-          if (!subjectIds.some(item=>item.type===grant.subject_type&&item.id===grant.subject_id)) continue;
-          let actions=[];try{actions=JSON.parse(grant.actions_json||"[]")}catch{}
-          if (Array.isArray(actions)&&actions.includes("view")) visibleCompanyIds.add(String(grant.company_id||""));
+        if (subjectIds.length) {
+          const subjectFilter=subjectIds.map(()=>"(subject_type=? AND subject_id=?)").join(" OR ");
+          const grantBindings=[today,today];
+          subjectIds.forEach(item=>grantBindings.push(item.type,item.id));
+          const grantRows=await env.CORE_DB.prepare("SELECT company_id,subject_type,subject_id,actions_json FROM access_grants WHERE resource_type='tool' AND resource_id='enterprise_directory' AND status='active' AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?) AND ("+subjectFilter+")").bind(...grantBindings).all();
+          for (const grant of grantRows.results||[]) {
+            let actions=[];try{actions=JSON.parse(grant.actions_json||"[]")}catch{}
+            if (Array.isArray(actions)&&actions.includes("view")) visibleCompanyIds.add(String(grant.company_id||""));
+          }
         }
         const companies=[];
         for (const companyId of [...visibleCompanyIds].filter(Boolean).slice(0,100)) {
