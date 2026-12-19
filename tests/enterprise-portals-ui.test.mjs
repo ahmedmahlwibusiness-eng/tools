@@ -27,7 +27,7 @@ test('manager portal uses permission-derived scopes and does not expose admin gr
 test('employee link portal asks for company code and employee number and requires manager approval', () => {
   assert.match(linkHtml, /id="el-company-code"/);
   assert.match(linkHtml, /id="el-employee-number"/);
-  assert.match(linkHtml, /لن يتم الربط تلقائياً/);
+  assert.match(linkHtml, /لا يفعّل الربط تلقائياً/);
   assert.match(linkHtml, /assets\/enterprise-link\.js\?v=1/);
   assert.match(linkJs, /companyCode:\s*companyCode/);
   assert.match(linkJs, /employeeNumber:\s*employeeNumber/);
