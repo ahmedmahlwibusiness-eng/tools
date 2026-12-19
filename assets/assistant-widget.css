@@ -209,3 +209,91 @@
   #tg-global-assistant .tg-assistant-quick-actions{gap:5px}
   #tg-global-assistant .tg-assistant-chip{font-size:10px;padding:6px 8px}
 }
+
+
+/* Interactive walkthrough: the coach follows the active control. */
+#tg-global-assistant .tg-assistant-chip:last-child{
+  border-color:#a9c7dc;
+  background:linear-gradient(135deg,#edf8ff,#effaf7);
+  color:#1e5873;
+  font-weight:800;
+}
+.tg-guide-layer{
+  position:fixed;
+  inset:0;
+  z-index:2147483005;
+  pointer-events:none;
+  direction:rtl;
+  font-family:inherit;
+}
+.tg-guide-spotlight{
+  position:fixed;
+  left:0;
+  top:0;
+  width:10px;
+  height:10px;
+  border:3px solid #fff;
+  border-radius:14px;
+  box-shadow:0 0 0 9999px rgba(7,22,38,.58),0 0 0 6px rgba(66,190,190,.9),0 0 28px rgba(71,214,209,.85);
+  transition:left .38s cubic-bezier(.2,.8,.2,1),top .38s cubic-bezier(.2,.8,.2,1),width .38s ease,height .38s ease;
+  pointer-events:none;
+}
+.tg-guide-card{
+  position:fixed;
+  left:12px;
+  top:12px;
+  width:min(360px,calc(100vw - 24px));
+  padding:15px;
+  border:1px solid rgba(123,164,190,.35);
+  border-radius:19px;
+  background:linear-gradient(145deg,#fff 0%,#f4faff 100%);
+  color:#203b51;
+  box-shadow:0 18px 55px rgba(7,26,43,.32);
+  pointer-events:auto;
+  transition:left .55s cubic-bezier(.2,.8,.2,1),top .55s cubic-bezier(.2,.8,.2,1),transform .55s ease;
+  animation:tgGuideCardIn .3s ease-out;
+}
+.tg-guide-card-top{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.tg-guide-robot{
+  display:grid;
+  place-items:center;
+  width:62px;
+  height:62px;
+  flex:none;
+  padding:3px;
+  border:1px solid #d6e8f2;
+  border-radius:19px;
+  background:radial-gradient(circle at 30% 20%,#fff 0%,#eaf7fd 55%,#c9e6f4 100%);
+  box-shadow:0 5px 16px rgba(36,103,143,.15);
+}
+.tg-guide-robot .tg-robot-art{width:100%;height:100%;animation:tgGuideWalk .42s ease-in-out infinite alternate}
+.tg-guide-robot .tg-robot-wave-arm{transform-box:view-box;transform-origin:68.33% 73.33%;animation:tgRobotWave 2.2s ease-in-out infinite}
+.tg-guide-heading{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tg-guide-title{color:#1b405e;font-size:14px;font-weight:900;line-height:1.4}
+.tg-guide-meta{color:#658397;font-size:10px;font-weight:700;line-height:1.5}
+.tg-guide-instruction{margin:0 0 10px;padding:10px 12px;border-right:4px solid #2699a5;border-radius:10px;background:#eaf7f9;color:#214b61;font-size:13px;font-weight:700;line-height:1.85}
+.tg-guide-target-label{margin-bottom:8px;color:#245b79;font-size:11px;font-weight:800;line-height:1.7}
+.tg-guide-hint{display:block;color:#718796;font-size:10px;line-height:1.7}
+.tg-guide-actions{display:flex;align-items:center;gap:8px;margin-top:12px}
+.tg-guide-next,.tg-guide-stop{min-height:37px;border:0;border-radius:10px;padding:8px 13px;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.tg-guide-next{flex:1;background:linear-gradient(135deg,#17617a,#178d8a);color:#fff;box-shadow:0 5px 14px rgba(21,115,130,.2)}
+.tg-guide-stop{border:1px solid #dbe5eb;background:#fff;color:#5d7080}
+.tg-guide-next:hover,.tg-guide-stop:hover{filter:brightness(.97);transform:translateY(-1px)}
+.tg-guide-layer.is-walking .tg-guide-robot{animation:tgGuideHop .46s ease-in-out infinite alternate}
+.tg-guide-layer.is-walking .tg-guide-robot .tg-robot-wave-arm{animation:tgGuideArmWalk .34s ease-in-out infinite alternate}
+.tg-guide-layer.is-thinking .tg-guide-robot .tg-robot-antenna-light{animation:tgRobotThink .55s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.tg-guide-layer.is-thinking .tg-guide-robot .tg-robot-wave-arm{animation:none}
+@keyframes tgGuideCardIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes tgGuideWalk{from{transform:translateY(-1px) rotate(-1deg)}to{transform:translateY(2px) rotate(1deg)}}
+@keyframes tgGuideHop{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes tgGuideArmWalk{from{transform:rotate(-18deg)}to{transform:rotate(22deg)}}
+@media(max-width:540px){
+  .tg-guide-card{width:min(330px,calc(100vw - 20px));padding:12px;border-radius:16px}
+  .tg-guide-robot{width:54px;height:54px;border-radius:16px}
+  .tg-guide-instruction{font-size:12px;padding:9px 10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tg-guide-card,.tg-guide-spotlight{transition:none}
+  .tg-guide-robot,.tg-guide-robot .tg-robot-art,.tg-guide-robot .tg-robot-wave-arm{animation:none!important}
+  .tg-guide-layer.is-thinking .tg-guide-robot .tg-robot-antenna-light{animation:none!important}
+}
