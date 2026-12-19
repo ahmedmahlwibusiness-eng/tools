@@ -3632,8 +3632,9 @@ const origin = request.headers.get("Origin") || "";
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
       const admin = isAdmin(identity.email || "", env, identity);
-      const grant = admin ? null : await academyManagerGrant(env, identity);
-      if (!admin && !grant) return json({ error: { message: "قائمة الموظفين متاحة لمدير الأكاديمية فقط أو المدير المفوض ضمن نطاق قسمه." } }, 403, cors);
+      const managerAdmin = hasAssistantScope(identity, "manage_academy_managers");
+      const grant = admin || managerAdmin ? null : await academyManagerGrant(env, identity);
+      if (!admin && !managerAdmin && !grant) return json({ error: { message: "قائمة الموظفين متاحة لمدير الأكاديمية أو المساعد المفوض أو المدير ضمن نطاق قسمه." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "دليل الموظفين غير متاح حالياً." } }, 503, cors);
       try {
         const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
@@ -3655,7 +3656,7 @@ const origin = request.headers.get("Origin") || "";
             company: String((profile.companies || [])[0] || ""),
             internal: false
           };
-          if (admin || academyManagerCanReviewProfile(grant, employee)) employees.push(employee);
+          if (admin || managerAdmin || academyManagerCanReviewProfile(grant, employee)) employees.push(employee);
         }
         for (const item of internalKeys.slice(0, 1000)) {
           const user = await env.ACCESS_KV.get(item.name, "json");
@@ -3675,7 +3676,7 @@ const origin = request.headers.get("Origin") || "";
           if (admin || academyManagerCanReviewProfile(grant, employee)) employees.push(employee);
         }
         employees.sort((left, right) => left.displayName.localeCompare(right.displayName, "ar"));
-        return json({ employees, total: employees.length, canManage: admin, canReview: true }, 200, cors);
+        return json({ employees, total: employees.length, canManage: admin, canManageManagers: admin || managerAdmin, canReview: admin || Boolean(grant) }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل دليل الموظفين." } }, 503, cors);
       }
