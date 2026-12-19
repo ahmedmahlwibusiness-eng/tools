@@ -49,7 +49,7 @@ if(!pdfReaderClient.includes("forceAI=Array.isArray(o.aiPages)") ||
 if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("var reminderSide=el('div',{'class':'head-reminders'") ||
    !loginCore.includes("id:'app-notifications-toggle'") ||
-   !loginCore.includes("notifications.js?v=2") ||
+   !loginCore.includes("notifications.js?v=3") ||
    !loginCore.includes("id:'settings-btn'") ||
    !loginCore.includes("section(\"الحساب وكلمة المرور\"") ||
    !loginCore.includes('footer-about') ||
