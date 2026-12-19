@@ -50,8 +50,30 @@
  </form>
 </div>
 <div class="ec-card">
- <div class="ec-head"><div><h2>شجرة الوحدات التنظيمية</h2><div id="ec-count" class="ec-muted">اختر شركة لعرض هيكلها.</div></div></div>
- <div id="ec-tree" class="ec-tree"><div class="ec-empty">لا توجد بيانات معروضة.</div></div>
+ <div class="ec-head"><div><h2>دليل الأشخاص</h2><div class="ec-muted">سجل موحد للشخص الطبيعي؛ لا يتم ربط حساب الدخول تلقائياً بهذا السجل.</div></div></div>
+ <form id="ec-person-form">
+  <div class="ec-grid">
+   <label class="ec-field">الاسم الكامل<input id="ec-person-name" maxlength="160" required placeholder="اسم الشخص كما في السجلات"></label>
+   <label class="ec-field">الاسم المفضل<input id="ec-person-preferred" maxlength="100" placeholder="اختياري"></label>
+   <div class="ec-field"><span>الإجراء</span><button class="ec-btn primary" type="submit">＋ إضافة شخص</button></div>
+  </div>
+ </form>
+ <div id="ec-people-count" class="ec-muted" style="margin-top:1rem">لم يتم تحميل الأشخاص.</div>
+ <div id="ec-people-list" class="ec-tree" style="margin-top:.6rem"><div class="ec-empty">لا توجد بيانات معروضة.</div></div>
+</div>
+<div class="ec-card">
+ <div class="ec-head"><div><h2>علاقات العمل والموظفون</h2><div class="ec-muted">الرقم الوظيفي فريد داخل الشركة فقط، ويمكن للشخص العمل في أكثر من شركة.</div></div></div>
+ <div class="ec-grid">
+  <label class="ec-field">الشخص<select id="ec-emp-person" required><option value="">اختر الشخص</option></select></label>
+  <label class="ec-field">الرقم الوظيفي<input id="ec-emp-number" maxlength="40" required dir="ltr" placeholder="10001"></label>
+  <label class="ec-field">المسمى الوظيفي<input id="ec-emp-title" maxlength="160" required placeholder="محاسب"></label>
+  <label class="ec-field">القسم / الوحدة<select id="ec-emp-unit"><option value="">بدون تحديد</option></select></label>
+  <label class="ec-field">تاريخ المباشرة<input id="ec-emp-from" type="date" required></label>
+  <label class="ec-field">مركز التكلفة<input id="ec-emp-cost" maxlength="80" placeholder="اختياري"></label>
+  <div class="ec-field"><span>الإجراء</span><button id="ec-emp-save" class="ec-btn primary" type="button">＋ إنشاء علاقة عمل</button></div>
+ </div>
+ <div id="ec-employment-count" class="ec-muted" style="margin-top:1rem">اختر شركة لعرض الموظفين.</div>
+ <div id="ec-employment-list" class="ec-tree" style="margin-top:.6rem"><div class="ec-empty">لا توجد بيانات معروضة.</div></div>
 </div>
 </section>
 </main>
