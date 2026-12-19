@@ -315,6 +315,9 @@ const ACADEMY_PROGRESS_PREFIX = "academy-progress-v1:";
 const ACADEMY_COMPETENCIES_KEY = "academy-competencies-v1";
 const ACADEMY_ASSIGNMENTS_KEY = "academy-assignments-v1";
 const ACADEMY_EVALUATION_PREFIX = "academy-evaluation-v1:";
+const ACADEMY_CERTIFICATES_PREFIX = "academy-certificates-v1:";
+const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
+const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const BUDGET_PREFIX = "budget-v1:";
 const BUDGET_VERSION_PREFIX = "budget-version-v1:";
 const BUDGET_PERIOD_TYPES = new Set(["weekly", "monthly", "quarterly", "semiannual", "annual"]);
@@ -1057,6 +1060,9 @@ function academyCleanAudienceList(values, limit = 30) {
   return [...new Set(values.map(value => String(value || "").trim().slice(0, 100)).filter(Boolean))].slice(0, limit);
 }
 
+function academyRandomToken(prefix, byteLength = 18) {
+  return String(prefix || "") + base64UrlBytes(crypto.getRandomValues(new Uint8Array(byteLength))).toUpperCase();
+}
 async function academyProfileBySubject(env, subject) {
   const value = String(subject || "").trim();
   if (!value || value.length > 160) return null;
@@ -4373,6 +4379,171 @@ const origin = request.headers.get("Origin") || "";
         return json({ employees, total: employees.length }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تحميل دليل الموظفين." } }, 503, cors);
+      }
+    }
+
+
+    // Public certificate verification returns only non-sensitive verification fields.
+    if (url.pathname === "/api/academy/certificate/verify" && request.method === "GET") {
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة التحقق من الشهادات غير متاحة حالياً." } }, 503, cors);
+      const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+      if (!/^ACV-[A-Z0-9_-]{20,60}$/.test(code)) {
+        return json({ valid: false, error: { message: "رمز التحقق غير صحيح." } }, 400, cors);
+      }
+      try {
+        const key = ACADEMY_CERTIFICATE_CODE_PREFIX + await sha256Hex(code);
+        const indexed = await env.ACCESS_KV.get(key, "json");
+        if (!indexed || !indexed.certificate) return json({ valid: false, error: { message: "لم يتم العثور على شهادة بهذا الرمز." } }, 404, cors);
+        const certificate = indexed.certificate;
+        const valid = certificate.status === "valid";
+        return json({
+          valid,
+          status: valid ? "valid" : "revoked",
+          message: valid ? "الشهادة مسجلة وصالحة." : "هذه الشهادة ملغاة.",
+          serialNumber: String(certificate.serialNumber || ""),
+          holderName: String(certificate.holderName || ""),
+          courseTitle: String(certificate.courseTitle || ""),
+          issuedAt: String(certificate.issuedAt || ""),
+          issuer: "أكاديمية تطوير الموظفين"
+        }, 200, cors);
+      } catch (error) {
+        return json({ valid: false, error: { message: error.message || "تعذّر التحقق من الشهادة." } }, 503, cors);
+      }
+    }
+
+    // Learners can list their own certificates. Only server-verified custom-course attempts qualify.
+    if (url.pathname === "/api/academy/certificates" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل الشهادات غير متاح حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الشهادات." } }, 401, cors);
+        const key = ACADEMY_CERTIFICATES_PREFIX + await sha256Hex(subject);
+        const saved = await env.ACCESS_KV.get(key, "json") || {};
+        const certificates = Array.isArray(saved.certificates) ? saved.certificates : [];
+        return json({
+          certificates: certificates.map(item => ({
+            id: String(item.id || ""),
+            courseId: String(item.courseId || ""),
+            courseTitle: String(item.courseTitle || ""),
+            holderName: String(item.holderName || ""),
+            serialNumber: String(item.serialNumber || ""),
+            verificationCode: String(item.verificationCode || ""),
+            issuedAt: String(item.issuedAt || ""),
+            score: Math.max(0, Math.min(100, Number(item.score) || 0)),
+            status: String(item.status || "valid")
+          })).sort((left, right) => String(right.issuedAt).localeCompare(String(left.issuedAt)))
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل شهاداتك." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/academy/certificates/issue" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة إصدار الشهادات غير متاحة حالياً." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+        const body = await request.json();
+        const courseId = String(body && body.courseId || "").trim();
+        if (!/^c[a-z0-9_-]{4,30}$/.test(courseId)) return json({ error: { message: "الدورة غير صالحة لإصدار شهادة." } }, 400, cors);
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+        const course = (Array.isArray(catalog && catalog.courses) ? catalog.courses : []).find(item => item && item.id === courseId);
+        if (!course) return json({ error: { message: "بيانات الدورة غير موجودة؛ لا يمكن إصدار شهادة." } }, 404, cors);
+        const subject = String(identity && identity.claims && identity.claims.sub || "");
+        if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الإنجاز." } }, 401, cors);
+        const profile = await academyLearnerProfile(env, identity);
+        if (!academyCourseAudienceMatches(course, profile)) return json({ error: { message: "هذه الدورة غير مخصصة لملفك الوظيفي." } }, 403, cors);
+        const employeeRecord = await academyProfileBySubject(env, subject);
+        const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
+        const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
+        const passed = (Array.isArray(progress.attempts) ? progress.attempts : []).filter(item =>
+          item && item.verified === true && item.track === courseId && Number(item.score) >= 70
+        ).sort((left, right) => String(right.at || "").localeCompare(String(left.at || "")));
+        if (!passed.length) return json({ error: { message: "لا يمكن إصدار الشهادة قبل اجتياز الاختبار بنتيجة 70% على الأقل، واعتماد النتيجة من الخادم." } }, 403, cors);
+        const subjectHash = await sha256Hex(subject);
+        const userKey = ACADEMY_CERTIFICATES_PREFIX + subjectHash;
+        const saved = await env.ACCESS_KV.get(userKey, "json") || {};
+        const certificates = Array.isArray(saved.certificates) ? saved.certificates : [];
+        const existing = certificates.find(item => item && item.courseId === courseId && item.status === "valid");
+        if (existing) return json({ certificate: existing, alreadyIssued: true }, 200, cors);
+        const issuedAt = new Date().toISOString();
+        const year = issuedAt.slice(0, 4);
+        const id = "cert_" + base64UrlBytes(crypto.getRandomValues(new Uint8Array(12))).toLowerCase();
+        const serialNumber = "ACD-" + year + "-" + base64UrlBytes(crypto.getRandomValues(new Uint8Array(8))).toUpperCase();
+        const verificationCode = academyRandomToken("ACV-", 24);
+        const holderName = String(employeeRecord && employeeRecord.displayName || identity.displayName ||
+          identity.claims.name || identity.claims.displayName || identity.username ||
+          identity.email && identity.email.split("@")[0] || "متدرب").trim().slice(0, 100);
+        const certificate = {
+          id, courseId, courseTitle: String(course.title || "").slice(0, 120),
+          holderName, serialNumber, verificationCode,
+          issuedAt, score: Number(passed[0].score) || 0, status: "valid",
+          issuer: "أكاديمية تطوير الموظفين"
+        };
+        const codeHash = await sha256Hex(verificationCode);
+        await env.ACCESS_KV.put(ACADEMY_CERTIFICATE_CODE_PREFIX + codeHash, JSON.stringify({ certificate }));
+        await env.ACCESS_KV.put(ACADEMY_CERTIFICATE_ID_PREFIX + await sha256Hex(id), JSON.stringify({
+          subjectHash, verificationCodeHash: codeHash
+        }));
+        certificates.push(certificate);
+        const next = { certificates: certificates.slice(-100), updatedAt: issuedAt };
+        if (JSON.stringify(next).length > 120000) return json({ error: { message: "تجاوز سجل الشهادات الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(userKey, JSON.stringify(next));
+        return json({ certificate, alreadyIssued: false }, 201, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إصدار الشهادة." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/academy/certificates/revoke" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "إلغاء الشهادات متاح لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "سجل الشهادات غير متاح حالياً." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const id = String(body && body.id || "").trim();
+        const reason = String(body && body.reason || "").trim().slice(0, 500);
+        if (!/^cert_[A-Za-z0-9_-]{12,40}$/.test(id) || !reason) return json({ error: { message: "أدخل رقم الشهادة وسبب الإلغاء." } }, 400, cors);
+        const idKey = ACADEMY_CERTIFICATE_ID_PREFIX + await sha256Hex(id);
+        const index = await env.ACCESS_KV.get(idKey, "json");
+        if (!index || !index.subjectHash || !index.verificationCodeHash) return json({ error: { message: "الشهادة غير موجودة." } }, 404, cors);
+        const userKey = ACADEMY_CERTIFICATES_PREFIX + String(index.subjectHash);
+        const saved = await env.ACCESS_KV.get(userKey, "json") || {};
+        const certificates = Array.isArray(saved.certificates) ? saved.certificates : [];
+        const target = certificates.find(item => item && item.id === id);
+        if (!target) return json({ error: { message: "سجل الشهادة غير موجود." } }, 404, cors);
+        target.status = "revoked";
+        target.revokedAt = new Date().toISOString();
+        target.revokedBy = String(identity.displayName || identity.username || identity.email || "admin").slice(0, 120);
+        target.revocationReason = reason;
+        const codeKey = ACADEMY_CERTIFICATE_CODE_PREFIX + String(index.verificationCodeHash);
+        const codeRecord = await env.ACCESS_KV.get(codeKey, "json");
+        if (codeRecord && codeRecord.certificate) {
+          codeRecord.certificate.status = "revoked";
+          codeRecord.certificate.revokedAt = target.revokedAt;
+          codeRecord.certificate.revocationReason = reason;
+          await env.ACCESS_KV.put(codeKey, JSON.stringify(codeRecord));
+        }
+        await env.ACCESS_KV.put(userKey, JSON.stringify({ ...saved, certificates }));
+        return json({ ok: true, id, status: "revoked", revokedAt: target.revokedAt }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إلغاء الشهادة." } }, 400, cors);
       }
     }
 
