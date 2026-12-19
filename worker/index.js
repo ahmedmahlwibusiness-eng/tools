@@ -2941,7 +2941,10 @@ export default {
     const enterpriseOrgMatch = /^\/api\/enterprise\/v1\/org-units(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterprisePeopleMatch = /^\/api\/enterprise\/v1\/people(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterpriseEmploymentMatch = /^\/api\/enterprise\/v1\/employments(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
-    if (enterpriseCompanyMatch || enterpriseOrgMatch || enterprisePeopleMatch || enterpriseEmploymentMatch) {
+    const enterpriseJobTitlesMatch = /^\/api\/enterprise\/v1\/job-titles(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    const enterpriseCostCentersMatch = /^\/api\/enterprise\/v1\/cost-centers(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    const enterpriseGrantsMatch = /^\/api\/enterprise\/v1\/grants(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    if (enterpriseCompanyMatch || enterpriseOrgMatch || enterprisePeopleMatch || enterpriseEmploymentMatch || enterpriseJobTitlesMatch || enterpriseCostCentersMatch || enterpriseGrantsMatch) {
       if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
         return json({ error: { message: "إدارة الهيكل المؤسسي متاحة في بيئة المعاينة فقط حالياً." } }, 404, cors);
       }
@@ -2956,6 +2959,109 @@ export default {
       const companyId = enterpriseCompanyMatch ? (enterpriseCompanyMatch[1] || "") : "";
       const orgUnitId = enterpriseOrgMatch ? (enterpriseOrgMatch[1] || "") : "";
       try {
+        if (enterpriseJobTitlesMatch || enterpriseCostCentersMatch) {
+          const isJobs = !!enterpriseJobTitlesMatch;
+          const match = isJobs ? enterpriseJobTitlesMatch : enterpriseCostCentersMatch;
+          const id = match[1] || "";
+          const companyId = String(url.searchParams.get("companyId") || "").trim();
+          if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId)) return json({error:{message:"اختر الشركة أولاً."}},400,cors);
+          const company = await env.CORE_DB.prepare("SELECT company_id,status FROM companies WHERE company_id=?").bind(companyId).first();
+          if (!company || company.status !== "active") return json({error:{message:"الشركة غير موجودة أو غير نشطة."}},404,cors);
+          const table = isJobs ? "job_titles" : "cost_centers";
+          const idColumn = isJobs ? "job_title_id" : "cost_center_id";
+          if (request.method === "GET" && id) {
+            const row = await env.CORE_DB.prepare("SELECT * FROM "+table+" WHERE "+idColumn+"=? AND company_id=?").bind(id,companyId).first();
+            return row ? json({item:row},200,cors) : json({error:{message:"السجل غير موجود ضمن الشركة المحددة."}},404,cors);
+          }
+          if (request.method === "GET") {
+            const result = await env.CORE_DB.prepare("SELECT * FROM "+table+" WHERE company_id=? ORDER BY name COLLATE NOCASE").bind(companyId).all();
+            return json({items:result.results||[]},200,cors);
+          }
+          if (request.method === "POST" && !id) {
+            const data = await request.json();
+            const name = String(data.name||"").trim().slice(0,160);
+            const code = String(data.code||"").trim().toUpperCase().slice(0,32);
+            const parentId = isJobs ? null : (String(data.parentCostCenterId||"").trim()||null);
+            if (!name || !/^[A-Z0-9_-]{1,32}$/.test(code)) return json({error:{message:"أدخل الاسم والرمز الصحيح."}},400,cors);
+            if (parentId) {
+              const parent = await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=? AND status='active'").bind(parentId,companyId).first();
+              if (!parent) return json({error:{message:"مركز التكلفة الأب غير موجود ضمن الشركة نفسها."}},400,cors);
+            }
+            const now = new Date().toISOString();
+            const newId = (isJobs?"job_":"cc_")+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+            if (isJobs) {
+              await env.CORE_DB.prepare("INSERT INTO job_titles (job_title_id,company_id,code,name,description,status,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,'active',?,?,?,?)")
+                .bind(newId,companyId,code,name,String(data.description||"").trim().slice(0,500)||null,now,now,actorRef,actorRef).run();
+            } else {
+              await env.CORE_DB.prepare("INSERT INTO cost_centers (cost_center_id,company_id,parent_cost_center_id,code,name,status,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,'active',?,?,?,?)")
+                .bind(newId,companyId,parentId,code,name,now,now,actorRef,actorRef).run();
+            }
+            await recordInternalAudit(env,actor,isJobs?"enterprise_job_title_created":"enterprise_cost_center_created",newId);
+            return json({ok:true,id:newId},201,cors);
+          }
+          if (request.method === "PUT" && id) {
+            const data = await request.json();
+            const current = await env.CORE_DB.prepare("SELECT * FROM "+table+" WHERE "+idColumn+"=? AND company_id=?").bind(id,companyId).first();
+            if (!current) return json({error:{message:"السجل غير موجود."}},404,cors);
+            const name = Object.prototype.hasOwnProperty.call(data,"name")?String(data.name||"").trim().slice(0,160):current.name;
+            const code = Object.prototype.hasOwnProperty.call(data,"code")?String(data.code||"").trim().toUpperCase().slice(0,32):current.code;
+            const status = Object.prototype.hasOwnProperty.call(data,"status")?String(data.status):current.status;
+            if (!name || !/^[A-Z0-9_-]{1,32}$/.test(code) || !["active","inactive"].includes(status)) return json({error:{message:"البيانات المعدلة غير صالحة."}},400,cors);
+            if (isJobs) await env.CORE_DB.prepare("UPDATE job_titles SET code=?,name=?,description=?,status=?,updated_at=?,updated_by=? WHERE job_title_id=? AND company_id=?")
+              .bind(code,name,Object.prototype.hasOwnProperty.call(data,"description")?String(data.description||"").slice(0,500):current.description,status,new Date().toISOString(),actorRef,id,companyId).run();
+            else {
+              const parentId = Object.prototype.hasOwnProperty.call(data,"parentCostCenterId")?(String(data.parentCostCenterId||"").trim()||null):current.parent_cost_center_id;
+              if (parentId===id) return json({error:{message:"لا يمكن جعل مركز التكلفة أباً لنفسه."}},409,cors);
+              if (parentId) {
+                const parent=await env.CORE_DB.prepare("SELECT cost_center_id FROM cost_centers WHERE cost_center_id=? AND company_id=?").bind(parentId,companyId).first();
+                if(!parent)return json({error:{message:"مركز التكلفة الأب غير موجود ضمن الشركة."}},400,cors);
+              }
+              await env.CORE_DB.prepare("UPDATE cost_centers SET parent_cost_center_id=?,code=?,name=?,status=?,updated_at=?,updated_by=? WHERE cost_center_id=? AND company_id=?")
+                .bind(parentId,code,name,status,new Date().toISOString(),actorRef,id,companyId).run();
+            }
+            await recordInternalAudit(env,actor,isJobs?"enterprise_job_title_updated":"enterprise_cost_center_updated",id);
+            return json({ok:true},200,cors);
+          }
+          return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+        }
+
+        if (enterpriseGrantsMatch) {
+          const grantId = enterpriseGrantsMatch[1] || "";
+          const companyId = String(url.searchParams.get("companyId") || "").trim();
+          if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId)) return json({error:{message:"اختر الشركة أولاً."}},400,cors);
+          const company = await env.CORE_DB.prepare("SELECT company_id,status FROM companies WHERE company_id=?").bind(companyId).first();
+          if (!company || company.status !== "active") return json({error:{message:"الشركة غير موجودة أو غير نشطة."}},404,cors);
+          if (request.method === "GET") {
+            const rows = await env.CORE_DB.prepare("SELECT grant_id,company_id,subject_type,subject_id,resource_type,resource_id,actions_json,org_unit_id,effect,status,valid_from,valid_to,reason,created_at,created_by FROM access_grants WHERE company_id=? ORDER BY created_at DESC LIMIT 500").bind(companyId).all();
+            return json({grants:rows.results||[]},200,cors);
+          }
+          if (request.method === "POST" && !grantId) {
+            const data = await request.json();
+            const subjectType=String(data.subjectType||"account"),subjectId=String(data.subjectId||"").trim().slice(0,128);
+            const resourceType=String(data.resourceType||"tool"),resourceId=String(data.resourceId||"").trim().slice(0,100);
+            const actions=Array.isArray(data.actions)?[...new Set(data.actions.map(x=>String(x).trim()).filter(x=>/^[a-zA-Z][a-zA-Z0-9:_-]{0,39}$/.test(x)))].slice(0,30):[];
+            const effect=String(data.effect||"allow"),reason=String(data.reason||"").trim().slice(0,500);
+            const orgUnitId=String(data.orgUnitId||"").trim()||null;
+            const validFrom=String(data.validFrom||new Date().toISOString().slice(0,10));
+            const validTo=String(data.validTo||"").trim()||null;
+            if(!subjectId||!resourceId||!actions.length||!reason||!["account","person","role"].includes(subjectType)||!["tool","module","record"].includes(resourceType)||!["allow","deny"].includes(effect)||!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)||(validTo&&(!/^\d{4}-\d{2}-\d{2}$/.test(validTo)||validTo<validFrom)))return json({error:{message:"بيانات منح الصلاحية غير مكتملة أو غير صالحة."}},400,cors);
+            if(orgUnitId){const unit=await env.CORE_DB.prepare("SELECT org_unit_id FROM org_units WHERE org_unit_id=? AND company_id=? AND status='active'").bind(orgUnitId,companyId).first();if(!unit)return json({error:{message:"الوحدة التنظيمية لا تتبع الشركة المحددة."}},400,cors)}
+            const now=new Date().toISOString(),id="grt_"+b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+            await env.CORE_DB.prepare("INSERT INTO access_grants (grant_id,company_id,subject_type,subject_id,resource_type,resource_id,actions_json,org_unit_id,effect,status,valid_from,valid_to,reason,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,'active',?,?,?,?,?)")
+              .bind(id,companyId,subjectType,subjectId,resourceType,resourceId,JSON.stringify(actions),orgUnitId,effect,validFrom,validTo,reason,now,actorRef).run();
+            await recordInternalAudit(env,actor,"enterprise_access_grant_created",id);
+            return json({ok:true,grantId:id},201,cors);
+          }
+          if(request.method==="PUT"&&grantId){
+            const row=await env.CORE_DB.prepare("SELECT grant_id FROM access_grants WHERE grant_id=? AND company_id=?").bind(grantId,companyId).first();
+            if(!row)return json({error:{message:"منح الصلاحية غير موجود."}},404,cors);
+            await env.CORE_DB.prepare("UPDATE access_grants SET status='revoked',revoked_at=?,revoked_by=? WHERE grant_id=? AND company_id=?").bind(new Date().toISOString(),actorRef,grantId,companyId).run();
+            await recordInternalAudit(env,actor,"enterprise_access_grant_revoked",grantId);
+            return json({ok:true},200,cors);
+          }
+          return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+        }
+
         if (enterprisePeopleMatch) {
           const personId = enterprisePeopleMatch[1] || "";
           if (request.method === "GET" && personId) {
