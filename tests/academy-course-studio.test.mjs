@@ -384,6 +384,17 @@ test('industrial accounting workshop includes an interactive calculation simulat
   assert.ok(academy.includes('9380,\'إجمالي الأمر = 5,880 + 1,400 + 2,100 = 9,380 ريال.\''));
 });
 
+test('industrial accounting workday simulation covers factory scenarios and saves progress', () => {
+  assert.ok(academy.includes('function workdaySimulation()'));
+  assert.ok(academy.includes('function checkWorkdaySimulation()'));
+  assert.ok(academy.includes('function resetWorkdaySimulation()'));
+  assert.ok(academy.includes('id="academy-workday-form"'));
+  assert.ok(academy.includes('data-action="reset-workday"'));
+  assert.ok(academy.includes("track:'accounting_workday'"));
+  assert.ok(academy.includes("save().then(function()"));
+  for (const topic of ['استلام مواد خام','مطابقة فاتورة مورد','صرف مواد لأمر إنتاج','تسوية بنك','فرق جرد']) assert.ok(academy.includes(topic));
+});
+
 test('comprehensive accounting assessment covers ten accounting domains and is server graded', () => {
   assert.ok(academy.includes("id:'accounting_comprehensive'"));
   for (const domain of ['المحاسبة المالية','محاسبة التكاليف','المخزون','المشتريات والموردون','المبيعات والعملاء','الخزينة والبنوك','الأصول الثابتة','الرواتب والأجور','الموازنات والرقابة','التقارير المالية']) {
