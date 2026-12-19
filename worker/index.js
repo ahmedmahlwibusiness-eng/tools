@@ -1094,7 +1094,7 @@ async function readInternalSession(token, env, request) {
     department: String(user.department || "").trim().slice(0, 100),
     specialization: String(user.specialization || "").trim().slice(0, 120),
     role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : user.role === "assistant" ? "assistant" : "user",
-    assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers"].includes(scope)) : [],
+    assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers","manage_system_intelligence"].includes(scope)) : [],
     mustChangePassword: user.mustChangePassword === true
   };
   const pathname = new URL(request.url).pathname;
