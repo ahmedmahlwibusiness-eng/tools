@@ -121,8 +121,18 @@ function setupGrantHasAction(grant, action) {
   try{actions=JSON.parse(grant.actions_json||'[]')}catch(error){actions=[]}
   return Array.isArray(actions)&&actions.includes(action);
 }
-function setupGrantIncludesView(grant){return setupGrantHasAction(grant,'view')}
-function setupGrantIncludesEdit(grant){return setupGrantHasAction(grant,'edit')}
+function setupGrantScopeKey(grant) {
+  return [String(grant.subject_type||''),String(grant.subject_id||''),String(grant.org_unit_id||'__company__')].join('|');
+}
+function setupManagerPermissionReady() {
+  var viewScopes={},editScopes={};
+  grants.forEach(function(grant){
+    var key=setupGrantScopeKey(grant);
+    if(setupGrantHasAction(grant,'view'))viewScopes[key]=true;
+    if(setupGrantHasAction(grant,'edit'))editScopes[key]=true;
+  });
+  return Object.keys(viewScopes).some(function(key){return !!editScopes[key]});
+}
 function renderSetupGuide() {
   var panel=$('#setup-guide-panel');
   if(!panel)return;
@@ -138,63 +148,124 @@ function renderSetupGuide() {
   var activeTitles=jobTitles.filter(function(item){return item.status==='active';});
   var activeCosts=costCenters.filter(function(item){return item.status==='active';});
   var activeEmployees=employments.filter(function(item){return ['active','on_leave'].includes(item.employment_status)&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
-  var hasViewGrant=grants.some(setupGrantIncludesView);
-  var hasEditGrant=grants.some(setupGrantIncludesEdit);
-  var checks=[
-    !!company,
-    departments.length>0,
-    activeTitles.length>0,
-    activeEmployees.length>0,
-    hasViewGrant&&hasEditGrant
+  var approvedLinks=accountLinkRequests.filter(function(item){return item.status==='approved';}).length;
+  var pendingLinks=accountLinkRequests.filter(function(item){return item.status==='pending';}).length;
+  var managerPermissionReady=setupManagerPermissionReady();
+  var steps=[
+    {id:'company',number:'01',title:'بيانات الشركة',description:'ثبّت الاسم الرسمي ورمز الشركة والعملة الافتراضية قبل إنشاء بقية السجلات.',done:!!company,required:true,meta:company?'الشركة المحددة: '+company.name+' · '+company.code:'لا توجد شركة محددة.',action:'إعداد الشركة',href:'enterprise-admin.html?lab=1#ec-company-section',success:'تم تحديد الشركة والعملة الافتراضية. يمكنك الانتقال للهيكل التنظيمي.',waiting:'أنشئ الشركة وحدد رمزاً مختصراً وعملة العمل الأساسية.'},
+    {id:'structure',number:'02',title:'الفروع والهيكل التنظيمي',description:'أضف الفروع عند تعدد المواقع، ثم أنشئ الإدارات والأقسام واربط كل وحدة بوحدتها الأم. الفرع غير إلزامي إذا كان للشركة موقع واحد.',done:departments.length>0,required:true,meta:activeUnits.length+' وحدة نشطة · '+branches.length+' فرع · '+departments.length+' إدارة/قسم',action:'بناء الهيكل',href:'enterprise-admin.html?lab=1#ec-unit-section',success:'يوجد قسم أو إدارة نشطة. راجع ترابط الوحدات والأقسام قبل المتابعة.',waiting:'أضف إدارة أو قسماً واحداً على الأقل. أضف الفروع إذا كانت الشركة تعمل في مواقع متعددة.'},
+    {id:'jobs',number:'03',title:'المسميات الوظيفية',description:'أنشئ المسميات المعتمدة لكل وظيفة قبل تسجيل علاقات العمل، واربط كل موظف بمسمى من دليل الشركة.',done:activeTitles.length>0,required:true,meta:activeTitles.length+' مسمى وظيفي نشط',action:'إعداد المسميات',href:'enterprise-admin.html?lab=1#ec-catalog-section',success:'دليل المسميات الوظيفية يحتوي على مسمى نشط واحد على الأقل.',waiting:'أضف المسميات الوظيفية التي ستستخدمها الشركة، مثل محاسب ومشرف إنتاج وأمين مخزن.'},
+    {id:'costs',number:'04',title:'مراكز التكلفة',description:'أنشئ مراكز التكلفة واربطها بالإدارات والأنشطة وفق دليل التكاليف المعتمد. يمكن تخطيها مؤقتاً، لكن يلزم إعدادها قبل اعتماد الموازنات والتقارير حسب التكلفة.',done:activeCosts.length>0,optional:true,meta:activeCosts.length+' مركز تكلفة نشط',action:'إعداد مراكز التكلفة',href:'enterprise-admin.html?lab=1#ec-catalog-section',success:'يوجد مركز تكلفة نشط. تأكد من أن شجرة المراكز تعكس التقسيم المعتمد.',waiting:'لا توجد مراكز تكلفة نشطة. أضفها الآن أو تخط هذه الخطوة مؤقتاً.'},
+    {id:'employees',number:'05',title:'الأشخاص والموظفون',description:'أنشئ سجل الشخص أولاً، ثم أنشئ علاقة العمل وحدد الرقم الوظيفي والقسم والمسمى ومركز التكلفة والمسؤول المباشر.',done:activeEmployees.length>0,required:true,meta:activeEmployees.length+' علاقة عمل سارية من أصل '+employments.length,action:'إضافة سجل شخص',href:'enterprise-admin.html?lab=1#ec-person-section',secondaryAction:'إنشاء علاقة العمل',secondaryHref:'enterprise-admin.html?lab=1#ec-employment-section',success:'يوجد موظف واحد على الأقل بعلاقة عمل سارية. راجع صحة القسم والمسمى والرقم الوظيفي.',waiting:'أنشئ سجل الشخص أولاً، ثم أضف علاقة عمل سارية له داخل الشركة.'},
+    {id:'permissions',number:'06',title:'صلاحيات المديرين',description:'امنح المدير نفسه صلاحية العرض والتعديل على الشركة أو وحدته. يجب أن يكون السماحان للمستفيد والنطاق نفسيهما، ثم اختبر الدخول بحسابه.',done:managerPermissionReady,required:true,meta:grants.filter(function(item){return setupGrantHasAction(item,'view');}).length+' منحة عرض · '+grants.filter(function(item){return setupGrantHasAction(item,'edit');}).length+' منحة تعديل نشطة',action:'إعداد الصلاحيات',href:'enterprise-admin.html?lab=1#ec-grants-section',success:'تم العثور على منحتي عرض وتعديل للمستفيد والنطاق نفسيهما على دليل الشركة.',waiting:'أضف منحة عرض ومنحة تعديل للمستفيد والنطاق التنظيمي نفسيهما. لا يكفي منح العرض لشخص والتعديل لشخص آخر.'},
+    {id:'account',number:'07',title:'ربط حساب الموظف',description:'اطلب من موظف تجريبي فتح خدمة ربط الحساب وإدخال رمز الشركة والرقم الوظيفي. بعد إرسال الطلب، راجعه واعتمده هنا بعد التحقق من هوية الموظف.',done:approvedLinks>0,required:true,meta:approvedLinks+' طلب ربط معتمد · '+pendingLinks+' طلب بانتظار المراجعة',action:'فتح خدمة ربط الحساب',href:'enterprise-link.html',secondaryAction:'مراجعة طلبات الربط',secondaryHref:'enterprise-admin.html?lab=1#ec-links-section',success:'تم اعتماد طلب ربط واحد على الأقل. اختبر الدخول بحساب الموظف للتأكد من ظهور بياناته الصحيحة.',waiting:pendingLinks?'يوجد طلب ربط بانتظار المراجعة. افتح مراجعة الطلبات وتحقق من الهوية وعلاقة العمل قبل الاعتماد.':'لم يُعتمد أي ربط حتى الآن. أرسل طلباً من حساب موظف تجريبي ثم اعتمده بعد التحقق.'}
   ];
-  var complete=checks.filter(Boolean).length;
-  var total=checks.length;
+  setupWizardSteps=steps;
+  var requiredSteps=steps.filter(function(step){return step.required;});
+  var complete=requiredSteps.filter(function(step){return step.done;}).length;
+  var total=requiredSteps.length;
   var percentage=Math.round((complete/total)*100);
   $('#setup-guide-progress-count').textContent=complete+' من '+total;
   $('#setup-guide-progress-bar').style.width=percentage+'%';
-  $('#setup-guide-progress-label').textContent=company?'تهيئة '+company.name:'إعداد الشركة';
+  $('#setup-guide-progress-label').textContent=company?'تهيئة '+company.name:'متطلبات التهيئة الأساسية';
   var summary=$('#setup-guide-summary');
   summary.dataset.state=!company?'blocked':complete===total?'ready':'warning';
-  if(!company) {
-    summary.textContent='لم يتم اختيار شركة أو لم تُنشأ شركة بعد. ابدأ بإنشاء الشركة وتحديد عملتها الافتراضية، ثم تابع بقية الإعدادات.';
-  } else if(complete===total) {
-    summary.textContent='اكتملت مؤشرات الأساس الإداري للشركة. بقي اختبار ربط حساب موظف ومراجعة صلاحيات كل مدير. هذا لا يعني أن الحسابات أو المخزون أو الرواتب أصبحت جاهزة للتشغيل.';
-  } else {
-    summary.textContent='اكتمل '+complete+' من '+total+' من متطلبات الأساس الإداري. ابدأ بأول خطوة غير مكتملة، ثم حدّث اللوحة لمراجعة التقدم.';
-  }
-  if(setupGuideError){
-    summary.dataset.state='warning';
-    summary.textContent+=' تنبيه: تعذر التحقق من بعض القوائم؛ راجع اتصال الخادم قبل اعتبار أي خطوة مكتملة.';
-  }
-  var steps=[
-    {number:'01',title:'بيانات الشركة',description:'ثبّت الاسم الرسمي ورمز الشركة والعملة الافتراضية قبل إنشاء بقية السجلات.',done:!!company,required:true,meta:company?'الشركة المحددة: '+company.name+' · '+company.code:'لا توجد شركة محددة.',action:'إعداد الشركة',href:'enterprise-admin.html?lab=1#ec-company-section'},
-    {number:'02',title:'الفروع والهيكل التنظيمي',description:'أضف الفروع عند تعدد المواقع، ثم أنشئ الإدارات والأقسام واربط كل وحدة بوحدتها الأم.',done:departments.length>0,required:true,meta:activeUnits.length+' وحدة نشطة · '+branches.length+' فرع · '+departments.length+' إدارة/قسم',action:'بناء الهيكل',href:'enterprise-admin.html?lab=1#ec-unit-section'},
-    {number:'03',title:'المسميات الوظيفية',description:'أنشئ المسميات المعتمدة لكل وظيفة قبل تسجيل علاقات العمل، واربط كل موظف بمسمى من الدليل.',done:activeTitles.length>0,required:true,meta:activeTitles.length+' مسمى وظيفي نشط',action:'إعداد المسميات',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
-    {number:'04',title:'مراكز التكلفة',description:'أنشئ مراكز التكلفة واربطها بالفروع والإدارات وفق دليل التكاليف المعتمد؛ هذه الخطوة مهمة للموازنة والتقارير.',done:activeCosts.length>0,required:false,meta:activeCosts.length+' مركز تكلفة نشط',action:'إعداد مراكز التكلفة',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
-    {number:'05',title:'الأشخاص والموظفون',description:'أنشئ سجل الشخص أولاً، ثم أنشئ علاقة العمل وحدد الرقم الوظيفي والقسم والمسمى ومركز التكلفة والمسؤول المباشر.',done:activeEmployees.length>0,required:true,meta:activeEmployees.length+' علاقة عمل نشطة من أصل '+employments.length,action:'إضافة سجل شخص',href:'enterprise-admin.html?lab=1#ec-person-section',secondaryAction:'إنشاء علاقة العمل',secondaryHref:'enterprise-admin.html?lab=1#ec-employment-section'},
-    {number:'06',title:'صلاحيات المديرين',description:'امنح كل مدير صلاحية العرض أو التعديل على الشركة أو وحدته فقط. اختبر الصلاحية بحساب المدير نفسه قبل الاعتماد.',done:hasViewGrant&&hasEditGrant,required:true,meta:grants.filter(setupGrantIncludesView).length+' منحة عرض · '+grants.filter(setupGrantIncludesEdit).length+' منحة تعديل نشطة',action:'إعداد الصلاحيات',href:'enterprise-admin.html?lab=1#ec-grants-section'},
-    {number:'07',title:'ربط حسابات الموظفين',description:'بعد إنشاء علاقة العمل، يرسل الموظف طلب ربط من حسابه باستخدام رمز الشركة والرقم الوظيفي. راجع الطلب وتحقق من الهوية قبل اعتماده.',done:false,required:false,meta:activeEmployees.length?'يبدأ بعد إنشاء الموظفين؛ لا تربط حساب المدير بسجل موظف تجريبي.':'أضف الموظفين أولاً ثم ابدأ ربط حساباتهم.',action:'مراجعة طلبات الربط',href:'enterprise-admin.html?lab=1#ec-links-section'}
-  ];
-  steps.forEach(function(step){
-    var card=document.createElement('article');
-    var state=step.done?'done':step.required?'blocked':'recommended';
-    card.className='setup-step';card.dataset.state=state;
-    var head=document.createElement('div');head.className='setup-step-head';
-    var number=document.createElement('span');number.className='setup-step-number';number.textContent=step.done?'✓':step.number;head.appendChild(number);
-    var status=document.createElement('span');status.className='setup-step-status';status.textContent=step.done?'مكتمل':step.required?'مطلوب':'موصى به';head.appendChild(status);
-    card.appendChild(head);
-    var title=document.createElement('h3');title.textContent=step.title;card.appendChild(title);
-    var description=document.createElement('p');description.textContent=step.description;card.appendChild(description);
-    var meta=document.createElement('div');meta.className='setup-step-meta';meta.textContent=step.meta;card.appendChild(meta);
-    var actions=document.createElement('div');actions.className='setup-step-actions';
-    var action=document.createElement('a');action.className='setup-step-action';action.href=step.href;action.textContent=step.action;actions.appendChild(action);
-    if(step.secondaryAction&&step.secondaryHref){var secondary=document.createElement('a');secondary.className='setup-step-action secondary';secondary.href=step.secondaryHref;secondary.textContent=step.secondaryAction;actions.appendChild(secondary);}
-    card.appendChild(actions);
-    stepsBox.appendChild(card);
+  if(!company)summary.textContent='لم يتم اختيار شركة أو لم تُنشأ شركة بعد. ابدأ بالخطوة الأولى لإنشاء الشركة وتحديد عملتها الافتراضية.';
+  else if(complete===total)summary.textContent='اكتملت متطلبات الربط الأساسية الستة لهذه الشركة. ما زال يلزم اختبار المستخدم الفعلي ومراجعة صحة البيانات، كما أن الحسابات والمخزون والرواتب ليست جاهزة للتشغيل لمجرد اكتمال هذه القائمة.';
+  else summary.textContent='اكتمل '+complete+' من '+total+' من متطلبات التهيئة الإلزامية. اتبع المعالج خطوة بخطوة؛ لن يسمح بالانتقال قبل تحقق المتطلب الحالي.';
+  if(setupGuideError){summary.dataset.state='warning';summary.textContent+=' تعذر التحقق من بعض مصادر البيانات: '+setupGuideError+' . حدّث البيانات بعد معالجة الاتصال.';}
+
+  steps.forEach(function(step,index){
+    var row=document.createElement('div');
+    var skipped=!!setupWizardSkipped[step.id]&&step.optional&&!step.done;
+    var state=step.done?'done':skipped?'skipped':step.optional?'optional':'blocked';
+    row.className='setup-guide-step';row.dataset.state=state;
+    row.dataset.current=String(!setupWizardFinished&&setupWizardIndex===index);
+    var number=document.createElement('span');number.className='setup-guide-step-index';number.textContent=step.done?'✓':skipped?'↷':step.number;row.appendChild(number);
+    var body=document.createElement('div');body.className='setup-guide-step-body';
+    var title=document.createElement('strong');title.textContent=step.title;body.appendChild(title);
+    var meta=document.createElement('small');meta.textContent=step.meta;body.appendChild(meta);
+    row.appendChild(body);
+    var badge=document.createElement('span');badge.className='setup-guide-step-state';badge.textContent=step.done?'مكتمل':skipped?'تم التخطي':step.optional?'موصى به':'مطلوب';row.appendChild(badge);
+    stepsBox.appendChild(row);
   });
-  if(setupGuideError){
-    var warning=document.createElement('div');warning.className='setup-guide-loading';warning.textContent='تعذر فحص بعض القوائم: '+setupGuideError+' · استخدم زر تحديث الحالة بعد مراجعة اتصال الخادم.';stepsBox.appendChild(warning);
+
+  if(setupWizardIndex===null){
+    var nextIndex=steps.findIndex(function(step){return !step.done&&!(step.optional&&setupWizardSkipped[step.id]);});
+    if(nextIndex<0){setupWizardFinished=true;setupWizardIndex=steps.length-1;}
+    else {setupWizardFinished=false;setupWizardIndex=nextIndex;}
   }
+  if(setupWizardIndex<0)setupWizardIndex=0;
+  if(setupWizardIndex>=steps.length)setupWizardIndex=steps.length-1;
+  renderSetupWizardStep();
+  if(setupGuideError){
+    var warning=document.createElement('div');warning.className='setup-guide-loading';warning.textContent='تعذر فحص بعض القوائم: '+setupGuideError+' · لن يتم اعتماد حالة الخطوة حتى تنجح إعادة الفحص.';stepsBox.appendChild(warning);
+  }
+}
+function renderSetupWizardStep() {
+  var position=$('#setup-wizard-position');
+  var title=$('#setup-wizard-title');
+  var description=$('#setup-wizard-description');
+  var status=$('#setup-wizard-status');
+  var check=$('#setup-wizard-check');
+  var open=$('#setup-wizard-open');
+  var secondary=$('#setup-wizard-secondary');
+  var back=$('#setup-wizard-back');
+  var skip=$('#setup-wizard-skip');
+  var next=$('#setup-wizard-next');
+  var progress=$('#setup-wizard-progress-bar');
+  var controls=$('.setup-wizard-controls');
+  var actions=$('.setup-wizard-actions');
+  if(setupWizardFinished){
+    position.textContent='اكتملت 7 خطوات';
+    title.textContent='اكتملت التهيئة الأساسية';
+    description.textContent='تم استيفاء المتطلبات الإلزامية للشركة. راجع بيانات المستخدمين الفعلية قبل بدء التشغيل.';
+    status.textContent='مكتمل';status.dataset.state='done';
+    check.dataset.state='done';
+    check.textContent='نجحت مؤشرات الشركة والهيكل والمسميات والموظفين والصلاحيات وربط حساب الموظف. لا يعني هذا اعتماد النظام المالي أو جاهزية الوحدات التشغيلية التي ما زالت قيد التطوير.';
+    progress.style.width='100%';open.hidden=true;secondary.hidden=true;skip.hidden=true;
+    back.disabled=false;back.textContent='مراجعة الخطوة الأخيرة';next.disabled=false;next.textContent='مراجعة الخطوات';
+    return;
+  }
+  var step=setupWizardSteps[setupWizardIndex];
+  if(!step)return;
+  var skipped=!!setupWizardSkipped[step.id]&&step.optional&&!step.done;
+  position.textContent='الخطوة '+(setupWizardIndex+1)+' من '+setupWizardSteps.length;
+  title.textContent=step.title;
+  description.textContent=step.description;
+  status.textContent=step.done?'مكتمل':skipped?'تم التخطي':step.optional?'موصى به':'مطلوب';
+  status.dataset.state=step.done?'done':step.optional?'optional':'blocked';
+  check.dataset.state=setupGuideError?'blocked':step.done?'done':step.optional?'optional':'blocked';
+  check.textContent=setupGuideError
+    ? 'تعذر تأكيد حالة هذه الخطوة بسبب مشكلة في قراءة البيانات. أصلح الاتصال ثم اضغط تحديث حالة الإعداد.'
+    : step.done?step.success:step.waiting;
+  progress.style.width=Math.round(((setupWizardIndex+1)/setupWizardSteps.length)*100)+'%';
+  open.hidden=false;open.href=step.href;open.textContent=step.action;
+  secondary.hidden=!step.secondaryHref;secondary.href=step.secondaryHref||'#';secondary.textContent=step.secondaryAction||'';
+  back.disabled=setupWizardIndex===0;back.textContent='السابق';
+  skip.hidden=!step.optional||step.done;
+  next.disabled=(!step.done||!!setupGuideError);
+  next.textContent=setupWizardIndex===setupWizardSteps.length-1?'إنهاء التهيئة':'التالي';
+  if(skipped)next.disabled=true;
+}
+function advanceSetupWizard() {
+  var step=setupWizardSteps[setupWizardIndex];
+  if(!step||(!step.done&&!step.optional)||setupGuideError)return;
+  if(setupWizardIndex===setupWizardSteps.length-1){
+    var required=setupWizardSteps.filter(function(item){return item.required;});
+    if(required.every(function(item){return item.done;})){setupWizardFinished=true;renderSetupWizardStep();renderSetupGuideListCurrent();return;}
+    return;
+  }
+  setupWizardIndex++;
+  renderSetupWizardStep();
+  renderSetupGuideListCurrent();
+}
+function renderSetupGuideListCurrent() {
+  var rows=$('#setup-guide-steps');
+  if(!rows)return;
+  Array.prototype.forEach.call(rows.children,function(row,index){
+    row.dataset.current=String(!setupWizardFinished&&index===setupWizardIndex);
+  });
 }
 function showModule(id) {
   var info=moduleInfo[id];if(!info)return;
