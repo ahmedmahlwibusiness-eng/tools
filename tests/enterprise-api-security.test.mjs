@@ -62,8 +62,8 @@ class TestKv {
 }
 
 class EnterpriseD1Mock {
-  constructor({ companies, units, employments, grants, history }) {
-    Object.assign(this, { companies, units, employments, grants, history });
+  constructor({ companies, units, employments, grants, history, people = [], accountLinkRequests = [] }) {
+    Object.assign(this, { companies, units, employments, grants, history, people, accountLinkRequests });
   }
   prepare(sql) {
     const db = this;
@@ -71,6 +71,20 @@ class EnterpriseD1Mock {
     return {
       bind(...values) { bindings = values; return this; },
       async first() {
+        if (sql.includes('SELECT * FROM account_link_requests WHERE request_id=?')) {
+          return db.accountLinkRequests.find(row => row.request_id === bindings[0]) || null;
+        }
+        if (sql.includes("FROM people WHERE person_id=? AND status='active'")) {
+          return db.people.find(row => row.person_id === bindings[0] && row.status === 'active') || null;
+        }
+        if (sql.includes("FROM employments WHERE company_id=? AND person_id=? AND employment_status IN")) {
+          return db.employments.find(row =>
+            row.company_id === bindings[0] && row.person_id === bindings[1] &&
+            ['active', 'on_leave'].includes(row.employment_status || 'active') &&
+            (!row.valid_from || row.valid_from <= bindings[2]) &&
+            (!row.valid_to || row.valid_to >= bindings[3])
+          ) || null;
+        }
         if (sql.includes('FROM account_links')) return null;
         if (sql.includes('FROM account_link_requests WHERE provider=? AND provider_subject_hash=?')) return null;
         if (sql.includes('FROM companies WHERE code=? AND status=\'active\'')) {
@@ -348,6 +362,42 @@ test('account-link status is private to the authenticated account and preview-ga
   const payload = await body(response);
   assert.equal(response.status, 200);
   assert.deepEqual(payload.requests, []);
+});
+
+test('account-link approval refuses a person whose employment ended before review', async () => {
+  const personId = 'person-link-ended-001';
+  const requestId = 'account-link-ended-001';
+  db.people.push({ person_id: personId, status: 'active' });
+  db.employments.push({
+    employment_id: 'employment-ended-001',
+    company_id: companyA,
+    person_id: personId,
+    employment_status: 'ended',
+    valid_from: '2025-01-01',
+    valid_to: '2026-01-01'
+  });
+  db.accountLinkRequests.push({
+    request_id: requestId,
+    company_id: companyA,
+    person_id: personId,
+    provider: 'firebase',
+    provider_subject_hash: 'subject-hash-ended',
+    status: 'pending'
+  });
+
+  try {
+    const response = await request('/api/enterprise/v1/account-link-requests/' + requestId, systemAdminToken, {
+      method: 'PUT',
+      body: JSON.stringify({ decision: 'approve' })
+    });
+    const payload = await body(response);
+    assert.equal(response.status, 409);
+    assert.match(payload.error.message, /لم تعد نشطة/);
+  } finally {
+    db.people = db.people.filter(row => row.person_id !== personId);
+    db.employments = db.employments.filter(row => row.person_id !== personId);
+    db.accountLinkRequests = db.accountLinkRequests.filter(row => row.request_id !== requestId);
+  }
 });
 
 test('scoped member can list only its allowed unit and descendants, with deny subtree taking precedence', async () => {
