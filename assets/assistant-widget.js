@@ -50,6 +50,37 @@
     ].filter(Boolean).join('\n');
   }
 
+  function robotMarkup() {
+    return `<svg class="tg-robot-art" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <ellipse cx="60" cy="112" rx="29" ry="5" fill="#163b56" opacity=".13"/>
+      <path d="M60 24V17" stroke="#789db9" stroke-width="4" stroke-linecap="round"/>
+      <circle class="tg-robot-antenna-light" cx="60" cy="13" r="6.5" fill="#ffd36a" stroke="#fff0bd" stroke-width="2"/>
+      <path d="M41 84Q29 88 28 100" fill="none" stroke="#6b96b5" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="28" cy="101" r="6" fill="#9bc4dd"/>
+      <rect x="38" y="77" width="44" height="32" rx="13" fill="#4d91ba" stroke="#366d91" stroke-width="2.5"/>
+      <rect x="50" y="87" width="20" height="10" rx="4" fill="#d7effa" opacity=".95"/>
+      <circle cx="60" cy="92" r="2" fill="#4a8eb7"/>
+      <g class="tg-robot-wave-arm">
+        <path d="M82 88Q93 73 97 58" fill="none" stroke="#6b96b5" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="99" cy="51" r="8" fill="#dcecf6" stroke="#6b96b5" stroke-width="2.5"/>
+        <path d="M94 44l-3-7M102 43l2-7" stroke="#6b96b5" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g class="tg-robot-head-group">
+        <rect x="26" y="23" width="68" height="59" rx="20" fill="#dcecf6" stroke="#789db9" stroke-width="3"/>
+        <rect x="33" y="32" width="54" height="39" rx="13" fill="#183e5b"/>
+        <circle cx="48" cy="47" r="4.3" fill="#8ce5dc"/>
+        <circle cx="72" cy="47" r="4.3" fill="#8ce5dc"/>
+        <circle cx="49" cy="46" r="1.3" fill="#fff"/>
+        <circle cx="73" cy="46" r="1.3" fill="#fff"/>
+        <path class="tg-robot-mouth-line" d="M49 59Q60 64 71 59" fill="none" stroke="#8ce5dc" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse class="tg-robot-mouth-open" cx="60" cy="59" rx="4.5" ry="5.5" fill="#8ce5dc" opacity="0"/>
+        <circle cx="38" cy="59" r="2" fill="#ffb5a8" opacity=".8"/>
+        <circle cx="82" cy="59" r="2" fill="#ffb5a8" opacity=".8"/>
+      </g>
+      <path d="M48 78v-3M72 78v-3" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+    </svg>`;
+  }
+
   var root = D.createElement('div');
   root.id = 'tg-global-assistant';
   root.setAttribute('dir', 'rtl');
@@ -59,7 +90,7 @@
   trigger.className = 'tg-assistant-trigger';
   trigger.setAttribute('aria-label', 'فتح المساعد الذكي');
   trigger.setAttribute('aria-expanded', 'false');
-  trigger.innerHTML = '<span class="tg-assistant-trigger-icon" aria-hidden="true">✦</span><span>اسأل المساعد</span>';
+  trigger.innerHTML = '<span class="tg-assistant-trigger-robot">' + robotMarkup() + '</span><span class="tg-assistant-trigger-copy"><strong>اسألني</strong><small>مساعدك الذكي</small></span>';
 
   var panel = D.createElement('section');
   panel.className = 'tg-assistant-panel';
@@ -75,7 +106,10 @@
   headTitle.textContent = 'المساعد الذكي';
   var headSub = D.createElement('small');
   headSub.textContent = 'اسأل عن الأداة الحالية أو أي موضوع';
-  headCopy.append(headTitle, headSub);
+  var robotStatus = D.createElement('small');
+  robotStatus.className = 'tg-assistant-robot-status';
+  robotStatus.textContent = 'جاهز لمساعدتك';
+  headCopy.append(headTitle, headSub, robotStatus);
   var headActions = D.createElement('div');
   headActions.className = 'tg-assistant-head-actions';
   var clearBtn = D.createElement('button');
@@ -91,7 +125,10 @@
   closeBtn.title = 'إغلاق';
   closeBtn.textContent = '×';
   headActions.append(clearBtn, closeBtn);
-  header.append(headCopy, headActions);
+  var headRobot = D.createElement('span');
+  headRobot.className = 'tg-assistant-head-robot';
+  headRobot.innerHTML = robotMarkup();
+  header.append(headRobot, headCopy, headActions);
 
   var contextTag = D.createElement('div');
   contextTag.className = 'tg-assistant-context';
@@ -150,6 +187,19 @@
   var busy = false;
   var authorized = false;
   var permissionKnown = false;
+
+  function setRobotState(state) {
+    root.classList.remove('is-thinking', 'is-speaking');
+    if (state === 'thinking') root.classList.add('is-thinking');
+    if (state === 'speaking') root.classList.add('is-speaking');
+    root.setAttribute('data-robot-state', state);
+    var labels = {
+      idle: 'جاهز لمساعدتك',
+      thinking: 'أفكر في سؤالك…',
+      speaking: 'أتحدث معك الآن'
+    };
+    robotStatus.textContent = labels[state] || labels.idle;
+  }
 
   function addMessage(text, kind) {
     var bubble = D.createElement('article');
@@ -288,6 +338,7 @@
 
   function setBusy(value) {
     busy = value;
+    if (value) setRobotState('thinking');
     sendBtn.disabled = value || !authorized;
     composer.disabled = value || !authorized;
     sendBtn.textContent = value ? 'يفكر…' : 'إرسال';
@@ -305,10 +356,12 @@
         headSub.textContent = 'تحتاج إلى تفعيل الصلاحية من المدير';
         contextTag.classList.add('is-locked');
         contextTag.lastElementChild.textContent = 'المساعد ظاهر، لكن استخدامه يحتاج إلى صلاحية';
+        robotStatus.textContent = 'بانتظار تفعيل الصلاحية';
       } else {
         composer.disabled = false;
         sendBtn.disabled = false;
         composer.placeholder = 'اكتب سؤالك هنا…';
+        robotStatus.textContent = 'جاهز لمساعدتك';
       }
       return authorized;
     }).catch(function () {
@@ -318,6 +371,7 @@
       sendBtn.disabled = true;
       composer.placeholder = 'تعذّر التحقق من صلاحية المساعد';
       headSub.textContent = 'تعذّر التحقق من الصلاحيات';
+      robotStatus.textContent = 'تحقق من الاتصال';
       return false;
     });
   }
@@ -361,6 +415,7 @@
       var answer = String(result && result.text || '').trim();
       if (!answer) throw new Error('لم تصل إجابة من الخدمة. أعد المحاولة.');
       answerBody.closest('.tg-assistant-message').remove();
+      setRobotState('speaking');
       await renderAssistantAnswer(answer, !!result.truncated);
       conversation.push({ role: 'user', text: question }, { role: 'assistant', text: answer });
       if (conversation.length > 12) conversation = conversation.slice(-12);
@@ -368,12 +423,14 @@
       answerBody.textContent = 'تعذّر الحصول على إجابة: ' + String(error && error.message || 'خطأ غير معروف');
     } finally {
       setBusy(false);
+      setRobotState('idle');
       messages.scrollTop = messages.scrollHeight;
       if (!panel.hidden) composer.focus();
     }
   }
 
   function openPanel() {
+    setRobotState('idle');
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
     trigger.classList.add('is-open');
