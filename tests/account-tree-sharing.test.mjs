@@ -39,7 +39,7 @@ test('account-tree share validator rejects duplicate codes, dangling parents and
       { id: 'a', code: '1', name: 'الأصول', parentId: 'b' },
       { id: 'b', code: '11', name: 'الأصول المتداولة', parentId: 'a' }
     ]
-  }), /دائرية/);
+  }), /دائري/);
 });
 
 test('account-tree live room requires the current version when saving shared edits', async () => {
