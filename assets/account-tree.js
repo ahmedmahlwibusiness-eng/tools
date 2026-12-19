@@ -8,6 +8,7 @@
   var accounts = [], selectedId = "", editingId = "", draftParentId = "";
   var collapsed = {}, activeTab = "card", toastTimer = 0, initialized = false, codeTouched = false;
   var pendingImageRecords = [];
+  var orgChartLayout = null, orgChartView = null, orgChartFitWidth = 0, orgChartDrag = null;
   var MODE_CONFIG = {
     accounts: {
       storageKey: STORAGE_KEY, title: "صانع شجرة دليل الحسابات", kicker: "ACCOUNT DIRECTORY",
@@ -560,6 +561,8 @@
     });
     $("at-tree-count").textContent = accounts.length + " " + cfg.plural;
     $("at-table-count").textContent = accounts.length + " " + cfg.plural;
+    $("at-tab-chart").hidden = treeMode !== "org_structure";
+    if (treeMode !== "org_structure" && activeTab === "chart") activeTab = "card";
   }
   function switchTreeMode(nextMode) {
     if (collab.active || collab.revoked) { toast("لا يمكن تغيير نوع الشجرة أثناء المشاركة أو بعد إلغاء رابطها.", true); return; }
@@ -567,6 +570,7 @@
     persist();
     try { localStorage.setItem("tg:account-tree-last-mode", nextMode); } catch (ignore) {}
     treeMode = nextMode;
+    orgChartView = null; orgChartFitWidth = 0; orgChartLayout = null;
     accounts = []; selectedId = ""; editingId = ""; draftParentId = ""; collapsed = {};
     $("at-search").value = "";
     loadSaved();
@@ -796,7 +800,8 @@
     if (!account) return;
     selectedId = id; editingId = id; draftParentId = account.parentId || "";
     setFormData(account); renderTree(); renderTable(); updateButtons();
-    if (activeTab !== "card") setTab("card");
+    if (activeTab === "chart") renderOrgChart();
+    else if (activeTab !== "card") setTab("card");
     status("تم فتح الحساب " + account.code, "ok");
   }
   function startNew(parentId) {
@@ -825,16 +830,234 @@
     updateParentLabel(); updateCodeWarning(); renderTree(); renderParentOptions(draftParentId); updateButtons();
     $("at-code").focus();
   }
-    function setTab(tab) {
+  
+  function orgSvg(tag, attrs, text) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, String(attrs[key])); });
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function orgChartShort(value, max) {
+    var text = String(value || "").trim();
+    return text.length > max ? text.slice(0, Math.max(1, max - 1)) + "…" : text;
+  }
+  function orgChartNumber(value) {
+    return Number.isFinite(Number(value)) ? Number(value) : 0;
+  }
+  function orgChartSetView() {
+    var svg = $("at-org-chart-svg");
+    if (!svg || !orgChartView) return;
+    svg.setAttribute("viewBox", [
+      orgChartView.x, orgChartView.y, orgChartView.width, orgChartView.height
+    ].join(" "));
+    var percent = orgChartFitWidth ? Math.round(orgChartFitWidth / orgChartView.width * 100) : 100;
+    $("at-org-chart-zoom-label").textContent = Math.max(1, percent) + "%";
+  }
+  function orgChartFit() {
+    if (!orgChartLayout) return;
+    var svg = $("at-org-chart-svg"), rect = svg.getBoundingClientRect();
+    var viewportWidth = rect.width || 1100, viewportHeight = rect.height || 620;
+    var ratio = viewportWidth / viewportHeight;
+    var width = orgChartLayout.width, height = orgChartLayout.height;
+    if (width / height > ratio) height = width / ratio;
+    else width = height * ratio;
+    width *= 1.08; height *= 1.08;
+    orgChartView = {
+      x: (orgChartLayout.width - width) / 2,
+      y: (orgChartLayout.height - height) / 2,
+      width: width, height: height
+    };
+    orgChartFitWidth = width;
+    orgChartSetView();
+  }
+  function orgChartZoom(factor, clientX, clientY) {
+    if (!orgChartView) return;
+    var rect = $("at-org-chart-svg").getBoundingClientRect();
+    var rx = Number.isFinite(clientX) && rect.width ? (clientX - rect.left) / rect.width : 0.5;
+    var ry = Number.isFinite(clientY) && rect.height ? (clientY - rect.top) / rect.height : 0.5;
+    rx = Math.max(0, Math.min(1, rx)); ry = Math.max(0, Math.min(1, ry));
+    var width = Math.max(orgChartFitWidth / 5, Math.min(orgChartFitWidth * 4, orgChartView.width * factor));
+    var height = orgChartView.height * width / orgChartView.width;
+    orgChartView.x += (orgChartView.width - width) * rx;
+    orgChartView.y += (orgChartView.height - height) * ry;
+    orgChartView.width = width; orgChartView.height = height;
+    orgChartSetView();
+  }
+  function orgChartNodeAccent(level) {
+    return level === 1 ? "#087f83" : level === 2 ? "#487fa4" : level === 3 ? "#7a70a9" : "#b07a45";
+  }
+  function renderOrgChart() {
+    if (treeMode !== "org_structure") return;
+    var svg = $("at-org-chart-svg"), empty = $("at-org-chart-empty");
+    if (!svg || !empty) return;
+    orgChartLayout = Model.organizationLayout(accounts);
+    $("at-org-chart-count").textContent = accounts.length + " " + currentMode().plural;
+    if (!accounts.length) {
+      svg.textContent = "";
+      svg.hidden = true;
+      empty.hidden = false;
+      $("at-org-chart-selection").hidden = true;
+      $("at-org-chart-hint").textContent = "أضف الإدارة الرئيسية لتبدأ بناء الشكل التنظيمي.";
+      orgChartView = null; orgChartFitWidth = 0;
+      return;
+    }
+    svg.hidden = false;
+    empty.hidden = true;
+    svg.textContent = "";
+    var defs = orgSvg("defs", {});
+    var filter = orgSvg("filter", { id:"at-org-node-shadow", x:"-20%", y:"-25%", width:"140%", height:"160%" });
+    filter.appendChild(orgSvg("feDropShadow", { dx:0, dy:4, stdDeviation:5, "flood-color":"#19394b", "flood-opacity":".12" }));
+    defs.appendChild(filter); svg.appendChild(defs);
+
+    var linksGroup = orgSvg("g", { "aria-hidden":"true" });
+    orgChartLayout.edges.forEach(function (edge) {
+      var mid = (edge.y1 + edge.y2) / 2;
+      var d = "M " + edge.x1 + " " + edge.y1 +
+        " C " + edge.x1 + " " + mid + ", " + edge.x2 + " " + mid + ", " + edge.x2 + " " + edge.y2;
+      linksGroup.appendChild(orgSvg("path", { d:d, class:"at-org-link" }));
+      linksGroup.appendChild(orgSvg("circle", { cx:edge.x2, cy:edge.y2, r:4.2, class:"at-org-link-dot" }));
+    });
+    svg.appendChild(linksGroup);
+
+    var nodesGroup = orgSvg("g", { class:"at-org-nodes" });
+    orgChartLayout.nodes.forEach(function (node) {
+      var isRoot = !node.parentId || !accounts.some(function (account) { return account.id === node.parentId; });
+      var group = orgSvg("g", {
+        class:"at-org-card" + (isRoot ? " at-org-card-root" : "") + (node.id === selectedId ? " selected" : ""),
+        "data-org-node-id":node.id, tabindex:"0", role:"button",
+        "aria-label":node.code + " — " + node.name + " — " + (node.modeType || "وحدة إدارية")
+      });
+      group.appendChild(orgSvg("title", {}, node.code + " — " + node.name +
+        (node.responsible ? " · المسؤول: " + node.responsible : "")));
+      group.appendChild(orgSvg("rect", {
+        x:node.x, y:node.y, width:node.width, height:node.height, rx:13,
+        class:"at-org-card-bg", filter:"url(#at-org-node-shadow)"
+      }));
+      group.appendChild(orgSvg("rect", {
+        x:node.x + 1, y:node.y + 1, width:node.width - 2, height:7, rx:4,
+        class:"at-org-card-accent", fill:orgChartNodeAccent(node.level)
+      }));
+      group.appendChild(orgSvg("text", {
+        x:node.x + node.width - 16, y:node.y + 28, class:"at-org-card-code",
+        "text-anchor":"end", direction:"rtl"
+      }, "رمز " + node.code));
+      group.appendChild(orgSvg("text", {
+        x:node.x + 15, y:node.y + 28, class:"at-org-card-level",
+        "text-anchor":"start", direction:"rtl"
+      }, "المستوى " + node.level));
+      group.appendChild(orgSvg("text", {
+        x:node.centerX, y:node.y + 59, class:"at-org-card-name",
+        "text-anchor":"middle", direction:"rtl", "unicode-bidi":"plaintext"
+      }, orgChartShort(node.name, 24)));
+      group.appendChild(orgSvg("line", {
+        x1:node.x + 17, y1:node.y + 72, x2:node.x + node.width - 17, y2:node.y + 72,
+        class:"at-org-card-separator"
+      }));
+      group.appendChild(orgSvg("text", {
+        x:node.centerX, y:node.y + 91, class:"at-org-card-type",
+        "text-anchor":"middle", direction:"rtl"
+      }, orgChartShort(node.modeType || node.accountType || "وحدة إدارية", 24)));
+      var meta = node.responsible ? "المسؤول: " + node.responsible :
+        node.modeExtra ? "الرقم الوظيفي: " + node.modeExtra :
+        node.branch ? "الموقع: " + node.branch : "";
+      if (meta) {
+        group.appendChild(orgSvg("text", {
+          x:node.centerX, y:node.y + 108, class:"at-org-card-meta",
+          "text-anchor":"middle", direction:"rtl"
+        }, orgChartShort(meta, 31)));
+      }
+      nodesGroup.appendChild(group);
+    });
+    svg.appendChild(nodesGroup);
+    if (!orgChartView) orgChartFit();
+    else orgChartSetView();
+    if (selectedId) {
+      var selected = accounts.find(function (account) { return account.id === selectedId; });
+      if (selected) {
+        $("at-org-chart-selection").hidden = false;
+        $("at-org-chart-selected-name").textContent = selected.code + " — " + selected.name;
+        $("at-org-chart-selected-meta").textContent =
+          (selected.modeType || "وحدة إدارية") +
+          (selected.responsible ? " · " + selected.responsible : "") +
+          (selected.branch ? " · " + selected.branch : "");
+        $("at-org-chart-hint").textContent = "الوحدة المحددة: " + selected.name;
+      } else {
+        $("at-org-chart-selection").hidden = true;
+        $("at-org-chart-hint").textContent = "اضغط على أي وحدة لعرض تفاصيلها أو فتح بطاقتها.";
+      }
+    } else {
+      $("at-org-chart-selection").hidden = true;
+      $("at-org-chart-hint").textContent = "اضغط على أي وحدة لعرض تفاصيلها أو فتح بطاقتها.";
+    }
+  }
+  function selectOrgChartNode(id) {
+    var account = accounts.find(function (item) { return item.id === id; });
+    if (!account) return;
+    selectedId = id; editingId = id; draftParentId = account.parentId || "";
+    setFormData(account); renderTree(); updateButtons(); renderOrgChart();
+    status("تم تحديد " + account.name, "ok");
+  }
+  function orgChartPointerDown(event) {
+    if (event.button !== 0 || event.target.closest("[data-org-node-id]") || !orgChartView) return;
+    var svg = $("at-org-chart-svg");
+    orgChartDrag = { x:event.clientX, y:event.clientY, view:{
+      x:orgChartView.x, y:orgChartView.y, width:orgChartView.width, height:orgChartView.height
+    }};
+    $("at-org-chart-canvas").classList.add("is-dragging");
+    try { svg.setPointerCapture(event.pointerId); } catch (ignore) {}
+  }
+  function orgChartPointerMove(event) {
+    if (!orgChartDrag || !orgChartView) return;
+    var rect = $("at-org-chart-svg").getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var dx = (event.clientX - orgChartDrag.x) * orgChartDrag.view.width / rect.width;
+    var dy = (event.clientY - orgChartDrag.y) * orgChartDrag.view.height / rect.height;
+    orgChartView.x = orgChartDrag.view.x - dx;
+    orgChartView.y = orgChartDrag.view.y - dy;
+    orgChartSetView();
+  }
+  function orgChartPointerUp() {
+    orgChartDrag = null;
+    $("at-org-chart-canvas").classList.remove("is-dragging");
+  }
+  function orgChartWheel(event) {
+    if (!orgChartView) return;
+    event.preventDefault();
+    orgChartZoom(event.deltaY < 0 ? 0.88 : 1.14, event.clientX, event.clientY);
+  }
+  function orgChartKeyActivate(event) {
+    if ((event.key === "Enter" || event.key === " ") && event.target.closest("[data-org-node-id]")) {
+      event.preventDefault();
+      selectOrgChartNode(event.target.closest("[data-org-node-id]").getAttribute("data-org-node-id"));
+    }
+  }
+  function orgChartFullscreen() {
+    var panel = $("at-org-chart-view");
+    if (document.fullscreenElement === panel) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      return;
+    }
+    if (!panel.requestFullscreen) { toast("ملء الشاشة غير مدعوم في هذا المتصفح.", true); return; }
+    panel.requestFullscreen().then(function () {
+      window.requestAnimationFrame(orgChartFit);
+    }).catch(function () { toast("تعذّر فتح اللوحة بملء الشاشة.", true); });
+  }
+
+  function setTab(tab) {
+    if (tab === "chart" && treeMode !== "org_structure") tab = "card";
     activeTab = tab;
-    var card = tab === "card";
+    var card = tab === "card", table = tab === "table", chart = tab === "chart";
     $("at-card-view").hidden = !card;
-    $("at-table-view").hidden = card;
+    $("at-table-view").hidden = !table;
+    $("at-org-chart-view").hidden = !chart;
     $("at-tab-card").classList.toggle("active", card);
-    $("at-tab-table").classList.toggle("active", !card);
+    $("at-tab-table").classList.toggle("active", table);
+    $("at-tab-chart").classList.toggle("active", chart);
     $("at-tab-card").setAttribute("aria-selected", String(card));
-    $("at-tab-table").setAttribute("aria-selected", String(!card));
-    if (!card) renderTable();
+    $("at-tab-table").setAttribute("aria-selected", String(table));
+    $("at-tab-chart").setAttribute("aria-selected", String(chart));
+    if (table) renderTable();
+    if (chart) renderOrgChart();
   }
   function renderTable() {
     var body = $("at-table-body");
@@ -853,6 +1076,7 @@
     function renderAll() {
     renderTree(); renderTable(); updateButtons();
     $("at-tree-count").textContent = accounts.length + " " + currentMode().plural;
+    if (activeTab === "chart") { orgChartView = null; renderOrgChart(); }
   }
     function readForm() {
     var data = {};
@@ -1284,6 +1508,28 @@
     $("at-code").addEventListener("input", function () { codeTouched = true; updateCodeWarning(); });
     $("at-tab-card").addEventListener("click", function () { setTab("card"); });
     $("at-tab-table").addEventListener("click", function () { setTab("table"); });
+    $("at-tab-chart").addEventListener("click", function () { setTab("chart"); });
+    $("at-org-chart-fit").addEventListener("click", orgChartFit);
+    $("at-org-chart-zoom-in").addEventListener("click", function () { orgChartZoom(0.82); });
+    $("at-org-chart-zoom-out").addEventListener("click", function () { orgChartZoom(1.22); });
+    $("at-org-chart-fullscreen").addEventListener("click", orgChartFullscreen);
+    $("at-org-chart-add-root").addEventListener("click", function () { setTab("card"); startNew(""); });
+    $("at-org-chart-open-card").addEventListener("click", function () { setTab("card"); });
+    $("at-org-chart-svg").addEventListener("click", function (event) {
+      var node = event.target.closest("[data-org-node-id]");
+      if (node) selectOrgChartNode(node.getAttribute("data-org-node-id"));
+    });
+    $("at-org-chart-svg").addEventListener("keydown", orgChartKeyActivate);
+    $("at-org-chart-svg").addEventListener("pointerdown", orgChartPointerDown);
+    $("at-org-chart-svg").addEventListener("pointermove", orgChartPointerMove);
+    $("at-org-chart-svg").addEventListener("pointerup", orgChartPointerUp);
+    $("at-org-chart-svg").addEventListener("pointercancel", orgChartPointerUp);
+    $("at-org-chart-svg").addEventListener("lostpointercapture", orgChartPointerUp);
+    $("at-org-chart-svg").addEventListener("wheel", orgChartWheel, {passive:false});
+    window.addEventListener("resize", function () { if (activeTab === "chart") orgChartFit(); });
+    document.addEventListener("fullscreenchange", function () {
+      if (activeTab === "chart" && document.fullscreenElement === $("at-org-chart-view")) orgChartFit();
+    });
     $("at-export-excel").addEventListener("click", exportWorkbook);
     $("at-table-export").addEventListener("click", exportWorkbook);
     $("at-backup-json").addEventListener("click", backupJson);
@@ -1338,5 +1584,5 @@
     else collabResumeOwner();
     collabApplyUI();
   }
-  window.AccountTreeApp = { init: init, getAccounts: function () { return accounts.slice(); } };
+  window.AccountTreeApp = { init: init, getAccounts: function () { return accounts.slice(); }, getOrganizationLayout: function () { return Model.organizationLayout(accounts); } };
 })();
