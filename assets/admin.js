@@ -300,7 +300,28 @@ function renderDirectory(){
      .catch(function(error){$('directory-status').textContent='تعذّر تغيير حالة العضوية: '+error.message})
      .finally(function(){toggleMember.disabled=false});
    });
-   memberActions.appendChild(toggleMember);row.appendChild(memberActions);
+   memberActions.appendChild(toggleMember);
+    if(adminContext&&adminContext.canManageMemberPermissions&&user.isAdmin!==true&&user.accountStatus!=='deleted'){
+     var deleteMember=document.createElement('button');deleteMember.type='button';deleteMember.className='btn';deleteMember.textContent='حذف العضوية';
+     deleteMember.addEventListener('click',async function(){
+      var typed=window.prompt('لحذف العضوية نهائياً، اكتب البريد الإلكتروني كما يظهر تماماً:\n'+email,'');
+      if(typed===null)return;
+      if(String(typed).trim().toLowerCase()!==email){$('directory-status').textContent='لم يتم الحذف: البريد المدخل لا يطابق العضوية.';return}
+      if(!confirm('سيتم حذف صلاحيات وبيانات هذا العضو الخاصة من مركز الأدوات، ومحاولة حذف هوية Firebase أيضاً. لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟'))return;
+      deleteMember.disabled=true;$('directory-status').textContent='جارٍ حذف العضوية وإنهاء الوصول…';
+      try{
+       var result=await request('/api/admin/users/delete','POST',{uid:user.uid,confirmEmail:email},adminToken);
+       $('directory-status').textContent=result.firebaseIdentityDeleted
+        ?'تم حذف عضوية '+email+' وهوية Firebase بنجاح.'
+        :'تم حذف العضوية ومنعها من دخول مركز الأدوات، لكن تعذّر حذف هوية Firebase: '+(result.firebaseIdentityNote||'تحقق من صلاحية firebaseauth.users.delete لحساب الخدمة.');
+       await Promise.all([loadRegisteredUsers(true),loadMemberRequests()]);
+       if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+      }catch(error){$('directory-status').textContent='تعذّر حذف العضوية: '+error.message}
+      finally{deleteMember.disabled=false}
+     });
+     memberActions.appendChild(deleteMember);
+    }
+    row.appendChild(memberActions);
   }
   box.appendChild(row);
  });
