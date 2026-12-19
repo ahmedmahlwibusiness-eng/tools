@@ -244,6 +244,7 @@
     if (!label && node.labels && node.labels.length) {
       label = Array.prototype.map.call(node.labels, function (item) { return item.textContent || ''; }).join(' ');
     }
+    if (!label && node.closest('[data-user-id],[data-member-id],[data-employee-id],.user-row,.member-row,.employee-row,.user-card,.member-card,.employee-card')) return '';
     if (!label && !/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) label = node.textContent || '';
     return String(label || '').replace(/\s+/g, ' ').trim().slice(0, 110);
   }
