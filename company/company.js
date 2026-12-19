@@ -153,6 +153,10 @@ function renderSetupGuide() {
   } else {
     summary.textContent='اكتمل '+complete+' من '+total+' من متطلبات الأساس الإداري. ابدأ بأول خطوة غير مكتملة، ثم حدّث اللوحة لمراجعة التقدم.';
   }
+  if(setupGuideError){
+    summary.dataset.state='warning';
+    summary.textContent+=' تنبيه: تعذر التحقق من بعض القوائم؛ راجع اتصال الخادم قبل اعتبار أي خطوة مكتملة.';
+  }
   var steps=[
     {number:'01',title:'بيانات الشركة',description:'ثبّت الاسم الرسمي ورمز الشركة والعملة الافتراضية قبل إنشاء بقية السجلات.',done:!!company,required:true,meta:company?'الشركة المحددة: '+company.name+' · '+company.code:'لا توجد شركة محددة.',action:'إعداد الشركة',href:'enterprise-admin.html?lab=1#ec-company-section'},
     {number:'02',title:'الفروع والهيكل التنظيمي',description:'أضف الفروع عند تعدد المواقع، ثم أنشئ الإدارات والأقسام واربط كل وحدة بوحدتها الأم.',done:departments.length>0,required:true,meta:activeUnits.length+' وحدة نشطة · '+branches.length+' فرع · '+departments.length+' إدارة/قسم',action:'بناء الهيكل',href:'enterprise-admin.html?lab=1#ec-unit-section'},
