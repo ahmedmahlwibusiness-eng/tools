@@ -394,3 +394,15 @@ test('comprehensive accounting assessment covers ten accounting domains and is s
   assert.ok(worker.includes('staticCourse.explanations[index]'));
   assert.ok(!academy.includes('accounting_comprehensive: { title:'));
 });
+
+test('accounting competency assessment has three levels and per-domain results', () => {
+  for (const id of ['accounting_foundation','accounting_intermediate','accounting_comprehensive']) {
+    assert.ok(academy.includes(id));
+    assert.ok(worker.includes(id));
+  }
+  assert.ok(academy.includes('function accountingDomainPerformance'));
+  assert.ok(academy.includes('domainResults:Array.isArray(result.domainResults)'));
+  assert.ok(worker.includes('const domainResults = staticCourse'));
+  assert.ok(worker.includes('domainResults, at, completed'));
+  assert.ok(worker.includes('domainResults } : {})'));
+});
