@@ -966,9 +966,14 @@ const budgetPayload={
 async function createInternalBudgetAccount(username,displayName,role,temporaryPassword,permanentPassword){
  const created=await worker.fetch(new Request('https://worker.test/api/admin/internal-users',{
   method:'POST',headers:ownerHeaders,
-  body:JSON.stringify({action:'create',username,displayName,password:temporaryPassword,role})
+  body:JSON.stringify({action:'create',username,displayName,password:temporaryPassword,role:role==='legacy-admin'?'user':role})
  }),env);
  if(created.status!==201) throw new Error('could not create '+role+' budget test account: '+username);
+ if(role==='legacy-admin'){
+  const legacyRecord=JSON.parse(kvData.get('internal-user:'+username));
+  legacyRecord.role='admin';
+  kvData.set('internal-user:'+username,JSON.stringify(legacyRecord));
+ }
  const login=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
   method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json'},
   body:JSON.stringify({username,password:temporaryPassword})
@@ -984,10 +989,10 @@ async function createInternalBudgetAccount(username,displayName,role,temporaryPa
  return changedBody;
 }
 const budgetReviewer=await createInternalBudgetAccount(
- 'budgetreviewer','مسؤول اعتماد الميزانيات','admin','BudgetReviewerTemp-2026!','BudgetReviewerPrivate-2026!'
+ 'budgetreviewer','مسؤول اعتماد الميزانيات','legacy-admin','BudgetReviewerTemp-2026!','BudgetReviewerPrivate-2026!'
 );
 const backupBudgetAdmin=await createInternalBudgetAccount(
- 'backupadmin','مدير احتياطي','admin','BackupAdminTemp-2026!','BackupAdminPrivate-2026!'
+ 'backupadmin','مدير احتياطي','legacy-admin','BackupAdminTemp-2026!','BackupAdminPrivate-2026!'
 );
 const approverSettingsGet=await worker.fetch(new Request('https://worker.test/api/budgets/settings',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+ownerChange.token}
