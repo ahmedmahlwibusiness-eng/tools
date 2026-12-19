@@ -311,6 +311,7 @@ const REMINDER_PRIVATE_PUSH_PREFIX = "reminder-private-push:";
 const TODO_DATA_PREFIX = "todo-data-v1:";
 const ACADEMY_PROGRESS_PREFIX = "academy-progress-v1:";
 const ACADEMY_MANAGERS_KEY = "academy-managers-v1";
+const ACADEMY_CAREER_PATHS_KEY = "academy-career-paths-v1";
 const ACADEMY_COMPETENCIES_KEY = "academy-competencies-v1";
 const ACADEMY_ASSIGNMENTS_KEY = "academy-assignments-v1";
 const ACADEMY_EVALUATION_PREFIX = "academy-evaluation-v1:";
@@ -319,7 +320,7 @@ const ACADEMY_CERTIFICATE_CODE_PREFIX = "academy-certificate-code-v1:";
 const ACADEMY_CERTIFICATE_ID_PREFIX = "academy-certificate-id-v1:";
 const ACADEMY_MATERIALS_KEY = "academy-materials-v1";
 const ACADEMY_FEEDBACK_PREFIX = "academy-course-feedback-v1:";
-const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "accounting_comprehensive", "accounting_foundation", "accounting_intermediate", "factory", "communication", "digital", "safety", "leadership", "problem"]);
+const ACADEMY_STATIC_COURSE_IDS = new Set(["general", "accounting", "accounting_materials", "accounting_centers", "accounting_flow", "accounting_unit_cost", "accounting_variance", "accounting_workshop", "accounting_comprehensive", "accounting_foundation", "accounting_intermediate", "factory", "communication", "digital", "safety", "leadership", "problem", "warehouse_ops", "production_ops", "quality_control", "maintenance_planning", "procurement_ops", "hr_operations"]);
 const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0];
 const ACADEMY_STATIC_COURSE_META = {
   general: { title: "الثقافة المهنية وتطوير الذات", answers: [1, 2, 1] },
@@ -338,7 +339,13 @@ const ACADEMY_STATIC_COURSE_META = {
   digital: { title: "المهارات الرقمية وتحليل البيانات", answers: [1, 1, 2] },
   safety: { title: "السلامة والصحة المهنية", answers: [1, 1, 1] },
   leadership: { title: "القيادة والعمل الجماعي", answers: [1, 1, 1] },
-  problem: { title: "التفكير والتحليل وحل المشكلات", answers: [1, 1, 1] }
+  problem: { title: "التفكير والتحليل وحل المشكلات", answers: [1, 1, 1] },
+  warehouse_ops: { title: "إدارة المخازن وحركة المواد", answers: [1, 2, 0] },
+  production_ops: { title: "تشغيل الإنتاج وتوثيق أوامر التشغيل", answers: [1, 0, 2] },
+  quality_control: { title: "أساسيات الجودة ومراقبة المنتج", answers: [1, 0, 2] },
+  maintenance_planning: { title: "الصيانة الوقائية وإدارة الأعطال", answers: [1, 2, 0] },
+  procurement_ops: { title: "المشتريات وإدارة الموردين", answers: [1, 0, 2] },
+  hr_operations: { title: "أساسيات الموارد البشرية وشؤون الموظفين", answers: [1, 0, 2] }
 };
 const ACADEMY_ACCOUNTING_QUESTION_BANK = {"المحاسبة المالية والعامة":[["اشترت المنشأة قرطاسية نقداً بمبلغ 800 ريال للاستخدام خلال الأشهر القادمة. ما المعالجة عند اعتمادها كمستلزمات مخزنة؟",["من حـ/ المستلزمات إلى حـ/ الصندوق","من حـ/ المصروفات إلى حـ/ الموردين","من حـ/ الصندوق إلى حـ/ المستلزمات"],0,"تثبت المستلزمات المخزنة أصلاً مديناً ويثبت الصندوق دائناً.","foundation"],["استحقت فاتورة كهرباء المصنع عن الشهر ولم تسدد بعد. ما المعالجة عند الإقفال؟",["من حـ/ البنك إلى حـ/ الكهرباء","من حـ/ مصروف الكهرباء إلى حـ/ المصروفات المستحقة","من حـ/ الموردين إلى حـ/ الإيرادات"],1,"يثبت المصروف في الفترة التي يخصها مع إثبات الالتزام المستحق.","intermediate"],["اكتشف المحاسب أن مصروفاً يخص الشهر السابق سُجل في الشهر الحالي. ما الإجراء الأفضل؟",["تركه دون توثيق","حذفه من السجلات","فحص الأهمية والسياسة وإجراء التسوية الموثقة للفترة المناسبة"],2,"تعالج الأخطاء وفق سياسة الإقفال والأهمية مع توثيق التسوية.","advanced"],["اشترت المنشأة مواد مخزنية بالآجل بمبلغ 6,000 ريال. ما القيد؟",["من حـ/ المخزون إلى حـ/ الموردين","من حـ/ الموردين إلى حـ/ المخزون","من حـ/ الصندوق إلى حـ/ المبيعات"],0,"يثبت المخزون مديناً والموردون دائناً عند تحقق الاستلام والاعتراف.","foundation"],["بلغ إهلاك آلة سنوياً 24,000 ريال. ما قسط الشهر بطريقة القسط الثابت؟",["24,000 ريال","2,000 ريال","12,000 ريال"],1,"القسط الشهري = 24,000 ÷ 12 = 2,000 ريال.","intermediate"],["اكتشف أن حساباً مديناً رُحل إلى حساب مصروف غير صحيح. ما المعالجة؟",["تغيير وصف القيد فقط","حذف القيد دون أثر","إجراء قيد تصحيح موثق بعد تحديد الحساب الصحيح"],2,"يصحح التصنيف بقيد موثق يحافظ على أثر المراجعة.","advanced"]],"محاسبة التكاليف":[["بلغت المواد المباشرة 18,000 ريال والأجور المباشرة 7,000 ريال. ما التكلفة الأولية؟",["11,000 ريال","25,000 ريال","18,000 ريال"],1,"التكلفة الأولية تساوي المواد المباشرة مضافاً إليها الأجور المباشرة.","foundation"],["بلغت التكاليف الصناعية غير المباشرة المقدرة 90,000 ريال وساعات العمل المباشر المقدرة 3,000 ساعة. ما معدل التحميل لكل ساعة؟",["30 ريالاً","3 ريالات","90 ريالاً"],0,"معدل التحميل = 90,000 ÷ 3,000 = 30 ريالاً للساعة.","intermediate"],["ارتفع استهلاك مادة في أمر إنتاج مع ثبات حجم الإنتاج. ما أول تحليل مناسب؟",["تحميل الزيادة مباشرة على موظف","مقارنة الكمية الفعلية بالمعيار وفحص الهالك ومزيج الإنتاج","تغيير سعر المادة في النظام"],1,"يبدأ التحليل بمقارنة الكمية المعيارية والفعلية وفحص الأسباب.","advanced"],["أي بند يعد مادة مباشرة في تصنيع منتج محدد؟",["مواد خام تدخل في المنتج ويمكن تتبعها","زيت تشحيم عام للآلات","راتب مدير الموارد البشرية"],0,"المادة المباشرة يمكن تتبعها للمنتج أو أمر الإنتاج بصورة عملية.","foundation"],["بلغت تكلفة الإنتاج 72,000 ريال لعدد 1,200 وحدة تامة. ما تكلفة الوحدة؟",["50 ريالاً","60 ريالاً","72 ريالاً"],1,"تكلفة الوحدة = 72,000 ÷ 1,200 = 60 ريالاً.","intermediate"],["انخفضت كفاءة التشغيل رغم ثبات كمية الإنتاج. ما المؤشر الذي ينبغي فحصه؟",["عدد رسائل البريد","لون التقرير","ساعات العمل الفعلية مقارنة بالساعات المعيارية"],2,"تساعد مقارنة ساعات العمل الفعلية بالمعيار في تفسير انحراف الكفاءة.","advanced"]],"المخزون":[["وصلت مواد إلى المصنع ولم يكتمل فحص الجودة. ما الإجراء الأنسب؟",["صرفها فوراً للإنتاج","تسجيلها كمنتج تام","إثبات الاستلام وفق الإجراء ووضعها في حالة انتظار الفحص"],2,"يجب فصل الاستلام عن الإفراج للاستخدام إلى حين استكمال الفحص.","foundation"],["رصيد الصنف في النظام 240 وحدة والجرد 235 وحدة. ما الخطوة الأولى؟",["مراجعة الحركات والمستندات والقطع الزمني وإعادة التحقق","تعديل النظام مباشرة","إلغاء آخر حركة صرف"],0,"لا يعتمد فرق الجرد قبل التحقق والتوثيق وتحديد سببه.","intermediate"],["كيف يعالج مرتجع مواد من الإنتاج إلى المخزن؟",["يترك دون مستند","يوثق بمستند مرتجع مرتبط بأمر الإنتاج والصنف والكمية","يسجل كمشتريات جديدة"],1,"المرتجع الموثق يعيد الكمية إلى المخزون ويصحح تحميل أمر الإنتاج.","advanced"],["وصلت شحنة مطابقة لأمر الشراء. ما المستند الذي يثبت دخولها للمخزن؟",["إذن استلام مخزني معتمد","طلب إجازة","سند قبض عميل"],0,"إذن الاستلام يوثق الكمية والصنف وتاريخ دخول المخزون.","foundation"],["ظهر صنف راكد لم يتحرك منذ فترة طويلة. ما الإجراء؟",["زيادة طلب الشراء","تحليل عمر المخزون والطلب واتخاذ قرار وفق السياسة","إخفاؤه من التقرير"],1,"تحليل أعمار المخزون يدعم قرارات إعادة التوزيع أو التخفيض أو المعالجة.","intermediate"],["تكررت فروقات الجرد في موقع تخزين واحد. ما الإجراء التحليلي الأفضل؟",["تحميل كل الفرق على موظف دون فحص","إيقاف الجرد","تحليل الحركات والصلاحيات والتخزين ونقاط التسليم والاستلام"],2,"تكرار الفرق يستدعي تحليل الأسباب والضوابط قبل تحديد المسؤولية.","advanced"]],"المشتريات والموردون":[["صدر أمر شراء ولم تصل المواد بعد. هل يثبت عادة استلام مخزني؟",["نعم، بكامل الكمية","نعم، بمجرد اعتماد الطلب","لا، ينتظر إثبات الاستلام الفعلي وفق السياسة"],2,"أمر الشراء وحده لا يثبت أن المواد استلمت فعلياً.","foundation"],["فاتورة المورد أعلى من أمر الشراء والاستلام. ما الإجراء؟",["إيقاف الاعتماد ومراجعة فرق السعر والكمية والاتفاق","اعتماد الفاتورة دون مراجعة","تعديل أمر الشراء بعد الدفع"],0,"تتم المطابقة والتحقق من أسباب الفروق قبل اعتماد الالتزام.","intermediate"],["سددت المنشأة جزءاً من رصيد مورد. ما أثر السداد؟",["زيادة رصيد المورد","تخفيض البنك وتخفيض رصيد المورد","زيادة المخزون"],1,"السداد يخفض النقدية والالتزام تجاه المورد.","advanced"],["أي مستند يوضح موافقة المنشأة على شراء كمية وسعر محددين؟",["أمر شراء معتمد","سند صرف نقدي","كشف حضور"],0,"أمر الشراء المعتمد يحدد الأصناف والكميات والأسعار والشروط.","foundation"],["وردت فاتورة مورد صحيحة لكن الاستلام لم يسجل بعد. ما الإجراء؟",["اعتمادها دون تحقق","مطابقة إثبات الاستلام أو معالجة الاستلام وفق السياسة قبل الاعتماد","حذف أمر الشراء"],1,"يجب التأكد من تحقق الاستلام أو وجود معالجة معتمدة قبل إثبات الفاتورة.","intermediate"],["ارتفعت أسعار مورد بصورة متكررة عن الاتفاق. ما التحليل المناسب؟",["تغيير الفواتير السابقة","إيقاف التسجيل المحاسبي","مقارنة العقود والعروض وأوامر الشراء والفواتير وتحليل أسباب الفرق"],2,"تدعم المقارنة المستندية التفاوض والرقابة وتحديد الفروق غير المبررة.","advanced"]],"المبيعات والعملاء":[["أصدرت المنشأة فاتورة بيع آجل مستوفية شروط الإثبات. ما الأثر؟",["زيادة العملاء والإيرادات","زيادة الصندوق فقط","زيادة الموردين والإيرادات"],0,"يثبت العميل مديناً والإيراد دائناً وفق شروط الاعتراف.","foundation"],["أعاد العميل جزءاً من البضاعة بعد البيع. ما المستند الداعم؟",["أمر شراء جديد","إشعار دائن/مرتجع بيع معتمد مرتبط بالفاتورة","سند صرف مواد"],1,"يوثق المرتجع بإشعار دائن يربط العملية بالفاتورة الأصلية.","intermediate"],["تأخر عميل عن السداد. ما التصرف الرقابي الأفضل؟",["إخفاء الرصيد","إلغاء الفاتورة تلقائياً","مطابقة الرصيد ومتابعة التحصيل وتقييم المخصص وفق السياسة"],2,"تتم متابعة الذمم وتقييم مخاطر التحصيل وفق أدلة وسياسة معتمدة.","advanced"],["سلمت المنشأة بضاعة للعميل وفق شروط البيع الآجل. ما المستند المحاسبي الأساسي؟",["فاتورة بيع معتمدة","طلب توظيف","إذن استلام مورد"],0,"الفاتورة المعتمدة توثق البيع وتدعم إثبات الإيراد والذمم.","foundation"],["بلغ رصيد عميل 20,000 ريال وسدد 8,000 ريال. ما الرصيد المتبقي؟",["28,000 ريال","12,000 ريال","8,000 ريال"],1,"الرصيد المتبقي = 20,000 − 8,000 = 12,000 ريال.","intermediate"],["تزايدت أرصدة العملاء المتأخرة رغم نمو المبيعات. ما المؤشر الذي ينبغي تحليله؟",["عدد المنتجات في المخزن فقط","مصاريف الصيانة فقط","أعمار الذمم ومعدل التحصيل وحدود الائتمان"],2,"تحليل أعمار الذمم والتحصيل يوضح جودة المبيعات ومخاطر الائتمان.","advanced"]],"الخزينة والبنوك":[["استلم أمين الصندوق نقدية من عميل مقابل رصيد سابق. ما المستند؟",["سند قبض معتمد","سند صرف مخزني","أمر شراء"],0,"سند القبض يوثق استلام النقدية ويربطها بحساب العميل.","foundation"],["ظهر شيك صادر في كشف البنك ولم يسجل في الدفاتر. ما الخطوة؟",["تجاهل الفرق","التحقق من الشيك وتسجيله أو تسويته وفق طبيعته","تعديل كشف البنك"],1,"تحدد طبيعة الفرق ومصدره ثم تسجل التسوية في دفاتر المنشأة.","intermediate"],["ما الإجراء الذي يعزز الرقابة على الصندوق؟",["أن ينفذ شخص واحد كل العمليات والمراجعة","عدم إجراء جرد مفاجئ","الفصل بين الحيازة والتسجيل والمراجعة وإجراء جرد دوري"],2,"الفصل بين المهام والجرد والمطابقة تقلل مخاطر الخطأ والتلاعب.","advanced"],["صرف أمين الصندوق مبلغاً معتمداً لمورد. ما المستند المناسب؟",["سند صرف مؤيد بالمستندات","إذن استلام مخزني","فاتورة بيع"],0,"سند الصرف يوثق خروج النقدية وسبب الدفع والمستفيد والاعتماد.","foundation"],["رصيد البنك بالدفاتر 15,000 ريال وكشف البنك 14,500 ريال بسبب رسم بنكي غير مسجل. ما الرصيد الدفتري بعد القيد؟",["15,500 ريال","14,500 ريال","15,000 ريال"],1,"يخفض الرسم البنكي غير المسجل رصيد البنك الدفتري إلى 14,500 ريال.","intermediate"],["لاحظت الإدارة تكرار فروقات صندوق نهاية الوردية. ما الضبط الأقوى؟",["تأجيل المطابقة لنهاية السنة","السماح بالصرف دون مستند","جرد وتسليم موثق لكل وردية مع فصل المهام ومراجعة مستقلة"],2,"التسليم الموثق والجرد وفصل المهام يحد من الفروقات المتكررة.","advanced"]],"الأصول الثابتة":[["دفعت المنشأة تكلفة نقل وتركيب آلة قبل أن تصبح جاهزة للتشغيل. كيف تعامل عادة؟",["تضاف إلى تكلفة الأصل إذا كانت مباشرة ولازمة للتجهيز","تحمل دائماً مصروفاً تسويقياً","تسجل مخزوناً"],0,"التكاليف المباشرة اللازمة لوضع الأصل في موقعه وحالته التشغيلية تدخل في تكلفته.","foundation"],["أصل تكلفته 50,000 ريال وقيمته التخريدية 5,000 وعمره 5 سنوات. ما الإهلاك السنوي بالقسط الثابت؟",["5,000","9,000","10,000"],1,"الإهلاك السنوي = (50,000 − 5,000) ÷ 5 = 9,000 ريال.","intermediate"],["تم بيع أصل ثابت. ما المطلوب عند الاستبعاد؟",["إثبات المقبوض فقط","الإبقاء على الأصل في السجل","إلغاء التكلفة ومجمع الإهلاك وإثبات الربح أو الخسارة"],2,"يستبعد الأصل ومجمع إهلاكه ويحدد الفرق بين المتحصل والقيمة الدفترية.","advanced"],["اشترت المنشأة جهازاً للاستخدام لعدة سنوات. أين يصنف عادة إذا استوفى شروط الرسملة؟",["الأصول الثابتة","المصروفات اليومية دائماً","المخزون بغرض البيع"],0,"يصنف الأصل ضمن الأصول الثابتة عند استيفاء شروط الاعتراف والرسملة.","foundation"],["أصل تكلفته 36,000 ريال وعمره 3 سنوات وقيمته التخريدية صفر. ما الإهلاك السنوي؟",["9,000 ريال","12,000 ريال","18,000 ريال"],1,"الإهلاك السنوي بالقسط الثابت = 36,000 ÷ 3 = 12,000 ريال.","intermediate"],["اكتشف أصل مسجل لكنه غير موجود في الموقع. ما التصرف؟",["حذفه مباشرة","تحميل قيمته على المصروف دون تحقيق","التحقق من سجل الأصل والعهدة ومحاضر النقل والفقد ورفع نتيجة موثقة"],2,"تتم المطابقة والتحقيق والتوثيق قبل أي استبعاد أو معالجة مالية.","advanced"]],"الرواتب والأجور":[["سجل موظف ساعات إضافية دون وجود تكليف أو اعتماد. ما الإجراء؟",["التحقق من التكليف والموافقة والساعات قبل الاعتماد","صرفها تلقائياً","حذف سجل الدوام"],0,"التحقق من المستندات والاعتماد يسبق احتساب المستحق وفق السياسة.","foundation"],["راتب أساسي 40,000 ريال وبدلات 5,000 واستقطاعات 3,000. ما صافي المستحق؟",["42,000","48,000","38,000"],0,"صافي المستحق = 40,000 + 5,000 − 3,000 = 42,000 ريال.","intermediate"],["ما أفضل وسيلة للحد من تكرار موظف في كشف الرواتب؟",["الاعتماد على الاسم فقط","استخدام رقم موظف فريد ومطابقة سجل الموارد البشرية","حذف الأسماء المتشابهة"],1,"المعرف الفريد مع المطابقة يقلل التكرار وأخطاء الهوية.","advanced"],["ما المصدر الأساسي للتحقق من مباشرة الموظف واستحقاقه للراتب؟",["ملف موظف معتمد وسجل الدوام والاستحقاق","رسالة غير رسمية","قائمة مشتريات"],0,"تدعم بيانات الموظف والدوام المعتمدة صحة الاستحقاق.","foundation"],["عمل موظف 5 ساعات إضافية بمعدل 1,000 ريال للساعة. ما المبلغ قبل أي بدلات أخرى؟",["1,000 ريال","5,000 ريال","6,000 ريال"],1,"المبلغ = 5 × 1,000 = 5,000 ريال.","intermediate"],["ظهرت زيادة مفاجئة في تكلفة الرواتب. ما التحليل الأكثر فائدة؟",["مقارنة الإجمالي فقط دون تفصيل","تجاهل التغير","تحليل عدد العاملين والساعات والبدلات والاستقطاعات والتغيرات الوظيفية"],2,"تفصيل عناصر الرواتب يساعد على تحديد مصدر الزيادة والتحقق من اعتمادها.","advanced"]],"الموازنات والرقابة":[["الموازنة 80,000 ريال والفعلي 92,000 ريال. ما مقدار التجاوز؟",["12,000 ريال","8,000 ريال","172,000 ريال"],0,"التجاوز = 92,000 − 80,000 = 12,000 ريال.","foundation"],["زادت تكلفة الوحدة لأن حجم الإنتاج انخفض. ما التحليل الأنسب؟",["مقارنة المصروفات الإجمالية فقط","تجاهل تغير حجم النشاط","فصل أثر الحجم عن السعر والكفاءة ومقارنة تكلفة على أساس متجانس"],2,"يجب تحليل أثر الحجم ومسببات الانحراف قبل تقييم الأداء.","intermediate"],["ظهرت موازنة قسم أعلى من الاعتماد دون مبرر. ما الإجراء؟",["اعتمادها لتجنب التأخير","طلب تفسير ومستندات ومراجعة الصلاحيات قبل الاعتماد","تعديلها دون الرجوع لصاحب الصلاحية"],1,"تتطلب الزيادة مبرراً موثقاً وموافقة ضمن مصفوفة الصلاحيات.","advanced"],["ما الغرض من اعتماد موازنة القسم قبل بدء الفترة؟",["تحديد الموارد والأهداف وحدود الإنفاق","إلغاء الحاجة إلى التقارير","السماح بالصرف دون مراجعة"],0,"الموازنة مرجع للتخطيط والرقابة وتحديد المسؤوليات.","foundation"],["كان الفعلي 54,000 ريال والموازنة 60,000 ريال. ما الوفر؟",["14,000 ريال","6,000 ريال","54,000 ريال"],1,"الوفر = 60,000 − 54,000 = 6,000 ريال.","intermediate"],["تكرر تجاوز الموازنة في بند واحد لثلاثة أشهر. ما الإجراء الإداري السليم؟",["رفع الموازنة تلقائياً","إخفاء البند من التقرير","تحليل السبب الجذري وتحديد إجراء ومسؤول وموعد متابعة"],2,"التكرار يتطلب تحليل السبب ووضع إجراء تصحيحي ومتابعة أثره.","advanced"]],"التقارير المالية":[["ما الذي توضحه قائمة المركز المالي؟",["الأصول والالتزامات وحقوق الملكية في تاريخ محدد","الإيرادات والمصروفات لفترة فقط","حركة الإنتاج اليومية"],0,"تعرض قائمة المركز المالي الوضع المالي في نقطة زمنية.","foundation"],["إذا زادت المصروفات مع ثبات الإيرادات، فما الأثر المتوقع على الربح؟",["يزداد بالضرورة","ينخفض","لا يتغير دائماً"],1,"مع ثبات بقية البنود، زيادة المصروفات تخفض الربح.","intermediate"],["لماذا يجب إظهار الفترة ومصدر البيانات في التقرير؟",["لزيادة عدد الصفحات","لتحسين الألوان","لضمان قابلية التحقق وفهم نطاق الأرقام"],2,"الفترة والمصدر يجعلان التقرير قابلاً للمراجعة والتفسير.","advanced"],["أي قائمة تعرض أداء المنشأة خلال فترة من الإيرادات والمصروفات؟",["قائمة الدخل","قائمة المركز المالي فقط","كشف الأصول الثابتة فقط"],0,"قائمة الدخل تعرض الإيرادات والمصروفات ونتيجة النشاط خلال فترة.","foundation"],["بلغت الأصول 300,000 ريال والالتزامات 120,000 ريال. ما حقوق الملكية وفق المعادلة المحاسبية؟",["420,000 ريال","180,000 ريال","120,000 ريال"],1,"حقوق الملكية = الأصول − الالتزامات = 180,000 ريال.","intermediate"],["قبل نشر تقرير مالي للإدارة، ما خطوة المراجعة الأهم؟",["تغيير الأرقام لتبدو مستقرة","حذف الملاحظات","مطابقة المجاميع مع الأستاذ والتحقق من الفترة والتصنيفات والإيضاحات"],2,"المطابقة والتحقق من النطاق والتصنيف تدعم موثوقية التقرير.","advanced"]]};
 const BUDGET_PREFIX = "budget-v1:";
@@ -4303,6 +4310,76 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+
+    // Career paths are managed centrally and shown only to matching employee profiles.
+    if (url.pathname === "/api/academy/career-paths" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن المسارات الوظيفية غير متاح حالياً." } }, 503, cors);
+      const canManage = isAdmin(identity.email || "", env, identity);
+      if (!canManage) {
+        const access = await readAccess(env);
+        const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
+        }
+      }
+      if (request.method === "PUT" && !canManage) return json({ error: { message: "إدارة المسارات الوظيفية متاحة لمدير النظام فقط." } }, 403, cors);
+      try {
+        const saved = await env.ACCESS_KV.get(ACADEMY_CAREER_PATHS_KEY, "json") || {};
+        const all = Array.isArray(saved.paths) ? saved.paths : [];
+        if (request.method === "GET") {
+          if (canManage) return json({ paths: all, canManage: true, updatedAt: String(saved.updatedAt || "") }, 200, cors);
+          const profile = await academyLearnerProfile(env, identity);
+          const matrix = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json") || {};
+          const byId = new Map((Array.isArray(matrix.competencies) ? matrix.competencies : []).map(item => [String(item.id), item]));
+          const paths = all.filter(item => item && item.active === true &&
+            academyAudienceListMatches(profile, item.department ? [item.department] : [], item.currentJobTitle ? [item.currentJobTitle] : []))
+            .map(item => ({ ...item, competencies: (Array.isArray(item.competencies) ? item.competencies : []).map(required => {
+              const competency = byId.get(String(required.competencyId || ""));
+              return competency ? { competencyId: String(competency.id), title: String(competency.title || ""),
+                requiredLevel: Math.max(1, Math.min(5, Number(required.requiredLevel) || Number(competency.requiredLevel) || 3)) } : null;
+            }).filter(Boolean) }));
+          return json({ paths, canManage: false, updatedAt: String(saved.updatedAt || "") }, 200, cors);
+        }
+        const body = await request.json();
+        if (!body || !Array.isArray(body.paths) || body.paths.length > 200) return json({ error: { message: "قائمة المسارات الوظيفية غير صالحة." } }, 400, cors);
+        const matrix = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json") || {};
+        const competencyIds = new Set((Array.isArray(matrix.competencies) ? matrix.competencies : []).map(item => String(item.id || "")));
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json") || {};
+        const allowedCourseIds = new Set([...ACADEMY_STATIC_COURSE_IDS,
+          ...(Array.isArray(catalog.courses) ? catalog.courses : []).filter(item => item && item.status === "published").map(item => String(item.id || ""))]);
+        const ids = new Set();
+        const paths = body.paths.map(item => {
+          if (!item || typeof item !== "object") throw new Error("بيانات أحد المسارات غير صالحة.");
+          const id = String(item.id || "").trim(), title = String(item.title || "").trim().slice(0, 120);
+          const department = String(item.department || "").trim().slice(0, 100);
+          const currentJobTitle = String(item.currentJobTitle || "").trim().slice(0, 100);
+          const targetJobTitle = String(item.targetJobTitle || "").trim().slice(0, 100);
+          if (!/^cp_[a-z0-9_-]{4,36}$/.test(id) || ids.has(id) || !title || !currentJobTitle || !targetJobTitle) {
+            throw new Error("أدخل معرفاً فريداً وعنواناً ومسمى حالياً ومستهدفاً لكل مسار.");
+          }
+          ids.add(id);
+          const requiredById = new Map();
+          (Array.isArray(item.competencies) ? item.competencies : []).forEach(required => {
+            const competencyId = String(required && required.competencyId || "").trim();
+            const level = Number(required && required.requiredLevel || 3);
+            if (competencyIds.has(competencyId) && Number.isInteger(level) && level >= 1 && level <= 5) requiredById.set(competencyId, { competencyId, requiredLevel: level });
+          });
+          return { id, title, department, currentJobTitle, targetJobTitle,
+            summary: String(item.summary || "").trim().slice(0, 700),
+            competencies: [...requiredById.values()].slice(0, 80),
+            courseIds: [...new Set((Array.isArray(item.courseIds) ? item.courseIds : []).map(value => String(value || "").trim()).filter(value => allowedCourseIds.has(value)))].slice(0, 30),
+            active: item.active !== false, createdAt: String(item.createdAt || new Date().toISOString()).slice(0, 40) };
+        });
+        const next = { paths, updatedAt: new Date().toISOString(), updatedBy: String(identity.displayName || identity.username || identity.email || "admin").slice(0, 120) };
+        if (JSON.stringify(next).length > 140000) return json({ error: { message: "حجم المسارات الوظيفية تجاوز الحد المسموح." } }, 413, cors);
+        await env.ACCESS_KV.put(ACADEMY_CAREER_PATHS_KEY, JSON.stringify(next));
+        return json({ paths, canManage: true, updatedAt: next.updatedAt }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر حفظ المسارات الوظيفية." } }, 400, cors); }
+    }
+
     // Training assignments are centrally stored and filtered by the authenticated employee profile.
     if (url.pathname === "/api/academy/assignments" && (request.method === "GET" || request.method === "PUT")) {
       let identity;
@@ -5075,6 +5152,134 @@ const origin = request.headers.get("Origin") || "";
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إعداد تقرير فجوات الكفاءات." } }, 503, cors);
       }
+    }
+
+
+    // Aggregate training assignment completion without exposing employee names or individual records.
+    if (url.pathname === "/api/academy/training-report" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "تقرير التدريب متاح لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const saved = await env.ACCESS_KV.get(ACADEMY_ASSIGNMENTS_KEY, "json") || {};
+        const assignments = (Array.isArray(saved.assignments) ? saved.assignments : []).filter(item => item && item.active === true).slice(0, 300);
+        const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json") || {};
+        const custom = new Map((Array.isArray(catalog.courses) ? catalog.courses : []).filter(item => item && item.status === "published").map(item => [String(item.id), item]));
+        const resolveCourse = id => ACADEMY_STATIC_COURSE_META[id] || custom.get(String(id));
+        const memberKeys = await listAllKvKeys(env.ACCESS_KV, MEMBER_PREFIX);
+        const internalKeys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_USER_PREFIX);
+        const [members, internals] = await Promise.all([
+          Promise.all(memberKeys.slice(0, 3000).map(async key => {
+            const member = await env.ACCESS_KV.get(key.name, "json");
+            if (!member || String(member.approvalStatus || "approved") !== "approved" || String(member.accountStatus || "active") !== "active") return null;
+            const subject = String(member.uid || key.name.slice(MEMBER_PREFIX.length));
+            return subject ? academyProfileBySubject(env, subject) : null;
+          })),
+          Promise.all(internalKeys.slice(0, 1000).map(async key => {
+            const user = await env.ACCESS_KV.get(key.name, "json");
+            return user && user.username && user.enabled === true ? academyProfileBySubject(env, "internal:" + user.username) : null;
+          }))
+        ]);
+        const profiles = [...members.filter(Boolean), ...internals.filter(Boolean)];
+        const now = Date.now(), employeeSet = new Set(), courseMap = new Map(), departmentMap = new Map();
+        let assigned = 0, completed = 0, overdue = 0;
+        for (let offset = 0; offset < profiles.length; offset += 30) {
+          await Promise.all(profiles.slice(offset, offset + 30).map(async profile => {
+            const subject = String(profile.subject || ""); if (!subject) return;
+            const progress = await env.ACCESS_KV.get(ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject), "json") || {};
+            const verified = new Set((Array.isArray(progress.attempts) ? progress.attempts : [])
+              .filter(item => item && item.verified === true && Number(item.score) >= 70).map(item => String(item.track || "")));
+            const done = new Set([...(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []), ...verified]);
+            const matching = assignments.filter(item =>
+              academyAudienceListMatches(profile, item.targetDepartments, item.targetJobTitles) &&
+              (!Array.isArray(item.targetSubjects) || !item.targetSubjects.length || item.targetSubjects.includes(subject)) &&
+              resolveCourse(item.courseId));
+            if (!matching.length) return;
+            employeeSet.add(subject);
+            const department = String(profile.department || "قسم غير محدد").slice(0, 100);
+            if (!departmentMap.has(department)) departmentMap.set(department, { department, subjects: new Set(), assigned: 0, completed: 0, overdue: 0 });
+            const d = departmentMap.get(department); d.subjects.add(subject);
+            matching.forEach(item => {
+              const course = resolveCourse(String(item.courseId)); if (!course) return;
+              const isDone = done.has(String(item.courseId));
+              const isLate = !isDone && item.dueAt && Date.parse(String(item.dueAt) + "T23:59:59") < now;
+              assigned++; d.assigned++; if (isDone) { completed++; d.completed++; } if (isLate) { overdue++; d.overdue++; }
+              const key = String(item.courseId);
+              if (!courseMap.has(key)) courseMap.set(key, { courseId: key, courseTitle: String(course.title || item.title || key), assigned: 0, completed: 0, overdue: 0 });
+              const c = courseMap.get(key); c.assigned++; if (isDone) c.completed++; if (isLate) c.overdue++;
+            });
+          }));
+        }
+        const departments = [...departmentMap.values()].filter(item => item.subjects.size >= 3)
+          .map(item => ({ department: item.department, employeeCount: item.subjects.size, assigned: item.assigned, completed: item.completed, overdue: item.overdue }))
+          .sort((a,b) => b.overdue-a.overdue || a.department.localeCompare(b.department, "ar"));
+        return json({ employeeCount: employeeSet.size, assigned, completed, overdue,
+          courses: [...courseMap.values()].sort((a,b) => b.overdue-a.overdue || a.courseTitle.localeCompare(b.courseTitle, "ar")),
+          departments, suppressedDepartments: [...departmentMap.values()].filter(item => item.subjects.size < 3).length,
+          updatedAt: new Date().toISOString() }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر إعداد تقرير التدريب." } }, 503, cors); }
+    }
+
+
+    // Academy backup exports academy-owned records only; authentication secrets and temporary quiz challenges are excluded.
+    if (url.pathname === "/api/academy/backup" && request.method === "GET") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "نسخ بيانات الأكاديمية متاح لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const exactKeys = ["academy-courses-v1", ACADEMY_MANAGERS_KEY, ACADEMY_COMPETENCIES_KEY, ACADEMY_ASSIGNMENTS_KEY, ACADEMY_CAREER_PATHS_KEY, ACADEMY_MATERIALS_KEY];
+        const prefixes = [ACADEMY_PROGRESS_PREFIX, ACADEMY_EVALUATION_PREFIX, ACADEMY_CERTIFICATES_PREFIX, ACADEMY_CERTIFICATE_CODE_PREFIX, ACADEMY_CERTIFICATE_ID_PREFIX, ACADEMY_FEEDBACK_PREFIX];
+        const keys = new Set(exactKeys);
+        for (const prefix of prefixes) for (const item of await listAllKvKeys(env.ACCESS_KV, prefix)) keys.add(item.name);
+        const records = []; let bytes = 0;
+        for (const key of keys) {
+          const value = await env.ACCESS_KV.get(key);
+          if (value === null || value === undefined) continue;
+          bytes += new TextEncoder().encode(value).length;
+          if (bytes > 8 * 1024 * 1024 || records.length >= 2500) return json({ error: { message: "حجم النسخة الاحتياطية أكبر من الحد الآمن (8 ميجابايت أو 2500 سجل)." } }, 413, cors);
+          records.push({ key, value });
+        }
+        return json({ format: "tools-academy-backup", version: 1, createdAt: new Date().toISOString(), records }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّر إنشاء النسخة الاحتياطية." } }, 503, cors); }
+    }
+    if (url.pathname === "/api/academy/restore" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!isAdmin(identity.email || "", env)) return json({ error: { message: "استعادة بيانات الأكاديمية متاحة لمدير النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الأكاديمية غير متاح حالياً." } }, 503, cors);
+      try {
+        const body = await request.json(), backup = body && body.backup;
+        if (!backup || backup.format !== "tools-academy-backup" || backup.version !== 1 || !Array.isArray(backup.records) || backup.records.length > 2500) {
+          return json({ error: { message: "ملف النسخة الاحتياطية أو إصداره غير صالح." } }, 400, cors);
+        }
+        const exact = new Set(["academy-courses-v1", ACADEMY_MANAGERS_KEY, ACADEMY_COMPETENCIES_KEY, ACADEMY_ASSIGNMENTS_KEY, ACADEMY_CAREER_PATHS_KEY, ACADEMY_MATERIALS_KEY]);
+        const prefixes = [ACADEMY_PROGRESS_PREFIX, ACADEMY_EVALUATION_PREFIX, ACADEMY_CERTIFICATES_PREFIX, ACADEMY_CERTIFICATE_CODE_PREFIX, ACADEMY_CERTIFICATE_ID_PREFIX, ACADEMY_FEEDBACK_PREFIX];
+        const allowed = key => exact.has(key) || prefixes.some(prefix => key.startsWith(prefix));
+        const seen = new Set(); let bytes = 0;
+        const records = backup.records.map(item => {
+          if (!item || typeof item.key !== "string" || typeof item.value !== "string" || !allowed(item.key) || seen.has(item.key)) {
+            throw new Error("تحتوي النسخة على مفتاح غير مسموح أو مكرر.");
+          }
+          seen.add(item.key); bytes += new TextEncoder().encode(item.value).length;
+          if (bytes > 8 * 1024 * 1024) throw new Error("حجم النسخة الاحتياطية يتجاوز 8 ميجابايت.");
+          JSON.parse(item.value);
+          return { key: item.key, value: item.value };
+        });
+        const overwrite = body.mode === "overwrite";
+        if (overwrite && body.confirmation !== "RESTORE_ACADEMY_BACKUP") return json({ error: { message: "تأكيد استبدال السجلات المتطابقة غير صحيح." } }, 400, cors);
+        let imported = 0, skipped = 0;
+        for (const item of records) {
+          const current = await env.ACCESS_KV.get(item.key);
+          if (current !== null && current !== undefined && !overwrite) { skipped++; continue; }
+          await env.ACCESS_KV.put(item.key, item.value); imported++;
+        }
+        return json({ ok: true, imported, skipped, mode: overwrite ? "overwrite" : "only-missing", restoredAt: new Date().toISOString() }, 200, cors);
+      } catch (error) { return json({ error: { message: error.message || "تعذّرت استعادة النسخة الاحتياطية." } }, 400, cors); }
     }
 
     // The academy overview exposes aggregate counts only; it never returns individual scores or identities.
