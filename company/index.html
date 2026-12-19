@@ -78,6 +78,33 @@
               <article class="metric-card"><span>الفترة المالية</span><strong>غير مفعّلة</strong><small>تُنشأ ضمن وحدة الحسابات</small></article>
             </div>
 
+            <section id="setup-guide-panel" class="company-panel setup-guide" hidden aria-labelledby="setup-guide-title">
+              <div class="setup-guide-header">
+                <div>
+                  <span class="setup-guide-kicker">SYSTEM SETUP ADVISOR</span>
+                  <h2 id="setup-guide-title">دليل تهيئة النظام</h2>
+                  <p>خطوات مرتبة تساعدك على ضبط البيانات الأساسية قبل تشغيل الأنظمة ومنح المستخدمين صلاحياتهم.</p>
+                </div>
+                <button id="setup-guide-refresh" class="company-quiet setup-guide-refresh" type="button">تحديث حالة الإعداد</button>
+              </div>
+              <div id="setup-guide-summary" class="setup-guide-summary" role="status" aria-live="polite">جارٍ فحص إعدادات الشركة المحددة…</div>
+              <div class="setup-guide-progress" aria-label="نسبة اكتمال الإعداد الأساسي">
+                <div class="setup-guide-progress-head"><span id="setup-guide-progress-label">الإعداد الأساسي</span><strong id="setup-guide-progress-count">0 من 5</strong></div>
+                <div class="setup-guide-track"><span id="setup-guide-progress-bar"></span></div>
+              </div>
+              <div id="setup-guide-steps" class="setup-guide-steps">
+                <div class="setup-guide-loading">يتم فحص الشركة والهيكل والمسميات والموظفين والصلاحيات…</div>
+              </div>
+              <div class="setup-guide-next">
+                <div>
+                  <strong>ما الذي يأتي بعد اكتمال الأساس؟</strong>
+                  <p>إعداد دليل الحسابات والفترات المالية ثم ربط الرواتب والمخزون والأصول والتقارير. هذه الوحدات لا تُعد جاهزة للتشغيل المالي لمجرد اكتمال بيانات الموظفين.</p>
+                </div>
+                <span class="setup-guide-next-state">مرحلة لاحقة</span>
+              </div>
+              <p class="setup-guide-footnote">هذه اللوحة تفحص بيانات بيئة المعاينة فقط. لا تُدخل بيانات إنتاجية أو سرية، ولا تعتبر اكتمال المؤشرات اعتماداً نهائياً للنظام.</p>
+            </section>
+
             <section class="company-panel">
               <div class="panel-heading"><div><h2>أنظمة الشركة</h2><p>كل نظام يعمل على بيانات الشركة نفسها ضمن منظومة مؤسسية متكاملة.</p></div></div>
               <div class="module-grid">
@@ -156,7 +183,7 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="assets/config.js?v=10"></script>
   <script src="assets/core.js?v=70"></script>
-  <script src="company/company.js?v=2"></script>
+  <script src="company/company.js?v=3"></script>
   <script>TG.init();</script>
 </body>
 </html>
