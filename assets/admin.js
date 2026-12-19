@@ -400,7 +400,7 @@ async function loadInternalAudit(){
   status.textContent='آخر '+events.length+' عملية محفوظة. تُحتفظ السجلات لمدة 180 يوماً.';
  }catch(error){status.textContent='تعذّر تحميل سجل النشاط: '+error.message;box.textContent=''}
 }
-function internalRoleLabel(role){return role==='owner'?'مالك النظام':role==='admin'?'مدير الإدارة':'موظف'}
+function internalRoleLabel(role){return role==='owner'?'مالك النظام':role==='admin'?'مدير الإدارة':role==='assistant'?'مساعد مدير النظام':'موظف'}
 function renderInternalUsers(){
  var box=$('internal-users-list');if(!box)return;box.textContent='';
  var canResetOwner=window.TG&&typeof TG.canResetOwnerAccount==='function'&&TG.canResetOwnerAccount();
@@ -550,7 +550,7 @@ async function bootstrapInternalOwner(){
   await request('/api/admin/internal-users/bootstrap','POST',{username,password,displayName,jobTitle},adminToken);
   $('owner-password').value='';$('internal-bootstrap-box').hidden=true;
   $('internal-users-status').textContent='تم إنشاء الحساب الرئيسي. سجّل الخروج من الحساب الحالي ثم ادخل بالحساب الجديد؛ سيُطلب منك تعيين كلمة مرور خاصة.';
-  await loadInternalUsers();await loadInternalAudit();
+  await if(!adminContext.isAssistant)loadInternalUsers();await loadInternalAudit();
  }catch(error){$('internal-users-status').textContent='تعذّر إنشاء الحساب الرئيسي: '+error.message}
  finally{button.disabled=false}
 }
@@ -560,7 +560,8 @@ async function createInternalUser(){
  if(!username||password.length<10){$('internal-users-status').textContent='أدخل اسم مستخدم وكلمة مرور أولية لا تقل عن 10 أحرف.';return}
  var button=$('create-internal-user');button.disabled=true;$('internal-users-status').textContent='جارٍ إنشاء الحساب…';
  try{
-  await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,jobTitle,role},adminToken);
+  var assistantScopes=role==='assistant'?Array.prototype.filter.call(document.querySelectorAll('[data-assistant-scope]:checked'),function(input){return true}).map(function(input){return input.value}):[];
+  await request('/api/admin/internal-users','POST',{action:'create',username,password,displayName,jobTitle,role,assistantScopes},adminToken);
   $('internal-username').value='';$('internal-display-name').value='';$('internal-job-title').value='';$('internal-password').value='';
   $('internal-users-status').textContent='تم إنشاء الحساب. يجب على المستخدم تغيير كلمة المرور عند أول دخول.';
   await loadInternalUsers();
@@ -806,6 +807,11 @@ document.addEventListener('DOMContentLoaded',async function(){
  try{
   adminContext=await request('/api/admin/context','GET',null,adminToken);
   $('admin-panel').hidden=false;
+  if(adminContext.isAssistant){
+   document.querySelectorAll('[data-admin-tab]').forEach(function(tab){var key=tab.getAttribute('data-admin-tab');var allowed=(key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory);tab.hidden=!allowed;if(allowed&&key==='access'){tab.classList.add('is-active');tab.setAttribute('aria-selected','true')}});
+   document.querySelectorAll('[data-admin-panel]').forEach(function(panel){var key=panel.getAttribute('data-admin-panel');panel.hidden=!((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory));});
+   $('internal-users-panel').hidden=true;$('organization-directory-panel').hidden=!adminContext.canManageOrganizationDirectory;
+  }
   $('member-permissions-panel').hidden=!adminContext.canManageMemberPermissions;
   $('member-defaults-panel').hidden=!adminContext.canManageMemberPermissions;
   $('member-permissions-save-bar').hidden=!adminContext.canManageMemberPermissions||!accessDirty;
@@ -820,7 +826,7 @@ document.addEventListener('DOMContentLoaded',async function(){
   }
   say(adminContext.canManageMemberPermissions?'تم التحقق من صلاحيات مالك النظام.':'تم التحقق من صلاحيات مدير الإدارة.');
  }catch(e){say(e.message,true);return}
- if(adminContext.isOwner===true&&adminContext.role==='owner'){
+ if(adminContext.canManageOrganizationDirectory){
   $('organization-directory-panel').hidden=false;
   $('save-organization-directory').addEventListener('click',saveOrganizationDirectory);
   Array.prototype.forEach.call(document.querySelectorAll('[data-org-add]'),function(button){button.addEventListener('click',function(){addOrganizationItem(button.getAttribute('data-org-add'))})});
@@ -851,6 +857,7 @@ document.addEventListener('DOMContentLoaded',async function(){
  });
 
  $('create-internal-user').addEventListener('click',createInternalUser);
+ $('internal-role').addEventListener('change',function(){$('assistant-scopes-box').hidden=$('internal-role').value!=='assistant'});
  if(adminContext.canManageMemberPermissions){
   loadRegisteredUsers(true);
   loadMemberRequests();
