@@ -13,7 +13,7 @@ test('overtime page keeps access gating and loads the local calculation model', 
   assert.match(page,/TG\.gate/);
   assert.match(page,/ids\.indexOf\('overtime'\)/);
   assert.match(page,/assets\/overtime-model\.js/);
-  assert.match(page,/assets\/overtime\.js\?v=2/);
+  assert.match(page,/assets\/overtime\.js\?v=4/);
 });
 
 test('overtime page provides full Excel backup and restore controls plus local reset', () => {
