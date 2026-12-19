@@ -240,6 +240,7 @@ const env = {
 };
 
 const scopedToken = await firebaseToken('scoped-user-001', 'scoped@example.test');
+const systemAdminToken = await firebaseToken('system-admin-001', 'system-admin@example.test');
 const globalToken = await firebaseToken('global-viewer-001', 'global@example.test');
 const headersFor = token => ({
   Origin: env.TOOLS_ORIGIN,
@@ -265,6 +266,23 @@ test('manager scope discovery returns only the company and organizational units 
   assert.deepEqual(payload.companies[0].editableOrgUnits.map(unit => unit.org_unit_id).sort(), [
     'dept-a-0001', 'section-a1-001'
   ]);
+});
+
+test('Preview system lab is restricted to system administrators and stays disabled outside Preview', async () => {
+  const allowed = await request('/api/enterprise/v1/lab-access', systemAdminToken);
+  const allowedBody = await body(allowed);
+  assert.equal(allowed.status, 200);
+  assert.deepEqual(allowedBody, { allowed: true, environment: 'preview', role: 'system_admin' });
+
+  const memberDenied = await request('/api/enterprise/v1/lab-access', scopedToken);
+  assert.equal(memberDenied.status, 403);
+
+  const disabledEnv = { ...env, CORE_DIRECTORY_ENABLED: 'false' };
+  const productionDisabled = await worker.fetch(new Request(
+    'https://enterprise-test.example/api/enterprise/v1/lab-access',
+    { headers: headersFor(systemAdminToken) }
+  ), disabledEnv);
+  assert.equal(productionDisabled.status, 404);
 });
 
 test('employee self-service account link uses company code and employee number, not client person identifiers', async () => {
