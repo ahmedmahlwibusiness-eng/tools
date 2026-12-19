@@ -117,7 +117,7 @@ test('the main owner can issue a one-time recovery code for the protected owner 
   assert.ok(core.includes("function canResetOwnerAccount(){return !(session&&session.internal===true&&session.role!=='owner')}"));
   assert.ok(core.includes("canResetOwnerAccount:canResetOwnerAccount"));
   assert.ok(admin.includes("var canResetOwner=window.TG&&typeof TG.canResetOwnerAccount==='function'&&TG.canResetOwnerAccount();"));
-  assert.ok(admin.includes("if((user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){"));
+  assert.ok(admin.includes("if(!user.deletionPending&&(user.role==='user'||adminContext&&adminContext.canManageMemberPermissions)&&(user.role!=='owner'||canResetOwner)){"));
   assert.ok(worker.includes('if (user.role === "owner" && auth.internal === true && auth.role !== "owner")'));
 });
 
