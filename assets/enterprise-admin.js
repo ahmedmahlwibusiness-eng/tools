@@ -30,9 +30,21 @@ function renderParentOptions(){
  units.filter(function(u){return u.status==='active'}).forEach(function(u){var o=document.createElement('option');o.value=u.org_unit_id;o.textContent=(typeLabels[u.unit_type]||u.unit_type)+' · '+u.name;select.appendChild(o)});
  if(units.some(function(u){return u.org_unit_id===old}))select.value=old;
 }
+function renderGrantUnitOptions(){
+ var select=$('ec-grant-unit');if(!select)return;
+ var old=select.value;select.textContent='';
+ var all=document.createElement('option');all.value='';all.textContent='كل الشركة';select.appendChild(all);
+ units.filter(function(u){return u.status==='active'}).forEach(function(u){
+  var option=document.createElement('option');option.value=u.org_unit_id;
+  option.textContent=(typeLabels[u.unit_type]||u.unit_type)+' · '+u.name+' · '+u.code;
+  select.appendChild(option);
+ });
+ if(units.some(function(u){return u.org_unit_id===old&&u.status==='active'}))select.value=old;
+}
 function renderUnits(){
  $('ec-count').textContent=selected?'عدد الوحدات: '+units.length:'اختر شركة لعرض هيكلها.';
  renderParentOptions();
+ renderGrantUnitOptions();
  var box=$('ec-tree');box.textContent='';
  if(!selected||!units.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent=selected?'لم تتم إضافة وحدات تنظيمية لهذه الشركة بعد.':'لا توجد بيانات معروضة.';box.appendChild(empty);return}
  var byParent={};units.forEach(function(u){var key=u.parent_org_unit_id||'';(byParent[key]||(byParent[key]=[])).push(u)});
@@ -156,11 +168,11 @@ async function loadGrants(){
 function renderGrants(){
  var box=$('ec-grant-list');box.textContent='';
  if(!grants.length){var e=document.createElement('div');e.className='ec-empty';e.textContent='لا توجد منح صلاحيات لهذه الشركة.';box.appendChild(e);return}
- grants.forEach(function(g){var row=document.createElement('article');row.className='ec-node';var info=document.createElement('div');var strong=document.createElement('strong');strong.textContent=g.resource_id+' · '+g.subject_id;info.appendChild(strong);var small=document.createElement('small');small.textContent=g.subject_type+' · '+g.effect+' · '+g.actions_json+' · '+g.status;info.appendChild(small);row.appendChild(info);if(g.status==='active'){var b=document.createElement('button');b.type='button';b.className='ec-btn';b.textContent='إلغاء المنح';b.addEventListener('click',async function(){b.disabled=true;try{await request('/api/enterprise/v1/grants/'+encodeURIComponent(g.grant_id)+'?companyId='+encodeURIComponent(selected),'PUT',{});await loadGrants();status('تم إلغاء المنح مع الاحتفاظ بسجلها.')}catch(e){status(e.message,true)}finally{b.disabled=false}});row.appendChild(b)}box.appendChild(row)})
+ grants.forEach(function(g){var row=document.createElement('article');row.className='ec-node';var info=document.createElement('div');var strong=document.createElement('strong');strong.textContent=g.resource_id+' · '+g.subject_id;info.appendChild(strong);var small=document.createElement('small');var scopeName='كل الشركة';if(g.org_unit_id){var scopeUnit=units.find(function(u){return u.org_unit_id===g.org_unit_id});scopeName=scopeUnit?scopeUnit.name:g.org_unit_id}small.textContent=g.subject_type+' · '+scopeName+' · '+g.effect+' · '+g.actions_json+' · '+g.status;info.appendChild(small);row.appendChild(info);if(g.status==='active'){var b=document.createElement('button');b.type='button';b.className='ec-btn';b.textContent='إلغاء المنح';b.addEventListener('click',async function(){b.disabled=true;try{await request('/api/enterprise/v1/grants/'+encodeURIComponent(g.grant_id)+'?companyId='+encodeURIComponent(selected),'PUT',{});await loadGrants();status('تم إلغاء المنح مع الاحتفاظ بسجلها.')}catch(e){status(e.message,true)}finally{b.disabled=false}});row.appendChild(b)}box.appendChild(row)})
 }
 $('ec-job-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/job-titles?companyId='+encodeURIComponent(selected),'POST',{code:$('ec-job-code').value.trim(),name:$('ec-job-name').value.trim()});$('ec-job-code').value='';$('ec-job-name').value='';await loadCatalogs();status('تمت إضافة المسمى الوظيفي.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 $('ec-cc-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/cost-centers?companyId='+encodeURIComponent(selected),'POST',{code:$('ec-cc-code').value.trim(),name:$('ec-cc-name').value.trim(),parentCostCenterId:$('ec-cc-parent').value||null});$('ec-cc-code').value='';$('ec-cc-name').value='';await loadCatalogs();status('تمت إضافة مركز التكلفة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
-$('ec-grant-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected),'POST',{subjectType:$('ec-grant-subject-type').value,subjectId:$('ec-grant-subject').value.trim(),resourceType:$('ec-grant-resource-type').value,resourceId:$('ec-grant-resource').value.trim(),actions:$('ec-grant-actions').value.split(',').map(function(x){return x.trim()}).filter(Boolean),effect:$('ec-grant-effect').value,validFrom:$('ec-grant-from').value,validTo:$('ec-grant-to').value,reason:$('ec-grant-reason').value.trim()});$('ec-grant-subject').value='';$('ec-grant-resource').value='';$('ec-grant-actions').value='';$('ec-grant-reason').value='';await loadGrants();status('تم تسجيل منح الصلاحية ضمن الشركة المحددة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
+$('ec-grant-add').addEventListener('click',async function(){if(!selected){status('اختر الشركة أولاً.',true);return}this.disabled=true;try{await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected),'POST',{subjectType:$('ec-grant-subject-type').value,subjectId:$('ec-grant-subject').value.trim(),resourceType:$('ec-grant-resource-type').value,resourceId:$('ec-grant-resource').value.trim(),actions:$('ec-grant-actions').value.split(',').map(function(x){return x.trim()}).filter(Boolean),orgUnitId:$('ec-grant-unit').value||null,effect:$('ec-grant-effect').value,validFrom:$('ec-grant-from').value,validTo:$('ec-grant-to').value,reason:$('ec-grant-reason').value.trim()});$('ec-grant-subject').value='';$('ec-grant-resource').value='';$('ec-grant-actions').value='';$('ec-grant-reason').value='';await loadGrants();status('تم تسجيل منح الصلاحية ضمن الشركة المحددة.')}catch(e){status(e.message,true)}finally{this.disabled=false}});
 
 async function loadAccountLinkRequests(){
  var box=$('ec-link-list');box.textContent='';
