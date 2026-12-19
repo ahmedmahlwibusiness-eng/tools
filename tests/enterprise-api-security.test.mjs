@@ -285,6 +285,47 @@ test('Preview system lab is restricted to system administrators and stays disabl
   assert.equal(productionDisabled.status, 404);
 });
 
+test('production lab gateway authenticates with the current account and serves Preview D1 only', async () => {
+  const productionEnv = {
+    ...env,
+    CORE_DIRECTORY_ENABLED: undefined,
+    CORE_DB: undefined,
+    CORE_PREVIEW_DB: db,
+    ENTERPRISE_LAB_ENABLED: 'true'
+  };
+  async function labRequest(path, token) {
+    return worker.fetch(new Request('https://enterprise-test.example' + path, {
+      headers: headersFor(token)
+    }), productionEnv);
+  }
+
+  const ownerAccess = await labRequest('/api/enterprise-lab/access', systemAdminToken);
+  const ownerPayload = await body(ownerAccess);
+  assert.equal(ownerAccess.status, 200);
+  assert.deepEqual(ownerPayload, { allowed: true, environment: 'preview', role: 'system_admin' });
+
+  const memberAccess = await labRequest('/api/enterprise-lab/access', scopedToken);
+  assert.equal(memberAccess.status, 403);
+
+  const managerScopes = await labRequest('/api/enterprise-lab/v1/my-scopes', scopedToken);
+  const managerPayload = await body(managerScopes);
+  assert.equal(managerScopes.status, 200);
+  assert.equal(managerPayload.companies.length, 1);
+  assert.equal(managerPayload.companies[0].company_id, companyA);
+
+  const directProduction = await worker.fetch(new Request(
+    'https://enterprise-test.example/api/enterprise/v1/employments?companyId=' + companyA,
+    { headers: headersFor(scopedToken) }
+  ), productionEnv);
+  assert.equal(directProduction.status, 404);
+
+  const disabledLab = await worker.fetch(new Request(
+    'https://enterprise-test.example/api/enterprise-lab/access',
+    { headers: headersFor(systemAdminToken) }
+  ), { ...productionEnv, ENTERPRISE_LAB_ENABLED: 'false' });
+  assert.equal(disabledLab.status, 404);
+});
+
 test('employee self-service account link uses company code and employee number, not client person identifiers', async () => {
   const valid = await request('/api/enterprise/v1/account-link-requests', scopedToken, {
     method: 'POST',
