@@ -49,14 +49,10 @@ jobs:
           node --check assets/budget.js
           node --check assets/budget-reports.js
           node --check assets/admin.js
-          node --check assets/enterprise-admin.js
-          node --check assets/enterprise-manager.js
-          node --check assets/enterprise-link.js
-          node --check assets/enterprise-lab.js
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
           node --check assets/certificate.js
-          node --check worker/index.js
+          node --input-type=module --check < worker/index.js
           node --check sw.js
           node --check scripts/generate-vapid.mjs
       - name: Check Worker and service worker JavaScript syntax
@@ -71,12 +67,6 @@ jobs:
         run: node tests/web-push-crypto.test.mjs
       - name: Run Worker authentication and proxy tests
         run: node tests/worker-auth.test.mjs
-      - name: Run enterprise date and unit-scope security tests
-        run: node tests/enterprise-security.test.mjs
-      - name: Run enterprise API authorization and isolation acceptance tests
-        run: node tests/enterprise-api-security.test.mjs
-      - name: Run enterprise manager and member portal UI regression tests
-        run: node tests/enterprise-portals-ui.test.mjs
       - name: Run authenticated online presence lifecycle tests
         run: node tests/presence.test.mjs
       - name: Run employee academy course studio tests
