@@ -126,7 +126,7 @@
     return url.toString();
   }
   function collabApplyUI() {
-    var readOnly = collabIsReadOnly(), guest = collab.active && !collab.isOwner;
+    var readOnly = collabIsReadOnly(), guest = !collab.isOwner && (collab.active || collab.revoked);
     $("account-tree-app").classList.toggle("at-readonly", readOnly);
     $("at-collab-count").hidden = !collab.active;
     $("at-share-open").hidden = guest;
@@ -304,7 +304,7 @@
     if (!collab.active || !collab.token) return;
     try {
       var snapshot = await collabRequest("GET","/api/account-trees/share?token=" + encodeURIComponent(collab.token));
-      if (collabFormFocused()) {
+      if (collab.conflicted || collabFormFocused()) {
         collab.pendingSnapshot = snapshot;
         status("وصل تحديث من مشارك آخر. سيظهر بعد إنهاء تحرير الحقل الحالي.");
       } else collabApplySnapshot(snapshot,"تم استلام التحديث المباشر.");
@@ -371,6 +371,7 @@
       : "الرابط يمنح صاحبه صلاحية العرض فقط دون تعديل بيانات الشجرة.";
   }
   async function collabCreateShare() {
+    if (collab.active && !collab.isOwner) { toast("إنشاء الروابط وإدارتها من صلاحية صاحب الشجرة فقط.",true); return; }
     var button = $("at-share-create"), role = $("at-share-role").value === "edit" ? "edit" : "view";
     button.disabled = true;
     try {
