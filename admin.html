@@ -195,6 +195,16 @@
  </section>
  </div>
  <div class="admin-tab-panel" data-admin-panel="system" hidden>
+ <section class="admin-card" id="organization-directory-panel" aria-labelledby="organization-directory-title" hidden>
+  <div class="section-head"><div><h2 id="organization-directory-title">الدليل التنظيمي الموحد</h2><p>مصدر موحد للأقسام والمسميات الوظيفية والتخصصات داخل مركز الأدوات. لا يرتبط بنظام ERP.</p></div><span class="status-pill">إدارة مالك النظام</span></div>
+  <div class="directory-empty" style="text-align:right">المعرّفات ثابتة ولا تتغير عند تعديل الاسم. اكتب معرفاً لاتينياً قصيراً مثل <code>finance</code> أو <code>accountant</code>. لا يتم تعديل ملفات الموظفين الحالية تلقائياً؛ سيُتاح ربطها بالدليل بعد مراجعة التطابق.</div>
+  <div class="admin-grid">
+   <section><h3>الأقسام</h3><div id="org-departments-list" class="directory-list"></div><button class="btn" type="button" data-org-add="departments">إضافة قسم</button></section>
+   <section><h3>المسميات الوظيفية</h3><div id="org-jobTitles-list" class="directory-list"></div><button class="btn" type="button" data-org-add="jobTitles">إضافة مسمى</button></section>
+   <section><h3>التخصصات</h3><div id="org-specializations-list" class="directory-list"></div><button class="btn" type="button" data-org-add="specializations">إضافة تخصص</button></section>
+  </div>
+  <div class="directory-actions"><span id="organization-directory-status" class="muted" aria-live="polite">جارٍ تحميل الدليل…</span><button class="btn primary" type="button" id="save-organization-directory">حفظ الدليل التنظيمي</button></div>
+ </section>
  <section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
