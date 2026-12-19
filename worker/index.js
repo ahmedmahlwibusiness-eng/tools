@@ -2941,10 +2941,11 @@ export default {
     const enterpriseOrgMatch = /^\/api\/enterprise\/v1\/org-units(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterprisePeopleMatch = /^\/api\/enterprise\/v1\/people(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterpriseEmploymentMatch = /^\/api\/enterprise\/v1\/employments(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
+    const enterpriseEmploymentHistoryMatch = /^\/api\/enterprise\/v1\/employment-history$/.exec(url.pathname);
     const enterpriseJobTitlesMatch = /^\/api\/enterprise\/v1\/job-titles(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterpriseCostCentersMatch = /^\/api\/enterprise\/v1\/cost-centers(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
     const enterpriseGrantsMatch = /^\/api\/enterprise\/v1\/grants(?:\/([A-Za-z0-9_-]{8,80}))?$/.exec(url.pathname);
-    if (enterpriseCompanyMatch || enterpriseOrgMatch || enterprisePeopleMatch || enterpriseEmploymentMatch || enterpriseJobTitlesMatch || enterpriseCostCentersMatch || enterpriseGrantsMatch) {
+    if (enterpriseCompanyMatch || enterpriseOrgMatch || enterprisePeopleMatch || enterpriseEmploymentMatch || enterpriseEmploymentHistoryMatch || enterpriseJobTitlesMatch || enterpriseCostCentersMatch || enterpriseGrantsMatch) {
       if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") {
         return json({ error: { message: "إدارة الهيكل المؤسسي متاحة في بيئة المعاينة فقط حالياً." } }, 404, cors);
       }
@@ -3118,6 +3119,17 @@ export default {
             return json({ok:true},200,cors);
           }
           return json({error:{message:"طريقة الطلب غير مدعومة لدليل الأشخاص."}},405,cors);
+        }
+
+        if (enterpriseEmploymentHistoryMatch) {
+          if (request.method !== "GET") return json({error:{message:"سجل التغييرات للقراءة فقط."}},405,cors);
+          const companyId = String(url.searchParams.get("companyId") || "").trim();
+          const employmentId = String(url.searchParams.get("employmentId") || "").trim();
+          if (!companyId || !/^[A-Za-z0-9_-]{8,80}$/.test(companyId) || !employmentId || !/^[A-Za-z0-9_-]{8,100}$/.test(employmentId)) return json({error:{message:"حدد الشركة وعلاقة العمل لعرض السجل."}},400,cors);
+          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE employment_id=? AND company_id=?").bind(employmentId,companyId).first();
+          if (!employment) return json({error:{message:"علاقة العمل غير موجودة ضمن الشركة المحددة."}},404,cors);
+          const history = await env.CORE_DB.prepare("SELECT history_id,change_type,old_value_json,new_value_json,effective_date,created_at,created_by FROM employment_history WHERE employment_id=? AND company_id=? ORDER BY effective_date DESC,created_at DESC LIMIT 250").bind(employmentId,companyId).all();
+          return json({history:history.results||[]},200,cors);
         }
 
         if (enterpriseEmploymentMatch) {
