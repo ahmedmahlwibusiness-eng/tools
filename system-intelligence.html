@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/system-intelligence.css?v=1">
+<link rel="stylesheet" href="assets/system-intelligence.css?v=2">
 </head>
 <body class="system-intelligence-page">
 <div id="chrome"></div>
@@ -79,6 +79,29 @@
   <div id="si-findings-list" class="si-findings-list"><div class="si-empty">لم يتم رصد ملاحظات بعد. شغّل الفحص لإعداد خطة المعالجة.</div></div>
  </section>
 
+ <section class="si-panel si-ai-panel">
+  <div class="si-panel-head"><div><span class="si-section-kicker">VISION ANALYSIS</span><h2>محلل الصور بالذكاء الاصطناعي</h2><p>ارفع لقطة شاشة من مختبر الاختبار أو من الصفحة التي تريد مراجعتها. لا تُرسل الصورة قبل ضغط زر التحليل.</p></div><span class="si-panel-icon">◎</span></div>
+  <div class="si-ai-privacy">الصورة تُرسل عند طلبك إلى خدمة الذكاء الاصطناعي المرتبطة بحسابك للتحليل فقط. لا يحفظ هذا المركز نسخة منها. تجنب الصور التي تحتوي على بيانات موظفين أو معلومات مالية حقيقية.</div>
+  <div class="si-ai-upload-row">
+   <label class="si-ai-file-label">اختر لقطة الشاشة<input id="si-ai-image-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+   <span id="si-ai-image-name" class="si-ai-file-name">لم يتم اختيار صورة</span>
+   <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>تحليل الصورة واقتراح التحسينات</button>
+  </div>
+  <div id="si-ai-image-preview" class="si-ai-preview" hidden></div>
+  <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">يقبل صور PNG وJPG وWebP بحد أقصى 5 ميجابايت.</div>
+  <div id="si-ai-results" class="si-ai-results" hidden></div>
+ </section>
+
+ <section class="si-panel si-repair-panel">
+  <div class="si-panel-head"><div><span class="si-section-kicker">REPAIR ENGINE · HUMAN REVIEW</span><h2>مهندس الإصلاح ومراجعة التعديلات</h2><p>حوّل نتائج الفحص وتحليل الصور إلى مقترحات محددة بالملفات والأثر والمخاطر قبل أي تنفيذ.</p></div><span class="si-count" id="si-repair-count">لا توجد مقترحات</span></div>
+  <div class="si-repair-safety">الموافقة هنا تعني اعتماد المقترح ضمن خطة المراجعة فقط. لا يتم تعديل ملفات GitHub ولا تغيير النظام أو نشر أي شيء. التنفيذ يحتاج خطوة منفصلة بعد مراجعتك.</div>
+  <div id="si-repair-list" class="si-repair-list"><div class="si-empty">أجرِ فحصاً شاملاً أو حلّل صورة لإعداد مقترحات الإصلاح.</div></div>
+  <div class="si-repair-actions">
+   <button id="si-export-repair-plan" class="si-btn secondary" type="button" disabled>تنزيل خطة الإصلاح المعتمدة</button>
+   <button id="si-export-all-proposals" class="si-btn secondary" type="button" disabled>تنزيل جميع المقترحات</button>
+  </div>
+ </section>
+
  <section class="si-panel si-report-panel">
   <div class="si-panel-head"><div><span class="si-section-kicker">DIAGNOSTIC REPORT</span><h2>تقرير التشخيص وخطة المعالجة</h2><p>يمكن تنزيل النتائج بصيغة JSON أو CSV، أو طباعتها كملف PDF من المتصفح.</p></div><span class="si-panel-icon">▧</span></div>
   <div class="si-report-summary" id="si-report-summary"><strong>لا يوجد تقرير بعد</strong><span>سيظهر الملخص بعد اكتمال الفحص.</span></div>
@@ -97,5 +120,6 @@
 <script src="assets/core.js?v=73"></script>
 <script>TG.init()</script>
 <script src="assets/system-intelligence.js?v=2"></script>
+<script src="assets/system-intelligence-ai.js?v=1"></script>
 </body>
 </html>
