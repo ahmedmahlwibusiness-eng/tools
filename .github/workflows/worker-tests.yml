@@ -50,6 +50,7 @@ jobs:
           node --check assets/enterprise-admin.js
           node --check assets/enterprise-manager.js
           node --check assets/enterprise-link.js
+          node --check assets/enterprise-lab.js
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
           node --check assets/certificate.js
