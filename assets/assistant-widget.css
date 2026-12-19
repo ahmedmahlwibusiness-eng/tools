@@ -297,3 +297,32 @@
   .tg-guide-robot,.tg-guide-robot .tg-robot-art,.tg-guide-robot .tg-robot-wave-arm{animation:none!important}
   .tg-guide-layer.is-thinking .tg-guide-robot .tg-robot-antenna-light{animation:none!important}
 }
+
+.tg-guide-voice{
+  min-height:34px;
+  border:1px solid #cfe0e9;
+  border-radius:9px;
+  padding:6px 9px;
+  background:#f6fbfe;
+  color:#315d77;
+  font:inherit;
+  font-size:10px;
+  font-weight:800;
+  cursor:pointer;
+}
+.tg-guide-voice[aria-pressed="true"]{
+  border-color:#6db9b2;
+  background:#e5f7f3;
+  color:#166b68;
+}
+.tg-guide-layer.is-speaking .tg-guide-robot .tg-robot-mouth-open{
+  opacity:1;
+  animation:tgRobotMouth .16s ease-in-out infinite alternate;
+  transform-box:fill-box;
+  transform-origin:center;
+}
+.tg-guide-layer.is-speaking .tg-guide-robot .tg-robot-mouth-line{opacity:0}
+@media(max-width:540px){
+  .tg-guide-actions{gap:5px}
+  .tg-guide-voice{padding:6px 7px;font-size:9px}
+}
