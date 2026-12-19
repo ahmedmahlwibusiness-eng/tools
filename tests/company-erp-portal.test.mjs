@@ -40,6 +40,25 @@ test('company context checks system-admin authority in Preview and keeps scoped 
   assert.doesNotMatch(js,/localStorage|sessionStorage/);
 });
 
+test('system setup advisor guides administrators through live company readiness checks', () => {
+  assert.match(page, /id="setup-guide-panel" class="company-panel setup-guide" hidden/);
+  assert.match(page, /id="setup-guide-progress-count">0 من 5/);
+  assert.match(page, /id="setup-guide-steps"/);
+  assert.match(page, /هذه اللوحة تفحص بيانات بيئة المعاينة فقط/);
+  assert.match(js, /function renderSetupGuide\(\)/);
+  assert.match(js, /function setupGrantIncludesView\(grant\)/);
+  assert.match(js, /job-titles\?companyId=/);
+  assert.match(js, /cost-centers\?companyId=/);
+  assert.match(js, /grants\?companyId=/);
+  assert.match(js, /employment_status==='active'/);
+  assert.match(js, /grant\.valid_to&&grant\.valid_to<today/);
+  assert.match(js, /secondaryAction:'إنشاء علاقة العمل'/);
+  assert.match(js, /setup-guide-refresh/);
+  assert.match(css, /setup-guide-steps/);
+  assert.match(css, /setup-step-actions/);
+  assert.match(page, /دليل الحسابات والفترات المالية/);
+});
+
 test('company portal has a distinct layout with no tools-center chrome', () => {
   assert.match(css,/#chrome\{display:none!important\}/);
   assert.match(css,/company-sidebar/);
