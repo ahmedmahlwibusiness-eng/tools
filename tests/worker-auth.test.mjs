@@ -1911,7 +1911,7 @@ console.log('internalAuth=passed, ownerBootstrap=passed, passwordHashing=passed,
     kvData.has('internal-user:deletemanager')||kvData.has('internal-session:deletemanager-1')||
     managerAccessAfterDelete.users.deletemanager||
     chatManagersAfterManagerDelete.usernames.includes('deletemanager')||
-    academyManagersAfterDelete.managers.some(item=>item.subject==='internal:deletemanager')) {
+    academyManagersAfterManagerDelete.managers.some(item=>item.subject==='internal:deletemanager')) {
   throw new Error('owner department-manager deletion did not revoke sessions and delegated manager grants: '+JSON.stringify(deleteManager));
  }
  if(assistantAccessOriginal===undefined)kvData.delete('internal-tool-access-v1');else kvData.set('internal-tool-access-v1',assistantAccessOriginal);
