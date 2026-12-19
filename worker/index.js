@@ -1038,36 +1038,106 @@ async function authenticated(request, env) {
   }
   return { claims, email, internal: false };
 }
-async function academyLearnerProfile(env, identity) {
-  if (identity && identity.internal === true) {
-    return { department: "", jobTitle: String(identity.jobTitle || "").trim() };
+async function academyLinkedEmploymentProfile(env, provider, subject) {
+  if (!env.CORE_DB || !subject || !["firebase", "internal"].includes(provider)) return null;
+  try {
+    const subjectHash = await sha256Hex("enterprise-account-link:v1:" + provider + ":" + subject);
+    const today = new Date().toISOString().slice(0, 10);
+    const result = await env.CORE_DB.prepare(
+      "SELECT e.employee_number,e.job_title,ou.name AS org_unit_name,jt.name AS catalog_job_title,c.name AS company_name,c.code AS company_code " +
+      "FROM account_links l JOIN employments e ON e.person_id=l.person_id " +
+      "JOIN companies c ON c.company_id=e.company_id AND c.status='active' " +
+      "LEFT JOIN org_units ou ON ou.org_unit_id=e.org_unit_id AND ou.company_id=e.company_id " +
+      "LEFT JOIN job_titles jt ON jt.job_title_id=e.job_title_id AND jt.company_id=e.company_id " +
+      "WHERE l.provider=? AND l.provider_subject_hash=? AND l.status='active' " +
+      "AND e.employment_status IN ('active','on_leave') AND e.valid_from<=? " +
+      "AND (e.valid_to IS NULL OR e.valid_to>=?) ORDER BY e.valid_from DESC LIMIT 20"
+    ).bind(provider, subjectHash, today, today).all();
+    const rows = Array.isArray(result && result.results) ? result.results : [];
+    if (!rows.length) return null;
+    const unique = values => [...new Set(values.map(value => String(value || "").trim()).filter(Boolean))];
+    const departments = unique(rows.map(row => row.org_unit_name));
+    const jobTitles = unique(rows.map(row => row.catalog_job_title || row.job_title));
+    const employeeNumbers = unique(rows.map(row => row.employee_number));
+    const companies = unique(rows.map(row => row.company_name));
+    return {
+      department: departments[0] || "",
+      jobTitle: jobTitles[0] || "",
+      departments,
+      jobTitles,
+      employeeNumbers,
+      companies
+    };
+  } catch {
+    // Enterprise employment records are available only in the isolated Preview binding.
+    // Legacy membership profiles continue to work when the Preview schema is not present.
+    return null;
   }
-  const uid = String(identity && identity.claims && identity.claims.sub || "").trim();
-  const member = uid && env.ACCESS_KV ? await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json") : null;
+}
+function academyMergeLinkedEmploymentProfile(profile, linked) {
+  const base = profile && typeof profile === "object" ? profile : {};
+  if (!linked) {
+    return {
+      ...base,
+      departments: Array.isArray(base.departments) ? base.departments : (base.department ? [base.department] : []),
+      jobTitles: Array.isArray(base.jobTitles) ? base.jobTitles : (base.jobTitle ? [base.jobTitle] : [])
+    };
+  }
+  const unique = values => [...new Set(values.map(value => String(value || "").trim()).filter(Boolean))];
+  const departments = unique([...(Array.isArray(linked.departments) ? linked.departments : []), base.department]);
+  const jobTitles = unique([...(Array.isArray(linked.jobTitles) ? linked.jobTitles : []), base.jobTitle]);
   return {
-    department: String(member && member.department || "").trim(),
-    jobTitle: String(member && member.jobTitle || "").trim()
+    ...base,
+    department: linked.department || base.department || "",
+    jobTitle: linked.jobTitle || base.jobTitle || "",
+    departments,
+    jobTitles,
+    employeeNumbers: linked.employeeNumbers || [],
+    companies: linked.companies || []
   };
 }
+async function academyLearnerProfile(env, identity) {
+  const subject = String(identity && identity.claims && identity.claims.sub || "").trim();
+  const provider = identity && identity.internal === true ? "internal" : "firebase";
+  let profile;
+  if (identity && identity.internal === true) {
+    const username = String(identity.username || subject.replace(/^internal:/, "")).trim().toLowerCase();
+    const user = username && env.ACCESS_KV ? await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json") : null;
+    profile = {
+      department: String(user && user.department || "").trim(),
+      jobTitle: String(identity.jobTitle || user && user.jobTitle || "").trim()
+    };
+  } else {
+    const member = subject && env.ACCESS_KV ? await env.ACCESS_KV.get(MEMBER_PREFIX + subject, "json") : null;
+    profile = {
+      department: String(member && member.department || "").trim(),
+      jobTitle: String(member && member.jobTitle || "").trim()
+    };
+  }
+  const linked = await academyLinkedEmploymentProfile(env, provider, subject);
+  return academyMergeLinkedEmploymentProfile(profile, linked);
+}
 function academyCourseAudienceMatches(course, profile) {
-  const normalize = value => String(value || "").trim().toLowerCase();
-  const departments = Array.isArray(course && course.audienceDepartments)
-    ? course.audienceDepartments.map(normalize).filter(Boolean) : [];
-  const jobTitles = Array.isArray(course && course.audienceJobTitles)
-    ? course.audienceJobTitles.map(normalize).filter(Boolean) : [];
-  const department = normalize(profile && profile.department);
-  const jobTitle = normalize(profile && profile.jobTitle);
-  return (!departments.length || departments.includes(department)) &&
-    (!jobTitles.length || jobTitles.includes(jobTitle));
+  return academyAudienceListMatches(
+    profile,
+    course && course.audienceDepartments,
+    course && course.audienceJobTitles
+  );
 }
 function academyAudienceListMatches(profile, departments, jobTitles) {
   const normalize = value => String(value || "").trim().toLowerCase();
   const allowedDepartments = Array.isArray(departments) ? departments.map(normalize).filter(Boolean) : [];
   const allowedJobTitles = Array.isArray(jobTitles) ? jobTitles.map(normalize).filter(Boolean) : [];
-  const department = normalize(profile && profile.department);
-  const jobTitle = normalize(profile && profile.jobTitle);
-  return (!allowedDepartments.length || allowedDepartments.includes(department)) &&
-    (!allowedJobTitles.length || allowedJobTitles.includes(jobTitle));
+  const profileDepartments = new Set([
+    ...(Array.isArray(profile && profile.departments) ? profile.departments : []),
+    profile && profile.department
+  ].map(normalize).filter(Boolean));
+  const profileJobTitles = new Set([
+    ...(Array.isArray(profile && profile.jobTitles) ? profile.jobTitles : []),
+    profile && profile.jobTitle
+  ].map(normalize).filter(Boolean));
+  return (!allowedDepartments.length || allowedDepartments.some(value => profileDepartments.has(value))) &&
+    (!allowedJobTitles.length || allowedJobTitles.some(value => profileJobTitles.has(value)));
 }
 function academyCleanAudienceList(values, limit = 30) {
   if (!Array.isArray(values)) return [];
@@ -1097,24 +1167,26 @@ async function academyProfileBySubject(env, subject) {
     if (!/^[a-z0-9][a-z0-9._-]{1,39}$/.test(username)) return null;
     const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
     if (!user || user.enabled !== true) return null;
-    return {
+    const linked = await academyLinkedEmploymentProfile(env, "internal", value);
+    return academyMergeLinkedEmploymentProfile({
       subject: "internal:" + username,
       displayName: String(user.displayName || username).slice(0, 80),
-      department: "",
+      department: String(user.department || "").slice(0, 100),
       jobTitle: String(user.jobTitle || "").slice(0, 100),
       internal: true
-    };
+    }, linked);
   }
   const member = await env.ACCESS_KV.get(MEMBER_PREFIX + value, "json");
   if (!member || String(member.approvalStatus || "approved") !== "approved" ||
       String(member.accountStatus || "active") !== "active") return null;
-  return {
+  const linked = await academyLinkedEmploymentProfile(env, "firebase", value);
+  return academyMergeLinkedEmploymentProfile({
     subject: value,
     displayName: String(member.displayName || member.email || value).slice(0, 80),
     department: String(member.department || "").slice(0, 100),
     jobTitle: String(member.jobTitle || "").slice(0, 100),
     internal: false
-  };
+  }, linked);
 }
 async function academyCompetenciesForProfile(env, profile) {
   const saved = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json");
@@ -3400,7 +3472,7 @@ export default {
           }
           const company = await env.CORE_DB.prepare("SELECT company_id FROM companies WHERE company_id=? AND status='active'").bind(row.company_id).first();
           const person = await env.CORE_DB.prepare("SELECT person_id FROM people WHERE person_id=? AND status='active'").bind(row.person_id).first();
-          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE company_id=? AND person_id=? LIMIT 1").bind(row.company_id,row.person_id).first();
+          const employment = await env.CORE_DB.prepare("SELECT employment_id FROM employments WHERE company_id=? AND person_id=? AND employment_status IN ('active','on_leave') AND valid_from<=? AND (valid_to IS NULL OR valid_to>=?) LIMIT 1").bind(row.company_id,row.person_id,new Date().toISOString().slice(0,10),new Date().toISOString().slice(0,10)).first();
           if (!company || !person || !employment) return json({error:{message:"الشركة أو الشخص أو علاقة العمل لم تعد نشطة؛ لم يتم اعتماد الربط."}},409,cors);
           const already = await env.CORE_DB.prepare("SELECT account_link_id,person_id FROM account_links WHERE provider=? AND provider_subject_hash=? AND status='active'").bind(row.provider,row.provider_subject_hash).first();
           if (already) return json({error:{message:"هذا الحساب مرتبط بسجل آخر بالفعل؛ راجع الربط الحالي قبل اتخاذ إجراء."}},409,cors);
