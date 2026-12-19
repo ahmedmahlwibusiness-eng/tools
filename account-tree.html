@@ -28,6 +28,8 @@
       <button id="at-import-excel" class="at-btn secondary" type="button">استيراد Excel</button>
       <button id="at-backup-json" class="at-btn secondary" type="button">نسخة احتياطية JSON</button>
       <button id="at-restore-json" class="at-btn secondary" type="button">استعادة JSON</button>
+      <button id="at-share-open" class="at-btn secondary" type="button">مشاركة العمل</button>
+      <span id="at-collab-count" class="at-collab-count" hidden>لا يوجد مشاركون</span>
       <button id="at-clear" class="at-btn danger" type="button">تصفير هذه الشجرة</button>
       <input id="at-excel-file" type="file" accept=".xlsx,.xls,.csv" hidden>
       <input id="at-json-file" type="file" accept=".json,application/json" hidden>
@@ -147,6 +149,12 @@
     </section>
   </section>
   <div id="at-toast" class="at-toast" role="status" aria-live="polite"></div>
+  <div id="at-collab-layer" class="at-collab-layer" aria-hidden="true"></div>
+  <section id="at-collab-conflict" class="at-collab-conflict" hidden>
+    <span>حُفظت نسخة أحدث من مشارك آخر. لم نكتب تعديلاتك فوقها.</span>
+    <button id="at-collab-reload" type="button" class="at-btn primary small">تحميل آخر نسخة</button>
+    <button id="at-collab-backup" type="button" class="at-btn secondary small">تنزيل تعديلاتي JSON</button>
+  </section>
   <dialog id="at-image-dialog" class="at-image-dialog">
     <form method="dialog" class="at-image-dialog-head">
       <div><span class="at-eyebrow">IMAGE READER</span><h2>مراجعة البيانات المستخرجة من الصورة</h2><p id="at-image-preview-hint">راجع الرموز والأسماء قبل إضافتها إلى الشجرة.</p></div>
@@ -158,6 +166,51 @@
     <div class="at-image-dialog-actions">
       <span class="at-image-local-note">تتم القراءة داخل متصفحك ولا يتم رفع الصورة إلى خادم.</span>
       <div><button id="at-image-cancel" type="button" class="at-btn secondary">إلغاء</button><button id="at-image-apply" type="button" class="at-btn primary">استيراد العناصر إلى الشجرة</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="at-share-dialog" class="at-share-dialog">
+    <div class="at-share-dialog-head">
+      <div><span class="at-eyebrow">LIVE COLLABORATION</span><h2>مشاركة شجرة العمل</h2><p>أنشئ روابط مستقلة، وحدد صلاحية كل مشارك، وتابع وجوده ومؤشره مباشرة.</p></div>
+      <button id="at-share-close" type="button" class="at-dialog-close" aria-label="إغلاق">×</button>
+    </div>
+    <div class="at-share-dialog-body">
+      <div class="at-share-role-row">
+        <label class="at-field">صلاحية الرابط
+          <select id="at-share-role"><option value="view">عرض فقط</option><option value="edit">عرض وتعديل</option></select>
+        </label>
+        <button id="at-share-create" type="button" class="at-btn primary">إنشاء رابط مشاركة</button>
+      </div>
+      <div id="at-share-result" class="at-share-result" hidden>
+        <label class="at-field">رابط المشاركة
+          <div class="at-share-link-row"><input id="at-share-url" type="text" readonly dir="ltr"><button id="at-share-copy" type="button" class="at-btn secondary">نسخ الرابط</button></div>
+        </label>
+        <p id="at-share-result-hint" class="at-share-hint"></p>
+      </div>
+      <div class="at-share-section">
+        <div class="at-share-section-heading"><strong>روابط هذه الشجرة</strong><span id="at-share-links-count">0</span></div>
+        <div id="at-share-links" class="at-share-links"><p class="at-share-empty">لم تُنشأ روابط مشاركة بعد.</p></div>
+      </div>
+      <div id="at-share-presence" class="at-share-presence" hidden></div>
+      <div class="at-share-dialog-footer">
+        <p id="at-share-status" role="status">المشاركة لا تغيّر صلاحيات حسابك أو صلاحيات الأدوات الأخرى.</p>
+        <button id="at-share-end" type="button" class="at-btn danger" hidden>إنهاء جلسة المشاركة وإلغاء كل الروابط</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="at-guest-dialog" class="at-guest-dialog">
+    <div class="at-guest-dialog-body">
+      <span class="at-guest-icon">◎</span>
+      <span class="at-eyebrow">JOIN SHARED WORK</span>
+      <h2>أنت مدعو للمشاركة في شجرة عمل</h2>
+      <p id="at-guest-description">اكتب الاسم الذي سيظهر لصاحب العمل وبقية المشاركين.</p>
+      <label class="at-field">اسم العرض
+        <input id="at-guest-name" type="text" maxlength="48" autocomplete="name" placeholder="اكتب اسمك أو اسماً مستعاراً">
+      </label>
+      <button id="at-guest-enter" type="button" class="at-btn primary">دخول مساحة العمل</button>
+      <p class="at-guest-note">لا تحتاج إلى إنشاء حساب. سيظهر الاسم الذي تكتبه بجانب مؤشر الماوس.</p>
+      <p id="at-guest-error" class="at-guest-error" hidden></p>
     </div>
   </dialog>
 
