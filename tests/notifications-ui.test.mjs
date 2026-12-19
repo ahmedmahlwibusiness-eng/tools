@@ -14,7 +14,7 @@ test('signed-in tools header provides a notification bell and loads the shared w
   assert.match(core,/id:'app-notifications-toggle'/);
   assert.match(core,/app-notification-badge/);
   assert.match(core,/loadNotificationsWidget\(\)/);
-  assert.match(core,/notifications\.js\?v=2/);
+  assert.match(core,/notifications\.js\?v=3/);
   assert.match(core,/budget-reports\.html/);
   assert.match(css,/\.app-notifications-panel/);
   assert.match(css,/\.app-notification-badge/);
@@ -31,6 +31,9 @@ test('notification inbox displays unread counts, source labels and direct screen
   assert.match(widget,/فتح الشاشة/);
   assert.match(widget,/تحديد الكل كمقروء/);
   assert.match(widget,/setInterval/);
+  assert.match(widget,/function render\(\)\{\s*updateBadge\(\);\s*if\(!panel\)return;/,'unread badge updates while the panel is closed');
+  assert.match(widget,/},5000\);/,'notification badge polls at the same five-second cadence as online users');
+  assert.match(widget,/visibilitychange/,'notifications refresh immediately when the page becomes visible');
   assert.match(widget,/function positionPanel/);
   assert.match(widget,/getBoundingClientRect\(\)/);
   assert.match(widget,/viewportWidth-panelWidth-8/);
