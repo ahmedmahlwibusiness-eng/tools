@@ -724,7 +724,7 @@ function isToolAllowed(email, id, access, env, identity, internalAccess) {
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
-    return ownInternal[id] === true;
+    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers"));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
@@ -1181,11 +1181,11 @@ async function readOrganizationDirectory(env) {
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
 const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers"];
-function cleanAssistantScopes(input) {
+export function cleanAssistantScopes(input) {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
 }
-function hasAssistantScope(identity, scope) {
+export function hasAssistantScope(identity, scope) {
   return !!(identity && identity.internal === true && identity.role === "assistant" &&
     Array.isArray(identity.assistantScopes) && identity.assistantScopes.includes(scope));
 }
@@ -6900,7 +6900,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
       const assistant = auth.internal === true && auth.role === "assistant";
-      if (!isAdmin(auth.email, env, auth) && !(assistant && Array.isArray(auth.assistantScopes) && auth.assistantScopes.length)) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية أو المساعد المفوض." } }, 403, cors);
+      if (!isAdmin(auth.email, env, auth) && !(assistant && Array.isArray(auth.assistantScopes) && (auth.assistantScopes.includes("manage_tool_permissions") || auth.assistantScopes.includes("manage_organization_directory")))) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية أو المساعد المفوض." } }, 403, cors);
       return json({
         isAssistant: assistant,
         canManageOrganizationDirectory: canManageMemberPermissions(auth, env) || hasAssistantScope(auth, "manage_organization_directory"),
