@@ -493,3 +493,141 @@
   .at-tree-commandbar .at-tool-btn { min-height:30px; padding:0 9px; }
   .at-command-separator { display:none; }
 }
+
+
+/* Three independent tree builders: accounts, cost centers, and organization structure. */
+.at-mode-switcher {
+  flex:0 0 auto;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:0 0 9px;
+  direction:rtl;
+}
+.at-mode-option {
+  min-width:0;
+  min-height:47px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:6px 13px;
+  border:1px solid #dce5e9;
+  border-radius:10px;
+  background:linear-gradient(180deg,#fff 0%,#f8fafb 100%);
+  color:#4e6272;
+  text-align:right;
+  cursor:pointer;
+  font-family:"IBM Plex Sans Arabic",sans-serif;
+  transition:background .15s,border-color .15s,box-shadow .15s,transform .15s;
+}
+.at-mode-option:hover { border-color:#aac8ce;background:#f5faf9;transform:translateY(-1px); }
+.at-mode-option.active {
+  border-color:#76aaa8;
+  background:linear-gradient(110deg,#eaf5f2 0%,#f7faf6 100%);
+  box-shadow:inset 0 -2px #0b8181,0 2px 7px #173f4c0a;
+  color:#145e62;
+}
+.at-mode-icon {
+  flex:0 0 31px;
+  width:31px;height:31px;
+  display:grid;place-items:center;
+  border:1px solid #dbe7e7;
+  border-radius:8px;
+  background:#f0f6f5;
+  color:#267a7d;
+  font-size:20px;
+}
+.at-mode-option strong,.at-mode-option small {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at-mode-option strong {font-size:.72rem;font-weight:700;line-height:1.4}
+.at-mode-option small {margin-top:1px;color:#87949c;font-size:.56rem;line-height:1.35}
+.at-mode-option.active small {color:#648a88}
+#at-account-details[hidden],#at-mode-details[hidden],#at-account-section-title[hidden] {display:none!important}
+.at-mode-details {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px 8px;
+  margin-top:7px;
+  padding:7px 8px;
+  border:1px solid #e4dfca;
+  border-radius:7px;
+  background:#fbfaf3;
+}
+.at-image-dialog {
+  width:min(760px,calc(100vw - 28px));
+  max-width:760px;
+  max-height:min(82vh,720px);
+  padding:0;
+  border:1px solid #d9e3e8;
+  border-radius:15px;
+  color:#203749;
+  background:#fff;
+  box-shadow:0 22px 80px #122b3e40;
+  font-family:"IBM Plex Sans Arabic",Arial,sans-serif;
+}
+.at-image-dialog::backdrop {background:#13283a75;backdrop-filter:blur(2px)}
+.at-image-dialog-head {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding:16px 18px 12px;
+  border-bottom:1px solid #e8edef;
+}
+.at-image-dialog-head h2 {margin:3px 0;color:#243b4d;font-size:1rem}
+.at-image-dialog-head p {margin:0;color:#71818d;font-size:.67rem;line-height:1.6}
+.at-dialog-close {
+  width:30px;height:30px;flex:none;
+  display:grid;place-items:center;
+  border:1px solid #e2e8eb;border-radius:8px;
+  background:#f7f9fa;color:#637582;
+  font-size:20px;cursor:pointer;
+}
+.at-image-preview-wrap {max-height:calc(82vh - 155px);overflow:auto;padding:10px 15px}
+.at-image-preview-table {width:100%;border-collapse:collapse;font-size:.68rem}
+.at-image-preview-table th {
+  position:sticky;top:0;padding:8px;text-align:right;
+  background:#eef4f5;color:#365465;border-bottom:1px solid #dce6e8;
+}
+.at-image-preview-table td {padding:6px;border-bottom:1px solid #edf1f3}
+.at-image-preview-table input {
+  width:100%;min-width:0;min-height:32px;padding:5px 8px;
+  border:1px solid #dce5e8;border-radius:6px;background:#fff;color:#34495a;
+  font:500 .68rem "IBM Plex Sans Arabic",sans-serif;
+}
+.at-image-preview-table input:focus {outline:0;border-color:#7db6b3;box-shadow:0 0 0 2px #087f8310}
+.at-image-remove {
+  width:28px;height:28px;border:1px solid #eddcdb;border-radius:6px;
+  background:#fff5f4;color:#a44c49;font-size:17px;cursor:pointer;
+}
+.at-image-dialog-actions {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:11px 15px;border-top:1px solid #e8edef;background:#fafcfc;
+}
+.at-image-dialog-actions>div {display:flex;gap:7px}
+.at-image-local-note {color:#74858f;font-size:.59rem;line-height:1.5}
+.at-mode-details .at-field {min-width:0}
+@media (min-width:1100px) {
+  #account-tree-app.at-shell {gap:7px}
+  .at-mode-switcher {margin-bottom:1px;gap:7px}
+  .at-mode-option {min-height:40px;padding:4px 10px;border-radius:8px}
+  .at-mode-icon {width:27px;height:27px;flex-basis:27px;font-size:17px}
+  .at-mode-option strong {font-size:.65rem}
+  .at-mode-option small {font-size:.51rem}
+}
+@media (max-width:1099px) {
+  .at-mode-switcher {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .at-mode-option {padding:7px;gap:6px;justify-content:center}
+  .at-mode-option strong {font-size:.63rem}
+  .at-mode-option small {font-size:.52rem}
+  .at-mode-icon {width:25px;height:25px;flex-basis:25px;font-size:16px}
+  .at-mode-details {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px) {
+  .at-mode-switcher {grid-template-columns:1fr;gap:5px}
+  .at-mode-option {min-height:38px;justify-content:flex-start;padding:5px 9px}
+  .at-mode-option small {display:none}
+  .at-mode-details {grid-template-columns:minmax(0,1fr)}
+  .at-image-dialog-actions {align-items:stretch;flex-direction:column}
+  .at-image-dialog-actions>div {width:100%}
+  .at-image-dialog-actions .at-btn {flex:1}
+}
