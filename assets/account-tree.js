@@ -562,7 +562,7 @@
     $("at-tree-count").textContent = accounts.length + " " + cfg.plural;
     $("at-table-count").textContent = accounts.length + " " + cfg.plural;
     $("at-tab-chart").hidden = treeMode !== "org_structure";
-    if (treeMode !== "org_structure" && activeTab === "chart") activeTab = "card";
+    if (treeMode !== "org_structure" && activeTab === "chart") setTab("card");
   }
   function switchTreeMode(nextMode) {
     if (collab.active || collab.revoked) { toast("لا يمكن تغيير نوع الشجرة أثناء المشاركة أو بعد إلغاء رابطها.", true); return; }
