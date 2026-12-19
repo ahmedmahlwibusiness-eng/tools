@@ -449,3 +449,21 @@ test('accounting assessments draw randomized questions from a server-only bank a
   assert.ok(academy.includes('challengeId:challengeId||undefined'));
   assert.ok(!academy.includes('ACADEMY_ACCOUNTING_QUESTION_BANK'));
 });
+
+
+test('practical inventory and purchasing and bank reconciliation labs save evidence linked to employee competencies', () => {
+  assert.ok(academy.includes('function practicalLabCatalog()'));
+  assert.ok(academy.includes('inventory_purchase:'));
+  assert.ok(academy.includes('bank_journal_lab:'));
+  assert.ok(academy.includes('function checkPracticalLab(e)'));
+  assert.ok(academy.includes('function renderPracticalLabReport()'));
+  assert.ok(academy.includes("track:lab.track,score:score"));
+  assert.ok(academy.includes('function competencyPracticalEvidence(item)'));
+  assert.ok(academy.includes('competencyPracticalEvidence(item)'));
+  assert.ok(academy.includes('data-action="start-practical-lab"'));
+  assert.ok(academy.includes('مطابقة الاستلام مع أمر الشراء'));
+  assert.ok(academy.includes('تسوية رصيد كشف البنك'));
+  assert.ok(academy.includes('إثبات الرسوم البنكية'));
+  assert.ok(worker.includes('const clientAttempts ='));
+  assert.ok(worker.includes('!verifiedCourseIds.has(x.track)'));
+});
