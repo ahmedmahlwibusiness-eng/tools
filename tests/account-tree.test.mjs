@@ -98,8 +98,8 @@ test('account directory uses a compact Onyx-style one-screen desktop layout', ()
   assert.match(css, /overflow:hidden/);
   assert.match(css, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /background-color:#fff8df/);
-  assert.ok(page.includes('assets/account-tree.css?v=7'));
-  assert.ok(page.includes('assets/account-tree.js?v=7'));
+  assert.ok(page.includes('assets/account-tree.css?v=8'));
+  assert.ok(page.includes('assets/account-tree.js?v=8'));
 });
 
 test('tree actions are moved to the workspace toolbar and leave the tree panel clear', () => {
