@@ -818,7 +818,8 @@ async function readInternalSession(token, env, request) {
     email: internalUserEmail(user.username), internal: true,
     username: user.username, displayName: user.displayName || user.username,
     jobTitle: String(user.jobTitle || "").trim().slice(0, 100),
-    role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : "user",
+    role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : user.role === "assistant" ? "assistant" : "user",
+    assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers"].includes(scope)) : [],
     mustChangePassword: user.mustChangePassword === true
   };
   const pathname = new URL(request.url).pathname;
@@ -832,7 +833,8 @@ async function saveInternalAccount(env, username, data) {
   const user = {
     username, displayName: String(data.displayName || username).trim().slice(0, 80) || username,
     jobTitle: String(data.jobTitle || "").trim().slice(0, 100),
-    role: data.role === "owner" ? "owner" : data.role === "admin" ? "admin" : "user",
+    role: data.role === "owner" ? "owner" : data.role === "admin" ? "admin" : data.role === "assistant" ? "assistant" : "user",
+    assistantScopes: data.role === "assistant" ? cleanAssistantScopes(data.assistantScopes) : [],
     enabled: true, mustChangePassword: data.mustChangePassword !== false,
     password: await createInternalPasswordRecord(data.password),
     createdAt: now, updatedAt: now, lastLoginAt: ""
@@ -1178,6 +1180,15 @@ async function readOrganizationDirectory(env) {
   const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
+const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers"];
+function cleanAssistantScopes(input) {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
+}
+function hasAssistantScope(identity, scope) {
+  return !!(identity && identity.internal === true && identity.role === "assistant" &&
+    Array.isArray(identity.assistantScopes) && identity.assistantScopes.includes(scope));
+}
 function isAdmin(email, env, identity) {
   if (identity && identity.internal === true) return identity.role === "owner" || identity.role === "admin";
   return parseAllowlist(env.ADMIN_EMAILS).has(email);
@@ -1188,7 +1199,7 @@ function canManageMemberPermissions(identity, env) {
     : isAdmin(identity.email, env, identity)));
 }
 function canManageInternalToolPermissions(identity, env) {
-  return !!(identity && isAdmin(identity.email, env, identity));
+  return !!(identity && (isAdmin(identity.email, env, identity) || hasAssistantScope(identity, "manage_tool_permissions")));
 }
 function isBudgetManager(identity, env) {
   return !!(identity && isAdmin(identity.email, env, identity));
@@ -3545,7 +3556,7 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      const admin = isAdmin(identity.email || "", env, identity);
+      const admin = isAdmin(identity.email || "", env, identity) || hasAssistantScope(identity, "manage_academy_managers");
       if (!admin) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
@@ -3561,7 +3572,7 @@ const origin = request.headers.get("Origin") || "";
       let identity;
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      if (!isAdmin(identity.email || "", env, identity)) return json({ error: { message: "تعيين مديري الأقسام متاح لمدير النظام فقط." } }, 403, cors);
+      if (!isAdmin(identity.email || "", env, identity) && !hasAssistantScope(identity, "manage_academy_managers")) return json({ error: { message: "تعيين مديري الأكاديمية يتطلب تفويضاً من مالك النظام." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن صلاحيات الأكاديمية غير متاح حالياً." } }, 503, cors);
       try {
         const saved = await env.ACCESS_KV.get(ACADEMY_MANAGERS_KEY, "json") || {};
@@ -6872,7 +6883,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       try { identity = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
       if (request.method === "GET") return json(await readOrganizationDirectory(env), 200, cors);
-      if (!canManageMemberPermissions(identity, env)) return json({ error: { message: "إدارة الدليل التنظيمي متاحة لمالك النظام فقط." } }, 403, cors);
+      if (!canManageMemberPermissions(identity, env) && !hasAssistantScope(identity, "manage_organization_directory")) return json({ error: { message: "إدارة الدليل التنظيمي تتطلب تفويضاً من مالك النظام." } }, 403, cors);
       if (!env.ACCESS_KV) return json({ error: { message: "مخزن مركز الأدوات غير متاح." } }, 503, cors);
       try {
         const directory = normalizeOrganizationDirectory(await request.json());
@@ -6888,8 +6899,12 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       let auth;
       try { auth = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message } }, 401, cors); }
-      if (!isAdmin(auth.email, env, auth)) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية." } }, 403, cors);
+      const assistant = auth.internal === true && auth.role === "assistant";
+      if (!isAdmin(auth.email, env, auth) && !(assistant && Array.isArray(auth.assistantScopes) && auth.assistantScopes.length)) return json({ error: { message: "لوحة الإدارة مخصصة للحسابات الإدارية أو المساعد المفوض." } }, 403, cors);
       return json({
+        isAssistant: assistant,
+        canManageOrganizationDirectory: canManageMemberPermissions(auth, env) || hasAssistantScope(auth, "manage_organization_directory"),
+        canManageAcademyManagers: isAdmin(auth.email, env, auth) || hasAssistantScope(auth, "manage_academy_managers"),
         role: auth.role || "admin",
         isOwner: auth.internal === true ? auth.role === "owner" : true,
         canManageMemberPermissions: canManageMemberPermissions(auth, env),
@@ -7022,17 +7037,21 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const data = await request.json();
         const username = normalizeInternalUsername(data.username);
         if (data.action !== "create") return json({ error: { message: "نوع العملية غير معروف." } }, 400, cors);
-        const role = data.role === "admin" ? "admin" : "user";
+        const requestedRole = data.role;
+        if (requestedRole === "assistant" && !(auth.internal === true && auth.role === "owner")) return json({ error: { message: "إنشاء حساب مساعد وتحديد تفويضاته متاح لمالك النظام الرئيسي فقط." } }, 403, cors);
+        const role = requestedRole === "assistant" ? "assistant" : requestedRole === "admin" ? "admin" : "user";
+        const assistantScopes = role === "assistant" ? cleanAssistantScopes(data.assistantScopes) : [];
+        if (role === "assistant" && !assistantScopes.length) return json({ error: { message: "حدد تفويضاً واحداً على الأقل للمساعد." } }, 400, cors);
         if (role === "admin" && auth.internal && auth.role !== "owner") {
           return json({ error: { message: "إنشاء مدير جديد متاح لمدير النظام الرئيسي فقط." } }, 403, cors);
         }
         if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username)) {
           return json({ error: { message: "اسم المستخدم مستخدم بالفعل." } }, 409, cors);
         }
-        const user = await saveInternalAccount(env, username, { ...data, role, mustChangePassword: true });
+        const user = await saveInternalAccount(env, username, { ...data, role, assistantScopes, mustChangePassword: true });
         await recordInternalAudit(env, auth, "user_created", username);
         return json({ ok: true, user: { username: user.username, displayName: user.displayName, jobTitle: user.jobTitle,
-          role: user.role, enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
+          role: user.role, assistantScopes: user.assistantScopes || [], enabled: user.enabled, mustChangePassword: user.mustChangePassword, createdAt: user.createdAt } }, 201, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إنشاء الحساب." } }, 400, cors);
       }
