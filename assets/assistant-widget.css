@@ -109,3 +109,103 @@
  #tg-global-assistant.is-speaking .tg-robot-head-group{animation:tgRobotTalk .9s ease-in-out infinite alternate}
  #tg-global-assistant.is-speaking .tg-robot-mouth-open{animation:tgRobotMouth .32s ease-in-out infinite alternate}
 }
+
+
+/* Conversation-first layout: reclaim fixed chrome and give messages the space. */
+#tg-global-assistant .tg-assistant-panel{
+  top:max(102px,calc(env(safe-area-inset-top,0px) + 94px));
+  right:auto;
+  bottom:16px;
+  width:min(570px,calc(100vw - 40px));
+  height:auto;
+  max-height:none;
+  min-height:0;
+  border-radius:22px;
+}
+#tg-global-assistant .tg-assistant-header{
+  gap:10px;
+  padding:9px 13px;
+  min-height:68px;
+}
+#tg-global-assistant .tg-assistant-head-robot{
+  width:47px;
+  height:47px;
+  border-radius:14px;
+}
+#tg-global-assistant .tg-assistant-head-copy{gap:2px}
+#tg-global-assistant .tg-assistant-head-copy strong{font-size:15px;line-height:1.35}
+#tg-global-assistant .tg-assistant-head-copy>small{font-size:10px;line-height:1.4}
+#tg-global-assistant .tg-assistant-robot-status{margin-top:1px;font-size:9px;line-height:1.3}
+#tg-global-assistant .tg-assistant-head-actions{gap:5px}
+#tg-global-assistant .tg-assistant-icon-btn{width:30px;height:30px;border-radius:9px}
+#tg-global-assistant .tg-assistant-context{
+  min-height:27px;
+  padding:4px 12px;
+  gap:6px;
+  font-size:10px;
+  line-height:1.35;
+}
+#tg-global-assistant .tg-assistant-messages{
+  flex:1 1 auto;
+  min-height:0;
+  padding:12px;
+  gap:9px;
+}
+#tg-global-assistant .tg-assistant-welcome{
+  padding:10px 12px;
+  font-size:13px;
+}
+#tg-global-assistant .tg-assistant-message{
+  max-width:97%;
+  padding:11px 13px;
+}
+#tg-global-assistant .tg-assistant-message-body{
+  font-size:14px;
+  line-height:1.85;
+}
+#tg-global-assistant .tg-assistant-quick-actions{
+  flex:none;
+  gap:6px;
+  padding:7px 10px 2px;
+}
+#tg-global-assistant .tg-assistant-chip{
+  padding:6px 9px;
+  font-size:10px;
+}
+#tg-global-assistant .tg-assistant-form{
+  flex:none;
+  gap:8px;
+  padding:8px 10px 5px;
+}
+#tg-global-assistant .tg-assistant-form textarea{
+  min-height:50px;
+  max-height:120px;
+  font-size:14px;
+}
+#tg-global-assistant .tg-assistant-send{
+  min-width:66px;
+  height:46px;
+}
+#tg-global-assistant .tg-assistant-privacy{
+  padding:0 11px 7px;
+  font-size:9px;
+  line-height:1.45;
+}
+@media(max-width:540px){
+  #tg-global-assistant .tg-assistant-panel{
+    top:max(78px,calc(env(safe-area-inset-top,0px) + 70px));
+    right:10px;
+    left:10px;
+    bottom:10px;
+    width:auto;
+    height:auto;
+    max-height:none;
+    min-height:0;
+    border-radius:18px;
+  }
+  #tg-global-assistant .tg-assistant-header{padding:8px 10px;min-height:62px}
+  #tg-global-assistant .tg-assistant-head-robot{width:43px;height:43px}
+  #tg-global-assistant .tg-assistant-messages{padding:9px}
+  #tg-global-assistant .tg-assistant-quick-actions{gap:5px}
+  #tg-global-assistant .tg-assistant-chip{font-size:10px;padding:6px 8px}
+}
