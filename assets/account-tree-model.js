@@ -135,6 +135,114 @@
       ];
     });
   }
+
+  function organizationLayout(accounts, options) {
+    options = options || {};
+    var cardWidth = Math.max(180, Number(options.cardWidth) || 236);
+    var cardHeight = Math.max(92, Number(options.cardHeight) || 122);
+    var gapX = Math.max(18, Number(options.gapX) || 48);
+    var gapY = Math.max(35, Number(options.gapY) || 82);
+    var rootGap = Math.max(24, Number(options.rootGap) || 70);
+    var margin = Math.max(24, Number(options.margin) || 58);
+    var list = sorted(accounts), byId = indexById(list), children = new Map();
+    list.forEach(function (account) {
+      var parentId = account.parentId && byId.has(account.parentId) ? account.parentId : "";
+      var siblings = children.get(parentId) || [];
+      siblings.push(account);
+      children.set(parentId, siblings);
+    });
+    var roots = children.get("") || [], visited = new Set(), depths = new Map(), postOrder = [];
+    function visitFrom(rootAccount, rootDepth) {
+      var stack = [{ account: rootAccount, depth: rootDepth, exit: false }];
+      while (stack.length) {
+        var frame = stack.pop(), account = frame.account;
+        if (frame.exit) { postOrder.push(account); continue; }
+        if (!account || visited.has(account.id)) continue;
+        visited.add(account.id);
+        depths.set(account.id, frame.depth);
+        stack.push({ account: account, depth: frame.depth, exit: true });
+        var nested = children.get(account.id) || [];
+        for (var i = nested.length - 1; i >= 0; i--) {
+          if (!visited.has(nested[i].id)) stack.push({ account: nested[i], depth: frame.depth + 1, exit: false });
+        }
+      }
+    }
+    roots.forEach(function (account) { visitFrom(account, 0); });
+    // Keep malformed or disconnected legacy records visible as additional roots.
+    list.forEach(function (account) {
+      if (!visited.has(account.id)) {
+        var existing = children.get(account.id) || [];
+        if (account.parentId && byId.has(account.parentId)) {
+          var parentChildren = children.get(account.parentId) || [];
+          children.set(account.parentId, parentChildren.filter(function (item) { return item.id !== account.id; }));
+        }
+        children.set("", (children.get("") || []).concat([account]));
+        visitFrom(account, 0);
+      }
+    });
+    var widths = new Map();
+    postOrder.forEach(function (account) {
+      var nested = children.get(account.id) || [];
+      var childrenWidth = nested.reduce(function (sum, child) {
+        return sum + (widths.get(child.id) || cardWidth);
+      }, 0) + Math.max(0, nested.length - 1) * gapX;
+      widths.set(account.id, Math.max(cardWidth, childrenWidth));
+    });
+    roots = children.get("") || [];
+    var rootWidth = roots.reduce(function (sum, account) {
+      return sum + (widths.get(account.id) || cardWidth);
+    }, 0) + Math.max(0, roots.length - 1) * rootGap;
+    var placements = [], byPosition = new Map(), edges = [], maxDepth = 0;
+    var rootStart = margin;
+    roots.forEach(function (rootAccount) {
+      var width = widths.get(rootAccount.id) || cardWidth;
+      var stack = [{ account: rootAccount, start: rootStart, depth: 0 }];
+      while (stack.length) {
+        var frame = stack.pop(), account = frame.account;
+        var span = widths.get(account.id) || cardWidth;
+        var x = frame.start + (span - cardWidth) / 2;
+        var y = margin + frame.depth * (cardHeight + gapY);
+        var nested = children.get(account.id) || [];
+        var placed = {
+          id: account.id, code: account.code, name: account.name, nameEn: account.nameEn,
+          parentId: account.parentId || "", accountType: account.accountType || "",
+          modeType: account.modeType || "", responsible: account.responsible || "",
+          modeExtra: account.modeExtra || "", branch: account.branch || "",
+          notes: account.notes || "", level: frame.depth + 1,
+          x: x, y: y, width: cardWidth, height: cardHeight,
+          centerX: x + cardWidth / 2, centerY: y + cardHeight / 2,
+          subtreeWidth: span, childrenCount: nested.length
+        };
+        placements.push(placed); byPosition.set(account.id, placed);
+        maxDepth = Math.max(maxDepth, frame.depth);
+        var childStart = frame.start;
+        var childrenFrames = [];
+        nested.forEach(function (child) {
+          childrenFrames.push({ account: child, start: childStart, depth: frame.depth + 1 });
+          childStart += (widths.get(child.id) || cardWidth) + gapX;
+        });
+        for (var j = childrenFrames.length - 1; j >= 0; j--) stack.push(childrenFrames[j]);
+      }
+      rootStart += width + rootGap;
+    });
+    placements.forEach(function (node) {
+      var parent = byPosition.get(node.parentId);
+      if (parent && parent.id !== node.id) edges.push({
+        id: parent.id + "->" + node.id,
+        from: parent.id, to: node.id,
+        x1: parent.centerX, y1: parent.y + parent.height,
+        x2: node.centerX, y2: node.y
+      });
+    });
+    return {
+      nodes: placements, edges: edges,
+      width: Math.max(cardWidth + margin * 2, rootWidth + margin * 2),
+      height: margin * 2 + (maxDepth + 1) * cardHeight + maxDepth * gapY,
+      cardWidth: cardWidth, cardHeight: cardHeight,
+      gapX: gapX, gapY: gapY, margin: margin
+    };
+  }
+
   root.AccountTreeModel = {
     normalizeAccount: normalizeAccount,
     sorted: sorted,
@@ -145,6 +253,7 @@
     validate: validate,
     exportRows: exportRows,
     detailRows: detailRows,
-    compareCode: compareCode
+    compareCode: compareCode,
+    organizationLayout: organizationLayout
   };
 })(typeof window !== "undefined" ? window : globalThis);
