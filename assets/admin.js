@@ -566,8 +566,9 @@ async function loadInternalUsers(){
   $('internal-role-field').hidden=!canCreateAdmins;
   if(!canCreateAdmins)$('internal-role').value='user';
   var assistantRoleOption=$('internal-assistant-role-option');
-  if(assistantRoleOption)assistantRoleOption.hidden=!(adminContext&&adminContext.isOwner===true);
-  if(!(adminContext&&adminContext.isOwner===true)&&$('internal-role').value==='assistant')$('internal-role').value='user';
+  var mayCreateAssistant=!!(adminContext&&adminContext.isOwner===true&&adminContext.role==='owner');
+  if(assistantRoleOption)assistantRoleOption.hidden=!mayCreateAssistant;
+  if(!mayCreateAssistant&&$('internal-role').value==='assistant')$('internal-role').value='user';
   if(internalSetupRequired&&!result.canBootstrap){
    status.textContent='لم يتم إنشاء مدير النظام الرئيسي بعد. استخدم حساب مدير الموقع الحالي لإتمام التهيئة مرة واحدة.';
   }else{
