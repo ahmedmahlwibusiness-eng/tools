@@ -3673,7 +3673,7 @@ const origin = request.headers.get("Origin") || "";
             company: String((profile.companies || [])[0] || ""),
             internal: true
           };
-          if (admin || academyManagerCanReviewProfile(grant, employee)) employees.push(employee);
+          if (admin || managerAdmin || academyManagerCanReviewProfile(grant, employee)) employees.push(employee);
         }
         employees.sort((left, right) => left.displayName.localeCompare(right.displayName, "ar"));
         return json({ employees, total: employees.length, canManage: admin, canManageManagers: admin || managerAdmin, canReview: admin || Boolean(grant) }, 200, cors);
