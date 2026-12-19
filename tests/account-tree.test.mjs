@@ -132,6 +132,8 @@ test('image reader uses local Arabic OCR and provides editable review before imp
   assert.match(app, /function applyImageImport/);
   assert.match(app, /data-image-parent/);
   assert.match(app, /data-image-type/);
+  assert.match(app, /candidateRecord.code/);
+  assert.match(app, /parent.value = suggestedParent/);
   assert.match(app, /parentCode: row.parentCode/);
   assert.doesNotMatch(app, /fetch\s*\(/);
 });
