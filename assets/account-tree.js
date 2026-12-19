@@ -1165,42 +1165,85 @@
   }
   function detailRowsForMode() {
     var list = Model.sorted(accounts), index = Model.indexById(list);
-    if (treeMode === "accounts") return Model.detailRows(accounts);
+    function dateCell(value) {
+      var date = new Date(Number(value) || Date.now());
+      return isNaN(date.getTime()) ? "" : date.toISOString();
+    }
+    if (treeMode === "accounts") {
+      return list.map(function (a) {
+        return [
+          a.code, a.name, a.nameEn, Model.parentCode(a, index), Model.levelOf(a, index), a.accountType,
+          a.classification, a.group, a.analyticType, a.cashFlowType, a.nature, a.reportType,
+          a.lastReconciliation, a.generalAccount, a.useCostCenters ? "نعم" : "لا",
+          a.useProjects ? "نعم" : "لا", a.contractType, a.notes, a.createdBy, a.updatedBy,
+          dateCell(a.createdAt), dateCell(a.updatedAt)
+        ];
+      });
+    }
+    if (treeMode === "cost_centers") {
+      return list.map(function (a) {
+        return [
+          a.code, a.name, a.nameEn, Model.parentCode(a, index), Model.levelOf(a, index), a.accountType,
+          a.modeType, a.responsible, a.modeExtra, a.branch, a.notes, a.createdBy, a.updatedBy,
+          dateCell(a.createdAt), dateCell(a.updatedAt)
+        ];
+      });
+    }
     return list.map(function (a) {
       return [
         a.code, a.name, a.nameEn, Model.parentCode(a, index), Model.levelOf(a, index), a.accountType,
-        a.modeType, a.responsible, a.modeExtra, a.branch, a.notes,
-        new Date(a.createdAt).toISOString(), new Date(a.updatedAt).toISOString()
+        a.modeType, a.responsible, a.modeExtra, a.branch, a.notes, a.createdBy, a.updatedBy,
+        dateCell(a.createdAt), dateCell(a.updatedAt)
       ];
     });
   }
+  function excelSheetOptions(sheet, headers, rows) {
+    var lastColumn = XLSX.utils.encode_col(Math.max(0, headers.length - 1));
+    sheet["!cols"] = headers.map(function (header) {
+      var label = String(header || "");
+      return { wch: Math.max(14, Math.min(38, label.length * 1.35 + 8)) };
+    });
+    sheet["!views"] = [{ RTL: true, state: "frozen", ySplit: 1, showGridLines: true }];
+    sheet["!autofilter"] = { ref: "A1:" + lastColumn + Math.max(1, rows.length + 1) };
+    sheet["!sheetView"] = { rightToLeft: true };
+    return sheet;
+  }
+  function excelFilename(prefix, cfg, extension) {
+    return prefix + "_" + cfg.sheetName.replace(/\s+/g, "_") + "_" +
+      new Date().toISOString().slice(0, 10) + extension;
+  }
   function exportWorkbook() {
     if (!accounts.length) { toast("لا توجد عناصر لتصديرها.", true); return; }
-    var cfg = currentMode(), coreRows = Model.exportRows(accounts), detailRows = detailRowsForMode();
-    var headers = cfg.headers, detailHeaders = cfg.detailHeaders;
-    var filename = cfg.sheetName.replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    var cfg = currentMode(), summaryRows = Model.exportRows(accounts), primaryRows = detailRowsForMode();
+    var primaryHeaders = cfg.detailHeaders, summaryHeaders = cfg.headers;
+    var filename = excelFilename("بيانات", cfg, ".xlsx");
     if (window.XLSX && XLSX.utils && XLSX.writeFile) {
       var workbook = XLSX.utils.book_new();
-      var summary = XLSX.utils.aoa_to_sheet([headers].concat(coreRows));
-      summary["!cols"] = headers.map(function (_, index) { return { wch: index === 1 ? 42 : 18 }; });
-      summary["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
-      summary["!autofilter"] = { ref: "A1:E" + (coreRows.length + 1) };
-      XLSX.utils.book_append_sheet(workbook, summary, cfg.sheetName);
-      var details = XLSX.utils.aoa_to_sheet([detailHeaders].concat(detailRows));
-      details["!cols"] = detailHeaders.map(function (_, index) { return { wch: index === 1 ? 38 : 19 }; });
-      details["!views"] = [{ RTL: true, state: "frozen", ySplit: 1 }];
-      var lastColumn = XLSX.utils.encode_col(detailHeaders.length - 1);
-      details["!autofilter"] = { ref: "A1:" + lastColumn + (detailRows.length + 1) };
-      XLSX.utils.book_append_sheet(workbook, details, cfg.detailSheetName);
+      // The first sheet contains every main field visible in the selected tree's record card.
+      var primary = excelSheetOptions(
+        XLSX.utils.aoa_to_sheet([primaryHeaders].concat(primaryRows)), primaryHeaders, primaryRows
+      );
+      XLSX.utils.book_append_sheet(workbook, primary, cfg.sheetName);
+      var summary = excelSheetOptions(
+        XLSX.utils.aoa_to_sheet([summaryHeaders].concat(summaryRows)), summaryHeaders, summaryRows
+      );
+      XLSX.utils.book_append_sheet(workbook, summary, cfg.detailSheetName);
+      workbook.Workbook = workbook.Workbook || {};
+      workbook.Workbook.Views = [{ RTL: true }];
       XLSX.writeFile(workbook, filename, { compression: true });
-      status("تم إعداد ملف Excel", "ok");
-      toast("تم تصدير " + cfg.sheetName + " إلى Excel بورقتين.");
+      status("تم إعداد ملف Excel باتجاه من اليمين إلى اليسار", "ok");
+      toast("تم تصدير البيانات الرئيسية والملخص إلى Excel.");
       return;
     }
-    exportExcelXml(coreRows, detailRows, filename.replace(/\.xlsx$/, ".xls"), headers, detailHeaders, cfg.sheetName, cfg.detailSheetName);
+    exportExcelXml(primaryHeaders, primaryRows, summaryHeaders, summaryRows,
+      filename.replace(/\.xlsx$/, ".xls"), cfg.sheetName, cfg.detailSheetName);
   }
   function xmlSheet(name, headers, rows) {
     var all = [headers].concat(rows), xml = '<Worksheet ss:Name="' + xmlEscape(name) + '"><Table>';
+    headers.forEach(function (header) {
+      var width = Math.max(85, Math.min(250, String(header || "").length * 10 + 35));
+      xml += '<Column ss:Width="' + width + '"/>';
+    });
     all.forEach(function (row, ri) {
       xml += "<Row>";
       row.forEach(function (cell) {
@@ -1211,17 +1254,69 @@
     });
     return xml + "</Table><WorksheetOptions xmlns=\"urn:schemas-microsoft-com:office:excel\"><DisplayRightToLeft/><FreezePanes/><FrozenNoSplit/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions></Worksheet>";
   }
-  function exportExcelXml(coreRows, detailRows, filename, headers, detailHeaders, sheetName, detailSheetName) {
+  function exportExcelXml(primaryHeaders, primaryRows, summaryHeaders, summaryRows, filename, sheetName, summarySheetName) {
     var xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
       '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#087F83" ss:Pattern="Solid"/></Style></Styles>' +
-      xmlSheet(sheetName, headers, coreRows) + xmlSheet(detailSheetName, detailHeaders, detailRows) +
+      xmlSheet(sheetName, primaryHeaders, primaryRows) + xmlSheet(summarySheetName, summaryHeaders, summaryRows) +
       "</Workbook>";
     download(new Blob(["\ufeff", xml], { type: "application/vnd.ms-excel;charset=utf-8" }), filename);
-    status("تم إعداد ملف Excel المتوافق", "ok");
+    status("تم إعداد ملف Excel المتوافق باتجاه من اليمين إلى اليسار", "ok");
     toast("تم التصدير بصيغة Excel متوافقة (XLS).");
   }
-    function backupJson() {
+  function templateInstructions(cfg) {
+    var rows = [
+      ["تعليمات استخدام النموذج", "التوضيح"],
+      ["الورقة المطلوبة", "أدخل البيانات في ورقة «" + cfg.sheetName + "» فقط، مع الإبقاء على أسماء الأعمدة كما هي."],
+      ["الرمز", "حقل إلزامي وفريد لكل حساب أو مركز أو وحدة."],
+      ["الاسم", "حقل إلزامي. لا تتركه فارغاً."],
+      ["العنصر الأعلى", "اكتب رمز العنصر الأعلى. اكتب 0 أو اتركه فارغاً للعناصر العليا."],
+      ["المستوى", "يُحسب تلقائياً من علاقة العنصر الأعلى ولا يلزم إدخاله يدوياً."],
+      ["نوع العقدة", "اكتب رئيسي أو فرعي."],
+      ["التواريخ", "استخدم تنسيق التاريخ YYYY-MM-DD أو اترك الحقل فارغاً."],
+      ["القيم المنطقية", "في الحقول التي تستخدم نعم/لا، اكتب نعم أو لا."],
+      ["الاستيراد", "احفظ الملف بصيغة XLSX ثم استخدم زر استيراد Excel في منشئ الشجرة."],
+      ["مهم", "لا تغيّر أسماء الأعمدة ولا تحذف صف العناوين، ويمكنك ترك الحقول الاختيارية فارغة."]
+    ];
+    if (treeMode === "accounts") {
+      rows.push(["تصنيف الحساب", "الأصول، الالتزامات، حقوق الملكية، الإيرادات، المصروفات، التكاليف، أخرى."]);
+      rows.push(["طبيعة الحساب", "مدين أو دائن أو غير محدد."]);
+    } else if (treeMode === "cost_centers") {
+      rows.push(["نوع مركز التكلفة", "إنتاجي، إداري، خدمي، تسويقي، مشروع، مشترك."]);
+    } else {
+      rows.push(["نوع الوحدة التنظيمية", "إدارة عامة، إدارة، قسم، شعبة، وحدة، وظيفة."]);
+    }
+    return rows;
+  }
+  function downloadExcelTemplate() {
+    var cfg = currentMode(), headers = cfg.detailHeaders, rows = [];
+    var filename = excelFilename("نموذج", cfg, ".xlsx");
+    if (window.XLSX && XLSX.utils && XLSX.writeFile) {
+      var workbook = XLSX.utils.book_new();
+      var template = excelSheetOptions(XLSX.utils.aoa_to_sheet([headers]), headers, rows);
+      XLSX.utils.book_append_sheet(workbook, template, cfg.sheetName);
+      var instructionsRows = templateInstructions(cfg).slice(1);
+      var instructions = excelSheetOptions(
+        XLSX.utils.aoa_to_sheet([["البيان", "التعليمات"]].concat(instructionsRows)),
+        ["البيان", "التعليمات"], instructionsRows
+      );
+      XLSX.utils.book_append_sheet(workbook, instructions, "تعليمات");
+      workbook.Workbook = workbook.Workbook || {};
+      workbook.Workbook.Views = [{ RTL: true }];
+      XLSX.writeFile(workbook, filename, { compression: true });
+    } else {
+      var xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
+        '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+        '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#087F83" ss:Pattern="Solid"/></Style></Styles>' +
+        xmlSheet(cfg.sheetName, headers, []) +
+        xmlSheet("تعليمات", ["البيان", "التعليمات"], templateInstructions(cfg).slice(1)) +
+        "</Workbook>";
+      download(new Blob(["\ufeff", xml], { type: "application/vnd.ms-excel;charset=utf-8" }), filename.replace(/\.xlsx$/, ".xls"));
+    }
+    toast("تم تنزيل نموذج Excel المتوافق مع «" + cfg.sheetName + "».");
+    status("تم تنزيل نموذج " + cfg.sheetName, "ok");
+  }
+  function backupJson() {
     var cfg = currentMode();
     var data = { schemaVersion: 2, treeMode: treeMode, exportedAt: new Date().toISOString(), accounts: accounts };
     download(new Blob(["\ufeff", JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" }),
