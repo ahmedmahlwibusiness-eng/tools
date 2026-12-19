@@ -161,6 +161,7 @@ async function deleteFirebaseAuthIdentity(uid, env) {
     if (response.ok) return { deleted: true, reason: "" };
     const body = await response.json().catch(() => ({}));
     const message = String(body.error && body.error.message || "Firebase رفض حذف حساب المصادقة.");
+    if (/USER_NOT_FOUND|user not found/i.test(message)) return { deleted: true, reason: "" };
     return { deleted: false, reason: message.slice(0, 240) };
   } catch (error) {
     return { deleted: false, reason: String(error && error.message || "تعذّر حذف هوية Firebase.").slice(0, 240) };
@@ -7575,6 +7576,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
               department: String(user.department || "").trim().slice(0, 100),
               specialization: String(user.specialization || "").trim().slice(0, 120),
               role: user.role || "user", assistantScopes: user.role === "assistant" ? cleanAssistantScopes(user.assistantScopes) : [], enabled: user.enabled === true,
+              deletionPending: user.deletionPending === true,
               mustChangePassword: user.mustChangePassword === true,
               createdAt: user.createdAt || "", updatedAt: user.updatedAt || "",
               lastLoginAt: user.lastLoginAt || "", activeSessions: activeSessions.get(user.username) || 0 });
@@ -7915,6 +7917,12 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         if (user.role !== "user") {
           return json({ error: { message: "الحذف المباشر متاح للمستخدمين العاديين فقط. حساب المالك والمساعد والمدير القديم محمي." } }, 403, cors);
         }
+        user.enabled = false;
+        user.deletionPending = true;
+        user.deletionRequestedAt = user.deletionRequestedAt || new Date().toISOString();
+        user.deletionRequestedBy = user.deletionRequestedBy || String(auth.username || auth.email || "system").slice(0, 120);
+        await env.ACCESS_KV.put(key, JSON.stringify(user));
+        await recordInternalAudit(env, auth, "internal_user_deletion_started", username);
         await revokeInternalSessions(env, username);
         const cleanup = await cleanupAccountPrivateData(
           env, "internal:" + username, "i:" + username, "internal:" + username, username, ""
@@ -8092,7 +8100,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         const cleanup = await cleanupAccountPrivateData(env, uid, "f:" + uid, "firebase:" + uid, "", email);
         await env.ACCESS_KV.delete(MEMBER_REQUEST_PREFIX + uid);
         const firebaseDeletion = await deleteFirebaseAuthIdentity(uid, env);
-        if (!alreadyDeleted) await recordInternalAudit(env, auth, "email_member_deleted", email);
+        await recordInternalAudit(env, auth, alreadyDeleted ? "email_member_deletion_completed" : "email_member_deleted", email);
         return json({
           ok: true, uid, email, deleted: true, firebaseIdentityDeleted: firebaseDeletion.deleted,
           firebaseIdentityNote: firebaseDeletion.deleted ? "" : firebaseDeletion.reason,
