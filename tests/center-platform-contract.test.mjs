@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-const [contractText, core, admin, adminPage, academyPage] = await Promise.all([
+const [contractText, core, admin, adminPage, academyPage, workerSource, adminScript] = await Promise.all([
   read('../contracts/center-platform.v1.schema.json'),
   read('../assets/core.js'),
   read('../assets/admin.js'),
   read('../admin.html'),
-  read('../academy.html')
+  read('../academy.html'),
+  read('../worker/index.js'),
+  read('../assets/admin.js')
 ]);
 const contract = JSON.parse(contractText);
 
@@ -54,6 +56,13 @@ test('admin permission labels include every special tool surfaced by the catalog
   for (const id of ['employee_academy', 'transfer_memos', 'account_tree', 'overtime']) {
     assert.ok(admin.includes(id + ':'), 'missing admin label for ' + id);
   }
+});
+
+test('organization directory has a protected server API and a dedicated owner admin editor', () => {
+  assert.ok(workerSource.includes('url.pathname === "/api/organization/directory"'));
+  assert.ok(workerSource.includes('if (!canManageMemberPermissions(identity, env))'));
+  assert.ok(adminPage.includes('id="organization-directory-panel"'));
+  assert.ok(adminScript.includes("request('/api/organization/directory','PUT'"));
 });
 
 test('academy page participates in the shared tools navigation', () => {
