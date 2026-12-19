@@ -122,13 +122,13 @@ function renderSetupGuide() {
   var stepsBox=$('#setup-guide-steps');
   stepsBox.textContent='';
   var company=companies.find(function(item){return item.company_id===selectedCompany;})||null;
-  var activeUnits=units.filter(function(item){return item.status==='active';});
+  var today=new Date().toISOString().slice(0,10);
+  var activeUnits=units.filter(function(item){return item.status==='active'&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
   var departments=activeUnits.filter(function(item){return item.unit_type==='department'||item.unit_type==='section';});
   var branches=activeUnits.filter(function(item){return item.unit_type==='branch';});
   var activeTitles=jobTitles.filter(function(item){return item.status==='active';});
   var activeCosts=costCenters.filter(function(item){return item.status==='active';});
-  var today=new Date().toISOString().slice(0,10);
-  var activeEmployees=employments.filter(function(item){return item.employment_status==='active'&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
+  var activeEmployees=employments.filter(function(item){return ['active','on_leave'].includes(item.employment_status)&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
   var hasViewGrant=grants.some(setupGrantIncludesView);
   var hasEditGrant=grants.some(setupGrantIncludesEdit);
   var checks=[
