@@ -60,7 +60,7 @@ test('admin permission labels include every special tool surfaced by the catalog
 
 test('organization directory has a protected server API and a dedicated owner admin editor', () => {
   assert.ok(workerSource.includes('url.pathname === "/api/organization/directory"'));
-  assert.ok(workerSource.includes('if (!canManageMemberPermissions(identity, env))'));
+  assert.ok(workerSource.includes('!canManageMemberPermissions(identity, env) && !hasAssistantScope(identity, "manage_organization_directory")'));
   assert.ok(adminPage.includes('id="organization-directory-panel"'));
   assert.ok(adminScript.includes("request('/api/organization/directory','PUT'"));
 });
