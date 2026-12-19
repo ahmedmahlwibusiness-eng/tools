@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 
 const widget = await readFile(new URL('../assets/assistant-widget.js', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const css = await readFile(new URL('../assets/assistant-widget.css', import.meta.url), 'utf8');
+
+test('assistant widget JavaScript parses successfully', () => {
+  const file = new URL('../assets/assistant-widget.js', import.meta.url);
+  const result = spawnSync(process.execPath, ['--check', file.pathname], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
 
 test('global assistant is mounted through the shared core on authenticated pages', () => {
   assert.match(core, /function loadAssistantWidget\(\)/);
@@ -21,7 +28,7 @@ test('assistant sends through existing ai_assistant permission and Gemini engine
 });
 
 test('contextual guides exist for the main tools', () => {
-  for (const route of ['account-tree.html', 'pdf-to-excel.html', 'image-to-text.html', 'reconcile.html', 'budget.html', 'overtime.html', 'admin.html', 'academy.html']) {
+  for (const route of ['account-tree.html', 'pdf-to-excel.html', 'image-to-text.html', 'reconcile.html', 'budget.html', 'overtime.html', 'admin.html', 'academy.html', 'org-chart.html', 'member-status.html']) {
     assert.ok(widget.includes("'" + route + "'"), 'missing route guide: ' + route);
   }
   assert.match(widget, /pageContext\(\)/);
