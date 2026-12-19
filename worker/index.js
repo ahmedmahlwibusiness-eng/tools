@@ -1091,22 +1091,6 @@ async function managerChainConflicts(env, companyId, managerId, targetEmployment
   SELECT MAX(CASE WHEN employment_id=? THEN 1 ELSE 0 END) AS reaches_target,
          MAX(cycle) AS cycle_detected,MAX(depth) AS max_depth FROM manager_chain`)
     .bind(managerId,companyId,companyId,targetEmploymentId||"").first();
-  return !!(result && (Number(result.reaches_target||0)===1 || Number(result.cycle_detected||0)===1 || Number(result.max_depth||0)>=100));
-}
-async function managerChainConflicts(env, companyId, managerId, targetEmploymentId) {
-  if (!managerId) return false;
-  const result = await env.CORE_DB.prepare(`WITH RECURSIVE manager_chain(employment_id,manager_employment_id,depth,path,cycle) AS (
-    SELECT employment_id,manager_employment_id,0,'|'||employment_id||'|',0
-    FROM employments WHERE employment_id=? AND company_id=?
-    UNION ALL
-    SELECT e.employment_id,e.manager_employment_id,c.depth+1,c.path||e.employment_id||'|',
-      CASE WHEN instr(c.path,'|'||e.employment_id||'|')>0 THEN 1 ELSE 0 END
-    FROM employments e JOIN manager_chain c ON e.employment_id=c.manager_employment_id AND e.company_id=?
-    WHERE c.manager_employment_id IS NOT NULL AND c.depth<100 AND c.cycle=0
-  )
-  SELECT MAX(CASE WHEN employment_id=? THEN 1 ELSE 0 END) AS reaches_target,
-         MAX(cycle) AS cycle_detected,MAX(depth) AS max_depth FROM manager_chain`)
-    .bind(managerId,companyId,companyId,targetEmploymentId||"").first();
   return !!(result && (Number(result.reaches_target||0)===1 ||
     Number(result.cycle_detected||0)===1 || Number(result.max_depth||0)>=100));
 }
@@ -3547,9 +3531,11 @@ export default {
             if (!parentRow) return json({error:{message:"الوحدة الأب غير موجودة ضمن الشركة المحددة."}},400,cors);
           }
           const now = new Date().toISOString();
+          const validFrom = String(data.validFrom || now.slice(0,10)).trim();
+          if (!isValidIsoDate(validFrom)) return json({error:{message:"تاريخ بداية الوحدة التنظيمية غير صالح."}},400,cors);
           const id = "org_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
           await env.CORE_DB.prepare("INSERT INTO org_units (org_unit_id,company_id,parent_org_unit_id,unit_type,code,name,status,valid_from,created_at,updated_at,created_by,updated_by) VALUES (?,?,?,?,?,?,'active',?,?, ?,?,?)")
-            .bind(id,selectedCompany,parent,type,code,name,String(data.validFrom||now.slice(0,10)).slice(0,10),now,now,actorRef,actorRef).run();
+            .bind(id,selectedCompany,parent,type,code,name,validFrom,now,now,actorRef,actorRef).run();
           await recordInternalAudit(env,actor,"enterprise_org_unit_created",id);
           return json({ok:true,orgUnit:{org_unit_id:id,company_id:selectedCompany,parent_org_unit_id:parent,unit_type:type,code,name,status:"active"}},201,cors);
         }
@@ -3578,9 +3564,11 @@ export default {
             }
             if(cursor) return json({error:{message:"تجاوز التسلسل التنظيمي الحد المسموح."}},400,cors);
           }
+          const validTo = Object.prototype.hasOwnProperty.call(data,"validTo") ? (String(data.validTo||"").trim()||null) : current.valid_to;
+          if (validTo && (!isValidIsoDate(validTo) || (current.valid_from && validTo < current.valid_from))) return json({error:{message:"تاريخ نهاية الوحدة التنظيمية غير صالح."}},400,cors);
           const now=new Date().toISOString();
           await env.CORE_DB.prepare("UPDATE org_units SET parent_org_unit_id=?,unit_type=?,code=?,name=?,status=?,valid_to=?,updated_at=?,updated_by=? WHERE org_unit_id=? AND company_id=?")
-            .bind(parent,type,code,name,status,Object.prototype.hasOwnProperty.call(data,"validTo")?(data.validTo||null):current.valid_to,now,actorRef,orgUnitId,selectedCompany).run();
+            .bind(parent,type,code,name,status,validTo,now,actorRef,orgUnitId,selectedCompany).run();
           await recordInternalAudit(env,actor,"enterprise_org_unit_updated",orgUnitId);
           return json({ok:true},200,cors);
         }
