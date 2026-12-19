@@ -94,6 +94,10 @@ function renderEmployments(){
  var first=document.createElement('option');first.value='';first.textContent='بدون تحديد';unit.appendChild(first);
  units.filter(function(u){return u.status==='active'}).forEach(function(u){var o=document.createElement('option');o.value=u.org_unit_id;o.textContent=u.name+' · '+(typeLabels[u.unit_type]||u.unit_type);unit.appendChild(o)});
  if(units.some(function(u){return u.org_unit_id===old}))unit.value=old;
+ var managerSelect=$('ec-emp-manager'),managerOld=managerSelect.value;managerSelect.textContent='';
+ var managerFirst=document.createElement('option');managerFirst.value='';managerFirst.textContent='بدون تحديد';managerSelect.appendChild(managerFirst);
+ employments.filter(function(e){return e.employment_status==='active'}).forEach(function(e){var o=document.createElement('option');o.value=e.employment_id;o.textContent=e.employee_number+' · '+e.display_name;managerSelect.appendChild(o)});
+ if(employments.some(function(e){return e.employment_id===managerOld}))managerSelect.value=managerOld;
  var box=$('ec-employment-list');box.textContent='';
  if(!selected||!employments.length){var empty=document.createElement('div');empty.className='ec-empty';empty.textContent=selected?'لا توجد علاقات عمل لهذه الشركة بعد.':'اختر شركة لعرض الموظفين.';box.appendChild(empty);return}
  employments.forEach(function(e){
@@ -128,6 +132,12 @@ function renderCatalogs(){
  var p=$('ec-cc-parent'),old=p.value;p.textContent='';var root=document.createElement('option');root.value='';root.textContent='مركز رئيسي';p.appendChild(root);
  costCenters.filter(function(c){return c.status==='active'}).forEach(function(c){var o=document.createElement('option');o.value=c.cost_center_id;o.textContent=c.name+' · '+c.code;p.appendChild(o)});
  if(costCenters.some(function(c){return c.cost_center_id===old}))p.value=old;
+ var empCost=$('ec-emp-cost'),costOld=empCost.value;empCost.textContent='';var noCost=document.createElement('option');noCost.value='';noCost.textContent='بدون تحديد';empCost.appendChild(noCost);
+ costCenters.filter(function(c){return c.status==='active'}).forEach(function(c){var o=document.createElement('option');o.value=c.cost_center_id;o.textContent=c.name+' · '+c.code;empCost.appendChild(o)});
+ if(costCenters.some(function(c){return c.cost_center_id===costOld&&c.status==='active'}))empCost.value=costOld;
+ var empTitle=$('ec-emp-title'),titleOld=empTitle.value;empTitle.textContent='';var noTitle=document.createElement('option');noTitle.value='';noTitle.textContent='اختر المسمى';empTitle.appendChild(noTitle);
+ jobTitles.filter(function(j){return j.status==='active'}).forEach(function(j){var o=document.createElement('option');o.value=j.job_title_id;o.textContent=j.name+' · '+j.code;empTitle.appendChild(o)});
+ if(jobTitles.some(function(j){return j.job_title_id===titleOld&&j.status==='active'}))empTitle.value=titleOld;
 }
 async function loadGrants(){
  if(!selected)return;var result=await request('/api/enterprise/v1/grants?companyId='+encodeURIComponent(selected));grants=Array.isArray(result.grants)?result.grants:[];renderGrants();
@@ -149,11 +159,13 @@ $('ec-emp-save').addEventListener('click',async function(){
  if(!selected){status('اختر الشركة أولاً.',true);return}
  this.disabled=true;
  try{
+  var selectedTitle=jobTitles.find(function(j){return j.job_title_id===$('ec-emp-title').value});
+  if(!selectedTitle)throw new Error('اختر مسمى وظيفياً نشطاً من قائمة الشركة.');
   await request('/api/enterprise/v1/employments?companyId='+encodeURIComponent(selected),'POST',{
-   personId:$('ec-emp-person').value,employeeNumber:$('ec-emp-number').value.trim(),jobTitle:$('ec-emp-title').value.trim(),
-   orgUnitId:$('ec-emp-unit').value||null,validFrom:$('ec-emp-from').value,costCenterId:$('ec-emp-cost').value.trim()
+   personId:$('ec-emp-person').value,employeeNumber:$('ec-emp-number').value.trim(),jobTitleId:selectedTitle.job_title_id,jobTitle:selectedTitle.name,
+   orgUnitId:$('ec-emp-unit').value||null,managerEmploymentId:$('ec-emp-manager').value||null,validFrom:$('ec-emp-from').value,costCenterId:$('ec-emp-cost').value||null
   });
-  $('ec-emp-number').value='';$('ec-emp-title').value='';$('ec-emp-cost').value='';
+  $('ec-emp-number').value='';$('ec-emp-title').value='';$('ec-emp-cost').value='';$('ec-emp-manager').value='';
   await loadEmployments();status('تم إنشاء علاقة العمل وربط الموظف بالشركة المحددة.');
  }catch(error){status(error.message,true)}finally{this.disabled=false}
 });
