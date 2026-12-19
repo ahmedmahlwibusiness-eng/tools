@@ -3025,6 +3025,14 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Public availability probe: reveal only whether this Preview-only feature is enabled.
+    if (url.pathname === "/api/enterprise/v1/status") {
+      if (request.method !== "GET") return json({error:{message:"طريقة الطلب غير مدعومة."}},405,cors);
+      const enabled=String(env.CORE_DIRECTORY_ENABLED||"").toLowerCase()==="true" && !!env.CORE_DB;
+      return enabled ? json({enabled:true,environment:"preview"},200,cors) :
+        json({enabled:false,message:"الخدمات المؤسسية غير متاحة في هذه البيئة حالياً."},404,cors);
+    }
+
     // A member can inspect only requests created by the authenticated provider identity.
     if (url.pathname === "/api/enterprise/v1/account-link-status") {
       if (String(env.CORE_DIRECTORY_ENABLED || "").toLowerCase() !== "true") return json({error:{message:"خدمة الربط المؤسسي متاحة في المعاينة فقط حالياً."}},404,cors);
