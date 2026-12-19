@@ -325,7 +325,7 @@ test('static course answer keys stay in the Worker and all built-in quiz submiss
 test('academy department managers are appointed by the system administrator and restricted to assigned departments', () => {
   assert.ok(worker.includes('const ACADEMY_MANAGERS_KEY = "academy-managers-v1"'));
   assert.ok(worker.includes('url.pathname === "/api/academy/managers"'));
-  assert.ok(worker.includes('تعيين مديري الأقسام متاح لمدير النظام فقط'));
+  assert.ok(worker.includes('تعيين مديري الأكاديمية يتطلب تفويضاً من مالك النظام'));
   assert.ok(worker.includes('function academyManagerCanReviewProfile(grant, profile)'));
   assert.ok(worker.includes('هذا الموظف خارج نطاق الأقسام المصرح لك بمراجعتها'));
   assert.ok(worker.includes('url.pathname === "/api/academy/access"'));
