@@ -65,6 +65,27 @@ test('organization directory has a protected server API and a dedicated owner ad
   assert.ok(adminScript.includes("request('/api/organization/directory','PUT'"));
 });
 
+test('assistant delegation is limited to the supported scopes and never implies an owner role', async () => {
+  const { cleanAssistantScopes, hasAssistantScope } = await import('../worker/index.js');
+  assert.deepEqual(cleanAssistantScopes(['manage_tool_permissions','manage_tool_permissions','unknown']),
+    ['manage_tool_permissions']);
+  assert.deepEqual(cleanAssistantScopes(['manage_organization_directory','manage_academy_managers']),
+    ['manage_organization_directory','manage_academy_managers']);
+  assert.deepEqual(cleanAssistantScopes([]), []);
+  assert.equal(hasAssistantScope({internal:true,role:'assistant',assistantScopes:['manage_tool_permissions']},'manage_tool_permissions'), true);
+  assert.equal(hasAssistantScope({internal:true,role:'admin',assistantScopes:['manage_tool_permissions']},'manage_tool_permissions'), false);
+  assert.equal(hasAssistantScope({internal:false,role:'assistant',assistantScopes:['manage_tool_permissions']},'manage_tool_permissions'), false);
+});
+
+test('assistant account creation and scope changes are owner-controlled', () => {
+  assert.ok(workerSource.includes('requestedRole === "assistant"'));
+  assert.ok(workerSource.includes('auth.role === "owner"'));
+  assert.ok(workerSource.includes('/api/admin/internal-users/assistant-scopes'));
+  assert.ok(workerSource.includes('if (!canManageMemberPermissions(auth, env))'));
+  assert.ok(adminPage.includes('value="assistant"'));
+  assert.ok(adminScript.includes('data-assistant-scope'));
+});
+
 test('academy page participates in the shared tools navigation', () => {
   assert.ok(core.includes("'academy.html'"));
   assert.ok(adminPage.includes('assets/core.js'));
