@@ -579,18 +579,26 @@
         if (!rows.length) throw new Error("ورقة Excel فارغة.");
         var headers = rows[0].map(normalizeHeader);
         function col(aliases) { return headers.findIndex(function (h) { return aliases.some(function (alias) { return h === normalizeHeader(alias); }); }); }
-        var codeCol = col(["رقمالحساب", "الحساب", "accountcode", "code"]);
-        var nameCol = col(["الاسم", "اسمالحساب", "accountname", "name"]);
-        var parentCol = col(["الحسابالرئيسي", "الحسابالاب", "parentaccount", "parent"]);
-        var typeCol = col(["النوع", "نوعالحساب", "accounttype"]);
+        var codeCol = col(["رمزمركزالتكلفة", "رمزالوحدة", "رقمالحساب", "رمزالحساب", "الكود", "الحساب", "accountcode", "costcentercode", "unitcode", "code"]);
+        var nameCol = col(["اسممركزالتكلفة", "اسمالوحدة", "اسمالادارة", "اسمالوظيفة", "اسمالحساب", "الاسم", "accountname", "costcentername", "name"]);
+        var parentCol = col(["مركزالتكلفةالاعلى", "الوحدةالاداريةالاعلى", "المركزالاعلى", "الحسابالرئيسي", "الحسابالاب", "parentaccount", "parent"]);
+        var typeCol = col(["نوعالعقدة", "النوع", "نوعالحساب", "accounttype"]);
+        var modeTypeCol = col(["نوعمركزالتكلفة", "نوعالوحدةالتنظيمية", "نوعالوحدة", "modeType"]);
+        var responsibleCol = col(["المسؤول", "شاغلالوظيفة", "المسؤولعنالمركز", "responsible"]);
+        var extraCol = col(["اساستوزيع", "الرقمالوظيفي", "بياناضافي", "modeExtra"]);
+        var branchCol = col(["الموقع", "الفرع", "الموقعالفرع", "branch"]);
         var levelCol = col(["المستوى", "المرتبة", "level"]);
-        if (codeCol < 0 || nameCol < 0) throw new Error("لم نعثر على عمودي «رقم الحساب» و«الاسم» في أول ورقة.");
+        if (codeCol < 0 || nameCol < 0) throw new Error("لم نعثر على عمودي الرمز والاسم في أول ورقة.");
         var raw = rows.slice(1).filter(function (row) { return String(row[codeCol] || "").trim() && String(row[nameCol] || "").trim(); });
         if (!raw.length) throw new Error("لا توجد صفوف حسابات قابلة للاستيراد.");
         var codeToId = {}, pending = raw.map(function (row) {
           var code = String(row[codeCol]).trim(), a = Model.normalizeAccount({
             code: code, name: String(row[nameCol]).trim(),
-            accountType: typeCol >= 0 ? String(row[typeCol] || "").trim() : ""
+            accountType: typeCol >= 0 ? String(row[typeCol] || "").trim() : "",
+            modeType: modeTypeCol >= 0 ? String(row[modeTypeCol] || "").trim() : "",
+            responsible: responsibleCol >= 0 ? String(row[responsibleCol] || "").trim() : "",
+            modeExtra: extraCol >= 0 ? String(row[extraCol] || "").trim() : "",
+            branch: branchCol >= 0 ? String(row[branchCol] || "").trim() : ""
           });
           codeToId[code] = a.id;
           return { row: row, account: a, parentCode: parentCol >= 0 ? String(row[parentCol] || "").trim() : "" };
@@ -608,10 +616,10 @@
         var imported = pending.map(function (item) { return item.account; });
         var validation = Model.validate(imported);
         if (!validation.valid) throw new Error(validation.errors[0].message);
-        if (accounts.length && !window.confirm("سيتم استبدال الدليل الحالي بـ " + imported.length + " حساباً من ملف Excel. هل تريد المتابعة؟")) return;
+        if (accounts.length && !window.confirm("سيتم استبدال بيانات هذه الشجرة بـ " + imported.length + " عنصراً من ملف Excel. هل تريد المتابعة؟")) return;
         accounts = Model.sorted(imported); selectedId = ""; editingId = ""; collapsed = {};
         persist(); renderAll(); startNew("");
-        toast("تم استيراد " + imported.length + " حساباً من Excel.");
+        toast("تم استيراد " + imported.length + " عنصراً من Excel.");
         if (validation.warnings.length) toast("تم الاستيراد؛ توجد ملاحظات على ترقيم بعض الحسابات.");
       } catch (error) { toast("تعذر استيراد Excel: " + error.message, true); }
     };
