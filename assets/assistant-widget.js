@@ -149,7 +149,8 @@
   [
     ['اشرح لي هذه الأداة', 'اشرح لي طريقة استخدام الأداة المفتوحة حالياً خطوة بخطوة، واذكر من أين أبدأ وما النتيجة المتوقعة.'],
     ['ما الخطوات التي أبدأ بها؟', 'ما أول الخطوات العملية التي تنصحني بها في الصفحة الحالية؟ اشرحها بالترتيب.'],
-    ['اسأل سؤالاً عاماً', 'أنا أريد طرح سؤال عام. اسألني أو أجب عن سؤالي التالي دون افتراض أنه مرتبط بالأداة الحالية.']
+    ['اسأل سؤالاً عاماً', 'أنا أريد طرح سؤال عام. اسألني أو أجب عن سؤالي التالي دون افتراض أنه مرتبط بالأداة الحالية.'],
+    ['علمني عملياً', 'علمني عملياً كيف أستخدم الأداة الحالية. أرشدني إلى الزر الأول، وانتظر حتى أضغطه، ثم انتقل معي إلى الخطوة التالية.']
   ].forEach(function (item) {
     var b = D.createElement('button');
     b.type = 'button';
@@ -199,6 +200,413 @@
       speaking: 'أتحدث معك الآن'
     };
     robotStatus.textContent = labels[state] || labels.idle;
+  }
+
+
+  var guidedTour = null;
+  var guideLayer = null;
+  var guideSpotlight = null;
+  var guideCard = null;
+  var guideInstruction = null;
+  var guideTargetLabel = null;
+  var guideProgress = null;
+  var guideNextButton = null;
+  var guideTarget = null;
+  var guideTargetHandler = null;
+  var guideGuardHandler = null;
+  var guidePositionFrame = 0;
+  var GUIDE_SESSION_KEY = 'tg:assistant:guided-tour';
+
+  function looksLikeGuidedRequest(question) {
+    return /(?:علمني\\s*عملياً|علّمني\\s*عملياً|أرشدني\\s*(?:عملياً|بالضغط|خطوة)|ارشدني\\s*(?:عملياً|بالضغط|خطوة)|جولة\\s*تفاعلية|خطوات\\s*عملية|أين\\s*أضغط|وين\\s*أضغط|خذني\\s*خطوة|امشِ?\\s*معي|رافقني\\s*خطوة)/i.test(String(question || ''));
+  }
+
+  function isGuideElementVisible(node) {
+    if (!node || !node.isConnected || node.disabled || node.getAttribute('aria-disabled') === 'true') return false;
+    var rect = node.getBoundingClientRect();
+    if (!rect || rect.width < 2 || rect.height < 2) return false;
+    var style = window.getComputedStyle ? window.getComputedStyle(node) : null;
+    return !style || (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0');
+  }
+
+  function guideElementLabel(node) {
+    var label = node.getAttribute('aria-label') || node.getAttribute('title') || '';
+    if (!label && node.labels && node.labels.length) {
+      label = Array.prototype.map.call(node.labels, function (item) { return item.textContent || ''; }).join(' ');
+    }
+    if (!label && /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
+      var id = node.id;
+      if (id) {
+        var explicit = D.querySelector('label[for="' + id.replace(/["\\\\]/g, '\\\\  function addMessage(text, kind) {') + '"]');
+        if (explicit) label = explicit.textContent || '';
+      }
+    }
+    if (!label && !/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) label = node.textContent || '';
+    return String(label || '').replace(/\\s+/g, ' ').trim().slice(0, 110);
+  }
+
+  function collectGuideTargets() {
+    var selector = 'button,a[href],[role="button"],summary,input[type="button"],input[type="submit"],input:not([type="hidden"]):not([type="password"]):not([type="button"]):not([type="submit"]),select,textarea';
+    var nodes = Array.prototype.slice.call(D.querySelectorAll(selector));
+    var items = [], map = Object.create(null);
+    nodes.forEach(function (node) {
+      if (items.length >= 70 || !isGuideElementVisible(node)) return;
+      if (root.contains(node) || node.closest('[aria-hidden="true"]')) return;
+      if (node.tagName === 'A') {
+        try {
+          var link = new URL(node.href, location.href);
+          if (link.origin !== location.origin) return;
+          if (!/^https?:$/.test(link.protocol)) return;
+        } catch (error) { return; }
+      }
+      var label = guideElementLabel(node);
+      if (!label) return;
+      var kind = /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName) ? 'field' : (node.tagName === 'A' ? 'link' : 'button');
+      var risk = /(?:حذف|مسح\\s*نهائي|إلغاء\\s*الحساب|إزالة\\s*نهائية|ترحيل\\s*نهائي|اعتماد\\s*نهائي)/i.test(label);
+      var key = 'T' + String(items.length + 1);
+      node.setAttribute('data-tg-guide-target', key);
+      map[key] = node;
+      items.push({ key: key, label: label, type: kind, requires_explicit_goal: risk });
+    });
+    return { items: items, map: map };
+  }
+
+  function parseGuidedPlan(raw, inventory, goal) {
+    var text = String(raw || '').trim().replace(/^\\s*```(?:json)?/i, '').replace(/```\\s*$/i, '').trim();
+    var start = text.indexOf('{'), end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('لم أستطع تجهيز خطة الجولة التفاعلية. أعد صياغة طلبك مع تحديد المهمة.');
+    var data;
+    try { data = JSON.parse(text.slice(start, end + 1)); }
+    catch (error) { throw new Error('وصلت خطة الجولة بصيغة غير مفهومة. أعد المحاولة.'); }
+    var byKey = inventory.map;
+    var allowRisk = /(?:حذف|مسح|إلغاء\\s*الحساب|إزالة|ترحيل|اعتماد\\s*نهائي)/i.test(goal);
+    var steps = (Array.isArray(data.steps) ? data.steps : []).map(function (step) {
+      if (!step || typeof step !== 'object') return null;
+      var target = String(step.target || '').trim();
+      var node = byKey[target];
+      if (!node || !isGuideElementVisible(node)) return null;
+      var item = inventory.items.find(function (entry) { return entry.key === target; });
+      if (!item || (item.requires_explicit_goal && !allowRisk)) return null;
+      var instruction = String(step.instruction || '').trim().slice(0, 420);
+      if (!instruction) return null;
+      return { target: target, instruction: instruction };
+    }).filter(Boolean).slice(0, 12);
+    if (!steps.length) throw new Error('لم أجد أزراراً ظاهرة كافية لبناء جولة موثوقة لهذه المهمة. حدّد اسم الأداة أو افتح الجزء الذي تريد تعلمه أولاً.');
+    return {
+      title: String(data.title || 'جولة تعليمية').trim().slice(0, 90),
+      intro: String(data.intro || 'سأرشدك إلى العناصر الظاهرة بالترتيب.').trim().slice(0, 260),
+      steps: steps
+    };
+  }
+
+  async function requestGuidedPlan(goal, completed) {
+    var inventory = collectGuideTargets();
+    if (!inventory.items.length) throw new Error('لم أجد أزراراً أو حقولاً ظاهرة يمكن الإرشاد إليها في هذه الصفحة.');
+    var prompt = [
+      'أنت محرك إعداد جولة تعليمية تفاعلية داخل واجهة مركز أدوات عربية.',
+      'أعد JSON صالحاً فقط دون Markdown أو أسوار كود. البنية: {"title":"عنوان قصير","intro":"جملة تشجيعية قصيرة","steps":[{"target":"T1","instruction":"تعليمات واضحة بصيغة: اضغط على... أو أدخل..."}]}.',
+      'اختر target حصراً من المفاتيح الموجودة في قائمة العناصر التالية. لا تخترع مفاتيح أو أزراراً أو روابط أو حقولاً. لا تذكر أي عنصر غير موجود في القائمة.',
+      'رتب الخطوات كما ينفذ المستخدم المهمة فعلياً. اجعل كل خطوة تستهدف عنصراً واحداً فقط. اشرح للمستخدم ماذا يفعل وما المتوقع بعد الضغط، بجملة قصيرة.',
+      'لا تجعل الروبوت ينقر نيابة عن المستخدم. المستخدم هو من يضغط ويكتب. لا تطلب من المستخدم مشاركة كلمات مرور أو بيانات سرية.',
+      'لا تستخدم أي عنصر موسوم requires_explicit_goal إلا إذا كان الهدف يطلب صراحة إجراء ذلك النوع من الإجراءات. تجنب الحذف والمسح والإلغاء النهائي أو الاعتماد النهائي ما لم يكن هو المقصود الواضح.',
+      'إذا كان هدف المهمة غير قابل للتنفيذ من العناصر الظاهرة، أعد steps كمصفوفة فارغة ولا تخمّن عناصر.',
+      'سياق الصفحة الحالي:\n' + pageContext(),
+      'هدف المستخدم:\n' + goal,
+      completed && completed.length ? 'خطوات أُنجزت بالفعل، لا تكررها؛ أكمل من بعدها:\n' + JSON.stringify(completed) : '',
+      'العناصر التفاعلية المتاحة (المفاتيح والعناوين فقط، دون قيم حقول المستخدم):\n' + JSON.stringify(inventory.items)
+    ].filter(Boolean).join('\\n\\n');
+    if (prompt.length > 18000) prompt = prompt.slice(0, 18000);
+    var result = await AI.ask(prompt, [], { toolId: 'ai_assistant', temperature: 0.1, maxOutputTokens: 2200 });
+    var plan = parseGuidedPlan(result && result.text, inventory, goal);
+    return { plan: plan, map: inventory.map };
+  }
+
+  function savePendingGuidedTour(destination) {
+    if (!guidedTour || !destination) return false;
+    try {
+      sessionStorage.setItem(GUIDE_SESSION_KEY, JSON.stringify({
+        goal: guidedTour.goal,
+        completed: guidedTour.completed.concat([{
+          instruction: guidedTour.steps[guidedTour.index].instruction,
+          target: guideElementLabel(guideTarget)
+        }]),
+        origin: destination.origin,
+        pathname: destination.pathname,
+        search: destination.search,
+        timestamp: Date.now()
+      }));
+      return true;
+    } catch (error) { return false; }
+  }
+
+  function readPendingGuidedTour() {
+    try {
+      var raw = sessionStorage.getItem(GUIDE_SESSION_KEY);
+      if (!raw) return null;
+      sessionStorage.removeItem(GUIDE_SESSION_KEY);
+      var data = JSON.parse(raw);
+      if (!data || Date.now() - Number(data.timestamp || 0) > 45 * 60 * 1000) return null;
+      if (data.origin !== location.origin || data.pathname !== location.pathname || data.search !== location.search) return null;
+      return {
+        goal: String(data.goal || '').slice(0, 500),
+        completed: Array.isArray(data.completed) ? data.completed.slice(-12) : []
+      };
+    } catch (error) {
+      try { sessionStorage.removeItem(GUIDE_SESSION_KEY); } catch (ignore) {}
+      return null;
+    }
+  }
+
+  function removeGuideTargetListener() {
+    if (guideTarget && guideTargetHandler) guideTarget.removeEventListener('click', guideTargetHandler, true);
+    guideTarget = null;
+    guideTargetHandler = null;
+  }
+
+  function positionGuide() {
+    if (!guidedTour || !guideTarget || !guideLayer || !guideCard) return;
+    if (!isGuideElementVisible(guideTarget)) return;
+    var rect = guideTarget.getBoundingClientRect();
+    var pad = 7;
+    guideSpotlight.style.left = Math.max(3, rect.left - pad) + 'px';
+    guideSpotlight.style.top = Math.max(3, rect.top - pad) + 'px';
+    guideSpotlight.style.width = Math.max(12, rect.width + pad * 2) + 'px';
+    guideSpotlight.style.height = Math.max(12, rect.height + pad * 2) + 'px';
+    var cardRect = guideCard.getBoundingClientRect();
+    var width = cardRect.width || Math.min(350, window.innerWidth - 24);
+    var height = cardRect.height || 210;
+    var left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left + rect.width / 2 - width / 2));
+    var top = rect.bottom + 16;
+    if (top + height > window.innerHeight - 12) top = rect.top - height - 16;
+    top = Math.max(10, Math.min(window.innerHeight - height - 10, top));
+    guideCard.style.left = left + 'px';
+    guideCard.style.top = top + 'px';
+  }
+
+  function scheduleGuidePosition() {
+    if (guidePositionFrame) return;
+    var request = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 20); };
+    guidePositionFrame = request(function () {
+      guidePositionFrame = 0;
+      positionGuide();
+    });
+  }
+
+  function createGuideLayer() {
+    if (guideLayer) guideLayer.remove();
+    guideLayer = D.createElement('div');
+    guideLayer.className = 'tg-guide-layer';
+    guideLayer.setAttribute('dir', 'rtl');
+    guideSpotlight = D.createElement('div');
+    guideSpotlight.className = 'tg-guide-spotlight';
+    guideSpotlight.setAttribute('aria-hidden', 'true');
+
+    guideCard = D.createElement('section');
+    guideCard.className = 'tg-guide-card';
+    guideCard.setAttribute('role', 'dialog');
+    guideCard.setAttribute('aria-label', 'مرشد الخطوات العملية');
+
+    var topLine = D.createElement('div');
+    topLine.className = 'tg-guide-card-top';
+    var avatar = D.createElement('div');
+    avatar.className = 'tg-guide-robot';
+    avatar.innerHTML = robotMarkup();
+    var heading = D.createElement('div');
+    heading.className = 'tg-guide-heading';
+    var title = D.createElement('strong');
+    title.className = 'tg-guide-title';
+    var meta = D.createElement('small');
+    meta.className = 'tg-guide-meta';
+    guideProgress = meta;
+    heading.append(title, meta);
+    topLine.append(avatar, heading);
+    guideInstruction = D.createElement('p');
+    guideInstruction.className = 'tg-guide-instruction';
+    guideTargetLabel = D.createElement('div');
+    guideTargetLabel.className = 'tg-guide-target-label';
+    var hint = D.createElement('small');
+    hint.className = 'tg-guide-hint';
+    hint.textContent = 'اضغط على العنصر المضيء؛ وبعد تنفيذ الخطوة سأنتقل معك تلقائياً. ويمكنك استخدام زر التالي للمتابعة يدوياً.';
+    guideNextButton = D.createElement('button');
+    guideNextButton.type = 'button';
+    guideNextButton.className = 'tg-guide-next';
+    guideNextButton.textContent = 'تم، التالي';
+    var stopButton = D.createElement('button');
+    stopButton.type = 'button';
+    stopButton.className = 'tg-guide-stop';
+    stopButton.textContent = 'إنهاء الجولة';
+    var actions = D.createElement('div');
+    actions.className = 'tg-guide-actions';
+    actions.append(guideNextButton, stopButton);
+    guideCard.append(topLine, guideInstruction, guideTargetLabel, hint, actions);
+    guideLayer.append(guideSpotlight, guideCard);
+    D.body.appendChild(guideLayer);
+
+    guideNextButton.addEventListener('click', advanceGuidedTour);
+    stopButton.addEventListener('click', function () { endGuidedTour('أوقفت الجولة. يمكنك طلب جولة جديدة متى شئت.'); });
+    guideGuardHandler = function (event) {
+      if (!guidedTour) return;
+      if (guideCard && guideCard.contains(event.target)) return;
+      if (guideTarget && (guideTarget === event.target || guideTarget.contains(event.target))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    D.addEventListener('click', guideGuardHandler, true);
+    window.addEventListener('scroll', scheduleGuidePosition, true);
+    window.addEventListener('resize', scheduleGuidePosition);
+  }
+
+  function endGuidedTour(message) {
+    removeGuideTargetListener();
+    if (guideGuardHandler) D.removeEventListener('click', guideGuardHandler, true);
+    guideGuardHandler = null;
+    window.removeEventListener('scroll', scheduleGuidePosition, true);
+    window.removeEventListener('resize', scheduleGuidePosition);
+    if (guidePositionFrame) {
+      (window.cancelAnimationFrame || window.clearTimeout)(guidePositionFrame);
+      guidePositionFrame = 0;
+    }
+    if (guideLayer) guideLayer.remove();
+    guideLayer = guideSpotlight = guideCard = null;
+    guidedTour = null;
+    try { sessionStorage.removeItem(GUIDE_SESSION_KEY); } catch (error) {}
+    setRobotState('idle');
+    panel.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.classList.add('is-open');
+    if (message) addMessage(message, 'assistant');
+    messages.scrollTop = messages.scrollHeight;
+    composer.focus();
+  }
+
+  function advanceGuidedTour() {
+    if (!guidedTour) return;
+    if (guidedTour.index < guidedTour.steps.length) {
+      var step = guidedTour.steps[guidedTour.index];
+      var node = guidedTour.map[step.target];
+      guidedTour.completed.push({
+        instruction: step.instruction,
+        target: guideElementLabel(node)
+      });
+    }
+    guidedTour.index += 1;
+    if (guidedTour.index >= guidedTour.steps.length) {
+      endGuidedTour('أحسنت! انتهت الجولة العملية. يمكنك الآن تنفيذ المهمة بنفسك، أو طلب شرح خطوة لم تتضح لك.');
+      return;
+    }
+    showGuidedStep();
+  }
+
+  async function regenerateGuidedPlan() {
+    if (!guidedTour) return;
+    removeGuideTargetListener();
+    guideLayer.classList.add('is-thinking');
+    guideInstruction.textContent = 'تم تنفيذ الخطوة. أبحث الآن عن العنصر التالي الذي ظهر في الصفحة…';
+    guideTargetLabel.textContent = '';
+    setRobotState('thinking');
+    try {
+      var result = await requestGuidedPlan(guidedTour.goal, guidedTour.completed);
+      guidedTour.steps = result.plan.steps;
+      guidedTour.map = result.map;
+      guidedTour.index = 0;
+      guideLayer.classList.remove('is-thinking');
+      setRobotState('idle');
+      showGuidedStep();
+    } catch (error) {
+      endGuidedTour(error.message || 'تعذر العثور على الخطوة التالية. يمكنك متابعة المهمة يدوياً.');
+    }
+  }
+
+  function showGuidedStep() {
+    if (!guidedTour) return;
+    var step = guidedTour.steps[guidedTour.index];
+    if (!step) {
+      endGuidedTour('أحسنت! انتهت الجولة العملية.');
+      return;
+    }
+    var node = guidedTour.map[step.target];
+    if (!isGuideElementVisible(node)) {
+      regenerateGuidedPlan();
+      return;
+    }
+    removeGuideTargetListener();
+    guideTarget = node;
+    guideLayer.classList.remove('is-thinking');
+    guideLayer.classList.add('is-walking');
+    guideInstruction.textContent = step.instruction;
+    guideTargetLabel.textContent = 'المكان المطلوب: ' + guideElementLabel(node);
+    guideProgress.textContent = 'الخطوة ' + String(guidedTour.index + 1) + ' من ' + String(guidedTour.steps.length) + ' · ' + guidedTour.title;
+    guideNextButton.textContent = guidedTour.index === guidedTour.steps.length - 1 ? 'إنهاء الجولة' : 'تم، التالي';
+    guideTargetHandler = function () {
+      if (!guidedTour || guidedTour.map[step.target] !== node) return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
+        guideInstruction.textContent = step.instruction + ' بعد الانتهاء من الإدخال اضغط «تم، التالي».';
+        guideLayer.classList.add('is-walking');
+        return;
+      }
+      if (node.tagName === 'A' && node.target !== '_blank') {
+        try {
+          var destination = new URL(node.href, location.href);
+          if (destination.origin === location.origin && (destination.pathname !== location.pathname || destination.search !== location.search)) {
+            savePendingGuidedTour(destination);
+            return;
+          }
+        } catch (error) {}
+      }
+      window.setTimeout(function () {
+        if (guidedTour && guideTarget === node) advanceGuidedTour();
+      }, 520);
+    };
+    node.addEventListener('click', guideTargetHandler, true);
+    if (typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }
+    scheduleGuidePosition();
+    window.setTimeout(scheduleGuidePosition, 260);
+  }
+
+  async function startGuidedTour(goal, completed, resuming) {
+    goal = String(goal || '').trim().slice(0, 500);
+    if (!goal || busy) return;
+    if (!permissionKnown) await refreshAccess();
+    if (!authorized) {
+      addMessage('صلاحية المساعد الذكي غير مفعّلة لحسابك. اطلب من مدير النظام تفعيل «المساعد الذكي» من لوحة الإدارة.', 'assistant');
+      return;
+    }
+    if (!window.AI || !AI.ready()) {
+      addMessage('خدمة الذكاء الاصطناعي غير متاحة حالياً. لا أستطيع إعداد الجولة التفاعلية الآن.', 'assistant');
+      return;
+    }
+    if (!resuming) addMessage(goal, 'user');
+    else addMessage('نستكمل جولتك في هذه الصفحة من آخر خطوة أنجزتها.', 'assistant');
+    var waitBody = addMessage('أفحص الأزرار والحقول الظاهرة لأرشدك إلى أماكنها بدقة…', 'assistant');
+    setBusy(true);
+    setRobotState('thinking');
+    try {
+      var result = await requestGuidedPlan(goal, completed || []);
+      waitBody.closest('.tg-assistant-message').remove();
+      guidedTour = {
+        goal: goal,
+        completed: Array.isArray(completed) ? completed.slice(-12) : [],
+        title: result.plan.title,
+        intro: result.plan.intro,
+        steps: result.plan.steps,
+        map: result.map,
+        index: 0
+      };
+      createGuideLayer();
+      guideInstruction.textContent = guidedTour.intro;
+      guideTargetLabel.textContent = 'سنمشي معاً خطوة بخطوة. اضغط على المكان الذي سأضيئه.';
+      panel.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.classList.remove('is-open');
+      showGuidedStep();
+    } catch (error) {
+      waitBody.textContent = error.message || 'تعذر إعداد الجولة العملية.';
+    } finally {
+      setBusy(false);
+      if (!guidedTour) setRobotState('idle');
+    }
   }
 
   function addMessage(text, kind) {
@@ -391,6 +799,11 @@
       addMessage('خدمة الذكاء الاصطناعي غير متاحة حالياً. تحقق من اتصال الموقع أو إعدادات الخدمة.', 'assistant');
       return;
     }
+    if (looksLikeGuidedRequest(question)) {
+      composer.value = '';
+      await startGuidedTour(question, [], false);
+      return;
+    }
     composer.value = '';
     addMessage(question, 'user');
     var answerBody = addMessage('جارٍ التفكير في سؤالك…', 'assistant');
@@ -441,6 +854,13 @@
     composer.focus();
   }
   function closePanel(restoreFocus) {
+    if (guidedTour) {
+      endGuidedTour('أوقفت الجولة التفاعلية.');
+      panel.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.classList.remove('is-open');
+      return;
+    }
     panel.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     trigger.classList.remove('is-open');
@@ -469,12 +889,27 @@
     }
   });
   D.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && guidedTour) {
+      endGuidedTour('أوقفت الجولة التفاعلية.');
+      return;
+    }
     if (event.key === 'Escape' && !panel.hidden) closePanel();
   });
   D.addEventListener('pointerdown', function (event) {
     if (!panel.hidden && !root.contains(event.target)) closePanel(false);
   });
 
-  refreshAccess();
-  window.TGAssistantWidget = { open: openPanel, close: closePanel };
+  var pendingGuidedTour = readPendingGuidedTour();
+  refreshAccess().then(function (ok) {
+    if (pendingGuidedTour && ok) {
+      window.setTimeout(function () {
+        startGuidedTour(pendingGuidedTour.goal, pendingGuidedTour.completed, true);
+      }, 450);
+    }
+  });
+  window.TGAssistantWidget = {
+    open: openPanel,
+    close: closePanel,
+    startGuide: function (goal) { return startGuidedTour(goal || 'علمني عملياً كيف أستخدم هذه الصفحة.', [], false); }
+  };
 })();
