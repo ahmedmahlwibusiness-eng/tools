@@ -275,7 +275,7 @@
     $("at-table-count").textContent = rows.length + " حساب";
   }
   function renderStats() {
-    var map = byId(), parented = new Set(accounts.map(function (a) { return a.parentId; }).filter(Boolean));
+    var map = byId();
     var levels = accounts.map(function (a) { return Model.levelOf(a, map); });
     $("at-stat-total").textContent = String(accounts.length);
     $("at-stat-main").textContent = String(accounts.filter(function (a) { return a.accountType === "رئيسي"; }).length);
@@ -337,22 +337,22 @@
   }
   function templateAccounts() {
     var rows = [
-      ["1", "نشاط تجاري", "0"], ["2", "نشاط صناعي", "0"],
-      ["21", "مكتب المدير العام", "2"], ["22", "الإدارة المالية", "2"],
-      ["23", "إدارة الموارد البشرية والشؤون الإدارية", "2"], ["24", "إدارة المبيعات والتسويق", "2"],
-      ["25", "الإدارة الفنية", "2"], ["26", "إدارة المشتريات الخارجية والمراسلات التجارية", "2"],
-      ["221", "قسم الحسابات", "22"], ["2211", "الحسابات المالية", "221"],
-      ["2212", "حسابات المخازن", "221"], ["2213", "مراجعة الحسابات", "221"],
-      ["231", "الموارد البشرية", "23"], ["2311", "الموارد البشرية", "231"],
-      ["23111", "الموارد البشرية", "2311"], ["232", "الشؤون الإدارية", "23"],
-      ["2321", "الشؤون الإدارية", "232"], ["23211", "الشؤون الإدارية", "2321"]
+      ["1", "نشاط تجاري", "0", "رئيسي"], ["2", "نشاط صناعي", "0", "رئيسي"],
+      ["21", "مكتب المدير العام", "2", "رئيسي"], ["22", "الإدارة المالية", "2", "رئيسي"],
+      ["23", "إدارة الموارد البشرية والشؤون الإدارية", "2", "رئيسي"], ["24", "إدارة المبيعات والتسويق", "2", "رئيسي"],
+      ["25", "الإدارة الفنية", "2", "رئيسي"], ["26", "إدارة المشتريات الخارجية والمراسلات التجارية", "2", "رئيسي"],
+      ["221", "قسم الحسابات", "22", "رئيسي"], ["2211", "الحسابات المالية", "221", "فرعي"],
+      ["2212", "حسابات المخازن", "221", "فرعي"], ["2213", "مراجعة الحسابات", "221", "فرعي"],
+      ["231", "الموارد البشرية", "23", "رئيسي"], ["2311", "الموارد البشرية", "231", "رئيسي"],
+      ["23111", "الموارد البشرية", "2311", "فرعي"], ["232", "الشؤون الإدارية", "23", "رئيسي"],
+      ["2321", "الشؤون الإدارية", "232", "رئيسي"], ["23211", "الشؤون الإدارية", "2321", "فرعي"]
     ];
     var codeIds = {}, list = [];
     rows.forEach(function (row) {
       var parentId = row[2] === "0" ? "" : (codeIds[row[2]] || "");
       var a = Model.normalizeAccount({ code: row[0], name: row[1], parentId: parentId,
         classification: row[0] === "1" || row[0] === "2" ? "other" : "expense",
-        accountType: parentId ? "فرعي" : "رئيسي" });
+        accountType: row[3] || (parentId ? "فرعي" : "رئيسي") });
       codeIds[row[0]] = a.id; list.push(a);
     });
     return list;
@@ -481,7 +481,7 @@
             parent = candidate;
           }
           item.account.parentId = parent ? (codeToId[parent] || "") : "";
-          if (!item.account.accountType) item.account.accountType = item.account.parentId ? "فرعي" : "رئيسي";
+          if (typeCol < 0 || !String(item.row[typeCol] || "").trim()) item.account.accountType = item.account.parentId ? "فرعي" : "رئيسي";
         });
         var imported = pending.map(function (item) { return item.account; });
         var validation = Model.validate(imported);
