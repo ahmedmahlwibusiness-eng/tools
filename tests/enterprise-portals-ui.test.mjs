@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [managerHtml,managerJs,linkHtml,linkJs,homeHtml] = await Promise.all([
+const [managerHtml,managerJs,linkHtml,linkJs,homeHtml,adminHtml,adminJs] = await Promise.all([
   readFile(new URL('../enterprise-manager.html', import.meta.url), 'utf8'),
   readFile(new URL('../assets/enterprise-manager.js', import.meta.url), 'utf8'),
   readFile(new URL('../enterprise-link.html', import.meta.url), 'utf8'),
   readFile(new URL('../assets/enterprise-link.js', import.meta.url), 'utf8'),
-  readFile(new URL('../index.html', import.meta.url), 'utf8')
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../enterprise-admin.html', import.meta.url), 'utf8'),
+  readFile(new URL('../assets/enterprise-admin.js', import.meta.url), 'utf8')
 ]);
 
 test('manager portal uses permission-derived scopes and does not expose admin grant controls', () => {
@@ -38,4 +40,13 @@ test('employee link portal asks for company code and employee number and require
 test('homepage exposes the two new enterprise self-service entry points', () => {
   assert.match(homeHtml, /href="enterprise-link\.html"/);
   assert.match(homeHtml, /href="enterprise-manager\.html"/);
+});
+
+test('system admin console reviews incoming account-link requests without requesting links for its own session', () => {
+  assert.match(adminHtml, /طلبات ربط الحسابات الواردة/);
+  assert.doesNotMatch(adminHtml, /id="ec-link-person"/);
+  assert.doesNotMatch(adminHtml, /id="ec-link-request"/);
+  assert.match(adminJs, /account-link-requests/);
+  assert.doesNotMatch(adminJs, /ec-link-person/);
+  assert.doesNotMatch(adminJs, /ec-link-request/);
 });
