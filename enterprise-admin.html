@@ -62,6 +62,38 @@
  <div id="ec-people-list" class="ec-tree" style="margin-top:.6rem"><div class="ec-empty">لا توجد بيانات معروضة.</div></div>
 </div>
 <div class="ec-card">
+ <div class="ec-head"><div><h2>المسميات الوظيفية ومراكز التكلفة</h2><div class="ec-muted">قوائم مستقلة لكل شركة، مع رموز قابلة للبحث والتقارير.</div></div></div>
+ <div class="ec-grid">
+  <label class="ec-field">رمز المسمى<input id="ec-job-code" maxlength="32" dir="ltr" placeholder="ACCOUNTANT"></label>
+  <label class="ec-field">اسم المسمى<input id="ec-job-name" maxlength="160" placeholder="محاسب"></label>
+  <div class="ec-field"><span>إضافة مسمى</span><button id="ec-job-add" class="ec-btn primary" type="button">＋ إضافة مسمى وظيفي</button></div>
+  <label class="ec-field">رمز مركز التكلفة<input id="ec-cc-code" maxlength="32" dir="ltr" placeholder="FIN-001"></label>
+  <label class="ec-field">اسم مركز التكلفة<input id="ec-cc-name" maxlength="160" placeholder="الحسابات المالية"></label>
+  <label class="ec-field">مركز التكلفة الأب<select id="ec-cc-parent"><option value="">مركز رئيسي</option></select></label>
+  <div class="ec-field"><span>إضافة مركز</span><button id="ec-cc-add" class="ec-btn primary" type="button">＋ إضافة مركز تكلفة</button></div>
+ </div>
+ <div class="ec-grid" style="margin-top:1rem">
+  <div><strong>المسميات الوظيفية</strong><div id="ec-job-list" class="ec-tree" style="margin-top:.5rem"><div class="ec-empty">اختر شركة.</div></div></div>
+  <div><strong>مراكز التكلفة</strong><div id="ec-cc-list" class="ec-tree" style="margin-top:.5rem"><div class="ec-empty">اختر شركة.</div></div></div>
+ </div>
+</div>
+<div class="ec-card">
+ <div class="ec-head"><div><h2>منح الصلاحيات على مستوى الشركة</h2><div class="ec-muted">إضافة منح مقيّدة بالشركة، وإلغاؤها دون حذف سجل التدقيق.</div></div></div>
+ <div class="ec-grid">
+  <label class="ec-field">نوع المستفيد<select id="ec-grant-subject-type"><option value="account">حساب</option><option value="person">شخص</option><option value="role">دور</option></select></label>
+  <label class="ec-field">معرّف المستفيد<input id="ec-grant-subject" maxlength="128" required placeholder="UID أو person_id أو role"></label>
+  <label class="ec-field">نوع المورد<select id="ec-grant-resource-type"><option value="tool">أداة</option><option value="module">وحدة</option><option value="record">سجل</option></select></label>
+  <label class="ec-field">معرّف المورد<input id="ec-grant-resource" maxlength="100" required placeholder="overtime"></label>
+  <label class="ec-field">الأفعال المسموحة<input id="ec-grant-actions" placeholder="view,create,edit"></label>
+  <label class="ec-field">الأثر<select id="ec-grant-effect"><option value="allow">سماح</option><option value="deny">منع</option></select></label>
+  <label class="ec-field">تاريخ البداية<input id="ec-grant-from" type="date" required></label>
+  <label class="ec-field">تاريخ النهاية<input id="ec-grant-to" type="date"></label>
+  <label class="ec-field">سبب المنح<input id="ec-grant-reason" maxlength="500" required placeholder="سبب منح الصلاحية"></label>
+  <div class="ec-field"><span>الحفظ</span><button id="ec-grant-add" class="ec-btn primary" type="button">＋ منح الصلاحية</button></div>
+ </div>
+ <div id="ec-grant-list" class="ec-tree" style="margin-top:1rem"><div class="ec-empty">اختر شركة لعرض الصلاحيات.</div></div>
+</div>
+<div class="ec-card">
  <div class="ec-head"><div><h2>علاقات العمل والموظفون</h2><div class="ec-muted">الرقم الوظيفي فريد داخل الشركة فقط، ويمكن للشخص العمل في أكثر من شركة.</div></div></div>
  <div class="ec-grid">
   <label class="ec-field">الشخص<select id="ec-emp-person" required><option value="">اختر الشخص</option></select></label>
