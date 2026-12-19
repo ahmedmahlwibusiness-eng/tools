@@ -4408,6 +4408,7 @@ const origin = request.headers.get("Origin") || "";
         const key = ACADEMY_EVALUATION_PREFIX + await sha256Hex(subject);
         const saved = await env.ACCESS_KV.get(key, "json") || {};
         if (request.method === "GET") {
+          const applicableCompetencies = await academyCompetenciesForProfile(env, profile);
           const progressKey = ACADEMY_PROGRESS_PREFIX + await sha256Hex(subject);
           const progress = await env.ACCESS_KV.get(progressKey, "json") || {};
           const completedIds = new Set(Array.isArray(progress.lessons) ? progress.lessons.map(String) : []);
@@ -4425,6 +4426,7 @@ const origin = request.headers.get("Origin") || "";
           });
           return json({
             employee: canManage ? profile : null,
+            competencies: applicableCompetencies,
             selfAssessments: Array.isArray(saved.selfAssessments) ? saved.selfAssessments : [],
             selfSubmittedAt: String(saved.selfSubmittedAt || ""),
             managerReviews: Array.isArray(saved.managerReviews) ? saved.managerReviews : [],
