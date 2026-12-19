@@ -35,6 +35,7 @@ var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_repo
 var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
+var organizationDirectory={schemaVersion:1,departments:[],jobTitles:[],specializations:[]};
 var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
@@ -51,6 +52,50 @@ window.addEventListener('beforeunload',function(event){
 function request(path,method,data,token){
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'فشل الطلب ('+r.status+')');return j})});
+}
+function renderOrganizationDirectory(){
+ ['departments','jobTitles','specializations'].forEach(function(kind){
+  var box=$('org-'+kind+'-list');if(!box)return;box.textContent='';
+  var rows=organizationDirectory[kind]||[];
+  if(!rows.length)box.appendChild(makeEmpty('لا توجد عناصر مضافة بعد.'));
+  rows.forEach(function(item,index){
+   var row=document.createElement('div');row.className='reminder-admin-row';
+   var grid=document.createElement('div');grid.className='admin-grid';
+   function field(labelText,value,maxLength){
+    var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
+    var input=document.createElement('input');input.type='text';input.maxLength=maxLength;input.value=value||'';label.appendChild(input);grid.appendChild(label);return input;
+   }
+   var id=field('المعرّف الثابت',item.id,64),name=field('الاسم الظاهر',item.name,100);
+   var activeLabel=document.createElement('label');activeLabel.className='admin-check';
+   var active=document.createElement('input');active.type='checkbox';active.checked=item.active!==false;
+   activeLabel.appendChild(active);activeLabel.appendChild(document.createTextNode('متاح للاختيار'));
+   var remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='حذف من الدليل';
+   remove.addEventListener('click',function(){organizationDirectory[kind].splice(index,1);renderOrganizationDirectory()});
+   row.appendChild(grid);row.appendChild(activeLabel);row.appendChild(remove);box.appendChild(row);
+   [id,name,active].forEach(function(input){input.addEventListener('change',function(){item.id=id.value.trim().toLowerCase();item.name=name.value.trim();item.active=active.checked})});
+  });
+ });
+}
+function loadOrganizationDirectory(){
+ var status=$('organization-directory-status');if(!status)return;
+ status.textContent='جارٍ تحميل الدليل التنظيمي…';
+ request('/api/organization/directory','GET',null,adminToken).then(function(data){
+  organizationDirectory={schemaVersion:1,departments:data.departments||[],jobTitles:data.jobTitles||[],specializations:data.specializations||[]};
+  renderOrganizationDirectory();status.textContent='تم تحميل الدليل. لم يتم تغيير بيانات الموظفين الحالية.';
+ }).catch(function(error){status.textContent='تعذّر تحميل الدليل: '+error.message});
+}
+function saveOrganizationDirectory(){
+ var button=$('save-organization-directory'),status=$('organization-directory-status');
+ button.disabled=true;status.textContent='جارٍ التحقق من عناصر الدليل وحفظها…';
+ request('/api/organization/directory','PUT',organizationDirectory,adminToken).then(function(result){
+  organizationDirectory={schemaVersion:1,departments:result.directory.departments,jobTitles:result.directory.jobTitles,specializations:result.directory.specializations};
+  renderOrganizationDirectory();status.textContent='تم حفظ الدليل التنظيمي بنجاح.';
+ }).catch(function(error){status.textContent='لم يتم الحفظ: '+error.message}).finally(function(){button.disabled=false});
+}
+function addOrganizationItem(kind){
+ var prefix=kind==='departments'?'dept':kind==='jobTitles'?'job':'spec';
+ organizationDirectory[kind].push({id:prefix+'-'+(organizationDirectory[kind].length+1),name:'',active:true,parentId:''});
+ renderOrganizationDirectory();
 }
 function renderBudgetMultiStageSummary(settings){
  var enabled=settings.multiStageEnabled===true;
@@ -768,6 +813,12 @@ document.addEventListener('DOMContentLoaded',async function(){
   }
   say(adminContext.canManageMemberPermissions?'تم التحقق من صلاحيات مالك النظام.':'تم التحقق من صلاحيات مدير الإدارة.');
  }catch(e){say(e.message,true);return}
+ if(adminContext.isOwner===true&&adminContext.role==='owner'){
+  $('organization-directory-panel').hidden=false;
+  $('save-organization-directory').addEventListener('click',saveOrganizationDirectory);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-org-add]'),function(button){button.addEventListener('click',function(){addOrganizationItem(button.getAttribute('data-org-add'))})});
+  loadOrganizationDirectory();
+ }
  if(adminContext.canManageMemberPermissions){
   $('save-all').addEventListener('click',saveAll);
   $('directory-search').addEventListener('input',renderDirectory);
