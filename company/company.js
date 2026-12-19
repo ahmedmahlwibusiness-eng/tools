@@ -104,7 +104,10 @@ function loadCompany() {
   });
 }
 function setupGrantIncludesView(grant) {
+  var today=new Date().toISOString().slice(0,10);
   if(!grant||grant.status!=='active'||grant.effect!=='allow'||grant.resource_type!=='tool'||grant.resource_id!=='enterprise_directory')return false;
+  if(grant.valid_from&&grant.valid_from>today)return false;
+  if(grant.valid_to&&grant.valid_to<today)return false;
   var actions=[];
   try{actions=JSON.parse(grant.actions_json||'[]')}catch(error){actions=[]}
   return Array.isArray(actions)&&actions.includes('view');
@@ -122,7 +125,8 @@ function renderSetupGuide() {
   var branches=activeUnits.filter(function(item){return item.unit_type==='branch';});
   var activeTitles=jobTitles.filter(function(item){return item.status==='active';});
   var activeCosts=costCenters.filter(function(item){return item.status==='active';});
-  var activeEmployees=employments.filter(function(item){return item.employment_status==='active';});
+  var today=new Date().toISOString().slice(0,10);
+  var activeEmployees=employments.filter(function(item){return item.employment_status==='active'&&(!item.valid_from||item.valid_from<=today)&&(!item.valid_to||item.valid_to>=today);});
   var hasViewGrant=grants.some(setupGrantIncludesView);
   var checks=[
     !!company,
@@ -151,7 +155,7 @@ function renderSetupGuide() {
     {number:'02',title:'الفروع والهيكل التنظيمي',description:'أضف الفروع عند تعدد المواقع، ثم أنشئ الإدارات والأقسام واربط كل وحدة بوحدتها الأم.',done:departments.length>0,required:true,meta:activeUnits.length+' وحدة نشطة · '+branches.length+' فرع · '+departments.length+' إدارة/قسم',action:'بناء الهيكل',href:'enterprise-admin.html?lab=1#ec-unit-section'},
     {number:'03',title:'المسميات الوظيفية',description:'أنشئ المسميات المعتمدة لكل وظيفة قبل تسجيل علاقات العمل، واربط كل موظف بمسمى من الدليل.',done:activeTitles.length>0,required:true,meta:activeTitles.length+' مسمى وظيفي نشط',action:'إعداد المسميات',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
     {number:'04',title:'مراكز التكلفة',description:'أنشئ مراكز التكلفة واربطها بالفروع والإدارات وفق دليل التكاليف المعتمد؛ هذه الخطوة مهمة للموازنة والتقارير.',done:activeCosts.length>0,required:false,meta:activeCosts.length+' مركز تكلفة نشط',action:'إعداد مراكز التكلفة',href:'enterprise-admin.html?lab=1#ec-catalog-section'},
-    {number:'05',title:'الأشخاص والموظفون',description:'أنشئ سجل الشخص أولاً، ثم أنشئ علاقة العمل وحدد الرقم الوظيفي والقسم والمسمى ومركز التكلفة والمسؤول المباشر.',done:activeEmployees.length>0,required:true,meta:activeEmployees.length+' علاقة عمل نشطة من أصل '+employments.length,action:'إضافة الموظفين',href:'enterprise-admin.html?lab=1#ec-person-section'},
+    {number:'05',title:'الأشخاص والموظفون',description:'أنشئ سجل الشخص أولاً، ثم أنشئ علاقة العمل وحدد الرقم الوظيفي والقسم والمسمى ومركز التكلفة والمسؤول المباشر.',done:activeEmployees.length>0,required:true,meta:activeEmployees.length+' علاقة عمل نشطة من أصل '+employments.length,action:'إضافة سجل شخص',href:'enterprise-admin.html?lab=1#ec-person-section',secondaryAction:'إنشاء علاقة العمل',secondaryHref:'enterprise-admin.html?lab=1#ec-employment-section'},
     {number:'06',title:'صلاحيات المديرين',description:'امنح كل مدير صلاحية العرض أو التعديل على الشركة أو وحدته فقط. اختبر الصلاحية بحساب المدير نفسه قبل الاعتماد.',done:hasViewGrant,required:true,meta:grants.filter(setupGrantIncludesView).length+' منحة عرض نشطة على دليل الشركة',action:'إعداد الصلاحيات',href:'enterprise-admin.html?lab=1#ec-grants-section'},
     {number:'07',title:'ربط حسابات الموظفين',description:'بعد إنشاء علاقة العمل، يرسل الموظف طلب ربط من حسابه باستخدام رمز الشركة والرقم الوظيفي. راجع الطلب وتحقق من الهوية قبل اعتماده.',done:false,required:false,meta:activeEmployees.length?'يبدأ بعد إنشاء الموظفين؛ لا تربط حساب المدير بسجل موظف تجريبي.':'أضف الموظفين أولاً ثم ابدأ ربط حساباتهم.',action:'مراجعة طلبات الربط',href:'enterprise-admin.html?lab=1#ec-links-section'}
   ];
@@ -166,7 +170,10 @@ function renderSetupGuide() {
     var title=document.createElement('h3');title.textContent=step.title;card.appendChild(title);
     var description=document.createElement('p');description.textContent=step.description;card.appendChild(description);
     var meta=document.createElement('div');meta.className='setup-step-meta';meta.textContent=step.meta;card.appendChild(meta);
-    var action=document.createElement('a');action.className='setup-step-action';action.href=step.href;action.textContent=step.action;card.appendChild(action);
+    var actions=document.createElement('div');actions.className='setup-step-actions';
+    var action=document.createElement('a');action.className='setup-step-action';action.href=step.href;action.textContent=step.action;actions.appendChild(action);
+    if(step.secondaryAction&&step.secondaryHref){var secondary=document.createElement('a');secondary.className='setup-step-action secondary';secondary.href=step.secondaryHref;secondary.textContent=step.secondaryAction;actions.appendChild(secondary);}
+    card.appendChild(actions);
     stepsBox.appendChild(card);
   });
   if(setupGuideError){
