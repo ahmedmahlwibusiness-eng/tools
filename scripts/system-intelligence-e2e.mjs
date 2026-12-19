@@ -68,7 +68,7 @@ async function captureProject(browser,root,port,label){
      return {title:document.title||'',lang:document.documentElement.lang||'',dir:document.documentElement.dir||'',
       viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
       horizontalOverflow:document.documentElement.scrollWidth>innerWidth+4,
-      h1Count:document.querySelectorAll('h1').length,mainCount:document.querySelectorAll('main').length,
+      h1Count:document.querySelectorAll('h1').length,runtimeHeadingExpected:!!document.querySelector('[data-si-runtime-heading]'),mainCount:document.querySelectorAll('main').length,
       visibleControls:controls.length,unlabeledControls:unlabeled,bodyHeight:document.documentElement.scrollHeight};
     }).catch(()=>({}));
     const stem=safeName(filename)+'-'+view.id;
@@ -171,6 +171,69 @@ async function runDashboardScenarios(browser,origin){
  await context.close();
  return {status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,approvedRepairPlanCount:plan.approvedCount,mobile,blockedExternalOrigins:[...new Set(blocked)]};
 }
+
+async function runGlobalInspectorScenario(browser,origin){
+ async function openFixture(allowed){
+  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(String(error.message||error).slice(0,240)));
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!==origin)return route.abort('blockedbyclient');
+   return route.continue();
+  });
+  await page.route('**/assets/config.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:'window.TGC={"رابط خادم الذكاء الاصطناعي":"'+origin+'/mock-worker"};'}));
+  await page.route('**/assets/core.js*',route=>route.fulfill({status:200,contentType:'text/javascript',body:'window.TG={C:window.TGC,loggedIn:function(){return true},getIdToken:async function(){return "playwright-visual-inspector-token"},init:function(){var s=document.createElement("script");s.src="assets/system-inspector.js?v=1";s.async=true;s.setAttribute("data-test-inspector-loader","");document.head.appendChild(s)}};'}));
+  await page.route('**/mock-worker/api/admin/context',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({isOwner:allowed,canManageSystemIntelligence:allowed,canManageMemberPermissions:allowed})}));
+  await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded',timeout:20000});
+  return {context,page,errors};
+ }
+ const authorized=await openFixture(true);
+ try{
+  await authorized.page.locator('#tg-si-inspector-open').waitFor({state:'visible',timeout:10000});
+  await authorized.page.evaluate(()=>{
+   const overflow=document.createElement('div');overflow.id='si-e2e-overflow-fixture';
+   overflow.style.cssText='position:relative;width:'+Math.ceil(innerWidth*1.3)+'px;height:4px;';
+   document.body.appendChild(overflow);
+   const form=document.createElement('form');form.id='si-e2e-label-fixture';
+   const field=document.createElement('input');field.type='text';field.placeholder='حقل تجريبي بلا تسمية';field.value='PRIVATE_FIELD_VALUE_MUST_NOT_BE_EXPORTED';
+   form.appendChild(field);document.body.appendChild(form);
+  });
+  await authorized.page.locator('#tg-si-inspector-open').click();
+  await authorized.page.locator('#tg-si-inspector-results').getByText('التمدد الأفقي للصفحة').waitFor({timeout:10000});
+  const desktop=await authorized.page.evaluate(()=>{
+   const panel=document.querySelector('#tg-si-inspector-panel'),summary=document.querySelector('#tg-si-inspector-summary');
+   return {visible:!panel.hidden,width:panel.querySelector('.tg-si-inspector-dialog').getBoundingClientRect().width,summary:summary.textContent};
+  });
+  if(!desktop.visible||!desktop.summary.includes('ملاحظات'))throw new Error('The global inspector did not produce its desktop report.');
+  await authorized.page.screenshot({path:path.join(ARTIFACTS,'global-visual-inspector-desktop.png'),fullPage:false,animations:'disabled'});
+  const exportPromise=authorized.page.waitForEvent('download');
+  await authorized.page.locator('#tg-si-inspector-export').click();
+  const exported=await exportPromise,reportPath=path.join(ARTIFACTS,'global-visual-inspector-report.json');
+  await exported.saveAs(reportPath);
+  const report=JSON.parse(await fs.readFile(reportPath,'utf8'));
+  if(!report.summary||!report.findings.some(x=>x.title==='التمدد الأفقي للصفحة'))throw new Error('Global visual inspector JSON is missing the expected overflow finding.');
+  if(JSON.stringify(report).includes('PRIVATE_FIELD_VALUE_MUST_NOT_BE_EXPORTED'))throw new Error('Global inspector report unexpectedly included a form field value.');
+  await authorized.page.setViewportSize({width:390,height:844});
+  await authorized.page.locator('#tg-si-inspector-run').click();
+  const mobile=await authorized.page.evaluate(()=>{
+   const panel=document.querySelector('#tg-si-inspector-panel'),rect=panel.querySelector('.tg-si-inspector-dialog').getBoundingClientRect();
+   return {viewport:innerWidth,width:rect.width,height:rect.height,overflow:rect.width>innerWidth+2||rect.height>innerHeight+2};
+  });
+  if(mobile.overflow)throw new Error('Global visual inspector panel overflows the mobile viewport.');
+  await authorized.page.screenshot({path:path.join(ARTIFACTS,'global-visual-inspector-mobile.png'),fullPage:false,animations:'disabled'});
+  if(authorized.errors.length)throw new Error('Global inspector browser errors: '+authorized.errors.join(' | '));
+  await authorized.page.close();
+  const denied=await openFixture(false);
+  try{
+   await wait(600);
+   if(await denied.page.locator('#tg-si-inspector-open').count())throw new Error('Global visual inspector was exposed to an account without system-intelligence permission.');
+   if(denied.errors.length)throw new Error('Permission-gated inspector browser errors: '+denied.errors.join(' | '));
+  }finally{await denied.context.close()}
+  return {status:'passed',desktop,mobile,permissionGate:'passed',reportFindings:report.findings.length};
+ }finally{await authorized.context.close()}
+}
+
 function htmlReport(payload){
  const rows=payload.current.results.map(item=>{
   const metric=item.metrics||{};
@@ -187,9 +250,11 @@ async function main(){
   if(BASELINE_DIR){try{baseline=await captureProject(browser,BASELINE_DIR,4174,'baseline')}catch(error){console.warn('Baseline capture skipped:',error.message)}}
   current=await captureProject(browser,ROOT,4173,'current');
   if(baseline)comparisons=await compareScreenshots(current,baseline);
-  const scenariosHost=await startStaticServer(ROOT,4173);let scenarios;
-  try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
+  const scenariosHost=await startStaticServer(ROOT,4173);let scenarios,inspector;
+  try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin);inspector=await runGlobalInspectorScenario(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
   const navigationFailures=current.results.filter(x=>x.status!==200);
+  const headingExceptions=new Set(['academy.html','login.html','admin-recovery.html','owner-password-recovery.html']);
+  const missingHeadings=current.results.filter(x=>x.view==='desktop'&&!headingExceptions.has(x.file)&&!(x.metrics&&x.metrics.h1Count>0)&&!(x.metrics&&x.metrics.runtimeHeadingExpected)).map(x=>x.file);
   const newlyOverflowing=current.results.filter(now=>{
    if(!now.metrics||!now.metrics.horizontalOverflow)return false;
    const before=baseline&&baseline.results.find(x=>x.file===now.file&&x.view===now.view);
@@ -199,14 +264,16 @@ async function main(){
    schemaVersion:1,generatedAt:new Date().toISOString(),
    environment:{browser:'Chromium via Playwright',target:'local repository snapshot',externalNetwork:'blocked',worktreeBaseline:!!baseline},
    current,baseline:baseline?{pages:baseline.pages,resultsCount:baseline.results.length}:null,
-   comparisons,scenarios,
-   summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length}
+   comparisons,scenarios,inspector,
+   summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length,missingHeadings:missingHeadings.length}
   };
   await fs.writeFile(path.join(ARTIFACTS,'system-intelligence-e2e.json'),JSON.stringify(payload,null,2));
   await fs.writeFile(path.join(ARTIFACTS,'index.html'),htmlReport(payload));
-  console.log(JSON.stringify({summary:payload.summary,scenarios},null,2));
+  console.log(JSON.stringify({summary:payload.summary,scenarios,inspector},null,2));
   if(navigationFailures.length)throw new Error('One or more HTML pages failed to load from the local repository snapshot.');
+  if(missingHeadings.length)throw new Error('Pages missing an H1 after runtime-aware checking: '+missingHeadings.join(', '));
   if(scenarios.status!=='passed')throw new Error('The dummy-data Playwright scenario did not pass.');
+  if(inspector.status!=='passed')throw new Error('The global visual inspector scenario did not pass.');
  }finally{await browser.close()}
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

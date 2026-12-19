@@ -185,10 +185,11 @@ function analyzeSystemSettings(payload,health){
  if(!Number.isFinite(retention)||retention<30||retention>365)addFinding('توافق الإعدادات','medium','مدة الاحتفاظ بسجل التدقيق غير متوافقة','القيمة الحالية لا تقع بين 30 و365 يوماً.','اضبط مدة الاحتفاظ بسجل التدقيق بين 30 و365 يوماً.');
  if(!Number.isFinite(reminder)||reminder<1||reminder>365)addFinding('توافق الإعدادات','low','تكرار تذكير النسخ الاحتياطي غير متوافق','القيمة الحالية لا تقع بين يوم واحد و365 يوماً.','حدد مدة تذكير صحيحة للنسخ الاحتياطي.');
  if(!Number.isFinite(size)||size<85||size>150)addFinding('توافق الإعدادات','low','حجم الخط الافتراضي خارج النطاق','حجم الخط الافتراضي المتوقع من 85% إلى 150%.','اختر حجماً بين 85% و150%.');
- if(!backup.lastExportAt)addFinding('النسخ الاحتياطي','low','لا يوجد تاريخ مسجل لتنزيل آخر نسخة احتياطية','لم يسجل مركز الأدوات عملية تنزيل نسخة مشفرة في إعداداته.','أنشئ نسخة احتياطية مشفرة واحفظ الملف وكلمة مروره في مكانين آمنين منفصلين.');
+ if(!backup.lastExportAt)addFinding('النسخ الاحتياطي','info','لا يوجد سجل لعملية نسخة احتياطية مشفرة','لم يسجل مركز الأدوات عملية تنزيل مشفرة عبر لوحة الأمان. هذا لا يثبت عدم وجود نسخة محفوظة خارج المركز.','إذا لم تكن تحتفظ بنسخة حديثة، أنشئها من لوحة الأمان واختبر إمكانية فتحها بكلمة المرور.');
  else{
-  var ageDays=(Date.now()-Date.parse(backup.lastExportAt))/86400000;
-  if(Number.isFinite(ageDays)&&ageDays>reminder)addFinding('النسخ الاحتياطي','medium','قد تكون النسخة الاحتياطية بحاجة إلى تحديث','مر على آخر تنزيل مسجل '+Math.floor(ageDays)+' يوماً.','أنشئ نسخة احتياطية جديدة قبل تغييرات التطوير الكبيرة.');
+  var lastBackupAt=Date.parse(backup.lastExportAt),ageDays=(Date.now()-lastBackupAt)/86400000;
+  if(!Number.isFinite(lastBackupAt))addFinding('النسخ الاحتياطي','info','تاريخ سجل النسخ الاحتياطي غير صالح','القيمة المسجلة لا يمكن تفسيرها كتاريخ صحيح؛ لا يمكن تقدير حداثة النسخة من السجل.','راجع سجل النسخ من لوحة الأمان، ثم أنشئ نسخة جديدة وتحقق من إمكانية فتحها.');
+  else if(Number.isFinite(ageDays)&&ageDays>reminder)addFinding('النسخ الاحتياطي','medium','قد تكون النسخة الاحتياطية بحاجة إلى تحديث','مر على آخر تنزيل مسجل '+Math.floor(ageDays)+' يوماً.','أنشئ نسخة احتياطية جديدة قبل تغييرات التطوير الكبيرة.');
  }
  state.services.push({label:'توافق إعدادات النظام',detail:'تم فحص حالات الوحدات والمظهر والسياسات والنسخ الاحتياطي.',severity:'info',status:'تم الفحص'});
  state.tests++;state.passed++;
@@ -223,8 +224,21 @@ function visualAudit(){
  record('تسمية عناصر التحكم',unlabeled.length===0,unlabeled.length?unlabeled.length+' عنصر تحكم ظاهر دون اسم أو تسمية وصول واضحة.':'عناصر التحكم الظاهرة تحمل تسميات أو نصوصاً مفهومة.','low','بعض عناصر التحكم بلا تسمية واضحة','أضف aria-label للأزرار الأيقونية واربط كل حقل إدخال بعنصر label.');
  var missingAlt=Array.prototype.slice.call(D.querySelectorAll('img:not([alt])')).filter(function(img){return !img.closest('[aria-hidden="true"]')&&img.getBoundingClientRect().width>0});
  record('النص البديل للصور',missingAlt.length===0,missingAlt.length?missingAlt.length+' صورة ظاهرة دون خاصية alt.':'كل الصور المرئية لها خاصية alt أو تم إخفاؤها عن قارئ الشاشة.','low','صور بلا وصف بديل','أضف نصاً بديلاً موجزاً للصور المهمة، واستخدم alt فارغاً للصور الزخرفية.');
- var emptyForms=Array.prototype.slice.call(D.querySelectorAll('form')).filter(function(form){return !form.getAttribute('aria-label')&&!form.querySelector('h2,h3,legend,label')});
- record('تعريف النماذج',emptyForms.length===0,emptyForms.length?emptyForms.length+' نموذج لا يحمل عنواناً أو تسمية واضحة.':'النماذج الظاهرة تحتوي على عنوان أو تسمية.','low','يوجد نموذج بلا تعريف واضح','أضف عنواناً مناسباً أو aria-label للنموذج.');
+ function accessibleName(node){
+  if(String(node.getAttribute('aria-label')||'').trim())return true;
+  var ids=String(node.getAttribute('aria-labelledby')||'').trim().split(/\s+/).filter(Boolean);
+  if(ids.some(function(id){var target=D.getElementById(id);return target&&String(target.textContent||'').trim()}))return true;
+  if(node.labels&&node.labels.length)return true;
+  if(node.closest('label'))return true;
+  return false;
+ }
+ var formFields=Array.prototype.slice.call(D.querySelectorAll('form input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),form select,form textarea')).filter(function(node){
+  if(node.closest('[hidden]')||node.getAttribute('aria-hidden')==='true'||node.disabled)return false;
+  var style=window.getComputedStyle(node),rect=node.getBoundingClientRect();
+  return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;
+ });
+ var unnamedFields=formFields.filter(function(node){return !accessibleName(node)});
+ record('تسمية حقول النماذج',unnamedFields.length===0,unnamedFields.length?unnamedFields.length+' حقل ظاهر داخل النماذج بلا تسمية وصول واضحة؛ لا تُحتسب placeholder كتسمية.':'حقول النماذج الظاهرة تحمل أسماء وصول صريحة أو تسميات مرتبطة.','low','حقول نماذج بلا تسمية وصول','اربط كل حقل بعنصر label أو أضف aria-label أو aria-labelledby مناسباً.');
  if(!D.querySelector('meta[name="viewport"]'))record('إعداد عرض الجوال',false,'صفحة الفحص الحالية لا تحتوي على إعداد viewport.','medium','إعداد عرض الجوال غير موجود','أضف meta viewport ليتم ضبط عرض الصفحة على الأجهزة المحمولة.');
  if(state.findings.length===findingStart)state.visual.push({label:'فحص هندسة العرض',detail:'لم يتم رصد اختلالات ضمن القياسات الحالية.',severity:'info',status:'سليم'});
  return state.visual;
@@ -260,9 +274,10 @@ async function scanPage(page){
    result.issues.push('main مفقود');
    addFinding('بنية الصفحة','low','عنصر المحتوى الرئيسي غير موجود','لم يتم العثور على عنصر main في '+page[0]+'.','استخدم عنصر main واحداً لاحتواء المحتوى الرئيسي.',page[0]);
   }
-  if(!doc.querySelector('h1')&&!['academy.html','login.html','admin-recovery.html','owner-password-recovery.html'].includes(page[0])){
+  var runtimeHeading=!!doc.querySelector('[data-si-runtime-heading]');
+  if(!doc.querySelector('h1')&&!runtimeHeading&&!['academy.html','login.html','admin-recovery.html','owner-password-recovery.html'].includes(page[0])){
    result.issues.push('h1 مفقود');
-   addFinding('إمكانية الوصول','low','عنوان الصفحة الرئيسي غير موجود في المصدر','لم يتم العثور على h1 في '+page[0]+'.','أضف عنواناً رئيسياً واضحاً، أو تأكد أن الصفحة تضيفه عند التهيئة.',page[0]);
+   addFinding('إمكانية الوصول','low','عنوان الصفحة الرئيسي غير موجود في مصدر HTML أو موضع العرض الديناميكي','لم يتم العثور على h1 أو موضع معلن ينشئ العنوان بعد تهيئة الصفحة في '+page[0]+'.','أضف عنواناً رئيسياً واضحاً، أو علّم موضع العنوان الديناميكي بعد التحقق من إنشائه فعلياً.',page[0]);
   }
   var htmlNode=doc.documentElement;
   if((htmlNode.getAttribute('dir')||'').toLowerCase()!=='rtl'){

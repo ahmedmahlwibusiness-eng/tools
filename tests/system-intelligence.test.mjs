@@ -12,6 +12,12 @@ const e2eWorkflow = await readFile(new URL('../.github/workflows/system-intellig
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
+const inspector = await readFile(new URL('../assets/system-inspector.js', import.meta.url), 'utf8');
+const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const aiToolPage = await readFile(new URL('../ai-tool.html', import.meta.url), 'utf8');
+const whiteboardPage = await readFile(new URL('../whiteboard.html', import.meta.url), 'utf8');
+const transferMemoPage = await readFile(new URL('../transfer-memos.html', import.meta.url), 'utf8');
+const transferMemoScript = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
 
 test('system intelligence dashboard JavaScript parses successfully', () => {
   const file = new URL('../assets/system-intelligence.js', import.meta.url);
@@ -127,4 +133,42 @@ test('Playwright workflow is main-only, uses dummy data, blocks external network
   assert.match(e2eScript, /system-intelligence-dashboard-mobile\.png/);
   assert.match(e2eScript, /system-intelligence-dashboard-report-desktop\.png/);
   assert.match(e2eScript, /system-intelligence-dashboard-proposals-desktop\.png/);
+});
+
+
+test('shared visual inspector parses and is permission-gated on authenticated pages', () => {
+  const result = spawnSync(process.execPath, ['--check', new URL('../assets/system-inspector.js', import.meta.url).pathname], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(core, /function loadSystemInspectorWidget/);
+  assert.match(core, /loadSystemInspectorWidget\(\)/);
+  assert.match(core, /system-inspector\.js\?v=1/);
+  assert.match(inspector, /\/api\/admin\/context/);
+  assert.match(inspector, /canManageSystemIntelligence===true/);
+  assert.match(inspector, /tg-si-inspector-open/);
+  assert.match(inspector, /tg-si-inspector-export/);
+  assert.match(inspector, /لا يقرأ قيم الحقول/);
+  assert.doesNotMatch(inspector, /localStorage|indexedDB|FormData/);
+  assert.doesNotMatch(inspector, /\.value\b/);
+});
+
+test('page headings are verified correctly for static and intentionally dynamic pages', () => {
+  assert.match(aiToolPage, /<h1[^>]*>أداة الذكاء الاصطناعي<\/h1>/);
+  assert.match(whiteboardPage, /<h1 class="wb-visually-hidden">استوديو الإبداع والتخطيط الذكي<\/h1>/);
+  assert.match(transferMemoPage, /data-si-runtime-heading/);
+  assert.match(transferMemoScript, /<h1>مذكرات التحويل<\/h1>/);
+  assert.match(script, /data-si-runtime-heading/);
+});
+
+test('form diagnostics inspect real accessible field names rather than requiring a heading inside every form', () => {
+  assert.match(script, /function accessibleName\(node\)/);
+  assert.match(script, /aria-labelledby/);
+  assert.match(script, /node\.labels&&node\.labels\.length/);
+  assert.match(script, /تسمية حقول النماذج/);
+  assert.doesNotMatch(script, /querySelectorAll\('form'\)\)\.filter\(function\(form\)\{return !form\.getAttribute\('aria-label'\)/);
+});
+
+test('missing backup registration is reported as unverified information, not proof no backup exists', () => {
+  assert.match(script, /addFinding\('النسخ الاحتياطي','info','لا يوجد سجل لعملية نسخة احتياطية مشفرة'/);
+  assert.match(script, /هذا لا يثبت عدم وجود نسخة محفوظة خارج المركز/);
+  assert.match(script, /تاريخ سجل النسخ الاحتياطي غير صالح/);
 });

@@ -157,7 +157,7 @@ var FIREBASE_AUTH_DOMAIN=String(C['نطاق Firebase']||FIREBASE_PROJECT_ID+'.fi
 var SDK_SESSION='firebase-sdk',authInstance=null,authReadyPromise=null,pendingAuthCredential=null;
 var session=store.get('auth',null),authSubs=[],loginFlowInProgress=false;
 function loggedIn(){return !!(session&&((session.internal===true&&session.token)||session.refresh))}
-function saveSession(s){var was=loggedIn(),previousAppearanceAccount=appearanceIdentity();session=s;store.set('auth',s);paintAuth();var nextAppearanceAccount=appearanceIdentity();if(!nextAppearanceAccount)resetAppearanceForGuest();else if(previousAppearanceAccount!==nextAppearanceAccount)loadAccountAppearance(true);if(loggedIn()&&!onLoginPage())loadRemindersWidget();if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
+function saveSession(s){var was=loggedIn(),previousAppearanceAccount=appearanceIdentity();session=s;store.set('auth',s);paintAuth();var nextAppearanceAccount=appearanceIdentity();if(!nextAppearanceAccount)resetAppearanceForGuest();else if(previousAppearanceAccount!==nextAppearanceAccount)loadAccountAppearance(true);if(loggedIn()&&!onLoginPage()){loadRemindersWidget();loadSystemInspectorWidget();}if(was!==loggedIn())authSubs.slice().forEach(function(f){try{f()}catch(e){}})}
 function authClient(){
  if(authInstance)return authInstance;
  if(!window.firebase||!firebase.auth)throw new Error('تعذّر تحميل مكتبة تسجيل الدخول الآمن. حدّث الصفحة أو تحقق من الاتصال.');
@@ -1528,6 +1528,13 @@ function loadAssistantWidget(){
  engine.async=true;engine.onload=mount;
  engine.onerror=function(){if(window.console)console.warn('تعذّر تحميل محرك المساعد الذكي.')};
  D.head.appendChild(engine);
+}
+function loadSystemInspectorWidget(){
+ if(!loggedIn()||onLoginPage()||D.querySelector('script[data-tg-system-inspector-loader]'))return;
+ var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
+ var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
+ var s=D.createElement('script');s.src=new URL('system-inspector.js?v=1',base).href;s.async=true;
+ s.setAttribute('data-tg-system-inspector-loader','');D.head.appendChild(s);
 }
 function loadRemindersWidget(){
  if(!loggedIn()||onLoginPage())return;
