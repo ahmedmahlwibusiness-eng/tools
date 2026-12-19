@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17283d">
+<title>صانع شجرة دليل الحسابات</title>
+<meta name="description" content="إنشاء وتنظيم دليل الحسابات الهرمي وإصداره إلى Excel.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=49">
+<link rel="stylesheet" href="assets/account-tree.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<div id="at-access" class="wrap"></div>
+<main id="account-tree-app" class="at-shell" hidden>
+  <header class="at-page-head">
+    <div class="at-heading">
+      <a href="./" class="at-back">← مركز الأدوات</a>
+      <div class="at-title-row"><span class="at-title-icon" aria-hidden="true">⑂</span><div><span class="at-kicker">ACCOUNT DIRECTORY</span><h1>صانع شجرة دليل الحسابات</h1><p>أنشئ الدليل المحاسبي كشجرة مترابطة، وراجع بطاقات الحسابات، ثم صدّرها إلى Excel.</p></div></div>
+    </div>
+    <div class="at-head-actions">
+      <button id="at-export-excel" class="at-btn primary" type="button">تصدير Excel</button>
+      <button id="at-import-excel" class="at-btn secondary" type="button">استيراد Excel</button>
+      <button id="at-backup-json" class="at-btn secondary" type="button">نسخة احتياطية JSON</button>
+      <button id="at-restore-json" class="at-btn secondary" type="button">استعادة JSON</button>
+      <button id="at-clear" class="at-btn danger" type="button">تصفير الدليل</button>
+      <input id="at-excel-file" type="file" accept=".xlsx,.xls,.csv" hidden>
+      <input id="at-json-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <section class="at-summary" aria-label="ملخص الدليل">
+    <div class="at-stat"><span>إجمالي الحسابات</span><strong id="at-stat-total">0</strong></div>
+    <div class="at-stat"><span>الحسابات الرئيسية</span><strong id="at-stat-main">0</strong></div>
+    <div class="at-stat"><span>الحسابات الفرعية</span><strong id="at-stat-leaf">0</strong></div>
+    <div class="at-stat"><span>أعلى مستوى</span><strong id="at-stat-level">0</strong></div>
+    <div class="at-local-note"><span aria-hidden="true">◉</span> حفظ محلي على هذا الجهاز والمتصفح</div>
+  </section>
+
+  <section class="at-layout">
+    <aside class="at-tree-panel" aria-label="شجرة الحسابات">
+      <div class="at-panel-title">
+        <div><span class="at-eyebrow">ACCOUNT TREE</span><h2>شجرة الحسابات</h2><p>اختر حساباً لعرض بطاقته أو إضافة فروع إليه.</p></div>
+        <span class="at-tree-mark" aria-hidden="true">⌘</span>
+      </div>
+      <label class="at-search"><span aria-hidden="true">⌕</span><input id="at-search" type="search" placeholder="ابحث برقم الحساب أو اسمه" aria-label="البحث في شجرة الحسابات"></label>
+      <div class="at-tree-actions">
+        <button id="at-add-root" type="button" class="at-tool-btn"><b>＋</b> حساب رئيسي</button>
+        <button id="at-add-child" type="button" class="at-tool-btn" disabled><b>↳</b> حساب فرعي</button>
+        <button id="at-add-sibling" type="button" class="at-tool-btn" disabled><b>＋</b> بجوار المحدد</button>
+      </div>
+      <div class="at-tree-subactions">
+        <button id="at-expand-all" type="button">فتح الفروع</button>
+        <button id="at-collapse-all" type="button">طيّ الفروع</button>
+        <button id="at-load-sample" type="button">نموذج الصورة</button>
+      </div>
+      <div class="at-tree-legend"><span><i class="dot main"></i> رئيسي</span><span><i class="dot sub"></i> فرعي</span><span id="at-tree-count">0 حساب</span></div>
+      <div id="at-tree" class="at-tree" role="tree" aria-label="تسلسل الحسابات"></div>
+      <div id="at-tree-empty" class="at-tree-empty"><b>لا توجد حسابات بعد</b><span>ابدأ بإضافة حساب رئيسي، أو حمّل النموذج التجريبي المطابق للجدول في الصورة.</span><button id="at-empty-add" type="button">＋ إنشاء أول حساب</button></div>
+      <p class="at-tree-foot">ترتبط الحسابات الفرعية بالحساب الرئيسي المختار. ويُحسب المستوى تلقائياً من موقع الحساب في الشجرة.</p>
+    </aside>
+
+    <section class="at-workspace" aria-label="بيانات الحساب">
+      <div class="at-toolbar">
+        <div class="at-view-tabs" role="tablist" aria-label="طريقة عرض الدليل">
+          <button id="at-tab-card" type="button" role="tab" aria-selected="true" class="active">بطاقة الحساب</button>
+          <button id="at-tab-table" type="button" role="tab" aria-selected="false">عرض Excel</button>
+        </div>
+        <div class="at-toolbar-actions">
+          <span id="at-status" class="at-status" role="status" aria-live="polite">جاهز</span>
+          <button id="at-delete" type="button" class="at-btn danger small" disabled>حذف الحساب</button>
+        </div>
+      </div>
+
+      <section id="at-card-view" class="at-card-view" role="tabpanel" aria-labelledby="at-tab-card">
+        <div class="at-form-heading">
+          <div><span class="at-eyebrow">ACCOUNT PROFILE</span><h2 id="at-form-title">بطاقة حساب جديدة</h2><p id="at-form-hint">أدخل رقم الحساب واسمه، ثم اربطه بحسابه الرئيسي إن وجد.</p></div>
+          <div class="at-level-pill"><span>المستوى</span><strong id="at-level-badge">1</strong></div>
+        </div>
+        <form id="at-form" autocomplete="off">
+          <div class="at-ident-grid">
+            <label class="at-field">الحساب الرئيسي<select id="at-parent"><option value="">— حساب رئيسي أعلى —</option></select></label>
+            <label class="at-field">رقم الحساب <span class="required">*</span><input id="at-code" maxlength="40" required placeholder="مثال: 2211" inputmode="numeric"></label>
+            <label class="at-field at-span-2">اسم الحساب <span class="required">*</span><input id="at-name" maxlength="140" required placeholder="اكتب اسم الحساب بالعربية"></label>
+            <label class="at-field at-span-2">الاسم الإنجليزي<input id="at-name-en" maxlength="140" placeholder="Account name in English"></label>
+          </div>
+
+          <div class="at-section-divider"><span>الدليل المحاسبي</span><i></i></div>
+          <div class="at-detail-grid">
+            <div class="at-field-column">
+              <label class="at-field">تصنيف الحساب<select id="at-classification">
+                <option value="asset">الأصول</option><option value="liability">الالتزامات</option><option value="equity">حقوق الملكية</option><option value="revenue">الإيرادات</option><option value="expense">المصروفات</option><option value="cost">التكاليف</option><option value="other">أخرى</option>
+              </select></label>
+              <label class="at-field">نوع الحساب<select id="at-account-type"><option value="رئيسي">رئيسي</option><option value="فرعي">فرعي</option></select></label>
+              <label class="at-field">مجموعة الحسابات<select id="at-group">
+                <option value="">— غير محدد —</option><option>الأصول المتداولة</option><option>الأصول الثابتة</option><option>الالتزامات المتداولة</option><option>الالتزامات طويلة الأجل</option><option>حقوق الملكية</option><option>الإيرادات التشغيلية</option><option>الإيرادات الأخرى</option><option>المصروفات التشغيلية</option><option>التكاليف الصناعية</option><option>تكلفة المبيعات</option>
+              </select></label>
+              <label class="at-field">نوع الحساب التحليلي<select id="at-analytic-type"><option value="none">غير تحليلي</option><option value="customer">عملاء</option><option value="supplier">موردون</option><option value="employee">موظفون</option><option value="bank">بنوك</option><option value="cash">نقدية</option><option value="inventory">مخزون</option><option value="asset">أصل ثابت</option><option value="other">أخرى</option></select></label>
+              <label class="at-field">نوع التدفق النقدي<select id="at-cash-flow"><option value="none">غير محدد</option><option value="operating">تشغيلي</option><option value="investing">استثماري</option><option value="financing">تمويلي</option></select></label>
+              <div class="at-check-field"><label><input id="at-use-centers" type="checkbox"><span>استخدام مراكز التكلفة</span></label><label><input id="at-use-projects" type="checkbox"><span>استخدام المشاريع</span></label></div>
+              <label class="at-field">نوع الحساب الاتفاقي<select id="at-contract-type"><option value="none">غير محدد</option><option value="contract">حساب تعاقدي</option><option value="retention">ضمانات / محتجزات</option><option value="advance">دفعات مقدمة</option><option value="other">أخرى</option></select></label>
+            </div>
+
+            <div class="at-field-column">
+              <label class="at-field">المرتبة<input id="at-level" readonly value="1" aria-readonly="true"></label>
+              <label class="at-field">طبيعة الحساب<select id="at-nature"><option value="none">غير محدد</option><option value="debit">مدين</option><option value="credit">دائن</option></select></label>
+              <label class="at-field">نوع التقرير<select id="at-report-type"><option value="all">جميع التقارير</option><option value="balance">الميزانية العمومية</option><option value="income">قائمة الدخل</option><option value="cashflow">التدفقات النقدية</option><option value="notes">الإيضاحات</option></select></label>
+              <label class="at-field">تاريخ آخر مطابقة<input id="at-last-reconciliation" type="date"></label>
+              <label class="at-field">رقم الحساب العام<input id="at-general-account" maxlength="40" placeholder="رقم مرجعي اختياري"></label>
+              <div class="at-check-field at-check-stack"><label><input id="at-locked" type="checkbox"><span>الحسابات المقفلة</span></label><label><input id="at-production-linked" type="checkbox"><span>الربط مع نظام الإنتاج</span></label><label><input id="at-stopped" type="checkbox"><span>موقوف</span></label></div>
+            </div>
+          </div>
+          <label class="at-field at-notes">ملاحظات الحساب<textarea id="at-notes" rows="2" maxlength="1000" placeholder="ملاحظات أو تعليمات مرتبطة بالحساب (اختياري)"></textarea></label>
+
+          <div id="at-code-warning" class="at-warning" hidden></div>
+          <div class="at-form-actions">
+            <div class="at-record-meta"><span id="at-parent-label">الحساب الرئيسي: —</span><span id="at-record-date">لم يتم الحفظ بعد</span></div>
+            <div class="at-buttons"><button id="at-new" type="button" class="at-btn secondary">تفريغ البطاقة</button><button id="at-save" type="submit" class="at-btn primary">حفظ الحساب</button></div>
+          </div>
+        </form>
+        <footer class="at-audit"><div><span>مدخل السجل</span><strong id="at-created-by">—</strong><small id="at-created-at">—</small></div><div><span>معدل السجل</span><strong id="at-updated-by">—</strong><small id="at-updated-at">—</small></div><div class="at-audit-version">دليل حسابات محلي · الإصدار 1.0</div></footer>
+      </section>
+
+      <section id="at-table-view" class="at-table-view" role="tabpanel" aria-labelledby="at-tab-table" hidden>
+        <div class="at-table-heading"><div><span class="at-eyebrow">EXCEL-STYLE REGISTER</span><h2>كشف دليل الحسابات</h2><p>ترتيب هرمي بالأرقام مع إظهار المستوى والحساب الرئيسي لكل سجل.</p></div><button id="at-table-export" class="at-btn primary" type="button">تصدير Excel</button></div>
+        <div class="at-table-wrap"><table class="at-table">
+          <thead><tr><th>رقم الحساب</th><th>الاسم</th><th>المستوى</th><th>النوع</th><th>الحساب الرئيسي</th></tr></thead>
+          <tbody id="at-table-body"></tbody>
+        </table></div>
+        <p id="at-table-empty" class="at-empty-table" hidden>لا توجد حسابات لعرضها. أضف حساباً من شجرة الحسابات.</p>
+        <div class="at-table-foot"><span id="at-table-count">0 حساب</span><span>هذا العرض مطابق لترتيب أعمدة نموذج Excel المرفق.</span></div>
+      </section>
+    </section>
+  </section>
+  <div id="at-toast" class="at-toast" role="status" aria-live="polite"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=68"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="assets/account-tree-model.js?v=1"></script>
+<script src="assets/account-tree.js?v=1"></script>
+<script>
+TG.init();
+TG.gate(document.querySelector('#at-access'), function(node) {
+  TG.allowedIds().then(function(ids) {
+    if (ids.indexOf('account_tree') >= 0) {
+      document.querySelector('#account-tree-app').hidden = false;
+      node.remove();
+      window.AccountTreeApp.init();
+    } else {
+      node.appendChild(TG.deniedCard());
+    }
+  });
+});
+</script>
+</body>
+</html>
