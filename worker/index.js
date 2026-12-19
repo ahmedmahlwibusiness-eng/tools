@@ -5171,8 +5171,10 @@ const origin = request.headers.get("Origin") || "";
             .map(item => [String(item.competencyId || ""), item]));
           const managerMap = new Map((Array.isArray(record.managerReviews) ? record.managerReviews : [])
             .map(item => [String(item.competencyId || ""), item]));
-          if (record.selfSubmittedAt && selfMap.size) selfReviewed++;
-          if (record.managerReviewedAt && managerMap.size) managerReviewed++;
+          const hasSelfReview = assigned.some(item => selfMap.has(String(item.id)));
+          const hasManagerReview = assigned.some(item => managerMap.has(String(item.id)));
+          if (record.selfSubmittedAt && hasSelfReview) selfReviewed++;
+          if (record.managerReviewedAt && hasManagerReview) managerReviewed++;
           const groupKey = (profile.department || "قسم غير محدد") + "||" + (profile.jobTitle || "مسمى غير محدد");
           if (!groups.has(groupKey)) groups.set(groupKey, {
             department: profile.department || "غير محدد",
