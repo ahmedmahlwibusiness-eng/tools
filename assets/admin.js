@@ -39,6 +39,15 @@ var organizationDirectory={schemaVersion:1,departments:[],jobTitles:[],specializ
 var organizationReconciliation=[];
 var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
 var pendingSecurityRestore=null,securityRestoreRunning=false;
+var systemSettingsState=null;
+var systemModuleLabels={
+ ai_assistant:'المساعد الذكي',ai_writer:'كاتب المقالات',ai_report:'مساعد صانع التقارير',ai_translate:'المترجم الذكي',
+ ai_summarize:'التلخيص الذكي',ai_self:'مدرب تطوير الذات',ai_ideas:'مولّد الأفكار',ai_proofread:'المدقق اللغوي',
+ pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات',
+ account_tree:'صانع شجرة دليل الحسابات',budget:'الموازنة التقديرية',whiteboard:'استوديو الإبداع والتخطيط الذكي',
+ certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل'
+};
+
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
 function say(message,bad){$('admin-status').textContent=message;$('admin-status').className='auth-card'+(bad?' danger':'')}
 function markAccessDirty(){
@@ -467,6 +476,7 @@ function internalAuditActionLabel(action){
   owner_recovery_email_verified:'توثيق بريد الاسترداد',owner_password_reset_requested:'طلب استرداد كلمة مرور المالك',
   owner_password_reset_completed:'إتمام استرداد كلمة مرور المالك',
   internal_assistant_deletion_started:'بدء حذف مساعد مدير النظام',
+  system_settings_updated:'تحديث إعدادات النظام',system_backup_exported:'إنشاء نسخة احتياطية مشفرة',
   internal_assistant_deleted:'حذف مساعد مدير النظام',
    internal_manager_deletion_started:'بدء حذف مدير الإدارة',internal_manager_deleted:'حذف مدير الإدارة'
  };
@@ -1050,7 +1060,14 @@ async function createSecurityBackup(){
   link.href=objectUrl;link.download='tools-center-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(objectUrl);
   $('security-backup-passphrase').value='';
-  status.textContent='تم إنشاء النسخة المشفرة وتنزيلها. احتفظ بكلمة المرور منفصلة عن الملف.';
+  var backupRegistrationFailed=false;
+  try{
+   await request('/api/admin/system-settings/backup-completed','POST',{recordCount:records.length},adminToken);
+   if(systemSettingsState){systemSettingsState.backup=systemSettingsState.backup||{};systemSettingsState.backup.lastExportAt=new Date().toISOString();systemSettingsState.backup.lastExportRecords=records.length;renderSystemSettings()}
+  }catch(_){backupRegistrationFailed=true}
+  status.textContent=backupRegistrationFailed
+   ?'تم تنزيل النسخة المشفرة، لكن تعذّر تسجيل تاريخها على الخادم. احتفظ بالملف وكلمة مروره ثم أعد تحديث حالة النسخ لاحقاً.'
+   :'تم إنشاء النسخة المشفرة وتنزيلها وتسجيل تاريخها. احتفظ بكلمة المرور منفصلة عن الملف.';
   await loadSecurityOverview();if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
  }catch(error){status.textContent='تعذّر إنشاء النسخة: '+error.message}
  finally{button.disabled=false}
@@ -1132,6 +1149,89 @@ async function revokeAllEmployeeSessions(){
  finally{button.disabled=false}
 }
 
+
+function renderSystemSettings(){
+ var s=systemSettingsState||{},identity=s.identity||{},appearance=s.appearance||{},security=s.security||{},notifications=s.notifications||{},academy=s.academy||{},backup=s.backup||{};
+ $('sys-site-name').value=identity.siteName||'مركز أدوات - تطوير الذات';
+ $('sys-logo-url').value=identity.logoUrl||'';
+ $('sys-primary-color').value=identity.primaryColor||'#4338ca';
+ $('sys-secondary-color').value=identity.secondaryColor||'#0d9488';
+ $('sys-default-theme').value=appearance.defaultTheme||'auto';
+ $('sys-default-size').value=String(appearance.defaultSize||100);
+ $('sys-default-font').value=appearance.defaultFont||'بلكس';
+ $('sys-default-heading-font').value=appearance.defaultHeadingFont||'لاليزار';
+ $('sys-session-minutes').value=String(security.sessionMinutes||720);
+ $('sys-audit-days').value=String(security.auditRetentionDays||180);
+ $('sys-public-push').checked=notifications.publicPushEnabled!==false;
+ $('sys-private-push').checked=notifications.privatePushEnabled!==false;
+ $('sys-academy-enabled').checked=academy.enabled!==false;
+ $('sys-backup-reminder-days').value=String(backup.reminderDays||30);
+ var last=$('sys-backup-last');
+ if(backup.lastExportAt){
+  var date=new Date(backup.lastExportAt),days=Math.floor((Date.now()-date.getTime())/86400000),due=days>=Number(backup.reminderDays||30);
+  last.textContent='آخر تنزيل: '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(date)+' · '+Number(backup.lastExportRecords||0)+' سجل · منذ '+Math.max(0,days)+' يوم'+(due?' — حان موعد نسخة جديدة':'');
+  last.classList.toggle('danger',due);
+ }else last.textContent='لم تُسجل نسخة احتياطية بعد. أنشئ أول نسخة مشفرة من مركز الأمان.';
+ var modulesBox=$('sys-modules');modulesBox.textContent='';
+ Object.keys(systemModuleLabels).forEach(function(id){
+  var label=document.createElement('label');label.className='system-module-item';
+  var input=document.createElement('input');input.type='checkbox';input.checked=!s.modules||s.modules[id]!==false;input.dataset.systemModule=id;
+  var textNode=document.createElement('span');textNode.textContent=systemModuleLabels[id];
+  label.appendChild(input);label.appendChild(textNode);modulesBox.appendChild(label);
+ });
+}
+async function loadSystemSettings(){
+ var status=$('system-settings-status');if(!status)return;
+ status.textContent='جارٍ تحميل الإعدادات المركزية…';
+ try{
+  var result=await request('/api/admin/system-settings','GET',null,adminToken);
+  systemSettingsState=result.settings||{};
+  renderSystemSettings();
+  status.textContent='تم تحميل الإعدادات المركزية. لم يتم تغيير أي قيمة.';
+ }catch(error){status.textContent='تعذّر تحميل إعدادات النظام: '+error.message}
+}
+async function saveSystemSettings(){
+ var button=$('save-system-settings'),status=$('system-settings-status');
+ if(!systemSettingsState)return;
+ button.disabled=true;status.textContent='جارٍ التحقق من الإعدادات وحفظها…';
+ try{
+  var modules={};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-system-module]'),function(input){modules[input.dataset.systemModule]=input.checked});
+  var payload={
+   schemaVersion:1,
+   identity:{siteName:$('sys-site-name').value.trim(),logoUrl:$('sys-logo-url').value.trim(),primaryColor:$('sys-primary-color').value,secondaryColor:$('sys-secondary-color').value},
+   appearance:{defaultTheme:$('sys-default-theme').value,defaultSize:Number($('sys-default-size').value),defaultFont:$('sys-default-font').value,defaultHeadingFont:$('sys-default-heading-font').value},
+   modules:modules,
+   security:{sessionMinutes:Number($('sys-session-minutes').value),auditRetentionDays:Number($('sys-audit-days').value)},
+   notifications:{publicPushEnabled:$('sys-public-push').checked,privatePushEnabled:$('sys-private-push').checked},
+   academy:{enabled:$('sys-academy-enabled').checked},
+   backup:{reminderDays:Number($('sys-backup-reminder-days').value)}
+  };
+  var result=await request('/api/admin/system-settings','PUT',payload,adminToken);
+  systemSettingsState=result.settings||payload;
+  renderSystemSettings();
+  status.textContent='تم حفظ الإعدادات بنجاح. ستظهر الهوية والمظهر للمستخدمين بعد تحديث صفحاتهم، وتُطبق السياسات الجديدة على العمليات التالية.';
+  if(adminContext&&adminContext.canManageGlobalSettings)loadInternalAudit();
+ }catch(error){status.textContent='تعذّر حفظ الإعدادات: '+error.message}
+ finally{button.disabled=false}
+}
+async function loadSystemHealth(){
+ var status=$('system-health-status'),box=$('system-health-grid');if(!status||!box)return;
+ status.textContent='جارٍ فحص إعدادات الخدمات…';box.textContent='';
+ try{
+  var result=await request('/api/admin/system-health','GET',null,adminToken);
+  (result.checks||[]).forEach(function(check){
+   var item=document.createElement('article');item.className='system-health-item';
+   var title=document.createElement('strong');title.textContent=check.label;item.appendChild(title);
+   var state=document.createElement('span');state.className='system-health-state '+(check.ready?'ready':'missing');state.textContent=check.ready?'جاهز حسب الإعداد':'يحتاج إعداداً';item.appendChild(state);
+   var detail=document.createElement('small');detail.textContent=check.detail||'';item.appendChild(detail);
+   box.appendChild(item);
+  });
+  var ready=(result.checks||[]).filter(function(x){return x.ready}).length;
+  status.textContent='فحص الإعدادات: '+ready+' من '+(result.checks||[]).length+' عناصر مهيأة · '+new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(result.generatedAt));
+ }catch(error){status.textContent='تعذّر فحص حالة النظام: '+error.message}
+}
+
 document.addEventListener('DOMContentLoaded',async function(){
  if(!base){say('رابط خادم الذكاء الاصطناعي غير مضبوط في config.js.',true);return}
  if(!window.TG||!TG.loggedIn()){
@@ -1163,6 +1263,19 @@ document.addEventListener('DOMContentLoaded',async function(){
   }
   say(adminContext.canManageMemberPermissions?'تم التحقق من صلاحيات مالك النظام.':'تم التحقق من صلاحيات مدير الإدارة.');
  }catch(e){say(e.message,true);return}
+
+ if(adminContext.isOwner===true){
+  var generalTab=document.querySelector('[data-admin-tab=general]');
+  var generalPanel=document.querySelector('[data-admin-panel=general]');
+  if(generalTab)generalTab.hidden=false;
+  if(generalPanel)generalPanel.hidden=true;
+  $('save-system-settings').addEventListener('click',saveSystemSettings);
+  $('refresh-system-health').addEventListener('click',loadSystemHealth);
+  loadSystemSettings();loadSystemHealth();
+ }else{
+  var generalTab=document.querySelector('[data-admin-tab=general]');
+  if(generalTab)generalTab.hidden=true;
+ }
  if(adminContext.canManageOrganizationDirectory){
   $('organization-directory-panel').hidden=false;
   $('save-organization-directory').addEventListener('click',saveOrganizationDirectory);

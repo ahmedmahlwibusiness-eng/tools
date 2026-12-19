@@ -353,6 +353,91 @@ const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "postApprovalEdit", "letterheadSettings", "signatureSettings"
 ];
 const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
+
+const SYSTEM_SETTINGS_KEY = "admin-system-settings-v1";
+
+function defaultSystemSettings() {
+  const modules = {};
+  for (const id of TOOL_IDS) modules[id] = id !== "overtime";
+  return {
+    schemaVersion: 1,
+    identity: { siteName: "مركز أدوات - تطوير الذات", logoUrl: "", primaryColor: "#4338ca", secondaryColor: "#0d9488" },
+    appearance: { defaultTheme: "auto", defaultSize: 100, defaultFont: "بلكس", defaultHeadingFont: "لاليزار" },
+    modules,
+    security: { sessionMinutes: 720, auditRetentionDays: 180 },
+    notifications: { publicPushEnabled: true, privatePushEnabled: true },
+    academy: { enabled: true },
+    backup: { reminderDays: 30, lastExportAt: "", lastExportRecords: 0 },
+    updatedAt: ""
+  };
+}
+function cleanSystemSettingsInput(raw) {
+  const fallback = defaultSystemSettings();
+  const data = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const identity = data.identity && typeof data.identity === "object" ? data.identity : {};
+  const appearance = data.appearance && typeof data.appearance === "object" ? data.appearance : {};
+  const sourceModules = data.modules && typeof data.modules === "object" ? data.modules : {};
+  const security = data.security && typeof data.security === "object" ? data.security : {};
+  const notifications = data.notifications && typeof data.notifications === "object" ? data.notifications : {};
+  const academy = data.academy && typeof data.academy === "object" ? data.academy : {};
+  const backup = data.backup && typeof data.backup === "object" ? data.backup : {};
+  const siteName = String(identity.siteName || fallback.identity.siteName).trim().slice(0, 80) || fallback.identity.siteName;
+  let logoUrl = "";
+  const requestedLogo = String(identity.logoUrl || "").trim().slice(0, 2048);
+  if (requestedLogo) {
+    try {
+      const parsed = new URL(requestedLogo);
+      if (parsed.protocol === "https:" && !parsed.username && !parsed.password) logoUrl = parsed.toString();
+    } catch {}
+  }
+  const cleanColor = (value, defaultValue) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : defaultValue;
+  const modules = {};
+  for (const id of TOOL_IDS) {
+    modules[id] = id === "overtime" ? false : (typeof sourceModules[id] === "boolean" ? sourceModules[id] : fallback.modules[id]);
+  }
+  const theme = ["auto", "light", "dark", "sepia"].includes(appearance.defaultTheme) ? appearance.defaultTheme : "auto";
+  const sizeValue = Number(appearance.defaultSize);
+  const defaultSize = Number.isFinite(sizeValue) ? Math.max(85, Math.min(150, Math.round(sizeValue))) : 100;
+  const arabicFonts = ["بلكس", "تجوال", "القاهرة", "المراعي", "كوفي", "أميري", "لاليزار", "الإسكندرية", "ريم", "مركزي", "المسيري", "تشانغا"];
+  const defaultFont = arabicFonts.includes(appearance.defaultFont) ? appearance.defaultFont : "بلكس";
+  const defaultHeadingFont = arabicFonts.includes(appearance.defaultHeadingFont) ? appearance.defaultHeadingFont : "لاليزار";
+  const sessionValue = Number(security.sessionMinutes);
+  const auditValue = Number(security.auditRetentionDays);
+  const reminderValue = Number(backup.reminderDays);
+  const exportedAt = String(backup.lastExportAt || "");
+  return {
+    schemaVersion: 1,
+    identity: {
+      siteName,
+      logoUrl,
+      primaryColor: cleanColor(identity.primaryColor, fallback.identity.primaryColor),
+      secondaryColor: cleanColor(identity.secondaryColor, fallback.identity.secondaryColor)
+    },
+    appearance: { defaultTheme: theme, defaultSize, defaultFont, defaultHeadingFont },
+    modules,
+    security: {
+      sessionMinutes: Number.isFinite(sessionValue) ? Math.max(30, Math.min(1440, Math.round(sessionValue))) : 720,
+      auditRetentionDays: Number.isFinite(auditValue) ? Math.max(30, Math.min(365, Math.round(auditValue))) : 180
+    },
+    notifications: {
+      publicPushEnabled: notifications.publicPushEnabled !== false,
+      privatePushEnabled: notifications.privatePushEnabled !== false
+    },
+    academy: { enabled: academy.enabled !== false },
+    backup: {
+      reminderDays: Number.isFinite(reminderValue) ? Math.max(1, Math.min(365, Math.round(reminderValue))) : 30,
+      lastExportAt: Number.isFinite(Date.parse(exportedAt)) ? new Date(exportedAt).toISOString() : "",
+      lastExportRecords: Math.max(0, Math.min(1000000, Math.floor(Number(backup.lastExportRecords) || 0)))
+    },
+    updatedAt: Number.isFinite(Date.parse(String(data.updatedAt || ""))) ? new Date(data.updatedAt).toISOString() : ""
+  };
+}
+async function readSystemSettings(env) {
+  if (!env || !env.ACCESS_KV) return defaultSystemSettings();
+  const saved = await env.ACCESS_KV.get(SYSTEM_SETTINGS_KEY, "json");
+  return cleanSystemSettingsInput(saved);
+}
+
 const TRANSFER_MEMO_STAGE_CONFIG = [
   { id: "accounts", label: "الحسابات المالية", permission: "memo_sign_accounts", next: "audit" },
   { id: "audit", label: "المراجعة والتدقيق", permission: "memo_sign_audit", next: "finance" },
@@ -721,8 +806,10 @@ async function runReminderScheduler(env, scheduledTime) {
   const now = Number(scheduledTime) || Date.now();
   const nowIso = new Date(now).toISOString();
   const targetUrl = String(env.PUSH_TARGET_URL || PUSH_SITE_URL);
+  const systemSettings = await readSystemSettings(env);
   let sent = 0, duePublic = 0, duePrivate = 0;
 
+  if (systemSettings.notifications.publicPushEnabled) {
   // Public reminders: every subscriber receives repeats until that device stops or completes the reminder.
   const publicSaved = await env.ACCESS_KV.get(REMINDERS_KEY, "json");
   const publicReminders = Array.isArray(publicSaved) ? publicSaved : [];
@@ -763,6 +850,10 @@ async function runReminderScheduler(env, scheduledTime) {
     await env.ACCESS_KV.put(REMINDERS_KEY, JSON.stringify(merged));
   }
 
+  }
+
+  let dueTasks = 0;
+  if (systemSettings.notifications.privatePushEnabled) {
   // Private reminders are indexed by a SHA-256 hash of the owning Firebase UID.
   // Their push subscriptions use that same hash, so one account can never reach another account's devices.
   const noteKeys = await listAllKvKeys(env.ACCESS_KV, REMINDER_NOTES_PREFIX);
@@ -794,7 +885,6 @@ async function runReminderScheduler(env, scheduledTime) {
     }
   }
   // Personal To Do tasks: each user's reminders are delivered only to that user's subscribed devices.
-  let dueTasks = 0;
   const todoKeys = await listAllKvKeys(env.ACCESS_KV, TODO_DATA_PREFIX);
   for (const todoKey of todoKeys) {
     const uidHash = todoKey.name.slice(TODO_DATA_PREFIX.length);
@@ -827,6 +917,7 @@ async function runReminderScheduler(env, scheduledTime) {
     if (tasksChanged) {
       await env.ACCESS_KV.put(todoKey.name, JSON.stringify({ ...stored, tasks, updatedAt: nowIso }));
     }
+  }
   }
   return { configured: true, sent, duePublic, duePrivate, dueTasks };
 }
@@ -897,7 +988,9 @@ async function readAccess(env) {
   return { schemaVersion: 2, defaults, users,
     userNames: saved.userNames && typeof saved.userNames === "object" ? saved.userNames : {} };
 }
-function isToolAllowed(email, id, access, env, identity, internalAccess) {
+async function isToolAllowed(email, id, access, env, identity, internalAccess, settingsOverride) {
+  const settings = settingsOverride || await readSystemSettings(env);
+  if (settings.modules[id] === false || (id === "employee_academy" && settings.academy.enabled === false)) return false;
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
@@ -910,7 +1003,7 @@ function isToolAllowed(email, id, access, env, identity, internalAccess) {
 async function canUseBudgetTool(identity, env) {
   const access = await readAccess(env);
   const internalAccess = identity && identity.internal === true ? await readInternalAccess(env) : null;
-  return isToolAllowed(identity && identity.email || "", "budget", access, env, identity, internalAccess);
+  return await isToolAllowed(identity && identity.email || "", "budget", access, env, identity, internalAccess);
 }
 function bearer(request) {
   const match = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "");
@@ -962,11 +1055,13 @@ function internalUserEmail(username) {
 async function createInternalSession(env, user) {
   const token = "it_" + b64urlEncode(crypto.getRandomValues(new Uint8Array(32)));
   const hash = await sha256Hex(token);
-  const expiresAt = Date.now() + INTERNAL_SESSION_TTL_SECONDS * 1000;
+  const settings = await readSystemSettings(env);
+  const sessionTtlSeconds = settings.security.sessionMinutes * 60;
+  const expiresAt = Date.now() + sessionTtlSeconds * 1000;
   await env.ACCESS_KV.put(INTERNAL_SESSION_PREFIX + hash, JSON.stringify({
     username: user.username, createdAt: Date.now(), expiresAt
-  }), { expirationTtl: INTERNAL_SESSION_TTL_SECONDS });
-  return { token, expiresIn: INTERNAL_SESSION_TTL_SECONDS, expiresAt };
+  }), { expirationTtl: sessionTtlSeconds });
+  return { token, expiresIn: sessionTtlSeconds, expiresAt };
 }
 async function revokeInternalSessions(env, username) {
   const keys = await listAllKvKeys(env.ACCESS_KV, INTERNAL_SESSION_PREFIX);
@@ -1185,7 +1280,8 @@ async function recordInternalAudit(env, actor, action, target) {
       target: String(target || "").slice(0, 120),
       result: "success"
     };
-    await env.ACCESS_KV.put(INTERNAL_AUDIT_V2_PREFIX + id, JSON.stringify(record), { expirationTtl: 15552000 });
+    const settings = await readSystemSettings(env);
+    await env.ACCESS_KV.put(INTERNAL_AUDIT_V2_PREFIX + id, JSON.stringify(record), { expirationTtl: settings.security.auditRetentionDays * 86400 });
     return true;
   } catch { return false; }
 }
@@ -2308,6 +2404,8 @@ async function getTransferMemoActionPermissions(identity, actor, admin, env, set
 }
 async function canUseTransferMemos(identity, env) {
   if (!identity) return false;
+  const systemSettings = await readSystemSettings(env);
+  if (systemSettings.modules.transfer_memos === false) return false;
   if (isAdmin(identity.email, env, identity)) return true;
   if (identity.internal !== true || !identity.username) return false;
   const access = await readInternalAccess(env);
@@ -2824,7 +2922,7 @@ async function handlePdfToExcelAI(request, env, cors) {
     access = await readAccess(env);
     if (auth.internal === true) internalAccess = await readInternalAccess(env);
   } catch { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب حالياً." } }, 503, cors); }
-  if (!isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess)) {
+  if (!(await isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess))) {
     return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
   }
   try {
@@ -3387,7 +3485,7 @@ async function accountTreeIdentity(request, env) {
   const identity = await authenticated(request, env);
   const access = await readAccess(env);
   const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-  if (!isToolAllowed(identity.email || "", "account_tree", access, env, identity, internalAccess)) {
+  if (!(await isToolAllowed(identity.email || "", "account_tree", access, env, identity, internalAccess))) {
     throw Object.assign(new Error("حسابك لا يملك صلاحية مشاركة شجرة العمل."), { status: 403 });
   }
   return identity;
@@ -3397,7 +3495,7 @@ async function orgChartIdentity(request, env) {
   const identity = await authenticated(request, env);
   const access = await readAccess(env);
   const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-  if (!isToolAllowed(identity.email || "", "whiteboard", access, env, identity, internalAccess)) {
+  if (!(await isToolAllowed(identity.email || "", "whiteboard", access, env, identity, internalAccess))) {
     throw Object.assign(new Error("حسابك لا يملك صلاحية استخدام استوديو الإبداع."), { status: 403 });
   }
   return identity;
@@ -3777,6 +3875,13 @@ const origin = request.headers.get("Origin") || "";
     }
 
     // The academy directory is restricted to academy administrators and returns only fields needed for training reviews.
+    if (url.pathname.startsWith("/api/academy/")) {
+      const academySettings = await readSystemSettings(env);
+      if (academySettings.modules.employee_academy === false || academySettings.academy.enabled === false) {
+        return json({ error: { message: "أكاديمية تطوير الموظفين متوقفة حالياً من إعدادات مالك النظام." } }, 403, cors);
+      }
+    }
+
     if (url.pathname === "/api/academy/access" && request.method === "GET") {
       let identity;
       try { identity = await authenticated(request, env); }
@@ -3786,7 +3891,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManageAcademyManagers) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -3945,7 +4050,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const subject = String(identity && identity.claims && identity.claims.sub || "");
@@ -3979,7 +4084,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const body = await request.json();
@@ -4091,7 +4196,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const subject = String(identity && identity.claims && identity.claims.sub || "").trim();
@@ -4196,7 +4301,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4441,7 +4546,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4515,7 +4620,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4584,7 +4689,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4688,7 +4793,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4765,7 +4870,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const subject = String(identity && identity.claims && identity.claims.sub || "");
@@ -4891,7 +4996,7 @@ const origin = request.headers.get("Origin") || "";
       if (!canManage) {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
       }
@@ -4970,7 +5075,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const body = await request.json();
@@ -5014,7 +5119,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const body = await request.json();
@@ -5056,7 +5161,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const body = await request.json();
@@ -5144,7 +5249,7 @@ const origin = request.headers.get("Origin") || "";
       try {
         const access = await readAccess(env);
         const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
-        if (!isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess)) {
+        if (!(await isToolAllowed(identity.email || "", "employee_academy", access, env, identity, internalAccess))) {
           return json({ error: { message: "ليس لديك صلاحية استخدام أكاديمية تطوير الموظفين." } }, 403, cors);
         }
         const subject = String(identity && identity.claims && identity.claims.sub || "");
@@ -6758,9 +6863,10 @@ const origin = request.headers.get("Origin") || "";
         const access = await readAccess(env);
         const internalAccess = auth.internal === true ? await readInternalAccess(env) : null;
         const admin = isAdmin(email, env, auth);
+        const systemSettings = await readSystemSettings(env);
         const tools = {};
-        for (const id of TOOL_IDS) tools[id] = isToolAllowed(email, id, access, env, auth, internalAccess);
-        if (auth.internal === true && !tools.transfer_memos) {
+        for (const id of TOOL_IDS) tools[id] = await isToolAllowed(email, id, access, env, auth, internalAccess, systemSettings);
+      if (auth.internal === true && !tools.transfer_memos && systemSettings.modules.transfer_memos !== false) {
           const assigned = internalAccess && internalAccess.users && internalAccess.users[auth.username] || {};
           const memoSettings = await readTransferMemoAdminSettings(env);
           const memoActions = transferMemoActionPermissionsForUser(auth.username, assigned, memoSettings);
@@ -6808,7 +6914,8 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
           return item.active && changed && !REMINDER_REPEAT_INTERVALS.has(Number(item.repeatEveryMinutes));
         });
         let push = { configured: !!configuredVapid(env), sent: 0, removed: 0 };
-        if (changedActive.length) {
+        const notificationSettings = await readSystemSettings(env);
+        if (changedActive.length && notificationSettings.notifications.publicPushEnabled) {
           try { push = await publishReminderPush(env, changedActive); }
           catch { push = { configured: !!configuredVapid(env), sent: 0, removed: 0, deliveryError: true }; }
         }
@@ -7525,6 +7632,80 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر إعداد تقرير المطابقة." } }, 503, cors);
       }
+    }
+
+
+    if (url.pathname === "/api/system/public-settings" && request.method === "GET") {
+      try {
+        const settings = await readSystemSettings(env);
+        return json({
+          settings: {
+            identity: settings.identity,
+            appearance: settings.appearance
+          }
+        }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل هوية مركز الأدوات." } }, 503, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/system-settings" && (request.method === "GET" || request.method === "PUT")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) {
+        return json({ error: { message: "إعدادات النظام العامة متاحة لمالك النظام فقط." } }, 403, cors);
+      }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن إعدادات النظام ACCESS_KV غير متاح." } }, 503, cors);
+      try {
+        if (request.method === "GET") return json({ settings: await readSystemSettings(env) }, 200, cors);
+        const previous = await readSystemSettings(env);
+        const incoming = cleanSystemSettingsInput(await request.json());
+        incoming.backup = previous.backup;
+        incoming.updatedAt = new Date().toISOString();
+        await env.ACCESS_KV.put(SYSTEM_SETTINGS_KEY, JSON.stringify(incoming));
+        await recordInternalAudit(env, auth, "system_settings_updated", "system-settings");
+        return json({ ok: true, settings: incoming }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر حفظ إعدادات النظام." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/system-settings/backup-completed" && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "تسجيل النسخ الاحتياطي متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن إعدادات النظام غير متاح." } }, 503, cors);
+      try {
+        const body = await request.json();
+        const settings = await readSystemSettings(env);
+        settings.backup.lastExportAt = new Date().toISOString();
+        settings.backup.lastExportRecords = Math.max(0, Math.min(1000000, Math.floor(Number(body.recordCount) || 0)));
+        settings.updatedAt = settings.backup.lastExportAt;
+        await env.ACCESS_KV.put(SYSTEM_SETTINGS_KEY, JSON.stringify(settings));
+        await recordInternalAudit(env, auth, "system_backup_exported", String(settings.backup.lastExportRecords));
+        return json({ ok: true, backup: settings.backup }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تسجيل النسخة الاحتياطية." } }, 400, cors);
+      }
+    }
+
+    if (url.pathname === "/api/admin/system-health" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "فحص حالة النظام متاح لمالك النظام فقط." } }, 403, cors);
+      const checks = [
+        { id: "storage", label: "مخزن البيانات ACCESS_KV", ready: !!env.ACCESS_KV, detail: env.ACCESS_KV ? "مرتبط بالخادم" : "غير مرتبط" },
+        { id: "assets", label: "ملفات واجهة الموقع", ready: !!env.ASSETS, detail: env.ASSETS ? "ربط الأصول متاح" : "ربط الأصول غير متاح" },
+        { id: "firebase", label: "مشروع Firebase", ready: !!String(env.FIREBASE_PROJECT_ID || "").trim(), detail: env.FIREBASE_PROJECT_ID ? "معرّف المشروع مضبوط" : "معرّف المشروع غير مضبوط" },
+        { id: "firebase-admin", label: "إدارة حسابات Firebase", ready: !!(env.FIREBASE_SERVICE_ACCOUNT_EMAIL && env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY), detail: env.FIREBASE_SERVICE_ACCOUNT_EMAIL && env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY ? "بيانات حساب الخدمة موجودة" : "تحتاج إلى إعداد حساب الخدمة" },
+        { id: "push", label: "إشعارات الأجهزة", ready: !!configuredVapid(env), detail: configuredVapid(env) ? "مفاتيح VAPID موجودة" : "مفاتيح VAPID غير مكتملة" },
+        { id: "ai", label: "خدمة الذكاء الاصطناعي", ready: !!env.GEMINI_API_KEY, detail: env.GEMINI_API_KEY ? "المفتاح مضبوط" : "مفتاح الخدمة غير مضبوط" },
+        { id: "python", label: "خدمة Python", ready: !!String(env.PYTHON_SERVICE_URL || "").trim(), detail: env.PYTHON_SERVICE_URL ? "عنوان الخدمة مضبوط؛ لم يتم اختبار الاتصال الخارجي" : "عنوان خدمة Python غير مضبوط" }
+      ];
+      return json({ generatedAt: new Date().toISOString(), checks }, 200, cors);
     }
 
     if (url.pathname === "/api/admin/context" && request.method === "GET") {
@@ -9451,7 +9632,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       } catch {
         return json({ error: { message: "تعذّر قراءة صلاحيات الحساب حالياً." } }, 503, cors);
       }
-      if (!isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess)) {
+      if (!(await isToolAllowed(auth.email, "pdf", access, env, auth, internalAccess))) {
         return json({ error: { message: "لا تملك صلاحية استخدام أداة PDF إلى Excel." } }, 403, cors);
       }
       if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
@@ -9532,7 +9713,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       access = await readAccess(env);
       if (auth.internal === true) internalAccess = await readInternalAccess(env);
     } catch (error) { return json({ error: { message: "تعذّر قراءة صلاحيات الحساب. تأكد من ربط ACCESS_KV." } }, 503, cors); }
-    if (!isToolAllowed(email, toolId, access, env, auth, internalAccess)) {
+    if (!(await isToolAllowed(email, toolId, access, env, auth, internalAccess))) {
       return json({ error: { message: "لا تملك صلاحية استخدام هذه الأداة. اطلب من المدير تفعيلها لحسابك." } }, 403, cors);
     }
 

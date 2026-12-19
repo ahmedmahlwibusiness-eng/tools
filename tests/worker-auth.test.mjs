@@ -60,7 +60,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=67') ||
+   !loginHtml.includes('assets/core.js?v=73') ||
    !loginHtml.includes('assets/tools.css?v=51') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
@@ -708,6 +708,64 @@ const ownerProfileUpdate=await worker.fetch(new Request('https://worker.test/api
 if(ownerProfileUpdate.status!==200||JSON.parse(kvData.get('internal-user:siteowner')).jobTitle!=='مالك النظام') {
  throw new Error('system owner could not set or update their own job title');
 }
+
+const systemSettingsBeforeResponse=await worker.fetch(new Request('https://worker.test/api/admin/system-settings',{headers:ownerHeaders}),env);
+const systemSettingsBefore=await systemSettingsBeforeResponse.json();
+if(systemSettingsBeforeResponse.status!==200||systemSettingsBefore.settings.schemaVersion!==1||!systemSettingsBefore.settings.modules) {
+ throw new Error('system owner could not load the central system settings');
+}
+const systemSettingsUpdateResponse=await worker.fetch(new Request('https://worker.test/api/admin/system-settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify({
+  identity:{siteName:'مركز الاختبار',logoUrl:'http://unsafe.example/logo.png',primaryColor:'#123456',secondaryColor:'#654321'},
+  appearance:{defaultTheme:'dark',defaultSize:110,defaultFont:'تجوال',defaultHeadingFont:'أميري'},
+  modules:{pdf:false,employee_academy:false,transfer_memos:false},
+  security:{sessionMinutes:45,auditRetentionDays:90},
+  notifications:{publicPushEnabled:false},
+  academy:{enabled:false},
+  backup:{reminderDays:14}
+ })
+}),env);
+const systemSettingsUpdated=await systemSettingsUpdateResponse.json();
+if(systemSettingsUpdateResponse.status!==200||systemSettingsUpdated.settings.identity.siteName!=='مركز الاختبار'||
+   systemSettingsUpdated.settings.identity.logoUrl!==''||systemSettingsUpdated.settings.modules.pdf!==false||
+   systemSettingsUpdated.settings.academy.enabled!==false||systemSettingsUpdated.settings.security.sessionMinutes!==45||
+   systemSettingsUpdated.settings.security.auditRetentionDays!==90) {
+ throw new Error('system settings were not normalized and persisted safely: '+JSON.stringify(systemSettingsUpdated));
+}
+const publicSystemSettingsResponse=await worker.fetch(new Request('https://worker.test/api/system/public-settings',{headers:{Origin:env.TOOLS_ORIGIN}}),env);
+const publicSystemSettings=await publicSystemSettingsResponse.json();
+if(publicSystemSettingsResponse.status!==200||publicSystemSettings.settings.identity.siteName!=='مركز الاختبار'||
+   publicSystemSettings.settings.appearance.defaultTheme!=='dark'||publicSystemSettings.settings.appearance.defaultFont!=='تجوال'||publicSystemSettings.settings.appearance.defaultHeadingFont!=='أميري'||Object.hasOwn(publicSystemSettings.settings,'modules')) {
+ throw new Error('public settings did not expose only sanitized brand and appearance defaults');
+}
+const globallyRestrictedOwnerPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{headers:ownerHeaders}),env);
+const restrictedOwnerTools=await globallyRestrictedOwnerPermissions.json();
+if(globallyRestrictedOwnerPermissions.status!==200||restrictedOwnerTools.tools.pdf!==false||restrictedOwnerTools.tools.employee_academy!==false) {
+ throw new Error('globally disabled modules were still allowed by per-user permission resolution');
+}
+const disabledAcademyResponse=await worker.fetch(new Request('https://worker.test/api/academy/access',{headers:{Origin:env.TOOLS_ORIGIN}}),env);
+if(disabledAcademyResponse.status!==403) throw new Error('disabled employee academy remained accessible through its management endpoint');
+const disabledTransferMemoResponse=await worker.fetch(new Request('https://worker.test/api/transfer-memos',{headers:ownerHeaders}),env);
+if(disabledTransferMemoResponse.status!==403) throw new Error('disabled transfer memo module remained accessible to the owner');
+
+
+const backupCompletedResponse=await worker.fetch(new Request('https://worker.test/api/admin/system-settings/backup-completed',{
+ method:'POST',headers:ownerHeaders,body:JSON.stringify({recordCount:123})
+}),env);
+const backupCompleted=await backupCompletedResponse.json();
+if(backupCompletedResponse.status!==200||backupCompleted.backup.lastExportRecords!==123||!backupCompleted.backup.lastExportAt) {
+ throw new Error('successful encrypted backup completion was not recorded');
+}
+const systemHealthResponse=await worker.fetch(new Request('https://worker.test/api/admin/system-health',{headers:ownerHeaders}),env);
+const systemHealth=await systemHealthResponse.json();
+if(systemHealthResponse.status!==200||!Array.isArray(systemHealth.checks)||systemHealth.checks.some(item=>/PRIVATE_KEY|GEMINI_API_KEY/.test(JSON.stringify(item)))) {
+ throw new Error('system health overview failed or exposed private configuration');
+}
+const systemSettingsRestore=await worker.fetch(new Request('https://worker.test/api/admin/system-settings',{
+ method:'PUT',headers:ownerHeaders,body:JSON.stringify(systemSettingsBefore.settings)
+}),env);
+if(systemSettingsRestore.status!==200) throw new Error('test could not restore baseline system settings');
+
 // New Firebase accounts remain blocked until an owner approves their membership request.
 const applicantUnverifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',false);
 const applicantRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{

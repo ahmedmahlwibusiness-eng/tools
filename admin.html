@@ -60,6 +60,17 @@
 .save-bar[hidden]{display:none}
 .save-bar small{color:var(--muted)}
 @media(max-width:650px){.admin-shell{padding-top:1rem}.admin-hero{padding:1.2rem}.directory-row{grid-template-columns:1fr;gap:.65rem}.directory-name{display:grid;grid-template-columns:1fr}.directory-permissions{grid-template-columns:repeat(auto-fill,104px);grid-auto-rows:104px;justify-content:start}.directory-toolbar .btn{flex:1}}
+.system-module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.65rem}
+.system-module-item{display:flex;align-items:center;gap:.6rem;min-height:54px;padding:.7rem .85rem;border:1px solid var(--line);border-radius:13px;background:var(--bg);font-size:.87rem}
+.system-module-item input{width:1.1rem;height:1.1rem;accent-color:var(--c1);flex:none}
+.system-health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.65rem}
+.system-health-item{display:grid;gap:.25rem;padding:.85rem;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.system-health-item strong{font-size:.88rem}
+.system-health-item small{color:var(--muted)}
+.system-health-state{font-size:.75rem;font-weight:800}
+.system-health-state.ready{color:#16803c}.system-health-state.missing{color:#b42318}
+.system-settings-help{margin:0;color:var(--muted);font-size:.83rem;line-height:1.7}
+
 .reminder-admin-row{display:grid;gap:.65rem;padding:1rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
 .reminder-admin-row .reminder-head{display:flex;justify-content:space-between;gap:.7rem;align-items:center;flex-wrap:wrap}
 .reminder-admin-row .reminder-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:.88rem}
@@ -84,6 +95,7 @@
   <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="accounts"> <span>👥</span> الحسابات والصلاحيات</button>
   <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="access"><span>🛡️</span> إدارة الصلاحيات</button>
   <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="system"><span>⚙️</span> إعدادات النظام</button>
+  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="general" data-admin-owner-only hidden><span>🎛️</span> الإعدادات العامة</button>
   <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="reminders"><span>🔔</span> التذكيرات والتنبيهات</button>
  </nav>
  <div class="admin-tab-panel" data-admin-panel="accounts">
@@ -415,6 +427,73 @@
  </details>
  </div>
 
+
+ <div class="admin-tab-panel" data-admin-panel="general" hidden>
+  <section class="admin-card" id="system-settings-panel" aria-labelledby="system-settings-title">
+   <div class="section-head"><div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🎛️</span><div><h2 id="system-settings-title">الإعدادات العامة لمركز الأدوات</h2><p>هوية المركز ومظهره والوحدات والسياسات التشغيلية. تُحفظ مركزياً وتُطبّق على جميع المستخدمين بحسب نوع الإعداد.</p></div></div><span class="status-pill">مالك النظام فقط</span></div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>هوية مركز الأدوات</h3><p>تظهر الهوية في واجهة المركز لجميع المستخدمين.</p></div></div>
+    <div class="admin-grid">
+     <label class="admin-field">اسم المركز<input id="sys-site-name" type="text" maxlength="80" placeholder="مركز أدوات - تطوير الذات"></label>
+     <label class="admin-field">رابط الشعار (HTTPS)<input id="sys-logo-url" type="url" maxlength="2048" dir="ltr" placeholder="https://example.com/logo.png"></label>
+     <label class="admin-field">اللون الرئيسي<input id="sys-primary-color" type="color" value="#4338ca"></label>
+     <label class="admin-field">اللون الثانوي<input id="sys-secondary-color" type="color" value="#0d9488"></label>
+    </div>
+    <p class="system-settings-help">استخدم رابط صورة HTTPS مباشر للشعار. الروابط غير الآمنة أو غير الصحيحة لن تُحفظ.</p>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>إعدادات الواجهة الافتراضية</h3><p>تُطبق على من لم يحفظ مظهراً شخصياً. إعدادات المستخدم الشخصية تبقى محفوظة ولا تُستبدل.</p></div></div>
+    <div class="admin-grid">
+     <label class="admin-field">الوضع الافتراضي<select id="sys-default-theme"><option value="auto">تلقائي حسب الجهاز</option><option value="light">فاتح</option><option value="dark">داكن</option><option value="sepia">قراءة مريحة (بني)</option></select></label>
+     <label class="admin-field">حجم الخط الافتراضي (%)<input id="sys-default-size" type="number" min="85" max="150" step="5" value="100"></label>
+     <label class="admin-field">الخط الافتراضي
+      <select id="sys-default-font">
+       <option value="بلكس">IBM Plex Sans Arabic</option><option value="تجوال">Tajawal</option><option value="القاهرة">Cairo</option><option value="المراعي">Almarai</option><option value="كوفي">Noto Kufi Arabic</option><option value="أميري">Amiri</option><option value="الإسكندرية">Alexandria</option><option value="ريم">Reem Kufi</option><option value="مركزي">Markazi Text</option><option value="المسيري">El Messiri</option><option value="تشانغا">Changa</option>
+      </select>
+     </label>
+     <label class="admin-field">خط العناوين
+      <select id="sys-default-heading-font">
+       <option value="لاليزار">Lalezar</option><option value="بلكس">IBM Plex Sans Arabic</option><option value="تجوال">Tajawal</option><option value="القاهرة">Cairo</option><option value="المراعي">Almarai</option><option value="كوفي">Noto Kufi Arabic</option><option value="أميري">Amiri</option><option value="الإسكندرية">Alexandria</option><option value="ريم">Reem Kufi</option><option value="مركزي">Markazi Text</option><option value="المسيري">El Messiri</option><option value="تشانغا">Changa</option>
+      </select>
+     </label>
+    </div>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>إدارة الوحدات والأدوات</h3><p>إيقاف الوحدة يمنع ظهورها واستخدام واجهاتها البرمجية للمستخدمين، حتى لو كانت لديهم صلاحية فردية.</p></div><span class="status-pill">تحكم مركزي</span></div>
+    <div id="sys-modules" class="system-module-grid"></div>
+    <p class="system-settings-help">وحدة الأجر الإضافي تبقى متوقفة حتى اكتمال إعادة بنائها واختبارها.</p>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>سياسات الحسابات والأمان</h3><p>تُطبق مدة الجلسة على تسجيلات الدخول الداخلية الجديدة، والاحتفاظ على سجلات التدقيق الجديدة.</p></div></div>
+    <div class="admin-grid">
+     <label class="admin-field">مدة جلسة الدخول الداخلية (دقيقة)<input id="sys-session-minutes" type="number" min="30" max="1440" step="30" value="720"></label>
+     <label class="admin-field">الاحتفاظ بسجل التدقيق (يوم)<input id="sys-audit-days" type="number" min="30" max="365" step="15" value="180"></label>
+    </div>
+    <p class="system-settings-help">المدى المسموح لمدة الجلسة من 30 إلى 1440 دقيقة، وللاحتفاظ بسجل التدقيق من 30 إلى 365 يوماً. تغيير مدة الجلسة لا يمدد الجلسات القائمة.</p>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>الإشعارات والأكاديمية</h3><p>تحكم في إرسال تذكيرات الأجهزة وتوفر أكاديمية الموظفين.</p></div></div>
+    <label class="admin-check"><input id="sys-public-push" type="checkbox" checked> السماح بإشعارات التذكيرات العامة للأجهزة</label>
+    <label class="admin-check"><input id="sys-private-push" type="checkbox" checked> السماح بإشعارات التذكيرات والمهام الشخصية</label>
+    <label class="admin-check"><input id="sys-academy-enabled" type="checkbox" checked> تشغيل أكاديمية تطوير الموظفين</label>
+    <p class="system-settings-help">عند إيقاف إشعارات نوع معين تبقى بيانات التذكيرات محفوظة، لكن يتوقف إرسال إشعارات ذلك النوع. إيقاف الأكاديمية يمنع استخدامها عبر الواجهات المحمية.</p>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>سياسة النسخ الاحتياطي</h3><p>تذكير بإنشاء نسخة مشفرة يدوياً؛ لا تُنزّل النسخ تلقائياً إلى الخادم.</p></div></div>
+    <div class="admin-grid">
+     <label class="admin-field">التذكير بالنسخ كل (يوم)<input id="sys-backup-reminder-days" type="number" min="1" max="365" step="1" value="30"></label>
+     <div class="admin-field"><span>آخر نسخة مشفرة</span><div id="sys-backup-last" class="directory-empty" aria-live="polite">لم تُسجل نسخة احتياطية بعد.</div></div>
+    </div>
+    <p class="system-settings-help">يُسجل النظام تاريخ آخر تنزيل ناجح للنسخة المشفرة وعدد السجلات. يجب الاحتفاظ بملف النسخة وكلمة مرورها في مكانين آمنين منفصلين.</p>
+   </div>
+   <div class="admin-card">
+    <div class="section-head"><div><h3>فحص حالة الخدمات</h3><p>فحص وجود روابط وإعدادات الخدمات المرتبطة. لا يكشف مفاتيح أو أسرار الخادم، ولا يُعد اختبار اتصال خارجي.</p></div><button class="btn" type="button" id="refresh-system-health">تحديث الفحص</button></div>
+    <div id="system-health-status" class="muted" aria-live="polite">لم يتم تشغيل الفحص بعد.</div>
+    <div id="system-health-grid" class="system-health-grid"></div>
+   </div>
+   <div class="directory-actions"><span id="system-settings-status" class="muted" role="status" aria-live="polite">جارٍ تحميل الإعدادات…</span><button class="btn primary" type="button" id="save-system-settings">حفظ الإعدادات العامة</button></div>
+  </section>
+ </div>
  <div class="save-bar" id="member-permissions-save-bar" hidden>
   <div><strong>حفظ صلاحيات الأعضاء</strong><br><small id="save-msg" aria-live="polite">احفظ بعد تعديل اسم أو صلاحية.</small></div>
   <button class="btn primary" id="save-all" type="button">حفظ الصلاحيات</button>
@@ -423,7 +502,7 @@
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=72"></script><script src="assets/admin.js?v=71"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=73"></script><script src="assets/admin.js?v=72"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
  var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));

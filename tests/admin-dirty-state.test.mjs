@@ -24,3 +24,27 @@ test("admin blocks recurring public reminders that expire before the first notif
   assert.match(source, /selectedRepeat&&expiresAt&&Date\.parse\(expiresAt\)<=Date\.now\(\)\+selectedRepeat\*60000/);
   assert.match(source, /تاريخ الانتهاء يسبق موعد أول إشعار متكرر/);
 });
+
+
+test("owner system settings are persisted centrally and applied to public appearance and access policy", async () => {
+  const adminHtml = await readFile(new URL("../admin.html", import.meta.url), "utf8");
+  const adminScript = await readFile(new URL("../assets/admin.js", import.meta.url), "utf8");
+  const coreScript = await readFile(new URL("../assets/core.js", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
+  assert.match(adminHtml, /data-admin-tab="general"/);
+  assert.match(adminHtml, /id="sys-modules"/);
+  assert.match(adminHtml, /id="sys-session-minutes"/);
+  assert.match(adminHtml, /id="sys-default-font"/);
+  assert.match(adminHtml, /id="sys-default-heading-font"/);
+  assert.match(adminScript, /request\('\/api\/admin\/system-settings','PUT'/);
+  assert.match(adminScript, /request\('\/api\/admin\/system-health','GET'/);
+  assert.match(adminScript, /backup-completed/);
+  assert.match(coreScript, /\/api\/system\/public-settings/);
+  assert.match(coreScript, /site-name-logo/);
+  assert.match(coreScript, /appearance\.defaultHeadingFont/);
+  assert.match(worker, /SYSTEM_SETTINGS_KEY/);
+  assert.match(worker, /defaultHeadingFont/);
+  assert.match(worker, /if \(settings\.modules\[id\] === false/);
+  assert.match(worker, /settings\.security\.sessionMinutes \* 60/);
+  assert.match(worker, /settings\.security\.auditRetentionDays \* 86400/);
+});

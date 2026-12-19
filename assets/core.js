@@ -512,7 +512,20 @@ var APPEARANCE_PRESETS={
 var DEFAULT_APPEARANCE={mode:"light",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
 var appearancePrefs=null,appearancePrefsAccount="",appearancePrefsLoaded=false,appearanceSaveTimer=null,appearanceLoadSequence=0;
 var appearanceMedia=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null;
-function defaultAppearance(){return Object.assign({},DEFAULT_APPEARANCE)}
+function defaultAppearance(){
+ var result=Object.assign({},DEFAULT_APPEARANCE),publicSettings=window.TG_SYSTEM_PUBLIC||{};
+ var identity=publicSettings.identity||{},appearance=publicSettings.appearance||{};
+ if(["auto","light","dark","sepia"].includes(appearance.defaultTheme))result.mode=appearance.defaultTheme;
+ if(Number.isFinite(Number(appearance.defaultSize)))result.size=Math.min(150,Math.max(85,Number(appearance.defaultSize)));
+ if(APPEARANCE_FONTS[appearance.defaultFont])result.font=appearance.defaultFont;
+ if(APPEARANCE_FONTS[appearance.defaultHeadingFont]){
+  result.headFont=appearance.defaultHeadingFont;
+  result.logoFont=appearance.defaultHeadingFont;
+ }
+ if(identity.primaryColor&&/^#[0-9a-f]{6}$/i.test(identity.primaryColor))result.color=identity.primaryColor;
+ if(identity.secondaryColor&&/^#[0-9a-f]{6}$/i.test(identity.secondaryColor))result.secondaryColor=identity.secondaryColor;
+ return result;
+}
 function appearanceIdentity(){
  if(!loggedIn()||!session)return "";
  if(session.internal===true)return "internal:"+String(session.username||"").trim().toLowerCase();
@@ -940,7 +953,10 @@ function chrome(){
  ]):null;
  var homeSearchToggle=null;
  var reminderSide=el('div',{'class':'head-reminders','id':'head-reminders','aria-label':'البحث والمدونة والمتصلون والتذكيرات والإشعارات'},[homeSearchToggle,blog,communications,onlineButton,notifications]);
- var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')])]);
+ var logoUrl=String((window.TG_SYSTEM_PUBLIC&&window.TG_SYSTEM_PUBLIC.identity&&window.TG_SYSTEM_PUBLIC.identity.logoUrl)||'');
+ var siteMark=logoUrl?el('img',{'class':'site-name-logo',src:logoUrl,alt:'',style:'width:2.1rem;height:2.1rem;object-fit:contain;border-radius:10px;flex:none'}):el('span',{'class':'site-name-mark','aria-hidden':'true'},[icon('sparkle')]);
+ var siteName=el('a',{'class':'site-name',href:'./'},[el('span',{text:name}),siteMark]);
+ if(here==='index.html'||here==='')D.title=name;
  var brand=el(here==='index.html'||here===''?'h1':'div',{'class':'site-brand-heading'},[siteName]);
  var header=el('header',{'class':'site-head'},[
   el('div',{'class':'wrap head-row'},[reminderSide,brand,acts])
@@ -1241,6 +1257,18 @@ function loginPage(){
   slot.appendChild(layout);
 }
 /* ---------- استلام تذكرة انتقال آمنة من المدونة ---------- */
+
+function loadPublicSystemSettings(){
+ var base=workerBase();if(!base)return Promise.resolve(false);
+ return fetch(base+'/api/system/public-settings',{headers:{'Accept':'application/json'},cache:'no-store'})
+  .then(function(response){if(!response.ok)throw new Error('Public system settings unavailable');return response.json()})
+  .then(function(data){
+   window.TG_SYSTEM_PUBLIC=data&&data.settings&&typeof data.settings==='object'?data.settings:{};
+   var identity=window.TG_SYSTEM_PUBLIC.identity||{};
+   if(identity.siteName)C['اسم الموقع']=String(identity.siteName).slice(0,80);
+   return true;
+  });
+}
 function workerBase(){var u=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();return /^https:\/\//i.test(u)?u.replace(/\/$/,''):''}
 var presenceHeartbeatTimer=null,presenceRefreshTimer=null,presenceBusy=false,presenceListBusy=false,presenceCountBusy=false,presenceUsers=[],presenceVisibilityBound=false,presenceStopping=false,presenceHeartbeatPromise=null;
 function paintOnlineUsersPanel(){
@@ -1492,7 +1520,21 @@ function init(){
  if(AUTH_KEY){try{authClient()}catch(e){}}
  if(loggedIn())loadAccountAppearance(true);
  if(loggedIn()&&!onLoginPage())loadRemindersWidget();
- chrome();refreshPremiumSidebar();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}}
+ chrome();refreshPremiumSidebar();loadNotificationsWidget();paintNav();paintCards();authSubs.push(paintNav,paintCards,refreshPremiumSidebar,function(){if(loggedIn()){startChatInboxWatch();startPresenceMonitor()}else{stopChatInboxWatch();stopPresenceMonitor()}});decorateButtons(D.body);if(window.MutationObserver){var buttonObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.target&&record.target.nodeType===1)decorateButton(record.target);record.addedNodes.forEach(function(node){decorateButtons(node)})})});buttonObserver.observe(D.body,{childList:true,subtree:true})}paintAuth();loginPage();if(loggedIn()){trackCurrentMember();startPresenceMonitor();if(!$('.tgt[data-tool]'))verify();else if(session.exp<Date.now())getToken()}
+ loadPublicSystemSettings().then(function(){
+  if(loggedIn())loadAccountAppearance(true);else resetAppearanceForGuest();
+  var siteText=D.querySelector('.site-name > span:first-child');
+  if(siteText)siteText.textContent=C['اسم الموقع']||'مركز أدوات - تطوير الذات';
+  var logoUrl=String((window.TG_SYSTEM_PUBLIC&&window.TG_SYSTEM_PUBLIC.identity&&window.TG_SYSTEM_PUBLIC.identity.logoUrl)||'');
+  var siteMark=D.querySelector('.site-name-mark');
+  if(logoUrl&&siteMark){
+   var logo=el('img',{'class':'site-name-logo',src:logoUrl,alt:'',style:'width:2.1rem;height:2.1rem;object-fit:contain;border-radius:10px;flex:none'});
+   siteMark.replaceWith(logo);
+  }
+  if(location.pathname.split('/').pop()==='index.html'||location.pathname.endsWith('/'))D.title=C['اسم الموقع']||'مركز أدوات - تطوير الذات';
+  refreshPremiumSidebar();paintNav();paintCards();
+ }).catch(function(){});
+}
 
 window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();
