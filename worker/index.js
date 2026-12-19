@@ -4321,8 +4321,15 @@ const origin = request.headers.get("Origin") || "";
           const saved = await env.ACCESS_KV.get(ACADEMY_COMPETENCIES_KEY, "json");
           const all = Array.isArray(saved && saved.competencies) ? saved.competencies : [];
           const profile = canManage ? null : await academyLearnerProfile(env, identity);
+          const catalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
+          const publishedCourseIds = new Set((Array.isArray(catalog && catalog.courses) ? catalog.courses : [])
+            .filter(course => course && course.status === "published").map(course => String(course.id || "")));
           const competencies = all.filter(item => canManage || (item.active === true &&
-            academyAudienceListMatches(profile, item.departments, item.jobTitles)));
+            academyAudienceListMatches(profile, item.departments, item.jobTitles)))
+            .map(item => canManage ? item : {
+              ...item,
+              courseIds: (Array.isArray(item.courseIds) ? item.courseIds : []).filter(id => publishedCourseIds.has(String(id)))
+            });
           return json({ competencies, canManage, updatedAt: String(saved && saved.updatedAt || "") }, 200, cors);
         }
         const body = await request.json();
@@ -4332,7 +4339,7 @@ const origin = request.headers.get("Origin") || "";
         const ids = new Set();
         const courseCatalog = await env.ACCESS_KV.get("academy-courses-v1", "json");
         const knownCourses = new Set((Array.isArray(courseCatalog && courseCatalog.courses) ? courseCatalog.courses : [])
-          .filter(course => course && course.status === "published").map(course => String(course.id || "")));
+          .filter(course => course && course.id).map(course => String(course.id || "")));
         const competencies = body.competencies.map(item => {
           if (!item || typeof item !== "object") throw new Error("بيانات إحدى الكفاءات غير صالحة.");
           const id = String(item.id || "").trim();
@@ -4430,11 +4437,13 @@ const origin = request.headers.get("Origin") || "";
           ids.add(id);
           const title = String(item.title || "").trim().slice(0, 140);
           const courseId = String(item.courseId || "").trim();
-          const course = courses.find(candidate => candidate.id === courseId && candidate.status === "published");
-          if (!title || !course) throw new Error("اختر دورة منشورة واكتب عنواناً واضحاً للتكليف.");
+          const course = courses.find(candidate => candidate.id === courseId);
+          const previous = previousById.get(id);
+          if (!title || (!course && !previous) || (course && course.status !== "published" && !previous)) {
+            throw new Error("التكليف الجديد يجب أن يرتبط بدورة منشورة. يمكن إيقاف أو تحديث تكليف سابق حتى بعد أرشفة دورته.");
+          }
           const dueAt = String(item.dueAt || "").trim();
           if (dueAt && !/^\d{4}-\d{2}-\d{2}$/.test(dueAt)) throw new Error("تاريخ استحقاق التكليف غير صالح.");
-          const previous = previousById.get(id);
           const createdAt = String(previous && previous.createdAt || item.createdAt || new Date().toISOString()).slice(0, 40);
           return {
             id, title, courseId,
