@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const modelSource = await readFile(new URL('../assets/account-tree-model.js', import.meta.url), 'utf8');
 const page = await readFile(new URL('../account-tree.html', import.meta.url), 'utf8');
+const css = await readFile(new URL('../assets/account-tree.css', import.meta.url), 'utf8');
 const app = await readFile(new URL('../assets/account-tree.js', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
