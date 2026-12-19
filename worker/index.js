@@ -3566,7 +3566,7 @@ const origin = request.headers.get("Origin") || "";
         }
       }
       const grant = admin ? null : await academyManagerGrant(env, identity);
-      return json({ canManage: admin, canManageManagers: canManageAcademyManagers, canReview: canManageAcademyManagers || Boolean(grant), managerDepartments: grant ? academyCleanAudienceList(grant.departments) : [] }, 200, cors);
+      return json({ canManage: admin, canManageManagers: canManageAcademyManagers, canReview: admin || Boolean(grant), managerDepartments: grant ? academyCleanAudienceList(grant.departments) : [] }, 200, cors);
     }
 
     if (url.pathname === "/api/academy/managers" && (request.method === "GET" || request.method === "PUT")) {
