@@ -2948,6 +2948,8 @@ async function proxyToolsSite(request, url, env) {
 
 const ORG_CHART_SHARE_PREFIX = "org-chart-share:";
 const ORG_CHART_ROOM_PREFIX = "org-chart-room:";
+const ACCOUNT_TREE_OWNER_PREFIX = "account-tree-owner:";
+const ACCOUNT_TREE_LINK_PREFIX = "account-tree-link:";
 const ORG_CHART_STYLES = new Set(["ribbon","portrait","classic","executive","outline","circle","pill","compact"]);
 function cleanWhiteboardState(input) {
   if (!input || typeof input !== "object" || !Array.isArray(input.nodes) || !Array.isArray(input.edges)) {
@@ -3063,6 +3065,92 @@ function cleanOrgChartState(input) {
     edges: nodes.filter(node => node.parentId).map(node => ({ id: "edge_" + node.id, from: node.parentId, to: node.id }))
   };
 }
+
+export function cleanAccountTreeState(input) {
+  const modes = new Set(["accounts", "cost_centers", "org_structure"]);
+  if (!input || typeof input !== "object" || !modes.has(String(input.mode || "")) ||
+      !Array.isArray(input.accounts) || input.accounts.length > 5000) {
+    throw Object.assign(new Error("بيانات الشجرة غير صالحة أو تجاوزت 5000 عنصر."), { status: 400 });
+  }
+  if (enc.encode(JSON.stringify(input)).length > 6500000) {
+    throw Object.assign(new Error("حجم الشجرة أكبر من الحد المسموح للمشاركة."), { status: 413 });
+  }
+  const ids = new Set(), codes = new Set();
+  const text = (value, max, fallback = "") => String(value == null ? fallback : value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
+  const bool = value => value === true;
+  const number = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const accounts = input.accounts.map((raw, index) => {
+    const item = raw && typeof raw === "object" ? raw : {};
+    const id = text(item.id, 100);
+    const code = text(item.code || item.accountNo, 40);
+    const name = text(item.name, 140);
+    if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(id) || ids.has(id)) {
+      throw Object.assign(new Error("معرّف أحد عناصر الشجرة مكرر أو غير صالح."), { status: 400 });
+    }
+    if (!code || !name || codes.has(code)) {
+      throw Object.assign(new Error("يجب أن يكون لكل عنصر رمز واسم فريدان."), { status: 400 });
+    }
+    ids.add(id); codes.add(code);
+    const parentId = text(item.parentId, 100);
+    return {
+      id, code, name,
+      nameEn: text(item.nameEn, 140),
+      parentId,
+      classification: text(item.classification, 60, "other") || "other",
+      accountType: ["رئيسي", "فرعي"].includes(String(item.accountType || "")) ? String(item.accountType) : (parentId ? "فرعي" : "رئيسي"),
+      group: text(item.group, 90),
+      analyticType: text(item.analyticType, 60, "none") || "none",
+      cashFlowType: text(item.cashFlowType, 40, "none") || "none",
+      nature: text(item.nature, 30, "none") || "none",
+      reportType: text(item.reportType, 50, "all") || "all",
+      lastReconciliation: text(item.lastReconciliation, 20),
+      generalAccount: text(item.generalAccount, 40),
+      useCostCenters: bool(item.useCostCenters),
+      useProjects: bool(item.useProjects),
+      contractType: text(item.contractType, 50, "none") || "none",
+      modeType: text(item.modeType, 80),
+      responsible: text(item.responsible, 140),
+      modeExtra: text(item.modeExtra, 100),
+      branch: text(item.branch, 120),
+      locked: bool(item.locked),
+      productionLinked: bool(item.productionLinked),
+      stopped: bool(item.stopped),
+      notes: text(item.notes, 1000),
+      createdAt: number(item.createdAt, Date.now()),
+      updatedAt: number(item.updatedAt, number(item.createdAt, Date.now())),
+      createdBy: text(item.createdBy, 80, "مشارك"),
+      updatedBy: text(item.updatedBy, 80, "مشارك")
+    };
+  });
+  const byId = new Map(accounts.map(item => [item.id, item]));
+  accounts.forEach(item => {
+    if (item.parentId && !byId.has(item.parentId)) {
+      throw Object.assign(new Error("العنصر الأعلى المحدد غير موجود في الشجرة."), { status: 400 });
+    }
+    const seen = new Set([item.id]);
+    let cursor = item;
+    while (cursor && cursor.parentId) {
+      if (seen.has(cursor.parentId)) {
+        throw Object.assign(new Error("تحتوي الشجرة على ارتباط دائري غير مسموح."), { status: 400 });
+      }
+      seen.add(cursor.parentId);
+      cursor = byId.get(cursor.parentId);
+    }
+  });
+  return { mode: input.mode, accounts };
+}
+
+async function accountTreeIdentity(request, env) {
+  const identity = await authenticated(request, env);
+  const access = await readAccess(env);
+  const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+  if (!isToolAllowed(identity.email || "", "account_tree", access, env, identity, internalAccess)) {
+    throw Object.assign(new Error("حسابك لا يملك صلاحية مشاركة شجرة العمل."), { status: 403 });
+  }
+  return identity;
+}
+
 async function orgChartIdentity(request, env) {
   const identity = await authenticated(request, env);
   const access = await readAccess(env);
@@ -4158,8 +4246,92 @@ const origin = request.headers.get("Origin") || "";
     ].filter(Boolean));
 
     const isOrgChart = url.pathname === "/api/org-charts/share" || url.pathname === "/api/org-charts/live";
-    const sharePath = isOrgChart ? "/api/org-charts/share" : "/api/canvas/share";
-    const livePath = isOrgChart ? "/api/org-charts/live" : "/api/canvas/live";
+    const isAccountTree = url.pathname === "/api/account-trees/share" || url.pathname === "/api/account-trees/live";
+    const sharePath = isOrgChart ? "/api/org-charts/share" : isAccountTree ? "/api/account-trees/share" : "/api/canvas/share";
+    const livePath = isOrgChart ? "/api/org-charts/live" : isAccountTree ? "/api/account-trees/live" : "/api/canvas/live";
+    const expectedDocumentKind = isOrgChart ? "org-chart" : isAccountTree ? "account-tree" : "whiteboard";
+
+    if (url.pathname === "/api/account-trees/manage") {
+      if (!env.ACCESS_KV || !env.ORG_CHART_ROOMS) return json({ error: { message: "خدمة المشاركة المباشرة غير متاحة حالياً." } }, 503, cors);
+      const ownerToken = String(url.searchParams.get("token") || "");
+      if (!orgChartTokenValid(ownerToken)) return json({ error: { message: "جلسة مالك المشاركة غير صالحة." } }, 404, cors);
+      try {
+        const identity = await accountTreeIdentity(request, env);
+        const actor = orgChartActor(identity);
+        const ownerHash = await sha256Hex(ownerToken);
+        const ownerKey = ACCOUNT_TREE_OWNER_PREFIX + ownerHash;
+        const owner = await env.ACCESS_KV.get(ownerKey, "json");
+        const ownerShare = await env.ACCESS_KV.get(ORG_CHART_SHARE_PREFIX + ownerHash, "json");
+        if (!owner || !owner.roomId || !ownerShare || ownerShare.kind !== "owner" ||
+            ownerShare.documentKind !== "account-tree" || owner.ownerKey !== actor || ownerShare.ownerKey !== actor) {
+          return json({ error: { message: "لا تملك صلاحية إدارة روابط هذه الشجرة." } }, 403, cors);
+        }
+        const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(owner.roomId));
+        if (request.method === "GET") {
+          const listed = await env.ACCESS_KV.list({ prefix: ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":", limit: 100 });
+          const links = [];
+          for (const key of listed.keys || []) {
+            const record = await env.ACCESS_KV.get(key.name, "json");
+            if (!record || !record.linkToken) continue;
+            const liveShare = await env.ACCESS_KV.get(ORG_CHART_SHARE_PREFIX + record.linkHash, "json");
+            if (!liveShare) continue;
+            links.push({ token: record.linkToken, role: record.role === "edit" ? "edit" : "view", createdAt: record.createdAt });
+          }
+          links.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+          return json({ ok: true, links, mode: owner.mode, roomId: owner.roomId }, 200, cors);
+        }
+        if (request.method === "POST") {
+          const data = await request.json().catch(() => ({}));
+          const role = data && data.role === "edit" ? "edit" : "view";
+          const linkToken = orgChartToken(), linkHash = await sha256Hex(linkToken);
+          const createdAt = new Date().toISOString();
+          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({
+            roomId: owner.roomId, role, kind: "link", documentKind: "account-tree", ownerKey: actor, mode: owner.mode
+          }));
+          await env.ACCESS_KV.put(ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":" + linkHash, JSON.stringify({
+            roomId: owner.roomId, ownerKey: actor, ownerHash, linkHash, linkToken, role, createdAt
+          }));
+          return json({ ok: true, linkToken, role, createdAt }, 201, cors);
+        }
+        if (request.method === "DELETE") {
+          const data = await request.json().catch(() => ({}));
+          const roomKey = ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":";
+          const linkToken = String(data && data.linkToken || "");
+          if (data && data.all === true) {
+            const listed = await env.ACCESS_KV.list({ prefix: roomKey, limit: 100 });
+            for (const key of listed.keys || []) {
+              const record = await env.ACCESS_KV.get(key.name, "json");
+              if (record && record.linkHash) {
+                await env.ACCESS_KV.delete(ORG_CHART_SHARE_PREFIX + record.linkHash);
+                await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + record.linkHash, { method: "POST" }));
+              }
+              await env.ACCESS_KV.delete(key.name);
+            }
+            await env.ACCESS_KV.delete(ORG_CHART_SHARE_PREFIX + ownerHash);
+            await env.ACCESS_KV.delete(ownerKey);
+            await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + ownerHash, { method: "POST" }));
+            await room.fetch(new Request("https://org-chart-room.internal/destroy", { method: "POST" }));
+            await env.ACCESS_KV.delete(ORG_CHART_ROOM_PREFIX + owner.roomId);
+            return json({ ok: true, ended: true }, 200, cors);
+          }
+          if (!orgChartTokenValid(linkToken)) return json({ error: { message: "رابط المشاركة المحدد غير صالح." } }, 400, cors);
+          const linkHash = await sha256Hex(linkToken);
+          const linkKey = roomKey + linkHash;
+          const record = await env.ACCESS_KV.get(linkKey, "json");
+          if (!record || record.ownerHash !== ownerHash || record.roomId !== owner.roomId) {
+            return json({ error: { message: "لم يتم العثور على رابط المشاركة في هذه الشجرة." } }, 404, cors);
+          }
+          await env.ACCESS_KV.delete(linkKey);
+          await env.ACCESS_KV.delete(ORG_CHART_SHARE_PREFIX + linkHash);
+          await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + linkHash, { method: "POST" }));
+          return json({ ok: true, revoked: true }, 200, cors);
+        }
+        return json({ error: { message: "طريقة الطلب غير مدعومة لإدارة المشاركة." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّرت إدارة المشاركة." } }, Number(error && error.status) || 401, cors);
+      }
+    }
+
     if (url.pathname === sharePath || url.pathname === livePath) {
       if (!env.ACCESS_KV || !env.ORG_CHART_ROOMS) return json({ error: { message: "خدمة الحفظ والمشاركة المباشرة غير متاحة حالياً." } }, 503, cors);
       const token = String(url.searchParams.get("token") || "");
@@ -4170,7 +4342,7 @@ const origin = request.headers.get("Origin") || "";
         if (!orgChartTokenValid(token)) return json({ error: { message: "رابط المشاركة غير صالح أو الخدمة المباشرة غير متاحة." } }, 404, cors);
         const tokenHash = await sha256Hex(token);
         const share = await env.ACCESS_KV.get(ORG_CHART_SHARE_PREFIX + tokenHash, "json");
-        if (!share || !share.roomId || (share.documentKind === "org-chart") !== isOrgChart) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
+        if (!share || !share.roomId || share.documentKind !== expectedDocumentKind) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
         const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(share.roomId));
         return room.fetch(request);
       }
@@ -4179,30 +4351,48 @@ const origin = request.headers.get("Origin") || "";
         try {
           const contentLength = Number(request.headers.get("Content-Length") || 0);
           if (contentLength > 7400000) return json({ error: { message: "حجم المشروع أكبر من الحد المسموح." } }, 413, cors);
-          const identity = await orgChartIdentity(request, env);
+          const identity = isAccountTree ? await accountTreeIdentity(request, env) : await orgChartIdentity(request, env);
           const actor = orgChartActor(identity);
-          const rateKey = "org-chart-create-rate:" + await sha256Hex(actor);
+          const ratePrefix = isAccountTree ? "account-tree-create-rate:" : "org-chart-create-rate:";
+          const rateKey = ratePrefix + await sha256Hex(actor);
           const current = await env.ACCESS_KV.get(rateKey, "json");
           const now = Date.now();
           const rate = current && Number(current.windowStart) > now - 3600000 ? current : { windowStart: now, count: 0 };
           if (Number(rate.count || 0) >= 18) return json({ error: { message: "أنشأت روابط كثيرة خلال الساعة الماضية. حاول لاحقاً." } }, 429, cors);
           await env.ACCESS_KV.put(rateKey, JSON.stringify({ windowStart: rate.windowStart, count: Number(rate.count || 0) + 1 }), { expirationTtl: 3600 });
           const data = await request.json();
-          const cleanState = isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
+          const cleanState = isAccountTree ? cleanAccountTreeState(data && data.state) :
+            isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
           const requestedRole = data && data.role === "edit" ? "edit" : "view";
           const roomId = crypto.randomUUID();
           const linkToken = orgChartToken(), ownerToken = orgChartToken();
           const ownerHash = await sha256Hex(ownerToken), linkHash = await sha256Hex(linkToken);
           const ownerName = String(identity.displayName || identity.claims && identity.claims.name || identity.username || identity.email || "صاحب المشروع").slice(0, 80);
-          const documentKind = isOrgChart ? "org-chart" : "whiteboard";
-          const roomRecord = { roomId, ownerKey: actor, ownerName, documentKind, createdAt: new Date().toISOString() };
+          const documentKind = expectedDocumentKind;
+          const mode = isAccountTree ? cleanState.mode : "";
+          const roomRecord = { roomId, ownerKey: actor, ownerName, documentKind, mode, createdAt: new Date().toISOString() };
           await env.ACCESS_KV.put(ORG_CHART_ROOM_PREFIX + roomId, JSON.stringify(roomRecord));
           const room = env.ORG_CHART_ROOMS.get(env.ORG_CHART_ROOMS.idFromName(roomId));
-          const initialized = await room.fetch(new Request("https://org-chart-room.internal/initialize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: cleanState, documentKind }) }));
+          const initialized = await room.fetch(new Request("https://org-chart-room.internal/initialize", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: cleanState, documentKind })
+          }));
           if (!initialized.ok) throw Object.assign(new Error("تعذّر تهيئة مساحة المشاركة."), { status: 503 });
-          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + ownerHash, JSON.stringify({ roomId, role: "owner", kind: "owner", documentKind, ownerKey: actor }));
-          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({ roomId, role: requestedRole, kind: "link", documentKind, ownerKey: actor }));
-          return json({ linkToken, ownerToken, role: requestedRole }, 201, cors);
+          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + ownerHash, JSON.stringify({
+            roomId, role: "owner", kind: "owner", documentKind, ownerKey: actor, mode
+          }));
+          await env.ACCESS_KV.put(ORG_CHART_SHARE_PREFIX + linkHash, JSON.stringify({
+            roomId, role: requestedRole, kind: "link", documentKind, ownerKey: actor, mode
+          }));
+          if (isAccountTree) {
+            await env.ACCESS_KV.put(ACCOUNT_TREE_OWNER_PREFIX + ownerHash, JSON.stringify({
+              roomId, ownerKey: actor, documentKind, mode, createdAt: new Date().toISOString()
+            }));
+            await env.ACCESS_KV.put(ACCOUNT_TREE_LINK_PREFIX + ownerHash + ":" + linkHash, JSON.stringify({
+              roomId, ownerKey: actor, ownerHash, linkHash, linkToken, role: requestedRole, createdAt: new Date().toISOString()
+            }));
+          }
+          return json({ linkToken, ownerToken, role: requestedRole, version: 1 }, 201, cors);
         } catch (error) {
           const status = Number(error && error.status) || (String(error && error.message || "").includes("سجّل الدخول") ? 401 : 400);
           return json({ error: { message: error.message || "تعذّر إنشاء رابط المشاركة." } }, status, cors);
@@ -4213,7 +4403,7 @@ const origin = request.headers.get("Origin") || "";
       const tokenHash = await sha256Hex(token);
       const shareKey = ORG_CHART_SHARE_PREFIX + tokenHash;
       const share = await env.ACCESS_KV.get(shareKey, "json");
-      if (!share || !share.roomId || (share.documentKind === "org-chart") !== isOrgChart) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
+      if (!share || !share.roomId || share.documentKind !== expectedDocumentKind) return json({ error: { message: "رابط المشاركة غير صالح أو تم إلغاؤه." } }, 404, cors);
       const roomKey = ORG_CHART_ROOM_PREFIX + share.roomId;
       const roomRecord = await env.ACCESS_KV.get(roomKey, "json");
       if (!roomRecord || roomRecord.documentKind !== share.documentKind) return json({ error: { message: "لم يعد هذا المشروع متاحاً." } }, 404, cors);
@@ -4223,17 +4413,23 @@ const origin = request.headers.get("Origin") || "";
         const snapshot = await room.fetch(new Request("https://org-chart-room.internal/snapshot", { method: "GET" }));
         if (!snapshot.ok) return json({ error: { message: "تعذّر قراءة المشروع المشترك." } }, 503, cors);
         const data = await snapshot.json();
-        return json({ state: data.state, role: share.role === "edit" || share.role === "owner" ? share.role : "view" }, 200, cors);
+        return json({ state: data.state, role: share.role === "edit" || share.role === "owner" ? share.role : "view",
+          version: Number(data.version) || 1, mode: share.mode || data.state && data.state.mode || "" }, 200, cors);
       }
       if (request.method === "DELETE") {
         try {
-          const identity = await orgChartIdentity(request, env);
+          const identity = isAccountTree ? await accountTreeIdentity(request, env) : await orgChartIdentity(request, env);
           if (share.kind !== "link" || orgChartActor(identity) !== share.ownerKey) {
             return json({ error: { message: "لا يمكن إلغاء هذا الرابط من هذا الحساب." } }, 403, cors);
           }
           await env.ACCESS_KV.delete(shareKey);
           if (env.ORG_CHART_ROOMS) {
             await room.fetch(new Request("https://org-chart-room.internal/revoke?tokenHash=" + tokenHash, { method: "POST" }));
+          }
+          if (isAccountTree) {
+            const ownerHash = await sha256Hex(String(data && data.ownerToken || ""));
+            // The owner-management endpoint is the supported path for account-tree invitation revocation.
+            await env.ACCESS_KV.delete(ACCOUNT_TREE_LINK_PREFIX + share.ownerKey + ":" + tokenHash);
           }
           return json({ ok: true, revoked: true }, 200, cors);
         } catch (error) {
@@ -4246,14 +4442,22 @@ const origin = request.headers.get("Origin") || "";
           const contentLength = Number(request.headers.get("Content-Length") || 0);
           if (contentLength > 9500000) return json({ error: { message: "حجم المشروع أكبر من الحد المسموح." } }, 413, cors);
           const data = await request.json();
-          const cleanState = isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
+          const cleanState = isAccountTree ? cleanAccountTreeState(data && data.state) :
+            isOrgChart ? cleanOrgChartState(data && data.state) : cleanWhiteboardState(data && data.state);
           const saved = await room.fetch(new Request("https://org-chart-room.internal/save", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ state: cleanState, clientId: String(data.clientId || "").slice(0, 80), name: String(data.name || "مشارك").slice(0, 48) })
+            body: JSON.stringify({
+              state: cleanState, clientId: String(data.clientId || "").slice(0, 80),
+              name: String(data.name || "مشارك").slice(0, 48),
+              expectedVersion: isAccountTree ? Number(data.expectedVersion) : undefined
+            })
           }));
-          if (!saved.ok) return json({ error: { message: "تعذّر حفظ التغييرات المباشرة." } }, 503, cors);
+          if (!saved.ok) {
+            if (saved.status === 409) return json({ error: { message: "حدث تعديل متزامن. جارٍ تحميل آخر نسخة قبل المتابعة." } }, 409, cors);
+            return json({ error: { message: "تعذّر حفظ التغييرات المباشرة." } }, 503, cors);
+          }
           const savedData = await saved.json();
-          return json({ ok: true, updatedAt: savedData.updatedAt }, 200, cors);
+          return json({ ok: true, updatedAt: savedData.updatedAt, version: Number(savedData.version) || 1 }, 200, cors);
         } catch (error) {
           return json({ error: { message: error.message || "تعذّر حفظ التغييرات." } }, Number(error && error.status) || 400, cors);
         }
@@ -10273,9 +10477,9 @@ export class OrgChartRoom {
     if (url.pathname === "/initialize" && request.method === "POST") {
       let data;
       try { data = await request.json(); } catch { return json({ error: { message: "بيانات الهيكل غير صالحة." } }, 400); }
-      if (!data || !data.state || !["org-chart","whiteboard"].includes(data.documentKind)) return json({ error: { message: "بيانات المشروع غير مكتملة." } }, 400);
+      if (!data || !data.state || !["org-chart","whiteboard","account-tree"].includes(data.documentKind)) return json({ error: { message: "بيانات المشروع غير مكتملة." } }, 400);
       if (await this.ctx.storage.get("state")) return json({ error: { message: "تم تهيئة هذه المساحة مسبقاً." } }, 409);
-      await this.ctx.storage.put({ state: data.state, documentKind: data.documentKind, updatedAt: new Date().toISOString() });
+      await this.ctx.storage.put({ state: data.state, documentKind: data.documentKind, updatedAt: new Date().toISOString(), version: 1 });
       return json({ ok: true }, 201);
     }
     if (url.pathname === "/snapshot" && request.method === "GET") {
@@ -10283,7 +10487,8 @@ export class OrgChartRoom {
       const documentKind = await this.ctx.storage.get("documentKind");
       const updatedAt = await this.ctx.storage.get("updatedAt");
       if (!state || !documentKind) return json({ error: { message: "لم يتم العثور على المشروع." } }, 404);
-      return json({ state, documentKind, updatedAt }, 200);
+      const version = Number(await this.ctx.storage.get("version")) || 1;
+      return json({ state, documentKind, updatedAt, version }, 200);
     }
     if (url.pathname === "/save" && request.method === "POST") {
       let data;
@@ -10291,12 +10496,17 @@ export class OrgChartRoom {
       if (!data || !data.state) return json({ error: { message: "التغيير لا يحتوي مشروعاً." } }, 400);
       const documentKind = await this.ctx.storage.get("documentKind");
       if (!documentKind) return json({ error: { message: "لم يتم العثور على مساحة المشاركة." } }, 404);
+      const currentVersion = Number(await this.ctx.storage.get("version")) || 1;
+      if (documentKind === "account-tree" && Number(data.expectedVersion) !== currentVersion) {
+        return json({ error: { message: "تغيرت نسخة الشجرة منذ آخر تحميل.", version: currentVersion } }, 409);
+      }
       const updatedAt = new Date().toISOString();
-      await this.ctx.storage.put({ state: data.state, documentKind, updatedAt });
+      const version = currentVersion + 1;
+      await this.ctx.storage.put({ state: data.state, documentKind, updatedAt, version });
       this.broadcast({ type: "state-refresh", clientId: String(data.clientId || "").slice(0,80), name: String(data.name || "مشارك").slice(0,48) }, String(data.clientId || ""));
-      return json({ ok: true, updatedAt }, 200);
+      return json({ ok: true, updatedAt, version }, 200);
     }
-    if (url.pathname === "/connect" || url.pathname === "/api/org-charts/live" || url.pathname === "/api/canvas/live") {
+    if (url.pathname === "/connect" || url.pathname === "/api/org-charts/live" || url.pathname === "/api/canvas/live" || url.pathname === "/api/account-trees/live") {
       if (request.method !== "GET" || String(request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
         return json({ error: { message: "طلب اتصال مباشر غير صالح." } }, 400);
       }
@@ -10349,6 +10559,12 @@ export class OrgChartRoom {
       if (!data || !["state","state-refresh"].includes(data.type)) return json({ error: { message: "نوع التحديث غير مدعوم." } }, 400);
       this.broadcast({ type: "state-refresh", clientId: String(data.clientId || "").slice(0, 80), name: String(data.name || "مشارك").slice(0, 48) }, String(data.clientId || ""));
       return json({ ok: true }, 200);
+    }
+    if (url.pathname === "/destroy" && request.method === "POST") {
+      for (const socket of this.clients.keys()) { try { socket.close(1008, "Share session ended"); } catch {} }
+      this.clients.clear();
+      await this.ctx.storage.deleteAll();
+      return json({ ok: true, destroyed: true }, 200);
     }
     if (url.pathname === "/revoke" && request.method === "POST") {
       const tokenHash = String(url.searchParams.get("tokenHash") || "");
