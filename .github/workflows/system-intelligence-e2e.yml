@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: system-intelligence-playwright-main
+  group: system-intelligence-playwright-main-sandbox-v2
   cancel-in-progress: true
 
 jobs:
