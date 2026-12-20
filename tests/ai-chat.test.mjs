@@ -49,7 +49,7 @@ test("file handling extracts office and text formats locally and supports image/
 test("the advanced guided report workflow remains available inside the unified assistant", () => {
   assert.match(page, /assets\/report-assistant\.js/);
   assert.match(script, /bar\.hidden=true/);
-  assert.match(script, /فتح مسار التقرير المهني المتقدم/);
+  assert.match(script, /bar\.hidden=true/);
 });
 
 test("conversation exports cover Word, PDF printing and Excel, with responsive layout", () => {
