@@ -416,17 +416,9 @@ var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_tr
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
- {id:'ai_assistant',t:'المساعد الذكي',u:'ai-tool.html?tool=assistant',d:'اسأل واستوضح واحصل على إجابات عملية باللغة العربية.'},
- {id:'ai_writer',t:'كاتب المقالات',u:'ai-tool.html?tool=writer',d:'اكتب مقالات احترافية بعناوين ومقدمات وخاتمة.'},
- {id:'ai_report',t:'مساعد صانع التقارير',u:'ai-tool.html?tool=report',d:'اشرح المشكلة بلغتك، اختر وصفاً دقيقاً، وأجب عن أسئلة ذكية لإعداد تقرير مهني متكامل.'},
- {id:'ai_translate',t:'المترجم الذكي',u:'ai-tool.html?tool=translate',d:'ترجم النصوص مع الحفاظ على المعنى والسياق والتنسيق.'},
- {id:'ai_summarize',t:'التلخيص الذكي',u:'ai-tool.html?tool=summarize',d:'لخّص النصوص الطويلة واستخرج أفكارها الأساسية.'},
- {id:'ai_self',t:'مدرب تطوير الذات',u:'ai-tool.html?tool=self',d:'حوّل أهدافك إلى خطة تطوير عملية قابلة للمتابعة.'},
- {id:'ai_ideas',t:'مولّد الأفكار',u:'ai-tool.html?tool=ideas',d:'ولّد أفكاراً متنوعة وواقعية للكتابة والمشروعات.'},
- {id:'ai_proofread',t:'المدقق اللغوي',u:'ai-tool.html?tool=proofread',d:'راجع النصوص لغوياً وحسّن وضوحها مع حفظ المعنى.'},
+ {id:'ai_assistant',t:'المساعد الذكي',u:'ai-chat.html',d:'مساعد واحد للمحادثة والكتابة والتقارير والترجمة والتلخيص والتدقيق والتحليل والتطوير المهني.'},
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
-
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},
  {id:'account_tree',t:'صانع شجرة دليل الحسابات',u:'account-tree.html',d:'أنشئ دليلاً محاسبياً متعدد المستويات، وحدد نوع كل حساب بنفسك، وصدّر الدليل إلى Excel.'},
  {id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html',d:'صمّم الكليشات والهياكل التنظيمية وشجر العلاقات وخرائط الأفكار وسير العمل والإنفوجرافيك، واستخدم مساعد Nano Banana.'},
@@ -435,11 +427,12 @@ var TOOLS=[
  {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},
  {id:'forms_center',t:'مركز النماذج والمستندات',u:'forms-center.html',d:'أنشئ نماذج العمل الموحدة واملأها وراجعها واطبعها بصيغة A4 مع مسودات محلية.'},
  {id:'team_tasks',t:'إدارة التكليفات المشتركة',u:'team-tasks.html',d:'وزّع التكليفات على الموظفين والأقسام، وتابع الإنجاز والمراجعة والاعتماد بسجل إجراءات مركزي.'},
- {id:'employee_academy',t:'أكاديمية تطوير الموظفين',u:'academy.html',d:'مسارات تعلم قصيرة واختبارات مهنية ومواقف عملية لقياس التطور الوظيفي.'},];
+ {id:'employee_academy',t:'أكاديمية تطوير الموظفين',u:'academy.html',d:'مسارات تعلم قصيرة واختبارات مهنية ومواقف عملية لقياس التطور الوظيفي.'}
+];
 
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
 var TOOL_GROUPS=[
- {id:'ai',title:'أدوات الذكاء الاصطناعي',description:'مساعدات للكتابة والتحليل والتعلم اليومي.',icon:'sparkles',ids:['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread']},
+ {id:'ai',title:'الذكاء الاصطناعي',description:'مساعد موحد للمحادثة والكتابة والتحليل والتعلم.',icon:'sparkles',ids:['ai_assistant']},
  {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
  {id:'accounts',title:'المحاسبة والدليل',description:'أنشئ شجرة دليل الحسابات وحدد أنواع الحسابات وعلاقاتها بحرية.',icon:'calculator',ids:['account_tree']},
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
