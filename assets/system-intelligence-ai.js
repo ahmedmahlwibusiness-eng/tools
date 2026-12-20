@@ -265,7 +265,6 @@ function sanitizeSandboxDocument(markup,baseUrl,layout){
  var strong=doc.createElement('strong');strong.textContent='هذه نسخة تجريبية مؤقتة — ليست الصفحة الأصلية';
  var note=doc.createElement('small');note.textContent='تم تعطيل JavaScript والتنقل والنماذج وأي عمليات حفظ أو إرسال داخل هذه المعاينة.';
  banner.append(strong,note);doc.body.insertBefore(banner,doc.body.firstChild);
- applyLayoutToSandbox(doc,layout);
  return '<!doctype html>\n'+doc.documentElement.outerHTML;
 }
 function normalizedWords(value){
@@ -397,7 +396,7 @@ function renderSandboxWorkspace(){
 async function createSandbox(){
  if(!layoutProposal){sandboxStatus('حلّل الصفحة واحصل على ترتيب مقترح أولاً.',true);return}
  var button=$('si-ai-create-sandbox');button.disabled=true;button.textContent='جارٍ إنشاء النسخة المعزولة…';
- clearSandbox();
+ clearSandbox();button.disabled=true;
  try{
   var url=sandboxRoute();
   var response=await fetch(url.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}});
