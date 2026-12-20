@@ -274,11 +274,11 @@
    var sinks=(inlineScripts.match(/\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/g)||[]).length;
    if(sinks)issue('SEC-DOM-SINK-REVIEW','info','نقاط إدراج HTML ديناميكي تحتاج مراجعة','تم رصد '+sinks+' مرجعاً إلى واجهات إدراج HTML داخل السكربتات المضمنة. لا يثبت ذلك وجود XSS دون تتبع مصدر البيانات ومعالجتها.','راجع أن أي قيمة غير موثوقة تمر بترميز أو تنقية مناسبة قبل إدراجها في DOM.', 'منخفضة');
   }
-  return{page:pageUrl||'',findings:findings,headers:{csp:!!headerValue(headers,'content-security-policy'),hsts:!!headerValue(headers,'strict-transport-security'),nosniff:!!headerValue(headers,'x-content-type-options'),referrerPolicy:!!headerValue(headers,'referrer-policy'),permissionsPolicy:!!headerValue(headers,'permissions-policy')},disclaimer:'فحص ساكن وغير تدخلي. غياب ترويسة أو ظهور نمط برمجي لا يثبت وحده وجود ثغرة؛ يلزم فحص الإعدادات وتدفق البيانات يدوياً.'};
+  return{page:pageUrl||'',findings:findings,headers:{csp:!!headerValue(headers,'content-security-policy'),hsts:!!headerValue(headers,'strict-transport-security'),nosniff:!!headerValue(headers,'x-content-type-options'),referrerPolicy:!!headerValue(headers,'referrer-policy'),permissionsPolicy:!!headerValue(headers,'permissions-policy')},disclaimer:'هذه مؤشرات فحص ساكن غير تدخلي وليست إثباتاً نهائياً لوجود ثغرة أو خلو النظام منها؛ يلزم فحص الإعدادات وتدفق البيانات يدوياً.'};
  }
  return{
   version:1,types:TYPES,classifyPage:classifyPage,profileDocument:profileDocument,
   capabilityReview:capabilityReview,buildLayoutPlan:buildLayoutPlan,
-  auditSecurityDocument:auditSecurityDocument
+  auditSecurityDocument:auditSecurityDocument,auditClientScript:auditClientScript
  };
 });
