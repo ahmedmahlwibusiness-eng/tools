@@ -195,6 +195,10 @@ globalThis.fetch=async (input,init)=>{
   pdfGeminiTest.deleted=true;
   return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}});
  }
+ if(u.includes('generativelanguage.googleapis.com/v1beta/models/')&&u.includes(':streamGenerateContent')&&method==='POST'){
+  const payload={candidates:[{content:{parts:[{text:'بث Gemini'}]},finishReason:'STOP'}]};
+  return new Response('data: '+JSON.stringify(payload)+'\\n\\n',{status:200,headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+ }
  if(u.includes('generativelanguage.googleapis.com/v1beta/models/')&&method==='POST'){
   let body={};try{body=JSON.parse(init.body)}catch{}
   const parts=body.contents&&body.contents[0]&&body.contents[0].parts||[];
@@ -745,6 +749,12 @@ const legacyAssistantCall=await worker.fetch(new Request('https://worker.test/ap
  body:JSON.stringify({toolId:'ai_workspace',prompt:'اختبار ترحيل صلاحية المساعد الموحد'})
 }),env);
 if(legacyAssistantCall.status!==200) throw new Error('legacy AI grant could not use the unified assistant: '+legacyAssistantCall.status);
+const streamedAssistantCall=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_workspace',prompt:'اختبار البث',stream:true})
+}),env);
+const streamedAssistantBody=await streamedAssistantCall.text();
+if(streamedAssistantCall.status!==200||!String(streamedAssistantCall.headers.get('Content-Type')).includes('text/event-stream')||!streamedAssistantBody.includes('data:')||!streamedAssistantBody.includes('بث Gemini')) throw new Error('Gemini stream proxy did not return SSE chunks: '+streamedAssistantCall.status+' '+streamedAssistantBody);
 const deniedOcr=await worker.fetch(new Request('https://worker.test/api/ai',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ocr',prompt:'test'})
