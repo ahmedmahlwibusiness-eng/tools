@@ -199,7 +199,7 @@ function loadPageCatalog(){
   var seen=Object.create(null),rows=[];
   data.pages.forEach(function(item){
    var path=safeText(item&&item.path,180);
-   if(!/^[A-Za-z0-9][A-Za-z0-9._/-]*\\.html$/i.test(path)||path.indexOf('\\\\')>=0||/[?#:]/.test(path)||path.split('/').some(function(part){return !part||part==='.'||part==='..'})||seen[path])return;
+   if(!/^[A-Za-z0-9][A-Za-z0-9._/-]*\.html$/i.test(path)||path.indexOf('\\')>=0||/[?#:]/.test(path)||path.split('/').some(function(part){return !part||part==='.'||part==='..'})||seen[path])return;
    seen[path]=true;
    rows.push({path:path,title:safeText(item.title||path,120),group:safeText(item.group||'صفحات وأدوات أخرى',80)});
   });
@@ -235,9 +235,9 @@ function sandboxRoute(){
  var field=$('si-ai-page-context'),raw=safeText(field&&field.value||'',180);
  if(!raw)throw new Error('اختر الصفحة أو الأداة من القائمة أولاً.');
  if(!pageCatalog.some(function(item){return item.path===raw}))throw new Error('الصفحة المختارة ليست ضمن قائمة صفحات المشروع المعتمدة.');
- if(raw.indexOf('\\\\')>=0||raw.indexOf('..')>=0||/[?#:]/.test(raw))throw new Error('اختيار الصفحة غير صالح؛ اختر عنصراً من القائمة فقط.');
+ if(raw.indexOf('\\')>=0||raw.indexOf('..')>=0||/[?#:]/.test(raw))throw new Error('اختيار الصفحة غير صالح؛ اختر عنصراً من القائمة فقط.');
  var url=new URL('./'+raw,location.href);
- var prefixMatch=location.pathname.match(/^(.*?\\/tools\\/)/);
+ var prefixMatch=location.pathname.match(/^(.*?\/tools\/)/);
  var allowedPrefix=prefixMatch?prefixMatch[1]:location.pathname.slice(0,location.pathname.lastIndexOf('/')+1);
  if(url.origin!==location.origin||!url.pathname.startsWith(allowedPrefix)||!url.pathname.toLowerCase().endsWith('.html')||url.username||url.password||url.search||url.hash){
   throw new Error('الصفحة المحددة ليست ضمن مجلد مركز الأدوات على نفس الموقع.');
