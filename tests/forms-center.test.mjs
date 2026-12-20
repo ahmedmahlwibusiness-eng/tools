@@ -58,5 +58,5 @@ test('the interface discloses local-only draft storage and non-official draft nu
   assert.ok(page.includes('المسودات تُحفظ محلياً في هذا المتصفح وعلى هذا الجهاز فقط'));
   assert.ok(script.includes('DRAFT-'));
   assert.ok(script.includes('لا تعد اعتماداً رسمياً'));
-  assert.ok(script.includes('لا يمثل رقماً رسمياً'));
+  assert.ok(page.includes('لا يمثل رقماً رسمياً'));
 });
