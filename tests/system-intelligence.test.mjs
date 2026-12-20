@@ -447,6 +447,26 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.doesNotMatch(inspector, /\.value\b/);
 });
 
+test('screenshot analysis renders a before-after responsive layout preview with a separate review decision', () => {
+  assert.match(page, /id="si-ai-page-context"/);
+  assert.match(page, /id="si-ai-layout-preview"/);
+  assert.match(aiScript, /function normalizeLayout\(raw,data\)/);
+  assert.match(aiScript, /function renderLayoutPreview\(\)/);
+  assert.match(aiScript, /function drawMockLayout\(parent,layout\)/);
+  assert.match(aiScript, /data-device/);
+  assert.match(aiScript, /layoutProposal\.review='approved'/);
+  assert.match(aiScript, /layoutProposal\.review='rejected'/);
+  assert.match(aiScript, /applied:false/);
+  assert.match(aiScript, /proposedLayout:includeLayout\?layoutProposal:null/);
+  assert.match(aiScript, /لا تغيّر الصفحة الحقيقية/);
+  assert.match(css, /\.si-ai-compare/);
+  assert.match(css, /\.si-mock-frame\[data-device="mobile"\]/);
+  assert.match(script, /إجمالي المواضع المرصودة/);
+  assert.match(script, /اختبار استعادة النسخ الاحتياطي/);
+  assert.match(worker, /getPythonCapabilities\(env\)/);
+  assert.match(worker, /camera=\(self\), microphone=\(self\), geolocation=\(\)/);
+});
+
 test('page headings are verified correctly for static and intentionally dynamic pages', () => {
   assert.match(aiToolPage, /<h1[^>]*>أداة الذكاء الاصطناعي<\/h1>/);
   assert.match(whiteboardPage, /<h1 class="wb-visually-hidden">استوديو الإبداع والتخطيط الذكي<\/h1>/);
