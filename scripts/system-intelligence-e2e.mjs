@@ -48,8 +48,20 @@ async function captureProject(browser,root,port,label){
    for(const view of VIEWS){
     const context=await browser.newContext({viewport:{width:view.width,height:view.height},deviceScaleFactor:1,isMobile:view.id==='mobile',hasTouch:view.id==='mobile'});
     const page=await context.newPage();
-    const errors=[];
+    const errors=[],localResourceFailures=[];
     page.on('pageerror',error=>errors.push(String(error.message||error).slice(0,240)));
+    page.on('response',response=>{
+     const request=response.request(),type=request.resourceType();
+     if(!['document','script','stylesheet','image','font'].includes(type))return;
+     try{if(new URL(response.url()).origin!==host.origin)return}catch{return}
+     if(response.status()>=400)localResourceFailures.push({type,status:response.status(),url:new URL(response.url()).pathname});
+    });
+    page.on('requestfailed',request=>{
+     const type=request.resourceType();
+     if(!['document','script','stylesheet','image','font'].includes(type))return;
+     try{if(new URL(request.url()).origin!==host.origin)return}catch{return}
+     localResourceFailures.push({type,status:0,url:new URL(request.url()).pathname,error:request.failure()?.errorText||'request failed'});
+    });
     let navigationStatus=0,navigationError='';
  await page.route('**/*',route=>{
      const url=new URL(route.request().url());
@@ -70,13 +82,15 @@ async function captureProject(browser,root,port,label){
       viewportWidth:innerWidth,documentWidth:document.documentElement.scrollWidth,
       horizontalOverflow:document.documentElement.scrollWidth>innerWidth+4,
       h1Count:document.querySelectorAll('h1').length,runtimeHeadingExpected:!!document.querySelector('[data-si-runtime-heading]'),mainCount:document.querySelectorAll('main').length,
-      visibleControls:controls.length,unlabeledControls:unlabeled,bodyHeight:document.documentElement.scrollHeight};
+      visibleControls:controls.length,unlabeledControls:unlabeled,scriptCount:document.scripts.length,
+      stylesheetCount:document.styleSheets.length,bodyHeight:document.documentElement.scrollHeight};
     }).catch(()=>({}));
     const stem=safeName(filename)+'-'+view.id;
     const screenshot=path.join(folder,stem+'.png');
     try{await page.screenshot({path:screenshot,fullPage:true,animations:'disabled',timeout:15000})}
     catch(error){navigationError=(navigationError+' | screenshot: '+error.message).slice(0,500)}
-    results.push({file:filename,view:view.id,url:host.origin+'/'+filename,status:navigationStatus,error:navigationError,pageErrors:errors,metrics,screenshot:path.relative(ARTIFACTS,screenshot)});
+    results.push({file:filename,view:view.id,url:host.origin+'/'+filename,status:navigationStatus,error:navigationError,
+     pageErrors:errors,localResourceFailures,metrics,screenshot:path.relative(ARTIFACTS,screenshot)});
     await context.close();
    }
   }
@@ -265,10 +279,10 @@ async function runGlobalInspectorScenario(browser,origin){
 function htmlReport(payload){
  const rows=payload.current.results.map(item=>{
   const metric=item.metrics||{};
-  return '<tr><td>'+item.file+'</td><td>'+item.view+'</td><td>'+(item.status||'-')+'</td><td>'+(metric.horizontalOverflow?'نعم':'لا')+'</td><td>'+(item.pageErrors||[]).length+'</td><td>'+(item.error||'')+'</td></tr>';
+  return '<tr><td>'+item.file+'</td><td>'+item.view+'</td><td>'+(item.status||'-')+'</td><td>'+(metric.horizontalOverflow?'نعم':'لا')+'</td><td>'+(item.pageErrors||[]).length+'</td><td>'+(item.localResourceFailures||[]).length+'</td><td>'+(item.error||'')+'</td></tr>';
  }).join('');
  const comparisons=(payload.comparisons||[]).map(x=>'<tr><td>'+x.file+'</td><td>'+x.view+'</td><td>'+x.changedPixelPercent+'%</td><td>'+(x.dimensionChanged?'تغير المقاس':'مقاس ثابت')+'</td></tr>').join('');
- return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير مختبر Playwright</title><style>body{font:15px Arial,sans-serif;max-width:1200px;margin:32px auto;padding:0 16px;color:#17283b}h1,h2{margin-top:28px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #d6dde5;padding:8px;text-align:right}th{background:#edf4f7}.status{padding:10px;border-radius:10px;background:#e9f7ef}</style><h1>مختبر الجودة واختبار الواجهات</h1><p class="status">حالة السيناريو التفاعلي: '+payload.scenarios.status+'</p><p>الصفحات: '+payload.current.pages+' · لقطات الشاشة: '+payload.current.results.length+' · المقارنات: '+(payload.comparisons||[]).length+'</p><h2>فحص الصفحات والأجهزة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>HTTP</th><th>تمدد أفقي</th><th>أخطاء JavaScript</th><th>ملاحظات</th></tr></thead><tbody>'+rows+'</tbody></table><h2>مقارنة النسخة السابقة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>نسبة اختلاف البكسلات</th><th>المقاس</th></tr></thead><tbody>'+(comparisons||'<tr><td colspan="4">لا توجد نسخة سابقة للمقارنة.</td></tr>')+'</tbody></table><p>هذا التقرير ناتج عن بيانات تجريبية في متصفح محلي. تم حظر الاتصالات الخارجية أثناء فحص صفحات الواجهة.</p></html>';
+ return '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>تقرير مختبر Playwright</title><style>body{font:15px Arial,sans-serif;max-width:1200px;margin:32px auto;padding:0 16px;color:#17283b}h1,h2{margin-top:28px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #d6dde5;padding:8px;text-align:right}th{background:#edf4f7}.status{padding:10px;border-radius:10px;background:#e9f7ef}</style><h1>مختبر الجودة واختبار الواجهات</h1><p class="status">حالة السيناريو التفاعلي: '+payload.scenarios.status+'</p><p>الصفحات: '+payload.current.pages+' · لقطات الشاشة: '+payload.current.results.length+' · المقارنات: '+(payload.comparisons||[]).length+'</p><h2>فحص الصفحات والأجهزة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>HTTP</th><th>تمدد أفقي</th><th>أخطاء JavaScript</th><th>ملفات محلية فاشلة</th><th>ملاحظات</th></tr></thead><tbody>'+rows+'</tbody></table><h2>مقارنة النسخة السابقة</h2><table><thead><tr><th>الصفحة</th><th>الجهاز</th><th>نسبة اختلاف البكسلات</th><th>المقاس</th></tr></thead><tbody>'+(comparisons||'<tr><td colspan="4">لا توجد نسخة سابقة للمقارنة.</td></tr>')+'</tbody></table><p>هذا التقرير ناتج عن بيانات تجريبية في متصفح محلي. تم حظر الاتصالات الخارجية أثناء فحص صفحات الواجهة.</p></html>';
 }
 async function main(){
  await mkdir(ARTIFACTS);
@@ -293,13 +307,20 @@ async function main(){
    environment:{browser:'Chromium via Playwright',target:'local repository snapshot',externalNetwork:'blocked',worktreeBaseline:!!baseline},
    current,baseline:baseline?{pages:baseline.pages,resultsCount:baseline.results.length}:null,
    comparisons,scenarios,inspector,
-   summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length,missingHeadings:missingHeadings.length}
+   summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,
+    navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length,missingHeadings:missingHeadings.length,
+    runtimeErrors:current.results.reduce((sum,item)=>sum+(item.pageErrors||[]).length,0),
+    localResourceFailures:current.results.reduce((sum,item)=>sum+(item.localResourceFailures||[]).length,0)}
   };
   await fs.writeFile(path.join(ARTIFACTS,'system-intelligence-e2e.json'),JSON.stringify(payload,null,2));
   await fs.writeFile(path.join(ARTIFACTS,'index.html'),htmlReport(payload));
   console.log(JSON.stringify({summary:payload.summary,scenarios,inspector},null,2));
   if(navigationFailures.length)throw new Error('One or more HTML pages failed to load from the local repository snapshot.');
   if(missingHeadings.length)throw new Error('Pages missing an H1 after runtime-aware checking: '+missingHeadings.join(', '));
+  const runtimeFailures=current.results.filter(item=>(item.pageErrors||[]).length);
+  if(runtimeFailures.length)throw new Error('Uncaught browser JavaScript errors: '+JSON.stringify(runtimeFailures.map(item=>({file:item.file,view:item.view,errors:item.pageErrors})).slice(0,12)));
+  const resourceFailures=current.results.filter(item=>(item.localResourceFailures||[]).length);
+  if(resourceFailures.length)throw new Error('Local HTML/JS/CSS/image resources failed to load: '+JSON.stringify(resourceFailures.map(item=>({file:item.file,view:item.view,failures:item.localResourceFailures})).slice(0,12)));
   if(scenarios.status!=='passed')throw new Error('The dummy-data Playwright scenario did not pass.');
   if(inspector.status!=='passed')throw new Error('The global visual inspector scenario did not pass.');
  }finally{await browser.close()}
