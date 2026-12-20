@@ -309,7 +309,7 @@ function quiz(t){
  view='quiz';activeTrack=t;
  var quizQuestions=t.lesson.quiz,challengeId='';
  function renderQuiz(){
-  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="lesson" data-id="'+t.id+'">← العودة إلى الدرس</a><article class="academy-lesson"><h2>اختبار: '+esc(t.title)+'</h2><p class="academy-muted">'+(challengeId?'تم اختيار الأسئلة عشوائياً من بنك الأسئلة. ':'')+'اختر إجابة واحدة لكل سؤال. سيتم تصحيح الاختبار واعتماد نتيجته من الخادم.</p><form id="academy-quiz-form" class="academy-quiz">'+quizQuestions.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+esc(q[0])+'</legend>'+q[1].map(function(opt,j){return '<label class="academy-option"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(opt)+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">اعتماد الإجابات وعرض النتيجة</button></form><div id="academy-quiz-result"></div></article></div>';
+  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="lesson" data-id="'+t.id+'">← العودة إلى الدرس</a><article class="academy-lesson"><h2>اختبار: '+esc(t.title)+'</h2><p class="academy-muted">'+(challengeId?'تم اختيار مواقف مهنية متغيرة من بنك الأسئلة المرتبط بهذا التخصص. ':'')+'اقرأ تفاصيل الحالة وحدد الإجراء المهني الأنسب. يقيس الاختبار التطبيق والتحليل واتخاذ القرار، وليس الحفظ فقط، وسيعرض تفسير الإجابة ومجال الكفاءة.</p><form id="academy-quiz-form" class="academy-quiz">'+quizQuestions.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+esc(q[0])+'</legend><div class="academy-question-meta"><span class="academy-tag">'+(q[2]==='scenario'?'موقف عملي':'سؤال معرفي')+'</span>'+(q[3]?'<small class="academy-muted">الكفاءة: '+esc(q[3])+'</small>':'')+'</div>'+q[1].map(function(opt,j){return '<label class="academy-option"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(opt)+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">اعتماد الإجابات وعرض النتيجة</button></form><div id="academy-quiz-result"></div></article></div>';
   $('academy-quiz-form').addEventListener('submit',function(e){
    e.preventDefault();
    var answers=quizQuestions.map(function(q,i){var picked=document.querySelector('input[name="q'+i+'"]:checked');return picked?Number(picked.value):-1});
@@ -326,12 +326,12 @@ function quiz(t){
    });
   });
  }
- var usesBank=['accounting_foundation','accounting_intermediate','accounting_comprehensive'].indexOf(t.id)>=0;
+ var usesBank=['accounting_foundation','accounting_intermediate','accounting_comprehensive','accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop','general','factory','communication','digital','safety','leadership','problem','warehouse_ops','production_ops','quality_control','maintenance_planning','procurement_ops','hr_operations'].indexOf(t.id)>=0;
  if(usesBank){
   $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تجهيز اختبار متجدد</h2><p class="academy-notice">جارٍ اختيار أسئلة متنوعة من بنك الأسئلة…</p></section></div>';
   api('/api/academy/quiz','POST',{track:t.id}).then(function(data){
    challengeId=data.challengeId;
-   quizQuestions=(Array.isArray(data.questions)?data.questions:[]).map(function(item){return [item.prompt,item.options]});
+   quizQuestions=(Array.isArray(data.questions)?data.questions:[]).map(function(item){return [item.prompt,item.options,item.kind||'scenario',item.domain||'']});
    if(!challengeId||!quizQuestions.length)throw new Error('لم تصل أسئلة الاختبار بصورة صحيحة.');
    renderQuiz();
   }).catch(function(error){$('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<section class="academy-panel"><h2>تعذر تجهيز الاختبار</h2><p>'+esc(error.message)+'</p><button class="academy-action" data-action="home">العودة للأكاديمية</button></section></div>'});
@@ -339,9 +339,10 @@ function quiz(t){
 }
 function renderResult(pct,details,score,t){
  var box=$('academy-quiz-result');box.className='academy-result';box.innerHTML='<span class="academy-tag">نتيجة الاختبار</span><strong>'+pct+'%</strong><b>'+score+' من '+details.length+' إجابات صحيحة · '+scoreLevel(pct)+'</b>'+details.map(function(d,i){return '<p>'+(i+1)+'. '+(d.ok?'✓ إجابة صحيحة':'راجع هذه النقطة')+' — '+esc(d.explain)+'</p>'}).join('')+(pct>=70?'<button class="academy-action primary" id="academy-complete">تسجيل إكمال الدرس</button>':'<p><strong>لم تصل إلى درجة الاجتياز (70%).</strong> راجع الدرس وحاول مرة أخرى؛ لن يسجل الدرس مكتملاً قبل اجتياز الاختبار.</p>')+'<button class="academy-action" id="academy-retry">إعادة الاختبار</button>';
- if(t&&/^accounting_/.test(t.id)&&Array.isArray(progress.attempts[progress.attempts.length-1]&&progress.attempts[progress.attempts.length-1].domainResults)){
+ if(t&&Array.isArray(progress.attempts[progress.attempts.length-1]&&progress.attempts[progress.attempts.length-1].domainResults)&&progress.attempts[progress.attempts.length-1].domainResults.length){
  var domains=progress.attempts[progress.attempts.length-1].domainResults;
- box.innerHTML+='<h3>نتائج المجالات المحاسبية</h3><div class="academy-competency-grid">'+domains.map(function(item){return '<article class="academy-competency"><h4>'+esc(item.domain)+'</h4><strong>'+Number(item.score)+'%</strong><small>'+Number(item.correct)+' من '+Number(item.total)+' إجابات صحيحة</small></article>'}).join('')+'</div><p class="academy-muted">استخدم المجالات الأقل من 70% لتحديد الدروس التي تحتاج إلى مراجعتها.</p>';
+ var accountingTrack=String(t.id||'').indexOf('accounting')===0;
+  box.innerHTML+='<h3>'+(accountingTrack?'نتائج المجالات المحاسبية':'نتائج الكفاءات المهنية')+'</h3><div class="academy-competency-grid">'+domains.map(function(item){return '<article class="academy-competency"><h4>'+esc(item.domain)+'</h4><strong>'+Number(item.score)+'%</strong><small>'+Number(item.correct)+' من '+Number(item.total)+' إجابات صحيحة</small></article>'}).join('')+'</div><p class="academy-muted">راجع المجالات التي ظهرت فيها فجوات، ثم اختر درساً أو تطبيقاً عملياً لتعزيز الكفاءة.</p>';
 }
 var completeButton=$('academy-complete');if(completeButton)completeButton.addEventListener('click',function(){if(pct<70)return;if(!done(t.id))progress.lessons.push(t.id);save().then(home).catch(function(e){alert('تعذر حفظ الإنجاز: '+e.message)})});
  $('academy-retry').addEventListener('click',function(){quiz(t)});
@@ -349,15 +350,15 @@ var completeButton=$('academy-complete');if(completeButton)completeButton.addEve
 function diagnostic(){
  view='diagnostic';
  var qs=[
- ['ما الهدف من مركز التكلفة؟',['تجميع وتحليل التكاليف حسب الجهة أو النشاط','تغيير العملة','إلغاء المستندات']],
- ['عند وجود فرق جرد، ما البداية الصحيحة؟',['اتهام المسؤول','مطابقة تاريخ القطع وحركات الاستلام والصرف','تعديل الرصيد مباشرة']],
- ['ما الذي يساعد على تقليل توقف الإنتاج؟',['تجاهل الصيانة','التخطيط للمواد والصيانة ومتابعة الأعطال','زيادة التقارير فقط']],
- ['ما العنصر الأساسي في التقرير المهني؟',['رأي دون دليل','مشكلة محددة وبيانات وتحليل وتوصية','كثرة الصفحات']],
- ['كيف تتعامل مع خطر في موقع العمل؟',['تجاهله','الابتعاد والتنبيه والإبلاغ حسب الإجراء','محاولة إصلاحه دون تدريب']],
- ['ما أول خطوة في حل مشكلة متكررة؟',['شراء نظام جديد','وصف المشكلة وجمع بيانات موثوقة','تحديد شخص للومه']],
- ['لماذا نراجع مصدر البيانات؟',['لتحسين الألوان','لضمان صحة النتائج قبل اتخاذ القرار','لتقليل عدد الصفحات']],
- ['ما أفضل أسلوب للتعاون بين الأقسام؟',['تحديد المخرجات والمسؤول والمواعيد ومشاركة المعلومات','العمل بمعزل','تبادل اللوم']]
- ];
+  ['طلب منك مدير المصنع تقريراً يوضح أين نشأت زيادة مصروفات الكهرباء بين خطوط الإنتاج. ما الذي يساعد على تحديد الجهة؟',['تجميع وتحليل التكاليف حسب مركز التكلفة أو النشاط','تغيير العملة','إلغاء المستندات']],
+  ['أظهر الجرد نقصاً في صنف، لكن النظام سجل حركة صرف في آخر ساعة من الفترة. ما البداية الصحيحة؟',['اتهام المسؤول','مطابقة تاريخ القطع وحركات الاستلام والصرف وإعادة العد','تعديل الرصيد مباشرة']],
+  ['تكرر توقف خط إنتاج بسبب تأخر المواد وأعمال الصيانة. ما الإجراء الأكثر فاعلية؟',['تجاهل الصيانة','التخطيط للمواد والصيانة ومتابعة الأعطال وفق بيانات فعلية','زيادة التقارير فقط']],
+  ['طلبت الإدارة تفسير انخفاض الإنتاج، لكن بيانات الوردية ناقصة. ما الذي يجب أن يتضمنه التقرير؟',['رأي دون دليل','مشكلة محددة وبيانات مؤكدة وتحليل للفجوات وتوصية واضحة','كثرة الصفحات']],
+  ['لاحظت خطراً في منطقة التشغيل أثناء مرور العاملين. ما التصرف الصحيح؟',['تجاهله','الابتعاد والتنبيه والإبلاغ وتطبيق الإجراء المعتمد','محاولة إصلاحه دون تدريب']],
+  ['تكرر عيب في المنتج خلال عدة ورديات. ما أول خطوة في التحليل؟',['شراء نظام جديد','وصف المشكلة وجمع بيانات موثوقة حسب الوردية والآلة والمواد','تحديد شخص للومه']],
+  ['وجدت أن إجمالي ملف Excel لا يطابق دفتر الأستاذ قبل إرسال التقرير. ما الذي تراجعه؟',['ألوان التقرير','مصدر البيانات والفترة والفلاتر والمجاميع قبل اعتماد النتيجة','عدد الصفحات']],
+  ['اختلف المخزن والإنتاج حول كمية مادة مصروفة لأمر تشغيل. ما أفضل أسلوب للتعاون؟',['مراجعة مستندات التسليم والحركات وتحديد المسؤول والموعد والخطوة التالية','العمل بمعزل','تبادل اللوم']]
+  ];
  $('academy-gate').innerHTML='<div class="academy-shell">'+header()+'<a class="academy-back" href="#" data-action="home">← العودة</a><article class="academy-lesson"><h2>اختبار تحديد المستوى</h2><p class="academy-muted">هذا اختبار مبدئي يساعدك على اختيار ما تدرسه أولاً. لا يؤثر في تقييمك الوظيفي.</p><form id="academy-diagnostic" class="academy-quiz">'+qs.map(function(q,i){return '<fieldset class="academy-question"><legend>'+(i+1)+'. '+q[0]+'</legend>'+q[1].map(function(o,j){return '<label class="academy-option"><input type="radio" name="d'+i+'" value="'+j+'" required><span>'+o+'</span></label>'}).join('')+'</fieldset>'}).join('')+'<button class="academy-action primary" type="submit">احسب مستواي</button></form><div id="academy-diagnostic-result"></div></article></div>';
  $('academy-diagnostic').addEventListener('submit',function(e){
   e.preventDefault();
