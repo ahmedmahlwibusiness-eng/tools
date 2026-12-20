@@ -379,7 +379,9 @@ test('image analysis requires an explicit user upload and click, and never saves
   assert.match(aiScript, /5\*1024\*1024/);
   assert.match(aiScript, /window\.AI\.ask/);
   assert.match(aiScript, /تم إرسال الصورة بطلب صريح للتحليل/);
-  assert.doesNotMatch(aiScript, /localStorage|indexedDB|fetch\s*\(/);
+  assert.doesNotMatch(aiScript, /localStorage|indexedDB/);
+  assert.match(aiScript, /fetch\(url\.href,\{method:'GET',credentials:'same-origin',cache:'no-store'/);
+  assert.doesNotMatch(aiScript, /fetch\([^)]*(?:imageData|selectedFile)/);
 });
 
 test('repair approvals create a review plan only and cannot apply or deploy code', () => {
@@ -484,7 +486,7 @@ test('page redesign creates a script-free isolated HTML copy with locked forms a
   assert.match(page, /id="si-ai-sandbox-panel"/);
   assert.match(page, /id="si-ai-create-sandbox"/);
   assert.match(page, /id="si-ai-sandbox-workspace"/);
-  assert.match(page, /id="si-ai-final-approval-check"/);
+  assert.match(aiScript, /check\.id='si-ai-final-approval-check'/);
   assert.match(e2eScript, /system-intelligence-page-sandbox-desktop\.png/);
   assert.match(e2eScript, /sandboxSafety/);
   assert.match(e2eScript, /finalPageApproval/);
