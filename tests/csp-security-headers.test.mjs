@@ -35,6 +35,7 @@ test('Worker attaches report-only CSP to the tools landing page and every HTML t
     assert.equal(response.headers.get('Content-Security-Policy'), null, 'enforcing CSP must remain unset during the observation phase');
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.equal(response.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+    assert.equal(response.headers.get('Permissions-Policy'), 'camera=(self), microphone=(self), geolocation=()');
     assert.equal(response.headers.get('Strict-Transport-Security'), 'max-age=31536000');
   }
 });
@@ -47,4 +48,5 @@ test('Worker does not attach document CSP to static JavaScript assets', async ()
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('Content-Security-Policy-Report-Only'), null);
   assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(response.headers.get('Permissions-Policy'), 'camera=(self), microphone=(self), geolocation=()');
 });
