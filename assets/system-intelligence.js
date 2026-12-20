@@ -157,6 +157,11 @@ function renderSecurity(){
   var rec=D.createElement('small');rec.textContent='المراجعة المقترحة: '+item.recommendation;
   var status=D.createElement('small');status.textContent='الحالة: '+item.status+' · الثقة: '+item.confidence+' · الصفحات المتأثرة: '+(item.affectedPages||[]).slice(0,5).join('، ');
   body.append(title,evidence,rec,status);
+  if(item.files&&item.files.length){
+   var fileSummary=D.createElement('small');
+   fileSummary.textContent='إجمالي المواضع المرصودة: '+item.totalMatches+' · '+item.files.map(function(file){return file.file+': '+file.count+' موضعاً (الأسطر '+file.lines.join('، ')+(file.truncated?'، أول 20 فقط':'')+')'}).join('؛ ');
+   body.appendChild(fileSummary);
+  }
   var badge=D.createElement('span');badge.className='si-severity';badge.textContent=severityText[item.severity]||'معلومة';
   card.append(bar,body,badge);box.appendChild(card);
  });
@@ -223,9 +228,10 @@ function runBrowserChecks(){
 function analyzeSystemHealth(data){
  var checks=Array.isArray(data&&data.checks)?data.checks:[];
  state.services=state.services.concat(checks.map(function(check){
-  var severity=check.ready?'info':(['storage','assets','firebase'].includes(check.id)?'high':(['firebase-admin','ai','python'].includes(check.id)?'medium':'low'));
-  state.tests++;if(check.ready)state.passed++;
-  if(!check.ready){
+  var pythonConnected=check.id==='python'&&check.connected===true;
+  var severity=check.ready||pythonConnected?'info':(['storage','assets','firebase'].includes(check.id)?'high':(['firebase-admin','ai','python'].includes(check.id)?'medium':'low'));
+  state.tests++;if(check.ready||pythonConnected)state.passed++;
+  if(!check.ready&&!pythonConnected){
    var recommendation={
     storage:'راجع ربط ACCESS_KV في إعدادات Worker قبل الاعتماد على عمليات التخزين.',
     assets:'راجع ربط ملفات ASSETS ومسار نشر مجلد الأدوات.',
@@ -237,7 +243,7 @@ function analyzeSystemHealth(data){
    }[check.id]||'راجع إعداد الخدمة من لوحة الاستضافة.';
    addFinding('الخدمات والبنية',severity,'إعداد غير مكتمل: '+check.label,check.detail||'الخدمة غير مهيأة حسب إعداد الخادم.',recommendation);
   }
-  return {label:check.label,detail:check.detail,severity:severity,status:check.ready?'مهيأ':'راجع الإعداد'};
+  return {label:check.label,detail:check.detail,severity:severity,status:check.ready?'جاهز':pythonConnected?'متصل — وضع أولي':'راجع الإعداد'};
  }));
  if(!checks.length)addFinding('الخدمات والبنية','high','لم يرجع الخادم قائمة فحوصات الخدمات','استجاب الخادم دون بيانات فحص صالحة.','تحقق من إصدار Worker والمسار /api/admin/system-health.');
 }
@@ -261,6 +267,7 @@ function analyzeSystemSettings(payload,health){
  if(!Number.isFinite(reminder)||reminder<1||reminder>365)addFinding('توافق الإعدادات','low','تكرار تذكير النسخ الاحتياطي غير متوافق','القيمة الحالية لا تقع بين يوم واحد و365 يوماً.','حدد مدة تذكير صحيحة للنسخ الاحتياطي.');
  if(!Number.isFinite(size)||size<85||size>150)addFinding('توافق الإعدادات','low','حجم الخط الافتراضي خارج النطاق','حجم الخط الافتراضي المتوقع من 85% إلى 150%.','اختر حجماً بين 85% و150%.');
  if(!backup.lastExportAt)addFinding('النسخ الاحتياطي','info','لا يوجد سجل لعملية نسخة احتياطية مشفرة','لم يسجل مركز الأدوات عملية تنزيل مشفرة عبر لوحة الأمان. هذا لا يثبت عدم وجود نسخة محفوظة خارج المركز.','إذا لم تكن تحتفظ بنسخة حديثة، أنشئها من لوحة الأمان واختبر إمكانية فتحها بكلمة المرور.');
+ state.services.push({label:'اختبار استعادة النسخ الاحتياطي',detail:'لم تُنفذ استعادة تلقائية لتجنب الكتابة على بيانات الإنتاج. يتطلب الاختبار ملفاً مشفراً وبيئة معزولة.',severity:'info',status:'غير مختبر'});
  else{
   var lastBackupAt=Date.parse(backup.lastExportAt),ageDays=(Date.now()-lastBackupAt)/86400000;
   if(!Number.isFinite(lastBackupAt))addFinding('النسخ الاحتياطي','info','تاريخ سجل النسخ الاحتياطي غير صالح','القيمة المسجلة لا يمكن تفسيرها كتاريخ صحيح؛ لا يمكن تقدير حداثة النسخة من السجل.','راجع سجل النسخ من لوحة الأمان، ثم أنشئ نسخة جديدة وتحقق من إمكانية فتحها.');
@@ -323,8 +330,19 @@ function registerSecurityAudit(audit,pagePath,includeHeaders){
  if(!audit)return;
  (audit.findings||[]).forEach(function(item){
   var id=item.id||'SEC-UNKNOWN',existing=state.security.find(function(x){return x.id===id});
-  if(existing){if(pagePath&&existing.affectedPages.indexOf(pagePath)<0)existing.affectedPages.push(pagePath);return}
-  var entry={id:id,severity:item.severity||'info',title:item.title||'مؤشر أمني',evidence:String(item.evidence||'')+(pagePath?' · الصفحة: '+pagePath:''),recommendation:item.recommendation||'راجع إعدادات الأمان ذات الصلة.',confidence:item.confidence||'منخفضة',status:item.status||'مراجعة يدوية لازمة',confirmed:false,affectedPages:pagePath?[pagePath]:[]};
+  var incomingFiles=Array.isArray(item.files)?item.files.map(function(file){return{file:String(file.file||''),count:Number(file.count)||0,lines:Array.isArray(file.lines)?file.lines.slice(0,20):[],truncated:file.truncated===true}}):[];
+  if(!incomingFiles.length&&item.file)incomingFiles.push({file:String(item.file),count:Number(item.matchCount)||0,lines:Array.isArray(item.lineNumbers)?item.lineNumbers.slice(0,20):[],truncated:item.truncated===true});
+  if(existing){
+   if(pagePath&&existing.affectedPages.indexOf(pagePath)<0)existing.affectedPages.push(pagePath);
+   incomingFiles.forEach(function(file){
+    var known=existing.files.find(function(old){return old.file===file.file});
+    if(known){known.count=Math.max(known.count,file.count);known.lines=file.lines.length?file.lines:known.lines;known.truncated=known.truncated||file.truncated}
+    else existing.files.push(file);
+   });
+   existing.totalMatches=existing.files.reduce(function(sum,file){return sum+file.count},0);
+   return;
+  }
+  var entry={id:id,severity:item.severity||'info',title:item.title||'مؤشر أمني',evidence:String(item.evidence||'')+(pagePath?' · الصفحة: '+pagePath:''),recommendation:item.recommendation||'راجع إعدادات الأمان ذات الصلة.',confidence:item.confidence||'منخفضة',status:item.status||'مراجعة يدوية لازمة',confirmed:false,affectedPages:pagePath?[pagePath]:[],files:incomingFiles,totalMatches:incomingFiles.reduce(function(sum,file){return sum+file.count},0)};
   state.security.push(entry);
   addFinding('الأمن السيبراني',entry.severity,entry.title,entry.evidence,entry.recommendation,pagePath,{evidence:entry.evidence,confidence:entry.confidence,verificationStatus:'مؤشر غير مؤكد؛ يتطلب مراجعة'});
  });
@@ -568,7 +586,7 @@ function finalizeReport(){
    current:state.currentArchitecture,layoutPlan:state.layoutPlan,
    pages:state.pageProfiles.map(function(p){return{path:p.path,label:p.label,classification:p.classification,components:p.components,capabilityReview:p.capabilityReview,layout:p.layout,layoutPlan:p.layoutPlan,note:p.note}})
   },
-  security:{headers:state.securityHeaders,indicators:state.security.map(function(x){return{id:x.id,severity:x.severity,title:x.title,evidence:x.evidence,recommendation:x.recommendation,confidence:x.confidence,status:x.status,confirmed:false,affectedPages:x.affectedPages}}),disclaimer:'النتائج مؤشرات فحص ساكن غير تدخلي، وليست إثباتاً نهائياً لوجود ثغرة أو خلو النظام منها.'},
+  security:{headers:state.securityHeaders,indicators:state.security.map(function(x){return{id:x.id,severity:x.severity,title:x.title,evidence:x.evidence,recommendation:x.recommendation,confidence:x.confidence,status:x.status,confirmed:false,affectedPages:x.affectedPages,totalMatches:x.totalMatches,files:x.files}}),disclaimer:'النتائج مؤشرات فحص ساكن غير تدخلي، وليست إثباتاً نهائياً لوجود ثغرة أو خلو النظام منها.'},
   services:state.services.map(function(x){return{label:x.label,detail:x.detail,severity:x.severity,status:x.status}}),
   visual:state.visual.map(function(x){return{label:x.label,detail:x.detail,severity:x.severity,status:x.status}}),
   pages:state.pages.map(function(x){return{path:x.path,label:x.label,status:x.status,ok:x.ok,title:x.title,issues:x.issues}}),
