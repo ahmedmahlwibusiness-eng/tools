@@ -164,7 +164,7 @@ async function send(){
   var prompt=buildPrompt(text,thread,attachments),fileInstruction=makeFile?artifactPrompt('',text):'';
   var contents=buildGeminiContents(thread,assistantMessage,text,attachments);
   var receivedStream=false;
-  var result=await AI.ask(prompt,[],{toolId:'ai_workspace',temperature:0.35,maxOutputTokens:8192,json:makeFile,stream:true,contents:contents,systemInstruction:fileInstruction,onChunk:function(delta){
+  var result=await AI.ask(prompt,[],{toolId:'ai_workspace',temperature:0.35,maxOutputTokens:8192,json:makeFile,stream:!makeFile,contents:contents,systemInstruction:fileInstruction,onChunk:function(delta){
    receivedStream=true;
    if(makeFile){setStatus('Gemini يصمم المستند ويجهز محتواه…');return}
    enqueueStream(assistantMessage,delta);
