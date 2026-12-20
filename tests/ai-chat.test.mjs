@@ -20,8 +20,8 @@ test("the home catalog exposes one AI assistant route and no separate AI skill c
 test("the unified assistant behaves as natural Gemini chat with real multi-turn history", () => {
   assert.match(script, /function buildGeminiContents\(/);
   assert.match(script, /role=m\.role==='assistant'\?'model':'user'/);
-  assert.match(script, /contents:contents,systemInstruction:prompt/);
-  assert.match(script, /You are Gemini, Google’s conversational AI/);
+  assert.match(script, /contents:contents,systemInstruction:fileInstruction/);
+  assert.match(script, /return 'Continue the conversation.'/);
   assert.match(script, /bar\.hidden=true/);
   assert.match(engine, /contents:Array\.isArray\(opt\.contents\)/);
   assert.match(worker, /const suppliedContents = Array\.isArray\(data\.contents\)/);
