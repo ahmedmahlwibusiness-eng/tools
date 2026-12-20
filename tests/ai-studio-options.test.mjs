@@ -36,8 +36,8 @@ test("tool-specific options are rendered and included in the generated prompt", 
 test("professional report capability is available as a mode inside the unified assistant", async () => {
   const unified = await readFile(new URL("../assets/ai-chat.js", import.meta.url), "utf8");
   assert.match(unified, /id:'report',label:'التقارير المهنية'/);
-  assert.match(unified, /bar\\.hidden=true/);
-  assert.match(unified, /function buildGeminiContents\\(/);
+  assert.match(unified, /bar\.hidden=true/);
+  assert.match(unified, /function buildGeminiContents\(/);
   assert.match(core, /id:'ai_workspace'/);
   assert.doesNotMatch(core, /id:'ai_report'/);
   assert.match(reportAssistant, /function reportStudio\(slot,m\)/);
