@@ -1247,10 +1247,9 @@ document.addEventListener('DOMContentLoaded',async function(){
   var intelligenceShortcut=$('system-intelligence-shortcut');
   if(intelligenceShortcut)intelligenceShortcut.hidden=!(adminContext.canManageSystemIntelligence===true);
   $('admin-panel').hidden=false;
-  if(adminContext.isAssistant){
-   document.querySelectorAll('[data-admin-tab]').forEach(function(tab){var key=tab.getAttribute('data-admin-tab');var allowed=(key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory);tab.hidden=!allowed;if(allowed&&((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&!adminContext.canManageInternalToolPermissions))){tab.classList.add('is-active');tab.setAttribute('aria-selected','true')}});
-   document.querySelectorAll('[data-admin-panel]').forEach(function(panel){var key=panel.getAttribute('data-admin-panel');panel.hidden=!((key==='access'&&adminContext.canManageInternalToolPermissions)||(key==='system'&&adminContext.canManageOrganizationDirectory));});
-   $('internal-users-panel').hidden=true;$('organization-directory-panel').hidden=!adminContext.canManageOrganizationDirectory;
+  if(adminContext.isAssistant)$('internal-users-panel').hidden=true;
+  if(window.TGAdminNavigation&&typeof window.TGAdminNavigation.apply==='function'){
+   window.TGAdminNavigation.apply(adminContext);
   }
   $('member-permissions-panel').hidden=!adminContext.canManageMemberPermissions;
   $('member-defaults-panel').hidden=!adminContext.canManageMemberPermissions;
@@ -1269,16 +1268,9 @@ document.addEventListener('DOMContentLoaded',async function(){
  }catch(e){say(e.message,true);return}
 
  if(adminContext.isOwner===true){
-  var generalTab=document.querySelector('[data-admin-tab=general]');
-  var generalPanel=document.querySelector('[data-admin-panel=general]');
-  if(generalTab)generalTab.hidden=false;
-  if(generalPanel)generalPanel.hidden=true;
   $('save-system-settings').addEventListener('click',saveSystemSettings);
   $('refresh-system-health').addEventListener('click',loadSystemHealth);
   loadSystemSettings();loadSystemHealth();
- }else{
-  var generalTab=document.querySelector('[data-admin-tab=general]');
-  if(generalTab)generalTab.hidden=true;
  }
  if(adminContext.canManageOrganizationDirectory){
   $('organization-directory-panel').hidden=false;
