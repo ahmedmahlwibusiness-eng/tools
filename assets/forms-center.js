@@ -148,7 +148,7 @@
     $("forms-document-number").value = draftNumber();
     $("forms-document-date").value = today();
     $("forms-editor").hidden = false;
-    $("forms-preview").classList.add("is-hidden");
+    $("forms-preview-panel").classList.add("is-hidden");
     $("forms-edit").hidden = true;
     $("forms-empty").hidden = true;
     renderCatalog();
@@ -312,7 +312,7 @@
     state.values = Object.assign({}, draft.values || {});
     state.preview = false;
     $("forms-editor").hidden = false;
-    $("forms-preview").classList.add("is-hidden");
+    $("forms-preview-panel").classList.add("is-hidden");
     $("forms-edit").hidden = true;
     $("forms-empty").hidden = true;
     renderEditor();
@@ -322,7 +322,7 @@
   function resetWorkspace() {
     state.preview = false;
     $("forms-editor").hidden = true;
-    $("forms-preview").classList.add("is-hidden");
+    $("forms-preview-panel").classList.add("is-hidden");
     $("forms-edit").hidden = true;
     $("forms-empty").hidden = false;
     $("forms-current-label").textContent = "اختر نموذجاً للبدء";
@@ -334,7 +334,7 @@
     if (!template) return null;
     var problem = validate();
     if (problem) { setStatus(problem, true); return null; }
-    var values = collectValues(), preview = $("forms-preview");
+    var values = collectValues(), preview = $("forms-preview-panel");
     preview.textContent = "";
     var head = node("header", "forms-preview-head");
     var brand = node("div", "forms-preview-brand");
@@ -372,7 +372,7 @@
     state.preview = true;
     $("forms-editor").hidden = true;
     $("forms-empty").hidden = true;
-    $("forms-preview").classList.remove("is-hidden");
+    $("forms-preview-panel").classList.remove("is-hidden");
     $("forms-edit").hidden = false;
     $("forms-current-label").textContent = "معاينة: " + currentTemplate().title;
     setStatus("راجع المستند. يمكنك الرجوع للتعديل أو طباعته بصيغة PDF.");
@@ -389,7 +389,7 @@
     state.preview = true;
     $("forms-editor").hidden = true;
     $("forms-empty").hidden = true;
-    $("forms-preview").classList.remove("is-hidden");
+    $("forms-preview-panel").classList.remove("is-hidden");
     $("forms-edit").hidden = false;
     window.print();
   }
@@ -454,7 +454,7 @@
     $("forms-preview").addEventListener("click", showPreview);
     $("forms-edit").addEventListener("click", function () {
       if (!currentTemplate()) return;
-      $("forms-preview").classList.add("is-hidden");
+      $("forms-preview-panel").classList.add("is-hidden");
       $("forms-editor").hidden = false;
       $("forms-empty").hidden = true;
       $("forms-edit").hidden = true;
