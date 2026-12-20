@@ -289,13 +289,27 @@
   function issue(id,severity,title,evidence,recommendation,confidence){
    findings.push({id:id,severity:severity,title:title,evidence:evidence,recommendation:recommendation,confidence:confidence||'متوسطة',status:'مراجعة يدوية لازمة',confirmed:false});
   }
+  var hasEnforcingCsp=!!headerValue(headers,'content-security-policy');
+  var hasReportOnlyCsp=!!headerValue(headers,'content-security-policy-report-only');
   var headerRules=[
-   ['content-security-policy','low','سياسة Content-Security-Policy غير ظاهرة في الاستجابة','لم يظهر رأس CSP في الاستجابة التي أمكن للمتصفح قراءتها.','راجع سياسة CSP في إعدادات Worker/الاستضافة، وابدأ بسياسة تقرير قبل فرضها على الإنتاج.'],
    ['x-content-type-options','low','رأس X-Content-Type-Options غير ظاهر','لم يظهر nosniff ضمن ترويسات الاستجابة.','أضف X-Content-Type-Options: nosniff بعد التأكد من أنواع المحتوى.'],
    ['referrer-policy','low','سياسة Referrer-Policy غير ظاهرة','لم يتم رصد سياسة واضحة للتحكم في بيانات Referrer.','حدد سياسة تقلل مشاركة عنوان الصفحة عند الانتقال إلى مواقع خارجية.'],
    ['permissions-policy','info','سياسة Permissions-Policy غير ظاهرة','لم يتم رصد سياسة لتقييد ميزات المتصفح غير المستخدمة.','راجع تقييد الكاميرا والميكروفون والموقع الجغرافي بحسب الحاجة.']
   ];
   headerRules.forEach(function(rule){if(!headerValue(headers,rule[0]))issue('SEC-HEADER-'+rule[0],rule[1],rule[2],rule[3],rule[4],'منخفضة')});
+  if(!hasEnforcingCsp){
+   if(hasReportOnlyCsp){
+    issue('SEC-HEADER-content-security-policy-report-only','info','سياسة Content-Security-Policy في وضع المراقبة فقط',
+     'تم رصد Content-Security-Policy-Report-Only؛ يرصد المتصفح المخالفات دون حظر الموارد أو السكربتات.',
+     'راجع تقارير المخالفات واختبر تسجيل الدخول والأدوات، ثم قرر الانتقال إلى CSP إلزامية بعد معالجة التعارضات.',
+     'مرتفعة');
+   }else{
+    issue('SEC-HEADER-content-security-policy','low','سياسة Content-Security-Policy غير ظاهرة في الاستجابة',
+     'لم يظهر رأس CSP أو رأس CSP-Report-Only في الاستجابة التي أمكن للمتصفح قراءتها.',
+     'راجع سياسة CSP في إعدادات Worker/الاستضافة، وابدأ بسياسة تقرير قبل فرضها على الإنتاج.',
+     'منخفضة');
+   }
+  }
   if(url.protocol==='https:'&&!headerValue(headers,'strict-transport-security'))issue('SEC-HEADER-HSTS','low','رأس HSTS غير ظاهر','لم يتم رصد Strict-Transport-Security من استجابة HTTPS الحالية.','راجع إعداد HSTS في النطاق بعد التأكد من أن جميع المسارات الفرعية تعمل عبر HTTPS.','منخفضة');
   if(doc&&doc.querySelectorAll){
    var mixed=Array.prototype.slice.call(doc.querySelectorAll('[src],[href],[action]')).filter(function(n){
@@ -321,7 +335,7 @@
    var sinks=(inlineScripts.match(/\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/g)||[]).length;
    if(sinks)issue('SEC-DOM-SINK-REVIEW','info','نقاط إدراج HTML ديناميكي تحتاج مراجعة','تم رصد '+sinks+' مرجعاً إلى واجهات إدراج HTML داخل السكربتات المضمنة. لا يثبت ذلك وجود XSS دون تتبع مصدر البيانات ومعالجتها.','راجع أن أي قيمة غير موثوقة تمر بترميز أو تنقية مناسبة قبل إدراجها في DOM.', 'منخفضة');
   }
-  return{page:pageUrl||'',findings:findings,headers:{csp:!!headerValue(headers,'content-security-policy'),hsts:!!headerValue(headers,'strict-transport-security'),nosniff:!!headerValue(headers,'x-content-type-options'),referrerPolicy:!!headerValue(headers,'referrer-policy'),permissionsPolicy:!!headerValue(headers,'permissions-policy')},disclaimer:'هذه مؤشرات فحص ساكن غير تدخلي وليست إثباتاً نهائياً لوجود ثغرة أو خلو النظام منها؛ يلزم فحص الإعدادات وتدفق البيانات يدوياً.'};
+  return{page:pageUrl||'',findings:findings,headers:{csp:hasEnforcingCsp,cspReportOnly:hasReportOnlyCsp,cspMode:hasEnforcingCsp?'enforced':hasReportOnlyCsp?'report-only':'absent',hsts:!!headerValue(headers,'strict-transport-security'),nosniff:!!headerValue(headers,'x-content-type-options'),referrerPolicy:!!headerValue(headers,'referrer-policy'),permissionsPolicy:!!headerValue(headers,'permissions-policy')},disclaimer:'هذه مؤشرات فحص ساكن غير تدخلي وليست إثباتاً نهائياً لوجود ثغرة أو خلو النظام منها؛ يلزم فحص الإعدادات وتدفق البيانات يدوياً.'};
  }
  return{
   version:1,types:TYPES,classifyPage:classifyPage,profileDocument:profileDocument,
