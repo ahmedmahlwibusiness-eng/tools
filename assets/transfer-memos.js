@@ -17,6 +17,7 @@ var STATUS={
 };
 function $(s,scope){return (scope||root).querySelector(s)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function safeRasterDataUrl(value){var data=String(value||'');return data.length<=5000000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(data)?data:''}
 function dateNow(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function hijriDate(value){try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date(String(value||dateNow())+'T00:00:00'))}catch(e){return ''}}
 function notify(message,bad){TG.toast(message);var status=$('#memo-status');if(status){status.hidden=false;status.textContent=message;status.className='memo-status'+(bad?' bad':' good')}}
@@ -1636,11 +1637,13 @@ function applyBeneficiary(item){
 }
 function renderLetterheadPreview(data,emptyMessage){
  var preview=$('#memo-letterhead-preview');if(!preview)return;
- if(data){
-  preview.innerHTML='<img alt="معاينة الترويسة الخاصة" src="'+esc(data)+'">';
- }else{
-  preview.innerHTML='<div class="memo-letterhead-blank"><strong>صفحة A4 بيضاء</strong><small>'+esc(emptyMessage||'لم يتم إعداد ترويسة لهذا الحساب بعد')+'</small></div>';
- }
+ preview.replaceChildren();
+ var safeData=safeRasterDataUrl(data);
+ if(safeData){var image=document.createElement('img');image.alt='معاينة الترويسة الخاصة';image.src=safeData;preview.appendChild(image);return}
+ var blank=document.createElement('div');blank.className='memo-letterhead-blank';
+ var heading=document.createElement('strong');heading.textContent='صفحة A4 بيضاء';
+ var note=document.createElement('small');note.textContent=data?'بيانات صورة الترويسة غير صالحة أو نوعها غير مدعوم.':(emptyMessage||'لم يتم إعداد ترويسة لهذا الحساب بعد');
+ blank.append(heading,note);preview.appendChild(blank);
 }
 async function openLetterheadSettings(){
  var modal=$('#memo-letterhead-modal'),meta=$('#memo-letterhead-meta');
@@ -1842,8 +1845,11 @@ function applySignaturePreviewLayout(){
 }
 function renderSignaturePreview(data,emptyMessage){
  var preview=$('#memo-signature-preview');if(!preview)return;
- preview.innerHTML=data?'<img alt="التوقيع الرسمي بخلفية شفافة" src="'+esc(data)+'" draggable="false">':'<span>'+esc(emptyMessage||'لا يوجد توقيع محفوظ')+'</span>';
- preview.classList.toggle('has-signature',!!data);
+ preview.replaceChildren();
+ var safeData=safeRasterDataUrl(data);
+ if(safeData){var image=document.createElement('img');image.alt='التوقيع الرسمي بخلفية شفافة';image.src=safeData;image.draggable=false;preview.appendChild(image)}
+ else{var note=document.createElement('span');note.textContent=data?'بيانات صورة التوقيع غير صالحة أو نوعها غير مدعوم.':(emptyMessage||'لا يوجد توقيع محفوظ');preview.appendChild(note)}
+ preview.classList.toggle('has-signature',!!safeData);
  applySignaturePreviewLayout();
  syncSignatureControls();
 }
