@@ -582,7 +582,7 @@ test('academy profile data is exposed only as a minimal employee identity for se
   assert.ok(!worker.includes('employee: profile,'));
 });
 
-test('academy home layout includes responsive navigation, roadmap and role course cards', () => {
+test('academy home layout includes responsive navigation, roadmap and role course cards', async () => {
   const css = await readFile(new URL('../assets/academy.css', import.meta.url), 'utf8');
   const page = await readFile(new URL('../academy.html', import.meta.url), 'utf8');
   assert.ok(css.includes('.academy-home-hero'));
