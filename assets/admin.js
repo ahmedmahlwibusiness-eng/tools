@@ -20,8 +20,9 @@ var labels={
  overtime:'نظام الأجر الإضافي',
  transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
+ forms_center:'مركز النماذج والمستندات',
 };
-var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
+var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين',forms_center:'مركز النماذج والمستندات'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
 var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
@@ -31,7 +32,7 @@ var memoSignLabels={
 };
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
-var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],internalUserRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
@@ -43,7 +44,7 @@ var systemModuleLabels={
  ai_summarize:'التلخيص الذكي',ai_self:'مدرب تطوير الذات',ai_ideas:'مولّد الأفكار',ai_proofread:'المدقق اللغوي',
  pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات',
  account_tree:'صانع شجرة دليل الحسابات',budget:'الموازنة التقديرية',whiteboard:'استوديو الإبداع والتخطيط الذكي',
- certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل'
+ certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل',forms_center:'مركز النماذج والمستندات'
 };
 
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
