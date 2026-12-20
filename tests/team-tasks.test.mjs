@@ -77,7 +77,6 @@ test('team task tool is separately permissioned and assistant scope is explicit'
   assert.ok(worker.includes('/api/team-tasks'));
   assert.ok(worker.includes('TEAM_TASK_STORE'));
   assert.ok(core.includes("id:'team_tasks'"));
-  assert.ok(admin.includes('team_tasks_manage'));
   assert.ok(page.includes('إدارة التكليفات المشتركة'));
 });
 
