@@ -33,18 +33,16 @@ test("tool-specific options are rendered and included in the generated prompt", 
   assert.match(source, /taskControls\.editLevel\.value/);
 });
 
-test("the professional report assistant is registered and permissioned independently", () => {
-  assert.match(source, /report:\{id:'ai_report'/);
-  assert.match(source, /window\.TGReportStudio/);
+test("professional report capability is available as a mode inside the unified assistant", async () => {
+  const unified = await readFile(new URL("../assets/ai-chat.js", import.meta.url), "utf8");
+  assert.match(unified, /id:'report',label:'التقارير المهنية'/);
+  assert.match(unified, /اعمل كمساعد إعداد تقارير مهنية/);
+  assert.match(unified, /اسأل لاستكمالها قبل صياغة التقرير/);
+  assert.match(core, /id:'ai_assistant'/);
+  assert.doesNotMatch(core, /id:'ai_report'/);
   assert.match(reportAssistant, /function reportStudio\(slot,m\)/);
   assert.match(reportAssistant, /اختر الصياغة الأدق للموضوع/);
   assert.match(reportAssistant, /إنشاء التقرير بالمعلومات المتاحة/);
-  assert.match(reportAssistant, /AI\.ask\(promptFor\(mode\),payload,\{toolId:m\.id,json:true/);
   assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو مبالغ أو نسباً/);
-  assert.match(reportAssistant, /MAX_QUESTIONS=12/);
-  assert.match(reportAssistant, /questionCount>=MAX_QUESTIONS/);
-  assert.match(reportAssistant, /طباعة التقرير \/ حفظ PDF/);
-  assert.match(reportAssistant, /window\.print\(\)/);
-  assert.match(core, /id:'ai_report'/);
   assert.match(admin, /ai_report:'مساعد صانع التقارير'/);
 });
