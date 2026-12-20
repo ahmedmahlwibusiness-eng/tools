@@ -54,7 +54,8 @@ test('membership summary counters are unique and permission-gated', () => {
     assert.equal(matches(html, new RegExp(`id="member-summary-${key}"`, 'g')).length, 1);
   }
   assert.match(html, /id="admin-member-summary-grid" hidden/);
-  assert.match(adminJs, /memberSummary\.hidden=context\.canManageMemberPermissions!==true/);
+  const inline = matches(html, /<script>\s*([\s\S]*?)<\/script>/g).at(-1)?.[1] ?? '';
+  assert.match(inline, /memberSummary\.hidden=context\.canManageMemberPermissions!==true/);
 });
 
 test('navigation applies server-provided role permissions and preserves mobile controls', () => {
