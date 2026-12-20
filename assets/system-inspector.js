@@ -90,6 +90,7 @@ function install(){
  var actions=node('div','tg-si-inspector-actions'),runButton=button('إعادة الفحص','tg-si-inspector-run',runAudit,'primary'),exportButton=button('تنزيل تقرير JSON','tg-si-inspector-export',exportReport);
  exportButton.disabled=true;actions.append(runButton,exportButton);
  var kpis=node('div','tg-si-inspector-kpis'),summary=node('div','tg-si-inspector-summary'),resultList=node('ul','tg-si-inspector-results'),status=node('p','tg-si-inspector-status','أُجري فحص أولي تلقائي خفيف لهذه الصفحة.');
+ kpis.id='tg-si-inspector-kpis';summary.id='tg-si-inspector-summary';resultList.id='tg-si-inspector-results';status.id='tg-si-inspector-status';
  body.append(privacy,actions,kpis,summary,resultList,status);dialog.append(head,body);overlay.appendChild(dialog);D.body.append(trigger,overlay);
  var lastReport=null,previousSignature='';
  function closePanel(){overlay.hidden=true;trigger.focus()}
