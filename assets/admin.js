@@ -22,8 +22,9 @@ var labels={
  employee_academy:'أكاديمية تطوير الموظفين',
  forms_center:'مركز النماذج والمستندات',
 };
-var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين',forms_center:'مركز النماذج والمستندات'};
+var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
+internalToolLabels.forms_center='مركز النماذج والمستندات';
 var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
  memo_sign_audit:'توقيع: المراجعة والتدقيق',
