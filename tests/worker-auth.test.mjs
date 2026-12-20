@@ -719,6 +719,33 @@ const deniedAssistant=await worker.fetch(new Request('https://worker.test/api/ai
  body:JSON.stringify({toolId:'ai_assistant',prompt:'test'})
 }),env);
 if(deniedAssistant.status!==403) throw new Error('AI endpoint allowed a disabled AI mode: '+deniedAssistant.status);
+
+// Existing users granted any legacy AI skill keep access to the new unified assistant.
+// An explicit denial on the unified permission still takes precedence.
+const legacyAssistantToken=await makeFirebaseTokenFor('legacyai@example.com','legacy-ai-uid',true);
+const legacyGrantPut=await worker.fetch(new Request('https://worker.test/api/admin/permissions',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({
+  schemaVersion:2,
+  defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true},
+  users:{
+   'member@example.com':{ai_assistant:false,ai_writer:true,ai_report:true,pdf:false,ocr:false,budget:true},
+   'legacyai@example.com':{ai_report:true}
+  },
+  userNames:{'legacyai@example.com':'مستخدم سابق للذكاء الاصطناعي'}
+ })
+}),env);
+if(legacyGrantPut.status!==200) throw new Error('failed to preserve legacy AI grants');
+const legacyAssistantPermissions=await worker.fetch(new Request('https://worker.test/api/permissions',{
+ method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken}
+}),env);
+const legacyAssistantBody=await legacyAssistantPermissions.json();
+if(legacyAssistantPermissions.status!==200||legacyAssistantBody.tools.ai_assistant!==true) throw new Error('legacy AI skill grant did not map to unified assistant access');
+const legacyAssistantCall=await worker.fetch(new Request('https://worker.test/api/ai',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken,'Content-Type':'application/json'},
+ body:JSON.stringify({toolId:'ai_assistant',prompt:'اختبار ترحيل صلاحية المساعد الموحد'})
+}),env);
+if(legacyAssistantCall.status!==200) throw new Error('legacy AI grant could not use the unified assistant: '+legacyAssistantCall.status);
 const deniedOcr=await worker.fetch(new Request('https://worker.test/api/ai',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ocr',prompt:'test'})
