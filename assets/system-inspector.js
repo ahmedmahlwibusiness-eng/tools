@@ -104,12 +104,12 @@ function audit(){
   idGroups[id].push(n);
  });
  var duplicateIds=Object.keys(idGroups).filter(function(id){return idGroups[id].length>1});
- var duplicateEvidence=duplicateIds.map(function(id){return {value:id,count:idGroups[id].length,targets:idGroups[id].map(selectorFor)}});
+ var duplicateEvidence=duplicateIds.map(function(id){return {identifier:id,count:idGroups[id].length,targets:idGroups[id].map(selectorFor)}});
  var emptyIdTargets=emptyIdNodes.map(selectorFor);
  var idDetails=[];
- if(duplicateEvidence.length)idDetails.push('معرفات مكررة: '+duplicateEvidence.slice(0,5).map(function(x){return '«'+x.value+'» ('+x.count+') في '+x.targets.slice(0,3).join('، ')}).join('؛ '));
+ if(duplicateEvidence.length)idDetails.push('معرفات مكررة: '+duplicateEvidence.slice(0,5).map(function(x){return '«'+x.identifier+'» ('+x.count+') في '+x.targets.slice(0,3).join('، ')}).join('؛ '));
  if(emptyIdTargets.length)idDetails.push('عناصر بمعرف فارغ: '+emptyIdTargets.slice(0,5).join('، '));
- record('تفرد معرفات العناصر',!duplicateEvidence.length&&!emptyIdNodes.length,idDetails.join('؛ ')||'لا توجد معرفات مكررة أو فارغة داخل محتوى الصفحة.','medium',duplicateEvidence.length?idGroups[duplicateEvidence[0].value][0]:(emptyIdNodes[0]||root),{duplicateIds:duplicateEvidence,emptyIdCount:emptyIdNodes.length,emptyIdTargets:emptyIdTargets});
+ record('تفرد معرفات العناصر',!duplicateEvidence.length&&!emptyIdNodes.length,idDetails.join('؛ ')||'لا توجد معرفات مكررة أو فارغة داخل محتوى الصفحة.','medium',duplicateEvidence.length?idGroups[duplicateEvidence[0].identifier][0]:(emptyIdNodes[0]||root),{duplicateIds:duplicateEvidence,emptyIdCount:emptyIdNodes.length,emptyIdTargets:emptyIdTargets});
  var category=vw<=560?'هاتف':vw<=900?'جهاز لوحي':'حاسوب';
  record('ملاءمة عرض الشاشة',true,'الفحص الحالي يعمل على '+category+' بعرض '+vw+'px وارتفاع '+vh+'px. لإكمال المقارنة افتح الصفحة على مقاس آخر.','info');
  var weight={high:18,medium:9,low:3,info:0},score=Math.max(0,100-findings.reduce(function(s,x){return s+(weight[x.severity]||0)},0));
