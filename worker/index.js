@@ -345,9 +345,9 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
-const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
+const ACCESS_PERMISSION_IDS = [...TOOL_IDS, "team_tasks_manage"];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "view", "create", "edit", "preview", "print", "copy", "manageRecipients",
   "submit", "paperApprove", "signAccounts", "signAudit", "signFinance", "signManagement",
@@ -996,7 +996,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
-    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers"));
+    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks"));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
@@ -1508,7 +1508,7 @@ async function readOrganizationDirectory(env) {
   const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
-const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers", "manage_system_intelligence"];
+const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers", "manage_system_intelligence", "manage_team_tasks"];
 export function cleanAssistantScopes(input) {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
@@ -2317,7 +2317,7 @@ function cleanAccessInput(data) {
   for (const id of ACCESS_PERMISSION_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime"].includes(id) ? false : true;
+    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks", "team_tasks_manage"].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
@@ -5702,6 +5702,117 @@ const origin = request.headers.get("Origin") || "";
         return json(cleaned, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ المهام." } }, 400, cors);
+      }
+    }
+
+    // Shared team tasks: centralized Durable Object storage with per-record authorization.
+    if (url.pathname === "/api/team-tasks" || url.pathname.startsWith("/api/team-tasks/")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.TEAM_TASK_STORE) return json({ error: { message: "مخزن التكليفات المشتركة غير مربوط بالخادم." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = auth.internal === true ? await readInternalAccess(env) : null;
+        const allowed = await isToolAllowed(auth.email || "", "team_tasks", access, env, auth, internalAccess);
+        if (!allowed) return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام إدارة التكليفات." } }, 403, cors);
+        const actor = chatActor(auth);
+        const manager = isAdmin(auth.email || "", env, auth) ||
+          hasAssistantScope(auth, "manage_team_tasks") ||
+          (auth.internal === true && internalAccess && internalAccess.users[auth.username] && internalAccess.users[auth.username].team_tasks_manage === true);
+        const path = url.pathname;
+        if (path === "/api/team-tasks" && request.method === "GET") {
+          const result = await teamTaskStoreCommand(env, { command: "list" });
+          const tasks = (result.tasks || []).filter(task =>
+            manager || task.createdBy.key === actor.key || task.assignee.key === actor.key ||
+            (task.reviewers || []).some(person => person.key === actor.key)
+          );
+          return json({ tasks, permissions: { manager, actor } }, 200, cors);
+        }
+        if (path === "/api/team-tasks" && request.method === "POST") {
+          const body = await request.json();
+          const targetKey = String(body.assigneeKey || actor.key).slice(0, 180);
+          if (targetKey !== actor.key && !manager) return json({ error: { message: "إسناد التكليف لموظف آخر متاح للمدير أو المفوض فقط." } }, 403, cors);
+          const directory = await listTrackedUsers(env, null);
+          const target = (directory.users || []).find(person =>
+            person.internal ? "i:" + String(person.username || "").toLowerCase() === targetKey : "f:" + String(person.uid || "") === targetKey
+          );
+          if (!target) return json({ error: { message: "الموظف المحدد غير موجود أو حسابه غير نشط." } }, 400, cors);
+          const assignee = target.internal ? {
+            key: "i:" + String(target.username).toLowerCase(), displayName: String(target.displayName || target.username),
+            username: String(target.username), department: String(target.department || ""), jobTitle: String(target.jobTitle || "")
+          } : {
+            key: "f:" + String(target.uid), displayName: String(target.displayName || target.email),
+            email: String(target.email), department: String(target.department || ""), jobTitle: String(target.jobTitle || "")
+          };
+          const result = await teamTaskStoreCommand(env, { command: "create", data: body, actor, assignee });
+          await recordInternalAudit(env, auth, "team_task_created", String(result.task.id || ""));
+          if (assignee.key !== actor.key) await appendAppNotification(env, assignee.key, {
+            eventKey: "team-task:" + result.task.id + ":assigned",
+            title: "تكليف جديد",
+            message: "تم إسناد تكليف إليك: " + result.task.title,
+            sourceLabel: "إدارة التكليفات",
+            url: "./team-tasks.html?task=" + encodeURIComponent(result.task.id),
+            actor
+          });
+          return json({ ok: true, task: result.task }, 201, cors);
+        }
+        const match = /^\/api\/team-tasks\/([^/]+)(?:\/(submit|review|delete))?$/.exec(path);
+        if (!match) return json({ error: { message: "مسار التكليف غير موجود." } }, 404, cors);
+        const id = decodeURIComponent(match[1]);
+        const action = match[2] || "";
+        if (!action && request.method === "GET") {
+          const result = await teamTaskStoreCommand(env, { command: "get", id });
+          const task = result.task;
+          if (!task || (!manager && task.createdBy.key !== actor.key && task.assignee.key !== actor.key &&
+              !(task.reviewers || []).some(person => person.key === actor.key))) {
+            return json({ error: { message: "التكليف غير موجود أو لا تملك صلاحية عرضه." } }, 404, cors);
+          }
+          return json({ task, permissions: { manager, actor } }, 200, cors);
+        }
+        if (!action && request.method === "PATCH") {
+          const result = await teamTaskStoreCommand(env, { command: "get", id });
+          const task = result.task;
+          if (!task || (!manager && task.assignee.key !== actor.key)) return json({ error: { message: "لا تملك صلاحية تحديث هذا التكليف." } }, 403, cors);
+          const body = await request.json();
+          if (!manager && ["title", "department", "assigneeKey", "dueDate", "priority"].some(key => Object.hasOwn(body, key))) {
+            return json({ error: { message: "يمكن للموظف تحديث التقدم والملاحظات فقط." } }, 403, cors);
+          }
+          const updated = await teamTaskStoreCommand(env, { command: "update", id, data: body, actor, manager });
+          return json({ ok: true, task: updated.task }, 200, cors);
+        }
+        if (action === "submit" && request.method === "POST") {
+          const result = await teamTaskStoreCommand(env, { command: "get", id });
+          if (!result.task || result.task.assignee.key !== actor.key) return json({ error: { message: "إرسال الإنجاز للمراجعة متاح للموظف المكلف فقط." } }, 403, cors);
+          const updated = await teamTaskStoreCommand(env, { command: "submit", id, actor });
+          if (updated.task.createdBy.key !== actor.key) await appendAppNotification(env, updated.task.createdBy.key, {
+            eventKey: "team-task:" + id + ":review:" + updated.task.revision,
+            title: "تكليف بانتظار المراجعة", message: "أرسل الموظف إنجاز التكليف «" + updated.task.title + "» للمراجعة.",
+            sourceLabel: "إدارة التكليفات", url: "./team-tasks.html?task=" + encodeURIComponent(id), actor
+          });
+          return json({ ok: true, task: updated.task }, 200, cors);
+        }
+        if (action === "review" && request.method === "POST") {
+          if (!manager) return json({ error: { message: "مراجعة واعتماد التكليفات متاحة للمدير أو المفوض فقط." } }, 403, cors);
+          const body = await request.json();
+          const updated = await teamTaskStoreCommand(env, { command: "review", id, data: body, actor });
+          if (updated.task.assignee.key !== actor.key) await appendAppNotification(env, updated.task.assignee.key, {
+            eventKey: "team-task:" + id + ":decision:" + updated.task.revision,
+            title: updated.task.status === "approved" ? "تم اعتماد التكليف" : "أعيد التكليف للمراجعة",
+            message: updated.task.reviewNote || "تم تحديث حالة التكليف.",
+            sourceLabel: "إدارة التكليفات", url: "./team-tasks.html?task=" + encodeURIComponent(id), actor
+          });
+          return json({ ok: true, task: updated.task }, 200, cors);
+        }
+        if (action === "delete" && request.method === "POST") {
+          if (!manager) return json({ error: { message: "حذف التكليفات متاح للمدير أو المفوض فقط." } }, 403, cors);
+          await teamTaskStoreCommand(env, { command: "delete", id, actor });
+          await recordInternalAudit(env, auth, "team_task_deleted", id);
+          return json({ ok: true }, 200, cors);
+        }
+        return json({ error: { message: "الطريقة غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تنفيذ عملية التكليف." } }, Number(error.status) || 400, cors);
       }
     }
 
@@ -10977,6 +11088,118 @@ export class TransferMemoStore {
     } catch (error) {
       return this.response({ error: error.message || "Memo store error" }, error.status || 400);
     }
+  }
+}
+
+
+// Central shared team-task store. All writes and audit events are committed atomically.
+export class TeamTaskStore {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  response(data, status = 200) {
+    return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  clean(input, actor, assignee) {
+    const data = input && typeof input === "object" ? input : {};
+    const title = String(data.title || "").trim();
+    if (!title || title.length > 180) throw Object.assign(new Error("عنوان التكليف مطلوب وبحد أقصى 180 حرفاً."), { status: 400 });
+    const dueDate = String(data.dueDate || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !Number.isFinite(Date.parse(dueDate + "T00:00:00Z"))) {
+      throw Object.assign(new Error("حدد تاريخ تسليم صحيحاً."), { status: 400 });
+    }
+    const priority = ["low", "normal", "high", "urgent"].includes(data.priority) ? data.priority : "normal";
+    const description = String(data.description || "").trim();
+    if (description.length > 6000) throw Object.assign(new Error("تفاصيل التكليف طويلة جداً."), { status: 400 });
+    return {
+      title, description, department: String(data.department || assignee.department || "").trim().slice(0, 100),
+      dueDate, priority, assignee, createdBy: actor, progress: 0, status: "assigned",
+      employeeNote: "", reviewNote: "", attachments: [], reviewers: [], revision: 1
+    };
+  }
+  event(task, action, actor, note) {
+    task.events = Array.isArray(task.events) ? task.events : [];
+    task.events.push({ action, actor, note: String(note || "").slice(0, 500), at: new Date().toISOString(), revision: task.revision });
+    if (task.events.length > 200) task.events = task.events.slice(-200);
+  }
+  async fetch(request) {
+    if (request.method !== "POST") return this.response({ error: "Method not allowed" }, 405);
+    let input; try { input = await request.json(); } catch { return this.response({ error: "Bad JSON" }, 400); }
+    try {
+      const command = String(input.command || "");
+      if (command === "create") {
+        const task = this.clean(input.data, input.actor, input.assignee);
+        const id = "task-" + crypto.randomUUID();
+        const now = new Date().toISOString();
+        task.id = id; task.createdAt = now; task.updatedAt = now; task.events = [];
+        this.event(task, "created", input.actor, "إنشاء التكليف وإسناده.");
+        await this.ctx.storage.transaction(async () => {
+          await this.ctx.storage.put("task:" + id, task);
+          await this.ctx.storage.put("task-index:" + id, { id, updatedAt: now });
+        });
+        return this.response({ task }, 201);
+      }
+      const id = String(input.id || "");
+      if (!/^task-[0-9a-f-]{36}$/i.test(id)) return this.response({ error: "معرّف التكليف غير صالح." }, 400);
+      if (command === "list") {
+        const records = await this.ctx.storage.list({ prefix: "task:", limit: 1000 });
+        const tasks = Array.from(records.values()).filter(Boolean).sort((a,b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+        return this.response({ tasks });
+      }
+      if (command === "get") {
+        const task = await this.ctx.storage.get("task:" + id);
+        return task ? this.response({ task }) : this.response({ error: "التكليف غير موجود." }, 404);
+      }
+      if (command === "delete") {
+        await this.ctx.storage.transaction(async () => {
+          const task = await this.ctx.storage.get("task:" + id);
+          if (!task) throw Object.assign(new Error("التكليف غير موجود."), { status: 404 });
+          await this.ctx.storage.delete("task:" + id); await this.ctx.storage.delete("task-index:" + id);
+        });
+        return this.response({ ok: true });
+      }
+      const result = await this.ctx.storage.transaction(async () => {
+        const task = await this.ctx.storage.get("task:" + id);
+        if (!task) throw Object.assign(new Error("التكليف غير موجود."), { status: 404 });
+        const now = new Date().toISOString();
+        if (command === "update") {
+          const data = input.data || {};
+          if (task.status === "approved" || task.status === "cancelled") throw Object.assign(new Error("لا يمكن تعديل تكليف معتمد أو ملغى."), { status: 409 });
+          if (Object.hasOwn(data, "progress")) {
+            const progress = Number(data.progress);
+            if (!Number.isInteger(progress) || progress < 0 || progress > 100) throw Object.assign(new Error("نسبة الإنجاز يجب أن تكون من 0 إلى 100."), { status: 400 });
+            task.progress = progress;
+          }
+          if (Object.hasOwn(data, "employeeNote")) task.employeeNote = String(data.employeeNote || "").slice(0, 3000);
+          if (input.manager) {
+            if (Object.hasOwn(data, "title")) task.title = String(data.title || "").trim().slice(0, 180);
+            if (Object.hasOwn(data, "description")) task.description = String(data.description || "").slice(0, 6000);
+            if (Object.hasOwn(data, "dueDate")) task.dueDate = String(data.dueDate || "");
+            if (Object.hasOwn(data, "priority") && ["low","normal","high","urgent"].includes(data.priority)) task.priority = data.priority;
+          }
+          task.status = task.status === "returned" ? "in_progress" : (task.progress > 0 ? "in_progress" : task.status);
+          task.revision++;
+          this.event(task, "progress_updated", input.actor, "تحديث نسبة الإنجاز والملاحظات.");
+        } else if (command === "submit") {
+          if (!["assigned","in_progress","returned"].includes(task.status)) throw Object.assign(new Error("لا يمكن إرسال هذا التكليف للمراجعة في حالته الحالية."), { status: 409 });
+          if (task.progress < 100) throw Object.assign(new Error("أكمل نسبة الإنجاز إلى 100% قبل الإرسال للمراجعة."), { status: 400 });
+          task.status = "pending_review"; task.revision++;
+          this.event(task, "submitted", input.actor, "إرسال الإنجاز للمراجعة.");
+        } else if (command === "review") {
+          if (task.status !== "pending_review") throw Object.assign(new Error("التكليف ليس بانتظار المراجعة."), { status: 409 });
+          const decision = String(input.data && input.data.decision || "");
+          const note = String(input.data && input.data.note || "").trim().slice(0, 1000);
+          if (!["approve","return"].includes(decision)) throw Object.assign(new Error("قرار المراجعة غير صالح."), { status: 400 });
+          if (decision === "return" && !note) throw Object.assign(new Error("اكتب سبب إعادة التكليف للموظف."), { status: 400 });
+          task.status = decision === "approve" ? "approved" : "returned";
+          task.reviewNote = note; task.reviewedBy = input.actor; task.reviewedAt = now; task.revision++;
+          this.event(task, decision === "approve" ? "approved" : "returned", input.actor, note || "تم اعتماد الإنجاز.");
+        } else throw Object.assign(new Error("عملية غير مدعومة."), { status: 400 });
+        task.updatedAt = now;
+        await this.ctx.storage.put("task:" + id, task);
+        await this.ctx.storage.put("task-index:" + id, { id, updatedAt: now });
+        return task;
+      });
+      return this.response({ task: result });
+    } catch (error) { return this.response({ error: error.message || "تعذّر تنفيذ العملية." }, Number(error.status) || 400); }
   }
 }
 
