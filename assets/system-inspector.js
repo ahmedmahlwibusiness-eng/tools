@@ -103,7 +103,23 @@ function install(){
   report.checks.forEach(function(check){
    var item=node('li','tg-si-inspector-result'+(check.ok?'':' '+check.severity)),mark=node('i','tg-si-inspector-mark',''),copy=node('p','');
    copy.append(node('strong','',check.title),D.createTextNode(check.detail));item.append(mark,copy);
-   if(!check.ok&&check.target){var locate=button('تحديد الموضع','',function(){var target=null;try{target=D.querySelector(check.target)}catch(ignore){}if(!target){status.textContent='تعذر العثور على العنصر؛ ربما تغير محتوى الصفحة بعد الفحص. أعد الفحص.';return}target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});target.classList.add('tg-si-inspector-highlight');window.setTimeout(function(){target.classList.remove('tg-si-inspector-highlight')},2400);status.textContent='تم تحديد موضع المشكلة: '+check.title+'.'},'');locate.className='tg-si-inspector-locate';item.appendChild(locate)}
+   var targetSelector=check.target;
+    if(!targetSelector&&check.title==='منطقة المحتوى الرئيسية'){
+     var mainTargets=Array.prototype.slice.call(D.querySelectorAll('main'));
+     targetSelector=selectorFor(mainTargets[1]||mainTargets[0]||body);
+    }
+    if(!check.ok&&targetSelector){
+     var locate=button('تحديد الموضع','',function(){
+      var target=null;try{target=D.querySelector(targetSelector)}catch(ignore){}
+      if(!target){status.textContent='تعذر العثور على العنصر؛ ربما تغير محتوى الصفحة بعد الفحص. أعد الفحص.';return}
+      target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
+      target.classList.add('tg-si-inspector-highlight');
+      window.setTimeout(function(){target.classList.remove('tg-si-inspector-highlight')},2400);
+      status.textContent='تم تحديد موضع المشكلة: '+check.title+'.';
+     },'');
+     locate.className='tg-si-inspector-locate';locate.setAttribute('aria-label','تحديد الموضع');
+     item.appendChild(locate);
+    }
    resultList.appendChild(item);
   });
   exportButton.disabled=false;

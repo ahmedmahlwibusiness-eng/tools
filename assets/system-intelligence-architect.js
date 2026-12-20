@@ -47,11 +47,22 @@
   return clean(node.getAttribute('aria-label')||node.getAttribute('title')||node.textContent||'',80);
  }
  function isVisible(node){
-  if(!node||node.closest&&node.closest('[hidden],[aria-hidden="true"]'))return false;
-  var view=node.ownerDocument&&node.ownerDocument.defaultView;
+  if(!node)return false;
+  var current=node;
+  while(current&&current.nodeType===1){
+   if(current.hasAttribute&&current.hasAttribute('hidden'))return false;
+   if(current.getAttribute&&String(current.getAttribute('aria-hidden')||'').toLowerCase()==='true')return false;
+   var inlineStyle=String(current.getAttribute&&current.getAttribute('style')||'');
+   if(/(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*hidden)(?:\\s*!important)?\\s*(?:;|$)/i.test(inlineStyle))return false;
+   current=current.parentElement;
+  }
+  var owner=node.ownerDocument;
+  // Detached DOMParser documents do not have reliable layout metrics.
+  if(root&&root.document&&owner&&owner!==root.document)return true;
+  var view=owner&&owner.defaultView;
   if(!view||!node.getBoundingClientRect)return true;
   var style=view.getComputedStyle(node),rect=node.getBoundingClientRect();
-  return style.display!=='none'&&style.visibility!=='hidden'&&rect.width>0&&rect.height>0;
+  return style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity)!==0&&rect.width>0&&rect.height>0;
  }
  function classifyPage(info){
   info=info||{};

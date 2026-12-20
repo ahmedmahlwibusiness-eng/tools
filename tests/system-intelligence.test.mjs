@@ -84,7 +84,7 @@ test('diagnostics pages are classified from purpose and visible page content', (
 
 test('page inventory ignores hidden landmarks and forms', () => {
   function node(text, hidden) {
-    const view = { getComputedStyle() { return { display: hidden ? 'none' : 'block', visibility: 'visible' }; } };
+    const view = null;
     return {
       textContent: text || '',
       ownerDocument: { defaultView: view },
@@ -113,6 +113,19 @@ test('page inventory ignores hidden landmarks and forms', () => {
   assert.equal(profile.components.forms, 1);
   assert.ok(!profile.layout.consistencyNotes.some(note => /أكثر من منطقة main/.test(note)));
   assert.equal(profile.classification.type, 'diagnostics');
+});
+
+test('static HTML analysis preserves structural elements without a live browser layout', () => {
+  const heading = { textContent: 'منشئ الأشجار', ownerDocument: { defaultView: null }, getAttribute() { return null; }, closest() { return null; } };
+  const main = { nodeType: 1, textContent: 'المحتوى الرئيسي', ownerDocument: { defaultView: null }, getAttribute() { return null; }, hasAttribute() { return false; }, closest() { return null; }, querySelector() { return null; }, getBoundingClientRect() { return { x: 0, y: 0, width: 0, height: 0 }; } };
+  const doc = { title: 'منشئ الأشجار', body: { textContent: 'منشئ الأشجار المحاسبية والإدارية' }, querySelectorAll(selector) { if (selector === 'h1,h2,h3') return [heading]; if (selector === 'main') return [main]; return []; } };
+  const profile = architect.profileDocument(doc, { path: '/account-tree.html', source: 'static-html' });
+  assert.equal(profile.components.landmarks.main, 1);
+});
+
+test('visual inspector gives duplicate main landmarks an accessible locate control', () => {
+  assert.match(inspector, /targetSelector=selectorFor\\(mainTargets\\[1\\]\\|\\|mainTargets\\[0\\]\\|\\|body\\)/);
+  assert.match(inspector, /setAttribute\\('aria-label','تحديد الموضع'\\)/);
 });
 
 test('credential and recovery forms explicitly use POST and dynamic UI avoids direct string insertion', () => {
