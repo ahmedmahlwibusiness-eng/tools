@@ -51,7 +51,8 @@ async function captureProject(browser,root,port,label){
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error.message||error).slice(0,240)));
     let navigationStatus=0,navigationError='';
-    await page.route('**/*',route=>{
+    page.on('pageerror',error=>pageErrors.push(String(error&&error.message||error).slice(0,300)));
+ await page.route('**/*',route=>{
      const url=new URL(route.request().url());
      if(url.origin!==host.origin)return route.abort('blockedbyclient');
      return route.continue();
@@ -107,7 +108,7 @@ async function compareScreenshots(current,baseline){
 }
 async function runDashboardScenarios(browser,origin){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
- const page=await context.newPage(),blocked=[],mockWorker='http://127.0.0.1:4173/mock-worker';
+ const page=await context.newPage(),blocked=[],pageErrors=[],mockWorker='http://127.0.0.1:4173/mock-worker';
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.origin!==origin){blocked.push(url.origin);return route.abort('blockedbyclient')}
@@ -137,7 +138,17 @@ async function runDashboardScenarios(browser,origin){
  await page.locator('#si-run-all').click();
  await page.waitForFunction(()=>document.querySelector('#si-export-json')&&!document.querySelector('#si-export-json').disabled,{timeout:45000});
  const pagesText=await page.locator('#si-page-count').innerText();
- if(!/صفحة مفحوصة/.test(pagesText))throw new Error('The system intelligence audit did not finish its page scan.');
+ if(!/صفحة مفحوصة/.test(pagesText)){
+  const state=await page.evaluate(()=>({
+   progressTitle:document.querySelector('#si-progress-title')?.textContent||'',
+   progressDetail:document.querySelector('#si-progress-detail')?.textContent||'',
+   reportSummary:document.querySelector('#si-report-summary')?.innerText||'',
+   findings:document.querySelector('#si-findings-list')?.innerText||'',
+   services:document.querySelector('#si-service-list')?.innerText||'',
+   architecture:document.querySelector('#si-architecture-summary')?.innerText||''
+  }));
+  throw new Error('The system intelligence audit did not finish its page scan. '+JSON.stringify({pagesText,state,pageErrors}));
+ }
  await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-report-desktop.png'),fullPage:true,animations:'disabled'});
  const downloadPromise=page.waitForEvent('download');
  await page.locator('#si-export-json').click();
