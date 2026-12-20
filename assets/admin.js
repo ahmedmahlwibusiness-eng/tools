@@ -3,13 +3,6 @@
 var $=function(id){return document.getElementById(id)};
 var labels={
  ai_assistant:'المساعد الذكي',
- ai_writer:'كاتب المقالات',
- ai_translate:'المترجم الذكي',
- ai_summarize:'التلخيص الذكي',
- ai_self:'مدرب تطوير الذات',
- ai_ideas:'مولّد الأفكار',
- ai_proofread:'المدقق اللغوي',
- ai_report:'مساعد صانع التقارير',
  pdf:'تحويل PDF إلى Excel',
  ocr:'استخراج النص من الصور',
  rec:'مطابقة الملفات',
@@ -33,7 +26,7 @@ var memoSignLabels={
  memo_sign_finance:'توقيع: الإدارة المالية',
  memo_sign_management:'توقيع: الإدارة (الاعتماد النهائي)'
 };
-var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
+var aiIds=['ai_assistant'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true,team_tasks:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],internalUserRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
@@ -43,8 +36,7 @@ var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplac
 var pendingSecurityRestore=null,securityRestoreRunning=false;
 var systemSettingsState=null;
 var systemModuleLabels={
- ai_assistant:'المساعد الذكي',ai_writer:'كاتب المقالات',ai_report:'مساعد صانع التقارير',ai_translate:'المترجم الذكي',
- ai_summarize:'التلخيص الذكي',ai_self:'مدرب تطوير الذات',ai_ideas:'مولّد الأفكار',ai_proofread:'المدقق اللغوي',
+ ai_assistant:'المساعد الذكي',
  pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات',
  account_tree:'صانع شجرة دليل الحسابات',budget:'الموازنة التقديرية',whiteboard:'استوديو الإبداع والتخطيط الذكي',
  certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل',forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة'
