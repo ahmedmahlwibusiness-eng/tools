@@ -467,6 +467,29 @@ test('screenshot analysis renders a before-after responsive layout preview with 
   assert.match(worker, /camera=\(self\), microphone=\(self\), geolocation=\(\)/);
 });
 
+test('page redesign creates a script-free isolated HTML copy with locked forms and a separate approval package', () => {
+  assert.match(aiScript, /function sandboxRoute\(\)/);
+  assert.match(aiScript, /function sanitizeSandboxDocument\(markup,baseUrl,layout\)/);
+  assert.match(aiScript, /frame\.setAttribute\('sandbox','allow-same-origin'\)/);
+  assert.doesNotMatch(aiScript, /allow-scripts/);
+  assert.match(aiScript, /script-src 'none'/);
+  assert.match(aiScript, /form-action 'none'/);
+  assert.match(aiScript, /node\.setAttribute\('disabled','disabled'\)/);
+  assert.match(aiScript, /function applyLayoutToSandbox\(doc,layout\)/);
+  assert.match(aiScript, /function runSandboxTests\(\)/);
+  assert.match(aiScript, /safeForReview/);
+  assert.match(aiScript, /function exportFinalApproval\(\)/);
+  assert.match(aiScript, /production:\{changed:false,committed:false,deployed:false/);
+  assert.match(aiScript, /credentials:'same-origin',cache:'no-store'/);
+  assert.match(page, /id="si-ai-sandbox-panel"/);
+  assert.match(page, /id="si-ai-create-sandbox"/);
+  assert.match(page, /id="si-ai-sandbox-workspace"/);
+  assert.match(page, /id="si-ai-final-approval-check"/);
+  assert.match(e2eScript, /system-intelligence-page-sandbox-desktop\.png/);
+  assert.match(e2eScript, /sandboxSafety/);
+  assert.match(e2eScript, /finalPageApproval/);
+});
+
 test('page headings are verified correctly for static and intentionally dynamic pages', () => {
   assert.match(aiToolPage, /<h1[^>]*>أداة الذكاء الاصطناعي<\/h1>/);
   assert.match(whiteboardPage, /<h1 class="wb-visually-hidden">استوديو الإبداع والتخطيط الذكي<\/h1>/);
