@@ -45,6 +45,9 @@ test('drafts are stored locally per authenticated account and not sent to a Form
 });
 
 test('document preview uses safe text nodes and exposes print-to-A4 output', () => {
+  assert.ok(script.includes('preview = $("forms-preview-panel")'));
+  assert.ok(script.includes('$("forms-preview-panel").classList.remove("is-hidden")'));
+  assert.ok(script.includes('$("forms-preview").addEventListener("click", showPreview)'));
   assert.ok(script.includes('preview.textContent = ""'));
   assert.ok(script.includes('node("span", "", value)'));
   assert.ok(script.includes('window.print()'));
