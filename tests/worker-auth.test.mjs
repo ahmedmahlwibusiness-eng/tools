@@ -357,6 +357,7 @@ env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
 await kv.put('member-directory:admin-uid',JSON.stringify({email:'admin@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
 await kv.put('member-directory:member-uid',JSON.stringify({email:'member@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+const localSignupBaselineKeys=new Set(kvData.keys());
 const localRequestResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/request',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.31'},
  body:JSON.stringify({username:'localrequest1',displayName:'موظف محلي تجريبي',jobTitle:'محاسب',department:'الحسابات',employeeNumber:'L-100',specialization:'محاسبة مالية',password:'LocalUserPassword-2026!'})
@@ -404,6 +405,9 @@ const rejectDecision=await worker.fetch(new Request('https://worker.test/api/adm
 }),env);
 const rejectedStored=JSON.parse(kvData.get('internal-user-request:localreject1'));
 if(localRejectedSignup.status!==202||rejectDecision.status!==200||rejectedStored.status!=='rejected'||rejectedStored.passwordRecord!==null||kvData.has('internal-user:localreject1')) throw new Error('rejected local request retained credentials or created an account');
+for(const key of [...kvData.keys()]){
+ if(key.startsWith('internal-')&&!localSignupBaselineKeys.has(key)) await kv.delete(key);
+}
 for (const [uid,email] of [
  ['appearance-other-uid','other@example.com'],
  ['other-reminder-uid','other@example.com'],
@@ -431,6 +435,8 @@ const permissionBody=await permissions.json();
 if(permissions.status!==200||!['ai','pdf','ocr','rec','budget'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
 console.log('adminPermissionsStatus='+putResp.status+', adminTools='+JSON.stringify(permissionBody.tools));
 const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
+const memberProfileOriginal=kvData.get('member-directory:member-uid');
+const accessProfileOriginal=kvData.get('access-control-v1');
 const memberCannotReadLocalRequestQueue=await worker.fetch(new Request('https://worker.test/api/admin/internal-user-requests',{
  headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
 }),env);
@@ -446,6 +452,10 @@ const memberProfileBody=await memberProfileSave.json();
 if(memberProfileSave.status!==200||memberProfileBody.profile.jobTitle!=='مهندس جودة'||memberProfileBody.profile.role!=='member') throw new Error('email member profile save allowed role escalation or failed');
 const unauthProfile=await worker.fetch(new Request('https://worker.test/api/account/profile'),env);
 if(unauthProfile.status!==401) throw new Error('profile endpoint accepted unauthenticated access');
+if(memberProfileOriginal===undefined) await kv.delete('member-directory:member-uid');
+else await kv.put('member-directory:member-uid',memberProfileOriginal);
+if(accessProfileOriginal===undefined) await kv.delete('access-control-v1');
+else await kv.put('access-control-v1',accessProfileOriginal);
 
 // Account appearance is authenticated, isolated by stable account identity, and shared server-side.
 const noAppearanceAuth=await worker.fetch(new Request('https://worker.test/api/account/appearance'),env);
