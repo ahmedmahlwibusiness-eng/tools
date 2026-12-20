@@ -8,6 +8,7 @@
   var ns="http://www.w3.org/2000/svg";
   function val(id){return $( "cert-"+id).value;}
   function esc(value){return String(value==null?"":value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");}
+  function safeBrandLogo(value){var data=String(value||"");return data.length<=1000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(data)?data:"";}
   function randomSerial(){var bytes=new Uint8Array(5);crypto.getRandomValues(bytes);return "CERT-"+new Date().getFullYear()+"-"+Array.prototype.map.call(bytes,function(b){return b.toString(16).padStart(2,"0");}).join("").toUpperCase();}
   function getSettings(){var result={};fields.forEach(function(id){result[id]=val(id);});result.template=$("cert-template").value;result.orientation=$("cert-orientation").value;result.accent=$("cert-accent").value;return result;}
   function setSettings(data){fields.forEach(function(id){if(data[id]!=null)$( "cert-"+id).value=data[id];});if(data.template)$("cert-template").value=data.template;if(data.orientation)$("cert-orientation").value=data.orientation;if(data.accent)$("cert-accent").value=data.accent;render();}
@@ -20,7 +21,8 @@
     var course=customRecord&&customRecord.course?customRecord.course:data.course;
     var date=customRecord&&customRecord.date?customRecord.date:data.date;
     var serial=customRecord&&customRecord.serial?customRecord.serial:data.serial;
-    var logo=brand&&brand.logoData?'<image href="'+brand.logoData+'" x="'+(w/2-48*scale)+'" y="'+(h*.055)+'" width="'+(96*scale)+'" height="'+(78*scale)+'" preserveAspectRatio="xMidYMid meet"/>':'<circle cx="'+(w/2)+'" cy="'+(h*.105)+'" r="'+(34*scale)+'" fill="'+primary+'"/><text x="'+(w/2)+'" y="'+(h*.105+12*scale)+'" text-anchor="middle" font-size="'+(33*scale)+'" fill="#fff" font-weight="700">'+esc((company||"ش").slice(0,1))+'</text>';
+    var logoData=safeBrandLogo(brand&&brand.logoData);
+    var logo=logoData?'<image href="'+logoData+'" x="'+(w/2-48*scale)+'" y="'+(h*.055)+'" width="'+(96*scale)+'" height="'+(78*scale)+'" preserveAspectRatio="xMidYMid meet"/>':'<circle cx="'+(w/2)+'" cy="'+(h*.105)+'" r="'+(34*scale)+'" fill="'+primary+'"/><text x="'+(w/2)+'" y="'+(h*.105+12*scale)+'" text-anchor="middle" font-size="'+(33*scale)+'" fill="#fff" font-weight="700">'+esc((company||"ش").slice(0,1))+'</text>';
     var titleY=h*.36, recipientY=h*.53, descY=h*.625, courseY=h*.705, footerY=h*.875;
     var border="",decor="";
     if(data.template==="classic"){
