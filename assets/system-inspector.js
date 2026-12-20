@@ -43,9 +43,10 @@ function audit(){
  record('التمدد الأفقي للصفحة',dw<=vw+4,'عرض المستند '+dw+'px مقابل عرض الشاشة '+vw+'px.', 'high',doc);
  var fixed=Array.prototype.slice.call(D.querySelectorAll('body *')).filter(function(n){if(!visible(n)||window.getComputedStyle(n).position!=='fixed')return false;var r=n.getBoundingClientRect();return r.left<-3||r.top<-3||r.right>vw+3||r.bottom>vh+3});
  record('العناصر الثابتة خارج الشاشة',!fixed.length,fixed.length+' عنصر ثابت يتجاوز حدود إطار العرض.','medium',fixed[0]);
- var h1=D.querySelectorAll('h1').length,main=D.querySelectorAll('main').length;
+ var h1=D.querySelectorAll('h1').length,mainNodes=Array.prototype.slice.call(D.querySelectorAll('main')),main=mainNodes.length;
  record('العنوان الرئيسي H1',h1===1,'عدد العناوين الرئيسية: '+h1+'.','low',D.querySelector('h1'));
- record('منطقة المحتوى الرئيسية',main===1,'عدد عناصر main: '+main+'.','low',D.querySelector('main'));
+ var duplicateMain=mainNodes.length>1?mainNodes[1]:null;
+ record('منطقة المحتوى الرئيسية',main===1,'عدد عناصر main: '+main+'.'+(duplicateMain?' العنصر الإضافي الذي يحتاج مراجعة: '+selectorFor(duplicateMain):''),'low',duplicateMain||(main===0?body:null));
  var vm=D.querySelector('meta[name="viewport"]');
  record('إعداد عرض الأجهزة',!!vm&&/width\s*=\s*device-width/i.test(vm.getAttribute('content')||''),vm?'تم العثور على إعداد viewport.':'إعداد viewport المناسب للأجهزة غير موجود.','medium',vm);
  record('لغة الصفحة العربية',/^ar(?:-|$)/i.test(doc.getAttribute('lang')||''),'قيمة lang: '+(doc.getAttribute('lang')||'غير محددة')+'.','low',doc);
