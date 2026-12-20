@@ -4380,7 +4380,11 @@ const origin = request.headers.get("Origin") || "";
             };
           });
           return json({
-            employee: canReview ? profile : null,
+            employee: (subject === ownSubject || canReview) ? {
+              displayName: String(profile.displayName || "").slice(0, 80),
+              department: String(profile.department || "").slice(0, 100),
+              jobTitle: String(profile.jobTitle || "").slice(0, 100)
+            } : null,
             competencies: applicableCompetencies,
             selfAssessments: Array.isArray(saved.selfAssessments) ? saved.selfAssessments : [],
             selfSubmittedAt: String(saved.selfSubmittedAt || ""),
