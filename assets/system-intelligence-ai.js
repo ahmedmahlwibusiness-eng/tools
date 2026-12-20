@@ -149,7 +149,7 @@ function drawMockLayout(parent,layout){
 }
 function renderLayoutPreview(){
  var host=$('si-ai-layout-preview');if(!host)return;host.textContent='';
- if(!layoutProposal){host.hidden=true;return}host.hidden=false;
+ if(!layoutProposal){host.hidden=true;updateSandboxControls();return}host.hidden=false;updateSandboxControls();
  var heading=make('div','si-ai-layout-head');var title=make('div','');title.appendChild(make('span','si-section-kicker','VISUAL PAGE REDESIGN'));
  title.appendChild(make('h3','','معاينة التصميم قبل الاعتماد'));
  title.appendChild(make('p','','مقارنة مباشرة: الصورة الحالية مقابل ترتيب مقترح. هذه المعاينة لا تغيّر الصفحة الحقيقية.'));
@@ -173,6 +173,328 @@ function renderLayoutPreview(){
  }
  host.appendChild(decision);
 }
+
+var sandboxState={
+ route:'',title:'',sourceHtml:'',beforeHtml:'',afterHtml:'',
+ beforeFrame:null,afterFrame:null,layoutMatches:[],tests:null,finalApproved:false
+};
+function sandboxStatus(message,bad){
+ var node=$('si-ai-sandbox-status');if(!node)return;
+ node.textContent=String(message||'');
+ node.classList.toggle('is-error',!!bad);
+}
+function sandboxRoute(){
+ var field=$('si-ai-page-context'),raw=safeText(field&&field.value||'',240);
+ if(!raw)throw new Error('اكتب مسار ملف HTML أولاً، مثل budget.html.');
+ if(raw.indexOf('://')>=0||raw.indexOf('\\')>=0||raw.indexOf('..')>=0||/[?#]/.test(raw))throw new Error('اكتب مساراً نسبياً داخل مجلد مركز الأدوات فقط، دون روابط خارجية أو معاملات.');
+ var pathname=raw.charAt(0)==='/'?raw:'./'+raw;
+ var url=new URL(pathname,location.href);
+ var prefixMatch=location.pathname.match(/^(.*?\/tools\/)/);
+ var allowedPrefix=prefixMatch?prefixMatch[1]:location.pathname.slice(0,location.pathname.lastIndexOf('/')+1);
+ if(url.origin!==location.origin||!url.pathname.startsWith(allowedPrefix)||!url.pathname.toLowerCase().endsWith('.html')||url.username||url.password||url.search||url.hash){
+  throw new Error('المسار يجب أن يكون ملف HTML داخل مجلد مركز الأدوات وعلى نفس الموقع.');
+ }
+ return url;
+}
+function updateSandboxControls(){
+ var panel=$('si-ai-sandbox-panel'),create=$('si-ai-create-sandbox');
+ if(panel)panel.hidden=!layoutProposal;
+ if(create){
+  var hasPath=!!($('si-ai-page-context')&&$('si-ai-page-context').value.trim());
+  create.disabled=!layoutProposal||!hasPath;
+ }
+}
+function sandboxImageUrl(value,baseUrl){
+ var raw=String(value||'').trim();
+ if(!raw||/^\s*javascript:/i.test(raw))return '';
+ if(/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(raw))return raw;
+ try{var url=new URL(raw,baseUrl);return url.origin===baseUrl.origin&&/^https?:$/.test(url.protocol)?url.href:''}catch(ignore){return ''}
+}
+function sanitizeSandboxDocument(markup,baseUrl,layout){
+ var doc=new DOMParser().parseFromString(String(markup||''),'text/html');
+ if(!doc.documentElement||!doc.body||!doc.head)throw new Error('تعذر قراءة بنية صفحة HTML المحددة.');
+ Array.prototype.slice.call(doc.querySelectorAll('script,iframe,frame,frameset,object,embed,portal,video,audio,source,track')).forEach(function(node){node.remove()});
+ Array.prototype.slice.call(doc.querySelectorAll('base,meta[http-equiv]')).forEach(function(node){node.remove()});
+ Array.prototype.slice.call(doc.querySelectorAll('link')).forEach(function(node){
+  var rel=String(node.getAttribute('rel')||'').toLowerCase().split(/\s+/);
+  if(rel.indexOf('stylesheet')<0){node.remove();return}
+  var href=sandboxImageUrl(node.getAttribute('href'),baseUrl);
+  if(!href&&!/^https:\/\/fonts\.googleapis\.com\//i.test(String(node.getAttribute('href')||''))){node.remove();return}
+  node.setAttribute('href',href||node.getAttribute('href'));
+ });
+ Array.prototype.slice.call(doc.querySelectorAll('*')).forEach(function(node){
+  Array.prototype.slice.call(node.attributes||[]).forEach(function(attr){
+   var name=attr.name.toLowerCase(),value=attr.value||'';
+   if(/^on/.test(name)||name==='srcdoc'||name==='formaction'||name==='action'){node.removeAttribute(attr.name);return}
+   if(name==='href'&&node.tagName.toLowerCase()!=='link'){node.removeAttribute(attr.name);return}
+   if(name==='src'){
+    var safe=sandboxImageUrl(value,baseUrl);
+    if(node.tagName.toLowerCase()==='img'&&safe)node.setAttribute('src',safe);
+    else node.removeAttribute(attr.name);
+   }
+   if(name==='srcset'||name==='xlink:href')node.removeAttribute(attr.name);
+   if(name==='contenteditable')node.removeAttribute(attr.name);
+  });
+ });
+ Array.prototype.slice.call(doc.querySelectorAll('form')).forEach(function(form){
+  form.removeAttribute('action');form.removeAttribute('method');form.setAttribute('novalidate','');
+ });
+ Array.prototype.slice.call(doc.querySelectorAll('button,input,select,textarea,[role="button"],[contenteditable="true"]')).forEach(function(node){
+  node.setAttribute('disabled','disabled');node.setAttribute('aria-disabled','true');node.setAttribute('tabindex','-1');
+ });
+ Array.prototype.slice.call(doc.querySelectorAll('a')).forEach(function(node){node.removeAttribute('href');node.setAttribute('aria-disabled','true');node.setAttribute('tabindex','-1')});
+ var base=doc.createElement('base');base.href=baseUrl.href;doc.head.insertBefore(base,doc.head.firstChild);
+ var csp=doc.createElement('meta');csp.httpEquiv='Content-Security-Policy';
+ csp.content="default-src 'none'; base-uri 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; form-action 'none'";
+ doc.head.insertBefore(csp,base.nextSibling);
+ var viewport=doc.querySelector('meta[name="viewport"]');
+ if(!viewport){viewport=doc.createElement('meta');viewport.name='viewport';viewport.content='width=device-width,initial-scale=1';doc.head.appendChild(viewport)}
+ var style=doc.createElement('style');
+ style.textContent=[
+  '.si-sandbox-review-banner{position:relative!important;z-index:99999!important;display:block!important;margin:12px!important;padding:12px 14px!important;border:2px dashed #18788a!important;border-radius:12px!important;background:#eff8fa!important;color:#16354a!important;font:700 13px/1.8 Arial,sans-serif!important}',
+  '.si-sandbox-review-banner strong{display:block!important;margin-bottom:4px!important}',
+  '.si-sandbox-review-banner small{display:block!important;font-weight:500!important}',
+  '.si-sandbox-layout-root{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:14px!important}',
+  '.si-sandbox-layout-zone{order:var(--si-sandbox-order,999)!important;min-width:0!important;border:1px solid #c8dce3!important;border-radius:13px!important;padding:12px!important;box-shadow:0 4px 14px rgba(20,55,75,.07)!important}',
+  '.si-sandbox-proposed-order{margin:10px 0!important;padding:14px!important;border:1px solid #bdd4dd!important;border-radius:13px!important;background:#f7fbfc!important;color:#17374b!important;direction:rtl!important;font:13px/1.8 Arial,sans-serif!important}',
+  '.si-sandbox-proposed-order ol{margin:8px 0 0!important;padding-inline-start:24px!important}',
+  '.si-sandbox-proposed-order li{margin:4px 0!important}'
+ ].join('\n');
+ doc.head.appendChild(style);
+ var banner=doc.createElement('div');banner.className='si-sandbox-review-banner';
+ var strong=doc.createElement('strong');strong.textContent='هذه نسخة تجريبية مؤقتة — ليست الصفحة الأصلية';
+ var note=doc.createElement('small');note.textContent='تم تعطيل JavaScript والتنقل والنماذج وأي عمليات حفظ أو إرسال داخل هذه المعاينة.';
+ banner.append(strong,note);doc.body.insertBefore(banner,doc.body.firstChild);
+ applyLayoutToSandbox(doc,layout);
+ return '<!doctype html>\n'+doc.documentElement.outerHTML;
+}
+function normalizedWords(value){
+ return String(value||'').toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[^\u0600-\u06FFa-z0-9]+/g,' ').trim().split(/\s+/).filter(function(word){return word.length>2});
+}
+function textScore(text,section){
+ var haystack=' '+normalizedWords(text).join(' ')+' ';
+ var title=normalizedWords(section.title),items=(section.items||[]).reduce(function(all,item){return all.concat(normalizedWords(item))},[]);
+ var titleHits=title.filter(function(word){return haystack.indexOf(' '+word+' ')>=0}).length;
+ var itemHits=items.filter(function(word){return haystack.indexOf(' '+word+' ')>=0}).length;
+ return {score:(titleHits*2+itemHits)/Math.max(1,title.length*2+items.length),titleHits:titleHits,itemHits:itemHits};
+}
+function applyLayoutToSandbox(doc,layout){
+ var main=doc.querySelector('main,[role="main"]')||doc.body;
+ var candidates=Array.prototype.slice.call(main.querySelectorAll('section,article,fieldset,[role="tabpanel"],.panel,.card,.tab-panel,.budget-panel,.tool-panel'));
+ var seen=[];
+ candidates=candidates.filter(function(node){
+  if(node.closest('nav,header,footer,aside,.si-sandbox-review-banner'))return false;
+  var text=String(node.textContent||'').trim();
+  if(text.length<18)return false;
+  if(seen.some(function(parent){return parent.contains(node)}))return false;
+  seen.push(node);return true;
+ });
+ var matches=[],used=[];
+ (layout.sections||[]).forEach(function(section,index){
+  var choices=candidates.filter(function(node){return used.indexOf(node)<0}).map(function(node){
+   var result=textScore(node.textContent,section);
+   return {node:node,score:result.score,titleHits:result.titleHits,itemHits:result.itemHits};
+  }).sort(function(a,b){return b.score-a.score});
+  var best=choices[0];
+  if(best&&(best.score>=0.14||best.titleHits>0||best.itemHits>=2)){
+   used.push(best.node);
+   best.node.classList.add('si-sandbox-layout-zone');
+   best.node.style.setProperty('--si-sandbox-order',String(index+1));
+   best.node.dataset.siSandboxSection=safeText(section.title,120);
+   matches.push({section:section.title,matched:true,score:Number(best.score.toFixed(3)),tag:best.node.tagName.toLowerCase()});
+  }else matches.push({section:section.title,matched:false,score:best?Number(best.score.toFixed(3)):0});
+ });
+ if(used.length){
+  var layoutRoot=used[0].parentElement;
+  if(layoutRoot&&used.every(function(node){return node.parentElement===layoutRoot})){
+   layoutRoot.classList.add('si-sandbox-layout-root');
+  }
+ }
+ if(!used.length){
+  var guide=doc.createElement('section');guide.className='si-sandbox-proposed-order';
+  var heading=doc.createElement('strong');heading.textContent='مخطط الترتيب المقترح — يحتاج مطابقة يدوية مع أقسام الصفحة';
+  guide.appendChild(heading);
+  var list=doc.createElement('ol');
+  (layout.sections||[]).forEach(function(section){var item=doc.createElement('li');item.textContent=section.title;list.appendChild(item)});
+  guide.appendChild(list);doc.body.insertBefore(guide,bannerNext(doc));
+ }
+ return matches;
+}
+function bannerNext(doc){
+ var banner=doc.querySelector('.si-sandbox-review-banner');
+ return banner?banner.nextSibling:doc.body.firstChild;
+}
+function buildSandboxFrame(host,title,html,role){
+ var frame=make('iframe','si-ai-sandbox-frame');
+ frame.title=title;frame.setAttribute('sandbox','allow-same-origin');
+ frame.setAttribute('referrerpolicy','no-referrer');frame.setAttribute('loading','eager');
+ frame.dataset.siSandboxFrame=role;frame.style.width='1280px';frame.style.height='600px';
+ host.appendChild(frame);
+ return new Promise(function(resolve,reject){
+  var timer=window.setTimeout(function(){reject(new Error('انتهت مهلة تحميل نسخة المعاينة.'))},12000);
+  frame.addEventListener('load',function(){window.clearTimeout(timer);resolve(frame)},{once:true});
+  frame.srcdoc=html;
+ });
+}
+function clearSandbox(){
+ sandboxState={route:'',title:'',sourceHtml:'',beforeHtml:'',afterHtml:'',beforeFrame:null,afterFrame:null,layoutMatches:[],tests:null,finalApproved:false};
+ var workspace=$('si-ai-sandbox-workspace');if(workspace){workspace.textContent='';workspace.hidden=true}
+ var clear=$('si-ai-clear-sandbox');if(clear)clear.disabled=true;
+ var create=$('si-ai-create-sandbox');if(create)create.disabled=!layoutProposal||!($('si-ai-page-context')&&$('si-ai-page-context').value.trim());
+ sandboxStatus('حلّل الصورة أولاً، ثم أدخل مسار ملف HTML لإنشاء نسخة مؤقتة.',false);
+}
+function setSandboxDevice(device){
+ var widths={desktop:1280,tablet:768,mobile:390},width=widths[device]||1280;
+ ['before','after'].forEach(function(key){
+  var frame=sandboxState[key+'Frame'];if(frame)frame.style.width=width+'px';
+ });
+ var label=$('si-ai-sandbox-device-label');if(label)label.textContent=device==='mobile'?'عرض الهاتف · 390px':device==='tablet'?'عرض الجهاز اللوحي · 768px':'عرض الحاسوب · 1280px';
+}
+function downloadSandboxHtml(){
+ if(!sandboxState.afterFrame||!sandboxState.afterFrame.contentDocument){sandboxStatus('لا توجد نسخة تجريبية جاهزة للتنزيل.',true);return}
+ var html='<!doctype html>\n'+sandboxState.afterFrame.contentDocument.documentElement.outerHTML;
+ var blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),link=make('a');
+ link.href=url;link.download='isolated-page-preview-'+new Date().toISOString().slice(0,10)+'.html';
+ D.body.appendChild(link);link.click();link.remove();window.setTimeout(function(){URL.revokeObjectURL(url)},1500);
+}
+function renderSandboxWorkspace(){
+ var host=$('si-ai-sandbox-workspace');if(!host)return;
+ host.textContent='';host.hidden=false;
+ var toolbar=make('div','si-ai-sandbox-toolbar');
+ toolbar.appendChild(make('strong','','مقارنة النسخة الأصلية والنسخة المعدلة'));
+ var devices=make('div','si-ai-device-controls');
+ [['desktop','حاسوب'],['tablet','لوحي'],['mobile','هاتف']].forEach(function(choice){
+  var button=make('button','si-ai-device-button',choice[1]);button.type='button';
+  button.addEventListener('click',function(){setSandboxDevice(choice[0])});devices.appendChild(button);
+ });
+ toolbar.appendChild(devices);host.appendChild(toolbar);
+ var label=make('small','si-ai-sandbox-device-label','عرض الحاسوب · 1280px');label.id='si-ai-sandbox-device-label';host.appendChild(label);
+ var panes=make('div','si-ai-sandbox-compare');
+ var before=make('article','si-ai-sandbox-pane');before.appendChild(make('strong','','قبل — نسخة HTML كما وصلت من الخادم'));
+ var beforeStage=make('div','si-ai-sandbox-frame-stage');beforeStage.id='si-ai-sandbox-before-stage';before.appendChild(beforeStage);
+ var after=make('article','si-ai-sandbox-pane');after.appendChild(make('strong','','بعد — نسخة عمل بتخطيط مقترح'));
+ var afterStage=make('div','si-ai-sandbox-frame-stage');afterStage.id='si-ai-sandbox-after-stage';after.appendChild(afterStage);
+ panes.append(before,after);host.appendChild(panes);
+ var checks=make('section','si-ai-sandbox-checks');checks.id='si-ai-sandbox-checks';
+ checks.appendChild(make('strong','','اختبار النسخة التجريبية'));
+ checks.appendChild(make('p','','لم تُختبر النسخة بعد. شغّل الاختبار للتحقق من العزل، تعطيل العمليات، واتساع العرض.'));
+ host.appendChild(checks);
+ var actions=make('div','si-ai-sandbox-actions');
+ var test=make('button','si-btn primary','اختبار النسخة التجريبية');test.id='si-ai-sandbox-test';test.type='button';
+ test.addEventListener('click',runSandboxTests);
+ var download=make('button','si-btn secondary','تنزيل نسخة العرض المعزولة');download.type='button';download.addEventListener('click',downloadSandboxHtml);
+ actions.append(test,download);host.appendChild(actions);
+ var approval=make('section','si-ai-sandbox-approval');approval.id='si-ai-sandbox-approval';
+ var check=make('input','');check.type='checkbox';check.id='si-ai-final-approval-check';
+ var labelNode=make('label','','راجعت النسخة المعزولة ونتيجة الاختبار وأوافق على إعداد طلب نقل التصميم إلى الصفحة الأصلية بعد مراجعة الملفات.');
+ labelNode.htmlFor=check.id;approval.append(check,labelNode);
+ var approve=make('button','si-btn primary','اعتماد نهائي وإصدار حزمة التطبيق');approve.id='si-ai-final-approval';approve.type='button';approve.disabled=true;
+ check.addEventListener('change',function(){approve.disabled=!check.checked||!sandboxState.tests||!sandboxState.tests.safeForReview});
+ approve.addEventListener('click',exportFinalApproval);
+ approval.appendChild(approve);host.appendChild(approval);
+ var warning=make('p','si-ai-sandbox-warning','الاعتماد النهائي هنا يصدر حزمة مراجعة فقط. لا يكتب في GitHub ولا يغيّر الملف الأصلي أو ينشره. نقل التصميم إلى الإنتاج خطوة منفصلة بعد مراجعة الحزمة.');host.appendChild(warning);
+}
+async function createSandbox(){
+ if(!layoutProposal){sandboxStatus('حلّل الصفحة واحصل على ترتيب مقترح أولاً.',true);return}
+ var button=$('si-ai-create-sandbox');button.disabled=true;button.textContent='جارٍ إنشاء النسخة المعزولة…';
+ clearSandbox();
+ try{
+  var url=sandboxRoute();
+  var response=await fetch(url.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}});
+  if(!response.ok)throw new Error('تعذر تحميل الصفحة المطلوبة. رمز الاستجابة: '+response.status);
+  if(response.url&&new URL(response.url).origin!==location.origin)throw new Error('تم تحويل الطلب إلى موقع آخر؛ أُوقفت العملية لحماية الصفحة.');
+  var type=response.headers.get('content-type')||'';
+  if(type&&!/text\/html/i.test(type))throw new Error('المسار المحدد لا يعيد صفحة HTML.');
+  var source=await response.text();
+  if(source.length>2*1024*1024)throw new Error('حجم الصفحة يتجاوز حد المعاينة الآمنة (2 ميجابايت).');
+  var docTitle=(new DOMParser().parseFromString(source,'text/html').title||url.pathname.split('/').pop());
+  var beforeHtml=sanitizeSandboxDocument(source,url,{sections:[]});
+  var parsed=new DOMParser().parseFromString(beforeHtml,'text/html');
+  var layoutMatches=applyLayoutToSandbox(parsed,layoutProposal);
+  var afterHtml='<!doctype html>\n'+parsed.documentElement.outerHTML;
+  sandboxState.route=url.pathname;sandboxState.title=docTitle;sandboxState.sourceHtml=source;
+  sandboxState.beforeHtml=beforeHtml;sandboxState.afterHtml=afterHtml;sandboxState.layoutMatches=layoutMatches;
+  renderSandboxWorkspace();
+  sandboxState.beforeFrame=await buildSandboxFrame($('si-ai-sandbox-before-stage'),'الصفحة قبل التعديل',beforeHtml,'before');
+  sandboxState.afterFrame=await buildSandboxFrame($('si-ai-sandbox-after-stage'),'الصفحة بعد التعديل التجريبي',afterHtml,'after');
+  $('si-ai-clear-sandbox').disabled=false;
+  setSandboxDevice('desktop');
+  var matched=layoutMatches.filter(function(x){return x.matched}).length;
+  sandboxStatus('أُنشئت نسخة مؤقتة من '+url.pathname+' بنجاح. طابقت '+matched+' من '+layoutMatches.length+' أقسام مقترحة مع محتوى الصفحة. النسخة الأصلية لم تتغير.',false);
+  $('si-ai-sandbox-test').disabled=false;
+ }catch(error){
+  clearSandbox();sandboxStatus('تعذر إنشاء النسخة التجريبية: '+safeText(error&&error.message||error,360),true);
+ }finally{
+  button.textContent='إعادة إنشاء النسخة التجريبية';updateSandboxControls();
+ }
+}
+function runSandboxTests(){
+ var button=$('si-ai-sandbox-test');if(button){button.disabled=true;button.textContent='جارٍ الاختبار…'}
+ try{
+  var before=sandboxState.beforeFrame&&sandboxState.beforeFrame.contentDocument;
+  var after=sandboxState.afterFrame&&sandboxState.afterFrame.contentDocument;
+  if(!before||!after)throw new Error('إطارات المعاينة غير جاهزة.');
+  var checks=[];
+  function add(label,pass,detail,critical){checks.push({label:label,pass:!!pass,detail:detail,critical:critical===true})}
+  add('تعطيل JavaScript',after.querySelectorAll('script').length===0,'عدد عناصر script داخل النسخة: '+after.querySelectorAll('script').length,true);
+  add('تعطيل الإطارات المضمنة',after.querySelectorAll('iframe,frame,object,embed').length===0,'لا توجد إطارات أو كائنات مضمنة.',true);
+  var controls=Array.prototype.slice.call(after.querySelectorAll('button,input,select,textarea,[role="button"]'));
+  var enabled=controls.filter(function(node){return !node.disabled&&node.getAttribute('aria-disabled')!=='true'}).length;
+  add('قفل أدوات الإدخال والأزرار',enabled===0,'عناصر تحكم مقفلة: '+(controls.length-enabled)+' من '+controls.length,true);
+  var activeLinks=Array.prototype.slice.call(after.querySelectorAll('a[href]')).length;
+  add('تعطيل التنقل',activeLinks===0,'روابط قابلة للتنقل: '+activeLinks,true);
+  var activeForms=Array.prototype.slice.call(after.querySelectorAll('form[action],form[method]')).length;
+  add('منع إرسال النماذج',activeForms===0,'نماذج ذات وجهة أو طريقة إرسال: '+activeForms,true);
+  add('الحفاظ على اتجاه الصفحة',String(after.documentElement.getAttribute('dir')||'').toLowerCase()==='rtl','اتجاه المستند: '+(after.documentElement.getAttribute('dir')||'غير محدد'),false);
+  var ids=Array.prototype.slice.call(after.querySelectorAll('[id]')).map(function(node){return node.id});
+  var duplicateIds=ids.filter(function(value,index){return ids.indexOf(value)!==index});
+  add('تفرد معرفات العناصر',duplicateIds.length===0,'المعرفات المكررة: '+duplicateIds.length,false);
+  var matched=sandboxState.layoutMatches.filter(function(x){return x.matched}).length;
+  add('مطابقة أقسام التخطيط',matched>0||sandboxState.layoutMatches.length===0,'تمت مطابقة '+matched+' قسم من '+sandboxState.layoutMatches.length+'.',false);
+  sandboxState.afterFrame.style.width='1280px';sandboxState.beforeFrame.style.width='1280px';
+  var desktopOverflow=after.documentElement.scrollWidth>1288;
+  sandboxState.afterFrame.style.width='390px';sandboxState.beforeFrame.style.width='390px';
+  var mobileOverflow=after.documentElement.scrollWidth>398;
+  add('اختبار العرض المكتبي',!desktopOverflow,desktopOverflow?'يوجد تمدد أفقي في عرض الحاسوب.':'لا يوجد تمدد أفقي ملحوظ في عرض الحاسوب.',false);
+  add('اختبار عرض الهاتف',!mobileOverflow,mobileOverflow?'يوجد تمدد أفقي في عرض الهاتف؛ راجع عناصر الصفحة.':'لا يوجد تمدد أفقي ملحوظ في عرض الهاتف.',false);
+  var critical=checks.filter(function(x){return x.critical});
+  var safeForReview=critical.every(function(x){return x.pass});
+  sandboxState.tests={generatedAt:new Date().toISOString(),checks:checks,safeForReview:safeForReview,passed:checks.filter(function(x){return x.pass}).length,total:checks.length,desktopOverflow:desktopOverflow,mobileOverflow:mobileOverflow};
+  var panel=$('si-ai-sandbox-checks');panel.textContent='';
+  panel.appendChild(make('strong','','نتيجة الاختبار: '+sandboxState.tests.passed+' / '+sandboxState.tests.total+' فحوصات ناجحة'));
+  checks.forEach(function(item){
+   var row=make('div','si-ai-sandbox-check');row.dataset.pass=String(item.pass);
+   row.appendChild(make('span','',item.pass?'✓':'!'));row.appendChild(make('strong','',item.label));row.appendChild(make('small','',item.detail));panel.appendChild(row);
+  });
+  var approval=$('si-ai-final-approval'),check=$('si-ai-final-approval-check');
+  if(approval)approval.disabled=!safeForReview||!check||!check.checked;
+  sandboxStatus(safeForReview?'اجتازت النسخة شروط العزل الأساسية. راجع ملاحظات العرض ثم استخدم الاعتماد النهائي عند رضاك.':'فشل شرط أمان أساسي؛ لن يُسمح بإصدار اعتماد نهائي لهذه النسخة.',!safeForReview);
+  setSandboxDevice('desktop');
+ }catch(error){sandboxStatus('تعذر إكمال الاختبار: '+safeText(error&&error.message||error,300),true)}
+ finally{if(button){button.disabled=false;button.textContent='إعادة اختبار النسخة التجريبية'}}
+}
+function exportFinalApproval(){
+ var check=$('si-ai-final-approval-check');
+ if(!check||!check.checked||!sandboxState.tests||!sandboxState.tests.safeForReview){
+  sandboxStatus('أكمل الاختبار وعلّم مربع الموافقة قبل إصدار حزمة التطبيق.',true);return
+ }
+ sandboxState.finalApproved=true;
+ var payload={
+  schemaVersion:1,generatedAt:new Date().toISOString(),finalApproval:true,
+  approvalText:'موافقة المستخدم على إعداد طلب نقل التخطيط بعد المراجعة البرمجية.',
+  source:{path:sandboxState.route,title:sandboxState.title},
+  proposedLayout:layoutProposal,
+  matchedSections:sandboxState.layoutMatches,
+  tests:sandboxState.tests,
+  production:{changed:false,committed:false,deployed:false,requiresSeparateCodeReview:true}
+ };
+ var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+ var objectUrl=URL.createObjectURL(blob),link=make('a');
+ link.href=objectUrl;link.download='approved-page-layout-'+new Date().toISOString().slice(0,10)+'.json';
+ D.body.appendChild(link);link.click();link.remove();window.setTimeout(function(){URL.revokeObjectURL(objectUrl)},1500);
+ sandboxStatus('تم تسجيل اعتمادك النهائي وإصدار حزمة التطبيق. لم يتم تعديل الصفحة الأصلية؛ الحزمة جاهزة للمراجعة البرمجية والنقل المنفصل.',false);
+}
+
 function renderAiResult(data){
  var box=$('si-ai-results');box.textContent='';box.hidden=false;
  var first=make('article','si-ai-result-card');
@@ -188,12 +510,13 @@ function renderAiResult(data){
  });
  var changes=Array.isArray(data.proposedChanges)?data.proposedChanges:Array.isArray(data.proposed_changes)?data.proposed_changes:Array.isArray(data.changes)?data.changes:[];
  changes.slice(0,12).forEach(function(item){createProposal(item,'vision')});
+ clearSandbox();
  var rawLayout=data.proposedLayout||data.proposed_layout||data.layoutPlan||data.layout;
  layoutProposal=normalizeLayout(rawLayout,data);layoutDevice='desktop';
  renderLayoutPreview();render();
 }
 function selectFile(file){
- selectedFile=null;layoutProposal=null;renderLayoutPreview();
+ selectedFile=null;clearSandbox();layoutProposal=null;renderLayoutPreview();
  var previousResults=$('si-ai-results');if(previousResults){previousResults.hidden=true;previousResults.textContent=''}
  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}
  $('si-ai-image-preview').hidden=true;$('si-ai-image-preview').textContent='';
@@ -266,6 +589,9 @@ function init(){
  var file=$('si-ai-image-file');if(!file)return;
  file.addEventListener('change',function(){selectFile(file.files&&file.files[0])});
  $('si-ai-analyze').addEventListener('click',analyzeImage);
+ $('si-ai-page-context').addEventListener('input',updateSandboxControls);
+ $('si-ai-create-sandbox').addEventListener('click',createSandbox);
+ $('si-ai-clear-sandbox').addEventListener('click',clearSandbox);
  $('si-export-repair-plan').addEventListener('click',function(){exportPlan(true)});
  $('si-export-all-proposals').addEventListener('click',function(){exportPlan(false)});
  window.addEventListener('si:report-ready',function(event){addFindingProposals(event.detail)});
