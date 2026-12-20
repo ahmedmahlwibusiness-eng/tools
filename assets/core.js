@@ -407,7 +407,7 @@ TI.forms_center='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 TI.certificates='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H4V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="m15 19 2 3 2-3"/></svg>';
 TI.transfer_memos='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4M7 12h10M7 16h6"/><path d="m14 18 2 2 4-5"/></svg>';
 var TOOL_NAV_ICONS={
- ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
+ ai_workspace:'message-circle',ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
  ai_summarize:'list-collapse',ai_self:'target',ai_ideas:'lightbulb',ai_proofread:'spell-check',
  pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',forms_center:'files',team_tasks:'clipboard-list',whiteboard:'workflow',
  certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
@@ -416,7 +416,7 @@ var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_tr
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
- {id:'ai_assistant',t:'المساعد الذكي',u:'ai-chat.html',d:'مساعد واحد للمحادثة والكتابة والتقارير والترجمة والتلخيص والتدقيق والتحليل والتطوير المهني.'},
+ {id:'ai_workspace',t:'المساعد الذكي',u:'ai-chat.html',d:'مساعد واحد للمحادثة والكتابة والتقارير والترجمة والتلخيص والتدقيق والتحليل والتطوير المهني.'},
  {id:'pdf',t:'تحويل PDF إلى Excel',u:'pdf-to-excel.html',d:'استخرج الجداول من PDF (نصي أو ممسوح) إلى Excel مع تحقق حسابي من الأرصدة والمجاميع.'},
  {id:'ocr',t:'استخراج النص من الصور',u:'image-to-text.html',d:'حوّل الصور وخط اليد إلى نص أو جدول، مع تحسين تلقائي للصورة.'},
  {id:'rec',t:'مطابقة الملفات',u:'reconcile.html',d:'طابق كشفين أو حساباً وسيطاً: تصفية جزئية أو متعددة، وتقرير بما لم يُصفَّ.'},
