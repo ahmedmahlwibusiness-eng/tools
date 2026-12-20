@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<meta name="robots" content="noindex,nofollow">
+<title>مركز النماذج والمستندات | مركز الأدوات</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="assets/tools.css?v=50">
+<link rel="stylesheet" href="assets/forms-center.css?v=1">
+</head>
+<body class="forms-center-page">
+<div id="chrome"></div>
+<main class="forms-shell">
+  <section id="forms-gate" class="forms-gate" role="status" aria-live="polite">
+    <div class="forms-gate-mark">▤</div>
+    <h1>مركز النماذج والمستندات</h1>
+    <p>جارٍ التحقق من صلاحيات الوصول…</p>
+  </section>
+  <section id="forms-app" hidden>
+    <header class="forms-hero">
+      <div>
+        <span class="forms-eyebrow">DOCUMENTS & FORMS WORKSPACE</span>
+        <h1>مركز النماذج والمستندات</h1>
+        <p>أنشئ مستندات العمل من نماذج موحدة، راجعها قبل الطباعة، واحتفظ بمسوداتك على هذا الجهاز.</p>
+      </div>
+      <div class="forms-hero-mark" aria-hidden="true"><span>▤</span><i></i></div>
+    </header>
+    <div class="forms-notice" role="note">
+      <strong>طريقة الحفظ في الإصدار الحالي</strong>
+      <span>المسودات تُحفظ محلياً في هذا المتصفح وعلى هذا الجهاز فقط. لا تُرسل المستندات إلى الخادم، ولا تُعد هذه النسخة نظام اعتماد أو أرشفة رسمية.</span>
+    </div>
+    <div class="forms-workspace">
+      <aside class="forms-card forms-catalog" aria-label="النماذج المتاحة">
+        <div class="forms-card-head">
+          <div><span class="forms-kicker">LIBRARY</span><h2>مكتبة النماذج</h2></div>
+          <span id="forms-template-count" class="forms-count">0</span>
+        </div>
+        <label class="forms-search"><span aria-hidden="true">⌕</span><input id="forms-search" type="search" placeholder="ابحث عن نموذج..." aria-label="ابحث عن نموذج"></label>
+        <div id="forms-category-list" class="forms-category-list"></div>
+        <div id="forms-template-list" class="forms-template-list"></div>
+      </aside>
+      <section class="forms-main">
+        <div class="forms-toolbar">
+          <div class="forms-toolbar-copy">
+            <span class="forms-kicker">DOCUMENT BUILDER</span>
+            <strong id="forms-current-label">اختر نموذجاً للبدء</strong>
+            <small id="forms-status" role="status" aria-live="polite">لا توجد تغييرات محفوظة بعد.</small>
+          </div>
+          <div class="forms-actions">
+            <button id="forms-new" type="button" class="forms-btn secondary">مستند جديد</button>
+            <button id="forms-save" type="button" class="forms-btn primary" disabled>حفظ المسودة</button>
+            <button id="forms-preview" type="button" class="forms-btn secondary" disabled>معاينة المستند</button>
+            <button id="forms-print" type="button" class="forms-btn secondary" disabled>طباعة / PDF</button>
+            <button id="forms-copy" type="button" class="forms-btn quiet" disabled>نسخ النص</button>
+          </div>
+        </div>
+        <section id="forms-editor" class="forms-card forms-editor" hidden>
+          <div class="forms-editor-head">
+            <div><span id="forms-editor-category" class="forms-tag">نموذج</span><h2 id="forms-editor-title"></h2><p id="forms-editor-description"></p></div>
+            <span class="forms-draft-stamp">مسودة غير معتمدة</span>
+          </div>
+          <div class="forms-meta-grid">
+            <label class="forms-field"><span>رقم المسودة</span><input id="forms-document-number" type="text" readonly></label>
+            <label class="forms-field"><span>تاريخ إعداد المسودة</span><input id="forms-document-date" type="date"></label>
+          </div>
+          <div id="forms-fields" class="forms-fields"></div>
+          <p class="forms-editor-foot">راجع البيانات قبل الطباعة. رقم المسودة محلي ولا يمثل رقماً رسمياً صادراً من المنشأة.</p>
+        </section>
+        <article id="forms-preview" class="forms-preview is-hidden" aria-label="معاينة المستند"></article>
+        <section id="forms-empty" class="forms-card forms-empty">
+          <span aria-hidden="true">▤</span><h2>ابدأ بإنشاء مستند</h2>
+          <p>اختر النموذج المناسب من المكتبة، ثم عبّئ البيانات وراجع المعاينة قبل الطباعة.</p>
+        </section>
+      </section>
+      <aside class="forms-card forms-drafts" aria-label="المسودات المحفوظة">
+        <div class="forms-card-head">
+          <div><span class="forms-kicker">LOCAL DRAFTS</span><h2>مسوداتي</h2></div>
+          <span id="forms-draft-count" class="forms-count">0</span>
+        </div>
+        <p class="forms-muted">المسودات مرتبطة بحسابك داخل هذا المتصفح فقط، ولا تظهر على أجهزة أخرى.</p>
+        <div id="forms-draft-list" class="forms-draft-list"></div>
+        <button id="forms-clear-drafts" type="button" class="forms-btn danger-outline">حذف جميع المسودات المحلية</button>
+      </aside>
+    </div>
+  </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=80"></script>
+<script>TG.init()</script>
+<script src="assets/forms-center.js?v=1"></script>
+</body>
+</html>
