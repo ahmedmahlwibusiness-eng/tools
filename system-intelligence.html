@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/system-intelligence.css?v=4">
+<link rel="stylesheet" href="assets/system-intelligence.css?v=5">
 </head>
 <body class="system-intelligence-page">
 <div id="chrome"></div>
@@ -110,11 +110,13 @@
   <div class="si-ai-upload-row">
    <label class="si-ai-file-label">اختر لقطة الشاشة<input id="si-ai-image-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
    <span id="si-ai-image-name" class="si-ai-file-name">لم يتم اختيار صورة</span>
-   <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>تحليل الصورة واقتراح التحسينات</button>
+   <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>حلّل الصفحة واقترح التصميم</button>
   </div>
+  <label class="si-ai-page-label">الصفحة المراد تحسينها (اختياري)<input id="si-ai-page-context" type="text" maxlength="240" placeholder="مثال: budget.html — صفحة الموازنة التقديرية"></label>
   <div id="si-ai-image-preview" class="si-ai-preview" hidden></div>
-  <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">يقبل صور PNG وJPG وWebP بحد أقصى 5 ميجابايت.</div>
+  <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">ارفع لقطة شاشة؛ ستظهر مقارنة بين الشكل الحالي والتصميم المقترح قبل اعتماد أي تعديل.</div>
   <div id="si-ai-results" class="si-ai-results" hidden></div>
+  <section id="si-ai-layout-preview" class="si-ai-layout-preview" aria-live="polite" hidden></section>
  </section>
 
  <section class="si-panel si-repair-panel">
@@ -144,8 +146,8 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=78"></script>
 <script>TG.init()</script>
-<script src="assets/system-intelligence-architect.js?v=3"></script>
-<script src="assets/system-intelligence.js?v=6"></script>
-<script src="assets/system-intelligence-ai.js?v=1"></script>
+<script src="assets/system-intelligence-architect.js?v=4"></script>
+<script src="assets/system-intelligence.js?v=7"></script>
+<script src="assets/system-intelligence-ai.js?v=2"></script>
 </body>
 </html>
