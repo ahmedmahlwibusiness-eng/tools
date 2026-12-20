@@ -10194,8 +10194,10 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
 
     let geminiResponse;
     try {
+      const useStreaming = data.stream === true && !isPdfPageReview;
       geminiResponse = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) +
+          (useStreaming ? ":streamGenerateContent?alt=sse" : ":generateContent"),
         {
           method: "POST",
           headers: {
@@ -10210,6 +10212,15 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       );
     } catch {
       return json({ error: { message: "تعذّر الاتصال بخدمة Gemini. تحقق من اتصال الخادم وحاول لاحقاً." } }, 502, cors);
+    }
+
+    if (data.stream === true && !isPdfPageReview && geminiResponse.ok) {
+      const headers = new Headers(cors);
+      headers.set("Content-Type", "text/event-stream; charset=utf-8");
+      headers.set("Cache-Control", "no-cache, no-transform");
+      headers.set("X-Accel-Buffering", "no");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(geminiResponse.body, { status: 200, headers });
     }
 
     if (!geminiResponse.ok) {
