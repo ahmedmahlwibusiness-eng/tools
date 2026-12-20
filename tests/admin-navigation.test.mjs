@@ -40,14 +40,13 @@ test('member management is grouped under Accounts, not Permissions', () => {
 
 test('budget approval and security backup live under System & Security', () => {
   const generalStart = html.indexOf('data-admin-panel="general"');
-  const remindersStart = html.indexOf('data-admin-panel="reminders"');
   const budgetPanel = html.indexOf('id="budget-approval-mode-panel"');
   const backupPanel = html.indexOf('id="security-backup-panel"');
+  const settingsPanel = html.indexOf('id="system-settings-panel"');
 
   assert.ok(generalStart >= 0);
-  assert.ok(budgetPanel > generalStart);
-  assert.ok(backupPanel > generalStart);
-  assert.ok(remindersStart < 0 || (budgetPanel < remindersStart && backupPanel < remindersStart));
+  assert.ok(budgetPanel > generalStart && backupPanel > generalStart);
+  assert.ok(settingsPanel > budgetPanel && settingsPanel > backupPanel);
 });
 
 test('membership summary counters are unique and permission-gated', () => {
