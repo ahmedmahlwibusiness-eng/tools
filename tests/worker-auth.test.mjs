@@ -845,7 +845,7 @@ if(systemSettingsRestore.status!==200) throw new Error('test could not restore b
 const applicantUnverifiedToken=await makeFirebaseTokenFor('applicant@example.com','applicant-uid',false);
 const applicantRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+applicantUnverifiedToken,'Content-Type':'application/json'},
- body:JSON.stringify({displayName:'متقدم جديد',department:'الشؤون المالية'})
+ body:JSON.stringify({displayName:'متقدم جديد',jobTitle:'محاسب',department:'الشؤون المالية'})
 }),env);
 if(applicantRequest.status!==202||JSON.parse(kvData.get('member-request:applicant-uid')).status!=='pending'||JSON.parse(kvData.get('member-request:applicant-uid')).department!=='الشؤون المالية') {
  throw new Error('new email registration did not create a pending application with department');
@@ -940,7 +940,7 @@ if(reactivateApplicant.status!==200||reactivatedApplicantAccess.status!==200) {
 const rejectedToken=await makeFirebaseTokenFor('rejected@example.com','rejected-uid',true);
 const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/member/request',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+rejectedToken,'Content-Type':'application/json'},
- body:JSON.stringify({displayName:'طلب مرفوض'})
+ body:JSON.stringify({displayName:'طلب مرفوض',jobTitle:'فني'})
 }),env);
 if(rejectedRequest.status!==202) throw new Error('rejected-user test application was not created');
 const rejectedDecision=await worker.fetch(new Request('https://worker.test/api/admin/member-requests/reject',{
