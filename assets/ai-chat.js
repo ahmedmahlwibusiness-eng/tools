@@ -31,7 +31,7 @@ function safeArtifactHtml(value){
  var html=String(value||'');
  if(typeof DOMParser!=='undefined'){
   var parsed=new DOMParser().parseFromString(html,'text/html');
-  parsed.querySelectorAll('script,iframe,object,embed,form').forEach(function(n){n.remove()});
+  parsed.querySelectorAll('script,iframe,object,embed').forEach(function(n){n.remove()});
   parsed.querySelectorAll('*').forEach(function(n){Array.from(n.attributes||[]).forEach(function(a){if(/^on/i.test(a.name)||/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name)})});
   html='<!doctype html>'+parsed.documentElement.outerHTML;
  }
@@ -53,15 +53,16 @@ function renderArtifact(message,bubble){
  frame.srcdoc=html;preview.appendChild(frame);card.appendChild(preview);
  var actions=el('div',{className:'ai-artifact-actions'});
  if(artifact.type==='excel')actions.appendChild(button('تنزيل Excel','ai-artifact-download',function(){downloadArtifact(message,'excel')}));
+ else if(artifact.type==='pdf')actions.appendChild(button('طباعة / حفظ PDF','ai-artifact-download',function(){downloadArtifact(message,'pdf')}));
  else actions.appendChild(button('تنزيل Word','ai-artifact-download',function(){downloadArtifact(message,'word')}));
- actions.appendChild(button('طباعة / حفظ PDF','ai-artifact-secondary',function(){downloadArtifact(message,'pdf')}));
+ if(artifact.type!=='pdf')actions.appendChild(button('طباعة / حفظ PDF','ai-artifact-secondary',function(){downloadArtifact(message,'pdf')}));
  card.appendChild(actions);bubble.appendChild(card);
 }
 function downloadArtifact(message,format){
  var a=message.artifact||{},name=String(a.filename||'مستند-جديد');
  ['/','\\',';',':','*','?','"','<','>','|'].forEach(function(ch){name=name.split(ch).join('-')});
  ['.docx','.doc','.xlsx','.pdf','.html'].forEach(function(ext){if(name.toLowerCase().endsWith(ext))name=name.slice(0,-ext.length)});
- if(format==='excel'||a.type==='excel'){
+ if(format==='excel'){
   if(!window.XLSX||!Array.isArray(a.rows)||!a.rows.length){setStatus('لا توجد بيانات جدول صالحة لإنشاء ملف Excel.');return}
   var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(a.rows.map(function(row){return Array.isArray(row)?row.map(function(x){return String(x==null?'':x)}):[]}));ws['!views']=[{rightToLeft:true}];ws['!cols']=(a.rows[0]||[]).map(function(){return{wch:22}});XLSX.utils.book_append_sheet(wb,ws,String(a.sheetName||'المستند').slice(0,31));XLSX.writeFile(wb,name+'.xlsx');return;
  }
@@ -91,7 +92,7 @@ function renderMessages(){
  });box.scrollTop=box.scrollHeight;
 }
 function wantsDocument(text){
- return /(?:أنشئ|انشئ|اعمل|جهز|جهّز|صمم|صمّم|أعد|اعد|اصنع|سو[ّي]|اكتب لي|جهز لي|أحتاج|احتاج).{0,65}(?:نموذج|مستند|وثيقة|ملف|خطاب|مذكرة|جدول|قالب|تقرير)|(?:نموذج|مستند|وثيقة|ملف|خطاب|مذكرة|قالب).{0,45}(?:للتنزيل|قابل للتنزيل|جاهز|word|excel|pdf)/i.test(String(text||''));
+ return /(?:أنشئ|انشئ|إنشاء|انشاء|اعمل|عمل|جهز|جهّز|صمم|صمّم|أعد|اعد|اصنع|سو[ّي]|اكتب لي|جهز لي|أحتاج|احتاج).{0,65}(?:نموذج|مستند|وثيقة|ملف|خطاب|مذكرة|جدول|قالب|تقرير)|(?:نموذج|مستند|وثيقة|ملف|خطاب|مذكرة|قالب).{0,45}(?:للتنزيل|قابل للتنزيل|جاهز|word|excel|pdf)/i.test(String(text||''));
 }
 function artifactPrompt(prompt,text){
  var type=/(?:excel|xlsx|إكسل|اكسل|جدول بيانات)/i.test(text)?'excel':/(?:pdf|بي دي اف)/i.test(text)?'pdf':'word';
