@@ -1,4 +1,5 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
+import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 
 export function isValidIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -5101,8 +5102,11 @@ const origin = request.headers.get("Origin") || "";
         }
         const body = await request.json();
         const track = String(body && body.track || "");
-        if (!["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track)) {
-          return json({ error: { message: "هذا المسار لا يستخدم بنك الأسئلة المحاسبي." } }, 400, cors);
+        const isAccountingLevelTrack = ["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track);
+        const operationalQuestionPool = ACADEMY_FACTORY_QUESTION_BANK[track];
+        const accountingDomainsForTrack = ACADEMY_ACCOUNTING_TRACK_DOMAINS[track];
+        if (!isAccountingLevelTrack && !Array.isArray(operationalQuestionPool) && !Array.isArray(accountingDomainsForTrack)) {
+          return json({ error: { message: "هذا المسار لا يملك بنك تقييم مهني معتمداً." } }, 400, cors);
         }
         const subject = String(identity && identity.claims && identity.claims.sub || "");
         if (!subject) return json({ error: { message: "تعذّر تحديد صاحب الاختبار." } }, 401, cors);
@@ -5110,21 +5114,35 @@ const origin = request.headers.get("Origin") || "";
         const perDomain = track === "accounting_comprehensive" ? 2 : 1;
         const difficulty = track === "accounting_foundation" ? "foundation" : track === "accounting_intermediate" ? "intermediate" : "";
         const selected = [];
-        for (const [domain, pool] of Object.entries(ACADEMY_ACCOUNTING_QUESTION_BANK)) {
-          const eligible = difficulty ? pool.filter(question => question[4] === difficulty) : pool;
-          const shuffled = eligible.slice().sort(() => Math.random() - 0.5);
-          shuffled.slice(0, perDomain).forEach(question => selected.push({ question, domain }));
+        if (isAccountingLevelTrack) {
+          for (const [domain, pool] of Object.entries(ACADEMY_ACCOUNTING_QUESTION_BANK)) {
+            const eligible = difficulty ? pool.filter(question => question[4] === difficulty) : pool;
+            const shuffled = eligible.slice().sort(() => Math.random() - 0.5);
+            shuffled.slice(0, perDomain).forEach(question => selected.push({ question, domain }));
+          }
+        } else if (Array.isArray(operationalQuestionPool)) {
+          const shuffled = operationalQuestionPool.slice().sort(() => Math.random() - 0.5);
+          shuffled.slice(0, 5).forEach(question => selected.push({ question, domain: question[5] || "ممارسة مهنية" }));
+        } else {
+          const candidates = [];
+          for (const domain of accountingDomainsForTrack) {
+            const pool = ACADEMY_ACCOUNTING_QUESTION_BANK[domain] || [];
+            pool.forEach(question => candidates.push({ question, domain }));
+          }
+          candidates.sort(() => Math.random() - 0.5);
+          candidates.slice(0, 5).forEach(item => selected.push(item));
         }
         selected.sort(() => Math.random() - 0.5);
         const challengeId = crypto.randomUUID();
         const storedQuestions = selected.map(({ question, domain }) => ({
-          prompt: question[0], options: question[1], answer: question[2], explanation: question[3], domain
+          prompt: question[0], options: question[1], answer: question[2], explanation: question[3],
+          difficulty: String(question[4] || "intermediate"), domain: String(domain || question[5] || "ممارسة مهنية"), kind: "scenario"
         }));
         const challenge = { subjectHash, track, questions: storedQuestions, createdAt: Date.now() };
         await env.ACCESS_KV.put("academy-quiz-challenge:" + await sha256Hex(challengeId), JSON.stringify(challenge), { expirationTtl: 1800 });
         return json({
           challengeId, track, total: storedQuestions.length,
-          questions: storedQuestions.map((question, index) => ({ id: String(index + 1), prompt: question.prompt, options: question.options, domain: question.domain }))
+          questions: storedQuestions.map((question, index) => ({ id: String(index + 1), prompt: question.prompt, options: question.options, domain: question.domain, kind: question.kind }))
         }, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر تجهيز الاختبار." } }, 400, cors);
@@ -5205,7 +5223,8 @@ const origin = request.headers.get("Origin") || "";
         }
         let questions;
         let challengeKey = "";
-        if (["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track)) {
+        const usesRandomChallenge = ["accounting_foundation", "accounting_intermediate", "accounting_comprehensive"].includes(track) || Array.isArray(ACADEMY_FACTORY_QUESTION_BANK[track]) || Array.isArray(ACADEMY_ACCOUNTING_TRACK_DOMAINS[track]);
+        if (usesRandomChallenge) {
           const challengeId = String(body && body.challengeId || "");
           if (!challengeId) return json({ error: { message: "انتهت جلسة الاختبار. ابدأ محاولة جديدة." } }, 400, cors);
           challengeKey = "academy-quiz-challenge:" + await sha256Hex(challengeId);
