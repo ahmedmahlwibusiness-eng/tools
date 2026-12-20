@@ -265,21 +265,30 @@
  }
  function auditClientScript(source,filePath){
   source=String(source||'');
-  var findings=[],lines=source.split(/\r?\n/),secretLines=[],dynamicLines=[],htmlLines=[],writeLines=[];
+  var findings=[],lines=source.split(/\r?\n/),secretLines=[],dynamicLines=[],htmlLines=[],writeLines=[],htmlMatchCount=0;
   lines.forEach(function(line,index){
    var lineNumber=index+1;
    if(/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\b(?:gh[pousr]_[A-Za-z0-9]{25,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{20,})\b/.test(line))secretLines.push(lineNumber);
    if(/\b(?:eval\s*\(|new\s+Function\s*\()/.test(line))dynamicLines.push(lineNumber);
-   if(/\b(?:innerHTML|outerHTML)\s*=|\binsertAdjacentHTML\s*\(/.test(line))htmlLines.push(lineNumber);
+   var htmlPattern=/\b(?:innerHTML|outerHTML)\s*=|\binsertAdjacentHTML\s*\(/g,htmlMatch;
+   while((htmlMatch=htmlPattern.exec(line))){htmlLines.push(lineNumber);htmlMatchCount++;}
    if(/\bdocument\.write\s*\(/.test(line))writeLines.push(lineNumber);
   });
-  function add(id,severity,title,positions,evidence,recommendation,confidence){
+  function add(id,severity,title,positions,evidence,recommendation,confidence,totalMatches){
    if(!positions.length)return;
-   findings.push({id:id,severity:severity,title:title,evidence:evidence+' · الملف: '+String(filePath||'غير محدد')+' · الأسطر: '+positions.slice(0,12).join('، '),recommendation:recommendation,confidence:confidence||'منخفضة',status:'مرشح مراجعة ساكنة',confirmed:false});
+   var uniqueLines=positions.filter(function(value,index,array){return array.indexOf(value)===index});
+   var shownLines=uniqueLines.slice(0,20),total=Number.isFinite(totalMatches)?totalMatches:positions.length;
+   findings.push({
+    id:id,severity:severity,title:title,
+    evidence:evidence+' · الملف: '+String(filePath||'غير محدد')+' · إجمالي المواضع: '+total+' · الأسطر: '+shownLines.join('، ')+(uniqueLines.length>shownLines.length?' · عُرضت أول '+shownLines.length+' أسطر من '+uniqueLines.length:''),
+    recommendation:recommendation,confidence:confidence||'منخفضة',status:'مرشح مراجعة ساكنة',confirmed:false,
+    matchCount:total,lineNumbers:shownLines,truncated:uniqueLines.length>shownLines.length,
+    files:[{file:String(filePath||'غير محدد'),count:total,lines:shownLines,truncated:uniqueLines.length>shownLines.length}]
+   });
   }
   add('SEC-HARDCODED-SECRET','high','نمط سر أو مفتاح خاص محتمل داخل ملف واجهة',secretLines,'تطابق نمطاً معروفاً لقيمة سرية محتملة؛ لم تُدرج القيمة في التقرير.','راجع السطر من مستودع خاص، وانقل الأسرار إلى متغيرات بيئة الخادم مع تدوير أي سر حقيقي تم كشفه.', 'متوسطة');
   add('SEC-DYNAMIC-CODE','medium','استدعاء تنفيذ شيفرة ديناميكية يحتاج مراجعة',dynamicLines,'تم رصد eval أو Function في موضع من الشيفرة؛ وجوده وحده لا يثبت قابلية الاستغلال.','تجنب تنفيذ نصوص ديناميكية غير موثوقة، واستبدلها بمسارات محددة وآمنة عند الإمكان.', 'متوسطة');
-  add('SEC-HTML-SINK','info','موضع إدراج HTML ديناميكي يحتاج مراجعة مصدر البيانات',htmlLines,'تم رصد تعيين innerHTML/outerHTML أو insertAdjacentHTML؛ لم يتم تتبع مصدر البيانات أو تنقيتها.','تحقق من ترميز أو تنقية أي بيانات غير موثوقة قبل إدراجها، واستخدم textContent عندما يكفي.', 'منخفضة');
+  add('SEC-HTML-SINK','info','مواضع إدراج HTML تحتاج مراجعة مصدر البيانات',htmlLines,'تم رصد واجهات إدراج HTML؛ الأعداد والأسطر أدناه تمثل مواضع الرصد الساكن لا ثغرات مؤكدة. لم يتم تتبع مصدر البيانات أو تنقيتها.','تحقق من ترميز أو تنقية أي بيانات غير موثوقة قبل إدراجها، واستخدم textContent عندما يكفي.','منخفضة',htmlMatchCount);
   add('SEC-DOCUMENT-WRITE','low','استخدام document.write يحتاج مراجعة',writeLines,'تم رصد document.write في ملف الواجهة.','استبدل document.write بإنشاء عناصر DOM عند الإمكان، وراجع توقيت التنفيذ ومصدر المحتوى.', 'منخفضة');
   return{file:String(filePath||''),findings:findings,scannedLines:lines.length,disclaimer:'تحليل أنماط ساكن فقط؛ لا يتتبع تدفق البيانات ولا يثبت وجود XSS أو كشف سر. لم تُنسخ القيم المطابقة إلى التقرير.'};
  }
