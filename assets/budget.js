@@ -118,8 +118,11 @@ async function handleLogo(file){
     let data=canvas.toDataURL('image/webp',.82);
     if(data.length>250000){const scale2=.66;canvas.width=Math.max(1,Math.round(canvas.width*scale2));canvas.height=Math.max(1,Math.round(canvas.height*scale2));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);data=canvas.toDataURL('image/jpeg',.72)}
     if(data.length>280000)throw new Error('صورة الشركة كبيرة بعد الضغط. اختر صورة أصغر.');
+    if(!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/i.test(data))throw new Error('تعذر التحقق من صورة الشركة بعد تجهيزها.');
     state.logoData=data;setTheme(palette);
-    $('#budget-logo-preview').innerHTML='<img alt="" src="'+data+'">';$('#budget-logo-label').textContent='تم رفع صورة الشركة';
+    const preview=$('#budget-logo-preview');preview.replaceChildren();
+    const logoImage=document.createElement('img');logoImage.alt='';logoImage.src=data;preview.appendChild(logoImage);
+    $('#budget-logo-label').textContent='تم رفع صورة الشركة';
     message('تم استخراج ألوان الهوية من صورة الشركة وتطبيقها على معاينة الميزانية.','good');
   }finally{URL.revokeObjectURL(url)}
 }
