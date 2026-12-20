@@ -23,7 +23,7 @@ test("the unified assistant offers all previous capabilities as conversational m
   }
   assert.match(script, /سياق المحادثة السابقة/);
   assert.match(script, /سياق المحادثة السابقة/);
-  assert.match(script, /AI\.ask\(buildPrompt\(text,thread,attachments\),imgs,\{toolId:'ai_workspace'/);
+  assert.match(script, /AI\.ask\(prompt,imgs,\{toolId:'ai_workspace'/);
 });
 
 test("conversation history is local and partitioned by the signed-in account identity", () => {
