@@ -182,7 +182,7 @@ async function send(){
     if(!assistantMessage.artifact.type)assistantMessage.artifact.type='word';
     if(assistantMessage.artifact.type==='excel'&&(!Array.isArray(assistantMessage.artifact.rows)||!assistantMessage.artifact.rows.length))throw new Error('أنشأ Gemini وصف الملف دون بيانات Excel قابلة للتنزيل. أعد الطلب مع تحديد الأعمدة والبيانات.');
    }else{
-    assistantMessage.text=String(result.text||'تعذر تجهيز المستند بصيغته القابلة للتنزيل.');
+    assistantMessage.text='لم يتمكن Gemini من تجهيز الملف بصيغة قابلة للتنزيل هذه المرة. أعد الطلب أو أرفق الملف مرة أخرى. لم أعرض بيانات التنسيق الخام داخل المحادثة.';
    }
    if(assistantMessage.text)enqueueStream(assistantMessage,assistantMessage.text);
    await waitStream(assistantMessage);
