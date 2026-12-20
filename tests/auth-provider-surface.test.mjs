@@ -170,7 +170,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("var homeSearchToggle=null"));
   assert.ok(core.includes("id:'home-search-panel'"), "legacy search panel builder remains available but is not mounted on the new home");
   assert.ok(homePage.includes('id="tool-search-input"'));
-  assert.ok(homePage.includes('assets/core.js?v=81'));
+  assert.ok(homePage.includes('assets/core.js?v=82'));
   assert.ok(homePage.includes('assets/tools.css?v=50'));
   assert.ok(!homePage.includes('class="tool-search"'));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
