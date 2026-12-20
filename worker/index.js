@@ -5745,12 +5745,12 @@ const origin = request.headers.get("Origin") || "";
         const managerDepartment = assistantManager && !globalManager ? String(actor.department || "").trim() : "";
         if (assistantManager && !globalManager && !managerDepartment) return json({ error: { message: "لا يمكن تفعيل تفويض إدارة التكليفات قبل تحديد القسم في الملف الوظيفي للمساعد." } }, 403, cors);
         const canManageTask = task => globalManager || (assistantManager && teamTaskDepartmentAllowed(task, managerDepartment));
+        const canViewTask = task => globalManager || (assistantManager ? teamTaskDepartmentAllowed(task, managerDepartment) : task.createdBy.key === actor.key || task.assignee.key === actor.key || (task.reviewers || []).some(person => person.key === actor.key));
         const path = url.pathname;
         if (path === "/api/team-tasks" && request.method === "GET") {
           const result = await teamTaskStoreCommand(env, { command: "list" });
           const tasks = (result.tasks || []).filter(task =>
-            canManageTask(task) || task.createdBy.key === actor.key || task.assignee.key === actor.key ||
-            (task.reviewers || []).some(person => person.key === actor.key)
+            canViewTask(task)
           );
           return json({ tasks, permissions: { manager, globalManager, scopeDepartment: managerDepartment, actor } }, 200, cors);
         }
@@ -5792,8 +5792,7 @@ const origin = request.headers.get("Origin") || "";
         if (!action && request.method === "GET") {
           const result = await teamTaskStoreCommand(env, { command: "get", id });
           const task = result.task;
-          if (!task || (!canManageTask(task) && task.createdBy.key !== actor.key && task.assignee.key !== actor.key &&
-              !(task.reviewers || []).some(person => person.key === actor.key))) {
+          if (!task || !canViewTask(task)) {
             return json({ error: { message: "التكليف غير موجود أو لا تملك صلاحية عرضه." } }, 404, cors);
           }
           return json({ task, permissions: { manager, actor } }, 200, cors);
