@@ -104,6 +104,11 @@ test('system intelligence dashboard exposes page architecture, layout and securi
   assert.match(e2eScript, /report\.architecture/);
   assert.match(e2eScript, /report\.security/);
   assert.match(e2eScript, /si-layout-plan/);
+  assert.match(e2eScript, /si-e2e-extra-main/);
+  assert.match(e2eScript, /منطقة المحتوى الرئيسية/);
+  assert.match(e2eScript, /tg-si-inspector-highlight/);
+  assert.match(e2eScript, /mainTarget/);
+
 
 });
 
