@@ -124,8 +124,8 @@ test('static HTML analysis preserves structural elements without a live browser 
 });
 
 test('visual inspector gives duplicate main landmarks an accessible locate control', () => {
-  assert.match(inspector, /targetSelector=selectorFor\\(mainTargets\\[1\\]\\|\\|mainTargets\\[0\\]\\|\\|body\\)/);
-  assert.match(inspector, /setAttribute\\('aria-label','تحديد الموضع'\\)/);
+  assert.ok(inspector.includes('targetSelector=selectorFor(mainTargets[1]||mainTargets[0]||body)'));
+  assert.ok(inspector.includes("setAttribute('aria-label','تحديد الموضع')"));
 });
 
 test('credential and recovery forms explicitly use POST and dynamic UI avoids direct string insertion', () => {

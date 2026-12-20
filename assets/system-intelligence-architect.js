@@ -53,7 +53,7 @@
    if(current.hasAttribute&&current.hasAttribute('hidden'))return false;
    if(current.getAttribute&&String(current.getAttribute('aria-hidden')||'').toLowerCase()==='true')return false;
    var inlineStyle=String(current.getAttribute&&current.getAttribute('style')||'');
-   if(/(?:^|;)\\s*(?:display\\s*:\\s*none|visibility\\s*:\\s*hidden)(?:\\s*!important)?\\s*(?:;|$)/i.test(inlineStyle))return false;
+   if(/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)(?:\s*!important)?\s*(?:;|$)/i.test(inlineStyle))return false;
    current=current.parentElement;
   }
   var owner=node.ownerDocument;
