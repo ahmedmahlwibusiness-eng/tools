@@ -5733,9 +5733,7 @@ const origin = request.headers.get("Origin") || "";
         const allowed = await isToolAllowed(auth.email || "", "team_tasks", access, env, auth, internalAccess);
         if (!allowed) return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام إدارة التكليفات." } }, 403, cors);
         const actor = chatActor(auth);
-        const manager = isAdmin(auth.email || "", env, auth) ||
-          hasAssistantScope(auth, "manage_team_tasks") ||
-          (auth.internal === true && internalAccess && internalAccess.users[auth.username] && internalAccess.users[auth.username].team_tasks_manage === true);
+        const manager = isAdmin(auth.email || "", env, auth) || hasAssistantScope(auth, "manage_team_tasks");
         const path = url.pathname;
         if (path === "/api/team-tasks" && request.method === "GET") {
           const result = await teamTaskStoreCommand(env, { command: "list" });
