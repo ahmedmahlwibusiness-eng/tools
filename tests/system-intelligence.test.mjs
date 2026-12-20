@@ -555,6 +555,8 @@ test('selected-page scan is explicit, isolated, and reports responsive structure
   assert.match(aiScript, /function measureSelectedPageFrame\(frame,width\)/);
   assert.match(aiScript, /frame.style.width=width\+'px'/);
   assert.match(aiScript, /activeScripts:doc.querySelectorAll\('script'\).length/);
+  assert.match(aiScript, /node\.closest\('\[hidden\],\[aria-hidden="true"\]'\)/);
+  assert.match(aiScript, /node\.matches\('input\[type="hidden"\]'\)/);
   assert.match(css, /\.si-ai-selected-scan-grid/);
   assert.match(css, /\.si-ai-page-select-row/);
 });

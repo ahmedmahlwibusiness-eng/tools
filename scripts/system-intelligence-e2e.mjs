@@ -186,10 +186,12 @@ async function runDashboardScenarios(browser,origin){
  await page.locator('#si-ai-page-context option[value="system-intelligence.html"]').waitFor({state:'attached',timeout:10000});
  const catalogPaths=await page.locator('#si-ai-page-context option').evaluateAll(options=>options.map(option=>option.value).filter(Boolean));
  if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('budget.html')||catalogPaths.length!==25||catalogPaths.some(path=>path.startsWith('tools-site/')))throw new Error('The page selector must contain exactly the active root HTML catalog and omit archived copies.');
- await page.locator('#si-ai-page-context').selectOption('budget.html');
+ await page.locator('#si-ai-page-context').selectOption('account-tree.html');
  await page.locator('#si-ai-scan-selected-page').click();
  await page.locator('#si-ai-selected-scan-results').waitFor({state:'visible',timeout:15000});
  await page.waitForFunction(()=>String(document.querySelector('#si-ai-selected-scan-status')?.textContent||'').includes('اكتمل الفحص'),{timeout:20000});
+ const unnamedControlCard=page.locator('.si-ai-selected-scan-card').filter({hasText:'تسميات عناصر التحكم'});
+ if(!(await unnamedControlCard.innerText()).includes('0 بلا تسمية'))throw new Error('Hidden upload inputs were incorrectly counted as visible unnamed controls.');
  const selectedFrame=page.locator('#si-ai-selected-scan-frame-stage iframe[data-si-sandbox-frame="selected-scan"]');
  await selectedFrame.waitFor({state:'visible',timeout:10000});
  const selectedSafety=await selectedFrame.evaluate(frame=>({

@@ -277,7 +277,12 @@ async function measureSelectedPageFrame(frame,width){
  var doc=frame.contentDocument,win=frame.contentWindow;
  if(!doc||!doc.documentElement||!win)throw new Error('تعذر قراءة نسخة الصفحة داخل إطار الفحص.');
  var root=doc.documentElement,body=doc.body||root,viewport=Math.max(1,win.innerWidth||width),content=Math.max(root.scrollWidth,body.scrollWidth);
- var controls=Array.prototype.slice.call(doc.querySelectorAll('button,input,select,textarea,[role="button"]'));
+ var controls=Array.prototype.slice.call(doc.querySelectorAll('button,input,select,textarea,[role="button"]')).filter(function(node){
+  if(node.closest('[hidden],[aria-hidden="true"]')||node.matches('input[type="hidden"]'))return false;
+  var style=win.getComputedStyle(node),rect=node.getBoundingClientRect();
+  if(style.display==='none'||style.visibility==='hidden'||style.visibility==='collapse')return false;
+  return rect.width>0&&rect.height>0;
+ });
  var unnamed=controls.filter(function(node){var textValue=String(node.textContent||'').replace(/\s+/g,'').trim(),labelled=node.labels&&node.labels.length;return !String(node.getAttribute('aria-label')||node.getAttribute('title')||'').trim()&&!textValue&&!labelled});
  var ids=Array.prototype.slice.call(doc.querySelectorAll('[id]')).map(function(node){return node.id});
  var duplicateIds=ids.filter(function(value,index){return ids.indexOf(value)!==index});
