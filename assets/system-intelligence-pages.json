@@ -136,6 +136,11 @@
       "path": "system-intelligence.html",
       "title": "مركز ذكاء النظام",
       "group": "أدوات الإدارة والتحليل"
+    },
+    {
+      "path": "ai-chat.html",
+      "title": "المساعد الذكي الموحد",
+      "group": "الأدوات والعمليات"
     }
   ]
 }
