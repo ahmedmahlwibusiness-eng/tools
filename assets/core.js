@@ -403,12 +403,13 @@ var TI={
  budget:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M7 7h4v4H7zM13 7h4M13 10h4M7 14h10M7 17h10"/></svg>'};
 TI.whiteboard='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M8 22h8M12 19v3M8 9h8M8 13h4"/></svg>';
 TI.account_tree='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v4.5M5.5 16.5V12H18.5v4.5"/></svg>';
+TI.forms_center='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M8 12h8M8 16h8M8 8h2"/></svg>';
 TI.certificates='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14H4V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h4"/><path d="m15 19 2 3 2-3"/></svg>';
 TI.transfer_memos='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v5h4M7 12h10M7 16h6"/><path d="m14 18 2 2 4-5"/></svg>';
 var TOOL_NAV_ICONS={
  ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
  ai_summarize:'list-collapse',ai_self:'target',ai_ideas:'lightbulb',ai_proofread:'spell-check',
- pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',whiteboard:'workflow',
+ pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',forms_center:'files',whiteboard:'workflow',
  certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
 };
 var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
@@ -432,6 +433,7 @@ var TOOLS=[
  {id:'certificates',t:'مصمم الشهادات',u:'certificate-designer.html',d:'صمّم شهادات احترافية بهوية شركتك وأصدر دفعات من الأسماء عبر CSV.'},
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
  {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},
+ {id:'forms_center',t:'مركز النماذج والمستندات',u:'forms-center.html',d:'أنشئ نماذج العمل الموحدة واملأها وراجعها واطبعها بصيغة A4 مع مسودات محلية.'},
  {id:'employee_academy',t:'أكاديمية تطوير الموظفين',u:'academy.html',d:'مسارات تعلم قصيرة واختبارات مهنية ومواقف عملية لقياس التطور الوظيفي.'},];
 
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
@@ -441,6 +443,7 @@ var TOOL_GROUPS=[
  {id:'accounts',title:'المحاسبة والدليل',description:'أنشئ شجرة دليل الحسابات وحدد أنواع الحسابات وعلاقاتها بحرية.',icon:'calculator',ids:['account_tree']},
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
  {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']},
+ {id:'documents',title:'النماذج والمستندات',description:'نماذج موحدة للإجراءات الإدارية والتشغيلية والمالية.',icon:'files',ids:['forms_center']},
  {id:'learning',title:'التعلم والتطوير المهني',description:'طوّر مهاراتك وافهم بيئة المصنع واختبر تقدمك.',icon:'book-open',ids:['employee_academy']}
 ];
 
@@ -1031,7 +1034,7 @@ function refreshPremiumSidebar(){
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
- var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html'].indexOf(here)>=0;
+ var isToolPage=['ai-studio.html','ai-tool.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','forms-center.html'].indexOf(here)>=0;
  var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{'class':'btn-label',text:'العودة إلى الأدوات'})]):null;
  var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener',title:'المدونة'},[icon('book-open'),el('span',{'class':'btn-label',text:'المدونة'})]):null;
  var settings=loggedIn()?el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
