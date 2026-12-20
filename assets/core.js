@@ -434,6 +434,7 @@ var TOOLS=[
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
  {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},
  {id:'forms_center',t:'مركز النماذج والمستندات',u:'forms-center.html',d:'أنشئ نماذج العمل الموحدة واملأها وراجعها واطبعها بصيغة A4 مع مسودات محلية.'},
+ {id:'team_tasks',t:'إدارة التكليفات المشتركة',u:'team-tasks.html',d:'وزّع التكليفات على الموظفين والأقسام، وتابع الإنجاز والمراجعة والاعتماد بسجل إجراءات مركزي.'},
  {id:'employee_academy',t:'أكاديمية تطوير الموظفين',u:'academy.html',d:'مسارات تعلم قصيرة واختبارات مهنية ومواقف عملية لقياس التطور الوظيفي.'},];
 
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
@@ -444,6 +445,7 @@ var TOOL_GROUPS=[
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
  {id:'work',title:'إدارة الأعمال والموازنات',description:'جهّز المذكرات والموازنات وتابع الاعتمادات.',icon:'briefcase-business',ids:['transfer_memos','budget','overtime']},
  {id:'documents',title:'النماذج والمستندات',description:'نماذج موحدة للإجراءات الإدارية والتشغيلية والمالية.',icon:'files',ids:['forms_center']},
+ {id:'management',title:'الإدارة والمتابعة',description:'تكليف الموظفين ومتابعة التنفيذ والمراجعة.',icon:'clipboard-list',ids:['team_tasks']},
  {id:'learning',title:'التعلم والتطوير المهني',description:'طوّر مهاراتك وافهم بيئة المصنع واختبر تقدمك.',icon:'book-open',ids:['employee_academy']}
 ];
 
