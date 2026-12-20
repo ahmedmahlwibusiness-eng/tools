@@ -53,7 +53,7 @@ test('every registered tool group includes the academy and memo tool in the shar
 });
 
 test('admin permission labels include every special tool surfaced by the catalog', () => {
-  for (const id of ['employee_academy', 'transfer_memos', 'account_tree', 'overtime']) {
+  for (const id of ['employee_academy', 'transfer_memos', 'account_tree', 'overtime', 'forms_center']) {
     assert.ok(admin.includes(id + ':'), 'missing admin label for ' + id);
   }
 });
