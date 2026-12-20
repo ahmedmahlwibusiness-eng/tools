@@ -38,6 +38,13 @@ const memoData={kind:'multiple',date:'2026-12-14',toDepartment:'الإدارة �
 ]};
 const signature='data:image/png;base64,aGVsbG8=';
 
+test('memo letterhead and signature previews validate raster data URLs and use DOM nodes',()=>{
+  assert.match(memoUiSource,/function safeRasterDataUrl\(value\)/);
+  assert.match(memoUiSource,/data:image\\\\\/(?:png\|jpeg\|webp);base64/);
+  assert.match(memoUiSource,/preview\.replaceChildren\(\)/);
+  assert.doesNotMatch(memoUiSource,/preview\.innerHTML=.*src=/);
+});
+
 test('memo numbers are allocated atomically within the current calendar year',async()=>{
   const {store}=makeStore();
   const created=await Promise.all(Array.from({length:12},()=>call(store,{command:'create',data:memoData,actor})));
