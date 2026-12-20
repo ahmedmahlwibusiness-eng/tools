@@ -38,7 +38,7 @@ test("professional report capability is available as a mode inside the unified a
   assert.match(unified, /id:'report',label:'التقارير المهنية'/);
   assert.match(unified, /اعمل كمساعد إعداد تقارير مهنية/);
   assert.match(unified, /اسأل لاستكمالها قبل صياغة التقرير/);
-  assert.match(core, /id:'ai_assistant'/);
+  assert.match(core, /id:'ai_workspace'/);
   assert.doesNotMatch(core, /id:'ai_report'/);
   assert.match(reportAssistant, /function reportStudio\(slot,m\)/);
   assert.match(reportAssistant, /اختر الصياغة الأدق للموضوع/);
