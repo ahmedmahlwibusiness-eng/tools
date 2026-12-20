@@ -592,6 +592,6 @@ test('academy home layout includes responsive navigation, roadmap and role cours
   assert.ok(css.includes('.academy-role-grid'));
   assert.ok(css.includes('@media(max-width:760px)'));
   assert.ok(css.includes('@media(max-width:560px)'));
-  assert.ok(page.includes('assets/academy.js?v=16'));
+  assert.ok(page.includes('assets/academy.js?v=17'));
   assert.ok(page.includes('assets/academy.css?v=8'));
 });
