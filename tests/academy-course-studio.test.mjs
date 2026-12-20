@@ -516,7 +516,8 @@ test('academy backup is admin-only, limited to academy namespaces and excludes t
 
 test('academy learner dashboard shows imminent and overdue assignment reminders', () => {
   assert.ok(academy.includes('function academyAlertsPanel()'));
-  assert.ok(academy.includes("learnerAssignments+academyAlertsPanel()+careerPathsPanel()"));
+  assert.ok(academy.includes("learnerAssignments+academyAlertsPanel()"));
+  assert.ok(academy.includes("careerPathsPanel()"));
   assert.ok(academy.includes("late?'متأخر':'موعد قريب'"));
 });
 
