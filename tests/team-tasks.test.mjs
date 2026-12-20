@@ -97,3 +97,15 @@ test('closing a task preserves its record and audit trail instead of hard deleti
   assert.equal(stored.events.at(-1).action,'cancelled');
   assert.ok(stored.deletedAt);
 });
+
+test('team task page includes overdue monitoring and department reporting exports', async () => {
+  const page=await read('../team-tasks.html');
+  const script=await read('../assets/team-tasks.js');
+  assert.ok(page.includes('tt-overdue-alert'));
+  assert.ok(page.includes('tt-report-rows'));
+  assert.ok(page.includes('tt-export-report'));
+  assert.ok(script.includes('function isOverdue'));
+  assert.ok(script.includes('function renderReports'));
+  assert.ok(script.includes('function exportReport'));
+  assert.ok(script.includes('due_soon'));
+});
