@@ -21,7 +21,6 @@ var labels={
  transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
  forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',
- team_tasks:'إدارة التكليفات المشتركة',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
@@ -309,7 +308,7 @@ function renderMemberRequests(){
    var scopeBox=document.createElement('div');scopeBox.className='admin-grid';
    var scopeTitle=document.createElement('strong');scopeTitle.textContent='تفويضات المساعد';scopeBox.appendChild(scopeTitle);
    var scopeInputs=[];
-   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)']].forEach(function(item){
+   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)'],['manage_team_tasks','إدارة التكليفات المشتركة ومراجعتها']].forEach(function(item){
     var label=document.createElement('label');label.className='admin-check';var input=document.createElement('input');input.type='checkbox';input.value=item[0];input.checked=(user.assistantScopes||[]).includes(item[0]);label.appendChild(input);label.appendChild(document.createTextNode(item[1]));scopeBox.appendChild(label);scopeInputs.push(input);
    });
    var scopeSave=document.createElement('button');scopeSave.type='button';scopeSave.className='btn';scopeSave.textContent='حفظ تفويضات المساعد';
