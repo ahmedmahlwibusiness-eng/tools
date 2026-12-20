@@ -193,7 +193,8 @@ function renderAiResult(data){
  renderLayoutPreview();render();
 }
 function selectFile(file){
- selectedFile=null;
+ selectedFile=null;layoutProposal=null;renderLayoutPreview();
+ var previousResults=$('si-ai-results');if(previousResults){previousResults.hidden=true;previousResults.textContent=''}
  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=''}
  $('si-ai-image-preview').hidden=true;$('si-ai-image-preview').textContent='';
  $('si-ai-analyze').disabled=true;
@@ -241,7 +242,7 @@ async function analyzeImage(){
   });
   var data=parseJson(result&&result.text||'');
   renderAiResult(data);
-  setStatus('اكتمل التحليل. راجع المقترحات أدناه؛ لم يتم تطبيق أي تغيير.',false);
+  setStatus(layoutProposal?'اكتمل التحليل. راجع مقارنة قبل/بعد واعتمد أو ارفض التصميم؛ لم يتم تطبيق أي تغيير.':'اكتمل التحليل النصي، لكن المحلل لم يُرجع مخطط ترتيب صالحاً. أعد المحاولة بصورة أوضح.',!layoutProposal);
  }catch(error){
   setStatus('تعذّر تحليل الصورة: '+safeText(error&&error.message||error,500)+' — تحقق من صلاحية المساعد الذكي وإعداد الخدمة.',true);
  }finally{button.disabled=!selectedFile;button.textContent='تحليل الصورة واقتراح التحسينات'}
