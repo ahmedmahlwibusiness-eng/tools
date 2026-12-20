@@ -85,3 +85,15 @@ test('team task assistant delegation does not grant a manager scope to other rol
   assert.equal(hasAssistantScope({internal:true,role:'assistant',assistantScopes:['manage_team_tasks']},'manage_team_tasks'),true);
   assert.equal(hasAssistantScope({internal:true,role:'user',assistantScopes:['manage_team_tasks']},'manage_team_tasks'),false);
 });
+
+test('closing a task preserves its record and audit trail instead of hard deleting it', async () => {
+  const {instance,storage}=store();
+  const create=await instance.fetch(new Request('https://tasks/command',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command:'create',actor,assignee,data:{title:'مراجعة عهدة',dueDate:'2026-12-30'}})}));
+  const {task}=await create.json();
+  const closed=await instance.fetch(new Request('https://tasks/command',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command:'delete',id:task.id,actor})}));
+  assert.equal(closed.status,200);
+  const stored=await storage.get('task:'+task.id);
+  assert.equal(stored.status,'cancelled');
+  assert.equal(stored.events.at(-1).action,'cancelled');
+  assert.ok(stored.deletedAt);
+});
