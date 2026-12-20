@@ -253,6 +253,10 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(inspector, /if\(!check\.ok&&check\.target\)/);
   assert.match(inspector, /scrollIntoView\(\{behavior:'smooth',block:'center',inline:'nearest'\}\)/);
   assert.match(inspector, /tg-si-inspector-highlight/);
+  assert.match(inspector, /resultList\.id='tg-si-inspector-results'/);
+  assert.match(inspector, /summary\.id='tg-si-inspector-summary'/);
+  assert.match(inspector, /kpis\.id='tg-si-inspector-kpis'/);
+
 
   assert.doesNotMatch(inspector, /localStorage|indexedDB|FormData/);
 
