@@ -155,6 +155,10 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(inspector, /أُجري فحص أولي تلقائي خفيف/);
   assert.match(inspector, /تحديد الموضع/);
   assert.match(inspector, /summary\.score/);
+  assert.match(inspector, /mainNodes=Array\.prototype\.slice\.call\(D\.querySelectorAll\('main'\)\)/);
+  assert.match(inspector, /duplicateMain=mainNodes\.length>1\?mainNodes\[1\]:null/);
+  assert.match(inspector, /selectorFor\(duplicateMain\)/);
+
   assert.match(inspector, /target:selectorFor\(target\)/);
   assert.match(inspector, /while\(current&&current\.nodeType===1/);
   assert.match(inspector, /if\(!check\.ok&&check\.target\)/);
