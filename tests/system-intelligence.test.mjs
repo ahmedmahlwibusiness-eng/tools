@@ -14,6 +14,7 @@ const aiScript = await readFile(new URL('../assets/system-intelligence-ai.js', i
 const e2eScript = await readFile(new URL('../scripts/system-intelligence-e2e.mjs', import.meta.url), 'utf8');
 const e2eWorkflow = await readFile(new URL('../.github/workflows/system-intelligence-e2e.yml', import.meta.url), 'utf8');
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
+const workerWrangler = await readFile(new URL('../worker/wrangler.toml', import.meta.url), 'utf8');
 const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'utf8');
 const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 const inspector = await readFile(new URL('../assets/system-inspector.js', import.meta.url), 'utf8');
@@ -116,6 +117,43 @@ test('page inventory ignores hidden landmarks and forms', () => {
   assert.equal(profile.classification.type, 'diagnostics');
 });
 
+
+test('button height diagnostics compare only buttons inside the same action group', () => {
+  const buttonSelector = 'button,[role="button"],input[type="submit"],input[type="button"]';
+  const actionSelector = '[class*="action"],[class*="toolbar"],[class*="button-group"],[class*="form-footer"],[class*="actions"]';
+  function makeButton(height, group) {
+    return {
+      nodeType: 1, textContent: 'تنفيذ', ownerDocument: { defaultView: null },
+      getAttribute() { return null; }, hasAttribute() { return false; },
+      closest(selector) {
+        if (selector === '[hidden],[aria-hidden="true"]') return null;
+        return selector === actionSelector ? group : null;
+      },
+      getBoundingClientRect() { return { x: 0, y: 0, width: 100, height }; }
+    };
+  }
+  const heading = { textContent: 'تشخيص النظام', getAttribute() { return null; }, closest() { return null; } };
+  function profile(buttons) {
+    const doc = {
+      title: 'مركز ذكاء النظام', body: { innerText: 'الفحص الشامل ومراجعة أمنية' },
+      querySelectorAll(selector) {
+        if (selector === 'h1,h2,h3') return [heading];
+        if (selector === buttonSelector) return buttons;
+        return [];
+      }
+    };
+    return architect.profileDocument(doc, { path: '/tools/system-intelligence.html', source: 'runtime' });
+  }
+  const left = { id: 'left-actions', className: 'left-actions' };
+  const right = { id: 'right-actions', className: 'right-actions' };
+  const unrelated = profile([makeButton(30, left), makeButton(77, right)]);
+  assert.equal(unrelated.layout.buttonHeightSpread, 0);
+  assert.ok(!unrelated.layout.consistencyNotes.some(note => /ارتفاع أزرار داخل مجموعة/.test(note)));
+  const sameGroup = profile([makeButton(30, left), makeButton(47, left)]);
+  assert.equal(sameGroup.layout.buttonHeightSpread, 17);
+  assert.ok(sameGroup.layout.consistencyNotes.some(note => /ارتفاع أزرار داخل مجموعة/.test(note)));
+});
+
 test('static HTML analysis preserves structural elements without a live browser layout', () => {
   const heading = { textContent: 'منشئ الأشجار', ownerDocument: { defaultView: null }, getAttribute() { return null; }, closest() { return null; } };
   const main = { nodeType: 1, textContent: 'المحتوى الرئيسي', ownerDocument: { defaultView: null }, getAttribute() { return null; }, hasAttribute() { return false; }, closest() { return null; }, querySelector() { return null; }, getBoundingClientRect() { return { x: 0, y: 0, width: 0, height: 0 }; } };
@@ -124,7 +162,8 @@ test('static HTML analysis preserves structural elements without a live browser 
   assert.equal(profile.components.landmarks.main, 1);
 });
 
-test('visual inspector gives duplicate main landmarks an accessible locate control', () => {
+test('visual inspector refreshes its report whenever the panel opens and keeps an accessible locate control', () => {
+  assert.ok(inspector.includes("trigger.addEventListener('click',function(){overlay.hidden=false;runAudit();close.focus()})"));
   assert.ok(inspector.includes('targetSelector=selectorFor(mainTargets[1]||mainTargets[0]||body)'));
   assert.ok(inspector.includes("setAttribute('aria-label','تحديد الموضع')"));
 });
@@ -196,6 +235,12 @@ test('system intelligence dashboard JavaScript parses successfully', () => {
 
 test('system intelligence page loads the shared Arabic center shell and diagnostics app', () => {
   assert.match(page, /lang="ar" dir="rtl"/);
+  assert.match(page, /name="referrer" content="strict-origin-when-cross-origin"/);
+  assert.match(worker, /Content-Security-Policy-Report-Only/);
+  assert.match(worker, /X-Content-Type-Options/);
+  assert.match(worker, /Referrer-Policy/);
+  assert.match(worker, /Strict-Transport-Security/);
+  assert.ok(workerWrangler.includes('"/tools/*"'));
   assert.match(page, /id="si-app"/);
   assert.match(page, /مركز ذكاء النظام/);
   assert.match(page, /system-intelligence\.css/);

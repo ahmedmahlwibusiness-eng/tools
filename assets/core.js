@@ -1585,7 +1585,7 @@ function loadSystemInspectorWidget(){
  if(!loggedIn()||onLoginPage()||D.querySelector('script[data-tg-system-inspector-loader]'))return;
  var coreScript=D.querySelector('script[src*="assets/core.js"],script[src*="core.js"]');
  var base=CORE_SCRIPT_URL||(coreScript&&coreScript.src)||D.baseURI;
- var s=D.createElement('script');s.src=new URL('system-inspector.js?v=5',base).href;s.async=true;
+ var s=D.createElement('script');s.src=new URL('system-inspector.js?v=6',base).href;s.async=true;
  s.setAttribute('data-tg-system-inspector-loader','');D.head.appendChild(s);
 }
 function loadRemindersWidget(){

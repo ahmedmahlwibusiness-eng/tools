@@ -138,7 +138,7 @@ function install(){
   var blob=new Blob([JSON.stringify(lastReport,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),link=D.createElement('a');
   link.href=url;link.download='page-quality-audit-'+new Date().toISOString().slice(0,10)+'.json';D.body.appendChild(link);link.click();link.remove();window.setTimeout(function(){URL.revokeObjectURL(url)},1200);
  }
- trigger.addEventListener('click',function(){overlay.hidden=false;if(!lastReport)runAudit();else renderReport(lastReport,null);close.focus()});
+ trigger.addEventListener('click',function(){overlay.hidden=false;runAudit();close.focus()});
  overlay.addEventListener('click',function(e){if(e.target===overlay)closePanel()});
  D.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)closePanel()});
  runAudit();

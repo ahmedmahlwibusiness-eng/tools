@@ -60,7 +60,7 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=76') ||
+   !loginHtml.includes('assets/core.js?v=77') ||
    !loginHtml.includes('assets/tools.css?v=51') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
@@ -259,7 +259,17 @@ const productionTools=await worker.fetch(new Request('https://worker.test/tools/
 const productionToolsBody=await productionTools.text();
 if(productionTools.status!==200||!productionToolsBody.includes('Worker-hosted tools test')) throw new Error('Worker Assets binding did not serve the tools page: '+productionTools.status);
 if(env.ASSETS.requests[0]!=='/tools/index.html') throw new Error('Worker Assets binding received the wrong tools path: '+env.ASSETS.requests[0]);
-console.log('workerToolsAssetsStatus='+productionTools.status+', path='+env.ASSETS.requests[0]);
+if(productionTools.headers.get('X-Content-Type-Options')!=='nosniff') throw new Error('Worker HTML asset is missing X-Content-Type-Options: nosniff.');
+if(productionTools.headers.get('Referrer-Policy')!=='strict-origin-when-cross-origin') throw new Error('Worker HTML asset is missing Referrer-Policy.');
+if(productionTools.headers.get('Strict-Transport-Security')!=='max-age=31536000') throw new Error('HTTPS response is missing the host-scoped HSTS header.');
+const diagnosticsResponse=await worker.fetch(new Request('https://worker.test/tools/system-intelligence.html'),env);
+const diagnosticsCsp=diagnosticsResponse.headers.get('Content-Security-Policy-Report-Only')||'';
+if(!diagnosticsCsp.includes("default-src 'self'")||!diagnosticsCsp.includes("object-src 'none'")) throw new Error('Diagnostics page is missing its initial CSP report-only policy.');
+if(diagnosticsResponse.headers.has('Content-Security-Policy')) throw new Error('Diagnostics CSP must remain report-only, not enforced in this stage.');
+const insecureResponse=await worker.fetch(new Request('http://worker.test/tools/system-intelligence.html'),env);
+if(insecureResponse.headers.has('Strict-Transport-Security')) throw new Error('HSTS must not be sent over HTTP.');
+if(!previewWranglerConfig.includes('"/tools/*"')) throw new Error('Static /tools assets are not routed through the Worker middleware.');
+console.log('workerStaticSecurityHeaders=passed, diagnosticsCsp=report-only, hsts=https-only');
 
 const previewEnv={
  ...env,

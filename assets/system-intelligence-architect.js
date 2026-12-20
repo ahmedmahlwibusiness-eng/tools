@@ -207,15 +207,31 @@
   var landmarkSelectors=['header','nav','aside','main','footer'];
   var landmarks={};landmarkSelectors.forEach(function(sel){landmarks[sel]=visibleCount(doc,sel)});
   var buttons=Array.prototype.slice.call(doc.querySelectorAll('button,[role="button"],input[type="submit"],input[type="button"]')).filter(isVisible);
-  var heights=buttons.map(function(n){var g=geometry(n);return g&&g.height}).filter(function(n){return n>0});
-  var heightSpread=heights.length>1?Math.max.apply(Math,heights)-Math.min.apply(Math,heights):0;
-  var actionParents=Object.create(null);
-  buttons.forEach(function(n){var parent=n.closest('[class*="action"],[class*="toolbar"],[class*="button-group"],[class*="form-footer"],[class*="actions"]');if(parent){var key=parent.id?'#'+parent.id:(parent.className&&String(parent.className).split(/\s+/)[0])||parent.tagName.toLowerCase();actionParents[key]=(actionParents[key]||0)+1}});
+  var actionGroupNodes=[];
+  var actionSelector='[class*="action"],[class*="toolbar"],[class*="button-group"],[class*="form-footer"],[class*="actions"]';
+  buttons.forEach(function(n){
+   var parent=n.closest(actionSelector);
+   if(!parent)return;
+   var group=actionGroupNodes.find(function(item){return item.node===parent});
+   if(!group){
+    var className=String(parent.className||'').split(/\s+/).filter(Boolean)[0]||parent.tagName.toLowerCase();
+    group={node:parent,label:parent.id?'#'+parent.id:'.'+className,count:0,heights:[]};
+    actionGroupNodes.push(group);
+   }
+   group.count++;
+   var box=geometry(n);if(box&&box.height>0)group.heights.push(box.height);
+  });
+  var actionGroups=actionGroupNodes.map(function(group){
+   var spread=group.heights.length>1?Math.max.apply(Math,group.heights)-Math.min.apply(Math,group.heights):0;
+   return{group:group.label,count:group.count,buttonHeightSpread:spread};
+  });
+  var heightSpread=actionGroups.reduce(function(max,group){return Math.max(max,group.buttonHeightSpread||0)},0);
+  var unevenGroup=actionGroups.find(function(group){return group.buttonHeightSpread>8});
   var zones=[];
   ['header','nav','aside','main','footer'].forEach(function(sel){Array.prototype.slice.call(doc.querySelectorAll(sel)).filter(isVisible).slice(0,5).forEach(function(n){zones.push({region:sel,label:labelOf(n.querySelector('h1,h2,h3')||n)||sel,selector:n.id?'#'+n.id:sel,geometry:geometry(n)})})});
   var componentInventory={landmarks:landmarks,forms:signals.formCount,fields:signals.fieldCount,buttons:signals.buttonCount,buttonLabels:signals.buttonLabels,tables:signals.tableCount,lists:signals.listCount,cards:signals.cardCount,tabs:signals.hasTabs?1:0,progressIndicators:signals.hasProgress?1:0,images:visibleCount(doc,'img'),dialogs:visibleCount(doc,'[role="dialog"],dialog')};
-  var layout={buttonCount:buttons.length,buttonHeightSpread:heightSpread,actionGroups:Object.keys(actionParents).map(function(k){return{group:k,count:actionParents[k]}}),zones:zones,consistencyNotes:[]};
-  if(heightSpread>8)layout.consistencyNotes.push('توجد فروق في ارتفاع الأزرار الظاهرة بمقدار '+heightSpread+'px؛ يوصى بتوحيد أحجام أزرار المجموعة الواحدة.');
+  var layout={buttonCount:buttons.length,buttonHeightSpread:heightSpread,actionGroups:actionGroups,zones:zones,consistencyNotes:[]};
+  if(unevenGroup)layout.consistencyNotes.push('توجد فروق في ارتفاع أزرار داخل مجموعة الإجراءات '+unevenGroup.group+' بمقدار '+unevenGroup.buttonHeightSpread+'px؛ راجع أزرار هذه المجموعة فقط.');
   if(buttons.length>=4&&Object.keys(actionParents).length===0)layout.consistencyNotes.push('توجد أزرار متعددة دون حاوية إجراء واضحة؛ تحقق من تجميع الإجراءات المرتبطة في شريط واحد.');
   if(landmarks.main>1)layout.consistencyNotes.push('تم العثور على أكثر من منطقة main؛ راجع العنصر الإضافي وتأكد من دلالة المناطق.');
   var caps=capabilityReview(classification.type,signals);
