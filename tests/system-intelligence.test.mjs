@@ -199,6 +199,38 @@ test('passive security audit reports review indicators only and does not execute
   assert.doesNotMatch(architectSource, /fetch\s*\(|FormData|localStorage|\.value\b|eval\s*\(/);
 });
 
+
+test('passive security audit recognizes Report-Only CSP as observation mode, not a missing header', () => {
+  const doc = { querySelectorAll() { return []; } };
+  const result = architect.auditSecurityDocument(
+    doc,
+    { 'Content-Security-Policy-Report-Only': "default-src 'self'; object-src 'none'" },
+    'https://center.example/tools/index.html'
+  );
+  assert.equal(result.headers.csp, false, 'Report-Only is not an enforcing policy');
+  assert.equal(result.headers.cspReportOnly, true);
+  assert.equal(result.headers.cspMode, 'report-only');
+  assert.ok(result.findings.some(item =>
+    item.id === 'SEC-HEADER-content-security-policy-report-only' &&
+    item.severity === 'info' &&
+    /وضع المراقبة فقط/.test(item.title)
+  ));
+  assert.ok(!result.findings.some(item => item.id === 'SEC-HEADER-content-security-policy'));
+});
+
+test('passive security audit does not flag CSP when an enforcing policy is present', () => {
+  const doc = { querySelectorAll() { return []; } };
+  const result = architect.auditSecurityDocument(
+    doc,
+    { 'Content-Security-Policy': "default-src 'self'; object-src 'none'" },
+    'https://center.example/tools/index.html'
+  );
+  assert.equal(result.headers.csp, true);
+  assert.equal(result.headers.cspReportOnly, false);
+  assert.equal(result.headers.cspMode, 'enforced');
+  assert.ok(!result.findings.some(item => item.id.startsWith('SEC-HEADER-content-security-policy')));
+});
+
 test('static client script review identifies risky patterns without copying matched values into the report', () => {
   const review = architect.auditClientScript(
     'const marker = "-----BEGIN PRIVATE KEY-----";\nconst markup = element.innerHTML = untrustedInput;\nconst result = eval(candidate);',
