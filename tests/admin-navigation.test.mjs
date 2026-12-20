@@ -84,13 +84,16 @@ test('dashboard summary remains responsive on narrow screens', () => {
 });
 
 test('admin sidebar internal links resolve to existing pages', () => {
-  const sidebar = html.match(/<aside\\b[\\s\\S]*?<\\/aside>/)?.[0] ?? '';
-  const hrefs = matches(sidebar, /<a\\b[^>]*href="([^"]+)"/g).map((match) => match[1]);
+  const sidebarStart = html.indexOf('<aside class="admin-sidebar"');
+  const sidebarEnd = html.indexOf('</aside>', sidebarStart);
+  assert.ok(sidebarStart >= 0 && sidebarEnd > sidebarStart, 'admin sidebar markup must exist');
+  const sidebar = html.slice(sidebarStart, sidebarEnd);
+  const hrefs = matches(sidebar, /href="([^"]+)"/g).map((match) => match[1]);
   const localPaths = hrefs
     .filter((href) => !/^(?:https?:|mailto:|tel:|#)/i.test(href))
     .map((href) => {
       const path = href.split(/[?#]/, 1)[0];
-      return !path || path === '.' || path === './' ? 'index.html' : path.replace(/^\\//, '');
+      return !path || path === '.' || path === './' ? 'index.html' : path.replace(/^\//, '');
     });
   assert.ok(localPaths.length > 0, 'expected at least one local sidebar link');
   for (const path of localPaths) {
