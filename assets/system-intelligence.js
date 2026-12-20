@@ -182,8 +182,10 @@ function renderFindings(){
   var bar=D.createElement('i');bar.className='si-finding-bar';
   var body=D.createElement('div');body.className='si-finding-content';
   var title=D.createElement('strong');title.textContent=item.title;
+  var id=D.createElement('small');id.textContent='معرّف الملاحظة: '+(item.id||'غير محدد')+' · الثقة: '+(item.confidence||'غير محددة')+' · '+(item.verificationStatus||'تحتاج مراجعة');
   var msg=D.createElement('p');msg.textContent=item.message;
-  body.append(title,msg);
+  body.append(title,id,msg);
+  if(item.evidence){var evidence=D.createElement('small');evidence.textContent='الدليل: '+item.evidence;body.appendChild(evidence)}
   if(item.recommendation){var rec=D.createElement('small');rec.textContent='التوصية: '+item.recommendation;body.appendChild(rec)}
   if(item.page){var page=D.createElement('small');page.textContent='المصدر: '+item.page;body.appendChild(page)}
   var badge=D.createElement('span');badge.className='si-severity';badge.textContent=severityText[item.severity]||'معلومة';
@@ -534,7 +536,7 @@ function finalizeReport(){
  var low=state.findings.filter(function(f){return f.severity==='low'}).length;
  var info=state.findings.filter(function(f){return f.severity==='info'}).length;
  var report={
-  schemaVersion:1,generatedAt:new Date().toISOString(),
+  schemaVersion:2,generatedAt:new Date().toISOString(),
   environment:{page:location.pathname,screenWidth:window.innerWidth,screenHeight:window.innerHeight,role:state.owner?'owner':'delegated-assistant'},
   scope:['فحص صحة إعدادات الخدمات','مراجعة إعدادات عامة للمالك فقط','تصنيف الصفحات حسب وظيفتها','جرد مكونات الصفحات ومراجعة الوظائف المتوقعة','إعداد مخططات ترتيب استرشادية','تحليل بنية العرض للصفحة الحالية','مراجعة أمنية ساكنة لترويسات HTTP ومؤشرات HTML','فحص قدرات المتصفح'],
   summary:{pages:state.pages.length,findings:state.findings.length,high:high,medium:medium,low:low,info:info,passed:state.passed,tests:state.tests,securityIndicators:state.security.length,classifiedPages:state.pageProfiles.length},
@@ -568,8 +570,8 @@ function exportJson(){
 }
 function exportCsv(){
  if(!state.lastReport)return;
- var rows=[['المجال','الخطورة','العنوان','التفاصيل','التوصية','الصفحة']];
- state.lastReport.findings.forEach(function(item){rows.push([item.area,severityText[item.severity]||item.severity,item.title,item.message,item.recommendation,item.page||''])});
+ var rows=[['المعرّف','المجال','الخطورة','العنوان','التفاصيل','الدليل','الثقة','حالة التحقق','التوصية','الصفحة']];
+ state.lastReport.findings.forEach(function(item){rows.push([item.id||'',item.area,severityText[item.severity]||item.severity,item.title,item.message,item.evidence||'',item.confidence||'',item.verificationStatus||'',item.recommendation,item.page||''])});
  var csv='\uFEFF'+rows.map(function(row){return row.map(function(value){return '"'+String(value==null?'':value).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
  downloadFile('system-intelligence-findings-'+new Date().toISOString().slice(0,10)+'.csv',csv,'text/csv');
 }
