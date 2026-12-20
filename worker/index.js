@@ -354,7 +354,7 @@ const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "return", "cancel", "revokeApproval", "delete", "renumber",
   "postApprovalEdit", "letterheadSettings", "signatureSettings"
 ];
-const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
+const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS, "team_tasks_manage"];
 
 const SYSTEM_SETTINGS_KEY = "admin-system-settings-v1";
 
@@ -2597,6 +2597,22 @@ function transferMemoCurrentStage(record) {
   const entry = TRANSFER_MEMO_STAGE_CONFIG.find(stage => TRANSFER_MEMO_PENDING_STATUS[stage.id] === record.status);
   return entry ? entry.id : "";
 }
+async function teamTaskStoreCommand(env, payload) {
+  if (!env.TEAM_TASK_STORE) throw new Error("مخزن التكليفات المشتركة غير مربوط بخادم الأدوات.");
+  const id = env.TEAM_TASK_STORE.idFromName("central-team-tasks-v1");
+  const stub = env.TEAM_TASK_STORE.get(id);
+  const response = await stub.fetch("https://team-tasks.internal/command", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload || {})
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "تعذّر تنفيذ عملية التكليف.");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
 async function transferMemoStoreCommand(env, payload) {
   if (!env.TRANSFER_MEMO_STORE) throw new Error("مخزن مذكرات التحويل غير مربوط بخادم الأدوات.");
   const id = env.TRANSFER_MEMO_STORE.idFromName("central-transfer-memos-v1");
