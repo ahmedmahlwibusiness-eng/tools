@@ -162,9 +162,14 @@ test('static HTML analysis preserves structural elements without a live browser 
   assert.equal(profile.components.landmarks.main, 1);
 });
 
-test('visual inspector refreshes its report whenever the panel opens and keeps an accessible locate control', () => {
+test('visual inspector scopes page checks and reports duplicate IDs with exact targets', () => {
+  assert.ok(inspector.includes("function pageRoot()"));
+  assert.ok(inspector.includes("function pageNodes(root,selector)"));
+  assert.ok(inspector.includes("if(id)n.id=id;"));
+  assert.ok(inspector.includes("duplicateIds:duplicateEvidence"));
+  assert.ok(inspector.includes("emptyIdTargets:emptyIdTargets"));
+  assert.ok(inspector.includes("schemaVersion:3"));
   assert.ok(inspector.includes("trigger.addEventListener('click',function(){overlay.hidden=false;runAudit();close.focus()})"));
-  assert.ok(inspector.includes('targetSelector=selectorFor(mainTargets[1]||mainTargets[0]||body)'));
   assert.ok(inspector.includes("setAttribute('aria-label','تحديد الموضع')"));
 });
 
@@ -356,7 +361,7 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(core, /function loadSystemInspectorWidget/);
   assert.match(core, /loadSystemInspectorWidget\(\)/);
   assert.match(core, /if\(loggedIn\(\)&&!onLoginPage\(\)\)\{loadRemindersWidget\(\);loadSystemInspectorWidget\(\);\}/);
-  assert.match(core, /system-inspector\.js\?v=6/);
+  assert.match(core, /system-inspector\.js\?v=7/);
   assert.match(inspector, /\/api\/admin\/context/);
   assert.match(inspector, /canManageSystemIntelligence===true/);
   assert.match(inspector, /tg-si-inspector-open/);

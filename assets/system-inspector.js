@@ -5,7 +5,7 @@ var D=document,TG=window.TG||{},C=TG.C||window.TGC||{};
 var base=String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||'').trim().replace(/\/+$/,'');
 if(!base||!TG.loggedIn||!TG.loggedIn()||D.querySelector('[data-tg-system-inspector]'))return;
 function node(tag,cls,content){var n=D.createElement(tag);if(cls)n.className=cls;if(content!==undefined&&content!==null)n.textContent=String(content);return n}
-function button(label,id,fn,cls){var n=node('button','tg-si-inspector-action'+(cls?' '+cls:''),label);n.type='button';n.id=id;n.addEventListener('click',fn);return n}
+function button(label,id,fn,cls){var n=node('button','tg-si-inspector-action'+(cls?' '+cls:''),label);n.type='button';if(id)n.id=id;n.addEventListener('click',fn);return n}
 function visible(n){if(!n||n.closest('[hidden]')||n.closest('[aria-hidden="true"]')||n.closest('[data-tg-system-inspector]'))return false;var s=window.getComputedStyle(n),r=n.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)!==0&&r.width>0&&r.height>0}
 function hasName(n){
  if(String(n.getAttribute('aria-label')||'').trim())return true;
@@ -34,44 +34,87 @@ function selectorFor(n){
  if(current===D.documentElement)parts.unshift('html');
  return parts.join(' > ');
 }
+
+function pageRoot(){
+ var candidates=Array.prototype.filter.call(D.querySelectorAll('main'),function(n){
+  return !n.closest('#chrome,[data-tg-system-inspector],[hidden],[aria-hidden="true"]');
+ });
+ if(!candidates.length)return D.body;
+ function priority(n){
+  var score=0;
+  if(n.id==='si-app')score+=1000;
+  if(n.classList&&n.classList.contains('wrap'))score+=120;
+  if(n.parentElement===D.body)score+=60;
+  if(n.getAttribute('role')==='main')score+=10;
+  var r=n.getBoundingClientRect();
+  score+=Math.min(20,Math.round((r.width*r.height)/100000));
+  return score;
+ }
+ candidates.sort(function(a,b){return priority(b)-priority(a)});
+ return candidates[0]||D.body;
+}
+function pageNodes(root,selector){
+ var scope=root||D.body;
+ if(!scope)return [];
+ var nodes=Array.prototype.slice.call(scope.querySelectorAll(selector));
+ if(scope.matches&&scope.matches(selector))nodes.unshift(scope);
+ return nodes.filter(function(n){
+  return !n.closest('[data-tg-system-inspector]')&&(scope!==D.body||!n.closest('#chrome'));
+ });
+}
+
 function audit(){
- var checks=[],findings=[],doc=D.documentElement,body=D.body;
- function record(title,ok,detail,severity,target){
-  var c={title:title,ok:!!ok,detail:detail,severity:ok?'info':(severity||'low'),target:selectorFor(target)};checks.push(c);if(!ok)findings.push(c);
+ var checks=[],findings=[],doc=D.documentElement,body=D.body,root=pageRoot();
+ function record(title,ok,detail,severity,target,evidence){
+  var c={title:title,ok:!!ok,detail:detail,severity:ok?'info':(severity||'low'),target:selectorFor(target)};
+  if(evidence)c.evidence=evidence;
+  checks.push(c);if(!ok)findings.push(c);
  }
  var vw=doc.clientWidth||window.innerWidth,vh=window.innerHeight,dw=Math.max(doc.scrollWidth,body?body.scrollWidth:0),dh=Math.max(doc.scrollHeight,body?body.scrollHeight:0);
- record('التمدد الأفقي للصفحة',dw<=vw+4,'عرض المستند '+dw+'px مقابل عرض الشاشة '+vw+'px.', 'high',doc);
- var fixed=Array.prototype.slice.call(D.querySelectorAll('body *')).filter(function(n){if(!visible(n)||window.getComputedStyle(n).position!=='fixed')return false;var r=n.getBoundingClientRect();return r.left<-3||r.top<-3||r.right>vw+3||r.bottom>vh+3});
+ record('التمدد الأفقي للصفحة',dw<=vw+4,'عرض المستند '+dw+'px مقابل عرض الشاشة '+vw+'px.', 'high',root);
+ var fixed=pageNodes(root,'*').filter(function(n){if(!visible(n)||window.getComputedStyle(n).position!=='fixed')return false;var r=n.getBoundingClientRect();return r.left<-3||r.top<-3||r.right>vw+3||r.bottom>vh+3});
  record('العناصر الثابتة خارج الشاشة',!fixed.length,fixed.length+' عنصر ثابت يتجاوز حدود إطار العرض.','medium',fixed[0]);
- var h1=D.querySelectorAll('h1').length,mainNodes=Array.prototype.slice.call(D.querySelectorAll('main')),main=mainNodes.length;
- record('العنوان الرئيسي H1',h1===1,'عدد العناوين الرئيسية: '+h1+'.','low',D.querySelector('h1'));
+ var h1Nodes=pageNodes(root,'h1'),h1=h1Nodes.length,mainNodes=pageNodes(root,'main'),main=mainNodes.length;
+ record('العنوان الرئيسي H1',h1===1,'عدد العناوين الرئيسية داخل محتوى الصفحة: '+h1+'.','low',h1Nodes[0]||root);
  var duplicateMain=mainNodes.length>1?mainNodes[1]:null;
- record('منطقة المحتوى الرئيسية',main===1,'عدد عناصر main: '+main+'.'+(duplicateMain?' العنصر الإضافي الذي يحتاج مراجعة: '+selectorFor(duplicateMain):''),'low',duplicateMain||(main===0?body:null));
+ record('منطقة المحتوى الرئيسية',main===1,'عدد عناصر main داخل محتوى الصفحة: '+main+'.'+(duplicateMain?' العنصر الإضافي الذي يحتاج مراجعة: '+selectorFor(duplicateMain):''),'low',duplicateMain||(main===0?root:null));
  var vm=D.querySelector('meta[name="viewport"]');
  record('إعداد عرض الأجهزة',!!vm&&/width\s*=\s*device-width/i.test(vm.getAttribute('content')||''),vm?'تم العثور على إعداد viewport.':'إعداد viewport المناسب للأجهزة غير موجود.','medium',vm);
  record('لغة الصفحة العربية',/^ar(?:-|$)/i.test(doc.getAttribute('lang')||''),'قيمة lang: '+(doc.getAttribute('lang')||'غير محددة')+'.','low',doc);
  record('اتجاه الصفحة RTL',String(doc.getAttribute('dir')||'').toLowerCase()==='rtl','قيمة dir: '+(doc.getAttribute('dir')||'غير محدد')+'.','low',doc);
- var fields=Array.prototype.slice.call(D.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),select,textarea')).filter(visible);
+ var fields=pageNodes(root,'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),select,textarea').filter(visible);
  var badFields=fields.filter(function(n){return !hasName(n)});
  record('تسمية حقول الإدخال',!badFields.length,badFields.length+' حقل ظاهر بلا تسمية وصول واضحة.','medium',badFields[0]);
- var actions=Array.prototype.slice.call(D.querySelectorAll('button,a[href],summary,[role="button"]')).filter(visible);
+ var actions=pageNodes(root,'button,a[href],summary,[role="button"]').filter(visible);
  var unnamed=actions.filter(function(n){return !hasName(n)});
  record('تسمية الأزرار والروابط',!unnamed.length,unnamed.length+' عنصر تفاعلي ظاهر بلا اسم واضح.','medium',unnamed[0]);
  var emptyActions=actions.filter(function(n){var tag=n.tagName.toLowerCase();return (tag==='button'||n.getAttribute('role')==='button'||tag==='a')&&!String(n.textContent||'').trim()&&!String(n.getAttribute('aria-label')||'').trim()&&!String(n.getAttribute('aria-labelledby')||'').trim()});
  record('الأزرار والروابط الفارغة',!emptyActions.length,emptyActions.length+' عنصر تفاعلي بلا نص أو تسمية.','high',emptyActions[0]);
  var badLinks=actions.filter(function(n){if(n.tagName.toLowerCase()!=='a')return false;var href=String(n.getAttribute('href')||'').trim();return !href||/^javascript:/i.test(href)});
  record('وجهات الروابط',!badLinks.length,badLinks.length+' رابط بلا وجهة صالحة أو يستخدم javascript:.','medium',badLinks[0]);
- var imgs=Array.prototype.slice.call(D.querySelectorAll('img')).filter(visible),badAlt=imgs.filter(function(n){return !n.hasAttribute('alt')});
+ var imgs=pageNodes(root,'img').filter(visible),badAlt=imgs.filter(function(n){return !n.hasAttribute('alt')});
  record('النص البديل للصور',!badAlt.length,badAlt.length+' صورة ظاهرة بلا خاصية alt.','low',badAlt[0]);
  var broken=imgs.filter(function(n){return n.complete&&n.naturalWidth===0&&!!n.getAttribute('src')});
  record('تحميل الصور',!broken.length,broken.length+' صورة مكتملة التحميل لكن مصدرها لا يعرض صورة.','medium',broken[0]);
- var ids=Array.prototype.slice.call(D.querySelectorAll('[id]')).map(function(n){return n.id}),dups=ids.filter(function(id,i){return ids.indexOf(id)!==i});
- record('تفرد معرفات العناصر',!dups.length,dups.length+' معرف مكرر في الصفحة.','medium',dups.length?D.getElementById(dups[0]):null);
+ var idNodes=pageNodes(root,'[id]'),idGroups=Object.create(null),emptyIdNodes=[];
+ idNodes.forEach(function(n){
+  var raw=n.getAttribute('id'),id=raw===null?'':String(raw);
+  if(!id.trim()){emptyIdNodes.push(n);return}
+  if(!idGroups[id])idGroups[id]=[];
+  idGroups[id].push(n);
+ });
+ var duplicateIds=Object.keys(idGroups).filter(function(id){return idGroups[id].length>1});
+ var duplicateEvidence=duplicateIds.map(function(id){return {value:id,count:idGroups[id].length,targets:idGroups[id].map(selectorFor)}});
+ var emptyIdTargets=emptyIdNodes.map(selectorFor);
+ var idDetails=[];
+ if(duplicateEvidence.length)idDetails.push('معرفات مكررة: '+duplicateEvidence.slice(0,5).map(function(x){return '«'+x.value+'» ('+x.count+') في '+x.targets.slice(0,3).join('، ')}).join('؛ '));
+ if(emptyIdTargets.length)idDetails.push('عناصر بمعرف فارغ: '+emptyIdTargets.slice(0,5).join('، '));
+ record('تفرد معرفات العناصر',!duplicateEvidence.length&&!emptyIdNodes.length,idDetails.join('؛ ')||'لا توجد معرفات مكررة أو فارغة داخل محتوى الصفحة.','medium',duplicateEvidence.length?idGroups[duplicateEvidence[0].value][0]:(emptyIdNodes[0]||root),{duplicateIds:duplicateEvidence,emptyIdCount:emptyIdNodes.length,emptyIdTargets:emptyIdTargets});
  var category=vw<=560?'هاتف':vw<=900?'جهاز لوحي':'حاسوب';
  record('ملاءمة عرض الشاشة',true,'الفحص الحالي يعمل على '+category+' بعرض '+vw+'px وارتفاع '+vh+'px. لإكمال المقارنة افتح الصفحة على مقاس آخر.','info');
  var weight={high:18,medium:9,low:3,info:0},score=Math.max(0,100-findings.reduce(function(s,x){return s+(weight[x.severity]||0)},0));
  var counts={high:0,medium:0,low:0};findings.forEach(function(x){if(counts[x.severity]!==undefined)counts[x.severity]++});
- return {schemaVersion:2,generatedAt:new Date().toISOString(),page:{path:location.pathname,title:D.title||''},viewport:{width:vw,height:vh,documentWidth:dw,documentHeight:dh,horizontalOverflow:dw>vw+4,device:category},summary:{checks:checks.length,passed:checks.filter(function(x){return x.ok}).length,findings:findings.length,score:score,severity:counts},checks:checks,findings:findings,privacy:'فحص محلي للقياسات والعناصر وتسميات الوصول فقط. لا تُقرأ قيم الحقول أو محتويات النماذج ولا تُرسل بيانات الصفحة.'};
+ return {schemaVersion:3,generatedAt:new Date().toISOString(),page:{path:location.pathname,title:D.title||'',contentRoot:selectorFor(root)||'body',rootStrategy:root===body?'body fallback':'main landmark'},viewport:{width:vw,height:vh,documentWidth:dw,documentHeight:dh,horizontalOverflow:dw>vw+4,device:category},summary:{checks:checks.length,passed:checks.filter(function(x){return x.ok}).length,findings:findings.length,score:score,severity:counts},checks:checks,findings:findings,privacy:'فحص محلي لمحتوى الصفحة الفعلي فقط. تُستبعد منطقة التنقل العامة وأداة الفحص من تعداد المكونات. لا تُقرأ قيم الحقول أو محتويات النماذج ولا تُرسل بيانات الصفحة.'};
 }
 function install(){
  if(!D.body||D.querySelector('[data-tg-system-inspector]'))return;
