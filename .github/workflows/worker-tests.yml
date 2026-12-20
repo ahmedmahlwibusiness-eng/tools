@@ -13,6 +13,7 @@ on:
       - "academy.html"
       - "assets/budget.js"
       - "assets/admin.js"
+      - "assets/forms-center.js"
       - "sw.js"
       - "scripts/**"
       - ".github/workflows/worker-tests.yml"
