@@ -249,6 +249,8 @@ function sanitizeSandboxDocument(markup,baseUrl,layout){
  doc.head.insertBefore(csp,base.nextSibling);
  var viewport=doc.querySelector('meta[name="viewport"]');
  if(!viewport){viewport=doc.createElement('meta');viewport.name='viewport';viewport.content='width=device-width,initial-scale=1';doc.head.appendChild(viewport)}
+ var staticApp=doc.querySelector('#si-app');
+ if(staticApp){staticApp.removeAttribute('hidden');var accessGate=doc.querySelector('#si-gate');if(accessGate)accessGate.remove()}
  var style=doc.createElement('style');
  style.textContent=[
   '.si-sandbox-review-banner{position:relative!important;z-index:99999!important;display:block!important;margin:12px!important;padding:12px 14px!important;border:2px dashed #18788a!important;border-radius:12px!important;background:#eff8fa!important;color:#16354a!important;font:700 13px/1.8 Arial,sans-serif!important}',
