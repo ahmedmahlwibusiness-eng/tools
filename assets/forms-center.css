@@ -79,7 +79,7 @@
  html,body{background:#fff!important;color:#172334!important}
  #chrome,.site-foot,.forms-hero,.forms-notice,.forms-catalog,.forms-drafts,.forms-toolbar,.forms-editor,.forms-gate{display:none!important}
  .forms-shell{width:100%!important;margin:0!important;padding:0!important;display:block!important}
- #forms-app{display:block!important}
+ 
  .forms-workspace,.forms-main{display:block!important}
  .forms-preview,.forms-preview.is-hidden{display:block!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
  .forms-preview-head{margin-top:0}
