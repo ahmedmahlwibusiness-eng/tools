@@ -17,16 +17,15 @@ test("the home catalog exposes one AI assistant route and no separate AI skill c
   }
 });
 
-test("the unified assistant offers all previous capabilities as conversational modes", () => {
-  for (const label of ["محادثة عامة", "التقارير المهنية", "الكتابة والصياغة", "الترجمة", "التلخيص والتحليل", "التدقيق اللغوي", "الأفكار والتخطيط", "التطوير والتدريب"]) {
-    assert.ok(script.includes(label), "missing assistant mode: " + label);
-  }
-  assert.match(script, /function buildGeminiContents\(/);
-  assert.match(script, /role=m\.role==='assistant'\?'model':'user'/);
+test("the unified assistant behaves as natural Gemini chat with real multi-turn history", () => {
+  assert.match(script, /function buildGeminiContents\\(/);
+  assert.match(script, /role=m\\.role==='assistant'\\?'model':'user'/);
   assert.match(script, /contents:contents,systemInstruction:prompt/);
-  assert.match(engine, /contents:Array\.isArray\(opt\.contents\)/);
-  assert.match(worker, /const suppliedContents = Array\.isArray\(data\.contents\)/);
-  assert.match(worker, /contents: geminiContents \|\| \[\{ role: "user", parts \}\]/);
+  assert.match(script, /You are Gemini, Google’s conversational AI/);
+  assert.match(script, /bar\\.hidden=true/);
+  assert.match(engine, /contents:Array\\.isArray\\(opt\\.contents\\)/);
+  assert.match(worker, /const suppliedContents = Array\\.isArray\\(data\\.contents\\)/);
+  assert.match(worker, /contents: geminiContents \\|\\| \\[\\{ role: "user", parts \\}\\]/);
 });
 
 test("conversation history is local and partitioned by the signed-in account identity", () => {
@@ -82,6 +81,9 @@ test("Gemini streams assistant text progressively through the authenticated Work
 test("the assistant creates downloadable Word, Excel and printable PDF artifacts in chat", () => {
   assert.ok(script.includes("function wantsDocument(text)"));
   assert.ok(script.includes("أريد|اريد|أعطني|اعطني"));
+  assert.match(script, /حوّل\\|حول\\|تحويل/);
+  assert.match(script, /عند تحويل ملف مرفق: اقرأ محتواه الفعلي/);
+  assert.match(script, /لا تدّعِ إتمام التحويل إذا لم تُدرج البيانات في rows/);
   assert.ok(script.includes("function artifactPrompt(prompt,text)"));
   assert.ok(script.includes("تنزيل Word"));
   assert.ok(script.includes("تنزيل Excel"));
