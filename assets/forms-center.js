@@ -104,8 +104,8 @@
       return String(JSON.parse(atob(payload)).sub || "");
     } catch (_) { return ""; }
   }
-  async function localStorageKey(token) {
-    var subject = decodeSubject(token);
+  async function localStorageKey(identity) {
+    var subject = String(identity || "");
     if (!subject || !window.crypto || !crypto.subtle) throw new Error("تعذّر تحديد الحساب لحماية مسوداته المحلية.");
     var digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(subject));
     var hex = Array.prototype.map.call(new Uint8Array(digest), function (x) { return x.toString(16).padStart(2, "0"); }).join("");
@@ -424,7 +424,10 @@
         gate.appendChild(back);
         return;
       }
-      storageKey = await localStorageKey(token);
+      var identity = typeof window.TG.getAccountIdentity === "function"
+        ? window.TG.getAccountIdentity()
+        : decodeSubject(token);
+      storageKey = await localStorageKey(identity);
       readDrafts();
       $("forms-app").hidden = false;
       gate.hidden = true;
