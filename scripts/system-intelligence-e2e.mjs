@@ -133,7 +133,7 @@ async function runDashboardScenarios(browser,origin){
  await page.route('**/assets/config.js*',route=>route.fulfill({status:200,contentType:'text/javascript',
   body:'window.TGC={"رابط خادم الذكاء الاصطناعي":"'+mockWorker+'"};'}));
  await page.route('**/assets/core.js*',route=>route.fulfill({status:200,contentType:'text/javascript',
-  body:'window.TG={C:window.TGC,loggedIn:function(){return true},getIdToken:async function(){return "playwright-dummy-token"},init:function(){}};window.AI={ask:async function(prompt,images,opt){window.__mockAiCall={imageCount:images.length,mime:images[0]&&images[0].mime,toolId:opt&&opt.toolId};return {text:JSON.stringify({summary:"تم تحليل لقطة الاختبار التجريبية",visualAssessment:"الصورة التجريبية مقروءة؛ لا توجد بيانات حقيقية.",observations:[{title:"اختبار بصري تجريبي",details:"تم تمرير صورة اصطناعية إلى محرك الاختبار.",severity:"low"}],proposedChanges:[{title:"تحسين تجريبي للواجهة",file:"assets/example.css",reason:"مقترح ناتج عن اختبار المحلل الوهمي.",change:"إضافة تنسيق توضيحي بعد مراجعة الملف.",risk:"منخفض — اختبار فقط.",severity:"low",patch:".example { outline: 1px solid currentColor; }"}]})}}};'
+  body:'window.TG={C:window.TGC,loggedIn:function(){return true},getIdToken:async function(){return "playwright-dummy-token"},init:function(){}};window.AI={ask:async function(prompt,images,opt){window.__mockAiCall={imageCount:images.length,mime:images[0]&&images[0].mime,toolId:opt&&opt.toolId};return {text:JSON.stringify({summary:"تم تحليل لقطة الاختبار التجريبية",visualAssessment:"الصورة التجريبية مقروءة؛ لا توجد بيانات حقيقية.",observations:[{title:"اختبار بصري تجريبي",details:"تم تمرير صورة اصطناعية إلى محرك الاختبار.",severity:"low"}],proposedLayout:{pageTitle:"مختبر الصفحات",pageType:"diagnostics",description:"ترتيب مقترح لاختبار النسخة المعزولة.",primaryAction:"تشغيل الفحص",secondaryActions:["تنزيل التقرير"],sections:[{kind:"summary",title:"ملخص الفحص",items:["نتائج الفحص","عدد الصفحات"]},{kind:"cards",title:"الاختلالات والتوصيات",items:["الاختلالات","التوصيات"]}]},proposedChanges:[{title:"تحسين تجريبي للواجهة",file:"assets/example.css",reason:"مقترح ناتج عن اختبار المحلل الوهمي.",change:"إضافة تنسيق توضيحي بعد مراجعة الملف.",risk:"منخفض — اختبار فقط.",severity:"low",patch:".example { outline: 1px solid currentColor; }"}]})}}};'
  }));
  await page.route('**/mock-worker/api/**',async route=>{
   const url=new URL(route.request().url()),path=url.pathname;let body={ok:true};
@@ -183,11 +183,34 @@ async function runDashboardScenarios(browser,origin){
  if(!(await page.locator('#si-layout-plan').innerText()).includes('ترتيب مقترح'))throw new Error('The current page layout plan was not rendered.');
  await page.locator('[data-si-filter="high"]').click();
  const fileBuffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64');
+ await page.locator('#si-ai-page-context').fill('system-intelligence.html');
  await page.locator('#si-ai-image-file').setInputFiles({name:'synthetic-screen.png',mimeType:'image/png',buffer:fileBuffer});
  if(await page.locator('#si-ai-analyze').isDisabled())throw new Error('Image analyzer did not enable for a valid synthetic image.');
  await page.locator('#si-ai-analyze').click();
- await page.getByText('اكتمل التحليل. راجع المقترحات أدناه؛ لم يتم تطبيق أي تغيير.').waitFor({timeout:15000});
+ await page.getByText(/اكتمل التحليل\. راجع مقارنة قبل\/بعد/).waitFor({timeout:15000});
  await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-dashboard-proposals-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.locator('#si-ai-create-sandbox').click();
+ await page.locator('#si-ai-sandbox-workspace iframe[data-si-sandbox-frame="after"]').waitFor({state:'visible',timeout:15000});
+ await page.locator('#si-ai-sandbox-test').click();
+ await page.locator('#si-ai-sandbox-checks .si-ai-sandbox-check').first().waitFor({state:'visible',timeout:5000});
+ const sandboxSafety=await page.locator('#si-ai-sandbox-workspace iframe[data-si-sandbox-frame="after"]').evaluate(frame=>({
+  scripts:frame.contentDocument.querySelectorAll('script').length,
+  activeLinks:frame.contentDocument.querySelectorAll('a[href]').length,
+  enabledControls:[...frame.contentDocument.querySelectorAll('button,input,select,textarea,[role="button"]')].filter(node=>!node.disabled&&node.getAttribute('aria-disabled')!=='true').length,
+  banner:!!frame.contentDocument.querySelector('.si-sandbox-review-banner')
+ }));
+ if(sandboxSafety.scripts||sandboxSafety.activeLinks||sandboxSafety.enabledControls||!sandboxSafety.banner)throw new Error('The isolated page snapshot did not disable active content and controls. '+JSON.stringify(sandboxSafety));
+ await page.locator('#si-ai-sandbox-workspace .si-ai-device-controls button').filter({hasText:'هاتف'}).click();
+ const sandboxMobile=await page.locator('#si-ai-sandbox-workspace iframe[data-si-sandbox-frame="after"]').evaluate(frame=>({width:frame.contentWindow.innerWidth,overflow:frame.contentDocument.documentElement.scrollWidth>frame.contentWindow.innerWidth+8}));
+ await page.locator('#si-ai-sandbox-workspace .si-ai-device-controls button').filter({hasText:'حاسوب'}).click();
+ await page.screenshot({path:path.join(ARTIFACTS,'system-intelligence-page-sandbox-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.locator('#si-ai-final-approval-check').check();
+ const finalApprovalDownload=page.waitForEvent('download');
+ await page.locator('#si-ai-final-approval').click();
+ const finalDownload=await finalApprovalDownload,finalPath=path.join(ARTIFACTS,'playwright-dummy-final-page-approval.json');
+ await finalDownload.saveAs(finalPath);
+ const finalPackage=JSON.parse(await fs.readFile(finalPath,'utf8'));
+ if(finalPackage.finalApproval!==true||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview)throw new Error('The sandbox final approval package did not preserve production isolation.');
  const firstProposal=page.locator('.si-repair-card').first();
  await firstProposal.waitFor({state:'visible',timeout:5000});
  const planDownloadPromise=page.waitForEvent('download');
@@ -203,10 +226,10 @@ async function runDashboardScenarios(browser,origin){
  await fs.writeFile(path.join(ARTIFACTS,'dashboard-dummy-scenario.json'),JSON.stringify({
   status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,
   aiImageMockCalls:await page.evaluate(()=>window.__mockAiCall||null),
-  approvedRepairPlanCount:plan.approvedCount,mobile,blockedExternalOrigins:[...new Set(blocked)]
+  approvedRepairPlanCount:plan.approvedCount,finalPageApproval:finalPackage.finalApproval,sandboxSafety,sandboxMobile,mobile,blockedExternalOrigins:[...new Set(blocked)]
  },null,2));
  await context.close();
- return {status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,approvedRepairPlanCount:plan.approvedCount,mobile,blockedExternalOrigins:[...new Set(blocked)]};
+ return {status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,approvedRepairPlanCount:plan.approvedCount,finalPageApproval:finalPackage.finalApproval,sandboxSafety,sandboxMobile,mobile,blockedExternalOrigins:[...new Set(blocked)]};
 }
 
 async function runGlobalInspectorScenario(browser,origin){
