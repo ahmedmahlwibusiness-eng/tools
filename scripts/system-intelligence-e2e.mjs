@@ -279,7 +279,7 @@ async function runDashboardScenarios(browser,origin){
  const fileBuffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64');
  await page.locator('#si-ai-page-context option[value="system-intelligence.html"]').waitFor({state:'attached',timeout:10000});
  const catalogPaths=await page.locator('#si-ai-page-context option').evaluateAll(options=>options.map(option=>option.value).filter(Boolean));
- if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('budget.html')||catalogPaths.length!==26||catalogPaths.some(path=>path.startsWith('tools-site/')))throw new Error('The page selector must contain exactly the active root HTML catalog and omit archived copies.');
+ if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('budget.html')||catalogPaths.length!==27||catalogPaths.some(path=>path.startsWith('tools-site/')))throw new Error('The page selector must contain exactly the active root HTML catalog and omit archived copies.');
  await page.locator('#si-ai-page-context').selectOption('account-tree.html');
  await page.locator('#si-ai-scan-selected-page').click();
  await page.locator('#si-ai-selected-scan-results').waitFor({state:'visible',timeout:15000});
