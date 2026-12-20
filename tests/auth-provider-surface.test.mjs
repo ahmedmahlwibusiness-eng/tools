@@ -83,7 +83,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=79'));
+  assert.ok(page.includes('assets/core.js?v=80'));
   assert.ok(page.includes('assets/tools.css?v=52'));
   assert.ok(core.includes("'class':'auth-entry-content'"));
   assert.ok(toolsCss.includes('.auth-entry-content{'));
@@ -232,7 +232,7 @@ test('floating settings combine member password reset, internal password change,
 
 
 test('tool pages provide a visible return-to-tools link in the header', () => {
-  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','forms-center.html'].indexOf(here)>=0;"));
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
