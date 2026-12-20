@@ -11,31 +11,37 @@ function matches(source, pattern) {
   return [...source.matchAll(pattern)];
 }
 
-test('admin sidebar is the single navigation source with six unique sections', () => {
+test('admin sidebar includes a dedicated manager account-request page and omits the unused organization directory', () => {
   const keys = matches(html, /data-admin-nav-target="([^"]+)"/g).map((match) => match[1]);
-  assert.deepEqual(keys, ['home', 'accounts', 'access', 'system', 'general', 'reminders']);
+  assert.deepEqual(keys, ['home', 'requests', 'accounts', 'access', 'general', 'reminders']);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(html.includes('data-admin-tab'), false);
   assert.equal(html.includes('admin-summary-card'), false);
+  assert.equal(html.includes('data-admin-nav-target="system"'), false);
+  assert.equal(html.includes('organization-directory-panel'), false);
 });
 
 test('every navigation key has exactly one content panel', () => {
   const keys = matches(html, /data-admin-panel="([^"]+)"/g).map((match) => match[1]);
-  assert.deepEqual(keys, ['home', 'accounts', 'system', 'access', 'reminders', 'general']);
+  assert.deepEqual(keys, ['home', 'requests', 'accounts', 'access', 'reminders', 'general']);
   assert.equal(new Set(keys).size, keys.length);
 });
 
-test('member management is grouped under Accounts, not Permissions', () => {
+test('account requests have their own manager page; approved members remain under Accounts', () => {
+  const requestsStart = html.indexOf('data-admin-panel="requests"');
   const accountsStart = html.indexOf('data-admin-panel="accounts"');
-  const systemStart = html.indexOf('data-admin-panel="system"');
+  const accessStart = html.indexOf('data-admin-panel="access"');
+  const emailRequests = html.indexOf('id="member-requests-panel"');
+  const localRequests = html.indexOf('id="internal-user-requests-panel"');
   const memberPanel = html.indexOf('id="member-permissions-panel"');
   const managementPermissions = html.indexOf('id="management-permissions-panel"');
   const memberDefaults = html.indexOf('id="member-defaults-panel"');
-
-  assert.ok(accountsStart >= 0 && systemStart > accountsStart);
-  assert.ok(memberPanel > accountsStart && memberPanel < systemStart);
-  assert.ok(managementPermissions > html.indexOf('data-admin-panel="access"'));
-  assert.ok(memberDefaults > html.indexOf('data-admin-panel="access"'));
+  assert.ok(requestsStart >= 0 && accountsStart > requestsStart && accessStart > accountsStart);
+  assert.ok(emailRequests > requestsStart && emailRequests < accountsStart);
+  assert.ok(localRequests > requestsStart && localRequests < accountsStart);
+  assert.ok(memberPanel > accountsStart && memberPanel < accessStart);
+  assert.ok(managementPermissions > accessStart);
+  assert.ok(memberDefaults > accessStart);
 });
 
 test('budget approval and security backup live under System & Security', () => {
@@ -64,7 +70,8 @@ test('navigation applies server-provided role permissions and preserves mobile c
   const inline = matches(html, /<script>\s*([\s\S]*?)<\/script>/g).at(-1)?.[1] ?? '';
   assert.match(inline, /function applyPermissions\(context\)/);
   assert.match(inline, /context\.isOwner===true/);
-  assert.match(inline, /context\.canManageOrganizationDirectory===true/);
+  assert.match(inline, /context\.canManageMemberPermissions===true\)allowed\.add\("requests"\)/);
+  assert.doesNotMatch(inline, /allowed\.add\("system"\)/);
   assert.match(inline, /admin-menu-toggle/);
   assert.doesNotThrow(() => new vm.Script(inline));
   assert.doesNotThrow(() => new vm.Script(adminJs));

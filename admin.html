@@ -89,9 +89,9 @@
   <div class="admin-sidebar-label">مساحة الإدارة</div>
   <nav class="admin-side-nav" aria-label="أقسام لوحة الإدارة">
    <button type="button" data-admin-nav-target="home" class="is-active" aria-current="page"><span class="admin-side-icon">⌂</span><span>الرئيسية</span></button>
+   <button type="button" data-admin-nav-target="requests"><span class="admin-side-icon">✉</span><span>طلبات الحسابات</span></button>
    <button type="button" data-admin-nav-target="accounts"><span class="admin-side-icon">♙</span><span>المستخدمون والحسابات</span></button>
    <button type="button" data-admin-nav-target="access"><span class="admin-side-icon">▣</span><span>الصلاحيات والأدوار</span></button>
-   <button type="button" data-admin-nav-target="system"><span class="admin-side-icon">⌘</span><span>الهيكل التنظيمي</span></button>
    <button type="button" data-admin-nav-target="general"><span class="admin-side-icon">⚙</span><span>النظام والأمان</span></button>
    <button type="button" data-admin-nav-target="reminders"><span class="admin-side-icon">♧</span><span>التنبيهات والتذكيرات</span></button>
   </nav>
@@ -144,6 +144,37 @@
   </section>
  </div>
  
+ <div class="admin-tab-panel" data-admin-panel="requests" hidden>
+  <section class="admin-card" aria-labelledby="account-requests-heading">
+   <div class="section-head"><div><h2 id="account-requests-heading">طلبات إنشاء الحسابات</h2><p>طلبات التسجيل بالبريد وطلبات المستخدم المحلي تصل إلى هذه الصفحة لمراجعتها.</p></div><span class="status-pill">إدارة النظام</span></div>
+   <p class="defaults-note">لا يحصل أي حساب على صلاحية الدخول قبل اعتماد المدير. المستخدم المحلي الجديد يبدأ دون صلاحيات أدوات، ويُضاف ما يحتاجه المدير لاحقاً من صفحة الصلاحيات.</p>
+  </section>
+  <section class="admin-card" id="member-requests-panel" aria-labelledby="member-requests-title">
+   <div class="section-head">
+    <div><h3 id="member-requests-title">طلبات العضوية الجديدة</h3><p>راجع الطلبات، ثم اقبل العضوية أو ارفضها. لا يُقبل الطلب قبل تأكيد البريد الإلكتروني.</p></div>
+    <span class="directory-count" id="member-requests-count">جارٍ التحميل…</span>
+   </div>
+   <div class="directory-actions">
+    <small class="muted">عند القبول حدد الاسم الظاهر والمسمى الوظيفي والقسم. تظهر طرق الدخول المرتبطة، ويمكنك تعديل بيانات العضو أو إيقاف عضويته لاحقاً.</small>
+    <button class="btn" type="button" id="refresh-member-requests">↻ تحديث الطلبات</button>
+   </div>
+   <div id="member-requests-status" class="muted" aria-live="polite">جارٍ تحميل طلبات العضوية…</div>
+   <div id="member-requests-list" class="directory-list"></div>
+  </section>
+  <section class="admin-card" id="internal-user-requests-panel" aria-labelledby="internal-user-requests-title">
+   <div class="section-head">
+    <div><h3 id="internal-user-requests-title">طلبات المستخدمين المحليين</h3><p>راجع بيانات الموظف ووافق أو ارفض. عند الموافقة يُنشأ الحساب كمستخدم عادي.</p></div>
+    <span class="directory-count" id="internal-user-requests-count">جارٍ التحميل…</span>
+   </div>
+   <div class="directory-actions">
+    <small class="muted">كلمة المرور لا تظهر للمدير وتُحفظ بصورة مشفّرة. لن يعمل دخول المستخدم قبل الموافقة.</small>
+    <button class="btn" type="button" id="refresh-internal-user-requests">↻ تحديث الطلبات</button>
+   </div>
+   <div id="internal-user-requests-status" class="muted" role="status" aria-live="polite">جارٍ تحميل الطلبات…</div>
+   <div id="internal-user-requests-list" class="directory-list"></div>
+  </section>
+ </div>
+
  <div class="admin-tab-panel" data-admin-panel="accounts" hidden>
  <section class="admin-card" id="internal-users-panel" aria-labelledby="internal-users-title">
   <div class="section-head">
@@ -179,7 +210,6 @@
     <label class="admin-field" id="internal-role-field">نوع الحساب<select id="internal-role"><option value="user">مستخدم عادي</option><option value="assistant" id="internal-assistant-role-option">مساعد مدير النظام</option></select><small class="muted">المسمى الوظيفي يصف وظيفة المستخدم ولا يمنحه صلاحيات إدارية.</small></label>
     <div class="admin-field" id="assistant-scopes-box" hidden><span>تفويضات المساعد (يحددها مالك النظام)</span>
      <label class="admin-check"><input type="checkbox" data-assistant-scope value="manage_tool_permissions"> إدارة صلاحيات أدوات الموظفين</label>
-     <label class="admin-check"><input type="checkbox" data-assistant-scope value="manage_organization_directory"> إدارة دليل الأقسام والمسميات والتخصصات</label>
      <label class="admin-check"><input type="checkbox" data-assistant-scope value="manage_academy_managers"> إدارة مديري الأكاديمية</label>
     </div>
    </div>
@@ -291,18 +321,7 @@
    <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
   </summary>
   
-  <section class="admin-card" id="member-requests-panel" aria-labelledby="member-requests-title">
-   <div class="section-head">
-    <div><h3 id="member-requests-title">طلبات العضوية الجديدة</h3><p>راجع الطلبات، ثم اقبل العضوية أو ارفضها. لا يُقبل الطلب قبل تأكيد البريد الإلكتروني.</p></div>
-    <span class="directory-count" id="member-requests-count">جارٍ التحميل…</span>
-   </div>
-   <div class="directory-actions">
-    <small class="muted">عند القبول حدد الاسم الظاهر والمسمى الوظيفي والقسم. تظهر طرق الدخول المرتبطة، ويمكنك تعديل بيانات العضو أو إيقاف عضويته لاحقاً.</small>
-    <button class="btn" type="button" id="refresh-member-requests">↻ تحديث الطلبات</button>
-   </div>
-   <div id="member-requests-status" class="muted" aria-live="polite">جارٍ تحميل طلبات العضوية…</div>
-   <div id="member-requests-list" class="directory-list"></div>
-  </section>
+  
   <div class="directory-toolbar">
    <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم أو المسمى الوظيفي…" aria-label="البحث في الأعضاء">
    <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
@@ -318,28 +337,6 @@
   </div>
  </details>
   </div>
- <div class="admin-tab-panel" data-admin-panel="system" hidden>
- <section class="admin-card" id="organization-directory-panel" aria-labelledby="organization-directory-title" hidden>
-  <div class="section-head"><div><h2 id="organization-directory-title">الدليل التنظيمي الموحد</h2><p>مصدر موحد للأقسام والمسميات الوظيفية والتخصصات داخل مركز الأدوات. لا يرتبط بنظام ERP.</p></div><span class="status-pill">إدارة مالك النظام</span></div>
-  <div class="directory-empty" style="text-align:right">المعرّفات ثابتة ولا تتغير عند تعديل الاسم. اكتب معرفاً لاتينياً قصيراً مثل <code>finance</code> أو <code>accountant</code>. لا يتم تعديل ملفات الموظفين الحالية تلقائياً؛ سيُتاح ربطها بالدليل بعد مراجعة التطابق.</div>
-  <div class="admin-grid">
-   <section><h3>الأقسام</h3><div id="org-departments-list" class="directory-list"></div><button class="btn" type="button" data-org-add="departments">إضافة قسم</button></section>
-   <section><h3>المسميات الوظيفية</h3><div id="org-jobTitles-list" class="directory-list"></div><button class="btn" type="button" data-org-add="jobTitles">إضافة مسمى</button></section>
-   <section><h3>التخصصات</h3><div id="org-specializations-list" class="directory-list"></div><button class="btn" type="button" data-org-add="specializations">إضافة تخصص</button></section>
-  </div>
-  <div class="directory-actions"><span id="organization-directory-status" class="muted" aria-live="polite">جارٍ تحميل الدليل…</span><button class="btn primary" type="button" id="save-organization-directory">حفظ الدليل التنظيمي</button></div>
-  <section class="admin-card" id="organization-reconciliation-panel" aria-labelledby="organization-reconciliation-title">
-   <div class="section-head"><div><h3 id="organization-reconciliation-title">مراجعة مطابقة ملفات الموظفين</h3><p>يفحص بيانات العضويات والحسابات الداخلية مقابل الدليل. المطابقة هنا اقتراح قراءة فقط ولا تعدّل ملفات الموظفين.</p></div><span class="status-pill">قراءة فقط</span></div>
-   <div class="directory-actions"><button class="btn" type="button" id="run-organization-reconciliation">فحص بيانات الموظفين</button><span id="organization-reconciliation-status" class="muted" aria-live="polite">لم يتم تشغيل الفحص بعد.</span></div>
-   <div id="organization-reconciliation-summary" class="admin-grid" hidden></div>
-   <div class="directory-toolbar"><input id="organization-reconciliation-search" class="directory-search" type="search" placeholder="ابحث بالاسم أو القسم أو المسمى…" aria-label="البحث في تقرير المطابقة"><select id="organization-reconciliation-filter" aria-label="تصفية نتائج المطابقة"><option value="all">كل السجلات</option><option value="matched">تطابق كامل</option><option value="partial">تطابق جزئي</option><option value="unmatched">تحتاج مراجعة</option></select></div>
-   <div id="organization-reconciliation-list" class="directory-list"></div>
-   <p class="defaults-note">لا يوجد زر اعتماد في هذه المرحلة. بعد مراجعة التقرير سنجهز خطوة منفصلة لتطبيق التغييرات التي توافق عليها فقط.</p>
-  </section>
- </section>
- 
- </div>
- 
  <div class="admin-tab-panel" data-admin-panel="access" hidden>
  <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
   <div class="section-head">
@@ -549,7 +546,7 @@
 </div>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=78"></script><script src="assets/admin.js?v=74"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=79"></script><script src="assets/admin.js?v=75"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
  var panels=Array.from(document.querySelectorAll("[data-admin-panel]"));
@@ -583,7 +580,7 @@ document.addEventListener("DOMContentLoaded",function(){
   var allowed=new Set(["home"]);
   if(context.isAssistant!==true)allowed.add("accounts");
   if(context.canManageInternalToolPermissions===true||context.canManageMemberPermissions===true)allowed.add("access");
-  if(context.canManageOrganizationDirectory===true)allowed.add("system");
+  if(context.canManageMemberPermissions===true)allowed.add("requests");
   if(context.isOwner===true)allowed.add("general");
   if(context.canManageGlobalSettings===true)allowed.add("reminders");
   navItems.forEach(function(item){

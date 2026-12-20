@@ -2665,3 +2665,32 @@ main.wrap.tools-home .tool-card-icon>svg{width:1.85rem;height:1.85rem}
  main.wrap.tools-home .tool-group-grid{grid-template-columns:1fr}
  main.wrap.tools-home .tool-group-grid .tool-card{min-height:unset}
 }
+
+
+/* Account profile dialog and request method selector */
+.auth-request-method-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.25rem 0 .35rem}
+.auth-request-method-tabs .btn{min-height:2.7rem;font-weight:800}
+.auth-request-method-content[hidden]{display:none!important}
+.auth-request-method-content{display:grid;gap:.65rem;min-width:0}
+.account-profile-overlay{position:fixed;z-index:100500;inset:0;display:grid;place-items:center;padding:1rem;background:rgba(8,14,28,.62);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.account-profile-dialog{width:min(100%,560px);max-height:min(92vh,780px);overflow:auto;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--text);box-shadow:0 25px 90px rgba(0,0,0,.28);padding:clamp(1rem,3vw,1.5rem);direction:rtl}
+.account-profile-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+.account-profile-kicker{font-size:.66rem;letter-spacing:.12em;font-weight:900;color:var(--c2)}
+.account-profile-header h2{margin:.25rem 0;font-size:1.35rem}
+.account-profile-header p{margin:0;color:var(--muted);font-size:.82rem;line-height:1.7}
+.account-profile-close{flex:none;width:2.4rem;height:2.4rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:1.45rem;cursor:pointer}
+.account-profile-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.account-profile-identity,.account-profile-status,.account-profile-save{grid-column:1/-1}
+.account-profile-identity{padding:.7rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow-wrap:anywhere}
+.account-profile-identity strong{font-size:.82rem;direction:ltr;display:block;text-align:right}
+.account-profile-field{display:grid;gap:.35rem;min-width:0;font-size:.82rem;font-weight:800}
+.account-profile-field input{width:100%;min-width:0;min-height:43px;padding:.65rem .75rem;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit;font-weight:500}
+.account-profile-field input:focus{outline:2px solid var(--c1);outline-offset:1px}
+.account-profile-status{margin:0;color:var(--muted);font-size:.8rem;line-height:1.7}
+.account-profile-status.is-error{color:#b42318}
+.account-profile-save{width:100%;min-height:45px}
+@media(max-width:520px){
+ .account-profile-form{grid-template-columns:1fr}
+ .account-profile-overlay{padding:.5rem}
+ .account-profile-dialog{max-height:95vh;border-radius:17px}
+}

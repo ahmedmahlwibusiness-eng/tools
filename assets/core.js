@@ -297,6 +297,59 @@ function authApi(m,body){return authPost('https://identitytoolkit.googleapis.com
 function fromTokens(j){return{email:j.email,uid:j.localId||j.user_id,id:j.idToken||j.id_token,refresh:j.refreshToken||j.refresh_token,exp:Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000-60000}}
 function canResetOwnerAccount(){return !(session&&session.internal===true&&session.role!=='owner')}
 function getToken(){if(!loggedIn())return Promise.resolve(null);if(session.internal===true){if(session.exp>Date.now())return Promise.resolve(session.token);saveSession(null);return Promise.resolve(null)}if(session.refresh===SDK_SESSION)return authReady().then(function(a){function tokenFor(user){return user?user.getIdToken():Promise.resolve(null)}if(a.currentUser)return tokenFor(a.currentUser);return new Promise(function(resolve){var stop=a.onAuthStateChanged(function(user){stop();if(!user){saveSession(null);resolve(null)}else tokenFor(user).then(resolve,function(){resolve(null)})})})}).catch(function(){return null});if(session.exp>Date.now())return Promise.resolve(session.id);return authPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(AUTH_KEY),'grant_type=refresh_token&refresh_token='+encodeURIComponent(session.refresh),true).then(function(j){var s=fromTokens(j);s.email=session.email;saveSession(s);return s.id}).catch(function(){saveSession(null);return null})}
+function accountProfileRequest(method,data){
+ var base=workerBase();
+ return getToken().then(function(token){
+  if(!base||!token)throw new Error('انتهت جلسة الدخول أو أن خادم الحسابات غير مضبوط.');
+  return fetch(base+'/api/account/profile',{method:method||'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:method==='PUT'?JSON.stringify(data||{}):undefined});
+ }).then(function(response){return response.json().catch(function(){return{}}).then(function(payload){if(!response.ok)throw new Error(payload.error&&payload.error.message||'تعذّر تحميل الملف الشخصي.');return payload})});
+}
+function openAccountProfile(){
+ var existing=$('#account-profile-overlay');if(existing){existing.remove();return}
+ var status=el('p',{'class':'account-profile-status','role':'status','aria-live':'polite',text:'جارٍ تحميل بيانات حسابك…'});
+ var close=function(){var node=$('#account-profile-overlay');if(node)node.remove();D.removeEventListener('keydown',onKey)};
+ var onKey=function(event){if(event.key==='Escape')close()};
+ var overlay=el('div',{'class':'account-profile-overlay',id:'account-profile-overlay'});
+ var dialog=el('section',{'class':'account-profile-dialog','role':'dialog','aria-modal':'true','aria-labelledby':'account-profile-title'});
+ var closeButton=el('button',{type:'button','class':'account-profile-close','aria-label':'إغلاق الملف الشخصي',text:'×',onclick:close});
+ var header=el('header',{'class':'account-profile-header'},[
+  el('div',{},[el('span',{'class':'account-profile-kicker',text:'MY PROFILE / ملف الحساب'}),el('h2',{id:'account-profile-title',text:'ملفي الشخصي'}),el('p',{text:'حدّث بياناتك الوظيفية والشخصية. تبقى صلاحياتك تحت إدارة المدير.'})]),closeButton
+ ]);
+ var form=el('form',{'class':'account-profile-form'}),controls={};
+ function field(labelText,key,maxLength,required){
+  var input=el('input',{type:'text',maxlength:String(maxLength),required:required?'required':null,autocomplete:'off',dir:'auto'});
+  controls[key]=input;return el('label',{'class':'account-profile-field'},[el('span',{text:labelText}),input]);
+ }
+ var identity=el('div',{'class':'account-profile-identity'}),identityValue=el('strong',{text:session.email||session.username||'حسابي'});
+ identity.appendChild(identityValue);form.appendChild(identity);
+ form.appendChild(field('الاسم الظاهر','displayName',80,true));
+ form.appendChild(field('المسمى الوظيفي','jobTitle',100,true));
+ form.appendChild(field('القسم','department',100,false));
+ form.appendChild(field('الرقم الوظيفي','employeeNumber',50,false));
+ form.appendChild(field('التخصص','specialization',120,false));
+ var save=el('button',{type:'submit','class':'btn primary account-profile-save',text:'حفظ الملف الشخصي'});
+ form.appendChild(status);form.appendChild(save);
+ form.addEventListener('submit',function(event){
+  event.preventDefault();
+  if(controls.displayName.value.trim().length<2||controls.jobTitle.value.trim().length<2){status.textContent='الاسم الظاهر والمسمى الوظيفي مطلوبان.';status.classList.add('is-error');return}
+  save.disabled=true;status.classList.remove('is-error');status.textContent='جارٍ حفظ التعديلات…';
+  var payload={};Object.keys(controls).forEach(function(key){payload[key]=controls[key].value.trim()});
+  accountProfileRequest('PUT',payload).then(function(result){
+   var profile=result.profile||payload;
+   if(session){session.displayName=profile.displayName||session.displayName;session.jobTitle=profile.jobTitle||'';session.department=profile.department||'';session.employeeNumber=profile.employeeNumber||'';session.specialization=profile.specialization||'';saveSession(session)}
+   var pop=$('#account-popover');
+   if(pop){var strong=pop.querySelector('strong'),small=pop.querySelectorAll('small');if(strong)strong.textContent=session.displayName||session.username;if(small[0])small[0].textContent=session.jobTitle||session.email||session.username;if(small[1])small[1].textContent=session.email||''}
+   status.textContent='تم حفظ ملفك الشخصي بنجاح.';status.classList.remove('is-error');
+  }).catch(function(error){status.textContent='تعذّر حفظ الملف الشخصي: '+error.message;status.classList.add('is-error')}).finally(function(){save.disabled=false});
+ });
+ overlay.addEventListener('click',function(event){if(event.target===overlay)close()});
+ dialog.appendChild(header);dialog.appendChild(form);overlay.appendChild(dialog);D.body.appendChild(overlay);D.addEventListener('keydown',onKey);
+ accountProfileRequest('GET').then(function(result){
+  var profile=result.profile||{};Object.keys(controls).forEach(function(key){controls[key].value=profile[key]||''});
+  identityValue.textContent=profile.accountType==='local'?'اسم المستخدم: '+(profile.username||'')+' · '+(profile.email||''):profile.email||session.email||'';
+  status.textContent='يمكنك تعديل بياناتك الشخصية والوظيفية. لا يمكنك تعديل دور الحساب أو صلاحياته.';save.disabled=false;
+ }).catch(function(error){status.textContent='تعذّر تحميل ملفك الشخصي: '+error.message;status.classList.add('is-error');save.disabled=true});
+}
 function memberApiRequest(path,token,body){
  var base=String(C['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
  if(!base||!token)return Promise.reject(new Error('خدمة تسجيل العضوية غير متاحة حالياً.'));
@@ -992,6 +1045,7 @@ function chrome(){
    el('small',{text:session.jobTitle||session.email||session.username||'حساب داخلي'}),
    el('small',{text:session.jobTitle&&session.email?session.email:''})
   ]);
+  info.appendChild(btn('ملفي الشخصي','user-round',function(){info.remove();openAccountProfile()}));
   info.appendChild(btn('تسجيل الخروج','log-out',function(){info.remove();signOut()}));
   acts.appendChild(info);
  }},[icon('user'),el('span',{'class':'btn-label',text:loggedIn()?'الحساب':'دخول'})]):null;
@@ -1148,6 +1202,7 @@ function loginPage(){
   var memberRegisterPassword=el('input',{type:'password',required:'required',minlength:'6',autocomplete:'new-password',placeholder:'كلمة المرور (6 أحرف على الأقل)',dir:'ltr'});
   var memberRegisterConfirm=el('input',{type:'password',required:'required',minlength:'6',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'ltr'});
   var memberRegisterDepartment=el('input',{type:'text',maxlength:'100',autocomplete:'organization-title',placeholder:'القسم (اختياري)',dir:'auto'});
+  var memberRegisterJobTitle=el('input',{type:'text',required:'required',maxlength:'100',autocomplete:'organization-title',placeholder:'مثال: محاسب، مهندس إنتاج',dir:'auto'});
   function memberErrorText(error){return error&&error.code?authErrorText(error):(error&&error.message||'تعذّر إكمال تسجيل الدخول.');}
   function completeMemberSignIn(user){
    if(!user||!user.email)throw new Error('لم يرجع حساب الأعضاء بريداً إلكترونياً.');
@@ -1181,7 +1236,7 @@ function loginPage(){
   var memberRegisterForm=el('form',{'class':'auth-login-panel',hidden:'hidden',novalidate:true,onsubmit:function(e){
    e.preventDefault();
    var displayName=memberRegisterName.value.trim(),email=memberRegisterEmail.value.trim().toLowerCase();
-   if(displayName.length<2||!email||memberRegisterPassword.value.length<6){say(memberMsg,'أدخل الاسم والبريد وكلمة مرور من 6 أحرف على الأقل.','err');return}
+   if(displayName.length<2||!email||memberRegisterJobTitle.value.trim().length<2||memberRegisterPassword.value.length<6){say(memberMsg,'أدخل الاسم والبريد والمسمى الوظيفي وكلمة مرور من 6 أحرف على الأقل.','err');return}
    if(memberRegisterPassword.value!==memberRegisterConfirm.value){say(memberMsg,'كلمتا المرور غير متطابقتين.','err');return}
    var submit=memberRegisterForm.querySelector('button[type=submit]');
    submit.disabled=true;loginFlowInProgress=true;say(memberMsg,'جارٍ إنشاء الحساب وإرسال طلب العضوية…');
@@ -1189,7 +1244,7 @@ function loginPage(){
     var user=result.user;
     return Promise.resolve(user.updateProfile({displayName:displayName})).catch(function(){})
      .then(function(){return user.getIdToken()})
-     .then(function(token){return memberApiRequest('/api/member/request',token,{displayName:displayName,department:memberRegisterDepartment.value.trim()})})
+     .then(function(token){return memberApiRequest('/api/member/request',token,{displayName:displayName,jobTitle:memberRegisterJobTitle.value.trim(),department:memberRegisterDepartment.value.trim()})})
      .then(function(){
       return Promise.resolve(user.sendEmailVerification()).then(function(){return true},function(){return false});
      }).then(function(emailSent){
@@ -1204,11 +1259,46 @@ function loginPage(){
   }},[
    field('الاسم الكامل',memberRegisterName),
    field('البريد الإلكتروني',memberRegisterEmail),
+   field('المسمى الوظيفي',memberRegisterJobTitle),
    passwordField('كلمة المرور',memberRegisterPassword),
    passwordField('تأكيد كلمة المرور',memberRegisterConfirm),
    field('القسم (اختياري)',memberRegisterDepartment),
    el('p',{'class':'auth-note',text:'سيُنشأ الحساب بعد إرسال طلب العضوية، ويظل الدخول موقوفاً حتى اعتماد الإدارة وتأكيد البريد.'}),
    el('button',{type:'submit','class':'btn primary',text:'إنشاء الحساب وإرسال الطلب'})
+  ]);
+  var localRequestUsername=el('input',{type:'text',required:'required',minlength:'3',maxlength:'32',autocomplete:'username',placeholder:'اسم دخول فريد (3 إلى 32 حرفاً)',dir:'auto'});
+  var localRequestName=el('input',{type:'text',required:'required',minlength:'2',maxlength:'80',autocomplete:'name',placeholder:'الاسم الكامل',dir:'auto'});
+  var localRequestJobTitle=el('input',{type:'text',required:'required',minlength:'2',maxlength:'100',autocomplete:'organization-title',placeholder:'مثال: محاسب، مسؤول مخازن',dir:'auto'});
+  var localRequestDepartment=el('input',{type:'text',maxlength:'100',placeholder:'القسم أو الإدارة',dir:'auto'});
+  var localRequestEmployeeNumber=el('input',{type:'text',maxlength:'50',placeholder:'الرقم الوظيفي (اختياري)',dir:'auto'});
+  var localRequestSpecialization=el('input',{type:'text',maxlength:'120',placeholder:'التخصص (اختياري)',dir:'auto'});
+  var localRequestPassword=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'كلمة المرور (10 أحرف على الأقل)',dir:'ltr'});
+  var localRequestConfirm=el('input',{type:'password',required:'required',minlength:'10',maxlength:'128',autocomplete:'new-password',placeholder:'تأكيد كلمة المرور',dir:'ltr'});
+  var localRequestMsg=el('div',{'class':'auth-msg',role:'status','aria-live':'polite'});
+  var localRequestForm=el('form',{'class':'auth-login-panel',novalidate:true,onsubmit:function(event){
+   event.preventDefault();
+   var username=localRequestUsername.value.trim(),displayName=localRequestName.value.trim(),jobTitle=localRequestJobTitle.value.trim();
+   if(username.length<3||displayName.length<2||jobTitle.length<2||localRequestPassword.value.length<10){say(localRequestMsg,'أكمل اسم الدخول والاسم الكامل والمسمى الوظيفي وكلمة مرور من 10 أحرف على الأقل.','err');return}
+   if(localRequestPassword.value!==localRequestConfirm.value){say(localRequestMsg,'كلمتا المرور غير متطابقتين.','err');return}
+   var submit=localRequestForm.querySelector('button[type=submit]');
+   submit.disabled=true;loginFlowInProgress=true;say(localRequestMsg,'جارٍ إرسال طلب المستخدم المحلي إلى الإدارة…');
+   api('/api/auth/internal/request',{
+    username,displayName,jobTitle,department:localRequestDepartment.value.trim(),
+    employeeNumber:localRequestEmployeeNumber.value.trim(),specialization:localRequestSpecialization.value.trim(),
+    password:localRequestPassword.value
+   }).then(function(result){
+    localRequestPassword.value='';localRequestConfirm.value='';
+    say(localRequestMsg,'تم إرسال طلبك بنجاح. اسم المستخدم: '+result.username+' — انتظر موافقة المدير قبل تسجيل الدخول.','ok');
+   }).catch(function(error){say(localRequestMsg,error.message,'err')})
+    .finally(function(){submit.disabled=false;loginFlowInProgress=false});
+  }},[
+   field('اسم المستخدم للدخول',localRequestUsername),field('الاسم الكامل',localRequestName),
+   field('المسمى الوظيفي',localRequestJobTitle),field('القسم',localRequestDepartment),
+   field('الرقم الوظيفي (اختياري)',localRequestEmployeeNumber),field('التخصص (اختياري)',localRequestSpecialization),
+   passwordField('كلمة المرور',localRequestPassword),passwordField('تأكيد كلمة المرور',localRequestConfirm),
+   localRequestMsg,
+   el('p',{'class':'auth-note',text:'يُخزّن النظام كلمة المرور بصورة مشفّرة، ولا يصبح الحساب قابلاً للدخول إلا بعد موافقة المدير. الحساب المحلي لا يحتاج إلى بريد إلكتروني.'}),
+   el('button',{type:'submit','class':'btn primary',text:'إرسال طلب المستخدم المحلي'})
   ]);
   var memberStatusLinkLogin=el('a',{'class':'btn','href':'member-status.html',text:'متابعة حالة طلب العضوية'});
   var memberStatusLinkRequest=el('a',{'class':'btn','href':'member-status.html',text:'متابعة حالة طلب العضوية'});
@@ -1222,9 +1312,10 @@ function loginPage(){
     .finally(function(){resetMemberPassword.disabled=false});
   });
   var googleMembership=btn('طلب عضوية باستخدام Google','user-plus',function(){
+   if(memberRegisterJobTitle.value.trim().length<2){say(memberMsg,'أدخل المسمى الوظيفي أولاً.','err');memberRegisterJobTitle.focus();return}
    googleMembership.disabled=true;loginFlowInProgress=true;say(memberMsg,'جارٍ فتح Google لإرسال طلب العضوية…');
    memberProviderLogin().then(function(user){
-    return user.getIdToken().then(function(token){return memberApiRequest('/api/member/request',token,{displayName:user.displayName||'',department:''})});
+    return user.getIdToken().then(function(token){return memberApiRequest('/api/member/request',token,{displayName:user.displayName||'',jobTitle:memberRegisterJobTitle.value.trim(),department:memberRegisterDepartment.value.trim()})});
    }).then(function(){
     return authReady().then(function(a){return a.signOut()}).catch(function(){}).then(function(){
      saveSession(null);say(memberMsg,'تم إرسال طلب العضوية عبر Google. تابع حالة الطلب من الصفحة المخصصة.','ok');
@@ -1234,6 +1325,20 @@ function loginPage(){
    }).finally(function(){googleMembership.disabled=false;loginFlowInProgress=false});
   });
   googleMembership.classList.add('auth-social');
+  var requestEmailContent=el('div',{'class':'auth-request-method-content'},[memberRegisterForm,googleMembership,memberStatusLinkRequest]);
+  var requestLocalContent=el('div',{'class':'auth-request-method-content',hidden:'hidden'},[localRequestForm]);
+  var requestEmailTab=btn('التسجيل بالبريد',null,function(){selectRequestMethod('email')});
+  var requestLocalTab=btn('طلب مستخدم محلي',null,function(){selectRequestMethod('local')});
+  var requestMethodTabs=el('div',{'class':'auth-tabs auth-request-method-tabs','role':'group','aria-label':'طريقة إنشاء الحساب'},[requestEmailTab,requestLocalTab]);
+  function selectRequestMethod(which){
+   var isEmail=which!=='local';
+   requestEmailContent.hidden=!isEmail;requestLocalContent.hidden=isEmail;
+   requestEmailTab.setAttribute('aria-pressed',String(isEmail));
+   requestLocalTab.setAttribute('aria-pressed',String(!isEmail));
+   say(memberMsg,'');
+   var first=(isEmail?requestEmailContent:requestLocalContent).querySelector('input');
+   if(first)first.focus();
+  }
   var googleMember=btn('المتابعة باستخدام حساب Google','user',function(){
    googleMember.disabled=true;loginFlowInProgress=true;say(memberMsg,'جارٍ فتح تسجيل الدخول باستخدام Google…');
    memberProviderLogin().then(function(user){return completeMemberSignIn(user)})
@@ -1248,12 +1353,12 @@ function loginPage(){
    memberIntro,memberForm,resetMemberPassword,memberStatusLinkLogin,memberDivider,googleMember,memberFooter
   ]);
   var memberRequestPanel=el('div',{'class':'auth-login-panel'},[
-   el('p',{'class':'auth-note',text:'أنشئ حساباً جديداً بالبريد أو استخدم Google. بعد تأكيد البريد يراجع مالك النظام طلب عضويتك.'}),
-   memberRegisterForm,googleMembership,memberStatusLinkRequest
+   el('p',{'class':'auth-note',text:'اختر طريقة إنشاء حسابك. تصل جميع الطلبات إلى صفحة طلبات الحسابات لدى المدير، ولا يُفعّل الحساب قبل الموافقة.'}),
+   requestMethodTabs,requestEmailContent,requestLocalContent
   ]);
   var memberTab=btn('دخول الأعضاء',null,function(){selectLoginMode('member')});
-  var requestTab=btn('طلب عضوية جديدة',null,function(){selectLoginMode('request')});
-  var adminTab=btn('دخول المستخدمين الداخليين',null,function(){selectLoginMode('admin')});
+  var requestTab=btn('طلب حساب جديد',null,function(){selectLoginMode('request')});
+  var adminTab=btn('دخول المستخدمين المحليين',null,function(){selectLoginMode('admin')});
   var modeTabs=el('div',{'class':'auth-tabs auth-entry-tabs','role':'group','aria-label':'نوع الحساب'},[memberTab,requestTab,adminTab]);
   function selectLoginMode(which){
    var isMember=which==='member',isRequest=which==='request',isAdmin=which==='admin';
@@ -1263,7 +1368,7 @@ function loginPage(){
    adminTab.setAttribute('aria-pressed',String(isAdmin));
    adminRecoveryLinks.hidden=!isAdmin;
    say(memberMsg,'');
-   if(isRequest){memberRegisterForm.hidden=false;var first=memberRequestPanel.querySelector('input');if(first)first.focus()}
+   if(isRequest){memberRegisterForm.hidden=false;selectRequestMethod('email')}
   }
   var authContent=el('div',{'class':'auth-entry-content'},[memberPanel,memberRequestPanel,form]);
   var adminRecoveryLinks=el('div',{'class':'auth-entry-recovery-links',hidden:'hidden'},[

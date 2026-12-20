@@ -60,8 +60,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=78') ||
-   !loginHtml.includes('assets/tools.css?v=51') ||
+   !loginHtml.includes('assets/core.js?v=79') ||
+   !loginHtml.includes('assets/tools.css?v=52') ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
    !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
@@ -77,7 +77,10 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !loginCore.includes("api('/api/auth/internal/reset'") ||
    !loginCore.includes("البريد الإلكتروني غير مؤكد") ||
    !loginCore.includes("createUserWithEmailAndPassword(email,memberRegisterPassword.value)") ||
-   !loginCore.includes("/api/member/request")) {
+   !loginCore.includes("/api/member/request") ||
+   !loginCore.includes("/api/auth/internal/request") ||
+   !loginCore.includes("/api/account/profile") ||
+   !loginCore.includes("function openAccountProfile()")) {
  throw new Error('Member email/Google login or separate internal administrator login is incomplete');
 }
 
@@ -354,6 +357,53 @@ env.ADMIN_EMAILS='admin@example.com';
 const adminToken=await makeFirebaseTokenFor('admin@example.com','admin-uid',true);
 await kv.put('member-directory:admin-uid',JSON.stringify({email:'admin@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
 await kv.put('member-directory:member-uid',JSON.stringify({email:'member@example.com',emailVerified:true,createdAt:now,lastLoginAt:now}));
+const localRequestResponse=await worker.fetch(new Request('https://worker.test/api/auth/internal/request',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.31'},
+ body:JSON.stringify({username:'localrequest1',displayName:'موظف محلي تجريبي',jobTitle:'محاسب',department:'الحسابات',employeeNumber:'L-100',specialization:'محاسبة مالية',password:'LocalUserPassword-2026!'})
+}),env);
+const localRequestBody=await localRequestResponse.json();
+const localRequestStored=JSON.parse(kvData.get('internal-user-request:localrequest1'));
+if(localRequestResponse.status!==202||localRequestBody.status!=='pending'||localRequestStored.status!=='pending'||!localRequestStored.passwordRecord||JSON.stringify(localRequestStored).includes('LocalUserPassword-2026!')) throw new Error('local self-registration must queue a hashed password');
+const localLoginBeforeApproval=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.31'},
+ body:JSON.stringify({username:'localrequest1',password:'LocalUserPassword-2026!'})
+}),env);
+if(localLoginBeforeApproval.status!==403) throw new Error('local applicant was not kept out with a pending-approval message before approval');
+const localRequestList=await worker.fetch(new Request('https://worker.test/api/admin/internal-user-requests',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken}
+}),env);
+const localRequestListBody=await localRequestList.json();
+if(localRequestList.status!==200||!localRequestListBody.requests.some(item=>item.username==='localrequest1')||JSON.stringify(localRequestListBody).includes(localRequestStored.passwordRecord.hash)) throw new Error('manager request list exposed credentials or missed local applicant');
+const localRequestApprove=await worker.fetch(new Request('https://worker.test/api/admin/internal-user-requests/approve',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'localrequest1',displayName:'موظف محلي تجريبي',jobTitle:'محاسب أول',department:'الحسابات',employeeNumber:'L-100',specialization:'محاسبة مالية'})
+}),env);
+const localRequestApproveBody=await localRequestApprove.json();
+const localUserStored=JSON.parse(kvData.get('internal-user:localrequest1'));
+const localRequestAfterApproval=JSON.parse(kvData.get('internal-user-request:localrequest1'));
+if(localRequestApprove.status!==200||localRequestApproveBody.user.role!=='user'||localUserStored.role!=='user'||localUserStored.jobTitle!=='محاسب أول'||localUserStored.mustChangePassword!==false||localRequestAfterApproval.passwordRecord!==null) throw new Error('approval did not create a normal local user and remove pending password copy');
+const localApprovedLogin=await worker.fetch(new Request('https://worker.test/api/auth/internal/login',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.31'},
+ body:JSON.stringify({username:'localrequest1',password:'LocalUserPassword-2026!'})
+}),env);
+const localApprovedLoginBody=await localApprovedLogin.json();
+if(localApprovedLogin.status!==200||localApprovedLoginBody.user.mustChangePassword!==false||localApprovedLoginBody.user.jobTitle!=='محاسب أول') throw new Error('approved local account login failed');
+const localProfileSave=await worker.fetch(new Request('https://worker.test/api/account/profile',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+localApprovedLoginBody.token,'Content-Type':'application/json'},
+ body:JSON.stringify({displayName:'موظف محلي بعد التحديث',jobTitle:'محاسب تكاليف',department:'الحسابات',employeeNumber:'L-100',specialization:'التكاليف',role:'owner'})
+}),env);
+const localProfileBody=await localProfileSave.json();
+if(localProfileSave.status!==200||localProfileBody.profile.jobTitle!=='محاسب تكاليف'||JSON.parse(kvData.get('internal-user:localrequest1')).role!=='user') throw new Error('local user profile failed or altered the role');
+const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/auth/internal/request',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.32'},
+ body:JSON.stringify({username:'localreject1',displayName:'طلب مرفوض',jobTitle:'فني',password:'LocalRejectPassword-2026!'})
+}),env);
+const rejectDecision=await worker.fetch(new Request('https://worker.test/api/admin/internal-user-requests/reject',{
+ method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},
+ body:JSON.stringify({username:'localreject1',reason:'بيانات غير مكتملة'})
+}),env);
+const rejectedStored=JSON.parse(kvData.get('internal-user-request:localreject1'));
+if(rejectedRequest.status!==202||rejectDecision.status!==200||rejectedStored.status!=='rejected'||rejectedStored.passwordRecord!==null||kvData.has('internal-user:localreject1')) throw new Error('rejected local request retained credentials or created an account');
 for (const [uid,email] of [
  ['appearance-other-uid','other@example.com'],
  ['other-reminder-uid','other@example.com'],
@@ -381,6 +431,21 @@ const permissionBody=await permissions.json();
 if(permissions.status!==200||!['ai','pdf','ocr','rec','budget'].every(k=>permissionBody.tools[k]===true)||permissionBody.isAdmin!==true||permissionBody.aiAllowed!==true) throw new Error('admin privileges incomplete: '+JSON.stringify(permissionBody));
 console.log('adminPermissionsStatus='+putResp.status+', adminTools='+JSON.stringify(permissionBody.tools));
 const memberToken=await makeFirebaseTokenFor('member@example.com','member-uid',true);
+const memberCannotReadLocalRequestQueue=await worker.fetch(new Request('https://worker.test/api/admin/internal-user-requests',{
+ headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}
+}),env);
+if(memberCannotReadLocalRequestQueue.status!==403) throw new Error('ordinary email member could read manager-only local account requests');
+const memberProfileBefore=await worker.fetch(new Request('https://worker.test/api/account/profile',{headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken}}),env);
+const memberProfileBeforeBody=await memberProfileBefore.json();
+if(memberProfileBefore.status!==200||memberProfileBeforeBody.profile.accountType!=='email') throw new Error('approved email member could not read their profile');
+const memberProfileSave=await worker.fetch(new Request('https://worker.test/api/account/profile',{
+ method:'PUT',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+memberToken,'Content-Type':'application/json'},
+ body:JSON.stringify({displayName:'عضو بريد تجريبي',jobTitle:'مهندس جودة',department:'الإنتاج',employeeNumber:'E-200',specialization:'الجودة الشاملة',role:'owner'})
+}),env);
+const memberProfileBody=await memberProfileSave.json();
+if(memberProfileSave.status!==200||memberProfileBody.profile.jobTitle!=='مهندس جودة'||memberProfileBody.profile.role!=='member') throw new Error('email member profile save allowed role escalation or failed');
+const unauthProfile=await worker.fetch(new Request('https://worker.test/api/account/profile'),env);
+if(unauthProfile.status!==401) throw new Error('profile endpoint accepted unauthenticated access');
 
 // Account appearance is authenticated, isolated by stable account identity, and shared server-side.
 const noAppearanceAuth=await worker.fetch(new Request('https://worker.test/api/account/appearance'),env);

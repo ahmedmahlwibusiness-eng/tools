@@ -32,11 +32,9 @@ var memoSignLabels={
 var aiIds=['ai_assistant','ai_writer','ai_report','ai_translate','ai_summarize','ai_self','ai_ideas','ai_proofread'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
 var access={schemaVersion:2,defaults:{ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true},users:{},userNames:{}};
-var registeredUsers=[],memberRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
+var registeredUsers=[],memberRequests=[],internalUserRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
-var organizationDirectory={schemaVersion:1,departments:[],jobTitles:[],specializations:[]};
-var organizationReconciliation=[];
 var internalUsers=[],canCreateAdmins=false,internalSetupRequired=false,canReplaceOwner=false,replaceablePreviousUsername='';
 var pendingSecurityRestore=null,securityRestoreRunning=false;
 var systemSettingsState=null;
@@ -63,96 +61,6 @@ window.addEventListener('beforeunload',function(event){
 function request(path,method,data,token){
  return fetch(base+path,{method:method||'GET',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined})
  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error&&j.error.message||'فشل الطلب ('+r.status+')');return j})});
-}
-function renderOrganizationDirectory(){
- ['departments','jobTitles','specializations'].forEach(function(kind){
-  var box=$('org-'+kind+'-list');if(!box)return;box.textContent='';
-  var rows=organizationDirectory[kind]||[];
-  if(!rows.length)box.appendChild(makeEmpty('لا توجد عناصر مضافة بعد.'));
-  rows.forEach(function(item,index){
-   var row=document.createElement('div');row.className='reminder-admin-row';
-   var grid=document.createElement('div');grid.className='admin-grid';
-   function field(labelText,value,maxLength){
-    var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
-    var input=document.createElement('input');input.type='text';input.maxLength=maxLength;input.value=value||'';label.appendChild(input);grid.appendChild(label);return input;
-   }
-   var id=field('المعرّف الثابت',item.id,64),name=field('الاسم الظاهر',item.name,100);
-   if(kind==='departments'){
-    var parentLabel=document.createElement('label');parentLabel.className='admin-field';parentLabel.appendChild(document.createTextNode('القسم الأعلى (اختياري)'));
-    var parentSelect=document.createElement('select');var rootOption=document.createElement('option');rootOption.value='';rootOption.textContent='قسم رئيسي';parentSelect.appendChild(rootOption);
-    (organizationDirectory.departments||[]).forEach(function(candidate){if(candidate.id===item.id)return;var option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.name||candidate.id;option.selected=candidate.id===item.parentId;parentSelect.appendChild(option)});
-    parentLabel.appendChild(parentSelect);grid.appendChild(parentLabel);
-    parentSelect.addEventListener('change',function(){item.parentId=parentSelect.value});
-   }
-   var activeLabel=document.createElement('label');activeLabel.className='admin-check';
-   var active=document.createElement('input');active.type='checkbox';active.checked=item.active!==false;
-   activeLabel.appendChild(active);activeLabel.appendChild(document.createTextNode('متاح للاختيار'));
-   var remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='حذف من الدليل';
-   remove.addEventListener('click',function(){organizationDirectory[kind].splice(index,1);renderOrganizationDirectory()});
-   row.appendChild(grid);row.appendChild(activeLabel);row.appendChild(remove);box.appendChild(row);
-   [id,name,active].forEach(function(input){input.addEventListener('change',function(){item.id=id.value.trim().toLowerCase();item.name=name.value.trim();item.active=active.checked})});
-  });
- });
-}
-function loadOrganizationDirectory(){
- var status=$('organization-directory-status');if(!status)return;
- status.textContent='جارٍ تحميل الدليل التنظيمي…';
- request('/api/organization/directory','GET',null,adminToken).then(function(data){
-  organizationDirectory={schemaVersion:1,departments:data.departments||[],jobTitles:data.jobTitles||[],specializations:data.specializations||[]};
-  renderOrganizationDirectory();status.textContent='تم تحميل الدليل. لم يتم تغيير بيانات الموظفين الحالية.';
- }).catch(function(error){status.textContent='تعذّر تحميل الدليل: '+error.message});
-}
-function saveOrganizationDirectory(){
- var button=$('save-organization-directory'),status=$('organization-directory-status');
- button.disabled=true;status.textContent='جارٍ التحقق من عناصر الدليل وحفظها…';
- request('/api/organization/directory','PUT',organizationDirectory,adminToken).then(function(result){
-  organizationDirectory={schemaVersion:1,departments:result.directory.departments,jobTitles:result.directory.jobTitles,specializations:result.directory.specializations};
-  renderOrganizationDirectory();status.textContent='تم حفظ الدليل التنظيمي بنجاح.';
- }).catch(function(error){status.textContent='لم يتم الحفظ: '+error.message}).finally(function(){button.disabled=false});
-}
-function addOrganizationItem(kind){
- var prefix=kind==='departments'?'dept':kind==='jobTitles'?'job':'spec';
- organizationDirectory[kind].push({id:prefix+'-'+(organizationDirectory[kind].length+1),name:'',active:true,parentId:''});
- renderOrganizationDirectory();
-}
-function renderOrganizationReconciliation(){
- var box=$('organization-reconciliation-list');if(!box)return;box.textContent='';
- var query=String($('organization-reconciliation-search').value||'').trim().toLocaleLowerCase('ar');
- var filter=$('organization-reconciliation-filter').value;
- var rows=organizationReconciliation.filter(function(item){
-  var departmentOk=!!item.departmentMatch,jobOk=!!item.jobTitleMatch;
-  var status=departmentOk&&jobOk?'matched':(!departmentOk&&!jobOk?'unmatched':'partial');
-  var text=[item.displayName,item.department,item.jobTitle,item.source].join(' ').toLocaleLowerCase('ar');
-  return (!query||text.indexOf(query)>=0)&&(filter==='all'||filter===status);
- });
- if(!rows.length){box.appendChild(makeEmpty(organizationReconciliation.length?'لا توجد سجلات مطابقة لخيارات البحث.':'اضغط «فحص بيانات الموظفين» لعرض تقرير المطابقة.'));return}
- rows.forEach(function(item){
-  var row=document.createElement('section');row.className='directory-row';
-  var title=document.createElement('strong');title.textContent=item.displayName+' · '+item.source;row.appendChild(title);
-  function detail(label,value,match){
-   var line=document.createElement('div');line.className='directory-meta';
-   var raw=document.createElement('span');raw.textContent=label+': '+(value||'غير محدد');line.appendChild(raw);
-   var result=document.createElement('span');result.className='status-pill'+(match?'':' pending');
-   result.textContent=match?'مطابقة مقترحة: '+match.name:(value?'لا يوجد تطابق مطابق في الدليل':'البيان فارغ');line.appendChild(result);
-   row.appendChild(line);
-  }
-  detail('القسم الحالي',item.department,item.departmentMatch);
-  detail('المسمى الحالي',item.jobTitle,item.jobTitleMatch);
-  box.appendChild(row);
- });
-}
-function loadOrganizationReconciliation(){
- var button=$('run-organization-reconciliation'),status=$('organization-reconciliation-status');
- button.disabled=true;status.textContent='جارٍ قراءة ملفات الموظفين ومقارنتها بالدليل…';
- request('/api/organization/reconciliation','GET',null,adminToken).then(function(data){
-  organizationReconciliation=Array.isArray(data.employees)?data.employees:[];
-  var summary=data.summary||{},summaryBox=$('organization-reconciliation-summary');summaryBox.hidden=false;summaryBox.textContent='';
-  [['إجمالي الموظفين',summary.total],['تطابق الأقسام',summary.departmentMatched],['أقسام تحتاج مراجعة',Number(summary.departmentUnmatched||0)+Number(summary.departmentEmpty||0)],['تطابق المسميات',summary.jobTitleMatched],['مسميات تحتاج مراجعة',Number(summary.jobTitleUnmatched||0)+Number(summary.jobTitleEmpty||0)]].forEach(function(pair){
-   var card=document.createElement('div');card.className='directory-empty';var strong=document.createElement('strong');strong.textContent=String(pair[1]||0);var label=document.createElement('div');label.textContent=pair[0];card.appendChild(strong);card.appendChild(label);summaryBox.appendChild(card);
-  });
-  renderOrganizationReconciliation();status.textContent='اكتمل الفحص. لم يتم تعديل أي ملف موظف.';
- }).catch(function(error){status.textContent='تعذّر إكمال الفحص: '+error.message})
- .finally(function(){button.disabled=false});
 }
 function renderBudgetMultiStageSummary(settings){
  var enabled=settings.multiStageEnabled===true;
@@ -396,7 +304,7 @@ function renderMemberRequests(){
    var scopeBox=document.createElement('div');scopeBox.className='admin-grid';
    var scopeTitle=document.createElement('strong');scopeTitle.textContent='تفويضات المساعد';scopeBox.appendChild(scopeTitle);
    var scopeInputs=[];
-   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_organization_directory','إدارة دليل الأقسام والمسميات والتخصصات'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)']].forEach(function(item){
+   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)']].forEach(function(item){
     var label=document.createElement('label');label.className='admin-check';var input=document.createElement('input');input.type='checkbox';input.value=item[0];input.checked=(user.assistantScopes||[]).includes(item[0]);label.appendChild(input);label.appendChild(document.createTextNode(item[1]));scopeBox.appendChild(label);scopeInputs.push(input);
    });
    var scopeSave=document.createElement('button');scopeSave.type='button';scopeSave.className='btn';scopeSave.textContent='حفظ تفويضات المساعد';
@@ -434,6 +342,74 @@ function renderMemberRequests(){
   actions.appendChild(approve);actions.appendChild(reject);row.appendChild(actions);box.appendChild(row);
  });
 }
+function renderInternalUserRequests(){
+ var box=$('internal-user-requests-list');if(!box)return;
+ box.textContent='';
+ var count=$('internal-user-requests-count');if(count)count.textContent=internalUserRequests.length+' طلب بانتظار المراجعة';
+ if(!internalUserRequests.length){box.appendChild(makeEmpty('لا توجد طلبات مستخدمين محليين معلّقة حالياً.'));return}
+ internalUserRequests.forEach(function(application){
+  var row=document.createElement('section');row.className='directory-row';
+  var identity=document.createElement('div');identity.className='directory-email';
+  var title=document.createElement('strong');title.textContent=(application.displayName||'مستخدم جديد')+' — '+application.username;title.dir='auto';identity.appendChild(title);
+  var meta=document.createElement('div');meta.className='directory-meta';
+  [application.jobTitle,application.department,application.employeeNumber?'الرقم الوظيفي: '+application.employeeNumber:'',application.specialization?'التخصص: '+application.specialization:'',application.createdAt?'تاريخ الطلب: '+formatDate(application.createdAt):''].filter(Boolean).forEach(function(value){
+   var item=document.createElement('span');item.textContent=value;meta.appendChild(item);
+  });
+  var status=document.createElement('span');status.className='status-pill pending';status.textContent='بانتظار موافقة المدير';meta.appendChild(status);
+  identity.appendChild(meta);row.appendChild(identity);
+  var fields=document.createElement('div');fields.className='admin-grid';
+  function requestField(labelText,value,maxLength,placeholder){
+   var label=document.createElement('label');label.className='admin-field';label.appendChild(document.createTextNode(labelText));
+   var input=document.createElement('input');input.type='text';input.maxLength=maxLength;input.value=value||'';input.placeholder=placeholder||'';input.dir='auto';label.appendChild(input);fields.appendChild(label);return input;
+  }
+  var displayName=requestField('الاسم الظاهر',application.displayName,80,'الاسم الكامل');
+  var jobTitle=requestField('المسمى الوظيفي',application.jobTitle,100,'المسمى الوظيفي');
+  var department=requestField('القسم',application.department,100,'القسم أو الإدارة');
+  var employeeNumber=requestField('الرقم الوظيفي',application.employeeNumber,50,'اختياري');
+  var specialization=requestField('التخصص',application.specialization,120,'اختياري');
+  row.appendChild(fields);
+  var actions=document.createElement('div');actions.className='reminder-actions';
+  var approve=document.createElement('button');approve.type='button';approve.className='btn primary';approve.textContent='قبول وإنشاء الحساب';
+  approve.addEventListener('click',function(){
+   if(displayName.value.trim().length<2||jobTitle.value.trim().length<2){$('internal-user-requests-status').textContent='أدخل الاسم الظاهر والمسمى الوظيفي قبل الموافقة.';return}
+   if(!confirm('هل تريد الموافقة على إنشاء المستخدم المحلي "'+application.username+'"؟ سيُنشأ كمستخدم عادي دون صلاحيات إدارية.'))return;
+   approve.disabled=true;reject.disabled=true;
+   request('/api/admin/internal-user-requests/approve','POST',{
+    username:application.username,displayName:displayName.value.trim(),jobTitle:jobTitle.value.trim(),
+    department:department.value.trim(),employeeNumber:employeeNumber.value.trim(),specialization:specialization.value.trim()
+   },adminToken).then(function(){
+    $('internal-user-requests-status').textContent='تم اعتماد المستخدم المحلي '+application.username+' وإنشاء حسابه كمستخدم عادي.';
+    return Promise.all([loadInternalUserRequests(),loadInternalUsers()]);
+   }).catch(function(error){$('internal-user-requests-status').textContent='تعذّرت الموافقة على الطلب: '+error.message})
+    .finally(function(){approve.disabled=false;reject.disabled=false});
+  });
+  var reject=document.createElement('button');reject.type='button';reject.className='btn';reject.textContent='رفض الطلب';
+  reject.addEventListener('click',function(){
+   var reason=window.prompt('سبب رفض طلب المستخدم المحلي (اختياري):','');
+   if(reason===null)return;
+   if(!confirm('هل تريد رفض طلب المستخدم المحلي "'+application.username+'"؟'))return;
+   approve.disabled=true;reject.disabled=true;
+   request('/api/admin/internal-user-requests/reject','POST',{username:application.username,reason:reason},adminToken)
+    .then(function(){$('internal-user-requests-status').textContent='تم رفض طلب المستخدم المحلي '+application.username+'.';return loadInternalUserRequests()})
+    .catch(function(error){$('internal-user-requests-status').textContent='تعذّر رفض الطلب: '+error.message})
+    .finally(function(){approve.disabled=false;reject.disabled=false});
+  });
+  actions.appendChild(approve);actions.appendChild(reject);row.appendChild(actions);box.appendChild(row);
+ });
+}
+async function loadInternalUserRequests(){
+ var status=$('internal-user-requests-status');if(!status)return;
+ var button=$('refresh-internal-user-requests');if(button)button.disabled=true;
+ status.textContent='جارٍ تحميل طلبات المستخدمين المحليين…';
+ try{
+  var result=await request('/api/admin/internal-user-requests','GET',null,adminToken);
+  internalUserRequests=Array.isArray(result.requests)?result.requests:[];
+  renderInternalUserRequests();
+  status.textContent=internalUserRequests.length?'تم تحميل الطلبات المحلية المعلّقة.':'لا توجد طلبات مستخدمين محليين معلّقة.';
+ }catch(error){internalUserRequests=[];renderInternalUserRequests();status.textContent='تعذّر تحميل الطلبات المحلية: '+error.message}
+ finally{if(button)button.disabled=false}
+}
+
 async function loadMemberRequests(){
  var status=$('member-requests-status'),button=$('refresh-member-requests');if(!status||!button)return;
  button.disabled=true;status.textContent='جارٍ تحميل طلبات العضوية…';
@@ -1272,21 +1248,13 @@ document.addEventListener('DOMContentLoaded',async function(){
   $('refresh-system-health').addEventListener('click',loadSystemHealth);
   loadSystemSettings();loadSystemHealth();
  }
- if(adminContext.canManageOrganizationDirectory){
-  $('organization-directory-panel').hidden=false;
-  $('save-organization-directory').addEventListener('click',saveOrganizationDirectory);
-  Array.prototype.forEach.call(document.querySelectorAll('[data-org-add]'),function(button){button.addEventListener('click',function(){addOrganizationItem(button.getAttribute('data-org-add'))})});
-  loadOrganizationDirectory();
-  $('run-organization-reconciliation').addEventListener('click',loadOrganizationReconciliation);
-  $('organization-reconciliation-search').addEventListener('input',renderOrganizationReconciliation);
-  $('organization-reconciliation-filter').addEventListener('change',renderOrganizationReconciliation);
- }
  if(adminContext.canManageMemberPermissions){
   $('save-all').addEventListener('click',saveAll);
   $('directory-search').addEventListener('input',renderDirectory);
   $('refresh-users').addEventListener('click',function(){loadRegisteredUsers(true)});
   $('load-more-users').addEventListener('click',function(){loadRegisteredUsers(false)});
   $('refresh-member-requests').addEventListener('click',loadMemberRequests);
+  $('refresh-internal-user-requests').addEventListener('click',loadInternalUserRequests);
  }
  if(adminContext.canManageGlobalSettings){
   $('rem-save').addEventListener('click',upsertReminder);
@@ -1310,6 +1278,7 @@ document.addEventListener('DOMContentLoaded',async function(){
  if(adminContext.canManageMemberPermissions){
   loadRegisteredUsers(true);
   loadMemberRequests();
+  loadInternalUserRequests();
  }
  if(!adminContext.isAssistant)loadInternalUsers();
  if(adminContext.isOwner===true&&adminContext.role==='owner'){

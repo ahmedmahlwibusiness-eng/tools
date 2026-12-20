@@ -311,6 +311,7 @@ const MEMBER_PREFIX = "member-directory:";
 const MEMBER_REQUEST_PREFIX = "member-request:";
 const ACCOUNT_APPEARANCE_PREFIX = "account-appearance-v1:";
 const INTERNAL_USER_PREFIX = "internal-user:";
+const INTERNAL_USER_REQUEST_PREFIX = "internal-user-request:";
 const ORGANIZATION_DIRECTORY_KEY = "organization-directory-v1";
 const INTERNAL_ACCESS_KEY = "internal-tool-access-v1";
 const INTERNAL_AUDIT_PREFIX = "internal-audit:";
@@ -1120,6 +1121,18 @@ async function saveInternalAccount(env, username, data) {
   };
   await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
   return user;
+}
+async function internalRequestRateAllowed(request, env) {
+  if (!env.ACCESS_KV) return false;
+  const ip = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 100);
+  const key = "internal-request-rate:" + await sha256Hex(ip);
+  const now = Date.now();
+  const prior = await env.ACCESS_KV.get(key, "json");
+  const sameWindow = prior && Number(prior.windowStart) > now - 15 * 60 * 1000;
+  const count = sameWindow ? Number(prior.count || 0) : 0;
+  if (count >= 5) return false;
+  await env.ACCESS_KV.put(key, JSON.stringify({ windowStart: sameWindow ? Number(prior.windowStart) : now, count: count + 1 }), { expirationTtl: 900 });
+  return true;
 }
 async function internalLoginRateAllowed(request, env) {
   const ip = String(request.headers.get("CF-Connecting-IP") || "unknown").slice(0, 100);
@@ -2723,6 +2736,7 @@ async function listPendingMemberRequests(env) {
       uid: String(record.uid || String(item.name).slice(MEMBER_REQUEST_PREFIX.length)),
       email: String(record.email || "").trim().toLowerCase(),
       displayName: String(record.displayName || "").slice(0, 80),
+      jobTitle: String(record.jobTitle || "").slice(0, 100),
       department: String(record.department || "").slice(0, 100),
       emailVerified: record.emailVerified === true,
       signInProvider: String(record.signInProvider || ""),
@@ -6112,6 +6126,44 @@ const origin = request.headers.get("Origin") || "";
       }
     }
 
+    if (url.pathname === "/api/auth/internal/request" && request.method === "POST") {
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة طلبات المستخدم المحلي غير متاحة حالياً." } }, 503, cors);
+      try {
+        if (!(await internalRequestRateAllowed(request, env))) return json({ error: { message: "وصلت إلى الحد المؤقت لطلبات التسجيل من هذا الاتصال. حاول بعد 15 دقيقة." } }, 429, cors);
+        const raw = await request.text();
+        if (raw.length > 10000) return json({ error: { message: "بيانات الطلب أكبر من الحجم المسموح." } }, 413, cors);
+        const data = JSON.parse(raw || "{}");
+        const username = normalizeInternalUsername(data.username);
+        const displayName = String(data.displayName || "").trim().slice(0, 80);
+        const jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+        const employeeNumber = String(data.employeeNumber || "").trim().slice(0, 50);
+        const department = String(data.department || "").trim().slice(0, 100);
+        const specialization = String(data.specialization || "").trim().slice(0, 120);
+        if (displayName.length < 2) return json({ error: { message: "أدخل الاسم الكامل." } }, 400, cors);
+        if (jobTitle.length < 2) return json({ error: { message: "المسمى الوظيفي مطلوب." } }, 400, cors);
+        const passwordRecord = await createInternalPasswordRecord(data.password);
+        if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json")) {
+          return json({ error: { message: "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." } }, 409, cors);
+        }
+        const key = INTERNAL_USER_REQUEST_PREFIX + username;
+        const previous = await env.ACCESS_KV.get(key, "json");
+        if (previous && previous.status === "pending") {
+          return json({ error: { message: "يوجد طلب تسجيل معلّق بهذا الاسم بالفعل." } }, 409, cors);
+        }
+        const now = new Date().toISOString();
+        const application = {
+          requestType: "local", username, displayName, jobTitle, employeeNumber, department, specialization,
+          passwordRecord, status: "pending", createdAt: now, updatedAt: now,
+          sourceIpHash: await sha256Hex(String(request.headers.get("CF-Connecting-IP") || "unknown"))
+        };
+        await env.ACCESS_KV.put(key, JSON.stringify(application));
+        return json({ ok: true, status: "pending", username, createdAt: now,
+          message: "تم إرسال طلب إنشاء المستخدم المحلي إلى مدير النظام للمراجعة. لن يعمل الدخول قبل الموافقة." }, 202, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر إرسال طلب المستخدم المحلي." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/auth/internal/login" && request.method === "POST") {
       if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات الداخلية غير متاحة حالياً." } }, 503, cors);
       let data;
@@ -6122,6 +6174,12 @@ const origin = request.headers.get("Origin") || "";
       try {
         if (!(await internalLoginRateAllowed(request, env))) return json({ error: { message: "محاولات دخول كثيرة من هذا الاتصال. حاول بعد 15 دقيقة." } }, 429, cors);
         const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
+        if (!user) {
+          const pending = await env.ACCESS_KV.get(INTERNAL_USER_REQUEST_PREFIX + username, "json");
+          if (pending && pending.status === "pending") {
+            return json({ error: { message: "طلب المستخدم المحلي قيد مراجعة المدير. ستتمكن من الدخول بعد الموافقة." } }, 403, cors);
+          }
+        }
         if (!user || user.enabled !== true || !(await verifyInternalPassword(data.password, user.password))) {
           return json({ error: { message: "اسم المستخدم أو كلمة المرور غير صحيحة، أو أن الحساب موقوف." } }, 401, cors);
         }
@@ -6303,9 +6361,11 @@ const origin = request.headers.get("Origin") || "";
         const body = await request.json().catch(() => ({}));
         const now = new Date().toISOString();
         const requestedName = String(body.displayName || claims.name || claims.displayName || email.split("@")[0] || email).trim().slice(0, 80);
+        const requestedJobTitle = String(body.jobTitle || previous && previous.jobTitle || "").trim().slice(0, 100);
+        if (requestedJobTitle.length < 2) return json({ error: { message: "المسمى الوظيفي مطلوب لإرسال طلب العضوية." } }, 400, cors);
         const linkedProviders = firebaseLinkedProviders(claims);
         const record = {
-          uid, email, displayName: requestedName,
+          uid, email, displayName: requestedName, jobTitle: requestedJobTitle,
           department: String(body.department || previous && previous.department || "").trim().slice(0, 100),
           emailVerified: claims.email_verified === true,
           signInProvider: String(claims.firebase && claims.firebase.sign_in_provider || ""),
@@ -6445,6 +6505,64 @@ const origin = request.headers.get("Origin") || "";
     // Private internal communications: only verified members of a conversation can read its messages or files.
     // Shared online presence for every authenticated page in the tools system.
     // Each authenticated account owns a separate appearance profile shared across devices.
+    if (url.pathname === "/api/account/profile" && (request.method === "GET" || request.method === "PUT")) {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "سجّل الدخول أولاً." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن ملفات الحسابات غير متاح حالياً." } }, 503, cors);
+      try {
+        let record, storageKey, accountType, identifier;
+        if (identity.internal === true) {
+          identifier = String(identity.username || "").trim().toLowerCase();
+          storageKey = INTERNAL_USER_PREFIX + identifier;
+          record = identifier ? await env.ACCESS_KV.get(storageKey, "json") : null;
+          accountType = "local";
+        } else {
+          identifier = String(identity.claims && identity.claims.sub || "").trim();
+          storageKey = MEMBER_PREFIX + identifier;
+          record = identifier ? await env.ACCESS_KV.get(storageKey, "json") : null;
+          accountType = "email";
+          if (!record || String(record.approvalStatus || "approved") !== "approved" || String(record.accountStatus || "active") !== "active") {
+            return json({ error: { message: "ملف العضو غير متاح أو أن العضوية غير معتمدة." } }, 403, cors);
+          }
+        }
+        if (!record) return json({ error: { message: "ملف الحساب غير موجود." } }, 404, cors);
+        if (request.method === "PUT") {
+          const raw = await request.text();
+          if (raw.length > 8000) return json({ error: { message: "بيانات الملف الشخصي أكبر من الحجم المسموح." } }, 413, cors);
+          const data = JSON.parse(raw || "{}");
+          const displayName = String(data.displayName === undefined ? record.displayName || "" : data.displayName).trim().slice(0, 80);
+          const jobTitle = String(data.jobTitle === undefined ? record.jobTitle || "" : data.jobTitle).trim().slice(0, 100);
+          const department = String(data.department === undefined ? record.department || "" : data.department).trim().slice(0, 100);
+          const employeeNumber = String(data.employeeNumber === undefined ? record.employeeNumber || "" : data.employeeNumber).trim().slice(0, 50);
+          const specialization = String(data.specialization === undefined ? record.specialization || "" : data.specialization).trim().slice(0, 120);
+          if (displayName.length < 2) return json({ error: { message: "الاسم الظاهر يجب ألا يقل عن حرفين." } }, 400, cors);
+          if (jobTitle.length < 2) return json({ error: { message: "المسمى الوظيفي مطلوب." } }, 400, cors);
+          Object.assign(record, { displayName, jobTitle, department, employeeNumber, specialization, updatedAt: new Date().toISOString() });
+          await env.ACCESS_KV.put(storageKey, JSON.stringify(record));
+          if (accountType === "email") {
+            const access = await readAccess(env);
+            access.userNames = access.userNames || {};
+            access.userNames[record.email] = displayName;
+            await env.ACCESS_KV.put(ACCESS_KEY, JSON.stringify(access));
+          } else {
+            await recordInternalAudit(env, identity, "profile_updated", identifier);
+          }
+        }
+        const profile = {
+          accountType, username: accountType === "local" ? identifier : "",
+          email: String(record.email || (accountType === "local" ? internalUserEmail(identifier) : identity.email) || ""),
+          displayName: String(record.displayName || ""), jobTitle: String(record.jobTitle || ""),
+          department: String(record.department || ""), employeeNumber: String(record.employeeNumber || ""),
+          specialization: String(record.specialization || ""),
+          role: accountType === "local" ? String(record.role || "user") : "member"
+        };
+        return json({ ok: true, profile, updatedAt: record.updatedAt || "" }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل أو حفظ الملف الشخصي." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/account/appearance" && (request.method === "GET" || request.method === "PUT")) {
       let identity;
       try { identity = await authenticated(request, env); }
@@ -8292,6 +8410,95 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
     }
 
 
+    if (url.pathname === "/api/admin/internal-user-requests" && request.method === "GET") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "مراجعة طلبات المستخدمين المحليين متاحة لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن طلبات الحسابات غير متاح." } }, 503, cors);
+      try {
+        const page = await env.ACCESS_KV.list({ prefix: INTERNAL_USER_REQUEST_PREFIX, limit: 1000 });
+        const requests = await Promise.all((page.keys || []).map(async item => {
+          const record = await env.ACCESS_KV.get(item.name, "json");
+          if (!record || record.status !== "pending") return null;
+          return {
+            username: String(record.username || String(item.name).slice(INTERNAL_USER_REQUEST_PREFIX.length)),
+            displayName: String(record.displayName || "").slice(0, 80),
+            jobTitle: String(record.jobTitle || "").slice(0, 100),
+            employeeNumber: String(record.employeeNumber || "").slice(0, 50),
+            department: String(record.department || "").slice(0, 100),
+            specialization: String(record.specialization || "").slice(0, 120),
+            createdAt: record.createdAt || "", status: record.status, requestType: "local"
+          };
+        }));
+        const rows = requests.filter(Boolean).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return json({ requests: rows, summary: { pending: rows.length } }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر تحميل طلبات المستخدمين المحليين." } }, 503, cors);
+      }
+    }
+
+    if (/^\/api\/admin\/internal-user-requests\/(approve|reject)$/.test(url.pathname) && request.method === "POST") {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message } }, 401, cors); }
+      if (!canManageMemberPermissions(auth, env)) return json({ error: { message: "البت في طلبات المستخدمين المحليين متاح لمالك النظام فقط." } }, 403, cors);
+      if (!env.ACCESS_KV) return json({ error: { message: "مخزن الحسابات غير متاح." } }, 503, cors);
+      try {
+        const data = await request.json();
+        const username = normalizeInternalUsername(data.username);
+        const key = INTERNAL_USER_REQUEST_PREFIX + username;
+        const application = await env.ACCESS_KV.get(key, "json");
+        if (!application || application.status !== "pending") return json({ error: { message: "طلب المستخدم غير موجود أو سبق البت فيه." } }, 404, cors);
+        const action = url.pathname.endsWith("/approve") ? "approve" : "reject";
+        const now = new Date().toISOString();
+        const actor = String(auth.username || auth.email || "system").slice(0, 120);
+        if (action === "approve") {
+          if (await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json")) {
+            return json({ error: { message: "اسم المستخدم أصبح مستخدماً بالفعل. حدّث الطلب قبل الموافقة." } }, 409, cors);
+          }
+          const passwordRecord = application.passwordRecord;
+          if (!passwordRecord || passwordRecord.algorithm !== "PBKDF2-SHA256" || !passwordRecord.salt || !passwordRecord.hash) {
+            return json({ error: { message: "بيانات كلمة المرور في الطلب غير صالحة. اطلب من المستخدم إعادة التسجيل." } }, 409, cors);
+          }
+          const user = {
+            username,
+            displayName: String(data.displayName || application.displayName || username).trim().slice(0, 80),
+            jobTitle: String(data.jobTitle || application.jobTitle || "").trim().slice(0, 100),
+            employeeNumber: String(data.employeeNumber === undefined ? application.employeeNumber || "" : data.employeeNumber).trim().slice(0, 50),
+            department: String(data.department === undefined ? application.department || "" : data.department).trim().slice(0, 100),
+            specialization: String(data.specialization === undefined ? application.specialization || "" : data.specialization).trim().slice(0, 120),
+            role: "user", assistantScopes: [], enabled: true, mustChangePassword: false,
+            password: passwordRecord, createdAt: application.createdAt || now, updatedAt: now, lastLoginAt: "",
+            registrationSource: "self_request", approvedAt: now, approvedBy: actor
+          };
+          if (user.displayName.length < 2 || user.jobTitle.length < 2) return json({ error: { message: "الاسم الظاهر والمسمى الوظيفي مطلوبان لاعتماد الحساب." } }, 400, cors);
+          await env.ACCESS_KV.put(INTERNAL_USER_PREFIX + username, JSON.stringify(user));
+          application.status = "approved";
+          application.displayName = user.displayName; application.jobTitle = user.jobTitle;
+          application.employeeNumber = user.employeeNumber; application.department = user.department;
+          application.specialization = user.specialization; application.passwordRecord = null;
+          application.decidedAt = now; application.decidedBy = actor;
+          await env.ACCESS_KV.put(key, JSON.stringify(application));
+          await recordInternalAudit(env, auth, "internal_user_request_approved", username);
+          return json({ ok: true, status: "approved", user: {
+            username, displayName: user.displayName, jobTitle: user.jobTitle,
+            employeeNumber: user.employeeNumber, department: user.department,
+            specialization: user.specialization, role: "user", enabled: true
+          } }, 200, cors);
+        }
+        application.status = "rejected";
+        application.rejectionReason = String(data.reason || "").trim().slice(0, 300);
+        application.passwordRecord = null;
+        application.decidedAt = now; application.decidedBy = actor;
+        await env.ACCESS_KV.put(key, JSON.stringify(application));
+        await recordInternalAudit(env, auth, "internal_user_request_rejected", username);
+        return json({ ok: true, status: "rejected" }, 200, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر البت في طلب المستخدم المحلي." } }, 400, cors);
+      }
+    }
+
     if (url.pathname === "/api/admin/member-requests" && request.method === "GET") {
       let auth;
       try { auth = await authenticated(request, env); }
@@ -8322,7 +8529,7 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
             return json({ error: { message: "لا يمكن قبول الطلب قبل تأكيد صاحب الحساب لبريده الإلكتروني." } }, 409, cors);
           }
           const displayName = String(data.displayName || application.displayName || application.email.split("@")[0]).trim().slice(0, 80);
-          const jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+          const jobTitle = String(data.jobTitle || application.jobTitle || "").trim().slice(0, 100);
           const department = String(data.department || application.department || "").trim().slice(0, 100);
           const member = {
             uid: application.uid, email: application.email,
