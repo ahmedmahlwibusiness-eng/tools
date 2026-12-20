@@ -50,7 +50,7 @@ async function sharedAsk(prompt,images,opt){
   var tg=g.TG,token=tg&&tg.getIdToken?await tg.getIdToken():null;
   if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول إلى الموقع ثم أعد المحاولة.');
   var url=AI.sharedUrl()+(opt&&opt.freeModel==="pdf-page-review"?'/api/ai/pdf-review':'/api/ai');
-  var body=JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,stream:!!opt.stream,
+  var body=JSON.stringify({prompt:String(prompt||''),contents:Array.isArray(opt.contents)?opt.contents:null,systemInstruction:opt.systemInstruction||null,images:(images||[]),json:!!opt.json,stream:!!opt.stream,
     temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
     maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||''),task:opt.freeModel||''});
   var retryDelays=[1200,2600],lastError=null;
