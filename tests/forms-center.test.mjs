@@ -50,7 +50,7 @@ test('document preview uses safe text nodes and exposes print-to-A4 output', () 
   assert.ok(script.includes('window.print()'));
   assert.ok(styles.includes('@page{size:A4'));
   assert.ok(styles.includes('@media print'));
-  assert.ok(page.includes('id="forms-preview"'));
+  assert.ok(page.includes('id="forms-preview-panel"'));
   assert.ok(page.includes('id="forms-print"'));
 });
 
