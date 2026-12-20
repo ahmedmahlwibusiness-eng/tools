@@ -453,7 +453,7 @@ test('screenshot analysis renders a before-after responsive layout preview with 
   assert.match(aiScript, /function normalizeLayout\(raw,data\)/);
   assert.match(aiScript, /function renderLayoutPreview\(\)/);
   assert.match(aiScript, /function drawMockLayout\(parent,layout\)/);
-  assert.match(aiScript, /data-device/);
+  assert.match(aiScript, /frame.dataset.device=layoutDevice/);
   assert.match(aiScript, /layoutProposal\.review='approved'/);
   assert.match(aiScript, /layoutProposal\.review='rejected'/);
   assert.match(aiScript, /applied:false/);
