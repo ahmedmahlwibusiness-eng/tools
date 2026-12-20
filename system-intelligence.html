@@ -112,11 +112,23 @@
    <span id="si-ai-image-name" class="si-ai-file-name">لم يتم اختيار صورة</span>
    <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>حلّل الصفحة واقترح التصميم</button>
   </div>
-  <label class="si-ai-page-label">الصفحة المراد تحسينها (اختياري)<input id="si-ai-page-context" type="text" maxlength="240" placeholder="مثال: budget.html — صفحة الموازنة التقديرية"></label>
+  <label class="si-ai-page-label">مسار ملف الصفحة المراد تحسينها<input id="si-ai-page-context" type="text" maxlength="240" placeholder="مثال: budget.html أو /tools/budget.html" autocomplete="off" spellcheck="false"></label>
   <div id="si-ai-image-preview" class="si-ai-preview" hidden></div>
   <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">ارفع لقطة شاشة؛ ستظهر مقارنة بين الشكل الحالي والتصميم المقترح قبل اعتماد أي تعديل.</div>
   <div id="si-ai-results" class="si-ai-results" hidden></div>
   <section id="si-ai-layout-preview" class="si-ai-layout-preview" aria-live="polite" hidden></section>
+  <section id="si-ai-sandbox-panel" class="si-ai-sandbox-panel" hidden>
+   <div class="si-ai-sandbox-heading">
+    <div><span class="si-section-kicker">ISOLATED PAGE WORKSPACE</span><h3>نسخة العمل التجريبية</h3><p>تُحمّل نسخة HTML منفصلة بلا JavaScript أو روابط تنفيذية أو إرسال نماذج. التغييرات تبقى في هذه المعاينة فقط.</p></div>
+    <span class="si-ai-sandbox-badge">معزولة عن الأصل</span>
+   </div>
+   <div class="si-ai-sandbox-actions">
+    <button id="si-ai-create-sandbox" class="si-btn primary" type="button" disabled>إنشاء نسخة تجريبية آمنة</button>
+    <button id="si-ai-clear-sandbox" class="si-btn secondary" type="button" disabled>إلغاء النسخة التجريبية</button>
+   </div>
+   <div id="si-ai-sandbox-status" class="si-ai-sandbox-status" role="status" aria-live="polite">حلّل الصورة أولاً، ثم أدخل مسار ملف HTML لإنشاء نسخة مؤقتة.</div>
+   <div id="si-ai-sandbox-workspace" class="si-ai-sandbox-workspace" hidden></div>
+  </section>
  </section>
 
  <section class="si-panel si-repair-panel">
@@ -148,6 +160,6 @@
 <script>TG.init()</script>
 <script src="assets/system-intelligence-architect.js?v=4"></script>
 <script src="assets/system-intelligence.js?v=7"></script>
-<script src="assets/system-intelligence-ai.js?v=2"></script>
+<script src="assets/system-intelligence-ai.js?v=3"></script>
 </body>
 </html>
