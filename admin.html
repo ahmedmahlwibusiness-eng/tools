@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <meta name="robots" content="noindex"><title>إعدادات مركز الأدوات</title>
-<link rel="stylesheet" href="assets/tools.css?v=45"><link rel="stylesheet" href="assets/admin-compact.css?v=4"><link rel="stylesheet" href="assets/admin-modern.css?v=1">
+<link rel="stylesheet" href="assets/tools.css?v=45"><link rel="stylesheet" href="assets/admin-compact.css?v=4"><link rel="stylesheet" href="assets/admin-modern.css?v=2">
 <style>
 :root{--admin-radius:20px}
 .admin-shell{width:min(1500px,calc(100% - 3rem));margin:0 auto;padding:1.5rem 0 4rem;display:grid;gap:1rem}
@@ -87,17 +87,17 @@
    <span class="admin-brand-copy"><strong>مركز الأدوات</strong><small>تطوير الذات وتنمية المهارات</small></span>
   </a>
   <div class="admin-sidebar-label">مساحة الإدارة</div>
-  <nav class="admin-side-nav" aria-label="أقسام الإعدادات">
+  <nav class="admin-side-nav" aria-label="أقسام لوحة الإدارة">
+   <button type="button" data-admin-nav-target="home" class="is-active" aria-current="page"><span class="admin-side-icon">⌂</span><span>الرئيسية</span></button>
    <button type="button" data-admin-nav-target="accounts"><span class="admin-side-icon">♙</span><span>المستخدمون والحسابات</span></button>
    <button type="button" data-admin-nav-target="access"><span class="admin-side-icon">▣</span><span>الصلاحيات والأدوار</span></button>
-   <button type="button" data-admin-nav-target="system"><span class="admin-side-icon">⌘</span><span>الدليل والتنظيم</span></button>
-   <button type="button" data-admin-nav-target="general"><span class="admin-side-icon">⚙</span><span>الإعدادات العامة</span></button>
+   <button type="button" data-admin-nav-target="system"><span class="admin-side-icon">⌘</span><span>الهيكل التنظيمي</span></button>
+   <button type="button" data-admin-nav-target="general"><span class="admin-side-icon">⚙</span><span>النظام والأمان</span></button>
    <button type="button" data-admin-nav-target="reminders"><span class="admin-side-icon">♧</span><span>التنبيهات والتذكيرات</span></button>
   </nav>
   <div class="admin-sidebar-bottom">
    <a href="enterprise-admin.html"><span>▦</span> إدارة الشركات والأقسام</a>
    <a id="system-intelligence-link" href="system-intelligence.html" hidden><span>✦</span> مركز ذكاء النظام</a>
-   <a href="./"><span>↩</span> العودة إلى مركز الأدوات</a>
    <div class="admin-sidebar-footnote"><span class="admin-live-dot"></span> لوحة إدارة مركز الأدوات</div>
   </div>
  </aside>
@@ -106,7 +106,7 @@
   <header class="admin-topbar">
    <div class="admin-topbar-leading">
     <button class="admin-menu-toggle" id="admin-menu-toggle" type="button" aria-label="فتح قائمة الإدارة" aria-expanded="false">☰</button>
-    <div class="admin-breadcrumb"><span>مركز الأدوات</span><i>/</i><strong>الإعدادات والإدارة</strong></div>
+    <div class="admin-breadcrumb"><span>مركز الأدوات</span><i>/</i><strong id="admin-current-section">الرئيسية</strong></div>
    </div>
    <div class="admin-topbar-actions">
     <span class="admin-topbar-state"><span class="admin-live-dot"></span> مساحة إدارية آمنة</span>
@@ -116,35 +116,35 @@
   <main class="admin-shell">
 <header class="admin-hero">
  <div class="hero-copy">
-  <span class="hero-tag">⚙ لوحة المدير الرئيسية</span>
-  <h1>إعدادات مركز الأدوات</h1>
-  <p>إدارة الحسابات والصلاحيات والتذكيرات من مكان واحد.</p>
+  <span class="hero-tag">مساحة الإدارة</span>
+  <h1>لوحة الإدارة</h1>
+  <p>إدارة المستخدمين والصلاحيات والهيكل التنظيمي وإعدادات النظام من مساحة واحدة.</p>
  </div>
- <div style="display:flex;gap:.55rem;flex-wrap:wrap"><a class="btn admin-back-link" href="enterprise-admin.html">🏢 إدارة الشركات والأقسام</a><a class="btn admin-back-link" href="./">العودة إلى مركز الأدوات ←</a></div>
 </header>
 
 <div id="admin-status" class="auth-card">جارٍ التحقق من صلاحيات المدير…</div>
 
 <section id="admin-panel" class="admin-panel" hidden>
- <section class="admin-overview" id="admin-overview" hidden aria-label="اختصارات الإدارة">
-  <div class="admin-overview-heading"><div><span class="admin-overview-eyebrow">نظرة عامة</span><h2>إدارة المركز من مكان واحد</h2><p>اختر المجال الذي تريد إدارته، وستبقى إعداداتك ضمن مساحة موحدة.</p></div><span class="admin-overview-mark" aria-hidden="true">✦</span></div>
-  <div class="admin-summary-grid">
-   <button type="button" class="admin-summary-card" data-admin-nav-target="accounts"><span class="admin-summary-icon users">♙</span><span class="admin-summary-copy"><strong>المستخدمون والحسابات</strong><small>حسابات الدخول الداخلية والعضويات</small></span><span class="admin-summary-arrow">←</span></button>
-   <button type="button" class="admin-summary-card" data-admin-nav-target="access"><span class="admin-summary-icon shield">▣</span><span class="admin-summary-copy"><strong>الصلاحيات والأدوار</strong><small>تحديد الأدوات والمهام المسموح بها</small></span><span class="admin-summary-arrow">←</span></button>
-   <button type="button" class="admin-summary-card" data-admin-nav-target="system"><span class="admin-summary-icon tools">⌘</span><span class="admin-summary-copy"><strong>الدليل والتنظيم</strong><small>الأقسام والمسميات والهيكل الإداري</small></span><span class="admin-summary-arrow">←</span></button>
-   <button type="button" class="admin-summary-card" data-admin-nav-target="reminders"><span class="admin-summary-icon alerts">♧</span><span class="admin-summary-copy"><strong>التنبيهات والتذكيرات</strong><small>إدارة الرسائل والتنبيهات العامة</small></span><span class="admin-summary-arrow">←</span></button>
-   <button type="button" class="admin-summary-card" data-admin-nav-target="general"><span class="admin-summary-icon settings">⚙</span><span class="admin-summary-copy"><strong>الإعدادات العامة</strong><small>هوية المركز والمظهر والوحدات والأمان</small></span><span class="admin-summary-arrow">←</span></button>
-   <a id="system-intelligence-shortcut" class="admin-summary-card" href="system-intelligence.html" hidden><span class="admin-summary-icon tools">✦</span><span class="admin-summary-copy"><strong>مركز ذكاء النظام</strong><small>فحص بصري وتشخيص الإعدادات والخدمات والتقارير</small></span><span class="admin-summary-arrow">←</span></a>
-  </div>
- </section>
- <nav class="admin-tabs" aria-label="أقسام إعدادات مركز الأدوات" role="tablist">
-  <button class="admin-tab is-active" type="button" role="tab" aria-selected="true" data-admin-tab="accounts"> <span>👥</span> الحسابات والصلاحيات</button>
-  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="access"><span>🛡️</span> إدارة الصلاحيات</button>
-  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="system"><span>⚙️</span> إعدادات النظام</button>
-  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="general" data-admin-owner-only hidden><span>🎛️</span> الإعدادات العامة</button>
-  <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="reminders"><span>🔔</span> التذكيرات والتنبيهات</button>
- </nav>
- <div class="admin-tab-panel" data-admin-panel="accounts">
+ <div class="admin-tab-panel admin-home-panel" data-admin-panel="home">
+  <section class="admin-overview" id="admin-overview" aria-label="ملخص الإدارة">
+   <div class="admin-overview-heading">
+    <div><span class="admin-overview-eyebrow">نظرة عامة</span><h2>ملخص مركز الأدوات</h2><p>تابع العضويات والعمليات الإدارية المهمة من مكان واحد.</p></div>
+    <span class="admin-overview-mark" aria-hidden="true">✦</span>
+   </div>
+   <div class="admin-home-note">
+    <span class="admin-home-note-icon" aria-hidden="true">✓</span>
+    <div><strong>مساحة إدارية موحّدة</strong><p>اختر القسم من القائمة الجانبية. كل وظيفة لها موضع واحد، وتظهر الأقسام المتاحة حسب صلاحية حسابك.</p></div>
+   </div>
+   <div class="admin-grid member-summary-grid" id="admin-member-summary-grid" hidden aria-label="ملخص العضويات" aria-live="polite">
+    <article class="admin-card"><small class="muted">طلبات معلّقة</small><strong id="member-summary-pending">—</strong></article>
+    <article class="admin-card"><small class="muted">أعضاء نشطون</small><strong id="member-summary-active">—</strong></article>
+    <article class="admin-card"><small class="muted">عضويات موقوفة</small><strong id="member-summary-suspended">—</strong></article>
+    <article class="admin-card"><small class="muted">طلبات مرفوضة</small><strong id="member-summary-rejected">—</strong></article>
+   </div>
+  </section>
+ </div>
+ 
+ <div class="admin-tab-panel" data-admin-panel="accounts" hidden>
  <section class="admin-card" id="internal-users-panel" aria-labelledby="internal-users-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
@@ -282,7 +282,42 @@
    <div class="directory-actions"><small class="muted">يعرض السجل الأحدث أولاً. التصفح محمي لمالك النظام وتُحذف السجلات تلقائياً بعد 180 يوماً.</small><button class="btn" id="internal-audit-load-more" type="button" hidden>تحميل المزيد</button></div>
   </details>
  </section>
- </div>
+ <details id="member-permissions-panel" class="admin-card admin-fold" aria-labelledby="directory-title">
+  <summary class="section-head admin-fold-summary">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">👥</span>
+    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>ابحث عن عضو، ثم افتح صلاحياته لتحديد الأدوات المتاحة.</p></div>
+   </div>
+   <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
+  </summary>
+  
+  <section class="admin-card" id="member-requests-panel" aria-labelledby="member-requests-title">
+   <div class="section-head">
+    <div><h3 id="member-requests-title">طلبات العضوية الجديدة</h3><p>راجع الطلبات، ثم اقبل العضوية أو ارفضها. لا يُقبل الطلب قبل تأكيد البريد الإلكتروني.</p></div>
+    <span class="directory-count" id="member-requests-count">جارٍ التحميل…</span>
+   </div>
+   <div class="directory-actions">
+    <small class="muted">عند القبول حدد الاسم الظاهر والمسمى الوظيفي والقسم. تظهر طرق الدخول المرتبطة، ويمكنك تعديل بيانات العضو أو إيقاف عضويته لاحقاً.</small>
+    <button class="btn" type="button" id="refresh-member-requests">↻ تحديث الطلبات</button>
+   </div>
+   <div id="member-requests-status" class="muted" aria-live="polite">جارٍ تحميل طلبات العضوية…</div>
+   <div id="member-requests-list" class="directory-list"></div>
+  </section>
+  <div class="directory-toolbar">
+   <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم أو المسمى الوظيفي…" aria-label="البحث في الأعضاء">
+   <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
+  </div>
+  <div class="directory-empty" style="text-align:right">
+   <strong>هنا تظهر الحسابات التي وافق عليها مدير النظام.</strong> يمكنك تعديل الاسم والمسمى الوظيفي والقسم وطرق الدخول والصلاحيات لكل عضو بشكل مستقل.
+  </div>
+  <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
+  <div id="directory-list" class="directory-list"></div>
+  <div class="directory-actions">
+   <small class="muted">حذف العضوية يزيل صلاحياتها وبياناتها الخاصة من مركز الأدوات، ويحاول حذف هوية Firebase أيضاً عند توافر تفويض الخدمة.</small>
+   <button class="btn" type="button" id="load-more-users" hidden>تحميل المزيد</button>
+  </div>
+ </details>
+  </div>
  <div class="admin-tab-panel" data-admin-panel="system" hidden>
  <section class="admin-card" id="organization-directory-panel" aria-labelledby="organization-directory-title" hidden>
   <div class="section-head"><div><h2 id="organization-directory-title">الدليل التنظيمي الموحد</h2><p>مصدر موحد للأقسام والمسميات الوظيفية والتخصصات داخل مركز الأدوات. لا يرتبط بنظام ERP.</p></div><span class="status-pill">إدارة مالك النظام</span></div>
@@ -302,7 +337,73 @@
    <p class="defaults-note">لا يوجد زر اعتماد في هذه المرحلة. بعد مراجعة التقرير سنجهز خطوة منفصلة لتطبيق التغييرات التي توافق عليها فقط.</p>
   </section>
  </section>
- <section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
+ 
+ </div>
+ 
+ <div class="admin-tab-panel" data-admin-panel="access" hidden>
+ <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
+  <div class="section-head">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🧰</span>
+    <div><h2 id="management-permissions-title">صلاحيات موظفي الإدارة</h2>
+     <p>حدّد الأدوات التي يستطيع كل حساب داخلي عادي استخدامها. هذه الصلاحيات منفصلة عن صلاحيات الأعضاء المسجلين بالبريد.</p>
+    </div>
+   </div>
+   <span class="status-pill">حسابات الإدارة الداخلية فقط</span>
+  </div>
+  <div class="directory-empty" style="text-align:right">
+   المدير المعيّن يستطيع توزيع أدوات المركز على الموظفين العاديين الذين تنشئ حساباتهم من قسم حسابات الدخول الداخلية. لا تظهر هنا حسابات المديرين ولا الأعضاء المسجلين.
+  </div>
+  <div class="directory-toolbar management-toolbar">
+   <input id="management-search" class="directory-search" type="search" placeholder="ابحث باسم الموظف أو اسم الدخول أو المسمى الوظيفي…" aria-label="البحث في موظفي الإدارة">
+   <span class="directory-count" id="management-count" aria-live="polite"></span>
+  </div>
+  <div id="management-permissions-status" class="muted" aria-live="polite">جارٍ تحميل حسابات موظفي الإدارة…</div>
+  <div id="management-permissions-list" class="directory-list"></div>
+  <div class="directory-actions">
+   <small class="muted">تُحفظ الصلاحيات لكل موظف بشكل مستقل، ولا تغيّر الصلاحيات الافتراضية للأعضاء.</small>
+   <button class="btn primary" type="button" id="save-management-permissions">حفظ صلاحيات موظفي الإدارة</button>
+  </div>
+ </section>
+
+ 
+
+ <details id="member-defaults-panel" class="admin-card admin-fold">
+  <summary class="section-head admin-fold-summary">
+   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأعضاء</h2><p>تُستخدم للحسابات الجديدة، ما لم تخصص للعضو صلاحية مختلفة.</p></div></div>
+  </summary>
+  <p class="defaults-note">كل أداة مستقلة؛ صلاحية PDF وOCR مرتبطة بأداتها الرئيسية.</p>
+  <div class="admin-grid" id="defaults"></div>
+ </details>
+ </div>
+ <div class="admin-tab-panel" data-admin-panel="reminders" hidden>
+<details id="global-reminders-panel" class="admin-card admin-fold" aria-labelledby="reminders-title">
+  <summary class="section-head admin-fold-summary">
+   <div style="display:flex;align-items:flex-start;gap:.8rem">
+    <span class="section-icon">🔔</span>
+    <div><h2 id="reminders-title">التذكيرات العامة</h2><p>انشر تنبيهاً يظهر لزوار المدونة ومركز الأدوات.</p></div>
+   </div>
+   <span class="status-pill">مشتركة مع المدونة والأدوات</span>
+  </summary>
+  <div class="admin-grid">
+   <label class="admin-field">عنوان التذكير<input id="rem-title" type="text" maxlength="120" placeholder="مثال: تنبيه مهم للزوار"></label>
+   <label class="admin-field">تاريخ انتهاء التذكير (اختياري)<input id="rem-expires" type="datetime-local"></label>
+   <label class="admin-field">تكرار إشعار التذكير<select id="rem-repeat"><option value="0">مرة واحدة فقط</option><option value="5">كل 5 دقائق</option><option value="10">كل 10 دقائق</option><option value="15">كل 15 دقيقة</option><option value="30">كل 30 دقيقة</option><option value="60">كل ساعة</option><option value="180">كل 3 ساعات</option><option value="360">كل 6 ساعات</option><option value="720">كل 12 ساعة</option><option value="1440">كل 24 ساعة</option></select></label>
+   <label class="admin-field" style="grid-column:1/-1">نص التذكير<textarea id="rem-message" rows="3" maxlength="1500" placeholder="اكتب تفاصيل التذكير هنا..."></textarea></label>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+   <label class="admin-check"><input id="rem-important" type="checkbox"> تذكير مهم</label>
+   <button class="btn primary" id="rem-save" type="button">نشر التذكير</button>
+   <button class="btn" id="rem-cancel" type="button" hidden>إلغاء التعديل</button>
+   <small id="reminders-msg" class="muted" aria-live="polite">يظهر في المدونة ومركز الأدوات.</small>
+  </div>
+  <div id="reminders-list" class="directory-list"></div>
+ </details>
+ </div>
+
+
+ <div class="admin-tab-panel" data-admin-panel="general" hidden>
+<section class="admin-card" id="budget-approval-mode-panel" hidden aria-labelledby="budget-approval-mode-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🛡️</span>
@@ -324,8 +425,7 @@
    <button class="btn primary" id="save-budget-multi-stage" type="button">حفظ إعداد الاعتماد</button>
   </div>
  </section>
- </div>
- <section class="admin-card" id="security-backup-panel" hidden aria-labelledby="security-backup-title">
+<section class="admin-card" id="security-backup-panel" hidden aria-labelledby="security-backup-title">
   <div class="section-head">
    <div style="display:flex;align-items:flex-start;gap:.8rem">
     <span class="section-icon">🛡️</span>
@@ -373,108 +473,7 @@
   </div>
   <p class="defaults-note">تُخزَّن النسخة على جهازك بعد التشفير. رموز الجلسات والتواجد والاشتراكات المؤقتة لا تُستعاد؛ سيحتاج المستخدمون إلى تسجيل الدخول مجدداً.</p>
  </section>
- <div class="admin-tab-panel" data-admin-panel="access" hidden>
- <section class="admin-card" id="management-permissions-panel" hidden aria-labelledby="management-permissions-title">
-  <div class="section-head">
-   <div style="display:flex;align-items:flex-start;gap:.8rem">
-    <span class="section-icon">🧰</span>
-    <div><h2 id="management-permissions-title">صلاحيات موظفي الإدارة</h2>
-     <p>حدّد الأدوات التي يستطيع كل حساب داخلي عادي استخدامها. هذه الصلاحيات منفصلة عن صلاحيات الأعضاء المسجلين بالبريد.</p>
-    </div>
-   </div>
-   <span class="status-pill">حسابات الإدارة الداخلية فقط</span>
-  </div>
-  <div class="directory-empty" style="text-align:right">
-   المدير المعيّن يستطيع توزيع أدوات المركز على الموظفين العاديين الذين تنشئ حساباتهم من قسم حسابات الدخول الداخلية. لا تظهر هنا حسابات المديرين ولا الأعضاء المسجلين.
-  </div>
-  <div class="directory-toolbar management-toolbar">
-   <input id="management-search" class="directory-search" type="search" placeholder="ابحث باسم الموظف أو اسم الدخول أو المسمى الوظيفي…" aria-label="البحث في موظفي الإدارة">
-   <span class="directory-count" id="management-count" aria-live="polite"></span>
-  </div>
-  <div id="management-permissions-status" class="muted" aria-live="polite">جارٍ تحميل حسابات موظفي الإدارة…</div>
-  <div id="management-permissions-list" class="directory-list"></div>
-  <div class="directory-actions">
-   <small class="muted">تُحفظ الصلاحيات لكل موظف بشكل مستقل، ولا تغيّر الصلاحيات الافتراضية للأعضاء.</small>
-   <button class="btn primary" type="button" id="save-management-permissions">حفظ صلاحيات موظفي الإدارة</button>
-  </div>
- </section>
 
- <details id="member-permissions-panel" class="admin-card admin-fold" aria-labelledby="directory-title">
-  <summary class="section-head admin-fold-summary">
-   <div style="display:flex;align-items:flex-start;gap:.8rem">
-    <span class="section-icon">👥</span>
-    <div><h2 id="directory-title">الأعضاء المسجلون</h2><p>ابحث عن عضو، ثم افتح صلاحياته لتحديد الأدوات المتاحة.</p></div>
-   </div>
-   <span class="directory-count" id="directory-count">لم يتم تحميل الحسابات بعد</span>
-  </summary>
-  <div class="admin-grid member-summary-grid" aria-label="ملخص العضويات">
-   <article class="admin-card"><small class="muted">طلبات معلّقة</small><strong id="member-summary-pending">—</strong></article>
-   <article class="admin-card"><small class="muted">أعضاء نشطون</small><strong id="member-summary-active">—</strong></article>
-   <article class="admin-card"><small class="muted">عضويات موقوفة</small><strong id="member-summary-suspended">—</strong></article>
-   <article class="admin-card"><small class="muted">طلبات مرفوضة</small><strong id="member-summary-rejected">—</strong></article>
-  </div>
-  <section class="admin-card" id="member-requests-panel" aria-labelledby="member-requests-title">
-   <div class="section-head">
-    <div><h3 id="member-requests-title">طلبات العضوية الجديدة</h3><p>راجع الطلبات، ثم اقبل العضوية أو ارفضها. لا يُقبل الطلب قبل تأكيد البريد الإلكتروني.</p></div>
-    <span class="directory-count" id="member-requests-count">جارٍ التحميل…</span>
-   </div>
-   <div class="directory-actions">
-    <small class="muted">عند القبول حدد الاسم الظاهر والمسمى الوظيفي والقسم. تظهر طرق الدخول المرتبطة، ويمكنك تعديل بيانات العضو أو إيقاف عضويته لاحقاً.</small>
-    <button class="btn" type="button" id="refresh-member-requests">↻ تحديث الطلبات</button>
-   </div>
-   <div id="member-requests-status" class="muted" aria-live="polite">جارٍ تحميل طلبات العضوية…</div>
-   <div id="member-requests-list" class="directory-list"></div>
-  </section>
-  <div class="directory-toolbar">
-   <input id="directory-search" class="directory-search" type="search" placeholder="ابحث بالبريد أو الاسم أو المسمى الوظيفي…" aria-label="البحث في الأعضاء">
-   <button class="btn" type="button" id="refresh-users">↻ تحديث القائمة</button>
-  </div>
-  <div class="directory-empty" style="text-align:right">
-   <strong>هنا تظهر الحسابات التي وافق عليها مدير النظام.</strong> يمكنك تعديل الاسم والمسمى الوظيفي والقسم وطرق الدخول والصلاحيات لكل عضو بشكل مستقل.
-  </div>
-  <div id="directory-status" class="muted" aria-live="polite">جارٍ تحميل الحسابات…</div>
-  <div id="directory-list" class="directory-list"></div>
-  <div class="directory-actions">
-   <small class="muted">حذف العضوية يزيل صلاحياتها وبياناتها الخاصة من مركز الأدوات، ويحاول حذف هوية Firebase أيضاً عند توافر تفويض الخدمة.</small>
-   <button class="btn" type="button" id="load-more-users" hidden>تحميل المزيد</button>
-  </div>
- </details>
-
- <details id="member-defaults-panel" class="admin-card admin-fold">
-  <summary class="section-head admin-fold-summary">
-   <div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🧩</span><div><h2>الصلاحيات الافتراضية للأعضاء</h2><p>تُستخدم للحسابات الجديدة، ما لم تخصص للعضو صلاحية مختلفة.</p></div></div>
-  </summary>
-  <p class="defaults-note">كل أداة مستقلة؛ صلاحية PDF وOCR مرتبطة بأداتها الرئيسية.</p>
-  <div class="admin-grid" id="defaults"></div>
- </details>
- </div>
- <div class="admin-tab-panel" data-admin-panel="reminders" hidden>
-<details id="global-reminders-panel" class="admin-card admin-fold" aria-labelledby="reminders-title">
-  <summary class="section-head admin-fold-summary">
-   <div style="display:flex;align-items:flex-start;gap:.8rem">
-    <span class="section-icon">🔔</span>
-    <div><h2 id="reminders-title">التذكيرات العامة</h2><p>انشر تنبيهاً يظهر لزوار المدونة ومركز الأدوات.</p></div>
-   </div>
-   <span class="status-pill">مشتركة مع المدونة والأدوات</span>
-  </summary>
-  <div class="admin-grid">
-   <label class="admin-field">عنوان التذكير<input id="rem-title" type="text" maxlength="120" placeholder="مثال: تنبيه مهم للزوار"></label>
-   <label class="admin-field">تاريخ انتهاء التذكير (اختياري)<input id="rem-expires" type="datetime-local"></label>
-   <label class="admin-field">تكرار إشعار التذكير<select id="rem-repeat"><option value="0">مرة واحدة فقط</option><option value="5">كل 5 دقائق</option><option value="10">كل 10 دقائق</option><option value="15">كل 15 دقيقة</option><option value="30">كل 30 دقيقة</option><option value="60">كل ساعة</option><option value="180">كل 3 ساعات</option><option value="360">كل 6 ساعات</option><option value="720">كل 12 ساعة</option><option value="1440">كل 24 ساعة</option></select></label>
-   <label class="admin-field" style="grid-column:1/-1">نص التذكير<textarea id="rem-message" rows="3" maxlength="1500" placeholder="اكتب تفاصيل التذكير هنا..."></textarea></label>
-  </div>
-  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-   <label class="admin-check"><input id="rem-important" type="checkbox"> تذكير مهم</label>
-   <button class="btn primary" id="rem-save" type="button">نشر التذكير</button>
-   <button class="btn" id="rem-cancel" type="button" hidden>إلغاء التعديل</button>
-   <small id="reminders-msg" class="muted" aria-live="polite">يظهر في المدونة ومركز الأدوات.</small>
-  </div>
-  <div id="reminders-list" class="directory-list"></div>
- </details>
- </div>
-
-
- <div class="admin-tab-panel" data-admin-panel="general" hidden>
   <section class="admin-card" id="system-settings-panel" aria-labelledby="system-settings-title">
    <div class="section-head"><div style="display:flex;align-items:flex-start;gap:.8rem"><span class="section-icon">🎛️</span><div><h2 id="system-settings-title">الإعدادات العامة لمركز الأدوات</h2><p>هوية المركز ومظهره والوحدات والسياسات التشغيلية. تُحفظ مركزياً وتُطبّق على جميع المستخدمين بحسب نوع الإعداد.</p></div></div><span class="status-pill">مالك النظام فقط</span></div>
    <div class="admin-card">
@@ -550,63 +549,67 @@
 </div>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=78"></script><script src="assets/admin.js?v=73"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=78"></script><script src="assets/admin.js?v=74"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
- var tabs=Array.from(document.querySelectorAll("[data-admin-tab]"));
  var panels=Array.from(document.querySelectorAll("[data-admin-panel]"));
- var adminPanel=document.getElementById("admin-panel");
- var overview=document.getElementById("admin-overview");
  var navItems=Array.from(document.querySelectorAll("[data-admin-nav-target]"));
+ var adminPanel=document.getElementById("admin-panel");
  var app=document.getElementById("admin-app");
  var menuToggle=document.getElementById("admin-menu-toggle");
  var backdrop=document.getElementById("admin-sidebar-backdrop");
- function syncNavigation(){
-  navItems.forEach(function(item){
-   var key=item.getAttribute("data-admin-nav-target");
-   var source=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")===key;});
-   var unavailable=!source||source.hidden||adminPanel.hidden;
-   item.hidden=unavailable;
-   item.disabled=unavailable;
-   var active=!!source&&source.classList.contains("is-active");
-   item.classList.toggle("is-active",active);
-   if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current");
-  });
-  var accounts=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")==="accounts";});
-  overview.hidden=adminPanel.hidden||!accounts||accounts.hidden||!accounts.classList.contains("is-active");
- }
- function openTab(key){
-  var target=tabs.find(function(tab){return tab.getAttribute("data-admin-tab")===key;});
-  if(!target||target.hidden||adminPanel.hidden)return;
-  target.click();
-  syncNavigation();
-  closeMobileMenu();
- }
  function closeMobileMenu(){
-  app.classList.remove("sidebar-open");
+  if(app)app.classList.remove("sidebar-open");
   if(menuToggle)menuToggle.setAttribute("aria-expanded","false");
  }
- tabs.forEach(function(tab){tab.addEventListener("click",function(){
-  var key=tab.getAttribute("data-admin-tab");
-  tabs.forEach(function(item){var active=item===tab;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));});
-  panels.forEach(function(panel){panel.hidden=panel.getAttribute("data-admin-panel")!==key;});
-  syncNavigation();
- });});
- navItems.forEach(function(item){item.addEventListener("click",function(){openTab(item.getAttribute("data-admin-nav-target"));});});
+ function openPanel(key){
+  if(!adminPanel||adminPanel.hidden)return;
+  var item=navItems.find(function(node){return node.getAttribute("data-admin-nav-target")===key});
+  var panel=panels.find(function(node){return node.getAttribute("data-admin-panel")===key});
+  if(!item||item.hidden||!panel)return;
+  panels.forEach(function(node){node.hidden=node!==panel});
+  navItems.forEach(function(node){
+   var active=node===item;
+   node.classList.toggle("is-active",active);
+   if(active)node.setAttribute("aria-current","page");else node.removeAttribute("aria-current");
+  });
+  var current=document.getElementById("admin-current-section");
+  var label=item.querySelector("span:last-child");
+  if(current&&label)current.textContent=label.textContent.trim();
+  closeMobileMenu();
+ }
+ function applyPermissions(context){
+  context=context||{};
+  var allowed=new Set(["home"]);
+  if(context.isAssistant!==true)allowed.add("accounts");
+  if(context.canManageInternalToolPermissions===true||context.canManageMemberPermissions===true)allowed.add("access");
+  if(context.canManageOrganizationDirectory===true)allowed.add("system");
+  if(context.isOwner===true)allowed.add("general");
+  if(context.canManageGlobalSettings===true)allowed.add("reminders");
+  navItems.forEach(function(item){
+   var key=item.getAttribute("data-admin-nav-target");
+   item.hidden=!allowed.has(key);
+   item.disabled=item.hidden;
+  });
+  panels.forEach(function(panel){
+   var key=panel.getAttribute("data-admin-panel");
+   panel.hidden=!allowed.has(key)||key!=="home";
+  });
+  var memberSummary=document.getElementById("admin-member-summary-grid");
+  if(memberSummary)memberSummary.hidden=context.canManageMemberPermissions!==true;
+  openPanel("home");
+ }
+ window.TGAdminNavigation={apply:applyPermissions,open:openPanel};
+ navItems.forEach(function(item){
+  item.addEventListener("click",function(){openPanel(item.getAttribute("data-admin-nav-target"))});
+ });
  if(menuToggle)menuToggle.addEventListener("click",function(){
   var opening=!app.classList.contains("sidebar-open");
   app.classList.toggle("sidebar-open",opening);
   menuToggle.setAttribute("aria-expanded",String(opening));
  });
  if(backdrop)backdrop.addEventListener("click",closeMobileMenu);
- document.addEventListener("keydown",function(event){if(event.key==="Escape")closeMobileMenu();});
- if(window.MutationObserver){
-  var observer=new MutationObserver(syncNavigation);
-  observer.observe(adminPanel,{attributes:true,attributeFilter:["hidden"]});
-  var tabNav=document.querySelector(".admin-tabs");
-  if(tabNav)observer.observe(tabNav,{subtree:true,attributes:true,attributeFilter:["hidden","class"]});
- }
- syncNavigation();
+ document.addEventListener("keydown",function(event){if(event.key==="Escape")closeMobileMenu()});
 });
 </script>
 </body></html>
