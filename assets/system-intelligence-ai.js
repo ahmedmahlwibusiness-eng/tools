@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var D=document,$=function(id){return D.getElementById(id)};
-var proposals=[],report=null,selectedFile=null,previewUrl='',serial=0,layoutProposal=null,layoutDevice='desktop';
+var proposals=[],report=null,selectedFile=null,previewUrl='',serial=0,layoutProposal=null,layoutDevice='desktop',pageCatalog=[];
 var labels={high:'مرتفع',medium:'متوسط',low:'منخفض',info:'معلومة'};
 function setStatus(value,bad){var box=$('si-ai-status');if(!box)return;box.textContent=value;box.classList.toggle('is-error',!!bad)}
 function make(tag,cls,value){var node=D.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=String(value);return node}
@@ -183,25 +183,73 @@ function sandboxStatus(message,bad){
  node.textContent=String(message||'');
  node.classList.toggle('is-error',!!bad);
 }
+function loadPageCatalog(){
+ var select=$('si-ai-page-context');if(!select)return Promise.resolve([]);
+ var status=$('si-ai-page-catalog-status');
+ select.disabled=true;
+ var catalogUrl=new URL('assets/system-intelligence-pages.json',location.href);
+ if(catalogUrl.origin!==location.origin){
+  if(status)status.textContent='تعذر تحميل قائمة الصفحات من مصدر محلي موثوق.';
+  return Promise.resolve([]);
+ }
+ return fetch(catalogUrl.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}}).then(async function(response){
+  if(!response.ok)throw new Error('استجابة ملف قائمة الصفحات: '+response.status);
+  var data=await response.json();
+  if(!data||!Array.isArray(data.pages))throw new Error('تنسيق قائمة الصفحات غير صالح.');
+  var seen=Object.create(null),rows=[];
+  data.pages.forEach(function(item){
+   var path=safeText(item&&item.path,180);
+   if(!/^[A-Za-z0-9][A-Za-z0-9._/-]*\\.html$/i.test(path)||path.indexOf('\\\\')>=0||/[?#:]/.test(path)||path.split('/').some(function(part){return !part||part==='.'||part==='..'})||seen[path])return;
+   seen[path]=true;
+   rows.push({path:path,title:safeText(item.title||path,120),group:safeText(item.group||'صفحات وأدوات أخرى',80)});
+  });
+  if(!rows.length)throw new Error('لا توجد صفحات HTML صالحة في القائمة.');
+  pageCatalog=rows;
+  select.textContent='';
+  var placeholder=make('option','','اختر الصفحة أو الأداة التي تريد تحسينها');
+  placeholder.value='';placeholder.disabled=true;placeholder.selected=true;
+  select.appendChild(placeholder);
+  var groups=Object.create(null);
+  rows.forEach(function(item){
+   var group=groups[item.group];
+   if(!group){group=D.createElement('optgroup');group.label=item.group;groups[item.group]=group;select.appendChild(group)}
+   var option=make('option','',item.title);
+   option.value=item.path;
+   option.textContent=item.title+(item.path.indexOf('/')>=0?' — '+item.path:'');
+   group.appendChild(option);
+  });
+  select.disabled=false;
+  if(status)status.textContent='تم تحميل '+rows.length+' صفحة وأداة من ملفات المشروع. اختر الصفحة مباشرة دون كتابة مسار.';
+  updateSandboxControls();
+  return rows;
+ }).catch(function(error){
+  pageCatalog=[];select.textContent='';
+  var option=make('option','','تعذر تحميل القائمة — أعد تحميل الصفحة');
+  option.value='';option.disabled=true;select.appendChild(option);select.disabled=true;
+  if(status)status.textContent='تعذر تحميل قائمة الصفحات: '+safeText(error&&error.message||error,180);
+  updateSandboxControls();
+  return [];
+ });
+}
 function sandboxRoute(){
- var field=$('si-ai-page-context'),raw=safeText(field&&field.value||'',240);
- if(!raw)throw new Error('اكتب مسار ملف HTML أولاً، مثل budget.html.');
- if(raw.indexOf('://')>=0||raw.indexOf('\\')>=0||raw.indexOf('..')>=0||/[?#]/.test(raw))throw new Error('اكتب مساراً نسبياً داخل مجلد مركز الأدوات فقط، دون روابط خارجية أو معاملات.');
- var pathname=raw.charAt(0)==='/'?raw:'./'+raw;
- var url=new URL(pathname,location.href);
- var prefixMatch=location.pathname.match(/^(.*?\/tools\/)/);
+ var field=$('si-ai-page-context'),raw=safeText(field&&field.value||'',180);
+ if(!raw)throw new Error('اختر الصفحة أو الأداة من القائمة أولاً.');
+ if(!pageCatalog.some(function(item){return item.path===raw}))throw new Error('الصفحة المختارة ليست ضمن قائمة صفحات المشروع المعتمدة.');
+ if(raw.indexOf('\\\\')>=0||raw.indexOf('..')>=0||/[?#:]/.test(raw))throw new Error('اختيار الصفحة غير صالح؛ اختر عنصراً من القائمة فقط.');
+ var url=new URL('./'+raw,location.href);
+ var prefixMatch=location.pathname.match(/^(.*?\\/tools\\/)/);
  var allowedPrefix=prefixMatch?prefixMatch[1]:location.pathname.slice(0,location.pathname.lastIndexOf('/')+1);
  if(url.origin!==location.origin||!url.pathname.startsWith(allowedPrefix)||!url.pathname.toLowerCase().endsWith('.html')||url.username||url.password||url.search||url.hash){
-  throw new Error('المسار يجب أن يكون ملف HTML داخل مجلد مركز الأدوات وعلى نفس الموقع.');
+  throw new Error('الصفحة المحددة ليست ضمن مجلد مركز الأدوات على نفس الموقع.');
  }
  return url;
 }
 function updateSandboxControls(){
- var panel=$('si-ai-sandbox-panel'),create=$('si-ai-create-sandbox');
+ var panel=$('si-ai-sandbox-panel'),create=$('si-ai-create-sandbox'),select=$('si-ai-page-context');
  if(panel)panel.hidden=!layoutProposal;
  if(create){
-  var hasPath=!!($('si-ai-page-context')&&$('si-ai-page-context').value.trim());
-  create.disabled=!layoutProposal||!hasPath;
+  var selected=!!(select&&select.value&&pageCatalog.some(function(item){return item.path===select.value}));
+  create.disabled=!layoutProposal||!selected;
  }
 }
 function sandboxImageUrl(value,baseUrl){
@@ -345,7 +393,7 @@ function clearSandbox(){
  var workspace=$('si-ai-sandbox-workspace');if(workspace){workspace.textContent='';workspace.hidden=true}
  var clear=$('si-ai-clear-sandbox');if(clear)clear.disabled=true;
  var create=$('si-ai-create-sandbox');if(create)create.disabled=!layoutProposal||!($('si-ai-page-context')&&$('si-ai-page-context').value.trim());
- sandboxStatus('حلّل الصورة أولاً، ثم أدخل مسار ملف HTML لإنشاء نسخة مؤقتة.',false);
+ sandboxStatus('حلّل الصورة، ثم اختر الصفحة أو الأداة من القائمة لإنشاء نسخة مؤقتة.',false);
 }
 function setSandboxDevice(device){
  var widths={desktop:1280,tablet:768,mobile:390},width=widths[device]||1280;
@@ -597,7 +645,8 @@ function init(){
  var file=$('si-ai-image-file');if(!file)return;
  file.addEventListener('change',function(){selectFile(file.files&&file.files[0])});
  $('si-ai-analyze').addEventListener('click',analyzeImage);
- $('si-ai-page-context').addEventListener('input',updateSandboxControls);
+ $('si-ai-page-context').addEventListener('change',function(){clearSandbox();updateSandboxControls()});
+ loadPageCatalog();
  $('si-ai-create-sandbox').addEventListener('click',createSandbox);
  $('si-ai-clear-sandbox').addEventListener('click',clearSandbox);
  $('si-export-repair-plan').addEventListener('click',function(){exportPlan(true)});

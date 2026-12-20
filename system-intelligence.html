@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/system-intelligence.css?v=5">
+<link rel="stylesheet" href="assets/system-intelligence.css?v=6">
 </head>
 <body class="system-intelligence-page">
 <div id="chrome"></div>
@@ -112,7 +112,12 @@
    <span id="si-ai-image-name" class="si-ai-file-name">لم يتم اختيار صورة</span>
    <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>حلّل الصفحة واقترح التصميم</button>
   </div>
-  <label class="si-ai-page-label">مسار ملف الصفحة المراد تحسينها<input id="si-ai-page-context" type="text" maxlength="240" placeholder="مثال: budget.html أو /tools/budget.html" autocomplete="off" spellcheck="false"></label>
+  <label class="si-ai-page-label">اختر الصفحة أو الأداة المراد تحسينها
+   <select id="si-ai-page-context" aria-describedby="si-ai-page-catalog-status" required>
+    <option value="" selected disabled>جارٍ تحميل قائمة صفحات المشروع…</option>
+   </select>
+   <small id="si-ai-page-catalog-status" class="si-ai-page-catalog-status" role="status" aria-live="polite">يتم تجهيز القائمة من ملفات المشروع.</small>
+  </label>
   <div id="si-ai-image-preview" class="si-ai-preview" hidden></div>
   <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">ارفع لقطة شاشة؛ ستظهر مقارنة بين الشكل الحالي والتصميم المقترح قبل اعتماد أي تعديل.</div>
   <div id="si-ai-results" class="si-ai-results" hidden></div>
@@ -126,7 +131,7 @@
     <button id="si-ai-create-sandbox" class="si-btn primary" type="button" disabled>إنشاء نسخة تجريبية آمنة</button>
     <button id="si-ai-clear-sandbox" class="si-btn secondary" type="button" disabled>إلغاء النسخة التجريبية</button>
    </div>
-   <div id="si-ai-sandbox-status" class="si-ai-sandbox-status" role="status" aria-live="polite">حلّل الصورة أولاً، ثم أدخل مسار ملف HTML لإنشاء نسخة مؤقتة.</div>
+   <div id="si-ai-sandbox-status" class="si-ai-sandbox-status" role="status" aria-live="polite">حلّل الصورة، ثم اختر الصفحة أو الأداة من القائمة لإنشاء نسخة مؤقتة.</div>
    <div id="si-ai-sandbox-workspace" class="si-ai-sandbox-workspace" hidden></div>
   </section>
  </section>
@@ -160,6 +165,6 @@
 <script>TG.init()</script>
 <script src="assets/system-intelligence-architect.js?v=4"></script>
 <script src="assets/system-intelligence.js?v=7"></script>
-<script src="assets/system-intelligence-ai.js?v=3"></script>
+<script src="assets/system-intelligence-ai.js?v=4"></script>
 </body>
 </html>

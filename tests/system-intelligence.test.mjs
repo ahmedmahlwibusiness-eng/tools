@@ -520,3 +520,21 @@ test('Playwright page heading checks distinguish the unauthenticated login gate 
   assert.match(e2eScript, /!\(x\.metrics&&x\.metrics\.authenticationGate\)/);
   assert.match(e2eScript, /runtimeHeadingExpected/);
 });
+
+
+test('page redesign selector catalog contains every tracked HTML page and tool', async () => {
+  const catalog = JSON.parse(await readFile(new URL('../assets/system-intelligence-pages.json', import.meta.url), 'utf8'));
+  assert.equal(catalog.schemaVersion, 1);
+  assert.ok(Array.isArray(catalog.pages));
+  const paths = catalog.pages.map(item => item.path);
+  assert.equal(new Set(paths).size, paths.length, 'Catalog paths must be unique.');
+  const tracked = spawnSync('git', ['ls-files', '--', '*.html'], { encoding: 'utf8' });
+  assert.equal(tracked.status, 0, 'Git must enumerate tracked HTML pages.');
+  const trackedPaths = tracked.stdout.trim().split(/\\r?\\n/).filter(Boolean).sort();
+  assert.deepEqual([...paths].sort(), trackedPaths, 'Catalog must cover every tracked HTML page.');
+  assert.ok(paths.includes('tools-site/admin.html'), 'Nested pages must be included.');
+  assert.match(page, /<select id="si-ai-page-context"/);
+  assert.doesNotMatch(page, /<input id="si-ai-page-context"/);
+  assert.match(aiScript, /function loadPageCatalog\\(\\)/);
+  assert.match(aiScript, /pageCatalog.some/);
+});

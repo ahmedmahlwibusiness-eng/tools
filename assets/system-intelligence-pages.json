@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "source": "repository-html-pages",
+  "pages": [
+    {
+      "path": "index.html",
+      "title": "الرئيسية",
+      "group": "الصفحات الرئيسية"
+    },
+    {
+      "path": "about.html",
+      "title": "حول مركز الأدوات",
+      "group": "الصفحات الرئيسية"
+    },
+    {
+      "path": "privacy.html",
+      "title": "سياسة الخصوصية",
+      "group": "الصفحات الرئيسية"
+    },
+    {
+      "path": "admin.html",
+      "title": "لوحة الإدارة",
+      "group": "الإدارة والعضوية"
+    },
+    {
+      "path": "login.html",
+      "title": "تسجيل الدخول",
+      "group": "الإدارة والعضوية"
+    },
+    {
+      "path": "member-status.html",
+      "title": "حالة العضوية",
+      "group": "الإدارة والعضوية"
+    },
+    {
+      "path": "admin-recovery.html",
+      "title": "استرداد الإدارة",
+      "group": "الإدارة والعضوية"
+    },
+    {
+      "path": "owner-password-recovery.html",
+      "title": "استرداد المالك",
+      "group": "الإدارة والعضوية"
+    },
+    {
+      "path": "academy.html",
+      "title": "أكاديمية الموظفين",
+      "group": "الأكاديمية والتواصل"
+    },
+    {
+      "path": "academy-verify.html",
+      "title": "التحقق من الشهادات",
+      "group": "الأكاديمية والتواصل"
+    },
+    {
+      "path": "chat.html",
+      "title": "مركز التواصل",
+      "group": "الأكاديمية والتواصل"
+    },
+    {
+      "path": "account-tree.html",
+      "title": "منشئ دليل الحسابات والأشجار",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "budget.html",
+      "title": "الموازنة التقديرية",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "budget-reports.html",
+      "title": "تقارير الموازنة",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "pdf-to-excel.html",
+      "title": "تحويل PDF إلى Excel",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "image-to-text.html",
+      "title": "استخراج النص من الصور",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "reconcile.html",
+      "title": "مطابقة الملفات",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "transfer-memos.html",
+      "title": "مذكرات التحويل",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "overtime.html",
+      "title": "الأجر الإضافي",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "org-chart.html",
+      "title": "الهيكل التنظيمي",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "whiteboard.html",
+      "title": "السبورة الذكية",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "certificate-designer.html",
+      "title": "مصمم الشهادات",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "ai-studio.html",
+      "title": "استوديو الذكاء الاصطناعي",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "ai-tool.html",
+      "title": "أدوات الذكاء الاصطناعي",
+      "group": "الأدوات والعمليات"
+    },
+    {
+      "path": "system-intelligence.html",
+      "title": "مركز ذكاء النظام",
+      "group": "أدوات الإدارة والتحليل"
+    },
+    {
+      "path": "tools-site/index.html",
+      "title": "الصفحة الرئيسية — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    },
+    {
+      "path": "tools-site/admin.html",
+      "title": "لوحة الإدارة — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    },
+    {
+      "path": "tools-site/login.html",
+      "title": "تسجيل الدخول — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    },
+    {
+      "path": "tools-site/image-to-text.html",
+      "title": "استخراج النص — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    },
+    {
+      "path": "tools-site/pdf-to-excel.html",
+      "title": "تحويل PDF إلى Excel — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    },
+    {
+      "path": "tools-site/reconcile.html",
+      "title": "مطابقة الملفات — النسخة الفرعية",
+      "group": "النسخ الفرعية"
+    }
+  ]
+}
