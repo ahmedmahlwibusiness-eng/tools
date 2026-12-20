@@ -31,7 +31,8 @@ test("owner system settings are persisted centrally and applied to public appear
   const adminScript = await readFile(new URL("../assets/admin.js", import.meta.url), "utf8");
   const coreScript = await readFile(new URL("../assets/core.js", import.meta.url), "utf8");
   const worker = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
-  assert.match(adminHtml, /data-admin-tab="general"/);
+  assert.match(adminHtml, /data-admin-nav-target="general"/);
+  assert.match(adminHtml, /data-admin-panel="general"/);
   assert.match(adminHtml, /id="sys-modules"/);
   assert.match(adminHtml, /id="sys-session-minutes"/);
   assert.match(adminHtml, /id="sys-default-font"/);
