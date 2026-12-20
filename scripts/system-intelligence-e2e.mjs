@@ -168,6 +168,13 @@ async function runFormsCenterScenario(browser,origin){
  await page.waitForFunction(()=>String(document.querySelector('#forms-status')?.textContent||'').includes('تم حفظ المسودة محلياً'),{timeout:5000});
  if((await page.locator('#forms-draft-count').innerText())!=='1')throw new Error('The locally saved draft count did not increment.');
  await page.locator('#forms-preview').click();
+ await page.waitForTimeout(100);
+ const previewState=await page.evaluate(()=>({
+  visible:!!document.querySelector('#forms-preview-panel')&&!document.querySelector('#forms-preview-panel').classList.contains('is-hidden'),
+  status:document.querySelector('#forms-status')?.textContent||'',
+  fields:[...document.querySelectorAll('#forms-fields [data-field]')].map(node=>({name:node.name,value:node.value,required:node.required}))
+ }));
+ if(!previewState.visible)throw new Error('Forms Center preview did not open: '+JSON.stringify(previewState));
  await page.locator('#forms-preview-panel').waitFor({state:'visible',timeout:5000});
  const preview=await page.locator('#forms-preview-panel').innerText();
  if(!preview.includes('موظف اختبار <script>'))throw new Error('The preview did not preserve form values as plain text.');
