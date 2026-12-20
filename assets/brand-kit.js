@@ -56,7 +56,7 @@
 
   function safeLogoData(value) {
     var data = String(value || "");
-    return data.length <= 1000000 && /^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(data) ? data : "";
+    return data.length <= 1000000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(data) ? data : "";
   }
 
   function readFile(file) {
