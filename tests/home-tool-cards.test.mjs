@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
 const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -54,4 +55,34 @@ test('catalog tool ids, category membership and routes stay consistent', () => {
   }
   assert.ok(returnRoutes.includes('budget.html'),
     'the budget page must expose the shared return-to-tools link');
+});
+
+
+test('all root HTML pages reference existing local files and navigation targets', () => {
+  const rootUrl = new URL('../', import.meta.url);
+  const pages = readdirSync(rootUrl, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
+    .map((entry) => entry.name);
+
+  assert.ok(pages.length > 0, 'the application must contain HTML pages');
+  for (const page of pages) {
+    const source = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+    const references = [...source.matchAll(/\b(?:href|src|action)=["']([^"']+)["']/gi)]
+      .map((match) => match[1].trim());
+
+    for (const reference of references) {
+      if (!reference || /^(?:https?:|\/\/|mailto:|tel:|data:|blob:|javascript:|#)/i.test(reference)) {
+        continue;
+      }
+      let local = reference.split(/[?#]/, 1)[0];
+      if (!local || local === '.' || local === './') local = 'index.html';
+      else if (local.startsWith('/tools/')) local = local.slice('/tools/'.length);
+      else local = local.replace(/^\/+/, '');
+      const target = path.posix.normalize(local);
+      assert.ok(
+        !target.startsWith('../') && existsSync(new URL('../' + target, import.meta.url)),
+        'missing local reference in ' + page + ': ' + reference
+      );
+    }
+  }
 });
