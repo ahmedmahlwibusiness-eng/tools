@@ -20,13 +20,14 @@ var labels={
  overtime:'نظام الأجر الإضافي',
  transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
- forms_center:'مركز النماذج والمستندات',
+ forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',
  team_tasks:'إدارة التكليفات المشتركة',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
 internalToolLabels.forms_center='مركز النماذج والمستندات';
 internalToolLabels.team_tasks='إدارة التكليفات المشتركة';
+internalToolLabels.team_tasks_manage='إدارة وتكليف الموظفين';
 var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
  memo_sign_audit:'توقيع: المراجعة والتدقيق',
