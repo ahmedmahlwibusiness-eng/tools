@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { TeamTaskStore, cleanAssistantScopes, hasAssistantScope } from '../worker/index.js';
+import { TeamTaskStore, cleanAssistantScopes, hasAssistantScope, teamTaskDepartmentAllowed } from '../worker/index.js';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -108,4 +108,21 @@ test('team task page includes overdue monitoring and department reporting export
   assert.ok(script.includes('function renderReports'));
   assert.ok(script.includes('function exportReport'));
   assert.ok(script.includes('due_soon'));
+});
+
+test('assistant task manager scope is restricted to the exact assigned department', () => {
+  assert.equal(teamTaskDepartmentAllowed({department:'الحسابات'}, 'الحسابات'), true);
+  assert.equal(teamTaskDepartmentAllowed({department:' الحسابات '}, 'الحسابات'), true);
+  assert.equal(teamTaskDepartmentAllowed({department:'المخازن'}, 'الحسابات'), false);
+  assert.equal(teamTaskDepartmentAllowed({department:'الحسابات'}, ''), false);
+  assert.equal(teamTaskDepartmentAllowed({department:''}, 'الحسابات'), false);
+});
+test('team task reports support employee and delivery-date period filters', async () => {
+  const page=await read('../team-tasks.html');
+  const script=await read('../assets/team-tasks.js');
+  assert.ok(page.includes('tt-report-from'));
+  assert.ok(page.includes('tt-report-to'));
+  assert.ok(page.includes('tt-employee-report-rows'));
+  assert.ok(script.includes('function reportTasks'));
+  assert.ok(script.includes('tt-employee-report-rows'));
 });
