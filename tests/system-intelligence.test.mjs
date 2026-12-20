@@ -18,6 +18,10 @@ const admin = await readFile(new URL('../assets/admin.js', import.meta.url), 'ut
 const adminHtml = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
 const inspector = await readFile(new URL('../assets/system-inspector.js', import.meta.url), 'utf8');
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
+const memberStatus = await readFile(new URL('../member-status.html', import.meta.url), 'utf8');
+const adminRecovery = await readFile(new URL('../admin-recovery.html', import.meta.url), 'utf8');
+const ownerRecovery = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
+const academyVerify = await readFile(new URL('../academy-verify.html', import.meta.url), 'utf8');
 const aiToolPage = await readFile(new URL('../ai-tool.html', import.meta.url), 'utf8');
 const whiteboardPage = await readFile(new URL('../whiteboard.html', import.meta.url), 'utf8');
 const transferMemoPage = await readFile(new URL('../transfer-memos.html', import.meta.url), 'utf8');
@@ -62,6 +66,62 @@ test('layout planner returns a page-specific order and action grouping suggestio
   assert.ok(plan.orderedZones.indexOf('فلاتر الفترة والمعايير') < plan.orderedZones.indexOf('الجدول أو الرسم البياني'));
   assert.ok(plan.actionOrganization.some(item => /التصدير والطباعة/.test(item)));
   assert.equal(plan.mode, 'proposal-only');
+});
+
+
+test('diagnostics pages are classified from purpose and visible page content', () => {
+  const result = architect.classifyPage({
+    path: '/tools/system-intelligence.html',
+    title: 'مركز ذكاء النظام',
+    headings: 'نتائج الفحص والمراجعة الأمنية',
+    bodyText: 'الفحص الشامل ومؤشرات الأمن السيبراني وحالة الخدمات',
+    signals: { hasDiagnostics: true, hasSecurityReview: true, hasResultArea: true, hasExport: true }
+  });
+  assert.equal(result.type, 'diagnostics');
+  assert.ok(result.confidence >= 75);
+  assert.match(result.label, /تشخيص/);
+});
+
+test('page inventory ignores hidden landmarks and forms', () => {
+  function node(text, hidden) {
+    const view = { getComputedStyle() { return { display: hidden ? 'none' : 'block', visibility: 'visible' }; } };
+    return {
+      textContent: text || '',
+      ownerDocument: { defaultView: view },
+      getAttribute() { return null; },
+      getBoundingClientRect() { return { x: 0, y: 0, width: hidden ? 0 : 100, height: hidden ? 0 : 24 }; },
+      closest(selector) { return hidden && /\\[hidden|\\[aria-hidden/.test(selector) ? this : null; },
+      querySelector() { return null; }
+    };
+  }
+  const visibleMain = node('المحتوى الرئيسي', false);
+  const hiddenMain = node('لوحة مخفية', true);
+  const visibleForm = node('', false);
+  const hiddenForm = node('', true);
+  const doc = {
+    title: 'مركز ذكاء النظام',
+    body: { innerText: 'مركز ذكاء النظام الفحص الشامل الأمن السيبراني نتائج الفحص' },
+    querySelectorAll(selector) {
+      if (selector === 'h1,h2,h3') return [node('مركز ذكاء النظام', false)];
+      if (selector === 'main') return [visibleMain, hiddenMain];
+      if (selector === 'form') return [visibleForm, hiddenForm];
+      return [];
+    }
+  };
+  const profile = architect.profileDocument(doc, { path: '/tools/system-intelligence.html', source: 'static-html' });
+  assert.equal(profile.components.landmarks.main, 1);
+  assert.equal(profile.components.forms, 1);
+  assert.ok(!profile.layout.consistencyNotes.some(note => /أكثر من منطقة main/.test(note)));
+  assert.equal(profile.classification.type, 'diagnostics');
+});
+
+test('credential and recovery forms explicitly use POST and dynamic UI avoids direct string insertion', () => {
+  assert.match(memberStatus, /<form[^>]*id="member-status-form"[^>]*method="post"/i);
+  assert.match(adminRecovery, /<form[^>]*id="recovery-form"[^>]*method="post"/i);
+  assert.match(ownerRecovery, /<form[^>]*id="request-form"[^>]*method="post"/i);
+  assert.match(ownerRecovery, /<form[^>]*id="reset-form"[^>]*method="post"/i);
+  assert.doesNotMatch(core, /\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/);
+  assert.doesNotMatch(academyVerify, /\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/);
 });
 
 test('passive security audit reports review indicators only and does not execute tests or mutations', () => {

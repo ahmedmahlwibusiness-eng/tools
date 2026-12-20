@@ -26,18 +26,39 @@
 <script src="assets/config.js?v=10"></script>
 <script>
 (function(){
- var result=document.getElementById('verify-result'),status=document.getElementById('verify-status');
+ 'use strict';
+ var D=document,result=D.getElementById('verify-result'),status=D.getElementById('verify-status');
  var code=new URLSearchParams(location.search).get('code')||'';
  var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
- function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])})}
- if(!code){status.className='verify-status invalid';status.textContent='رمز التحقق غير موجود';result.innerHTML='<p class="verify-message">افتح رابط التحقق الموجود على الشهادة أو امسح رمز QR.</p>';return}
- if(!base){status.className='verify-status invalid';status.textContent='الخدمة غير مهيأة';result.innerHTML='<p class="verify-message">تعذر الوصول إلى خدمة التحقق. راجع إعدادات الأكاديمية.</p>';return}
- fetch(base+'/api/academy/certificate/verify?code='+encodeURIComponent(code),{cache:'no-store'}).then(function(response){return response.json().then(function(data){return{ok:response.ok,data:data}})}).then(function(response){
-  var data=response.data||{};
-  if(!response.ok||data.valid!==true){status.className='verify-status invalid';status.textContent='الشهادة غير صالحة';result.innerHTML='<p class="verify-message">'+esc(data.message||(data.error&&data.error.message)||'لم يتم العثور على شهادة صالحة بهذا الرمز.')+'</p>';return}
-  status.className='verify-status valid';status.textContent='✓ شهادة مسجلة وصالحة';
-  result.innerHTML='<div class="verify-details"><div class="verify-field"><span>اسم صاحب الشهادة</span><b>'+esc(data.holderName)+'</b></div><div class="verify-field"><span>البرنامج التدريبي</span><b>'+esc(data.courseTitle)+'</b></div><div class="verify-field"><span>الرقم التسلسلي</span><b>'+esc(data.serialNumber)+'</b></div><div class="verify-field"><span>تاريخ الإصدار</span><b>'+esc(data.issuedAt?new Date(data.issuedAt).toLocaleDateString('ar'):'')+'</b></div><div class="verify-field"><span>الجهة المصدرة</span><b>'+esc(data.issuer||'أكاديمية تطوير الموظفين')+'</b></div></div><p class="verify-message" style="margin-top:1rem">'+esc(data.message||'الشهادة مسجلة وصالحة.')+'</p>';
- }).catch(function(){status.className='verify-status invalid';status.textContent='تعذر إكمال التحقق';result.innerHTML='<p class="verify-message">تحقق من اتصال الإنترنت وحاول مرة أخرى.</p>'});
+ function showMessage(message){
+  result.textContent='';var p=D.createElement('p');p.className='verify-message';p.textContent=String(message||'');result.appendChild(p);
+ }
+ function addField(container,label,value){
+  var field=D.createElement('div');field.className='verify-field';
+  var caption=D.createElement('span');caption.textContent=label;
+  var content=D.createElement('b');content.textContent=String(value==null?'':value);
+  field.append(caption,content);container.appendChild(field);
+ }
+ function showCertificate(data){
+  result.textContent='';var details=D.createElement('div');details.className='verify-details';
+  addField(details,'اسم صاحب الشهادة',data.holderName);
+  addField(details,'البرنامج التدريبي',data.courseTitle);
+  addField(details,'الرقم التسلسلي',data.serialNumber);
+  addField(details,'تاريخ الإصدار',data.issuedAt?new Date(data.issuedAt).toLocaleDateString('ar'):'');
+  addField(details,'الجهة المصدرة',data.issuer||'أكاديمية تطوير الموظفين');
+  var note=D.createElement('p');note.className='verify-message';note.style.marginTop='1rem';note.textContent=String(data.message||'الشهادة مسجلة وصالحة.');
+  result.append(details,note);
+ }
+ if(!code){status.className='verify-status invalid';status.textContent='رمز التحقق غير موجود';showMessage('افتح رابط التحقق الموجود على الشهادة أو امسح رمز QR.');return}
+ if(!base){status.className='verify-status invalid';status.textContent='الخدمة غير مهيأة';showMessage('تعذر الوصول إلى خدمة التحقق. راجع إعدادات الأكاديمية.');return}
+ fetch(base+'/api/academy/certificate/verify?code='+encodeURIComponent(code),{cache:'no-store'})
+  .then(function(response){return response.json().then(function(data){return{ok:response.ok,data:data}})})
+  .then(function(response){
+   var data=response.data||{};
+   if(!response.ok||data.valid!==true){status.className='verify-status invalid';status.textContent='الشهادة غير صالحة';showMessage(data.message||(data.error&&data.error.message)||'لم يتم العثور على شهادة صالحة بهذا الرمز.');return}
+   status.className='verify-status valid';status.textContent='✓ شهادة مسجلة وصالحة';showCertificate(data);
+  })
+  .catch(function(){status.className='verify-status invalid';status.textContent='تعذر إكمال التحقق';showMessage('تحقق من اتصال الإنترنت وحاول مرة أخرى.')});
 })();
 </script>
 </body>

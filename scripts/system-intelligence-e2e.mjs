@@ -148,6 +148,9 @@ async function runDashboardScenarios(browser,origin){
  if(report.schemaVersion!==2||!report.architecture||!Array.isArray(report.architecture.pages)||!report.architecture.pages.length)throw new Error('The diagnostic report did not include page classification and architecture profiles.');
  if(!report.architecture.current||!report.architecture.layoutPlan||!report.architecture.current.classification)throw new Error('The diagnostic report did not include the current page layout blueprint.');
  if(!report.security||!Array.isArray(report.security.indicators)||!report.security.disclaimer)throw new Error('The diagnostic report did not include passive security review results.');
+  if(report.security.indicators.some(item=>item.id==='SEC-PASSWORD-GET'))throw new Error('A credential form still defaults to GET in the passive security audit.');
+  const diagnosticsPage=report.architecture.pages.find(item=>/system-intelligence\\.html$/.test(item.path||''));
+  if(!diagnosticsPage||diagnosticsPage.classification.type!=='diagnostics')throw new Error('The page architect did not classify the diagnostics dashboard correctly.');
  await page.locator('#si-architecture-list .si-page-item').first().waitFor({state:'visible',timeout:10000});
  await page.locator('#si-security-list').waitFor({state:'visible',timeout:5000});
  if(!(await page.locator('#si-layout-plan').innerText()).includes('ترتيب مقترح'))throw new Error('The current page layout plan was not rendered.');

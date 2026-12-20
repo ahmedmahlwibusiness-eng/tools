@@ -17,9 +17,11 @@
   communication:{label:'تواصل ومحادثات',zones:['رأس الصفحة','قائمة المحادثات','مساحة الرسائل','معلومات الطرف أو المجموعة','محرر الرسالة','الإرسال والمرفقات']},
   content:{label:'إنشاء وتحرير محتوى',zones:['رأس الصفحة','عنوان العمل','محرر المحتوى','الأدوات والخيارات','المعاينة','الحفظ أو النشر']},
   auth:{label:'تسجيل دخول أو استرداد',zones:['هوية النظام','عنوان الإجراء','حقول الاعتماد','تعليمات الأمان','إجراء الدخول أو الاسترداد','المساعدة والاسترداد']},
+  diagnostics:{label:'تشخيص ومراقبة النظام',zones:['رأس الصفحة','عنوان مركز التشخيص','نطاق الفحص ومعاييره','مؤشرات صحة الخدمات','نتائج الفحص والتصنيف','الملاحظات الأمنية والتوصيات','التصدير والطباعة']},
   generic:{label:'صفحة عامة',zones:['رأس الصفحة','التنقل','عنوان الصفحة','المحتوى الرئيسي','الإجراءات المرتبطة']}
  };
  var RULES=[
+  {type:'diagnostics',path:/system-intelligence|diagnostic|system-health|مركز.?ذكاء.?النظام|تشخيص.?النظام/,words:/مركز ذكاء النظام|الفحص الشامل|نتائج الفحص|مراجعة أمنية/},
   {type:'auth',path:/login|auth|sign.?in|recovery|recover|reset|تسجيل.?الدخول|استرداد|استعادة.?كلمة/,words:/تسجيل الدخول|استرداد كلمة المرور|رمز التحقق|كلمة المرور/},
   {type:'communication',path:/chat|message|conversation|communication|محادث|تواصل|رسائل/,words:/المحادثات|الرسائل|إرسال رسالة|مركز التواصل/},
   {type:'academy',path:/academy|course|training|learning|quiz|lesson|أكاديمية|تدريب|تعلم|اختبار/,words:/الدورات التعليمية|المسارات التعليمية|اختبار تحديد المستوى|خطة التطوير/},
@@ -38,7 +40,8 @@
   return s.slice(0,max||120);
  }
  function count(doc,selector){try{return doc.querySelectorAll(selector).length}catch(ignore){return 0}}
- function has(doc,selector){return count(doc,selector)>0}
+ function visibleCount(doc,selector){try{return Array.prototype.slice.call(doc.querySelectorAll(selector)).filter(isVisible).length}catch(ignore){return 0}}
+ function has(doc,selector){return visibleCount(doc,selector)>0}
  function labelOf(node){
   if(!node)return '';
   return clean(node.getAttribute('aria-label')||node.getAttribute('title')||node.textContent||'',80);
@@ -57,12 +60,14 @@
   var scores=Object.create(null),matched=Object.create(null);
   RULES.forEach(function(rule){
    var score=0,signals=[];
-   if(rule.path.test(path)){score+=5;signals.push('مسار الصفحة')}
+   if(rule.path.test(path)){score+=rule.type==='diagnostics'?8:5;signals.push('مسار الصفحة')}
    if(rule.words.test(title)){score+=4;signals.push('عنوان الصفحة')}
    if(rule.words.test(heading)){score+=3;signals.push('العناوين')}
    if(rule.words.test(body)){score+=1;signals.push('مؤشرات المحتوى')}
    var s=info.signals||{};
-   if(rule.type==='report'&&s.hasExport&&s.hasDateFilter&&s.hasResultArea)score+=2;
+   if(rule.type==='diagnostics'&&s.hasDiagnostics)score+=3;
+    if(rule.type==='diagnostics'&&s.hasSecurityReview)score+=1;
+    if(rule.type==='report'&&s.hasExport&&s.hasDateFilter&&s.hasResultArea)score+=2;
    if(rule.type==='listing'&&s.hasSearch&&s.hasRecordList)score+=2;
    if(rule.type==='form'&&s.hasForm&&s.hasSaveAction)score+=2;
    if(rule.type==='settings'&&s.hasForm&&s.hasSaveAction&&s.hasTabs)score+=2;
@@ -94,21 +99,28 @@
   var hasAssessment=has(doc,'form')||/اختبار|تقييم|quiz|assessment/i.test(allLabels);
   var hasMessageArea=has(doc,'[role="log"],[role="feed"],.messages,.chat-messages,[class*="message-list"]');
   var hasComposer=has(doc,'textarea,input[type="text"],[contenteditable="true"]');
-  var cardCount=count(doc,'article,.card,[class*="card"],[class*="stat"],[class*="panel"]');
+  var cardCount=visibleCount(doc,'article,.card,[class*="card"],[class*="stat"],[class*="panel"]');
+  var formCount=visibleCount(doc,'form'),tableCount=visibleCount(doc,'table,[role="grid"]');
+  var listCount=visibleCount(doc,'ul,ol,[role="list"]'),mainCount=visibleCount(doc,'main');
+  var bodyText=clean(doc.body&&(doc.body.innerText||doc.body.textContent)||'',4000);
+  var contextText=bodyText+' '+allLabels;
+  var hasDiagnostics=/مركز ذكاء النظام|الفحص الشامل|نتائج الفحص|تشخيص النظام|فحص الخدمات/.test(contextText);
+  var hasSecurityReview=/الأمن السيبراني|مؤشرات أمنية|ترويسات HTTP|مراجعة أمنية|الثغرات/.test(contextText);
   return{
    buttonCount:buttons.length,buttonLabels:buttonLabels.slice(0,30),
-   fieldCount:inputs.length,formCount:count(doc,'form'),tableCount:count(doc,'table,[role="grid"]'),
-   listCount:count(doc,'ul,ol,[role="list"]'),cardCount:cardCount,
-   hasForm:count(doc,'form')>0,hasInputArea:inputs.length>0||has(doc,'[contenteditable="true"]'),
-   hasHeading:count(doc,'h1,h2')>0,hasMain:count(doc,'main')===1,
+   fieldCount:inputs.length,formCount:formCount,tableCount:tableCount,
+   listCount:listCount,cardCount:cardCount,mainCount:mainCount,
+   hasForm:formCount>0,hasInputArea:inputs.length>0||has(doc,'[contenteditable="true"]'),
+   hasHeading:visibleCount(doc,'h1,h2')>0,hasMain:mainCount>0,
    hasSearch:hasSearch,hasDateFilter:hasDate,hasFilter:has(doc,'select')||/تصفية|فلترة/.test(allLabels),
    hasExport:hasExport,hasPrint:hasPrint,hasSaveAction:hasSave,hasCancelAction:hasCancel,hasCreateAction:hasCreate,
-   hasRunAction:hasRun,hasRecordList:count(doc,'table tbody tr,[role="row"],ul li,ol li')>0||cardCount>1,
+   hasRunAction:hasRun||/فحص|مراجعة|تحليل/.test(allLabels),hasRecordList:visibleCount(doc,'table tbody tr,[role="row"],ul li,ol li')>0||cardCount>1,
    hasResultArea:has(doc,'table,[role="grid"],canvas,svg,[class*="result"],[class*="report"]'),
    hasTabs:has(doc,'[role="tab"],[role="tablist"],.tab,.tabs,[class*="tab-"]'),
    hasProgress:has(doc,'progress,[role="progressbar"],[class*="progress"]'),
    hasAssessment:hasAssessment,hasMessageArea:hasMessageArea,hasComposer:hasComposer,
-   hasPreview:/معاينة|preview/i.test(allLabels)||has(doc,'[class*="preview"]')
+   hasPreview:/معاينة|preview/i.test(allLabels)||has(doc,'[class*="preview"]'),
+   hasDiagnostics:hasDiagnostics,hasSecurityReview:hasSecurityReview
   };
  }
  function capabilityReview(type,signals){
@@ -119,6 +131,11 @@
   if(type==='dashboard'){
    expect('mainTitle','عنوان واضح للوحة',signals.hasHeading,'أساسي');
    expect('overview','بطاقات أو مؤشرات ملخصة',signals.cardCount>=2,'مهم','لم يظهر عدد كافٍ من البطاقات أو المؤشرات؛ قد تكون الصفحة تعتمد عرضاً آخر.');
+  }else if(type==='diagnostics'){
+   expect('scope','نطاق أو معايير الفحص',signals.hasFilter||signals.hasTabs||signals.hasForm||signals.hasRunAction,'أساسي');
+   expect('results','منطقة نتائج الفحص',signals.hasResultArea||signals.cardCount>=2||signals.hasRecordList,'أساسي');
+   expect('security','مؤشرات المراجعة الأمنية',signals.hasSecurityReview,'مهم','تحقق من أن نتائج الأمن السيبراني تشمل الدليل وحالة التأكيد.');
+   expect('export','تصدير التقرير أو طباعته',signals.hasExport||signals.hasPrint,'مهم');
   }else if(type==='listing'){
    expect('list','جدول أو قائمة سجلات',signals.hasRecordList||signals.tableCount>0||signals.listCount>0,'أساسي');
    expect('search','بحث أو تصفية',signals.hasSearch||signals.hasFilter,'مهم','تحقق من وجود طريقة للعثور على سجل محدد.');
@@ -173,17 +190,18 @@
   var headings=Array.prototype.slice.call(doc.querySelectorAll('h1,h2,h3')).filter(isVisible).slice(0,35).map(labelOf).filter(Boolean);
   var title=options.title||doc.title||'';
   var signals=getSignalSet(doc);
-  var classification=classifyPage({path:options.path||'',title:title,headings:headings.join(' '),signals:signals});
+  var bodyText=clean(doc.body&&(doc.body.innerText||doc.body.textContent)||'',4000);
+  var classification=classifyPage({path:options.path||'',title:title,headings:headings.join(' '),bodyText:bodyText,signals:signals});
   var landmarkSelectors=['header','nav','aside','main','footer'];
-  var landmarks={};landmarkSelectors.forEach(function(sel){landmarks[sel]=count(doc,sel)});
+  var landmarks={};landmarkSelectors.forEach(function(sel){landmarks[sel]=visibleCount(doc,sel)});
   var buttons=Array.prototype.slice.call(doc.querySelectorAll('button,[role="button"],input[type="submit"],input[type="button"]')).filter(isVisible);
   var heights=buttons.map(function(n){var g=geometry(n);return g&&g.height}).filter(function(n){return n>0});
   var heightSpread=heights.length>1?Math.max.apply(Math,heights)-Math.min.apply(Math,heights):0;
   var actionParents=Object.create(null);
   buttons.forEach(function(n){var parent=n.closest('[class*="action"],[class*="toolbar"],[class*="button-group"],[class*="form-footer"],[class*="actions"]');if(parent){var key=parent.id?'#'+parent.id:(parent.className&&String(parent.className).split(/\s+/)[0])||parent.tagName.toLowerCase();actionParents[key]=(actionParents[key]||0)+1}});
   var zones=[];
-  ['header','nav','aside','main','footer'].forEach(function(sel){Array.prototype.slice.call(doc.querySelectorAll(sel)).slice(0,5).forEach(function(n){zones.push({region:sel,label:labelOf(n.querySelector('h1,h2,h3')||n)||sel,selector:n.id?'#'+n.id:sel,geometry:geometry(n)})})});
-  var componentInventory={landmarks:landmarks,forms:signals.formCount,fields:signals.fieldCount,buttons:signals.buttonCount,buttonLabels:signals.buttonLabels,tables:signals.tableCount,lists:signals.listCount,cards:signals.cardCount,tabs:signals.hasTabs?1:0,progressIndicators:signals.hasProgress?1:0,images:count(doc,'img'),dialogs:count(doc,'[role="dialog"],dialog')};
+  ['header','nav','aside','main','footer'].forEach(function(sel){Array.prototype.slice.call(doc.querySelectorAll(sel)).filter(isVisible).slice(0,5).forEach(function(n){zones.push({region:sel,label:labelOf(n.querySelector('h1,h2,h3')||n)||sel,selector:n.id?'#'+n.id:sel,geometry:geometry(n)})})});
+  var componentInventory={landmarks:landmarks,forms:signals.formCount,fields:signals.fieldCount,buttons:signals.buttonCount,buttonLabels:signals.buttonLabels,tables:signals.tableCount,lists:signals.listCount,cards:signals.cardCount,tabs:signals.hasTabs?1:0,progressIndicators:signals.hasProgress?1:0,images:visibleCount(doc,'img'),dialogs:visibleCount(doc,'[role="dialog"],dialog')};
   var layout={buttonCount:buttons.length,buttonHeightSpread:heightSpread,actionGroups:Object.keys(actionParents).map(function(k){return{group:k,count:actionParents[k]}}),zones:zones,consistencyNotes:[]};
   if(heightSpread>8)layout.consistencyNotes.push('توجد فروق في ارتفاع الأزرار الظاهرة بمقدار '+heightSpread+'px؛ يوصى بتوحيد أحجام أزرار المجموعة الواحدة.');
   if(buttons.length>=4&&Object.keys(actionParents).length===0)layout.consistencyNotes.push('توجد أزرار متعددة دون حاوية إجراء واضحة؛ تحقق من تجميع الإجراءات المرتبطة في شريط واحد.');
@@ -202,6 +220,7 @@
   var data=TYPES[type]||TYPES.generic;
   var notes=(profile.layout&&profile.layout.consistencyNotes||[]).slice();
   var groups=[];
+  if(type==='diagnostics'){groups.push('افصل حالة الخدمات عن نتائج الفحص الأمني والتصنيف الوظيفي حتى لا تختلط مؤشرات الجاهزية بالملاحظات.');groups.push('اعرض دليل كل ملاحظة ودرجة الثقة وحالة التحقق بجوار التوصية.')}
   if(profile.signals&&profile.signals.hasSaveAction)groups.push('ضع إجراء الحفظ أو الاعتماد في موضع ثابت وواضح أسفل مجموعة العمل.');
   if(profile.signals&&profile.signals.hasCancelAction)groups.push('اجمع الإلغاء والعودة مع الإجراءات الثانوية، وافصلها بصرياً عن الإجراء الأساسي.');
   if(profile.signals&&profile.signals.hasExport)groups.push('اجمع التصدير والطباعة في مجموعة إجراءات التقرير ولا تخلطها مع تعديل البيانات.');

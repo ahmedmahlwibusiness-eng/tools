@@ -81,6 +81,58 @@ ICON_SHAPES.award='<circle cx="12" cy="8" r="6"/><path d="m8.2 13-1.2 9 5-3 5 3-
 ICON_SHAPES['file-check-2']='<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/><path d="m8 15 2.5 2.5L16 12"/>';
 ICON_SHAPES['clock-3']='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>';
 ICON_SHAPES.calculator='<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/>';
+var SVG_NS='http://www.w3.org/2000/svg';
+var SAFE_SVG_ELEMENTS={path:true,circle:true,rect:true,line:true,polyline:true,polygon:true,ellipse:true,g:true};
+var SAFE_SVG_ATTRIBUTES={viewbox:true,d:true,cx:true,cy:true,r:true,rx:true,ry:true,x:true,y:true,width:true,height:true,x1:true,y1:true,x2:true,y2:true,points:true,fill:true,stroke:true,'stroke-width':true,'stroke-linecap':true,'stroke-linejoin':true,'fill-rule':true,opacity:true,'aria-hidden':true,focusable:true,class:true,transform:true};
+function safeSvgAttribute(name,value){
+ var key=String(name||'').toLowerCase(),v=String(value||'').trim();
+ if(!SAFE_SVG_ATTRIBUTES[key])return false;
+ if(key==='d')return /^[MmZzLlHhVvCcSsQqTtAa0-9.,\s+-]+$/.test(v);
+ if(key==='points')return /^[0-9.,\s+-]+$/.test(v);
+ if(key==='viewbox')return /^[0-9.\s+-]+$/.test(v)&&v.split(/\s+/).length===4;
+ if(['cx','cy','r','rx','ry','x','y','width','height','x1','y1','x2','y2','stroke-width','opacity'].indexOf(key)>=0)return /^-?(?:\d+\.?\d*|\.\d+)(?:px|%)?$/.test(v);
+ if(key==='fill'||key==='stroke')return /^(?:none|currentColor|transparent|black|white|red|green|blue|#[0-9a-f]{3,8})$/i.test(v);
+ if(key==='stroke-linecap')return /^(?:butt|round|square)$/i.test(v);
+ if(key==='stroke-linejoin')return /^(?:miter|round|bevel)$/i.test(v);
+ if(key==='fill-rule')return /^(?:nonzero|evenodd)$/i.test(v);
+ if(key==='aria-hidden'||key==='focusable')return /^(?:true|false)$/i.test(v);
+ if(key==='class')return /^ic(?:\s+ic-[a-z0-9-]+)*$/i.test(v);
+ if(key==='transform')return /^(?:(?:translate|scale|rotate|matrix)\([0-9.,\s+-]+\)\s*)+$/.test(v);
+ return false;
+}
+function cloneSafeSvgChildren(source,target){
+ Array.prototype.slice.call(source.childNodes||[]).forEach(function(child){
+  if(!child||child.nodeType!==1)return;
+  var tag=String(child.localName||child.nodeName||'').toLowerCase();
+  if(!SAFE_SVG_ELEMENTS[tag])return;
+  var copy=D.createElementNS(SVG_NS,tag);
+  Array.prototype.slice.call(child.attributes||[]).forEach(function(attr){
+   if(safeSvgAttribute(attr.name,attr.value))copy.setAttribute(attr.name,attr.value);
+  });
+  target.appendChild(copy);cloneSafeSvgChildren(child,copy);
+ });
+}
+function appendSafeSvgFragment(target,markup){
+ var raw=String(markup||'').trim();if(!raw)return false;
+ var wrapped=/^<svg\b/i.test(raw)?raw:'<svg xmlns="'+SVG_NS+'" viewBox="0 0 24 24">'+raw+'</svg>';
+ var parsed=new DOMParser().parseFromString(wrapped,'image/svg+xml'),root=parsed&&parsed.documentElement;
+ if(!root||String(root.localName||'').toLowerCase()!=='svg'||parsed.getElementsByTagName('parsererror').length)return false;
+ Array.prototype.slice.call(root.attributes||[]).forEach(function(attr){if(safeSvgAttribute(attr.name,attr.value))target.setAttribute(attr.name,attr.value)});
+ cloneSafeSvgChildren(root,target);return true;
+}
+function appendSafeToolIcon(target,markup){
+ var raw=String(markup||'').trim();if(!raw)return false;
+ if(/^<span\b/i.test(raw)){
+  var parsed=new DOMParser().parseFromString(raw,'text/html'),source=parsed&&parsed.body&&parsed.body.firstElementChild;
+  if(source&&String(source.tagName||'').toLowerCase()==='span'&&source.classList.contains('ai-tool-emoji')){
+   var emoji=D.createElement('span');emoji.className='ai-tool-emoji';emoji.setAttribute('aria-hidden','true');
+   emoji.textContent=String(source.textContent||'').slice(0,8);target.appendChild(emoji);return true;
+  }
+  return false;
+ }
+ var svg=D.createElementNS(SVG_NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ if(!appendSafeSvgFragment(svg,raw))return false;target.appendChild(svg);return true;
+}
 function icon(id){
  var s=D.createElementNS('http://www.w3.org/2000/svg','svg');
  s.setAttribute('class','ic ic-'+String(id||'').replace(/[^a-z0-9-]/gi,''));
@@ -88,7 +140,7 @@ function icon(id){
  s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');
  s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
  s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
- if(ICON_SHAPES[id])s.innerHTML=ICON_SHAPES[id];
+ if(ICON_SHAPES[id])appendSafeSvgFragment(s,ICON_SHAPES[id]);
  else{var u=D.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+id);s.appendChild(u)}
  return s;
 }
@@ -400,7 +452,7 @@ function renderToolCatalog(box,items){
    var grid=el('div',{'class':'tool-cards tool-group-grid'});
    groupItems.forEach(function(item){
     var a=el('a',{'class':'tool-card',href:item.url});
-    var cardIcon=el('span',{'class':'tool-card-icon','aria-hidden':'true'});cardIcon.innerHTML=item.icon||'';
+    var cardIcon=el('span',{'class':'tool-card-icon','aria-hidden':'true'});appendSafeToolIcon(cardIcon,item.icon);
     a.appendChild(cardIcon);a.appendChild(el('h3',{text:item.title}));a.appendChild(el('p',{text:item.description}));
     a.appendChild(el('span',{'class':'tool-card-cta',text:'فتح الأداة ←'}));grid.appendChild(a);
    });
