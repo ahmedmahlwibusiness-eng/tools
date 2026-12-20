@@ -48,6 +48,19 @@ test('page architect classifies page purpose from route, title and structural si
   assert.equal(listing.type, 'listing');
 });
 
+test('static security scan reports the total number of HTML insertion sinks and capped line evidence', () => {
+  const source = Array.from({ length: 25 }, (_, index) => 'node.innerHTML = value' + index + ';').join('\\n');
+  const result = architect.auditClientScript(source, 'assets/example.js');
+  const finding = result.findings.find(item => item.id === 'SEC-HTML-SINK');
+  assert.ok(finding);
+  assert.equal(finding.matchCount, 25);
+  assert.equal(finding.files[0].count, 25);
+  assert.equal(finding.files[0].lines.length, 20);
+  assert.equal(finding.files[0].truncated, true);
+  assert.match(finding.evidence, /إجمالي المواضع: 25/);
+  assert.doesNotMatch(finding.evidence, /value\\d/);
+});
+
 test('page architect suggests role-specific capabilities without claiming missing functionality as fact', () => {
   const review = architect.capabilityReview('tool', {
     hasInputArea: true, hasRunAction: true, hasResultArea: false,
