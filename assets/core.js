@@ -412,7 +412,7 @@ var TOOL_NAV_ICONS={
  pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',forms_center:'files',team_tasks:'clipboard-list',whiteboard:'workflow',
  certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
 };
-var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
+var AI_TOOL_ICONS={ai_workspace:'🤖',ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
 Object.keys(AI_TOOL_ICONS).forEach(function(id){TI[id]='<span class="ai-tool-emoji" aria-hidden="true">'+AI_TOOL_ICONS[id]+'</span>';});
 /* سجل الأدوات: أضف أداة جديدة هنا ثم أنشئ صفحتها */
 var TOOLS=[
