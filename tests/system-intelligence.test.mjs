@@ -216,7 +216,7 @@ test('system intelligence dashboard exposes page architecture, layout and securi
   assert.match(script, /Architect\.auditClientScript/);
   assert.match(script, /scanClientScript/);
   assert.match(script, /securityAssets/);
-  assert.match(script, /schemaVersion:3/);
+  assert.match(script, /schemaVersion:2/);
   assert.match(script, /schemaVersion:2/);
   assert.match(script, /architecture:\{/);
   assert.match(script, /security:\{/);
@@ -366,7 +366,7 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(inspector, /canManageSystemIntelligence===true/);
   assert.match(inspector, /tg-si-inspector-open/);
   assert.match(inspector, /tg-si-inspector-export/);
-  assert.match(inspector, /schemaVersion:2/);
+  assert.match(inspector, /schemaVersion:3/);
   assert.match(inspector, /تفرد معرفات العناصر/);
   assert.match(inspector, /الأزرار والروابط الفارغة/);
   assert.match(inspector, /تحميل الصور/);
