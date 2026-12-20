@@ -121,6 +121,93 @@ async function compareScreenshots(current,baseline){
  }
  return diffs;
 }
+async function runFormsCenterScenario(browser,origin){
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const page=await context.newPage(),pageErrors=[],formsApiRequests=[];
+ page.on('pageerror',error=>pageErrors.push(String(error&&error.message||error).slice(0,300)));
+ page.on('request',request=>{
+  try{
+   const url=new URL(request.url());
+   if(url.pathname.includes('/api/forms'))formsApiRequests.push(url.pathname);
+  }catch(ignore){}
+ });
+ await page.addInitScript(()=>{
+  window.confirm=()=>true;
+  window.print=()=>{window.__formsPrinted=true};
+ });
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==origin)return route.abort('blockedbyclient');
+  return route.continue();
+ });
+ await page.route('**/assets/config.js*',route=>route.fulfill({
+  status:200,contentType:'text/javascript',
+  body:'window.TGC={"رابط خادم الذكاء الاصطناعي":"'+origin+'/mock-worker"};'
+ }));
+ await page.route('**/assets/core.js*',route=>route.fulfill({
+  status:200,contentType:'text/javascript',
+  body:'window.TG={C:window.TGC,getIdToken:async function(){return "synthetic-forms-token"},getAccountIdentity:function(){return "firebase:playwright-forms-user"},init:function(){}};'
+ }));
+ await page.route('**/mock-worker/api/permissions',route=>route.fulfill({
+  status:200,contentType:'application/json',body:JSON.stringify({tools:{forms_center:true}})
+ }));
+ await page.goto(origin+'/forms-center.html',{waitUntil:'domcontentloaded',timeout:20000});
+ await page.locator('#forms-app').waitFor({state:'visible',timeout:10000});
+ if(!(await page.locator('#forms-gate').evaluate(node=>node.hidden)))throw new Error('Forms Center authorization gate remained visible after a successful mocked permission response.');
+ if((await page.locator('.forms-template').count())!==7)throw new Error('Forms Center did not render all seven workplace templates.');
+ await page.locator('.forms-template').filter({hasText:'طلب إجازة'}).click();
+ await page.locator('#forms-editor').waitFor({state:'visible',timeout:5000});
+ await page.locator('[name="employeeName"]').fill('موظف اختبار <script>');
+ await page.locator('[name="jobTitle"]').fill('محاسب');
+ await page.locator('[name="department"]').fill('الشؤون المالية');
+ await page.locator('[name="leaveType"]').selectOption('سنوية');
+ await page.locator('[name="fromDate"]').fill('2026-12-21');
+ await page.locator('[name="toDate"]').fill('2026-12-23');
+ await page.locator('[name="reason"]').fill('إجازة سنوية لأغراض اختبار واجهة وهمية.');
+ await page.locator('#forms-save').click();
+ await page.waitForFunction(()=>String(document.querySelector('#forms-status')?.textContent||'').includes('تم حفظ المسودة محلياً'),{timeout:5000});
+ if((await page.locator('#forms-draft-count').innerText())!=='1')throw new Error('The locally saved draft count did not increment.');
+ await page.locator('#forms-preview').click();
+ await page.locator('#forms-preview-panel').waitFor({state:'visible',timeout:5000});
+ const preview=await page.locator('#forms-preview-panel').innerText();
+ if(!preview.includes('موظف اختبار <script>'))throw new Error('The preview did not preserve form values as plain text.');
+ const previewSafety=await page.evaluate(()=>({
+  legacyPreviewButtons:document.querySelectorAll('[id="forms-preview"]').length,
+  previewPanels:document.querySelectorAll('[id="forms-preview-panel"]').length,
+  injectedScripts:document.querySelectorAll('#forms-preview-panel script').length
+ }));
+ if(previewSafety.legacyPreviewButtons!==1||previewSafety.previewPanels!==1||previewSafety.injectedScripts!==0)throw new Error('Forms Center preview IDs or safe text rendering regressed: '+JSON.stringify(previewSafety));
+ await page.locator('#forms-edit').click();
+ if(await page.locator('#forms-editor').isHidden())throw new Error('The return-to-edit action did not reopen the editor.');
+ if(await page.locator('[name="employeeName"]').inputValue()!=='موظف اختبار <script>')throw new Error('Returning to edit lost the employee name.');
+ await page.locator('[name="reason"]').fill('تم تعديل المسودة في سيناريو Playwright.');
+ await page.locator('#forms-save').click();
+ await page.waitForFunction(()=>String(document.querySelector('#forms-status')?.textContent||'').includes('تم حفظ المسودة محلياً'),{timeout:5000});
+ await page.locator('#forms-print').click();
+ if(!(await page.evaluate(()=>window.__formsPrinted===true)))throw new Error('The Print / PDF action did not invoke the browser print surface.');
+ await page.locator('#forms-edit').click();
+ await page.locator('#forms-save').click();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#forms-app').waitFor({state:'visible',timeout:10000});
+ if((await page.locator('#forms-draft-count').innerText())!=='1')throw new Error('A locally saved draft was not restored after reloading the page.');
+ await page.locator('.forms-draft button').first().click();
+ await page.locator('#forms-editor').waitFor({state:'visible',timeout:5000});
+ if(!(await page.locator('[name="reason"]').inputValue()).includes('سيناريو Playwright'))throw new Error('Reloading and opening the saved draft did not restore its values.');
+ const localStorageKeys=await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('tg:forms-center:v1:')));
+ if(localStorageKeys.length!==1||localStorageKeys[0].includes('playwright-forms-user'))throw new Error('Forms Center local storage key is not scoped through an opaque account digest.');
+ await page.screenshot({path:path.join(ARTIFACTS,'forms-center-authenticated-desktop.png'),fullPage:true,animations:'disabled'});
+ await page.setViewportSize({width:390,height:844});
+ const mobile=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:document.documentElement.scrollWidth>innerWidth+4}));
+ if(mobile.overflow)throw new Error('Authenticated Forms Center layout overflows the mobile viewport: '+JSON.stringify(mobile));
+ await page.screenshot({path:path.join(ARTIFACTS,'forms-center-authenticated-mobile.png'),fullPage:true,animations:'disabled'});
+ await page.locator('#forms-clear-drafts').click();
+ if((await page.locator('#forms-draft-count').innerText())!=='0')throw new Error('Clear local drafts did not clear the current account draft list.');
+ if(formsApiRequests.length)throw new Error('Forms Center unexpectedly sent document data to a Forms API: '+formsApiRequests.join(','));
+ if(pageErrors.length)throw new Error('Forms Center browser errors: '+pageErrors.join(' | '));
+ await context.close();
+ return {status:'passed',templates:7,previewSafety,reloadDrafts:'passed',localStorageScope:'opaque account digest',formsApiRequests:formsApiRequests.length,mobile};
+}
+
 async function runDashboardScenarios(browser,origin){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
  const page=await context.newPage(),blocked=[],pageErrors=[],mockWorker='http://127.0.0.1:4173/mock-worker';
@@ -334,8 +421,8 @@ async function main(){
   if(BASELINE_DIR){try{baseline=await captureProject(browser,BASELINE_DIR,4174,'baseline')}catch(error){console.warn('Baseline capture skipped:',error.message)}}
   current=await captureProject(browser,ROOT,4173,'current');
   if(baseline)comparisons=await compareScreenshots(current,baseline);
-  const scenariosHost=await startStaticServer(ROOT,4173);let scenarios,inspector;
-  try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin);inspector=await runGlobalInspectorScenario(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
+  const scenariosHost=await startStaticServer(ROOT,4173);let scenarios,inspector,formsCenter;
+  try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin);formsCenter=await runFormsCenterScenario(browser,scenariosHost.origin);inspector=await runGlobalInspectorScenario(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
   const navigationFailures=current.results.filter(x=>x.status!==200);
   const headingExceptions=new Set(['academy.html','login.html','admin-recovery.html','owner-password-recovery.html']);
   const missingHeadings=current.results.filter(x=>x.view==='desktop'&&!headingExceptions.has(x.file)&&!(x.metrics&&x.metrics.authenticationGate)&&!(x.metrics&&x.metrics.h1Count>0)&&!(x.metrics&&x.metrics.runtimeHeadingExpected)).map(x=>x.file);
@@ -348,7 +435,7 @@ async function main(){
    schemaVersion:1,generatedAt:new Date().toISOString(),
    environment:{browser:'Chromium via Playwright',target:'local repository snapshot',externalNetwork:'blocked',worktreeBaseline:!!baseline},
    current,baseline:baseline?{pages:baseline.pages,resultsCount:baseline.results.length}:null,
-   comparisons,scenarios,inspector,
+   comparisons,scenarios,formsCenter,inspector,
    summary:{pages:current.pages,viewports:VIEWS.map(x=>x.id),screenshots:current.results.length,comparisonCount:comparisons.length,
     navigationFailures:navigationFailures.length,newHorizontalOverflow:newlyOverflowing.length,missingHeadings:missingHeadings.length,
     runtimeErrors:current.results.reduce((sum,item)=>sum+(item.pageErrors||[]).length,0),
@@ -357,7 +444,7 @@ async function main(){
   };
   await fs.writeFile(path.join(ARTIFACTS,'system-intelligence-e2e.json'),JSON.stringify(payload,null,2));
   await fs.writeFile(path.join(ARTIFACTS,'index.html'),htmlReport(payload));
-  console.log(JSON.stringify({summary:payload.summary,scenarios,inspector},null,2));
+  console.log(JSON.stringify({summary:payload.summary,scenarios,formsCenter,inspector},null,2));
   if(navigationFailures.length)throw new Error('One or more HTML pages failed to load from the local repository snapshot.');
   if(missingHeadings.length)throw new Error('Pages missing an H1 after runtime-aware checking: '+missingHeadings.join(', '));
   const runtimeFailures=current.results.filter(item=>(item.pageErrors||[]).length);
@@ -365,6 +452,7 @@ async function main(){
   const resourceFailures=current.results.filter(item=>(item.localResourceFailures||[]).length);
   if(resourceFailures.length)throw new Error('Local HTML/JS/CSS/image resources failed to load: '+JSON.stringify(resourceFailures.map(item=>({file:item.file,view:item.view,failures:item.localResourceFailures})).slice(0,12)));
   if(scenarios.status!=='passed')throw new Error('The dummy-data Playwright scenario did not pass.');
+  if(formsCenter.status!=='passed')throw new Error('The Forms Center authenticated scenario did not pass.');
   if(inspector.status!=='passed')throw new Error('The global visual inspector scenario did not pass.');
  }finally{await browser.close()}
 }
