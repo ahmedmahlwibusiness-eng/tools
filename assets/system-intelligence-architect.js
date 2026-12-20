@@ -48,6 +48,7 @@
  }
  function isVisible(node){
   if(!node)return false;
+  if(node.closest&&node.closest('[hidden],[aria-hidden="true"]'))return false;
   var current=node;
   while(current&&current.nodeType===1){
    if(current.hasAttribute&&current.hasAttribute('hidden'))return false;
@@ -58,7 +59,7 @@
   }
   var owner=node.ownerDocument;
   // Detached DOMParser documents do not have reliable layout metrics.
-  if(root&&root.document&&owner&&owner!==root.document)return true;
+  if(typeof document==='undefined'||(owner&&owner!==document))return true;
   var view=owner&&owner.defaultView;
   if(!view||!node.getBoundingClientRect)return true;
   var style=view.getComputedStyle(node),rect=node.getBoundingClientRect();
