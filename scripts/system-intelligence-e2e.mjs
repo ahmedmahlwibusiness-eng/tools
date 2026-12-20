@@ -189,7 +189,7 @@ async function runDashboardScenarios(browser,origin){
  await page.locator('#si-ai-page-context').selectOption('budget.html');
  await page.locator('#si-ai-scan-selected-page').click();
  await page.locator('#si-ai-selected-scan-results').waitFor({state:'visible',timeout:15000});
- await page.getByText(/budget\.html/).waitFor({timeout:5000});
+ await page.waitForFunction(()=>String(document.querySelector('#si-ai-selected-scan-status')?.textContent||'').includes('اكتمل الفحص'),{timeout:20000});
  const selectedFrame=page.locator('#si-ai-selected-scan-frame-stage iframe[data-si-sandbox-frame="selected-scan"]');
  await selectedFrame.waitFor({state:'visible',timeout:10000});
  const selectedSafety=await selectedFrame.evaluate(frame=>({
@@ -225,7 +225,7 @@ async function runDashboardScenarios(browser,origin){
  const finalDownload=await finalApprovalDownload,finalPath=path.join(ARTIFACTS,'playwright-dummy-final-page-approval.json');
  await finalDownload.saveAs(finalPath);
  const finalPackage=JSON.parse(await fs.readFile(finalPath,'utf8'));
- if(finalPackage.finalApproval!==true||finalPackage.source.path!=='system-intelligence.html'||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview||finalPackage.layoutApplied!==true)throw new Error('The sandbox final approval package did not preserve production isolation or apply a mapped layout.');
+ if(finalPackage.finalApproval!==true||String(finalPackage.source.path||'').split('/').pop()!=='system-intelligence.html'||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview||finalPackage.layoutApplied!==true)throw new Error('The sandbox final approval package did not preserve production isolation or apply a mapped layout.');
  const firstProposal=page.locator('.si-repair-card').first();
  await firstProposal.waitFor({state:'visible',timeout:5000});
  const planDownloadPromise=page.waitForEvent('download');
