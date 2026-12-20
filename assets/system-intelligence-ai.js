@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 var D=document,$=function(id){return D.getElementById(id)};
-var proposals=[],report=null,selectedFile=null,previewUrl='',serial=0;
+var proposals=[],report=null,selectedFile=null,previewUrl='',serial=0,layoutProposal=null,layoutDevice='desktop';
 var labels={high:'مرتفع',medium:'متوسط',low:'منخفض',info:'معلومة'};
 function setStatus(value,bad){var box=$('si-ai-status');if(!box)return;box.textContent=value;box.classList.toggle('is-error',!!bad)}
 function make(tag,cls,value){var node=D.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=String(value);return node}
@@ -32,10 +32,11 @@ function createProposal(input,source){
 function render(){
  var box=$('si-repair-list');if(!box)return;box.textContent='';
  var count=$('si-repair-count');
- var approved=proposals.filter(function(p){return p.review==='approved'}).length;
- if(count)count.textContent=proposals.length?proposals.length+' مقترح · '+approved+' معتمد للمراجعة':'لا توجد مقترحات';
+ var approved=proposals.filter(function(p){return p.review==='approved'}).length+(layoutProposal&&layoutProposal.review==='approved'?1:0);
+ var total=proposals.length+(layoutProposal?1:0);
+ if(count)count.textContent=total?total+' مقترح · '+approved+' معتمد للمراجعة':'لا توجد مقترحات';
  $('si-export-repair-plan').disabled=!approved;
- $('si-export-all-proposals').disabled=!proposals.length;
+ $('si-export-all-proposals').disabled=!total;
  if(!proposals.length){box.appendChild(make('div','si-empty','لم تظهر مقترحات بعد.'));return}
  proposals.forEach(function(item){
   var card=make('article','si-repair-card');card.dataset.review=item.review;
@@ -89,6 +90,89 @@ function addFindingProposals(value){
  });
  render();
 }
+function normalizeLayout(raw,data){
+ if(!raw||typeof raw!=='object')return null;
+ var kinds=['summary','actions','filters','table','cards','form','details','activity','list'];
+ var sections=Array.isArray(raw.sections)?raw.sections.slice(0,8).map(function(section,index){
+  section=section&&typeof section==='object'?section:{};
+  var kind=kinds.includes(section.kind)?section.kind:'cards';
+  var items=Array.isArray(section.items)?section.items.slice(0,6).map(function(item){return safeText(typeof item==='object'?(item.label||item.name||item.title):item,100)}).filter(Boolean):[];
+  return{kind:kind,title:safeText(section.title||('القسم '+(index+1)),120),description:safeText(section.description||'',300),items:items};
+ }).filter(function(section){return section.title||section.items.length}):[];
+ if(!sections.length)return null;
+ var pageTypes=['dashboard','listing','form','report','tool','profile','other'];
+ return{
+  pageTitle:safeText(raw.pageTitle||raw.title||(data&&data.summary)||'تصميم الصفحة المقترح',140),
+  pageType:pageTypes.includes(raw.pageType)?raw.pageType:'other',
+  description:safeText(raw.description||raw.subtitle||'ترتيب حديث يحافظ على وظائف الصفحة وحقولها.',400),
+  primaryAction:safeText(raw.primaryAction||'الإجراء الرئيسي',80),
+  secondaryActions:Array.isArray(raw.secondaryActions)?raw.secondaryActions.slice(0,4).map(function(x){return safeText(x,70)}).filter(Boolean):[],
+  sections:sections,review:'pending'
+ };
+}
+function mockSection(section){
+ var card=make('section','si-mock-section');
+ card.appendChild(make('div','si-mock-section-head',section.title));
+ if(section.description)card.appendChild(make('p','si-mock-description',section.description));
+ var items=section.items.length?section.items:['محتوى هذا القسم'];
+ if(section.kind==='summary'){
+  var metrics=make('div','si-mock-metrics');
+  items.slice(0,4).forEach(function(item){var metric=make('article','si-mock-metric');metric.appendChild(make('small','',item));metric.appendChild(make('strong','','—'));metric.appendChild(make('span','','قيمة تعرض من بيانات الصفحة'));metrics.appendChild(metric)});
+  card.appendChild(metrics);
+ }else if(section.kind==='filters'){
+  var filters=make('div','si-mock-filter-list');items.forEach(function(item){filters.appendChild(make('span','si-mock-chip',item))});card.appendChild(filters);
+ }else if(section.kind==='form'){
+  var form=make('div','si-mock-form-grid');items.forEach(function(item){var field=make('div','si-mock-field');field.appendChild(make('small','',item));field.appendChild(make('i','',''));form.appendChild(field)});card.appendChild(form);
+ }else if(section.kind==='table'){
+  var table=make('div','si-mock-table');var heading=make('div','si-mock-table-row is-head');items.slice(0,4).forEach(function(item){heading.appendChild(make('span','',item))});table.appendChild(heading);
+  for(var i=0;i<2;i++){var row=make('div','si-mock-table-row');items.slice(0,4).forEach(function(){row.appendChild(make('span','si-mock-cell-placeholder','—'))});table.appendChild(row)}card.appendChild(table);
+ }else if(section.kind==='actions'){
+  var actions=make('div','si-mock-action-list');items.forEach(function(item){actions.appendChild(make('span','si-mock-action-item',item))});card.appendChild(actions);
+ }else{
+  var list=make('div','si-mock-content-list');items.forEach(function(item){var line=make('div','si-mock-content-item');line.appendChild(make('i','si-mock-dot',''));line.appendChild(make('span','',item));line.appendChild(make('small','','—'));list.appendChild(line)});card.appendChild(list);
+ }
+ return card;
+}
+function drawMockLayout(parent,layout){
+ var frame=make('div','si-mock-frame');frame.dataset.device=layoutDevice;
+ var bar=make('div','si-mock-appbar');bar.appendChild(make('span','si-mock-brand-mark','م'));bar.appendChild(make('span','si-mock-app-name','مركز الأدوات'));
+ bar.appendChild(make('span','si-mock-app-status','واجهة مقترحة · بيانات توضيحية'));
+ var main=make('div','si-mock-main');
+ var intro=make('div','si-mock-intro');var copy=make('div','');copy.appendChild(make('h3','',layout.pageTitle));copy.appendChild(make('p','',layout.description));intro.appendChild(copy);
+ var actions=make('div','si-mock-primary-actions');actions.appendChild(make('span','si-mock-primary-action',layout.primaryAction));
+ layout.secondaryActions.forEach(function(item){actions.appendChild(make('span','si-mock-secondary-action',item))});intro.appendChild(actions);main.appendChild(intro);
+ var sideLayout=make('div','si-mock-workspace');var content=make('div','si-mock-sections');
+ layout.sections.forEach(function(section){content.appendChild(mockSection(section))});
+ sideLayout.appendChild(content);var side=make('aside','si-mock-side');side.appendChild(make('strong','','تنقل الصفحة'));
+ ['نظرة عامة','البيانات الرئيسية','التفاصيل','التقارير'].forEach(function(item,index){side.appendChild(make('span',index===0?'is-active':'',item))});
+ sideLayout.appendChild(side);main.appendChild(sideLayout);frame.append(bar,main);parent.appendChild(frame);
+}
+function renderLayoutPreview(){
+ var host=$('si-ai-layout-preview');if(!host)return;host.textContent='';
+ if(!layoutProposal){host.hidden=true;return}host.hidden=false;
+ var heading=make('div','si-ai-layout-head');var title=make('div','');title.appendChild(make('span','si-section-kicker','VISUAL PAGE REDESIGN'));
+ title.appendChild(make('h3','','معاينة التصميم قبل الاعتماد'));
+ title.appendChild(make('p','','مقارنة مباشرة: الصورة الحالية مقابل ترتيب مقترح. هذه المعاينة لا تغيّر الصفحة الحقيقية.'));
+ heading.appendChild(title);heading.appendChild(make('span','si-ai-review-state',layoutProposal.review==='approved'?'معتمد ضمن الخطة':layoutProposal.review==='rejected'?'مرفوض':'بانتظار قرارك'));
+ host.appendChild(heading);
+ var compare=make('div','si-ai-compare');
+ var before=make('article','si-ai-compare-pane');before.appendChild(make('div','si-ai-pane-title','قبل · الصفحة الحالية'));
+ if(previewUrl){var img=make('img');img.src=previewUrl;img.alt='لقطة الصفحة الأصلية للمقارنة';before.appendChild(img)}else before.appendChild(make('div','si-empty','لا توجد لقطة أصلية متاحة.'));
+ compare.appendChild(before);
+ var after=make('article','si-ai-compare-pane');after.appendChild(make('div','si-ai-pane-title','بعد · التصميم المقترح'));
+ var controls=make('div','si-ai-device-controls');[['desktop','حاسوب'],['tablet','لوحي'],['mobile','هاتف']].forEach(function(choice){var button=make('button','si-ai-device-button',choice[1]);button.type='button';button.setAttribute('aria-pressed',String(layoutDevice===choice[0]));button.addEventListener('click',function(){layoutDevice=choice[0];renderLayoutPreview()});controls.appendChild(button)});
+ after.appendChild(controls);var mock=make('div','si-mock-stage');drawMockLayout(mock,layoutProposal);after.appendChild(mock);compare.appendChild(after);
+ host.appendChild(compare);
+ var note=make('p','si-ai-layout-note','ملاحظة: العلامات والقيم داخل النموذج توضيحية فقط؛ لا تُنشأ سجلات أو بيانات فعلية، ولا تُنفذ الأزرار في المعاينة.');host.appendChild(note);
+ var decision=make('div','si-ai-layout-decision');
+ if(layoutProposal.review==='pending'){
+  var approve=make('button','si-btn primary','اعتماد التصميم ضمن خطة المراجعة');approve.type='button';approve.addEventListener('click',function(){layoutProposal.review='approved';renderLayoutPreview();render()});
+  var reject=make('button','si-btn secondary','رفض التصميم');reject.type='button';reject.addEventListener('click',function(){layoutProposal.review='rejected';renderLayoutPreview();render()});decision.append(approve,reject);
+ }else{
+  var reset=make('button','si-btn secondary','إعادة للمراجعة');reset.type='button';reset.addEventListener('click',function(){layoutProposal.review='pending';renderLayoutPreview();render()});decision.appendChild(reset);
+ }
+ host.appendChild(decision);
+}
 function renderAiResult(data){
  var box=$('si-ai-results');box.textContent='';box.hidden=false;
  var first=make('article','si-ai-result-card');
@@ -104,7 +188,9 @@ function renderAiResult(data){
  });
  var changes=Array.isArray(data.proposedChanges)?data.proposedChanges:Array.isArray(data.proposed_changes)?data.proposed_changes:Array.isArray(data.changes)?data.changes:[];
  changes.slice(0,12).forEach(function(item){createProposal(item,'vision')});
- render();
+ var rawLayout=data.proposedLayout||data.proposed_layout||data.layoutPlan||data.layout;
+ layoutProposal=normalizeLayout(rawLayout,data);layoutDevice='desktop';
+ renderLayoutPreview();render();
 }
 function selectFile(file){
  selectedFile=null;
@@ -138,12 +224,13 @@ async function analyzeImage(){
  var button=$('si-ai-analyze');button.disabled=true;button.textContent='جارٍ تحليل الصورة…';
  try{
   var imageData=await toBase64(selectedFile);
-  var pageName=report&&report.environment&&report.environment.page||location.pathname;
+  var pageName=safeText($('si-ai-page-context')&&$('si-ai-page-context').value||report&&report.environment&&report.environment.page||location.pathname,240);
   var prompt=[
    'أنت مهندس جودة واجهات وخبير اختبار لتطبيق عربي RTL.',
    'حلل لقطة الشاشة المرفقة فقط. لا تفترض وجود بيانات أو أخطاء لا تظهر بالصورة.',
    'أخرج JSON صالحاً فقط باللغة العربية، بالبنية:',
-   '{"summary":"ملخص","visualAssessment":"تقييم عام","observations":[{"title":"الملاحظة","details":"الدليل الظاهر","severity":"high|medium|low|info"}],"proposedChanges":[{"title":"عنوان التغيير","file":"ملف مقترح أو يحتاج تحديد","reason":"الدليل والسبب","change":"وصف تغيير محدد","risk":"المخاطر","severity":"high|medium|low","patch":"اختياري: مقطع مقترح فقط وليس ملفاً كاملاً"}]}',
+   '{"summary":"ملخص","visualAssessment":"تقييم عام","observations":[{"title":"الملاحظة","details":"الدليل الظاهر","severity":"high|medium|low|info"}],"proposedLayout":{"pageTitle":"عنوان الصفحة","pageType":"dashboard|listing|form|report|tool|profile|other","description":"وصف مختصر","primaryAction":"الإجراء الرئيسي الموجود أو المقترح بعد التحقق","secondaryActions":["إجراء ثانوي"],"sections":[{"kind":"summary|actions|filters|table|cards|form|details|activity|list","title":"عنوان القسم","description":"وصف موجز","items":["عنصر أو حقل ظاهر في الصفحة"]}]},"proposedChanges":[{"title":"عنوان التغيير","file":"ملف مقترح أو يحتاج تحديد","reason":"الدليل والسبب","change":"وصف تغيير محدد","risk":"المخاطر","severity":"high|medium|low","patch":"اختياري: مقطع مقترح فقط وليس ملفاً كاملاً"}]}',
+   'أنشئ proposedLayout إلزامياً. اقترح ترتيباً واقعياً ومهنياً ومريحاً بالعربية RTL، مع تقسيم واضح للملخص والإجراءات والبحث والمحتوى والنماذج حسب نوع الصفحة. حافظ على الوظائف والحقول والصلاحيات الظاهرة؛ لا تحذف وظيفة أو تخترع بيانات أو إجراءات غير موجودة. عند عدم وضوح وظيفة ما اذكر أنها تحتاج تحققاً.',
    'اقترح تغييرات صغيرة قابلة للمراجعة، لا تكتب أسراراً، ولا تدّع أن التغيير تم تنفيذه.',
    'مسار الصفحة المرتبط بالصورة: '+pageName,
    'ملاحظات الفحص الآلي الحالية: '+JSON.stringify((report&&report.findings||[]).slice(0,12))
@@ -161,12 +248,13 @@ async function analyzeImage(){
 }
 function exportPlan(approvedOnly){
  var rows=proposals.filter(function(p){return !approvedOnly||p.review==='approved'});
- if(!rows.length){setStatus('لا توجد مقترحات معتمدة للتنزيل.',true);return}
+ var includeLayout=!!(layoutProposal&&(!approvedOnly||layoutProposal.review==='approved'));
+ if(!rows.length&&!includeLayout){setStatus('لا توجد مقترحات معتمدة للتنزيل.',true);return}
  var payload={
-  schemaVersion:1,generatedAt:new Date().toISOString(),
+  schemaVersion:2,generatedAt:new Date().toISOString(),
   approvalMeaning:'اعتماد ضمن خطة المراجعة فقط. لا يعني تعديل الملفات أو نشرها.',
-  applied:false,approvedCount:rows.filter(function(p){return p.review==='approved'}).length,
-  proposals:rows
+  applied:false,approvedCount:rows.filter(function(p){return p.review==='approved'}).length+(includeLayout?1:0),
+  proposedLayout:includeLayout?layoutProposal:null,proposals:rows
  };
  var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
  var url=URL.createObjectURL(blob),link=make('a');
