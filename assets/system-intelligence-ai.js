@@ -313,12 +313,13 @@ function applyLayoutToSandbox(doc,layout){
   used.forEach(function(node){node.style.setProperty('order',node.style.getPropertyValue('--si-sandbox-order'),'important')});
  }
  matches.applied=canReorder;
- if(!canReorder){
+ var unmatched=matches.filter(function(item){return !item.matched});
+ if(!canReorder||unmatched.length){
   var guide=doc.createElement('section');guide.className='si-sandbox-proposed-order';
-  var heading=doc.createElement('strong');heading.textContent='مخطط الترتيب المقترح — يحتاج مطابقة يدوية مع أقسام الصفحة';
+  var heading=doc.createElement('strong');heading.textContent=canReorder?'أقسام مقترحة لم تُطابق تلقائياً — بقي محتواها الأصلي دون حذف':'مخطط الترتيب المقترح — يحتاج مطابقة يدوية مع أقسام الصفحة';
   guide.appendChild(heading);
   var list=doc.createElement('ol');
-  (layout.sections||[]).forEach(function(section){var item=doc.createElement('li');item.textContent=section.title;list.appendChild(item)});
+  (canReorder?unmatched:(layout.sections||[])).forEach(function(section){var item=doc.createElement('li');item.textContent=section.section||section.title;list.appendChild(item)});
   guide.appendChild(list);doc.body.insertBefore(guide,bannerNext(doc));
  }
  return matches;
@@ -340,7 +341,7 @@ function buildSandboxFrame(host,title,html,role){
  });
 }
 function clearSandbox(){
- sandboxState={route:'',title:'',sourceHtml:'',beforeHtml:'',afterHtml:'',beforeFrame:null,afterFrame:null,layoutMatches:[],tests:null,finalApproved:false};
+ sandboxState={route:'',title:'',sourceHtml:'',beforeHtml:'',afterHtml:'',beforeFrame:null,afterFrame:null,layoutMatches:[],layoutApplied:false,tests:null,finalApproved:false};
  var workspace=$('si-ai-sandbox-workspace');if(workspace){workspace.textContent='';workspace.hidden=true}
  var clear=$('si-ai-clear-sandbox');if(clear)clear.disabled=true;
  var create=$('si-ai-create-sandbox');if(create)create.disabled=!layoutProposal||!($('si-ai-page-context')&&$('si-ai-page-context').value.trim());
@@ -416,7 +417,7 @@ async function createSandbox(){
   var layoutMatches=applyLayoutToSandbox(parsed,layoutProposal);
   var afterHtml='<!doctype html>\n'+parsed.documentElement.outerHTML;
   sandboxState.route=url.pathname;sandboxState.title=docTitle;sandboxState.sourceHtml=source;
-  sandboxState.beforeHtml=beforeHtml;sandboxState.afterHtml=afterHtml;sandboxState.layoutMatches=layoutMatches;
+  sandboxState.beforeHtml=beforeHtml;sandboxState.afterHtml=afterHtml;sandboxState.layoutMatches=layoutMatches;sandboxState.layoutApplied=layoutMatches.applied===true;
   renderSandboxWorkspace();
   sandboxState.beforeFrame=await buildSandboxFrame($('si-ai-sandbox-before-stage'),'الصفحة قبل التعديل',beforeHtml,'before');
   sandboxState.afterFrame=await buildSandboxFrame($('si-ai-sandbox-after-stage'),'الصفحة بعد التعديل التجريبي',afterHtml,'after');
@@ -461,8 +462,11 @@ function runSandboxTests(){
   add('اختبار العرض المكتبي',!desktopOverflow,desktopOverflow?'يوجد تمدد أفقي في عرض الحاسوب.':'لا يوجد تمدد أفقي ملحوظ في عرض الحاسوب.',false);
   add('اختبار عرض الهاتف',!mobileOverflow,mobileOverflow?'يوجد تمدد أفقي في عرض الهاتف؛ راجع عناصر الصفحة.':'لا يوجد تمدد أفقي ملحوظ في عرض الهاتف.',false);
   var critical=checks.filter(function(x){return x.critical});
-  var safeForReview=critical.every(function(x){return x.pass});
-  sandboxState.tests={generatedAt:new Date().toISOString(),checks:checks,safeForReview:safeForReview,passed:checks.filter(function(x){return x.pass}).length,total:checks.length,desktopOverflow:desktopOverflow,mobileOverflow:mobileOverflow};
+  var matchedCoverage=sandboxState.layoutMatches.length?matched/sandboxState.layoutMatches.length:0;
+  var layoutReady=sandboxState.layoutApplied&&matched>=Math.max(1,Math.ceil(sandboxState.layoutMatches.length*0.5));
+  add('تطبيق ترتيب مقترح على عناصر فعلية',layoutReady,'أُعيد ترتيب '+matched+' من '+sandboxState.layoutMatches.length+' أقسام؛ التغطية '+Math.round(matchedCoverage*100)+'%.',false);
+  var safeForReview=critical.every(function(x){return x.pass})&&layoutReady;
+  sandboxState.tests={generatedAt:new Date().toISOString(),checks:checks,safeForReview:safeForReview,passed:checks.filter(function(x){return x.pass}).length,total:checks.length,desktopOverflow:desktopOverflow,mobileOverflow:mobileOverflow,layoutCoverage:matchedCoverage,layoutApplied:sandboxState.layoutApplied};
   var panel=$('si-ai-sandbox-checks');panel.textContent='';
   panel.appendChild(make('strong','','نتيجة الاختبار: '+sandboxState.tests.passed+' / '+sandboxState.tests.total+' فحوصات ناجحة'));
   checks.forEach(function(item){
@@ -471,7 +475,7 @@ function runSandboxTests(){
   });
   var approval=$('si-ai-final-approval'),check=$('si-ai-final-approval-check');
   if(approval)approval.disabled=!safeForReview||!check||!check.checked;
-  sandboxStatus(safeForReview?'اجتازت النسخة شروط العزل الأساسية. راجع ملاحظات العرض ثم استخدم الاعتماد النهائي عند رضاك.':'فشل شرط أمان أساسي؛ لن يُسمح بإصدار اعتماد نهائي لهذه النسخة.',!safeForReview);
+  sandboxStatus(safeForReview?'اجتازت النسخة شروط العزل الأساسية وطُبّق الترتيب على أقسام فعلية. راجع ملاحظات العرض ثم اعتمدها عند رضاك.':'لم تكتمل شروط العزل أو لم تتم مطابقة أقسام كافية لتطبيق الترتيب؛ حسّن وصف الأقسام أو أعد التحليل قبل الاعتماد.',!safeForReview);
   setSandboxDevice('desktop');
  }catch(error){sandboxStatus('تعذر إكمال الاختبار: '+safeText(error&&error.message||error,300),true)}
  finally{if(button){button.disabled=false;button.textContent='إعادة اختبار النسخة التجريبية'}}
