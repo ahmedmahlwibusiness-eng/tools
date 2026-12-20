@@ -22,6 +22,7 @@ const memberStatus = await readFile(new URL('../member-status.html', import.meta
 const adminRecovery = await readFile(new URL('../admin-recovery.html', import.meta.url), 'utf8');
 const ownerRecovery = await readFile(new URL('../owner-password-recovery.html', import.meta.url), 'utf8');
 const academyVerify = await readFile(new URL('../academy-verify.html', import.meta.url), 'utf8');
+const accountTreeScript = await readFile(new URL('../assets/account-tree.js', import.meta.url), 'utf8');
 const aiToolPage = await readFile(new URL('../ai-tool.html', import.meta.url), 'utf8');
 const whiteboardPage = await readFile(new URL('../whiteboard.html', import.meta.url), 'utf8');
 const transferMemoPage = await readFile(new URL('../transfer-memos.html', import.meta.url), 'utf8');
@@ -135,6 +136,7 @@ test('credential and recovery forms explicitly use POST and dynamic UI avoids di
   assert.match(ownerRecovery, /<form[^>]*id="reset-form"[^>]*method="post"/i);
   assert.doesNotMatch(core, /\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/);
   assert.doesNotMatch(academyVerify, /\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/);
+  assert.doesNotMatch(accountTreeScript, /\.innerHTML\s*=|\.insertAdjacentHTML\s*\(/);
 });
 
 test('passive security audit reports review indicators only and does not execute tests or mutations', () => {

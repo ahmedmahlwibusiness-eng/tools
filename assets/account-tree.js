@@ -530,8 +530,14 @@
     $("at-tree-empty").querySelector("span").textContent = cfg.emptyHint;
     $("at-empty-add").textContent = "＋ إنشاء أول عنصر";
     $("at-search").placeholder = "ابحث " + cfg.codeLabel + " أو الاسم";
-    $("at-add-root").innerHTML = "<b>＋</b> " + cfg.rootLabel;
-    $("at-add-child").innerHTML = "<b>↳</b> إضافة تحت المحدد";
+    var addRootButton = $("at-add-root");
+    addRootButton.textContent = "";
+    addRootButton.appendChild(element("b", "", "＋"));
+    addRootButton.appendChild(document.createTextNode(" " + cfg.rootLabel));
+    var addChildButton = $("at-add-child");
+    addChildButton.textContent = "";
+    addChildButton.appendChild(element("b", "", "↳"));
+    addChildButton.appendChild(document.createTextNode(" إضافة تحت المحدد"));
     $("at-clear").textContent = "تصفير هذه الشجرة";
     $("at-form-kicker").textContent = cfg.kicker;
     $("at-form-title").textContent = "بطاقة جديدة";
@@ -713,9 +719,22 @@
         var nodeType = account.accountType === "رئيسي" ? "main" : "sub";
         var nodeIcon = element("span", "at-tree-icon is-" + nodeType);
         nodeIcon.setAttribute("aria-hidden", "true");
-        nodeIcon.innerHTML = nodeType === "main"
-          ? '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.3 5.1h5.1l1.5 1.6h8.8a1 1 0 0 1 1 1v7.5a1.2 1.2 0 0 1-1.2 1.2H2.5a1.2 1.2 0 0 1-1.2-1.2V6.3a1.2 1.2 0 0 1 1-1.2Z"/><path d="M1.8 8h16.4"/></svg>'
-          : '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.1h8.4l3.5 3.5v12.2H4a1.2 1.2 0 0 1-1.2-1.2V3.3A1.2 1.2 0 0 1 4 2.1Z"/><path d="M12.2 2.3v3.8H16M6.2 9h7.4M6.2 12h7.4M6.2 15h4.3"/></svg>';
+        var treeIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        treeIcon.setAttribute("viewBox", "0 0 20 20");
+        treeIcon.setAttribute("aria-hidden", "true");
+        function addTreeIconPath(pathData) {
+          var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", pathData);
+          treeIcon.appendChild(path);
+        }
+        if (nodeType === "main") {
+          addTreeIconPath("M2.3 5.1h5.1l1.5 1.6h8.8a1 1 0 0 1 1 1v7.5a1.2 1.2 0 0 1-1.2 1.2H2.5a1.2 1.2 0 0 1-1.2-1.2V6.3a1.2 1.2 0 0 1 1-1.2Z");
+          addTreeIconPath("M1.8 8h16.4");
+        } else {
+          addTreeIconPath("M4 2.1h8.4l3.5 3.5v12.2H4a1.2 1.2 0 0 1-1.2-1.2V3.3A1.2 1.2 0 0 1 4 2.1Z");
+          addTreeIconPath("M12.2 2.3v3.8H16M6.2 9h7.4M6.2 12h7.4M6.2 15h4.3");
+        }
+        nodeIcon.appendChild(treeIcon);
         var code = element("span", "at-node-code", account.code);
         var name = element("span", "at-node-name", account.name);
         var kind = element("span", "at-node-kind " + nodeType, account.accountType);
