@@ -11165,12 +11165,21 @@ export class TeamTaskStore {
         return task ? this.response({ task }) : this.response({ error: "التكليف غير موجود." }, 404);
       }
       if (command === "delete") {
-        await this.ctx.storage.transaction(async () => {
+        const archived = await this.ctx.storage.transaction(async () => {
           const task = await this.ctx.storage.get("task:" + id);
           if (!task) throw Object.assign(new Error("التكليف غير موجود."), { status: 404 });
-          await this.ctx.storage.delete("task:" + id); await this.ctx.storage.delete("task-index:" + id);
+          if (task.status === "approved") throw Object.assign(new Error("لا يمكن إلغاء تكليف معتمد؛ احتفظ بسجله كما هو."), { status: 409 });
+          task.status = "cancelled";
+          task.deletedAt = new Date().toISOString();
+          task.deletedBy = input.actor;
+          task.revision++;
+          task.updatedAt = task.deletedAt;
+          this.event(task, "cancelled", input.actor, "إغلاق التكليف مع الاحتفاظ بسجل الإجراءات.");
+          await this.ctx.storage.put("task:" + id, task);
+          await this.ctx.storage.put("task-index:" + id, { id, updatedAt: task.updatedAt });
+          return task;
         });
-        return this.response({ ok: true });
+        return this.response({ ok: true, task: archived });
       }
       const result = await this.ctx.storage.transaction(async () => {
         const task = await this.ctx.storage.get("task:" + id);
