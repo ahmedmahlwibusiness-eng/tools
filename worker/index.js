@@ -1,3 +1,4 @@
+// Gemini direct-chat artifact JSON must remain server-side response data.
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 
