@@ -51,6 +51,13 @@ test('brand kit analyzes logos in the browser and persists brands/projects local
   assert.equal(js.includes('fetch('), false, 'logo processing must not upload the image');
 });
 
+test('brand kit validates stored logo data before CSS background and image preview use', async () => {
+  const js = await read('assets/brand-kit.js');
+  assert.match(js, /function safeLogoData\(value\)/);
+  assert.match(js, /root\.style\.setProperty\("--brand-logo", logoData \?/);
+  assert.match(js, /var logoData = safeLogoData\(state\.logoData\)/);
+});
+
 test('new design tools are disabled by default until an administrator grants access', async () => {
   const [worker, admin] = await Promise.all([read('worker/index.js'), read('assets/admin.js')]);
   assert.match(worker, /whiteboard: false, certificates: false/);
