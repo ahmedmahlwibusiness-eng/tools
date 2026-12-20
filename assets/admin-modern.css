@@ -184,3 +184,20 @@ body.admin-page{
 @media(prefers-reduced-motion:reduce){
  .admin-side-nav button,.admin-summary-card,.admin-sidebar,.admin-sidebar-backdrop{transition:none!important}
 }
+
+
+/* Main admin dashboard: operational summary without duplicate navigation. */
+.admin-home-panel{gap:1rem}
+.admin-home-panel .admin-overview{display:grid;gap:1rem}
+.admin-home-panel .admin-overview-heading{padding:1.05rem 1.15rem;border:1px solid var(--admin-line);border-radius:16px;background:#fff}
+.admin-home-note{display:flex;align-items:flex-start;gap:.8rem;padding:1rem 1.1rem;border:1px solid #dce8ef;border-radius:14px;background:linear-gradient(110deg,#f1f7fb,#eef8f7)}
+.admin-home-note-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:#d9efed;color:#0d8e88;font-weight:900}
+.admin-home-note strong{display:block;color:#29435c;font-size:.9rem}
+.admin-home-note p{margin:.2rem 0 0;color:#61758a;font-size:.82rem;line-height:1.7}
+.member-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.member-summary-grid .admin-card{min-height:108px;align-content:center;gap:.45rem;padding:1rem 1.05rem;border:1px solid var(--admin-line);border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(28,45,82,.035)}
+.member-summary-grid .admin-card small{color:#718097;font-size:.76rem;font-weight:750}
+.member-summary-grid .admin-card strong{color:#243550;font-size:1.8rem;line-height:1.2;font-weight:850}
+.member-summary-grid[hidden]{display:none!important}
+@media(max-width:980px){.member-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.member-summary-grid{grid-template-columns:1fr}}
