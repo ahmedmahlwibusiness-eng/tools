@@ -165,6 +165,7 @@ test('static HTML analysis preserves structural elements without a live browser 
 test('visual inspector scopes page checks and reports duplicate IDs with exact targets', () => {
   assert.ok(inspector.includes("function pageRoot()"));
   assert.ok(inspector.includes("function pageNodes(root,selector)"));
+  assert.ok(inspector.includes("n.parentElement===D.body"));
   assert.ok(inspector.includes("if(id)n.id=id;"));
   assert.ok(inspector.includes("duplicateIds:duplicateEvidence"));
   assert.ok(inspector.includes("emptyIdTargets:emptyIdTargets"));

@@ -58,6 +58,11 @@ function pageNodes(root,selector){
  if(!scope)return [];
  var nodes=Array.prototype.slice.call(scope.querySelectorAll(selector));
  if(scope.matches&&scope.matches(selector))nodes.unshift(scope);
+ if(selector==='main'&&scope!==D.body){
+  Array.prototype.forEach.call(D.querySelectorAll('main'),function(n){
+   if(n!==scope&&n.parentElement===D.body&&!n.closest('#chrome,[data-tg-system-inspector],[hidden],[aria-hidden="true"]')&&nodes.indexOf(n)<0)nodes.push(n);
+  });
+ }
  return nodes.filter(function(n){
   return !n.closest('[data-tg-system-inspector]')&&(scope!==D.body||!n.closest('#chrome'));
  });
