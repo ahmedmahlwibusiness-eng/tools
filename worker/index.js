@@ -996,10 +996,19 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
+    if (id === "ai_assistant") {
+      if (Object.prototype.hasOwnProperty.call(ownInternal, id)) return ownInternal[id] === true;
+      return AI_TOOL_IDS.some(legacyId => legacyId !== id && ownInternal[legacyId] === true);
+    }
     return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks"));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
+  if (id === "ai_assistant" && own[id] === undefined) {
+    const legacyAiAllowed = AI_TOOL_IDS.some(legacyId => legacyId !== id &&
+      (own[legacyId] === true || (own[legacyId] === undefined && access.defaults[legacyId] === true)));
+    if (legacyAiAllowed) return true;
+  }
   return own[id] === undefined ? access.defaults[id] !== false : own[id] === true;
 }
 async function canUseBudgetTool(identity, env) {
