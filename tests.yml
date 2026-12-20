@@ -45,6 +45,7 @@ jobs:
           node --check assets/overtime.js
           node --check assets/reminders.js
           node --check assets/tasks.js
+          node --check assets/forms-center.js
           node --check assets/engine-recon.js
           node --check assets/engine-ocr.js
           node --input-type=module --check < worker/index.js
