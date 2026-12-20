@@ -21,9 +21,12 @@ test("the unified assistant offers all previous capabilities as conversational m
   for (const label of ["محادثة عامة", "التقارير المهنية", "الكتابة والصياغة", "الترجمة", "التلخيص والتحليل", "التدقيق اللغوي", "الأفكار والتخطيط", "التطوير والتدريب"]) {
     assert.ok(script.includes(label), "missing assistant mode: " + label);
   }
-  assert.match(script, /سياق المحادثة السابقة/);
-  assert.match(script, /سياق المحادثة السابقة/);
-  assert.match(script, /AI\.ask\(prompt,imgs,\{toolId:'ai_workspace'/);
+  assert.match(script, /function buildGeminiContents\(/);
+  assert.match(script, /role=m\.role==='assistant'\?'model':'user'/);
+  assert.match(script, /contents:contents,systemInstruction:prompt/);
+  assert.match(engine, /contents:Array\.isArray\(opt\.contents\)/);
+  assert.match(worker, /const suppliedContents = Array\.isArray\(data\.contents\)/);
+  assert.match(worker, /contents: geminiContents \|\| \[\{ role: "user", parts \}\]/);
 });
 
 test("conversation history is local and partitioned by the signed-in account identity", () => {
