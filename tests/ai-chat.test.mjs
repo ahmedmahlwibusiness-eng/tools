@@ -91,5 +91,7 @@ test("the assistant creates downloadable Word, Excel and printable PDF artifacts
   assert.ok(script.includes("XLSX.writeFile"));
   assert.ok(script.includes("application/msword"));
   assert.ok(script.includes("ai-artifact-frame"));
+  assert.match(script, /downloadArtifact\(assistantMessage,artifactFormat\)/);
+  assert.match(script, /تم إنشاء الملف وإرساله للتنزيل مباشرة/);
   assert.ok(script.includes("sandbox:''"));
 });
