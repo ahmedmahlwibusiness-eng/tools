@@ -996,7 +996,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
-    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks"));
+    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && (ownInternal.team_tasks_manage === true || hasAssistantScope(identity, "manage_team_tasks")));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
