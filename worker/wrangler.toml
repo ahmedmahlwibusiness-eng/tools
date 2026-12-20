@@ -144,6 +144,10 @@ period = 60
 name = "AUTH_TRANSFER_TICKETS"
 class_name = "TransferTicketStore"
 
+[[previews.durable_objects.bindings]]
+name = "TEAM_TASK_STORE"
+class_name = "TeamTaskStore"
+
 [assets]
 directory = "../"
 base_path = "/tools"
