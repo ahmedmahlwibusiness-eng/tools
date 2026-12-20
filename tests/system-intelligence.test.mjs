@@ -101,6 +101,10 @@ test('system intelligence dashboard exposes page architecture, layout and securi
   assert.match(script, /schemaVersion:2/);
   assert.match(script, /architecture:\{/);
   assert.match(script, /security:\{/);
+  assert.match(e2eScript, /report\.architecture/);
+  assert.match(e2eScript, /report\.security/);
+  assert.match(e2eScript, /si-layout-plan/);
+
 });
 
 
