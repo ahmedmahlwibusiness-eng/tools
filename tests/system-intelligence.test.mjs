@@ -74,6 +74,18 @@ test('passive security audit reports review indicators only and does not execute
   assert.doesNotMatch(architectSource, /fetch\s*\(|FormData|localStorage|\.value\b|eval\s*\(/);
 });
 
+test('static client script review identifies risky patterns without copying matched values into the report', () => {
+  const review = architect.auditClientScript(
+    'const marker = "-----BEGIN PRIVATE KEY-----";\nconst markup = element.innerHTML = untrustedInput;\nconst result = eval(candidate);',
+    'assets/example.js'
+  );
+  assert.ok(review.findings.some(item => item.id === 'SEC-HARDCODED-SECRET'));
+  assert.ok(review.findings.some(item => item.id === 'SEC-HTML-SINK'));
+  assert.ok(review.findings.some(item => item.id === 'SEC-DYNAMIC-CODE'));
+  assert.doesNotMatch(JSON.stringify(review), /BEGIN PRIVATE KEY|untrustedInput|candidate/);
+  assert.match(review.disclaimer, /لا يثبت وجود XSS/);
+});
+
 test('system intelligence dashboard exposes page architecture, layout and security review sections', () => {
   assert.match(page, /system-intelligence-architect\.js/);
   assert.match(page, /id="si-architecture-list"/);
@@ -82,6 +94,10 @@ test('system intelligence dashboard exposes page architecture, layout and securi
   assert.match(script, /Architect\.profileDocument/);
   assert.match(script, /Architect\.buildLayoutPlan/);
   assert.match(script, /Architect\.auditSecurityDocument/);
+  assert.match(script, /Architect\.auditClientScript/);
+  assert.match(script, /scanClientScript/);
+  assert.match(script, /securityAssets/);
+  assert.match(script, /schemaVersion:2/);
   assert.match(script, /schemaVersion:2/);
   assert.match(script, /architecture:\{/);
   assert.match(script, /security:\{/);
