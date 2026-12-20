@@ -140,6 +140,7 @@
   function newDocument(templateId) {
     var template = templates.find(function (item) { return item.id === templateId; });
     if (!template) return;
+    if (state.templateId && state.draftId && !window.confirm("سيتم الانتقال إلى نموذج جديد. احفظ المسودة الحالية أولاً إن كنت تريد الاحتفاظ بتعديلاتها. هل تتابع؟")) return;
     state.templateId = template.id;
     state.draftId = "draft_" + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     state.values = {};
@@ -148,8 +149,8 @@
     $("forms-document-date").value = today();
     $("forms-editor").hidden = false;
     $("forms-preview").classList.add("is-hidden");
+    $("forms-edit").hidden = true;
     $("forms-empty").hidden = true;
-    $("forms-editor").hidden = false;
     renderCatalog();
     renderEditor();
     syncButtons();
@@ -312,6 +313,7 @@
     state.preview = false;
     $("forms-editor").hidden = false;
     $("forms-preview").classList.add("is-hidden");
+    $("forms-edit").hidden = true;
     $("forms-empty").hidden = true;
     renderEditor();
     renderDrafts();
@@ -321,6 +323,7 @@
     state.preview = false;
     $("forms-editor").hidden = true;
     $("forms-preview").classList.add("is-hidden");
+    $("forms-edit").hidden = true;
     $("forms-empty").hidden = false;
     $("forms-current-label").textContent = "اختر نموذجاً للبدء";
     syncButtons();
@@ -370,6 +373,7 @@
     $("forms-editor").hidden = true;
     $("forms-empty").hidden = true;
     $("forms-preview").classList.remove("is-hidden");
+    $("forms-edit").hidden = false;
     $("forms-current-label").textContent = "معاينة: " + currentTemplate().title;
     setStatus("راجع المستند. يمكنك الرجوع للتعديل أو طباعته بصيغة PDF.");
   }
@@ -386,6 +390,7 @@
     $("forms-editor").hidden = true;
     $("forms-empty").hidden = true;
     $("forms-preview").classList.remove("is-hidden");
+    $("forms-edit").hidden = false;
     window.print();
   }
   async function authorize() {
@@ -444,6 +449,16 @@
     });
     $("forms-save").addEventListener("click", saveDraft);
     $("forms-preview").addEventListener("click", showPreview);
+    $("forms-edit").addEventListener("click", function () {
+      if (!currentTemplate()) return;
+      $("forms-preview").classList.add("is-hidden");
+      $("forms-editor").hidden = false;
+      $("forms-empty").hidden = true;
+      $("forms-edit").hidden = true;
+      state.preview = false;
+      $("forms-current-label").textContent = currentTemplate().title;
+      setStatus("عدّل البيانات ثم احفظ المسودة أو اعرض المعاينة من جديد.");
+    });
     $("forms-print").addEventListener("click", printDocument);
     $("forms-copy").addEventListener("click", copyDocument);
     $("forms-clear-drafts").addEventListener("click", function () {
