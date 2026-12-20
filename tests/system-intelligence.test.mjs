@@ -530,11 +530,31 @@ test('page redesign selector catalog contains every tracked HTML page and tool',
   assert.equal(new Set(paths).size, paths.length, 'Catalog paths must be unique.');
   const tracked = spawnSync('git', ['ls-files', '--', '*.html'], { encoding: 'utf8' });
   assert.equal(tracked.status, 0, 'Git must enumerate tracked HTML pages.');
-  const trackedPaths = tracked.stdout.trim().split(/\r?\n/).filter(Boolean).sort();
-  assert.deepEqual([...paths].sort(), trackedPaths, 'Catalog must cover every tracked HTML page.');
-  assert.ok(paths.includes('tools-site/admin.html'), 'Nested pages must be included.');
+  const trackedPaths = tracked.stdout.trim().split(/\r?\n/).filter(Boolean).filter(file => !file.includes('/')).sort();
+  assert.deepEqual([...paths].sort(), trackedPaths, 'Catalog must cover every active root-level HTML page.');
+  assert.ok(paths.length > 20, 'The active catalog should include the full set of current pages and tools.');
+  assert.ok(paths.every(file => !file.startsWith('tools-site/')), 'Archived duplicate pages must not appear.');
+  assert.ok(!paths.some(file => file.startsWith('tools-site/')));
   assert.match(page, /<select id="si-ai-page-context"/);
   assert.doesNotMatch(page, /<input id="si-ai-page-context"/);
+  assert.match(page, /id="si-ai-scan-selected-page"/);
   assert.match(aiScript, /function loadPageCatalog\(\)/);
+  assert.match(aiScript, /function scanSelectedPage\(\)/);
   assert.match(aiScript, /pageCatalog.some/);
+  assert.match(aiScript, /sanitizeSandboxDocument\(markup,url/);
+  assert.match(aiScript, /selectedScanCard/);
+});
+
+
+test('selected-page scan is explicit, isolated, and reports responsive structure', () => {
+  assert.match(page, /id="si-ai-scan-selected-page"/);
+  assert.match(page, /id="si-ai-selected-scan-results"/);
+  assert.match(aiScript, /function clearSelectedPageScan\(\)/);
+  assert.match(aiScript, /async function scanSelectedPage\(\)/);
+  assert.match(aiScript, /credentials:'same-origin',cache:'no-store'/);
+  assert.match(aiScript, /function measureSelectedPageFrame\(frame,width\)/);
+  assert.match(aiScript, /frame.style.width=width\+'px'/);
+  assert.match(aiScript, /activeScripts:doc.querySelectorAll\('script'\).length/);
+  assert.match(css, /\.si-ai-selected-scan-grid/);
+  assert.match(css, /\.si-ai-page-select-row/);
 });

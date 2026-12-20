@@ -256,3 +256,24 @@
 .si-ai-sandbox-warning{margin:0;color:var(--muted);font-size:.68rem;line-height:1.8}
 @media(max-width:900px){.si-ai-sandbox-compare{grid-template-columns:1fr}}
 @media(max-width:620px){.si-ai-sandbox-panel{padding:9px}.si-ai-sandbox-pane{padding:7px}.si-ai-sandbox-check{grid-template-columns:22px 1fr}.si-ai-sandbox-check>small{grid-column:2}}
+
+
+/* Selected-page safe visual inspection */
+.si-ai-page-select-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-top:12px}
+.si-ai-page-label{max-width:none;margin-top:0;min-width:0}
+.si-ai-page-select-row>.si-btn{min-height:44px;white-space:nowrap}
+.si-ai-selected-scan{display:grid;gap:12px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
+.si-ai-selected-scan[hidden]{display:none}
+.si-ai-selected-scan-heading{display:grid;gap:5px}
+.si-ai-selected-scan-heading strong{font-size:.88rem}
+.si-ai-selected-scan-heading span,.si-ai-selected-scan>p{color:var(--muted);font-size:.72rem;line-height:1.7;margin:0}
+.si-ai-selected-scan-heading span.is-error{color:#a33}
+.si-ai-selected-scan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.si-ai-selected-scan-card{display:grid;gap:5px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.si-ai-selected-scan-card strong{font-size:.72rem}
+.si-ai-selected-scan-card b{font-size:.9rem;color:var(--ok,#18744c)}
+.si-ai-selected-scan-card.is-warning b{color:var(--danger,#a34a35)}
+.si-ai-selected-scan-card small{color:var(--muted);font-size:.66rem;line-height:1.55}
+.si-ai-selected-scan-frame-stage{width:100%;min-width:0;max-width:100%;min-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#e9eef2;overscroll-behavior:contain}
+@media(max-width:760px){.si-ai-page-select-row{grid-template-columns:1fr}.si-ai-page-select-row>.si-btn{width:100%}.si-ai-selected-scan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.si-ai-selected-scan-grid{grid-template-columns:1fr}}

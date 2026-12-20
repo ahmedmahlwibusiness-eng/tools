@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=49">
-<link rel="stylesheet" href="assets/system-intelligence.css?v=6">
+<link rel="stylesheet" href="assets/system-intelligence.css?v=7">
 </head>
 <body class="system-intelligence-page">
 <div id="chrome"></div>
@@ -112,12 +112,21 @@
    <span id="si-ai-image-name" class="si-ai-file-name">لم يتم اختيار صورة</span>
    <button id="si-ai-analyze" class="si-btn primary" type="button" disabled>حلّل الصفحة واقترح التصميم</button>
   </div>
-  <label class="si-ai-page-label">اختر الصفحة أو الأداة المراد تحسينها
-   <select id="si-ai-page-context" aria-describedby="si-ai-page-catalog-status" required>
-    <option value="" selected disabled>جارٍ تحميل قائمة صفحات المشروع…</option>
-   </select>
-   <small id="si-ai-page-catalog-status" class="si-ai-page-catalog-status" role="status" aria-live="polite">يتم تجهيز القائمة من ملفات المشروع.</small>
-  </label>
+  <div class="si-ai-page-select-row">
+   <label class="si-ai-page-label">اختر الصفحة أو الأداة المراد تحسينها
+    <select id="si-ai-page-context" aria-describedby="si-ai-page-catalog-status" required>
+     <option value="" selected disabled>جارٍ تحميل قائمة صفحات المشروع…</option>
+    </select>
+    <small id="si-ai-page-catalog-status" class="si-ai-page-catalog-status" role="status" aria-live="polite">يتم تجهيز القائمة من ملفات المشروع.</small>
+   </label>
+   <button id="si-ai-scan-selected-page" class="si-btn primary" type="button" disabled>فحص الصفحة المختارة</button>
+  </div>
+  <section id="si-ai-selected-scan-results" class="si-ai-selected-scan" hidden>
+   <div class="si-ai-selected-scan-heading"><strong>نتيجة فحص الصفحة المختارة</strong><span id="si-ai-selected-scan-status" role="status" aria-live="polite">اختر صفحة ثم اضغط «فحص الصفحة المختارة».</span></div>
+   <div id="si-ai-selected-scan-metrics" class="si-ai-selected-scan-grid"></div>
+   <div id="si-ai-selected-scan-frame-stage" class="si-ai-selected-scan-frame-stage"></div>
+   <p>الفحص يستخدم نسخة ثابتة ومعزولة من الصفحة لقياس الهيكل والتجاوب. لا يشغّل JavaScript ولا يختبر إرسال النماذج أو الوظائف الحية.</p>
+  </section>
   <div id="si-ai-image-preview" class="si-ai-preview" hidden></div>
   <div id="si-ai-status" class="si-muted" role="status" aria-live="polite">ارفع لقطة شاشة؛ ستظهر مقارنة بين الشكل الحالي والتصميم المقترح قبل اعتماد أي تعديل.</div>
   <div id="si-ai-results" class="si-ai-results" hidden></div>
@@ -165,6 +174,6 @@
 <script>TG.init()</script>
 <script src="assets/system-intelligence-architect.js?v=4"></script>
 <script src="assets/system-intelligence.js?v=7"></script>
-<script src="assets/system-intelligence-ai.js?v=4"></script>
+<script src="assets/system-intelligence-ai.js?v=5"></script>
 </body>
 </html>

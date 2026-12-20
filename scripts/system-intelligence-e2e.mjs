@@ -185,7 +185,19 @@ async function runDashboardScenarios(browser,origin){
  const fileBuffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64');
  await page.locator('#si-ai-page-context option[value="system-intelligence.html"]').waitFor({state:'attached',timeout:10000});
  const catalogPaths=await page.locator('#si-ai-page-context option').evaluateAll(options=>options.map(option=>option.value).filter(Boolean));
- if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('tools-site/admin.html')||catalogPaths.length<25)throw new Error('The page selector did not load the full repository HTML catalog.');
+ if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('budget.html')||catalogPaths.length!==25||catalogPaths.some(path=>path.startsWith('tools-site/')))throw new Error('The page selector must contain exactly the active root HTML catalog and omit archived copies.');
+ await page.locator('#si-ai-page-context').selectOption('budget.html');
+ await page.locator('#si-ai-scan-selected-page').click();
+ await page.locator('#si-ai-selected-scan-results').waitFor({state:'visible',timeout:15000});
+ await page.getByText(/budget\.html/).waitFor({timeout:5000});
+ const selectedFrame=page.locator('#si-ai-selected-scan-frame-stage iframe[data-si-sandbox-frame="selected-scan"]');
+ await selectedFrame.waitFor({state:'visible',timeout:10000});
+ const selectedSafety=await selectedFrame.evaluate(frame=>({
+  scripts:frame.contentDocument.querySelectorAll('script').length,
+  activeLinks:frame.contentDocument.querySelectorAll('a[href]').length,
+  enabledControls:[...frame.contentDocument.querySelectorAll('button,input,select,textarea,[role="button"]')].filter(node=>!node.disabled&&node.getAttribute('aria-disabled')!=='true').length
+ }));
+ if(selectedSafety.scripts||selectedSafety.activeLinks||selectedSafety.enabledControls)throw new Error('Selected-page scan snapshot is not safely isolated.');
  await page.locator('#si-ai-page-context').selectOption('system-intelligence.html');
  await page.locator('#si-ai-image-file').setInputFiles({name:'synthetic-screen.png',mimeType:'image/png',buffer:fileBuffer});
  if(await page.locator('#si-ai-analyze').isDisabled())throw new Error('Image analyzer did not enable for a valid synthetic image.');

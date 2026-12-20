@@ -199,7 +199,7 @@ function loadPageCatalog(){
   var seen=Object.create(null),rows=[];
   data.pages.forEach(function(item){
    var path=safeText(item&&item.path,180);
-   if(!/^[A-Za-z0-9][A-Za-z0-9._/-]*\.html$/i.test(path)||path.indexOf('\\')>=0||/[?#:]/.test(path)||path.split('/').some(function(part){return !part||part==='.'||part==='..'})||seen[path])return;
+   if(!/^[A-Za-z0-9][A-Za-z0-9._/-]*\.html$/i.test(path)||path.indexOf('\\')>=0||path.startsWith('tools-site/')||path.indexOf('/')>=0||/[?#:]/.test(path)||path.split('/').some(function(part){return !part||part==='.'||part==='..'})||seen[path])return;
    seen[path]=true;
    rows.push({path:path,title:safeText(item.title||path,120),group:safeText(item.group||'صفحات وأدوات أخرى',80)});
   });
@@ -244,14 +244,88 @@ function sandboxRoute(){
  }
  return url;
 }
-function updateSandboxControls(){
- var panel=$('si-ai-sandbox-panel'),create=$('si-ai-create-sandbox'),select=$('si-ai-page-context');
- if(panel)panel.hidden=!layoutProposal;
- if(create){
-  var selected=!!(select&&select.value&&pageCatalog.some(function(item){return item.path===select.value}));
-  create.disabled=!layoutProposal||!selected;
- }
+function selectedCatalogItem(){
+ var select=$('si-ai-page-context'),path=select&&select.value||'';
+ return pageCatalog.find(function(item){return item.path===path})||null;
 }
+function updateSandboxControls(){
+ var panel=$('si-ai-sandbox-panel'),create=$('si-ai-create-sandbox'),scan=$('si-ai-scan-selected-page');
+ if(panel)panel.hidden=!layoutProposal;
+ var selected=!!selectedCatalogItem();
+ if(create)create.disabled=!layoutProposal||!selected;
+ if(scan)scan.disabled=!selected||selectedScanBusy;
+}
+
+var selectedScanBusy=false,selectedScanFrame=null,selectedScanToken=0;
+function clearSelectedPageScan(){
+ selectedScanToken++;selectedScanFrame=null;
+ var panel=$('si-ai-selected-scan-results'),stage=$('si-ai-selected-scan-frame-stage'),grid=$('si-ai-selected-scan-metrics'),status=$('si-ai-selected-scan-status');
+ if(stage)stage.textContent='';if(grid)grid.textContent='';
+ if(panel){panel.hidden=true;delete panel.dataset.scannedPath}
+ if(status){status.textContent='اختر صفحة ثم اضغط «فحص الصفحة المختارة».';status.classList.remove('is-error')}
+ selectedScanBusy=false;updateSandboxControls();
+}
+function selectedScanCard(title,value,detail,warning){
+ var card=make('article','si-ai-selected-scan-card'+(warning?' is-warning':''));
+ card.appendChild(make('strong','',title));card.appendChild(make('b','',value));card.appendChild(make('small','',detail));return card;
+}
+function waitForSelectedFrameLayout(){
+ return new Promise(function(resolve){window.requestAnimationFrame(function(){window.requestAnimationFrame(resolve)})});
+}
+async function measureSelectedPageFrame(frame,width){
+ frame.style.width=width+'px';await waitForSelectedFrameLayout();
+ var doc=frame.contentDocument,win=frame.contentWindow;
+ if(!doc||!doc.documentElement||!win)throw new Error('تعذر قراءة نسخة الصفحة داخل إطار الفحص.');
+ var root=doc.documentElement,body=doc.body||root,viewport=Math.max(1,win.innerWidth||width),content=Math.max(root.scrollWidth,body.scrollWidth);
+ var controls=Array.prototype.slice.call(doc.querySelectorAll('button,input,select,textarea,[role="button"]'));
+ var unnamed=controls.filter(function(node){var textValue=String(node.textContent||'').replace(/\s+/g,'').trim(),labelled=node.labels&&node.labels.length;return !String(node.getAttribute('aria-label')||node.getAttribute('title')||'').trim()&&!textValue&&!labelled});
+ var ids=Array.prototype.slice.call(doc.querySelectorAll('[id]')).map(function(node){return node.id});
+ var duplicateIds=ids.filter(function(value,index){return ids.indexOf(value)!==index});
+ var missingAlt=Array.prototype.slice.call(doc.querySelectorAll('img:not([alt])')).filter(function(img){return !img.closest('[aria-hidden="true"]')}).length;
+ return{viewportWidth:viewport,contentWidth:content,horizontalOverflow:content>viewport+4,headings:doc.querySelectorAll('h1,h2,h3').length,h1:doc.querySelectorAll('h1').length,controls:controls.length,unnamedControls:unnamed.length,images:doc.querySelectorAll('img').length,missingAlt:missingAlt,tables:doc.querySelectorAll('table').length,forms:doc.querySelectorAll('form').length,duplicateIds:duplicateIds.length,activeScripts:doc.querySelectorAll('script').length,activeLinks:doc.querySelectorAll('a[href]').length};
+}
+async function scanSelectedPage(){
+ if(selectedScanBusy)return;
+ var item=selectedCatalogItem(),button=$('si-ai-scan-selected-page'),panel=$('si-ai-selected-scan-results');
+ if(!item){selectedScanStatus('اختر صفحة معتمدة من القائمة أولاً.',true);return}
+ var token=++selectedScanToken;selectedScanBusy=true;updateSandboxControls();
+ if(button)button.textContent='جارٍ فحص الصفحة…';if(panel)panel.hidden=false;
+ var status=$('si-ai-selected-scan-status');
+ if(status){status.classList.remove('is-error');status.textContent='جارٍ تحميل نسخة ثابتة وآمنة من '+item.path+' ثم قياس العرض والبنية…'}
+ try{
+  var url=sandboxRoute();
+  var response=await fetch(url.href,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}});
+  if(token!==selectedScanToken)return;
+  if(!response.ok)throw new Error('تعذر تحميل الصفحة المطلوبة. رمز الاستجابة: '+response.status);
+  if(response.url&&new URL(response.url).origin!==location.origin)throw new Error('تم تحويل الطلب إلى موقع آخر؛ أُوقف الفحص.');
+  var type=response.headers.get('content-type')||'';if(type&&!/text\/html/i.test(type))throw new Error('الملف المحدد لا يعيد صفحة HTML.');
+  var markup=await response.text();if(markup.length>2*1024*1024)throw new Error('حجم الصفحة يتجاوز حد الفحص الآمن (2 ميجابايت).');
+  var docTitle=new DOMParser().parseFromString(markup,'text/html').title||item.title;
+  var snapshot=sanitizeSandboxDocument(markup,url,{sections:[]});
+  var stage=$('si-ai-selected-scan-frame-stage'),grid=$('si-ai-selected-scan-metrics');
+  if(stage)stage.textContent='';if(grid)grid.textContent='';
+  var frame=await buildSandboxFrame(stage,'فحص آمن للصفحة '+docTitle,snapshot,'selected-scan');
+  if(token!==selectedScanToken){frame.remove();return}
+  selectedScanFrame=frame;frame.style.height='520px';
+  var desktop=await measureSelectedPageFrame(frame,1280),mobile=await measureSelectedPageFrame(frame,390);
+  frame.style.width='100%';
+  if(grid)[
+   selectedScanCard('توافق الهاتف',mobile.horizontalOverflow?'يوجد تمدد أفقي':'لا يظهر تمدد أفقي',mobile.contentWidth+'px محتوى مقابل '+mobile.viewportWidth+'px إطار العرض.',mobile.horizontalOverflow),
+   selectedScanCard('توافق الحاسوب',desktop.horizontalOverflow?'يوجد تمدد أفقي':'لا يظهر تمدد أفقي',desktop.contentWidth+'px محتوى مقابل '+desktop.viewportWidth+'px إطار العرض.',desktop.horizontalOverflow),
+   selectedScanCard('العناوين الرئيسية',String(desktop.h1),desktop.headings+' عناوين H1/H2/H3 في الصفحة.',desktop.h1===0),
+   selectedScanCard('تسميات عناصر التحكم',mobile.unnamedControls+' بلا تسمية',mobile.controls+' عنصر تحكم في النسخة الثابتة.',mobile.unnamedControls>0),
+   selectedScanCard('وصف الصور',mobile.missingAlt+' صورة بلا وصف',mobile.images+' صورة في الصفحة.',mobile.missingAlt>0),
+   selectedScanCard('سلامة البنية',mobile.duplicateIds+' معرف مكرر',mobile.tables+' جدول · '+mobile.forms+' نموذج · دون تشغيل البرامج النصية.',mobile.duplicateIds>0)
+  ].forEach(function(card){grid.appendChild(card)});
+  if(status)status.textContent='اكتمل الفحص البنيوي والاستجابي للصفحة: '+item.title+' ('+item.path+'). هذه نسخة ثابتة معطّلة التفاعل؛ لم تُشغّل JavaScript أو تُرسل نماذج أو تُغيّر بيانات الصفحة.';
+  if(panel)panel.dataset.scannedPath=item.path;
+ }catch(error){if(status){status.textContent='تعذر فحص الصفحة المختارة: '+safeText(error&&error.message||error,320);status.classList.add('is-error')}}
+ finally{if(token===selectedScanToken){selectedScanBusy=false;if(button)button.textContent='فحص الصفحة المختارة';updateSandboxControls()}}
+}
+function selectedScanStatus(message,bad){
+ var status=$('si-ai-selected-scan-status');if(!status)return;status.textContent=String(message||'');status.classList.toggle('is-error',!!bad);
+}
+
 function sandboxImageUrl(value,baseUrl){
  var raw=String(value||'').trim();
  if(!raw||/^\s*javascript:/i.test(raw))return '';
@@ -645,7 +719,8 @@ function init(){
  var file=$('si-ai-image-file');if(!file)return;
  file.addEventListener('change',function(){selectFile(file.files&&file.files[0])});
  $('si-ai-analyze').addEventListener('click',analyzeImage);
- $('si-ai-page-context').addEventListener('change',function(){clearSandbox();updateSandboxControls()});
+ $('si-ai-page-context').addEventListener('change',function(){clearSandbox();clearSelectedPageScan();updateSandboxControls()});
+ $('si-ai-scan-selected-page').addEventListener('click',scanSelectedPage);
  loadPageCatalog();
  $('si-ai-create-sandbox').addEventListener('click',createSandbox);
  $('si-ai-clear-sandbox').addEventListener('click',clearSandbox);
