@@ -927,7 +927,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, account_tree: false, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, account_tree: false, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true, forms_center: true },
     users: {}, userNames: {}
   };
 }
