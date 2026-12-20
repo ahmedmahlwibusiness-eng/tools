@@ -12,10 +12,10 @@
 <section id="tt-gate" class="tt-panel" aria-live="polite">جارٍ التحقق من صلاحية الدخول...</section>
 <div id="tt-app" hidden>
 <div class="tt-stats" id="tt-stats"></div>
-<section class="tt-layout">
+<div id="tt-overdue-alert" class="tt-alert" role="status" hidden></div><section id="tt-reports" class="tt-panel tt-reports" hidden><div class="tt-report-head"><div><h2>تقرير أداء الأقسام</h2><p>ملخص التكليفات حسب القسم، مع إبراز المتأخر وما ينتظر المراجعة.</p></div><button type="button" class="tt-action" id="tt-export-report">تصدير التقرير CSV</button></div><div class="tt-table-wrap"><table><thead><tr><th>القسم</th><th>الإجمالي</th><th>نشطة</th><th>متأخرة</th><th>بانتظار المراجعة</th><th>معتمدة</th></tr></thead><tbody id="tt-report-rows"></tbody></table></div><p id="tt-report-empty" class="tt-empty" hidden>لا توجد بيانات كافية لإنشاء التقرير.</p></section><section class="tt-layout">
 <div class="tt-main">
 <div class="tt-panel tt-toolbar"><div><h2>التكليفات</h2><p>تعرض القائمة التكليفات المرتبطة بحسابك أو بنطاق إدارتك.</p></div>
-<div class="tt-filters"><input id="tt-search" type="search" placeholder="ابحث في التكليفات"><select id="tt-status"><option value="">كل الحالات</option><option value="assigned">مسند</option><option value="in_progress">قيد التنفيذ</option><option value="pending_review">بانتظار المراجعة</option><option value="returned">معاد للتعديل</option><option value="approved">معتمد</option></select></div></div>
+<div class="tt-filters"><input id="tt-search" type="search" placeholder="ابحث في التكليفات"><select id="tt-status"><option value="">كل الحالات</option><option value="assigned">مسند</option><option value="in_progress">قيد التنفيذ</option><option value="pending_review">بانتظار المراجعة</option><option value="returned">معاد للتعديل</option><option value="approved">معتمد</option><option value="overdue">متأخرة</option><option value="due_soon">قريبة التسليم (3 أيام)</option></select></div></div>
 <div id="tt-list" class="tt-list"></div>
 </div>
 <aside class="tt-side">
