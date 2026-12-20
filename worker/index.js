@@ -3523,6 +3523,8 @@ function withStaticSecurityHeaders(response, request) {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Chat uses same-origin audio/video; geolocation is not required by the tools center.
+  headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()");
   // HSTS is limited to the HTTPS hostname serving the response; no includeSubDomains or preload.
   if (requestUrl.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
   // Keep CSP in report-only mode while reviewing browser compatibility; it does not block current scripts.
@@ -7753,8 +7755,29 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
         { id: "firebase-admin", label: "إدارة حسابات Firebase", ready: !!(env.FIREBASE_SERVICE_ACCOUNT_EMAIL && env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY), detail: env.FIREBASE_SERVICE_ACCOUNT_EMAIL && env.FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY ? "بيانات حساب الخدمة موجودة" : "تحتاج إلى إعداد حساب الخدمة" },
         { id: "push", label: "إشعارات الأجهزة", ready: !!configuredVapid(env), detail: configuredVapid(env) ? "مفاتيح VAPID موجودة" : "مفاتيح VAPID غير مكتملة" },
         { id: "ai", label: "خدمة الذكاء الاصطناعي", ready: !!env.GEMINI_API_KEY, detail: env.GEMINI_API_KEY ? "المفتاح مضبوط" : "مفتاح الخدمة غير مضبوط" },
-        { id: "python", label: "خدمة Python", ready: !!String(env.PYTHON_SERVICE_URL || "").trim(), detail: env.PYTHON_SERVICE_URL ? "عنوان الخدمة مضبوط؛ لم يتم اختبار الاتصال الخارجي" : "عنوان خدمة Python غير مضبوط" }
       ];
+      try {
+        const capabilities = await getPythonCapabilities(env);
+        const serviceReady = capabilities.status === "ready";
+        checks.push({
+          id: "python",
+          label: "خدمة Python",
+          ready: serviceReady,
+          connected: true,
+          serviceStatus: capabilities.status,
+          detail: serviceReady
+            ? "اتصال HTTPS ناجح؛ خدمة معالجة المستندات جاهزة."
+            : "اتصال HTTPS ناجح؛ الخدمة تستجيب لكنها ما زالت في وضع التجهيز الأولي."
+        });
+      } catch (error) {
+        checks.push({
+          id: "python",
+          label: "خدمة Python",
+          ready: false,
+          connected: false,
+          detail: String(error && error.message || "تعذّر التحقق من اتصال خدمة Python.").slice(0, 220)
+        });
+      }
       return json({ generatedAt: new Date().toISOString(), checks }, 200, cors);
     }
 
