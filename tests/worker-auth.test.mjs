@@ -394,7 +394,7 @@ const localProfileSave=await worker.fetch(new Request('https://worker.test/api/a
 }),env);
 const localProfileBody=await localProfileSave.json();
 if(localProfileSave.status!==200||localProfileBody.profile.jobTitle!=='محاسب تكاليف'||JSON.parse(kvData.get('internal-user:localrequest1')).role!=='user') throw new Error('local user profile failed or altered the role');
-const rejectedRequest=await worker.fetch(new Request('https://worker.test/api/auth/internal/request',{
+const localRejectedSignup=await worker.fetch(new Request('https://worker.test/api/auth/internal/request',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'198.51.100.32'},
  body:JSON.stringify({username:'localreject1',displayName:'طلب مرفوض',jobTitle:'فني',password:'LocalRejectPassword-2026!'})
 }),env);
@@ -403,7 +403,7 @@ const rejectDecision=await worker.fetch(new Request('https://worker.test/api/adm
  body:JSON.stringify({username:'localreject1',reason:'بيانات غير مكتملة'})
 }),env);
 const rejectedStored=JSON.parse(kvData.get('internal-user-request:localreject1'));
-if(rejectedRequest.status!==202||rejectDecision.status!==200||rejectedStored.status!=='rejected'||rejectedStored.passwordRecord!==null||kvData.has('internal-user:localreject1')) throw new Error('rejected local request retained credentials or created an account');
+if(localRejectedSignup.status!==202||rejectDecision.status!==200||rejectedStored.status!=='rejected'||rejectedStored.passwordRecord!==null||kvData.has('internal-user:localreject1')) throw new Error('rejected local request retained credentials or created an account');
 for (const [uid,email] of [
  ['appearance-other-uid','other@example.com'],
  ['other-reminder-uid','other@example.com'],

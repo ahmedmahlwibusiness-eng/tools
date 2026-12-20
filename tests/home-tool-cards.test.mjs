@@ -7,8 +7,8 @@ const styles = await readFile(new URL('../assets/tools.css', import.meta.url), '
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 
 test('employee homepage groups tools and supports responsive search', () => {
-  assert.ok(index.includes('assets/tools.css?v=49'), 'homepage must request the current base stylesheet');
-  assert.ok(index.includes('assets/core.js?v=78'), 'homepage must request the current core script');
+  assert.ok(index.includes('assets/tools.css?v=50'), 'homepage must request the current base stylesheet');
+  assert.ok(index.includes('assets/core.js?v=79'), 'homepage must request the current core script');
   assert.ok(index.includes('مساحة عملك المتكاملة'), 'homepage must show the enterprise command-center hero');
   assert.ok(index.includes('id="tool-search-input"'), 'homepage must expose the persistent tool search');
   assert.ok(index.includes('id="tool-cards"'), 'homepage must retain the permission-filtered tool catalogue mount');

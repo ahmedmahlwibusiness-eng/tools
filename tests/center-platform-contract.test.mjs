@@ -58,14 +58,15 @@ test('admin permission labels include every special tool surfaced by the catalog
   }
 });
 
-test('organization directory has a protected server API and a dedicated owner admin editor', () => {
+test('legacy organization directory API remains protected while its unused admin editor is removed', () => {
   assert.ok(workerSource.includes('url.pathname === "/api/organization/directory"'));
   assert.ok(workerSource.includes('!canManageMemberPermissions(identity, env) && !hasAssistantScope(identity, "manage_organization_directory")'));
-  assert.ok(adminPage.includes('id="organization-directory-panel"'));
-  assert.ok(adminScript.includes("request('/api/organization/directory','PUT'"));
+  assert.ok(!adminPage.includes('id="organization-directory-panel"'));
+  assert.ok(!adminScript.includes("request('/api/organization/directory','PUT'"));
+  assert.ok(!adminPage.includes('data-admin-nav-target="system"'));
 });
 
-test('organization reconciliation is read-only, owner or delegated-scope protected, and matches exact normalized labels only', async () => {
+test('legacy organization reconciliation remains read-only and permission-protected without a visible admin editor', async () => {
   const { normalizeOrganizationValue, suggestOrganizationMatch } = await import('../worker/index.js');
   const directory = [{ id: 'finance', name: 'الإدارة المالية', active: true }];
   assert.equal(normalizeOrganizationValue('  الإدارةُ المالية  '), normalizeOrganizationValue('الإدارة المالية'));
@@ -74,8 +75,8 @@ test('organization reconciliation is read-only, owner or delegated-scope protect
   assert.ok(workerSource.includes('url.pathname === "/api/organization/reconciliation" && request.method === "GET"'));
   assert.ok(workerSource.includes('readOnly: true'));
   assert.ok(workerSource.includes('!canManageMemberPermissions(identity, env) && !hasAssistantScope(identity, "manage_organization_directory")'));
-  assert.ok(adminPage.includes('id="organization-reconciliation-panel"'));
-  assert.ok(adminScript.includes("request('/api/organization/reconciliation','GET'"));
+  assert.ok(!adminPage.includes('id="organization-reconciliation-panel"'));
+  assert.ok(!adminScript.includes("request('/api/organization/reconciliation','GET'"));
 });
 
 test('assistant delegation is limited to the supported scopes and never implies an owner role', async () => {
