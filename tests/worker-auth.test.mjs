@@ -740,10 +740,10 @@ const legacyAssistantPermissions=await worker.fetch(new Request('https://worker.
  method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken}
 }),env);
 const legacyAssistantBody=await legacyAssistantPermissions.json();
-if(legacyAssistantPermissions.status!==200||legacyAssistantBody.tools.ai_assistant!==true) throw new Error('legacy AI skill grant did not map to unified assistant access');
+if(legacyAssistantPermissions.status!==200||legacyAssistantBody.tools.ai_workspace!==true) throw new Error('legacy AI skill grant did not map to unified assistant access');
 const legacyAssistantCall=await worker.fetch(new Request('https://worker.test/api/ai',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken,'Content-Type':'application/json'},
- body:JSON.stringify({toolId:'ai_assistant',prompt:'اختبار ترحيل صلاحية المساعد الموحد'})
+ body:JSON.stringify({toolId:'ai_workspace',prompt:'اختبار ترحيل صلاحية المساعد الموحد'})
 }),env);
 if(legacyAssistantCall.status!==200) throw new Error('legacy AI grant could not use the unified assistant: '+legacyAssistantCall.status);
 const deniedOcr=await worker.fetch(new Request('https://worker.test/api/ai',{
