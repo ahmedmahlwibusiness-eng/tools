@@ -78,6 +78,7 @@ test("Gemini streams assistant text progressively through the authenticated Work
 
 test("the assistant creates downloadable Word, Excel and printable PDF artifacts in chat", () => {
   assert.ok(script.includes("function wantsDocument(text)"));
+  assert.ok(script.includes("أريد|اريد|أعطني|اعطني"));
   assert.ok(script.includes("function artifactPrompt(prompt,text)"));
   assert.ok(script.includes("تنزيل Word"));
   assert.ok(script.includes("تنزيل Excel"));
