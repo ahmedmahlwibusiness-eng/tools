@@ -20,7 +20,7 @@ test('Forms Center is permission-gated and registered as a first-class tool', ()
   assert.ok(admin.includes('forms_center:true'));
   assert.ok(script.includes('data.tools.forms_center !== true'));
   assert.ok(script.includes('TG.getIdToken'));
-  assert.ok(page.includes('assets/core.js?v=80'));
+  assert.ok(page.includes('assets/core.js?v=81'));
   assert.ok(page.includes('assets/forms-center.js?v=1'));
 });
 
