@@ -69,6 +69,10 @@ class_name = "TransferMemoStore"
 name = "ORG_CHART_ROOMS"
 class_name = "OrgChartRoom"
 
+[[durable_objects.bindings]]
+name = "TEAM_TASK_STORE"
+class_name = "TeamTaskStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -150,3 +154,7 @@ run_worker_first = ["/api/*", "/tools/*"]
 [[migrations]]
 tag = "v5"
 deleted_classes = ["OvertimeStore"]
+
+[[migrations]]
+tag = "v6"
+new_sqlite_classes = ["TeamTaskStore"]
