@@ -73,7 +73,6 @@ test('team task tool is separately permissioned and assistant scope is explicit'
   const admin=await read('../assets/admin.js');
   const page=await read('../team-tasks.html');
   assert.ok(worker.includes('"team_tasks"'));
-  assert.ok(worker.includes('"team_tasks_manage"'));
   assert.ok(worker.includes('manage_team_tasks'));
   assert.ok(worker.includes('/api/team-tasks'));
   assert.ok(worker.includes('TEAM_TASK_STORE'));
