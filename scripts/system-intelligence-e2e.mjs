@@ -183,7 +183,10 @@ async function runDashboardScenarios(browser,origin){
  if(!(await page.locator('#si-layout-plan').innerText()).includes('ترتيب مقترح'))throw new Error('The current page layout plan was not rendered.');
  await page.locator('[data-si-filter="high"]').click();
  const fileBuffer=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=','base64');
- await page.locator('#si-ai-page-context').fill('system-intelligence.html');
+ await page.locator('#si-ai-page-context option[value="system-intelligence.html"]').waitFor({state:'attached',timeout:10000});
+ const catalogPaths=await page.locator('#si-ai-page-context option').evaluateAll(options=>options.map(option=>option.value).filter(Boolean));
+ if(!catalogPaths.includes('system-intelligence.html')||!catalogPaths.includes('tools-site/admin.html')||catalogPaths.length<25)throw new Error('The page selector did not load the full repository HTML catalog.');
+ await page.locator('#si-ai-page-context').selectOption('system-intelligence.html');
  await page.locator('#si-ai-image-file').setInputFiles({name:'synthetic-screen.png',mimeType:'image/png',buffer:fileBuffer});
  if(await page.locator('#si-ai-analyze').isDisabled())throw new Error('Image analyzer did not enable for a valid synthetic image.');
  await page.locator('#si-ai-analyze').click();
@@ -210,7 +213,7 @@ async function runDashboardScenarios(browser,origin){
  const finalDownload=await finalApprovalDownload,finalPath=path.join(ARTIFACTS,'playwright-dummy-final-page-approval.json');
  await finalDownload.saveAs(finalPath);
  const finalPackage=JSON.parse(await fs.readFile(finalPath,'utf8'));
- if(finalPackage.finalApproval!==true||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview||finalPackage.layoutApplied!==true)throw new Error('The sandbox final approval package did not preserve production isolation or apply a mapped layout.');
+ if(finalPackage.finalApproval!==true||finalPackage.source.path!=='system-intelligence.html'||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview||finalPackage.layoutApplied!==true)throw new Error('The sandbox final approval package did not preserve production isolation or apply a mapped layout.');
  const firstProposal=page.locator('.si-repair-card').first();
  await firstProposal.waitFor({state:'visible',timeout:5000});
  const planDownloadPromise=page.waitForEvent('download');
