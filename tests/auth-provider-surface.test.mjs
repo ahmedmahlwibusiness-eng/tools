@@ -83,7 +83,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=80'));
+  assert.ok(page.includes('assets/core.js?v=81'));
   assert.ok(page.includes('assets/tools.css?v=52'));
   assert.ok(core.includes("'class':'auth-entry-content'"));
   assert.ok(toolsCss.includes('.auth-entry-content{'));
