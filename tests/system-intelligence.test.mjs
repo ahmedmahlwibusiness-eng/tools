@@ -152,6 +152,11 @@ test('button height diagnostics compare only buttons inside the same action grou
   const sameGroup = profile([makeButton(30, left), makeButton(47, left)]);
   assert.equal(sameGroup.layout.buttonHeightSpread, 17);
   assert.ok(sameGroup.layout.consistencyNotes.some(note => /ارتفاع أزرار داخل مجموعة/.test(note)));
+  const ungrouped = profile([
+    makeButton(36, null), makeButton(36, null),
+    makeButton(36, null), makeButton(36, null)
+  ]);
+  assert.ok(ungrouped.layout.consistencyNotes.some(note => /دون حاوية إجراء واضحة/.test(note)));
 });
 
 test('static HTML analysis preserves structural elements without a live browser layout', () => {

@@ -232,7 +232,7 @@
   var componentInventory={landmarks:landmarks,forms:signals.formCount,fields:signals.fieldCount,buttons:signals.buttonCount,buttonLabels:signals.buttonLabels,tables:signals.tableCount,lists:signals.listCount,cards:signals.cardCount,tabs:signals.hasTabs?1:0,progressIndicators:signals.hasProgress?1:0,images:visibleCount(doc,'img'),dialogs:visibleCount(doc,'[role="dialog"],dialog')};
   var layout={buttonCount:buttons.length,buttonHeightSpread:heightSpread,actionGroups:actionGroups,zones:zones,consistencyNotes:[]};
   if(unevenGroup)layout.consistencyNotes.push('توجد فروق في ارتفاع أزرار داخل مجموعة الإجراءات '+unevenGroup.group+' بمقدار '+unevenGroup.buttonHeightSpread+'px؛ راجع أزرار هذه المجموعة فقط.');
-  if(buttons.length>=4&&Object.keys(actionParents).length===0)layout.consistencyNotes.push('توجد أزرار متعددة دون حاوية إجراء واضحة؛ تحقق من تجميع الإجراءات المرتبطة في شريط واحد.');
+  if(buttons.length>=4&&actionGroupNodes.length===0)layout.consistencyNotes.push('توجد أزرار متعددة دون حاوية إجراء واضحة؛ تحقق من تجميع الإجراءات المرتبطة في شريط واحد.');
   if(landmarks.main>1)layout.consistencyNotes.push('تم العثور على أكثر من منطقة main؛ راجع العنصر الإضافي وتأكد من دلالة المناطق.');
   var caps=capabilityReview(classification.type,signals);
   return{
