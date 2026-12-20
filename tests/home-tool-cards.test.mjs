@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 
 const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -14,4 +15,43 @@ test('employee homepage groups tools and supports responsive search', () => {
   assert.ok(index.includes('id="tool-cards"'), 'homepage must retain the permission-filtered tool catalogue mount');
   assert.ok(core.includes("search.addEventListener('input'"), 'search must filter the actual catalogue');
   assert.ok(styles.includes('.tool-group-grid'));
+});
+
+
+test('catalog tool ids, category membership and routes stay consistent', () => {
+  const catalogMatch = core.match(/var TOOLS=\[([\s\S]*?)\];/);
+  const groupsMatch = core.match(/var TOOL_GROUPS=\[([\s\S]*?)\n\];/);
+  const toolPageMatch = core.match(/var isToolPage=\[([^\]]+)\]\.indexOf\(here\)>=0;/);
+
+  assert.ok(catalogMatch, 'the central tool catalog must exist');
+  assert.ok(groupsMatch, 'the central tool groups must exist');
+  assert.ok(toolPageMatch, 'the shared header must define its tool-page routes');
+
+  const tools = [...catalogMatch[1].matchAll(/\{id:'([^']+)',t:'[^']*',u:'([^']+)'/g)]
+    .map((match) => ({ id: match[1], url: match[2] }));
+  const toolIds = tools.map((tool) => tool.id);
+  assert.ok(tools.length > 0, 'the catalog must contain tool entries');
+  assert.equal(new Set(toolIds).size, toolIds.length, 'catalog tool ids must be unique');
+
+  const groupedIds = [...groupsMatch[1].matchAll(/ids:\[([^\]]+)\]/g)]
+    .flatMap((match) => [...match[1].matchAll(/'([^']+)'/g)].map((item) => item[1]));
+  assert.equal(new Set(groupedIds).size, groupedIds.length, 'each tool must belong to one category only');
+  assert.deepEqual([...groupedIds].sort(), [...toolIds, 'budget'].sort(),
+    'categories must contain every catalog tool plus the separately permission-gated budget');
+
+  for (const tool of tools) {
+    const route = tool.url.split(/[?#]/, 1)[0];
+    assert.ok(existsSync(new URL('../' + route, import.meta.url)),
+      'catalog tool route does not exist: ' + tool.id + ' -> ' + route);
+  }
+  assert.ok(existsSync(new URL('../budget.html', import.meta.url)),
+    'the separately permission-gated budget page must exist');
+
+  const returnRoutes = [...toolPageMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  for (const tool of tools) {
+    const route = tool.url.split(/[?#]/, 1)[0];
+    assert.ok(returnRoutes.includes(route), 'tool page is missing the shared return-to-tools link: ' + route);
+  }
+  assert.ok(returnRoutes.includes('budget.html'),
+    'the budget page must expose the shared return-to-tools link');
 });
