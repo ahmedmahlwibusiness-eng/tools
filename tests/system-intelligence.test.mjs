@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const architect = require('../assets/system-intelligence-architect.js');
+const architectSource = await readFile(new URL('../assets/system-intelligence-architect.js', import.meta.url), 'utf8');
 
 const page = await readFile(new URL('../system-intelligence.html', import.meta.url), 'utf8');
 const script = await readFile(new URL('../assets/system-intelligence.js', import.meta.url), 'utf8');
@@ -18,6 +22,71 @@ const aiToolPage = await readFile(new URL('../ai-tool.html', import.meta.url), '
 const whiteboardPage = await readFile(new URL('../whiteboard.html', import.meta.url), 'utf8');
 const transferMemoPage = await readFile(new URL('../transfer-memos.html', import.meta.url), 'utf8');
 const transferMemoScript = await readFile(new URL('../assets/transfer-memos.js', import.meta.url), 'utf8');
+
+test('page architect classifies page purpose from route, title and structural signals', () => {
+  const report = architect.classifyPage({
+    path: '/budget-reports.html',
+    title: 'تقارير الموازنة',
+    headings: 'تقرير الموازنة الشهرية',
+    signals: { hasExport: true, hasDateFilter: true, hasResultArea: true }
+  });
+  assert.equal(report.type, 'report');
+  assert.ok(report.confidence >= 60);
+  assert.ok(report.label.includes('تقارير'));
+
+  const listing = architect.classifyPage({
+    path: '/members.html',
+    title: 'إدارة الأعضاء',
+    signals: { hasSearch: true, hasRecordList: true }
+  });
+  assert.equal(listing.type, 'listing');
+});
+
+test('page architect suggests role-specific capabilities without claiming missing functionality as fact', () => {
+  const review = architect.capabilityReview('tool', {
+    hasInputArea: true, hasRunAction: true, hasResultArea: false,
+    hasCancelAction: false, hasExport: false
+  });
+  assert.ok(review.possibleGaps.some(item => item.key === 'output'));
+  assert.ok(review.possibleGaps.every(item => item.confirmationRequired === true));
+  assert.match(review.disclaimer, /لا تعتبر الوظيفة مفقودة/);
+});
+
+test('layout planner returns a page-specific order and action grouping suggestions', () => {
+  const plan = architect.buildLayoutPlan({
+    classification: { type: 'report' },
+    signals: { hasSearch: true, hasDateFilter: true, hasExport: true, hasPrint: true },
+    layout: { consistencyNotes: ['تفاوت ارتفاع الأزرار'] }
+  });
+  assert.equal(plan.type, 'report');
+  assert.ok(plan.orderedZones.indexOf('فلاتر الفترة والمعايير') < plan.orderedZones.indexOf('الجدول أو الرسم البياني'));
+  assert.ok(plan.actionOrganization.some(item => /التصدير والطباعة/.test(item)));
+  assert.equal(plan.mode, 'proposal-only');
+});
+
+test('passive security audit reports review indicators only and does not execute tests or mutations', () => {
+  const doc = { querySelectorAll() { return []; } };
+  const result = architect.auditSecurityDocument(doc, {}, 'https://center.example/tools');
+  assert.equal(result.headers.csp, false);
+  assert.ok(result.findings.some(item => item.id === 'SEC-HEADER-content-security-policy'));
+  assert.ok(result.findings.every(item => item.confirmed === false));
+  assert.match(result.disclaimer, /ليست إثباتاً نهائياً/);
+  assert.doesNotMatch(architectSource, /fetch\s*\(|FormData|localStorage|\.value\b|eval\s*\(/);
+});
+
+test('system intelligence dashboard exposes page architecture, layout and security review sections', () => {
+  assert.match(page, /system-intelligence-architect\.js/);
+  assert.match(page, /id="si-architecture-list"/);
+  assert.match(page, /id="si-layout-plan"/);
+  assert.match(page, /id="si-security-list"/);
+  assert.match(script, /Architect\.profileDocument/);
+  assert.match(script, /Architect\.buildLayoutPlan/);
+  assert.match(script, /Architect\.auditSecurityDocument/);
+  assert.match(script, /schemaVersion:2/);
+  assert.match(script, /architecture:\{/);
+  assert.match(script, /security:\{/);
+});
+
 
 test('system intelligence dashboard JavaScript parses successfully', () => {
   const file = new URL('../assets/system-intelligence.js', import.meta.url);
