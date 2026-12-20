@@ -554,3 +554,43 @@ test('initial employee diagnostic uses realistic factory situations while retain
   assert.ok(academy.includes('اختلف المخزن والإنتاج حول كمية مادة مصروفة'));
   assert.ok(worker.includes('const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0]'));
 });
+
+test('employee academy home is organized into a sequential role-aware learning journey', () => {
+  for (const section of [
+    'academy-home-hero','academy-home-nav','academy-home-stats','academy-next',
+    'academy-roadmap','academy-role-courses','academy-shared-courses',
+    'academy-practice','academy-results','academy-development'
+  ]) assert.ok(academy.includes(section), 'missing home section: ' + section);
+  for (const stage of ['تحديد المستوى','التعلم الوظيفي','التطبيق العملي','التقييم المهني','خطة التطوير']) assert.ok(academy.includes(stage));
+  assert.ok(academy.includes('academyRoleTemplates(profile)'));
+  assert.ok(academy.includes('مساري الوظيفي'));
+  assert.ok(academy.includes('المهارات المشتركة'));
+  assert.ok(academy.includes('نتائجي وإنجازاتي'));
+  assert.ok(academy.includes('details class="academy-admin-panel academy-panel"'));
+  assert.ok(academy.includes("data-action='workday-simulation'") || academy.includes('data-action="workday-simulation"'));
+  assert.ok(academy.includes("data-action='start-practical-lab'") || academy.includes('data-action="start-practical-lab"'));
+  assert.ok(academy.includes('function practicalLabsPanel(profile)'));
+  assert.ok(academy.includes("isAccounting?Object.keys(labs):isWarehouse?['inventory_purchase']:[]"));
+});
+
+test('academy profile data is exposed only as a minimal employee identity for self and authorized reviewers', () => {
+  assert.ok(worker.includes('employee: (subject === ownSubject || canReview) ? {'));
+  assert.ok(worker.includes('displayName: String(profile.displayName || "").slice(0, 80)'));
+  assert.ok(worker.includes('department: String(profile.department || "").slice(0, 100)'));
+  assert.ok(worker.includes('jobTitle: String(profile.jobTitle || "").slice(0, 100)'));
+  assert.ok(academy.includes('employee:j.employee&&typeof j.employee===\'object\'?j.employee:null'));
+  assert.ok(!worker.includes('employee: profile,'));
+});
+
+test('academy home layout includes responsive navigation, roadmap and role course cards', () => {
+  const css = await readFile(new URL('../assets/academy.css', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../academy.html', import.meta.url), 'utf8');
+  assert.ok(css.includes('.academy-home-hero'));
+  assert.ok(css.includes('.academy-home-nav'));
+  assert.ok(css.includes('.academy-roadmap-grid'));
+  assert.ok(css.includes('.academy-role-grid'));
+  assert.ok(css.includes('@media(max-width:760px)'));
+  assert.ok(css.includes('@media(max-width:560px)'));
+  assert.ok(page.includes('assets/academy.js?v=16'));
+  assert.ok(page.includes('assets/academy.css?v=8'));
+});
