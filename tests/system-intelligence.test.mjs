@@ -142,7 +142,7 @@ test('shared visual inspector parses and is permission-gated on authenticated pa
   assert.match(core, /function loadSystemInspectorWidget/);
   assert.match(core, /loadSystemInspectorWidget\(\)/);
   assert.match(core, /if\(loggedIn\(\)&&!onLoginPage\(\)\)\{loadRemindersWidget\(\);loadSystemInspectorWidget\(\);\}/);
-  assert.match(core, /system-inspector\.js\?v=2/);
+  assert.match(core, /system-inspector\.js\?v=3/);
   assert.match(inspector, /\/api\/admin\/context/);
   assert.match(inspector, /canManageSystemIntelligence===true/);
   assert.match(inspector, /tg-si-inspector-open/);
