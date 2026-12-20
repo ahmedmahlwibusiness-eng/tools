@@ -1096,7 +1096,7 @@ async function readInternalSession(token, env, request) {
     department: String(user.department || "").trim().slice(0, 100),
     specialization: String(user.specialization || "").trim().slice(0, 120),
     role: user.role === "owner" ? "owner" : user.role === "admin" ? "admin" : user.role === "assistant" ? "assistant" : "user",
-    assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers","manage_system_intelligence"].includes(scope)) : [],
+    assistantScopes: Array.isArray(user.assistantScopes) ? user.assistantScopes.filter(scope => ["manage_tool_permissions","manage_organization_directory","manage_academy_managers","manage_system_intelligence","manage_team_tasks"].includes(scope)) : [],
     mustChangePassword: user.mustChangePassword === true
   };
   const pathname = new URL(request.url).pathname;
@@ -1513,6 +1513,11 @@ export function cleanAssistantScopes(input) {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
 }
+export function teamTaskDepartmentAllowed(task, department) {
+  const scope = String(department || "").trim().toLocaleLowerCase();
+  const assigned = String(task && task.department || "").trim().toLocaleLowerCase();
+  return !!scope && !!assigned && scope === assigned;
+}
 export function hasAssistantScope(identity, scope) {
   return !!(identity && identity.internal === true && identity.role === "assistant" &&
     Array.isArray(identity.assistantScopes) && identity.assistantScopes.includes(scope));
@@ -1702,6 +1707,7 @@ function chatActor(identity) {
     return {
       key: "i:" + username, kind: "internal", username,
       displayName: String(identity.displayName || username).trim().slice(0, 80) || username,
+      department: String(identity.department || "").trim().slice(0, 100),
       jobTitle: String(identity.jobTitle || "").trim().slice(0, 100)
     };
   }
@@ -5733,15 +5739,20 @@ const origin = request.headers.get("Origin") || "";
         const allowed = await isToolAllowed(auth.email || "", "team_tasks", access, env, auth, internalAccess);
         if (!allowed) return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام إدارة التكليفات." } }, 403, cors);
         const actor = chatActor(auth);
-        const manager = isAdmin(auth.email || "", env, auth) || hasAssistantScope(auth, "manage_team_tasks");
+        const globalManager = isAdmin(auth.email || "", env, auth);
+        const assistantManager = hasAssistantScope(auth, "manage_team_tasks");
+        const manager = globalManager || assistantManager;
+        const managerDepartment = assistantManager && !globalManager ? String(actor.department || "").trim() : "";
+        if (assistantManager && !globalManager && !managerDepartment) return json({ error: { message: "لا يمكن تفعيل تفويض إدارة التكليفات قبل تحديد القسم في الملف الوظيفي للمساعد." } }, 403, cors);
+        const canManageTask = task => globalManager || (assistantManager && teamTaskDepartmentAllowed(task, managerDepartment));
         const path = url.pathname;
         if (path === "/api/team-tasks" && request.method === "GET") {
           const result = await teamTaskStoreCommand(env, { command: "list" });
           const tasks = (result.tasks || []).filter(task =>
-            manager || task.createdBy.key === actor.key || task.assignee.key === actor.key ||
+            canManageTask(task) || task.createdBy.key === actor.key || task.assignee.key === actor.key ||
             (task.reviewers || []).some(person => person.key === actor.key)
           );
-          return json({ tasks, permissions: { manager, actor } }, 200, cors);
+          return json({ tasks, permissions: { manager, globalManager, scopeDepartment: managerDepartment, actor } }, 200, cors);
         }
         if (path === "/api/team-tasks" && request.method === "POST") {
           const body = await request.json();
@@ -5752,6 +5763,9 @@ const origin = request.headers.get("Origin") || "";
             person.internal ? "i:" + String(person.username || "").toLowerCase() === targetKey : "f:" + String(person.uid || "") === targetKey
           );
           if (!target) return json({ error: { message: "الموظف المحدد غير موجود أو حسابه غير نشط." } }, 400, cors);
+          if (assistantManager && !globalManager && String(target.department || "").trim().toLocaleLowerCase() !== managerDepartment.toLocaleLowerCase()) return json({ error: { message: "لا يمكن للمساعد إسناد تكليف إلا لموظف داخل قسمه المحدد." } }, 403, cors);
+          if (assistantManager && !globalManager && body.department && String(body.department).trim().toLocaleLowerCase() !== managerDepartment.toLocaleLowerCase()) return json({ error: { message: "لا يمكن إنشاء تكليف خارج القسم المفوض." } }, 403, cors);
+          if (assistantManager && !globalManager) body.department = managerDepartment;
           const assignee = target.internal ? {
             key: "i:" + String(target.username).toLowerCase(), displayName: String(target.displayName || target.username),
             username: String(target.username), department: String(target.department || ""), jobTitle: String(target.jobTitle || "")
@@ -5778,7 +5792,7 @@ const origin = request.headers.get("Origin") || "";
         if (!action && request.method === "GET") {
           const result = await teamTaskStoreCommand(env, { command: "get", id });
           const task = result.task;
-          if (!task || (!manager && task.createdBy.key !== actor.key && task.assignee.key !== actor.key &&
+          if (!task || (!canManageTask(task) && task.createdBy.key !== actor.key && task.assignee.key !== actor.key &&
               !(task.reviewers || []).some(person => person.key === actor.key))) {
             return json({ error: { message: "التكليف غير موجود أو لا تملك صلاحية عرضه." } }, 404, cors);
           }
@@ -5787,7 +5801,7 @@ const origin = request.headers.get("Origin") || "";
         if (!action && request.method === "PATCH") {
           const result = await teamTaskStoreCommand(env, { command: "get", id });
           const task = result.task;
-          if (!task || (!manager && task.assignee.key !== actor.key)) return json({ error: { message: "لا تملك صلاحية تحديث هذا التكليف." } }, 403, cors);
+          if (!task || (!canManageTask(task) && task.assignee.key !== actor.key)) return json({ error: { message: "لا تملك صلاحية تحديث هذا التكليف." } }, 403, cors);
           const body = await request.json();
           if (!manager && ["title", "department", "assigneeKey", "dueDate", "priority"].some(key => Object.hasOwn(body, key))) {
             return json({ error: { message: "يمكن للموظف تحديث التقدم والملاحظات فقط." } }, 403, cors);
@@ -5807,7 +5821,8 @@ const origin = request.headers.get("Origin") || "";
           return json({ ok: true, task: updated.task }, 200, cors);
         }
         if (action === "review" && request.method === "POST") {
-          if (!manager) return json({ error: { message: "مراجعة واعتماد التكليفات متاحة للمدير أو المفوض فقط." } }, 403, cors);
+          const current = await teamTaskStoreCommand(env, { command: "get", id });
+          if (!current.task || !canManageTask(current.task)) return json({ error: { message: "لا تملك صلاحية مراجعة تكليف خارج نطاق قسمك." } }, 403, cors);
           const body = await request.json();
           const updated = await teamTaskStoreCommand(env, { command: "review", id, data: body, actor });
           if (updated.task.assignee.key !== actor.key) await appendAppNotification(env, updated.task.assignee.key, {
@@ -5819,7 +5834,8 @@ const origin = request.headers.get("Origin") || "";
           return json({ ok: true, task: updated.task }, 200, cors);
         }
         if (action === "delete" && request.method === "POST") {
-          if (!manager) return json({ error: { message: "حذف التكليفات متاح للمدير أو المفوض فقط." } }, 403, cors);
+          const current = await teamTaskStoreCommand(env, { command: "get", id });
+          if (!current.task || !canManageTask(current.task)) return json({ error: { message: "لا تملك صلاحية إغلاق تكليف خارج نطاق قسمك." } }, 403, cors);
           await teamTaskStoreCommand(env, { command: "delete", id, actor });
           await recordInternalAudit(env, auth, "team_task_deleted", id);
           return json({ ok: true }, 200, cors);
