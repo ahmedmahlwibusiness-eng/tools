@@ -740,7 +740,7 @@ const legacyAssistantPermissions=await worker.fetch(new Request('https://worker.
  method:'GET',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken}
 }),env);
 const legacyAssistantBody=await legacyAssistantPermissions.json();
-if(legacyAssistantPermissions.status!==200||legacyAssistantBody.tools.ai_workspace!==true) throw new Error('legacy AI skill grant did not map to unified assistant access: '+JSON.stringify(legacyAssistantBody.tools));
+if(legacyAssistantPermissions.status!==200||legacyAssistantBody.tools.ai_workspace!==true) throw new Error('legacy AI skill grant did not map to unified assistant access: status='+legacyAssistantPermissions.status+' body='+JSON.stringify(legacyAssistantBody));
 const legacyAssistantCall=await worker.fetch(new Request('https://worker.test/api/ai',{
  method:'POST',headers:{Origin:env.TOOLS_ORIGIN,Authorization:'Bearer '+legacyAssistantToken,'Content-Type':'application/json'},
  body:JSON.stringify({toolId:'ai_workspace',prompt:'اختبار ترحيل صلاحية المساعد الموحد'})
