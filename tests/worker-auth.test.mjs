@@ -197,7 +197,7 @@ globalThis.fetch=async (input,init)=>{
  }
  if(u.includes('generativelanguage.googleapis.com/v1beta/models/')&&u.includes(':streamGenerateContent')&&method==='POST'){
   const payload={candidates:[{content:{parts:[{text:'بث Gemini'}]},finishReason:'STOP'}]};
-  return new Response('data: '+JSON.stringify(payload)+'\\n\\n',{status:200,headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+  return new Response('data: '+JSON.stringify(payload)+'\n\n',{status:200,headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
  }
  if(u.includes('generativelanguage.googleapis.com/v1beta/models/')&&method==='POST'){
   let body={};try{body=JSON.parse(init.body)}catch{}
