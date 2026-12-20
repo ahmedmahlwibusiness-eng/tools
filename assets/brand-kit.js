@@ -54,6 +54,11 @@
     return prefix + Array.prototype.map.call(bytes, function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   }
 
+  function safeLogoData(value) {
+    var data = String(value || "");
+    return data.length <= 1000000 && /^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(data) ? data : "";
+  }
+
   function readFile(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -194,7 +199,8 @@
     root.style.setProperty("--brand-accent", accent);
     root.style.setProperty("--brand-pale", brand.pale || "#f2f5f8");
     root.style.setProperty("--brand-ink", brand.ink || "#263445");
-    root.style.setProperty("--brand-logo", brand.logoData ? "url(" + brand.logoData + ")" : "none");
+    var logoData = safeLogoData(brand.logoData);
+    root.style.setProperty("--brand-logo", logoData ? "url(\"" + logoData + "\")" : "none");
     root.dataset.brandId = brand.id || "";
   }
 
@@ -229,8 +235,9 @@
       state.primary = primary.value; state.secondary = secondary.value; state.accent = accent.value;
       previewName.textContent = state.name || "هوية الشركة";
       previewLogo.innerHTML = "";
-      if (state.logoData) {
-        var img = document.createElement("img"); img.src = state.logoData; img.alt = "شعار الشركة"; previewLogo.appendChild(img);
+      var logoData = safeLogoData(state.logoData);
+      if (logoData) {
+        var img = document.createElement("img"); img.src = logoData; img.alt = "شعار الشركة"; previewLogo.appendChild(img);
       } else {
         previewLogo.textContent = (state.name || "ش").slice(0, 1);
       }
