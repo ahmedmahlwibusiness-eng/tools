@@ -44,5 +44,5 @@ test("professional report capability is available as a mode inside the unified a
   assert.match(reportAssistant, /اختر الصياغة الأدق للموضوع/);
   assert.match(reportAssistant, /إنشاء التقرير بالمعلومات المتاحة/);
   assert.match(reportAssistant, /لا تخترع أسماء أو تواريخ أو مبالغ أو نسباً/);
-  assert.match(admin, /ai_report:'مساعد صانع التقارير'/);
+  assert.doesNotMatch(admin, /ai_report:'مساعد صانع التقارير'/);
 });
