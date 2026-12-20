@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from '../worker/academy-assessment-bank.js';
 
 const worker = await readFile(new URL('../worker/index.js', import.meta.url), 'utf8');
 const academy = await readFile(new URL('../assets/academy.js', import.meta.url), 'utf8');
@@ -517,4 +518,39 @@ test('academy learner dashboard shows imminent and overdue assignment reminders'
   assert.ok(academy.includes('function academyAlertsPanel()'));
   assert.ok(academy.includes("learnerAssignments+academyAlertsPanel()+careerPathsPanel()"));
   assert.ok(academy.includes("late?'متأخر':'موعد قريب'"));
+});
+
+test('factory employee academy assessments use realistic role-specific workplace scenarios', () => {
+  const roleTracks = [
+    'general','factory','communication','digital','safety','leadership','problem',
+    'warehouse_ops','production_ops','quality_control','maintenance_planning','procurement_ops','hr_operations'
+  ];
+  for (const track of roleTracks) {
+    const pool = ACADEMY_FACTORY_QUESTION_BANK[track];
+    assert.ok(Array.isArray(pool) && pool.length >= 6, track + ' must have a sufficiently sized question pool');
+    for (const question of pool) {
+      assert.ok(typeof question[0] === 'string' && question[0].length >= 40, track + ' questions must describe a real work situation');
+      assert.ok(Array.isArray(question[1]) && question[1].length === 3, track + ' questions need three answer options');
+      assert.ok(Number.isInteger(question[2]) && question[2] >= 0 && question[2] < question[1].length, track + ' answer key must be valid');
+      assert.ok(typeof question[3] === 'string' && question[3].length >= 25, track + ' questions need a professional explanation');
+      assert.ok(['foundation','intermediate','advanced'].includes(question[4]), track + ' questions need a difficulty level');
+      assert.ok(typeof question[5] === 'string' && question[5].length >= 3, track + ' questions must map to a competency');
+    }
+  }
+  for (const id of ['accounting','accounting_materials','accounting_centers','accounting_flow','accounting_unit_cost','accounting_variance','accounting_workshop']) {
+    assert.ok(Array.isArray(ACADEMY_ACCOUNTING_TRACK_DOMAINS[id]) && ACADEMY_ACCOUNTING_TRACK_DOMAINS[id].length > 0);
+  }
+  assert.ok(worker.includes('ACADEMY_FACTORY_QUESTION_BANK[track]'));
+  assert.ok(worker.includes('kind: "scenario"'));
+  assert.ok(worker.includes('const usesRandomChallenge ='));
+  assert.ok(academy.includes('موقف عملي'));
+  assert.ok(academy.includes('نتائج الكفاءات المهنية'));
+  assert.ok(academy.includes('مواقف مهنية متغيرة'));
+});
+
+test('initial employee diagnostic uses realistic factory situations while retaining server-side grading', () => {
+  assert.ok(academy.includes('طلب منك مدير المصنع تقريراً'));
+  assert.ok(academy.includes('تكرر عيب في المنتج خلال عدة ورديات'));
+  assert.ok(academy.includes('اختلف المخزن والإنتاج حول كمية مادة مصروفة'));
+  assert.ok(worker.includes('const ACADEMY_DIAGNOSTIC_ANSWERS = [0, 1, 1, 1, 1, 1, 1, 0]'));
 });
