@@ -262,7 +262,8 @@ test('system intelligence page loads the shared Arabic center shell and diagnost
 
 test('diagnostics dashboard is linked from admin only when the system intelligence scope is granted', () => {
   assert.match(adminHtml, /id="system-intelligence-link"[^>]*hidden/);
-  assert.match(adminHtml, /id="system-intelligence-shortcut"[^>]*hidden/);
+  assert.doesNotMatch(adminHtml, /id="system-intelligence-shortcut"/);
+  assert.match(adminHtml, /id="system-intelligence-link"[^>]*hidden/);
   assert.match(admin, /canManageSystemIntelligence===true/);
   assert.match(admin, /manage_system_intelligence/);
   assert.match(admin, /فحص النظام وإعداد تقارير التشخيص/);
