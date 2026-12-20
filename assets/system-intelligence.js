@@ -432,6 +432,20 @@ async function checkAsset(asset){
   return {asset:asset,ok:response.ok,status:response.status};
  }catch(error){return{asset:asset,ok:false,status:0,error:String(error&&error.message||'تعذر الاتصال').slice(0,120)}}
 }
+async function scanClientScript(asset){
+ try{
+  var response=await requestWithTimeout(asset.url,{method:'GET',cache:'no-store',credentials:'same-origin'},9000);
+  if(!response.ok)return{asset:asset,ok:false,status:response.status};
+  var announced=Number(response.headers&&response.headers.get('content-length')||0);
+  if(announced>500000)return{asset:asset,ok:false,skipped:'حجم الملف يتجاوز حد الفحص الساكن'};
+  var source=await response.text();
+  if(source.length>500000)return{asset:asset,ok:false,skipped:'حجم الملف يتجاوز حد الفحص الساكن'};
+  var result=Architect.auditClientScript(source,new URL(asset.url).pathname);
+  registerSecurityAudit(result,asset.url,false);
+  state.tests++;state.passed++;
+  return{asset:asset,ok:true,findings:result.findings.length,lines:result.scannedLines};
+ }catch(error){return{asset:asset,ok:false,error:String(error&&error.message||'تعذر قراءة الملف').slice(0,120)}}
+}
 function setPageProgress(done,total){
  var pct=35+(done/Math.max(1,total))*50;
  setProgress(pct,'فحص الصفحات والملفات','تم فحص '+done+' من '+total+' صفحات.');
@@ -503,9 +517,19 @@ async function runFullAudit(){
   if(assets.length>assetCap)addFinding('ملفات الواجهة','info','تم تقنين عدد ملفات الأصول المفحوصة','تم العثور على '+assets.length+' مرجعاً محلياً؛ سيتم اختبار أول '+assetCap+' فقط في هذه الجولة.','يمكن تقسيم الفحص إلى مجموعات عند زيادة عدد الصفحات.');
   assets=assets.slice(0,assetCap);
   if(assets.length){
-   setProgress(86,'اختبار ملفات CSS وJavaScript','يتم التحقق من استجابة الملفات المحلية.');
+   setProgress(78,'اختبار ملفات CSS وJavaScript','يتم التحقق من استجابة الملفات المحلية.');
    var assetResults=await mapLimit(assets,8,checkAsset);
    analyzePageAssetResults(assetResults);
+   var securityAssets=assets.filter(function(asset){
+    var pathname='';try{pathname=new URL(asset.url).pathname}catch(ignore){}
+    return /\.(?:js|mjs)$/i.test(pathname)&&!/\/config\.js$/i.test(pathname);
+   }).slice(0,40);
+   if(securityAssets.length&&Architect){
+    setProgress(88,'مراجعة أنماط الأمان في الشيفرة','يتم تحليل ملفات JavaScript المحلية دون تشغيلها أو إرسال محتواها.');
+    var sourceResults=await mapLimit(securityAssets,4,scanClientScript);
+    var skipped=sourceResults.filter(function(x){return !x.ok});
+    if(skipped.length)addFinding('الأمن السيبراني','info','بعض ملفات الشيفرة لم تدخل المراجعة الساكنة',skipped.length+' ملفاً تعذر قراءته أو تجاوز حد الحجم.','راجع قائمة الملفات يدوياً؛ عدم فحصها لا يعني أنها آمنة.',null,{evidence:skipped.map(function(x){return x.asset.label}).join('، '),confidence:'مرتفعة',verificationStatus:'نطاق فحص غير مكتمل'});
+   }
   }
   if(!state.findings.length)addFinding('نتيجة عامة','info','لم يتم رصد اختلالات ضمن الفحوصات الحالية','اجتازت الصفحات والخدمات والمؤشرات التي شملها هذا الفحص الاختبارات الآمنة.','يمكن الانتقال لاحقاً إلى اختبارات تفاعلية معزولة لكل أداة.');
   finishProgress('اكتمل الفحص الشامل.');
