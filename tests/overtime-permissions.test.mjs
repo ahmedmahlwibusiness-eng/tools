@@ -8,7 +8,7 @@ const page = await readFile(new URL('../overtime.html', import.meta.url), 'utf8'
 
 test('overtime is a registered tool and defaults to denied', () => {
   assert.match(worker, /"transfer_memos", "overtime"/);
-  assert.match(worker, /"budget", "whiteboard", "certificates", "overtime"\]\s*\.includes\(id\) \? false : true/);
+  assert.match(worker, /"budget", "whiteboard", "certificates", "overtime", "team_tasks", "team_tasks_manage"\]\s*\.includes\(id\) \? false : true/);
   assert.match(worker, /INTERNAL_PERMISSION_IDS = \[\.\.\.TOOL_IDS/);
 });
 
