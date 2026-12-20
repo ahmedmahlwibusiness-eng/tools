@@ -132,3 +132,19 @@
 .si-e2e-copy strong{font-size:.92rem}
 .si-e2e-copy small{color:var(--muted);font-size:.75rem;line-height:1.75}
 @media(max-width:600px){.si-e2e-shortcut{align-items:stretch}.si-e2e-shortcut .si-btn{width:100%}}
+
+
+/* Page architecture and passive security panels */
+.si-architect-grid{align-items:start}
+.si-architecture-current{border-inline-start:3px solid var(--si-accent,#3a8cba);background:rgba(55,135,180,.06)}
+.si-layout-plan{display:grid;gap:12px;padding:16px;border:1px solid var(--si-border,#dce5ef);border-radius:14px;background:var(--si-surface,#fff);color:var(--si-text,#1d3045)}
+.si-layout-plan>strong{font-size:.95rem}
+.si-layout-order{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:0;padding-inline-start:24px}
+.si-layout-order li{padding:8px 10px;border:1px solid var(--si-border,#e0e7ef);border-radius:9px;background:var(--si-soft,#f8fafc);font-size:.82rem;line-height:1.6}
+.si-layout-note{margin:0;padding:9px 11px;border-inline-start:3px solid #d49b39;background:rgba(212,155,57,.08);border-radius:8px;font-size:.8rem;line-height:1.7}
+.si-layout-plan>small{color:var(--si-muted,#667789);font-size:.74rem;line-height:1.7}
+#si-architecture-list{display:grid;gap:8px;margin-top:12px;max-height:520px;overflow:auto}
+#si-security-list{max-height:520px;overflow:auto}
+#si-security-list .si-finding{margin-bottom:8px}
+#si-security-list .si-finding-content small{display:block;margin-top:5px;line-height:1.6}
+@media(max-width:760px){.si-layout-order{grid-template-columns:1fr}}
