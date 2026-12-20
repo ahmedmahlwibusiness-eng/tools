@@ -124,3 +124,5 @@
 #academy-practical-lab-form{margin-top:.8rem}
 #academy-practical-lab-form input{width:100%;min-width:0}
 @media(max-width:560px){#academy-practical-lab-form .academy-lab-actions{display:grid;grid-template-columns:1fr}.academy-practical-lab-form label{min-width:0}}
+
+.academy-question-meta{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}.academy-question-meta .academy-muted{margin:0}.academy-question-meta .academy-tag{font-size:.72rem}
