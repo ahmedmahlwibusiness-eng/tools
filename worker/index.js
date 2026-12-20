@@ -10169,6 +10169,36 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
     const allowedMime = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
     let totalBase64 = 0;
     const parts = [{ text: prompt }];
+    const suppliedContents = Array.isArray(data.contents) ? data.contents : null;
+    let geminiContents = null;
+    if (suppliedContents) {
+      if (!suppliedContents.length || suppliedContents.length > 20) return json({ error: { message: "سجل المحادثة خارج الحدود المسموحة." } }, 400, cors);
+      let totalChars = 0;
+      geminiContents = [];
+      for (const entry of suppliedContents) {
+        const role = String(entry && entry.role || "");
+        if ((role !== "user" && role !== "model") || !Array.isArray(entry.parts) || !entry.parts.length)
+          return json({ error: { message: "بنية سجل المحادثة غير صالحة." } }, 400, cors);
+        const safeParts = [];
+        for (const part of entry.parts) {
+          if (typeof part.text === "string") {
+            totalChars += part.text.length;
+            if (totalChars > 60000) return json({ error: { message: "سجل المحادثة أطول من الحد المسموح." } }, 413, cors);
+            safeParts.push({ text: part.text });
+          } else if (part.inline_data && typeof part.inline_data.data === "string") {
+            const mime = String(part.inline_data.mime_type || "").toLowerCase(), b64 = part.inline_data.data;
+            if (!new Set(["image/jpeg","image/png","image/webp","application/pdf"]).has(mime) || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64))
+              return json({ error: { message: "مرفق غير صالح في سجل المحادثة." } }, 400, cors);
+            totalBase64 += b64.length;
+            if (totalBase64 > 10 * 1024 * 1024) return json({ error: { message: "حجم المرفقات أكبر من الحد المسموح." } }, 413, cors);
+            safeParts.push({ inline_data: { mime_type: mime, data: b64 } });
+          }
+        }
+        if (safeParts.length) geminiContents.push({ role, parts: safeParts });
+      }
+      if (!geminiContents.length || geminiContents[geminiContents.length - 1].role !== "user")
+        return json({ error: { message: "يجب أن تنتهي رسالة المحادثة برسالة من المستخدم." } }, 400, cors);
+    }
     for (const item of images) {
       const mime = String(item && item.mime || "").toLowerCase();
       const b64 = String(item && item.b64 || "");
@@ -10205,7 +10235,9 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
             "x-goog-api-key": env.GEMINI_API_KEY
           },
           body: JSON.stringify({
-            contents: [{ role: "user", parts }],
+            ...(typeof data.systemInstruction === "string" && data.systemInstruction.trim()
+              ? { systemInstruction: { parts: [{ text: data.systemInstruction.slice(0, 24000) }] } } : {}),
+            contents: geminiContents || [{ role: "user", parts }],
             generationConfig
           })
         }
