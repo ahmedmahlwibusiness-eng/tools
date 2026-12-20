@@ -343,7 +343,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 // Cloudflare Workers rejects a single PBKDF2 operation above 100,000 iterations.
 // Keep stored records at the highest iteration count supported by production.
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
-const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
+const AI_TOOL_IDS = ["ai_workspace", "ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
@@ -996,7 +996,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
-    if (id === "ai_assistant") {
+    if (id === "ai_workspace") {
       if (Object.prototype.hasOwnProperty.call(ownInternal, id)) return ownInternal[id] === true;
       return AI_TOOL_IDS.some(legacyId => legacyId !== id && ownInternal[legacyId] === true);
     }
@@ -1004,7 +1004,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
-  if (id === "ai_assistant" && own[id] === undefined) {
+  if (id === "ai_workspace" && own[id] === undefined) {
     const legacyAiAllowed = AI_TOOL_IDS.some(legacyId => legacyId !== id &&
       (own[legacyId] === true || (own[legacyId] === undefined && access.defaults[legacyId] === true)));
     if (legacyAiAllowed) return true;
