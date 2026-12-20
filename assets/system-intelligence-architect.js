@@ -100,6 +100,7 @@
    fieldCount:inputs.length,formCount:count(doc,'form'),tableCount:count(doc,'table,[role="grid"]'),
    listCount:count(doc,'ul,ol,[role="list"]'),cardCount:cardCount,
    hasForm:count(doc,'form')>0,hasInputArea:inputs.length>0||has(doc,'[contenteditable="true"]'),
+   hasHeading:count(doc,'h1,h2')>0,hasMain:count(doc,'main')===1,
    hasSearch:hasSearch,hasDateFilter:hasDate,hasFilter:has(doc,'select')||/تصفية|فلترة/.test(allLabels),
    hasExport:hasExport,hasPrint:hasPrint,hasSaveAction:hasSave,hasCancelAction:hasCancel,hasCreateAction:hasCreate,
    hasRunAction:hasRun,hasRecordList:count(doc,'table tbody tr,[role="row"],ul li,ol li')>0||cardCount>1,
@@ -116,7 +117,7 @@
    checks.push({key:key,label:label,present:!!ok,importance:importance||'مهم',status:ok?'موجود':'يحتاج تحقق',note:ok?'تم العثور على مؤشر لهذه الوظيفة.':(why||'لم يظهر مؤشر واضح في مصدر الصفحة المفحوص.')});
   }
   if(type==='dashboard'){
-   expect('mainTitle','عنوان واضح للوحة',true,'أساسي');
+   expect('mainTitle','عنوان واضح للوحة',signals.hasHeading,'أساسي');
    expect('overview','بطاقات أو مؤشرات ملخصة',signals.cardCount>=2,'مهم','لم يظهر عدد كافٍ من البطاقات أو المؤشرات؛ قد تكون الصفحة تعتمد عرضاً آخر.');
   }else if(type==='listing'){
    expect('list','جدول أو قائمة سجلات',signals.hasRecordList||signals.tableCount>0||signals.listCount>0,'أساسي');
@@ -156,8 +157,8 @@
    expect('credentials','حقول اعتماد',signals.fieldCount>0,'أساسي');
    expect('submit','إجراء دخول أو استرداد',signals.hasSaveAction||signals.hasRunAction,'أساسي');
   }else{
-   expect('heading','عنوان رئيسي واضح',true,'أساسي');
-   expect('main','منطقة محتوى رئيسية',true,'أساسي');
+   expect('heading','عنوان رئيسي واضح',signals.hasHeading,'أساسي');
+   expect('main','منطقة محتوى رئيسية',signals.hasMain,'أساسي');
   }
   var missing=checks.filter(function(x){return !x.present});
   return{checks:checks,possibleGaps:missing.map(function(x){return{key:x.key,label:x.label,importance:x.importance,note:x.note,confirmationRequired:true}}),disclaimer:'هذه مؤشرات استدلالية من بنية الصفحة الحالية أو مصدر HTML؛ لا تعتبر الوظيفة مفقودة قبل التأكد من المحتوى الديناميكي والصلاحيات.'};
