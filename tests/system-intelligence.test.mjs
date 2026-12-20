@@ -216,7 +216,7 @@ test('system intelligence dashboard exposes page architecture, layout and securi
   assert.match(script, /Architect\.auditClientScript/);
   assert.match(script, /scanClientScript/);
   assert.match(script, /securityAssets/);
-  assert.match(script, /schemaVersion:2/);
+  assert.match(script, /schemaVersion:3/);
   assert.match(script, /schemaVersion:2/);
   assert.match(script, /architecture:\{/);
   assert.match(script, /security:\{/);
