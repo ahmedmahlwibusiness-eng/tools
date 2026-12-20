@@ -178,7 +178,7 @@ async function send(){
   }else{
    var data=null;try{data=JSON.parse(result.text)}catch(ignore){data=window.AI&&AI.parseJSON?AI.parseJSON(result.text):null}
    if(data&&data.artifact&&typeof data.artifact==='object'){
-    assistantMessage.text=String(data.message||'أعددت المستند المطلوب. يمكنك معاينته وتنزيله من المرفق أدناه.');
+    assistantMessage.text='';
     assistantMessage.artifact=data.artifact;
     if(!assistantMessage.artifact.type)assistantMessage.artifact.type='word';
     if(assistantMessage.artifact.type==='excel'&&(!Array.isArray(assistantMessage.artifact.rows)||!assistantMessage.artifact.rows.length))throw new Error('أنشأ Gemini وصف الملف دون بيانات Excel قابلة للتنزيل. أعد الطلب مع تحديد الأعمدة والبيانات.');
@@ -189,7 +189,12 @@ async function send(){
    await waitStream(assistantMessage);
   }
   assistantMessage.streaming=false;delete assistantMessage._queue;delete assistantMessage._typing;delete assistantMessage._typingDone;
-  save();renderAll();setStatus(makeFile?'اكتمل إنشاء المستند. يمكنك معاينته وتنزيله أو حفظه PDF.':(result.truncated?'اكتمل الرد وقد يكون مختصراً بسبب حد الإخراج.':'تمت الإجابة. يمكنك متابعة الحوار أو تصدير النتيجة.'));
+  save();renderAll();
+  if(makeFile&&assistantMessage.artifact){
+   var artifactFormat=assistantMessage.artifact.type==='excel'?'excel':assistantMessage.artifact.type==='pdf'?'pdf':'word';
+   downloadArtifact(assistantMessage,artifactFormat);
+   setStatus('تم إنشاء الملف وإرساله للتنزيل مباشرة. يمكنك أيضاً استخدام بطاقة الملف للمعاينة أو إعادة التنزيل.');
+  }else setStatus(result.truncated?'اكتمل الرد وقد يكون مختصراً بسبب حد الإخراج.':'تمت الإجابة. يمكنك متابعة الحوار أو تصدير النتيجة.');
  }catch(e){
   thread.messages=thread.messages.filter(function(m){return m!==assistantMessage});
   userMessage.failed=true;save();renderMessages();setStatus('تعذّر إكمال الطلب: '+(e.message||'خطأ غير معروف'));
