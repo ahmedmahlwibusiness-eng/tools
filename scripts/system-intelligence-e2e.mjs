@@ -210,7 +210,7 @@ async function runDashboardScenarios(browser,origin){
  const finalDownload=await finalApprovalDownload,finalPath=path.join(ARTIFACTS,'playwright-dummy-final-page-approval.json');
  await finalDownload.saveAs(finalPath);
  const finalPackage=JSON.parse(await fs.readFile(finalPath,'utf8'));
- if(finalPackage.finalApproval!==true||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview)throw new Error('The sandbox final approval package did not preserve production isolation.');
+ if(finalPackage.finalApproval!==true||finalPackage.production.changed!==false||finalPackage.production.deployed!==false||!finalPackage.tests.safeForReview||finalPackage.layoutApplied!==true)throw new Error('The sandbox final approval package did not preserve production isolation or apply a mapped layout.');
  const firstProposal=page.locator('.si-repair-card').first();
  await firstProposal.waitFor({state:'visible',timeout:5000});
  const planDownloadPromise=page.waitForEvent('download');
@@ -226,7 +226,7 @@ async function runDashboardScenarios(browser,origin){
  await fs.writeFile(path.join(ARTIFACTS,'dashboard-dummy-scenario.json'),JSON.stringify({
   status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,
   aiImageMockCalls:await page.evaluate(()=>window.__mockAiCall||null),
-  approvedRepairPlanCount:plan.approvedCount,finalPageApproval:finalPackage.finalApproval,sandboxSafety,sandboxMobile,mobile,blockedExternalOrigins:[...new Set(blocked)]
+  approvedRepairPlanCount:plan.approvedCount,finalPageApproval:finalPackage.finalApproval,layoutApplied:finalPackage.layoutApplied,sandboxSafety,sandboxMobile,mobile,blockedExternalOrigins:[...new Set(blocked)]
  },null,2));
  await context.close();
  return {status:'passed',scannedPages:report.summary.pages,findings:report.summary.findings,approvedRepairPlanCount:plan.approvedCount,finalPageApproval:finalPackage.finalApproval,sandboxSafety,sandboxMobile,mobile,blockedExternalOrigins:[...new Set(blocked)]};
