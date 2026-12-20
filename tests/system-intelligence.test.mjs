@@ -90,7 +90,7 @@ test('page inventory ignores hidden landmarks and forms', () => {
       ownerDocument: { defaultView: view },
       getAttribute() { return null; },
       getBoundingClientRect() { return { x: 0, y: 0, width: hidden ? 0 : 100, height: hidden ? 0 : 24 }; },
-      closest(selector) { return hidden && /\\[hidden|\\[aria-hidden/.test(selector) ? this : null; },
+      closest(selector) { return hidden && /\[hidden|\[aria-hidden/.test(selector) ? this : null; },
       querySelector() { return null; }
     };
   }
