@@ -176,7 +176,7 @@ function renderLayoutPreview(){
 
 var sandboxState={
  route:'',title:'',sourceHtml:'',beforeHtml:'',afterHtml:'',
- beforeFrame:null,afterFrame:null,layoutMatches:[],tests:null,finalApproved:false
+ beforeFrame:null,afterFrame:null,layoutMatches:[],layoutApplied:false,tests:null,finalApproved:false
 };
 function sandboxStatus(message,bad){
  var node=$('si-ai-sandbox-status');if(!node)return;
@@ -305,13 +305,15 @@ function applyLayoutToSandbox(doc,layout){
    matches.push({section:section.title,matched:true,score:Number(best.score.toFixed(3)),tag:best.node.tagName.toLowerCase()});
   }else matches.push({section:section.title,matched:false,score:best?Number(best.score.toFixed(3)):0});
  });
- if(used.length){
-  var layoutRoot=used[0].parentElement;
-  if(layoutRoot&&used.every(function(node){return node.parentElement===layoutRoot})){
-   layoutRoot.classList.add('si-sandbox-layout-root');
-  }
+ var layoutRoot=used.length?used[0].parentElement:null;
+ var canReorder=!!layoutRoot&&used.every(function(node){return node.parentElement===layoutRoot});
+ if(canReorder){
+  Array.prototype.slice.call(layoutRoot.children).forEach(function(node,index){node.style.setProperty('order',String(100+index),'important')});
+  layoutRoot.classList.add('si-sandbox-layout-root');
+  used.forEach(function(node){node.style.setProperty('order',node.style.getPropertyValue('--si-sandbox-order'),'important')});
  }
- if(!used.length){
+ matches.applied=canReorder;
+ if(!canReorder){
   var guide=doc.createElement('section');guide.className='si-sandbox-proposed-order';
   var heading=doc.createElement('strong');heading.textContent='مخطط الترتيب المقترح — يحتاج مطابقة يدوية مع أقسام الصفحة';
   guide.appendChild(heading);
@@ -421,7 +423,7 @@ async function createSandbox(){
   $('si-ai-clear-sandbox').disabled=false;
   setSandboxDevice('desktop');
   var matched=layoutMatches.filter(function(x){return x.matched}).length;
-  sandboxStatus('أُنشئت نسخة مؤقتة من '+url.pathname+' بنجاح. طابقت '+matched+' من '+layoutMatches.length+' أقسام مقترحة مع محتوى الصفحة. النسخة الأصلية لم تتغير.',false);
+  sandboxStatus('أُنشئت نسخة مؤقتة من '+url.pathname+' بنجاح. طابقت '+matched+' من '+layoutMatches.length+' أقسام مقترحة. '+(layoutMatches.applied?'تم ترتيب الأقسام المطابقة داخل النسخة.':'لم تتطابق المناطق بما يكفي لإعادة ترتيب آمن؛ يظهر مخطط الترتيب للمراجعة أعلى النسخة.')+' الصفحة الأصلية لم تتغير.',false);
   $('si-ai-sandbox-test').disabled=false;
  }catch(error){
   clearSandbox();sandboxStatus('تعذر إنشاء النسخة التجريبية: '+safeText(error&&error.message||error,360),true);
@@ -486,6 +488,7 @@ function exportFinalApproval(){
   source:{path:sandboxState.route,title:sandboxState.title},
   proposedLayout:layoutProposal,
   matchedSections:sandboxState.layoutMatches,
+  layoutApplied:sandboxState.layoutApplied,
   tests:sandboxState.tests,
   production:{changed:false,committed:false,deployed:false,requiresSeparateCodeReview:true}
  };
