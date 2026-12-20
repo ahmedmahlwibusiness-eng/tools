@@ -3515,7 +3515,7 @@ function orgChartTokenValid(value) { return /^[A-Za-z0-9_-]{43}$/.test(String(va
 
 
 // Initial CSP stays report-only until browser violations are reviewed; it does not block current scripts.
-const SYSTEM_INTELLIGENCE_CSP_REPORT_ONLY = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://accounts.google.com; script-src 'self' 'sha256-U+24yc5Ke4J4YVwPdsW+MPhsQ58WqMKBpqH0LtDQoZo=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.google.com; media-src 'self' blob:; worker-src 'self' blob:";
+const TOOLS_CSP_REPORT_ONLY = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://accounts.google.com; script-src 'self' 'sha256-U+24yc5Ke4J4YVwPdsW+MPhsQ58WqMKBpqH0LtDQoZo=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.workers.dev; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.google.com; media-src 'self' blob:; worker-src 'self' blob:";
 
 function withStaticSecurityHeaders(response, request) {
   if (!(response instanceof Response)) return response;
@@ -3525,8 +3525,14 @@ function withStaticSecurityHeaders(response, request) {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   // HSTS is limited to the HTTPS hostname serving the response; no includeSubDomains or preload.
   if (requestUrl.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000");
-  if (requestUrl.pathname === "/tools/system-intelligence.html") {
-    headers.set("Content-Security-Policy-Report-Only", SYSTEM_INTELLIGENCE_CSP_REPORT_ONLY);
+  // Keep CSP in report-only mode while reviewing browser compatibility; it does not block current scripts.
+  // Cover the tools landing page (/tools/) and every HTML document under /tools/.
+  const isToolsHtmlDocument = requestUrl.pathname === "/tools" ||
+    requestUrl.pathname === "/tools/" ||
+    requestUrl.pathname === "/tools/index.html" ||
+    /^\/tools\/.*\.html$/i.test(requestUrl.pathname);
+  if (isToolsHtmlDocument) {
+    headers.set("Content-Security-Policy-Report-Only", TOOLS_CSP_REPORT_ONLY);
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
