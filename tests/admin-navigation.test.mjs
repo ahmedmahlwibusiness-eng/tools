@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
@@ -81,4 +81,19 @@ test('dashboard summary remains responsive on narrow screens', () => {
   assert.match(modernCss, /member-summary-grid/);
   assert.match(modernCss, /@media\(max-width:980px\)/);
   assert.match(modernCss, /@media\(max-width:480px\)/);
+});
+
+test('admin sidebar internal links resolve to existing pages', () => {
+  const sidebar = html.match(/<aside\\b[\\s\\S]*?<\\/aside>/)?.[0] ?? '';
+  const hrefs = matches(sidebar, /<a\\b[^>]*href="([^"]+)"/g).map((match) => match[1]);
+  const localPaths = hrefs
+    .filter((href) => !/^(?:https?:|mailto:|tel:|#)/i.test(href))
+    .map((href) => {
+      const path = href.split(/[?#]/, 1)[0];
+      return !path || path === '.' || path === './' ? 'index.html' : path.replace(/^\\//, '');
+    });
+  assert.ok(localPaths.length > 0, 'expected at least one local sidebar link');
+  for (const path of localPaths) {
+    assert.ok(existsSync(new URL('../' + path, import.meta.url)), 'missing admin sidebar target: ' + path);
+  }
 });
