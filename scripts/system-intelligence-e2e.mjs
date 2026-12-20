@@ -51,7 +51,6 @@ async function captureProject(browser,root,port,label){
     const errors=[];
     page.on('pageerror',error=>errors.push(String(error.message||error).slice(0,240)));
     let navigationStatus=0,navigationError='';
-    page.on('pageerror',error=>pageErrors.push(String(error&&error.message||error).slice(0,300)));
  await page.route('**/*',route=>{
      const url=new URL(route.request().url());
      if(url.origin!==host.origin)return route.abort('blockedbyclient');
@@ -109,6 +108,7 @@ async function compareScreenshots(current,baseline){
 async function runDashboardScenarios(browser,origin){
  const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
  const page=await context.newPage(),blocked=[],pageErrors=[],mockWorker='http://127.0.0.1:4173/mock-worker';
+  page.on('pageerror',error=>pageErrors.push(String(error&&error.message||error).slice(0,300)));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.origin!==origin){blocked.push(url.origin);return route.abort('blockedbyclient')}
