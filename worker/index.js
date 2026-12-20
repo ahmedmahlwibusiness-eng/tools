@@ -347,14 +347,14 @@ const AI_TOOL_IDS = ["ai_assistant", "ai_writer", "ai_report", "ai_translate", "
 // Overtime access is individually granted by the system administrator to selected accounts.
 const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
-const ACCESS_PERMISSION_IDS = [...TOOL_IDS, "team_tasks_manage"];
+const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
   "view", "create", "edit", "preview", "print", "copy", "manageRecipients",
   "submit", "paperApprove", "signAccounts", "signAudit", "signFinance", "signManagement",
   "return", "cancel", "revokeApproval", "delete", "renumber",
   "postApprovalEdit", "letterheadSettings", "signatureSettings"
 ];
-const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS, "team_tasks_manage"];
+const INTERNAL_PERMISSION_IDS = [...TOOL_IDS, ...MEMO_SIGN_PERMISSION_IDS];
 
 const SYSTEM_SETTINGS_KEY = "admin-system-settings-v1";
 
@@ -996,7 +996,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
   if (identity && identity.internal === true) {
     if (identity.role === "owner" || identity.role === "admin") return true;
     const ownInternal = internalAccess && internalAccess.users && internalAccess.users[identity.username] || {};
-    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && (ownInternal.team_tasks_manage === true || hasAssistantScope(identity, "manage_team_tasks")));
+    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks"));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
@@ -2317,7 +2317,7 @@ function cleanAccessInput(data) {
   for (const id of ACCESS_PERMISSION_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks", "team_tasks_manage"].includes(id) ? false : true;
+    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks"].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
