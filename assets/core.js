@@ -432,7 +432,7 @@ var TOOLS=[
 
 /* تصنيف مركزي واحد تستخدمه الصفحة الرئيسية والقائمة الجانبية. */
 var TOOL_GROUPS=[
- {id:'ai',title:'الذكاء الاصطناعي',description:'مساعد موحد للمحادثة والكتابة والتحليل والتعلم.',icon:'sparkles',ids:['ai_assistant']},
+ {id:'ai',title:'الذكاء الاصطناعي',description:'مساعد موحد للمحادثة والكتابة والتحليل والتعلم.',icon:'sparkles',ids:['ai_workspace']},
  {id:'files',title:'معالجة الملفات والبيانات',description:'استخراج النصوص، تحويل الجداول، ومطابقة الكشوف.',icon:'file-spreadsheet',ids:['pdf','ocr','rec']},
  {id:'accounts',title:'المحاسبة والدليل',description:'أنشئ شجرة دليل الحسابات وحدد أنواع الحسابات وعلاقاتها بحرية.',icon:'calculator',ids:['account_tree']},
  {id:'design',title:'التصميم والتخطيط',description:'أنشئ مخططات وشهادات قابلة للتخصيص.',icon:'palette',ids:['whiteboard','certificates']},
