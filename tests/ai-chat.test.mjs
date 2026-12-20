@@ -69,21 +69,21 @@ test("the assistant keeps permission checks and safe attachment limits", () => {
 });
 
 test("Gemini streams assistant text progressively through the authenticated Worker", () => {
-  assert.match(engine, /text\\/event-stream/);
-  assert.match(engine, /opt\\.onChunk\\(delta,streamText\\)/);
-  assert.match(worker, /:streamGenerateContent\\?alt=sse/);
-  assert.match(worker, /data\\.stream === true/);
-  assert.match(worker, /text\\/event-stream; charset=utf-8/);
+  assert.ok(engine.includes("text\\/event-stream"));
+  assert.ok(engine.includes("opt.onChunk(delta,streamText)"));
+  assert.ok(worker.includes(":streamGenerateContent?alt=sse"));
+  assert.ok(worker.includes("data.stream === true"));
+  assert.ok(worker.includes("text/event-stream; charset=utf-8"));
 });
 
 test("the assistant creates downloadable Word, Excel and printable PDF artifacts in chat", () => {
-  assert.match(script, /function wantsDocument\\(text\\)/);
-  assert.match(script, /function artifactPrompt\\(prompt,text\\)/);
-  assert.match(script, /تنزيل Word/);
-  assert.match(script, /تنزيل Excel/);
-  assert.match(script, /طباعة \\/ حفظ PDF/);
-  assert.match(script, /XLSX\\.writeFile/);
-  assert.match(script, /application\\/msword/);
-  assert.match(script, /ai-artifact-frame/);
-  assert.match(script, /sandbox:''/);
+  assert.ok(script.includes("function wantsDocument(text)"));
+  assert.ok(script.includes("function artifactPrompt(prompt,text)"));
+  assert.ok(script.includes("تنزيل Word"));
+  assert.ok(script.includes("تنزيل Excel"));
+  assert.ok(script.includes("طباعة / حفظ PDF"));
+  assert.ok(script.includes("XLSX.writeFile"));
+  assert.ok(script.includes("application/msword"));
+  assert.ok(script.includes("ai-artifact-frame"));
+  assert.ok(script.includes("sandbox:''"));
 });
