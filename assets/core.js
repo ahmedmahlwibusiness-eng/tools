@@ -409,7 +409,7 @@ TI.transfer_memos='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 var TOOL_NAV_ICONS={
  ai_assistant:'message-circle',ai_writer:'pen-line',ai_report:'file-chart-column',ai_translate:'languages',
  ai_summarize:'list-collapse',ai_self:'target',ai_ideas:'lightbulb',ai_proofread:'spell-check',
- pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',forms_center:'files',whiteboard:'workflow',
+ pdf:'file-spreadsheet',ocr:'scan-text',rec:'git-compare-arrows',account_tree:'list-collapse',forms_center:'files',team_tasks:'clipboard-list',whiteboard:'workflow',
  certificates:'award',transfer_memos:'file-check-2',overtime:'clock-3',budget:'calculator'
 };
 var AI_TOOL_ICONS={ai_assistant:'💬',ai_writer:'✍️',ai_report:'📑',ai_translate:'🌐',ai_summarize:'📝',ai_self:'🎯',ai_ideas:'💡',ai_proofread:'🔎'};
