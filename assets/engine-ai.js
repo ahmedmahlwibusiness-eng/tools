@@ -50,7 +50,7 @@ async function sharedAsk(prompt,images,opt){
   var tg=g.TG,token=tg&&tg.getIdToken?await tg.getIdToken():null;
   if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول إلى الموقع ثم أعد المحاولة.');
   var url=AI.sharedUrl()+(opt&&opt.freeModel==="pdf-page-review"?'/api/ai/pdf-review':'/api/ai');
-  var body=JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,
+  var body=JSON.stringify({prompt:String(prompt||''),images:(images||[]),json:!!opt.json,stream:!!opt.stream,
     temperature:typeof opt.temperature==='number'?opt.temperature:0.2,
     maxOutputTokens:opt.maxOutputTokens||((images&&images.length)?8192:3072),toolId:String(opt.toolId||''),task:opt.freeModel||''});
   var retryDelays=[1200,2600],lastError=null;
@@ -65,6 +65,30 @@ async function sharedAsk(prompt,images,opt){
       throw lastError;
     }
     clearTimeout(timer);
+    if(res.ok&&opt.stream&&/text\/event-stream/i.test(res.headers.get('Content-Type')||'')&&res.body&&res.body.getReader){
+      var reader=res.body.getReader(),decoder=new TextDecoder(),buffer='',streamText='',streamTruncated=false;
+      function consumeEvent(block){
+        block.split(/\r?\n/).forEach(function(line){
+          if(line.indexOf('data:')!==0)return;
+          var raw=line.slice(5).trim();if(!raw||raw==='[DONE]')return;
+          try{
+            var event=JSON.parse(raw),candidate=event.candidates&&event.candidates[0];
+            var delta=((candidate&&candidate.content&&candidate.content.parts)||[]).map(function(part){return typeof part.text==='string'?part.text:''}).join('');
+            if(delta){streamText+=delta;if(typeof opt.onChunk==='function')opt.onChunk(delta,streamText)}
+            if(candidate&&candidate.finishReason==='MAX_TOKENS')streamTruncated=true;
+          }catch(ignore){}
+        });
+      }
+      while(true){
+        var part=await reader.read();if(part.done)break;
+        buffer+=decoder.decode(part.value,{stream:true});
+        var blocks=buffer.split(/\r?\n\r?\n/);buffer=blocks.pop()||'';
+        blocks.forEach(consumeEvent);
+      }
+      buffer+=decoder.decode();if(buffer.trim())consumeEvent(buffer);
+      if(!streamText)throw new Error('انتهى بث Gemini دون محتوى. أعد المحاولة.');
+      return{text:streamText,truncated:streamTruncated};
+    }
     try{payload=await res.json()}catch(e){payload={}}
     if(res.ok)return{text:String(payload.text||''),truncated:!!payload.truncated};
     var message=String(payload&&payload.error&&payload.error.message||'فشل طلب المعالجة ('+res.status+').');
