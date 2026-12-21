@@ -112,10 +112,13 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.14");
+  assert.equal(pkg.version, "0.1.15");
   assert.equal(pkg.build.nsis.perMachine, true);
   assert.equal(pkg.build.nsis.allowElevation, true);
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
+  assert.equal(pkg.build.win.icon, "build/tools-center.ico");
+  assert.equal(pkg.build.nsis.installerIcon, "build/tools-center.ico");
+  assert.equal(pkg.build.nsis.uninstallerIcon, "build/tools-center.ico");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
   assert.match(nsis, /StrCpy \$TC_ROLE "client"/);
@@ -146,22 +149,25 @@ test("unified installer shows employee onboarding fields only for employee role"
   assert.match(nsis, /StrCmp \$TC_ONBOARDING_ZIP "" tc_next_disable/);
 });
 
-test("installer role page controls fit inside the NSIS page without clipping", async () => {
+test("installer role page controls fit above the footer and both browse buttons align with their fields", async () => {
   const nsis = await read("../desktop/client/build/installer.nsh");
-  const controls = [...nsis.matchAll(/\$\{NSD_Create(?:Label|RadioButton|Text|Button)\}\s+\S+\s+(\d+)\s+\S+\s+(\d+)u/g)]
+  const controls = [...nsis.matchAll(/\\$\\{NSD_Create(?:Label|RadioButton|Text|Button)\\}\\s+\\S+\\s+(\\d+)\\s+\\S+\\s+(\\d+)u/g)]
     .map(match => ({top: Number(match[1]), height: Number(match[2])}));
   assert.ok(controls.length >= 10);
-  assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 235);
-  assert.match(nsis, /1\. اختر نوع التثبيت/);
-  assert.match(nsis, /2\. مجلد التثبيت على هذا الجهاز/);
-  assert.match(nsis, /3\. حزمة ربط الموظفين/);
-  const textRows = [...nsis.matchAll(/\$\{NSD_CreateText\}\s+0\s+(\d+)\s+78%\s+(\d+)u/g)];
-  const browseRows = [...nsis.matchAll(/\$\{NSD_CreateButton\}\s+80%\s+(\d+)\s+20%\s+24u/g)];
+  assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 150);
+  assert.match(nsis, /1\\. نوع التثبيت/);
+  assert.match(nsis, /2\\. مجلد التثبيت على هذا الجهاز/);
+  assert.match(nsis, /3\\. حزمة ربط الموظفين ZIP/);
+  const textRows = [...nsis.matchAll(/\\$\\{NSD_CreateText\\}\\s+0\\s+(\\d+)\\s+77%\\s+17u/g)];
+  const browseRows = [...nsis.matchAll(/\\$\\{NSD_CreateButton\\}\\s+79%\\s+(\\d+)\\s+21%\\s+18u/g)];
   assert.equal(textRows.length, 2);
   assert.equal(browseRows.length, 2);
-  assert.ok(Math.abs(Number(textRows[0][1]) - Number(browseRows[0][1])) <= 1);
-  assert.ok(Math.abs(Number(textRows[1][1]) - Number(browseRows[1][1])) <= 1);
-  assert.ok(Number(textRows[1][1]) + Number(textRows[1][2]) <= 235);
+  for (let i = 0; i < 2; i++) {
+    const textCenter = Number(textRows[i][1]) + 8.5;
+    const buttonCenter = Number(browseRows[i][1]) + 9;
+    assert.ok(Math.abs(textCenter - buttonCenter) <= 0.5);
+    assert.ok(Number(textRows[i][1]) + 17 <= 150);
+  }
   assert.doesNotMatch(nsis, /TC_PATH_GUIDE|TC_ONBOARDING_NOTE/);
   assert.match(nsis, /TC_CLIENT_HINT/);
   assert.ok(nsis.includes("nsDialogs::SetRTL 1"));
