@@ -25,6 +25,9 @@ test("Windows first-run wizard configures HTTPS and only opens the application p
   assert.match(script, /New-SelfSignedCertificate/);
   assert.match(script, /IPAddress=\$serverIp/);
   assert.match(script, /\$origin = "https:\/\/" \+ \$serverIp/);
+  assert.match(script, /Export-PfxCertificate.*-Force/);
+  assert.match(script, /Export-Certificate.*-Force/);
+  assert.match(script, /\$origin = "https:\/\/" \+ \$serverIp/);
   assert.doesNotMatch(script, /Add-Content -LiteralPath \$hosts/);
   assert.doesNotMatch(script, /System32\\drivers\\etc\\hosts/);
   assert.match(script, /Export-PfxCertificate/);
@@ -40,6 +43,7 @@ test("client onboarding trusts the CA and supplies a shared server URL without e
   assert.match(trust, /Cert:\\LocalMachine\\Root/);
   assert.match(trust, /client-connection\.json/);
   assert.match(trust, /\$uri\.Host -ne \$serverIp/);
+  assert.match(trust, /IPAddress\]::TryParse/);
   assert.doesNotMatch(trust, /hostsPath|Add-Content|drivers\\etc\\hosts/);
   assert.match(client, /SHARED_CONFIG_FILE/);
   assert.match(client, /sharedServerUrl/);
