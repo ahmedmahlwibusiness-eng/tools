@@ -38,12 +38,12 @@ test("client onboarding trusts the CA and supplies a shared server URL without e
   assert.doesNotMatch(trust, /DATABASE_URL/);
 });
 
-test("setup wizard leaves bootstrap owner creation behind the existing one-time setup screen", async () => {
+test("setup wizard creates the first owner and clears the one-time bootstrap secret", async () => {
   const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
-  const app = await read("../desktop/client/public/app.js");
-  assert.match(script, /INITIAL-OWNER-SETUP\.txt/);
-  assert.match(script, /\/desktop\//);
-  assert.match(app, /\/api\/v1\/setup\/owner/);
-  assert.match(script, /TC_BOOTSTRAP_SECRET=/);
+  assert.match(script, /INITIAL-OWNER-SETUP\\.txt/);
+  assert.ok(script.includes("/api/v1/setup/owner"));
+  assert.ok(script.includes('Read-Host "كلمة مرور المالك (12 حرفاً على الأقل)" -AsSecureString'));
+  assert.ok(script.includes('Read-Host "أعد كتابة كلمة المرور للتأكيد" -AsSecureString'));
+  assert.ok(script.includes("TC_BOOTSTRAP_SECRET=.*$"));
   assert.match(script, /Remove-Item.*sqlPath/s);
 });

@@ -145,6 +145,13 @@ $envValues = @(
   "PG_RESTORE_PATH=$pgBin\pg_restore.exe"
 )
 Set-Content -LiteralPath $envFile -Value $envValues -Encoding ASCII
+$recoveryFile = Join-Path $dataRoot "INITIAL-OWNER-SETUP.txt"
+@"
+رابط لوحة الإدارة: $origin/desktop/
+رمز التهيئة الأولية لمرة واحدة: $bootstrapSecret
+
+يستخدم المعالج هذا الرمز لإنشاء المالك. احذف هذا الملف بعد اكتمال التثبيت.
+"@ | Set-Content -LiteralPath $recoveryFile -Encoding UTF8
 $null = & icacls.exe $dataRoot /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "BUILTIN\Administrators:(OI)(CI)F" /T /C 2>&1
 if ($LASTEXITCODE -ne 0) { throw "تعذر حماية ملفات إعداد الخادم." }
 
@@ -176,13 +183,67 @@ for ($i = 0; $i -lt 24; $i++) {
 }
 if (-not $ready) { throw "الخادم لم يبدأ. راجع C:\ProgramData\ToolsCenter\logs\server.log." }
 
-$recovery = @"
-رابط لوحة الإدارة: $origin/desktop/
-رمز التهيئة الأولية لمرة واحدة: $bootstrapSecret
+Write-Host "إنشاء حساب مالك النظام الأول"
+$setupStatus = Invoke-RestMethod -Method Get -Uri ($origin + "/api/v1/setup/status") -TimeoutSec 10
+if (-not $setupStatus.needsOwner) { throw "يوجد حساب بالفعل في قاعدة البيانات. لن يتم إنشاء مالك ثانٍ." }
 
-افتح لوحة الإدارة، واستخدم نموذج إنشاء المالك الأول. احذف هذا الملف بعد إنشاء المالك.
-"@
-Set-Content -LiteralPath (Join-Path $dataRoot "INITIAL-OWNER-SETUP.txt") -Value $recovery -Encoding UTF8
+$displayName = (Read-Host "الاسم الظاهر لمالك النظام").Trim()
+if (-not $displayName -or $displayName.Length -gt 80) { throw "الاسم الظاهر مطلوب ولا يتجاوز 80 حرفاً." }
+$ownerUsername = (Read-Host "اسم دخول المالك (3 إلى 32 حرفاً إنجليزياً/رقماً)").Trim().ToLowerInvariant()
+if ($ownerUsername -notmatch "^[a-z0-9._-]{3,32}$") { throw "اسم المستخدم غير صالح." }
+
+$ownerPasswordSecure = Read-Host "كلمة مرور المالك (12 حرفاً على الأقل)" -AsSecureString
+$ownerPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ownerPasswordSecure)
+try { $ownerPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ownerPasswordPointer) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ownerPasswordPointer) }
+if ($ownerPassword.Length -lt 12 -or $ownerPassword.Length -gt 200) { throw "كلمة مرور المالك يجب أن تكون بين 12 و200 حرف." }
+
+$confirmPasswordSecure = Read-Host "أعد كتابة كلمة المرور للتأكيد" -AsSecureString
+$confirmPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($confirmPasswordSecure)
+try { $confirmPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($confirmPasswordPointer) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($confirmPasswordPointer) }
+if ($ownerPassword -cne $confirmPassword) { throw "كلمتا المرور غير متطابقتين." }
+
+$headers = @{ Origin = $origin; "x-tc-request" = "1" }
+$ownerBody = @{
+  bootstrapSecret = $bootstrapSecret
+  displayName = $displayName
+  username = $ownerUsername
+  password = $ownerPassword
+} | ConvertTo-Json -Depth 4 -Compress
+$ownerResult = Invoke-RestMethod -Method Post -Uri ($origin + "/api/v1/setup/owner") -Headers $headers -ContentType "application/json" -Body $ownerBody -TimeoutSec 30
+if (-not $ownerResult.created -or $ownerResult.user.role -ne "system_owner") {
+  throw "لم يؤكد الخادم إنشاء مالك النظام."
+}
+$ownerPassword = $null
+$confirmPassword = $null
+$ownerBody = $null
+
+$envContent = Get-Content -LiteralPath $envFile -Raw
+if ($envContent -notmatch "(?m)^TC_BOOTSTRAP_SECRET=") {
+  throw "تم إنشاء المالك، لكن لم أجد سطر رمز التهيئة في إعدادات الخادم لإزالته."
+}
+$envContent = [regex]::Replace($envContent, "(?m)^TC_BOOTSTRAP_SECRET=.*$", "TC_BOOTSTRAP_SECRET=")
+Set-Content -LiteralPath $envFile -Value $envContent -Encoding ASCII
+
+Stop-ScheduledTask -TaskName "ToolsCenterLANServer" -ErrorAction SilentlyContinue
+$stopDeadline = (Get-Date).AddSeconds(30)
+do {
+  Start-Sleep -Seconds 1
+  $taskState = (Get-ScheduledTask -TaskName "ToolsCenterLANServer").State
+} while ($taskState -eq "Running" -and (Get-Date) -lt $stopDeadline)
+if ($taskState -eq "Running") { throw "تعذر إيقاف الخادم لتطبيق إزالة رمز التهيئة. حساب المالك أُنشئ بالفعل." }
+Start-ScheduledTask -TaskName "ToolsCenterLANServer"
+$readyAfterRestart = $false
+for ($attempt = 1; $attempt -le 24; $attempt++) {
+  try {
+    $health = Invoke-RestMethod -Uri ($origin + "/api/v1/system/health") -TimeoutSec 5
+    if ($health.status -eq "ok") { $readyAfterRestart = $true; break }
+  } catch {}
+  Start-Sleep -Seconds 5
+}
+if (-not $readyAfterRestart) { throw "تم إنشاء المالك وإزالة رمز التهيئة، لكن الخادم لم يعد للعمل. راجع سجل الخادم." }
+Remove-Item -LiteralPath $recoveryFile -Force -ErrorAction SilentlyContinue
 
 if ($isLan) {
   $onboard = Join-Path $dataRoot "Client-Onboarding"
@@ -194,6 +255,9 @@ if ($isLan) {
   Compress-Archive -Path (Join-Path $onboard "*") -DestinationPath (Join-Path $dataRoot "ToolsCenter-Client-Onboarding.zip") -Force
   Write-Host "حزمة الموظفين: $dataRoot\ToolsCenter-Client-Onboarding.zip"
 }
-Write-Host "اكتمل تجهيز الخادم. افتح: $origin/desktop/" -ForegroundColor Green
-Write-Host "رمز المالك محفوظ مؤقتاً في: $dataRoot\INITIAL-OWNER-SETUP.txt"
+
+Write-Host "اكتمل تثبيت مركز الأدوات وإنشاء المالك الأول." -ForegroundColor Green
+Write-Host "اسم المالك: $ownerUsername"
+Write-Host "لوحة تسجيل الدخول: $origin/desktop/"
+Write-Host "رمز التهيئة أُزيل من server.env بعد إنشاء المالك."
 Start-Process ($origin + "/desktop/")
