@@ -40,14 +40,24 @@ if (-not (Test-Path -LiteralPath $environmentFile)) {
 if ($LASTEXITCODE -ne 0) { throw "Could not restrict access to ProgramData\\ToolsCenter." }
 
 $node = Get-Command node -ErrorAction Stop
-Push-Location $serverTarget
-try {
-  & $node.Source --version | Out-Null
-  & npm.cmd install --omit=dev --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) { throw "Installing server dependencies failed." }
+$sourceNodeModules = Join-Path $sourceServer "node_modules"
+$targetNodeModules = Join-Path $serverTarget "node_modules"
+if (Test-Path -LiteralPath (Join-Path $sourceNodeModules "pg") -PathType Container) {
+  if (Test-Path -LiteralPath $targetNodeModules) {
+    Remove-Item -LiteralPath $targetNodeModules -Recurse -Force
+  }
+  Copy-Item -LiteralPath $sourceNodeModules -Destination $targetNodeModules -Recurse -Force
 }
-finally {
-  Pop-Location
+else {
+  Push-Location $serverTarget
+  try {
+    & $node.Source --version | Out-Null
+    & npm.cmd install --omit=dev --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "Installing server dependencies failed." }
+  }
+  finally {
+    Pop-Location
+  }
 }
 
 Write-Host "Server files installed to $serverTarget"

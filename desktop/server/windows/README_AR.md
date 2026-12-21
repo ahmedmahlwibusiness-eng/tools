@@ -15,7 +15,10 @@
 
 \`\`\`powershell
 Set-ExecutionPolicy -Scope Process Bypass
+# عند تشغيل السكربت من مستودع Git:
 .\desktop\server\windows\Install-ToolsCenterServer.ps1
+# أو عند فك حزمة Tools-Center-Server ZIP إلى مجلد العمل:
+.\server\windows\Install-ToolsCenterServer.ps1
 \`\`\`
 
 عدّل \`C:\ProgramData\ToolsCenter\server.env\`:
