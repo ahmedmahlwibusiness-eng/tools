@@ -1,6 +1,6 @@
 {
   "name": "tools-center-desktop",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Windows desktop shell for the Tools Center LAN server",
   "private": true,
   "type": "module",
@@ -37,7 +37,8 @@
           ]
         }
       ],
-      "artifactName": "Tools-Center-Setup-${version}.${ext}"
+      "artifactName": "Tools-Center-Setup-${version}.${ext}",
+      "icon": "build/tools-center.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -49,7 +50,9 @@
       "shortcutName": "مركز الأدوات",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": false,
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "installerIcon": "build/tools-center.ico",
+      "uninstallerIcon": "build/tools-center.ico"
     },
     "extraResources": [
       {
