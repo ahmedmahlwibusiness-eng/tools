@@ -1,52 +1,74 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#4338ca"><title>نظام الأجر الإضافي</title>
-<meta name="description" content="إدارة التكليفات وتسجيل ساعات العمل الإضافي ومراجعتها واحتساب المستحقات محلياً.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b50">
+<title>إدارة الأجر الإضافي</title>
+<meta name="description" content="إدارة تكليفات العمل الإضافي وساعات الموظفين والاعتماد والتدقيق والصرف داخل مركز الأدوات.">
 <link rel="stylesheet" href="assets/tools.css?v=48">
-<link rel="stylesheet" href="assets/overtime.css?v=3">
+<link rel="stylesheet" href="assets/overtime.css?v=5">
 </head>
 <body>
 <div id="chrome"></div>
 <div id="ot-access" class="wrap"></div>
-<main class="wrap overtime-wrap" hidden>
+<main id="ot-shell" class="wrap overtime-wrap" hidden>
   <header class="ot-head">
-    <div><a class="ot-back" href="./">← مركز الأدوات</a><h1>نظام الأجر الإضافي</h1><p>التكليفات والساعات والمراجعة وكشوف المستحقات.</p></div>
+    <div>
+      <a class="ot-back" href="./">← مركز الأدوات</a>
+      <div class="ot-title-row"><span class="ot-mark">OT</span><div><h1>إدارة الأجر الإضافي</h1><p>التكليف، التسجيل، المراجعة، الاعتماد، والصرف.</p></div></div>
+    </div>
     <div class="ot-head-actions">
-      <button id="ot-export" class="ot-btn primary" type="button">تنزيل نسخة Excel</button>
-      <button id="ot-import" class="ot-btn secondary" type="button">استعادة من Excel</button>
-      <button id="ot-json-export" class="ot-btn secondary" type="button">نسخة JSON</button>
-      <button id="ot-clear" class="ot-btn danger" type="button">تصفير بيانات العمل</button>
-      <button id="ot-print" class="ot-btn secondary" type="button">طباعة الصفحة</button>
-      <input id="ot-import-file" type="file" accept=".xlsx,.xls,.json" hidden>
+      <span id="ot-user-chip" class="ot-user-chip"></span>
+      <button id="ot-logout" class="ot-btn secondary" type="button" hidden>خروج من حساب الإضافي</button>
     </div>
   </header>
-  <div class="ot-notice" role="status"><strong>حماية البيانات:</strong> يعمل هذا الإصدار محلياً داخل الصفحة. لا تُحفظ بيانات التكليفات أو الموظفين أو الساعات في قاعدة بيانات أو على الخادم. استخدم نسخة Excel للاستعادة على الجهاز نفسه أو جهاز آخر.</div>
-  <nav class="ot-nav" id="ot-nav" aria-label="أقسام نظام الأجر الإضافي">
-    <button class="active" data-view="dashboard" type="button">الرئيسية</button>
-    <button data-view="assignments" type="button">التكليفات</button>
-    <button data-view="employees" type="button">الموظفون</button>
-    <button data-view="daily" type="button">التسجيل اليومي</button>
-    <button data-view="review" type="button">المراجعة والاعتماد</button>
-    <button data-view="payroll" type="button">كشف المستحقات</button>
-    <button data-view="reports" type="button">التقارير</button>
-    <button data-view="settings" type="button">السياسة والإعدادات</button>
-  </nav>
-  <section id="ot-view" aria-live="polite"></section>
+
+  <section id="ot-login" class="ot-login-layout">
+    <div class="ot-login-intro">
+      <span class="ot-eyebrow">TOOLS CENTER · OVERTIME</span>
+      <h2>نظام مركزي لحساب واعتماد العمل الإضافي</h2>
+      <p>سجّل الدخول بحساب الأجر الإضافي المخصص لك. صلاحيات هذا النظام مستقلة عن أدوار الحسابات الأخرى.</p>
+      <div class="ot-login-features">
+        <span>حساب الساعات على الخادم</span>
+        <span>منع التداخل على PostgreSQL</span>
+        <span>سجل اعتماد وتدقيق دائم</span>
+      </div>
+    </div>
+    <form id="ot-login-form" class="ot-login-card">
+      <div class="ot-login-symbol">OT</div>
+      <h2>تسجيل الدخول</h2>
+      <p>استخدم اسم المستخدم وكلمة المرور التي أنشأها مدير النظام.</p>
+      <label class="ot-field"><span>اسم المستخدم</span><input name="username" autocomplete="username" required maxlength="64"></label>
+      <label class="ot-field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="ot-btn primary block" type="submit">دخول إلى النظام</button>
+      <div id="ot-login-message" class="ot-message" role="status"></div>
+      <small>يُتحقق أيضاً من صلاحية استخدام أداة الأجر الإضافي في مركز الأدوات.</small>
+    </form>
+  </section>
+
+  <section id="ot-app" hidden>
+    <div id="ot-company-strip" class="ot-company-strip"></div>
+    <nav class="ot-nav" id="ot-nav" aria-label="التنقل في نظام الأجر الإضافي"></nav>
+    <div id="ot-message" class="ot-message" role="status" aria-live="polite"></div>
+    <section id="ot-view" aria-live="polite"></section>
+  </section>
 </main>
+
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=79"></script>
-<script src="assets/overtime-model.js?v=3"></script>
-<script src="assets/overtime.js?v=4"></script>
+<script src="assets/overtime.js?v=5"></script>
 <script>
 TG.init();
 TG.gate(document.querySelector('#ot-access'),function(node){
   TG.allowedIds().then(function(ids){
-    if(ids.indexOf('overtime')>=0){document.querySelector('.overtime-wrap').hidden=false;node.remove();}
-    else node.appendChild(TG.deniedCard());
+    if(ids.indexOf('overtime')>=0){
+      document.querySelector('#ot-shell').hidden=false;
+      node.remove();
+      if(window.OvertimeApp)window.OvertimeApp.start();
+    }else node.appendChild(TG.deniedCard());
   });
 });
 </script>
