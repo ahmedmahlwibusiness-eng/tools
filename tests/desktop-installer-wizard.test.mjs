@@ -10,8 +10,11 @@ test("Windows first-run wizard validates prerequisites and refuses existing data
   assert.ok(script.includes("Get-Command psql.exe"));
   assert.match(script, /datname='tools_center'/);
   assert.match(script, /rolname='tools_center_app'/);
-  assert.match(script, /if \(\(\$dbExists \| Out-String\)\.Trim\(\) -eq "yes" -or \(\$roleExists \| Out-String\)\.Trim\(\) -eq "yes"\)/);
-  assert.match(script, /لن يغير المعالج أي قاعدة أو مستخدم موجود/);
+  assert.match(script, /if \(\$hasDatabase -ne \$hasServiceRole\)/);
+  assert.match(script, /\$tableCount -gt 0/);
+  assert.match(script, /استكمال تثبيت غير مكتمل/);
+  assert.match(script, /ALTER ROLE tools_center_app WITH PASSWORD/);
+  assert.match(script, /لن يتم حذف قاعدة البيانات/);
   assert.match(script, /TC_CONFIRM_DATABASE/);
   assert.match(script, /TOOLS_CENTER_NEW_DATABASE_ONLY/);
 });
@@ -77,7 +80,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.6");
+  assert.equal(pkg.version, "0.1.7");
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
@@ -112,6 +115,22 @@ test("unified installer requires a valid installation folder before the Next ste
   assert.match(nsis, /اختر مجلد التثبيت أولاً قبل المتابعة/);
   assert.match(nsis, /StrCpy \$INSTDIR "\$TC_INSTALL_DIR"/);
   assert.match(nsis, /-DefaultInstallRoot "\$TC_INSTALL_DIR"/);
+});
+
+test("server bundle includes its environment template and safe recovery for an empty partial installation", async () => {
+  const builder = await read("../scripts/Build-DesktopServerBundle.ps1");
+  const serverInstaller = await read("../desktop/server/windows/Install-ToolsCenterServer.ps1");
+  const setup = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  const workflow = await read("../.github/workflows/desktop-client-build.yml");
+  assert.match(builder, /Join-Path \$serverSource "\.env\.example"/);
+  assert.match(builder, /Copy-Item -LiteralPath.*\.env\.example.*Destination \$serverTarget/);
+  assert.match(serverInstaller, /server\\\.env\.example is missing/);
+  assert.match(serverInstaller, /Copy-Item -LiteralPath \$envExample/);
+  assert.match(setup, /envExampleSource = Join-Path \$sourceServer "\.env\.example"/);
+  assert.match(setup, /استكمال تثبيت غير مكتمل/);
+  assert.match(setup, /ALTER ROLE tools_center_app WITH PASSWORD/);
+  assert.match(setup, /relkind IN \('r','p','v','m','S','f'\)/);
+  assert.match(workflow, /server\\\.env\.example/);
 });
 
 test("installer ZIP extraction rejects traversal paths and oversized payloads", async () => {
