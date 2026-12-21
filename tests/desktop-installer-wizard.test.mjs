@@ -80,7 +80,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.7");
+  assert.equal(pkg.version, "0.1.8");
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
@@ -104,6 +104,9 @@ test("unified installer shows employee onboarding fields only for employee role"
   assert.match(nsis, /ShowWindow \$TC_ONBOARDING_PATH \$\{SW_SHOW\}/);
   assert.match(nsis, /ShowWindow \$TC_BROWSE_BUTTON \$\{SW_SHOW\}/);
   assert.match(nsis, /Call TC_RefreshNextButton/);
+  assert.match(nsis, /الخادم الرئيسي/);
+  assert.match(nsis, /جهاز موظف/);
+  assert.match(nsis, /NSD_SetText \\$TC_INSTALL_STATUS/);
   assert.match(nsis, /StrCmp \$TC_ONBOARDING_ZIP "" tc_next_disable/);
 });
 
