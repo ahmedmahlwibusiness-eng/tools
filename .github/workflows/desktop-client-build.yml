@@ -73,7 +73,8 @@ jobs:
       - name: Verify server ZIP extraction with Windows PowerShell
         shell: pwsh
         run: |
-          $archive = Join-Path $env:RUNNER_TEMP ("Tools-Center-Server-" + $env:RELEASE_VERSION + ".zip")
+          $payloadDirectory = Join-Path $env:RUNNER_TEMP "tools-center-server-payload"
+          $archive = Join-Path $payloadDirectory ("Tools-Center-Server-" + $env:RELEASE_VERSION + ".zip")
           $destination = Join-Path $env:RUNNER_TEMP "tools-center-extraction-test"
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "desktop/client/windows/Expand-ToolsCenterZip.ps1" -ArchivePath $archive -DestinationPath $destination
