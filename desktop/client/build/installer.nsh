@@ -248,9 +248,8 @@ FunctionEnd
     MessageBox MB_ICONSTOP|MB_OK "حزمة الخادم غير مكتملة أو لا تحتوي ملفات التثبيت المطلوبة."
     Abort
   tc_install_server_done:
-    Delete "$DESKTOP\مركز الأدوات.lnk"
-    Delete "$SMPROGRAMS\مركز الأدوات\مركز الأدوات.lnk"
-    RMDir "$SMPROGRAMS\مركز الأدوات"
+    ; Keep the desktop and Start Menu shortcuts created by electron-builder.
+    ; The shared client-connection.json file makes this shortcut open the local server.
     Goto tc_install_complete
 
   tc_install_employee:
