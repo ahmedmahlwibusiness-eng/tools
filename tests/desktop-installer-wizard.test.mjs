@@ -40,7 +40,7 @@ test("client onboarding trusts the CA and supplies a shared server URL without e
 
 test("setup wizard creates the first owner and clears the one-time bootstrap secret", async () => {
   const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
-  assert.match(script, /INITIAL-OWNER-SETUP\\.txt/);
+  assert.ok(script.includes("INITIAL-OWNER-SETUP.txt"));
   assert.ok(script.includes("/api/v1/setup/owner"));
   assert.ok(script.includes('Read-Host "كلمة مرور المالك (12 حرفاً على الأقل)" -AsSecureString'));
   assert.ok(script.includes('Read-Host "أعد كتابة كلمة المرور للتأكيد" -AsSecureString'));
