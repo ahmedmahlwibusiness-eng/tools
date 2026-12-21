@@ -1,14 +1,12 @@
-!macro customHeader
-  !include "LogicLib.nsh"
-  !include "nsDialogs.nsh"
-  Var TC_ROLE
-  Var TC_SERVER_RADIO
-  Var TC_CLIENT_RADIO
-  Var TC_ONBOARDING_ZIP
-  Var TC_ONBOARDING_PATH
-  Var TC_BROWSE_BUTTON
-  Var TC_EXIT_CODE
-!macroend
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+Var TC_ROLE
+Var TC_SERVER_RADIO
+Var TC_CLIENT_RADIO
+Var TC_ONBOARDING_ZIP
+Var TC_ONBOARDING_PATH
+Var TC_BROWSE_BUTTON
+Var TC_EXIT_CODE
 
 !macro customWelcomePage
   Page custom TC_RolePageCreate TC_RolePageLeave
