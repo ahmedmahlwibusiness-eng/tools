@@ -80,7 +80,9 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.8");
+  assert.equal(pkg.version, "0.1.9");
+  assert.equal(pkg.build.nsis.perMachine, true);
+  assert.equal(pkg.build.nsis.allowElevation, true);
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
@@ -113,6 +115,8 @@ test("unified installer shows employee onboarding fields only for employee role"
 test("unified installer requires a valid installation folder before the Next step", async () => {
   const nsis = await read("../desktop/client/build/installer.nsh");
   assert.match(nsis, /nsDialogs::SelectFolderDialog/);
+  assert.ok(nsis.includes('CreateDirectory "$TC_INSTALL_DIR"'));
+  assert.match(nsis, /ToolsCenter تلقائياً/);
   assert.match(nsis, /EnableWindow \$TC_NEXT_BUTTON 0/);
   assert.match(nsis, /IfFileExists "\$TC_INSTALL_DIR\\\." 0 tc_next_disable/);
   assert.match(nsis, /اختر مجلد التثبيت أولاً قبل المتابعة/);
