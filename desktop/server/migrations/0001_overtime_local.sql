@@ -216,7 +216,7 @@ CREATE TRIGGER overtime_logs_no_update
 BEFORE UPDATE OR DELETE ON overtime.approval_logs
 FOR EACH ROW EXECUTE FUNCTION overtime.prevent_log_mutation();
 
-CREATE OR REPLACE FUNCTION overtime.prevent_paid_mutation() RETURNS TRIGGER AS $
+CREATE OR REPLACE FUNCTION overtime.prevent_paid_mutation() RETURNS TRIGGER AS $$
 DECLARE
   current_status TEXT;
   target_shift UUID;
@@ -230,7 +230,7 @@ BEGIN
   END IF;
   IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS overtime_segments_immutable ON overtime.segments;
 CREATE TRIGGER overtime_segments_immutable
