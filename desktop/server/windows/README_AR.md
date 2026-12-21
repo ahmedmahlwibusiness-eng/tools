@@ -35,7 +35,7 @@
 - Windows 10/11 أو Windows Server.
 - Node.js 22 أو أحدث مثبت Machine-wide.
 - PostgreSQL مستقل جديد.
-- شهادة TLS موثوقة واسم DNS داخلي يطابق الشهادة.
+- شهادة TLS موثوقة تحتوي عنوان IPv4 للخادم ضمن SAN؛ لا يلزم اسم DNS داخلي.
 
 ## تثبيت أول مرة (يدوي)
 
@@ -44,7 +44,7 @@
 - Windows 10/11 أو Windows Server.
 - Node.js 22 أو أحدث مثبت Machine-wide.
 - PostgreSQL مستقل جديد.
-- شهادة TLS موثوقة واسم DNS داخلي يطابق الشهادة.
+- شهادة TLS موثوقة تحتوي عنوان IPv4 للخادم ضمن SAN؛ لا يلزم اسم DNS داخلي.
 
 ## تثبيت أول مرة
 
