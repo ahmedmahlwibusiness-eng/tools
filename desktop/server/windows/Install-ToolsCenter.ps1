@@ -147,7 +147,7 @@ if ($isLan) {
   } else {
     $serverIp = Read-Host ("عنوان IPv4 الذي ستستخدمه أجهزة الموظفين [" + $ips[0] + "]")
     if (-not $serverIp) { $serverIp = $ips[0] }
-    $hostName = (Read-Host "اسم الخادم داخل الشبكة (مثال tools-center.local)").Trim().ToLowerInvariant()
+    $hostName = (Read-Host "اسم DNS بديل اختياري (مثال tools-center.local؛ اتركه فارغاً لاستخدام IP فقط)").Trim().ToLowerInvariant()
   }
   if ($ips -notcontains $serverIp) { throw "العنوان المختار ليس عنواناً على هذا الخادم." }
   if ($hostName -and $hostName -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم DNS البديل غير صالح." }
@@ -268,9 +268,9 @@ if ($isLan) {
   $pfxPassword = New-Token 32
   $securePfx = ConvertTo-SecureString $pfxPassword -AsPlainText -Force
   $certPath = Join-Path $certDir "server.pfx"
-  Export-PfxCertificate -Cert $serverCert -FilePath $certPath -Password $securePfx -ChainOption BuildChain | Out-Null
+  Export-PfxCertificate -Cert $serverCert -FilePath $certPath -Password $securePfx -ChainOption BuildChain -Force | Out-Null
   $rootCer = Join-Path $certDir "ToolsCenter-RootCA.cer"
-  Export-Certificate -Cert $ca -FilePath $rootCer -Type CERT | Out-Null
+  Export-Certificate -Cert $ca -FilePath $rootCer -Type CERT -Force | Out-Null
   Import-Certificate -FilePath $rootCer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
   Write-Host "يستخدم الاتصال عنوان IPv4 مباشرة؛ لن يغيّر المثبت ملف hosts أو إعدادات DNS."
 }
