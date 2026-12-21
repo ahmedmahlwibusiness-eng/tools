@@ -10,6 +10,7 @@ test("Windows first-run wizard validates prerequisites and refuses existing data
   assert.ok(script.includes("Get-Command psql.exe"));
   assert.match(script, /datname='tools_center'/);
   assert.match(script, /rolname='tools_center_app'/);
+  assert.match(script, /if \(\(\$dbExists \| Out-String\)\.Trim\(\) -eq "yes" -or \(\$roleExists \| Out-String\)\.Trim\(\) -eq "yes"\)/);
   assert.match(script, /لن يغير المعالج أي قاعدة أو مستخدم موجود/);
   assert.match(script, /TC_CONFIRM_DATABASE/);
   assert.match(script, /TOOLS_CENTER_NEW_DATABASE_ONLY/);

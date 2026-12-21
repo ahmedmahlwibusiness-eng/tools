@@ -100,6 +100,9 @@ $dbExists = & $psqlPath @psqlArgs -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_
 if ($LASTEXITCODE -ne 0) { throw "تعذر فحص قاعدة البيانات." }
 $roleExists = & $psqlPath @psqlArgs -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='tools_center_app') THEN 'yes' ELSE 'no' END;"
 if ($LASTEXITCODE -ne 0) { throw "تعذر فحص مستخدم قاعدة البيانات." }
+if (($dbExists | Out-String).Trim() -eq "yes" -or ($roleExists | Out-String).Trim() -eq "yes") {
+  throw "قاعدة tools_center أو المستخدم tools_center_app موجود مسبقاً. لن يغير المعالج أي قاعدة أو مستخدم موجود."
+}
 $dbPassword = New-Token 36
 $bootstrapSecret = New-Token 36
 $sqlPath = Join-Path $env:TEMP ("tools-center-init-" + [Guid]::NewGuid().ToString("N") + ".sql")
