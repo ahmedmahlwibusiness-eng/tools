@@ -29,6 +29,7 @@ test("interface includes login, daily shift entry, workflow, and report exports"
   assert.match(app,/return-batch/);
   assert.match(app,/override-shift/);
   assert.match(app,/exportReport/);
+  assert.match(app,/report\.xlsx/);
   assert.match(app,/window\.print/);
 });
 
