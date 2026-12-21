@@ -139,7 +139,7 @@ test("unified installer requires a valid installation folder before the Next ste
   const nsis = await read("../desktop/client/build/installer.nsh");
   assert.match(nsis, /nsDialogs::SelectFolderDialog/);
   assert.ok(nsis.includes('CreateDirectory "$TC_INSTALL_DIR"'));
-  assert.match(nsis, /ToolsCenter تلقائياً/);
+  assert.match(nsis, /مجلد ToolsCenter/);
   assert.match(nsis, /EnableWindow \$TC_NEXT_BUTTON 0/);
   assert.match(nsis, /IfFileExists "\$TC_INSTALL_DIR\\\." 0 tc_next_disable/);
   assert.match(nsis, /اختر مجلد التثبيت أولاً قبل المتابعة/);
