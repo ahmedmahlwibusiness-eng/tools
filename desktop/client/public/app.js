@@ -230,7 +230,12 @@ function renderDevices(devices, updates) {
       "<td><span class='state-text " + cls + "'>" + status + "</span></td>" +
       "<td>" + escapeHtml(device.client_version) + "</td>" +
       "<td>" + dateLabel(device.last_seen) + "</td>" +
-      "<td>" + escapeHtml(updateLabel) + "</td></tr>";
+      "<td>" + escapeHtml(updateLabel) +
+        (update?.status === "failed"
+          ? " <button class='button ghost' data-device-retry='1' data-campaign-id='" + escapeHtml(update.campaign_id) +
+            "' data-device-id='" + escapeHtml(device.device_id) + "'>إعادة المحاولة</button>"
+          : "") +
+      "</td></tr>";
   }).join("");
 }
 
@@ -433,6 +438,26 @@ $("#release-list").addEventListener("click", async event => {
       });
       toast("تم تسجيل فشل تحديث الخادم.");
     }
+    await refreshWorkspace();
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+
+$("#device-rows").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-device-retry]");
+  if (!button) return;
+  const campaignId = button.dataset.campaignId;
+  const deviceId = button.dataset.deviceId;
+  if (!confirm("إعادة عرض التحديث لهذا الجهاز؟ يجب أن يكون النظام في وضع الصيانة.")) return;
+  try {
+    await api(
+      "/api/v1/admin/campaigns/" + encodeURIComponent(campaignId) +
+      "/devices/" + encodeURIComponent(deviceId) + "/retry",
+      {method:"POST",body:"{}"}
+    );
+    toast("تمت إعادة المحاولة. سيستلم الجهاز التحديث عند اتصاله بالخادم.");
     await refreshWorkspace();
   } catch (error) {
     toast(error.message);

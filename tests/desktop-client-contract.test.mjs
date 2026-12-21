@@ -26,7 +26,7 @@ test("desktop bootstrap requires HTTPS on the LAN and only permits localhost HTT
   assert.ok(main.includes("!offer.approved"));
   assert.ok(main.includes('["maintenance", "updating"].includes(offer.systemState?.mode)'));
   assert.ok(main.includes("component.sha256.toLowerCase()"));
-  assert.ok(main.includes('" -ExpectedSha256", sha256'));
+  assert.match(main, /"-ExpectedSha256", sha256/);
   const updater = await readFile(new URL("../desktop/client/windows/Apply-DesktopUpdate.ps1", import.meta.url), "utf8");
   assert.ok(updater.includes("Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256"));
   assert.ok(updater.includes("$actualHash -ne $ExpectedSha256"));

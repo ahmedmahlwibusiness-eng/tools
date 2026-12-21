@@ -16,6 +16,11 @@ on:
       - "scripts/Build-DesktopServerBundle.ps1"
       - ".github/workflows/desktop-client-build.yml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Desktop release version (for example 1.0.0)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -34,6 +39,13 @@ jobs:
       - name: Check desktop sources
         working-directory: desktop/client
         run: npm run check
+      - name: Set release version when manually dispatched
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
+        working-directory: desktop/client
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: npm version "$env:RELEASE_VERSION" --no-git-tag-version
       - name: Parse PowerShell installer and updater scripts
         shell: pwsh
         run: |
