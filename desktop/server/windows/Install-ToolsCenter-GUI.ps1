@@ -293,7 +293,7 @@ $modeBox.DropDownStyle = "DropDownList"
 $modeBox.SelectedIndex = 0
 Add-Field $panel "طريقة التشغيل" $modeBox $y 440
 $modeHint = New-Object System.Windows.Forms.Label
-$modeHint.Text = "اختر الشبكة المحلية إذا كنت ستربط أجهزة الموظفين بهذا الخادم. اختر التجربة المحلية للاختبار على هذا الكمبيوتر فقط."
+$modeHint.Text = "يتصل الموظفون بعنوان IPv4 مباشرة؛ لا يحتاج التثبيت إلى تعديل hosts أو إعداد DNS. الاسم البديل اختياري فقط."
 $modeHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
 $modeHint.Size = New-Object System.Drawing.Size(790, 25)
 $modeHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
@@ -307,7 +307,7 @@ if ($ipBox.Items.Count -gt 0) { $ipBox.SelectedIndex = 0 }
 Add-Field $panel "عنوان الشبكة للخادم" $ipBox $y 440
 $y += 45
 $hostBox = New-TextBox "tools-center.local"
-Add-Field $panel "الاسم الداخلي للخادم" $hostBox $y 440
+Add-Field $panel "اسم DNS بديل (اختياري)" $hostBox $y 440
 $y += 45
 $pgPortBox = New-TextBox "5432"
 Add-Field $panel "منفذ PostgreSQL" $pgPortBox $y 440
