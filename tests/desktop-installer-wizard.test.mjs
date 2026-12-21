@@ -67,7 +67,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.1");
+  assert.equal(pkg.version, "0.1.2");
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
@@ -78,6 +78,16 @@ test("single Windows installer asks for device role and embeds the server payloa
   assert.match(workflow, /Build server payload embedded in the unified installer/);
   assert.match(workflow, /Tools-Center-Server\.zip/);
   assert.doesNotMatch(workflow, /Upload central server bundle/);
+});
+
+test("unified installer requires a selected installation folder before the Next step", async () => {
+  const nsis = await read("../desktop/client/build/installer.nsh");
+  assert.match(nsis, /nsDialogs::SelectFolderDialog/);
+  assert.match(nsis, /EnableWindow \$TC_NEXT_BUTTON 0/);
+  assert.match(nsis, /NSD_OnChange\} \$TC_INSTALL_PATH TC_InstallPathChanged/);
+  assert.match(nsis, /اختر مكان التثبيت أولاً قبل الانتقال إلى الخطوة التالية/);
+  assert.match(nsis, /StrCpy \$INSTDIR "\$TC_INSTALL_DIR"/);
+  assert.match(nsis, /-DefaultInstallRoot "\$TC_INSTALL_DIR"/);
 });
 
 test("installer ZIP extraction rejects traversal paths and oversized payloads", async () => {
