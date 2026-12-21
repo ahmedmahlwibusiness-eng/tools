@@ -222,7 +222,7 @@ FunctionEnd
     Abort
 
   tc_server_extract_failed:
-    MessageBox MB_ICONSTOP|MB_OK "تعذر فك ملفات الخادم المضمنة في المثبت."
+    MessageBox MB_ICONSTOP|MB_OK "تعذر فك ملفات الخادم المضمنة في المثبت. راجع سجل التشخيص: $TEMP\ToolsCenter-Zip-Extraction.log"
     Abort
   tc_server_payload_invalid:
     MessageBox MB_ICONSTOP|MB_OK "حزمة الخادم غير مكتملة أو لا تحتوي ملفات التثبيت المطلوبة."
@@ -249,7 +249,7 @@ FunctionEnd
     Abort
 
   tc_employee_extract_failed:
-    MessageBox MB_ICONSTOP|MB_OK "تعذر قراءة حزمة ربط الموظفين. تأكد من اختيار ملف ZIP الصحيح."
+    MessageBox MB_ICONSTOP|MB_OK "تعذر فك حزمة ربط الموظفين. راجع سجل التشخيص: $TEMP\ToolsCenter-Zip-Extraction.log وتأكد من اختيار ملف ZIP الصحيح."
     Abort
   tc_employee_payload_invalid:
     MessageBox MB_ICONSTOP|MB_OK "حزمة ربط الموظفين غير مكتملة. أنشئ حزمة جديدة من جهاز الخادم."
