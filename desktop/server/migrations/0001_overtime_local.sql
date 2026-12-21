@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS overtime.shifts (
   multiplier_override NUMERIC(5,2) CHECK(multiplier_override IS NULL OR multiplier_override BETWEEN 1.00 AND 5.00),
   override_reason TEXT,
   override_by UUID REFERENCES public.tc_users(user_id),
-  is_reserved BOOLEAN NOT NULL DEFAULT TRUE,
+  is_reserved BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK(ended_at > started_at),
@@ -275,7 +275,7 @@ CREATE OR REPLACE FUNCTION overtime.sync_reservation() RETURNS TRIGGER AS $$
 BEGIN
   IF NEW.status IS DISTINCT FROM OLD.status THEN
     UPDATE overtime.shifts
-      SET is_reserved = NEW.status <> 'rejected', updated_at=now()
+      SET is_reserved = NEW.status IN ('pending_admin','pending_audit','approved_for_print','paid'), updated_at=now()
       WHERE batch_id=NEW.batch_id;
   END IF;
   RETURN NEW;

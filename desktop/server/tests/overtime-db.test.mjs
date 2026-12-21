@@ -36,14 +36,14 @@ test("PostgreSQL rejects a partially overlapping work-date reservation", {
     );
     batchTwo = second.rows[0].batch_id;
     await pool.query(
-      "INSERT INTO overtime.shifts(batch_id,employee_id,work_date_range,started_at,ended_at,time_zone_snapshot,purpose,hourly_rate_snapshot,currency_code) " +
-      "VALUES($1,$2,daterange('2026-12-17','2026-12-19','[)'), '2026-12-17T19:00:00Z','2026-12-17T21:00:00Z','Asia/Aden','اختبار حجز',100,'YER')",
+      "INSERT INTO overtime.shifts(batch_id,employee_id,work_date_range,started_at,ended_at,time_zone_snapshot,purpose,hourly_rate_snapshot,currency_code,is_reserved) " +
+      "VALUES($1,$2,daterange('2026-12-17','2026-12-19','[)'), '2026-12-17T19:00:00Z','2026-12-17T21:00:00Z','Asia/Aden','اختبار حجز',100,'YER',TRUE)",
       [batchOne,employeeId]
     );
     await assert.rejects(
       pool.query(
-        "INSERT INTO overtime.shifts(batch_id,employee_id,work_date_range,started_at,ended_at,time_zone_snapshot,purpose,hourly_rate_snapshot,currency_code) " +
-        "VALUES($1,$2,daterange('2026-12-18','2026-12-19','[)'), '2026-12-18T05:00:00Z','2026-12-18T06:00:00Z','Asia/Aden','اختبار تداخل جزئي',100,'YER')",
+        "INSERT INTO overtime.shifts(batch_id,employee_id,work_date_range,started_at,ended_at,time_zone_snapshot,purpose,hourly_rate_snapshot,currency_code,is_reserved) " +
+        "VALUES($1,$2,daterange('2026-12-18','2026-12-19','[)'), '2026-12-18T05:00:00Z','2026-12-18T06:00:00Z','Asia/Aden','اختبار تداخل جزئي',100,'YER',TRUE)",
         [batchTwo,employeeId]
       ),
       error => error.code === "23P01"
