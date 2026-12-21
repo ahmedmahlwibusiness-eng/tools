@@ -122,6 +122,43 @@ function Remove-SetupTempFile([string]$FilePath) {
     Remove-Item -LiteralPath $FilePath -Force -ErrorAction SilentlyContinue
   }
 }
+function Get-SafeInstallRoot([string]$RequestedPath) {
+  if ([string]::IsNullOrWhiteSpace($RequestedPath)) {
+    throw "حدد مجلد تثبيت ملفات الخادم."
+  }
+  $fullPath = [IO.Path]::GetFullPath($RequestedPath.Trim().Trim('"'))
+  if (Test-Path -LiteralPath $fullPath -PathType Leaf) {
+    throw "المسار المحدد ملف وليس مجلداً. اختر مجلداً لتثبيت الخادم."
+  }
+  if (-not (Test-Path -LiteralPath $fullPath -PathType Container)) {
+    return [pscustomobject]@{ Path = $fullPath; Redirected = $false }
+  }
+
+  $existingItems = @(Get-ChildItem -LiteralPath $fullPath -Force -ErrorAction Stop)
+  if ($existingItems.Count -eq 0) {
+    return [pscustomobject]@{ Path = $fullPath; Redirected = $false }
+  }
+
+  # Never install over user files or an extracted server bundle. Pick a clean sibling folder.
+  $parentPath = Split-Path -Parent $fullPath
+  $folderName = Split-Path -Leaf $fullPath
+  if ([string]::IsNullOrWhiteSpace($folderName)) { $folderName = "ToolsCenter" }
+  $baseName = $folderName + "-Installed"
+  $candidate = Join-Path $parentPath $baseName
+  $suffix = 2
+  while (Test-Path -LiteralPath $candidate) {
+    if (Test-Path -LiteralPath $candidate -PathType Container) {
+      $candidateItems = @(Get-ChildItem -LiteralPath $candidate -Force -ErrorAction Stop)
+      if ($candidateItems.Count -eq 0) { break }
+    }
+    $candidate = Join-Path $parentPath ($baseName + "-" + $suffix)
+    $suffix++
+    if ($suffix -gt 100) {
+      throw "لم أجد مجلداً فارغاً آمناً بجوار المسار المحدد. اختر مكاناً آخر."
+    }
+  }
+  return [pscustomobject]@{ Path = $candidate; Redirected = $true }
+}
 $nodePath = Find-Node
 $psqlPath = Find-Psql
 $nodeVersion = ""
@@ -242,7 +279,7 @@ $browse.Add_Click({
 })
 $panel.Controls.Add($browse)
 $pathHint = New-Object System.Windows.Forms.Label
-$pathHint.Text = "هذا هو مكان ملفات تشغيل الخادم. تبقى قاعدة البيانات والإعدادات والشهادات والنسخ الاحتياطية في مجلد بيانات مستقل لحمايتها من الاستبدال."
+$pathHint.Text = "ستبقى ملفاتك الحالية كما هي؛ إذا كان المجلد غير فارغ سيقترح المثبت مجلداً جديداً بجواره."
 $pathHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
 $pathHint.Size = New-Object System.Drawing.Size(790, 25)
 $pathHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
@@ -379,8 +416,29 @@ $installButton.Add_Click({
     if ($ownerUsernameBox.Text.Trim() -notmatch "^[a-zA-Z0-9._-]{3,32}$") { throw "اسم دخول المالك يجب أن يتكون من 3 إلى 32 حرفاً إنجليزياً أو رقماً." }
     if ($ownerPasswordBox.Text.Length -lt 12 -or $ownerPasswordBox.Text.Length -gt 200) { throw "كلمة مرور المالك يجب أن تكون بين 12 و200 حرف." }
     if ($ownerPasswordBox.Text -cne $ownerConfirmBox.Text) { throw "كلمتا مرور المالك غير متطابقتين." }
-    if ((Test-Path -LiteralPath $installRoot) -and @(Get-ChildItem -LiteralPath $installRoot -Force -ErrorAction SilentlyContinue).Count -gt 0) {
-      throw "المجلد المحدد غير فارغ. اختر مجلداً جديداً حتى لا نستبدل ملفات موجودة."
+    $safeRoot = Get-SafeInstallRoot -RequestedPath $installRoot
+    if ($safeRoot.Redirected) {
+      $message = "المجلد المحدد يحتوي ملفات موجودة:" + [Environment]::NewLine +
+        $installRoot + [Environment]::NewLine + [Environment]::NewLine +
+        "لحماية هذه الملفات لن يستبدلها المثبت. يمكن متابعة التثبيت في مجلد جديد بجوار المجلد الحالي:" +
+        [Environment]::NewLine + $safeRoot.Path + [Environment]::NewLine + [Environment]::NewLine +
+        "هل تريد استخدام المجلد الجديد؟"
+      $choice = [System.Windows.Forms.MessageBox]::Show(
+        $message,
+        "اختيار مجلد تثبيت آمن",
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Information,
+        [System.Windows.Forms.MessageBoxDefaultButton]::Button1
+      )
+      if ($choice -ne [System.Windows.Forms.DialogResult]::Yes) {
+        throw "أُلغي التثبيت. لم يتم تعديل أي ملف في المجلد المحدد."
+      }
+      $installRoot = $safeRoot.Path
+      $pathBox.Text = $installRoot
+      Set-Status ("سيتم تثبيت الخادم في المجلد الجديد: " + $installRoot)
+    }
+    if (-not (Test-Path -LiteralPath $installRoot -PathType Container)) {
+      New-Item -ItemType Directory -Path $installRoot -Force -ErrorAction Stop | Out-Null
     }
     $config = [ordered]@{
       mode = if ($modeBox.SelectedIndex -eq 0) { "1" } else { "2" }
