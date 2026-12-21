@@ -35,12 +35,10 @@ function Find-PsqlPath([string]$ConfiguredPath = "") {
       return [IO.Path]::GetFullPath($selected)
     }
     throw "مسار psql.exe المحدد غير صالح. اختر ملف psql.exe من مجلد PostgreSQL."
-  }
 
   $command = Get-Command psql.exe -ErrorAction SilentlyContinue
   if ($command -and $command.Source -and (Test-Path -LiteralPath $command.Source -PathType Leaf)) {
     return [IO.Path]::GetFullPath($command.Source)
-  }
 
   $roots = @(
     (Join-Path $env:ProgramFiles "PostgreSQL"),
@@ -62,7 +60,6 @@ function Find-PsqlPath([string]$ConfiguredPath = "") {
         }
       }
     }
-  }
 
   try {
     foreach ($service in @(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { $_.Name -like "postgresql*" -or $_.DisplayName -like "*PostgreSQL*" })) {
@@ -84,7 +81,6 @@ function Find-PsqlPath([string]$ConfiguredPath = "") {
         if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
       }
     }
-  }
   return $null
 }
 
@@ -119,7 +115,6 @@ if (Test-Path -LiteralPath $envFile -PathType Leaf) {
     $existingEnv.Contains("TC_BOOTSTRAP_SECRET=REPLACE_WITH_ONE_TIME_RANDOM_SECRET")
   if (-not $isUntouchedTemplate) {
     throw "يوجد ملف إعدادات خادم سابق غير افتراضي. لن أستبدله أو ألمس بياناته."
-  }
 }
 if ($config) {
   $mode = [string]$config.mode
@@ -148,12 +143,10 @@ if ($isLan) {
     $serverIp = Read-Host ("عنوان IPv4 الذي ستستخدمه أجهزة الموظفين [" + $ips[0] + "]")
     if (-not $serverIp) { $serverIp = $ips[0] }
     $hostName = (Read-Host "اسم الخادم داخل الشبكة (مثال tools-center.local)").Trim().ToLowerInvariant()
-  }
   if ($ips -notcontains $serverIp) { throw "العنوان المختار ليس عنواناً على هذا الخادم." }
   if ($hostName -and $hostName -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم DNS البديل غير صالح." }
   # Use the server IPv4 directly. No Windows hosts-file or local DNS edit is required.
   $origin = "https://" + $serverIp + ":8787"
-  $origin = "https://" + $hostName + ":8787"
 }
 
 if ($config) {
@@ -189,7 +182,6 @@ if ($hasDatabase -and $hasServiceRole) {
   $ownerCheck = & $psqlPath @psqlArgs -c "SELECT CASE WHEN r.rolname='tools_center_app' AND r.rolcanlogin AND NOT r.rolsuper THEN 'yes' ELSE 'no' END FROM pg_database d JOIN pg_roles r ON r.oid=d.datdba WHERE d.datname='tools_center';"
   if ($LASTEXITCODE -ne 0 -or ($ownerCheck | Out-String).Trim() -ne "yes") {
     throw "قاعدة tools_center موجودة، لكن ملكيتها أو خصائص حساب الخدمة لا تطابق التثبيت الأولي. لم أغير شيئاً."
-  }
 
   $databaseCheckArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","tools_center","-X","-A","-t")
   if (-not $config) { $databaseCheckArgs += "-W" }
@@ -199,10 +191,8 @@ if ($hasDatabase -and $hasServiceRole) {
   $tableCount = 0
   if (-not [int]::TryParse($tableCountText, [ref]$tableCount)) {
     throw "تعذر قراءة نتيجة فحص قاعدة البيانات؛ لم أغير القاعدة أو حساب الخدمة."
-  }
   if ($tableCount -gt 0) {
     throw "قاعدة tools_center تحتوي على $tableCount كائنات بيانات. أوقفت التثبيت لحماية محتوياتها. لن يتم حذفها أو تغيير كلمة مرور حساب الخدمة."
-  }
 
   Add-Type -AssemblyName System.Windows.Forms
   $recoveryMessage = "تم العثور على محاولة تثبيت سابقة غير مكتملة. قاعدة tools_center موجودة لكنها فارغة تماماً، وحساب الخدمة يملكها." +
@@ -219,7 +209,6 @@ if ($hasDatabase -and $hasServiceRole) {
   )
   if ($recoveryChoice -ne [System.Windows.Forms.DialogResult]::Yes) {
     throw "أُلغي الاستكمال بناءً على اختيارك. لم يتم حذف قاعدة البيانات أو تغيير حساب الخدمة."
-  }
   $recoverEmptyDatabase = $true
 }
 
@@ -251,7 +240,6 @@ try {
     } finally {
       Remove-Item -LiteralPath $sqlPath -Force -ErrorAction SilentlyContinue
     }
-  }
 } finally {
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
 }
@@ -274,9 +262,6 @@ if ($isLan) {
   Export-Certificate -Cert $ca -FilePath $rootCer -Type CERT | Out-Null
   Import-Certificate -FilePath $rootCer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
   Write-Host "الاتصال الشبكي يستخدم عنوان IPv4 مباشرة؛ لا يحتاج تعديل ملف hosts أو DNS."
-  if (-not $hostMappingExists) {
-    Add-Content -LiteralPath $hosts -Value ([Environment]::NewLine + "# Tools Center managed entry" + [Environment]::NewLine + $serverIp + " " + $hostName) -Encoding ASCII
-  }
 }
 
 $pgBin = Split-Path -Parent $psqlPath
