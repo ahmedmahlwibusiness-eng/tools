@@ -217,8 +217,9 @@ BEFORE UPDATE OR DELETE ON overtime.approval_logs
 FOR EACH ROW EXECUTE FUNCTION overtime.prevent_log_mutation();
 
 CREATE OR REPLACE FUNCTION overtime.prevent_paid_mutation() RETURNS TRIGGER AS $
-DECLARE current_status TEXT;
-DECLARE target_shift UUID;
+DECLARE
+  current_status TEXT;
+  target_shift UUID;
 BEGIN
   target_shift := CASE WHEN TG_OP='DELETE' THEN OLD.shift_id ELSE NEW.shift_id END;
   SELECT b.status INTO current_status
