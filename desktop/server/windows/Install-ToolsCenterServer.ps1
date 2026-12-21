@@ -8,6 +8,10 @@ if (-not $isAdmin) { throw "Run this installer from an elevated PowerShell windo
 
 $sourceServer = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $sourceDesktop = (Resolve-Path (Join-Path $sourceServer "..\client")).Path
+$envExample = Join-Path $sourceServer ".env.example"
+if (-not (Test-Path -LiteralPath $envExample -PathType Leaf)) {
+  throw "Server bundle is incomplete: server\.env.example is missing. No database or service account was changed."
+}
 $serverTarget = Join-Path $InstallRoot "server"
 $clientTarget = Join-Path $InstallRoot "client\public"
 $dataRoot = Join-Path $env:ProgramData "ToolsCenter"
@@ -31,10 +35,9 @@ Copy-Item -LiteralPath (Join-Path $sourceServer "package.json") -Destination $se
 Copy-Item -Path (Join-Path $windowsSourceFolder "*") -Destination $windowsDestFolder -Recurse -Force
 Copy-Item -Path (Join-Path $sourceDesktop "public\*") -Destination $clientTarget -Recurse -Force
 
-$envExample = Join-Path $sourceServer ".env.example"
 $environmentFile = Join-Path $dataRoot "server.env"
 if (-not (Test-Path -LiteralPath $environmentFile)) {
-  Copy-Item -LiteralPath $envExample -Destination $environmentFile
+  Copy-Item -LiteralPath $envExample -Destination $environmentFile -Force
 }
 & icacls.exe $dataRoot /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "BUILTIN\Administrators:(OI)(CI)F" /T /C | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not restrict access to ProgramData\\ToolsCenter." }
