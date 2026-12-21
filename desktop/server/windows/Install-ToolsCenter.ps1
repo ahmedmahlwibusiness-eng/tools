@@ -110,30 +110,39 @@ if (-not (Test-Path (Join-Path $sourceServer "node_modules\pg")) -or -not (Test-
 function Set-ToolsCenterPrivateAcl([string]$Path, [switch]$Directory) {
   if (-not (Test-Path -LiteralPath $Path)) { throw "مسار حماية بيانات الخادم غير موجود: $Path" }
 
+  # Repair ownership first. A previous installer may have left the file owned by
+  # SYSTEM with an ACL that prevents the elevated interactive administrator from
+  # reading it. Scope recovery to this exact path only.
+  $icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
+  $takeown = Join-Path $env:SystemRoot "System32\takeown.exe"
+  & $takeown /F $Path /A /D Y 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    throw "تعذرت استعادة ملكية مسار بيانات الخادم قبل إصلاح الصلاحيات: $Path"
+  }
+
   $rights = if ($Directory) {
     @("SYSTEM:(OI)(CI)F", "BUILTIN\Administrators:(OI)(CI)F")
   } else {
     @("SYSTEM:F", "BUILTIN\Administrators:F")
   }
 
-  $icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
-  $takeown = Join-Path $env:SystemRoot "System32\takeown.exe"
-
   & $icacls $Path /inheritance:r /grant:r @rights /C 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) {
-    # Recover ownership only for the affected path; never recursively take ownership of user data.
-    & $takeown /F $Path /A /D Y 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-      throw "تعذر استعادة ملكية مسار بيانات الخادم لتصحيح الأذونات: $Path"
-    }
+    # Reset only this exact path, then apply the restricted ACL again.
     & $icacls $Path /reset /C 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
       throw "تعذر إعادة ضبط أذونات مسار بيانات الخادم: $Path"
     }
     & $icacls $Path /inheritance:r /grant:r @rights /C 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw "تعذر ضبط أذونات آمنة لبيانات الخادم: $Path"
+    }
   }
-  if ($LASTEXITCODE -ne 0) {
-    throw "تعذر ضبط أذونات آمنة لبيانات الخادم: $Path"
+
+  try {
+    $null = Get-Acl -LiteralPath $Path -ErrorAction Stop
+  } catch {
+    throw "تمت محاولة إصلاح صلاحيات مسار بيانات الخادم لكن تعذر التحقق منها: $Path. $($_.Exception.Message)"
   }
 }
 
