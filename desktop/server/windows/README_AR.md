@@ -23,7 +23,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 عدّل \`C:\ProgramData\ToolsCenter\server.env\`:
 - \`DATABASE_URL\` لقاعدة \`tools_center\` المخصصة.
-- \`TC_HOST=0.0.0.0\` و\`TC_PUBLIC_ORIGIN=https://tools-center.local\`.
+- \`TC_HOST=0.0.0.0\` و\`TC_PUBLIC_ORIGIN=https://tools-center.local:8787\`.
 - \`TC_TLS_CERT\` و\`TC_TLS_KEY\`.
 - \`TC_UPDATE_PUBLIC_KEY_PEM\` بالمفتاح العام فقط.
 - \`TC_GITHUB_TOKEN\` بصلاحية Contents: Read للمستودع الخاص، إن كانت Releases خاصة.
@@ -57,7 +57,7 @@ C:\Program Files\ToolsCenter\server\windows\Install-ToolsCenterServerTask.ps1
 5. شغّل أداة التحديث كمسؤول على جهاز الخادم:
 
 \`\`\`powershell
-.\Update-ToolsCenterServer.ps1 -BundlePath "C:\Downloads\Tools-Center-Server-1.1.0.zip" -ExpectedSha256 "<SHA256_FROM_SIGNED_MANIFEST>" -HealthUrl "https://tools-center.local"
+.\Update-ToolsCenterServer.ps1 -BundlePath "C:\Downloads\Tools-Center-Server-1.1.0.zip" -ExpectedSha256 "<SHA256_FROM_SIGNED_MANIFEST>" -HealthUrl "https://tools-center.local:8787"
 \`\`\`
 
 تتحقق الأداة من بصمة ZIP، وتفحص ملفات Node، وتحتفظ بنسخة احتياطية من ملفات الخادم وواجهة الإدارة، ثم توقف مهمة الخادم وتُنهي عملية Node المحددة بواسطة PID ووقت بدء العملية قبل استبدال الملفات. إذا لم ينجح فحص HTTPS تعيد الملفات السابقة وتشغّل الخادم القديم. لا تشغّل أي ترحيل قاعدة بيانات تلقائياً؛ أي تعديل schema يحتاج ترحيلاً مستقلاً وخطة رجوع.
