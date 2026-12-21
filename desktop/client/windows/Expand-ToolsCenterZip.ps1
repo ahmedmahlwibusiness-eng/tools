@@ -13,23 +13,23 @@ $expandedBytes = [int64]0
 try {
   $archiveFullPath = [IO.Path]::GetFullPath($ArchivePath)
   if (-not (Test-Path -LiteralPath $archiveFullPath -PathType Leaf)) {
-    throw "ملف ZIP غير موجود: $archiveFullPath"
+    throw "Selected ZIP file was not found."
   }
 
   $archiveInfo = Get-Item -LiteralPath $archiveFullPath
   if ($archiveInfo.Length -le 0 -or $archiveInfo.Length -gt 150MB) {
-    throw "حجم ملف ZIP خارج الحدود المسموح بها."
+    throw "ZIP archive size is outside the allowed limit."
   }
 
   $destinationFullPath = [IO.Path]::GetFullPath($DestinationPath).TrimEnd('\','/')
   if ([string]::IsNullOrWhiteSpace($destinationFullPath)) {
-    throw "مجلد فك الضغط غير صالح."
+    throw "Destination folder is invalid."
   }
 
   if (Test-Path -LiteralPath $destinationFullPath) {
     $existing = @(Get-ChildItem -LiteralPath $destinationFullPath -Force -ErrorAction Stop)
     if ($existing.Count -gt 0) {
-      throw "مجلد فك الضغط غير فارغ: $destinationFullPath"
+      throw "Destination folder is not empty."
     }
   } else {
     New-Item -ItemType Directory -Path $destinationFullPath -Force | Out-Null
@@ -44,18 +44,18 @@ try {
     $portableName = $entry.FullName.Replace('\','/')
     if ([string]::IsNullOrWhiteSpace($portableName)) { continue }
     if ($portableName.StartsWith('/') -or $portableName -match '^[A-Za-z]:' -or $portableName -match '(^|/)\.\.(/|$)' -or $portableName -match '[\x00-\x1F]') {
-      throw "يحتوي ملف ZIP على مسار غير آمن: $portableName"
+      throw "ZIP archive contains an unsafe path."
     }
 
     $relativeName = $portableName.Replace('/', [IO.Path]::DirectorySeparatorChar)
     $targetPath = [IO.Path]::GetFullPath([IO.Path]::Combine($destinationFullPath, $relativeName))
     if (-not $targetPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-      throw "خرج أحد ملفات ZIP عن مجلد الفك المسموح."
+      throw "A ZIP entry resolves outside the destination folder."
     }
 
     $expandedBytes += [int64]$entry.Length
     if ($expandedBytes -gt 500MB) {
-      throw "حجم الملفات بعد فك الضغط يتجاوز الحد الآمن."
+      throw "Expanded archive exceeds the allowed size."
     }
 
     $isDirectory = $portableName.EndsWith('/')
@@ -89,15 +89,15 @@ try {
 
   $archive.Dispose()
   $archive = $null
-  "نجح فك ZIP. الملفات: $extractedFiles. الحجم بعد الفك: $expandedBytes بايت. الوجهة: $destinationFullPath" |
-    Set-Content -LiteralPath $logPath -Encoding UTF8
+  "ZIP extraction succeeded. Files: $extractedFiles. Expanded bytes: $expandedBytes. Destination: $destinationFullPath" |
+    Set-Content -LiteralPath $logPath -Encoding ASCII
   exit 0
 }
 catch {
   if ($archive) { $archive.Dispose() }
-  $message = "فشل فك ملف ZIP. المصدر: $ArchivePath. الوجهة: $DestinationPath. السبب: $($_.Exception.Message)"
+  $message = "ZIP extraction failed. Source: $ArchivePath. Destination: $DestinationPath. Reason: $($_.Exception.Message)"
   try {
-    $message | Set-Content -LiteralPath $logPath -Encoding UTF8
+    $message | Set-Content -LiteralPath $logPath -Encoding ASCII
   } catch {}
   [Console]::Error.WriteLine($message)
   exit 1
