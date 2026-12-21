@@ -31,6 +31,14 @@ try {
   Copy-Item -Path (Join-Path $serverSourceWindows "*") -Destination $serverTargetWindows -Recurse -Force
   Copy-Item -Path (Join-Path $publicSource "*") -Destination $publicTarget -Recurse -Force
 
+  # Windows PowerShell 5.1 treats UTF-8 files without a BOM as the active ANSI code page.
+  # Add a UTF-8 BOM to bundled PowerShell scripts so Arabic UI text remains valid on client machines.
+  $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+  Get-ChildItem -Path $tempRoot -Filter "*.ps1" -Recurse -File | ForEach-Object {
+    $scriptText = [IO.File]::ReadAllText($_.FullName)
+    [IO.File]::WriteAllText($_.FullName, $scriptText, $utf8Bom)
+  }
+
   Push-Location $serverTarget
   try {
     & npm.cmd install --omit=dev --no-audit --no-fund
