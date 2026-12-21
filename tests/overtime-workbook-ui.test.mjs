@@ -1,58 +1,39 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 
-const [page,app,model,style] = await Promise.all([
-  readFile(new URL('../overtime.html', import.meta.url), 'utf8'),
-  readFile(new URL('../assets/overtime.js', import.meta.url), 'utf8'),
-  readFile(new URL('../assets/overtime-model.js', import.meta.url), 'utf8'),
-  readFile(new URL('../assets/overtime.css', import.meta.url), 'utf8')
+const [page,app,css]=await Promise.all([
+  readFile(new URL("../overtime.html",import.meta.url),"utf8"),
+  readFile(new URL("../assets/overtime.js",import.meta.url),"utf8"),
+  readFile(new URL("../assets/overtime.css",import.meta.url),"utf8")
 ]);
 
-test('overtime page keeps access gating and loads the local calculation model', () => {
+test("new overtime page is RTL and still requires the Tools Center overtime permission",()=>{
+  assert.match(page,/<html lang="ar" dir="rtl">/);
   assert.match(page,/TG\.gate/);
   assert.match(page,/ids\.indexOf\('overtime'\)/);
-  assert.match(page,/assets\/overtime-model\.js/);
-  assert.match(page,/assets\/overtime\.js\?v=4/);
+  assert.match(page,/window\.OvertimeApp/);
 });
 
-test('overtime page provides full Excel backup and restore controls plus local reset', () => {
-  assert.match(page,/id="ot-export"/);
-  assert.match(page,/id="ot-import"/);
-  assert.match(page,/id="ot-import-file"/);
-  assert.match(page,/id="ot-clear"/);
-  assert.match(app,/function workbookSheets/);
-  assert.match(app,/function parseBackupWorkbook/);
-  assert.match(app,/function applyImported/);
-  assert.match(app,/function clearWorkData/);
-  assert.match(app,/function exportWorkbook/);
+test("overtime data is sent to the centralized API instead of local browser workbooks",()=>{
+  assert.match(app,/\/api\/overtime/);
+  assert.match(app,/X-Overtime-Session/);
+  assert.match(app,/TG\.getIdToken/);
+  assert.doesNotMatch(app,/localStorage|indexedDB|OTModel|workbookSheets|parseBackupWorkbook/);
+  assert.doesNotMatch(page,/ot-import|ot-export|استعادة من Excel|تصفير بيانات العمل/);
 });
 
-test('overtime state is held in memory and is not sent to external storage', () => {
-  assert.doesNotMatch(app,/localStorage|sessionStorage|indexedDB|fetch\s*\(/);
-  assert.match(page,/لا تُحفظ بيانات التكليفات أو الموظفين أو الساعات في قاعدة بيانات أو على الخادم/);
-  assert.match(app,/beforeunload/);
+test("interface includes login, daily shift entry, workflow, and report exports",()=>{
+  for(const token of ["ot-login-form","ot-shift-form","ot-batch-form","ot-policy-form","ot-holiday-form","ot-request-form"])assert.ok(app.includes(token));
+  assert.match(app,/approve-batch/);
+  assert.match(app,/return-batch/);
+  assert.match(app,/override-shift/);
+  assert.match(app,/exportReport/);
+  assert.match(app,/window\.print/);
 });
 
-test('overtime workflow includes daily wage workers, department tabs and two approval stages', () => {
-  assert.match(app,/عامل بدون رقم وظيفي/);
-  assert.match(app,/data-dept/);
-  assert.match(app,/approve-hours:/);
-  assert.match(app,/approve-pay:/);
-  assert.match(app,/سبب إعادة السجل للتعديل \(إلزامي\)/);
-  assert.match(app,/id="p-holidays"/);
-});
-
-test('overtime export includes company/employee payroll fields and full recovery payload', () => {
-  assert.match(app,/نسخة احتياطية/);
-  assert.match(app,/بدل المواصلات/);
-  assert.match(app,/مركز التكلفة/);
-  assert.match(app,/الإجمالي النهائي/);
-  assert.match(app,/logoDataUrl/);
-});
-
-test('overtime print and responsive styles are available', () => {
-  assert.match(style,/@media print/);
-  assert.match(style,/@media\(max-width:650px\)/);
-  assert.match(style,/ot-dept-tabs/);
+test("print CSS includes A4 landscape layout and signature footer",()=>{
+  assert.match(css,/@page\{size:A4 landscape/);
+  assert.match(css,/@media print/);
+  assert.match(app,/ot-signatures/);
 });
