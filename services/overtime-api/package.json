@@ -18,6 +18,7 @@
     "argon2":"^0.44.0",
     "@js-temporal/polyfill":"^0.5.1",
     "decimal.js":"^10.6.0",
+    "exceljs":"^4.4.0",
     "fastify":"^5.6.2",
     "pg":"^8.16.3"
   }
