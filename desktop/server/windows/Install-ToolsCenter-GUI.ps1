@@ -170,6 +170,15 @@ $panel.Anchor = "Top,Bottom,Left,Right"
 $panel.AutoScroll = $true
 $panel.BackColor = [System.Drawing.Color]::White
 $form.Controls.Add($panel)
+$guide = New-Object System.Windows.Forms.Label
+$guide.Text = "دليل الإعداد:`r`n1) تأكد من Node.js 22 أو أحدث وPostgreSQL.  2) حدد psql.exe من مجلد PostgreSQL\\bin.  3) اختر مكان ملفات الخادم.  4) حدد هل ستتصل أجهزة الموظفين عبر الشبكة أم ستجرب على هذا الكمبيوتر فقط، ثم أنشئ حساب مالك النظام."
+$guide.Location = New-Object System.Drawing.Point(30, 72)
+$guide.Size = New-Object System.Drawing.Size(790, 48)
+$guide.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
+$guide.ForeColor = [System.Drawing.Color]::FromArgb(55, 72, 92)
+$guide.BackColor = [System.Drawing.Color]::FromArgb(241, 246, 251)
+$guide.Font = New-Object System.Drawing.Font("Segoe UI", 9)
+$panel.Controls.Add($guide)
 $nodeLabel = New-Object System.Windows.Forms.Label
 $nodeLabel.Text = if ($nodeOk) { "Node.js: $nodeVersion - تم العثور عليه" } else { "Node.js: غير موجود أو يحتاج إلى الإصدار 22 على الأقل" }
 $nodeLabel.Location = New-Object System.Drawing.Point(470, 12)
@@ -184,9 +193,9 @@ $pgLabel.Size = New-Object System.Drawing.Size(350, 25)
 $pgLabel.TextAlign = "MiddleRight"
 $pgLabel.ForeColor = if ($pgOk) { [System.Drawing.Color]::DarkGreen } else { [System.Drawing.Color]::Firebrick }
 $panel.Controls.Add($pgLabel)
-$y = 82
+$y = 135
 $psqlPathBox = New-TextBox $psqlPath
-Add-Field $panel "مسار أداة PostgreSQL (psql.exe)" $psqlPathBox $y 350
+Add-Field $panel "ملف PostgreSQL (psql.exe)" $psqlPathBox $y 350
 $psqlBrowse = New-Object System.Windows.Forms.Button
 $psqlBrowse.Text = "تحديد psql..."
 $psqlBrowse.Location = New-Object System.Drawing.Point(80, $y)
@@ -202,11 +211,18 @@ $psqlBrowse.Add_Click({
   }
 })
 $panel.Controls.Add($psqlBrowse)
+$psqlHint = New-Object System.Windows.Forms.Label
+$psqlHint.Text = "اختر psql.exe من مجلد bin داخل تثبيت PostgreSQL، وليس postgres.exe. مثال: C:\\Program Files\\PostgreSQL\\16\\bin\\psql.exe"
+$psqlHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
+$psqlHint.Size = New-Object System.Drawing.Size(790, 25)
+$psqlHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
+$psqlHint.ForeColor = [System.Drawing.Color]::DimGray
+$panel.Controls.Add($psqlHint)
 $psqlPathBox.Add_TextChanged({ Update-PsqlStatus })
-$y += 45
+$y += 70
 
 $pathBox = New-TextBox $DefaultInstallRoot
-Add-Field $panel "مكان تثبيت ملفات الخادم" $pathBox $y 350
+Add-Field $panel "مجلد ملفات الخادم" $pathBox $y 350
 $browse = New-Object System.Windows.Forms.Button
 $browse.Text = "استعراض..."
 $browse.Location = New-Object System.Drawing.Point(80, $y)
@@ -219,14 +235,28 @@ $browse.Add_Click({
   if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $pathBox.Text = $dialog.SelectedPath }
 })
 $panel.Controls.Add($browse)
-$y += 45
+$pathHint = New-Object System.Windows.Forms.Label
+$pathHint.Text = "هذا هو مكان ملفات تشغيل الخادم. تبقى قاعدة البيانات والإعدادات والشهادات والنسخ الاحتياطية في مجلد بيانات مستقل لحمايتها من الاستبدال."
+$pathHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
+$pathHint.Size = New-Object System.Drawing.Size(790, 25)
+$pathHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
+$pathHint.ForeColor = [System.Drawing.Color]::DimGray
+$panel.Controls.Add($pathHint)
+$y += 70
 $modeBox = New-Object System.Windows.Forms.ComboBox
 $modeBox.DropDownStyle = "DropDownList"
 [void]$modeBox.Items.Add("الشبكة المحلية - أجهزة الموظفين ستتصل بهذا الخادم")
 [void]$modeBox.Items.Add("تجربة محلية - هذا الكمبيوتر فقط")
 $modeBox.SelectedIndex = 0
 Add-Field $panel "طريقة التشغيل" $modeBox $y 440
-$y += 45
+$modeHint = New-Object System.Windows.Forms.Label
+$modeHint.Text = "اختر الشبكة المحلية إذا كنت ستربط أجهزة الموظفين بهذا الخادم. اختر التجربة المحلية للاختبار على هذا الكمبيوتر فقط."
+$modeHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
+$modeHint.Size = New-Object System.Drawing.Size(790, 25)
+$modeHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
+$modeHint.ForeColor = [System.Drawing.Color]::DimGray
+$panel.Controls.Add($modeHint)
+$y += 70
 $ipBox = New-Object System.Windows.Forms.ComboBox
 $ipBox.DropDownStyle = "DropDownList"
 foreach ($ip in $ipList) { [void]$ipBox.Items.Add($ip) }
