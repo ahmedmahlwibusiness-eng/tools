@@ -9,7 +9,7 @@ if (process.env.TC_ALLOW_OVERTIME_MIGRATION !== "true") {
 }
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
 const databaseUrl = new URL(process.env.DATABASE_URL);
-const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, ""));
+const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\/+/, ""));
 if (databaseName !== "tools_center" || process.env.TC_CONFIRM_OVERTIME_DATABASE !== requiredConfirmation) {
   throw new Error("Refusing overtime migration: only the dedicated local Tools Center database is allowed.");
 }
