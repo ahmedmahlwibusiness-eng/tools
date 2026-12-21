@@ -110,6 +110,8 @@ test("unified installer shows employee onboarding fields only for employee role"
   assert.match(nsis, /NSD_OnClick\} \$TC_SERVER_RADIO TC_RoleSelectionChanged/);
   assert.match(nsis, /NSD_OnClick\} \$TC_CLIENT_RADIO TC_RoleSelectionChanged/);
   assert.match(nsis, /ShowWindow \$TC_ONBOARDING_LABEL \$\{SW_HIDE\}/);
+  assert.match(nsis, /ShowWindow \$TC_CLIENT_HINT \$\{SW_HIDE\}/);
+  assert.match(nsis, /ShowWindow \$TC_CLIENT_HINT \$\{SW_SHOW\}/);
   assert.match(nsis, /ShowWindow \$TC_ONBOARDING_PATH \$\{SW_HIDE\}/);
   assert.match(nsis, /ShowWindow \$TC_BROWSE_BUTTON \$\{SW_HIDE\}/);
   assert.match(nsis, /ShowWindow \$TC_ONBOARDING_LABEL \$\{SW_SHOW\}/);
@@ -120,6 +122,17 @@ test("unified installer shows employee onboarding fields only for employee role"
   assert.match(nsis, /جهاز موظف/);
   assert.ok(nsis.includes('${NSD_SetText} $TC_INSTALL_STATUS'));
   assert.match(nsis, /StrCmp \$TC_ONBOARDING_ZIP "" tc_next_disable/);
+});
+
+test("installer role page controls fit inside the NSIS page without clipping", async () => {
+  const nsis = await read("../desktop/client/build/installer.nsh");
+  const controls = [...nsis.matchAll(/\$\{NSD_Create(?:Label|RadioButton|Text|Button)\}\s+\S+\s+(\d+)\s+\S+\s+(\d+)u/g)]
+    .map(match => ({top: Number(match[1]), height: Number(match[2])}));
+  assert.ok(controls.length >= 10);
+  assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 250);
+  assert.doesNotMatch(nsis, /TC_PATH_GUIDE|TC_ONBOARDING_NOTE/);
+  assert.match(nsis, /TC_CLIENT_HINT/);
+  assert.ok(nsis.includes("nsDialogs::SetRTL 1"));
 });
 
 test("unified installer requires a valid installation folder before the Next step", async () => {
