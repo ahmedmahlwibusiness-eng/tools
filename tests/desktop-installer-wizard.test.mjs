@@ -112,7 +112,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.15");
+  assert.equal(pkg.version, "0.1.16");
   assert.equal(pkg.build.nsis.perMachine, true);
   assert.equal(pkg.build.nsis.allowElevation, true);
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
@@ -128,6 +128,19 @@ test("single Windows installer asks for device role and embeds the server payloa
   assert.match(workflow, /Build server payload embedded in the unified installer/);
   assert.match(workflow, /Tools-Center-Server\.zip/);
   assert.doesNotMatch(workflow, /Upload central server bundle/);
+});
+
+test("classic supplied installer icon is rebuilt with a validated 256px frame", async () => {
+  const iconSource = await read("../desktop/client/build/tools-center-icon.png.b64");
+  const iconBuilder = await read("../scripts/Build-ToolsCenterIcon.ps1");
+  const workflow = await read("../.github/workflows/desktop-client-build.yml");
+  assert.match(iconSource, /^iVBORw0KGgo/);
+  assert.match(iconBuilder, /16, 24, 32, 48, 64, 128, 256/);
+  assert.match(iconBuilder, /required 256x256 image/);
+  assert.match(workflow, /Build and verify 256px Tools Center icon/);
+  assert.match(workflow, /Build-ToolsCenterIcon\.ps1/);
+  assert.match(workflow, /WIN_CSC_LINK: \$\{\{ secrets\.WIN_CSC_LINK \}\}/);
+  assert.match(workflow, /WIN_CSC_KEY_PASSWORD: \$\{\{ secrets\.WIN_CSC_KEY_PASSWORD \}\}/);
 });
 
 test("unified installer shows employee onboarding fields only for employee role", async () => {
@@ -159,15 +172,20 @@ test("installer role page controls fit above the footer and both browse buttons 
   assert.match(nsis, /2\. مجلد التثبيت على هذا الجهاز/);
   assert.match(nsis, /3\. حزمة ربط الموظفين ZIP/);
   const textRows = [...nsis.matchAll(/\$\{NSD_CreateText\}\s+0\s+(\d+)\s+77%\s+17u/g)];
-  const browseRows = [...nsis.matchAll(/\$\{NSD_CreateButton\}\s+79%\s+(\d+)\s+21%\s+18u/g)];
+  const browseRows = [...nsis.matchAll(/\$\{NSD_CreateButton\}\s+79%\s+(\d+)\s+21%\s+17u/g)];
   assert.equal(textRows.length, 2);
   assert.equal(browseRows.length, 2);
+  assert.deepEqual(textRows.map(match => Number(match[1])), [85, 132]);
+  assert.deepEqual(browseRows.map(match => Number(match[1])), [85, 132]);
   for (let i = 0; i < 2; i++) {
     const textCenter = Number(textRows[i][1]) + 8.5;
-    const buttonCenter = Number(browseRows[i][1]) + 9;
-    assert.ok(Math.abs(textCenter - buttonCenter) <= 0.5);
+    const buttonCenter = Number(browseRows[i][1]) + 8.5;
+    assert.equal(textCenter, buttonCenter);
     assert.ok(Number(textRows[i][1]) + 17 <= 150);
   }
+  assert.match(nsis, /NSD_CreateLabel\} 0 104 100% 12u/);
+  assert.match(nsis, /NSD_CreateLabel\} 0 118 100% 12u/);
+  assert.ok(102 < 104 && 116 < 118 && 130 < 132);
   assert.doesNotMatch(nsis, /TC_PATH_GUIDE|TC_ONBOARDING_NOTE/);
   assert.match(nsis, /TC_CLIENT_HINT/);
   assert.ok(nsis.includes("nsDialogs::SetRTL 1"));
