@@ -29,9 +29,12 @@ $uri = $null
 if (-not [Uri]::TryCreate($serverUrl, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -ne "https" -or $uri.Port -ne 8787) {
   throw "عنوان الخادم الموجود في ملف الإعداد غير صالح."
 }
-if ($uri.Host -ne $hostName) { throw "اسم الخادم لا يطابق عنوان الاتصال." }
-if ($hostName -notmatch "^[a-z0-9.-]{1,253}$") { throw "اسم الخادم غير صالح." }
-if ($serverIp -notmatch "^\d{1,3}(\.\d{1,3}){3}$") { throw "عنوان IPv4 للخادم غير صالح." }
+$parsedServerIp = $null
+if (-not [System.Net.IPAddress]::TryParse($serverIp, [ref]$parsedServerIp) -or $parsedServerIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
+  throw "عنوان IPv4 للخادم غير صالح."
+}
+if ($uri.Host -ne $serverIp) { throw "يجب أن يستخدم اتصال جهاز الموظف عنوان IPv4 المعتمد للخادم." }
+if ($hostName -and $hostName -notmatch "^[a-z0-9.-]{1,253}$") { throw "اسم DNS البديل للخادم غير صالح." }
 
 $rootCertificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($certificatePath)
 $alreadyTrusted = Get-ChildItem -Path "Cert:\LocalMachine\Root" |
@@ -41,23 +44,7 @@ if (-not $alreadyTrusted) {
   Import-Certificate -FilePath $certificatePath -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
 }
 
-$hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
-$hostEntryFound = $false
-foreach ($line in @(Get-Content -LiteralPath $hostsPath -ErrorAction Stop)) {
-  $clean = ($line -split "#", 2)[0].Trim()
-  if (-not $clean) { continue }
-  $parts = @($clean -split "\s+" | Where-Object { $_ })
-  if ($parts.Count -ge 2 -and @($parts[1..($parts.Count - 1)] | ForEach-Object { $_.ToLowerInvariant() }) -contains $hostName) {
-    if ($parts[0] -ne $serverIp) {
-      throw "يوجد اسم الخادم في ملف hosts بعنوان مختلف ($($parts[0])). لم يتم استبدال أي سجل."
-    }
-    $hostEntryFound = $true
-  }
-}
-if (-not $hostEntryFound) {
-  Add-Content -LiteralPath $hostsPath -Value ([Environment]::NewLine + "# Tools Center managed entry" + [Environment]::NewLine + $serverIp + " " + $hostName) -Encoding ASCII
-}
-
+Write-Host "يستخدم جهاز الموظف عنوان IPv4 مباشرة؛ لا حاجة لتعديل ملف hosts أو DNS."
 $dataRoot = Join-Path $env:ProgramData "ToolsCenter"
 New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
 $configPath = Join-Path $dataRoot "client-connection.json"
