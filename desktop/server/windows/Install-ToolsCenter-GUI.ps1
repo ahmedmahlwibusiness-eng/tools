@@ -28,14 +28,67 @@ function Find-Node {
   return $null
 }
 function Find-Psql {
+  $candidates = New-Object System.Collections.Generic.List[string]
+  $addCandidate = {
+    param([string]$value)
+    if ([string]::IsNullOrWhiteSpace($value)) { return }
+    $value = [Environment]::ExpandEnvironmentVariables($value.Trim().Trim('"'))
+    if (Test-Path -LiteralPath $value -PathType Leaf) {
+      if ([IO.Path]::GetFileName($value) -ieq "psql.exe") { $candidates.Add([IO.Path]::GetFullPath($value)) }
+      return
+    }
+    if (Test-Path -LiteralPath $value -PathType Container) {
+      foreach ($candidate in @((Join-Path $value "psql.exe"),(Join-Path $value "bin\psql.exe"))) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $candidates.Add([IO.Path]::GetFullPath($candidate)) }
+      }
+    }
+  }
+
   $command = Get-Command psql.exe -ErrorAction SilentlyContinue
-  if ($command) { return $command.Source }
-  $root = Join-Path $env:ProgramFiles "PostgreSQL"
-  if (Test-Path -LiteralPath $root) {
-    $found = Get-ChildItem -Path $root -Filter psql.exe -Recurse -File -ErrorAction SilentlyContinue |
-      Where-Object { $_.Directory.Name -eq "bin" } |
-      Sort-Object FullName -Descending | Select-Object -First 1
-    if ($found) { return $found.FullName }
+  if ($command -and $command.Source) { & $addCandidate $command.Source }
+  foreach ($variable in @("PGBIN","PGHOME","POSTGRES_HOME","POSTGRESQL_HOME")) {
+    $value = [Environment]::GetEnvironmentVariable($variable)
+    if ($value) { & $addCandidate $value }
+  }
+
+  foreach ($registryRoot in @("HKLM:\SOFTWARE\PostgreSQL\Installations","HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations")) {
+    if (Test-Path -LiteralPath $registryRoot) {
+      foreach ($key in @(Get-ChildItem -LiteralPath $registryRoot -ErrorAction SilentlyContinue)) {
+        $properties = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+        foreach ($propertyName in @("Base Directory","BaseDirectory","Install Path","InstallPath")) {
+          $property = $properties.PSObject.Properties[$propertyName]
+          if ($property -and $property.Value) { & $addCandidate ([string]$property.Value) }
+        }
+      }
+    }
+  }
+
+  try {
+    foreach ($service in @(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { $_.Name -like "postgresql*" -or $_.DisplayName -like "*PostgreSQL*" })) {
+      $servicePath = [string]$service.PathName
+      $executable = $null
+      if ($servicePath -match '^\s*"([^"]+\.exe)"') { $executable = $Matches[1] }
+      elseif ($servicePath -match '^\s*(.+?\.exe)(?:\s|$)') { $executable = $Matches[1] }
+      if ($executable -and (Test-Path -LiteralPath $executable -PathType Leaf)) {
+        & $addCandidate (Split-Path -Parent $executable)
+      }
+    }
+  } catch {}
+
+  foreach ($root in @(
+    (Join-Path $env:ProgramFiles "PostgreSQL"),
+    (Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "PostgreSQL"),
+    (Join-Path $env:LOCALAPPDATA "Programs\PostgreSQL")
+  )) {
+    if (Test-Path -LiteralPath $root -PathType Container) {
+      foreach ($versionDirectory in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+        & $addCandidate $versionDirectory.FullName
+      }
+    }
+  }
+
+  foreach ($candidate in $candidates | Select-Object -Unique) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
   }
   return $null
 }
@@ -132,6 +185,26 @@ $pgLabel.TextAlign = "MiddleRight"
 $pgLabel.ForeColor = if ($pgOk) { [System.Drawing.Color]::DarkGreen } else { [System.Drawing.Color]::Firebrick }
 $panel.Controls.Add($pgLabel)
 $y = 82
+$psqlPathBox = New-TextBox $psqlPath
+Add-Field $panel "مسار أداة PostgreSQL (psql.exe)" $psqlPathBox $y 350
+$psqlBrowse = New-Object System.Windows.Forms.Button
+$psqlBrowse.Text = "تحديد psql..."
+$psqlBrowse.Location = New-Object System.Drawing.Point(80, $y)
+$psqlBrowse.Size = New-Object System.Drawing.Size(105, 30)
+$psqlBrowse.Add_Click({
+  $dialog = New-Object System.Windows.Forms.OpenFileDialog
+  $dialog.Title = "حدد ملف psql.exe داخل مجلد PostgreSQL"
+  $dialog.Filter = "PostgreSQL command line (psql.exe)|psql.exe|Executable files (*.exe)|*.exe"
+  $dialog.CheckFileExists = $true
+  $dialog.Multiselect = $false
+  if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    $psqlPathBox.Text = $dialog.FileName
+  }
+})
+$panel.Controls.Add($psqlBrowse)
+$psqlPathBox.Add_TextChanged({ Update-PsqlStatus })
+$y += 45
+
 $pathBox = New-TextBox $DefaultInstallRoot
 Add-Field $panel "مكان تثبيت ملفات الخادم" $pathBox $y 350
 $browse = New-Object System.Windows.Forms.Button
@@ -221,7 +294,27 @@ $modeBox.Add_SelectedIndexChanged({
   $ipBox.Enabled = $lan
   $hostBox.Enabled = $lan
 })
-$installButton.Enabled = ($nodeOk -and $pgOk)
+function Update-PsqlStatus {
+  $candidate = $psqlPathBox.Text.Trim().Trim('"')
+  $valid = $false
+  $detectedVersion = ""
+  if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf) -and [IO.Path]::GetFileName($candidate) -ieq "psql.exe") {
+    try {
+      $detectedVersion = (& $candidate --version 2>$null | Out-String).Trim()
+      $valid = ($LASTEXITCODE -eq 0 -and $detectedVersion -match "^psql \(PostgreSQL\)")
+    } catch { $valid = $false }
+  }
+  $script:pgOk = $valid
+  if ($valid) {
+    $pgLabel.Text = "PostgreSQL: $detectedVersion - تم العثور عليه"
+    $pgLabel.ForeColor = [System.Drawing.Color]::DarkGreen
+  } else {
+    $pgLabel.Text = "PostgreSQL: حدد ملف psql.exe الصحيح"
+    $pgLabel.ForeColor = [System.Drawing.Color]::Firebrick
+  }
+  $installButton.Enabled = ($nodeOk -and $valid)
+}
+Update-PsqlStatus
 $script:setupProcess = $null
 $script:setupTimer = New-Object System.Windows.Forms.Timer
 $script:setupTimer.Interval = 800
@@ -234,6 +327,10 @@ $installButton.Add_Click({
     if (-not $installRoot) { throw "حدد مكان تثبيت ملفات الخادم." }
     $driveRoot = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($installRoot))
     if (-not (Test-Path -LiteralPath $driveRoot)) { throw "القرص المحدد غير متاح." }
+    $selectedPsql = $psqlPathBox.Text.Trim().Trim('"')
+    if (-not (Test-Path -LiteralPath $selectedPsql -PathType Leaf) -or [IO.Path]::GetFileName($selectedPsql) -ine "psql.exe") {
+      throw "حدد ملف psql.exe الصحيح من مجلد PostgreSQL قبل بدء التثبيت."
+    }
     if ($modeBox.SelectedIndex -eq 0 -and $ipBox.SelectedItem -eq $null) { throw "لم يتم العثور على عنوان IPv4. تحقق من اتصال الشبكة." }
     if ($modeBox.SelectedIndex -eq 0 -and $hostBox.Text.Trim() -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم الخادم الداخلي غير صالح." }
     if ($pgPortBox.Text.Trim() -notmatch "^\d{1,5}$" -or [int]$pgPortBox.Text.Trim() -lt 1 -or [int]$pgPortBox.Text.Trim() -gt 65535) { throw "منفذ PostgreSQL غير صالح." }
@@ -252,6 +349,7 @@ $installButton.Add_Click({
       hostName = $hostBox.Text.Trim().ToLowerInvariant()
       pgPort = $pgPortBox.Text.Trim()
       pgAdmin = $pgAdminBox.Text.Trim()
+      psqlPath = $psqlPathBox.Text.Trim().Trim('"')
       pgPassword = $pgPasswordBox.Text
       displayName = $ownerNameBox.Text.Trim()
       ownerUsername = $ownerUsernameBox.Text.Trim().ToLowerInvariant()
