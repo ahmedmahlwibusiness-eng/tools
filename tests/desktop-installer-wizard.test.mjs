@@ -76,11 +76,21 @@ test("server installer provides a GUI folder picker and automatic prerequisite d
   assert.match(script, /PGPASSWORD/);
 });
 
+test("server GUI cleanup safely ignores an unset temporary file and preserves the original validation error", async () => {
+  const gui = await read("../desktop/server/windows/Install-ToolsCenter-GUI.ps1");
+  assert.match(gui, /function Remove-SetupTempFile\(\[string\]\$FilePath\)/);
+  assert.match(gui, /IsNullOrWhiteSpace\(\$FilePath\)/);
+  assert.match(gui, /Remove-SetupTempFile -FilePath \$script:configPath/);
+  assert.match(gui, /IsNullOrWhiteSpace\(\$selectedPsql\)/);
+  assert.match(gui, /المسار المحدد ليس ملف psql\.exe صالحاً/);
+  assert.doesNotMatch(gui, /Remove-Item -LiteralPath \$script:configPath/);
+});
+
 test("single Windows installer asks for device role and embeds the server payload", async () => {
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.9");
+  assert.equal(pkg.version, "0.1.10");
   assert.equal(pkg.build.nsis.perMachine, true);
   assert.equal(pkg.build.nsis.allowElevation, true);
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
