@@ -252,6 +252,7 @@ async function launchApprovedInstaller(installerPath, campaignId, version, sha25
   const child = spawn("powershell.exe", [
     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", helperScript,
     "-InstallerPath", installerPath,
+    "-ExpectedSha256", sha256,
     "-ApplicationPath", process.execPath,
     "-OldProcessId", String(process.pid)
   ], { detached: true, windowsHide: true, stdio: "ignore" });
