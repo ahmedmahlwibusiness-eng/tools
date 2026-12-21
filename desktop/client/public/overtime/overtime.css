@@ -80,3 +80,5 @@ a{color:inherit}
   .ot-table th,.ot-table td{padding:5px 4px;font-size:8pt}
   .ot-signatures{break-inside:avoid}
 }
+.ot-beta-tag{display:inline-flex;align-items:center;padding:3px 9px;border:1px solid #e8d2a5;border-radius:30px;background:#fff2d8;color:#8c5c10;font-size:10px;font-weight:900}
+.ot-beta-launch-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
