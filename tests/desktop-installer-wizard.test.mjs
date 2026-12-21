@@ -4,6 +4,20 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
+test("server installer repairs ownership before reading an existing protected server.env", async () => {
+  const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  const aclStart = script.indexOf("function Set-ToolsCenterPrivateAcl");
+  const dataRootStart = script.indexOf('$dataRoot = Join-Path $env:ProgramData "ToolsCenter"');
+  const aclFunction = script.slice(aclStart, dataRootStart);
+  assert.ok(aclStart >= 0 && dataRootStart > aclStart);
+  assert.match(aclFunction, /takeown\.exe/);
+  assert.match(aclFunction, /& \$takeown \/F \$Path \/A \/D Y/);
+  assert.match(aclFunction, /icacls\.exe/);
+  assert.match(aclFunction, /Get-Acl -LiteralPath \$Path/);
+  assert.ok(script.indexOf("Set-ToolsCenterPrivateAcl -Path $envFile") < script.indexOf("Get-Content -LiteralPath $envFile"));
+  assert.doesNotMatch(aclFunction, /\/T/);
+});
+
 test("Windows first-run wizard validates prerequisites and refuses existing database identities", async () => {
   const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
   assert.match(script, /Node\.js 22/);
