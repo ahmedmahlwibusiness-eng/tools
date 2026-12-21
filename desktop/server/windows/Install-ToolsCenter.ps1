@@ -28,13 +28,76 @@ $node = Get-Command node.exe -ErrorAction SilentlyContinue
 if (-not $node) { throw "ثبّت Node.js 22 أو أحدث على الخادم ثم أعد المحاولة." }
 $nodeVersion = (& $node.Source --version).Trim()
 if ($nodeVersion -notmatch "^v?(\d+)\." -or [int]$Matches[1] -lt 22) { throw "إصدار Node.js يجب أن يكون 22 أو أحدث." }
-$psql = Get-Command psql.exe -ErrorAction SilentlyContinue
-if (-not $psql) {
-  $pgRoot = Join-Path $env:ProgramFiles "PostgreSQL"
-  if (Test-Path $pgRoot) { $psql = Get-ChildItem $pgRoot -Filter psql.exe -Recurse -File | Sort-Object FullName -Descending | Select-Object -First 1 }
+function Find-PsqlPath([string]$ConfiguredPath = "") {
+  if (-not [string]::IsNullOrWhiteSpace($ConfiguredPath)) {
+    $selected = [Environment]::ExpandEnvironmentVariables($ConfiguredPath.Trim().Trim('"'))
+    if ((Test-Path -LiteralPath $selected -PathType Leaf) -and [IO.Path]::GetFileName($selected) -ieq "psql.exe") {
+      return [IO.Path]::GetFullPath($selected)
+    }
+    throw "مسار psql.exe المحدد غير صالح. اختر ملف psql.exe من مجلد PostgreSQL."
+  }
+
+  $command = Get-Command psql.exe -ErrorAction SilentlyContinue
+  if ($command -and $command.Source -and (Test-Path -LiteralPath $command.Source -PathType Leaf)) {
+    return [IO.Path]::GetFullPath($command.Source)
+  }
+
+  $roots = @(
+    (Join-Path $env:ProgramFiles "PostgreSQL"),
+    (Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "PostgreSQL"),
+    (Join-Path $env:LOCALAPPDATA "Programs\PostgreSQL")
+  )
+  foreach ($registryRoot in @("HKLM:\SOFTWARE\PostgreSQL\Installations","HKLM:\SOFTWARE\WOW6432Node\PostgreSQL\Installations")) {
+    if (Test-Path -LiteralPath $registryRoot) {
+      foreach ($key in @(Get-ChildItem -LiteralPath $registryRoot -ErrorAction SilentlyContinue)) {
+        $properties = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
+        foreach ($propertyName in @("Base Directory","BaseDirectory","Install Path","InstallPath")) {
+          $property = $properties.PSObject.Properties[$propertyName]
+          if ($property -and $property.Value) {
+            $base = [Environment]::ExpandEnvironmentVariables([string]$property.Value)
+            foreach ($candidate in @((Join-Path $base "bin\psql.exe"),(Join-Path $base "psql.exe"))) {
+              if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  try {
+    foreach ($service in @(Get-CimInstance Win32_Service -ErrorAction Stop | Where-Object { $_.Name -like "postgresql*" -or $_.DisplayName -like "*PostgreSQL*" })) {
+      $servicePath = [string]$service.PathName
+      $executable = $null
+      if ($servicePath -match '^\s*"([^"]+\.exe)"') { $executable = $Matches[1] }
+      elseif ($servicePath -match '^\s*(.+?\.exe)(?:\s|$)') { $executable = $Matches[1] }
+      if ($executable -and (Test-Path -LiteralPath $executable -PathType Leaf)) {
+        $candidate = Join-Path (Split-Path -Parent $executable) "psql.exe"
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
+      }
+    }
+  } catch {}
+
+  foreach ($root in $roots) {
+    if (Test-Path -LiteralPath $root -PathType Container) {
+      foreach ($versionDirectory in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+        $candidate = Join-Path $versionDirectory.FullName "bin\psql.exe"
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return [IO.Path]::GetFullPath($candidate) }
+      }
+    }
+  }
+  return $null
 }
-if (-not $psql) { throw "ثبّت PostgreSQL على الخادم أولاً، ثم أعد تشغيل المعالج." }
-$psqlPath = if ($psql.Source) { $psql.Source } else { $psql.FullName }
+
+$configuredPsqlPath = if ($config) { [string]$config.psqlPath } else { "" }
+$psqlPath = Find-PsqlPath $configuredPsqlPath
+if (-not $psqlPath) {
+  throw "لم يتم العثور على psql.exe. قد يكون PostgreSQL مثبتاً دون أدوات سطر الأوامر. أعد فتح المعالج وحدد ملف psql.exe يدوياً."
+}
+$psqlVersion = (& $psqlPath --version 2>$null | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $psqlVersion -notmatch "^psql \(PostgreSQL\)") {
+  throw "ملف psql.exe المحدد لا يعمل أو ليس أداة PostgreSQL الصحيحة."
+}
+
 $sourceServer = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $sourceClient = (Resolve-Path (Join-Path $sourceServer "..\client")).Path
 if (-not (Test-Path (Join-Path $sourceServer "node_modules\pg")) -or -not (Test-Path (Join-Path $sourceClient "public\index.html"))) {
