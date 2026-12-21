@@ -114,32 +114,20 @@ Function TC_RefreshNextButton
   ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
 
-  StrCmp $TC_INSTALL_DIR "" tc_path_missing
-  IfFileExists "$TC_INSTALL_DIR\." 0 tc_path_invalid
-  ${NSD_SetText} $TC_INSTALL_STATUS "✓ تم تحديد مجلد تثبيت صالح."
+  ${NSD_SetText} $TC_INSTALL_STATUS "اختر مجلد تثبيت صالحاً قبل المتابعة."
+  StrCmp $TC_INSTALL_DIR "" tc_next_disable
+  IfFileExists "$TC_INSTALL_DIR\." 0 tc_next_disable
+  ${NSD_SetText} $TC_INSTALL_STATUS "✓ مجلد التثبيت صالح."
 
   ${NSD_GetState} $TC_CLIENT_RADIO $0
   ${If} $0 == 1
+    ${NSD_SetText} $TC_INSTALL_STATUS "✓ المجلد صالح. اختر حزمة ربط الموظفين ZIP للمتابعة."
     ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
-    StrCmp $TC_ONBOARDING_ZIP "" tc_package_missing
-    IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_package_missing
+    StrCmp $TC_ONBOARDING_ZIP "" tc_next_disable
+    IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_next_disable
   ${EndIf}
 
-  Goto tc_next_enable
-
-  tc_package_missing:
-  ${NSD_SetText} $TC_INSTALL_STATUS "✓ مسار التثبيت صالح؛ اختر حزمة ربط الموظفين ZIP للمتابعة."
-  Goto tc_next_disable
-
-  tc_path_missing:
-  ${NSD_SetText} $TC_INSTALL_STATUS "اختر مجلد التثبيت أولاً؛ زر التالي سيبقى معطلاً حتى ذلك الحين."
-  Goto tc_next_disable
-
-  tc_path_invalid:
-  ${NSD_SetText} $TC_INSTALL_STATUS "المجلد المحدد غير موجود أو ليس مجلداً. استخدم زر اختيار مجلد."
-  Goto tc_next_disable
-
-  tc_next_enable:
+  ${NSD_SetText} $TC_INSTALL_STATUS "✓ اكتملت الاختيارات المطلوبة. يمكنك المتابعة."
   EnableWindow $TC_NEXT_BUTTON 1
   Return
 
