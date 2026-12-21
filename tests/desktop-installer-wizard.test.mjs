@@ -82,8 +82,8 @@ test("single Windows installer asks for device role and embeds the server payloa
 
 test("installer ZIP extraction rejects traversal paths and oversized payloads", async () => {
   const helper = await read("../desktop/client/windows/Expand-ToolsCenterZip.ps1");
-  assert.match(helper, /Path\.IsPathRooted/);
-  assert.match(helper, /\.\.\(/);
+  assert.ok(helper.includes("IsPathRooted"));
+  assert.ok(helper.includes("(^|/)\\.\\.(/|$)"));
   assert.match(helper, /500MB/);
   assert.match(helper, /Expand-Archive/);
 });

@@ -41,10 +41,15 @@ jobs:
       - name: Check desktop sources
         working-directory: desktop/client
         run: npm run check
-      - name: Set unified release version
+      - name: Set unified release version when it differs
         working-directory: desktop/client
         shell: pwsh
-        run: npm version "$env:RELEASE_VERSION" --no-git-tag-version
+        run: |
+          $currentVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($currentVersion -ne $env:RELEASE_VERSION) {
+            npm version "$env:RELEASE_VERSION" --no-git-tag-version
+            if ($LASTEXITCODE -ne 0) { throw "Could not set the requested release version." }
+          }
       - name: Parse PowerShell installer and updater scripts
         shell: pwsh
         run: |
