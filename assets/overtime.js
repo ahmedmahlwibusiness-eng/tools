@@ -145,7 +145,7 @@ async function renderDaily(){
  textarea('ملاحظات','notes')+
  '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ الوردية وحساب الساعات</button>'+button('عرض الدفعة','open-batch',current.batch_id)+'</div></form>')+
  '<hr class="ot-divider"><h3>الورديات المسجلة</h3>'+shiftTable
- :empty('أنشئ دفعة أولاً من قسم الدفعات قبل تسجيل الورديات.')));
+ :empty('أنشئ دفعة أولاً من قسم الدفعات قبل تسجيل الورديات.'));
 }
 function renderReview(){
  var list=batches.filter(function(b){
@@ -183,7 +183,7 @@ function renderEmployees(){
  '<div class="ot-check-list">'+departments.map(function(d){return '<span class="ot-tag">'+esc(d.code)+' · '+esc(d.name)+'</span>';}).join('')+'</div>'):'');
 }
 async function renderUsers(){
- var r=await api('/v1/users'),users=r.users||[];
+ var r=await api('/v1/users'),users=r.users||[];window.__otUsers=users;
  viewRoot.innerHTML=panel('إنشاء حسابات النظام','<form id="ot-user-form" class="ot-form">'+
  field('اسم المستخدم','username','text','required autocomplete="off"')+
  field('اسم الموظف/العرض','fullName','text','required')+
@@ -407,7 +407,7 @@ async function start(){
    finally{b.disabled=false;}
   });
   $('#ot-logout').addEventListener('click',function(){serviceToken='';user=null;company=null;appBox.hidden=true;loginBox.hidden=false;loginForm.reset();loginMessage('تم تسجيل الخروج من حساب الأجر الإضافي.');});
-  loginForm.addEventListener('submit',submitHandler,{once:false});
+  
  }catch(e){loginMessage(e.message,'error');}
 }
 window.OvertimeApp={start:start};
