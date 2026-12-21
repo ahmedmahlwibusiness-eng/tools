@@ -9,7 +9,7 @@ test("PostgreSQL excludes exact and partial overlaps when shifts are reserved",{
   const companyId=company.rows[0].company_id;
   try{
     const dept=await pool.query("INSERT INTO departments(company_id,code,name) VALUES($1,'TEST','قسم اختبار') RETURNING department_id",[companyId]);
-    const user=await pool.query("INSERT INTO users(company_id,username,full_name,password_hash,role) VALUES($1,$2,'اختبار','not-used','department_head') RETURNING user_id",
+    const user=await pool.query("INSERT INTO users(company_id,username,full_name,password_hash,role) VALUES($1,$2,'اختبار','not-used','system_admin') RETURNING user_id",
       [companyId,"test-"+crypto.randomUUID()]);
     const emp=await pool.query("INSERT INTO employees(company_id,department_id,employee_no,full_name,hourly_rate) VALUES($1,$2,'E-01','موظف الاختبار',100) RETURNING employee_id",
       [companyId,dept.rows[0].department_id]);
