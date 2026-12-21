@@ -408,7 +408,7 @@ $installButton.Add_Click({
       throw "المسار المحدد ليس ملف psql.exe صالحاً. اختر الملف psql.exe من مجلد PostgreSQL\\bin."
     }
     if ($modeBox.SelectedIndex -eq 0 -and $ipBox.SelectedItem -eq $null) { throw "لم يتم العثور على عنوان IPv4. تحقق من اتصال الشبكة." }
-    if ($modeBox.SelectedIndex -eq 0 -and $hostBox.Text.Trim() -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم الخادم الداخلي غير صالح." }
+    if ($modeBox.SelectedIndex -eq 0 -and $hostBox.Text.Trim() -and $hostBox.Text.Trim() -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم DNS البديل غير صالح." }
     if ($pgPortBox.Text.Trim() -notmatch "^\d{1,5}$" -or [int]$pgPortBox.Text.Trim() -lt 1 -or [int]$pgPortBox.Text.Trim() -gt 65535) { throw "منفذ PostgreSQL غير صالح." }
     if ($pgAdminBox.Text.Trim() -notmatch "^[A-Za-z_][A-Za-z0-9_]{0,62}$") { throw "اسم مسؤول PostgreSQL غير صالح." }
     if (-not $pgPasswordBox.Text) { throw "أدخل كلمة مرور مسؤول PostgreSQL." }
