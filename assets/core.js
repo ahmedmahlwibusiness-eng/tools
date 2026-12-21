@@ -424,7 +424,7 @@ var TOOLS=[
  {id:'whiteboard',t:'استوديو الإبداع والتخطيط الذكي',u:'whiteboard.html',d:'صمّم الكليشات والهياكل التنظيمية وشجر العلاقات وخرائط الأفكار وسير العمل والإنفوجرافيك، واستخدم مساعد Nano Banana.'},
  {id:'certificates',t:'مصمم الشهادات',u:'certificate-designer.html',d:'صمّم شهادات احترافية بهوية شركتك وأصدر دفعات من الأسماء عبر CSV.'},
  {id:'transfer_memos',t:'مذكرات التحويل',u:'transfer-memos.html',d:'أنشئ مذكرات رسمية مفردة ومتعددة، مع إجماليات تلقائية ومعاينة A4 وحفظ تلقائي واعتمادات إلكترونية.'},
- {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime.html',d:'إدارة التكليفات والساعات اليومية ومراجعة واعتماد واحتساب مستحقات الأجر الإضافي.'},
+ {id:'overtime',t:'نظام الأجر الإضافي',u:'overtime-beta.html',d:'معاينة الإصدار المحلي التجريبي لإدارة التكليفات والساعات والمراجعة والاعتماد والصرف.',beta:true,previewOnly:true},
  {id:'forms_center',t:'مركز النماذج والمستندات',u:'forms-center.html',d:'أنشئ نماذج العمل الموحدة واملأها وراجعها واطبعها بصيغة A4 مع مسودات محلية.'},
  {id:'team_tasks',t:'إدارة التكليفات المشتركة',u:'team-tasks.html',d:'وزّع التكليفات على الموظفين والأقسام، وتابع الإنجاز والمراجعة والاعتماد بسجل إجراءات مركزي.'},
  {id:'employee_academy',t:'أكاديمية تطوير الموظفين',u:'academy.html',d:'مسارات تعلم قصيرة واختبارات مهنية ومواقف عملية لقياس التطور الوظيفي.'}
@@ -502,15 +502,24 @@ function renderToolCatalog(box,items){
    head.appendChild(groupIcon);head.appendChild(copy);head.appendChild(el('span',{'class':'tool-group-count',text:groupItems.length+' أداة'}));
    var grid=el('div',{'class':'tool-cards tool-group-grid'});
    groupItems.forEach(function(item){
-    var a=el('a',{'class':'tool-card',href:item.url});
+    var card=item.accessible?el('a',{'class':'tool-card'+(item.beta?' tool-card-beta':'')+(item.previewOnly?' tool-card-preview':''),
+      href:item.url}):el('article',{'class':'tool-card tool-card-locked','aria-disabled':'true'});
     var cardIcon=el('span',{'class':'tool-card-icon','aria-hidden':'true'});appendSafeToolIcon(cardIcon,item.icon);
-    a.appendChild(cardIcon);a.appendChild(el('h3',{text:item.title}));a.appendChild(el('p',{text:item.description}));
-    a.appendChild(el('span',{'class':'tool-card-cta',text:'فتح الأداة ←'}));grid.appendChild(a);
+    var badges=el('div',{'class':'tool-card-badges'});
+    if(item.beta)badges.appendChild(el('span',{'class':'tool-card-badge beta',text:'بيتا'}));
+    if(!item.accessible)badges.appendChild(el('span',{'class':'tool-card-badge locked',text:'تحتاج صلاحية'}));
+    if(item.previewOnly)badges.appendChild(el('span',{'class':'tool-card-badge preview',text:'معاينة'}));
+    card.appendChild(cardIcon);card.appendChild(badges);
+    card.appendChild(el('h3',{text:item.title}));card.appendChild(el('p',{text:item.description}));
+    if(!item.accessible)card.appendChild(el('small',{'class':'tool-card-lock-note',text:'تظهر الأداة في الفهرس، ويفتحها مدير النظام للحسابات المصرح بها.'}));
+    var ctaText=!item.accessible?'غير متاحة لهذا الحساب ←':item.previewOnly?'عرض معاينة الإصدار التجريبي ←':'فتح الأداة ←';
+    card.appendChild(el('span',{'class':'tool-card-cta',text:ctaText}));grid.appendChild(card);
    });
    section.appendChild(head);section.appendChild(grid);box.appendChild(section);
   });
   var status=$('#tool-search-status');
-  if(status)status.textContent=query?(visibleCount?'يعرض '+visibleCount+' أداة':'لا توجد أدوات تطابق بحثك.'):(visibleCount?'عدد الأدوات المتاحة: '+visibleCount:'');
+  var accessibleCount=items.filter(function(item){return item.accessible}).length;
+  if(status)status.textContent=query?(visibleCount?'يعرض '+visibleCount+' أداة':'لا توجد أدوات تطابق بحثك.'):(visibleCount?'إجمالي الأدوات: '+visibleCount+' · المتاحة للفتح أو المعاينة: '+accessibleCount:'');
   return visibleCount;
 }
 function paintCards(){
@@ -529,15 +538,20 @@ function paintCards(){
    var ids=results[0]||[],budgetAccess=results[1];
    var catalogItems=[];
    TOOLS.forEach(function(t){
-    if(ids.indexOf(t.id)<0)return;
-    catalogItems.push({id:t.id,title:t.t,description:t.d,url:t.u,icon:TI[t.id]||''});
+    var granted=ids.indexOf(t.id)>=0;
+    catalogItems.push({
+     id:t.id,title:t.t,description:t.d,url:t.u,icon:TI[t.id]||'',
+     accessible:granted||t.previewOnly===true,beta:t.beta===true,previewOnly:t.previewOnly===true
+    });
    });
-   if(budgetAccess&&budgetAccess.canUse===true){
-    catalogItems.push({id:'budget',title:'إنشاء موازنة تقديرية',description:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.',url:'budget.html',icon:TI.budget});
-   }
+   catalogItems.push({
+    id:'budget',title:'إنشاء موازنة تقديرية',
+    description:'أنشئ ميزانيات أسبوعية أو شهرية أو ربع سنوية، واستورد الحسابات وشاركها بصلاحيات دقيقة.',
+    url:'budget.html',icon:TI.budget,accessible:!!(budgetAccess&&budgetAccess.canUse===true),beta:false,previewOnly:false
+   });
    box._catalogItems=catalogItems;
    if(catalogItems.length)renderToolCatalog(box,catalogItems);
-   else{box.textContent='';box.classList.remove('tool-catalog');box.appendChild(el('p',{'class':'page-lead',text:loggedIn()?'لا توجد أدوات متاحة لحسابك حالياً.':'سجّل الدخول لعرض الأدوات المتاحة لحسابك.'}));}
+   else{box.textContent='';box.classList.remove('tool-catalog');box.appendChild(el('p',{'class':'page-lead',text:'لا توجد أدوات مسجلة في فهرس النظام حالياً.'}));}
   }).catch(function(){
    box.textContent='';
    box.classList.remove('tool-catalog');
@@ -1029,7 +1043,7 @@ function refreshPremiumSidebar(){
 function chrome(){
  var here=location.pathname.split('/').pop()||'index.html',host=$('#chrome');if(!host)return;
  var name=C['اسم الموقع']||'مركز أدوات - تطوير الذات',bu=blogUrl();
- var isToolPage=['ai-studio.html','ai-tool.html','ai-chat.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','forms-center.html','team-tasks.html'].indexOf(here)>=0;
+ var isToolPage=['ai-studio.html','ai-tool.html','ai-chat.html','pdf-to-excel.html','image-to-text.html','reconcile.html','budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','overtime-beta.html','forms-center.html','team-tasks.html'].indexOf(here)>=0;
  var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./',title:'العودة إلى قائمة الأدوات'},[icon('arrow-right'),el('span',{'class':'btn-label',text:'العودة إلى الأدوات'})]):null;
  var blog=bu?el('a',{'class':'btn btn-nav-blog',href:bu,target:'_blank',rel:'noopener',title:'المدونة'},[icon('book-open'),el('span',{'class':'btn-label',text:'المدونة'})]):null;
  var settings=loggedIn()?el('button',{type:'button','class':'btn btn-nav-settings',id:'settings-btn',title:'إعدادات الحساب والمظهر','aria-haspopup':'dialog','aria-expanded':'false',onclick:function(){
