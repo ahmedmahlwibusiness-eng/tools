@@ -8,9 +8,7 @@ Var TC_ONBOARDING_PATH
 Var TC_BROWSE_BUTTON
 Var TC_EXIT_CODE
 
-!macro customWelcomePage
-  Page custom TC_RolePageCreate TC_RolePageLeave
-!macroend
+Page custom TC_RolePageCreate TC_RolePageLeave
 
 !macro customInstallMode
   ${ifNot} ${isUpdated}
