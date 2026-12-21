@@ -116,7 +116,7 @@ test("installer ZIP extraction rejects traversal paths and oversized payloads", 
   assert.doesNotMatch(helper, /[^\x00-\x7F]/);
   assert.doesNotMatch(helper, /Expand-Archive/);
 
-  const bundleBuilder = await read("../../scripts/Build-DesktopServerBundle.ps1");
+  const bundleBuilder = await read("../scripts/Build-DesktopServerBundle.ps1");
   assert.match(bundleBuilder, /UTF8Encoding\(\$true\)/);
   assert.match(bundleBuilder, /Get-ChildItem.*\.ps1.*Recurse/);
 });
