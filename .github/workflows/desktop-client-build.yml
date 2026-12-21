@@ -29,7 +29,7 @@ jobs:
   build-windows-installer:
     runs-on: windows-latest
     env:
-      RELEASE_VERSION: ${{ inputs.version || '0.1.14' }}
+      RELEASE_VERSION: ${{ inputs.version || '0.1.15' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -88,6 +88,24 @@ jobs:
       - name: Build unified Windows installer
         working-directory: desktop/client
         run: npm run dist:win
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Verify Windows installer signature when a certificate is configured
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          $installer = Get-ChildItem -Path "desktop/client/dist/Tools-Center-Setup-*.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Windows installer EXE was not created." }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer.FullName
+          if ([string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)) {
+            Write-Warning "No trusted code-signing certificate is configured. The installer is unsigned and Windows SmartScreen may show an unknown-publisher warning."
+          } elseif ($signature.Status -ne "Valid") {
+            throw ("Installer signing verification failed: " + $signature.Status + " " + $signature.StatusMessage)
+          } else {
+            Write-Host ("Installer signature is valid. Publisher: " + $signature.SignerCertificate.Subject)
+          }
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
