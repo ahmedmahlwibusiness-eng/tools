@@ -67,7 +67,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.4");
+  assert.equal(pkg.version, "0.1.5");
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
   assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
   assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
@@ -112,7 +112,13 @@ test("installer ZIP extraction rejects traversal paths and oversized payloads", 
   assert.match(helper, /150MB/);
   assert.match(helper, /ToolsCenter-Zip-Extraction\.log/);
   assert.match(helper, /StartsWith\(\$rootPrefix/);
+  assert.match(helper, /CreateNew/);
+  assert.doesNotMatch(helper, /[^\x00-\x7F]/);
   assert.doesNotMatch(helper, /Expand-Archive/);
+
+  const bundleBuilder = await read("../../scripts/Build-DesktopServerBundle.ps1");
+  assert.match(bundleBuilder, /UTF8Encoding\(\$true\)/);
+  assert.match(bundleBuilder, /Get-ChildItem.*\.ps1.*Recurse/);
 });
 
 test("employee onboarding can elevate once and wait for trusted local setup", async () => {
