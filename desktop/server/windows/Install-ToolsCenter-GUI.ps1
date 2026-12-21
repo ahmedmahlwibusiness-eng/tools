@@ -116,6 +116,12 @@ function Set-Status([string]$message, [bool]$success = $false) {
   if ($success) { $status.ForeColor = [System.Drawing.Color]::DarkGreen }
   else { $status.ForeColor = [System.Drawing.Color]::DarkSlateBlue }
 }
+function Remove-SetupTempFile([string]$FilePath) {
+  if ([string]::IsNullOrWhiteSpace($FilePath)) { return }
+  if (Test-Path -LiteralPath $FilePath -PathType Leaf -ErrorAction SilentlyContinue) {
+    Remove-Item -LiteralPath $FilePath -Force -ErrorAction SilentlyContinue
+  }
+}
 $nodePath = Find-Node
 $psqlPath = Find-Psql
 $nodeVersion = ""
@@ -358,8 +364,11 @@ $installButton.Add_Click({
     $driveRoot = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($installRoot))
     if (-not (Test-Path -LiteralPath $driveRoot)) { throw "القرص المحدد غير متاح." }
     $selectedPsql = $psqlPathBox.Text.Trim().Trim('"')
-    if (-not (Test-Path -LiteralPath $selectedPsql -PathType Leaf) -or [IO.Path]::GetFileName($selectedPsql) -ine "psql.exe") {
-      throw "حدد ملف psql.exe الصحيح من مجلد PostgreSQL قبل بدء التثبيت."
+    if ([string]::IsNullOrWhiteSpace($selectedPsql)) {
+      throw "حدد ملف psql.exe الصحيح من مجلد PostgreSQL قبل بدء التثبيت. ستجده عادة داخل مجلد bin."
+    }
+    if (-not (Test-Path -LiteralPath $selectedPsql -PathType Leaf -ErrorAction SilentlyContinue) -or [IO.Path]::GetFileName($selectedPsql) -ine "psql.exe") {
+      throw "المسار المحدد ليس ملف psql.exe صالحاً. اختر الملف psql.exe من مجلد PostgreSQL\\bin."
     }
     if ($modeBox.SelectedIndex -eq 0 -and $ipBox.SelectedItem -eq $null) { throw "لم يتم العثور على عنوان IPv4. تحقق من اتصال الشبكة." }
     if ($modeBox.SelectedIndex -eq 0 -and $hostBox.Text.Trim() -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم الخادم الداخلي غير صالح." }
@@ -404,8 +413,11 @@ $installButton.Add_Click({
     Set-Status "جارٍ إعداد قاعدة البيانات والشهادات وتشغيل الخادم... لا تغلق هذه النافذة."
     $script:setupTimer.Start()
   } catch {
-    Remove-Item -LiteralPath $script:configPath -Force -ErrorAction SilentlyContinue
-    [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, "تعذر بدء التثبيت", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
+    $failureMessage = $_.Exception.Message
+    Remove-SetupTempFile -FilePath $script:configPath
+    $closeButton.Enabled = $true
+    Set-Status $failureMessage
+    [System.Windows.Forms.MessageBox]::Show($failureMessage, "تعذر بدء التثبيت", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null
   }
 })
 $script:setupTimer.Add_Tick({
@@ -413,7 +425,7 @@ $script:setupTimer.Add_Tick({
     $script:setupTimer.Stop()
     $progress.Style = "Blocks"
     $progress.Value = 100
-    Remove-Item -LiteralPath $script:configPath -Force -ErrorAction SilentlyContinue
+    Remove-SetupTempFile -FilePath $script:configPath
     if ($script:setupProcess.ExitCode -eq 0) {
       Set-Status "اكتمل تثبيت الخادم المركزي بنجاح." $true
       [System.Windows.Forms.MessageBox]::Show("تم تثبيت مركز الأدوات وإعداد الخادم المركزي. ستفتح شاشة تسجيل الدخول تلقائياً.", "اكتمل التثبيت", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null
