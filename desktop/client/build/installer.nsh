@@ -1,15 +1,21 @@
 !include "LogicLib.nsh"
+!include "WinMessages.nsh"
 !include "nsDialogs.nsh"
+
 Var TC_ROLE
 Var TC_SERVER_RADIO
 Var TC_CLIENT_RADIO
+Var TC_INSTALL_LABEL
 Var TC_INSTALL_PATH
 Var TC_INSTALL_DIR
 Var TC_INSTALL_BROWSE_BUTTON
+Var TC_SERVER_HINT
+Var TC_ONBOARDING_LABEL
+Var TC_ONBOARDING_PATH
+Var TC_ONBOARDING_NOTE
+Var TC_BROWSE_BUTTON
 Var TC_NEXT_BUTTON
 Var TC_ONBOARDING_ZIP
-Var TC_ONBOARDING_PATH
-Var TC_BROWSE_BUTTON
 
 Page custom TC_RolePageCreate TC_RolePageLeave
 
@@ -27,74 +33,122 @@ Function TC_RolePageCreate
   ${EndIf}
   nsDialogs::SetRTL 1
 
-  ${NSD_CreateLabel} 0 0 100% 26u "مرحباً بك في مثبت مركز الأدوات. اختر وظيفة هذا الجهاز:"
+  ${NSD_CreateLabel} 0 0 100% 24u "مرحباً بك في مثبت مركز الأدوات. حدد نوع الجهاز ومجلد التثبيت:"
   Pop $1
 
-  ${NSD_CreateRadioButton} 0 34 100% 28u "الخادم الرئيسي: تثبيت قاعدة البيانات والخادم المركزي وإعداد الشبكة."
+  ${NSD_CreateRadioButton} 0 34 100% 27u "الخادم الرئيسي: إعداد الخادم المركزي على هذا الجهاز."
   Pop $TC_SERVER_RADIO
   ${NSD_SetState} $TC_SERVER_RADIO 1
+  ${NSD_OnClick} $TC_SERVER_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateRadioButton} 0 68 100% 30u "جهاز موظف: تثبيت تطبيق الموظف وربطه بخادم مركز الأدوات الموجود."
+  ${NSD_CreateRadioButton} 0 67 100% 27u "جهاز موظف: ربط هذا الجهاز بالخادم الموجود."
   Pop $TC_CLIENT_RADIO
+  ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateLabel} 0 104 100% 22u "مكان التثبيت على هذا الجهاز (مطلوب قبل المتابعة):"
-  Pop $2
+  ${NSD_CreateLabel} 0 108 100% 20u "مجلد تثبيت الملفات (مطلوب):"
+  Pop $TC_INSTALL_LABEL
 
-  ${NSD_CreateText} 0 128 78% 22u "$TC_INSTALL_DIR"
+  ${NSD_CreateText} 0 132 78% 23u ""
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 80% 127 20% 24u "اختيار المجلد..."
+  ${NSD_CreateButton} 80% 131 20% 25u "اختيار مجلد..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 160 100% 38u "عند اختيار جهاز موظف، حدد أيضاً ملف ToolsCenter-Client-Onboarding.zip الذي تم إنشاؤه على الخادم."
-  Pop $3
+  ${NSD_CreateLabel} 0 171 100% 24u "وضع الخادم لا يحتاج إلى اختيار ملف ربط الموظفين."
+  Pop $TC_SERVER_HINT
 
-  ${NSD_CreateText} 0 200 78% 22u "$TC_ONBOARDING_ZIP"
+  ${NSD_CreateLabel} 0 166 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة):"
+  Pop $TC_ONBOARDING_LABEL
+
+  ${NSD_CreateText} 0 190 78% 23u ""
   Pop $TC_ONBOARDING_PATH
-  ${If} $TC_ONBOARDING_ZIP == ""
-    ${NSD_SetText} $TC_ONBOARDING_PATH "لم يتم اختيار حزمة الربط بعد"
-  ${EndIf}
+  ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 80% 199 20% 24u "استعراض..."
+  ${NSD_CreateButton} 80% 189 20% 25u "اختيار ملف..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
+  ${NSD_CreateLabel} 0 220 100% 22u "اختر ملف الربط الذي تم إنشاؤه من جهاز الخادم الرئيسي."
+  Pop $TC_ONBOARDING_NOTE
+
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
-  StrCmp $TC_INSTALL_DIR "" 0 tc_role_page_enable_next
-  EnableWindow $TC_NEXT_BUTTON 0
-  Goto tc_role_page_show
-  tc_role_page_enable_next:
-  EnableWindow $TC_NEXT_BUTTON 1
-  tc_role_page_show:
+  Call TC_UpdateRoleUI
+  Call TC_RefreshNextButton
   nsDialogs::Show
+FunctionEnd
+
+Function TC_RoleSelectionChanged
+  Call TC_UpdateRoleUI
+FunctionEnd
+
+Function TC_UpdateRoleUI
+  ${NSD_GetState} $TC_SERVER_RADIO $0
+  ${If} $0 == 1
+    StrCpy $TC_ROLE "server"
+    ShowWindow $TC_SERVER_HINT ${SW_SHOW}
+    ShowWindow $TC_ONBOARDING_LABEL ${SW_HIDE}
+    ShowWindow $TC_ONBOARDING_PATH ${SW_HIDE}
+    ShowWindow $TC_BROWSE_BUTTON ${SW_HIDE}
+    ShowWindow $TC_ONBOARDING_NOTE ${SW_HIDE}
+  ${Else}
+    StrCpy $TC_ROLE "client"
+    ShowWindow $TC_SERVER_HINT ${SW_HIDE}
+    ShowWindow $TC_ONBOARDING_LABEL ${SW_SHOW}
+    ShowWindow $TC_ONBOARDING_PATH ${SW_SHOW}
+    ShowWindow $TC_BROWSE_BUTTON ${SW_SHOW}
+    ShowWindow $TC_ONBOARDING_NOTE ${SW_SHOW}
+  ${EndIf}
+  Call TC_RefreshNextButton
+FunctionEnd
+
+Function TC_RefreshNextButton
+  ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
+  GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
+
+  StrCmp $TC_INSTALL_DIR "" tc_next_disable
+  IfFileExists "$TC_INSTALL_DIR\." 0 tc_next_disable
+
+  ${NSD_GetState} $TC_CLIENT_RADIO $0
+  ${If} $0 == 1
+    ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
+    StrCmp $TC_ONBOARDING_ZIP "" tc_next_disable
+    IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_next_disable
+  ${EndIf}
+
+  EnableWindow $TC_NEXT_BUTTON 1
+  Return
+
+  tc_next_disable:
+  EnableWindow $TC_NEXT_BUTTON 0
 FunctionEnd
 
 Function TC_InstallPathChanged
   ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
-  GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
-  StrCmp $TC_INSTALL_DIR "" 0 tc_install_path_enable_next
-  EnableWindow $TC_NEXT_BUTTON 0
-  Return
-  tc_install_path_enable_next:
-  EnableWindow $TC_NEXT_BUTTON 1
+  Call TC_RefreshNextButton
+FunctionEnd
+
+Function TC_OnboardingPathChanged
+  ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
+  Call TC_RefreshNextButton
 FunctionEnd
 
 Function TC_BrowseInstallDirectory
-  StrCpy $1 "$LOCALAPPDATA\Programs"
   ${NSD_GetState} $TC_SERVER_RADIO $0
   ${If} $0 == 1
     StrCpy $1 "$PROGRAMFILES64"
+  ${Else}
+    StrCpy $1 "$LOCALAPPDATA\Programs"
   ${EndIf}
+
   nsDialogs::SelectFolderDialog "اختر مجلد التثبيت على هذا الجهاز" "$1"
   Pop $2
   ${If} $2 != "error"
     ${If} $2 != ""
       StrCpy $TC_INSTALL_DIR $2
       ${NSD_SetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
-      GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
-      EnableWindow $TC_NEXT_BUTTON 1
+      Call TC_RefreshNextButton
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -104,19 +158,22 @@ Function TC_BrowseOnboarding
   Pop $TC_ONBOARDING_ZIP
   ${If} $TC_ONBOARDING_ZIP != ""
     ${NSD_SetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
+    Call TC_RefreshNextButton
   ${EndIf}
 FunctionEnd
 
 Function TC_RolePageLeave
   ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
   ${If} $TC_INSTALL_DIR == ""
-    MessageBox MB_ICONEXCLAMATION|MB_OK "اختر مكان التثبيت أولاً قبل الانتقال إلى الخطوة التالية."
+    MessageBox MB_ICONEXCLAMATION|MB_OK "اختر مجلد التثبيت أولاً قبل المتابعة."
     Abort
   ${EndIf}
-  IfFileExists "$TC_INSTALL_DIR\." tc_role_install_dir_valid 0
+
+  IfFileExists "$TC_INSTALL_DIR\." tc_install_path_valid 0
   MessageBox MB_ICONEXCLAMATION|MB_OK "مجلد التثبيت المحدد غير موجود. اختر مجلداً صالحاً."
   Abort
-  tc_role_install_dir_valid:
+
+  tc_install_path_valid:
   StrCpy $INSTDIR "$TC_INSTALL_DIR"
 
   ${NSD_GetState} $TC_SERVER_RADIO $0
@@ -132,12 +189,15 @@ Function TC_RolePageLeave
   ${EndIf}
 
   StrCpy $TC_ROLE "client"
+  ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
   ${If} $TC_ONBOARDING_ZIP == ""
-    MessageBox MB_ICONEXCLAMATION|MB_OK "اختر ملف ToolsCenter-Client-Onboarding.zip الناتج عن إعداد الخادم."
+    MessageBox MB_ICONEXCLAMATION|MB_OK "اختر حزمة ربط الموظفين أولاً."
     Abort
   ${EndIf}
-  IfFileExists "$TC_ONBOARDING_ZIP" +2 0
-    Abort "ملف حزمة الربط المحدد غير موجود أو لم يعد متاحاً."
+  IfFileExists "$TC_ONBOARDING_ZIP" tc_onboarding_path_valid 0
+  MessageBox MB_ICONEXCLAMATION|MB_OK "ملف حزمة الربط المحدد غير موجود أو لم يعد متاحاً."
+  Abort
+  tc_onboarding_path_valid:
 FunctionEnd
 
 !macro customInstall
