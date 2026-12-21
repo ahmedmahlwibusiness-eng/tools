@@ -80,12 +80,26 @@ test("single Windows installer asks for device role and embeds the server payloa
   assert.doesNotMatch(workflow, /Upload central server bundle/);
 });
 
-test("unified installer requires a selected installation folder before the Next step", async () => {
+test("unified installer shows employee onboarding fields only for employee role", async () => {
+  const nsis = await read("../desktop/client/build/installer.nsh");
+  assert.match(nsis, /NSD_OnClick\} \$TC_SERVER_RADIO TC_RoleSelectionChanged/);
+  assert.match(nsis, /NSD_OnClick\} \$TC_CLIENT_RADIO TC_RoleSelectionChanged/);
+  assert.match(nsis, /ShowWindow \$TC_ONBOARDING_LABEL \$\{SW_HIDE\}/);
+  assert.match(nsis, /ShowWindow \$TC_ONBOARDING_PATH \$\{SW_HIDE\}/);
+  assert.match(nsis, /ShowWindow \$TC_BROWSE_BUTTON \$\{SW_HIDE\}/);
+  assert.match(nsis, /ShowWindow \$TC_ONBOARDING_LABEL \$\{SW_SHOW\}/);
+  assert.match(nsis, /ShowWindow \$TC_ONBOARDING_PATH \$\{SW_SHOW\}/);
+  assert.match(nsis, /ShowWindow \$TC_BROWSE_BUTTON \$\{SW_SHOW\}/);
+  assert.match(nsis, /Call TC_RefreshNextButton/);
+  assert.match(nsis, /StrCmp \$TC_ONBOARDING_ZIP "" tc_next_disable/);
+});
+
+test("unified installer requires a valid installation folder before the Next step", async () => {
   const nsis = await read("../desktop/client/build/installer.nsh");
   assert.match(nsis, /nsDialogs::SelectFolderDialog/);
   assert.match(nsis, /EnableWindow \$TC_NEXT_BUTTON 0/);
-  assert.match(nsis, /NSD_OnChange\} \$TC_INSTALL_PATH TC_InstallPathChanged/);
-  assert.match(nsis, /اختر مكان التثبيت أولاً قبل الانتقال إلى الخطوة التالية/);
+  assert.match(nsis, /IfFileExists "\$TC_INSTALL_DIR\\\." 0 tc_next_disable/);
+  assert.match(nsis, /اختر مجلد التثبيت أولاً قبل المتابعة/);
   assert.match(nsis, /StrCpy \$INSTDIR "\$TC_INSTALL_DIR"/);
   assert.match(nsis, /-DefaultInstallRoot "\$TC_INSTALL_DIR"/);
 });
