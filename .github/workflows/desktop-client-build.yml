@@ -82,7 +82,7 @@ jobs:
           if (-not (Test-Path (Join-Path $destination "server\windows\Install-ToolsCenter-GUI.ps1"))) {
             throw "The extracted server payload is missing its Windows setup wizard."
           }
-          if (-not (Test-Path (Join-Path $destination "server.env.example"))) {
+          if (-not (Test-Path (Join-Path $destination "server\.env.example"))) {
             throw "The extracted server payload is missing server/.env.example."
           }
       - name: Build unified Windows installer
