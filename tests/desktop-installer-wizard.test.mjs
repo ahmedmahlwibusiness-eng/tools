@@ -151,15 +151,15 @@ test("unified installer shows employee onboarding fields only for employee role"
 
 test("installer role page controls fit above the footer and both browse buttons align with their fields", async () => {
   const nsis = await read("../desktop/client/build/installer.nsh");
-  const controls = [...nsis.matchAll(/\\$\\{NSD_Create(?:Label|RadioButton|Text|Button)\\}\\s+\\S+\\s+(\\d+)\\s+\\S+\\s+(\\d+)u/g)]
+  const controls = [...nsis.matchAll(/\$\{NSD_Create(?:Label|RadioButton|Text|Button)\}\s+\S+\s+(\d+)\s+\S+\s+(\d+)u/g)]
     .map(match => ({top: Number(match[1]), height: Number(match[2])}));
   assert.ok(controls.length >= 10);
   assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 150);
-  assert.match(nsis, /1\\. نوع التثبيت/);
-  assert.match(nsis, /2\\. مجلد التثبيت على هذا الجهاز/);
-  assert.match(nsis, /3\\. حزمة ربط الموظفين ZIP/);
-  const textRows = [...nsis.matchAll(/\\$\\{NSD_CreateText\\}\\s+0\\s+(\\d+)\\s+77%\\s+17u/g)];
-  const browseRows = [...nsis.matchAll(/\\$\\{NSD_CreateButton\\}\\s+79%\\s+(\\d+)\\s+21%\\s+18u/g)];
+  assert.match(nsis, /1\. نوع التثبيت/);
+  assert.match(nsis, /2\. مجلد التثبيت على هذا الجهاز/);
+  assert.match(nsis, /3\. حزمة ربط الموظفين ZIP/);
+  const textRows = [...nsis.matchAll(/\$\{NSD_CreateText\}\s+0\s+(\d+)\s+77%\s+17u/g)];
+  const browseRows = [...nsis.matchAll(/\$\{NSD_CreateButton\}\s+79%\s+(\d+)\s+21%\s+18u/g)];
   assert.equal(textRows.length, 2);
   assert.equal(browseRows.length, 2);
   for (let i = 0; i < 2; i++) {
