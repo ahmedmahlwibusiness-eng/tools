@@ -2694,3 +2694,27 @@ main.wrap.tools-home .tool-card-icon>svg{width:1.85rem;height:1.85rem}
  .account-profile-overlay{padding:.5rem}
  .account-profile-dialog{max-height:95vh;border-radius:17px}
 }
+
+
+/* Login page should keep its light entry palette regardless of a previously saved account theme. */
+body:has(#login-slot){
+  --bg:#f4f6fb;
+  --card:#ffffff;
+  --text:#1b2150;
+  --muted:#5d6180;
+  --line:#e6e9f6;
+  --link:#4338ca;
+  --soft:#eef0fb;
+  --shadow:0 6px 24px rgba(25,25,70,.07);
+  color-scheme:light;
+  color:var(--text);
+}
+body:has(#login-slot) .auth-entry-card .auth-login-panel .btn:not(.primary){
+  color:#26356d;
+  text-shadow:none;
+  opacity:1;
+}
+body:has(#login-slot) .auth-entry-card .auth-login-panel .btn:not(.primary):disabled{
+  color:#475569;
+  opacity:.78;
+}
