@@ -39,44 +39,44 @@ Function TC_RolePageCreate
   ${NSD_CreateLabel} 0 25 100% 30u "استخدم المثبت نفسه للخادم الرئيسي أو لأجهزة الموظفين. اختر نوع الجهاز ثم اتبع التعليمات الظاهرة هنا."
   Pop $1
 
-  ${NSD_CreateRadioButton} 0 34 100% 27u "الخادم الرئيسي: إعداد الخادم المركزي على هذا الجهاز."
+  ${NSD_CreateRadioButton} 0 55 100% 27u "الخادم الرئيسي: إعداد الخادم المركزي على هذا الجهاز."
   Pop $TC_SERVER_RADIO
   ${NSD_SetState} $TC_SERVER_RADIO 1
   ${NSD_OnClick} $TC_SERVER_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateRadioButton} 0 67 100% 27u "جهاز موظف: ربط هذا الجهاز بالخادم الموجود."
+  ${NSD_CreateRadioButton} 0 86 100% 27u "جهاز موظف: ربط هذا الجهاز بالخادم الموجود."
   Pop $TC_CLIENT_RADIO
   ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateLabel} 12 130 96% 38u "الخادم الرئيسي: بعد المتابعة سيفحص المثبت المتطلبات، ثم يطلب إعداد الشبكة وقاعدة البيانات وحساب المالك. بعد النجاح ستنشأ حزمة ربط الموظفين تلقائياً."
+  ${NSD_CreateLabel} 12 116 96% 43u "بعد المتابعة: فحص Node.js وPostgreSQL، ثم إعداد الشبكة وقاعدة البيانات وحساب المالك. عند النجاح ستنشأ حزمة ربط الموظفين تلقائياً."
   Pop $TC_SERVER_HINT
 
-  ${NSD_CreateLabel} 0 178 100% 20u "مجلد التثبيت على هذا الجهاز (مطلوب):"
+  ${NSD_CreateLabel} 0 164 100% 20u "مجلد التثبيت على هذا الجهاز (مطلوب):"
   Pop $TC_INSTALL_LABEL
 
-  ${NSD_CreateText} 0 202 78% 23u ""
+  ${NSD_CreateText} 0 188 78% 23u ""
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 80% 201 20% 25u "اختيار مجلد..."
+  ${NSD_CreateButton} 80% 187 20% 25u "اختيار مجلد..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 270 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة لهذا النوع فقط):"
+  ${NSD_CreateLabel} 0 250 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة لهذا النوع فقط):"
   Pop $TC_ONBOARDING_LABEL
 
-  ${NSD_CreateText} 0 294 78% 23u ""
+  ${NSD_CreateText} 0 274 78% 23u ""
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 80% 293 20% 25u "اختيار ملف ZIP..."
+  ${NSD_CreateButton} 80% 273 20% 25u "اختيار ملف ZIP..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
-  ${NSD_CreateLabel} 0 323 100% 28u "انسخ حزمة الربط التي أنشأها الخادم الرئيسي إلى هذا الجهاز. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
+  ${NSD_CreateLabel} 0 303 100% 35u "انسخ حزمة الربط التي أنشأها الخادم الرئيسي إلى هذا الجهاز. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
   Pop $TC_ONBOARDING_NOTE
 
-  ${NSD_CreateLabel} 0 232 100% 20u "لم يتم اختيار مجلد تثبيت صالح بعد."
+  ${NSD_CreateLabel} 0 218 100% 20u "لم يتم اختيار مجلد تثبيت صالح بعد."
   Pop $TC_INSTALL_STATUS
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
   Call TC_UpdateRoleUI
