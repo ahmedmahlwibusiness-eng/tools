@@ -29,7 +29,7 @@ jobs:
   build-windows-installer:
     runs-on: windows-latest
     env:
-      RELEASE_VERSION: ${{ inputs.version || '0.1.6' }}
+      RELEASE_VERSION: ${{ inputs.version || '0.1.7' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,6 +81,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "The Windows PowerShell ZIP extraction test failed." }
           if (-not (Test-Path (Join-Path $destination "server\windows\Install-ToolsCenter-GUI.ps1"))) {
             throw "The extracted server payload is missing its Windows setup wizard."
+          }
+          if (-not (Test-Path (Join-Path $destination "server.env.example"))) {
+            throw "The extracted server payload is missing server/.env.example."
           }
       - name: Build unified Windows installer
         working-directory: desktop/client
