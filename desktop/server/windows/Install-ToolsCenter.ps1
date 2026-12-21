@@ -115,8 +115,12 @@ if ($existingTask) {
 }
 if (Test-Path -LiteralPath $envFile -PathType Leaf) {
   $existingEnv = Get-Content -LiteralPath $envFile -Raw -ErrorAction Stop
-  $isUntouchedTemplate = ($existingEnv -match '(?m)^DATABASE_URL=postgresql://tools_center:CHANGE_ME@') -and
-    ($existingEnv -match '(?m)^TC_BOOTSTRAP_SECRET=REPLACE_WITH_ONE_TIME_RANDOM_SECRET
+  $isUntouchedTemplate = $existingEnv.Contains("DATABASE_URL=postgresql://tools_center:CHANGE_ME@") -and
+    $existingEnv.Contains("TC_BOOTSTRAP_SECRET=REPLACE_WITH_ONE_TIME_RANDOM_SECRET")
+  if (-not $isUntouchedTemplate) {
+    throw "يوجد ملف إعدادات خادم سابق غير افتراضي. لن أستبدله أو ألمس بياناته."
+  }
+}
 if ($config) {
   $mode = [string]$config.mode
 } else {
