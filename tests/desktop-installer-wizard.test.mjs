@@ -86,6 +86,18 @@ test("server GUI cleanup safely ignores an unset temporary file and preserves th
   assert.doesNotMatch(gui, /Remove-Item -LiteralPath \$script:configPath/);
 });
 
+test("server setup safely redirects a non-empty destination to a new sibling folder", async () => {
+  const gui = await read("../desktop/server/windows/Install-ToolsCenter-GUI.ps1");
+  assert.match(gui, /function Get-SafeInstallRoot\(\[string\]\$RequestedPath\)/);
+  assert.match(gui, /Get-ChildItem -LiteralPath \$fullPath -Force/);
+  assert.match(gui, /\$folderName \+ "-Installed"/);
+  assert.match(gui, /while \(Test-Path -LiteralPath \$candidate\)/);
+  assert.match(gui, /المجلد المحدد يحتوي ملفات موجودة/);
+  assert.match(gui, /هل تريد استخدام المجلد الجديد/);
+  assert.match(gui, /لم يتم تعديل أي ملف في المجلد المحدد/);
+  assert.match(gui, /\$pathBox\.Text = \$installRoot/);
+});
+
 test("single Windows installer asks for device role and embeds the server payload", async () => {
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
