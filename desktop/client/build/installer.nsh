@@ -23,65 +23,65 @@ Var TC_ONBOARDING_ZIP
 Page custom TC_RolePageCreate TC_RolePageLeave
 
 !macro customInstallMode
-  \${ifNot} \${isUpdated}
+  ${ifNot} ${isUpdated}
     StrCpy $isForceMachineInstall 1
-  \${endIf}
+  ${endIf}
 !macroend
 
 Function TC_RolePageCreate
   nsDialogs::Create 1018
   Pop $0
-  \${If} $0 == error
+  ${If} $0 == error
     Abort
-  \${EndIf}
+  ${EndIf}
   nsDialogs::SetRTL 1
 
   ; Compact layout sized for the standard NSIS page at 100% and 125% scaling.
-  \${NSD_CreateLabel} 0 0 100% 20u "مرحباً بك في مثبت مركز الأدوات"
+  ${NSD_CreateLabel} 0 0 100% 20u "مرحباً بك في مثبت مركز الأدوات"
   Pop $TC_ROLE_TITLE
 
-  \${NSD_CreateLabel} 0 21 100% 30u "اختر نوع الجهاز، ثم حدد مكان التثبيت. ستظهر لك الحقول المطلوبة لهذا الاختيار فقط."
+  ${NSD_CreateLabel} 0 21 100% 30u "اختر نوع الجهاز، ثم حدد مكان التثبيت. ستظهر لك الحقول المطلوبة لهذا الاختيار فقط."
   Pop $TC_ROLE_INTRO
 
-  \${NSD_CreateRadioButton} 0 54 100% 22u "الخادم الرئيسي — إعداد الخادم المركزي على هذا الجهاز"
+  ${NSD_CreateRadioButton} 0 54 100% 22u "الخادم الرئيسي — إعداد الخادم المركزي على هذا الجهاز"
   Pop $TC_SERVER_RADIO
-  \${NSD_SetState} $TC_SERVER_RADIO 1
-  \${NSD_OnClick} $TC_SERVER_RADIO TC_RoleSelectionChanged
+  ${NSD_SetState} $TC_SERVER_RADIO 1
+  ${NSD_OnClick} $TC_SERVER_RADIO TC_RoleSelectionChanged
 
-  \${NSD_CreateRadioButton} 0 78 100% 22u "جهاز موظف — ربط هذا الجهاز بالخادم الموجود"
+  ${NSD_CreateRadioButton} 0 78 100% 22u "جهاز موظف — ربط هذا الجهاز بالخادم الموجود"
   Pop $TC_CLIENT_RADIO
-  \${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
+  ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  \${NSD_CreateLabel} 8 103 96% 31u "سيُفحص Node.js وPostgreSQL بعد المتابعة. ثم تضبط الشبكة وقاعدة البيانات وحساب المالك. تُنشأ حزمة الموظفين بعد نجاح الإعداد."
+  ${NSD_CreateLabel} 8 103 96% 31u "سيُفحص Node.js وPostgreSQL بعد المتابعة. ثم تضبط الشبكة وقاعدة البيانات وحساب المالك. تُنشأ حزمة الموظفين بعد نجاح الإعداد."
   Pop $TC_SERVER_HINT
 
-  \${NSD_CreateLabel} 8 103 96% 31u "اختر حزمة الربط التي أنشأها الخادم الرئيسي. لا يحتاج جهاز الموظف إلى تثبيت Node.js أو PostgreSQL."
+  ${NSD_CreateLabel} 8 103 96% 31u "اختر حزمة الربط التي أنشأها الخادم الرئيسي. لا يحتاج جهاز الموظف إلى تثبيت Node.js أو PostgreSQL."
   Pop $TC_CLIENT_HINT
 
-  \${NSD_CreateLabel} 0 138 100% 18u "مكان تثبيت البرنامج على هذا الجهاز (مطلوب):"
+  ${NSD_CreateLabel} 0 138 100% 18u "مكان تثبيت البرنامج على هذا الجهاز (مطلوب):"
   Pop $TC_INSTALL_LABEL
 
-  \${NSD_CreateText} 0 158 78% 22u ""
+  ${NSD_CreateText} 0 158 78% 22u ""
   Pop $TC_INSTALL_PATH
-  \${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
+  ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  \${NSD_CreateButton} 80% 157 20% 24u "اختيار مكان..."
+  ${NSD_CreateButton} 80% 157 20% 24u "اختيار مكان..."
   Pop $TC_INSTALL_BROWSE_BUTTON
-  \${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
+  ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  \${NSD_CreateLabel} 0 183 100% 17u "اختر المجلد الرئيسي؛ سيُنشأ داخله مجلد ToolsCenter تلقائياً."
+  ${NSD_CreateLabel} 0 183 100% 17u "اختر المجلد الرئيسي؛ سيُنشأ داخله مجلد ToolsCenter تلقائياً."
   Pop $TC_INSTALL_STATUS
 
-  \${NSD_CreateLabel} 0 205 100% 18u "حزمة ربط الموظفين ZIP (مطلوبة عند اختيار جهاز موظف):"
+  ${NSD_CreateLabel} 0 205 100% 18u "حزمة ربط الموظفين ZIP (مطلوبة عند اختيار جهاز موظف):"
   Pop $TC_ONBOARDING_LABEL
 
-  \${NSD_CreateText} 0 225 78% 22u ""
+  ${NSD_CreateText} 0 225 78% 22u ""
   Pop $TC_ONBOARDING_PATH
-  \${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
+  ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  \${NSD_CreateButton} 80% 224 20% 24u "اختيار ملف..."
+  ${NSD_CreateButton} 80% 224 20% 24u "اختيار ملف..."
   Pop $TC_BROWSE_BUTTON
-  \${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
+  ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
   Call TC_UpdateRoleUI
@@ -94,24 +94,24 @@ Function TC_RoleSelectionChanged
 FunctionEnd
 
 Function TC_UpdateRoleUI
-  \${NSD_GetState} $TC_SERVER_RADIO $0
-  \${If} $0 == 1
+  ${NSD_GetState} $TC_SERVER_RADIO $0
+  ${If} $0 == 1
     StrCpy $TC_ROLE "server"
-    \${NSD_SetText} $TC_INSTALL_LABEL "مكان تثبيت ملفات الخادم الرئيسي (مطلوب):"
-    ShowWindow $TC_SERVER_HINT \${SW_SHOW}
-    ShowWindow $TC_CLIENT_HINT \${SW_HIDE}
-    ShowWindow $TC_ONBOARDING_LABEL \${SW_HIDE}
-    ShowWindow $TC_ONBOARDING_PATH \${SW_HIDE}
-    ShowWindow $TC_BROWSE_BUTTON \${SW_HIDE}
-  \${Else}
+    ${NSD_SetText} $TC_INSTALL_LABEL "مكان تثبيت ملفات الخادم الرئيسي (مطلوب):"
+    ShowWindow $TC_SERVER_HINT ${SW_SHOW}
+    ShowWindow $TC_CLIENT_HINT ${SW_HIDE}
+    ShowWindow $TC_ONBOARDING_LABEL ${SW_HIDE}
+    ShowWindow $TC_ONBOARDING_PATH ${SW_HIDE}
+    ShowWindow $TC_BROWSE_BUTTON ${SW_HIDE}
+  ${Else}
     StrCpy $TC_ROLE "client"
-    \${NSD_SetText} $TC_INSTALL_LABEL "مكان تثبيت تطبيق الموظف (مطلوب):"
-    ShowWindow $TC_SERVER_HINT \${SW_HIDE}
-    ShowWindow $TC_CLIENT_HINT \${SW_SHOW}
-    ShowWindow $TC_ONBOARDING_LABEL \${SW_SHOW}
-    ShowWindow $TC_ONBOARDING_PATH \${SW_SHOW}
-    ShowWindow $TC_BROWSE_BUTTON \${SW_SHOW}
-  \${EndIf}
+    ${NSD_SetText} $TC_INSTALL_LABEL "مكان تثبيت تطبيق الموظف (مطلوب):"
+    ShowWindow $TC_SERVER_HINT ${SW_HIDE}
+    ShowWindow $TC_CLIENT_HINT ${SW_SHOW}
+    ShowWindow $TC_ONBOARDING_LABEL ${SW_SHOW}
+    ShowWindow $TC_ONBOARDING_PATH ${SW_SHOW}
+    ShowWindow $TC_BROWSE_BUTTON ${SW_SHOW}
+  ${EndIf}
   Call TC_RefreshNextButton
 FunctionEnd
 
