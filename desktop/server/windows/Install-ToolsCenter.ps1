@@ -150,7 +150,9 @@ if ($isLan) {
     $hostName = (Read-Host "اسم الخادم داخل الشبكة (مثال tools-center.local)").Trim().ToLowerInvariant()
   }
   if ($ips -notcontains $serverIp) { throw "العنوان المختار ليس عنواناً على هذا الخادم." }
-  if ($hostName -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم الشبكة غير صالح." }
+  if ($hostName -and $hostName -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم DNS البديل غير صالح." }
+  # Use the server IPv4 directly. No Windows hosts-file or local DNS edit is required.
+  $origin = "https://" + $serverIp + ":8787"
   $origin = "https://" + $hostName + ":8787"
 }
 
@@ -260,7 +262,10 @@ if ($isLan) {
   $certDir = Join-Path $dataRoot "certs"
   New-Item -ItemType Directory -Path $certDir -Force | Out-Null
   $ca = New-SelfSignedCertificate -Type Custom -Subject ("CN=Tools Center Root CA " + $env:COMPUTERNAME) -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 3072 -KeyUsage CertSign,CRLSign,DigitalSignature -TextExtension @("2.5.29.19={critical}{text}ca=1&pathlength=0") -NotAfter (Get-Date).AddYears(10)
-  $serverCert = New-SelfSignedCertificate -Type Custom -Subject ("CN=" + $hostName) -DnsName $hostName -Signer $ca -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.1") -NotAfter (Get-Date).AddYears(3)
+  $sanExtension = "2.5.29.17={text}IPAddress=$serverIp"
+  if ($hostName) { $sanExtension += "&DNS=$hostName" }
+  $certificateSubject = if ($hostName) { "CN=" + $hostName } else { "CN=" + $serverIp }
+  $serverCert = New-SelfSignedCertificate -Type Custom -Subject $certificateSubject -Signer $ca -CertStoreLocation "Cert:\LocalMachine\My" -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature,KeyEncipherment -TextExtension @($sanExtension,"2.5.29.37={text}1.3.6.1.5.5.7.3.1") -NotAfter (Get-Date).AddYears(3)
   $pfxPassword = New-Token 32
   $securePfx = ConvertTo-SecureString $pfxPassword -AsPlainText -Force
   $certPath = Join-Path $certDir "server.pfx"
@@ -268,17 +273,7 @@ if ($isLan) {
   $rootCer = Join-Path $certDir "ToolsCenter-RootCA.cer"
   Export-Certificate -Cert $ca -FilePath $rootCer -Type CERT | Out-Null
   Import-Certificate -FilePath $rootCer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
-  $hosts = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
-  $hostMappingExists = $false
-  foreach ($line in @(Get-Content -LiteralPath $hosts -ErrorAction Stop)) {
-    $clean = ($line -split "#", 2)[0].Trim()
-    if (-not $clean) { continue }
-    $parts = @($clean -split "\s+" | Where-Object { $_ })
-    if ($parts.Count -ge 2 -and @($parts[1..($parts.Count - 1)] | ForEach-Object { $_.ToLowerInvariant() }) -contains $hostName) {
-      if ($parts[0] -ne $serverIp) { throw "يوجد سجل hosts سابق للاسم $hostName بعنوان مختلف ($($parts[0])). لم أغيره." }
-      $hostMappingExists = $true
-    }
-  }
+  Write-Host "الاتصال الشبكي يستخدم عنوان IPv4 مباشرة؛ لا يحتاج تعديل ملف hosts أو DNS."
   if (-not $hostMappingExists) {
     Add-Content -LiteralPath $hosts -Value ([Environment]::NewLine + "# Tools Center managed entry" + [Environment]::NewLine + $serverIp + " " + $hostName) -Encoding ASCII
   }
