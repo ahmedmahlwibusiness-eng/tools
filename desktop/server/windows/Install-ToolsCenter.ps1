@@ -446,8 +446,10 @@ Remove-Item -LiteralPath $recoveryFile -Force -ErrorAction SilentlyContinue
 $desktopSharedConfig = Join-Path $dataRoot "client-connection.json"
 @{ serverUrl = $origin } | ConvertTo-Json -Compress |
   Set-Content -LiteralPath $desktopSharedConfig -Encoding UTF8
-$icacls = Join-Path $env:SystemRoot "System32\\icacls.exe"
-& $icacls $desktopSharedConfig /inheritance:r /grant:r "SYSTEM:R" "BUILTIN\\Administrators:R" "BUILTIN\\Users:R" /C 2>&1 | Out-Null
+$icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
+& $icacls $dataRoot /grant "BUILTIN\Users:(X)" /C 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "تعذر منح مستخدمي الجهاز صلاحية الوصول إلى إعداد اتصال مركز الأدوات." }
+& $icacls $desktopSharedConfig /inheritance:r /grant:r "SYSTEM:R" "BUILTIN\Administrators:R" "BUILTIN\Users:R" /C 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "تعذر منح مستخدمي الجهاز صلاحية قراءة عنوان خادم مركز الأدوات." }
 
 if ($isLan) {
@@ -465,4 +467,4 @@ Write-Host "اكتمل تثبيت مركز الأدوات وإنشاء الما�
 Write-Host "اسم المالك: $ownerUsername"
 Write-Host "لوحة تسجيل الدخول: $origin/desktop/"
 Write-Host "رمز التهيئة أُزيل من server.env بعد إنشاء المالك."
-Start-Process ($origin + "/desktop/")
+Write-Host "تم إنشاء اختصار مركز الأدوات على سطح المكتب. افتح البرنامج من الاختصار للعمل بحساب Windows العادي."
