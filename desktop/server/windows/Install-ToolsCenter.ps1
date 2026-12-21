@@ -236,10 +236,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "تعذر إعادة ضبط كلمة مرور حساب الخدمة؛ قاعدة البيانات لم تُحذف." }
   } else {
     $sqlPath = Join-Path $env:TEMP ("tools-center-init-" + [Guid]::NewGuid().ToString("N") + ".sql")
-    @"
-CREATE ROLE tools_center_app LOGIN PASSWORD '$dbPassword';
-CREATE DATABASE tools_center OWNER tools_center_app ENCODING 'UTF8';
-"@ | Set-Content -LiteralPath $sqlPath -Encoding ASCII
+    $sqlLines = @(
+      "CREATE ROLE tools_center_app LOGIN PASSWORD '$dbPassword';",
+      "CREATE DATABASE tools_center OWNER tools_center_app ENCODING 'UTF8';"
+    )
+    Set-Content -LiteralPath $sqlPath -Value $sqlLines -Encoding ASCII
     try {
       $createArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","postgres","-X","-v","ON_ERROR_STOP=1","-f",$sqlPath)
       if (-not $config) { $createArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","postgres","-X","-W","-v","ON_ERROR_STOP=1","-f",$sqlPath) }
