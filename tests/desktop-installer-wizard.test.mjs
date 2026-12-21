@@ -23,6 +23,10 @@ test("Windows first-run wizard configures HTTPS and only opens the application p
   const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
   const server = await read("../desktop/server/src/server.mjs");
   assert.match(script, /New-SelfSignedCertificate/);
+  assert.match(script, /IPAddress=\$serverIp/);
+  assert.match(script, /\$origin = "https:\/\/" \+ \$serverIp/);
+  assert.doesNotMatch(script, /Add-Content -LiteralPath \$hosts/);
+  assert.doesNotMatch(script, /System32\\drivers\\etc\\hosts/);
   assert.match(script, /Export-PfxCertificate/);
   assert.match(script, /TC_TLS_PFX=/);
   assert.match(script, /-LocalPort 8787 -Action Allow -Profile Domain,Private/);
@@ -35,6 +39,8 @@ test("client onboarding trusts the CA and supplies a shared server URL without e
   const client = await read("../desktop/client/main.mjs");
   assert.match(trust, /Cert:\\LocalMachine\\Root/);
   assert.match(trust, /client-connection\.json/);
+  assert.match(trust, /\$uri\.Host -ne \$serverIp/);
+  assert.doesNotMatch(trust, /hostsPath|Add-Content|drivers\\etc\\hosts/);
   assert.match(client, /SHARED_CONFIG_FILE/);
   assert.match(client, /sharedServerUrl/);
   assert.match(client, /normalizeServerUrl\(shared\.serverUrl\)/);
