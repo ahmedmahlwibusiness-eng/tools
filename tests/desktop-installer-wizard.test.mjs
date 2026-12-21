@@ -106,7 +106,7 @@ test("unified installer shows employee onboarding fields only for employee role"
   assert.match(nsis, /Call TC_RefreshNextButton/);
   assert.match(nsis, /الخادم الرئيسي/);
   assert.match(nsis, /جهاز موظف/);
-  assert.match(nsis, /NSD_SetText \\$TC_INSTALL_STATUS/);
+  assert.ok(nsis.includes('${NSD_SetText} $TC_INSTALL_STATUS'));
   assert.match(nsis, /StrCmp \$TC_ONBOARDING_ZIP "" tc_next_disable/);
 });
 
