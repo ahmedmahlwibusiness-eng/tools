@@ -6,7 +6,6 @@ Var TC_CLIENT_RADIO
 Var TC_ONBOARDING_ZIP
 Var TC_ONBOARDING_PATH
 Var TC_BROWSE_BUTTON
-Var TC_EXIT_CODE
 
 Page custom TC_RolePageCreate TC_RolePageLeave
 
@@ -88,13 +87,13 @@ FunctionEnd
     DetailPrint "تجهيز ملفات الخادم المركزي المضمنة في المثبت..."
     File /oname=Tools-Center-Server.zip "${BUILD_RESOURCES_DIR}\Tools-Center-Server.zip"
     CreateDirectory "$PLUGINSDIR\ToolsCenterServer"
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\Expand-ToolsCenterZip.ps1" -ArchivePath "$PLUGINSDIR\Tools-Center-Server.zip" -DestinationPath "$PLUGINSDIR\ToolsCenterServer"' $TC_EXIT_CODE
-    StrCmp $TC_EXIT_CODE "0" 0 tc_server_extract_failed
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\Expand-ToolsCenterZip.ps1" -ArchivePath "$PLUGINSDIR\Tools-Center-Server.zip" -DestinationPath "$PLUGINSDIR\ToolsCenterServer"' $0
+    StrCmp $0 "0" 0 tc_server_extract_failed
     IfFileExists "$PLUGINSDIR\ToolsCenterServer\server\windows\Install-ToolsCenter-GUI.ps1" 0 tc_server_payload_invalid
 
     DetailPrint "بدء معالج إعداد الخادم المركزي..."
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\ToolsCenterServer\server\windows\Install-ToolsCenter-GUI.ps1"' $TC_EXIT_CODE
-    StrCmp $TC_EXIT_CODE "0" tc_install_server_done
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\ToolsCenterServer\server\windows\Install-ToolsCenter-GUI.ps1"' $0
+    StrCmp $0 "0" tc_install_server_done
     MessageBox MB_ICONSTOP|MB_OK "لم يكتمل إعداد الخادم المركزي. راجع رسالة الخطأ التي ظهرت في معالج الخادم."
     Abort
 
@@ -113,15 +112,15 @@ FunctionEnd
   tc_install_employee:
     DetailPrint "تجهيز حزمة ربط جهاز الموظف..."
     CreateDirectory "$PLUGINSDIR\ToolsCenterClientOnboarding"
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\Expand-ToolsCenterZip.ps1" -ArchivePath "$TC_ONBOARDING_ZIP" -DestinationPath "$PLUGINSDIR\ToolsCenterClientOnboarding"' $TC_EXIT_CODE
-    StrCmp $TC_EXIT_CODE "0" 0 tc_employee_extract_failed
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\Expand-ToolsCenterZip.ps1" -ArchivePath "$TC_ONBOARDING_ZIP" -DestinationPath "$PLUGINSDIR\ToolsCenterClientOnboarding"' $0
+    StrCmp $0 "0" 0 tc_employee_extract_failed
     IfFileExists "$PLUGINSDIR\ToolsCenterClientOnboarding\Install-ToolsCenterClientTrust.ps1" 0 tc_employee_payload_invalid
     IfFileExists "$PLUGINSDIR\ToolsCenterClientOnboarding\ToolsCenter-RootCA.cer" 0 tc_employee_payload_invalid
     IfFileExists "$PLUGINSDIR\ToolsCenterClientOnboarding\server-connection.json" 0 tc_employee_payload_invalid
 
     DetailPrint "تثبيت شهادة الثقة وإعداد عنوان الخادم على جهاز الموظف..."
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\ToolsCenterClientOnboarding\Install-ToolsCenterClientTrust.ps1"' $TC_EXIT_CODE
-    StrCmp $TC_EXIT_CODE "0" tc_install_complete
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "$PLUGINSDIR\ToolsCenterClientOnboarding\Install-ToolsCenterClientTrust.ps1"' $0
+    StrCmp $0 "0" tc_install_complete
     MessageBox MB_ICONSTOP|MB_OK "تعذر ربط جهاز الموظف بالخادم. تحقق من حزمة الربط ومنح صلاحية المسؤول."
     Abort
 
