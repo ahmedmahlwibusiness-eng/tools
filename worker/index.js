@@ -3611,6 +3611,64 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+    // Dedicated PostgreSQL overtime backend. The Center session is checked here;
+    // only the tool-specific session token is forwarded to the isolated service.
+    if (url.pathname.startsWith("/api/overtime/")) {
+      try {
+        const identity = await authenticated(request, env);
+        if (!env.ACCESS_KV) return json({ error: { message: "خدمة صلاحيات مركز الأدوات غير متاحة." } }, 503, cors);
+        const access = await readAccess(env);
+        const internalAccess = identity && identity.internal === true ? await readInternalAccess(env) : null;
+        if (!(await isToolAllowed(identity.email || "", "overtime", access, env, identity, internalAccess))) {
+          return json({ error: { message: "ليس لديك صلاحية استخدام أداة الأجر الإضافي." } }, 403, cors);
+        }
+
+        const base = String(env.OVERTIME_API_URL || "").trim();
+        const gatewaySecret = String(env.OVERTIME_API_SECRET || "");
+        if (!base || gatewaySecret.length < 32) {
+          return json({ error: { message: "لم يتم إعداد خدمة PostgreSQL للأجر الإضافي بعد." } }, 503, cors);
+        }
+        let service;
+        try { service = new URL(base); } catch { service = null; }
+        if (!service || service.protocol !== "https:" || service.username || service.password ||
+            service.search || service.hash || (service.pathname !== "/" && service.pathname !== "")) {
+          return json({ error: { message: "عنوان خدمة الأجر الإضافي غير صالح." } }, 503, cors);
+        }
+
+        const suffix = url.pathname.replace(/^\/api\/overtime/, "");
+        const target = new URL(suffix + url.search, service.origin);
+        const headers = new Headers();
+        request.headers.forEach((value, key) => {
+          const lower = key.toLowerCase();
+          if (!["authorization", "origin", "cookie", "host", "content-length", "connection",
+                "x-overtime-gateway-secret", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"].includes(lower) &&
+              !lower.startsWith("cf-")) headers.set(key, value);
+        });
+        headers.set("X-Overtime-Gateway-Secret", gatewaySecret);
+        const clientIp = String(request.headers.get("CF-Connecting-IP") || "").trim();
+        if (clientIp) headers.set("X-Forwarded-For", clientIp);
+        headers.set("X-Forwarded-Proto", "https");
+
+        const method = request.method.toUpperCase();
+        const body = ["GET", "HEAD"].includes(method) ? undefined : await request.arrayBuffer();
+        const upstream = await fetch(target.toString(), { method, headers, body, redirect: "manual" });
+        const responseHeaders = new Headers(upstream.headers);
+        responseHeaders.delete("set-cookie");
+        responseHeaders.set("Cache-Control", "no-store");
+        Object.entries(cors || {}).forEach(([key, value]) => responseHeaders.set(key, value));
+        return new Response(upstream.body, {
+          status: upstream.status,
+          statusText: upstream.statusText,
+          headers: responseHeaders
+        });
+      } catch (error) {
+        const message = String(error && error.message || "تعذر الاتصال بخدمة الأجر الإضافي.");
+        const status = /سجّل الدخول|جلسة الدخول|انتهت جلسة|رمز/i.test(message) ? 401 : 503;
+        return json({ error: { message } }, status, cors);
+      }
+    }
+
+
 const origin = request.headers.get("Origin") || "";
     const bloggerOrigin = String(env.BLOGGER_ORIGIN || "").trim();
     const toolsOrigins = new Set([
