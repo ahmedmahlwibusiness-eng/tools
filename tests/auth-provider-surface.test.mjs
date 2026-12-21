@@ -83,7 +83,7 @@ test('password fields provide accessible show/hide controls and logout returns t
   assert.ok(css.includes('.auth-password-toggle{'));
   assert.ok(css.includes('.auth-password-toggle:focus-visible'));
   assert.ok(core.includes('location.href=LOGIN_URL'));
-  assert.ok(page.includes('assets/core.js?v=84'));
+  assert.ok(page.includes('assets/core.js?v=85'));
   assert.ok(page.includes('assets/tools.css?v=53'));
   assert.ok(core.includes("'class':'auth-entry-content'"));
   assert.ok(toolsCss.includes('.auth-entry-content{'));
@@ -171,7 +171,7 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("id:'home-search-panel'"), "legacy search panel builder remains available but is not mounted on the new home");
   assert.ok(homePage.includes('id="tool-search-input"'));
   assert.ok(homePage.includes('assets/core.js?v=84'));
-  assert.ok(homePage.includes('assets/tools.css?v=50'));
+  assert.ok(homePage.includes('assets/tools.css?v=51'));
   assert.ok(!homePage.includes('class="tool-search"'));
   assert.ok(core.includes("[reminderSide,brand,acts]"));
   assert.ok(core.includes("[acct,settings,backTools]"));
@@ -185,7 +185,10 @@ test('persistent header separates reminders, centered brand, and account control
   assert.ok(core.includes("class':'footer-about'"));
   assert.ok(core.includes("class':'wrap site-foot-row'"));
   assert.ok(core.includes("function paintNav(){return;}"));
-  assert.ok(core.includes("var a=el('a',{'class':'tool-card',href:item.url});"));
+  assert.ok(core.includes("var card=item.accessible?el('a'"));
+  assert.ok(core.includes("'class':'tool-card tool-card-locked'"));
+  assert.ok(core.includes("tool-card-badge beta"));
+  assert.ok(core.includes("عرض معاينة الإصدار التجريبي"));
   assert.ok(!core.includes("'class':'tools-nav','id':'tools-nav'"));
   assert.ok(homePage.includes('<h1 id="workspace-title">مساحة عملك المتكاملة</h1>'));
   assert.ok(homePage.includes('class="wrap tools-home enterprise-home"'));
@@ -232,7 +235,7 @@ test('floating settings combine member password reset, internal password change,
 
 
 test('tool pages provide a visible return-to-tools link in the header', () => {
-  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','forms-center.html','team-tasks.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','overtime-beta.html','forms-center.html','team-tasks.html'].indexOf(here)>=0;"));
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));
