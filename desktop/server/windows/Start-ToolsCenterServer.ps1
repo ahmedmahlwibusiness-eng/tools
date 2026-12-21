@@ -26,12 +26,23 @@ $nodeCommand = if ($env:TC_NODE_PATH) { $env:TC_NODE_PATH } else { (Get-Command 
 $logDirectory = Join-Path $env:ProgramData "ToolsCenter\logs"
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $logFile = Join-Path $logDirectory "server.log"
+$pidFile = Join-Path $env:ProgramData "ToolsCenter\server.pid"
 Set-Location -LiteralPath $ServerRoot
 
 while ($true) {
+  $runId = Get-Date -Format "yyyyMMdd-HHmmss-fff"
+  $stdoutLog = Join-Path $logDirectory ("server-" + $runId + ".stdout.log")
+  $stderrLog = Join-Path $logDirectory ("server-" + $runId + ".stderr.log")
   Add-Content -LiteralPath $logFile -Value "$(Get-Date -Format o) Starting Tools Center LAN server."
-  & $nodeCommand "src/server.mjs" *>> $logFile
-  $exitCode = $LASTEXITCODE
+  $process = Start-Process -FilePath $nodeCommand -ArgumentList @("src/server.mjs") -WorkingDirectory $ServerRoot -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+  $identity = [string]$process.Id + "|" + [string]$process.StartTime.ToUniversalTime().Ticks
+  Set-Content -LiteralPath $pidFile -Value $identity -Encoding ASCII
+  $process.WaitForExit()
+  $exitCode = $process.ExitCode
+  $storedIdentity = Get-Content -LiteralPath $pidFile -ErrorAction SilentlyContinue
+  if ($storedIdentity -eq $identity) {
+    Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
+  }
   Add-Content -LiteralPath $logFile -Value "$(Get-Date -Format o) Server process exited ($exitCode); restarting in 10 seconds."
   Start-Sleep -Seconds 10
 }
