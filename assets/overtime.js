@@ -338,17 +338,26 @@ async function handleAction(action,id){
   selectedBatch=pick.value;await loadReport(selectedBatch);return;
  }
  if(action==='print-report'){window.print();return;}
- if(action==='export-report'){exportReport();return;}
+ if(action==='export-report'){await exportReport();return;}
 }
 async function loadReport(id){
  var r=await api('/v1/batches/'+encodeURIComponent(id)+'/report');renderReport(r);
 }
-function exportReport(){
+async function exportReport(){
  if(!reportData)return;
- var table=$('#ot-matrix');if(!table)return;
- var html='<html><head><meta charset="utf-8"></head><body dir="rtl"><h2>'+esc(reportData.batch.companyName)+'</h2><h3>كشف العمل الإضافي رقم '+esc(reportData.batch.batchNo)+'</h3>'+table.outerHTML+'</body></html>';
- var blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8;'});
- var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='overtime-'+reportData.batch.batchNo+'.xls';a.click();URL.revokeObjectURL(url);
+ var centerToken=await TG.getIdToken();
+ if(!centerToken)throw new Error('انتهت جلسة مركز الأدوات. سجّل الدخول مجدداً.');
+ var response=await fetch('/api/overtime/v1/batches/'+encodeURIComponent(reportData.batch.batchId)+'/report.xlsx',{
+  method:'GET',
+  headers:{'Authorization':'Bearer '+centerToken,'X-Overtime-Session':serviceToken}
+ });
+ if(!response.ok){
+  var payload=await response.json().catch(function(){return{};});
+  throw new Error(payload&&payload.error&&payload.error.message||'تعذر إنشاء ملف Excel.');
+ }
+ var blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='overtime-batch-'+reportData.batch.batchNo+'.xlsx';
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 }
 function conflictMessage(e){
  var text=e.message||'حدث خطأ.';
