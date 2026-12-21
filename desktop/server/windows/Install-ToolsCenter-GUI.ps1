@@ -171,7 +171,7 @@ $panel.AutoScroll = $true
 $panel.BackColor = [System.Drawing.Color]::White
 $form.Controls.Add($panel)
 $guide = New-Object System.Windows.Forms.Label
-$guide.Text = "دليل الإعداد:`r`n1) تأكد من Node.js 22 أو أحدث وPostgreSQL.  2) حدد psql.exe من مجلد PostgreSQL\\bin.  3) اختر مكان ملفات الخادم.  4) حدد هل ستتصل أجهزة الموظفين عبر الشبكة أم ستجرب على هذا الكمبيوتر فقط، ثم أنشئ حساب مالك النظام."
+$guide.Text = "دليل الإعداد:`r`n1) تأكد من Node.js 22 أو أحدث وPostgreSQL.  2) حدد psql.exe من مجلد PostgreSQL\bin.  3) اختر مكان ملفات الخادم.  4) حدد هل ستتصل أجهزة الموظفين عبر الشبكة أم ستجرب على هذا الكمبيوتر فقط، ثم أنشئ حساب مالك النظام."
 $guide.Location = New-Object System.Drawing.Point(30, 72)
 $guide.Size = New-Object System.Drawing.Size(790, 48)
 $guide.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
@@ -212,7 +212,7 @@ $psqlBrowse.Add_Click({
 })
 $panel.Controls.Add($psqlBrowse)
 $psqlHint = New-Object System.Windows.Forms.Label
-$psqlHint.Text = "اختر psql.exe من مجلد bin داخل تثبيت PostgreSQL، وليس postgres.exe. مثال: C:\\Program Files\\PostgreSQL\\16\\bin\\psql.exe"
+$psqlHint.Text = "اختر psql.exe من مجلد bin داخل تثبيت PostgreSQL، وليس postgres.exe. مثال: C:\Program Files\PostgreSQL\16\bin\psql.exe"
 $psqlHint.Location = New-Object System.Drawing.Point(35, ($y + 32))
 $psqlHint.Size = New-Object System.Drawing.Size(790, 25)
 $psqlHint.TextAlign = [System.Drawing.ContentAlignment]::MiddleRight
