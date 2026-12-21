@@ -106,10 +106,13 @@ test("unified installer requires a valid installation folder before the Next ste
 
 test("installer ZIP extraction rejects traversal paths and oversized payloads", async () => {
   const helper = await read("../desktop/client/windows/Expand-ToolsCenterZip.ps1");
-  assert.ok(helper.includes("IsPathRooted"));
-  assert.ok(helper.includes("(^|/)\\.\\.(/|$)"));
+  assert.match(helper, /ZipFile\]::OpenRead/);
+  assert.match(helper, /CreateNew/);
   assert.match(helper, /500MB/);
-  assert.match(helper, /Expand-Archive/);
+  assert.match(helper, /150MB/);
+  assert.match(helper, /ToolsCenter-Zip-Extraction\.log/);
+  assert.match(helper, /StartsWith\(\$rootPrefix/);
+  assert.doesNotMatch(helper, /Expand-Archive/);
 });
 
 test("employee onboarding can elevate once and wait for trusted local setup", async () => {
