@@ -17,24 +17,11 @@ try {
   if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) {
     throw "The downloaded installer file is missing."
   }
-  if ($ExpectedSha256 -notmatch '^[a-fA-F0-9]{64} -FilePath $InstallerPath -ArgumentList "/S" -Wait -PassThru
-  if ($installer.ExitCode -ne 0) {
-    throw "NSIS installer returned exit code $($installer.ExitCode)."
-  }
 
-  Add-Content -Path $logFile -Value "$(Get-Date -Format o) Installer completed successfully."
-}
-catch {
-  Add-Content -Path $logFile -Value "$(Get-Date -Format o) Update failed: $($_.Exception.Message)"
-}
-finally {
-  if (Test-Path -LiteralPath $ApplicationPath -PathType Leaf) {
-    Start-Process -FilePath $ApplicationPath
-  }
-}
-) {
+  if ($ExpectedSha256 -notmatch '^[a-fA-F0-9]{64}$') {
     throw "ExpectedSha256 must be a 64-character SHA-256."
   }
+
   $actualHash = (Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash
   if ($actualHash -ne $ExpectedSha256) {
     throw "Downloaded installer SHA-256 verification failed immediately before installation."
