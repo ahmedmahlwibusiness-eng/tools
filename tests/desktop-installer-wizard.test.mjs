@@ -57,6 +57,16 @@ test("server installer provides a GUI folder picker and automatic prerequisite d
   assert.match(gui, /Find-Node/);
   assert.match(gui, /Find-Psql/);
   assert.match(gui, /PostgreSQL/);
+  assert.match(gui, /OpenFileDialog/);
+  assert.match(gui, /psqlPath = \$psqlPathBox\.Text/);
+  assert.match(gui, /Update-PsqlStatus/);
+  assert.match(gui, /SOFTWARE\\PostgreSQL\\Installations/);
+  assert.match(gui, /Get-CimInstance Win32_Service/);
+  assert.match(script, /Find-PsqlPath/);
+  assert.match(script, /config\.psqlPath/);
+  assert.match(script, /حدد ملف psql\.exe يدوياً/);
+  assert.match(script, /SOFTWARE\\PostgreSQL\\Installations/);
+  assert.match(script, /Get-CimInstance Win32_Service/);
   assert.match(gui, /Start-Process/);
   assert.match(launcher, /Install-ToolsCenter-GUI\.ps1/);
   assert.match(script, /ConfigFile/);
