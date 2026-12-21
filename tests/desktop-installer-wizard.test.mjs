@@ -112,7 +112,7 @@ test("single Windows installer asks for device role and embeds the server payloa
   const pkg = JSON.parse(await read("../desktop/client/package.json"));
   const workflow = await read("../.github/workflows/desktop-client-build.yml");
   const nsis = await read("../desktop/client/build/installer.nsh");
-  assert.equal(pkg.version, "0.1.13");
+  assert.equal(pkg.version, "0.1.14");
   assert.equal(pkg.build.nsis.perMachine, true);
   assert.equal(pkg.build.nsis.allowElevation, true);
   assert.equal(pkg.build.nsis.include, "build/installer.nsh");
