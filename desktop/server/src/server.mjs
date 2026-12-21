@@ -688,14 +688,25 @@ export async function createDesktopServer({
   const port = Number(env.TC_PORT || 8787);
   const certPath = env.TC_TLS_CERT;
   const keyPath = env.TC_TLS_KEY;
+  const pfxPath = env.TC_TLS_PFX;
   let server;
-  if (certPath && keyPath) {
+  if (pfxPath) {
+    const pfx = await readFile(pfxPath);
+    server = createHttpsServer({
+      pfx,
+      passphrase: env.TC_TLS_PFX_PASSWORD || undefined
+    }, handle);
+  } else if (certPath && keyPath) {
     const [cert, key] = await Promise.all([readFile(certPath), readFile(keyPath)]);
     server = createHttpsServer({ cert, key }, handle);
   } else {
+    if ((certPath && !keyPath) || (!certPath && keyPath)) {
+      if (ownsPool) await db.end();
+      throw new Error("Both TC_TLS_CERT and TC_TLS_KEY are required when PEM TLS files are used.");
+    }
     if (!inLocalhostMode(env)) {
       if (ownsPool) await db.end();
-      throw new Error("TLS certificate and key are mandatory when binding the server to a LAN address.");
+      throw new Error("TLS certificate, key, or PFX file are mandatory when binding the server to a LAN address.");
     }
     server = createHttpServer(handle);
   }

@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Windows first-run wizard validates prerequisites and refuses existing database identities", async () => {
+  const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  assert.match(script, /Node\.js 22/);
+  assert.match(script, /Find-PostgresCli/);
+  assert.match(script, /datname='tools_center'/);
+  assert.match(script, /rolname='tools_center_app'/);
+  assert.match(script, /لن يغير المعالج أي قاعدة أو مستخدم موجود/);
+  assert.match(script, /TC_CONFIRM_DATABASE/);
+  assert.match(script, /TOOLS_CENTER_NEW_DATABASE_ONLY/);
+});
+
+test("Windows first-run wizard configures HTTPS and only opens the application port on private/domain profiles", async () => {
+  const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  const server = await read("../desktop/server/src/server.mjs");
+  assert.match(script, /New-SelfSignedCertificate/);
+  assert.match(script, /Export-PfxCertificate/);
+  assert.match(script, /TC_TLS_PFX=/);
+  assert.match(script, /-LocalPort 8787 -Action Allow -Profile Domain,Private/);
+  assert.match(server, /TC_TLS_PFX/);
+  assert.match(server, /createHttpsServer\(\{\s*pfx,/);
+});
+
+test("client onboarding trusts the CA and supplies a shared server URL without exposing server credentials", async () => {
+  const trust = await read("../desktop/server/windows/Install-ToolsCenterClientTrust.ps1");
+  const client = await read("../desktop/client/main.mjs");
+  assert.match(trust, /Cert:\\LocalMachine\\Root/);
+  assert.match(trust, /client-connection\.json/);
+  assert.match(client, /SHARED_CONFIG_FILE/);
+  assert.match(client, /sharedServerUrl/);
+  assert.match(client, /normalizeServerUrl\(shared\.serverUrl\)/);
+  assert.doesNotMatch(trust, /server\.pfx/);
+  assert.doesNotMatch(trust, /DATABASE_URL/);
+});
+
+test("setup wizard leaves bootstrap owner creation behind the existing one-time setup screen", async () => {
+  const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  const app = await read("../desktop/client/public/app.js");
+  assert.match(script, /INITIAL-OWNER-SETUP\.txt/);
+  assert.match(script, /\/desktop\//);
+  assert.match(app, /\/api\/v1\/setup\/owner/);
+  assert.match(script, /TC_BOOTSTRAP_SECRET=/);
+  assert.match(script, /Remove-Item.*sqlPath/s);
+});

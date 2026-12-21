@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const CONFIG_FILE = () => join(app.getPath("userData"), "connection.json");
+const SHARED_CONFIG_FILE = () => join(process.env.ProgramData || "C:\\ProgramData", "ToolsCenter", "client-connection.json");
 let mainWindow;
 let updatePoller = null;
 let updateInProgress = false;
@@ -31,16 +32,28 @@ function normalizeServerUrl(value) {
   return url.origin;
 }
 
+async function sharedServerUrl() {
+  try {
+    const shared = JSON.parse(await readFile(SHARED_CONFIG_FILE(), "utf8"));
+    return typeof shared.serverUrl === "string" && shared.serverUrl.trim()
+      ? normalizeServerUrl(shared.serverUrl)
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 async function loadConfig() {
+  const defaultServerUrl = await sharedServerUrl();
   try {
     const parsed = JSON.parse(await readFile(CONFIG_FILE(), "utf8"));
     config = {
       deviceId: typeof parsed.deviceId === "string" && parsed.deviceId.length >= 8 ? parsed.deviceId : randomUUID(),
-      serverUrl: parsed.serverUrl ? normalizeServerUrl(parsed.serverUrl) : "",
+      serverUrl: parsed.serverUrl ? normalizeServerUrl(parsed.serverUrl) : defaultServerUrl,
       pendingUpdate: parsed.pendingUpdate && typeof parsed.pendingUpdate === "object" ? parsed.pendingUpdate : null
     };
   } catch {
-    config = { deviceId: randomUUID(), serverUrl: "", pendingUpdate: null };
+    config = { deviceId: randomUUID(), serverUrl: defaultServerUrl, pendingUpdate: null };
   }
 }
 
