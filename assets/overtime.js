@@ -106,7 +106,7 @@ function renderDashboard(totals){
 function batchTable(list){
  if(!list||!list.length)return empty('لا توجد دفعات مسجلة بعد.');
  return '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الدفعة</th><th>القسم</th><th>الفترة</th><th>عدد الورديات</th><th>المبلغ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
- list.map(function(b){return '<tr><td>#'+esc(b.batch_no)+'</td><td>'+esc(b.department_name)+'</td><td>'+day(b.from_date)+' — '+day(b.to_date)+'</td><td>'+num(b.shift_count)+'</td><td>'+num(b.total_amount)+' '+esc(company.default_currency)+'</td><td>'+statusTag(b.status)+'</td><td>'+button('فتح','open-batch',b.batch_id,'small')+'</td></tr>';}).join('')+
+ list.map(function(b){var actions=button('فتح','open-batch',b.batch_id,'small');if(canHead()&&['draft','returned_for_edit'].includes(b.status))actions+=' '+button('ترحيل','submit-batch',b.batch_id,'small primary');return '<tr><td>#'+esc(b.batch_no)+'</td><td>'+esc(b.department_name)+'</td><td>'+day(b.from_date)+' — '+day(b.to_date)+'</td><td>'+num(b.shift_count)+'</td><td>'+num(b.total_amount)+' '+esc(company.default_currency)+'</td><td>'+statusTag(b.status)+'</td><td>'+actions+'</td></tr>';}).join('')+
  '</tbody></table></div>';
 }
 function renderBatches(){
@@ -139,11 +139,11 @@ async function renderDaily(){
  '<form id="ot-shift-form" class="ot-form">'+
  selectField('الدفعة','batchId',batchOptions(current.batch_id),'required')+
  selectField('الموظف','employeeId',employeeOptions(),'required')+
- field('بداية الوردية','startLocal','datetime-local','required')+
- field('نهاية الوردية','endLocal','datetime-local','required')+
+ field('بداية الوردية — توقيت الشركة ('+esc(company.time_zone)+')','startLocal','datetime-local','required')+
+ field('نهاية الوردية — توقيت الشركة ('+esc(company.time_zone)+')','endLocal','datetime-local','required')+
  textarea('غرض العمل الإضافي (إلزامي)','purpose','required')+
  textarea('ملاحظات','notes')+
- '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ الوردية وحساب الساعات</button>'+button('عرض الدفعة','open-batch',current.batch_id)+'</div></form>')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ الوردية وحساب الساعات</button>'+button('إضافة اليوم التالي','next-day')+button('عرض الدفعة','open-batch',current.batch_id)+'</div></form>')+
  '<hr class="ot-divider"><h3>الورديات المسجلة</h3>'+shiftTable
  :empty('أنشئ دفعة أولاً من قسم الدفعات قبل تسجيل الورديات.'));
 }
@@ -294,6 +294,7 @@ async function enter(id){
  await showView(activeView);
 }
 async function handleAction(action,id){
+ if(action==='next-day'){var form=$('#ot-shift-form');if(!form)return;['startLocal','endLocal'].forEach(function(name){var input=form.elements[name];if(!input||!input.value)return;var parts=input.value.split('T');var dateValue=new Date(parts[0]+'T00:00:00Z');dateValue.setUTCDate(dateValue.getUTCDate()+1);input.value=dateValue.toISOString().slice(0,10)+'T'+(parts[1]||'00:00');});message('تم الانتقال إلى اليوم التالي مع الاحتفاظ بوقت الوردية.','success');return;}
  if(action==='open-batch'){await enter(id);return;}
  if(action==='review-detail'){await renderReviewDetail(id);return;}
  if(action==='back-review'){await showView('review');return;}
@@ -371,7 +372,7 @@ async function submitHandler(event){
   }else if(form.id==='ot-shift-form'){
    var payload={employeeId:d.employeeId,startLocal:d.startLocal,endLocal:d.endLocal,purpose:d.purpose,notes:d.notes};
    var r2=await api('/v1/batches/'+encodeURIComponent(d.batchId)+'/shifts','POST',payload);
-   selectedBatch=d.batchId;await renderDaily();message('تم حفظ الوردية وحساب '+num(r2.shift.totals.rawHours)+' ساعة فعلية، '+num(r2.shift.totals.equivalentHours)+' ساعة معادلة، بقيمة '+num(r2.shift.totals.amount)+'.','success');
+   selectedBatch=d.batchId;await renderDaily();var nextForm=$('#ot-shift-form');if(nextForm){nextForm.elements.batchId.value=d.batchId;nextForm.elements.employeeId.value=d.employeeId;nextForm.elements.startLocal.value=d.startLocal;nextForm.elements.endLocal.value=d.endLocal;nextForm.elements.purpose.value=d.purpose;nextForm.elements.notes.value=d.notes||'';}message('تم حفظ الوردية وحساب '+num(r2.shift.totals.rawHours)+' ساعة فعلية، '+num(r2.shift.totals.equivalentHours)+' ساعة معادلة، بقيمة '+num(r2.shift.totals.amount)+'. استخدم «إضافة اليوم التالي» لمتابعة اليوم التالي بنفس الموظف والغرض.','success');
   }else if(form.id==='ot-department-form'){
    await api('/v1/departments','POST',d);await loadBase();await renderEmployees();message('تمت إضافة القسم.','success');
   }else if(form.id==='ot-employee-form'){
