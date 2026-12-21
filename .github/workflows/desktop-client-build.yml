@@ -29,7 +29,7 @@ jobs:
   build-windows-installer:
     runs-on: windows-latest
     env:
-      RELEASE_VERSION: ${{ inputs.version || '0.1.15' }}
+      RELEASE_VERSION: ${{ inputs.version || '0.1.16' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,7 +53,7 @@ jobs:
       - name: Parse PowerShell installer and updater scripts
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem -Path desktop -Filter *.ps1 -Recurse) + @(Get-Item scripts/Build-DesktopServerBundle.ps1)
+          $files = @(Get-ChildItem -Path desktop -Filter *.ps1 -Recurse) + @(Get-Item scripts/Build-DesktopServerBundle.ps1) + @(Get-Item scripts/Build-ToolsCenterIcon.ps1)
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
@@ -85,6 +85,10 @@ jobs:
           if (-not (Test-Path (Join-Path $destination "server\.env.example"))) {
             throw "The extracted server payload is missing server/.env.example."
           }
+      - name: Build and verify 256px Tools Center icon
+        shell: pwsh
+        run: |
+          .\scripts\Build-ToolsCenterIcon.ps1 -PngBase64Path "desktop/client/build/tools-center-icon.png.b64" -OutputPath "desktop/client/build/tools-center.ico"
       - name: Build unified Windows installer
         working-directory: desktop/client
         run: npm run dist:win
