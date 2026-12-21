@@ -40,7 +40,7 @@ Function TC_RolePageCreate
   ${NSD_CreateLabel} 0 0 100% 20u "مرحباً بك في مثبت مركز الأدوات"
   Pop $TC_ROLE_TITLE
 
-  ${NSD_CreateLabel} 0 21 100% 30u "اختر نوع الجهاز، ثم حدد مكان التثبيت. ستظهر لك الحقول المطلوبة لهذا الاختيار فقط."
+  ${NSD_CreateLabel} 0 21 100% 30u "اختر نوع الجهاز ومكان التثبيت. ستظهر الحقول الخاصة باختيارك فقط."
   Pop $TC_ROLE_INTRO
 
   ${NSD_CreateRadioButton} 0 54 100% 22u "الخادم الرئيسي — إعداد الخادم المركزي على هذا الجهاز"
@@ -52,13 +52,13 @@ Function TC_RolePageCreate
   Pop $TC_CLIENT_RADIO
   ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateLabel} 8 103 96% 31u "سيُفحص Node.js وPostgreSQL بعد المتابعة. ثم تضبط الشبكة وقاعدة البيانات وحساب المالك. تُنشأ حزمة الموظفين بعد نجاح الإعداد."
+  ${NSD_CreateLabel} 8 103 96% 31u "بعد المتابعة سيفحص المثبت المتطلبات، ثم يطلب إعداد الشبكة وقاعدة البيانات وحساب المالك."
   Pop $TC_SERVER_HINT
 
-  ${NSD_CreateLabel} 8 103 96% 31u "اختر حزمة الربط التي أنشأها الخادم الرئيسي. لا يحتاج جهاز الموظف إلى تثبيت Node.js أو PostgreSQL."
+  ${NSD_CreateLabel} 8 103 96% 31u "اختر حزمة الربط التي أنشأها الخادم الرئيسي. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
   Pop $TC_CLIENT_HINT
 
-  ${NSD_CreateLabel} 0 138 100% 18u "مكان تثبيت البرنامج على هذا الجهاز (مطلوب):"
+  ${NSD_CreateLabel} 0 138 100% 18u "مكان التثبيت (سينشأ داخله مجلد ToolsCenter):"
   Pop $TC_INSTALL_LABEL
 
   ${NSD_CreateText} 0 158 78% 22u ""
@@ -69,7 +69,7 @@ Function TC_RolePageCreate
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 183 100% 17u "اختر المجلد الرئيسي؛ سيُنشأ داخله مجلد ToolsCenter تلقائياً."
+  ${NSD_CreateLabel} 0 183 100% 17u "اختر مجلداً صالحاً للمتابعة."
   Pop $TC_INSTALL_STATUS
 
   ${NSD_CreateLabel} 0 205 100% 18u "حزمة ربط الموظفين ZIP (مطلوبة عند اختيار جهاز موظف):"
