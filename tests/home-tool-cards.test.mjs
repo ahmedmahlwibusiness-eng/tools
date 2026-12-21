@@ -9,15 +9,32 @@ const styles = await readFile(new URL('../assets/tools.css', import.meta.url), '
 const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8');
 
 test('employee homepage groups tools and supports responsive search', () => {
-  assert.ok(index.includes('assets/tools.css?v=50'), 'homepage must request the current base stylesheet');
-  assert.ok(index.includes('assets/core.js?v=84'), 'homepage must request the current core script');
+  assert.ok(index.includes('assets/tools.css?v=51'), 'homepage must request the current base stylesheet');
+  assert.ok(index.includes('assets/core.js?v=85'), 'homepage must request the current core script');
   assert.ok(index.includes('مساحة عملك المتكاملة'), 'homepage must show the enterprise command-center hero');
   assert.ok(index.includes('id="tool-search-input"'), 'homepage must expose the persistent tool search');
-  assert.ok(index.includes('id="tool-cards"'), 'homepage must retain the permission-filtered tool catalogue mount');
+  assert.ok(index.includes('id="tool-cards"'), 'homepage must retain the complete tool catalogue mount');
   assert.ok(core.includes("search.addEventListener('input'"), 'search must filter the actual catalogue');
   assert.ok(styles.includes('.tool-group-grid'));
 });
 
+
+test('all tools remain visible while access stays permission-gated and beta previews are labeled', () => {
+  assert.ok(core.includes("TOOLS.forEach(function(t){\n    var granted=ids.indexOf(t.id)>=0;"));
+  assert.ok(core.includes("accessible:granted||t.previewOnly===true,beta:t.beta===true"));
+  assert.ok(core.includes("tool-card tool-card-locked"));
+  assert.ok(core.includes("u:'overtime-beta.html'"));
+  assert.ok(core.includes("beta:true,previewOnly:true"));
+  assert.ok(existsSync(new URL('../overtime-beta.html', import.meta.url)));
+  const preview = readFileSync(new URL('../overtime-beta.html', import.meta.url), 'utf8');
+  assert.ok(preview.includes('هذه معاينة مرئية'));
+  assert.ok(preview.includes('بيانات توضيحية مصطنعة'));
+  assert.ok(preview.includes('data-tab="approval"'));
+  assert.ok(preview.includes('data-tab="report"'));
+  const previewScript = readFileSync(new URL('../assets/overtime-beta-preview.js', import.meta.url), 'utf8');
+  assert.ok(previewScript.includes("activate('overview',false)"));
+  assert.ok(!previewScript.includes('fetch('), 'the preview must not call the live API');
+});
 
 test('catalog tool ids, category membership and routes stay consistent', () => {
   const catalogMatch = core.match(/var TOOLS=\[([\s\S]*?)\];/);
