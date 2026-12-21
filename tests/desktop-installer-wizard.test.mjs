@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 test("Windows first-run wizard validates prerequisites and refuses existing database identities", async () => {
   const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
   assert.match(script, /Node\.js 22/);
-  assert.match(script, /Get-Command psql\\.exe/);
+  assert.ok(script.includes("Get-Command psql.exe"));
   assert.match(script, /datname='tools_center'/);
   assert.match(script, /rolname='tools_center_app'/);
   assert.match(script, /لن يغير المعالج أي قاعدة أو مستخدم موجود/);
