@@ -5,14 +5,14 @@ on:
     branches: [main]
     paths:
       - "desktop/client/**"
-      - "desktop/server/windows/**"
+      - "desktop/server/**"
       - "scripts/Build-DesktopServerBundle.ps1"
       - ".github/workflows/desktop-client-build.yml"
   pull_request:
     branches: [main]
     paths:
       - "desktop/client/**"
-      - "desktop/server/windows/**"
+      - "desktop/server/**"
       - "scripts/Build-DesktopServerBundle.ps1"
       - ".github/workflows/desktop-client-build.yml"
   workflow_dispatch:
@@ -67,5 +67,37 @@ jobs:
         with:
           name: tools-center-windows-installer
           path: desktop/client/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  build-server-bundle:
+    runs-on: windows-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version || '0.1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Parse server bundle build script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/Build-DesktopServerBundle.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            throw "Server bundle build script syntax validation failed."
+          }
+      - name: Build server bundle and SHA-256 metadata
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "tools-center-server-bundle"
+          .\scripts\Build-DesktopServerBundle.ps1 -Version $env:RELEASE_VERSION -OutputDirectory $output
+      - name: Upload central server bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools-center-server-bundle-${{ env.RELEASE_VERSION }}
+          path: ${{ runner.temp }}/tools-center-server-bundle/*
           if-no-files-found: error
           retention-days: 14

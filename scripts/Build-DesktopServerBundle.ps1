@@ -18,10 +18,17 @@ New-Item -ItemType Directory -Path $publicTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
 try {
-  Copy-Item -Path (Join-Path $serverSource "src\*") -Destination (New-Item -ItemType Directory -Path (Join-Path $serverTarget "src") -Force) -Recurse -Force
+  $serverSourceCode = Join-Path $serverSource "src"
+  $serverTargetCode = Join-Path $serverTarget "src"
+  $serverSourceWindows = Join-Path $serverSource "windows"
+  $serverTargetWindows = Join-Path $serverTarget "windows"
+  New-Item -ItemType Directory -Path $serverTargetCode -Force | Out-Null
+  New-Item -ItemType Directory -Path $serverTargetWindows -Force | Out-Null
+
+  Copy-Item -Path (Join-Path $serverSourceCode "*") -Destination $serverTargetCode -Recurse -Force
   Copy-Item -LiteralPath (Join-Path $serverSource "schema.sql") -Destination $serverTarget
   Copy-Item -LiteralPath (Join-Path $serverSource "package.json") -Destination $serverTarget
-  Copy-Item -Path (Join-Path $serverSource "windows\*") -Destination (New-Item -ItemType Directory -Path (Join-Path $serverTarget "windows") -Force) -Recurse -Force
+  Copy-Item -Path (Join-Path $serverSourceWindows "*") -Destination $serverTargetWindows -Recurse -Force
   Copy-Item -Path (Join-Path $publicSource "*") -Destination $publicTarget -Recurse -Force
 
   Push-Location $serverTarget
@@ -40,7 +47,16 @@ try {
   Compress-Archive -Path (Join-Path $tempRoot "*") -DestinationPath $bundle -CompressionLevel Optimal
   $hash = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
   $size = (Get-Item -LiteralPath $bundle).Length
+  $metadata = [ordered]@{
+    version = $Version
+    fileName = [IO.Path]::GetFileName($bundle)
+    sha256 = $hash
+    sizeBytes = $size
+  }
+  $metadataPath = Join-Path $OutputDirectory ("Tools-Center-Server-" + $Version + ".metadata.json")
+  Set-Content -LiteralPath $metadataPath -Value ($metadata | ConvertTo-Json -Depth 4) -Encoding UTF8
   Write-Output ("Bundle: " + $bundle)
+  Write-Output ("Metadata: " + $metadataPath)
   Write-Output ("SHA256: " + $hash)
   Write-Output ("SizeBytes: " + $size)
 }
