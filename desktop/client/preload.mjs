@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 
-if (window.location.protocol === "file:") {
+if (window.location.href === new URL("./connection.html", import.meta.url).href) {
   contextBridge.exposeInMainWorld("toolsCenterDesktop", Object.freeze({
     getConfig: () => ipcRenderer.invoke("desktop:get-config"),
     connect: serverUrl => ipcRenderer.invoke("desktop:connect", serverUrl),

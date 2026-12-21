@@ -10,7 +10,9 @@ test("Windows desktop shell uses a secure isolated renderer", async () => {
   assert.ok(main.includes("nodeIntegration: false"));
   assert.ok(main.includes("sandbox: true"));
   assert.ok(main.includes("webSecurity: true"));
-  assert.ok(preload.includes('window.location.protocol === "file:"'));
+  assert.ok(preload.includes('window.location.href === new URL("./connection.html", import.meta.url).href'));
+  assert.ok(main.includes('targetUrl === trustedConnectionPage'));
+  assert.ok(!main.includes('targetUrl.startsWith("file:")'));
   assert.equal(pkg.build.nsis.deleteAppDataOnUninstall, false);
   assert.ok(pkg.build.win.target.some(item => item.target === "nsis"));
 });

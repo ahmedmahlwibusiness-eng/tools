@@ -348,7 +348,8 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
   mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
-    if (targetUrl.startsWith("file:")) return;
+    const trustedConnectionPage = new URL("./connection.html", import.meta.url).href;
+    if (targetUrl === trustedConnectionPage) return;
     try {
       const target = new URL(targetUrl);
       const allowed = config.serverUrl && target.origin === config.serverUrl;
