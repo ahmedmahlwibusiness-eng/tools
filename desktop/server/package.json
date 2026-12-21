@@ -1,0 +1,19 @@
+{
+  "name": "@tools-center/lan-update-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test ../../tests/desktop-update-control.test.mjs",
+    "check": "node --check src/update-policy.mjs && node --check src/update-coordinator.mjs && node --check src/release-stager.mjs && node --check src/server.mjs && node --check src/migrate.mjs && node --check src/backup.mjs && node --check ../../scripts/sign-desktop-release.mjs && node --check ../../scripts/generate-desktop-release-keypair.mjs",
+    "migrate": "node src/migrate.mjs",
+    "backup": "node src/backup.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

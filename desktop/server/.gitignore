@@ -1,0 +1,5 @@
+.env
+staging/
+backups/
+*.private.pem
+*.part

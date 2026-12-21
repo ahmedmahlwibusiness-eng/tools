@@ -1,0 +1,40 @@
+name: Desktop update control tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/server/**"
+      - "scripts/sign-desktop-release.mjs"
+      - "scripts/generate-desktop-release-keypair.mjs"
+      - "tests/desktop-update-control.test.mjs"
+      - ".github/workflows/desktop-update-control.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "desktop/server/**"
+      - "scripts/sign-desktop-release.mjs"
+      - "scripts/generate-desktop-release-keypair.mjs"
+      - "tests/desktop-update-control.test.mjs"
+      - ".github/workflows/desktop-update-control.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  update-control:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check desktop update modules
+        run: |
+          node --check desktop/server/src/update-policy.mjs
+          node --check desktop/server/src/update-coordinator.mjs
+          node --check desktop/server/src/release-stager.mjs
+          node --check scripts/sign-desktop-release.mjs
+          node --check scripts/generate-desktop-release-keypair.mjs
+      - name: Run release policy tests
+        run: node --test tests/desktop-update-control.test.mjs
