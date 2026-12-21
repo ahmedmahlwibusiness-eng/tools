@@ -1,6 +1,6 @@
 {
   "name": "tools-center-desktop",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Windows desktop shell for the Tools Center LAN server",
   "private": true,
   "type": "module",
