@@ -1,6 +1,15 @@
 [CmdletBinding()]
-param([string]$InstallRoot = "$env:ProgramFiles\ToolsCenter")
+param(
+  [string]$InstallRoot = "$env:ProgramFiles\ToolsCenter",
+  [string]$ConfigFile = ""
+)
 $ErrorActionPreference = "Stop"
+$config = $null
+if ($ConfigFile) {
+  if (-not (Test-Path -LiteralPath $ConfigFile -PathType Leaf)) { throw "ملف إعدادات معالج التثبيت غير موجود." }
+  $config = Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  Remove-Item -LiteralPath $ConfigFile -Force -ErrorAction SilentlyContinue
+}
 
 function New-Token([int]$Bytes = 32) {
   $b = New-Object byte[] $Bytes
@@ -37,11 +46,15 @@ if ((Get-ScheduledTask -TaskName "ToolsCenterLANServer" -ErrorAction SilentlyCon
   throw "يوجد إعداد سابق. أوقفت التثبيت لمنع الكتابة فوق إعداد أو بيانات موجودة."
 }
 
-Write-Host "اختر نمط التشغيل:"
-Write-Host "1 - شبكة محلية (أجهزة الموظفين)"
-Write-Host "2 - تجربة محلية على هذا الكمبيوتر فقط"
-$mode = Read-Host "الاختيار [1]"
-if (-not $mode) { $mode = "1" }
+if ($config) {
+  $mode = [string]$config.mode
+} else {
+  Write-Host "اختر نمط التشغيل:"
+  Write-Host "1 - شبكة محلية (أجهزة الموظفين)"
+  Write-Host "2 - تجربة محلية على هذا الكمبيوتر فقط"
+  $mode = Read-Host "الاختيار [1]"
+  if (-not $mode) { $mode = "1" }
+}
 if ($mode -notin @("1","2")) { throw "اختيار غير صالح." }
 $isLan = $mode -eq "1"
 $origin = "http://127.0.0.1:8787"
@@ -53,30 +66,40 @@ if ($isLan) {
     Select-Object -ExpandProperty IPAddress -Unique)
   if ($ips.Count -eq 0) { throw "لم يتم العثور على عنوان IPv4 للخادم." }
   Write-Host ("عناوين الخادم: " + ($ips -join ", "))
-  $serverIp = Read-Host ("عنوان IPv4 الذي ستستخدمه أجهزة الموظفين [" + $ips[0] + "]")
-  if (-not $serverIp) { $serverIp = $ips[0] }
+  if ($config) {
+    $serverIp = [string]$config.serverIp
+    $hostName = ([string]$config.hostName).Trim().ToLowerInvariant()
+  } else {
+    $serverIp = Read-Host ("عنوان IPv4 الذي ستستخدمه أجهزة الموظفين [" + $ips[0] + "]")
+    if (-not $serverIp) { $serverIp = $ips[0] }
+    $hostName = (Read-Host "اسم الخادم داخل الشبكة (مثال tools-center.local)").Trim().ToLowerInvariant()
+  }
   if ($ips -notcontains $serverIp) { throw "العنوان المختار ليس عنواناً على هذا الخادم." }
-  $hostName = (Read-Host "اسم الخادم داخل الشبكة (مثال tools-center.local)").Trim().ToLowerInvariant()
   if ($hostName -notmatch "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$") { throw "اسم الشبكة غير صالح." }
   $origin = "https://" + $hostName + ":8787"
 }
 
-Write-Host "أدخل حساب مسؤول PostgreSQL. سيطلب psql كلمة المرور مباشرة ولا يحفظها هذا المعالج."
-$pgPort = Read-Host "منفذ PostgreSQL [5432]"
-if (-not $pgPort) { $pgPort = "5432" }
-$pgAdmin = Read-Host "اسم مسؤول PostgreSQL [postgres]"
-if (-not $pgAdmin) { $pgAdmin = "postgres" }
-if ($pgAdmin -notmatch "^[A-Za-z_][A-Za-z0-9_]{0,62}$") { throw "اسم مسؤول PostgreSQL غير صالح." }
-$test = & $psqlPath -h 127.0.0.1 -p $pgPort -U $pgAdmin -d postgres -X -A -t -W -c "SELECT 1;"
-if ($LASTEXITCODE -ne 0 -or ($test | Out-String).Trim() -ne "1") { throw "تعذر الاتصال بقاعدة PostgreSQL." }
-$dbExists = & $psqlPath -h 127.0.0.1 -p $pgPort -U $pgAdmin -d postgres -X -A -t -W -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_database WHERE datname='tools_center') THEN 'yes' ELSE 'no' END;"
-if ($LASTEXITCODE -ne 0) { throw "تعذر فحص قاعدة البيانات." }
-$roleExists = & $psqlPath -h 127.0.0.1 -p $pgPort -U $pgAdmin -d postgres -X -A -t -W -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='tools_center_app') THEN 'yes' ELSE 'no' END;"
-if ($LASTEXITCODE -ne 0) { throw "تعذر فحص مستخدم قاعدة البيانات." }
-if (($dbExists | Out-String).Trim() -eq "yes" -or ($roleExists | Out-String).Trim() -eq "yes") {
-  throw "قاعدة tools_center أو المستخدم tools_center_app موجود مسبقاً. لن يغير المعالج أي قاعدة أو مستخدم موجود."
+if ($config) {
+  $pgPort = [string]$config.pgPort
+  $pgAdmin = [string]$config.pgAdmin
+  $env:PGPASSWORD = [string]$config.pgPassword
+} else {
+  Write-Host "أدخل حساب مسؤول PostgreSQL. سيطلب psql كلمة المرور مباشرة ولا يحفظها هذا المعالج."
+  $pgPort = Read-Host "منفذ PostgreSQL [5432]"
+  if (-not $pgPort) { $pgPort = "5432" }
+  $pgAdmin = Read-Host "اسم مسؤول PostgreSQL [postgres]"
+  if (-not $pgAdmin) { $pgAdmin = "postgres" }
 }
-
+if ($pgPort -notmatch "^\d{1,5}$" -or [int]$pgPort -lt 1 -or [int]$pgPort -gt 65535) { throw "منفذ PostgreSQL غير صالح." }
+if ($pgAdmin -notmatch "^[A-Za-z_][A-Za-z0-9_]{0,62}$") { throw "اسم مسؤول PostgreSQL غير صالح." }
+$psqlArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","postgres","-X","-A","-t")
+if (-not $config) { $psqlArgs += "-W" }
+$test = & $psqlPath @psqlArgs -c "SELECT 1;"
+if ($LASTEXITCODE -ne 0 -or ($test | Out-String).Trim() -ne "1") { throw "تعذر الاتصال بقاعدة PostgreSQL. تحقق من كلمة المرور والمنفذ وتشغيل الخدمة." }
+$dbExists = & $psqlPath @psqlArgs -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_database WHERE datname='tools_center') THEN 'yes' ELSE 'no' END;"
+if ($LASTEXITCODE -ne 0) { throw "تعذر فحص قاعدة البيانات." }
+$roleExists = & $psqlPath @psqlArgs -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname='tools_center_app') THEN 'yes' ELSE 'no' END;"
+if ($LASTEXITCODE -ne 0) { throw "تعذر فحص مستخدم قاعدة البيانات." }
 $dbPassword = New-Token 36
 $bootstrapSecret = New-Token 36
 $sqlPath = Join-Path $env:TEMP ("tools-center-init-" + [Guid]::NewGuid().ToString("N") + ".sql")
@@ -85,9 +108,14 @@ CREATE ROLE tools_center_app LOGIN PASSWORD '$dbPassword';
 CREATE DATABASE tools_center OWNER tools_center_app ENCODING 'UTF8';
 "@ | Set-Content -LiteralPath $sqlPath -Encoding ASCII
 try {
-  & $psqlPath -h 127.0.0.1 -p $pgPort -U $pgAdmin -d postgres -X -W -v ON_ERROR_STOP=1 -f $sqlPath
+  $createArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","postgres","-X","-v","ON_ERROR_STOP=1","-f",$sqlPath)
+  if (-not $config) { $createArgs = @("-h","127.0.0.1","-p",$pgPort,"-U",$pgAdmin,"-d","postgres","-X","-W","-v","ON_ERROR_STOP=1","-f",$sqlPath) }
+  & $psqlPath @createArgs
   if ($LASTEXITCODE -ne 0) { throw "تعذر إنشاء قاعدة مركز الأدوات." }
-} finally { Remove-Item -LiteralPath $sqlPath -Force -ErrorAction SilentlyContinue }
+} finally {
+  Remove-Item -LiteralPath $sqlPath -Force -ErrorAction SilentlyContinue
+  Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+}
 
 & (Join-Path $PSScriptRoot "Install-ToolsCenterServer.ps1") -InstallRoot $InstallRoot
 $certPath = ""
@@ -187,21 +215,26 @@ Write-Host "إنشاء حساب مالك النظام الأول"
 $setupStatus = Invoke-RestMethod -Method Get -Uri ($origin + "/api/v1/setup/status") -TimeoutSec 10
 if (-not $setupStatus.needsOwner) { throw "يوجد حساب بالفعل في قاعدة البيانات. لن يتم إنشاء مالك ثانٍ." }
 
-$displayName = (Read-Host "الاسم الظاهر لمالك النظام").Trim()
+if ($config) {
+  $displayName = ([string]$config.displayName).Trim()
+  $ownerUsername = ([string]$config.ownerUsername).Trim().ToLowerInvariant()
+  $ownerPassword = [string]$config.ownerPassword
+  $confirmPassword = [string]$config.ownerPasswordConfirm
+} else {
+  $displayName = (Read-Host "الاسم الظاهر لمالك النظام").Trim()
+  $ownerUsername = (Read-Host "اسم دخول المالك (3 إلى 32 حرفاً إنجليزياً/رقماً)").Trim().ToLowerInvariant()
+  $ownerPasswordSecure = Read-Host "كلمة مرور المالك (12 حرفاً على الأقل)" -AsSecureString
+  $ownerPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ownerPasswordSecure)
+  try { $ownerPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ownerPasswordPointer) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ownerPasswordPointer) }
+  $confirmPasswordSecure = Read-Host "أعد كتابة كلمة المرور للتأكيد" -AsSecureString
+  $confirmPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($confirmPasswordSecure)
+  try { $confirmPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($confirmPasswordPointer) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($confirmPasswordPointer) }
+}
 if (-not $displayName -or $displayName.Length -gt 80) { throw "الاسم الظاهر مطلوب ولا يتجاوز 80 حرفاً." }
-$ownerUsername = (Read-Host "اسم دخول المالك (3 إلى 32 حرفاً إنجليزياً/رقماً)").Trim().ToLowerInvariant()
 if ($ownerUsername -notmatch "^[a-z0-9._-]{3,32}$") { throw "اسم المستخدم غير صالح." }
-
-$ownerPasswordSecure = Read-Host "كلمة مرور المالك (12 حرفاً على الأقل)" -AsSecureString
-$ownerPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ownerPasswordSecure)
-try { $ownerPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ownerPasswordPointer) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ownerPasswordPointer) }
 if ($ownerPassword.Length -lt 12 -or $ownerPassword.Length -gt 200) { throw "كلمة مرور المالك يجب أن تكون بين 12 و200 حرف." }
-
-$confirmPasswordSecure = Read-Host "أعد كتابة كلمة المرور للتأكيد" -AsSecureString
-$confirmPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($confirmPasswordSecure)
-try { $confirmPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($confirmPasswordPointer) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($confirmPasswordPointer) }
 if ($ownerPassword -cne $confirmPassword) { throw "كلمتا المرور غير متطابقتين." }
 
 $headers = @{ Origin = $origin; "x-tc-request" = "1" }
@@ -218,6 +251,7 @@ if (-not $ownerResult.created -or $ownerResult.user.role -ne "system_owner") {
 $ownerPassword = $null
 $confirmPassword = $null
 $ownerBody = $null
+$config = $null
 
 $envContent = Get-Content -LiteralPath $envFile -Raw
 if ($envContent -notmatch "(?m)^TC_BOOTSTRAP_SECRET=") {

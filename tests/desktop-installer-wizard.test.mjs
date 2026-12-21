@@ -47,3 +47,17 @@ test("setup wizard creates the first owner and clears the one-time bootstrap sec
   assert.ok(script.includes("TC_BOOTSTRAP_SECRET=.*$"));
   assert.match(script, /Remove-Item.*sqlPath/s);
 });
+
+test("server installer provides a GUI folder picker and automatic prerequisite detection", async () => {
+  const gui = await read("../desktop/server/windows/Install-ToolsCenter-GUI.ps1");
+  const launcher = await read("../desktop/server/windows/Start-ToolsCenter-Setup.cmd");
+  const script = await read("../desktop/server/windows/Install-ToolsCenter.ps1");
+  assert.match(gui, /FolderBrowserDialog/);
+  assert.match(gui, /Find-Node/);
+  assert.match(gui, /Find-Psql/);
+  assert.match(gui, /PostgreSQL/);
+  assert.match(gui, /Start-Process/);
+  assert.match(launcher, /Install-ToolsCenter-GUI\.ps1/);
+  assert.match(script, /ConfigFile/);
+  assert.match(script, /PGPASSWORD/);
+});
