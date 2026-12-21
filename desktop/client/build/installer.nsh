@@ -36,50 +36,50 @@ Function TC_RolePageCreate
   ${EndIf}
   nsDialogs::SetRTL 1
 
-  ; Three clearly separated rows fit above the NSIS footer with room to spare.
-  ${NSD_CreateLabel} 0 0 100% 18u "1. اختر نوع التثبيت"
+  ; Compact fixed-height layout: maximum control bottom is 149 dialog units.
+  ${NSD_CreateLabel} 0 0 100% 12u "1. نوع التثبيت"
   Pop $TC_ROLE_TITLE
 
-  ${NSD_CreateLabel} 0 20 100% 22u "حدد نوع الجهاز؛ ستظهر التعليمات والحقول المناسبة لاختيارك فقط."
+  ${NSD_CreateLabel} 0 13 100% 11u "حدد نوع الجهاز؛ ستظهر الحقول المناسبة فقط."
   Pop $TC_ROLE_INTRO
 
-  ${NSD_CreateRadioButton} 0 46 100% 20u "الخادم الرئيسي — إعداد الخادم المركزي على هذا الجهاز"
+  ${NSD_CreateRadioButton} 0 26 100% 15u "الخادم الرئيسي — إعداد الخادم المركزي على هذا الجهاز"
   Pop $TC_SERVER_RADIO
   ${NSD_SetState} $TC_SERVER_RADIO 1
   ${NSD_OnClick} $TC_SERVER_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateRadioButton} 0 69 100% 20u "جهاز موظف — ربط هذا الجهاز بخادم مركزي جاهز"
+  ${NSD_CreateRadioButton} 0 42 100% 15u "جهاز موظف — ربط هذا الجهاز بخادم مركزي جاهز"
   Pop $TC_CLIENT_RADIO
   ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateLabel} 8 93 96% 26u "عند المتابعة سيفحص المثبت المتطلبات ويطلب إعداد الخادم وقاعدة البيانات."
+  ${NSD_CreateLabel} 8 58 96% 12u "سيُفحص الخادم وتُطلب إعدادات الشبكة وقاعدة البيانات."
   Pop $TC_SERVER_HINT
 
-  ${NSD_CreateLabel} 8 93 96% 26u "حدد ملف ZIP الذي أنشأه الخادم الرئيسي لربط هذا الجهاز."
+  ${NSD_CreateLabel} 8 58 96% 12u "حدد ملف ZIP الذي أنشأه الخادم الرئيسي."
   Pop $TC_CLIENT_HINT
 
-  ${NSD_CreateLabel} 0 123 100% 18u "2. مجلد التثبيت على هذا الجهاز"
+  ${NSD_CreateLabel} 0 72 100% 12u "2. مجلد التثبيت على هذا الجهاز"
   Pop $TC_INSTALL_LABEL
 
-  ${NSD_CreateText} 0 144 78% 22u ""
+  ${NSD_CreateText} 0 85 77% 17u ""
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 80% 143 20% 24u "استعراض..."
+  ${NSD_CreateButton} 79% 84 21% 18u "استعراض..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 168 100% 18u "اختر المجلد الرئيسي؛ سينشأ داخله مجلد ToolsCenter تلقائياً."
+  ${NSD_CreateLabel} 0 104 100% 12u "اختر المجلد الرئيسي؛ سينشأ داخله مجلد ToolsCenter."
   Pop $TC_INSTALL_STATUS
 
-  ${NSD_CreateLabel} 0 191 100% 18u "3. حزمة ربط الموظفين (مطلوبة لجهاز الموظف فقط)"
+  ${NSD_CreateLabel} 0 118 100% 12u "3. حزمة ربط الموظفين ZIP (لجهاز الموظف فقط)"
   Pop $TC_ONBOARDING_LABEL
 
-  ${NSD_CreateText} 0 212 78% 22u ""
+  ${NSD_CreateText} 0 131 77% 17u ""
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 80% 211 20% 24u "اختيار ZIP..."
+  ${NSD_CreateButton} 79% 130 21% 18u "اختيار ZIP..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
@@ -119,20 +119,20 @@ Function TC_RefreshNextButton
   ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
 
-  ${NSD_SetText} $TC_INSTALL_STATUS "لم يتم اختيار مجلد التثبيت بعد."
+  ${NSD_SetText} $TC_INSTALL_STATUS "حدد مجلد التثبيت."
   StrCmp $TC_INSTALL_DIR "" tc_next_disable
   IfFileExists "$TC_INSTALL_DIR\." 0 tc_next_disable
-  ${NSD_SetText} $TC_INSTALL_STATUS "✓ مجلد التثبيت صالح."
+  ${NSD_SetText} $TC_INSTALL_STATUS "المجلد جاهز."
 
   ${NSD_GetState} $TC_CLIENT_RADIO $0
   ${If} $0 == 1
-    ${NSD_SetText} $TC_INSTALL_STATUS "✓ المجلد صالح. حدد حزمة ZIP للمتابعة."
+    ${NSD_SetText} $TC_INSTALL_STATUS "المجلد جاهز؛ حدد حزمة ZIP."
     ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
     StrCmp $TC_ONBOARDING_ZIP "" tc_next_disable
     IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_next_disable
   ${EndIf}
 
-  ${NSD_SetText} $TC_INSTALL_STATUS "✓ اكتملت الاختيارات المطلوبة؛ يمكنك المتابعة."
+  ${NSD_SetText} $TC_INSTALL_STATUS "اكتملت الاختيارات؛ يمكنك المتابعة."
   EnableWindow $TC_NEXT_BUTTON 1
   Return
 
