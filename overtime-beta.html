@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#17384f">
+  <title>معاينة نظام الأجر الإضافي | مركز الأدوات</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/tools.css?v=51">
+  <link rel="stylesheet" href="assets/overtime-beta-preview.css?v=1">
+</head>
+<body class="overtime-beta-page">
+  <div id="chrome"></div>
+  <main class="wrap ot-beta-shell">
+    <div class="ot-beta-breadcrumb">مركز الأدوات <span>←</span> إدارة الأعمال والموازنات <span>←</span> الأجر الإضافي</div>
+
+    <section class="ot-beta-hero">
+      <div class="ot-beta-hero-copy">
+        <div class="ot-beta-kicker"><span class="ot-beta-badge">بيتا</span><span>الإصدار المحلي التجريبي</span><span class="ot-beta-live"><i></i> معاينة على الإنترنت</span></div>
+        <h1>إدارة وحساب الأجر الإضافي</h1>
+        <p>من تسجيل التكليف والورديات إلى المراجعة والاعتماد وإثبات الصرف، ضمن مسار عمل واضح وسجل تدقيق متكامل.</p>
+        <div class="ot-beta-tags"><span>حساب الورديات بعد منتصف الليل</span><span>الجمعة والعطلات</span><span>اعتمادات متعددة</span><span>تقارير Excel وA4</span></div>
+      </div>
+      <aside class="ot-beta-preview-note">
+        <span class="ot-beta-preview-icon">OT</span>
+        <strong>هذه معاينة مرئية</strong>
+        <p>المعروض بيانات توضيحية مصطنعة لعرض الواجهة فقط. لا يتم حفظ أو إرسال أي بيانات.</p>
+        <span class="ot-beta-local-label"><i></i> التشغيل الفعلي: محلي</span>
+      </aside>
+    </section>
+
+    <div class="ot-beta-alert" role="note">
+      <b>تنبيه المعاينة:</b> يمكنك استعراض الشاشات وطريقة تنظيم العمل الآن. الإدخال والاعتماد والصرف الحقيقي لا يعمل عبر هذه الصفحة؛ تبقى بيانات الأجر الإضافي في قاعدة الشركة المحلية عند تجهيز نسخة البيتا المحلية.
+    </div>
+
+    <section class="ot-beta-metrics" aria-label="مؤشرات توضيحية">
+      <article><span>موظفون في المثال</span><strong>12</strong><small>بيانات تجريبية</small></article>
+      <article><span>ساعات إضافية</span><strong>38.5</strong><small>موزعة على عدة أيام</small></article>
+      <article><span>إجمالي توضيحي</span><strong>147,500 <em>ر.ي</em></strong><small>ليس مبلغاً فعلياً</small></article>
+      <article><span>دفعات قيد المراجعة</span><strong>3</strong><small>مثال لمسار الاعتماد</small></article>
+    </section>
+
+    <nav class="ot-beta-tabs" aria-label="شاشات المعاينة" role="tablist">
+      <button type="button" class="active" role="tab" aria-selected="true" aria-controls="ot-tab-overview" data-tab="overview">نظرة عامة</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ot-tab-entry" data-tab="entry">إدخال التكليف والورديات</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ot-tab-approval" data-tab="approval">المراجعة والاعتماد</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="ot-tab-report" data-tab="report">التقارير والكشف</button>
+    </nav>
+
+    <section class="ot-beta-tab-panel active" id="ot-tab-overview" role="tabpanel">
+      <div class="ot-beta-section-head"><div><span>WORKFLOW OVERVIEW</span><h2>متابعة دورة الأجر الإضافي</h2><p>لوحة تعرض حالة الدفعات وما يحتاج إلى إجراء في كل مرحلة.</p></div><span class="ot-beta-sample-pill">أمثلة توضيحية</span></div>
+      <div class="ot-beta-two-col">
+        <article class="ot-beta-card">
+          <div class="ot-beta-card-head"><div><h3>حالة الدفعات</h3><p>توزيع توضيحي حسب مرحلة المعالجة</p></div><span class="ot-beta-icon">▤</span></div>
+          <div class="ot-beta-status-list">
+            <div><span class="ot-dot draft"></span><span>مسودات</span><b>2</b></div>
+            <div><span class="ot-dot admin"></span><span>لدى الشؤون الإدارية</span><b>1</b></div>
+            <div><span class="ot-dot audit"></span><span>لدى مراجع الحسابات</span><b>2</b></div>
+            <div><span class="ot-dot approved"></span><span>معتمدة للطباعة</span><b>4</b></div>
+            <div><span class="ot-dot paid"></span><span>تم إثبات الصرف</span><b>8</b></div>
+          </div>
+        </article>
+        <article class="ot-beta-card">
+          <div class="ot-beta-card-head"><div><h3>أحدث الدفعات</h3><p>مثال على قائمة المتابعة</p></div><span class="ot-beta-icon">◷</span></div>
+          <div class="ot-beta-table-wrap"><table class="ot-beta-table">
+            <thead><tr><th>رقم الدفعة</th><th>القسم</th><th>الفترة</th><th>الحالة</th></tr></thead>
+            <tbody>
+              <tr><td>OT-0018</td><td>الإنتاج</td><td>1–7 ديسمبر</td><td><span class="ot-status-chip audit">مراجعة</span></td></tr>
+              <tr><td>OT-0017</td><td>الصيانة</td><td>1–30 نوفمبر</td><td><span class="ot-status-chip approved">اعتماد للطباعة</span></td></tr>
+              <tr><td>OT-0016</td><td>المخازن</td><td>24–30 نوفمبر</td><td><span class="ot-status-chip paid">مصروفة</span></td></tr>
+            </tbody>
+          </table></div>
+        </article>
+      </div>
+      <article class="ot-beta-card">
+        <div class="ot-beta-card-head"><div><h3>مسار الاعتماد</h3><p>تنتقل الدفعة بين الأدوار وفق صلاحية كل مرحلة.</p></div></div>
+        <div class="ot-beta-flow">
+          <div class="done"><span>1</span><b>رئيس القسم</b><small>إنشاء الدفعة وتسجيل الورديات</small></div>
+          <i>←</i>
+          <div class="done"><span>2</span><b>الشؤون الإدارية</b><small>مراجعة الموظفين والتكليف</small></div>
+          <i>←</i>
+          <div class="current"><span>3</span><b>مراجع الحسابات</b><small>تدقيق الساعات والمبالغ</small></div>
+          <i>←</i>
+          <div><span>4</span><b>الاعتماد للطباعة</b><small>إصدار الكشف المعتمد</small></div>
+          <i>←</i>
+          <div><span>5</span><b>إثبات الصرف</b><small>تسجيل تنفيذ الصرف</small></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="ot-beta-tab-panel" id="ot-tab-entry" role="tabpanel" hidden>
+      <div class="ot-beta-section-head"><div><span>SHIFT ENTRY</span><h2>تسجيل تكليف ووردية إضافية</h2><p>عرض توضيحي للحقول التي ستظهر في نسخة التشغيل المحلية.</p></div><span class="ot-beta-sample-pill">نموذج غير قابل للحفظ</span></div>
+      <article class="ot-beta-card">
+        <div class="ot-beta-card-head"><div><h3>بيانات الموظف والتكليف</h3><p>يتم اختيار الموظف من سجل القسم ومركز التكلفة.</p></div></div>
+        <div class="ot-beta-form">
+          <label>رقم الموظف<input value="1042" disabled></label>
+          <label>اسم الموظف<input value="أحمد علي محمد" disabled></label>
+          <label>المسمى الوظيفي<input value="مشغل إنتاج" disabled></label>
+          <label>القسم<input value="الإنتاج" disabled></label>
+          <label>مركز التكلفة<input value="PROD-01" disabled></label>
+          <label>أجر الساعة<input value="650 ر.ي" disabled></label>
+          <label>بداية الوردية<input value="21:30" disabled></label>
+          <label>نهاية الوردية<input value="02:00 (اليوم التالي)" disabled></label>
+          <label class="wide">غرض العمل الإضافي<textarea disabled>تشغيل خط الإنتاج لاستكمال أمر التشغيل.</textarea></label>
+        </div>
+        <div class="ot-beta-split-preview">
+          <b>كيفية تقسيم الوردية</b>
+          <div><span>اليوم الأول</span><strong>21:30 – 00:00</strong><em>2.5 ساعة</em></div>
+          <div><span>اليوم التالي</span><strong>00:00 – 02:00</strong><em>2 ساعة</em></div>
+          <small>يُعاد احتساب نوع اليوم ومعامل الأجر لكل جزء بحسب السياسة المعتمدة والعطلات المسجلة.</small>
+        </div>
+      </article>
+    </section>
+
+    <section class="ot-beta-tab-panel" id="ot-tab-approval" role="tabpanel" hidden>
+      <div class="ot-beta-section-head"><div><span>REVIEW & APPROVAL</span><h2>المراجعة والاعتماد</h2><p>كل إجراء يسجل صاحبه والمرحلة والوقت وسبب الإرجاع أو الرفض.</p></div><span class="ot-beta-sample-pill">سجل توضيحي</span></div>
+      <div class="ot-beta-two-col">
+        <article class="ot-beta-card">
+          <h3>قائمة إجراءات المراجع</h3>
+          <div class="ot-beta-review-item"><span class="ot-status-chip audit">بانتظار التدقيق</span><b>OT-0018 · الإنتاج</b><small>7 موظفين · إجمالي 36,800 ر.ي</small><p>مراجعة مجموع الساعات، وتطابق الأيام، ومعاملات الأجر.</p></div>
+          <div class="ot-beta-review-item"><span class="ot-status-chip returned">أُعيدت للتعديل</span><b>OT-0015 · الصيانة</b><small>4 موظفين · مثال توضيحي</small><p>سبب الإرجاع: يلزم توضيح مبرر وردية أحد الموظفين.</p></div>
+        </article>
+        <article class="ot-beta-card">
+          <h3>سجل الاعتمادات</h3>
+          <ol class="ot-beta-audit">
+            <li><b>رئيس القسم</b><span>إرسال للمراجعة</span><small>10 ديسمبر · 09:15 ص</small></li>
+            <li><b>الشؤون الإدارية</b><span>اعتماد البيانات الإدارية</span><small>10 ديسمبر · 11:40 ص</small></li>
+            <li><b>مراجع الحسابات</b><span>تحت التدقيق</span><small>10 ديسمبر · 01:20 م</small></li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <section class="ot-beta-tab-panel" id="ot-tab-report" role="tabpanel" hidden>
+      <div class="ot-beta-section-head"><div><span>REPORTING</span><h2>كشف الأجر الإضافي</h2><p>مصفوفة يومية قابلة للطباعة بحجم A4 أفقي، مع تصدير التفاصيل إلى Excel.</p></div><span class="ot-beta-sample-pill">بيانات توضيحية</span></div>
+      <article class="ot-beta-card">
+        <div class="ot-beta-report-title"><b>كشف الأجر الإضافي — قسم الإنتاج</b><span>الفترة: 1 – 7 ديسمبر 2026</span></div>
+        <div class="ot-beta-table-wrap"><table class="ot-beta-table ot-beta-report-table">
+          <thead><tr><th>م</th><th>رقم الموظف</th><th>اسم الموظف</th><th>المسمى الوظيفي</th><th>مركز التكلفة</th><th>1 ديسمبر</th><th>2 ديسمبر</th><th>3 ديسمبر</th><th>4 ديسمبر</th><th>الإجمالي</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>1042</td><td>أحمد علي</td><td>مشغل إنتاج</td><td>PROD-01</td><td>2.5</td><td>—</td><td>3</td><td>—</td><td>5.5</td></tr>
+            <tr><td>2</td><td>1088</td><td>محمد صالح</td><td>فني تشغيل</td><td>PROD-02</td><td>—</td><td>2</td><td>—</td><td>4</td><td>6</td></tr>
+            <tr><td>3</td><td>1103</td><td>سالم حسن</td><td>مشرف وردية</td><td>PROD-01</td><td>1.5</td><td>2</td><td>—</td><td>—</td><td>3.5</td></tr>
+          </tbody>
+        </table></div>
+        <div class="ot-beta-report-foot"><span>الأرقام في الجدول أمثلة وليست سجلات حقيقية.</span><b>إجمالي الساعات: 15 ساعة</b></div>
+      </article>
+    </section>
+
+    <section class="ot-beta-architecture">
+      <div><span>HOW THE TWO VERSIONS WORK</span><h2>تكامل الإنترنت والنسخة المحلية</h2><p>فهرس واحد للأدوات وحالة إصدار واضحة، مع إبقاء تنفيذ العمليات الحساسة في بيئة الشركة المحلية.</p></div>
+      <div class="ot-beta-architecture-grid">
+        <article><span class="ot-beta-arch-icon web">◎</span><b>مركز الأدوات على الإنترنت</b><p>عرض جميع الأدوات، تعريف الإصدارات، صفحات المعاينة، وإظهار ما يتطلب صلاحية.</p><small>واجهة وفهرس موحدان</small></article>
+        <article><span class="ot-beta-arch-icon local">⌂</span><b>مركز الأدوات المحلي</b><p>تشغيل الأدوات التجريبية التي تحتاج إلى قاعدة الشركة، وحفظ بيانات الأجر والاعتمادات محلياً.</p><small>بيانات الشركة لا تُرسل للسحابة</small></article>
+        <article><span class="ot-beta-arch-icon sync">↔</span><b>الربط بين النسختين</b><p>تُعرض حالة النسخة المحلية ورقم إصدارها من خلال آلية ربط آمنة عند تجهيزها، من دون مزامنة سجلات الرواتب.</p><small>الربط التقني الفعلي خطوة لاحقة</small></article>
+      </div>
+    </section>
+
+    <footer class="ot-beta-footer">معاينة الإصدار المحلي التجريبي · لا تستخدم هذه الصفحة لإعداد مستحقات فعلية أو اتخاذ قرار صرف.</footer>
+  </main>
+  <script src="assets/config.js?v=10"></script>
+  <script src="assets/core.js?v=85"></script>
+  <script src="assets/overtime-beta-preview.js?v=1"></script>
+  <script>TG.init()</script>
+</body>
+</html>
