@@ -75,7 +75,7 @@ Function TC_RolePageCreate
   ${NSD_CreateLabel} 0 118 100% 12u "3. حزمة ربط الموظفين ZIP (لجهاز الموظف فقط)"
   Pop $TC_ONBOARDING_LABEL
 
-  ${NSD_CreateText} 0 131 77% 17u ""
+  ${NSD_CreateText} 0 132 77% 17u ""
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
