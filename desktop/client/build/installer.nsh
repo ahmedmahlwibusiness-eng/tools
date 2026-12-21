@@ -65,7 +65,7 @@ Function TC_RolePageCreate
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 79% 84 21% 18u "استعراض..."
+  ${NSD_CreateButton} 79% 85 21% 17u "استعراض..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
@@ -79,7 +79,7 @@ Function TC_RolePageCreate
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 79% 130 21% 18u "اختيار ZIP..."
+  ${NSD_CreateButton} 79% 132 21% 17u "اختيار ZIP..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
