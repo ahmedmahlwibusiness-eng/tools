@@ -1,0 +1,58 @@
+name: Local overtime module checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-overtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tools_center
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tools_center"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install local server dependencies
+        working-directory: desktop/server
+        run: npm install --no-audit --no-fund
+      - name: Check local server syntax
+        working-directory: desktop/server
+        run: npm run check
+      - name: Initialize disposable Tools Center database
+        working-directory: desktop/server
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tools_center
+        run: |
+          node --input-type=module -e "import pg from 'pg'; import {readFile} from 'node:fs/promises'; const p=new pg.Pool({connectionString:process.env.DATABASE_URL}); await p.query(await readFile('schema.sql','utf8')); await p.end();"
+      - name: Apply local overtime migration
+        working-directory: desktop/server
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tools_center
+          TC_ALLOW_OVERTIME_MIGRATION: "true"
+          TC_CONFIRM_OVERTIME_DATABASE: TOOLS_CENTER_LOCAL_OVERTIME_ONLY
+        run: npm run migrate:overtime
+      - name: Run local overtime unit and PostgreSQL integration tests
+        working-directory: desktop/server
+        env:
+          TC_OVERTIME_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tools_center
+        run: npm run test:overtime

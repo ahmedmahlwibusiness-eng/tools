@@ -31,6 +31,12 @@ New-Item -ItemType Directory -Path $serverDestFolder -Force | Out-Null
 New-Item -ItemType Directory -Path $windowsDestFolder -Force | Out-Null
 Copy-Item -Path (Join-Path $serverSourceFolder "*") -Destination $serverDestFolder -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $sourceServer "schema.sql") -Destination $serverTarget -Force
+$migrationsSource = Join-Path $sourceServer "migrations"
+if (Test-Path -LiteralPath $migrationsSource -PathType Container) {
+  $migrationsTarget = Join-Path $serverTarget "migrations"
+  New-Item -ItemType Directory -Path $migrationsTarget -Force | Out-Null
+  Copy-Item -Path (Join-Path $migrationsSource "*") -Destination $migrationsTarget -Recurse -Force
+}
 Copy-Item -LiteralPath (Join-Path $sourceServer "package.json") -Destination $serverTarget -Force
 Copy-Item -Path (Join-Path $windowsSourceFolder "*") -Destination $windowsDestFolder -Recurse -Force
 Copy-Item -Path (Join-Path $sourceDesktop "public\*") -Destination $clientTarget -Recurse -Force

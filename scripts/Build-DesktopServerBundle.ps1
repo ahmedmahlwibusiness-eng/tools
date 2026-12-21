@@ -28,6 +28,12 @@ try {
 
   Copy-Item -Path (Join-Path $serverSourceCode "*") -Destination $serverTargetCode -Recurse -Force
   Copy-Item -LiteralPath (Join-Path $serverSource "schema.sql") -Destination $serverTarget
+  $serverMigrations = Join-Path $serverSource "migrations"
+  $bundleMigrations = Join-Path $serverTarget "migrations"
+  if (Test-Path -LiteralPath $serverMigrations -PathType Container) {
+    New-Item -ItemType Directory -Path $bundleMigrations -Force | Out-Null
+    Copy-Item -Path (Join-Path $serverMigrations "*") -Destination $bundleMigrations -Recurse -Force
+  }
   Copy-Item -LiteralPath (Join-Path $serverSource "package.json") -Destination $serverTarget
   Copy-Item -LiteralPath (Join-Path $serverSource ".env.example") -Destination $serverTarget -Force
   Copy-Item -Path (Join-Path $serverSourceWindows "*") -Destination $serverTargetWindows -Recurse -Force

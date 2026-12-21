@@ -74,6 +74,17 @@ $env:TC_CONFIRM_DATABASE="TOOLS_CENTER_NEW_DATABASE_ONLY"
 npm run migrate
 \`\`\`
 
+ثم نفّذ ترحيل وحدة الأجر الإضافي بشكل صريح بعد أخذ نسخة احتياطية سليمة. يضيف الترحيل مخطط `overtime` إلى قاعدة مركز الأدوات المحلية `tools_center` فقط، ولا يغيّر قاعدة أو تطبيقاً آخر:
+
+```powershell
+$env:DATABASE_URL="postgresql://tools_center:...@127.0.0.1:5432/tools_center"
+$env:TC_ALLOW_OVERTIME_MIGRATION="true"
+$env:TC_CONFIRM_OVERTIME_DATABASE="TOOLS_CENTER_LOCAL_OVERTIME_ONLY"
+npm run migrate:overtime
+```
+
+لا يُشغّل هذا الترحيل تلقائياً عند بدء الخادم. راجع اتصال قاعدة البيانات واحتفظ بنسخة احتياطية قبل تنفيذه.
+
 ثم شغّل مهمة بدء التشغيل:
 
 \`\`\`powershell

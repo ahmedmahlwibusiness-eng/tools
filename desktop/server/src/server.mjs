@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Pool } from "pg";
 import { PostgresUpdateCoordinator } from "./update-coordinator.mjs";
+import { handleOvertimeApi } from "./overtime-api.mjs";
 import { UpdatePolicyError, requireSystemOwner } from "./update-policy.mjs";
 
 const scrypt = promisify(scryptCallback);
@@ -99,7 +100,8 @@ function errorStatus(error) {
     if (["RELEASE_NOT_STAGED", "CAMPAIGN_NOT_ANNOUNCED", "UPDATE_NOT_APPROVED", "ARTIFACT_NOT_AVAILABLE"].includes(error.code)) return 409;
     return 400;
   }
-  if (error?.code === "23505") return 409;
+  if (error?.statusCode) return error.statusCode;
+  if (error?.code === "23P01" || error?.code === "23505") return 409;
   return 500;
 }
 
@@ -671,6 +673,28 @@ export async function createDesktopServer({
           [actor.userId, result.rows[0].user_id, JSON.stringify({ username, role })]
         );
         return sendJson(res, 201, { user: result.rows[0] });
+      }
+
+
+      if (path.startsWith("/api/v1/overtime/")) {
+        const actor = await requireActor(req);
+        const result = await handleOvertimeApi({
+          path, method, req, db, actor,
+          readJson: () => readJson(req),
+          assertMutation: () => assertTrustedMutation(req, env, actor)
+        });
+        if (result && result.binary) {
+          res.writeHead(result.status || 200, {
+            "content-type": result.contentType || "application/octet-stream",
+            "content-disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(result.fileName || "download.xlsx"),
+            "content-length": result.binary.length,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff"
+          });
+          res.end(result.binary);
+          return;
+        }
+        if (result) return sendJson(res, result.status || 200, result.body || {});
       }
 
       return sendJson(res, 404, { error: "NOT_FOUND", message: "المسار غير موجود." });

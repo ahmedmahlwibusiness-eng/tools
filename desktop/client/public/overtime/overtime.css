@@ -1,0 +1,82 @@
+:root{font-family:"IBM Plex Sans Arabic","Segoe UI",Arial,sans-serif;color:#203449;background:#f3f6fa;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;direction:rtl}
+button,input,select,textarea{font:inherit}
+a{color:inherit}
+.ot-topbar{min-height:76px;background:#16364f;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px clamp(16px,3vw,42px);gap:18px;flex-wrap:wrap}
+.ot-brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.ot-brand b,.ot-brand small{display:block}
+.ot-brand b{font-size:17px}.ot-brand small{font-size:11px;color:#b8ccd9;margin-top:3px}
+.ot-logo{width:44px;height:44px;border-radius:13px;background:#e0f3ef;color:#087f79;display:grid;place-items:center;font-weight:900;font-size:20px}
+.ot-user{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px;color:#d9e8ef}
+.ot-user a{padding:8px 12px;border:1px solid #ffffff45;border-radius:9px;text-decoration:none}
+.local-dot{width:8px;height:8px;display:inline-block;border-radius:50%;background:#35c48a;box-shadow:0 0 0 4px #35c48a20}
+.ot-shell{max-width:1500px;margin:auto;padding:30px clamp(14px,3vw,38px) 60px}
+.ot-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:4px 0 22px}
+.eyebrow{margin:0 0 5px;color:#16827b;font-weight:800;font-size:11px;letter-spacing:.03em}
+.ot-heading h1{margin:0;font-size:clamp(25px,3vw,34px);color:#1b354b}
+.muted{color:#78899a;font-size:13px;line-height:1.8;margin:7px 0 0}
+.ot-status{padding:9px 13px;border:1px solid #dce9e6;border-radius:30px;background:#fff;color:#39756e;font-size:11px;display:flex;align-items:center;gap:9px}
+.ot-nav{display:flex;gap:7px;overflow:auto;padding:5px 0 14px;margin-bottom:4px}
+.ot-nav button{border:1px solid #dce5ed;background:#fff;color:#496174;border-radius:10px;padding:10px 14px;white-space:nowrap;cursor:pointer;font-size:12px}
+.ot-nav button.active{background:#e4f2ef;color:#08766f;border-color:#bcdcd5;font-weight:800}
+.ot-content{display:grid;gap:16px}
+.ot-card{background:#fff;border:1px solid #e1e8ef;border-radius:15px;padding:20px;box-shadow:0 4px 16px #1c385008;min-width:0}
+.ot-card h2{font-size:17px;margin:0 0 14px;color:#1b3b52}
+.ot-card h3{font-size:14px;margin:0 0 12px}
+.ot-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ot-card-head h2{margin:0}
+.ot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ot-metric{background:#f7fafc;border:1px solid #e8eef3;border-radius:12px;padding:17px}
+.ot-metric span,.ot-metric small{display:block;color:#78899a;font-size:11px}
+.ot-metric strong{display:block;font-size:27px;color:#1e5270;margin:8px 0 5px;font-variant-numeric:tabular-nums}
+.ot-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.ot-field{display:grid;gap:7px;color:#465c6d;font-size:12px;font-weight:700;min-width:0}
+.ot-field.wide{grid-column:1/-1}
+.ot-field input,.ot-field select,.ot-field textarea{width:100%;min-width:0;border:1px solid #d9e3eb;border-radius:9px;padding:11px 12px;background:#fff;color:#263e51;outline:0}
+.ot-field textarea{min-height:82px;resize:vertical;line-height:1.7}
+.ot-field input:focus,.ot-field select:focus,.ot-field textarea:focus{border-color:#4c9b94;box-shadow:0 0 0 3px #4c9b9418}
+.ot-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:5px}
+.ot-button{border:0;border-radius:9px;padding:10px 14px;cursor:pointer;font-size:12px;font-weight:800;background:#e9eff5;color:#345267}
+.ot-button.primary{background:#087d77;color:#fff}
+.ot-button.danger{background:#fff0ed;color:#a43c2d}
+.ot-button.small{padding:7px 10px;font-size:11px}
+.ot-button:disabled{opacity:.55;cursor:wait}
+.ot-table-wrap{width:100%;overflow:auto;border:1px solid #e8edf2;border-radius:11px}
+.ot-table{border-collapse:collapse;width:100%;min-width:780px}
+.ot-table th,.ot-table td{padding:11px 10px;border-bottom:1px solid #edf1f5;text-align:right;vertical-align:top;font-size:12px;line-height:1.7}
+.ot-table th{background:#f5f8fa;color:#667c8b;font-weight:800;white-space:nowrap}
+.ot-table td{color:#354b5c}
+.ot-table tr:last-child td{border-bottom:0}
+.ot-table .sub{display:block;color:#8a99a6;font-size:10px}
+.ot-pill{display:inline-flex;padding:4px 8px;border-radius:30px;background:#eef2f5;color:#5e7281;font-size:10px;white-space:nowrap}
+.ot-pill.good{background:#e8f6ef;color:#24764e}
+.ot-pill.warn{background:#fff4df;color:#94651d}
+.ot-pill.bad{background:#fff0ec;color:#a14432}
+.ot-message{padding:12px 15px;border-radius:10px;margin:0 0 16px;font-size:12px;line-height:1.8}
+.ot-message.success{background:#e9f7f0;color:#226c4d;border:1px solid #cce9da}
+.ot-message.error{background:#fff0ec;color:#9e4132;border:1px solid #f1d5ce}
+.ot-message.info{background:#eef5fb;color:#365c7c;border:1px solid #d7e5f2}
+.ot-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ot-note{color:#738594;font-size:11px;line-height:1.8;margin:0 0 12px}
+.ot-report-head{text-align:center;margin-bottom:16px}
+.ot-report-head h2{margin:4px}.ot-report-head p{margin:5px;color:#718393;font-size:11px}
+.ot-matrix{min-width:980px}
+.ot-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:26px 0 10px;text-align:center}
+.ot-signatures div{border-top:1px solid #657887;padding-top:9px;min-height:82px;font-size:12px;line-height:1.8}
+.ot-footer{text-align:center;color:#8b9aa6;font-size:10px;margin:22px 0 0;line-height:1.8}
+.ot-empty{padding:28px;text-align:center;color:#7b8c99;border:1px dashed #d7e1e9;border-radius:10px;font-size:12px}
+.ot-alert{padding:15px;border-radius:10px;background:#fff3e4;color:#8a5d20;font-size:12px;line-height:1.8}
+@media(max-width:900px){.ot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ot-two{grid-template-columns:1fr}}
+@media(max-width:620px){.ot-shell{padding:20px 12px 45px}.ot-card{padding:15px}.ot-grid{grid-template-columns:1fr 1fr}.ot-form{grid-template-columns:1fr}.ot-field.wide{grid-column:auto}.ot-user{font-size:10px}.ot-signatures{gap:8px}.ot-signatures div{font-size:10px}}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff}
+  .ot-topbar,.ot-heading,.ot-nav,.ot-actions,.ot-footer,.ot-message{display:none!important}
+  .ot-shell{padding:0;max-width:none}
+  .ot-card{border:0;box-shadow:none;padding:0}
+  .ot-table-wrap{overflow:visible;border:0}
+  .ot-matrix{min-width:0;font-size:8pt}
+  .ot-table th,.ot-table td{padding:5px 4px;font-size:8pt}
+  .ot-signatures{break-inside:avoid}
+}
