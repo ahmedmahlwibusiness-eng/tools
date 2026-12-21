@@ -62,3 +62,37 @@ test("server installer provides a GUI folder picker and automatic prerequisite d
   assert.match(script, /ConfigFile/);
   assert.match(script, /PGPASSWORD/);
 });
+
+test("single Windows installer asks for device role and embeds the server payload", async () => {
+  const pkg = JSON.parse(await read("../desktop/client/package.json"));
+  const workflow = await read("../.github/workflows/desktop-client-build.yml");
+  const nsis = await read("../desktop/client/build/installer.nsh");
+  assert.equal(pkg.version, "0.1.1");
+  assert.equal(pkg.build.nsis.include, "build/installer.nsh");
+  assert.match(nsis, /Page custom TC_RolePageCreate TC_RolePageLeave/);
+  assert.match(nsis, /StrCpy \$TC_ROLE "server"/);
+  assert.match(nsis, /StrCpy \$TC_ROLE "client"/);
+  assert.match(nsis, /Tools-Center-Server\.zip/);
+  assert.match(nsis, /Install-ToolsCenterClientTrust\.ps1/);
+  assert.match(nsis, /\$\{isUpdated\}/);
+  assert.match(workflow, /Build server payload embedded in the unified installer/);
+  assert.match(workflow, /Tools-Center-Server\.zip/);
+  assert.doesNotMatch(workflow, /Upload central server bundle/);
+});
+
+test("installer ZIP extraction rejects traversal paths and oversized payloads", async () => {
+  const helper = await read("../desktop/client/windows/Expand-ToolsCenterZip.ps1");
+  assert.match(helper, /Path\.IsPathRooted/);
+  assert.match(helper, /\.\.\(/);
+  assert.match(helper, /500MB/);
+  assert.match(helper, /Expand-Archive/);
+});
+
+test("employee onboarding can elevate once and wait for trusted local setup", async () => {
+  const trust = await read("../desktop/server/windows/Install-ToolsCenterClientTrust.ps1");
+  assert.match(trust, /Start-Process/);
+  assert.match(trust, /-Verb RunAs -Wait -PassThru/);
+  const gui = await read("../desktop/server/windows/Install-ToolsCenter-GUI.ps1");
+  assert.match(gui, /-DefaultInstallRoot/);
+  assert.match(gui, /-Verb RunAs -Wait -PassThru/);
+});

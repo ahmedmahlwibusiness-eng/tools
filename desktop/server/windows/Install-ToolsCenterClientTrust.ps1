@@ -6,7 +6,14 @@ $ErrorActionPreference = "Stop"
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  throw "افتح PowerShell بصفة مسؤول ثم شغّل هذا الملف."
+  $argumentLine = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $PSCommandPath + '"'
+  try {
+    $elevated = Start-Process -FilePath (Join-Path $PSHOME "powershell.exe") -ArgumentList $argumentLine -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    exit $elevated.ExitCode
+  } catch {
+    Write-Error "تم إلغاء طلب صلاحية المسؤول أو تعذر تشغيل إعداد الثقة: $($_.Exception.Message)"
+    exit 5
+  }
 }
 
 $profilePath = Join-Path $PSScriptRoot "server-connection.json"
@@ -68,4 +75,4 @@ if ($LASTEXITCODE -ne 0) { throw "تعذر ضبط صلاحيات ملف عنوا
 
 Write-Host "تم تثبيت شهادة الثقة وإعداد عنوان الخادم بنجاح." -ForegroundColor Green
 Write-Host "عنوان الخادم: $serverUrl"
-Write-Host "الآن ثبّت Tools-Center-Setup.exe وشغّله؛ سيتصل بالخادم تلقائياً."
+Write-Host "تم إعداد هذا الجهاز للاتصال بالخادم. يمكن الآن تشغيل مركز الأدوات."

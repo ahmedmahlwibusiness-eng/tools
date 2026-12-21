@@ -1,3 +1,5 @@
+[CmdletBinding()]
+param([string]$DefaultInstallRoot = "$env:ProgramFiles\ToolsCenter")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -8,9 +10,14 @@ function Test-Administrator {
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 if (-not (Test-Administrator)) {
-  $argLine = '-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '"'
-  Start-Process -FilePath "powershell.exe" -ArgumentList $argLine -Verb RunAs -WindowStyle Hidden
-  exit
+  $argLine = '-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -DefaultInstallRoot "' + $DefaultInstallRoot + '"'
+  try {
+    $elevated = Start-Process -FilePath (Join-Path $PSHOME "powershell.exe") -ArgumentList $argLine -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    exit $elevated.ExitCode
+  } catch {
+    [System.Windows.Forms.MessageBox]::Show("يلزم منح صلاحية المسؤول لإعداد الخادم المركزي.", "صلاحيات مطلوبة", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Warning) | Out-Null
+    exit 5
+  }
 }
 function Find-Node {
   $command = Get-Command node.exe -ErrorAction SilentlyContinue
@@ -125,7 +132,7 @@ $pgLabel.TextAlign = "MiddleRight"
 $pgLabel.ForeColor = if ($pgOk) { [System.Drawing.Color]::DarkGreen } else { [System.Drawing.Color]::Firebrick }
 $panel.Controls.Add($pgLabel)
 $y = 82
-$pathBox = New-TextBox "$env:ProgramFiles\ToolsCenter"
+$pathBox = New-TextBox $DefaultInstallRoot
 Add-Field $panel "مكان تثبيت ملفات الخادم" $pathBox $y 350
 $browse = New-Object System.Windows.Forms.Button
 $browse.Text = "استعراض..."

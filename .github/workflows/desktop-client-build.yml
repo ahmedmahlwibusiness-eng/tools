@@ -28,6 +28,8 @@ permissions:
 jobs:
   build-windows-installer:
     runs-on: windows-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version || '0.1.1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,12 +41,9 @@ jobs:
       - name: Check desktop sources
         working-directory: desktop/client
         run: npm run check
-      - name: Set release version when manually dispatched
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.version != '' }}
+      - name: Set unified release version
         working-directory: desktop/client
         shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
         run: npm version "$env:RELEASE_VERSION" --no-git-tag-version
       - name: Parse PowerShell installer and updater scripts
         shell: pwsh
@@ -59,7 +58,14 @@ jobs:
               throw "PowerShell syntax validation failed."
             }
           }
-      - name: Build NSIS installer
+      - name: Build server payload embedded in the unified installer
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "tools-center-server-payload"
+          .\scripts\Build-DesktopServerBundle.ps1 -Version $env:RELEASE_VERSION -OutputDirectory $output
+          New-Item -ItemType Directory -Path "desktop/client/build" -Force | Out-Null
+          Copy-Item -LiteralPath (Join-Path $output ("Tools-Center-Server-" + $env:RELEASE_VERSION + ".zip")) -Destination "desktop/client/build/Tools-Center-Server.zip" -Force
+      - name: Build unified Windows installer
         working-directory: desktop/client
         run: npm run dist:win
       - name: Upload Windows installer
@@ -70,34 +76,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  build-server-bundle:
-    runs-on: windows-latest
-    env:
-      RELEASE_VERSION: ${{ inputs.version || '0.1.0' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Parse server bundle build script
-        shell: pwsh
-        run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("scripts/Build-DesktopServerBundle.ps1", [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | ForEach-Object { Write-Error $_.Message }
-            throw "Server bundle build script syntax validation failed."
-          }
-      - name: Build server bundle and SHA-256 metadata
-        shell: pwsh
-        run: |
-          $output = Join-Path $env:RUNNER_TEMP "tools-center-server-bundle"
-          .\scripts\Build-DesktopServerBundle.ps1 -Version $env:RELEASE_VERSION -OutputDirectory $output
-      - name: Upload central server bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: tools-center-server-bundle-${{ env.RELEASE_VERSION }}
-          path: ${{ runner.temp }}/tools-center-server-bundle/*
-          if-no-files-found: error
-          retention-days: 14
