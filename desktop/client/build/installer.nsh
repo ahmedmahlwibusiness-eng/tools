@@ -23,7 +23,7 @@ Page custom TC_RolePageCreate TC_RolePageLeave
 
 !macro customInstallMode
   ${ifNot} ${isUpdated}
-    StrCpy $isForceCurrentInstall 1
+    StrCpy $isForceMachineInstall 1
   ${endIf}
 !macroend
 
@@ -52,14 +52,14 @@ Function TC_RolePageCreate
   ${NSD_CreateLabel} 12 116 96% 43u "بعد المتابعة: فحص Node.js وPostgreSQL، ثم إعداد الشبكة وقاعدة البيانات وحساب المالك. عند النجاح ستنشأ حزمة ربط الموظفين تلقائياً."
   Pop $TC_SERVER_HINT
 
-  ${NSD_CreateLabel} 0 164 100% 20u "مجلد التثبيت على هذا الجهاز (مطلوب):"
+  ${NSD_CreateLabel} 0 164 100% 20u "مكان التثبيت على هذا الجهاز (مطلوب):"
   Pop $TC_INSTALL_LABEL
 
   ${NSD_CreateText} 0 188 78% 23u ""
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 80% 187 20% 25u "اختيار مجلد..."
+  ${NSD_CreateButton} 80% 187 20% 25u "اختيار مكان..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
