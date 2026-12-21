@@ -107,14 +107,50 @@ if (-not (Test-Path -LiteralPath $envExampleSource -PathType Leaf)) {
 if (-not (Test-Path (Join-Path $sourceServer "node_modules\pg")) -or -not (Test-Path (Join-Path $sourceClient "public\index.html"))) {
   throw "الحزمة غير مكتملة. استخدم Tools-Center-Server ZIP الكامل الذي يحتوي server وclient وnode_modules."
 }
+function Set-ToolsCenterPrivateAcl([string]$Path, [switch]$Directory) {
+  if (-not (Test-Path -LiteralPath $Path)) { throw "مسار حماية بيانات الخادم غير موجود: $Path" }
+
+  $rights = if ($Directory) {
+    @("SYSTEM:(OI)(CI)F", "BUILTIN\Administrators:(OI)(CI)F")
+  } else {
+    @("SYSTEM:F", "BUILTIN\Administrators:F")
+  }
+
+  $icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
+  $takeown = Join-Path $env:SystemRoot "System32\takeown.exe"
+
+  & $icacls $Path /inheritance:r /grant:r @rights /C 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    # Recover ownership only for the affected path; never recursively take ownership of user data.
+    & $takeown /F $Path /A /D Y 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw "تعذر استعادة ملكية مسار بيانات الخادم لتصحيح الأذونات: $Path"
+    }
+    & $icacls $Path /reset /C 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw "تعذر إعادة ضبط أذونات مسار بيانات الخادم: $Path"
+    }
+    & $icacls $Path /inheritance:r /grant:r @rights /C 2>&1 | Out-Null
+  }
+  if ($LASTEXITCODE -ne 0) {
+    throw "تعذر ضبط أذونات آمنة لبيانات الخادم: $Path"
+  }
+}
+
 $dataRoot = Join-Path $env:ProgramData "ToolsCenter"
 $envFile = Join-Path $dataRoot "server.env"
+New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
+Set-ToolsCenterPrivateAcl -Path $dataRoot -Directory
+if (Test-Path -LiteralPath $envFile -PathType Leaf) {
+  # A previous interrupted install may have left this secret file with an old SYSTEM-only ACL.
+  Set-ToolsCenterPrivateAcl -Path $envFile
+}
 $existingTask = Get-ScheduledTask -TaskName "ToolsCenterLANServer" -ErrorAction SilentlyContinue
 if ($existingTask) {
   throw "يوجد إعداد سابق للخادم. أوقفت التثبيت لمنع الكتابة فوق إعداد أو بيانات موجودة."
 }
 if (Test-Path -LiteralPath $envFile -PathType Leaf) {
-  $existingEnv = Get-Content -LiteralPath $envFile -Raw -ErrorAction Stop
+  $existingEnv = Get-Content -LiteralPath $envFile -Raw -Encoding ASCII -ErrorAction Stop
   $isUntouchedTemplate = $existingEnv.Contains("DATABASE_URL=postgresql://tools_center:CHANGE_ME@") -and
     $existingEnv.Contains("TC_BOOTSTRAP_SECRET=REPLACE_WITH_ONE_TIME_RANDOM_SECRET")
   if (-not $isUntouchedTemplate) {
@@ -299,6 +335,7 @@ $envValues = @(
   "PG_RESTORE_PATH=$pgBin\pg_restore.exe"
 )
 Set-Content -LiteralPath $envFile -Value $envValues -Encoding ASCII
+Set-ToolsCenterPrivateAcl -Path $envFile
 $recoveryFile = Join-Path $dataRoot "INITIAL-OWNER-SETUP.txt"
 @"
 رابط لوحة الإدارة: $origin/desktop/
@@ -404,6 +441,14 @@ for ($attempt = 1; $attempt -le 24; $attempt++) {
 }
 if (-not $readyAfterRestart) { throw "تم إنشاء المالك وإزالة رمز التهيئة، لكن الخادم لم يعد للعمل. راجع سجل الخادم." }
 Remove-Item -LiteralPath $recoveryFile -Force -ErrorAction SilentlyContinue
+
+# Make the installed desktop application connect to this server automatically.
+$desktopSharedConfig = Join-Path $dataRoot "client-connection.json"
+@{ serverUrl = $origin } | ConvertTo-Json -Compress |
+  Set-Content -LiteralPath $desktopSharedConfig -Encoding UTF8
+$icacls = Join-Path $env:SystemRoot "System32\\icacls.exe"
+& $icacls $desktopSharedConfig /inheritance:r /grant:r "SYSTEM:R" "BUILTIN\\Administrators:R" "BUILTIN\\Users:R" /C 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "تعذر منح مستخدمي الجهاز صلاحية قراءة عنوان خادم مركز الأدوات." }
 
 if ($isLan) {
   $onboard = Join-Path $dataRoot "Client-Onboarding"
