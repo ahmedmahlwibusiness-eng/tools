@@ -1,319 +1,414 @@
-(function () {
+(function(){
 'use strict';
-var $ = function (selector) { return document.querySelector(selector); };
-var root = $('#ot-view');
-var Model = window.OTModel;
-if (!root || !Model) return;
-var state = Model.defaults();
-var view = 'dashboard';
-var selectedAssignment = '';
-var selectedDate = '';
-var selectedDepartment = '';
-var isExported = false;
-function id() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'ot-' + Date.now() + '-' + Math.random().toString(36).slice(2); }
-function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); }
-function fmt(value) { return Number(value || 0).toLocaleString('ar-YE', {minimumFractionDigits:0, maximumFractionDigits:2}); }
-function notice(message, kind) {
-  var node = document.createElement('div'); node.className = kind === 'error' ? 'ot-alert' : 'ot-success';
-  node.setAttribute('role','status'); node.textContent = message; root.prepend(node);
-  window.setTimeout(function () { if (node.parentNode) node.remove(); }, 6500);
+var $=function(s,c){return(c||document).querySelector(s);};
+var $$=function(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s));};
+var loginForm=$('#ot-login-form'),loginBox=$('#ot-login'),appBox=$('#ot-app'),viewRoot=$('#ot-view'),nav=$('#ot-nav');
+if(!loginForm||!viewRoot||!window.TG)return;
+var serviceToken='',user=null,company=null,departments=[],employees=[],batches=[],requests=[],settings=[],holidays=[],logs=[];
+var activeView='dashboard',selectedBatch='',reportData=null,loading=false;
+var roleLabels={department_head:'رئيس القسم',admin_affairs:'الشؤون الإدارية',auditor:'مراجع الحسابات',system_admin:'مدير النظام'};
+var statusLabels={draft:'مسودة',pending_admin:'بانتظار الشؤون الإدارية',pending_audit:'بانتظار مراجع الحسابات',returned_for_edit:'معادة للتعديل',approved_for_print:'معتمدة وجاهزة للطباعة',rejected:'مرفوضة',paid:'تم الصرف'};
+function esc(v){return String(v===null||v===undefined?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function num(v){return Number(v||0).toLocaleString('ar-YE',{minimumFractionDigits:0,maximumFractionDigits:2});}
+function day(v){return String(v||'').slice(0,10);}
+function roleIs(){return user&&user.role;}
+function canAdmin(){return roleIs()==='system_admin';}
+function canHead(){return roleIs()==='department_head';}
+function canAdminReview(){return roleIs()==='admin_affairs';}
+function canAudit(){return roleIs()==='auditor';}
+function message(text,kind){var n=$('#ot-message');if(!n)return;n.textContent=text||'';n.className='ot-message'+(kind?' '+kind:'');}
+function loginMessage(text,kind){var n=$('#ot-login-message');if(!n)return;n.textContent=text||'';n.className='ot-message'+(kind?' '+kind:'');}
+function tokenHeaders(center,authToken){
+ var h={'Content-Type':'application/json'};
+ if(center)h.Authorization='Bearer '+center;
+ if(authToken)h['X-Overtime-Session']=authToken;
+ return h;
 }
-function log(action, detail) { state.audit.unshift({id:id(),at:new Date().toISOString(),action:action,detail:String(detail || '')}); state.audit=state.audit.slice(0,5000); isExported=false; }
-function panel(title, body, extra) { return '<section class="ot-panel '+(extra || '')+'"><h2>'+title+'</h2>'+body+'</section>'; }
-function field(label, name, type, value, extra) { return '<div class="ot-field"><label for="'+name+'">'+label+'</label><input id="'+name+'" name="'+name+'" type="'+(type || 'text')+'" value="'+esc(value == null ? '' : value)+'" '+(extra || '')+'></div>'; }
-function button(label, action, cls) { return '<button type="button" class="ot-btn '+(cls || 'primary')+'" data-action="'+esc(action)+'">'+label+'</button>'; }
-function assignment() { return state.assignments.find(function (x) { return x.id === selectedAssignment; }) || state.assignments[0] || null; }
-function employee(employeeId) { return state.employees.find(function (x) { return x.id === employeeId; }) || null; }
-function assignedEmployees(department) { return state.employees.filter(function (x) { return x.department === department && x.active !== false; }); }
-function sumHours(entries) { return entries.reduce(function (sum, entry) { return sum + Number(entry.hours || 0); }, 0); }
-function amount(entry) { return Model.calculateAmount(entry, employee(entry.employeeId) || entry, state.policy); }
-function statusLabel(status) { return ({pending_hours:'بانتظار اعتماد الساعات',pending_payroll:'بانتظار اعتماد المستحقات',approved:'معتمد',returned:'معاد للتعديل'})[status] || 'غير محدد'; }
-function dateIsInAssignment(day, item) { return !!(item && day >= item.from && day <= item.to); }
-function dashboard() {
-  var pendingHours=state.entries.filter(function(x){return x.status==='pending_hours';}).length;
-  var pendingPay=state.entries.filter(function(x){return x.status==='pending_payroll';}).length;
-  var approved=state.entries.filter(function(x){return x.status==='approved';});
-  var total=approved.reduce(function(sum,x){return sum+amount(x);},0);
-  return '<div class="ot-memory-warning"><strong>نمط العمل المحلي:</strong> لا تُرسل البيانات إلى قاعدة بيانات ولا تحفظ تلقائياً على الخادم. صدّر نسخة Excel قبل إغلاق الصفحة أو تبديل الجهاز.</div>'+
-    '<div class="ot-grid"><div class="ot-stat">التكليفات<strong>'+state.assignments.length+'</strong></div><div class="ot-stat">الموظفون<strong>'+state.employees.length+'</strong></div><div class="ot-stat">سجلات الساعات<strong>'+state.entries.length+'</strong></div><div class="ot-stat">المستحقات المعتمدة<strong>'+fmt(total)+' '+esc(state.identity.currency)+'</strong></div></div>'+
-    '<div class="ot-grid ot-grid-compact"><div class="ot-stat">اعتماد الساعات<strong>'+pendingHours+'</strong></div><div class="ot-stat">اعتماد المستحقات<strong>'+pendingPay+'</strong></div><div class="ot-stat">سجلات معتمدة<strong>'+approved.length+'</strong></div><div class="ot-stat">أجر الساعة الأساسي<strong>'+fmt(state.policy.hourlyRate)+'</strong></div></div>'+
-    panel('مسار العمل','<div class="ot-workflow"><div><b>١</b><strong>إعداد الشركة والسياسة</strong><small>هوية المنشأة والفترة ومعاملات الحساب</small></div><div><b>٢</b><strong>إنشاء التكليف</strong><small>الفترة والإدارات المكلفة</small></div><div><b>٣</b><strong>تسجيل ساعات الموظفين</strong><small>اليوم والوردية والساعات الليلية</small></div><div><b>٤</b><strong>المراجعة والاعتماد</strong><small>اعتماد الساعات ثم المستحقات</small></div><div><b>٥</b><strong>التصدير والطباعة</strong><small>كشوف Excel ونسخة الاستعادة</small></div></div>')+
-    panel('أحدث التكليفات',state.assignments.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>رقم التكليف</th><th>التكليف</th><th>الفترة</th><th>الإدارات</th><th></th></tr></thead><tbody>'+state.assignments.slice(-6).reverse().map(function(x){return '<tr><td>'+esc(x.number)+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.from)+' — '+esc(x.to)+'</td><td>'+x.departments.length+'</td><td>'+button('فتح','open:'+x.id,'secondary')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="ot-empty">لا توجد تكليفات. ابدأ بإنشاء تكليف رئيسي.</div>');
+async function api(path,method,data){
+ var center=await TG.getIdToken();
+ if(!center)throw new Error('انتهت جلسة مركز الأدوات. سجّل الدخول إلى المركز مجدداً.');
+ var options={method:method||'GET',headers:tokenHeaders(center,serviceToken)};
+ if(data!==undefined)options.body=JSON.stringify(data);
+ var response;
+ try{response=await fetch('/api/overtime'+path,options);}
+ catch(e){throw new Error('تعذر الاتصال بخادم الأجر الإضافي. تحقق من إعداد الخدمة واتصال الشبكة.');}
+ var payload=await response.json().catch(function(){return{};});
+ if(!response.ok){
+  var error=new Error(payload&&payload.error&&payload.error.message||'تعذر إكمال الطلب ('+response.status+').');
+  error.status=response.status;error.conflict=payload&&payload.error&&payload.error.conflict;
+  throw error;
+ }
+ return payload;
 }
-function assignments() {
-  var checks=state.departments.map(function(d){return '<label><input type="checkbox" name="departments" value="'+esc(d)+'"> '+esc(d)+'</label>';}).join('');
-  return panel('إنشاء تكليف رئيسي','<form id="ot-assignment" class="ot-form">'+
-    field('رقم التكليف','a-number','text','','required')+field('عنوان التكليف','a-title','text','','required')+field('مركز التكلفة العام (اختياري)','a-cost')+
-    field('من تاريخ','a-from','date','','required')+field('إلى تاريخ','a-to','date','','required')+field('وصف / سبب التكليف','a-reason')+
-    '<div class="ot-field ot-wide"><label>الإدارات المكلفة</label><div class="ot-checks">'+checks+'</div></div><div class="ot-actions ot-wide"><button class="ot-btn primary" type="submit">إنشاء التكليف</button></div></form>')+
-    panel('التكليفات المسجلة',state.assignments.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التسلسل</th><th>رقم التكليف</th><th>العنوان</th><th>الفترة</th><th>الإدارات</th><th>إجراء</th></tr></thead><tbody>'+
-    state.assignments.map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.title)+'</td><td>'+esc(x.from)+' — '+esc(x.to)+'</td><td>'+x.departments.map(esc).join('، ')+'</td><td>'+button('فتح','open:'+x.id,'secondary')+'</td></tr>';}).join('')+
-    '</tbody></table></div>':'<div class="ot-empty">لا توجد تكليفات مسجلة بعد.</div>');
+function formData(form){var out={};new FormData(form).forEach(function(v,k){out[k]=String(v).trim();});return out;}
+function opt(value,label,selected){return '<option value="'+esc(value)+'" '+(selected?'selected':'')+'>'+esc(label)+'</option>';}
+function statusTag(status){var cls=status==='approved_for_print'||status==='paid'?'success':status==='rejected'?'danger':status==='returned_for_edit'?'warning':'';
+ return '<span class="ot-tag '+cls+'">'+esc(statusLabels[status]||status||'—')+'</span>';}
+function empty(text){return '<div class="ot-empty">'+esc(text||'لا توجد بيانات لعرضها.')+'</div>';}
+function panel(title,body,actions){return '<section class="ot-panel"><div class="ot-panel-head"><h2>'+title+'</h2>'+(actions||'')+'</div>'+body+'</section>';}
+function field(label,name,type,extra,cls){return '<label class="ot-field '+(cls||'')+'"><span>'+label+'</span><input name="'+name+'" type="'+(type||'text')+'" '+(extra||'')+'></label>';}
+function selectField(label,name,options,extra){return '<label class="ot-field"><span>'+label+'</span><select name="'+name+'" '+(extra||'')+'>'+options+'</select></label>';}
+function textarea(label,name,extra){return '<label class="ot-field ot-wide"><span>'+label+'</span><textarea name="'+name+'" '+(extra||'')+'></textarea></label>';}
+function button(text,action,id,kind){return '<button type="button" class="ot-btn '+(kind||'secondary')+'" data-action="'+action+'" '+(id?'data-id="'+esc(id)+'"':'')+'>'+text+'</button>';}
+function allowViews(){
+ var items=[['dashboard','الرئيسية'],['batches','الدفعات']];
+ if(canHead())items.push(['daily','التسجيل اليومي'],['requests','طلبات التكليف']);
+ if(canAdminReview())items.push(['requests','طلبات التكليف'],['review','المراجعة الإدارية']);
+ if(canAudit())items.push(['review','التدقيق النهائي'],['audit','سجل التدقيق']);
+ if(canAdmin())items.push(['employees','الموظفون والأقسام'],['users','المستخدمون والصلاحيات'],['settings','سياسات الحساب'],['holidays','العطل الرسمية'],['audit','سجل التدقيق']);
+ items.push(['reports','التقارير والطباعة']);
+ return items;
 }
-function employees() {
-  var departments=state.departments.map(function(d){return '<option value="'+esc(d)+'">'+esc(d)+'</option>';}).join('');
-  var rows=state.employees.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.number||'بدون رقم')+'</td><td>'+esc(e.name)+'</td><td>'+esc(e.job||'—')+'</td><td>'+esc(e.department)+'</td><td>'+esc(e.costCenter||'—')+'</td><td>'+(e.dailyWage>0?fmt(e.dailyWage)+' يومي':'أجر الساعة العام')+'</td><td>'+button('حذف','delete-employee:'+e.id,'danger')+'</td></tr>';}).join('');
-  return panel('إضافة موظف أو عامل يومية','<form id="ot-employee" class="ot-form">'+
-    '<div class="ot-field"><label for="e-type">نوع العامل</label><select id="e-type"><option value="regular">موظف برقم وظيفي</option><option value="daily">عامل بدون رقم وظيفي (أجر يومي)</option></select></div>'+
-    field('الرقم الوظيفي','e-number','text','','placeholder="يُترك فارغاً لعامل اليومية"')+field('اسم الموظف','e-name','text','','required')+
-    field('المسمى الوظيفي','e-job')+'<div class="ot-field"><label for="e-dept">الإدارة</label><select id="e-dept">'+departments+'</select></div>'+
-    field('مركز التكلفة','e-cost')+field('الأجر اليومي (لعامل اليومية)','e-daily-wage','number','','min="0" step="0.01"')+
-    field('أجر الساعة الخاص (اختياري)','e-hourly-rate','number','','min="0" step="0.01"')+
-    '<div class="ot-actions ot-wide"><button class="ot-btn primary" type="submit">إضافة الموظف</button></div></form>')+
-    panel('دليل الموظفين',rows?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التسلسل</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>المسمى الوظيفي</th><th>الإدارة</th><th>مركز التكلفة</th><th>أساس الأجر</th><th>إجراء</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ot-empty">أضف الموظفين أولاً حتى يظهروا في التسجيل اليومي.</div>');
+function renderNav(){
+ nav.innerHTML=allowViews().map(function(item){return '<button type="button" data-view="'+item[0]+'" class="'+(activeView===item[0]?'active':'')+'">'+item[1]+'</button>';}).join('');
 }
-function daily() {
-  var a=assignment();
-  if(!a)return panel('التسجيل اليومي','<div class="ot-empty">أنشئ تكليفاً رئيسياً أولاً.</div>');
-  if(!selectedDate||!dateIsInAssignment(selectedDate,a))selectedDate=a.from;
-  if(!selectedDepartment||a.departments.indexOf(selectedDepartment)<0)selectedDepartment=a.departments[0]||'';
-  var staff=assignedEmployees(selectedDepartment);
-  var entries=state.entries.filter(function(e){return e.assignmentId===a.id&&e.date===selectedDate&&e.department===selectedDepartment;});
-  var deptTabs=a.departments.map(function(d){return '<button type="button" class="ot-dept-tab '+(d===selectedDepartment?'active':'')+'" data-dept="'+esc(d)+'">'+esc(d)+'</button>';}).join('');
-  var rows=staff.map(function(e){return '<tr><td>'+esc(e.number||'بدون رقم')+'</td><td>'+esc(e.name)+'</td><td>'+esc(e.job||'—')+'</td><td><input type="time" id="start-'+e.id+'" value="21:30"></td><td><input type="time" id="end-'+e.id+'" value="02:00"></td><td><input type="number" min="0" max="1440" step="5" id="break-'+e.id+'" value="0"></td><td><select id="kind-'+e.id+'"><option value="auto">تلقائي حسب التاريخ</option><option value="exceptional">يوم استثنائي</option></select></td><td><input type="number" min="0" step="0.05" id="exception-'+e.id+'" value="'+fmt(state.policy.exceptionalMultiplier)+'"></td><td><input type="number" min="0" step="0.01" id="transport-'+e.id+'" value="'+fmt(state.policy.transportAllowance)+'"></td><td>'+button('تسجيل','record:'+e.id,'secondary')+'</td></tr>';}).join('');
-  return panel('اختيار التكليف واليوم','<div class="ot-form"><div class="ot-field"><label for="daily-assignment">التكليف الرئيسي</label><select id="daily-assignment">'+state.assignments.map(function(x){return '<option value="'+x.id+'" '+(x.id===a.id?'selected':'')+'>'+esc(x.number+' — '+x.title)+'</option>';}).join('')+'</select></div>'+
-    field('تاريخ العمل','daily-date','date',selectedDate,'min="'+a.from+'" max="'+a.to+'"')+
-    '<div class="ot-field"><label>الفترة المعتمدة للسياسة</label><span class="ot-policy-period">'+esc(state.policy.validFrom||'بلا بداية')+' — '+esc(state.policy.validTo||'بلا نهاية')+'</span></div></div>'+
-    '<div class="ot-dept-tabs" role="tablist" aria-label="الإدارات المكلفة">'+deptTabs+'</div>'+
-    '<p class="ot-muted">تُحدد الجمعة والعطلات الرسمية تلقائياً من التاريخ. الوردية التي تعبر منتصف الليل تُقسّم على اليومين، وتُحسب ساعات الليل وفق فترة السياسة.</p>')+
-    panel('الموظفون في '+esc(selectedDepartment),staff.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>الوظيفة</th><th>من الساعة</th><th>إلى الساعة</th><th>استراحة بالدقائق</th><th>نوع اليوم</th><th>معامل الاستثناء</th><th>المواصلات</th><th>تسجيل</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="ot-empty">لا يوجد موظفون نشطون في هذه الإدارة. أضف الموظفين من صفحة دليل الموظفين.</div>')+
-    panel('سجلات هذا اليوم',entries.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم</th><th>الموظف</th><th>الساعات</th><th>ساعات الليل</th><th>تقسيم الأيام</th><th>المواصلات</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>'+entries.map(function(e){return '<tr><td>'+esc(e.employeeNumber||'—')+'</td><td>'+esc(e.employeeName)+'</td><td>'+fmt(e.hours)+'</td><td>'+fmt(e.nightHours)+'</td><td>'+e.segments.map(function(s){return esc(s.date)+' ('+fmt(s.hours)+' س / '+esc(s.dayType)+')';}).join('<br>')+'</td><td>'+fmt(e.transportAllowance)+'</td><td>'+fmt(amount(e))+'</td><td>'+esc(statusLabel(e.status))+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="ot-empty">لم تسجل ساعات لهذا اليوم والإدارة.</div>');
+async function loadBase(){
+ var results=await Promise.all([api('/v1/company'),api('/v1/departments'),api('/v1/batches'),api('/v1/dashboard')]);
+ company=results[0].company;departments=results[1].departments||[];batches=results[2].batches||[];
+ return results[3].totals||{};
 }
-function review() {
-  var pending=state.entries.filter(function(x){return x.status==='pending_hours'||x.status==='pending_payroll';});
-  var returned=state.entries.filter(function(x){return x.status==='returned';});
-  return panel('مراحل المراجعة والاعتماد','<p class="ot-muted">مسار محلي موثق: اعتماد الساعات أولاً، ثم اعتماد المستحقات. اكتب اسم الشخص الذي ينفذ كل مرحلة. هذه الإجراءات تسجل الاسم المدخل ولا تمثل توقيعاً إلكترونياً موثقاً أو صلاحية خادم.</p>'+
-    (pending.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>التاريخ</th><th>الإدارة</th><th>الساعات</th><th>المبلغ</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>'+pending.map(function(e){var action=e.status==='pending_hours'?button('اعتماد الساعات','approve-hours:'+e.id):button('اعتماد المستحقات','approve-pay:'+e.id);return '<tr><td>'+esc(e.employeeName)+'</td><td>'+esc(e.date)+'</td><td>'+esc(e.department)+'</td><td>'+fmt(e.hours)+'</td><td>'+fmt(amount(e))+'</td><td>'+esc(statusLabel(e.status))+'</td><td>'+action+' '+button('إرجاع مع سبب','return:'+e.id,'secondary')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="ot-empty">لا توجد سجلات تنتظر الاعتماد.</div>'))+
-    panel('السجلات المعادة',returned.length?'<ul class="ot-audit-list">'+returned.map(function(e){return '<li>'+esc(e.employeeName)+' — '+esc(e.date)+' — '+esc(e.returnReason||'لم يحدد السبب')+'</li>';}).join('')+'</ul>':'<div class="ot-empty">لا توجد سجلات معادة.</div>');
+function companyStrip(){
+ $('#ot-company-strip').innerHTML='<div><strong>'+esc(company&&company.name||'الشركة')+'</strong><br><small>العملة: '+esc(company&&company.default_currency||'YER')+' · المنطقة الزمنية: '+esc(company&&company.time_zone||'')+'</small></div><div>'+esc(user&&user.full_name)+' · '+esc(roleLabels[roleIs()]||roleIs())+'</div>';
 }
-function payroll() {
-  var approved=state.entries.filter(function(e){return e.status==='approved';});
-  var total=sumHours(approved), transport=approved.reduce(function(s,e){return s+Number(e.transportAllowance||0);},0);
-  var final=approved.reduce(function(s,e){return s+amount(e);},0);
-  var brand='<div class="ot-payroll-brand">'+(state.identity.logoDataUrl?'<img src="'+esc(state.identity.logoDataUrl)+'" alt="شعار الشركة">':'')+'<div><strong>'+esc(state.identity.companyName||'اسم الشركة')+'</strong><span>'+esc(state.identity.branchName||'')+'</span><small>كشف الأجر الإضافي · '+esc(state.identity.currency)+'</small></div></div>';
-  return panel('ملخص كشف المستحقات',brand+'<div class="ot-grid"><div class="ot-stat">السجلات المعتمدة<strong>'+approved.length+'</strong></div><div class="ot-stat">إجمالي الساعات<strong>'+fmt(total)+'</strong></div><div class="ot-stat">بدل المواصلات<strong>'+fmt(transport)+'</strong></div><div class="ot-stat">المبلغ النهائي<strong>'+fmt(final)+' '+esc(state.identity.currency)+'</strong></div></div><div class="ot-actions">'+button('طباعة كشف المستحقات','print-payroll','secondary')+' '+button('تصدير كشف المستحقات Excel','export-payroll')+'</div>')+
-    panel('الكشف النهائي','<div class="ot-table-wrap"><table class="ot-table ot-payroll-table"><thead><tr><th>التسلسل</th><th>الرقم الوظيفي</th><th>اسم الموظف</th><th>المسمى الوظيفي</th><th>مركز التكلفة</th><th>الإدارة</th><th>الساعات</th><th>بدل المواصلات</th><th>الإجمالي النهائي</th></tr></thead><tbody>'+approved.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.employeeNumber||'عامل يومية')+'</td><td>'+esc(e.employeeName)+'</td><td>'+esc(e.jobTitle||'')+'</td><td>'+esc(e.costCenter||'')+'</td><td>'+esc(e.department)+'</td><td>'+fmt(e.hours)+'</td><td>'+fmt(e.transportAllowance)+'</td><td>'+fmt(amount(e))+'</td></tr>';}).join('')+'</tbody></table></div>');
+function batchOptions(selected){
+ return '<option value="">اختر الدفعة</option>'+batches.map(function(b){return opt(b.batch_id,'#'+b.batch_no+' · '+(b.department_name||'')+' · '+day(b.from_date)+' — '+day(b.to_date),b.batch_id===selected);}).join('');
 }
-function reports() {
-  var groups={};
-  state.entries.filter(function(e){return e.status==='approved';}).forEach(function(e){var k=e.department||'غير محدد';if(!groups[k])groups[k]={count:0,hours:0,total:0,transport:0};groups[k].count++;groups[k].hours+=e.hours;groups[k].total+=amount(e);groups[k].transport+=e.transportAllowance||0;});
-  var keys=Object.keys(groups);
-  return panel('ملخص المستحقات حسب الإدارة',keys.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الإدارة</th><th>عدد السجلات</th><th>الساعات</th><th>المواصلات</th><th>الإجمالي</th></tr></thead><tbody>'+keys.map(function(k){return '<tr><td>'+esc(k)+'</td><td>'+groups[k].count+'</td><td>'+fmt(groups[k].hours)+'</td><td>'+fmt(groups[k].transport)+'</td><td>'+fmt(groups[k].total)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="ot-empty">ستظهر التقارير بعد اعتماد المستحقات.</div>')+
-    panel('سجل التدقيق المحلي',state.audit.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>العملية</th><th>التفاصيل</th></tr></thead><tbody>'+state.audit.map(function(x){return '<tr><td>'+esc(x.at)+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.detail)+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="ot-empty">لا توجد عمليات مسجلة.</div>');
+function employeeOptions(selected){
+ return '<option value="">اختر الموظف</option>'+employees.filter(function(e){return e.is_active!==false;}).map(function(e){return opt(e.employee_id,e.employee_no+' · '+e.full_name,e.employee_id===selected);}).join('');
 }
-function settings() {
-  var p=state.policy;
-  return panel('هوية المنشأة','<form id="ot-identity" class="ot-form">'+field('اسم الشركة','i-company','text',state.identity.companyName,'maxlength="120" required')+
-    field('الفرع','i-branch','text',state.identity.branchName,'maxlength="120"')+
-    '<div class="ot-field"><label for="i-currency">العملة</label><select id="i-currency"><option value="YER" '+(state.identity.currency==='YER'?'selected':'')+'>ريال يمني YER</option><option value="USD" '+(state.identity.currency==='USD'?'selected':'')+'>دولار USD</option><option value="SAR" '+(state.identity.currency==='SAR'?'selected':'')+'>ريال سعودي SAR</option></select></div>'+
-    '<div class="ot-field"><label for="i-logo">شعار الشركة للطباعة</label><input id="i-logo" type="file" accept="image/png,image/jpeg,image/webp"><img class="ot-logo-preview" id="ot-logo-preview" src="'+esc(state.identity.logoDataUrl)+'" '+(state.identity.logoDataUrl?'':'hidden')+' alt="شعار الشركة"></div>'+
-    '<div class="ot-actions ot-wide"><button class="ot-btn primary" type="submit">حفظ الهوية</button></div></form>')+
-    panel('سياسة احتساب الأجر الإضافي','<form id="ot-policy" class="ot-form">'+field('سريان السياسة من','p-from','date',p.validFrom)+field('سريان السياسة إلى','p-to','date',p.validTo)+
-    field('أجر الساعة الأساسي','p-rate','number',p.hourlyRate,'min="0" step="0.01"')+field('ساعات يوم العمل الطبيعي','p-hours-day','number',p.hoursPerDay,'min="1" max="24" step="0.5"')+
-    field('معامل الأيام العادية','p-normal','number',p.normalMultiplier,'min="0" step="0.05"')+field('معامل يوم الجمعة','p-friday','number',p.fridayMultiplier,'min="0" step="0.05"')+
-    field('معامل العطلات الرسمية','p-holiday','number',p.holidayMultiplier,'min="0" step="0.05"')+field('معامل الساعات الليلية','p-night','number',p.nightMultiplier,'min="0" step="0.05"')+
-    field('معامل اليوم الاستثنائي','p-exception','number',p.exceptionalMultiplier,'min="0" step="0.05"')+field('بدل المواصلات الافتراضي لكل سجل','p-transport','number',p.transportAllowance,'min="0" step="0.01"')+
-    field('بداية فترة الليل','p-night-start','time',p.nightStart)+field('نهاية فترة الليل','p-night-end','time',p.nightEnd)+
-    '<div class="ot-field ot-wide"><label for="p-holidays">العطلات الرسمية (تاريخ بكل سطر YYYY-MM-DD)</label><textarea id="p-holidays" rows="4">'+esc((p.holidays||[]).join('\n'))+'</textarea></div><div class="ot-actions ot-wide"><button class="ot-btn primary" type="submit">حفظ سياسة الاحتساب</button></div></form>'+
-    '<p class="ot-muted">عامل الليل يُضرب في معامل اليوم أيضاً. تُخصم الاستراحة من نهاية الوردية لأن وقتها الدقيق غير مسجل. هذه معاملات مرجعية قابلة للتعديل وليست اعتماداً قانونياً تلقائياً.</p>')+
-    panel('إدارة الإدارات','<div class="ot-checks">'+state.departments.map(function(d){return '<span class="ot-tag">'+esc(d)+' '+button('×','delete-department:'+encodeURIComponent(d),'danger')+'</span>';}).join('')+'</div>'+
-    '<form id="ot-department" class="ot-form" style="margin-top:12px">'+field('إضافة إدارة','d-name')+'<div class="ot-actions"><button class="ot-btn secondary" type="submit">إضافة الإدارة</button></div></form>');
+async function loadEmployees(){
+ var path='/v1/employees';
+ if(canHead()&&user.department_id)path+='?departmentId='+encodeURIComponent(user.department_id);
+ var r=await api(path);employees=r.employees||[];return employees;
 }
-function render() {
-  var names=[['dashboard','الرئيسية'],['assignments','التكليفات'],['employees','الموظفون'],['daily','التسجيل اليومي'],['review','المراجعة والاعتماد'],['payroll','كشف المستحقات'],['reports','التقارير'],['settings','السياسة والإعدادات']];
-  root.innerHTML=({dashboard:dashboard,assignments:assignments,employees:employees,daily:daily,review:review,payroll:payroll,reports:reports,settings:settings}[view]||dashboard)();
-  document.querySelectorAll('#ot-nav [data-view]').forEach(function(b){b.classList.toggle('active',b.dataset.view===view);});
+async function loadRequests(){var r=await api('/v1/requests');requests=r.requests||[];}
+async function loadSettings(){var r=await api('/v1/settings');settings=r.settings||[];}
+async function loadHolidays(){var r=await api('/v1/holidays');holidays=r.holidays||[];}
+async function loadLogs(){var r=await api('/v1/audit-logs');logs=r.logs||[];}
+async function refreshBatches(){var r=await api('/v1/batches');batches=r.batches||[];}
+async function openApp(){
+ loginBox.hidden=true;appBox.hidden=false;$('#ot-logout').hidden=false;
+ var totals=await loadBase();
+ companyStrip();renderNav();activeView='dashboard';renderNav();renderDashboard(totals);
 }
-function saveEmployee() {
-  var type=$('#e-type').value, numberValue=$('#e-number').value.trim(), name=$('#e-name').value.trim(), dept=$('#e-dept').value, dailyWage=Number($('#e-daily-wage').value||0);
-  if(!name)return notice('أدخل اسم الموظف.','error');
-  if(type==='regular'&&!numberValue)return notice('الرقم الوظيفي مطلوب للموظف الرسمي.','error');
-  if(type==='daily'&&dailyWage<=0)return notice('أدخل الأجر اليومي لعامل اليومية.','error');
-  if(numberValue&&state.employees.some(function(x){return x.number===numberValue;}))return notice('الرقم الوظيفي مسجل مسبقاً.','error');
-  var item={id:id(),number:type==='daily'?'':numberValue,type:type,name:name,job:$('#e-job').value.trim(),department:dept,costCenter:$('#e-cost').value.trim(),dailyWage:dailyWage,hourlyRate:Number($('#e-hourly-rate').value||0),active:true};
-  state.employees.push(item);log('إضافة موظف',(item.number||'عامل يومية')+' — '+item.name);render();notice('تمت إضافة الموظف إلى دليل العمل المحلي.');
+function renderDashboard(totals){
+ var t=totals||{};
+ var approved=Number(t.approved||0),pending=Number(t.pending||0);
+ viewRoot.innerHTML='<div class="ot-grid">'+
+ '<div class="ot-stat"><span>إجمالي الدفعات</span><strong>'+num(t.batches)+'</strong><small>جميع الفترات</small></div>'+
+ '<div class="ot-stat"><span>قيد المراجعة</span><strong>'+num(pending)+'</strong><small>الشؤون الإدارية والتدقيق</small></div>'+
+ '<div class="ot-stat"><span>معتمدة</span><strong>'+num(approved)+'</strong><small>جاهزة للطباعة أو صُرفت</small></div>'+
+ '<div class="ot-stat accent"><span>إجمالي قيمة الدفعات</span><strong>'+num(t.amount)+' '+esc(company.default_currency)+'</strong><small>وفق السجلات المسجلة</small></div></div>'+
+ panel('مراحل المعالجة','<div class="ot-workflow"><div><b>١</b><strong>المسودة</strong><small>تسجيل بيانات الموظفين والورديات</small></div><div><b>٢</b><strong>الشؤون الإدارية</strong><small>فحص التكليف والساعات</small></div><div><b>٣</b><strong>مراجع الحسابات</strong><small>تدقيق المعامل والمبالغ</small></div><div><b>٤</b><strong>الاعتماد النهائي</strong><small>قفل السجلات وإعداد التقرير</small></div><div><b>٥</b><strong>الصرف</strong><small>توثيق رقم سند الصرف</small></div></div>')+
+ panel('آخر الدفعات',batchTable(batches.slice(0,8)))+
+ '<div class="ot-note">تسجيل الوردية يتم على الخادم ويُحسب وفق المنطقة الزمنية للشركة. تُقسّم الورديات العابرة لمنتصف الليل وتُطبق معاملات اليوم الصحيح على كل جزء.</div>';
 }
-function recordHours(employeeId) {
-  var person=employee(employeeId),a=assignment();if(!person||!a)return notice('تعذر تحديد الموظف أو التكليف.','error');
-  var start=$('#start-'+employeeId).value,end=$('#end-'+employeeId).value,pause=Number($('#break-'+employeeId).value||0);
-  var kind=$('#kind-'+employeeId).value,exceptional=kind==='exceptional'?$('#exception-'+employeeId).value:null,transport=Number($('#transport-'+employeeId).value||0);
-  if(state.entries.some(function(e){return e.employeeId===employeeId&&e.date===selectedDate&&e.assignmentId===a.id;}))return notice('هذا الموظف مسجل بالفعل في اليوم والتكليف. راجع السجل قبل إضافة سجل جديد.','error');
-  try {
-    var segments=Model.splitShift(selectedDate,start,end,pause,state.policy,exceptional);
-    if(segments.some(function(s){return !Model.inPolicyPeriod(s.date,state.policy);}))throw new Error('الوردية تتضمن يوماً خارج فترة سريان سياسة الأجر.');
-    var entry={id:id(),assignmentId:a.id,assignmentNumber:a.number,employeeId:person.id,employeeNumber:person.number,employeeName:person.name,jobTitle:person.job,department:person.department,costCenter:person.costCenter,date:selectedDate,start:start,end:end,breakMinutes:pause,segments:segments,hours:Model.totalHours(segments),nightHours:Model.totalNightHours(segments),transportAllowance:Math.max(0,transport),status:'pending_hours',createdAt:new Date().toISOString(),createdBy:currentActor(),approvals:[],returnReason:''};
-    Model.validateNewEntry(entry,state);state.entries.push(entry);log('تسجيل ساعات',person.name+' — '+selectedDate+' — '+fmt(entry.hours)+' ساعة');render();notice('تم تسجيل الساعات وإرسال السجل إلى اعتماد الساعات.');
-  } catch(error){notice(error.message||'تعذر تسجيل الساعات.','error');}
+function batchTable(list){
+ if(!list||!list.length)return empty('لا توجد دفعات مسجلة بعد.');
+ return '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الدفعة</th><th>القسم</th><th>الفترة</th><th>عدد الورديات</th><th>المبلغ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
+ list.map(function(b){return '<tr><td>#'+esc(b.batch_no)+'</td><td>'+esc(b.department_name)+'</td><td>'+day(b.from_date)+' — '+day(b.to_date)+'</td><td>'+num(b.shift_count)+'</td><td>'+num(b.total_amount)+' '+esc(company.default_currency)+'</td><td>'+statusTag(b.status)+'</td><td>'+button('فتح','open-batch',b.batch_id,'small')+'</td></tr>';}).join('')+
+ '</tbody></table></div>';
 }
-function currentActor() {
-  var candidates=['.user-name','.profile-name','.head-user strong','.user-display-name'];
-  for(var i=0;i<candidates.length;i++){var node=document.querySelector(candidates[i]);if(node&&node.textContent.trim())return node.textContent.trim();}
-  return 'مستخدم المركز';
+function renderBatches(){
+ var create='';
+ if(canHead())create=panel('إنشاء دفعة عمل إضافي','<form id="ot-batch-form" class="ot-form">'+
+ selectField('نوع الفترة','periodType',opt('daily','يومي')+opt('weekly','أسبوعي')+opt('monthly','شهري')+opt('custom','من تاريخ إلى تاريخ'))+
+ field('من تاريخ','fromDate','date','required')+field('إلى تاريخ','toDate','date','required')+
+ textarea('الغرض العام للدفعة (اختياري)','purpose')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إنشاء الدفعة</button></div></form>');
+ viewRoot.innerHTML=create+panel('الدفعات',batchTable(batches));
 }
-function approve(entryId,stage) {
-  var entry=state.entries.find(function(x){return x.id===entryId;});if(!entry)return;
-  var label=stage==='hours'?'اعتماد الساعات':'اعتماد المستحقات';
-  var actor=window.prompt('اكتب اسم الشخص الذي ينفذ '+label+':',currentActor());
-  if(!actor||!actor.trim())return notice('لم يُسجل الاعتماد لأن اسم المعتمد مطلوب.','error');
-  if(stage==='hours'&&entry.status==='pending_hours')entry.status='pending_payroll';
-  else if(stage==='pay'&&entry.status==='pending_payroll')entry.status='approved';else return;
-  entry.approvals=Array.isArray(entry.approvals)?entry.approvals:[];
-  entry.approvals.push({stage:stage,actor:actor.trim(),at:new Date().toISOString()});
-  log(label,entry.employeeName+' — '+entry.date+' — '+actor.trim());render();
-  notice(stage==='hours'?'اعتمدت الساعات، وأصبح السجل بانتظار اعتماد المستحقات.':'اعتمدت المستحقات وأُدرج السجل في الكشف النهائي.');
+async function renderDaily(){
+ await loadEmployees();
+ var current=batches.find(function(b){return b.batch_id===selectedBatch;})||batches.find(function(b){return b.status==='draft'||b.status==='returned_for_edit';});
+ if(current)selectedBatch=current.batch_id;
+ var shiftRows='';
+ if(current){
+  try{
+   var r=await api('/v1/batches/'+encodeURIComponent(current.batch_id)+'/shifts');
+   shiftRows=r.shifts||[];
+  }catch(e){message(e.message,'error');}
+ }
+ var shiftTable=shiftRows.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>الفترة</th><th>الغرض</th><th>الساعات</th><th>المعامل</th><th>القيمة</th></tr></thead><tbody>'+
+ shiftRows.map(function(s){var parts=(s.segments||[]),hours=parts.reduce(function(n,x){return n+Number(x.raw_hours||0);},0),equiv=parts.reduce(function(n,x){return n+Number(x.equivalent_hours||0);},0),money=parts.reduce(function(n,x){return n+Number(x.overtime_amount||0);},0);return '<tr><td>'+esc(s.employee_no)+' · '+esc(s.full_name)+'</td><td>'+esc(s.started_at)+' — '+esc(s.ended_at)+'</td><td>'+esc(s.purpose)+'</td><td>'+num(hours)+'</td><td>'+parts.map(function(x){return esc(x.day_type)+' × '+esc(x.multiplier_snapshot);}).join('<br>')+'</td><td>'+num(money)+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا توجد ورديات في هذه الدفعة.');
+ var locked=current&&['pending_admin','pending_audit','approved_for_print','paid','rejected'].includes(current.status);
+ viewRoot.innerHTML=panel('تسجيل الوردية اليومية',current?
+ '<div class="ot-note">الدفعة المحددة: #'+esc(current.batch_no)+' · '+esc(current.department_name)+' · '+day(current.from_date)+' — '+day(current.to_date)+' · '+statusTag(current.status)+'</div>'+
+ (locked?'<div class="ot-alert">الدفعة مقفلة للتعديل في مرحلتها الحالية.</div>':
+ '<form id="ot-shift-form" class="ot-form">'+
+ selectField('الدفعة','batchId',batchOptions(current.batch_id),'required')+
+ selectField('الموظف','employeeId',employeeOptions(),'required')+
+ field('بداية الوردية','startLocal','datetime-local','required')+
+ field('نهاية الوردية','endLocal','datetime-local','required')+
+ textarea('غرض العمل الإضافي (إلزامي)','purpose','required')+
+ textarea('ملاحظات','notes')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ الوردية وحساب الساعات</button>'+button('عرض الدفعة','open-batch',current.batch_id)+'</div></form>')+
+ '<hr class="ot-divider"><h3>الورديات المسجلة</h3>'+shiftTable
+ :empty('أنشئ دفعة أولاً من قسم الدفعات قبل تسجيل الورديات.')));
 }
-function returnEntry(entryId) {
-  var entry=state.entries.find(function(x){return x.id===entryId;});
-  if(!entry||(entry.status!=='pending_hours'&&entry.status!=='pending_payroll'))return;
-  var reason=window.prompt('اكتب سبب إعادة السجل للتعديل (إلزامي):');
-  if(!reason||!reason.trim())return notice('سبب الإعادة إلزامي ولم يتم تغيير حالة السجل.','error');
-  entry.status='returned';entry.returnReason=reason.trim().slice(0,1000);entry.returnedAt=new Date().toISOString();
-  log('إعادة سجل للتعديل',entry.employeeName+' — '+entry.returnReason);render();notice('تمت إعادة السجل مع حفظ السبب.');
+function renderReview(){
+ var list=batches.filter(function(b){
+  return canAdminReview()?b.status==='pending_admin':canAudit()?b.status==='pending_audit':false;
+ });
+ if(!list.length){viewRoot.innerHTML=panel('قائمة المراجعة',empty('لا توجد دفعات في انتظار مراجعتك.'));return;}
+ viewRoot.innerHTML=panel(canAdminReview()?'المراجعة الإدارية':'التدقيق النهائي',
+ '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الدفعة</th><th>القسم</th><th>الفترة</th><th>عدد الورديات</th><th>المبلغ</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>'+
+ list.map(function(b){var actions=button('تفاصيل','review-detail',b.batch_id,'small')+' '+button('اعتماد','approve-batch',b.batch_id,'small')+' '+button('إرجاع','return-batch',b.batch_id,'small');if(canAudit())actions+=' '+button('رفض نهائي','reject-batch',b.batch_id,'small danger');return '<tr><td>#'+esc(b.batch_no)+'</td><td>'+esc(b.department_name)+'</td><td>'+day(b.from_date)+' — '+day(b.to_date)+'</td><td>'+num(b.shift_count)+'</td><td>'+num(b.total_amount)+'</td><td>'+statusTag(b.status)+'</td><td>'+actions+'</td></tr>';}).join('')+
+ '</tbody></table></div>');
 }
-function clearWorkData() {
-  if(!window.confirm('سيتم حذف التكليفات والموظفين وسجلات الساعات وسجل التدقيق من ذاكرة الصفحة فقط. ستبقى هوية الشركة والسياسة والإدارات. هل تتابع؟'))return;
-  state.assignments=[];state.employees=[];state.entries=[];state.audit=[];selectedAssignment='';selectedDate='';selectedDepartment='';
-  log('تصفير بيانات العمل','تم تصفير بيانات العمل مع الاحتفاظ بإعدادات الشركة والسياسة والإدارات.');view='dashboard';render();
-  notice('تم تصفير بيانات العمل. الإعدادات محفوظة في الجلسة الحالية.');
+async function renderReviewDetail(id){
+ selectedBatch=id;
+ var b=batches.find(function(x){return x.batch_id===id;});
+ var r=await api('/v1/batches/'+encodeURIComponent(id)+'/shifts');
+ var rows=r.shifts||[];
+ var body=rows.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>تاريخ ووقت الوردية</th><th>الغرض</th><th>تفاصيل الحساب</th></tr></thead><tbody>'+
+ rows.map(function(s){var detail=(s.segments||[]).map(function(g){return day(g.work_date)+' · '+esc(g.raw_hours)+' ساعة · '+esc(g.day_type)+' × '+esc(g.multiplier_snapshot)+' · '+esc(g.overtime_amount);}).join('<br>');var override=s.multiplier_override?'<div class="ot-alert">معامل استثنائي: '+esc(s.multiplier_override)+' — '+esc(s.override_reason)+'</div>':'';return '<tr><td>'+esc(s.employee_no)+' · '+esc(s.full_name)+'</td><td>'+esc(s.started_at)+'<br>'+esc(s.ended_at)+'</td><td>'+esc(s.purpose)+'</td><td>'+detail+override+(canAdminReview()&&b&&b.status==='pending_admin'?button('تجاوز المعامل','override-shift',s.shift_id,'small'):'')+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا توجد ورديات.');
+ viewRoot.innerHTML='<div class="ot-actions">'+button('العودة إلى قائمة المراجعة','back-review')+button('عرض التقرير','open-report',id)+'</div>'+
+ panel('تفاصيل الدفعة #'+esc(b&&b.batch_no||''),'<div class="ot-note">'+esc(b&&b.department_name||'')+' · '+(b?statusTag(b.status):'')+'</div>'+body);
 }
-function workbookSheets(XLSX) {
-  var wb=XLSX.utils.book_new();
-  function add(name,rows){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),name);}
-  add('ملخص',[['مركز الأجر الإضافي','نسخة عمل محلية'],['الشركة',state.identity.companyName],['الفرع',state.identity.branchName],['العملة',state.identity.currency],['أجر الساعة',state.policy.hourlyRate],['فترة السياسة من',state.policy.validFrom],['فترة السياسة إلى',state.policy.validTo],['عدد التكليفات',state.assignments.length],['عدد الموظفين',state.employees.length],['عدد السجلات',state.entries.length],['ملاحظة','ورقة الاستعادة تحفظ جميع البيانات والإعدادات؛ لا تحذفها من المصنف.']]);
-  add('التكليفات',[['التسلسل','رقم التكليف','عنوان التكليف','من تاريخ','إلى تاريخ','مركز التكلفة','الإدارات','السبب']].concat(state.assignments.map(function(a,i){return [i+1,a.number,a.title,a.from,a.to,a.costCenter||'',(a.departments||[]).join('، '),a.reason||''];})));
-  add('الموظفون',[['التسلسل','الرقم الوظيفي','اسم الموظف','المسمى الوظيفي','الإدارة','مركز التكلفة','الأجر اليومي','أجر الساعة الخاص','نوع العامل']].concat(state.employees.map(function(e,i){return [i+1,e.number||'',e.name,e.job||'',e.department,e.costCenter||'',e.dailyWage||0,e.hourlyRate||0,e.type||'regular'];})));
-  add('سجلات الساعات',[['التسلسل','التكليف','الرقم الوظيفي','اسم الموظف','المسمى الوظيفي','مركز التكلفة','الإدارة','تاريخ البداية','من الساعة','إلى الساعة','الاستراحة بالدقائق','إجمالي الساعات','الساعات الليلية','بدل المواصلات','المبلغ النهائي','الحالة','تفاصيل الأيام','سبب الإعادة']].concat(state.entries.map(function(e,i){return [i+1,e.assignmentNumber||'',e.employeeNumber||'',e.employeeName,e.jobTitle||'',e.costCenter||'',e.department,e.date,e.start,e.end,e.breakMinutes,e.hours,e.nightHours,e.transportAllowance,amount(e),statusLabel(e.status),(e.segments||[]).map(function(s){return s.date+': '+s.hours+' / '+s.dayType+' / ليل '+s.nightHours;}).join(' | '),e.returnReason||''];})));
-  add('سجل التدقيق',[['التاريخ','العملية','التفاصيل']].concat(state.audit.map(function(x){return [x.at,x.action,x.detail];})));
-  var json=JSON.stringify(state),chunks=[];for(var i=0;i<json.length;i+=24000)chunks.push(json.slice(i,i+24000));
-  add('نسخة احتياطية',[['نوع البيانات','المحتوى'],['JSON',chunks.shift()||'']].concat(chunks.map(function(chunk){return ['JSON',chunk];})));
-  if(wb.Workbook&&Array.isArray(wb.Workbook.Sheets)){var ix=wb.Workbook.Sheets.findIndex(function(x){return x.name==='نسخة احتياطية';});if(ix>=0)wb.Workbook.Sheets[ix].Hidden=1;}
-  return wb;
+function renderEmployees(){
+ var add=canAdmin()?panel('إضافة موظف','<form id="ot-employee-form" class="ot-form">'+
+ field('الرقم الوظيفي','employeeNo','text','required')+field('اسم الموظف','fullName','text','required')+
+ selectField('القسم','departmentId',departments.map(function(d){return opt(d.department_id,d.name);}).join(''))+
+ field('المسمى الوظيفي','jobTitle')+field('أجر الساعة','hourlyRate','number','required min="0" step="0.0001"')+
+ field('رمز العملة','currency','text','maxlength="3" value="YER"')+field('مركز التكلفة','costCenterCode')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ الموظف</button></div></form>'):'';
+ viewRoot.innerHTML=add+panel('دليل الموظفين',employees.length?
+ '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الرقم الوظيفي</th><th>الموظف</th><th>المسمى</th><th>القسم</th><th>أجر الساعة</th><th>الحالة</th></tr></thead><tbody>'+
+ employees.map(function(e){return '<tr><td>'+esc(e.employee_no)+'</td><td>'+esc(e.full_name)+'</td><td>'+esc(e.job_title)+'</td><td>'+esc(e.department_name||'')+'</td><td>'+esc(e.hourly_rate)+' '+esc(e.currency_code)+'</td><td>'+(e.is_active?'نشط':'موقوف')+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا يوجد موظفون. يمكن لمدير النظام إضافة الموظفين.'))+
+ (canAdmin()?panel('إدارة الأقسام','<form id="ot-department-form" class="ot-form">'+field('رمز القسم','code','text','required')+field('اسم القسم','name','text','required')+'<div class="ot-actions"><button class="ot-btn primary" type="submit">إضافة قسم</button></div></form>'+
+ '<div class="ot-check-list">'+departments.map(function(d){return '<span class="ot-tag">'+esc(d.code)+' · '+esc(d.name)+'</span>';}).join('')+'</div>'):'');
 }
-function dateFileName(prefix){return prefix+'-'+new Date().toISOString().slice(0,10)+'.xlsx';}
-function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(window.TG&&TG.LIBS&&typeof TG.LIBS.xlsx==='string')TG.LIBS.xlsx=[TG.LIBS.xlsx,'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'];return window.TG&&TG.lib?TG.lib('xlsx').then(function(){return window.XLSX;}):Promise.reject(new Error('مكتبة Excel غير متاحة.'));}
-function exportWorkbook(onlyPayroll) {
-  loadXLSX().then(function(XLSX){
-    var wb;
-    if(onlyPayroll){
-      var approved=state.entries.filter(function(e){return e.status==='approved';});
-      var rows=[['التسلسل','الرقم الوظيفي','اسم الموظف','المسمى الوظيفي','مركز التكلفة','الإدارة','التاريخ','الساعات','بدل المواصلات','الإجمالي النهائي']];
-      approved.forEach(function(e,i){rows.push([i+1,e.employeeNumber||'عامل يومية',e.employeeName,e.jobTitle||'',e.costCenter||'',e.department,e.date,e.hours,e.transportAllowance,amount(e)]);});
-      wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'كشف المستحقات');XLSX.writeFile(wb,dateFileName('كشف-الأجر-الإضافي'));
-    } else {wb=workbookSheets(XLSX);XLSX.writeFile(wb,dateFileName('نسخة-الأجر-الإضافي'));isExported=true;}
-    notice(onlyPayroll?'تم تنزيل كشف المستحقات Excel.':'تم تنزيل نسخة Excel كاملة تشمل ورقة الاستعادة.');
-  }).catch(function(error){notice(error.message||'تعذر تحميل مكتبة Excel. تحقق من الاتصال ثم أعد المحاولة.','error');});
+async function renderUsers(){
+ var r=await api('/v1/users'),users=r.users||[];
+ viewRoot.innerHTML=panel('إنشاء حسابات النظام','<form id="ot-user-form" class="ot-form">'+
+ field('اسم المستخدم','username','text','required autocomplete="off"')+
+ field('اسم الموظف/العرض','fullName','text','required')+
+ field('كلمة المرور','password','password','required minlength="12" autocomplete="new-password"')+
+ selectField('الدور','role',opt('department_head','رئيس القسم')+opt('admin_affairs','الشؤون الإدارية')+opt('auditor','مراجع الحسابات')+opt('system_admin','مدير النظام'))+
+ selectField('القسم (لرئيس القسم فقط)','departmentId',opt('','— اختر القسم —')+departments.map(function(d){return opt(d.department_id,d.name);}).join(''))+
+ '<div class="ot-wide ot-note">كلمة المرور لا تقل عن 12 حرفاً. حسابات هذه الأداة منفصلة عن عضويات مركز الأدوات، وبوابة المركز تبقى شرطاً للوصول إليها.</div>'+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إنشاء الحساب</button></div></form>')+
+ panel('حسابات المستخدمين',users.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>اسم المستخدم</th><th>الاسم</th><th>الدور</th><th>القسم</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+ users.map(function(u){return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.full_name)+'</td><td>'+esc(roleLabels[u.role])+'</td><td>'+esc((departments.find(function(d){return d.department_id===u.department_id;})||{}).name||'—')+'</td><td>'+(u.is_active?'نشط':'موقوف')+'</td><td>'+button(u.is_active?'إيقاف':'تفعيل','toggle-user',u.user_id,'small')+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا توجد حسابات بعد.'));
 }
-function exportJSON() {
-  TG.dl(new Blob([JSON.stringify(state,null,2)],{type:'application/json;charset=utf-8'}),'نسخة-الأجر-الإضافي-'+new Date().toISOString().slice(0,10)+'.json');
-  isExported=true;notice('تم تنزيل نسخة JSON الاحتياطية.');
+async function renderSettings(){
+ await loadSettings();
+ viewRoot.innerHTML=panel('إصدار سياسة حساب جديد','<div class="ot-note">لا يتم تعديل السياسة التاريخية. أضف إصداراً بتاريخ سريان لاحق؛ وتحتفظ جميع الحركات القديمة بلقطة المعامل والأجر والإصدار الذي احتسبت به.</div>'+
+ '<form id="ot-policy-form" class="ot-form">'+
+ field('تاريخ بداية السريان','effectiveFrom','date','required')+
+ field('معامل الأيام العادية','regularMultiplier','number','required min="1" max="5" step="0.01" value="1.5"')+
+ field('معامل الجمعة','fridayMultiplier','number','required min="1" max="5" step="0.01" value="2"')+
+ field('معامل العطلة الرسمية','holidayMultiplier','number','required min="1" max="5" step="0.01" value="2"')+
+ field('أقصى ساعات الوردية','maxShiftHours','number','min="1" max="24" step="0.5" value="12"')+
+ field('الراحة الدنيا بين الورديات (ساعة)','minRestHours','number','min="0" max="48" step="0.5" value="0"')+
+ field('الحد اليومي للساعات (اختياري)','maxDailyHours','number','min="0.1" step="0.5"')+
+ field('الحد الأسبوعي للساعات (اختياري)','maxWeeklyHours','number','min="0.1" step="0.5"')+
+ field('الحد الشهري للساعات (اختياري)','maxMonthlyHours','number','min="0.1" step="0.5"')+
+ '<label class="ot-field"><span>التكليف المسبق</span><select name="requirePreapproval"><option value="false">غير إلزامي</option><option value="true">إلزامي قبل تسجيل الوردية</option></select></label>'+
+ textarea('سبب إصدار السياسة','reason','required')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">حفظ إصدار السياسة</button></div></form>')+
+ panel('سجل إصدارات السياسات',settings.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الإصدار</th><th>تاريخ السريان</th><th>عادي</th><th>جمعة</th><th>عيد</th><th>سبب التعديل</th></tr></thead><tbody>'+
+ settings.map(function(s){return '<tr><td>'+esc(s.version_no)+'</td><td>'+day(s.effective_from)+'</td><td>'+esc(s.regular_multiplier)+'</td><td>'+esc(s.friday_multiplier)+'</td><td>'+esc(s.holiday_multiplier)+'</td><td>'+esc(s.reason)+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لم تُسجل إصدارات السياسة.'));
 }
-function parseBackupWorkbook(XLSX,workbook) {
-  var sheetName=workbook.SheetNames.find(function(name){return name==='نسخة احتياطية';});
-  if(!sheetName)throw new Error('هذا الملف لا يحتوي على ورقة «نسخة احتياطية». استخدم ملف النسخة الذي ينزله النظام.');
-  var rows=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,raw:false,defval:''});
-  var json=rows.slice(1).map(function(row){return String(row[1]||'');}).join('');
-  if(!json)throw new Error('ورقة الاستعادة فارغة أو تالفة.');
-  return JSON.parse(json);
+async function renderHolidays(){
+ await loadHolidays();
+ viewRoot.innerHTML=panel('إضافة عطلة رسمية','<form id="ot-holiday-form" class="ot-form">'+
+ field('اسم العطلة','name','text','required')+
+ field('من تاريخ','startDate','date','required')+field('إلى تاريخ','endDate','date','required')+
+ selectField('النطاق','departmentId',opt('','جميع الأقسام')+departments.map(function(d){return opt(d.department_id,d.name);}).join(''))+
+ textarea('ملاحظات','notes')+'<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إضافة العطلة</button></div></form>')+
+ panel('العطل المسجلة',holidays.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>العطلة</th><th>من</th><th>إلى</th><th>النطاق</th><th>الحالة</th></tr></thead><tbody>'+
+ holidays.map(function(h){return '<tr><td>'+esc(h.name)+'</td><td>'+day(h.start_date)+'</td><td>'+day(h.end_date)+'</td><td>'+esc((departments.find(function(d){return d.department_id===h.department_id;})||{}).name||'كل الأقسام')+'</td><td>'+(h.is_active?'فعالة':'موقوفة')+'</td></tr>';}).join('')+'</tbody></table></div>':empty('لا توجد عطل مسجلة.'));
 }
-function applyImported(data) {
-  try {
-    var normalized=Model.normalizeState(data);
-    if(!window.confirm('سيتم استبدال بيانات العمل الحالية بالبيانات الموجودة في الملف، بما فيها الإعدادات. هل تريد المتابعة؟'))return;
-    state=normalized;selectedAssignment='';selectedDate='';selectedDepartment='';view='dashboard';
-    log('استعادة نسخة','تم استعادة البيانات من ملف خارجي.');render();notice('تمت استعادة البيانات والإعدادات بنجاح من الملف.');
-  } catch(error){notice(error.message||'تعذر استعادة النسخة.','error');}
+async function renderRequests(){
+ await loadEmployees();await loadRequests();
+ var create=canHead()?panel('طلب تكليف مسبق','<form id="ot-request-form" class="ot-form">'+
+ selectField('الموظف','employeeId',employeeOptions(),'required')+
+ field('بداية التكليف','startLocal','datetime-local','required')+
+ field('نهاية التكليف','endLocal','datetime-local','required')+
+ textarea('غرض التكليف','purpose','required')+
+ textarea('مبرر الحاجة إلى العمل الإضافي','justification','required')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إرسال طلب التكليف</button></div></form>'):'';
+ var rows=requests.filter(function(r){return canAdminReview()?r.status==='pending':true;});
+ viewRoot.innerHTML=create+panel('طلبات التكليف',rows.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>الموظف</th><th>القسم</th><th>الفترة</th><th>الغرض والمبرر</th><th>الساعات</th><th>الحالة</th><th></th></tr></thead><tbody>'+
+ rows.map(function(r){var actions=canAdminReview()&&r.status==='pending'?button('اعتماد الطلب','review-request-approve',r.request_id,'small')+' '+button('رفض','review-request-reject',r.request_id,'small danger'):'';return '<tr><td>'+esc(r.employee_no)+' · '+esc(r.full_name)+'</td><td>'+esc(r.department_name)+'</td><td>'+esc(r.requested_start)+'<br>'+esc(r.requested_end)+'</td><td>'+esc(r.purpose)+'<br>'+esc(r.justification)+'</td><td>'+esc(r.estimated_hours)+'</td><td>'+esc(r.status)+'</td><td>'+actions+'</td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا توجد طلبات تكليف.'));
 }
-function importFile(file) {
-  if(!file)return;
-  var ext=String(file.name||'').split('.').pop().toLowerCase();
-  if(ext==='json'){file.text().then(function(text){applyImported(JSON.parse(text));}).catch(function(e){notice(e.message||'ملف JSON غير صالح.','error');});return;}
-  if(ext!=='xlsx'&&ext!=='xls')return notice('اختر ملف Excel بصيغة XLSX أو XLS أو نسخة JSON.','error');
-  loadXLSX().then(function(XLSX){return file.arrayBuffer().then(function(data){var workbook=XLSX.read(data,{type:'array'});applyImported(parseBackupWorkbook(XLSX,workbook));});})
-    .catch(function(error){notice(error.message||'تعذر قراءة ملف Excel.','error');});
+function renderAudit(){
+ viewRoot.innerHTML=panel('سجل التدقيق غير القابل للتعديل',logs.length?'<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>التاريخ</th><th>المستخدم</th><th>الدور</th><th>الإجراء</th><th>السبب</th><th>القيم</th></tr></thead><tbody>'+
+ logs.map(function(l){return '<tr><td>'+esc(l.created_at)+'</td><td>'+esc(l.actor_name||'')+'</td><td>'+esc(roleLabels[l.actor_role]||l.actor_role)+'</td><td>'+esc(l.action)+'</td><td>'+esc(l.reason||'—')+'</td><td><details><summary>عرض</summary><pre>'+esc(JSON.stringify({old:l.old_value,new:l.new_value},null,2))+'</pre></details></td></tr>';}).join('')+
+ '</tbody></table></div>':empty('لا توجد عمليات تدقيق بعد.'));
 }
-function addDepartment() {
-  var name=$('#d-name').value.trim();if(!name)return notice('اكتب اسم الإدارة.','error');
-  if(state.departments.some(function(d){return d.toLowerCase()===name.toLowerCase();}))return notice('الإدارة موجودة مسبقاً.','error');
-  state.departments.push(name);log('إضافة إدارة',name);render();
+function renderReportPicker(){
+ var selected=selectedBatch||'';
+ viewRoot.innerHTML=panel('التقرير النهائي','<div class="ot-form">'+selectField('اختر الدفعة','reportBatch',batchOptions(selected))+
+ '<div class="ot-actions"><button class="ot-btn primary" type="button" data-action="load-report">عرض التقرير</button></div></div><div id="ot-report-result"></div>');
 }
-function submitAssignment(form) {
-  var numberValue=$('#a-number').value.trim(),title=$('#a-title').value.trim(),from=$('#a-from').value,to=$('#a-to').value;
-  var depts=Array.from(form.querySelectorAll('[name="departments"]:checked')).map(function(x){return x.value;});
-  if(!numberValue||!title||!Model.validDate(from)||!Model.validDate(to)||to<from||!depts.length)return notice('أكمل رقم وعنوان التكليف والفترة واختر إدارة واحدة على الأقل.','error');
-  if(state.assignments.some(function(x){return x.number===numberValue;}))return notice('رقم التكليف مستخدم مسبقاً.','error');
-  var item={id:id(),number:numberValue,title:title,from:from,to:to,costCenter:$('#a-cost').value.trim(),reason:$('#a-reason').value.trim(),departments:depts,status:'مفتوح',createdAt:new Date().toISOString()};
-  state.assignments.push(item);selectedAssignment=item.id;selectedDate=item.from;selectedDepartment=depts[0];log('إنشاء تكليف',item.number+' — '+item.title);view='daily';render();notice('تم إنشاء التكليف. انتقل الآن إلى التسجيل اليومي.');
+function renderReport(data){
+ reportData=data;var b=data.batch,days=data.days||[],people=data.employees||[];
+ var html='<div class="ot-print-header"><h2>'+esc(b.companyName)+'</h2><h3>كشف العمل الإضافي — الدفعة رقم '+esc(b.batchNo)+'</h3><div>'+esc(b.departmentName)+' · '+esc(b.fromDate)+' إلى '+esc(b.toDate)+'</div></div>'+
+ '<div class="ot-actions">'+button('طباعة A4','print-report')+' '+button('تنزيل Excel','export-report')+'</div>'+
+ '<div class="ot-note">الساعات الفعلية والساعات المعادلة والمبلغ المستحق. تفاصيل الغرض متاحة في العمود الأخير. يطبع التقرير باتجاه أفقي A4 مع خانات التوقيع.</div>'+
+ '<div class="ot-table-wrap"><table class="ot-table ot-matrix" id="ot-matrix"><thead><tr><th>الموظف</th><th>الرقم الوظيفي</th>'+
+ days.map(function(d){return '<th>'+esc(d)+'</th>';}).join('')+'<th>فعلي</th><th>معادل</th><th>المستحق</th><th>الغرض</th></tr></thead><tbody>'+
+ people.map(function(p){return '<tr><td>'+esc(p.fullName)+'</td><td>'+esc(p.employeeNo)+'</td>'+
+ days.map(function(d){var c=p.cells[d];return '<td>'+(c?'<span title="'+esc(c.equivalentHours)+' ساعة معادلة · '+esc(c.amount)+'">'+esc(c.rawHours)+' س</span>':'—')+'</td>';}).join('')+
+ '<td>'+esc(p.rawHours)+'</td><td>'+esc(p.equivalentHours)+'</td><td>'+esc(p.amount)+' '+esc(p.currencyCode)+'</td><td>'+esc((p.purposes||[]).join('؛ '))+'</td></tr>';}).join('')+
+ '</tbody></table></div><div class="ot-signatures"><div>رئيس القسم<br><br><br>الاسم والتوقيع</div><div>الشؤون الإدارية<br><br><br>الاسم والتوقيع</div><div>مراجع الحسابات<br><br><br>الاسم والتوقيع</div></div>';
+ $('#ot-report-result').innerHTML=html;
 }
-function submitIdentity() {
-  state.identity.companyName=$('#i-company').value.trim();state.identity.branchName=$('#i-branch').value.trim();state.identity.currency=$('#i-currency').value;
-  log('تعديل هوية المنشأة',state.identity.companyName+' — '+state.identity.branchName);render();notice('تم حفظ هوية المنشأة في الجلسة الحالية.');
+function renderBatches(){
+ var create=canHead()?panel('إنشاء دفعة جديدة','<form id="ot-batch-form" class="ot-form">'+
+ selectField('نوع الفترة','periodType',opt('daily','يومي')+opt('weekly','أسبوعي')+opt('monthly','شهري')+opt('custom','من تاريخ إلى تاريخ'))+
+ field('من تاريخ','fromDate','date','required')+field('إلى تاريخ','toDate','date','required')+
+ textarea('الغرض العام (اختياري)','purpose')+
+ '<div class="ot-wide ot-actions"><button class="ot-btn primary" type="submit">إنشاء الدفعة</button></div></form>'):'';
+ viewRoot.innerHTML=create+panel('الدفعات المسجلة',batchTable(batches));
 }
-function submitPolicy() {
-  var from=$('#p-from').value,to=$('#p-to').value;
-  if((from&&!Model.validDate(from))||(to&&!Model.validDate(to))||(from&&to&&to<from))return notice('تحقق من فترة سريان السياسة.','error');
-  var start=$('#p-night-start').value,end=$('#p-night-end').value;
-  if(!Model.validTime(start)||!Model.validTime(end)||start===end)return notice('حدد فترة ليلية صحيحة.','error');
-  state.policy={validFrom:from,validTo:to,hourlyRate:Math.max(0,Number($('#p-rate').value||0)),hoursPerDay:Math.max(1,Math.min(24,Number($('#p-hours-day').value||8))),
-    normalMultiplier:Math.max(0,Number($('#p-normal').value||0)),fridayMultiplier:Math.max(0,Number($('#p-friday').value||0)),holidayMultiplier:Math.max(0,Number($('#p-holiday').value||0)),
-    nightMultiplier:Math.max(0,Number($('#p-night').value||0)),exceptionalMultiplier:Math.max(0,Number($('#p-exception').value||0)),transportAllowance:Math.max(0,Number($('#p-transport').value||0)),
-    nightStart:start,nightEnd:end,holidays:$('#p-holidays').value.split(/\r?\n/).map(function(x){return x.trim();}).filter(function(x){return Model.validDate(x);})};
-  log('تعديل سياسة الاحتساب','تم تحديث فترة السياسة ومعاملات الأيام والليل والعطلات.');render();notice('تم حفظ سياسة الاحتساب.');
+async function showView(view){
+ activeView=view;renderNav();message('');
+ try{
+  if(view==='dashboard'){var r=await api('/v1/dashboard');renderDashboard(r.totals);}
+  else if(view==='batches'){await refreshBatches();renderBatches();}
+  else if(view==='daily')await renderDaily();
+  else if(view==='review'){await refreshBatches();renderReview();}
+  else if(view==='employees'){await loadEmployees();renderEmployees();}
+  else if(view==='users')await renderUsers();
+  else if(view==='settings')await renderSettings();
+  else if(view==='holidays')await renderHolidays();
+  else if(view==='requests')await renderRequests();
+  else if(view==='audit'){await loadLogs();renderAudit();}
+  else if(view==='reports'){await refreshBatches();renderReportPicker();}
+ }catch(e){viewRoot.innerHTML='<div class="ot-alert">'+esc(e.message)+'</div>';}
 }
-function deleteEntry(entryId) {
-  var entry=state.entries.find(function(x){return x.id===entryId;});
-  if(!entry||entry.status==='approved'||entry.status==='pending_payroll')return notice('لا يمكن حذف سجل اجتاز مرحلة اعتماد الساعات أو تم اعتماده نهائياً.','error');
-  if(!window.confirm('حذف سجل '+entry.employeeName+' بتاريخ '+entry.date+'؟'))return;
-  state.entries=state.entries.filter(function(x){return x.id!==entryId;});log('حذف سجل ساعات',entry.employeeName+' — '+entry.date);render();
+async function enter(id){
+ selectedBatch=id;
+ activeView=canHead()?'daily':'review';
+ if(roleIs()==='system_admin'||roleIs()==='admin_affairs'||roleIs()==='auditor')activeView='reports';
+ await showView(activeView);
 }
-function events() {
-  document.addEventListener('click',function(event){
-    var deptTab=event.target.closest('[data-dept]');
-    if(deptTab){selectedDepartment=deptTab.dataset.dept;render();return;}
-    var b=event.target.closest('[data-action]');if(!b)return;var a=b.dataset.action||'';
-    if(a.indexOf('open:')===0){selectedAssignment=a.slice(5);selectedDate='';view='daily';render();}
-    else if(a.indexOf('record:')===0)recordHours(a.slice(7));
-    else if(a.indexOf('approve-hours:')===0)approve(a.slice(14),'hours');
-    else if(a.indexOf('approve-pay:')===0)approve(a.slice(12),'pay');
-    else if(a.indexOf('return:')===0)returnEntry(a.slice(7));
-    else if(a.indexOf('delete-employee:')===0){
-      var employeeId=a.slice(16);if(state.entries.some(function(e){return e.employeeId===employeeId;}))return notice('لا تحذف موظفاً لديه سجلات ساعات؛ احتفظ به لأغراض المراجعة.','error');
-      if(window.confirm('حذف الموظف من الدليل المحلي؟')){state.employees=state.employees.filter(function(e){return e.id!==employeeId;});log('حذف موظف',employeeId);render();}
-    } else if(a.indexOf('delete-department:')===0){
-      var dept=decodeURIComponent(a.slice(18));if(state.employees.some(function(e){return e.department===dept;}))return notice('لا يمكن حذف إدارة مرتبطة بموظفين.','error');
-      state.departments=state.departments.filter(function(x){return x!==dept;});log('حذف إدارة',dept);render();
-    } else if(a==='export-payroll')exportWorkbook(true);
-    else if(a==='export-json')exportJSON();
-    else if(a==='clear-work')clearWorkData();
-    else if(a==='print-payroll'){view='payroll';render();window.print();}
+async function handleAction(action,id){
+ if(action==='open-batch'){await enter(id);return;}
+ if(action==='review-detail'){await renderReviewDetail(id);return;}
+ if(action==='back-review'){await showView('review');return;}
+ if(action==='open-report'){selectedBatch=id;await showView('reports');await loadReport(id);return;}
+ if(action==='submit-batch'){
+  if(!confirm('ترحيل الدفعة للشؤون الإدارية وقفلها عن رئيس القسم؟'))return;
+  await api('/v1/batches/'+encodeURIComponent(id)+'/submit','POST',{});
+  await refreshBatches();await showView('batches');message('تم ترحيل الدفعة إلى الشؤون الإدارية.','success');return;
+ }
+ if(action==='approve-batch'){
+  if(!confirm('تأكيد اعتماد الدفعة ونقلها إلى المرحلة التالية؟'))return;
+  await api('/v1/batches/'+encodeURIComponent(id)+'/review','POST',{action:'approve'});
+  await refreshBatches();await showView('review');message('تم الاعتماد بنجاح.','success');return;
+ }
+ if(action==='return-batch'||action==='reject-batch'){
+  var reason=prompt(action==='return-batch'?'اكتب سبب الإرجاع (إلزامي):':'اكتب سبب الرفض النهائي (إلزامي):');
+  if(!reason||!reason.trim()){message('سبب الإجراء إلزامي.','error');return;}
+  await api('/v1/batches/'+encodeURIComponent(id)+'/review','POST',{action:action==='return-batch'?'return':'reject',reason:reason.trim()});
+  await refreshBatches();await showView('review');message('تم تسجيل الإجراء.','success');return;
+ }
+ if(action==='override-shift'){
+  var factor=prompt('أدخل معامل التجاوز (من 1 إلى 5):','2');
+  if(factor===null)return;
+  var reason2=prompt('سبب تجاوز المعامل (إلزامي):');
+  if(!reason2||!reason2.trim()){message('سبب التجاوز إلزامي.','error');return;}
+  await api('/v1/shifts/'+encodeURIComponent(id)+'/override','POST',{multiplier:factor,reason:reason2.trim()});
+  await renderReviewDetail(selectedBatch);message('تم تحديث الحساب الاستثنائي وتوثيق السبب.','success');return;
+ }
+ if(action==='toggle-user'){
+  var active=!(window.__otUsers||[]).find(function(u){return u.user_id===id;})?.is_active;
+  await api('/v1/users/'+encodeURIComponent(id),'PUT',{isActive:active});
+  await renderUsers();message('تم تحديث حالة المستخدم.','success');return;
+ }
+ if(action==='review-request-approve'||action==='review-request-reject'){
+  var why='';if(action==='review-request-reject'){why=prompt('سبب رفض التكليف:')||'';if(!why.trim())throw new Error('سبب الرفض إلزامي.');}
+  await api('/v1/requests/'+encodeURIComponent(id)+'/review','POST',{action:action==='review-request-approve'?'approve':'reject',reason:why});
+  await renderRequests();message('تم تحديث حالة طلب التكليف.','success');return;
+ }
+ if(action==='load-report'){
+  var pick=$('select[name=reportBatch]');if(!pick||!pick.value){message('اختر دفعة أولاً.','error');return;}
+  selectedBatch=pick.value;await loadReport(selectedBatch);return;
+ }
+ if(action==='print-report'){window.print();return;}
+ if(action==='export-report'){exportReport();return;}
+}
+async function loadReport(id){
+ var r=await api('/v1/batches/'+encodeURIComponent(id)+'/report');renderReport(r);
+}
+function exportReport(){
+ if(!reportData)return;
+ var table=$('#ot-matrix');if(!table)return;
+ var html='<html><head><meta charset="utf-8"></head><body dir="rtl"><h2>'+esc(reportData.batch.companyName)+'</h2><h3>كشف العمل الإضافي رقم '+esc(reportData.batch.batchNo)+'</h3>'+table.outerHTML+'</body></html>';
+ var blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8;'});
+ var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='overtime-'+reportData.batch.batchNo+'.xls';a.click();URL.revokeObjectURL(url);
+}
+function conflictMessage(e){
+ var text=e.message||'حدث خطأ.';
+ if(e.conflict){text+=' · الدفعة المتعارضة #'+(e.conflict.batchNo||'?');if(e.conflict.employee)text+=' · '+e.conflict.employee;if(e.conflict.start)text+=' · '+e.conflict.start;}
+ return text;
+}
+async function submitHandler(event){
+ var form=event.target;if(!(form instanceof HTMLFormElement))return;
+ event.preventDefault();if(form.dataset.busy==='1')return;form.dataset.busy='1';
+ var submit=form.querySelector('[type=submit]');if(submit){submit.disabled=true;submit.dataset.label=submit.textContent;submit.textContent='جارٍ الحفظ…';}
+ try{
+  var d=formData(form);
+  if(form.id==='ot-login-form'){
+   loginMessage('جارٍ التحقق من الحساب…');
+   var result=await api('/v1/auth/login','POST',{username:d.username,password:d.password});
+   serviceToken=result.token;user=result.user;
+   await openApp();loginForm.reset();loginMessage('');
+  }else if(form.id==='ot-batch-form'){
+   var r=await api('/v1/batches','POST',{periodType:d.periodType,fromDate:d.fromDate,toDate:d.toDate,purpose:d.purpose});
+   selectedBatch=r.batch.batch_id;await refreshBatches();await showView('batches');message('تم إنشاء الدفعة رقم '+r.batch.batch_no+'.','success');
+  }else if(form.id==='ot-shift-form'){
+   var payload={employeeId:d.employeeId,startLocal:d.startLocal,endLocal:d.endLocal,purpose:d.purpose,notes:d.notes};
+   var r2=await api('/v1/batches/'+encodeURIComponent(d.batchId)+'/shifts','POST',payload);
+   selectedBatch=d.batchId;await renderDaily();message('تم حفظ الوردية وحساب '+num(r2.shift.totals.rawHours)+' ساعة فعلية، '+num(r2.shift.totals.equivalentHours)+' ساعة معادلة، بقيمة '+num(r2.shift.totals.amount)+'.','success');
+  }else if(form.id==='ot-department-form'){
+   await api('/v1/departments','POST',d);await loadBase();await renderEmployees();message('تمت إضافة القسم.','success');
+  }else if(form.id==='ot-employee-form'){
+   await api('/v1/employees','POST',d);await loadEmployees();await renderEmployees();message('تم حفظ الموظف.','success');
+  }else if(form.id==='ot-user-form'){
+   await api('/v1/users','POST',d);await renderUsers();message('تم إنشاء حساب المستخدم.','success');
+  }else if(form.id==='ot-policy-form'){
+   d.requirePreapproval=d.requirePreapproval==='true';
+   ['maxDailyHours','maxWeeklyHours','maxMonthlyHours'].forEach(function(k){if(!d[k])delete d[k];});
+   await api('/v1/settings','POST',d);await renderSettings();message('تم حفظ إصدار السياسة.','success');
+  }else if(form.id==='ot-holiday-form'){
+   await api('/v1/holidays','POST',d);await renderHolidays();message('تم تسجيل العطلة الرسمية.','success');
+  }else if(form.id==='ot-request-form'){
+   await api('/v1/requests','POST',d);await renderRequests();message('تم إرسال طلب التكليف.','success');
+  }
+ }catch(e){
+  var m=conflictMessage(e);
+  if(form.id==='ot-login-form')loginMessage(m,'error');else message(m,'error');
+ }finally{
+  form.dataset.busy='0';if(submit){submit.disabled=false;submit.textContent=submit.dataset.label||submit.textContent;}
+ }
+}
+async function start(){
+ $('#ot-logout').hidden=true;appBox.hidden=true;loginBox.hidden=false;loginMessage('');
+ try{
+  loginForm.addEventListener('submit',submitHandler);
+  appBox.addEventListener('submit',submitHandler);
+  nav.addEventListener('click',function(e){var b=e.target.closest('[data-view]');if(b)showView(b.dataset.view);});
+  appBox.addEventListener('click',async function(e){
+   var b=e.target.closest('[data-action]');if(!b)return;
+   try{b.disabled=true;await handleAction(b.dataset.action,b.dataset.id||'');}
+   catch(error){message(conflictMessage(error),'error');}
+   finally{b.disabled=false;}
   });
-  document.addEventListener('change',function(event){
-    var t=event.target;
-    if(t.id==='daily-assignment'){selectedAssignment=t.value;selectedDate='';selectedDepartment='';render();}
-    else if(t.id==='daily-date'){selectedDate=t.value;render();}
-    else if(t.id==='i-logo'&&t.files&&t.files[0]){
-      var file=t.files[0];if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>2*1024*1024)return notice('الشعار يجب أن يكون PNG أو JPG أو WEBP وبحجم أقل من 2 ميجابايت.','error');
-      var reader=new FileReader();reader.onload=function(){state.identity.logoDataUrl=String(reader.result||'');isExported=false;var img=$('#ot-logo-preview');if(img){img.src=state.identity.logoDataUrl;img.hidden=false;}notice('تم تحميل الشعار في الذاكرة المحلية. صدّر نسخة Excel للاحتفاظ به.');};reader.readAsDataURL(file);
-    }
-  });
-  document.addEventListener('submit',function(event){
-    var form=event.target;
-    if(form.id==='ot-assignment'){event.preventDefault();submitAssignment(form);}
-    else if(form.id==='ot-employee'){event.preventDefault();saveEmployee();}
-    else if(form.id==='ot-department'){event.preventDefault();addDepartment();}
-    else if(form.id==='ot-identity'){event.preventDefault();submitIdentity();}
-    else if(form.id==='ot-policy'){event.preventDefault();submitPolicy();}
-  });
-  $('#ot-export').addEventListener('click',function(){exportWorkbook(false);});
-  $('#ot-import').addEventListener('click',function(){$('#ot-import-file').click();});
-  $('#ot-import-file').addEventListener('change',function(event){importFile(event.target.files&&event.target.files[0]);event.target.value='';});
-  $('#ot-json-export').addEventListener('click',exportJSON);
-  $('#ot-clear').addEventListener('click',clearWorkData);
-  $('#ot-print').addEventListener('click',function(){window.print();});
-  window.addEventListener('beforeunload',function(event){
-    if((state.assignments.length||state.employees.length||state.entries.length||state.audit.length)&&!isExported){event.preventDefault();event.returnValue='لديك بيانات عمل في الذاكرة لم تصدّرها بعد.';}
-  });
+  $('#ot-logout').addEventListener('click',function(){serviceToken='';user=null;company=null;appBox.hidden=true;loginBox.hidden=false;loginForm.reset();loginMessage('تم تسجيل الخروج من حساب الأجر الإضافي.');});
+  loginForm.addEventListener('submit',submitHandler,{once:false});
+ }catch(e){loginMessage(e.message,'error');}
 }
-$('#ot-nav').addEventListener('click',function(event){var item=event.target.closest('[data-view]');if(!item)return;view=item.dataset.view;render();});
-events();
-render();
+window.OvertimeApp={start:start};
 })();
