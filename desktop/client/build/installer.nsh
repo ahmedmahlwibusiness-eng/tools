@@ -9,6 +9,7 @@ Var TC_INSTALL_LABEL
 Var TC_INSTALL_PATH
 Var TC_INSTALL_DIR
 Var TC_INSTALL_BROWSE_BUTTON
+Var TC_INSTALL_STATUS
 Var TC_SERVER_HINT
 Var TC_ONBOARDING_LABEL
 Var TC_ONBOARDING_PATH
@@ -33,7 +34,9 @@ Function TC_RolePageCreate
   ${EndIf}
   nsDialogs::SetRTL 1
 
-  ${NSD_CreateLabel} 0 0 100% 24u "مرحباً بك في مثبت مركز الأدوات. حدد نوع الجهاز ومجلد التثبيت:"
+  ${NSD_CreateLabel} 0 0 100% 25u "مرحباً بك في مثبت مركز الأدوات"
+  Pop $1
+  ${NSD_CreateLabel} 0 25 100% 30u "استخدم المثبت نفسه للخادم الرئيسي أو لأجهزة الموظفين. اختر نوع الجهاز ثم اتبع التعليمات الظاهرة هنا."
   Pop $1
 
   ${NSD_CreateRadioButton} 0 34 100% 27u "الخادم الرئيسي: إعداد الخادم المركزي على هذا الجهاز."
@@ -45,34 +48,36 @@ Function TC_RolePageCreate
   Pop $TC_CLIENT_RADIO
   ${NSD_OnClick} $TC_CLIENT_RADIO TC_RoleSelectionChanged
 
-  ${NSD_CreateLabel} 0 108 100% 20u "مجلد تثبيت الملفات (مطلوب):"
+  ${NSD_CreateLabel} 12 130 96% 38u "الخادم الرئيسي: بعد المتابعة سيفحص المثبت المتطلبات، ثم يطلب إعداد الشبكة وقاعدة البيانات وحساب المالك. بعد النجاح ستنشأ حزمة ربط الموظفين تلقائياً."
+  Pop $TC_SERVER_HINT
+
+  ${NSD_CreateLabel} 0 178 100% 20u "مجلد التثبيت على هذا الجهاز (مطلوب):"
   Pop $TC_INSTALL_LABEL
 
-  ${NSD_CreateText} 0 132 78% 23u ""
+  ${NSD_CreateText} 0 202 78% 23u ""
   Pop $TC_INSTALL_PATH
   ${NSD_OnChange} $TC_INSTALL_PATH TC_InstallPathChanged
 
-  ${NSD_CreateButton} 80% 131 20% 25u "اختيار مجلد..."
+  ${NSD_CreateButton} 80% 201 20% 25u "اختيار مجلد..."
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 171 100% 24u "وضع الخادم لا يحتاج إلى اختيار ملف ربط الموظفين."
-  Pop $TC_SERVER_HINT
-
-  ${NSD_CreateLabel} 0 166 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة):"
+  ${NSD_CreateLabel} 0 270 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة لهذا النوع فقط):"
   Pop $TC_ONBOARDING_LABEL
 
-  ${NSD_CreateText} 0 190 78% 23u ""
+  ${NSD_CreateText} 0 294 78% 23u ""
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 80% 189 20% 25u "اختيار ملف..."
+  ${NSD_CreateButton} 80% 293 20% 25u "اختيار ملف ZIP..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
-  ${NSD_CreateLabel} 0 220 100% 22u "اختر ملف الربط الذي تم إنشاؤه من جهاز الخادم الرئيسي."
+  ${NSD_CreateLabel} 0 323 100% 28u "انسخ حزمة الربط التي أنشأها الخادم الرئيسي إلى هذا الجهاز. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
   Pop $TC_ONBOARDING_NOTE
 
+  ${NSD_CreateLabel} 0 232 100% 20u "لم يتم اختيار مجلد تثبيت صالح بعد."
+  Pop $TC_INSTALL_STATUS
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
   Call TC_UpdateRoleUI
   Call TC_RefreshNextButton
@@ -87,6 +92,7 @@ Function TC_UpdateRoleUI
   ${NSD_GetState} $TC_SERVER_RADIO $0
   ${If} $0 == 1
     StrCpy $TC_ROLE "server"
+    ${NSD_SetText} $TC_INSTALL_LABEL "مجلد تثبيت الخادم الرئيسي على هذا الجهاز (مطلوب):"
     ShowWindow $TC_SERVER_HINT ${SW_SHOW}
     ShowWindow $TC_ONBOARDING_LABEL ${SW_HIDE}
     ShowWindow $TC_ONBOARDING_PATH ${SW_HIDE}
@@ -94,6 +100,7 @@ Function TC_UpdateRoleUI
     ShowWindow $TC_ONBOARDING_NOTE ${SW_HIDE}
   ${Else}
     StrCpy $TC_ROLE "client"
+    ${NSD_SetText} $TC_INSTALL_LABEL "مجلد تثبيت تطبيق الموظف على هذا الجهاز (مطلوب):"
     ShowWindow $TC_SERVER_HINT ${SW_HIDE}
     ShowWindow $TC_ONBOARDING_LABEL ${SW_SHOW}
     ShowWindow $TC_ONBOARDING_PATH ${SW_SHOW}
@@ -107,16 +114,32 @@ Function TC_RefreshNextButton
   ${NSD_GetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
 
-  StrCmp $TC_INSTALL_DIR "" tc_next_disable
-  IfFileExists "$TC_INSTALL_DIR\." 0 tc_next_disable
+  StrCmp $TC_INSTALL_DIR "" tc_path_missing
+  IfFileExists "$TC_INSTALL_DIR\." 0 tc_path_invalid
+  ${NSD_SetText} $TC_INSTALL_STATUS "✓ تم تحديد مجلد تثبيت صالح."
 
   ${NSD_GetState} $TC_CLIENT_RADIO $0
   ${If} $0 == 1
     ${NSD_GetText} $TC_ONBOARDING_PATH $TC_ONBOARDING_ZIP
-    StrCmp $TC_ONBOARDING_ZIP "" tc_next_disable
-    IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_next_disable
+    StrCmp $TC_ONBOARDING_ZIP "" tc_package_missing
+    IfFileExists "$TC_ONBOARDING_ZIP" 0 tc_package_missing
   ${EndIf}
 
+  Goto tc_next_enable
+
+  tc_package_missing:
+  ${NSD_SetText} $TC_INSTALL_STATUS "✓ مسار التثبيت صالح؛ اختر حزمة ربط الموظفين ZIP للمتابعة."
+  Goto tc_next_disable
+
+  tc_path_missing:
+  ${NSD_SetText} $TC_INSTALL_STATUS "اختر مجلد التثبيت أولاً؛ زر التالي سيبقى معطلاً حتى ذلك الحين."
+  Goto tc_next_disable
+
+  tc_path_invalid:
+  ${NSD_SetText} $TC_INSTALL_STATUS "المجلد المحدد غير موجود أو ليس مجلداً. استخدم زر اختيار مجلد."
+  Goto tc_next_disable
+
+  tc_next_enable:
   EnableWindow $TC_NEXT_BUTTON 1
   Return
 
