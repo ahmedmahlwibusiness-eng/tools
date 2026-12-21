@@ -10,6 +10,7 @@ Var TC_INSTALL_PATH
 Var TC_INSTALL_DIR
 Var TC_INSTALL_BROWSE_BUTTON
 Var TC_INSTALL_STATUS
+Var TC_PATH_GUIDE
 Var TC_SERVER_HINT
 Var TC_ONBOARDING_LABEL
 Var TC_ONBOARDING_PATH
@@ -62,22 +63,24 @@ Function TC_RolePageCreate
   Pop $TC_INSTALL_BROWSE_BUTTON
   ${NSD_OnClick} $TC_INSTALL_BROWSE_BUTTON TC_BrowseInstallDirectory
 
-  ${NSD_CreateLabel} 0 250 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة لهذا النوع فقط):"
+  ${NSD_CreateLabel} 0 270 100% 20u "حزمة ربط الموظفين (ZIP) (مطلوبة لهذا النوع فقط):"
   Pop $TC_ONBOARDING_LABEL
 
-  ${NSD_CreateText} 0 274 78% 23u ""
+  ${NSD_CreateText} 0 294 78% 23u ""
   Pop $TC_ONBOARDING_PATH
   ${NSD_OnChange} $TC_ONBOARDING_PATH TC_OnboardingPathChanged
 
-  ${NSD_CreateButton} 80% 273 20% 25u "اختيار ملف ZIP..."
+  ${NSD_CreateButton} 80% 293 20% 25u "اختيار ملف ZIP..."
   Pop $TC_BROWSE_BUTTON
   ${NSD_OnClick} $TC_BROWSE_BUTTON TC_BrowseOnboarding
 
-  ${NSD_CreateLabel} 0 303 100% 35u "انسخ حزمة الربط التي أنشأها الخادم الرئيسي إلى هذا الجهاز. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
+  ${NSD_CreateLabel} 0 323 100% 35u "انسخ حزمة الربط التي أنشأها الخادم الرئيسي إلى هذا الجهاز. لا يحتاج جهاز الموظف إلى Node.js أو PostgreSQL."
   Pop $TC_ONBOARDING_NOTE
 
   ${NSD_CreateLabel} 0 218 100% 20u "لم يتم اختيار مجلد تثبيت صالح بعد."
   Pop $TC_INSTALL_STATUS
+  ${NSD_CreateLabel} 0 238 100% 25u "اختر المجلد الرئيسي فقط؛ سيُنشئ المثبت بداخله مجلداً باسم ToolsCenter تلقائياً."
+  Pop $TC_PATH_GUIDE
   GetDlgItem $TC_NEXT_BUTTON $HWNDPARENT 1
   Call TC_UpdateRoleUI
   Call TC_RefreshNextButton
@@ -146,20 +149,24 @@ Function TC_OnboardingPathChanged
 FunctionEnd
 
 Function TC_BrowseInstallDirectory
-  ${NSD_GetState} $TC_SERVER_RADIO $0
-  ${If} $0 == 1
-    StrCpy $1 "$PROGRAMFILES64"
-  ${Else}
-    StrCpy $1 "$LOCALAPPDATA\Programs"
-  ${EndIf}
+  StrCpy $1 "$PROGRAMFILES64"
 
-  nsDialogs::SelectFolderDialog "اختر مجلد التثبيت على هذا الجهاز" "$1"
+  nsDialogs::SelectFolderDialog "اختر المجلد الرئيسي الذي ستُنشأ بداخله ملفات مركز الأدوات" "$1"
   Pop $2
   ${If} $2 != "error"
     ${If} $2 != ""
-      StrCpy $TC_INSTALL_DIR $2
+      StrCpy $TC_INSTALL_DIR "$2\ToolsCenter"
+      CreateDirectory "$TC_INSTALL_DIR"
+      IfFileExists "$TC_INSTALL_DIR\." 0 tc_install_directory_failed
       ${NSD_SetText} $TC_INSTALL_PATH $TC_INSTALL_DIR
       Call TC_RefreshNextButton
+      Goto tc_install_directory_done
+      tc_install_directory_failed:
+      StrCpy $TC_INSTALL_DIR ""
+      ${NSD_SetText} $TC_INSTALL_PATH ""
+      ${NSD_SetText} $TC_INSTALL_STATUS "تعذر إنشاء مجلد ToolsCenter في المكان المحدد. اختر مجلداً آخر."
+      Call TC_RefreshNextButton
+      tc_install_directory_done:
     ${EndIf}
   ${EndIf}
 FunctionEnd
