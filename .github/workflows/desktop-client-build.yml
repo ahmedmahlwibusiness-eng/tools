@@ -1,0 +1,59 @@
+name: Build Windows desktop installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/client/**"
+      - "desktop/server/windows/**"
+      - "scripts/Build-DesktopServerBundle.ps1"
+      - ".github/workflows/desktop-client-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "desktop/client/**"
+      - "desktop/server/windows/**"
+      - "scripts/Build-DesktopServerBundle.ps1"
+      - ".github/workflows/desktop-client-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install desktop dependencies
+        working-directory: desktop/client
+        run: npm install --no-audit --no-fund
+      - name: Check desktop sources
+        working-directory: desktop/client
+        run: npm run check
+      - name: Parse PowerShell installer and updater scripts
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path desktop -Filter *.ps1 -Recurse) + @(Get-Item scripts/Build-DesktopServerBundle.ps1)
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ($file.FullName + ": " + $_.Message) }
+              throw "PowerShell syntax validation failed."
+            }
+          }
+      - name: Build NSIS installer
+        working-directory: desktop/client
+        run: npm run dist:win
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools-center-windows-installer
+          path: desktop/client/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

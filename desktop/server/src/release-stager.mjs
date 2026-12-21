@@ -27,15 +27,35 @@ function assertTrustedUrl(value) {
 
 async function downloadOne(component, targetDirectory) {
   const url = assertTrustedUrl(component.downloadUrl);
-  const response = await fetch(url, {
-    redirect: "follow",
-    signal: AbortSignal.timeout(120_000),
-    headers: { "user-agent": "Tools-Center-Release-Stager/1.0" }
-  });
+  const headers = { "user-agent": "Tools-Center-Release-Stager/1.0" };
+  // Private repository tokens stay on the LAN server and are sent only to github.com.
+  if (url.hostname === "github.com" && process.env.TC_GITHUB_TOKEN) {
+    headers.authorization = "Bearer " + process.env.TC_GITHUB_TOKEN;
+  }
+  let response;
+  let currentUrl = url;
+  for (let redirects = 0; ; redirects += 1) {
+    const currentHeaders = { "user-agent": "Tools-Center-Release-Stager/1.0" };
+    if (redirects === 0 && currentUrl.hostname === "github.com" && process.env.TC_GITHUB_TOKEN) {
+      currentHeaders.authorization = "Bearer " + process.env.TC_GITHUB_TOKEN;
+    }
+    response = await fetch(currentUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(120_000),
+      headers: currentHeaders
+    });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    if (redirects >= 5) throw new Error("Release asset redirect limit exceeded.");
+    const location = response.headers.get("location");
+    if (!location) throw new Error("Release asset redirect is missing its Location header.");
+    const nextUrl = assertTrustedUrl(new URL(location, currentUrl).toString());
+    await response.body?.cancel().catch(() => {});
+    currentUrl = nextUrl;
+  }
   if (!response.ok || !response.body) {
     throw new Error("Release asset download failed with HTTP " + response.status);
   }
-  assertTrustedUrl(response.url);
+  assertTrustedUrl(response.url || currentUrl);
 
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > 0 && declaredLength !== component.sizeBytes) {

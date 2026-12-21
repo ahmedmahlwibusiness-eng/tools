@@ -25,7 +25,6 @@ CREATE TABLE IF NOT EXISTS tc_system_state (
   changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   reason TEXT NOT NULL DEFAULT ''
 );
-
 INSERT INTO tc_system_state(singleton_id) VALUES (1) ON CONFLICT DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS tc_sessions (
@@ -72,61 +71,7 @@ CREATE TABLE IF NOT EXISTS tc_release_artifacts (
   release_id UUID NOT NULL REFERENCES tc_releases(release_id) ON DELETE CASCADE,
   component_id TEXT NOT NULL CHECK (component_id IN ('server_bundle','desktop_client')),
   file_path TEXT NOT NULL,
-  sha256 TEXT NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}
-  campaign_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  release_id UUID NOT NULL UNIQUE REFERENCES tc_releases(release_id),
-  state TEXT NOT NULL DEFAULT 'announced'
-    CHECK (state IN ('announced','approved','deploying','paused','completed','failed','cancelled')),
-  server_status TEXT NOT NULL DEFAULT 'not_required'
-    CHECK (server_status IN ('not_required','pending','installing','installed','failed')),
-  server_detail TEXT NOT NULL DEFAULT '',
-  server_updated_at TIMESTAMPTZ,
-  created_by UUID NOT NULL REFERENCES tc_users(user_id),
-  approved_by UUID REFERENCES tc_users(user_id),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  approved_at TIMESTAMPTZ,
-  completed_at TIMESTAMPTZ,
-  pause_reason TEXT NOT NULL DEFAULT ''
-);
-
-CREATE TABLE IF NOT EXISTS tc_device_updates (
-  campaign_id UUID NOT NULL REFERENCES tc_update_campaigns(campaign_id) ON DELETE CASCADE,
-  device_id TEXT NOT NULL REFERENCES tc_devices(device_id),
-  component_id TEXT NOT NULL CHECK (component_id='desktop_client'),
-  status TEXT NOT NULL DEFAULT 'offered'
-    CHECK (status IN ('offered','downloading','downloaded','installing','installed','failed','deferred')),
-  progress SMALLINT NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
-  error_message TEXT,
-  installed_version TEXT,
-  verified_sha256 TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY(campaign_id, device_id, component_id)
-);
-CREATE INDEX IF NOT EXISTS tc_device_updates_campaign_idx ON tc_device_updates(campaign_id, status);
-
-CREATE TABLE IF NOT EXISTS tc_backups (
-  backup_id TEXT PRIMARY KEY,
-  file_path TEXT NOT NULL,
   sha256 TEXT NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
-  size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
-  status TEXT NOT NULL CHECK (status IN ('verified','failed')),
-  verified_by UUID NOT NULL REFERENCES tc_users(user_id),
-  verified_at TIMESTAMPTZ NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS tc_audit_events (
-  event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  actor_user_id UUID REFERENCES tc_users(user_id),
-  action TEXT NOT NULL,
-  entity_type TEXT NOT NULL,
-  entity_id TEXT NOT NULL,
-  details JSONB NOT NULL DEFAULT '{}'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS tc_audit_events_created_idx ON tc_audit_events(created_at DESC);
-CREATE INDEX IF NOT EXISTS tc_audit_events_entity_idx ON tc_audit_events(entity_type, entity_id);
-),
   size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY(release_id, component_id)
@@ -174,6 +119,7 @@ CREATE TABLE IF NOT EXISTS tc_backups (
   verified_by UUID NOT NULL REFERENCES tc_users(user_id),
   verified_at TIMESTAMPTZ NOT NULL
 );
+CREATE INDEX IF NOT EXISTS tc_backups_verified_idx ON tc_backups(status, verified_at DESC);
 
 CREATE TABLE IF NOT EXISTS tc_audit_events (
   event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

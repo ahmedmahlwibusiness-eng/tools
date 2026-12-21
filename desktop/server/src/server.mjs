@@ -1,10 +1,11 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Pool } from "pg";
@@ -94,7 +95,7 @@ function errorStatus(error) {
     if (error.code === "LOGIN_FAILED") return 401;
     if (error.code === "LOGIN_RATE_LIMIT") return 429;
     if (["OWNER_REQUIRED", "AUTH_REQUIRED", "CSRF_REJECTED", "ORIGIN_REJECTED", "BOOTSTRAP_REJECTED", "BOOTSTRAP_CLOSED"].includes(error.code)) return 403;
-    if (["MAINTENANCE_REQUIRED", "SYSTEM_NOT_AVAILABLE"].includes(error.code)) return 423;
+    if (["MAINTENANCE_REQUIRED", "SYSTEM_NOT_AVAILABLE", "SYSTEM_READ_ONLY"].includes(error.code)) return 423;
     if (["RELEASE_NOT_STAGED", "CAMPAIGN_NOT_ANNOUNCED", "UPDATE_NOT_APPROVED", "ARTIFACT_NOT_AVAILABLE"].includes(error.code)) return 409;
     return 400;
   }
@@ -158,6 +159,8 @@ export async function createDesktopServer({
   const dataDirectory = resolve(env.TC_DATA_DIR || join(env.PROGRAMDATA || (process.platform === "win32" ? "C:\\ProgramData" : join(homedir(), ".local", "share")), "ToolsCenter"));
   const stagingDirectory = resolve(env.TC_STAGING_DIR || join(dataDirectory, "staging"));
   const backupDirectory = resolve(env.TC_BACKUP_DIR || join(dataDirectory, "backups"));
+  const desktopPublicRoot = resolve(fileURLToPath(new URL("../../client/public/", import.meta.url)));
+  const backupScriptPath = fileURLToPath(new URL("./backup.mjs", import.meta.url));
   const publicKeyPem = env.TC_UPDATE_PUBLIC_KEY_PEM || "";
   const coordinator = new PostgresUpdateCoordinator(db, {
     updatePublicKeyPem: publicKeyPem,
@@ -184,6 +187,14 @@ export async function createDesktopServer({
     ];
     if (secure) parts.push("Secure");
     res.setHeader("set-cookie", parts.join("; "));
+  }
+
+  function setCsrfCookie(res, token, maxAge, secure) {
+    const parts = ["tc_csrf=" + encodeURIComponent(token), "SameSite=Strict", "Path=/", "Max-Age=" + maxAge];
+    if (secure) parts.push("Secure");
+    const current = res.getHeader("set-cookie");
+    const cookies = Array.isArray(current) ? current : current ? [String(current)] : [];
+    res.setHeader("set-cookie", [...cookies, parts.join("; ")]);
   }
 
   async function actorFor(req) {
@@ -249,6 +260,44 @@ export async function createDesktopServer({
     res.setHeader("cache-control", "no-store");
 
     try {
+      if (method === "GET" && (path === "/desktop" || path.startsWith("/desktop/"))) {
+        const requested = path === "/desktop" || path === "/desktop/" ? "index.html" : decodeURIComponent(path.slice("/desktop/".length));
+        if (!requested || requested.includes(String.fromCharCode(0)) || requested.includes(String.fromCharCode(92))) {
+          return sendJson(res, 400, { error: "INVALID_ASSET_PATH", message: "مسار الملف غير صالح." });
+        }
+        const target = resolve(desktopPublicRoot, requested);
+        if (!isWithin(desktopPublicRoot, target)) {
+          return sendJson(res, 404, { error: "NOT_FOUND", message: "الملف غير موجود." });
+        }
+        try {
+          const content = await readFile(target);
+          const contentTypes = {
+            ".html": "text/html; charset=utf-8",
+            ".js": "text/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".png": "image/png",
+            ".ico": "image/x-icon"
+          };
+          res.writeHead(200, {
+            "content-type": contentTypes[extname(target).toLowerCase()] || "application/octet-stream",
+            "cache-control": target.endsWith("index.html") ? "no-store" : "public, max-age=300",
+            "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "x-content-type-options": "nosniff",
+            "referrer-policy": "no-referrer"
+          });
+          res.end(content);
+          return;
+        } catch {
+          return sendJson(res, 404, { error: "NOT_FOUND", message: "الملف غير موجود." });
+        }
+      }
+
+      if (method === "GET" && path === "/api/v1/setup/status") {
+        const count = await db.query("SELECT count(*)::int AS count FROM tc_users");
+        return sendJson(res, 200, { needsOwner: count.rows[0].count === 0 });
+      }
+
       if (method === "GET" && path === "/api/v1/system/health") {
         const result = await db.query("SELECT 1 AS ok");
         return sendJson(res, 200, {
@@ -313,6 +362,7 @@ export async function createDesktopServer({
           [row.rows[0].user_id, sha256(token), sha256(csrfToken)]
         );
         setSessionCookie(res, token, SESSION_TTL_SECONDS, secure);
+        setCsrfCookie(res, csrfToken, SESSION_TTL_SECONDS, secure);
         await db.query(
           `INSERT INTO tc_audit_events(actor_user_id, action, entity_type, entity_id, details)
            VALUES ($1,'auth.login','user',$1,$2::jsonb)`,
@@ -339,6 +389,7 @@ export async function createDesktopServer({
           [actor.userId]
         );
         setSessionCookie(res, "", 0, secure);
+        setCsrfCookie(res, "", 0, secure);
         return sendJson(res, 200, { authenticated: false });
       }
 
@@ -405,7 +456,7 @@ export async function createDesktopServer({
           decodeURIComponent(deviceStatusMatch[1]),
           decodeURIComponent(deviceStatusMatch[2]),
           body);
-        broadcast("device.update.status", { deviceId: deviceStatusMatch[1], campaignId: deviceStatusMatch[2], status: result.status, progress: result.progress });
+        broadcast("device.update.status", { status: result.status });
         return sendJson(res, 200, result);
       }
 
@@ -435,7 +486,7 @@ export async function createDesktopServer({
         return;
       }
 
-      const adminArtifactMatch = path.match(/^\\/api\\/v1\\/admin\\/campaigns\\/([^/]+)\\/artifact$/);
+      const adminArtifactMatch = path.match(new RegExp("^/api/v1/admin/campaigns/([^/]+)/artifact$"));
       if (method === "GET" && adminArtifactMatch) {
         const actor = await requireOwner(req);
         const componentId = url.searchParams.get("component") || "server_bundle";
@@ -461,6 +512,45 @@ export async function createDesktopServer({
         });
         createReadStream(target).pipe(res);
         return;
+      }
+
+      if (method === "POST" && path === "/api/v1/admin/backups/create") {
+        const actor = await requireOwner(req);
+        assertTrustedMutation(req, env, actor);
+        const current = await coordinator.getSystemState();
+        if (current.mode !== "maintenance") {
+          throw new UpdatePolicyError("MAINTENANCE_REQUIRED", "فعّل وضع الصيانة قبل إنشاء نسخة ما قبل التحديث.");
+        }
+        const backup = await new Promise((resolveBackup, rejectBackup) => {
+          const child = spawn(process.execPath, [backupScriptPath], {
+            env: process.env,
+            windowsHide: true,
+            stdio: ["ignore", "pipe", "pipe"]
+          });
+          let stdout = "";
+          let stderr = "";
+          child.stdout.on("data", chunk => {
+            stdout += chunk.toString();
+            if (stdout.length > 64_000) child.kill();
+          });
+          child.stderr.on("data", chunk => {
+            stderr += chunk.toString();
+            if (stderr.length > 12_000) stderr = stderr.slice(-12_000);
+          });
+          child.once("error", rejectBackup);
+          child.once("close", code => {
+            if (code !== 0) return rejectBackup(new Error("Backup utility failed: " + stderr.slice(-3000)));
+            try { resolveBackup(JSON.parse(stdout.trim())); }
+            catch { rejectBackup(new Error("Backup utility returned an invalid result.")); }
+          });
+        });
+        await db.query(
+          `INSERT INTO tc_audit_events(actor_user_id, action, entity_type, entity_id, details)
+           VALUES ($1,'backup.created','backup',$2,$3::jsonb)`,
+          [actor.userId, backup.backupId, JSON.stringify({sha256: backup.sha256, sizeBytes: backup.sizeBytes})]
+        );
+        broadcast("backup.created", {backupId: backup.backupId});
+        return sendJson(res, 201, backup);
       }
 
       if (method === "GET" && path === "/api/v1/admin/dashboard") {
@@ -537,7 +627,7 @@ export async function createDesktopServer({
         const actor = await requireOwner(req);
         assertTrustedMutation(req, env, actor);
         const result = await coordinator.retryFailedDevice(actor, decodeURIComponent(retryMatch[1]), decodeURIComponent(retryMatch[2]));
-        broadcast("device.update.retry", result);
+        broadcast("device.update.retry", { status: result.status });
         return sendJson(res, 200, result);
       }
 

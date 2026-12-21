@@ -8,8 +8,8 @@
   },
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node --test ../../tests/desktop-update-control.test.mjs",
-    "check": "node --check src/update-policy.mjs && node --check src/update-coordinator.mjs && node --check src/release-stager.mjs && node --check src/server.mjs && node --check src/migrate.mjs && node --check src/backup.mjs && node --check ../../scripts/sign-desktop-release.mjs && node --check ../../scripts/generate-desktop-release-keypair.mjs",
+    "test": "node --test ../../tests/desktop-update-control.test.mjs ../../tests/desktop-schema.test.mjs",
+    "check": "node --check src/update-policy.mjs && node --check src/update-coordinator.mjs && node --check src/release-stager.mjs && node --check src/server.mjs && node --check src/migrate.mjs && node --check src/backup.mjs && node --check ../../scripts/sign-desktop-release.mjs && node --check ../../scripts/generate-desktop-release-keypair.mjs && node --check ../../desktop/client/main.mjs && node --check ../../desktop/client/preload.mjs && node --check ../../desktop/client/connection.js && node --check ../../desktop/client/public/app.js",
     "migrate": "node src/migrate.mjs",
     "backup": "node src/backup.mjs"
   },

@@ -1,0 +1,49 @@
+param(
+  [Parameter(Mandatory=$true)][string]$Version,
+  [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\artifacts")
+)
+
+$ErrorActionPreference = "Stop"
+if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$') {
+  throw "Version must use semantic version format."
+}
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$serverSource = Join-Path $repoRoot "desktop\server"
+$publicSource = Join-Path $repoRoot "desktop\client\public"
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("ToolsCenterBundle-" + [guid]::NewGuid().ToString("N"))
+$serverTarget = Join-Path $tempRoot "server"
+$publicTarget = Join-Path $tempRoot "client\public"
+New-Item -ItemType Directory -Path $serverTarget -Force | Out-Null
+New-Item -ItemType Directory -Path $publicTarget -Force | Out-Null
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+
+try {
+  Copy-Item -Path (Join-Path $serverSource "src\*") -Destination (New-Item -ItemType Directory -Path (Join-Path $serverTarget "src") -Force) -Recurse -Force
+  Copy-Item -LiteralPath (Join-Path $serverSource "schema.sql") -Destination $serverTarget
+  Copy-Item -LiteralPath (Join-Path $serverSource "package.json") -Destination $serverTarget
+  Copy-Item -Path (Join-Path $serverSource "windows\*") -Destination (New-Item -ItemType Directory -Path (Join-Path $serverTarget "windows") -Force) -Recurse -Force
+  Copy-Item -Path (Join-Path $publicSource "*") -Destination $publicTarget -Recurse -Force
+
+  Push-Location $serverTarget
+  try {
+    & npm.cmd install --omit=dev --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "Installing production dependencies for the server bundle failed." }
+  }
+  finally {
+    Pop-Location
+  }
+
+  $versionFile = Join-Path $tempRoot "bundle-version.txt"
+  Set-Content -LiteralPath $versionFile -Value $Version -Encoding ASCII
+  $bundle = Join-Path $OutputDirectory ("Tools-Center-Server-" + $Version + ".zip")
+  if (Test-Path -LiteralPath $bundle) { Remove-Item -LiteralPath $bundle -Force }
+  Compress-Archive -Path (Join-Path $tempRoot "*") -DestinationPath $bundle -CompressionLevel Optimal
+  $hash = (Get-FileHash -LiteralPath $bundle -Algorithm SHA256).Hash.ToLowerInvariant()
+  $size = (Get-Item -LiteralPath $bundle).Length
+  Write-Output ("Bundle: " + $bundle)
+  Write-Output ("SHA256: " + $hash)
+  Write-Output ("SizeBytes: " + $size)
+}
+finally {
+  Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}

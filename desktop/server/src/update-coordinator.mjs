@@ -459,30 +459,33 @@ export class PostgresUpdateCoordinator {
       this.getSystemState(),
       this.pool.query(
         `SELECT r.release_id, r.version, r.channel, r.state AS release_state, r.created_at,
-                c.campaign_id, c.state AS campaign_state, c.server_status
+                c.campaign_id, c.state AS campaign_state, c.server_status,
+                r.manifest->'components' AS components
          FROM tc_releases r LEFT JOIN tc_update_campaigns c ON c.release_id=r.release_id
          ORDER BY r.created_at DESC LIMIT 20`
       ),
       this.pool.query(
-        `SELECT device_id, user_id, device_name, host_name, platform, client_version, status, last_seen
-         FROM tc_devices ORDER BY last_seen DESC NULLS LAST`
+        `SELECT d.device_id, d.user_id, u.display_name AS user_display_name, d.device_name, d.host_name,
+                d.platform, d.client_version, d.status, d.last_seen
+         FROM tc_devices d JOIN tc_users u ON u.user_id=d.user_id
+         ORDER BY d.last_seen DESC NULLS LAST`
       ),
       this.pool.query(
-        `SELECT du.campaign_id, du.device_id, d.device_name, d.host_name, d.user_id,
-                r.version, du.component_id, du.status, du.progress, du.error_message,
+        `SELECT du.campaign_id, du.device_id, d.device_name, d.host_name, r.version,
+                du.component_id, du.status, du.progress, du.error_message,
                 du.installed_version, du.updated_at
          FROM tc_device_updates du
          JOIN tc_update_campaigns c ON c.campaign_id=du.campaign_id
          JOIN tc_releases r ON r.release_id=c.release_id
          JOIN tc_devices d ON d.device_id=du.device_id
-         WHERE c.state NOT IN ('completed','cancelled')
+         WHERE c.campaign_id = (SELECT campaign_id FROM tc_update_campaigns ORDER BY created_at DESC LIMIT 1)
          ORDER BY du.updated_at DESC`
       )
     ]);
     const now = Date.now();
     const deviceRows = devices.rows.map(device => ({
       ...device,
-      online: device.last_seen ? (now - new Date(device.last_seen).getTime()) <= 90_000 : false
+      online: device.last_seen ? now - new Date(device.last_seen).getTime() <= 90_000 : false
     }));
     return {
       systemState: state,

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>مركز الأدوات المكتبي</title>
+  <link rel="stylesheet" href="/desktop/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon">م</span><span><b>مركز الأدوات</b><small>النسخة المكتبية الشبكية</small></span></div>
+    <div class="top-actions">
+      <span id="connection-indicator" class="connection"><i></i> متصل بالخادم</span>
+      <span id="user-label" class="user-label"></span>
+      <button id="logout-button" class="button ghost hidden">تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section id="login-view" class="auth-view hidden">
+      <div class="auth-card">
+        <div class="auth-logo">م</div>
+        <p class="eyebrow">TOOLS CENTER LAN</p>
+        <h1 id="auth-title">تسجيل الدخول</h1>
+        <p class="muted" id="auth-description">سجل الدخول بحساب مركز الأدوات المحلي.</p>
+
+        <form id="login-form" class="form-stack">
+          <label>اسم المستخدم<input name="username" autocomplete="username" required minlength="3"></label>
+          <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required minlength="12"></label>
+          <button class="button primary" type="submit">دخول</button>
+        </form>
+
+        <form id="setup-form" class="form-stack hidden">
+          <label>رمز التهيئة لمرة واحدة<input name="bootstrapSecret" type="password" required></label>
+          <label>اسم مدير النظام<input name="displayName" required maxlength="80"></label>
+          <label>اسم المستخدم<input name="username" required minlength="3" maxlength="32"></label>
+          <label>كلمة مرور المدير<input name="password" type="password" required minlength="12"></label>
+          <button class="button primary" type="submit">إنشاء حساب مدير النظام</button>
+          <p class="hint">تظهر هذه الشاشة فقط قبل إنشاء أول حساب. احذف رمز التهيئة من إعدادات الخادم بعد إنشاء المدير.</p>
+        </form>
+        <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="app-view" class="hidden">
+      <div id="system-banner" class="system-banner hidden"></div>
+
+      <section class="welcome-row">
+        <div>
+          <p class="eyebrow">مساحة العمل</p>
+          <h1 id="welcome-title">مرحباً بك في مركز الأدوات</h1>
+          <p id="welcome-subtitle" class="muted">واجهة موحدة للعمل عبر الشبكة المحلية.</p>
+        </div>
+        <div class="version-chip"><span>إصدار العميل</span><b id="client-version">—</b></div>
+      </section>
+
+      <section id="user-workspace" class="panel user-workspace">
+        <div class="panel-heading">
+          <div><h2>الأدوات</h2><p>تعمل هذه النسخة من خلال الخادم المركزي داخل شبكة الشركة.</p></div>
+          <span class="pill info">شبكة محلية</span>
+        </div>
+        <div class="empty-tools">
+          <div class="empty-icon">▦</div>
+          <h3>مساحة الأدوات المكتبية جاهزة للربط</h3>
+          <p>تم تجهيز الاتصال المركزي وتسجيل الأجهزة. نقل الأدوات الحالية وبياناتها يتم تدريجياً، أداة بعد أداة، بعد اختبار الاستيراد والحفظ المشترك.</p>
+          <p class="small-note">لن تُحذف بيانات النسخة الحالية أو تُنقل تلقائياً في هذه المرحلة.</p>
+        </div>
+      </section>
+
+      <section id="admin-workspace" class="hidden">
+        <div class="section-heading"><div><p class="eyebrow">إدارة النظام</p><h2>لوحة التحكم المركزية</h2></div><button id="refresh-button" class="button secondary">تحديث البيانات</button></div>
+
+        <div class="metric-grid">
+          <article class="metric"><span>الأجهزة المسجلة</span><strong id="metric-total">0</strong><small>إجمالي الأجهزة</small></article>
+          <article class="metric"><span>الأجهزة المتصلة</span><strong id="metric-online">0</strong><small>آخر نبضة خلال 90 ثانية</small></article>
+          <article class="metric"><span>تم تحديثها</span><strong id="metric-installed">0</strong><small>في الحملة الحالية</small></article>
+          <article class="metric"><span>تحتاج متابعة</span><strong id="metric-attention">0</strong><small>فشل أو انتظار</small></article>
+        </div>
+
+        <div class="admin-grid">
+          <section class="panel">
+            <div class="panel-heading"><div><h3>حالة النظام</h3><p>تُطبق الحالة على جميع الأجهزة من الخادم.</p></div><span id="mode-pill" class="pill success">يعمل</span></div>
+            <form id="mode-form" class="form-stack compact">
+              <label>حالة التشغيل
+                <select name="mode">
+                  <option value="normal">تشغيل طبيعي</option>
+                  <option value="notice">تنبيه صيانة</option>
+                  <option value="read_only">قراءة فقط</option>
+                  <option value="maintenance">صيانة</option>
+                  <option value="emergency_stop">إيقاف طارئ</option>
+                  <option value="updating">جارٍ التحديث</option>
+                  <option value="health_check">فحص بعد التحديث</option>
+                </select>
+              </label>
+              <label>رسالة تظهر للمستخدمين<textarea name="message" rows="2" maxlength="500" placeholder="رسالة الصيانة أو الإيقاف"></textarea></label>
+              <label>سبب الإجراء<textarea name="reason" rows="2" maxlength="500" placeholder="سبب تغيير حالة النظام" required></textarea></label>
+              <button class="button primary" type="submit">تطبيق الحالة على الجميع</button>
+            </form>
+            <div class="inline-actions">
+              <button id="backup-button" class="button secondary">إنشاء نسخة احتياطية</button>
+              <span id="backup-status" class="hint"></span>
+            </div>
+            <p class="hint">إنشاء النسخة الاحتياطية متاح أثناء وضع الصيانة. لا يُنصح بإيقاف النظام طارئاً لأعمال التحديث المخطط.</p>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading"><div><h3>إضافة إصدار جديد</h3><p>ألصق بيان الإصدار الموقع رقمياً، وسيقوم الخادم بتنزيل الحزم والتحقق منها.</p></div><span class="pill warning">اعتماد المدير مطلوب</span></div>
+            <form id="release-form" class="form-stack compact">
+              <label>بيان الإصدار الموقع (JSON)<textarea name="manifest" rows="9" spellcheck="false" dir="ltr" placeholder='{"schemaVersion":1,"version":"1.1.0",...}' required></textarea></label>
+              <button class="button primary" type="submit">التحقق وتجهيز الحزم على الخادم</button>
+            </form>
+            <p id="release-message" class="message"></p>
+            <p class="hint">المفتاح الخاص للتوقيع يبقى خارج المستودع. لا يقبل الخادم حزمة غير موقعة أو ببصمة غير مطابقة.</p>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading"><div><h3>الأجهزة وتحديثاتها</h3><p>متابعة حالة كل تثبيت على حدة.</p></div><span class="pill info">مراقبة مركزية</span></div>
+          <div class="table-wrap"><table><thead><tr><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th>الإصدار</th><th>آخر اتصال</th><th>التحديث</th></tr></thead><tbody id="device-rows"><tr><td colspan="6" class="muted">لا توجد أجهزة بعد.</td></tr></tbody></table></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading"><div><h3>الإصدارات وحملات التوزيع</h3><p>الإعلان متاح للجميع، والتثبيت لا يبدأ قبل اعتماد المدير والصيانة.</p></div></div>
+          <div id="release-list" class="release-list"><p class="muted">لا توجد إصدارات مسجلة.</p></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading"><div><h3>إدارة الحسابات</h3><p>إنشاء حساب مستخدم أو مساعد بتفويض لاحق.</p></div></div>
+          <form id="user-form" class="user-form">
+            <label>الاسم الظاهر<input name="displayName" required maxlength="80"></label>
+            <label>اسم المستخدم<input name="username" required minlength="3" maxlength="32"></label>
+            <label>كلمة المرور<input name="password" type="password" required minlength="12"></label>
+            <label>نوع الحساب<select name="role"><option value="user">مستخدم</option><option value="system_assistant">مساعد مدير النظام</option></select></label>
+            <button class="button secondary" type="submit">إنشاء الحساب</button>
+          </form>
+          <p id="user-message" class="message"></p>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/desktop/app.js" defer></script>
+</body>
+</html>

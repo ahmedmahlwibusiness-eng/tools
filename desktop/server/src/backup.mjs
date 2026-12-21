@@ -8,8 +8,12 @@ import { Pool } from "pg";
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
 const backupRoot = resolve(process.env.TC_BACKUP_DIR || join(process.env.PROGRAMDATA || (process.platform === "win32" ? "C:\\ProgramData" : "/var/lib"), "ToolsCenter", "backups"));
 const filesRoot = process.env.TC_FILES_DIR ? resolve(process.env.TC_FILES_DIR) : null;
-if (filesRoot && (filesRoot === backupRoot || filesRoot.startsWith(backupRoot + sep))) {
-  throw new Error("TC_FILES_DIR must not be inside TC_BACKUP_DIR; recursive backup is not allowed.");
+if (filesRoot && (
+  filesRoot === backupRoot ||
+  filesRoot.startsWith(backupRoot + sep) ||
+  backupRoot.startsWith(filesRoot + sep)
+)) {
+  throw new Error("TC_FILES_DIR and TC_BACKUP_DIR must be separate, non-nested directories.");
 }
 const pgDump = process.env.PG_DUMP_PATH || "pg_dump";
 const pgRestore = process.env.PG_RESTORE_PATH || "pg_restore";
@@ -75,12 +79,14 @@ try {
   await run(pgDump, [...args, "--file", dbDumpPath], { env });
   await run(pgRestore, ["--list", dbDumpPath], { env });
   const filesTarget = join(target, "files");
-  await mkdir(filesTarget, { recursive: true });
   if (filesRoot) {
     const resolvedFiles = resolve(filesRoot);
+    await mkdir(resolvedFiles, { recursive: true });
     const info = await stat(resolvedFiles);
     if (!info.isDirectory()) throw new Error("TC_FILES_DIR must point to a directory.");
     await cp(resolvedFiles, filesTarget, { recursive: true, force: false, errorOnExist: true });
+  } else {
+    await mkdir(filesTarget, { recursive: true });
   }
   const summary = await hashTree(target);
   await writeFile(manifestPath, JSON.stringify({

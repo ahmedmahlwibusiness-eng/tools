@@ -1,0 +1,60 @@
+{
+  "name": "tools-center-desktop",
+  "version": "0.1.0",
+  "description": "Windows desktop shell for the Tools Center LAN server",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "check": "node --check main.mjs && node --check preload.mjs && node --check connection.js && node --check public/app.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.toolscenter.desktop",
+    "productName": "مركز الأدوات",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "preload.mjs",
+      "connection.html",
+      "connection.js",
+      "connection.css",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Tools-Center-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "مركز الأدوات",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    },
+    "extraResources": [
+      {
+        "from": "windows/Apply-DesktopUpdate.ps1",
+        "to": "updater/Apply-DesktopUpdate.ps1"
+      }
+    ]
+  }
+}
