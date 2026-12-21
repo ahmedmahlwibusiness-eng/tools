@@ -18,6 +18,7 @@ New-Item -ItemType Directory -Path $publicTarget -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
 try {
+  if (-not (Test-Path -LiteralPath (Join-Path $serverSource ".env.example") -PathType Leaf)) { throw "Server source is missing desktop/server/.env.example." }
   $serverSourceCode = Join-Path $serverSource "src"
   $serverTargetCode = Join-Path $serverTarget "src"
   $serverSourceWindows = Join-Path $serverSource "windows"
@@ -28,6 +29,7 @@ try {
   Copy-Item -Path (Join-Path $serverSourceCode "*") -Destination $serverTargetCode -Recurse -Force
   Copy-Item -LiteralPath (Join-Path $serverSource "schema.sql") -Destination $serverTarget
   Copy-Item -LiteralPath (Join-Path $serverSource "package.json") -Destination $serverTarget
+  Copy-Item -LiteralPath (Join-Path $serverSource ".env.example") -Destination $serverTarget -Force
   Copy-Item -Path (Join-Path $serverSourceWindows "*") -Destination $serverTargetWindows -Recurse -Force
   Copy-Item -Path (Join-Path $publicSource "*") -Destination $publicTarget -Recurse -Force
 
