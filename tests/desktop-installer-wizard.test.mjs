@@ -151,7 +151,17 @@ test("installer role page controls fit inside the NSIS page without clipping", a
   const controls = [...nsis.matchAll(/\$\{NSD_Create(?:Label|RadioButton|Text|Button)\}\s+\S+\s+(\d+)\s+\S+\s+(\d+)u/g)]
     .map(match => ({top: Number(match[1]), height: Number(match[2])}));
   assert.ok(controls.length >= 10);
-  assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 250);
+  assert.ok(Math.max(...controls.map(control => control.top + control.height)) <= 235);
+  assert.match(nsis, /1\\. اختر نوع التثبيت/);
+  assert.match(nsis, /2\\. مجلد التثبيت على هذا الجهاز/);
+  assert.match(nsis, /3\\. حزمة ربط الموظفين/);
+  const textRows = [...nsis.matchAll(/\\$\\{NSD_CreateText\\}\\s+0\\s+(\\d+)\\s+78%\\s+(\\d+)u/g)];
+  const browseRows = [...nsis.matchAll(/\\$\\{NSD_CreateButton\\}\\s+80%\\s+(\\d+)\\s+20%\\s+24u/g)];
+  assert.equal(textRows.length, 2);
+  assert.equal(browseRows.length, 2);
+  assert.ok(Math.abs(Number(textRows[0][1]) - Number(browseRows[0][1])) <= 1);
+  assert.ok(Math.abs(Number(textRows[1][1]) - Number(browseRows[1][1])) <= 1);
+  assert.ok(Number(textRows[1][1]) + Number(textRows[1][2]) <= 235);
   assert.doesNotMatch(nsis, /TC_PATH_GUIDE|TC_ONBOARDING_NOTE/);
   assert.match(nsis, /TC_CLIENT_HINT/);
   assert.ok(nsis.includes("nsDialogs::SetRTL 1"));
