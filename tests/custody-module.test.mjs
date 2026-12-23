@@ -39,7 +39,7 @@ test("custody store captures create, update, and deletion attribution", () => {
   assert.ok(store.includes('this.audit(id,kind,"updated",actor,before,{...payload,status:nextStatus})'));
   assert.ok(store.includes('this.audit(id,kind,"deleted",actor,before,null,parentReason)'));
   assert.ok(store.includes('this.audit(doc.id,"documents","deleted",actor,doc,null,childReason)'));
-  assert.match(store, /this\.audit\(id,kind,"restored",actor/);
+  assert.ok(store.includes('this.audit(record.id,record.entityType,"restored",actor'));
 });
 
 test("custody permissions are enforced at the data layer", () => {
