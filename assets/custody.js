@@ -24,7 +24,7 @@ async function api(payload){
  if(!base)throw new Error('رابط خادم مركز الأدوات غير مضبوط.');
  var r=await fetch(base+'/api/custody',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(payload||{}),cache:'no-store'});
  var j=await r.json().catch(function(){return{}});
- if(!r.ok)throw new Error(j.error||'تعذّر تنفيذ الطلب ('+r.status+').');
+ if(!r.ok)throw new Error((j.error&&j.error.message)||j.error||'تعذّر تنفيذ الطلب ('+r.status+').');
  return j;
 }
 function button(label,fn,cls){var b=el('button',{type:'button',className:cls||''},[label]);b.addEventListener('click',fn);return b}
