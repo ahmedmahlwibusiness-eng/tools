@@ -123,26 +123,26 @@ test("employee and item Excel template import is permission-gated and audited", 
 
 
 test("employee statement report returns independent YER, SAR and unspecified currency pages", () => {
-  assert.match(store, /employeeStatement\\(employeeId,fromDate/);
-  assert.match(store, /CURRENCIES=\\["YER","SAR","UNSPECIFIED"\\]/);
-  assert.match(store, /currencyLabels/);
-  assert.match(store, /pages,generatedAt/);
-  assert.match(store, /incomingValue/);
-  assert.match(store, /outgoingValue/);
-  assert.match(store, /closing:closingSummary/);
-  assert.match(store, /command==="employee_statement"/);
-  assert.match(ui, /كشف حساب موظف/);
-  assert.match(ui, /إعداد كشف حساب الموظف/);
-  assert.match(ui, /custody-statement-page/);
-  assert.match(ui, /طباعة الكشف/);
-  assert.match(ui, /إجمالي مبلغ العهدة/);
-  assert.match(css, /break-after:page/);
-  assert.match(css, /@page\\{size:A4 portrait/);
+  assert.ok(store.includes("employeeStatement(employeeId,fromDate"));
+  assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
+  assert.ok(store.includes("currencyLabels"));
+  assert.ok(store.includes("pages,generatedAt"));
+  assert.ok(store.includes("incomingValue"));
+  assert.ok(store.includes("outgoingValue"));
+  assert.ok(store.includes("closing:closingSummary"));
+  assert.ok(store.includes('command==="employee_statement"'));
+  assert.ok(ui.includes("كشف حساب موظف"));
+  assert.ok(ui.includes("إعداد كشف حساب الموظف"));
+  assert.ok(ui.includes("custody-statement-page"));
+  assert.ok(ui.includes("طباعة الكشف"));
+  assert.ok(ui.includes("إجمالي مبلغ العهدة"));
+  assert.ok(css.includes("break-after:page"));
+  assert.ok(css.includes("@page{size:A4 portrait"));
 });
 test("audit operation labels identify what was created, imported, changed or cancelled", () => {
-  assert.match(ui, /function auditOperationLabel\\(event\\)/);
-  assert.match(ui, /إنشاء سند /);
-  assert.match(ui, /إضافة موظف/);
-  assert.match(ui, /استيراد /);
-  assert.match(ui, /العملية بالتفصيل/);
+  assert.ok(ui.includes("function auditOperationLabel(event)"));
+  assert.ok(ui.includes("إنشاء سند "));
+  assert.ok(ui.includes("إضافة موظف جديد"));
+  assert.ok(ui.includes("استيراد "));
+  assert.ok(ui.includes("العملية بالتفصيل"));
 });
