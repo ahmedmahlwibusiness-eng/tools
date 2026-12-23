@@ -452,7 +452,7 @@ function createDocument(existing){
    var picker=el('dialog',{className:'custody-dialog custody-employee-picker-dialog'});
    var content=el('section',{className:'custody-employee-picker-content'});
    var header=el('div',{className:'custody-employee-picker-header'});
-   header.appendChild(el('h2',{text:'اختيار '+label.replace('ال','')}));
+   header.appendChild(el('h2',{text:label.indexOf('السابق')>=0?'اختيار الموظف السابق':label.indexOf('الجديد')>=0?'اختيار الموظف الجديد':'اختيار الموظف'}));
    header.appendChild(button('×',function(){picker.close();picker.remove()},'custody-employee-picker-close'));
    content.appendChild(header);
    var search=el('input',{type:'search',placeholder:'ابحث بالاسم أو الرقم الوظيفي',autocomplete:'off'});
