@@ -153,7 +153,7 @@ export class CustodyStore {
     const type=String(d.docType||"");
     if(!["issue","return","transfer","inventory"].includes(type)) fail("نوع مستند العهد غير صحيح.");
     const date=cleanText(d.date,10);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date+"T00:00:00Z"))) fail("تاريخ المستند غير صحيح.");
+    if(!isValidIsoDate(date)) fail("تاريخ المستند غير صحيح.");
     const items=Array.isArray(d.items)?d.items:[];
     if(!items.length || items.length>200) fail("يجب إدخال صنف واحد على الأقل وبحد أقصى 200 صنف.");
     const lines=items.map((line,index)=>{
@@ -289,6 +289,14 @@ export class CustodyStore {
         this.require(actor,perms,kind+".delete");
         const before=this.getRecord(id,kind);
         if(kind==="documents" && before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);
+        if(kind==="employees" || kind==="items"){
+          const linked=this.sql.exec("SELECT payload_json FROM custody_records WHERE entity_type='documents'").toArray().some(row=>{
+            const doc=parseJson(row.payload_json,{});
+            if(kind==="employees") return doc.employeeId===id || doc.fromEmployeeId===id || doc.toEmployeeId===id;
+            return Array.isArray(doc.items) && doc.items.some(line=>line.itemId===id);
+          });
+          if(linked) fail("لا يمكن حذف سجل مرتبط بحركات عهد سابقة. احتفظ به لتاريخ المراجعة واستخدم حالة غير نشط عند الحاجة.",409);
+        }
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
           this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=?",
@@ -302,6 +310,7 @@ export class CustodyStore {
         const id=cleanText(input.id,100),kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع السجل لا يدعم الاستعادة.");
         const before=this.getRecord(id,kind,true); if(!before.isDeleted) fail("السجل غير محذوف.");
+        if(kind==="employees" || kind==="items") this.assertUnique(kind,before,id);
         if(kind==="documents" && before.status!=="draft") fail("لا يمكن استعادة مستند معتمد أو ملغى.");
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
