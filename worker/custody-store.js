@@ -166,7 +166,7 @@ export class CustodyStore {
       return {itemId,quantity,unitValue,currency:currency||null,serialNo:cleanText(line.serialNo,100),condition:cleanText(line.condition,40),notes:cleanText(line.notes,300)};
     });
     const employeeId=cleanText(d.employeeId,80),fromEmployeeId=cleanText(d.fromEmployeeId,80),toEmployeeId=cleanText(d.toEmployeeId,80);
-    if(type==="issue" || type==="return" || type==="inventory"){
+    if(type==="issue" || type==="return"){
       if(!employeeId) fail("حدد الموظف في المستند.");
     }
     if(type==="transfer" && (!fromEmployeeId || !toEmployeeId || fromEmployeeId===toEmployeeId)) fail("حدد الموظف السابق والجديد بشكل صحيح.");
