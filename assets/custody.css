@@ -242,3 +242,113 @@ dialog.custody-employee-picker-dialog{width:min(760px,calc(100vw - 24px));max-wi
  .custody-voucher-print-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;margin-top:18mm;text-align:center}
  .custody-voucher-print-signatures div{padding-top:3mm;border-top:1px solid #777;font-size:9pt}
 }
+
+/* Compact horizontal layout for custody voucher entry */
+dialog.custody-document-dialog{
+ width:min(1320px,calc(100vw - 20px));
+ max-width:1320px;max-height:94vh;overflow-x:hidden;overflow-y:auto;
+}
+.custody-document-dialog>.custody-card{padding:clamp(12px,1.3vw,18px)}
+.custody-document-dialog h2{font-size:1.04rem}
+.custody-document-dialog .custody-form{
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:.55rem .7rem;
+}
+.custody-document-dialog .custody-field{min-width:0;font-size:.78rem;gap:.22rem}
+.custody-document-dialog .custody-field input,
+.custody-document-dialog .custody-field select,
+.custody-document-dialog .custody-field textarea{
+ min-width:0;min-height:38px;height:38px;padding:.42rem .58rem;
+ border-radius:8px;font-size:.8rem;box-sizing:border-box;
+}
+.custody-document-dialog .custody-field textarea{height:auto;min-height:62px}
+.custody-date-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem;align-items:center}
+.custody-date-row input{width:100%;direction:ltr;text-align:center}
+.custody-date-button{
+ height:38px;min-height:38px;padding:.35rem .65rem;border:1px solid var(--line);
+ border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:.76rem;white-space:nowrap;
+}
+.custody-document-lines{display:grid;gap:.4rem}
+.custody-line{
+ grid-template-columns:minmax(190px,2fr) minmax(72px,.58fr) minmax(82px,.68fr)
+ minmax(96px,.82fr) minmax(70px,.58fr) minmax(108px,.9fr) 62px;
+ gap:.42rem;align-items:end;padding:.48rem;margin:.25rem 0;
+}
+.custody-line .custody-field{min-width:0;font-size:.72rem;gap:.18rem}
+.custody-line .custody-field input,
+.custody-line .custody-field select{
+ min-width:0;width:100%;height:37px;min-height:37px;padding:.35rem .42rem;
+ font-size:.76rem;border-radius:7px;box-sizing:border-box;
+}
+.custody-line .custody-unit-display{background:color-mix(in srgb,var(--bg) 72%,var(--line));text-align:center;font-weight:650}
+.custody-item-searchline{
+ display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.28rem;min-width:0;
+}
+.custody-item-searchline input{
+ width:100%;min-width:0;height:37px;min-height:37px;padding:.35rem .4rem;
+ border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);
+ font:inherit;font-size:.74rem;box-sizing:border-box;cursor:pointer;
+}
+.custody-item-searchline button{
+ height:37px;min-height:37px;min-width:42px;padding:.28rem .48rem;
+ border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);
+ font:inherit;font-size:.72rem;white-space:nowrap;
+}
+.custody-item-searchline button.primary{background:var(--c1,#4338ca);border-color:var(--c1,#4338ca);color:#fff}
+.custody-line-remove-field button{
+ width:100%;height:37px;min-height:37px;padding:.3rem .4rem;
+ font-size:.72rem;border-radius:7px;
+}
+.custody-document-dialog .custody-actions{gap:.4rem}
+.custody-document-dialog .custody-actions button{
+ min-height:36px;height:36px;min-width:86px;padding:.35rem .72rem;
+ font-size:.78rem;border-radius:8px;
+}
+.custody-form-actions{justify-content:flex-start}
+.custody-form-actions button.primary{min-width:116px}
+.custody-voucher-narration{padding:.52rem .75rem;font-size:.82rem;line-height:1.65}
+dialog.custody-item-picker-dialog{
+ width:min(880px,calc(100vw - 24px));max-width:880px;max-height:86vh;padding:0;overflow:hidden;
+}
+.custody-item-picker-row{
+ display:grid;grid-template-columns:52px minmax(88px,.8fr) minmax(0,2fr) minmax(65px,.6fr) minmax(100px,.8fr);
+ align-items:center;gap:.5rem;width:100%;min-height:48px;padding:.5rem .7rem;
+ border:0;border-bottom:1px solid var(--line);background:var(--card);color:var(--text);
+ text-align:right;font:inherit;cursor:pointer;box-sizing:border-box;
+}
+.custody-item-picker-row:last-child{border-bottom:0}
+.custody-item-picker-head{position:sticky;top:0;z-index:1;min-height:40px;background:var(--bg);font-size:.76rem;font-weight:800;cursor:default}
+.custody-item-picker-row:not(.custody-item-picker-head):hover,
+.custody-item-picker-row.selected{background:color-mix(in srgb,var(--c1,#4338ca) 8%,var(--card))}
+.custody-item-picker-row strong{font-size:.84rem;min-width:0;overflow-wrap:anywhere}
+.custody-item-picker-row span{font-size:.78rem;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.custody-document-dialog .custody-card-head{margin:.45rem 0}
+.custody-document-dialog .custody-card-head h3{font-size:.9rem}
+.custody-document-dialog .custody-card-head button{min-height:35px;height:35px;padding:.3rem .65rem;font-size:.76rem}
+.custody-document-dialog .custody-field[hidden]{display:none!important}
+.custody-document-dialog .custody-notice{margin:.45rem 0;padding:.5rem .7rem}
+.custody-actions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:980px){
+ .custody-document-dialog .custody-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custody-line{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .custody-line .custody-item-lookup{grid-column:span 2}
+ .custody-line-remove-field{grid-column:span 1}
+}
+@media(max-width:640px){
+ .custody-document-dialog{width:calc(100vw - 10px);max-height:96vh}
+ .custody-document-dialog>.custody-card{padding:10px}
+ .custody-document-dialog .custody-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+ .custody-document-dialog .custody-field{font-size:.72rem}
+ .custody-date-row{grid-template-columns:minmax(0,1fr) auto}
+ .custody-date-button{font-size:.68rem;padding:.25rem .4rem}
+ .custody-line{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;padding:.45rem}
+ .custody-line .custody-item-lookup{grid-column:1/-1}
+ .custody-line-remove-field{grid-column:1/-1}
+ .custody-item-searchline{grid-template-columns:minmax(0,1fr) auto auto}
+ .custody-item-picker-row{grid-template-columns:32px minmax(66px,.8fr) minmax(0,1.5fr) minmax(52px,.6fr)}
+ .custody-item-picker-row>*:last-child{font-weight:700}
+ .custody-item-picker-head{font-size:.66rem}
+ .custody-item-picker-row span,.custody-item-picker-row strong{font-size:.72rem}
+ .custody-form-actions{justify-content:stretch}
+ .custody-form-actions button{flex:1}
+}
