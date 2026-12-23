@@ -22,6 +22,11 @@ function fail(message,status=400) {
   const error=new Error(message); error.status=status; throw error;
 }
 function nowIso(){ return new Date().toISOString(); }
+function isValidCustodyDate(value){
+  if(typeof value!=="string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date=new Date(value+"T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value;
+}
 function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 
 export class CustodyStore {
@@ -153,7 +158,7 @@ export class CustodyStore {
     const type=String(d.docType||"");
     if(!["issue","return","transfer"].includes(type)) fail("نوع مستند العهد غير صحيح.");
     const date=cleanText(d.date,10);
-    if(!isValidIsoDate(date)) fail("تاريخ المستند غير صحيح.");
+    if(!isValidCustodyDate(date)) fail("تاريخ المستند غير صحيح.");
     const items=Array.isArray(d.items)?d.items:[];
     if(!items.length || items.length>200) fail("يجب إدخال صنف واحد على الأقل وبحد أقصى 200 صنف.");
     const lines=items.map((line,index)=>{
