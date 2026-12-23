@@ -379,7 +379,7 @@ test("Arabic custody date formatter renders day, month name, and year", () => {
   const start = ui.indexOf("function formatCustodyDocumentDate(value){");
   const end = ui.indexOf("function localDateInputValue()", start);
   assert.ok(start >= 0 && end > start);
-  const formatter = new Function(ui.slice(start, end) + "\\nreturn formatCustodyDocumentDate;")();
+  const formatter = new Function(ui.slice(start, end) + String.fromCharCode(10) + "return formatCustodyDocumentDate;")();
   assert.equal(formatter("2026-12-24"), "24 / ديسمبر / 2026");
   assert.equal(formatter("2024-02-29"), "29 / فبراير / 2024");
   assert.equal(formatter("2026-02-31"), "2026-02-31");
