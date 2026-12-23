@@ -327,8 +327,8 @@ function editRecord(kind,r){
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refreshAfterMutation('تم التعديل بنجاح: تم تحديث بيانات الموظف.')});
  else if(kind==='items')showForm('تعديل بيانات الصنف',[
   {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
-  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
-  {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
+  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number'},
+  {key:'currency',label:'العملة',options:[{label:'اختياري — اختر العملة عند الحاجة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
   {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refreshAfterMutation('تم التعديل بنجاح: تم تحديث بيانات الصنف.')});
 }
@@ -351,7 +351,7 @@ function loadCustodyXlsx(){
 }
 var CUSTODY_IMPORT_FIELDS={
  employees:[['employeeNo','رقم الموظف*',20],['employeeName','اسم الموظف*',30],['department','القسم',22],['jobTitle','المسمى الوظيفي',24],['branch','الفرع',18],['employmentStatus','الحالة الوظيفية',20],['hireDate','تاريخ التعيين',18],['phone','رقم الهاتف',20],['notes','ملاحظات',30]],
- items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي*',22],['currency','العملة (YER/SAR)*',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
+ items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي',22],['currency','العملة (YER/SAR)',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
 };
 function downloadCustodyTemplate(kind){
  return loadCustodyXlsx().then(function(X){
@@ -442,13 +442,13 @@ async function renderEmployees(){
 }
 async function renderItems(){
  var listing=await api({command:'list',entity:'items',includeDeleted:state.includeDeleted===true});state.data.items=listing.records||[];
- var section=card('دليل الأصناف','كود الصنف فريد، وسعر الوحدة المرجعي والعملة حقول إلزامية. يمكن تغيير القيمة في سند الحركة.');
+ var section=card('دليل الأصناف','كود الصنف واسم الصنف ووحدة القياس حقول إلزامية فقط. السعر المرجعي والعملة والتصنيف والوصف والملاحظات حقول اختيارية.');
  addCustodyImportButtons(section,'items');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('items.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة صنف',function(){showForm('إضافة صنف',[
  {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
- {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
- {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
+ {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number'},
+ {key:'currency',label:'العملة',options:[{label:'اختياري — اختر العملة عند الحاجة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
  {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],{},async function(data){data.requiresSerial=false;await api({command:'create',entity:'items',data:data});await refreshAfterMutation('تم الحفظ بنجاح: تمت إضافة الصنف.')})},'primary'));
  var rows=(state.data.items||[]).map(function(r){return [r.itemCode,r.itemName,r.category,r.unit,r.referenceValue==null?'—':r.referenceValue,r.currency||'—',meta(r),recordActions('items',r)]});

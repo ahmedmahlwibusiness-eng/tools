@@ -185,13 +185,22 @@ test("custody document essential fields are mandatory and narration is generated
 });
 
 
-test("item master data requires a reference price and a currency", () => {
-  assert.ok(store.includes("سعر الوحدة المرجعي إلزامي"));
-  assert.ok(store.includes("عملة الصنف إلزامية"));
-  assert.ok(ui.includes("سعر الوحدة المرجعي*"));
-  assert.ok(ui.includes("العملة (YER/SAR)*"));
-  assert.ok(ui.includes("label:'سعر الوحدة المرجعي',type:'number',required:true"));
-  assert.ok(ui.includes("label:'العملة',required:true"));
+test("item master data requires only item code, name and unit; price and currency are optional", () => {
+  assert.ok(store.includes('if(!itemCode || !itemName || !unit) fail("كود الصنف واسم الصنف ووحدة القياس مطلوبة.")'));
+  assert.ok(store.includes('value=d.referenceValue==="" || d.referenceValue==null ? null : Number(d.referenceValue)'));
+  assert.ok(store.includes('if(value!==null && (!Number.isFinite(value) || value<0))'));
+  assert.ok(store.includes('if(currency && !["YER","SAR"].includes(currency))'));
+  assert.ok(!store.includes("سعر الوحدة المرجعي إلزامي"));
+  assert.ok(!store.includes("عملة الصنف إلزامية"));
+  assert.ok(ui.includes("{key:'itemCode',label:'كود الصنف',required:true}"));
+  assert.ok(ui.includes("{key:'itemName',label:'اسم الصنف',required:true}"));
+  assert.ok(ui.includes("{key:'unit',label:'وحدة القياس',required:true}"));
+  assert.ok(ui.includes("{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number'}"));
+  assert.ok(ui.includes("{key:'currency',label:'العملة',options:"));
+  assert.ok(ui.includes("سعر الوحدة المرجعي',22"));
+  assert.ok(ui.includes("العملة (YER/SAR)',18"));
+  assert.ok(!ui.includes("سعر الوحدة المرجعي*"));
+  assert.ok(!ui.includes("العملة (YER/SAR)*"));
 });
 test("document workflow keeps creator records private and shows separate queue counts", () => {
   assert.ok(store.includes("visibleDocuments=actor.isAdmin"));

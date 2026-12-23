@@ -268,9 +268,9 @@ export class CustodyStore {
     const itemCode=cleanText(d.itemCode,50), itemName=cleanText(d.itemName,180), unit=cleanText(d.unit,40);
     if(!itemCode || !itemName || !unit) fail("كود الصنف واسم الصنف ووحدة القياس مطلوبة.");
     const value=d.referenceValue==="" || d.referenceValue==null ? null : Number(d.referenceValue);
-    if(value===null || !Number.isFinite(value) || value<0) fail("سعر الوحدة المرجعي إلزامي ويجب أن يكون رقماً صفرياً أو موجباً.");
+    if(value!==null && (!Number.isFinite(value) || value<0)) fail("يرجى إدخال سعر الوحدة المرجعي رقماً صفرياً أو موجباً، أو تركه فارغاً.");
     const currency=cleanText(d.currency,3).toUpperCase();
-    if(!["YER","SAR"].includes(currency)) fail("عملة الصنف إلزامية ويجب أن تكون YER أو SAR.");
+    if(currency && !["YER","SAR"].includes(currency)) fail("يرجى اختيار العملة YER أو SAR، أو تركها فارغة.");
     return {itemCode,itemName,category:cleanText(d.category,100),unit,referenceValue:value,currency,
       requiresSerial:d.requiresSerial===true,description:cleanText(d.description,600),notes:cleanText(d.notes,500)};
   }
