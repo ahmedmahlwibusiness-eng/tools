@@ -89,6 +89,21 @@ test("custody Durable Object has a SQLite binding and a migration", () => {
   assert.match(wrangler, /tag = "v7"[\s\S]*new_sqlite_classes = \["CustodyStore"\]/);
 });
 
+
+test("Excel templates are generated right-to-left", () => {
+  assert.match(ui, /wb\\.Workbook=wb\\.Workbook\\|\\|\\{\\};wb\\.Workbook\\.Views=\\[\\{RTL:true\\}\\]/);
+});
+test("voucher employee fields search by employee number or similar name", () => {
+  assert.match(ui, /function makeEmployeeLookup\\(label,placeholder\\)/);
+  assert.match(ui, /employeeNo/);
+  assert.match(ui, /employeeName/);
+  assert.match(ui, /ابحث باسم الموظف أو الرقم الوظيفي/);
+  assert.match(ui, /fromLookup=makeEmployeeLookup/);
+  assert.match(ui, /toLookup=makeEmployeeLookup/);
+  assert.match(ui, /employeeLookup\\.getId\\(\\)/);
+  assert.match(css, /custody-employee-results/);
+});
+
 test("employee and item Excel template import is permission-gated and audited", () => {
   assert.match(store, /"employees\.import"/);
   assert.match(store, /"items\.import"/);
