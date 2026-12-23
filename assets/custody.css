@@ -162,3 +162,83 @@ dialog.custody-dialog .custody-actions{position:sticky;bottom:-1.1rem;background
 .custody-employee-result{min-width:0;gap:.35rem;flex-wrap:wrap}
 .custody-employee-result strong{min-width:0;overflow-wrap:anywhere}
 .custody-employee-result span{white-space:normal;overflow-wrap:anywhere}
+
+/* Consistent dimensions for the custody form */
+dialog.custody-document-dialog{width:min(1100px,calc(100vw - 28px));max-width:1100px;max-height:90vh;overflow-x:hidden;box-sizing:border-box}
+.custody-document-dialog>.custody-card{padding:clamp(14px,2.2vw,24px);box-sizing:border-box}
+.custody-document-dialog .custody-field{min-width:0}
+.custody-document-dialog .custody-field input,.custody-document-dialog .custody-field select,.custody-document-dialog .custody-field textarea{min-height:44px;box-sizing:border-box;font-size:.88rem}
+.custody-document-dialog .custody-field textarea{min-height:78px}
+.custody-document-dialog .custody-actions button,.custody-document-dialog .custody-small-btn{min-height:42px;padding:.55rem .95rem;font-size:.84rem}
+.custody-employee-searchline{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.35rem}
+.custody-employee-searchline input{height:44px;min-height:44px;cursor:pointer;background:var(--bg)}
+.custody-employee-searchline button{min-width:58px;min-height:44px;padding:.45rem .7rem;border-radius:9px;font:inherit;font-size:.8rem}
+.custody-employee-searchline button.primary{background:var(--c1,#4338ca);border:1px solid var(--c1,#4338ca);color:#fff}
+.custody-line{grid-template-columns:minmax(180px,1.7fr) minmax(84px,.65fr) minmax(90px,.7fr) minmax(112px,.9fr) minmax(88px,.65fr) minmax(118px,.85fr) 74px;gap:.55rem;align-items:end}
+.custody-line .custody-field{min-width:0;font-size:.78rem}
+.custody-line .custody-field input,.custody-line .custody-field select{height:44px;min-height:44px;padding:.5rem .55rem;font-size:.82rem;box-sizing:border-box}
+.custody-line .custody-unit-display{background:color-mix(in srgb,var(--bg) 72%,var(--line));font-weight:700;text-align:center}
+.custody-line-remove-field button{width:100%;height:44px;min-height:44px;padding:.4rem;font:inherit;font-size:.78rem}
+.custody-form-actions{justify-content:flex-end;gap:.65rem}
+.custody-form-actions button{min-width:112px}
+.custody-voucher-narration{padding:.75rem 1rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);line-height:1.8;font-weight:650}
+dialog.custody-employee-picker-dialog{width:min(760px,calc(100vw - 24px));max-width:760px;max-height:84vh;padding:0;overflow:hidden;box-sizing:border-box}
+.custody-employee-picker-content{padding:clamp(14px,2vw,22px);display:grid;gap:.75rem}
+.custody-employee-picker-header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.custody-employee-picker-header h2{font-size:1.18rem}
+.custody-employee-picker-close{width:40px;height:40px;min-width:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:1.2rem}
+.custody-employee-picker-search{width:100%;height:48px;min-height:48px;padding:.7rem 1rem;box-sizing:border-box;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit}
+.custody-employee-picker-search:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 28%,transparent);border-color:var(--c1,#4338ca)}
+.custody-employee-picker-hint{margin:0;color:var(--muted);font-size:.82rem}
+.custody-employee-picker-list{border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:min(48vh,420px)}
+.custody-employee-picker-row{display:grid;grid-template-columns:56px minmax(0,2fr) minmax(105px,1fr) minmax(100px,1fr);align-items:center;gap:.65rem;width:100%;min-height:50px;padding:.55rem .8rem;border:0;border-bottom:1px solid var(--line);background:var(--card);color:var(--text);text-align:right;font:inherit;cursor:pointer;box-sizing:border-box}
+.custody-employee-picker-row:last-child{border-bottom:0}
+.custody-employee-picker-head{position:sticky;top:0;z-index:1;min-height:42px;background:var(--bg);font-size:.78rem;font-weight:800;cursor:default}
+.custody-employee-picker-row:not(.custody-employee-picker-head):hover,.custody-employee-picker-row.selected{background:color-mix(in srgb,var(--c1,#4338ca) 8%,var(--card))}
+.custody-employee-picker-row strong{font-size:.88rem}
+.custody-employee-picker-row span{font-size:.82rem;color:var(--muted)}
+.custody-employee-picker-radio{display:block;width:18px;height:18px;border:2px solid var(--muted);border-radius:50%;margin:auto;position:relative}
+.custody-employee-picker-radio.checked{border-color:var(--c1,#4338ca)}
+.custody-employee-picker-radio.checked:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--c1,#4338ca)}
+.custody-employee-picker-empty{padding:1.4rem;text-align:center;color:var(--muted)}
+.custody-employee-picker-footer{display:flex;justify-content:flex-end;gap:.55rem}
+.custody-employee-picker-footer button{height:42px;min-width:106px;padding:.45rem .9rem;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
+.custody-employee-picker-footer button.primary{background:var(--c1,#4338ca);border-color:var(--c1,#4338ca);color:white}
+.custody-employee-picker-footer button:disabled{opacity:.45;cursor:not-allowed}
+.custody-voucher-print{display:none}
+@media(max-width:900px){.custody-line{grid-template-columns:repeat(3,minmax(0,1fr))}.custody-line .line-item{grid-column:span 2}.custody-line-remove-field{grid-column:span 1}}
+@media(max-width:640px){
+ .custody-document-dialog{width:calc(100vw - 12px);max-height:94vh}
+ .custody-document-dialog>.custody-card{padding:12px}
+ .custody-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+ .custody-document-dialog .custody-field{font-size:.77rem}
+ .custody-line{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.55rem}
+ .custody-line .line-item,.custody-line-remove-field{grid-column:1/-1}
+ .custody-employee-searchline{grid-template-columns:minmax(0,1fr) auto}
+ .custody-employee-searchline .custody-employee-clear{grid-column:2}
+ .custody-employee-picker-row{grid-template-columns:34px minmax(0,1fr) minmax(78px,.8fr);gap:.35rem;padding:.5rem}
+ .custody-employee-picker-row>*:last-child{display:none}
+ .custody-employee-picker-row strong{font-size:.78rem}
+ .custody-employee-picker-row span{font-size:.72rem}
+ .custody-employee-picker-head{font-size:.7rem}
+}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ body>*{visibility:hidden!important}
+ body>.custody-voucher-print,body>.custody-voucher-print *{visibility:visible!important}
+ body>.custody-voucher-print{display:block!important;position:absolute!important;inset:0 auto auto 0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important;color:#111!important;font-family:Arial,sans-serif!important;direction:rtl!important;box-sizing:border-box!important}
+ .custody-voucher-print-brand{font-size:11pt;font-weight:700;color:#334155;margin-bottom:5mm}
+ .custody-voucher-print h1{font-size:19pt;text-align:center;margin:0 0 7mm;padding:4mm;border-bottom:2px solid #222}
+ .custody-voucher-print-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:3mm;margin-bottom:5mm}
+ .custody-voucher-print-meta>div{display:flex;justify-content:space-between;gap:3mm;padding:3mm;border:1px solid #bbb;border-radius:2mm}
+ .custody-voucher-print-meta span{color:#444}
+ .custody-voucher-print-employee{padding:3mm 0;font-weight:700}
+ .custody-voucher-print-table,.custody-voucher-print-table table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8pt!important}
+ .custody-voucher-print-table th,.custody-voucher-print-table td{padding:2.3mm!important;border:1px solid #aaa!important;color:#111!important}
+ .custody-voucher-print-table th{background:#edf1f5!important}
+ .custody-voucher-print-totals{display:flex;justify-content:space-between;gap:5mm;margin:5mm 0;padding:4mm;border:1px solid #888;font-size:10pt}
+ .custody-voucher-print-narration{padding:4mm;border:1px solid #aaa;margin:5mm 0;line-height:1.8}
+ .custody-voucher-print-audit{display:flex;justify-content:space-between;gap:5mm;margin-top:8mm;padding-top:3mm;border-top:1px solid #888;font-size:9pt}
+ .custody-voucher-print-signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;margin-top:18mm;text-align:center}
+ .custody-voucher-print-signatures div{padding-top:3mm;border-top:1px solid #777;font-size:9pt}
+}
