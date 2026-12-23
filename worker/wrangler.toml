@@ -73,6 +73,10 @@ class_name = "OrgChartRoom"
 name = "TEAM_TASK_STORE"
 class_name = "TeamTaskStore"
 
+[[durable_objects.bindings]]
+name = "CUSTODY_STORE"
+class_name = "CustodyStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -148,6 +152,10 @@ class_name = "TransferTicketStore"
 name = "TEAM_TASK_STORE"
 class_name = "TeamTaskStore"
 
+[[previews.durable_objects.bindings]]
+name = "CUSTODY_STORE"
+class_name = "CustodyStore"
+
 [assets]
 directory = "../"
 base_path = "/tools"
@@ -162,3 +170,7 @@ deleted_classes = ["OvertimeStore"]
 [[migrations]]
 tag = "v6"
 new_sqlite_classes = ["TeamTaskStore"]
+
+[[migrations]]
+tag = "v7"
+new_sqlite_classes = ["CustodyStore"]
