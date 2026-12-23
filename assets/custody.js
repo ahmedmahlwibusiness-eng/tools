@@ -68,9 +68,13 @@ function renderDashboard(){
 }
 function recordActions(kind,r){
  var box=el('div',{className:'custody-actions'});
- if(can(kind+'.edit')&&(!r.status||r.status==='draft'))box.appendChild(button('تعديل',function(){editRecord(kind,r)}));
- if((kind==='employees'||kind==='items')&&can(kind+'.delete')&&!r.isDeleted)box.appendChild(button('حذف',async function(){var reason=prompt('اكتب سبب حذف السجل:');if(reason===null)return;try{await api({command:'delete',entity:kind,id:r.id,reason:reason});await refresh();setNotice('تم حذف السجل من القوائم مع الاحتفاظ بأثره.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
- if(kind==='documents'&&r.status==='draft'&&can('documents.approve'))box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')},'primary'));
+ if(r.isDeleted){
+  if(isAdmin())box.appendChild(button('استعادة',async function(){if(!confirm('استعادة هذا السجل إلى القوائم النشطة؟'))return;try{await api({command:'restore',entity:kind,id:r.id});await renderTab();setNotice('تمت استعادة السجل.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
+  return box;
+ }
+ if((kind==='employees'||kind==='items')&&can(kind+'.edit'))box.appendChild(button('تعديل',function(){editRecord(kind,r)}));
+ if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',async function(){var reason=prompt('اكتب سبب حذف السجل:');if(reason===null)return;try{await api({command:'delete',entity:kind,id:r.id,reason:reason});await refresh();setNotice('تم حذف السجل من القوائم مع الاحتفاظ بأثره.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+ if(kind==='documents'&&r.status==='draft'&&can('documents.approve'))box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
  if(kind==='documents'&&(r.status==='draft'||r.status==='approved')&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;try{await api({command:'cancel',id:r.id,reason:reason});await refresh();setNotice('تم إلغاء السند وتسجيل السبب.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
  return box;
 }
@@ -88,9 +92,11 @@ function editRecord(kind,r){
   {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل الصنف.','success')});
 }
-function renderEmployees(){
+async function renderEmployees(){
+ var listing=await api({command:'list',entity:'employees',includeDeleted:state.includeDeleted===true});state.data.employees=listing.records||[];
  var section=card('دليل الموظفين','رقم الموظف هو مفتاح المطابقة، ولا يعتمد النظام على الاسم كمفتاح.');
- if(can('employees.add'))section.querySelector('.custody-card-head').appendChild(button('إضافة موظف',function(){showForm('إضافة موظف',[
+ if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
+ if(can('employees.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة موظف',function(){showForm('إضافة موظف',[
  {key:'employeeNo',label:'رقم الموظف',required:true},{key:'employeeName',label:'اسم الموظف',required:true},
  {key:'department',label:'القسم'},{key:'jobTitle',label:'المسمى الوظيفي'},{key:'branch',label:'الفرع'},
  {key:'employmentStatus',label:'الحالة الوظيفية',value:'على رأس العمل',options:['على رأس العمل','منقول','منتهي الخدمة','موقوف'].map(x=>({label:x,value:x}))},
@@ -99,9 +105,11 @@ function renderEmployees(){
  var rows=(state.data.employees||[]).map(function(r){return [r.employeeNo,r.employeeName,r.department,r.jobTitle,r.employmentStatus,meta(r),recordActions('employees',r)]});
  section.appendChild(table(['رقم الموظف','اسم الموظف','القسم','المسمى الوظيفي','الحالة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
-function renderItems(){
+async function renderItems(){
+ var listing=await api({command:'list',entity:'items',includeDeleted:state.includeDeleted===true});state.data.items=listing.records||[];
  var section=card('دليل الأصناف','كود الصنف فريد. يمكن ترك السعر المرجعي فارغاً وتحديد القيمة عند تسليم العهدة.');
- if(can('items.add'))section.querySelector('.custody-card-head').appendChild(button('إضافة صنف',function(){showForm('إضافة صنف',[
+ if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
+ if(can('items.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة صنف',function(){showForm('إضافة صنف',[
  {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'السعر المرجعي',type:'number'},
  {key:'currency',label:'العملة',options:[{label:'غير محددة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
@@ -184,8 +192,8 @@ async function renderTab(){
  panel.textContent='';
  if(!state.data)return;
  if(state.tab==='dashboard')renderDashboard();
- else if(state.tab==='employees')renderEmployees();
- else if(state.tab==='items')renderItems();
+ else if(state.tab==='employees')await renderEmployees();
+ else if(state.tab==='items')await renderItems();
  else if(state.tab==='documents')renderDocuments();
  else if(state.tab==='reports')renderReports();
  else if(state.tab==='audit')await renderAudit();
@@ -194,7 +202,8 @@ async function renderTab(){
 async function refresh(){
  var data=await api({command:'bootstrap'});state.data=data;
  $('#custody-user').textContent=data.actor.name||'المستخدم';$('#custody-role').textContent=data.actor.isAdmin?'مدير النظام':'مستخدم بوحدة العهد';
- $$('[data-admin="true"]').forEach(function(b){b.hidden=!data.actor.isAdmin});
+ $('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
+ $('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
  await renderTab();
 }
 $$('#custody-tabs button').forEach(function(b){b.addEventListener('click',async function(){state.tab=b.dataset.tab;$$('#custody-tabs button').forEach(x=>x.classList.toggle('is-active',x===b));try{await renderTab()}catch(e){setNotice(e.message,'error')}})});
