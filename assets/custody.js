@@ -50,6 +50,10 @@ function meta(record){
  return n;
 }
 function statusPill(record){var label=record.isDeleted?'محذوف':record.status==='approved'?'معتمد':record.status==='cancelled'?'ملغى':record.status==='returned'?'معاد للتعديل':record.status==='submitted'?'بانتظار الاعتماد':record.status==='draft'?'مسودة':'نشط';var cls=record.isDeleted||record.status==='cancelled'?'cancelled':record.status==='returned'?'returned':record.status==='submitted'?'submitted':record.status==='draft'?'draft':'';return el('span',{className:'custody-pill '+cls},[label])}
+async function refreshAfterMutation(successMessage){
+ try{await refresh();setNotice(successMessage,'success')}
+ catch(error){setNotice(successMessage+' تم حفظ العملية، لكن تعذر تحديث القائمة. استخدم زر «تحديث البيانات». '+(error.message||''),'warning')}
+}
 function showForm(title,fields,initial,onSave){
  var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.appendChild(el('h2',{text:title}));
  var controls={};var grid=el('div',{className:'custody-form'});
@@ -202,8 +206,7 @@ async function deleteCustodyRecord(kind,record,trigger){
  var original=trigger.textContent;trigger.disabled=true;trigger.textContent='جارٍ الحذف...';
  try{
   await api({command:'delete',entity:kind,id:record.id,reason:reason.trim()});
-  await refresh();
-  setNotice('تم حذف '+title+' من القوائم التشغيلية مع الاحتفاظ بسجل التدقيق.','success');
+  await refreshAfterMutation('تم حذف '+title+' من القوائم التشغيلية مع الاحتفاظ بسجل التدقيق.');
  }catch(error){
   setNotice(error.message||'تعذر حذف السجل.','error');
   trigger.disabled=false;trigger.textContent=original;
@@ -728,11 +731,12 @@ function createDocument(existing){
    serialField.hidden=!serial.required;
   }
   itemLookup=makeItemLookup(updateItemDefaults);
-  var serialField=field('الرقم التسلسلي',serial,row);
+  var serialField=null;
   var itemField=itemLookup.element;itemField.classList.add('line-item');row.appendChild(itemField);
   [['الكمية *',qty],['الوحدة',unit],['قيمة الوحدة *',value],['العملة *',currency]].forEach(function(x){
    var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:x[0]}));w.appendChild(x[1]);row.appendChild(w);
   });
+  serialField=field('الرقم التسلسلي',serial,row);
   var removeField=el('label',{className:'custody-field custody-line-remove-field'});
   removeField.appendChild(el('span',{text:'إجراء'}));removeField.appendChild(remove);row.appendChild(removeField);
   lines.appendChild(row);lineRows.push({row,itemLookup,qty,unit,value,currency,serial});
@@ -822,14 +826,15 @@ function createDocument(existing){
      }
     }
    }
+   var successMessage;
    if(existing){
     await api({command:'update',entity:'documents',id:existing.id,data:data,submitAfterUpdate:isReturned});
-    setNotice(isReturned?'تم حفظ التعديلات وإعادة إرسال السند للاعتماد.':'تم حفظ تعديلات المسودة.','success');
+    successMessage=isReturned?'تم حفظ التعديلات وإعادة إرسال السند للاعتماد.':'تم حفظ تعديلات المسودة.';
    }else{
     await api({command:'create',entity:'documents',data:data});
-    setNotice('تم حفظ المسودة. أرسلها للاعتماد من قائمة حركات العهد.','success');
+    successMessage='تم حفظ المسودة. أرسلها للاعتماد من قائمة حركات العهد.';
    }
-   dialog.close();dialog.remove();await refresh();
+   dialog.close();dialog.remove();await refreshAfterMutation(successMessage);
   }catch(error){
    setNotice(error.message,'error');save.disabled=false;delete save.dataset.saving;
    save.textContent=isReturned?'حفظ التعديلات وإعادة الإرسال':isEdit?'حفظ التعديلات':'حفظ المسودة';
