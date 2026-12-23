@@ -96,7 +96,7 @@ function recordActions(kind,r){
   var owner=documentOwner(r);
   if(owner&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
   if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;try{await api({command:'submit',id:r.id});await refresh();setNotice('تم إرسال السند للاعتماد.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
-  if((r.status==='submitted'||r.status==='draft')&&can('documents.approve')){
+  if(r.status==='submitted'&&can('documents.approve')){
    box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
    box.appendChild(button('إرجاع للتعديل',async function(){var reason=prompt('اكتب سبب إعادة السند إلى منشئه للتعديل:');if(reason===null)return;if(reason.trim().length<3){setNotice('سبب الإرجاع إلزامي (3 أحرف على الأقل).','error');return}try{await api({command:'return_for_correction',id:r.id,reason:reason});await refresh();setNotice('أُعيد السند إلى منشئه.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
   }
@@ -250,7 +250,7 @@ async function renderDocuments(){
  if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
  var documents=state.data.documents||[];
  var canBulk=can('documents.approve')&&!state.includeDeleted;
- var eligible=documents.filter(function(r){return !r.isDeleted&&(r.status==='submitted'||r.status==='draft')});
+ var eligible=documents.filter(function(r){return !r.isDeleted&&r.status==='submitted'});
  var selected=new Set();
  if(canBulk&&eligible.length){
   var bulkBar=el('div',{className:'custody-bulk-bar'});
