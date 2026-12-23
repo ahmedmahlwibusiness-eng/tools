@@ -277,11 +277,18 @@ export class CustodyStore {
     if(doc.docType!=="return" && doc.docType!=="disposal" && doc.docType!=="transfer") return;
     const balances=this.balances();
     const employeeId=(doc.docType==="return" || doc.docType==="disposal")?doc.employeeId:doc.fromEmployeeId;
+    const employee=this.getRecord(employeeId,"employees");
     const requested=new Map();
     for(const line of doc.items) requested.set(line.itemId,(requested.get(line.itemId)||0)+line.quantity);
     for(const [itemId,quantity] of requested){
-      const current=balances.get(employeeId+"|"+itemId)||0;
-      if(quantity>current+0.000001) fail("الكمية المطلوبة أكبر من الرصيد المتاح للصنف "+itemId+". الرصيد الحالي: "+current,409);
+      const item=this.getRecord(itemId,"items");
+      const available=Number(balances.get(employeeId+"|"+itemId)||0);
+      if(available<=0.000001){
+        fail("الصنف «"+item.itemName+"» غير موجود في عهدة الموظف "+employee.employeeName+". لا يمكن إتمام الحركة.",409);
+      }
+      if(quantity>available+0.000001){
+        fail("الكمية المطلوبة للصنف «"+item.itemName+"» أكبر من رصيد الموظف "+employee.employeeName+". المتاح: "+available+"، المطلوب: "+quantity,409);
+      }
     }
   }
   employeeStatement(employeeId,fromDate="",toDate=""){
@@ -481,6 +488,18 @@ export class CustodyStore {
         });
         return this.response({ok:true,created,updated,total:prepared.total,message:"تم استيراد البيانات وتوثيق كل سجل."},200);
       }
+      if(command==="available_items"){
+        this.require(actor,perms,"documents.add");
+        const employeeId=cleanText(input.employeeId,100);
+        if(!employeeId) fail("حدد الموظف لمعرفة الأصناف الموجودة في عهدته.");
+        this.getRecord(employeeId,"employees");
+        const balances=this.balances();
+        const availableItems=this.listRecords("items").map(item=>({
+          ...item,
+          availableQuantity:Number(balances.get(employeeId+"|"+item.id)||0)
+        })).filter(item=>item.availableQuantity>0.000001);
+        return this.response({ok:true,employeeId,items:availableItems},200);
+      }
       if(command==="list"){
         const kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع القائمة غير صالح.");
@@ -499,6 +518,7 @@ export class CustodyStore {
         let payload=kind==="employees"?this.cleanEmployee(input.data):kind==="items"?this.cleanItem(input.data):this.cleanDocument(input.data);
         this.assertUnique(kind,payload);
         if(kind==="documents"){
+          this.checkBalance(payload);
           const ids=payload.items.map(x=>x.itemId);
           for(const itemId of ids) this.getRecord(itemId,"items");
           if(payload.employeeId)this.getRecord(payload.employeeId,"employees");
@@ -535,6 +555,7 @@ export class CustodyStore {
         if(kind==="documents" && before.status==="returned" && !submitAfterUpdate) payload.returnReason=before.returnReason||"";
         this.assertUnique(kind,payload,id);
         if(kind==="documents"){
+          this.checkBalance(payload);
           for(const line of payload.items) this.getRecord(line.itemId,"items");
           if(payload.employeeId)this.getRecord(payload.employeeId,"employees");
           if(payload.fromEmployeeId)this.getRecord(payload.fromEmployeeId,"employees");
@@ -595,7 +616,8 @@ export class CustodyStore {
         const before=this.getRecord(id,"documents");
         if(before.status!=="draft") fail("هذا السند ليس مسودة قابلة للإرسال. السند المعاد يجب تعديله ثم استخدام زر إعادة الإرسال.",409);
         if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك إرسال سند أنشأه مستخدم آخر.",403);
-        this.cleanDocument(before);
+        const submittedDoc=this.cleanDocument(before);
+        this.checkBalance(submittedDoc);
         const now=nowIso(),payload={...before,returnReason:""};
         this.ctx.storage.transactionSync(()=>{
           this.sql.exec("UPDATE custody_records SET payload_json=?,status='submitted',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
