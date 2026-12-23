@@ -97,7 +97,7 @@ test("voucher employee fields search by employee number or similar name", () => 
   assert.ok(ui.includes("function makeEmployeeLookup(label)"));
   assert.match(ui, /employeeNo/);
   assert.match(ui, /employeeName/);
-  assert.match(ui, /ابحث باسم الموظف أو الرقم الوظيفي/);
+  assert.match(ui, /ابحث بالاسم أو الرقم الوظيفي/);
   assert.match(ui, /fromLookup=makeEmployeeLookup/);
   assert.match(ui, /toLookup=makeEmployeeLookup/);
   assert.ok(ui.includes("employeeLookup.getId()"));
