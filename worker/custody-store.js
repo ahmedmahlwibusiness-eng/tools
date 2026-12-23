@@ -1,8 +1,8 @@
 const READ_PERMISSIONS = ["employees.view","items.view","documents.view","reports.view"];
 const ALL_PERMISSIONS = [
   ...READ_PERMISSIONS,
-  "employees.add","employees.edit","employees.delete",
-  "items.add","items.edit","items.delete",
+  "employees.add","employees.edit","employees.delete","employees.import",
+  "items.add","items.edit","items.delete","items.import",
   "documents.add","documents.edit","documents.delete","documents.approve","documents.cancel",
   "audit.view","permissions.manage"
 ];
@@ -94,8 +94,8 @@ export class CustodyStore {
     const saved=parseJson(rows[0].permissions_json,[]);
     if (!Array.isArray(saved)) return READ_PERMISSIONS.slice();
     const granted = new Set(saved.filter(p=>ALL_PERMISSIONS.includes(p) && p!=="permissions.manage"));
-    if (["employees.add","employees.edit","employees.delete"].some(p=>granted.has(p))) granted.add("employees.view");
-    if (["items.add","items.edit","items.delete"].some(p=>granted.has(p))) granted.add("items.view");
+    if (["employees.add","employees.edit","employees.delete","employees.import"].some(p=>granted.has(p))) granted.add("employees.view");
+    if (["items.add","items.edit","items.delete","items.import"].some(p=>granted.has(p))) granted.add("items.view");
     if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>granted.has(p))) {
       granted.add("documents.view"); granted.add("employees.view"); granted.add("items.view");
     }
@@ -138,9 +138,12 @@ export class CustodyStore {
     const d=raw && typeof raw==="object"?raw:{};
     const employeeNo=cleanText(d.employeeNo,40), employeeName=cleanText(d.employeeName,180);
     if(!employeeNo || !employeeName) fail("رقم الموظف واسم الموظف مطلوبان.");
+    const employmentStatus=cleanText(d.employmentStatus || "على رأس العمل",30);
+    if(!["على رأس العمل","منقول","منتهي الخدمة","موقوف"].includes(employmentStatus)) fail("الحالة الوظيفية غير معتمدة.");
+    const hireDate=cleanText(d.hireDate,10);
+    if(hireDate && !isValidCustodyDate(hireDate)) fail("تاريخ التعيين يجب أن يكون بصيغة YYYY-MM-DD.");
     return {employeeNo,employeeName,department:cleanText(d.department,120),jobTitle:cleanText(d.jobTitle,120),
-      branch:cleanText(d.branch,120),employmentStatus:cleanText(d.employmentStatus || "على رأس العمل",30),
-      hireDate:cleanText(d.hireDate,10),phone:cleanText(d.phone,40),notes:cleanText(d.notes,800)};
+      branch:cleanText(d.branch,120),employmentStatus,hireDate,phone:cleanText(d.phone,40),notes:cleanText(d.notes,800)};
   }
   cleanItem(raw){
     const d=raw && typeof raw==="object"?raw:{};
@@ -152,6 +155,46 @@ export class CustodyStore {
     if(currency && !["YER","SAR"].includes(currency)) fail("العملة يجب أن تكون YER أو SAR.");
     return {itemCode,itemName,category:cleanText(d.category,100),unit,referenceValue:value,currency:currency||null,
       requiresSerial:d.requiresSerial===true,description:cleanText(d.description,600),notes:cleanText(d.notes,500)};
+  }
+  prepareImport(kind,rawRows){
+    if(!["employees","items"].includes(kind)) fail("الاستيراد متاح للموظفين والأصناف فقط.");
+    if(!Array.isArray(rawRows) || rawRows.length<1) fail("ملف الاستيراد لا يحتوي على صفوف بيانات.");
+    if(rawRows.length>1000) fail("الحد الأقصى للاستيراد في الدفعة الواحدة 1000 سجل.");
+    const keyField=kind==="employees"?"employeeNo":"itemCode";
+    const clean=kind==="employees"?d=>this.cleanEmployee(d):d=>this.cleanItem(d);
+    const existingRows=this.sql.exec("SELECT * FROM custody_records WHERE entity_type=? ORDER BY created_at",kind).toArray();
+    const existing=new Map();
+    for(const row of existingRows){
+      const payload=parseJson(row.payload_json,{});
+      const key=String(payload[keyField]||"").trim().toLocaleLowerCase();
+      if(key) existing.set(key,row);
+    }
+    const seen=new Set(),records=[],errors=[];
+    rawRows.forEach((raw,index)=>{
+      const rowNumber=index+2;
+      try{
+        const payload=clean(raw);
+        const key=String(payload[keyField]||"").trim().toLocaleLowerCase();
+        if(seen.has(key)){errors.push({row:rowNumber,key:payload[keyField],message:"مفتاح مكرر داخل ملف Excel."});return;}
+        seen.add(key);
+        const old=existing.get(key);
+        if(old && Number(old.is_deleted)===1){errors.push({row:rowNumber,key:payload[keyField],message:"السجل موجود لكنه محذوف؛ اطلب من مدير النظام استعادته قبل الاستيراد."});return;}
+        records.push({row:rowNumber,key:payload[keyField],action:old?"update":"create",recordId:old?old.record_id:null,
+          payload,raw:raw&&typeof raw==="object"?raw:{}});
+      }catch(error){errors.push({row:rowNumber,key:raw&&raw[keyField]||"",message:error.message||"بيانات الصف غير صحيحة."});}
+    });
+    return {kind,records,errors,total:rawRows.length,created:records.filter(x=>x.action==="create").length,
+      updated:records.filter(x=>x.action==="update").length};
+  }
+  mergeImportedPayload(kind,entry,oldPayload){
+    const merged={...entry.payload};
+    for(const key of Object.keys(merged)){
+      const isBlank=merged[key]==="" || merged[key]===null ||
+        (kind==="items" && key==="requiresSerial" && !Object.prototype.hasOwnProperty.call(entry.raw,"requiresSerial")) ||
+        (kind==="employees" && key==="employmentStatus" && !String(entry.raw.employmentStatus||"").trim());
+      if(isBlank && Object.prototype.hasOwnProperty.call(oldPayload,key)) merged[key]=oldPayload[key];
+    }
+    return merged;
   }
   cleanDocument(raw){
     const d=raw && typeof raw==="object"?raw:{};
@@ -230,6 +273,43 @@ export class CustodyStore {
           documents:perms.includes("documents.view")||actor.isAdmin?documents:[],
           canViewAudit:actor.isAdmin||perms.includes("audit.view"),canManagePermissions:actor.isAdmin,
           permissionCatalog:ALL_PERMISSIONS.map(id=>({id,label:id}))},200);
+      }
+      if(command==="preview_import" || command==="import"){
+        const kind=String(input.entity||"");
+        if(!["employees","items"].includes(kind)) fail("نوع قاعدة البيانات غير صالح.");
+        this.require(actor,perms,kind+".import");
+        const prepared=this.prepareImport(kind,input.records);
+        const errors=prepared.errors.slice(0,50);
+        if(command==="preview_import"){
+          return this.response({ok:true,entity:kind,total:prepared.total,created:prepared.created,updated:prepared.updated,
+            errorCount:prepared.errors.length,errors,preview:prepared.records.slice(0,20).map(x=>({row:x.row,key:x.key,action:x.action}))},200);
+        }
+        if(prepared.errors.length) fail("لا يمكن اعتماد الاستيراد؛ يوجد "+prepared.errors.length+" صف يحتاج إلى تصحيح. ارجع إلى ملف Excel وأعد رفعه.",422);
+        let created=0,updated=0;
+        const now=nowIso();
+        this.ctx.storage.transactionSync(()=>{
+          for(const entry of prepared.records){
+            if(entry.action==="update"){
+              const rows=this.sql.exec("SELECT * FROM custody_records WHERE record_id=? AND entity_type=? AND is_deleted=0",entry.recordId,kind).toArray();
+              if(!rows.length) fail("تغير السجل أثناء الاستيراد؛ أعد المعاينة ثم حاول مرة أخرى.",409);
+              const before=this.rowToRecord(rows[0]);
+              const oldPayload=parseJson(rows[0].payload_json,{});
+              const payload=this.mergeImportedPayload(kind,entry,oldPayload);
+              this.sql.exec("UPDATE custody_records SET payload_json=?,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND is_deleted=0",
+                JSON.stringify(payload),actor.key,actor.name,now,entry.recordId);
+              this.audit(entry.recordId,kind,"imported_updated",actor,before,payload,"استيراد Excel - الصف "+entry.row);
+              updated++;
+            }else{
+              const id=newId(kind==="employees"?"employee":"item");
+              const payload=entry.payload;
+              this.sql.exec("INSERT INTO custody_records(record_id,entity_type,payload_json,status,is_deleted,created_by,created_by_name,created_at,updated_by,updated_by_name,updated_at,revision) VALUES(?,?,?,'active',0,?,?,?,?,?,?,1)",
+                id,kind,JSON.stringify(payload),actor.key,actor.name,now,actor.key,actor.name,now);
+              this.audit(id,kind,"imported_created",actor,null,payload,"استيراد Excel - الصف "+entry.row);
+              created++;
+            }
+          }
+        });
+        return this.response({ok:true,created,updated,total:prepared.total,message:"تم استيراد البيانات وتوثيق كل سجل."},200);
       }
       if(command==="list"){
         const kind=String(input.entity||"");
