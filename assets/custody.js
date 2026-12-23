@@ -287,7 +287,7 @@ async function renderDocuments(){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
   var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
-  var kind=documentTypeLabel(r.docType);
+  var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل'}[r.docType]||r.docType;
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
   var row=[r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
   if(canBulk)row.unshift(eligible.includes(r)?section._makeBulkCheckbox(r):'—');
