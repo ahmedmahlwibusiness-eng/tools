@@ -181,11 +181,12 @@ export class CustodyStore {
       fail(kind==="employees"?"رقم الموظف مسجل مسبقاً.":"كود الصنف مسجل مسبقاً.",409);
     }
   }
-  balances(){
-    const rows=this.sql.exec("SELECT payload_json FROM custody_records WHERE entity_type='documents' AND status='approved' AND is_deleted=0").toArray();
+  balances(excludeRecordId=""){
+    const rows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='documents' AND status='approved' AND is_deleted=0").toArray();
     const map=new Map();
     const add=(employeeId,itemId,qty)=>{const key=employeeId+"|"+itemId;map.set(key,(map.get(key)||0)+qty);};
     for(const row of rows){
+      if(excludeRecordId && row.record_id===excludeRecordId) continue;
       const d=parseJson(row.payload_json,{});
       for(const line of Array.isArray(d.items)?d.items:[]){
         const qty=Number(line.quantity||0), id=String(line.itemId||"");
@@ -200,9 +201,11 @@ export class CustodyStore {
     if(doc.docType!=="return" && doc.docType!=="transfer") return;
     const balances=this.balances();
     const employeeId=doc.docType==="return"?doc.employeeId:doc.fromEmployeeId;
-    for(const line of doc.items){
-      const current=balances.get(employeeId+"|"+line.itemId)||0;
-      if(line.quantity>current+0.000001) fail("الكمية المطلوبة أكبر من الرصيد المتاح للصنف "+line.itemId+". الرصيد الحالي: "+current,409);
+    const requested=new Map();
+    for(const line of doc.items) requested.set(line.itemId,(requested.get(line.itemId)||0)+line.quantity);
+    for(const [itemId,quantity] of requested){
+      const current=balances.get(employeeId+"|"+itemId)||0;
+      if(quantity>current+0.000001) fail("الكمية المطلوبة أكبر من الرصيد المتاح للصنف "+itemId+". الرصيد الحالي: "+current,409);
     }
   }
   async fetch(request){
@@ -265,6 +268,12 @@ export class CustodyStore {
         if(kind==="documents" && before.status!=="draft") fail("لا يمكن تعديل مستند معتمد أو ملغى؛ استخدم إجراء التصحيح المعتمد.",409);
         const payload=kind==="employees"?this.cleanEmployee(input.data):kind==="items"?this.cleanItem(input.data):this.cleanDocument(input.data);
         this.assertUnique(kind,payload,id);
+        if(kind==="documents"){
+          for(const line of payload.items) this.getRecord(line.itemId,"items");
+          if(payload.employeeId)this.getRecord(payload.employeeId,"employees");
+          if(payload.fromEmployeeId)this.getRecord(payload.fromEmployeeId,"employees");
+          if(payload.toEmployeeId)this.getRecord(payload.toEmployeeId,"employees");
+        }
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
           this.sql.exec("UPDATE custody_records SET payload_json=?,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND is_deleted=0",
@@ -275,14 +284,15 @@ export class CustodyStore {
       }
       if(command==="delete"){
         const id=cleanText(input.id,100),kind=String(input.entity||""),reason=cleanText(input.reason,500);
-        if(!["employees","items"].includes(kind)) fail("لا يسمح بالحذف المباشر لمستندات العهد؛ استخدم الإلغاء الموثق.",409);
+        if(!["employees","items","documents"].includes(kind)) fail("نوع السجل لا يدعم الحذف.",409);
         if(!reason) fail("سبب الحذف إلزامي.");
         this.require(actor,perms,kind+".delete");
         const before=this.getRecord(id,kind);
+        if(kind==="documents" && before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
-          this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
-            actor.key,actor.name,now,reason,actor.key,actor.name,now,id);
+          this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=?",
+            actor.key,actor.name,now,reason,id);
           this.audit(id,kind,"deleted",actor,before,null,reason);
         });
         return this.response({ok:true,message:"تم حذف السجل من القوائم التشغيلية مع الاحتفاظ به وسجل تدقيقه."},200);
@@ -290,8 +300,9 @@ export class CustodyStore {
       if(command==="restore"){
         if(!actor.isAdmin) fail("استعادة السجلات المحذوفة متاحة لمدير النظام فقط.",403);
         const id=cleanText(input.id,100),kind=String(input.entity||"");
-        if(!["employees","items"].includes(kind)) fail("نوع السجل لا يدعم الاستعادة.");
+        if(!["employees","items","documents"].includes(kind)) fail("نوع السجل لا يدعم الاستعادة.");
         const before=this.getRecord(id,kind,true); if(!before.isDeleted) fail("السجل غير محذوف.");
+        if(kind==="documents" && before.status!=="draft") fail("لا يمكن استعادة مستند معتمد أو ملغى.");
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
           this.sql.exec("UPDATE custody_records SET is_deleted=0,deleted_by=NULL,deleted_by_name=NULL,deleted_at=NULL,delete_reason=NULL,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
@@ -321,6 +332,12 @@ export class CustodyStore {
         this.require(actor,perms,"documents.cancel");
         const before=this.getRecord(id,"documents");
         if(before.status!=="approved" && before.status!=="draft") fail("المستند ملغى مسبقاً.",409);
+        if(before.status==="approved"){
+          const balancesAfter=this.balances(id);
+          for(const [key,quantity] of balancesAfter.entries()) {
+            if(quantity < -0.000001) fail("لا يمكن إلغاء السند لأن كمياته استُخدمت في حركات لاحقة. نفّذ حركة عكسية أو سوِّ الحركات اللاحقة أولاً. الصنف/الموظف: "+key,409);
+          }
+        }
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
           this.sql.exec("UPDATE custody_records SET status='cancelled',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
