@@ -328,6 +328,105 @@ def _normalize_arabic_table_text(
     return normalized_rows, corrections, page_words, page_chars
 
 
+
+# Header words as they come out of PDFs that store Arabic glyphs in visual
+# (left-to-right) order, e.g. "Microsoft: Print To PDF" ERP statements.
+_VISUAL_ORDER_MARKERS = ("خيراتلا", "ديصرلا", "نايبلا", "باسحلا")
+
+
+def _logical_cell_text(chars: list[dict[str, Any]], get_display: Any) -> str:
+    """Rebuild one ruled cell in logical reading order from its characters."""
+    lines: list[list[dict[str, Any]]] = []
+    for char in sorted(chars, key=lambda item: float(item["top"])):
+        if lines and float(char["top"]) - float(lines[-1][0]["top"]) < 3:
+            lines[-1].append(char)
+        else:
+            lines.append([char])
+
+    result = []
+    for line in lines:
+        parts = []
+        for char in sorted(line, key=lambda item: float(item["x0"])):
+            value = str(char.get("text") or "")
+            # NFKC already expanded ligatures (lam-alef, rial sign) in logical
+            # order; flip them so the line-level reordering restores them.
+            if len(value) > 1 and ARABIC_CHARS.search(value):
+                value = value[::-1]
+            parts.append(value)
+        text = "".join(parts).strip()
+        if ARABIC_CHARS.search(text):
+            text = get_display(text, base_dir="R")
+        # Currency codes printed against Arabic text need a word boundary.
+        text = re.sub(r"(?<=[A-Z]{3})(?=[\u0600-\u06ff])", " ", text)
+        # The rial sign decomposes with a Persian yeh.
+        result.append(" ".join(text.replace("\u06cc", "\u064a").split()))
+    return "\n".join(line for line in result if line)
+
+
+def _rebuild_visual_order_rows(
+    page: Any, table: Any, raw_rows: list[list[Any]]
+) -> list[list[str]] | None:
+    """Return corrected rows for visual-order Arabic tables, otherwise None."""
+    joined = " ".join(str(cell or "") for row in raw_rows for cell in row)
+    if not any(marker in joined for marker in _VISUAL_ORDER_MARKERS):
+        return None
+    try:
+        from bidi.algorithm import get_display
+    except ImportError:  # keep the previous behaviour without the package
+        return None
+
+    chars = page.chars
+    rows: list[list[str]] = []
+    for table_row in table.rows:
+        cells = []
+        for box in table_row.cells:
+            if not box:
+                cells.append("")
+                continue
+            x0, top, x1, bottom = box
+            # Assign by glyph centre so text overflowing a border stays whole.
+            inside = [
+                char for char in chars
+                if x0 <= (char["x0"] + char["x1"]) / 2 < x1
+                and top <= (char["top"] + char["bottom"]) / 2 < bottom
+            ]
+            cells.append(_logical_cell_text(inside, get_display))
+        rows.append(cells)
+    return rows
+
+
+def _drop_spacer_columns(rows: list[list[str]]) -> list[list[str]]:
+    """Remove columns that stray rulings add beside the real ones.
+
+    A spacer is empty in the header row and in every dated row. Totals rows may
+    still write into it, so that text moves to the neighbouring cell.
+    """
+    anchors = [
+        row for row in rows
+        if any(marker in " ".join(row) for marker in ("التاريخ", "تاريخ"))
+        and "الرصيد" in " ".join(row)
+        or any(cell in ("مدين", "دائن") for cell in row)  # sub-header
+        or any(_TABLE_DATE_RE.search(cell) for cell in row[:1] + row[-1:])
+    ]
+    if not anchors:
+        return rows
+    width = max(len(row) for row in rows)
+    spacers = [
+        index for index in range(width)
+        if not any(index < len(row) and row[index].strip() for row in anchors)
+    ]
+    result = [row[:] for row in rows]
+    for row in result:
+        for index in reversed(spacers):
+            if index >= len(row):
+                continue
+            text = row.pop(index)
+            if text and row:
+                neighbour = max(index - 1, 0)
+                row[neighbour] = " ".join(part for part in (row[neighbour], text) if part)
+    return result
+
+
 def _is_rtl(text: str, direction: str) -> bool:
     if direction == "rtl":
         return True
@@ -1501,6 +1600,7 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
             best_boxes: list[tuple[float, float, float, float]] = []
             best_table_objects: list[Any] = []
             strategy_errors: list[str] = []
+            visual_tables: set[int] = set()
 
             for strategy_name, settings in strategies:
                 try:
@@ -1511,6 +1611,10 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
                     for table in found_tables:
                         try:
                             raw_rows = table.extract()
+                            rebuilt = _rebuild_visual_order_rows(page, table, raw_rows)
+                            if rebuilt is not None:
+                                raw_rows = _drop_spacer_columns(rebuilt)
+                                visual_tables.add(id(table))
                             rows = _clean_table(raw_rows)
                         except Exception:
                             continue
@@ -1595,15 +1699,18 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
                     if row_index < len(row_sources):
                         source_records.append(row_sources[row_index])
 
-                table_rows, text_corrections, page_words, page_chars = _normalize_arabic_table_text(
-                    page,
-                    table,
-                    source_records,
-                    table_rows,
-                    rows,
-                    page_words,
-                    page_chars,
-                )
+                if id(table) in visual_tables:
+                    text_corrections = []  # already rebuilt cell by cell
+                else:
+                    table_rows, text_corrections, page_words, page_chars = _normalize_arabic_table_text(
+                        page,
+                        table,
+                        source_records,
+                        table_rows,
+                        rows,
+                        page_words,
+                        page_chars,
+                    )
                 table_rows, table_row_sources, unmerged_continuations = _merge_continuation_rows(
                     table_rows,
                     source_records,
@@ -1671,6 +1778,14 @@ def extract_pdfplumber(payload: dict[str, Any]) -> dict[str, Any]:
                     box,
                     ordered_tables[table_index - 2][1] if table_index > 1 else None,
                 )
+                if id(table) in visual_tables:
+                    # These statements print the currency in a banner row
+                    # inside the ruled table rather than above it.
+                    banner = next(
+                        (cell for row in rows[:3] for cell in row if "العملة" in cell), ""
+                    )
+                    if banner:
+                        table_heading = banner
                 table_profile = _continuation_profile(table, rows, float(page.width))
                 page_table_profiles.append(table_profile)
                 table_currency_scope = (

@@ -70,6 +70,6 @@ test("the sheet date parser uses namespaced helpers rather than shared globals",
 
 test("the published PDF page loads fresh converter, bridge and worker versions", () => {
   assert.ok(htmlSource.includes("assets/tools.js?v=31"));
-  assert.ok(htmlSource.includes("assets/pdf-python.js?v=6"));
-  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=6'));
+  assert.ok(htmlSource.includes("assets/pdf-python.js?v=7"));
+  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=7'));
 });

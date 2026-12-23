@@ -867,8 +867,8 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
 
 # Currency context is resolved locally from text above each page's table.
 _CURRENCY_PATTERNS = {
-    "SAR": re.compile(r"(?<![A-Z0-9])(?:SAR|S\.?\s*R\.?|SR)(?![A-Z0-9])|ريال\s+سعودي|Saudi\s+Riyal|ر\.?\s*س\.?", re.I),
-    "YER": re.compile(r"(?<![A-Z0-9])(?:YER|Y\.?\s*R\.?)(?![A-Z0-9])|ريال\s+يمني|Yemeni\s+Rial|ر\.?\s*ي\.?", re.I),
+    "SAR": re.compile(r"(?<![A-Z0-9])(?:SAR|S\.?\s*R\.?|SR)(?![A-Z0-9])|ريال\s+سعودي|Saudi\s+Riyal|(?<![\u0621-\u064a])ر\.?\s*س(?![\u0621-\u064a])\.?", re.I),
+    "YER": re.compile(r"(?<![A-Z0-9])(?:YER|Y\.?\s*R\.?)(?![A-Z0-9])|ريال\s+يمني|Yemeni\s+Rial|(?<![\u0621-\u064a])ر\.?\s*ي(?![\u0621-\u064a])\.?", re.I),
     "USD": re.compile(r"(?<![A-Z0-9])USD(?![A-Z0-9])|US\s*\$|دولار\s*(?:أمريكي|امريكي)|US\s+Dollars?", re.I),
     "AED": re.compile(r"(?<![A-Z0-9])AED(?![A-Z0-9])|درهم\s+(?:إماراتي|اماراتي)|UAE\s+Dirham", re.I),
     "EUR": re.compile(r"(?<![A-Z0-9])EUR(?![A-Z0-9])|€|يورو", re.I),

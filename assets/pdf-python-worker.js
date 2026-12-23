@@ -63,7 +63,8 @@ async function ensurePdfPlumber(pyodide, id) {
       await pyodide.runPythonAsync(
         "import micropip\n" +
         "await micropip.install('pdfminer.six==20260107')\n" +
-        "await micropip.install('pdfplumber==0.11.11', deps=False)"
+        "await micropip.install('pdfplumber==0.11.11', deps=False)\n" +
+        "await micropip.install('python-bidi==0.4.2')"
       );
       report(id, "تجهيز قارئ الجداول Python داخل المتصفح…");
       const response = await fetch(
