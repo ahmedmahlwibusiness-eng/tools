@@ -310,3 +310,49 @@ test("employee picker opens only once per click", () => {
   assert.ok(ui.includes("var choose=button('اختيار',openPicker,'primary')"));
   assert.ok(!ui.includes("choose.addEventListener('click'"));
 });
+
+
+test("custody item search modal filters return, transfer and disposal by employee account balance", () => {
+  assert.ok(ui.includes("function makeItemLookup(onChange)"));
+  assert.ok(ui.includes("custody-item-picker-dialog"));
+  assert.ok(ui.includes("command:'available_items'"));
+  assert.ok(ui.includes("sourceEmployeeId()"));
+  assert.ok(ui.includes("availableQuantity"));
+  assert.ok(ui.includes("لا توجد أصناف متاحة في عهدة هذا الموظف."));
+});
+test("backend rejects custody return, transfer and disposal when the employee lacks the item or quantity", () => {
+  assert.ok(store.includes('command==="available_items"'));
+  assert.ok(store.includes("checkBalance(payload)"));
+  assert.ok(store.includes("checkBalance(submittedDoc)"));
+  assert.ok(store.includes("checkBalance(doc)"));
+  assert.ok(store.includes("غير موجود في عهدة الموظف"));
+  assert.ok(store.includes("الكمية المطلوبة للصنف"));
+  assert.ok(store.includes("availableQuantity:Number(balances.get(employeeId"));
+});
+test("custody balance validation aggregates duplicate item lines before comparing availability", () => {
+  assert.ok(store.includes("for(const line of doc.items) requested.set(line.itemId,(requested.get(line.itemId)||0)+line.quantity)"));
+  assert.ok(store.includes("quantity>available+0.000001"));
+});
+test("custody form uses current local date, explicit date-picker button and compact responsive controls", () => {
+  assert.ok(ui.includes("date.value=existing?existing.date:localDateInputValue()"));
+  assert.ok(ui.includes("button('تغيير التاريخ'"));
+  assert.ok(css.includes("custody-date-row"));
+  assert.ok(css.includes("min-height:36px;height:36px"));
+  assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))"));
+  assert.ok(page.includes("assets/custody.css"));
+});
+test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
+  assert.ok(ui.includes("form.noValidate=true"));
+  assert.ok(ui.includes("missing=fields.find"));
+  assert.ok(ui.includes("save.dataset.saving==='1'"));
+  assert.ok(ui.includes("جارٍ الحفظ..."));
+  assert.ok(ui.includes("async function refreshAfterMutation"));
+});
+test("custody delete buttons call permission-gated soft delete with reason and confirmation", () => {
+  assert.ok(ui.includes("async function deleteCustodyRecord(kind,record,trigger)"));
+  assert.ok(ui.includes("command:'delete',entity:kind,id:record.id,reason:reason.trim()"));
+  assert.ok(ui.includes("هل أنت متأكد من حذف"));
+  assert.ok(store.includes('if(command==="delete")'));
+  assert.ok(ui.includes("deleteCustodyRecord(kind,r,this)"));
+  assert.ok(ui.includes("deleteCustodyRecord('documents',r,this)"));
+});
