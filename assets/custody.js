@@ -64,7 +64,7 @@ function showForm(title,fields,initial,onSave){
 function renderDashboard(){
  var node=card('لوحة المعلومات','ملخص السجلات المتاحة لحسابك.');
  var m=el('div',{className:'custody-metrics'});
- var s=state.data.summary||{};m.appendChild(metric('الموظفون',s.employees||0));m.appendChild(metric('الأصناف',s.items||0));m.appendChild(metric('سندات العهد',s.documents||0));m.appendChild(metric('السندات المعتمدة',s.approvedDocuments||0));m.appendChild(metric('المسودات',s.draftDocuments||0));node.appendChild(m);
+ var s=state.data.summary||{};m.appendChild(metric('الموظفون',s.employees||0));m.appendChild(metric('الأصناف',s.items||0));m.appendChild(metric('سندات العهد',s.documents||0));m.appendChild(metric('بانتظار الاعتماد',s.submittedDocuments||0));m.appendChild(metric('معادة للتعديل',s.returnedDocuments||0));m.appendChild(metric('السندات المعتمدة',s.approvedDocuments||0));m.appendChild(metric('المسودات',s.draftDocuments||0));node.appendChild(m);
  node.appendChild(el('p',{className:'custody-muted',text:'تظهر بيانات هذه الوحدة وفق صلاحيات حسابك. عمليات الإضافة والتعديل والحذف والاعتماد تتطلب تفويضاً مستقلاً من مدير النظام.'}));
  panel.appendChild(node);
 }
