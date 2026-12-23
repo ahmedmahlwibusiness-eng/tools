@@ -37,7 +37,8 @@ test("custody store captures create, update, and deletion attribution", () => {
   ]) assert.ok(store.includes(column), "missing audit metadata column: " + column);
   assert.match(store, /this\.audit\(id,kind,"created",actor,null,payload\)/);
   assert.ok(store.includes('this.audit(id,kind,"updated",actor,before,{...payload,status:nextStatus})'));
-  assert.match(store, /this\.audit\(id,kind,"deleted",actor,before,null,reason\)/);
+  assert.ok(store.includes('this.audit(id,kind,"deleted",actor,before,null,parentReason)'));
+  assert.ok(store.includes('this.audit(doc.id,"documents","deleted",actor,doc,null,childReason)'));
   assert.match(store, /this\.audit\(id,kind,"restored",actor/);
 });
 
@@ -52,7 +53,8 @@ test("custody permissions are enforced at the data layer", () => {
 
 test("draft deletion is soft-deletion and approved documents cannot be deleted directly", () => {
   assert.match(store, /is_deleted=1,deleted_by=\?,deleted_by_name=\?,deleted_at=\?,delete_reason=\?,revision=revision\+1/);
-  assert.match(store, /قبل\.status!==\"draft\"/);
+  assert.ok(store.includes('before.status!=="draft"'));
+  assert.ok(store.includes("before.createdBy!==actor.key"));
   assert.match(store, /deletionOrder:\"newest_to_oldest\"/);
   assert.doesNotMatch(store, /DELETE FROM custody_records/i);
 });
@@ -304,7 +306,7 @@ test("custody voucher print includes reference, employee, created by and created
   assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
   assert.ok(ui.includes("if(printOnly){"));
   assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
-  assert.ok(ui.includes("try{window.print()}"));
+  assert.ok(ui.includes("try{window.print();setNotice('تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success')}"));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
   assert.ok(css.includes(".custody-voucher-print-copyright"));
   assert.ok(css.includes("body>.custody-voucher-print"));
@@ -366,7 +368,7 @@ test("custody create and edit forms submit through explicit validation and preve
 test("custody delete buttons call permission-gated soft delete with reason and confirmation", () => {
   assert.ok(ui.includes("async function deleteCustodyRecord(kind,record,trigger)"));
   assert.ok(ui.includes("command:'delete',entity:kind,id:record.id,reason:reason.trim()"));
-  assert.ok(ui.includes("هل أنت متأكد من حذف"));
+  assert.ok(ui.includes("هل أنت متأكد من الحذف؟"));
   assert.ok(store.includes('if(command==="delete")'));
   assert.ok(ui.includes("deleteCustodyRecord(kind,r,this)"));
   assert.ok(ui.includes("deleteCustodyRecord('documents',r,this)"));
@@ -396,7 +398,7 @@ test("system administrator can edit, submit and delete draft custody vouchers cr
   assert.ok(ui.includes("var canManage=canManageDocument(r)"));
   assert.ok(ui.includes("if(canManage&&can('documents.edit')"));
   assert.ok(ui.includes("if(canManage&&r.status==='draft'&&can('documents.add'))"));
-  assert.ok(ui.includes("if(canManage&&r.status==='draft'&&can('documents.delete'))"));
+  assert.ok(ui.includes("if(can('documents.delete')&&(isAdmin()||(owner&&r.status==='draft')))"));
   assert.ok(ui.includes("var canManage=canManageDocument(record)"));
   assert.ok(store.includes('if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);'));
   assert.ok(store.includes('if(command==="delete")'));
@@ -411,7 +413,7 @@ test("voucher print can run directly without opening a details modal or using a 
   assert.ok(ui.includes("if(printOnly){"));
   assert.ok(ui.includes("D.body.appendChild(printArea);"));
   assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
-  assert.ok(ui.includes("try{window.print()}"));
+  assert.ok(ui.includes("try{window.print();setNotice('تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success')}"));
   assert.ok(ui.includes("showDocumentDetails(r,true)"));
   assert.ok(ui.includes("dialog.close();showDocumentDetails(record,true)"));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));

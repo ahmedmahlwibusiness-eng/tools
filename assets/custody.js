@@ -858,7 +858,7 @@ function createDocument(existing){
  reference.addEventListener('input',updateNarration);
  updateVisibility();
  if(type.value!=='issue')refreshSourceInventory(true).catch(function(error){setNotice(error.message,'error')});
- form.addEventListener('invalid',function(){setNotice('راجع الحقول الإلزامية قبل حفظ السند.','error')},true);
+ form.addEventListener('invalid',function(){setInlineNotice(formNotice,'يرجى استكمال الحقول الإلزامية قبل حفظ السند.','error')},true);
  form.addEventListener('submit',async function(event){
   event.preventDefault();
   if(save.dataset.saving==='1')return;
@@ -911,7 +911,9 @@ function createDocument(existing){
    }
    dialog.close();dialog.remove();await refreshAfterMutation(successMessage);
   }catch(error){
-   setNotice(error.message,'error');save.disabled=false;delete save.dataset.saving;
+   var message=error.message||'يرجى مراجعة بيانات السند والمتطلبات المطلوبة.';
+   setInlineNotice(formNotice,'تعذّر الحفظ: '+message,'error');setNotice('تعذّر الحفظ: '+message,'error');
+   save.disabled=false;delete save.dataset.saving;
    save.textContent=isReturned?'حفظ التعديلات وإعادة الإرسال':isEdit?'حفظ التعديلات':'حفظ المسودة';
   }
  });
