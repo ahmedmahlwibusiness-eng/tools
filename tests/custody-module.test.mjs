@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=21"));
+  assert.ok(page.includes("assets/custody.js?v=22"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -304,4 +304,9 @@ test("custody voucher print includes reference, employee, created by and created
 test("employee statement includes movement narration column", () => {
   assert.ok(ui.includes("m.narration||m.notes||'—'"));
   assert.ok(ui.includes("'البيان'"));
+});
+
+test("employee picker opens only once per click", () => {
+  assert.ok(ui.includes("var choose=button('اختيار',openPicker,'primary')"));
+  assert.ok(!ui.includes("choose.addEventListener('click'"));
 });
