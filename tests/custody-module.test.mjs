@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const worker = read("worker/index.js");
+const store = read("worker/custody-store.js");
+const wrangler = read("worker/wrangler.toml");
+const core = read("assets/core.js");
+const admin = read("assets/admin.js");
+const page = read("custody.html");
+const ui = read("assets/custody.js");
+const css = read("assets/custody.css");
+
+test("employee custody is a separately permission-gated Center tool", () => {
+  assert.match(worker, /"employee_custody"/);
+  assert.match(worker, /isToolAllowed\(identity\.email \|\| "", "employee_custody"/);
+  assert.match(worker, /employee_custody: false/);
+  assert.match(core, /id:'employee_custody',t:'إدارة عهد الموظفين'/);
+  assert.match(core, /'custody\.html'\.indexOf\(here\)>=0/);
+  assert.match(admin, /employee_custody:'إدارة عهد الموظفين'/);
+  assert.match(admin, /employee_custody:false/);
+});
+
+test("custody store captures create, update, and deletion attribution", () => {
+  for (const column of [
+    "created_by TEXT NOT NULL",
+    "created_by_name TEXT NOT NULL",
+    "created_at TEXT NOT NULL",
+    "updated_by TEXT NOT NULL",
+    "updated_by_name TEXT NOT NULL",
+    "updated_at TEXT NOT NULL",
+    "deleted_by TEXT",
+    "deleted_by_name TEXT",
+    "deleted_at TEXT",
+    "delete_reason TEXT"
+  ]) assert.ok(store.includes(column), "missing audit metadata column: " + column);
+  assert.match(store, /this\.audit\(id,kind,"created",actor,null,payload\)/);
+  assert.match(store, /this\.audit\(id,kind,"updated",actor,before,payload\)/);
+  assert.match(store, /this\.audit\(id,kind,"deleted",actor,before,null,reason\)/);
+  assert.match(store, /this\.audit\(id,kind,"restored",actor/);
+});
+
+test("custody permissions are enforced at the data layer", () => {
+  assert.match(store, /permissionsFor\(actor\)/);
+  assert.match(store, /this\.require\(actor,perms,kind\+"\.add"\)/);
+  assert.match(store, /this\.require\(actor,perms,kind\+"\.edit"\)/);
+  assert.match(store, /this\.require\(actor,perms,kind\+"\.delete"\)/);
+  assert.match(store, /if\(!actor\.isAdmin\) fail\("إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط\."/);
+  assert.match(worker, /const actorIsAdmin = isAdmin\(identity\.email \|\| "", env, identity\)/);
+});
+
+test("draft deletion is soft-deletion and approved documents cannot be deleted directly", () => {
+  assert.match(store, /is_deleted=1,deleted_by=\?,deleted_by_name=\?,deleted_at=\?,delete_reason=\?,revision=revision\+1/);
+  assert.match(store, /لا يمكن حذف سند معتمد أو ملغى/);
+  assert.match(store, /لا يسمح بالحذف المباشر لمستندات العهد/ === false);
+});
+
+test("document numbering and stock balance protections are present", () => {
+  assert.match(store, /custody_sequences/);
+  assert.match(store, /payload\.documentNo="CUS-"/);
+  assert.match(store, /UPDATE custody_sequences SET last_number=last_number\+1/);
+  assert.match(store, /const requested=new Map\(\)/);
+  assert.match(store, /this\.balances\(id\)/);
+  assert.match(store, /لا يمكن إلغاء السند لأن كمياته استُخدمت في حركات لاحقة/);
+});
+
+test("custody page uses Center login and the shared application shell", () => {
+  assert.match(page, /firebase-app-compat\.js/);
+  assert.match(page, /firebase-auth-compat\.js/);
+  assert.match(page, /assets\/core\.js\?v=86/);
+  assert.match(page, /assets\/custody\.js\?v=3/);
+  assert.match(ui, /TG\.getIdToken\(\)/);
+  assert.match(ui, /مدخل السجل/);
+  assert.match(ui, /معدل السجل/);
+  assert.match(ui, /حذف السجل بواسطة/);
+  assert.match(ui, /set_permissions/);
+  assert.match(css, /dialog\.custody-dialog/);
+});
+
+test("custody Durable Object has a SQLite binding and a migration", () => {
+  assert.match(wrangler, /name = "CUSTODY_STORE"/);
+  assert.match(wrangler, /class_name = "CustodyStore"/);
+  assert.match(wrangler, /tag = "v7"[\s\S]*new_sqlite_classes = \["CustodyStore"\]/);
+});
