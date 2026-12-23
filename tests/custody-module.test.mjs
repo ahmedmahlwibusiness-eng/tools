@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.match(page, /assets\/custody\.js\?v=8/);
+  assert.match(page, /assets\/custody\.js\?v=9/);
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -98,8 +98,8 @@ test("employee and item Excel template import is permission-gated and audited", 
   assert.match(store, /استيراد Excel/);
   assert.match(store, /this\.audit\(entry\.recordId,kind,"imported_updated"/);
   assert.match(store, /this\.audit\(id,kind,"imported_created"/);
-  assert.match(ui, /تنزيل نموذج '+subject/);
-  assert.match(ui, /رفع قاعدة '+subject/);
+  assert.ok(ui.includes("تنزيل نموذج '+subject"));
+  assert.ok(ui.includes("رفع قاعدة '+subject"));
   assert.match(ui, /preview_import/);
   assert.match(ui, /اعتماد الاستيراد/);
   assert.match(ui, /نموذج_استيراد_الموظفين\.xlsx/);
