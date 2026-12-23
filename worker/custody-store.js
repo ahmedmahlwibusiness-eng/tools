@@ -77,6 +77,12 @@ export class CustodyStore {
       sequence_year INTEGER PRIMARY KEY,
       last_number INTEGER NOT NULL DEFAULT 0
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS custody_system_sequence (
+      sequence_key TEXT PRIMARY KEY,
+      last_number INTEGER NOT NULL DEFAULT 0
+    )`);
+    this.sql.exec("INSERT INTO custody_system_sequence(sequence_key,last_number) VALUES('custody',0) ON CONFLICT(sequence_key) DO NOTHING");
+    this.backfillSystemSerials();
   }
   response(data,status=200){
     return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
@@ -128,6 +134,82 @@ export class CustodyStore {
       ? this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? ORDER BY created_at DESC LIMIT 1000",kind).toArray()
       : this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1000",kind).toArray();
     return rows.map(row=>this.rowToRecord(row));
+  }
+  nextSystemSerial(){
+    const row=this.sql.exec("UPDATE custody_system_sequence SET last_number=last_number+1 WHERE sequence_key='custody' RETURNING last_number").toArray()[0];
+    if(!row) fail("تعذّر إنشاء التسلسل الآلي للسند. يرجى إعادة المحاولة.",503);
+    return "CUS-SYS-"+String(Number(row.last_number)).padStart(8,"0");
+  }
+  backfillSystemSerials(){
+    const rows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='documents' ORDER BY created_at ASC,record_id ASC").toArray();
+    let last=Number((this.sql.exec("SELECT last_number FROM custody_system_sequence WHERE sequence_key='custody'").toArray()[0]||{}).last_number||0);
+    for(const row of rows){
+      const payload=parseJson(row.payload_json,{});
+      const match=/^CUS-SYS-(\\d+)$/.exec(String(payload.systemSerial||""));
+      if(match) last=Math.max(last,Number(match[1])||0);
+    }
+    this.ctx.storage.transactionSync(()=>{
+      for(const row of rows){
+        const payload=parseJson(row.payload_json,{});
+        if(payload.systemSerial) continue;
+        last+=1;
+        payload.systemSerial="CUS-SYS-"+String(last).padStart(8,"0");
+        this.sql.exec("UPDATE custody_records SET payload_json=? WHERE record_id=? AND entity_type='documents'",
+          JSON.stringify(payload),row.record_id);
+      }
+      this.sql.exec("UPDATE custody_system_sequence SET last_number=? WHERE sequence_key='custody'",last);
+    });
+  }
+  documentSequenceParts(record){
+    const match=/^CUS-(\\d{4})-(\\d{6})$/.exec(String(record&&record.documentNo||""));
+    return match?{year:Number(match[1]),number:Number(match[2])}:null;
+  }
+  compareDocumentSequence(a,b){
+    const serialA=/^CUS-SYS-(\\d+)$/.exec(String(a&&a.systemSerial||""));
+    const serialB=/^CUS-SYS-(\\d+)$/.exec(String(b&&b.systemSerial||""));
+    if(serialA&&serialB) return Number(serialA[1])-Number(serialB[1]);
+    const left=this.documentSequenceParts(a),right=this.documentSequenceParts(b);
+    if(left&&right) return left.year-right.year || left.number-right.number;
+    return String(a&&(a.createdAt||a.date)||"").localeCompare(String(b&&(b.createdAt||b.date)||""));
+  }
+  documentSharesMovement(a,b){
+    const aEmployees=new Set([a.employeeId,a.fromEmployeeId,a.toEmployeeId].filter(Boolean).map(String));
+    const bEmployees=new Set([b.employeeId,b.fromEmployeeId,b.toEmployeeId].filter(Boolean).map(String));
+    const aItems=new Set((Array.isArray(a.items)?a.items:[]).map(line=>String(line&&line.itemId||"")).filter(Boolean));
+    const bItems=new Set((Array.isArray(b.items)?b.items:[]).map(line=>String(line&&line.itemId||"")).filter(Boolean));
+    return [...aEmployees].some(id=>bEmployees.has(id)) && [...aItems].some(id=>bItems.has(id));
+  }
+  relatedDocuments(kind,id,includeDeleted=false){
+    const rows=includeDeleted
+      ? this.sql.exec("SELECT * FROM custody_records WHERE entity_type='documents'").toArray()
+      : this.sql.exec("SELECT * FROM custody_records WHERE entity_type='documents' AND is_deleted=0").toArray();
+    const documents=rows.map(row=>this.rowToRecord(row));
+    const seeds=documents.filter(doc=>{
+      if(kind==="documents") return doc.id===id;
+      if(kind==="employees") return doc.employeeId===id || doc.fromEmployeeId===id || doc.toEmployeeId===id;
+      if(kind==="items") return Array.isArray(doc.items)&&doc.items.some(line=>line.itemId===id);
+      return false;
+    });
+    const included=new Map(seeds.map(doc=>[doc.id,doc]));
+    const queue=seeds.slice();
+    for(let index=0;index<queue.length;index++){
+      const current=queue[index];
+      for(const candidate of documents){
+        if(included.has(candidate.id)) continue;
+        if(this.documentSharesMovement(current,candidate)){
+          included.set(candidate.id,candidate);
+          queue.push(candidate);
+        }
+      }
+    }
+    return [...included.values()].sort((a,b)=>this.compareDocumentSequence(b,a));
+  }
+  cascadeMarker(reason){
+    const value=String(reason||""),prefix="[custody-cascade:";
+    const start=value.indexOf(prefix);
+    if(start<0)return "";
+    const end=value.indexOf("]",start+prefix.length);
+    return end<0?"":value.slice(start+prefix.length,end);
   }
   audit(recordId,kind,action,actor,before,after,reason=""){
     this.sql.exec(
@@ -529,6 +611,7 @@ export class CustodyStore {
         const id=newId(kind.slice(0,-1)),now=nowIso(),status=kind==="documents"?"draft":"active";
         this.ctx.storage.transactionSync(()=>{
           if(kind==="documents"){
+            payload.systemSerial=this.nextSystemSerial();
             const year=Number(payload.date.slice(0,4));
             this.sql.exec("INSERT INTO custody_sequences(sequence_year,last_number) VALUES(?,0) ON CONFLICT(sequence_year) DO NOTHING",year);
             const sequence=this.sql.exec("UPDATE custody_sequences SET last_number=last_number+1 WHERE sequence_year=? RETURNING last_number",year).toArray()[0];
@@ -550,7 +633,10 @@ export class CustodyStore {
           if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);
         }
         const payload=kind==="employees"?this.cleanEmployee(input.data):kind==="items"?this.cleanItem(input.data):this.cleanDocument(input.data);
-        if(kind==="documents") payload.documentNo=before.documentNo||payload.documentNo||"";
+        if(kind==="documents"){
+          payload.documentNo=before.documentNo||payload.documentNo||"";
+          payload.systemSerial=before.systemSerial||payload.systemSerial||"";
+        }
         const submitAfterUpdate=kind==="documents" && input.submitAfterUpdate===true;
         if(submitAfterUpdate && before.status!=="returned") fail("إعادة الإرسال متاحة للسندات المعادة للتعديل فقط.",409);
         if(kind==="documents" && before.status==="returned" && !submitAfterUpdate) payload.returnReason=before.returnReason||"";
@@ -573,43 +659,91 @@ export class CustodyStore {
         });
         return this.response({ok:true,record:{...payload,id,entityType:kind,status:submitAfterUpdate?"submitted":before.status==="returned"?"draft":before.status,createdBy:before.createdBy,createdByName:before.createdByName,createdAt:before.createdAt,updatedBy:actor.key,updatedByName:actor.name,updatedAt:now,revision:before.revision+1}},200);
       }
+      if(command==="delete_preview"){
+        const id=cleanText(input.id,100),kind=String(input.entity||"");
+        if(!["employees","items","documents"].includes(kind)) fail("نوع السجل غير صالح للمعاينة.");
+        this.require(actor,perms,kind+".delete");
+        const before=this.getRecord(id,kind);
+        if(kind==="documents" && !actor.isAdmin && (before.createdBy!==actor.key || before.status!=="draft")){
+          fail("يرجى طلب حذف هذا السند من مدير النظام؛ حذف المستخدم العادي متاح لمسوداته فقط.",403);
+        }
+        const linked=actor.isAdmin?this.relatedDocuments(kind,id):[];
+        return this.response({ok:true,entity:kind,linkedCount:linked.length,documentCount:linked.length,
+          documentNumbers:linked.map(doc=>doc.documentNo||doc.id),deletionOrder:"newest_to_oldest",
+          requiresAdmin:!actor.isAdmin&&kind!=="documents"&&this.relatedDocuments(kind,id).length>0},200);
+      }
       if(command==="delete"){
         const id=cleanText(input.id,100),kind=String(input.entity||""),reason=cleanText(input.reason,500);
         if(!["employees","items","documents"].includes(kind)) fail("نوع السجل لا يدعم الحذف.",409);
-        if(!reason) fail("سبب الحذف إلزامي.");
+        if(reason.length<3) fail("يرجى إدخال سبب للحذف لا يقل عن 3 أحرف.");
         this.require(actor,perms,kind+".delete");
         const before=this.getRecord(id,kind);
-        if(kind==="documents" && before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);
-        if(kind==="employees" || kind==="items"){
-          const linked=this.sql.exec("SELECT payload_json FROM custody_records WHERE entity_type='documents'").toArray().some(row=>{
-            const doc=parseJson(row.payload_json,{});
-            if(kind==="employees") return doc.employeeId===id || doc.fromEmployeeId===id || doc.toEmployeeId===id;
-            return Array.isArray(doc.items) && doc.items.some(line=>line.itemId===id);
-          });
-          if(linked) fail("لا يمكن حذف سجل مرتبط بحركات عهد سابقة. احتفظ به لتاريخ المراجعة واستخدم حالة غير نشط عند الحاجة.",409);
+        let linked=[];
+        if(kind==="documents" && !actor.isAdmin){
+          if(before.createdBy!==actor.key) fail("هذا السند ليس من إنشاء حسابك. يرجى طلب الحذف من مدير النظام.",403);
+          if(before.status!=="draft") fail("يرجى طلب الحذف من مدير النظام؛ حذف المستخدم العادي متاح لمسوداته فقط.",403);
         }
-        const now=nowIso();
+        if(actor.isAdmin){
+          linked=this.relatedDocuments(kind,id);
+        }else if(kind!=="documents"){
+          const attached=this.relatedDocuments(kind,id);
+          if(attached.length) fail("يرجى طلب الحذف من مدير النظام؛ هذا السجل مرتبط بـ "+attached.length+" سند عهدة.",403);
+        }
+        const marker=newId("cascade");
+        const markerText="[custody-cascade:"+marker+"]";
+        const now=nowIso(),deletedDocumentNumbers=[];
+        const documentsToDelete=actor.isAdmin?linked:[];
         this.ctx.storage.transactionSync(()=>{
-          this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=?",
-            actor.key,actor.name,now,reason,id);
-          this.audit(id,kind,"deleted",actor,before,null,reason);
+          for(let index=0;index<documentsToDelete.length;index++){
+            const doc=documentsToDelete[index];
+            const childReason=cleanText(markerText+" "+reason+" | تسلسل الحذف "+(index+1)+"/"+documentsToDelete.length,500);
+            this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=? AND entity_type='documents' AND is_deleted=0",
+              actor.key,actor.name,now,childReason,doc.id);
+            this.audit(doc.id,"documents","deleted",actor,doc,null,childReason);
+            deletedDocumentNumbers.push(doc.documentNo||doc.id);
+          }
+          if(kind!=="documents"){
+            const parentReason=cleanText(markerText+" "+reason,500);
+            this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=? AND entity_type=? AND is_deleted=0",
+              actor.key,actor.name,now,parentReason,id,kind);
+            this.audit(id,kind,"deleted",actor,before,null,parentReason);
+          }else if(!actor.isAdmin){
+            const ownReason=cleanText(markerText+" "+reason,500);
+            this.sql.exec("UPDATE custody_records SET is_deleted=1,deleted_by=?,deleted_by_name=?,deleted_at=?,delete_reason=?,revision=revision+1 WHERE record_id=? AND entity_type='documents' AND is_deleted=0",
+              actor.key,actor.name,now,ownReason,id);
+            this.audit(id,kind,"deleted",actor,before,null,ownReason);
+            deletedDocumentNumbers.push(before.documentNo||id);
+          }
         });
-        return this.response({ok:true,message:"تم حذف السجل من القوائم التشغيلية مع الاحتفاظ به وسجل تدقيقه."},200);
+        const relatedCount=kind==="documents"?Math.max(0,documentsToDelete.length-1):documentsToDelete.length;
+        return this.response({ok:true,message:"تم الحذف بنجاح مع الاحتفاظ بسجل التدقيق.",
+          deletedLinkedDocuments:relatedCount,deletedDocuments:actor.isAdmin?documentsToDelete.length:(kind==="documents"?1:0),
+          deletedDocumentNumbers,deletionOrder:"newest_to_oldest",cascadeMarker:markerText},200);
       }
       if(command==="restore"){
         if(!actor.isAdmin) fail("استعادة السجلات المحذوفة متاحة لمدير النظام فقط.",403);
         const id=cleanText(input.id,100),kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع السجل لا يدعم الاستعادة.");
-        const before=this.getRecord(id,kind,true); if(!before.isDeleted) fail("السجل غير محذوف.");
-        if(kind==="employees" || kind==="items") this.assertUnique(kind,before,id);
-        if(kind==="documents" && before.status!=="draft") fail("لا يمكن استعادة مستند معتمد أو ملغى.");
+        const before=this.getRecord(id,kind,true);
+        if(!before.isDeleted) fail("السجل غير محذوف.");
+        const marker=this.cascadeMarker(before.deleteReason);
+        const allDeleted=this.sql.exec("SELECT * FROM custody_records WHERE is_deleted=1").toArray().map(row=>this.rowToRecord(row));
+        let group=marker?allDeleted.filter(record=>this.cascadeMarker(record.deleteReason)===marker):[before];
+        if(!group.some(record=>record.id===id&&record.entityType===kind)) group.push(before);
+        for(const record of group){
+          if(record.entityType==="employees"||record.entityType==="items") this.assertUnique(record.entityType,record,record.id);
+        }
+        const docs=group.filter(record=>record.entityType==="documents").sort((a,b)=>this.compareDocumentSequence(a,b));
+        const roots=group.filter(record=>record.entityType!=="documents");
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
-          this.sql.exec("UPDATE custody_records SET is_deleted=0,deleted_by=NULL,deleted_by_name=NULL,deleted_at=NULL,delete_reason=NULL,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
-            actor.key,actor.name,now,id);
-          this.audit(id,kind,"restored",actor,before,{...before,isDeleted:false});
+          for(const record of [...docs,...roots]){
+            this.sql.exec("UPDATE custody_records SET is_deleted=0,deleted_by=NULL,deleted_by_name=NULL,deleted_at=NULL,delete_reason=NULL,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND is_deleted=1",
+              actor.key,actor.name,now,record.id);
+            this.audit(record.id,record.entityType,"restored",actor,record,{...record,isDeleted:false},"استعادة مجموعة حذف متسلسلة");
+          }
         });
-        return this.response({ok:true},200);
+        return this.response({ok:true,message:"تمت الاستعادة بنجاح.",restoredDocuments:docs.length,restoredRecords:group.length},200);
       }
       if(command==="submit"){
         const id=cleanText(input.id,100);

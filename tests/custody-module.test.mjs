@@ -52,7 +52,8 @@ test("custody permissions are enforced at the data layer", () => {
 
 test("draft deletion is soft-deletion and approved documents cannot be deleted directly", () => {
   assert.match(store, /is_deleted=1,deleted_by=\?,deleted_by_name=\?,deleted_at=\?,delete_reason=\?,revision=revision\+1/);
-  assert.match(store, /لا يمكن حذف سند معتمد أو ملغى/);
+  assert.match(store, /قبل\.status!==\"draft\"/);
+  assert.match(store, /deletionOrder:\"newest_to_oldest\"/);
   assert.doesNotMatch(store, /DELETE FROM custody_records/i);
 });
 
@@ -72,7 +73,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=27"));
+  assert.ok(page.includes("assets/custody.js?v=28"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -352,8 +353,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=10"));
-  assert.ok(page.includes("assets/custody.js?v=27"));
+  assert.ok(page.includes("assets/custody.css?v=11"));
+  assert.ok(page.includes("assets/custody.js?v=28"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -400,7 +401,9 @@ test("system administrator can edit, submit and delete draft custody vouchers cr
   assert.ok(store.includes('if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);'));
   assert.ok(store.includes('if(command==="delete")'));
   assert.ok(store.includes('if(command==="restore")'));
-  assert.ok(store.includes('if(kind==="documents" && before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);'));
+  assert.ok(store.includes('if(kind==="documents" && !actor.isAdmin)'));
+  assert.ok(store.includes('before.status!=="draft"'));
+  assert.ok(store.includes('deletionOrder:"newest_to_oldest"'));
 });
 
 test("voucher print can run directly without opening a details modal or using a delayed print call", () => {
@@ -421,4 +424,49 @@ test("manager actions remain available for other users' employee and item record
   assert.ok(store.includes('this.require(actor,perms,kind+" .edit")')===false);
   assert.ok(store.includes('this.require(actor,perms,kind+".edit")'));
   assert.ok(store.includes('this.require(actor,perms,kind+".delete")'));
+});
+
+
+test("custody voucher uses a separate lifetime system sequence on details and printed copy", () => {
+  assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_system_sequence"));
+  assert.ok(store.includes("nextSystemSerial()"));
+  assert.ok(store.includes('return "CUS-SYS-"+String(Number(row.last_number)).padStart(8,"0")'));
+  assert.ok(store.includes("this.backfillSystemSerials()"));
+  assert.ok(store.includes("payload.systemSerial=this.nextSystemSerial()"));
+  assert.ok(store.includes('payload.systemSerial=before.systemSerial||payload.systemSerial||""'));
+  assert.ok(ui.includes("التسلسل الآلي للنظام"));
+  assert.ok(ui.includes("record.systemSerial||'—'"));
+});
+
+test("system administrator can preview and cascade-delete related records newest to oldest", () => {
+  assert.ok(store.includes('if(command==="delete_preview")'));
+  assert.ok(store.includes("relatedDocuments(kind,id)"));
+  assert.ok(store.includes("this.documentSharesMovement(current,candidate)"));
+  assert.ok(store.includes("this.compareDocumentSequence(b,a)"));
+  assert.ok(store.includes('deletionOrder:"newest_to_oldest"'));
+  assert.ok(store.includes("[custody-cascade:"));
+  assert.ok(store.includes("restoredDocuments:docs.length"));
+  assert.ok(ui.includes("api({command:'delete_preview',entity:kind,id:record.id})"));
+  assert.ok(ui.includes("من الأحدث إلى الأقدم"));
+  assert.ok(ui.includes("isAdmin()?'حذف السند وتسلسله'"));
+});
+
+test("ordinary users can only delete their own draft vouchers and cannot cascade linked master records", () => {
+  assert.ok(store.includes('this.require(actor,perms,kind+".delete")'));
+  assert.ok(store.includes("before.createdBy!==actor.key"));
+  assert.ok(store.includes("حذف المستخدم العادي متاح لمسوداته فقط"));
+  assert.ok(store.includes("يرجى طلب الحذف من مدير النظام"));
+});
+
+test("custody action feedback is visible and names missing requirements", () => {
+  assert.ok(ui.includes("notice.hidden=false;"));
+  assert.ok(ui.includes("function setInlineNotice(target,message,kind)"));
+  assert.ok(ui.includes("يرجى إدخال «'+missing.label+'» قبل الحفظ."));
+  assert.ok(ui.includes("يرجى استكمال بيانات كل صنف"));
+  assert.ok(ui.includes("يرجى تحديد تاريخ السند من التقويم."));
+  assert.ok(ui.includes("يرجى إدخال رقم المرجع قبل الحفظ."));
+  assert.ok(ui.includes("تم الحفظ بنجاح: تمت إضافة الموظف."));
+  assert.ok(ui.includes("تم التعديل بنجاح: تم تحديث بيانات الموظف."));
+  assert.ok(ui.includes("تم الحذف بنجاح: "));
+  assert.ok(ui.includes("تم تجهيز السند للطباعة."));
 });

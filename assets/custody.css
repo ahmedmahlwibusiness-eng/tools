@@ -397,3 +397,8 @@ dialog.custody-item-picker-dialog{
   border-left:1px solid #bbb;padding-left:2mm;
  }
 }
+
+
+/* Visible action feedback inside dialogs and after page initialization. */
+.custody-inline-notice{grid-column:1/-1;width:100%;box-sizing:border-box;margin:0 0 .35rem;padding:.65rem .85rem;font-size:.86rem;line-height:1.6}
+.custody-inline-notice[hidden],#custody-notice[hidden]{display:none!important}
