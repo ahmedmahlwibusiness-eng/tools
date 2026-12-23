@@ -58,7 +58,16 @@ function showForm(title,fields,initial,onSave){
  else{input=el(f.multiline?'textarea':'input',{name:f.key,type:f.type||'text'});if(f.max)input.maxLength=f.max}
  input.value=safe(initial&&initial[f.key]!==undefined?initial[f.key]:f.value||'');if(f.required)input.required=true;wrap.appendChild(input);grid.appendChild(wrap);controls[f.key]=input});
  form.appendChild(grid);var actions=el('div',{className:'custody-actions'});var save=el('button',{type:'submit',className:'primary'},['حفظ']);var cancel=el('button',{type:'button'},['إلغاء']);cancel.addEventListener('click',function(){dialog.close();dialog.remove()});actions.appendChild(save);actions.appendChild(cancel);form.appendChild(actions);dialog.appendChild(form);D.body.appendChild(dialog);
- form.addEventListener('submit',async function(e){e.preventDefault();var data={};Object.keys(controls).forEach(function(k){data[k]=controls[k].type==='checkbox'?controls[k].checked:controls[k].value});save.disabled=true;try{await onSave(data);dialog.close();dialog.remove()}catch(err){setNotice(err.message,'error');save.disabled=false}});
+ form.addEventListener('invalid',function(){setNotice('أكمل الحقول الإلزامية قبل الحفظ.','error')},true);
+ form.addEventListener('submit',async function(e){
+  e.preventDefault();if(save.dataset.saving==='1')return;
+  var missing=fields.find(function(f){return f.required&&!String(controls[f.key].value||'').trim()});
+  if(missing){setNotice('الحقل «'+missing.label+'» إلزامي.','error');controls[missing.key].focus();return}
+  var data={};Object.keys(controls).forEach(function(k){data[k]=controls[k].type==='checkbox'?controls[k].checked:controls[k].value});
+  save.disabled=true;save.dataset.saving='1';save.textContent='جارٍ الحفظ...';
+  try{await onSave(data);dialog.close();dialog.remove()}
+  catch(err){setNotice(err.message||'تعذر حفظ البيانات.','error');save.disabled=false;delete save.dataset.saving;save.textContent='حفظ'}
+ });
  dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
 }
 function renderDashboard(){
@@ -415,6 +424,7 @@ function createDocument(existing){
  if(!employees.length||!items.length){setNotice('أدخل الموظفين والأصناف أولاً قبل إنشاء سند.','error');return}
  var isEdit=!!existing,isReturned=isEdit&&existing.status==='returned';
  var dialog=el('dialog',{className:'custody-dialog custody-document-dialog'}),form=el('form',{className:'custody-card'});
+ form.noValidate=true;
  form.appendChild(el('h2',{text:isEdit?'تعديل سند '+(existing.documentNo||''):'إنشاء سند عهدة'}));
  var top=el('div',{className:'custody-form'}),type=el('select'),date=el('input'),reference=el('input'),notes=el('textarea');
  [['issue','صرف عهدة'],['return','توريد عهدة'],['transfer','نقل عهدة'],['disposal','إتلاف عهدة']].forEach(function(x){type.appendChild(el('option',{value:x[0],text:x[1]}))});
@@ -676,9 +686,8 @@ function createDocument(existing){
   itemLookup=makeItemLookup(updateItemDefaults);
   var serialField=field('الرقم التسلسلي',serial,row);
   var itemField=itemLookup.element;itemField.classList.add('line-item');row.appendChild(itemField);
-  [['الكمية *',qty],['الوحدة',unit],['قيمة الوحدة *',value],['العملة *',currency],['الرقم التسلسلي',serial]].forEach(function(x){
-   var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:x[0]}));w.appendChild(x[1]);
-   if(x[2]===serial){}row.appendChild(w);
+  [['الكمية *',qty],['الوحدة',unit],['قيمة الوحدة *',value],['العملة *',currency]].forEach(function(x){
+   var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:x[0]}));w.appendChild(x[1]);row.appendChild(w);
   });
   var removeField=el('label',{className:'custody-field custody-line-remove-field'});
   removeField.appendChild(el('span',{text:'إجراء'}));removeField.appendChild(remove);row.appendChild(removeField);
@@ -726,9 +735,12 @@ function createDocument(existing){
  reference.addEventListener('input',updateNarration);
  updateVisibility();
  if(type.value!=='issue')refreshSourceInventory(true).catch(function(error){setNotice(error.message,'error')});
+ form.addEventListener('invalid',function(){setNotice('راجع الحقول الإلزامية قبل حفظ السند.','error')},true);
  form.addEventListener('submit',async function(event){
   event.preventDefault();
   if(save.dataset.saving==='1')return;
+  if(!date.value){setNotice('حدد تاريخ السند.','error');date.focus();return}
+  if(!reference.value.trim()){setNotice('رقم المرجع إلزامي.','error');reference.focus();return}
   var docType=type.value;
   var linesData=lineRows.map(function(x){return {itemId:x.itemLookup.getId(),quantity:x.qty.value,unit:x.unit.value,unitValue:x.value.value,currency:x.currency.value,serialNo:x.serial.value}});
   if(!linesData.length||linesData.some(function(x){return !x.itemId||!x.quantity||x.unit===''||x.unitValue===''||!x.currency})){
@@ -742,8 +754,6 @@ function createDocument(existing){
    if(!fromLookup.getId()||!toLookup.getId()){setNotice('حدد الموظف السابق والموظف الجديد من نافذة الاختيار.','error');if(!fromLookup.getId())fromLookup.focus();else toLookup.focus();return}
    if(fromLookup.getId()===toLookup.getId()){setNotice('لا يمكن نقل العهدة إلى الموظف نفسه.','error');toLookup.focus();return}
   }
-  if(!reference.value.trim()){setNotice('رقم المرجع إلزامي.','error');reference.focus();return}
-  if(!date.value){setNotice('حدد تاريخ السند.','error');date.focus();return}
   updateNarration();
   if(docType==='transfer'&&(!fromLookup.getEmployee()||!toLookup.getEmployee())){setNotice('لا يمكن إنشاء بيان النقل قبل اختيار الموظفين.','error');return}
   var data={docType:docType,date:date.value,referenceNo:reference.value.trim(),employeeId:docType==='transfer'?'':employeeLookup.getId(),
