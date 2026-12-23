@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=26"));
+  assert.ok(page.includes("assets/custody.js?v=27"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -349,7 +349,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=10"));
-  assert.ok(page.includes("assets/custody.js?v=26"));
+  assert.ok(page.includes("assets/custody.js?v=27"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -383,4 +383,38 @@ test("Arabic custody date formatter renders day, month name, and year", () => {
   assert.equal(formatter("2026-12-24"), "24 / ديسمبر / 2026");
   assert.equal(formatter("2024-02-29"), "29 / فبراير / 2024");
   assert.equal(formatter("2026-02-31"), "2026-02-31");
+});
+
+
+test("system administrator can edit, submit and delete draft custody vouchers created by other users", () => {
+  assert.ok(ui.includes("function canManageDocument(record){return isAdmin()||documentOwner(record)}"));
+  assert.ok(ui.includes("var canManage=canManageDocument(r)"));
+  assert.ok(ui.includes("if(canManage&&can('documents.edit')"));
+  assert.ok(ui.includes("if(canManage&&r.status==='draft'&&can('documents.add'))"));
+  assert.ok(ui.includes("if(canManage&&r.status==='draft'&&can('documents.delete'))"));
+  assert.ok(ui.includes("var canManage=canManageDocument(record)"));
+  assert.ok(store.includes('if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);'));
+  assert.ok(store.includes('if(command==="delete")'));
+  assert.ok(store.includes('if(command==="restore")'));
+  assert.ok(store.includes('if(before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);'));
+});
+
+test("voucher print can run directly without opening a details modal or using a delayed print call", () => {
+  assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
+  assert.ok(ui.includes("if(printOnly){"));
+  assert.ok(ui.includes("D.body.appendChild(printArea);"));
+  assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
+  assert.ok(ui.includes("try{window.print()}"));
+  assert.ok(ui.includes("showDocumentDetails(r,true)"));
+  assert.ok(ui.includes("showDocumentDetails(record,true)"));
+  assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
+  assert.ok(css.includes("body>.custody-voucher-print"));
+});
+
+test("manager actions remain available for other users' employee and item records", () => {
+  assert.ok(ui.includes("if((kind==='employees'||kind==='items')&&can(kind+'.edit'))"));
+  assert.ok(ui.includes("if((kind==='employees'||kind==='items')&&can(kind+'.delete'))"));
+  assert.ok(store.includes('this.require(actor,perms,kind+" .edit")')===false);
+  assert.ok(store.includes('this.require(actor,perms,kind+".edit")'));
+  assert.ok(store.includes('this.require(actor,perms,kind+".delete")'));
 });

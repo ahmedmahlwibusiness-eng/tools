@@ -82,6 +82,7 @@ function renderDashboard(){
  panel.appendChild(node);
 }
 function documentOwner(record){return !!(record&&state.data&&state.data.actor&&record.createdBy===state.data.actor.key)}
+function canManageDocument(record){return isAdmin()||documentOwner(record)}
 function statusText(status){return {draft:'مسودة',submitted:'بانتظار الاعتماد',returned:'معاد للتعديل',approved:'معتمد',cancelled:'ملغى'}[status]||status||'—'}
 function formatCustodyNumber(value){
  var number=Number(value);
@@ -93,7 +94,7 @@ function formatVoucherTimestamp(value){
  var date=new Date(value);if(isNaN(date.getTime()))return safe(value);
  return date.toLocaleString('en-GB',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 }
-function showDocumentDetails(record){
+function showDocumentDetails(record,printOnly){
  var dialog=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
  var typeName={issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[record.docType]||'عهدة';
  content.appendChild(el('h2',{text:'تفاصيل سند '+typeName}));
@@ -172,8 +173,24 @@ function showDocumentDetails(record){
  printArea.appendChild(el('div',{className:'custody-voucher-print-signatures'},[
   el('div',{text:'معدّ السند'}),el('div',{text:'مستلم العهدة'}),el('div',{text:'اعتماد مدير النظام'})
  ]));
+ if(printOnly){
+  var printCleanupDone=false,printCleanupTimer=0;
+  function cleanupPrintArea(){
+   if(printCleanupDone)return;
+   printCleanupDone=true;
+   if(printCleanupTimer)window.clearTimeout(printCleanupTimer);
+   window.removeEventListener('afterprint',cleanupPrintArea);
+   printArea.remove();
+  }
+  D.body.appendChild(printArea);
+  window.addEventListener('afterprint',cleanupPrintArea,{once:true});
+  printCleanupTimer=window.setTimeout(cleanupPrintArea,60000);
+  try{window.print()}
+  catch(printError){cleanupPrintArea();setNotice('تعذّرت طباعة السند: '+(printError.message||'تعذّر فتح نافذة الطباعة.'),'error')}
+  return;
+ }
  var actions=el('div',{className:'custody-actions custody-detail-actions'});
- actions.appendChild(button('طباعة السند',function(){window.print()},'primary'));
+ actions.appendChild(button('طباعة السند',function(){showDocumentDetails(record,true)},'primary'));
  if(can('documents.approve')&&record.status==='submitted'){
   actions.appendChild(button('اعتماد السند',async function(){
    var approveButton=actions.querySelectorAll('button')[1];approveButton.disabled=true;
@@ -189,8 +206,8 @@ function showDocumentDetails(record){
    catch(error){setNotice(error.message,'error');rejectButton.disabled=false}
   },'danger'));
  }
- var isOwner=!!(state.data&&state.data.actor&&record.createdBy===state.data.actor.key);
- if(isOwner&&can('documents.edit')&&(record.status==='draft'||record.status==='returned')){
+ var canManage=canManageDocument(record);
+ if(canManage&&can('documents.edit')&&(record.status==='draft'||record.status==='returned')){
   actions.appendChild(button(record.status==='returned'?'تعديل السند وإعادة الإرسال':'تعديل المسودة',function(){dialog.close();dialog.remove();printArea.remove();createDocument(record)},'primary'));
  }
  actions.appendChild(button('إغلاق',function(){dialog.close();dialog.remove();printArea.remove()}));
@@ -227,10 +244,10 @@ function recordActions(kind,r){
  if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',function(){deleteCustodyRecord(kind,r,this)},'danger'));
  if(kind==='documents'){
   box.appendChild(button('عرض التفاصيل',function(){showDocumentDetails(r)}));
-  box.appendChild(button('طباعة',function(){showDocumentDetails(r);window.setTimeout(function(){window.print()},150)},'primary'));
-  var owner=documentOwner(r);
-  if(owner&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
-  if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){
+  box.appendChild(button('طباعة',function(){showDocumentDetails(r,true)},'primary'));
+  var canManage=canManageDocument(r);
+  if(canManage&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
+  if(canManage&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){
    var trigger=this;if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;
    trigger.disabled=true;
    try{await api({command:'submit',id:r.id});await refreshAfterMutation('تم إرسال السند للاعتماد.')}
@@ -250,7 +267,7 @@ function recordActions(kind,r){
     catch(error){setNotice(error.message,'error');trigger.disabled=false}
    },'danger'));
   }
-  if(owner&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',function(){deleteCustodyRecord('documents',r,this)},'danger'));
+  if(canManage&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',function(){deleteCustodyRecord('documents',r,this)},'danger'));
   if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){
    var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;
    if(reason.trim().length<3){setNotice('سبب الإلغاء إلزامي (3 أحرف على الأقل).','error');return}
