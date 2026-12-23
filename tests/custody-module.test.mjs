@@ -93,15 +93,16 @@ test("custody Durable Object has a SQLite binding and a migration", () => {
 test("Excel templates are generated right-to-left", () => {
   assert.match(ui, /wb\\.Workbook=wb\\.Workbook\\|\\|\\{\\};wb\\.Workbook\\.Views=\\[\\{RTL:true\\}\\]/);
 });
-test("voucher employee fields search by employee number or similar name", () => {
-  assert.ok(ui.includes("function makeEmployeeLookup(label)"));
-  assert.match(ui, /employeeNo/);
-  assert.match(ui, /employeeName/);
-  assert.match(ui, /ابحث بالاسم أو الرقم الوظيفي/);
-  assert.match(ui, /fromLookup=makeEmployeeLookup/);
-  assert.match(ui, /toLookup=makeEmployeeLookup/);
+test("voucher employee selection opens a separate searchable picker dialog", () => {
+  assert.ok(ui.includes("function makeEmployeeLookup(label,onChange)"));
+  assert.ok(ui.includes("normalizeEmployeeSearch(employee.employeeNo)"));
+  assert.ok(ui.includes("normalizeEmployeeSearch(employee.employeeName)"));
+  assert.ok(ui.includes("custody-employee-picker-dialog"));
+  assert.ok(ui.includes("custody-employee-picker-search"));
+  assert.ok(ui.includes("fromLookup=makeEmployeeLookup"));
+  assert.ok(ui.includes("toLookup=makeEmployeeLookup"));
   assert.ok(ui.includes("employeeLookup.getId()"));
-  assert.match(css, /custody-employee-results/);
+  assert.ok(css.includes("custody-employee-picker-row"));
 });
 
 test("employee and item Excel template import is permission-gated and audited", () => {
@@ -148,11 +149,12 @@ test("audit operation labels identify what was created, imported, changed or can
   assert.ok(ui.includes("العملية بالتفصيل"));
 });
 
-test("custody employee picker is compact, floating and does not expand the form", () => {
-  assert.ok(css.includes("position:absolute!important;top:calc(100% + .35rem)"));
-  assert.ok(css.includes("max-height:184px"));
-  assert.ok(css.includes(".custody-employee-lookup.is-open"));
-  assert.ok(ui.includes("matches.slice(0,8)"));
+test("employee picker modal has bounded dimensions and consistent control sizes", () => {
+  assert.ok(css.includes("dialog.custody-employee-picker-dialog"));
+  assert.ok(css.includes("max-height:min(48vh,420px)"));
+  assert.ok(css.includes("height:48px;min-height:48px"));
+  assert.ok(css.includes("width:min(760px,calc(100vw - 24px))"));
+  assert.ok(css.includes("min-height:50px"));
 });
 test("custody approval workflow supports submit, review, return and bulk approval", () => {
   assert.ok(store.includes('command==="submit"'));
@@ -164,14 +166,16 @@ test("custody approval workflow supports submit, review, return and bulk approva
   assert.ok(ui.includes("تعديل وإعادة الإرسال"));
   assert.ok(ui.includes("عرض التفاصيل"));
 });
-test("custody document essential values are mandatory on the server and form", () => {
+test("custody document essential fields are mandatory and narration is generated", () => {
   assert.ok(store.includes("قيمة الوحدة إلزامية"));
   assert.ok(store.includes("حدد عملة صحيحة"));
-  assert.ok(store.includes("حقل ملاحظات / سبب الحركة إلزامي"));
-  assert.ok(ui.includes("notes.required=true"));
+  assert.ok(store.includes("رقم المرجع إلزامي"));
+  assert.ok(ui.includes("reference.required=true"));
   assert.ok(ui.includes("value.required=true"));
   assert.ok(ui.includes("currency.required=true"));
   assert.ok(ui.includes("qty.required=true"));
+  assert.ok(ui.includes("notes.readOnly=true"));
+  assert.ok(store.includes("narration:notes"));
 });
 
 
