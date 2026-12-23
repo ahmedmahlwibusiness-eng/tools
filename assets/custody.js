@@ -77,9 +77,9 @@ function formatCustodyNumber(value){
 }
 function showDocumentDetails(record){
  var dialog=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
- content.appendChild(el('h2',{text:'تفاصيل سند '+({issue:'تسليم',return:'إرجاع',transfer:'نقل'}[record.docType]||'عهدة')}));
+ content.appendChild(el('h2',{text:'تفاصيل سند '+({issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[record.docType]||'عهدة')}));
  var info=el('div',{className:'custody-statement-identity'});
- [['رقم السند',record.documentNo||record.id],['التاريخ',record.date],['الحالة',statusText(record.status)],['مدخل السجل',record.createdByName||'—']].forEach(function(pair){
+ [['رقم السند',record.documentNo||record.id],['رقم المرجع',record.referenceNo||'—'],['التاريخ',record.date],['الحالة',statusText(record.status)],['مدخل السجل',record.createdByName||'—']].forEach(function(pair){
   var cell=el('div',{className:'custody-statement-identity-item'});
   cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:safe(pair[1])}));info.appendChild(cell);
  });
@@ -356,7 +356,7 @@ async function renderDocuments(){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
   var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
-  var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل'}[r.docType]||r.docType;
+  var kind={issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[r.docType]||r.docType;
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
   var row=[r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
   if(canBulk)row.unshift(eligible.includes(r)?section._makeBulkCheckbox(r):'—');
@@ -374,15 +374,16 @@ function createDocument(existing){
  var isEdit=!!existing,isReturned=isEdit&&existing.status==='returned';
  var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});
  form.appendChild(el('h2',{text:isEdit?'تعديل سند '+(existing.documentNo||''):'إنشاء سند عهدة'}));
- var top=el('div',{className:'custody-form'}),type=el('select'),date=el('input'),notes=el('textarea');
- [['issue','تسليم'],['return','إرجاع'],['transfer','نقل']].forEach(function(x){type.appendChild(el('option',{value:x[0],text:x[1]}))});
+ var top=el('div',{className:'custody-form'}),type=el('select'),date=el('input'),reference=el('input'),notes=el('textarea');
+ [['issue','صرف عهدة'],['return','توريد عهدة'],['transfer','نقل عهدة'],['disposal','إتلاف عهدة']].forEach(function(x){type.appendChild(el('option',{value:x[0],text:x[1]}))});
  type.value=existing?existing.docType:'issue';type.required=true;
  date.type='date';date.required=true;date.value=existing?existing.date:new Date().toISOString().slice(0,10);
+ reference.type='text';reference.required=true;reference.maxLength=100;reference.placeholder='أدخل رقم المرجع';reference.value=existing?existing.referenceNo||'':'';
  function field(label,input,parent){
   var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:label}));w.appendChild(input);
   (parent||top).appendChild(w);return w;
  }
- field('نوع السند *',type);field('التاريخ *',date);
+ field('نوع السند *',type);field('التاريخ *',date);field('رقم المرجع *',reference);
  function normalizeEmployeeSearch(value){
   return String(value||'').trim().toLocaleLowerCase()
    .replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
@@ -480,7 +481,7 @@ function createDocument(existing){
  if(existing&&(existing.items||[]).length)existing.items.forEach(function(line){addLine(line)});else addLine();
  var addBtn=button('إضافة صنف آخر',function(){addLine()});
  var noteWrap=el('label',{className:'custody-field'});noteWrap.appendChild(el('span',{text:'ملاحظات / سبب الحركة *'}));
- notes.placeholder='اكتب سبب التسليم أو الإرجاع أو النقل (إلزامي)';notes.required=true;notes.minLength=3;
+ notes.placeholder='اكتب سبب صرف أو توريد أو نقل أو إتلاف العهدة (إلزامي)';notes.required=true;notes.minLength=3;
  notes.value=existing?existing.notes||'':'';noteWrap.appendChild(notes);
  form.appendChild(top);
  form.appendChild(el('div',{className:'custody-card-head'},[el('h3',{text:'أصناف السند'}),addBtn]));
@@ -511,8 +512,9 @@ function createDocument(existing){
    if(!fromLookup.getId()||!toLookup.getId()){setNotice('حدد الموظف السابق والموظف الجديد من نتائج البحث.','error');if(!fromLookup.getId())fromLookup.focus();else toLookup.focus();return}
    if(fromLookup.getId()===toLookup.getId()){setNotice('لا يمكن نقل العهدة إلى الموظف نفسه.','error');toLookup.focus();return}
   }
+  if(!reference.value.trim()){setNotice('رقم المرجع إلزامي.','error');reference.focus();return}
   if(notes.value.trim().length<3){setNotice('ملاحظات / سبب الحركة إلزامي (3 أحرف على الأقل).','error');notes.focus();return}
-  var data={docType:docType,date:date.value,employeeId:docType==='transfer'?'':employeeLookup.getId(),
+  var data={docType:docType,date:date.value,referenceNo:reference.value.trim(),employeeId:docType==='transfer'?'':employeeLookup.getId(),
    fromEmployeeId:docType==='transfer'?fromLookup.getId():'',toEmployeeId:docType==='transfer'?toLookup.getId():'',
    items:linesData,notes:notes.value,reason:notes.value};
   save.disabled=true;
@@ -603,14 +605,14 @@ function renderStatementPage(page,statement){
  section.appendChild(summary);
  var movementsCard=card('تفاصيل الحركة','تظهر كل حركة مع قيمة الأداة وقيمة الحركة والرصيد بعد الحركة.');
  var movementRows=(page.movements||[]).map(function(m){
-  return [m.date,m.documentNo,m.movementType,m.itemCode,m.itemName,
+  return [m.date,m.documentNo,m.referenceNo||'—',m.movementType,m.itemCode,m.itemName,
    m.direction==='in'?reportNumber(m.quantity):'—',
    m.direction==='out'?reportNumber(m.quantity):'—',
    reportMoney(m.unitValue,page.currency),reportValueSource(m.valueSource),
    m.valueKnown?reportMoney(Math.abs(m.movementValue),page.currency):'غير مسعر',
    reportNumber(m.balanceQuantity)];
  });
- movementsCard.appendChild(table(['التاريخ','رقم السند','نوع الحركة','كود الأداة','اسم الأداة','وارد','صادر','قيمة الوحدة','مصدر القيمة','قيمة الحركة','الرصيد'],movementRows));
+ movementsCard.appendChild(table(['التاريخ','رقم السند','رقم المرجع','نوع الحركة','كود الأداة','اسم الأداة','وارد','صادر','قيمة الوحدة','مصدر القيمة','قيمة الحركة','الرصيد'],movementRows));
  section.appendChild(movementsCard);
  var closingCard=card('تفصيل العهد القائمة','الأصناف التي لا يزال لها رصيد في عهدة الموظف بهذه العملة.');
  closingCard.appendChild(statementItemsTable(page.closing.items,page.currency));section.appendChild(closingCard);
@@ -676,7 +678,7 @@ function auditRecordLabel(event){
  return event.recordId||"—";
 }
 function auditOperationLabel(event){
- var data=event.after||event.before||{},type={issue:"تسليم",return:"إرجاع",transfer:"نقل"}[data.docType]||"";
+ var data=event.after||event.before||{},type={issue:"صرف عهدة",return:"توريد عهدة",transfer:"نقل عهدة",disposal:"إتلاف عهدة"}[data.docType]||"";
  if(event.action==="created"){
   if(event.entity==="employees")return "إضافة موظف جديد";
   if(event.entity==="items")return "إضافة صنف جديد";
