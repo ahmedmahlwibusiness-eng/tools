@@ -602,7 +602,7 @@ export class CustodyStore {
       if(command==="bulk_approve"){
         this.require(actor,perms,"documents.approve");
         const ids=Array.isArray(input.ids)?[...new Set(input.ids.map(x=>cleanText(x,100)).filter(Boolean))]:[];
-        if(!ids.length || ids.length>100) fail("حدد من 1 إلى 100 سند للاعتماد.");
+        if(!ids.length || ids.length>500) fail("يمكن اعتماد من 1 إلى 500 سند في العملية الواحدة.");
         const now=nowIso(),approved=[];
         this.ctx.storage.transactionSync(()=>{
           for(const id of ids){
