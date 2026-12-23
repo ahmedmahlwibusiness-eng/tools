@@ -607,7 +607,7 @@ export class CustodyStore {
         this.ctx.storage.transactionSync(()=>{
           for(const id of ids){
             const before=this.getRecord(id,"documents");
-            if(before.status!=="submitted" && before.status!=="draft") fail("السند "+(before.documentNo||id)+" ليس في انتظار الاعتماد.",409);
+            if(before.status!=="submitted") fail("السند "+(before.documentNo||id)+" لم يرسله منشئه بعد للاعتماد.",409);
             const doc=this.cleanDocument(before);
             this.checkBalance(doc);
             this.sql.exec("UPDATE custody_records SET status='approved',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
@@ -622,7 +622,7 @@ export class CustodyStore {
         const id=cleanText(input.id,100);
         this.require(actor,perms,"documents.approve");
         const before=this.getRecord(id,"documents");
-        if(before.status!=="submitted" && before.status!=="draft") fail("المستند ليس في انتظار الاعتماد.",409);
+        if(before.status!=="submitted") fail("المستند لم يرسله منشئه للاعتماد بعد.",409);
         const doc=this.cleanDocument(before);
         this.checkBalance(doc);
         const now=nowIso();
