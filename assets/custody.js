@@ -193,22 +193,66 @@ function showDocumentDetails(record){
  dialog.appendChild(content);D.body.appendChild(dialog);D.body.appendChild(printArea);
  dialog.addEventListener('close',function(){dialog.remove();printArea.remove()});dialog.showModal();
 }
+async function deleteCustodyRecord(kind,record,trigger){
+ var title=kind==='employees'?'الموظف':kind==='items'?'الصنف':'مسودة السند';
+ var reason=prompt('اكتب سبب حذف '+title+':');
+ if(reason===null)return;
+ if(reason.trim().length<3){setNotice('سبب الحذف إلزامي (3 أحرف على الأقل).','error');return}
+ if(!confirm('هل أنت متأكد من حذف '+title+'؟ سيبقى أثر العملية في سجل التدقيق.'))return;
+ var original=trigger.textContent;trigger.disabled=true;trigger.textContent='جارٍ الحذف...';
+ try{
+  await api({command:'delete',entity:kind,id:record.id,reason:reason.trim()});
+  await refresh();
+  setNotice('تم حذف '+title+' من القوائم التشغيلية مع الاحتفاظ بسجل التدقيق.','success');
+ }catch(error){
+  setNotice(error.message||'تعذر حذف السجل.','error');
+  trigger.disabled=false;trigger.textContent=original;
+ }
+}
 function recordActions(kind,r){
  var box=el('div',{className:'custody-actions'});
- if(r.isDeleted){if(isAdmin())box.appendChild(button('استعادة',async function(){if(!confirm('استعادة هذا السجل إلى القوائم النشطة؟'))return;try{await api({command:'restore',entity:kind,id:r.id});await renderTab();setNotice('تمت استعادة السجل.','success')}catch(e){setNotice(e.message,'error')}},'primary'));return box}
+ if(r.isDeleted){
+  if(isAdmin())box.appendChild(button('استعادة',async function(){
+   var trigger=this;if(!confirm('استعادة هذا السجل إلى القوائم النشطة؟'))return;
+   trigger.disabled=true;try{await api({command:'restore',entity:kind,id:r.id});await renderTab();setNotice('تمت استعادة السجل.','success')}
+   catch(error){setNotice(error.message,'error');trigger.disabled=false}
+  },'primary'));
+  return box;
+ }
  if((kind==='employees'||kind==='items')&&can(kind+'.edit'))box.appendChild(button('تعديل',function(){editRecord(kind,r)}));
- if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',async function(){var reason=prompt('اكتب سبب حذف السجل:');if(reason===null)return;try{await api({command:'delete',entity:kind,id:r.id,reason:reason});await refresh();setNotice('تم حذف السجل من القوائم مع الاحتفاظ بأثره.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+ if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',function(){deleteCustodyRecord(kind,r,this)},'danger'));
  if(kind==='documents'){
   box.appendChild(button('عرض التفاصيل',function(){showDocumentDetails(r)}));
   var owner=documentOwner(r);
   if(owner&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
-  if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;try{await api({command:'submit',id:r.id});await refresh();setNotice('تم إرسال السند للاعتماد.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
+  if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){
+   var trigger=this;if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;
+   trigger.disabled=true;
+   try{await api({command:'submit',id:r.id});await refresh();setNotice('تم إرسال السند للاعتماد.','success')}
+   catch(error){setNotice(error.message,'error');trigger.disabled=false}
+  },'primary'));
   if(r.status==='submitted'&&can('documents.approve')){
-   box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
-   box.appendChild(button('إرجاع للتعديل',async function(){var reason=prompt('اكتب سبب إعادة السند إلى منشئه للتعديل:');if(reason===null)return;if(reason.trim().length<3){setNotice('سبب الإرجاع إلزامي (3 أحرف على الأقل).','error');return}try{await api({command:'return_for_correction',id:r.id,reason:reason});await refresh();setNotice('أُعيد السند إلى منشئه.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+   box.appendChild(button('اعتماد',async function(){
+    var trigger=this;trigger.disabled=true;
+    try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}
+    catch(error){setNotice(error.message,'error');trigger.disabled=false}
+   },'primary'));
+   box.appendChild(button('إرجاع للتعديل',async function(){
+    var reason=prompt('اكتب سبب إعادة السند إلى منشئه للتعديل:');if(reason===null)return;
+    if(reason.trim().length<3){setNotice('سبب الإرجاع إلزامي (3 أحرف على الأقل).','error');return}
+    var trigger=this;trigger.disabled=true;
+    try{await api({command:'return_for_correction',id:r.id,reason:reason.trim()});await refresh();setNotice('أُعيد السند إلى منشئه.','success')}
+    catch(error){setNotice(error.message,'error');trigger.disabled=false}
+   },'danger'));
   }
-  if(owner&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',async function(){var reason=prompt('اكتب سبب حذف مسودة السند:');if(reason===null)return;try{await api({command:'delete',entity:'documents',id:r.id,reason:reason});await refresh();setNotice('تم حذف المسودة.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
-  if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;try{await api({command:'cancel',id:r.id,reason:reason});await refresh();setNotice('تم إلغاء السند.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+  if(owner&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',function(){deleteCustodyRecord('documents',r,this)},'danger'));
+  if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){
+   var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;
+   if(reason.trim().length<3){setNotice('سبب الإلغاء إلزامي (3 أحرف على الأقل).','error');return}
+   var trigger=this;trigger.disabled=true;
+   try{await api({command:'cancel',id:r.id,reason:reason.trim()});await refresh();setNotice('تم إلغاء السند.','success')}
+   catch(error){setNotice(error.message,'error');trigger.disabled=false}
+  },'danger'));
  }
  return box;
 }
