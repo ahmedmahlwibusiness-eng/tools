@@ -68,6 +68,10 @@ export class CustodyStore {
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS ix_custody_audit_record ON custody_audit(record_id,occurred_at)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS ix_custody_audit_time ON custody_audit(occurred_at)");
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS custody_sequences (
+      sequence_year INTEGER PRIMARY KEY,
+      last_number INTEGER NOT NULL DEFAULT 0
+    )`);
   }
   response(data,status=200){
     return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
@@ -83,7 +87,14 @@ export class CustodyStore {
     const rows=this.sql.exec("SELECT permissions_json FROM custody_permissions WHERE actor_key = ?",actor.key).toArray();
     if(!rows.length) return READ_PERMISSIONS.slice();
     const saved=parseJson(rows[0].permissions_json,[]);
-    return Array.isArray(saved) ? saved.filter(p=>ALL_PERMISSIONS.includes(p) && p!=="permissions.manage") : READ_PERMISSIONS.slice();
+    if (!Array.isArray(saved)) return READ_PERMISSIONS.slice();
+    const granted = new Set(saved.filter(p=>ALL_PERMISSIONS.includes(p) && p!=="permissions.manage"));
+    if (["employees.add","employees.edit","employees.delete"].some(p=>granted.has(p))) granted.add("employees.view");
+    if (["items.add","items.edit","items.delete"].some(p=>granted.has(p))) granted.add("items.view");
+    if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>granted.has(p))) {
+      granted.add("documents.view"); granted.add("employees.view"); granted.add("items.view");
+    }
+    return [...granted];
   }
   require(actor,permissions,permission){
     if(actor.isAdmin || permissions.includes(permission)) return;
@@ -234,6 +245,12 @@ export class CustodyStore {
         }
         const id=newId(kind.slice(0,-1)),now=nowIso(),status=kind==="documents"?"draft":"active";
         this.ctx.storage.transactionSync(()=>{
+          if(kind==="documents"){
+            const year=Number(payload.date.slice(0,4));
+            this.sql.exec("INSERT INTO custody_sequences(sequence_year,last_number) VALUES(?,0) ON CONFLICT(sequence_year) DO NOTHING",year);
+            const sequence=this.sql.exec("UPDATE custody_sequences SET last_number=last_number+1 WHERE sequence_year=? RETURNING last_number",year).toArray()[0];
+            payload.documentNo="CUS-"+year+"-"+String(sequence.last_number).padStart(6,"0");
+          }
           this.sql.exec("INSERT INTO custody_records(record_id,entity_type,payload_json,status,is_deleted,created_by,created_by_name,created_at,updated_by,updated_by_name,updated_at,revision) VALUES(?,?,?,?,0,?,?,?,?,?,?,1)",
             id,kind,JSON.stringify(payload),status,actor.key,actor.name,now,actor.key,actor.name,now);
           this.audit(id,kind,"created",actor,null,payload);
@@ -331,7 +348,13 @@ export class CustodyStore {
         if(!actor.isAdmin) fail("إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط.",403);
         const targetKey=cleanText(input.targetKey,180),targetName=cleanText(input.targetName,120),incoming=Array.isArray(input.permissions)?input.permissions:[];
         if(!/^(i:|f:)[^\s]{1,170}$/.test(targetKey)) fail("معرّف المستخدم المستهدف غير صالح.");
-        const clean=incoming.filter((p,index)=>ALL_PERMISSIONS.includes(p) && p!=="permissions.manage" && incoming.indexOf(p)===index);
+        const cleanSet=new Set(incoming.filter(p=>ALL_PERMISSIONS.includes(p) && p!=="permissions.manage"));
+        if (["employees.add","employees.edit","employees.delete"].some(p=>cleanSet.has(p))) cleanSet.add("employees.view");
+        if (["items.add","items.edit","items.delete"].some(p=>cleanSet.has(p))) cleanSet.add("items.view");
+        if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>cleanSet.has(p))) {
+          cleanSet.add("documents.view"); cleanSet.add("employees.view"); cleanSet.add("items.view");
+        }
+        const clean=[...cleanSet];
         if(clean.length>ALL_PERMISSIONS.length) fail("عدد الصلاحيات غير صالح.");
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
