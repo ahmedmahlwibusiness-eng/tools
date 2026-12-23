@@ -571,7 +571,7 @@ export class CustodyStore {
         const id=cleanText(input.id,100);
         this.require(actor,perms,"documents.add");
         const before=this.getRecord(id,"documents");
-        if(!["draft","returned"].includes(before.status)) fail("هذا السند ليس مسودة قابلة للإرسال.",409);
+        if(before.status!=="draft") fail("هذا السند ليس مسودة قابلة للإرسال. السند المعاد يجب تعديله ثم استخدام زر إعادة الإرسال.",409);
         if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك إرسال سند أنشأه مستخدم آخر.",403);
         this.cleanDocument(before);
         const now=nowIso(),payload={...before,returnReason:""};
