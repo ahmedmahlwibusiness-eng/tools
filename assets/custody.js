@@ -190,7 +190,7 @@ function showDocumentDetails(record,printOnly){
   return;
  }
  var actions=el('div',{className:'custody-actions custody-detail-actions'});
- actions.appendChild(button('طباعة السند',function(){showDocumentDetails(record,true)},'primary'));
+ actions.appendChild(button('طباعة السند',function(){dialog.close();showDocumentDetails(record,true)},'primary'));
  if(can('documents.approve')&&record.status==='submitted'){
   actions.appendChild(button('اعتماد السند',async function(){
    var approveButton=actions.querySelectorAll('button')[1];approveButton.disabled=true;

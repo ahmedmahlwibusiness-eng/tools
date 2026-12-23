@@ -300,7 +300,11 @@ test("custody voucher print includes reference, employee, created by and created
   assert.ok(ui.includes("custody-voucher-print-table"));
   assert.ok(ui.includes("custody-voucher-print-copyright"));
   assert.ok(ui.includes("جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات"));
-  assert.ok(ui.includes("window.setTimeout(function(){window.print()},150)"));
+  assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
+  assert.ok(ui.includes("if(printOnly){"));
+  assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
+  assert.ok(ui.includes("try{window.print()}"));
+  assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
   assert.ok(css.includes(".custody-voucher-print-copyright"));
   assert.ok(css.includes("body>.custody-voucher-print"));
   assert.ok(css.includes("@page{size:A4 portrait"));
@@ -396,7 +400,7 @@ test("system administrator can edit, submit and delete draft custody vouchers cr
   assert.ok(store.includes('if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);'));
   assert.ok(store.includes('if(command==="delete")'));
   assert.ok(store.includes('if(command==="restore")'));
-  assert.ok(store.includes('if(before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);'));
+  assert.ok(store.includes('if(kind==="documents" && before.status!=="draft") fail("لا يمكن حذف سند معتمد أو ملغى؛ استخدم الإلغاء الموثق.",409);'));
 });
 
 test("voucher print can run directly without opening a details modal or using a delayed print call", () => {
@@ -406,7 +410,7 @@ test("voucher print can run directly without opening a details modal or using a 
   assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
   assert.ok(ui.includes("try{window.print()}"));
   assert.ok(ui.includes("showDocumentDetails(r,true)"));
-  assert.ok(ui.includes("showDocumentDetails(record,true)"));
+  assert.ok(ui.includes("dialog.close();showDocumentDetails(record,true)"));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
   assert.ok(css.includes("body>.custody-voucher-print"));
 });
