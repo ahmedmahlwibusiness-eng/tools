@@ -62,7 +62,7 @@ test("document numbering and stock balance protections are present", () => {
   assert.match(store, /payload\.documentNo="CUS-"/);
   assert.match(store, /UPDATE custody_sequences SET last_number=last_number\+1/);
   assert.match(store, /const requested=new Map\(\)/);
-  assert.match(store, /\["issue","return","transfer"\]/);
+  assert.match(store, /\["issue","return","transfer","disposal"\]/);
   assert.doesNotMatch(store, /inventory/);
   assert.match(store, /this\.balances\(id\)/);
   assert.match(store, /لا يمكن إلغاء السند لأن كمياته استُخدمت في حركات لاحقة/);
@@ -245,7 +245,7 @@ test("custody vouchers have the required external reference number", () => {
 });
 test("custody document types include disposal and updated operational labels", () => {
   assert.ok(store.includes('["issue","return","transfer","disposal"]'));
-  assert.ok(store.includes('doc.docType==="return" || d.docType==="disposal"'));
+  assert.ok(store.includes('d.docType==="return" || d.docType==="disposal"'));
   assert.ok(store.includes('doc.docType!=="disposal"'));
   assert.ok(store.includes('movementType="إتلاف عهدة"'));
   assert.ok(ui.includes("['issue','صرف عهدة']"));
