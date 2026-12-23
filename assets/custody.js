@@ -328,6 +328,12 @@ function createDocument(){
   qty.type='number';qty.min='0.001';qty.step='0.001';qty.placeholder='الكمية';
   value.type='number';value.min='0';value.step='0.0001';value.placeholder='قيمة الوحدة';
   currency.appendChild(el('option',{value:'YER',text:'YER'}));currency.appendChild(el('option',{value:'SAR',text:'SAR'}));
+  item.addEventListener('change',function(){
+   var selectedItem=items.find(function(x){return x.id===item.value});
+   if(!selectedItem)return;
+   if(!value.value && selectedItem.referenceValue!==null && selectedItem.referenceValue!==undefined && selectedItem.referenceValue!=="")value.value=selectedItem.referenceValue;
+   if(selectedItem.currency && ['YER','SAR'].includes(String(selectedItem.currency).toUpperCase()))currency.value=String(selectedItem.currency).toUpperCase();
+  });
   [['الصنف',item],['الكمية',qty],['قيمة الوحدة',value],['العملة',currency],['حذف',remove]].forEach(function(x){
    var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:x[0]}));w.appendChild(x[1]);row.appendChild(w);
   });
@@ -505,6 +511,47 @@ function renderReports(){
  actions.appendChild(generate);form.appendChild(actions);
  var output=el('div',{className:'custody-statement-output'});
  statementCard.appendChild(form);statementCard.appendChild(output);panel.appendChild(statementCard);
+}
+function auditEntityLabel(entity){
+ return {employees:"موظف",items:"صنف",documents:"سند عهدة",permissions:"صلاحيات مستخدم"}[entity]||"سجل";
+}
+function auditRecordLabel(event){
+ var data=event.after||event.before||{},entity=event.entity;
+ if(entity==="employees")return "الموظف: "+(data.employeeName||"غير محدد")+" — الرقم الوظيفي: "+(data.employeeNo||event.recordId);
+ if(entity==="items")return "الصنف: "+(data.itemName||"غير محدد")+" — الكود: "+(data.itemCode||event.recordId);
+ if(entity==="documents"){
+  var type={issue:"تسليم",return:"إرجاع",transfer:"نقل"}[data.docType]||"عهدة";
+  var employee=(state.data.employees||[]).find(function(x){return x.id===data.employeeId});
+  var from=(state.data.employees||[]).find(function(x){return x.id===data.fromEmployeeId});
+  var to=(state.data.employees||[]).find(function(x){return x.id===data.toEmployeeId});
+  var who=data.docType==="transfer"?((from&&from.employeeName)||data.fromEmployeeId||"—")+" ← "+((to&&to.employeeName)||data.toEmployeeId||"—"):((employee&&employee.employeeName)||data.employeeId||"—");
+  return "سند "+type+" رقم "+(data.documentNo||event.recordId)+" — "+who;
+ }
+ if(entity==="permissions")return "مستخدم: "+(event.recordId||"غير محدد");
+ return event.recordId||"—";
+}
+function auditOperationLabel(event){
+ var data=event.after||event.before||{},type={issue:"تسليم",return:"إرجاع",transfer:"نقل"}[data.docType]||"";
+ if(event.action==="created"){
+  if(event.entity==="employees")return "إضافة موظف جديد";
+  if(event.entity==="items")return "إضافة صنف جديد";
+  if(event.entity==="documents")return "إنشاء سند "+type;
+  return "إنشاء "+auditEntityLabel(event.entity);
+ }
+ if(event.action==="updated"){
+  if(event.entity==="employees")return "تعديل بيانات موظف";
+  if(event.entity==="items")return "تعديل بيانات صنف";
+  if(event.entity==="documents")return "تعديل مسودة سند "+type;
+  return "تعديل بيانات "+auditEntityLabel(event.entity);
+ }
+ if(event.action==="imported_created")return "استيراد "+auditEntityLabel(event.entity)+" جديد من Excel";
+ if(event.action==="imported_updated")return "تحديث بيانات "+auditEntityLabel(event.entity)+" من Excel";
+ if(event.action==="deleted")return "حذف منطقي لـ "+auditEntityLabel(event.entity);
+ if(event.action==="restored")return "استعادة "+auditEntityLabel(event.entity)+" من المحذوفات";
+ if(event.action==="approved")return "اعتماد سند "+type;
+ if(event.action==="cancelled")return "إلغاء سند "+type;
+ if(event.action==="permissions")return "تعديل صلاحيات مستخدم";
+ return "عملية على "+auditEntityLabel(event.entity);
 }
 async function renderAudit(){
  var node=card('سجل التدقيق','يوضح نوع السجل وبيانه والعملية المحددة ومن نفذها ووقت التنفيذ وسببها.');
