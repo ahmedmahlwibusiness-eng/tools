@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=14"));
+  assert.ok(page.includes("assets/custody.js?v=16"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -172,4 +172,22 @@ test("custody document essential values are mandatory on the server and form", (
   assert.ok(ui.includes("value.required=true"));
   assert.ok(ui.includes("currency.required=true"));
   assert.ok(ui.includes("qty.required=true"));
+});
+
+
+test("item master data requires a reference price and a currency", () => {
+  assert.ok(store.includes("سعر الوحدة المرجعي إلزامي"));
+  assert.ok(store.includes("عملة الصنف إلزامية"));
+  assert.ok(ui.includes("سعر الوحدة المرجعي*"));
+  assert.ok(ui.includes("العملة (YER/SAR)*"));
+  assert.ok(ui.includes("label:'سعر الوحدة المرجعي',type:'number',required:true"));
+  assert.ok(ui.includes("label:'العملة',required:true"));
+});
+test("document workflow keeps creator records private and shows separate queue counts", () => {
+  assert.ok(store.includes("visibleDocuments=actor.isAdmin||perms.includes(\\"documents.approve\\")?documents:documents.filter(x=>x.createdBy===actor.key)"));
+  assert.ok(store.includes("submittedDocuments:documents.filter(x=>x.status===\\"submitted\\").length"));
+  assert.ok(store.includes("returnedDocuments:documents.filter(x=>x.status===\\"returned\\").length"));
+  assert.ok(ui.includes("بانتظار الاعتماد"));
+  assert.ok(ui.includes("معادة للتعديل"));
+  assert.ok(ui.includes("state.data.actor.key"));
 });
