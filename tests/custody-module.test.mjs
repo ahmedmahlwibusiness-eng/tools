@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=17"));
+  assert.ok(page.includes("assets/custody.js?v=18"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -199,4 +199,20 @@ test("only submitted custody documents enter the manager approval queue", () => 
   assert.ok(store.includes('if(before.status!=="submitted") fail("المستند لم يرسله منشئه للاعتماد بعد.",409);'));
   assert.ok(ui.includes("r.status==='submitted'&&can('documents.approve')"));
   assert.ok(ui.includes("!r.isDeleted&&r.status==='submitted'"));
+});
+
+
+test("custody document detail modal offers approve and return-for-correction actions", () => {
+  assert.ok(ui.includes("اعتماد السند"));
+  assert.ok(ui.includes("رفض الاعتماد وإرجاع للتعديل"));
+  assert.ok(ui.includes("return_for_correction"));
+  assert.ok(ui.includes("تعديل السند وإعادة الإرسال"));
+  assert.ok(ui.includes("can('documents.approve')&&record.status==='submitted'"));
+});
+test("custody detail and statement numbers use Western digits, grouping and two decimals", () => {
+  assert.ok(ui.includes("new Intl.NumberFormat('en-US',{useGrouping:true,minimumFractionDigits:2,maximumFractionDigits:2})"));
+  assert.ok(ui.includes("formatCustodyNumber(line.quantity)"));
+  assert.ok(ui.includes("formatCustodyNumber(line.unitValue)"));
+  assert.ok(ui.includes("return formatCustodyNumber(Number(value||0));"));
+  assert.ok(ui.includes("return formatCustodyNumber(value)+"));
 });
