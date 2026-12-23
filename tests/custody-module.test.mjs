@@ -36,7 +36,7 @@ test("custody store captures create, update, and deletion attribution", () => {
     "delete_reason TEXT"
   ]) assert.ok(store.includes(column), "missing audit metadata column: " + column);
   assert.match(store, /this\.audit\(id,kind,"created",actor,null,payload\)/);
-  assert.match(store, /this\.audit\(id,kind,"updated",actor,before,payload\)/);
+  assert.ok(store.includes('this.audit(id,kind,"updated",actor,before,{...payload,status:nextStatus})'));
   assert.match(store, /this\.audit\(id,kind,"deleted",actor,before,null,reason\)/);
   assert.match(store, /this\.audit\(id,kind,"restored",actor/);
 });
@@ -94,7 +94,7 @@ test("Excel templates are generated right-to-left", () => {
   assert.match(ui, /wb\\.Workbook=wb\\.Workbook\\|\\|\\{\\};wb\\.Workbook\\.Views=\\[\\{RTL:true\\}\\]/);
 });
 test("voucher employee fields search by employee number or similar name", () => {
-  assert.ok(ui.includes("function makeEmployeeLookup(label,placeholder)"));
+  assert.ok(ui.includes("function makeEmployeeLookup(label)"));
   assert.match(ui, /employeeNo/);
   assert.match(ui, /employeeName/);
   assert.match(ui, /ابحث باسم الموظف أو الرقم الوظيفي/);
