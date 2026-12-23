@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=19"));
+  assert.ok(page.includes("assets/custody.js?v=20"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -225,4 +225,41 @@ test("manager can approve all pending submitted documents or only checkbox-selec
   assert.ok(ui.includes("eligible.map(function(r){return r.id})"));
   assert.ok(ui.includes("Array.from(selected)"));
   assert.ok(store.includes("ids.length>500"));
+});
+
+
+test("custody employee dropdown is constrained to its field and stays inside the dialog", () => {
+  assert.ok(css.includes("width:100%!important"));
+  assert.ok(css.includes("left:0!important"));
+  assert.ok(css.includes("max-width:100%!important"));
+  assert.ok(css.includes("max-height:176px!important"));
+});
+test("custody vouchers have the required external reference number", () => {
+  assert.ok(store.includes("const referenceNo=cleanText(d.referenceNo,100)"));
+  assert.ok(store.includes('if(!referenceNo) fail("رقم المرجع إلزامي.")'));
+  assert.ok(store.includes("return {docType:type,date,referenceNo,employeeId"));
+  assert.ok(ui.includes("field('رقم المرجع *',reference)"));
+  assert.ok(ui.includes("referenceNo:reference.value.trim()"));
+  assert.ok(ui.includes("m.referenceNo||'—'"));
+  assert.ok(ui.includes("['التاريخ','رقم السند','رقم المرجع','نوع الحركة'"));
+});
+test("custody document types include disposal and updated operational labels", () => {
+  assert.ok(store.includes('["issue","return","transfer","disposal"]'));
+  assert.ok(store.includes('doc.docType==="return" || d.docType==="disposal"'));
+  assert.ok(store.includes('doc.docType!=="disposal"'));
+  assert.ok(store.includes('movementType="إتلاف عهدة"'));
+  assert.ok(ui.includes("['issue','صرف عهدة']"));
+  assert.ok(ui.includes("['return','توريد عهدة']"));
+  assert.ok(ui.includes("['transfer','نقل عهدة']"));
+  assert.ok(ui.includes("['disposal','إتلاف عهدة']"));
+});
+test("single and bulk approvals are available only to authorized approvers", () => {
+  assert.ok(store.includes('if(command==="approve")'));
+  assert.ok(store.includes('if(command==="bulk_approve")'));
+  assert.ok(store.includes('this.require(actor,perms,"documents.approve")'));
+  assert.ok(ui.includes("api({command:'approve',id:record.id})"));
+  assert.ok(ui.includes("api({command:'bulk_approve',ids:ids})"));
+  assert.ok(ui.includes("اعتماد الكل ('+eligible.length+')"));
+  assert.ok(ui.includes("اعتماد المحدد (0)"));
+  assert.ok(ui.includes("data-bulk-document"));
 });
