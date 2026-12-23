@@ -147,3 +147,29 @@ test("audit operation labels identify what was created, imported, changed or can
   assert.ok(ui.includes("استيراد "));
   assert.ok(ui.includes("العملية بالتفصيل"));
 });
+
+test("custody employee picker is compact, floating and does not expand the form", () => {
+  assert.ok(css.includes("position:absolute!important;top:calc(100% + .35rem)"));
+  assert.ok(css.includes("max-height:184px"));
+  assert.ok(css.includes(".custody-employee-lookup.is-open"));
+  assert.ok(ui.includes("matches.slice(0,8)"));
+});
+test("custody approval workflow supports submit, review, return and bulk approval", () => {
+  assert.ok(store.includes('command==="submit"'));
+  assert.ok(store.includes('command==="return_for_correction"'));
+  assert.ok(store.includes('command==="bulk_approve"'));
+  assert.ok(ui.includes("تحديد كل السندات المنتظرة"));
+  assert.ok(ui.includes("اعتماد المحدد"));
+  assert.ok(ui.includes("إرجاع للتعديل"));
+  assert.ok(ui.includes("تعديل وإعادة الإرسال"));
+  assert.ok(ui.includes("عرض التفاصيل"));
+});
+test("custody document essential values are mandatory on the server and form", () => {
+  assert.ok(store.includes("قيمة الوحدة إلزامية"));
+  assert.ok(store.includes("حدد عملة صحيحة"));
+  assert.ok(store.includes("حقل ملاحظات / سبب الحركة إلزامي"));
+  assert.ok(ui.includes("notes.required=true"));
+  assert.ok(ui.includes("value.required=true"));
+  assert.ok(ui.includes("currency.required=true"));
+  assert.ok(ui.includes("qty.required=true"));
+});
