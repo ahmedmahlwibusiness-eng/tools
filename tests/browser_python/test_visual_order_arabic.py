@@ -55,5 +55,6 @@ def test_debit_column_empty_on_a_page_is_not_treated_as_spacer():
 def test_currency_abbreviations_do_not_match_inside_words(label, code):
     converter_path = ENGINE.with_name("pdf_to_excel.py")
     converter_spec = importlib.util.spec_from_file_location("currency_converter", converter_path)
+    converter = importlib.util.module_from_spec(converter_spec)
     converter_spec.loader.exec_module(converter)
     assert converter._currency_header_candidates(label) == [code]
