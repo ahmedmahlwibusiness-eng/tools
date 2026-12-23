@@ -98,8 +98,8 @@ test("employee and item Excel template import is permission-gated and audited", 
   assert.match(store, /استيراد Excel/);
   assert.match(store, /this\.audit\(entry\.recordId,kind,"imported_updated"/);
   assert.match(store, /this\.audit\(id,kind,"imported_created"/);
-  assert.match(ui, /تنزيل نموذج Excel/);
-  assert.match(ui, /رفع ملف Excel/);
+  assert.match(ui, /تنزيل نموذج '+subject/);
+  assert.match(ui, /رفع قاعدة '+subject/);
   assert.match(ui, /preview_import/);
   assert.match(ui, /اعتماد الاستيراد/);
   assert.match(ui, /نموذج_استيراد_الموظفين\.xlsx/);
