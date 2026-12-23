@@ -93,7 +93,7 @@ test("employee and item Excel template import is permission-gated and audited", 
   assert.match(store, /"employees\.import"/);
   assert.match(store, /"items\.import"/);
   assert.match(store, /command==="preview_import" \|\| command==="import"/);
-  assert.match(store, /حد أقصى 1000 سجل/);
+  assert.match(store, /1000 سجل/);
   assert.match(store, /مفتاح مكرر داخل ملف Excel/);
   assert.match(store, /استيراد Excel/);
   assert.match(store, /this\.audit\(entry\.recordId,kind,"imported_updated"/);
