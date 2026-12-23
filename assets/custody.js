@@ -465,12 +465,14 @@ async function renderDocuments(){
 }
 
 function formatCustodyDocumentDate(value){
- var match=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(value||''));
- if(!match)return value||'—';
+ var parts=String(value||'').split('-');
+ if(parts.length!==3||parts[0].length!==4||parts[1].length!==2||parts[2].length!==2)return value||'—';
+ var year=Number(parts[0]),month=Number(parts[1]),day=Number(parts[2]);
+ if(!Number.isInteger(year)||month<1||month>12||day<1||day>31)return value||'—';
+ var parsed=new Date(year,month-1,day);
+ if(parsed.getFullYear()!==year||parsed.getMonth()!==month-1||parsed.getDate()!==day)return value||'—';
  var months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
- var monthIndex=Number(match[2])-1;
- if(monthIndex<0||monthIndex>11)return value;
- return String(Number(match[3]))+' / '+months[monthIndex]+' / '+match[1];
+ return String(day)+' / '+months[month-1]+' / '+String(year);
 }
 function localDateInputValue(){
  var d=new Date();

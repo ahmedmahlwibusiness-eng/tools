@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=25"));
+  assert.ok(page.includes("assets/custody.js?v=26"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -349,7 +349,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=10"));
-  assert.ok(page.includes("assets/custody.js?v=25"));
+  assert.ok(page.includes("assets/custody.js?v=26"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -372,4 +372,15 @@ test("issue custody can be recorded without a prior employee balance", () => {
   assert.ok(ui.includes("var restricted=type.value!=='issue'"));
   assert.ok(ui.includes("if(docType!=='issue'){ // صرف العهدة مسموح دون رصيد سابق في هذا النظام المساعد."));
   assert.ok(store.includes('if(doc.docType==="issue") return;'));
+});
+
+
+test("Arabic custody date formatter renders day, month name, and year", () => {
+  const start = ui.indexOf("function formatCustodyDocumentDate(value){");
+  const end = ui.indexOf("\\nfunction localDateInputValue()", start);
+  assert.ok(start >= 0 && end > start);
+  const formatter = new Function(ui.slice(start, end) + "\\nreturn formatCustodyDocumentDate;")();
+  assert.equal(formatter("2026-12-24"), "24 / ديسمبر / 2026");
+  assert.equal(formatter("2024-02-29"), "29 / فبراير / 2024");
+  assert.equal(formatter("2026-02-31"), "2026-02-31");
 });
