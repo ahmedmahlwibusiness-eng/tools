@@ -88,3 +88,20 @@ test("custody Durable Object has a SQLite binding and a migration", () => {
   assert.match(wrangler, /class_name = "CustodyStore"/);
   assert.match(wrangler, /tag = "v7"[\s\S]*new_sqlite_classes = \["CustodyStore"\]/);
 });
+
+test("employee and item Excel template import is permission-gated and audited", () => {
+  assert.match(store, /"employees\.import"/);
+  assert.match(store, /"items\.import"/);
+  assert.match(store, /command==="preview_import" \|\| command==="import"/);
+  assert.match(store, /حد أقصى 1000 سجل/);
+  assert.match(store, /مفتاح مكرر داخل ملف Excel/);
+  assert.match(store, /استيراد Excel/);
+  assert.match(store, /this\.audit\(entry\.recordId,kind,"imported_updated"/);
+  assert.match(store, /this\.audit\(id,kind,"imported_created"/);
+  assert.match(ui, /تنزيل نموذج Excel/);
+  assert.match(ui, /رفع ملف Excel/);
+  assert.match(ui, /preview_import/);
+  assert.match(ui, /اعتماد الاستيراد/);
+  assert.match(ui, /نموذج_استيراد_الموظفين\.xlsx/);
+  assert.match(ui, /نموذج_استيراد_الأصناف\.xlsx/);
+});
