@@ -414,11 +414,14 @@ export class CustodyStore {
         const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents");
         const summary={employees:employees.length,items:items.length,documents:documents.length,
           draftDocuments:documents.filter(x=>x.status==="draft").length,
+          submittedDocuments:documents.filter(x=>x.status==="submitted").length,
+          returnedDocuments:documents.filter(x=>x.status==="returned").length,
           approvedDocuments:documents.filter(x=>x.status==="approved").length};
+        const visibleDocuments=actor.isAdmin||perms.includes("documents.approve")?documents:documents.filter(x=>x.createdBy===actor.key);
         return this.response({ok:true,actor:{key:actor.key,name:actor.name,isAdmin:actor.isAdmin},permissions:perms,summary,
           employees:perms.includes("employees.view")||actor.isAdmin?employees:[],
           items:perms.includes("items.view")||actor.isAdmin?items:[],
-          documents:perms.includes("documents.view")||actor.isAdmin?documents:[],
+          documents:perms.includes("documents.view")||actor.isAdmin?visibleDocuments:[],
           canViewAudit:actor.isAdmin||perms.includes("audit.view"),canManagePermissions:actor.isAdmin,
           permissionCatalog:ALL_PERMISSIONS.map(id=>({id,label:id}))},200);
       }
