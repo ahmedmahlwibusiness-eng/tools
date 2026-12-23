@@ -318,12 +318,21 @@ async function renderDocuments(){
   selectAllWrap.appendChild(selectAll);selectAllWrap.appendChild(el('span',{text:'تحديد كل السندات المنتظرة'}));
   var bulkBtn=button('اعتماد المحدد (0)',async function(){
    var ids=Array.from(selected);if(!ids.length)return;
-   if(!confirm('سيتم اعتماد '+ids.length+' سند. هل تريد المتابعة؟'))return;
-   bulkBtn.disabled=true;
-   try{var result=await api({command:'bulk_approve',ids:ids});await refresh();setNotice('تم اعتماد '+result.approved+' سند.','success')}
-   catch(e){setNotice(e.message,'error');bulkBtn.disabled=false}
+   if(!confirm('سيتم اعتماد '+ids.length+' سند من السندات المحددة. هل تريد المتابعة؟'))return;
+   bulkBtn.disabled=true;approveAllBtn.disabled=true;
+   try{var result=await api({command:'bulk_approve',ids:ids});await refresh();setNotice('تم اعتماد '+result.approved+' سند من المحدد.','success')}
+   catch(e){setNotice(e.message,'error');bulkBtn.disabled=false;approveAllBtn.disabled=false}
   },'primary');
   bulkBtn.disabled=true;
+  var approveAllBtn=button('اعتماد الكل ('+eligible.length+')',async function(){
+   if(!eligible.length)return;
+   if(eligible.length>500){setNotice('عدد السندات يتجاوز الحد الأقصى للاعتماد الجماعي (500). استخدم التحديد على دفعات.','error');return}
+   if(!confirm('سيتم اعتماد جميع السندات المنتظرة وعددها '+eligible.length+' سند. هل تريد المتابعة؟'))return;
+   approveAllBtn.disabled=true;bulkBtn.disabled=true;
+   try{var result=await api({command:'bulk_approve',ids:eligible.map(function(r){return r.id})});await refresh();setNotice('تم اعتماد جميع السندات: '+result.approved+' سند.','success')}
+   catch(e){setNotice(e.message,'error');approveAllBtn.disabled=false;bulkBtn.disabled=selected.size===0}
+  },'primary');
+  approveAllBtn.disabled=eligible.length===0||eligible.length>500;
   function syncBulk(){
    bulkBtn.textContent='اعتماد المحدد ('+selected.size+')';bulkBtn.disabled=selected.size===0;
    selectAll.checked=eligible.length>0&&selected.size===eligible.length;
@@ -334,7 +343,7 @@ async function renderDocuments(){
    $$('[data-bulk-document]',bulkBar).forEach(function(input){input.checked=selected.has(input.value)});
    syncBulk();
   });
-  bulkBar.appendChild(selectAllWrap);bulkBar.appendChild(bulkBtn);section.appendChild(bulkBar);
+  bulkBar.appendChild(selectAllWrap);bulkBar.appendChild(approveAllBtn);bulkBar.appendChild(bulkBtn);section.appendChild(bulkBar);
   section._makeBulkCheckbox=function(record){
    var checkbox=el('input',{type:'checkbox'});checkbox.value=record.id;checkbox.setAttribute('data-bulk-document','');
    checkbox.setAttribute('aria-label','تحديد السند '+(record.documentNo||record.id));
