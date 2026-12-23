@@ -43,7 +43,7 @@ test("custody store captures create, update, and deletion attribution", () => {
 
 test("custody permissions are enforced at the data layer", () => {
   assert.match(store, /permissionsFor\(actor\)/);
-  assert.match(store, /this\.require\(actor,perms,kind\+"\.add"\)/);
+  assert.match(store, /this\.require\(actor,perms,kind==="documents"\?"documents\.add":kind\+"\.add"\)/);
   assert.match(store, /this\.require\(actor,perms,kind\+"\.edit"\)/);
   assert.match(store, /this\.require\(actor,perms,kind\+"\.delete"\)/);
   assert.match(store, /if\(!actor\.isAdmin\) fail\("إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط\."/);
@@ -53,7 +53,7 @@ test("custody permissions are enforced at the data layer", () => {
 test("draft deletion is soft-deletion and approved documents cannot be deleted directly", () => {
   assert.match(store, /is_deleted=1,deleted_by=\?,deleted_by_name=\?,deleted_at=\?,delete_reason=\?,revision=revision\+1/);
   assert.match(store, /لا يمكن حذف سند معتمد أو ملغى/);
-  assert.match(store, /لا يسمح بالحذف المباشر لمستندات العهد/ === false);
+  assert.doesNotMatch(store, /DELETE FROM custody_records/i);
 });
 
 test("document numbering and stock balance protections are present", () => {
