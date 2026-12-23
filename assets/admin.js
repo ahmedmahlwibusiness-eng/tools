@@ -13,12 +13,13 @@ var labels={
  overtime:'نظام الأجر الإضافي',
  transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
- forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',
+ forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',employee_custody:'إدارة عهد الموظفين',employee_custody:'إدارة عهد الموظفين',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
 internalToolLabels.forms_center='مركز النماذج والمستندات';
 internalToolLabels.team_tasks='إدارة التكليفات المشتركة';
+internalToolLabels.employee_custody='إدارة عهد الموظفين';
 
 var memoSignLabels={
  memo_sign_accounts:'توقيع: الحسابات المالية',
@@ -28,7 +29,7 @@ var memoSignLabels={
 };
 var aiIds=['ai_workspace'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
-var access={schemaVersion:2,defaults:{ai_workspace:false,ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true,team_tasks:false},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_workspace:false,ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true,team_tasks:false,employee_custody:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],internalUserRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
