@@ -241,20 +241,62 @@ async function renderItems(){
  section.appendChild(table(['كود الصنف','اسم الصنف','التصنيف','الوحدة','السعر المرجعي','العملة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
 async function renderDocuments(){
- var listing=await api({command:'list',entity:'documents',includeDeleted:state.includeDeleted===true});state.data.documents=listing.records||[];
- var section=card('حركات العهد','التسليم والإرجاع والنقل تُحفظ كمسودات ثم تعتمد بصلاحية مستقلة.');
+ var listing=await api({command:'list',entity:'documents',includeDeleted:state.includeDeleted===true});
+ state.data.documents=listing.records||[];
+ var section=card('حركات العهد','راجع تفاصيل كل سند. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
- var rows=(state.data.documents||[]).map(function(r){
+ var documents=state.data.documents||[];
+ var canBulk=can('documents.approve')&&!state.includeDeleted;
+ var eligible=documents.filter(function(r){return !r.isDeleted&&(r.status==='submitted'||r.status==='draft')});
+ var selected=new Set();
+ if(canBulk&&eligible.length){
+  var bulkBar=el('div',{className:'custody-bulk-bar'});
+  var selectAllWrap=el('label',{className:'custody-bulk-select'}),selectAll=el('input',{type:'checkbox'});
+  selectAllWrap.appendChild(selectAll);selectAllWrap.appendChild(el('span',{text:'تحديد كل السندات المنتظرة'}));
+  var bulkBtn=button('اعتماد المحدد (0)',async function(){
+   var ids=Array.from(selected);if(!ids.length)return;
+   if(!confirm('سيتم اعتماد '+ids.length+' سند. هل تريد المتابعة؟'))return;
+   bulkBtn.disabled=true;
+   try{var result=await api({command:'bulk_approve',ids:ids});await refresh();setNotice('تم اعتماد '+result.approved+' سند.','success')}
+   catch(e){setNotice(e.message,'error');bulkBtn.disabled=false}
+  },'primary');
+  bulkBtn.disabled=true;
+  function syncBulk(){
+   bulkBtn.textContent='اعتماد المحدد ('+selected.size+')';bulkBtn.disabled=selected.size===0;
+   selectAll.checked=eligible.length>0&&selected.size===eligible.length;
+   selectAll.indeterminate=selected.size>0&&selected.size<eligible.length;
+  }
+  selectAll.addEventListener('change',function(){
+   selected.clear();if(selectAll.checked)eligible.forEach(function(r){selected.add(r.id)});
+   $$('[data-bulk-document]',bulkBar).forEach(function(input){input.checked=selected.has(input.value)});
+   syncBulk();
+  });
+  bulkBar.appendChild(selectAllWrap);bulkBar.appendChild(bulkBtn);section.appendChild(bulkBar);
+  section._makeBulkCheckbox=function(record){
+   var checkbox=el('input',{type:'checkbox'});checkbox.value=record.id;checkbox.setAttribute('data-bulk-document','');
+   checkbox.setAttribute('aria-label','تحديد السند '+(record.documentNo||record.id));
+   checkbox.addEventListener('change',function(){if(checkbox.checked)selected.add(record.id);else selected.delete(record.id);syncBulk()});
+   return checkbox;
+  };
+  section._syncBulk=syncBulk;
+ }
+ var rows=documents.map(function(r){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
   var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
-  var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل'}[r.docType]||r.docType;
+  var kind=documentTypeLabel(r.docType);
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
-  return [r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
+  var row=[r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
+  if(canBulk)row.unshift(eligible.includes(r)?section._makeBulkCheckbox(r):'—');
+  return row;
  });
- section.appendChild(table(['رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
+ var headers=['رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'];
+ if(canBulk)headers.unshift('تحديد');
+ section.appendChild(table(headers,rows));panel.appendChild(section);
+ if(section._syncBulk)section._syncBulk();
 }
+
 function createDocument(){
  var employees=state.data.employees||[],items=state.data.items||[];
  if(!employees.length||!items.length){setNotice('أدخل الموظفين والأصناف أولاً قبل إنشاء سند.','error');return}
