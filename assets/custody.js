@@ -397,6 +397,9 @@ function reportMoney(value,currency){
  var formatted=Number(value).toLocaleString('ar-YE',{minimumFractionDigits:2,maximumFractionDigits:2});
  return formatted+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":"");
 }
+function reportValueSource(valueSource){
+ return valueSource==="document"?"قيمة مدخلة في السند":valueSource==="item_reference"?"السعر المرجعي للصنف": "غير مسعّر";
+}
 function makeReportEmployeePicker(){
  var selectedId="",employees=state.data.employees||[];
  var wrap=el('div',{className:'custody-field custody-employee-lookup'});
@@ -453,8 +456,9 @@ function renderStatementPage(page,statement){
  metrics.appendChild(metric('إجمالي عدد الأدوات',reportNumber(page.closing.quantity)));
  metrics.appendChild(metric('إجمالي مبلغ العهدة',reportMoney(page.closing.totalValue,page.currency)));
  summary.appendChild(metrics);
- if(page.opening.unpricedQuantity>0.000001||page.closing.unpricedQuantity>0.000001){
-  summary.appendChild(el('p',{className:'custody-notice',text:'تنبيه: توجد كميات غير مسعّرة قدرها '+reportNumber(page.closing.unpricedQuantity)+'؛ لم تُحتسب ضمن إجمالي المبلغ.'}));
+ if(page.opening.unpricedQuantity>0.000001||page.closing.unpricedQuantity>0.000001||
+    page.totals.incomingUnpricedQuantity>0.000001||page.totals.outgoingUnpricedQuantity>0.000001){
+  summary.appendChild(el('p',{className:'custody-notice',text:'تنبيه: توجد كميات غير مسعّرة. الوارد غير المسعّر: '+reportNumber(page.totals.incomingUnpricedQuantity)+'، والصادر غير المسعّر: '+reportNumber(page.totals.outgoingUnpricedQuantity)+'، والمتبقي غير المسعّر: '+reportNumber(page.closing.unpricedQuantity)+'. لم تدخل هذه الكميات في إجمالي المبلغ.'}));
  }
  section.appendChild(summary);
  var movementsCard=card('تفاصيل الحركة','تظهر كل حركة مع قيمة الأداة وقيمة الحركة والرصيد بعد الحركة.');
@@ -462,11 +466,11 @@ function renderStatementPage(page,statement){
   return [m.date,m.documentNo,m.movementType,m.itemCode,m.itemName,
    m.direction==='in'?reportNumber(m.quantity):'—',
    m.direction==='out'?reportNumber(m.quantity):'—',
-   reportMoney(m.unitValue,page.currency),
+   reportMoney(m.unitValue,page.currency),reportValueSource(m.valueSource),
    m.valueKnown?reportMoney(Math.abs(m.movementValue),page.currency):'غير مسعر',
    reportNumber(m.balanceQuantity)];
  });
- movementsCard.appendChild(table(['التاريخ','رقم السند','نوع الحركة','كود الأداة','اسم الأداة','وارد','صادر','قيمة الوحدة','قيمة الحركة','الرصيد'],movementRows));
+ movementsCard.appendChild(table(['التاريخ','رقم السند','نوع الحركة','كود الأداة','اسم الأداة','وارد','صادر','قيمة الوحدة','مصدر القيمة','قيمة الحركة','الرصيد'],movementRows));
  section.appendChild(movementsCard);
  var closingCard=card('تفصيل العهد القائمة','الأصناف التي لا يزال لها رصيد في عهدة الموظف بهذه العملة.');
  closingCard.appendChild(statementItemsTable(page.closing.items,page.currency));section.appendChild(closingCard);
