@@ -327,12 +327,13 @@ function createDocument(){
   items.forEach(function(x){item.appendChild(el('option',{value:x.id,text:x.itemCode+' — '+x.itemName}))});
   qty.type='number';qty.min='0.001';qty.step='0.001';qty.placeholder='الكمية';
   value.type='number';value.min='0';value.step='0.0001';value.placeholder='قيمة الوحدة';
-  currency.appendChild(el('option',{value:'YER',text:'YER'}));currency.appendChild(el('option',{value:'SAR',text:'SAR'}));
+  currency.appendChild(el('option',{value:'',text:'غير محددة'}));
+  currency.appendChild(el('option',{value:'YER',text:'YER'}));
+  currency.appendChild(el('option',{value:'SAR',text:'SAR'}));
   item.addEventListener('change',function(){
    var selectedItem=items.find(function(x){return x.id===item.value});
-   if(!selectedItem)return;
-   if(!value.value && selectedItem.referenceValue!==null && selectedItem.referenceValue!==undefined && selectedItem.referenceValue!=="")value.value=selectedItem.referenceValue;
-   if(selectedItem.currency && ['YER','SAR'].includes(String(selectedItem.currency).toUpperCase()))currency.value=String(selectedItem.currency).toUpperCase();
+   value.value=selectedItem&&selectedItem.referenceValue!==null&&selectedItem.referenceValue!==undefined&&selectedItem.referenceValue!==""?selectedItem.referenceValue:"";
+   currency.value=selectedItem&&['YER','SAR'].includes(String(selectedItem.currency||'').toUpperCase())?String(selectedItem.currency).toUpperCase():'';
   });
   [['الصنف',item],['الكمية',qty],['قيمة الوحدة',value],['العملة',currency],['حذف',remove]].forEach(function(x){
    var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:x[0]}));w.appendChild(x[1]);row.appendChild(w);
