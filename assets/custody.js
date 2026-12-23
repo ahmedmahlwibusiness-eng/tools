@@ -45,9 +45,11 @@ function meta(record){
  n.appendChild(el('div',{text:'معدل السجل: '+safe(record.updatedByName||record.updatedBy)}));
  n.appendChild(el('div',{text:'تاريخ التعديل: '+fmt(record.updatedAt)}));
  if(record.isDeleted){n.appendChild(el('div',{text:'حذف السجل بواسطة: '+safe(record.deletedByName||record.deletedBy)}));n.appendChild(el('div',{text:'تاريخ الحذف: '+fmt(record.deletedAt)}));n.appendChild(el('div',{text:'سبب الحذف: '+safe(record.deleteReason)}))}
+ if(record.status==='returned'&&record.returnReason)n.appendChild(el('div',{className:'custody-return-reason',text:'سبب الإرجاع: '+safe(record.returnReason)}));
+ if(record.status==='submitted')n.appendChild(el('div',{text:'الحالة: بانتظار مراجعة مدير النظام'}));
  return n;
 }
-function statusPill(record){var label=record.isDeleted?'محذوف':record.status==='approved'?'معتمد':record.status==='cancelled'?'ملغى':record.status==='draft'?'مسودة':'نشط';return el('span',{className:'custody-pill '+(record.isDeleted||record.status==='cancelled'?'cancelled':record.status==='draft'?'pending':'')},[label])}
+function statusPill(record){var label=record.isDeleted?'محذوف':record.status==='approved'?'معتمد':record.status==='cancelled'?'ملغى':record.status==='returned'?'معاد للتعديل':record.status==='submitted'?'بانتظار الاعتماد':record.status==='draft'?'مسودة':'نشط';var cls=record.isDeleted||record.status==='cancelled'?'cancelled':record.status==='returned'?'returned':record.status==='submitted'?'submitted':record.status==='draft'?'draft':'';return el('span',{className:'custody-pill '+cls},[label])}
 function showForm(title,fields,initial,onSave){
  var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.appendChild(el('h2',{text:title}));
  var controls={};var grid=el('div',{className:'custody-form'});
