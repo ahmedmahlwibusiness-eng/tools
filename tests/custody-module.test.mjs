@@ -120,3 +120,29 @@ test("employee and item Excel template import is permission-gated and audited", 
   assert.match(ui, /نموذج_استيراد_الموظفين\.xlsx/);
   assert.match(ui, /نموذج_استيراد_الأصناف\.xlsx/);
 });
+
+
+test("employee statement report returns independent YER, SAR and unspecified currency pages", () => {
+  assert.match(store, /employeeStatement\\(employeeId,fromDate/);
+  assert.match(store, /CURRENCIES=\\["YER","SAR","UNSPECIFIED"\\]/);
+  assert.match(store, /currencyLabels/);
+  assert.match(store, /pages,generatedAt/);
+  assert.match(store, /incomingValue/);
+  assert.match(store, /outgoingValue/);
+  assert.match(store, /closing:closingSummary/);
+  assert.match(store, /command==="employee_statement"/);
+  assert.match(ui, /كشف حساب موظف/);
+  assert.match(ui, /إعداد كشف حساب الموظف/);
+  assert.match(ui, /custody-statement-page/);
+  assert.match(ui, /طباعة الكشف/);
+  assert.match(ui, /إجمالي مبلغ العهدة/);
+  assert.match(css, /break-after:page/);
+  assert.match(css, /@page\\{size:A4 portrait/);
+});
+test("audit operation labels identify what was created, imported, changed or cancelled", () => {
+  assert.match(ui, /function auditOperationLabel\\(event\\)/);
+  assert.match(ui, /إنشاء سند /);
+  assert.match(ui, /إضافة موظف/);
+  assert.match(ui, /استيراد /);
+  assert.match(ui, /العملية بالتفصيل/);
+});
