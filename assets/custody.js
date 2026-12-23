@@ -55,7 +55,7 @@ async function refreshAfterMutation(successMessage){
  catch(error){setNotice(successMessage+' تم حفظ العملية، لكن تعذر تحديث القائمة. استخدم زر «تحديث البيانات». '+(error.message||''),'warning')}
 }
 function showForm(title,fields,initial,onSave){
- var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.appendChild(el('h2',{text:title}));
+ var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.noValidate=true;form.appendChild(el('h2',{text:title}));
  var controls={};var grid=el('div',{className:'custody-form'});
  fields.forEach(function(f){var wrap=el('label',{className:'custody-field'});wrap.appendChild(el('span',{text:f.label}));var input;
  if(f.options){input=el('select',{name:f.key});f.options.forEach(function(o){input.appendChild(el('option',{value:o.value,text:o.label}))})}
