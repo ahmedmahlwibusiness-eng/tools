@@ -197,10 +197,10 @@ test("item master data requires only item code, name and unit; price and currenc
   assert.ok(ui.includes("{key:'unit',label:'وحدة القياس',required:true}"));
   assert.ok(ui.includes("{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number'}"));
   assert.ok(ui.includes("{key:'currency',label:'العملة',options:"));
-  assert.ok(ui.includes("سعر الوحدة المرجعي',22"));
-  assert.ok(ui.includes("العملة (YER/SAR)',18"));
-  assert.ok(!ui.includes("سعر الوحدة المرجعي*"));
-  assert.ok(!ui.includes("العملة (YER/SAR)*"));
+  assert.ok(ui.includes("['referenceValue','سعر الوحدة المرجعي',22]"));
+  assert.ok(ui.includes("['currency','العملة (YER/SAR)',18]"));
+  assert.ok(ui.includes("سعر الوحدة المرجعي والعملة حقول اختيارية؛ يمكن تركهما فارغين."));
+  assert.ok(!ui.includes("سعر الوحدة المرجعي والعملة إلزاميان لكل صنف."));
 });
 test("document workflow keeps creator records private and shows separate queue counts", () => {
   assert.ok(store.includes("visibleDocuments=actor.isAdmin"));
