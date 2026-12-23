@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=22"));
+  assert.ok(page.includes("assets/custody.js?v=24"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -95,8 +95,8 @@ test("Excel templates are generated right-to-left", () => {
 });
 test("voucher employee selection opens a separate searchable picker dialog", () => {
   assert.ok(ui.includes("function makeEmployeeLookup(label,onChange)"));
-  assert.ok(ui.includes("normalizeEmployeeSearch(employee.employeeNo)"));
-  assert.ok(ui.includes("normalizeEmployeeSearch(employee.employeeName)"));
+  assert.ok(ui.includes("normalizePickerSearch(employee.employeeNo)"));
+  assert.ok(ui.includes("normalizePickerSearch(employee.employeeName)"));
   assert.ok(ui.includes("custody-employee-picker-dialog"));
   assert.ok(ui.includes("custody-employee-picker-search"));
   assert.ok(ui.includes("fromLookup=makeEmployeeLookup"));
@@ -290,7 +290,7 @@ test("custody date defaults to local current date and item unit is auto-filled",
   assert.ok(ui.includes("function localDateInputValue()"));
   assert.ok(ui.includes("date.value=existing?existing.date:localDateInputValue()"));
   assert.ok(ui.includes("unit.value=selectedItem&&selectedItem.unit?selectedItem.unit:''"));
-  assert.ok(ui.includes("field('الوحدة',unit,row)"));
+  assert.ok(ui.includes("[['الكمية *',qty],['الوحدة',unit]"));
 });
 test("custody voucher print includes reference, employee, created by and created date", () => {
   assert.ok(ui.includes("function formatVoucherTimestamp(value)"));
