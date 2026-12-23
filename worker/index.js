@@ -3642,13 +3642,13 @@ export default {
           const tracked = await listTrackedUsers(env, null);
           const users = (tracked.users || []).map(user => ({
             internal: user.internal === true,
-            username: user.internal === true ? String(user.username || "") : "",
+            username: user.internal === true ? normalizeInternalUsername(user.username || "") : "",
             uid: user.internal === true ? "" : String(user.uid || ""),
             displayName: String(user.displayName || user.username || user.email || "").slice(0, 100),
             email: String(user.email || "").slice(0, 160),
             department: String(user.department || "").slice(0, 100),
             role: String(user.role || "user"),
-            enabled: user.internal === true ? user.enabled === true : String(user.accountStatus || "active") === "active"
+            enabled: user.internal === true ? user.enabled === true : String(user.accountStatus || "active") === "active" && String(user.approvalStatus || "approved") === "approved"
           })).filter(user => user.internal ? !!user.username && user.enabled : !!user.uid && user.enabled);
           return json({ ok: true, users }, 200, cors);
         } catch (error) {
