@@ -63,3 +63,45 @@ dialog.custody-dialog .custody-actions{position:sticky;bottom:-1.1rem;background
 .custody-employee-result:hover,.custody-employee-result:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 25%,transparent);background:color-mix(in srgb,var(--c1,#4338ca) 7%,var(--card))}
 .custody-employee-result span,.custody-employee-result small{font-size:.77rem;color:var(--muted)}
 .custody-employee-no-results{padding:.75rem;color:var(--muted);font-size:.82rem;text-align:center}
+
+/* Employee statement: clear currency-specific pages and A4 printing */
+.custody-statement-output{display:grid;gap:1rem;margin-top:1rem}
+.custody-statement-pages{display:grid;gap:1.2rem}
+.custody-statement-page{display:grid;gap:1rem;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.1rem;min-width:0}
+.custody-statement-heading{display:grid;gap:.3rem;padding:1.2rem;border-radius:14px;background:linear-gradient(115deg,#14243a,#1d5264 70%,#16766f);color:#fff}
+.custody-statement-brand{font-size:.78rem;color:#c5e9e1;font-weight:700}
+.custody-statement-heading h2{color:#fff;margin:.2rem 0;font-size:1.35rem}
+.custody-statement-heading p{margin:0;color:#e3f0f3;font-size:.85rem}
+.custody-statement-identity{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}
+.custody-statement-identity-item{display:grid;gap:.2rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.custody-statement-identity-item span{font-size:.74rem;color:var(--muted)}
+.custody-statement-identity-item strong{font-size:.9rem}
+.custody-statement-footer{display:grid;gap:.45rem;padding:1rem 1.1rem;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:.95rem}
+.custody-statement-footer strong{font-size:1.05rem}
+.custody-statement-footer div:last-child{font-size:1.1rem;font-weight:800}
+.custody-statement-page .custody-table{min-width:850px}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ html,body{background:#fff!important}
+ body *{visibility:hidden!important}
+ #custody-panel .custody-statement-pages,
+ #custody-panel .custody-statement-pages *{visibility:visible!important}
+ #custody-panel .custody-statement-pages{position:absolute!important;left:0!important;top:0!important;width:100%!important;display:block!important;margin:0!important;padding:0!important}
+ .custody-statement-page{display:block!important;width:100%!important;min-height:260mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important;break-after:page!important;page-break-after:always!important}
+ .custody-statement-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ .custody-statement-page .custody-card{margin:0 0 7mm!important;padding:4mm!important;border:1px solid #ccc!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#111!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .custody-statement-heading{background:#e8eef2!important;color:#111!important;border:1px solid #9aa8b2!important;border-radius:0!important;padding:5mm!important}
+ .custody-statement-heading h2,.custody-statement-heading p,.custody-statement-brand{color:#111!important}
+ .custody-statement-identity-item{background:#fff!important;border-color:#ccc!important}
+ .custody-statement-page .custody-table-wrap{overflow:visible!important;border:1px solid #bbb!important}
+ .custody-statement-page .custody-table{min-width:0!important;width:100%!important;font-size:7.5pt!important}
+ .custody-statement-page .custody-table th,.custody-statement-page .custody-table td{padding:2mm!important;border-color:#ccc!important;color:#111!important}
+ .custody-statement-page .custody-table th{background:#edf1f4!important}
+ .custody-statement-footer{background:#f4f6f7!important;border:1.5px solid #777!important;break-inside:avoid!important}
+ .custody-statement-page .custody-metrics{grid-template-columns:repeat(4,1fr)!important;gap:2mm!important}
+ .custody-statement-page .custody-metric{padding:2.5mm!important;border:1px solid #ccc!important;background:#fff!important}
+ .custody-statement-page .custody-metric span{color:#555!important;font-size:7pt!important}
+ .custody-statement-page .custody-metric strong{color:#111!important;font-size:10pt!important}
+ .custody-statement-page .custody-notice{display:none!important}
+ .custody-noprint{display:none!important}
+}
