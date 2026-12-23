@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=18"));
+  assert.ok(page.includes("assets/custody.js?v=19"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -215,4 +215,14 @@ test("custody detail and statement numbers use Western digits, grouping and two 
   assert.ok(ui.includes("formatCustodyNumber(line.unitValue)"));
   assert.ok(ui.includes("return formatCustodyNumber(Number(value||0));"));
   assert.ok(ui.includes("return formatCustodyNumber(value)+"));
+});
+
+test("manager can approve all pending submitted documents or only checkbox-selected documents", () => {
+  assert.ok(ui.includes("اعتماد الكل ('+eligible.length+')"));
+  assert.ok(ui.includes("اعتماد المحدد (0)"));
+  assert.ok(ui.includes("تحديد كل السندات المنتظرة"));
+  assert.ok(ui.includes("data-bulk-document"));
+  assert.ok(ui.includes("eligible.map(function(r){return r.id})"));
+  assert.ok(ui.includes("Array.from(selected)"));
+  assert.ok(store.includes("ids.length>500"));
 });
