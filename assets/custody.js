@@ -115,8 +115,8 @@ function editRecord(kind,r){
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل بيانات الموظف.','success')});
  else if(kind==='items')showForm('تعديل بيانات الصنف',[
   {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
-  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'السعر المرجعي',type:'number'},
-  {key:'currency',label:'العملة',options:[{label:'غير محددة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
+  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
+  {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
   {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل الصنف.','success')});
 }
@@ -139,7 +139,7 @@ function loadCustodyXlsx(){
 }
 var CUSTODY_IMPORT_FIELDS={
  employees:[['employeeNo','رقم الموظف*',20],['employeeName','اسم الموظف*',30],['department','القسم',22],['jobTitle','المسمى الوظيفي',24],['branch','الفرع',18],['employmentStatus','الحالة الوظيفية',20],['hireDate','تاريخ التعيين',18],['phone','رقم الهاتف',20],['notes','ملاحظات',30]],
- items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي',22],['currency','العملة (YER/SAR)',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
+ items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي*',22],['currency','العملة (YER/SAR)*',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
 };
 function downloadCustodyTemplate(kind){
  return loadCustodyXlsx().then(function(X){
@@ -148,7 +148,7 @@ function downloadCustodyTemplate(kind){
   for(var i=0;i<200;i++)rows.push(fields.map(function(){return ''}));
   var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=fields.map(function(f){return {wch:f[2]}});ws['!autofilter']={ref:'A1:'+X.utils.encode_col(fields.length-1)+'201'};
   X.utils.book_append_sheet(wb,ws,kind==='employees'?'الموظفون':'الأصناف');
-  var guide=X.utils.aoa_to_sheet([['تعليمات التعبئة'],['لا تغيّر أسماء الأعمدة في الصف الأول أو اسم ورقة البيانات.'],['الحقول ذات النجمة (*) إلزامية.'],['الأرقام والأكواد يجب أن تكون فريدة، وأدخلها كنص إذا بدأت بأصفار.'],['الخلايا الاختيارية الفارغة لا تمسح بيانات السجل الموجود عند التحديث.'],['الاستيراد يضيف الجديد ويحدّث المطابق ولا يحذف السجلات الغائبة عن الملف.'],['الحد الأقصى 1000 سجل في كل عملية.'],['العملة المسموحة: YER أو SAR.']]);
+  var guide=X.utils.aoa_to_sheet([['تعليمات التعبئة'],['لا تغيّر أسماء الأعمدة في الصف الأول أو اسم ورقة البيانات.'],['الحقول ذات النجمة (*) إلزامية.'],['سعر الوحدة المرجعي والعملة إلزاميان لكل صنف.'],['الأرقام والأكواد يجب أن تكون فريدة، وأدخلها كنص إذا بدأت بأصفار.'],['الخلايا الاختيارية الفارغة لا تمسح بيانات السجل الموجود عند التحديث.'],['الاستيراد يضيف الجديد ويحدّث المطابق ولا يحذف السجلات الغائبة عن الملف.'],['الحد الأقصى 1000 سجل في كل عملية.'],['العملة المسموحة: YER أو SAR.']]);
   guide['!cols']=[{wch:110}];X.utils.book_append_sheet(wb,guide,'تعليمات');
   X.writeFile(wb,kind==='employees'?'نموذج_استيراد_الموظفين.xlsx':'نموذج_استيراد_الأصناف.xlsx');
  });
@@ -174,7 +174,7 @@ function custodyRowsFromExcel(kind,rows){
    out.push({employeeNo:no,employeeName:name,department:String(importCell(r,['القسم'])||'').trim(),jobTitle:String(importCell(r,['المسمى الوظيفي'])||'').trim(),branch:String(importCell(r,['الفرع'])||'').trim(),employmentStatus:String(importCell(r,['الحالة الوظيفية'])||'').trim(),hireDate:importDate(importCell(r,['تاريخ التعيين'])),phone:String(importCell(r,['رقم الهاتف','الهاتف'])||'').trim(),notes:String(importCell(r,['ملاحظات'])||'').trim()});
   }else{
    var code=String(importCell(r,['كود الصنف*','كود الصنف','Item Code'])||'').trim(),name2=String(importCell(r,['اسم الصنف*','اسم الصنف','Item Name'])||'').trim();if(!code&&!name2)return;
-   var value=importCell(r,['سعر الوحدة المرجعي','السعر المرجعي']),currency=String(importCell(r,['العملة (YER/SAR)','العملة'])||'').trim().toUpperCase(),serial=String(importCell(r,['يتطلب رقماً تسلسلياً؟','يتطلب رقم تسلسلي؟'])||'').trim().toLowerCase();
+   var value=importCell(r,['سعر الوحدة المرجعي*','سعر الوحدة المرجعي','السعر المرجعي']),currency=String(importCell(r,['العملة (YER/SAR)*','العملة (YER/SAR)','العملة'])||'').trim().toUpperCase(),serial=String(importCell(r,['يتطلب رقماً تسلسلياً؟','يتطلب رقم تسلسلي؟'])||'').trim().toLowerCase();
    var item={itemCode:code,itemName:name2,category:String(importCell(r,['التصنيف'])||'').trim(),unit:String(importCell(r,['وحدة القياس*','وحدة القياس'])||'').trim(),referenceValue:value===''||value===null?null:Number(String(value).replace(/[,،\s]/g,'')),currency:currency||null,description:String(importCell(r,['وصف الصنف','الوصف'])||'').trim(),notes:String(importCell(r,['ملاحظات'])||'').trim()};
    if(serial!=='')item.requiresSerial=['نعم','yes','true','1','y'].includes(serial);out.push(item);
   }
@@ -230,13 +230,13 @@ async function renderEmployees(){
 }
 async function renderItems(){
  var listing=await api({command:'list',entity:'items',includeDeleted:state.includeDeleted===true});state.data.items=listing.records||[];
- var section=card('دليل الأصناف','كود الصنف فريد. يمكن ترك السعر المرجعي فارغاً وتحديد القيمة عند تسليم العهدة.');
+ var section=card('دليل الأصناف','كود الصنف فريد، وسعر الوحدة المرجعي والعملة حقول إلزامية. يمكن تغيير القيمة في سند الحركة.');
  addCustodyImportButtons(section,'items');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('items.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة صنف',function(){showForm('إضافة صنف',[
  {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
- {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'السعر المرجعي',type:'number'},
- {key:'currency',label:'العملة',options:[{label:'غير محددة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
+ {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
+ {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
  {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],{},async function(data){data.requiresSerial=false;await api({command:'create',entity:'items',data:data});await refresh();setNotice('تمت إضافة الصنف.','success')})},'primary'));
  var rows=(state.data.items||[]).map(function(r){return [r.itemCode,r.itemName,r.category,r.unit,r.referenceValue==null?'—':r.referenceValue,r.currency||'—',meta(r),recordActions('items',r)]});
