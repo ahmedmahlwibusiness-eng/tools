@@ -123,8 +123,11 @@ function renderDocuments(){
  if(can('documents.add'))section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
  var rows=(state.data.documents||[]).map(function(r){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
+  var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
+  var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
   var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل',inventory:'جرد'}[r.docType]||r.docType;
-  return [r.id.slice(0,14),r.date,kind,(emp&&emp.employeeName)||r.fromEmployeeId||'—',String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
+  var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
+  return [r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
  });
  section.appendChild(table(['رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
@@ -170,7 +173,7 @@ async function renderAudit(){
  var node=card('سجل التدقيق','يعرض من أنشأ السجل ومن عدّله ومن حذفه ووقت العملية وسبب الحذف.');
  if(!can('audit.view')&&!isAdmin()){node.appendChild(el('p',{className:'custody-empty',text:'ليس لديك صلاحية عرض سجل التدقيق.'}));panel.appendChild(node);return}
  var res=await api({command:'audit'});state.audit=res.events||[];
- var rows=state.audit.map(x=>[x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action,x.actorName,fmt(x.at),x.reason||'—']);
+ var rows=state.audit.map(x=>[x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—']);
  node.appendChild(table(['نوع السجل','معرّف السجل','العملية','منفذ العملية','التاريخ والوقت','السبب'],rows));panel.appendChild(node);
 }
 async function renderPermissions(){
