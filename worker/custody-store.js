@@ -152,10 +152,10 @@ export class CustodyStore {
     const itemCode=cleanText(d.itemCode,50), itemName=cleanText(d.itemName,180), unit=cleanText(d.unit,40);
     if(!itemCode || !itemName || !unit) fail("كود الصنف واسم الصنف ووحدة القياس مطلوبة.");
     const value=d.referenceValue==="" || d.referenceValue==null ? null : Number(d.referenceValue);
-    if(value!==null && (!Number.isFinite(value) || value<0)) fail("القيمة المرجعية غير صحيحة.");
+    if(value===null || !Number.isFinite(value) || value<0) fail("سعر الوحدة المرجعي إلزامي ويجب أن يكون رقماً صفرياً أو موجباً.");
     const currency=cleanText(d.currency,3).toUpperCase();
-    if(currency && !["YER","SAR"].includes(currency)) fail("العملة يجب أن تكون YER أو SAR.");
-    return {itemCode,itemName,category:cleanText(d.category,100),unit,referenceValue:value,currency:currency||null,
+    if(!["YER","SAR"].includes(currency)) fail("عملة الصنف إلزامية ويجب أن تكون YER أو SAR.");
+    return {itemCode,itemName,category:cleanText(d.category,100),unit,referenceValue:value,currency,
       requiresSerial:d.requiresSerial===true,description:cleanText(d.description,600),notes:cleanText(d.notes,500)};
   }
   prepareImport(kind,rawRows){
@@ -210,6 +210,8 @@ export class CustodyStore {
       const itemId=cleanText(line && line.itemId,80), quantity=Number(line && line.quantity);
       if(!itemId || !Number.isFinite(quantity) || quantity<=0) fail("راجع الصنف والكمية في السطر "+(index+1)+".");
       const itemRecord=this.getRecord(itemId,"items");
+      const serialNo=cleanText(line && line.serialNo,100);
+      if(itemRecord.requiresSerial && !serialNo) fail("الرقم التسلسلي مطلوب للصنف "+itemRecord.itemName+" في السطر "+(index+1)+".");
       const enteredValue=line && line.unitValue!=null && line.unitValue!=="" ? Number(line.unitValue) : null;
       const unitValue=enteredValue!==null?enteredValue:
         (itemRecord.referenceValue!==null && itemRecord.referenceValue!==undefined && itemRecord.referenceValue!=="" ? Number(itemRecord.referenceValue) : null);
@@ -221,7 +223,7 @@ export class CustodyStore {
         itemId, itemCode:itemRecord.itemCode||"", itemName:itemRecord.itemName||"", unit:itemRecord.unit||"",
         quantity,unitValue,currency:currency||"",
         valuationSource:enteredValue!==null?"document":unitValue!==null?"item_reference":"unpriced",
-        serialNo:cleanText(line && line.serialNo,100),condition:cleanText(line && line.condition,40),
+        serialNo,condition:cleanText(line && line.condition,40),
         notes:cleanText(line && line.notes,300)
       };
     });
