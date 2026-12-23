@@ -510,11 +510,11 @@ async function renderDocuments(){
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
   var kind={issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[r.docType]||r.docType;
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
-  var row=[r.documentNo||r.id.slice(0,14),r.referenceNo||'—',r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
+  var row=[r.systemSerial||'—',r.documentNo||r.id.slice(0,14),r.referenceNo||'—',r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
   if(canBulk)row.unshift(eligible.includes(r)?section._makeBulkCheckbox(r):'—');
   return row;
  });
- var headers=['رقم السند','رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'];
+ var headers=['التسلسل الآلي','رقم السند','رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'];
  if(canBulk)headers.unshift('تحديد');
  section.appendChild(table(headers,rows));panel.appendChild(section);
  if(section._syncBulk)section._syncBulk();
@@ -535,6 +535,7 @@ function localDateInputValue(){
  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
 function createDocument(existing){
+ if(existing&&!existing.id){setNotice('تعذّر تحديد رقم السند الداخلي. حدّث قائمة حركات العهد ثم افتح السند المطلوب من جديد.','error');return}
  var employees=state.data.employees||[],items=state.data.items||[];
  if(!employees.length||!items.length){setNotice('أدخل الموظفين والأصناف أولاً قبل إنشاء سند.','error');return}
  var isEdit=!!existing,isReturned=isEdit&&existing.status==='returned';
@@ -567,6 +568,10 @@ function createDocument(existing){
  calendarButton.setAttribute('aria-label','فتح التقويم');calendarButton.title='اختيار التاريخ';
  dateRow.appendChild(calendarButton);dateWrap.appendChild(dateRow);top.appendChild(dateWrap);
  field('رقم المرجع *',reference);
+ var serialDisplay=el('input',{type:'text',className:'custody-system-serial-display',readonly:'readonly'});
+ serialDisplay.readOnly=true;
+ serialDisplay.value=existing?(existing.systemSerial||'سيظهر بعد تحديث البيانات'):'يُنشأ تلقائياً بعد أول حفظ';
+ field('التسلسل الآلي للنظام',serialDisplay);
 
  function normalizePickerSearch(value){
   return String(value||'').trim().toLocaleLowerCase()
@@ -1102,6 +1107,60 @@ async function renderAudit(){
  node.appendChild(table(['نوع السجل','بيان السجل','العملية بالتفصيل','منفذ العملية','التاريخ والوقت','السبب','التغييرات المسجلة'],rows));
  panel.appendChild(node);
 }
+async function openCustodyPurgeDialog(){
+ if(!isAdmin()){setNotice('هذه العملية متاحة لمدير النظام فقط.','error');return}
+ var preview;
+ try{preview=await api({command:'purge_preview'})}
+ catch(error){setNotice('تعذّر فحص بيانات وحدة العهد: '+error.message,'error');return}
+ var summary=preview.summary||{},records=summary.records||{};
+ var dialog=el('dialog',{className:'custody-dialog custody-purge-dialog'});
+ var form=el('form',{className:'custody-card'});
+ form.noValidate=true;
+ form.appendChild(el('h2',{text:'مسح جميع بيانات إدارة العهد'}));
+ form.appendChild(el('p',{className:'custody-notice error',text:'تحذير: هذه العملية تمسح نهائياً السجلات النشطة والمحذوفة وسجل الحركات السابق وصلاحيات المستخدمين، ثم تعيد ترقيم السندات من البداية لكل سنة. لا يمكن التراجع عن هذا المسح.'}));
+ var rows=['employees','items','documents'].map(function(kind){
+  var labels={employees:'الموظفون',items:'الأصناف',documents:'سندات العهد'};
+  var item=records[kind]||{};
+  return [labels[kind],item.active||0,item.deleted||0,item.total||0];
+ });
+ form.appendChild(table(['نوع البيانات','نشطة','محذوفة','الإجمالي'],rows));
+ form.appendChild(el('p',{className:'custody-muted',text:'أحداث التدقيق الحالية: '+(summary.auditEvents||0)+' — سجلات صلاحيات المستخدمين: '+(summary.permissionGrants||0)+'. سيُمسح سجل التدقيق الحالي، ويُحتفظ بحدث واحد فقط يثبت تنفيذ إعادة التهيئة دون الاحتفاظ بتفاصيل السجلات السابقة.'}));
+ form.appendChild(el('p',{text:'للتأكيد، اكتب العبارة التالية كما هي: مسح جميع بيانات العهد'}));
+ var phrase=el('input',{type:'text',autocomplete:'off',placeholder:'اكتب: مسح جميع بيانات العهد'});
+ var reason=el('textarea',{rows:'3',placeholder:'سبب إعادة التهيئة (3 أحرف على الأقل)'});
+ var formNotice=el('div',{className:'custody-notice custody-inline-notice',role:'alert'});formNotice.hidden=true;
+ form.appendChild(el('label',{className:'custody-field'},[el('span',{text:'عبارة التأكيد'}),phrase]));
+ form.appendChild(el('label',{className:'custody-field'},[el('span',{text:'سبب المسح'}),reason]));
+ form.appendChild(formNotice);
+ var actions=el('div',{className:'custody-actions'});
+ var submit=el('button',{type:'submit',className:'danger'},['مسح جميع البيانات نهائياً']);
+ var cancel=button('إلغاء',function(){dialog.close();dialog.remove()});
+ actions.appendChild(submit);actions.appendChild(cancel);form.appendChild(actions);
+ dialog.appendChild(form);D.body.appendChild(dialog);
+ form.addEventListener('submit',async function(event){
+  event.preventDefault();
+  if(phrase.value.trim()!=='مسح جميع بيانات العهد'){
+   setInlineNotice(formNotice,'يرجى كتابة عبارة التأكيد بصورة مطابقة تماماً قبل المسح.','error');phrase.focus();return;
+  }
+  if(reason.value.trim().length<3){
+   setInlineNotice(formNotice,'يرجى إدخال سبب لإعادة التهيئة لا يقل عن 3 أحرف.','error');reason.focus();return;
+  }
+  submit.disabled=true;submit.textContent='جارٍ مسح البيانات...';
+  try{
+   var result=await api({command:'purge_all',confirmation:phrase.value.trim(),reason:reason.value.trim()});
+   dialog.close();dialog.remove();
+   state.includeDeleted=false;state.tab='dashboard';
+   $('#custody-tabs button').forEach(function(tab){tab.classList.toggle('is-active',tab.dataset.tab==='dashboard')});
+   await refresh();
+   setNotice('تم مسح جميع بيانات وحدة العهد بنجاح. تم حذف '+result.deletedRecords+' سجل وإعادة ضبط تسلسل كل سنة ليبدأ من 000001.','success');
+  }catch(error){
+   setInlineNotice(formNotice,'تعذّر تنفيذ المسح: '+(error.message||'يرجى مراجعة المتطلبات والمحاولة مجدداً.'),'error');
+   submit.disabled=false;submit.textContent='مسح جميع البيانات نهائياً';
+  }
+ });
+ dialog.addEventListener('close',function(){dialog.remove()});
+ dialog.showModal();
+}
 async function renderPermissions(){
  var node=card('صلاحيات وحدة العهد','مدير النظام وحده يستطيع منح وسحب صلاحيات الإضافة والتعديل والحذف والاعتماد.');
  if(!isAdmin()){node.appendChild(el('p',{className:'custody-empty',text:'هذه الشاشة متاحة لمدير النظام فقط.'}));panel.appendChild(node);return}
@@ -1115,6 +1174,12 @@ async function renderPermissions(){
  select.addEventListener('change',paintChecks);
  var save=button('حفظ صلاحيات المستخدم',async function(){if(!select.value){setNotice('اختر مستخدماً أولاً.','error');return}var u=state.directory.find(x=>(x.internal?'i:'+x.username:'f:'+x.uid)===select.value);var selected=$$('input[type=checkbox]',checks).filter(x=>x.checked).map(x=>x.value);try{await api({command:'set_permissions',targetKey:select.value,targetName:u?u.displayName:select.value,permissions:selected});await renderPermissionsRefresh();setNotice('تم تحديث صلاحيات المستخدم.','success')}catch(e){setNotice(e.message,'error')}},'primary');
  node.appendChild(el('div',{className:'custody-actions'},[save]));if(select.value)paintChecks();panel.appendChild(node);
+ var resetCard=card('إعادة تهيئة وحدة العهد','خيار خاص بمدير النظام لمسح جميع البيانات وبدء سجل جديد.');
+ resetCard.appendChild(el('p',{className:'custody-muted',text:'يشمل الموظفين والأصناف والسندات النشطة والمحذوفة وسجل التدقيق وصلاحيات الأعضاء والعدادات السنوية. يتطلب كتابة عبارة تأكيد وسبب للمسح.'}));
+ resetCard.appendChild(el('div',{className:'custody-actions'},[
+  button('مسح جميع بيانات العهد',openCustodyPurgeDialog,'danger')
+ ]));
+ panel.appendChild(resetCard);
 }
 async function renderPermissionsRefresh(){await refresh();state.tab='permissions';await renderTab()}
 async function renderTab(){

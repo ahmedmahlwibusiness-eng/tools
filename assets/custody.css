@@ -402,3 +402,12 @@ dialog.custody-item-picker-dialog{
 /* Visible action feedback inside dialogs and after page initialization. */
 .custody-inline-notice{grid-column:1/-1;width:100%;box-sizing:border-box;margin:0 0 .35rem;padding:.65rem .85rem;font-size:.86rem;line-height:1.6}
 .custody-inline-notice[hidden],#custody-notice[hidden]{display:none!important}
+
+
+/* Annual custody serial and system-reset dialog. */
+.custody-system-serial-display{font-weight:700;text-align:center;direction:ltr;letter-spacing:.3px;background:var(--surface,#f6f7fb)}
+.custody-purge-dialog .custody-card{max-width:min(760px,94vw)}
+.custody-purge-dialog .custody-notice.error{border:1px solid #d88;background:#fff5f5;color:#8c2929;padding:12px;border-radius:10px}
+.custody-purge-dialog .custody-field{margin-block:10px}
+.custody-inline-notice{grid-column:1/-1;width:100%;box-sizing:border-box;margin:0 0 .35rem;padding:.65rem .85rem;font-size:.86rem;line-height:1.6}
+.custody-inline-notice[hidden],#custody-notice[hidden]{display:none!important}

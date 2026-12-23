@@ -75,7 +75,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=28"));
+  assert.ok(page.includes("assets/custody.js?v=29"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -355,8 +355,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=11"));
-  assert.ok(page.includes("assets/custody.js?v=28"));
+  assert.ok(page.includes("assets/custody.css?v=12"));
+  assert.ok(page.includes("assets/custody.js?v=29"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -429,14 +429,14 @@ test("manager actions remain available for other users' employee and item record
 });
 
 
-test("custody voucher uses a separate lifetime system sequence on details and printed copy", () => {
-  assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_system_sequence"));
-  assert.ok(store.includes("nextSystemSerial()"));
-  assert.ok(store.includes('return "CUS-SYS-"+String(Number(row.last_number)).padStart(8,"0")'));
-  assert.ok(store.includes("this.backfillSystemSerials()"));
-  assert.ok(store.includes("payload.systemSerial=this.nextSystemSerial()"));
-  assert.ok(store.includes('payload.systemSerial=before.systemSerial||payload.systemSerial||""'));
+test("custody vouchers use a separate yearly serial that resets every calendar year", () => {
+  assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_sequences"));
+  assert.ok(store.includes('const annualNumber=String(sequence.last_number).padStart(6,"0")'));
+  assert.ok(store.includes('payload.systemSerial=annualNumber+" - "+String(year)'));
+  assert.ok(store.includes('match=/^CUS-([0-9]{4})-([0-9]{6})$/'));
+  assert.ok(store.includes('match=/^([0-9]{6}) - ([0-9]{4})$/'));
   assert.ok(ui.includes("التسلسل الآلي للنظام"));
+  assert.ok(ui.includes("r.systemSerial||'—'"));
   assert.ok(ui.includes("record.systemSerial||'—'"));
 });
 
@@ -471,4 +471,34 @@ test("custody action feedback is visible and names missing requirements", () => 
   assert.ok(ui.includes("تم التعديل بنجاح: تم تحديث بيانات الموظف."));
   assert.ok(ui.includes("تم الحذف بنجاح: "));
   assert.ok(ui.includes("تم تجهيز السند للطباعة."));
+});
+
+
+test("administrator full reset previews and clears active, deleted, permission, and prior audit data", () => {
+  assert.ok(store.includes('if(command==="purge_preview")'));
+  assert.ok(store.includes('if(command==="purge_all")'));
+  assert.ok(store.includes('if(!actor.isAdmin) fail("مسح بيانات وحدة العهد متاح لمدير النظام فقط.",403)'));
+  assert.ok(store.includes('DELETE FROM custody_records'));
+  assert.ok(store.includes('DELETE FROM custody_permissions'));
+  assert.ok(store.includes('DELETE FROM custody_audit'));
+  assert.ok(store.includes('DELETE FROM custody_sequences'));
+  assert.ok(store.includes('UPDATE custody_system_sequence SET last_number=0'));
+  assert.ok(store.includes('this.audit("SYSTEM_RESET","system","purged"'));
+  assert.ok(ui.includes("api({command:'purge_preview'})"));
+  assert.ok(ui.includes("command:'purge_all'"));
+  assert.ok(ui.includes("مسح جميع بيانات العهد"));
+  assert.ok(ui.includes("openCustodyPurgeDialog"));
+});
+
+test("missing and soft-deleted voucher updates explain how to recover the record", () => {
+  assert.ok(store.includes("هذا السند موجود في السجلات المحذوفة"));
+  assert.ok(store.includes("تعذّر تحديد رقم السند الداخلي"));
+  assert.ok(store.includes("نافذة التعديل قديمة"));
+  assert.ok(ui.includes("تعذّر تحديد رقم السند الداخلي"));
+});
+
+test("new yearly sequence is shown in edit form and voucher list", () => {
+  assert.ok(ui.includes("يُنشأ تلقائياً بعد أول حفظ"));
+  assert.ok(ui.includes("var row=[r.systemSerial||'—'"));
+  assert.ok(ui.includes("التسلسل الآلي"));
 });

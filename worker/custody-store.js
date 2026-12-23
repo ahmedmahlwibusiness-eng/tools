@@ -126,7 +126,14 @@ export class CustodyStore {
   }
   getRecord(id,kind,includeDeleted=false){
     const rows=this.sql.exec("SELECT * FROM custody_records WHERE record_id = ? AND entity_type = ?",id,kind).toArray();
-    if(!rows.length || (!includeDeleted && Number(rows[0].is_deleted)===1)) fail("السجل غير موجود أو غير متاح.",404);
+    const labels={employees:"الموظف",items:"الصنف",documents:"السند"};
+    const label=labels[kind]||"السجل";
+    if(!id) fail("تعذّر تحديد "+label+" المطلوب. يرجى إغلاق النموذج وتحديث القائمة ثم اختيار السجل من جديد.",404);
+    if(!rows.length) fail("لم يتم العثور على "+label+" المطلوب. ربما تم حذفه أو أن نافذة التعديل قديمة؛ يرجى تحديث القائمة وفتح السجل من جديد.",404);
+    if(!includeDeleted && Number(rows[0].is_deleted)===1){
+      if(kind==="documents") fail("هذا السند موجود في السجلات المحذوفة. يرجى إغلاق نافذة التعديل، ثم استعادته من «عرض السجلات المحذوفة» قبل تعديله.",410);
+      fail("هذا "+label+" موجود في السجلات المحذوفة. يرجى استعادته من قائمة السجلات المحذوفة قبل استخدامه في سند جديد.",410);
+    }
     return this.rowToRecord(rows[0]);
   }
   listRecords(kind,includeDeleted=false){
@@ -135,39 +142,51 @@ export class CustodyStore {
       : this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1000",kind).toArray();
     return rows.map(row=>this.rowToRecord(row));
   }
-  nextSystemSerial(){
-    const row=this.sql.exec("UPDATE custody_system_sequence SET last_number=last_number+1 WHERE sequence_key='custody' RETURNING last_number").toArray()[0];
-    if(!row) fail("تعذّر إنشاء التسلسل الآلي للسند. يرجى إعادة المحاولة.",503);
-    return "CUS-SYS-"+String(Number(row.last_number)).padStart(8,"0");
-  }
   backfillSystemSerials(){
     const rows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='documents' ORDER BY created_at ASC,record_id ASC").toArray();
-    let last=Number((this.sql.exec("SELECT last_number FROM custody_system_sequence WHERE sequence_key='custody'").toArray()[0]||{}).last_number||0);
-    for(const row of rows){
+    const maxByYear=new Map();
+    const entries=rows.map(row=>{
       const payload=parseJson(row.payload_json,{});
-      const match=/^CUS-SYS-(\\d+)$/.exec(String(payload.systemSerial||""));
-      if(match) last=Math.max(last,Number(match[1])||0);
+      const documentMatch=/^CUS-([0-9]{4})-([0-9]{6})$/.exec(String(payload.documentNo||""));
+      const serialMatch=/^([0-9]{6}) - ([0-9]{4})$/.exec(String(payload.systemSerial||""));
+      const fallbackYear=Number(String(payload.date||row.created_at||"").slice(0,4))||new Date().getFullYear();
+      const year=documentMatch?Number(documentMatch[1]):serialMatch?Number(serialMatch[2]):fallbackYear;
+      const number=documentMatch?Number(documentMatch[2]):serialMatch?Number(serialMatch[1]):null;
+      if(number!==null&&Number.isFinite(number)) maxByYear.set(year,Math.max(maxByYear.get(year)||0,number));
+      return {row,payload,year,number};
+    });
+    const counters=this.sql.exec("SELECT sequence_year,last_number FROM custody_sequences").toArray();
+    for(const counter of counters){
+      const year=Number(counter.sequence_year),last=Number(counter.last_number)||0;
+      if(Number.isFinite(year))maxByYear.set(year,Math.max(maxByYear.get(year)||0,last));
+    }
+    for(const entry of entries){
+      if(entry.number===null){
+        entry.number=(maxByYear.get(entry.year)||0)+1;
+        maxByYear.set(entry.year,entry.number);
+      }
+      entry.payload.systemSerial=String(entry.number).padStart(6,"0")+" - "+String(entry.year);
     }
     this.ctx.storage.transactionSync(()=>{
-      for(const row of rows){
-        const payload=parseJson(row.payload_json,{});
-        if(payload.systemSerial) continue;
-        last+=1;
-        payload.systemSerial="CUS-SYS-"+String(last).padStart(8,"0");
+      for(const entry of entries){
         this.sql.exec("UPDATE custody_records SET payload_json=? WHERE record_id=? AND entity_type='documents'",
-          JSON.stringify(payload),row.record_id);
+          JSON.stringify(entry.payload),entry.row.record_id);
       }
-      this.sql.exec("UPDATE custody_system_sequence SET last_number=? WHERE sequence_key='custody'",last);
+      for(const [year,last] of maxByYear){
+        this.sql.exec("INSERT INTO custody_sequences(sequence_year,last_number) VALUES(?,?) ON CONFLICT(sequence_year) DO UPDATE SET last_number=MAX(last_number,excluded.last_number)",
+          year,last);
+      }
+      this.sql.exec("UPDATE custody_system_sequence SET last_number=0 WHERE sequence_key='custody'");
     });
   }
   documentSequenceParts(record){
-    const match=/^CUS-(\\d{4})-(\\d{6})$/.exec(String(record&&record.documentNo||""));
+    const match=/^CUS-([0-9]{4})-([0-9]{6})$/.exec(String(record&&record.documentNo||""));
     return match?{year:Number(match[1]),number:Number(match[2])}:null;
   }
   compareDocumentSequence(a,b){
-    const serialA=/^CUS-SYS-(\\d+)$/.exec(String(a&&a.systemSerial||""));
-    const serialB=/^CUS-SYS-(\\d+)$/.exec(String(b&&b.systemSerial||""));
-    if(serialA&&serialB) return Number(serialA[1])-Number(serialB[1]);
+    const serialA=/^([0-9]{6}) - ([0-9]{4})$/.exec(String(a&&a.systemSerial||""));
+    const serialB=/^([0-9]{6}) - ([0-9]{4})$/.exec(String(b&&b.systemSerial||""));
+    if(serialA&&serialB) return Number(serialA[2])-Number(serialB[2]) || Number(serialA[1])-Number(serialB[1]);
     const left=this.documentSequenceParts(a),right=this.documentSequenceParts(b);
     if(left&&right) return left.year-right.year || left.number-right.number;
     return String(a&&(a.createdAt||a.date)||"").localeCompare(String(b&&(b.createdAt||b.date)||""));
@@ -217,6 +236,21 @@ export class CustodyStore {
       newId("audit"),recordId,kind,action,actor.key,actor.name,nowIso(),cleanText(reason,500),
       before==null?null:JSON.stringify(before),after==null?null:JSON.stringify(after)
     );
+  }
+  purgeSummary(){
+    const records={employees:{active:0,deleted:0,total:0},items:{active:0,deleted:0,total:0},documents:{active:0,deleted:0,total:0}};
+    const rows=this.sql.exec("SELECT entity_type,is_deleted,COUNT(*) AS total FROM custody_records GROUP BY entity_type,is_deleted").toArray();
+    for(const row of rows){
+      const kind=String(row.entity_type||"");
+      if(!records[kind])continue;
+      const count=Number(row.total)||0;
+      if(Number(row.is_deleted)===1)records[kind].deleted+=count;
+      else records[kind].active+=count;
+      records[kind].total+=count;
+    }
+    const auditEvents=Number((this.sql.exec("SELECT COUNT(*) AS total FROM custody_audit").toArray()[0]||{}).total)||0;
+    const permissionGrants=Number((this.sql.exec("SELECT COUNT(*) AS total FROM custody_permissions").toArray()[0]||{}).total)||0;
+    return {records,auditEvents,permissionGrants,totalRecords:Object.values(records).reduce((sum,item)=>sum+item.total,0)};
   }
   cleanEmployee(raw){
     const d=raw && typeof raw==="object"?raw:{};
@@ -519,6 +553,30 @@ export class CustodyStore {
     try{
       const actor=this.actor(input), perms=this.permissionsFor(actor);
       const command=String(input.command||"");
+      if(command==="purge_preview"){
+        if(!actor.isAdmin) fail("مسح بيانات وحدة العهد متاح لمدير النظام فقط.",403);
+        return this.response({ok:true,summary:this.purgeSummary()},200);
+      }
+      if(command==="purge_all"){
+        if(!actor.isAdmin) fail("مسح بيانات وحدة العهد متاح لمدير النظام فقط.",403);
+        if(cleanText(input.confirmation,80)!=="مسح جميع بيانات العهد") fail("يرجى كتابة عبارة التأكيد «مسح جميع بيانات العهد» كما هي.");
+        const reason=cleanText(input.reason,500);
+        if(reason.length<3) fail("يرجى إدخال سبب لإعادة تهيئة وحدة العهد لا يقل عن 3 أحرف.");
+        const before=this.purgeSummary(),now=nowIso();
+        this.ctx.storage.transactionSync(()=>{
+          this.sql.exec("DELETE FROM custody_records");
+          this.sql.exec("DELETE FROM custody_permissions");
+          this.sql.exec("DELETE FROM custody_audit");
+          this.sql.exec("DELETE FROM custody_sequences");
+          this.sql.exec("UPDATE custody_system_sequence SET last_number=0 WHERE sequence_key='custody'");
+          this.audit("SYSTEM_RESET","system","purged",actor,before,
+            {records:{employees:0,items:0,documents:0},auditHistory:"cleared",permissions:"reset",annualSequences:"reset",resetAt:now},
+            "إعادة تهيئة شاملة لوحدة إدارة العهد: "+reason);
+        });
+        return this.response({ok:true,message:"تم مسح جميع بيانات وحدة العهد وإعادة ضبط التسلسلات السنوية.",
+          deletedRecords:before.totalRecords,deletedAuditEvents:before.auditEvents,deletedPermissionGrants:before.permissionGrants,
+          retainedAuditEvents:1,resetAt:now},200);
+      }
       if(command==="bootstrap"){
         const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents");
         const summary={employees:employees.length,items:items.length,documents:documents.length,
@@ -611,11 +669,12 @@ export class CustodyStore {
         const id=newId(kind.slice(0,-1)),now=nowIso(),status=kind==="documents"?"draft":"active";
         this.ctx.storage.transactionSync(()=>{
           if(kind==="documents"){
-            payload.systemSerial=this.nextSystemSerial();
             const year=Number(payload.date.slice(0,4));
             this.sql.exec("INSERT INTO custody_sequences(sequence_year,last_number) VALUES(?,0) ON CONFLICT(sequence_year) DO NOTHING",year);
             const sequence=this.sql.exec("UPDATE custody_sequences SET last_number=last_number+1 WHERE sequence_year=? RETURNING last_number",year).toArray()[0];
-            payload.documentNo="CUS-"+year+"-"+String(sequence.last_number).padStart(6,"0");
+            const annualNumber=String(sequence.last_number).padStart(6,"0");
+            payload.systemSerial=annualNumber+" - "+String(year);
+            payload.documentNo="CUS-"+year+"-"+annualNumber;
           }
           this.sql.exec("INSERT INTO custody_records(record_id,entity_type,payload_json,status,is_deleted,created_by,created_by_name,created_at,updated_by,updated_by_name,updated_at,revision) VALUES(?,?,?,?,0,?,?,?,?,?,?,1)",
             id,kind,JSON.stringify(payload),status,actor.key,actor.name,now,actor.key,actor.name,now);
@@ -627,6 +686,7 @@ export class CustodyStore {
         const id=cleanText(input.id,100),kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع السجل غير صالح.");
         this.require(actor,perms,kind+".edit");
+        if(!id) fail("تعذّر تحديد رقم السند الداخلي. يرجى إغلاق نافذة التعديل وتحديث القائمة ثم فتح السند من جديد.",400);
         const before=this.getRecord(id,kind);
         if(kind==="documents"){
           if(!["draft","returned"].includes(before.status)) fail("لا يمكن تعديل هذا السند في حالته الحالية.",409);
