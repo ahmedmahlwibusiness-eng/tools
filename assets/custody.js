@@ -128,7 +128,7 @@ async function renderDocuments(){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
   var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
-  var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل',inventory:'جرد'}[r.docType]||r.docType;
+  var kind={issue:'تسليم',return:'إرجاع',transfer:'نقل'}[r.docType]||r.docType;
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
   return [r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
  });
@@ -139,7 +139,7 @@ function createDocument(){
  if(!employees.length||!items.length){setNotice('أدخل الموظفين والأصناف أولاً قبل إنشاء سند.','error');return}
  var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.appendChild(el('h2',{text:'إنشاء سند عهدة'}));
  var top=el('div',{className:'custody-form'}),type=el('select'),date=el('input'),emp=el('select'),from=el('select'),to=el('select'),notes=el('textarea');
- [['issue','تسليم'],['return','إرجاع'],['transfer','نقل'],['inventory','جرد']].forEach(x=>type.appendChild(el('option',{value:x[0],text:x[1]})));
+ [['issue','تسليم'],['return','إرجاع'],['transfer','نقل']].forEach(x=>type.appendChild(el('option',{value:x[0],text:x[1]})));
  date.type='date';date.value=new Date().toISOString().slice(0,10);
  function opts(select,arr){select.textContent='';select.appendChild(el('option',{value:'',text:'اختر…'}));arr.forEach(x=>select.appendChild(el('option',{value:x.id,text:(x.employeeNo||x.itemCode)+' — '+(x.employeeName||x.itemName)})))}
  opts(emp,employees);opts(from,employees);opts(to,employees);
