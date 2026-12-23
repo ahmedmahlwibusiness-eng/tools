@@ -459,7 +459,7 @@ async function renderDocuments(){
  state.data.documents=listing.records||[];
  var section=card('حركات العهد','راجع تفاصيل كل سند. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
- if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
+ if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',function(){createDocument()},'primary'));
  var documents=state.data.documents||[];
  var canBulk=can('documents.approve')&&!state.includeDeleted;
  var eligible=documents.filter(function(r){return !r.isDeleted&&r.status==='submitted'});

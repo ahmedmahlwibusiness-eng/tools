@@ -514,3 +514,11 @@ test("new yearly sequence is shown in edit form and voucher list", () => {
   assert.ok(ui.includes("var row=[r.systemSerial||'—'"));
   assert.ok(ui.includes("التسلسل الآلي"));
 });
+
+
+test("new custody voucher button calls createDocument without passing the click event as an existing record", () => {
+  assert.ok(ui.includes("button('إنشاء سند',function(){createDocument()},'primary')"));
+  assert.ok(!ui.includes("button('إنشاء سند',createDocument,'primary')"));
+  assert.ok(ui.includes("function createDocument(existing){"));
+  assert.ok(ui.includes("if(existing&&!existing.id){"));
+});
