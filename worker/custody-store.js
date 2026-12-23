@@ -99,6 +99,7 @@ export class CustodyStore {
     if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>granted.has(p))) {
       granted.add("documents.view"); granted.add("employees.view"); granted.add("items.view");
     }
+    if (granted.has("documents.add")) granted.add("documents.edit");
     if (granted.has("reports.view")) granted.add("employees.view");
     return [...granted];
   }
@@ -210,12 +211,12 @@ export class CustodyStore {
       if(!itemId || !Number.isFinite(quantity) || quantity<=0) fail("راجع الصنف والكمية في السطر "+(index+1)+".");
       const itemRecord=this.getRecord(itemId,"items");
       const enteredValue=line && line.unitValue!=null && line.unitValue!=="" ? Number(line.unitValue) : null;
-      if(enteredValue!==null && (!Number.isFinite(enteredValue)||enteredValue<0)) fail("قيمة الوحدة غير صحيحة في السطر "+(index+1)+".");
       const unitValue=enteredValue!==null?enteredValue:
         (itemRecord.referenceValue!==null && itemRecord.referenceValue!==undefined && itemRecord.referenceValue!=="" ? Number(itemRecord.referenceValue) : null);
+      if(unitValue===null || !Number.isFinite(unitValue) || unitValue<0) fail("قيمة الوحدة إلزامية ويجب أن تكون رقماً صحيحاً في السطر "+(index+1)+".");
       const enteredCurrency=cleanText(line && line.currency,3).toUpperCase();
       const currency=enteredCurrency || cleanText(itemRecord.currency,3).toUpperCase();
-      if(currency && !["YER","SAR"].includes(currency)) fail("عملة السطر يجب أن تكون YER أو SAR.");
+      if(!["YER","SAR"].includes(currency)) fail("حدد عملة صحيحة (YER أو SAR) في السطر "+(index+1)+".");
       return {
         itemId, itemCode:itemRecord.itemCode||"", itemName:itemRecord.itemName||"", unit:itemRecord.unit||"",
         quantity,unitValue,currency:currency||"",
@@ -231,7 +232,9 @@ export class CustodyStore {
     }
     if(type==="transfer" && (!fromEmployeeId || !toEmployeeId || fromEmployeeId===toEmployeeId)) fail("حدد الموظف السابق والجديد بشكل صحيح.");
     if(type==="transfer"){this.getRecord(fromEmployeeId,"employees");this.getRecord(toEmployeeId,"employees");}
-    return {docType:type,date,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes:cleanText(d.notes,1000),reason:cleanText(d.reason,500)};
+    const notes=cleanText(d.notes,1000);
+    if(notes.length<3) fail("حقل ملاحظات / سبب الحركة إلزامي (3 أحرف على الأقل).");
+    return {docType:type,date,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes,reason:cleanText(d.reason,500)};
   }
   assertUnique(kind,payload,ignoreId=""){
     const field=kind==="employees"?"employeeNo":kind==="items"?"itemCode":"";
@@ -410,7 +413,7 @@ export class CustodyStore {
         const summary={employees:employees.length,items:items.length,documents:documents.length,
           draftDocuments:documents.filter(x=>x.status==="draft").length,
           approvedDocuments:documents.filter(x=>x.status==="approved").length};
-        return this.response({ok:true,actor:{name:actor.name,isAdmin:actor.isAdmin},permissions:perms,summary,
+        return this.response({ok:true,actor:{key:actor.key,name:actor.name,isAdmin:actor.isAdmin},permissions:perms,summary,
           employees:perms.includes("employees.view")||actor.isAdmin?employees:[],
           items:perms.includes("items.view")||actor.isAdmin?items:[],
           documents:perms.includes("documents.view")||actor.isAdmin?documents:[],
@@ -459,7 +462,11 @@ export class CustodyStore {
         if(!["employees","items","documents"].includes(kind)) fail("نوع القائمة غير صالح.");
         this.require(actor,perms,kind+".view");
         const includeDeleted=input.includeDeleted===true && actor.isAdmin;
-        return this.response({ok:true,records:this.listRecords(kind,includeDeleted)},200);
+        let records=this.listRecords(kind,includeDeleted);
+        if(kind==="documents" && !actor.isAdmin && !perms.includes("documents.approve")) {
+          records=records.filter(record=>record.createdBy===actor.key);
+        }
+        return this.response({ok:true,records},200);
       }
       if(command==="create"){
         const kind=String(input.entity||"");
@@ -493,8 +500,15 @@ export class CustodyStore {
         if(!["employees","items","documents"].includes(kind)) fail("نوع السجل غير صالح.");
         this.require(actor,perms,kind+".edit");
         const before=this.getRecord(id,kind);
-        if(kind==="documents" && before.status!=="draft") fail("لا يمكن تعديل مستند معتمد أو ملغى؛ استخدم إجراء التصحيح المعتمد.",409);
+        if(kind==="documents"){
+          if(!["draft","returned"].includes(before.status)) fail("لا يمكن تعديل هذا السند في حالته الحالية.",409);
+          if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك تعديل سند أنشأه مستخدم آخر.",403);
+        }
         const payload=kind==="employees"?this.cleanEmployee(input.data):kind==="items"?this.cleanItem(input.data):this.cleanDocument(input.data);
+        if(kind==="documents") payload.documentNo=before.documentNo||payload.documentNo||"";
+        const submitAfterUpdate=kind==="documents" && input.submitAfterUpdate===true;
+        if(submitAfterUpdate && before.status!=="returned") fail("إعادة الإرسال متاحة للسندات المعادة للتعديل فقط.",409);
+        if(kind==="documents" && before.status==="returned" && !submitAfterUpdate) payload.returnReason=before.returnReason||"";
         this.assertUnique(kind,payload,id);
         if(kind==="documents"){
           for(const line of payload.items) this.getRecord(line.itemId,"items");
@@ -504,11 +518,14 @@ export class CustodyStore {
         }
         const now=nowIso();
         this.ctx.storage.transactionSync(()=>{
-          this.sql.exec("UPDATE custody_records SET payload_json=?,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND is_deleted=0",
-            JSON.stringify(payload),actor.key,actor.name,now,id);
-          this.audit(id,kind,"updated",actor,before,payload);
+          const nextStatus=kind==="documents"?(submitAfterUpdate?"submitted":before.status==="returned"?"draft":before.status):before.status;
+          if(submitAfterUpdate) payload.returnReason="";
+          this.sql.exec("UPDATE custody_records SET payload_json=?,status=?,updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND is_deleted=0",
+            JSON.stringify(payload),nextStatus,actor.key,actor.name,now,id);
+          this.audit(id,kind,"updated",actor,before,{...payload,status:nextStatus});
+          if(submitAfterUpdate) this.audit(id,kind,"submitted",actor,{...before,status:"returned"},{...payload,status:"submitted"},"إعادة إرسال السند بعد التصحيح");
         });
-        return this.response({ok:true,record:{...payload,id,entityType:kind,status:before.status,createdBy:before.createdBy,createdByName:before.createdByName,createdAt:before.createdAt,updatedBy:actor.key,updatedByName:actor.name,updatedAt:now,revision:before.revision+1}},200);
+        return this.response({ok:true,record:{...payload,id,entityType:kind,status:submitAfterUpdate?"submitted":before.status==="returned"?"draft":before.status,createdBy:before.createdBy,createdByName:before.createdByName,createdAt:before.createdAt,updatedBy:actor.key,updatedByName:actor.name,updatedAt:now,revision:before.revision+1}},200);
       }
       if(command==="delete"){
         const id=cleanText(input.id,100),kind=String(input.entity||""),reason=cleanText(input.reason,500);
@@ -548,11 +565,59 @@ export class CustodyStore {
         });
         return this.response({ok:true},200);
       }
+      if(command==="submit"){
+        const id=cleanText(input.id,100);
+        this.require(actor,perms,"documents.add");
+        const before=this.getRecord(id,"documents");
+        if(!["draft","returned"].includes(before.status)) fail("هذا السند ليس مسودة قابلة للإرسال.",409);
+        if(!actor.isAdmin && before.createdBy!==actor.key) fail("لا يمكنك إرسال سند أنشأه مستخدم آخر.",403);
+        this.cleanDocument(before);
+        const now=nowIso(),payload={...before,returnReason:""};
+        this.ctx.storage.transactionSync(()=>{
+          this.sql.exec("UPDATE custody_records SET payload_json=?,status='submitted',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
+            JSON.stringify(payload),actor.key,actor.name,now,id);
+          this.audit(id,"documents","submitted",actor,before,{...payload,status:"submitted"},"إرسال سند للاعتماد");
+        });
+        return this.response({ok:true,message:"تم إرسال السند إلى قائمة انتظار الاعتماد."},200);
+      }
+      if(command==="return_for_correction"){
+        const id=cleanText(input.id,100),reason=cleanText(input.reason,500);
+        if(reason.length<3) fail("سبب الإرجاع للتعديل إلزامي.");
+        this.require(actor,perms,"documents.approve");
+        const before=this.getRecord(id,"documents");
+        if(before.status!=="submitted" && before.status!=="draft") fail("السند ليس في انتظار الاعتماد.",409);
+        const now=nowIso(),payload={...before,returnReason:reason,returnedAt:now,returnedByName:actor.name};
+        this.ctx.storage.transactionSync(()=>{
+          this.sql.exec("UPDATE custody_records SET payload_json=?,status='returned',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
+            JSON.stringify(payload),actor.key,actor.name,now,id);
+          this.audit(id,"documents","returned_for_correction",actor,before,{...payload,status:"returned"},reason);
+        });
+        return this.response({ok:true,message:"تم إرجاع السند إلى منشئه مع سبب الإرجاع."},200);
+      }
+      if(command==="bulk_approve"){
+        this.require(actor,perms,"documents.approve");
+        const ids=Array.isArray(input.ids)?[...new Set(input.ids.map(x=>cleanText(x,100)).filter(Boolean))]:[];
+        if(!ids.length || ids.length>100) fail("حدد من 1 إلى 100 سند للاعتماد.");
+        const now=nowIso(),approved=[];
+        this.ctx.storage.transactionSync(()=>{
+          for(const id of ids){
+            const before=this.getRecord(id,"documents");
+            if(before.status!=="submitted" && before.status!=="draft") fail("السند "+(before.documentNo||id)+" ليس في انتظار الاعتماد.",409);
+            const doc=this.cleanDocument(before);
+            this.checkBalance(doc);
+            this.sql.exec("UPDATE custody_records SET status='approved',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=?",
+              actor.key,actor.name,now,id);
+            this.audit(id,"documents","approved",actor,before,{...before,status:"approved"},"اعتماد جماعي");
+            approved.push(id);
+          }
+        });
+        return this.response({ok:true,approved:approved.length,ids:approved,message:"تم اعتماد السندات المحددة."},200);
+      }
       if(command==="approve"){
         const id=cleanText(input.id,100);
         this.require(actor,perms,"documents.approve");
         const before=this.getRecord(id,"documents");
-        if(before.status!=="draft") fail("المستند ليس مسودة.",409);
+        if(before.status!=="submitted" && before.status!=="draft") fail("المستند ليس في انتظار الاعتماد.",409);
         const doc=this.cleanDocument(before);
         this.checkBalance(doc);
         const now=nowIso();
@@ -608,6 +673,7 @@ export class CustodyStore {
         if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>cleanSet.has(p))) {
           cleanSet.add("documents.view"); cleanSet.add("employees.view"); cleanSet.add("items.view");
         }
+        if (cleanSet.has("documents.add")) cleanSet.add("documents.edit");
         if (cleanSet.has("reports.view")) cleanSet.add("employees.view");
         const clean=[...cleanSet];
         if(clean.length>ALL_PERMISSIONS.length) fail("عدد الصلاحيات غير صالح.");
