@@ -304,7 +304,7 @@ export class CustodyStore {
       for(const [id,item] of balances.entries()) copy.set(id,{...item,quantityByCurrency:{...item.quantityByCurrency},values:{...item.values},unpricedQuantity:{...item.unpricedQuantity}});
       return copy;
     };
-    let opening=null;
+    let opening=fromDate?null:new Map();
     for(const entry of docs){
       const d=entry.doc;
       const inPeriod=(!fromDate || d.date>=fromDate) && (!toDate || d.date<=toDate);
