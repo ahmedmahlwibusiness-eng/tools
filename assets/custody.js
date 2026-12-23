@@ -100,7 +100,7 @@ function showDocumentDetails(record){
  var info=el('div',{className:'custody-statement-identity'});
  [
   ['رقم السند',record.documentNo||record.id],['رقم المرجع',record.referenceNo||'—'],
-  ['التاريخ',record.date],['الحالة',statusText(record.status)],
+  ['تاريخ السند',formatCustodyDocumentDate(record.date)],['الحالة',statusText(record.status)],
   ['مدخل السجل',record.createdByName||'—'],['تاريخ الإدخال',formatVoucherTimestamp(record.createdAt)]
  ].forEach(function(pair){
   var cell=el('div',{className:'custody-statement-identity-item'});
@@ -137,11 +137,12 @@ function showDocumentDetails(record){
 
  var printArea=el('article',{className:'custody-voucher-print'});
  printArea.appendChild(el('div',{className:'custody-voucher-print-brand',text:'مركز الأدوات — إدارة عهد الموظفين'}));
+ printArea.appendChild(el('div',{className:'custody-voucher-print-copyright',text:'جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
  printArea.appendChild(el('h1',{text:'سند '+typeName}));
  printArea.appendChild(el('div',{className:'custody-voucher-print-meta'},[
   el('div',{},[el('span',{text:'رقم السند'}),el('strong',{text:record.documentNo||record.id})]),
   el('div',{},[el('span',{text:'رقم المرجع'}),el('strong',{text:record.referenceNo||'—'})]),
-  el('div',{},[el('span',{text:'تاريخ السند'}),el('strong',{text:record.date||'—'})]),
+  el('div',{},[el('span',{text:'تاريخ السند'}),el('strong',{text:formatCustodyDocumentDate(record.date)})]),
   el('div',{},[el('span',{text:'الحالة'}),el('strong',{text:statusText(record.status)})])
  ]));
  var printEmployee=record.docType==='transfer'
@@ -165,7 +166,7 @@ function showDocumentDetails(record){
   el('p',{text:record.notes||record.narration||'—'})
  ]));
  printArea.appendChild(el('div',{className:'custody-voucher-print-audit'},[
-  el('div',{text:'مدخل السجل: '+safe(record.createdByName||record.createdBy||'—')}),
+  el('div',{text:'اسم المدخل: '+safe(record.createdByName||record.createdBy||'—')}),
   el('div',{text:'تاريخ الإدخال: '+formatVoucherTimestamp(record.createdAt)})
  ]));
  printArea.appendChild(el('div',{className:'custody-voucher-print-signatures'},[
@@ -226,6 +227,7 @@ function recordActions(kind,r){
  if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',function(){deleteCustodyRecord(kind,r,this)},'danger'));
  if(kind==='documents'){
   box.appendChild(button('عرض التفاصيل',function(){showDocumentDetails(r)}));
+  box.appendChild(button('طباعة',function(){showDocumentDetails(r);window.setTimeout(function(){window.print()},150)},'primary'));
   var owner=documentOwner(r);
   if(owner&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
   if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){
@@ -462,6 +464,14 @@ async function renderDocuments(){
  if(section._syncBulk)section._syncBulk();
 }
 
+function formatCustodyDocumentDate(value){
+ var match=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(value||''));
+ if(!match)return value||'—';
+ var months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+ var monthIndex=Number(match[2])-1;
+ if(monthIndex<0||monthIndex>11)return value;
+ return String(Number(match[3]))+' / '+months[monthIndex]+' / '+match[1];
+}
 function localDateInputValue(){
  var d=new Date();
  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -476,7 +486,10 @@ function createDocument(existing){
  var top=el('div',{className:'custody-form'}),type=el('select'),date=el('input'),reference=el('input'),notes=el('textarea');
  [['issue','صرف عهدة'],['return','توريد عهدة'],['transfer','نقل عهدة'],['disposal','إتلاف عهدة']].forEach(function(x){type.appendChild(el('option',{value:x[0],text:x[1]}))});
  type.value=existing?existing.docType:'issue';type.required=true;
- date.type='date';date.required=true;date.value=existing?existing.date:localDateInputValue();date.className='custody-date-input';
+ date.type='date';date.required=true;date.value=existing?existing.date:localDateInputValue();date.className='custody-date-native';date.setAttribute('aria-label','تاريخ السند');date.setAttribute('lang','en-GB');
+ var dateDisplay=el('input',{type:'text',className:'custody-date-display',readonly:'readonly','aria-hidden':'true',tabindex:'-1'});
+ dateDisplay.readOnly=true;dateDisplay.value=formatCustodyDocumentDate(date.value);
+ date.addEventListener('change',function(){dateDisplay.value=formatCustodyDocumentDate(date.value)});
  reference.type='text';reference.required=true;reference.maxLength=100;reference.placeholder='أدخل رقم المرجع';reference.value=existing?existing.referenceNo||'':'';
  function field(label,input,parent){
   var w=el('label',{className:'custody-field'});w.appendChild(el('span',{text:label}));w.appendChild(input);
@@ -486,11 +499,14 @@ function createDocument(existing){
  var dateWrap=el('label',{className:'custody-field custody-date-field'});
  dateWrap.appendChild(el('span',{text:'التاريخ *'}));
  var dateRow=el('div',{className:'custody-date-row'});
- var calendarButton=button('تغيير التاريخ',function(){
+ dateRow.appendChild(dateDisplay);
+ dateRow.appendChild(date);
+ var calendarButton=button('📅',function(){
   try{if(typeof date.showPicker==='function')date.showPicker();else{date.focus();date.click()}}
   catch(error){date.focus();date.click()}
  },'custody-date-button');
- dateRow.appendChild(date);dateRow.appendChild(calendarButton);dateWrap.appendChild(dateRow);top.appendChild(dateWrap);
+ calendarButton.setAttribute('aria-label','فتح التقويم');calendarButton.title='اختيار التاريخ';
+ dateRow.appendChild(calendarButton);dateWrap.appendChild(dateRow);top.appendChild(dateWrap);
  field('رقم المرجع *',reference);
 
  function normalizePickerSearch(value){
@@ -809,7 +825,7 @@ function createDocument(existing){
    items:linesData,notes:notes.value,reason:notes.value};
   save.disabled=true;save.dataset.saving='1';save.textContent='جارٍ الحفظ...';
   try{
-   if(docType!=='issue'){
+   if(docType!=='issue'){ // صرف العهدة مسموح دون رصيد سابق في هذا النظام المساعد.
     var inventory=await refreshSourceInventory(true);
     var availableMap=new Map((inventory.items||[]).map(function(item){return [item.id,Number(item.availableQuantity||0)]}));
     var requestedMap=new Map();

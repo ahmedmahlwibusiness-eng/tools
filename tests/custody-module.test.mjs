@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=24"));
+  assert.ok(page.includes("assets/custody.js?v=25"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -298,6 +298,10 @@ test("custody voucher print includes reference, employee, created by and created
   assert.ok(ui.includes("مدخل السجل: "));
   assert.ok(ui.includes("تاريخ الإدخال: "));
   assert.ok(ui.includes("custody-voucher-print-table"));
+  assert.ok(ui.includes("custody-voucher-print-copyright"));
+  assert.ok(ui.includes("جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات"));
+  assert.ok(ui.includes("window.setTimeout(function(){window.print()},150)"));
+  assert.ok(css.includes(".custody-voucher-print-copyright"));
   assert.ok(css.includes("body>.custody-voucher-print"));
   assert.ok(css.includes("@page{size:A4 portrait"));
 });
@@ -333,13 +337,19 @@ test("custody balance validation aggregates duplicate item lines before comparin
   assert.ok(store.includes("for(const line of doc.items) requested.set(line.itemId,(requested.get(line.itemId)||0)+line.quantity)"));
   assert.ok(store.includes("quantity>available+0.000001"));
 });
-test("custody form uses current local date, explicit date-picker button and compact responsive controls", () => {
+test("custody form shows a readable Arabic date and keeps a calendar icon", () => {
   assert.ok(ui.includes("date.value=existing?existing.date:localDateInputValue()"));
-  assert.ok(ui.includes("button('تغيير التاريخ'"));
-  assert.ok(css.includes("custody-date-row"));
-  assert.ok(css.includes("min-height:36px;height:36px"));
-  assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))"));
-  assert.ok(page.includes("assets/custody.css"));
+  assert.ok(ui.includes("function formatCustodyDocumentDate(value)"));
+  assert.ok(ui.includes("dateDisplay.value=formatCustodyDocumentDate(date.value)"));
+  assert.ok(ui.includes("button('📅'"));
+  assert.ok(!ui.includes("button('تغيير التاريخ'"));
+  assert.ok(css.includes(".custody-date-row"));
+  assert.ok(css.includes(".custody-date-display"));
+  assert.ok(css.includes(".custody-date-native"));
+  assert.ok(css.includes("minmax(0,.72fr)"));
+  assert.ok(css.includes("minmax(220px,2fr)"));
+  assert.ok(page.includes("assets/custody.css?v=10"));
+  assert.ok(page.includes("assets/custody.js?v=25"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -355,4 +365,11 @@ test("custody delete buttons call permission-gated soft delete with reason and c
   assert.ok(store.includes('if(command==="delete")'));
   assert.ok(ui.includes("deleteCustodyRecord(kind,r,this)"));
   assert.ok(ui.includes("deleteCustodyRecord('documents',r,this)"));
+});
+
+
+test("issue custody can be recorded without a prior employee balance", () => {
+  assert.ok(ui.includes("var restricted=type.value!=='issue'"));
+  assert.ok(ui.includes("if(docType!=='issue'){ // صرف العهدة مسموح دون رصيد سابق في هذا النظام المساعد."));
+  assert.ok(store.includes('if(doc.docType==="issue") return;'));
 });

@@ -274,6 +274,7 @@ export class CustodyStore {
     return map;
   }
   checkBalance(doc){
+    if(doc.docType==="issue") return; // الصرف لا يشترط رصيداً سابقاً في هذا النظام المساعد.
     if(doc.docType!=="return" && doc.docType!=="disposal" && doc.docType!=="transfer") return;
     const balances=this.balances();
     const employeeId=(doc.docType==="return" || doc.docType==="disposal")?doc.employeeId:doc.fromEmployeeId;
