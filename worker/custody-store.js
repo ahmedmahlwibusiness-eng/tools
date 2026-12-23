@@ -230,15 +230,23 @@ export class CustodyStore {
       };
     });
     const employeeId=cleanText(d.employeeId,80),fromEmployeeId=cleanText(d.fromEmployeeId,80),toEmployeeId=cleanText(d.toEmployeeId,80);
+    let employee=null,fromEmployee=null,toEmployee=null;
     if(type==="issue" || type==="return" || type==="disposal"){
       if(!employeeId) fail("حدد الموظف في المستند.");
-      this.getRecord(employeeId,"employees");
+      employee=this.getRecord(employeeId,"employees");
     }
     if(type==="transfer" && (!fromEmployeeId || !toEmployeeId || fromEmployeeId===toEmployeeId)) fail("حدد الموظف السابق والجديد بشكل صحيح.");
-    if(type==="transfer"){this.getRecord(fromEmployeeId,"employees");this.getRecord(toEmployeeId,"employees");}
-    const notes=cleanText(d.notes,1000);
-    if(notes.length<3) fail("حقل ملاحظات / سبب الحركة إلزامي (3 أحرف على الأقل).");
-    return {docType:type,date,referenceNo,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes,reason:cleanText(d.reason,500)};
+    if(type==="transfer"){
+      fromEmployee=this.getRecord(fromEmployeeId,"employees");
+      toEmployee=this.getRecord(toEmployeeId,"employees");
+    }
+    const referenceSuffix=" - رقم المرجع: "+referenceNo;
+    let notes="";
+    if(type==="issue") notes="عليكم مقابل صرف عهدة عينية"+referenceSuffix;
+    else if(type==="return") notes="لكم مقابل توريد عهدة عينية"+referenceSuffix;
+    else if(type==="transfer") notes="لكم مقابل نقل العهدة إلى "+toEmployee.employeeName+referenceSuffix;
+    else if(type==="disposal") notes="لكم مقابل محضر إتلاف عهدة"+referenceSuffix;
+    return {docType:type,date,referenceNo,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes,narration:notes,reason:cleanText(d.reason,500)};
   }
   assertUnique(kind,payload,ignoreId=""){
     const field=kind==="employees"?"employeeNo":kind==="items"?"itemCode":"";
@@ -350,13 +358,21 @@ export class CustodyStore {
             if(amountKnown)totals[currency].outgoingValue+=quantity*rawValue;
             else totals[currency].outgoingUnpricedQuantity+=quantity;
           }
+          let narration=d.notes||"";
+          if(d.docType==="transfer"){
+            const otherId=direction>0?d.fromEmployeeId:d.toEmployeeId;
+            const other=this.getRecord(otherId,"employees");
+            narration=(direction>0?"عليكم مقابل نقل العهدة من ":"لكم مقابل نقل العهدة إلى ")+other.employeeName+" - رقم المرجع: "+(d.referenceNo||"—");
+          }else if(d.docType==="issue") narration="عليكم مقابل صرف عهدة عينية - رقم المرجع: "+(d.referenceNo||"—");
+          else if(d.docType==="return") narration="لكم مقابل توريد عهدة عينية - رقم المرجع: "+(d.referenceNo||"—");
+          else if(d.docType==="disposal") narration="لكم مقابل محضر إتلاف عهدة - رقم المرجع: "+(d.referenceNo||"—");
           movements.push({
-            date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),referenceNo:d.referenceNo||"",documentId:entry.id,
+            date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),referenceNo:d.referenceNo||"",narration,documentId:entry.id,
             movementType,itemId,itemCode:state.itemCode,itemName:state.itemName,unit:state.unit,
             direction:direction>0?"in":"out",quantity,signedQuantity,unitValue:amountKnown?rawValue:null,
             currency,currencyLabel:currencyLabels[currency],movementValue:signedValue,valueSource,
             balanceQuantity:state.quantityByCurrency[currency],balanceValue:state.values[currency],
-            valueKnown:amountKnown,notes:d.notes||""
+            valueKnown:amountKnown,notes:d.notes||"",narration
           });
         }
       }
