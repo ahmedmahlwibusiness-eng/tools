@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=20"));
+  assert.ok(page.includes("assets/custody.js?v=21"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -262,4 +262,42 @@ test("single and bulk approvals are available only to authorized approvers", () 
   assert.ok(ui.includes("اعتماد الكل ('+eligible.length+')"));
   assert.ok(ui.includes("اعتماد المحدد (0)"));
   assert.ok(ui.includes("data-bulk-document"));
+});
+
+
+test("employee selection uses a separate dialog with search table and consistent controls", () => {
+  assert.ok(ui.includes("custody-employee-picker-dialog"));
+  assert.ok(ui.includes("custody-employee-picker-search"));
+  assert.ok(ui.includes("custody-employee-picker-row"));
+  assert.ok(ui.includes("اختيار الموظف"));
+  assert.ok(css.includes("grid-template-columns:56px minmax(0,2fr)"));
+  assert.ok(css.includes("height:48px;min-height:48px"));
+});
+test("custody narration is generated automatically with reference and transfer counterparty", () => {
+  assert.ok(ui.includes("notes.readOnly=true"));
+  assert.ok(ui.includes("عليكم مقابل صرف عهدة عينية"));
+  assert.ok(ui.includes("لكم مقابل توريد عهدة عينية"));
+  assert.ok(ui.includes("لكم مقابل نقل العهدة إلى "));
+  assert.ok(ui.includes("لكم مقابل محضر إتلاف عهدة"));
+  assert.ok(store.includes("narration:notes"));
+  assert.ok(store.includes("عليكم مقابل نقل العهدة من "));
+});
+test("custody date defaults to local current date and item unit is auto-filled", () => {
+  assert.ok(ui.includes("function localDateInputValue()"));
+  assert.ok(ui.includes("date.value=existing?existing.date:localDateInputValue()"));
+  assert.ok(ui.includes("unit.value=selectedItem&&selectedItem.unit?selectedItem.unit:''"));
+  assert.ok(ui.includes("field('الوحدة',unit,row)"));
+});
+test("custody voucher print includes reference, employee, created by and created date", () => {
+  assert.ok(ui.includes("function formatVoucherTimestamp(value)"));
+  assert.ok(ui.includes("button('طباعة السند'"));
+  assert.ok(ui.includes("مدخل السجل: "));
+  assert.ok(ui.includes("تاريخ الإدخال: "));
+  assert.ok(ui.includes("custody-voucher-print-table"));
+  assert.ok(css.includes("body>.custody-voucher-print"));
+  assert.ok(css.includes("@page{size:A4 portrait"));
+});
+test("employee statement includes movement narration column", () => {
+  assert.ok(ui.includes("m.narration||m.notes||'—'"));
+  assert.ok(ui.includes("'البيان'"));
 });
