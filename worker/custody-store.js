@@ -325,6 +325,7 @@ export class CustodyStore {
         const currencyText=String(line.currency||item.currency||"UNSPECIFIED").toUpperCase();
         const currency=CURRENCIES.includes(currencyText)?currencyText:"UNSPECIFIED";
         const amountKnown=rawValue!==null && Number.isFinite(rawValue);
+        const valueSource=line.valuationSource || (line.unitValue!==null && line.unitValue!==undefined && line.unitValue!==""?"document":amountKnown?"item_reference":"unpriced");
         const signedQuantity=direction*quantity;
         const signedValue=amountKnown?signedQuantity*rawValue:null;
         state.quantity+=signedQuantity;
@@ -345,7 +346,7 @@ export class CustodyStore {
             date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),documentId:entry.id,
             movementType,itemId,itemCode:state.itemCode,itemName:state.itemName,unit:state.unit,
             direction:direction>0?"in":"out",quantity,signedQuantity,unitValue:amountKnown?rawValue:null,
-            currency,currencyLabel:currencyLabels[currency],movementValue:signedValue,
+            currency,currencyLabel:currencyLabels[currency],movementValue:signedValue,valueSource,
             balanceQuantity:state.quantityByCurrency[currency],balanceValue:state.values[currency],
             valueKnown:amountKnown,notes:d.notes||""
           });
