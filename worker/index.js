@@ -3630,7 +3630,7 @@ export default {
       catch { return json({ error: { message: "بيانات الطلب غير صالحة." } }, 400, cors); }
       const actorIsAdmin = isAdmin(identity.email || "", env, identity);
       const actorKey = identity.internal === true
-        ? "i:" + String(identity.username || "").toLowerCase()
+        ? "i:" + normalizeInternalUsername(identity.username || "")
         : "f:" + String(identity.claims && identity.claims.sub || "");
       const actorName = String(identity.displayName ||
         (identity.claims && (identity.claims.name || identity.claims.displayName)) ||
@@ -3655,8 +3655,18 @@ export default {
           return json({ error: { message: error.message || "تعذّر تحميل دليل المستخدمين." } }, 400, cors);
         }
       }
-      if (String(body.command || "") === "set_permissions" && !actorIsAdmin) {
-        return json({ error: { message: "إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط." } }, 403, cors);
+      if (String(body.command || "") === "set_permissions") {
+        if (!actorIsAdmin) return json({ error: { message: "إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط." } }, 403, cors);
+        try {
+          const targetKey = String(body.targetKey || "");
+          const tracked = await listTrackedUsers(env, null);
+          const exists = (tracked.users || []).some(user => user.internal === true
+            ? "i:" + normalizeInternalUsername(user.username || "") === targetKey
+            : "f:" + String(user.uid || "") === targetKey);
+          if (!exists) return json({ error: { message: "المستخدم المستهدف غير موجود أو غير نشط في مركز الأدوات." } }, 404, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر التحقق من المستخدم المستهدف." } }, 400, cors);
+        }
       }
       try {
         const stub = env.CUSTODY_STORE.get(env.CUSTODY_STORE.idFromName("employee-custody-v1"));
