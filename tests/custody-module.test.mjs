@@ -51,12 +51,15 @@ test("custody permissions are enforced at the data layer", () => {
   assert.match(worker, /const actorIsAdmin = isAdmin\(identity\.email \|\| "", env, identity\)/);
 });
 
-test("draft deletion is soft-deletion and approved documents cannot be deleted directly", () => {
+test("ordinary deletion is soft; only the administrator full-reset command physically clears all records", () => {
   assert.match(store, /is_deleted=1,deleted_by=\?,deleted_by_name=\?,deleted_at=\?,delete_reason=\?,revision=revision\+1/);
   assert.ok(store.includes('before.status!=="draft"'));
   assert.ok(store.includes("before.createdBy!==actor.key"));
   assert.match(store, /deletionOrder:\"newest_to_oldest\"/);
-  assert.doesNotMatch(store, /DELETE FROM custody_records/i);
+  const purgeCommand = store.indexOf('if(command==="purge_all")');
+  const hardDelete = store.indexOf("DELETE FROM custody_records");
+  assert.ok(purgeCommand >= 0 && hardDelete > purgeCommand);
+  assert.equal(store.indexOf("DELETE FROM custody_records"), store.lastIndexOf("DELETE FROM custody_records"));
 });
 
 test("document numbering and stock balance protections are present", () => {
@@ -433,8 +436,8 @@ test("custody vouchers use a separate yearly serial that resets every calendar y
   assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_sequences"));
   assert.ok(store.includes('const annualNumber=String(sequence.last_number).padStart(6,"0")'));
   assert.ok(store.includes('payload.systemSerial=annualNumber+" - "+String(year)'));
-  assert.ok(store.includes('match=/^CUS-([0-9]{4})-([0-9]{6})$/'));
-  assert.ok(store.includes('match=/^([0-9]{6}) - ([0-9]{4})$/'));
+  assert.ok(store.includes('documentMatch=/^CUS-([0-9]{4})-([0-9]{6})$/'));
+  assert.ok(store.includes('serialMatch=/^([0-9]{6}) - ([0-9]{4})$/'));
   assert.ok(ui.includes("التسلسل الآلي للنظام"));
   assert.ok(ui.includes("r.systemSerial||'—'"));
   assert.ok(ui.includes("record.systemSerial||'—'"));
