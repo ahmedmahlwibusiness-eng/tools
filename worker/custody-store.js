@@ -201,9 +201,11 @@ export class CustodyStore {
   cleanDocument(raw){
     const d=raw && typeof raw==="object"?raw:{};
     const type=String(d.docType||"");
-    if(!["issue","return","transfer"].includes(type)) fail("نوع مستند العهد غير صحيح.");
+    if(!["issue","return","transfer","disposal"].includes(type)) fail("نوع مستند العهد غير صحيح.");
     const date=cleanText(d.date,10);
     if(!isValidCustodyDate(date)) fail("تاريخ المستند غير صحيح.");
+    const referenceNo=cleanText(d.referenceNo,100);
+    if(!referenceNo) fail("رقم المرجع إلزامي.");
     const items=Array.isArray(d.items)?d.items:[];
     if(!items.length || items.length>200) fail("يجب إدخال صنف واحد على الأقل وبحد أقصى 200 صنف.");
     const lines=items.map((line,index)=>{
@@ -228,7 +230,7 @@ export class CustodyStore {
       };
     });
     const employeeId=cleanText(d.employeeId,80),fromEmployeeId=cleanText(d.fromEmployeeId,80),toEmployeeId=cleanText(d.toEmployeeId,80);
-    if(type==="issue" || type==="return"){
+    if(type==="issue" || type==="return" || type==="disposal"){
       if(!employeeId) fail("حدد الموظف في المستند.");
       this.getRecord(employeeId,"employees");
     }
@@ -236,7 +238,7 @@ export class CustodyStore {
     if(type==="transfer"){this.getRecord(fromEmployeeId,"employees");this.getRecord(toEmployeeId,"employees");}
     const notes=cleanText(d.notes,1000);
     if(notes.length<3) fail("حقل ملاحظات / سبب الحركة إلزامي (3 أحرف على الأقل).");
-    return {docType:type,date,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes,reason:cleanText(d.reason,500)};
+    return {docType:type,date,referenceNo,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes,reason:cleanText(d.reason,500)};
   }
   assertUnique(kind,payload,ignoreId=""){
     const field=kind==="employees"?"employeeNo":kind==="items"?"itemCode":"";
@@ -257,16 +259,16 @@ export class CustodyStore {
       for(const line of Array.isArray(d.items)?d.items:[]){
         const qty=Number(line.quantity||0), id=String(line.itemId||"");
         if(d.docType==="issue") add(String(d.employeeId||""),id,qty);
-        else if(d.docType==="return") add(String(d.employeeId||""),id,-qty);
+        else if(d.docType==="return" || d.docType==="disposal") add(String(d.employeeId||""),id,-qty);
         else if(d.docType==="transfer"){add(String(d.fromEmployeeId||""),id,-qty);add(String(d.toEmployeeId||""),id,qty);}
       }
     }
     return map;
   }
   checkBalance(doc){
-    if(doc.docType!=="return" && doc.docType!=="transfer") return;
+    if(doc.docType!=="return" && doc.docType!=="disposal" && doc.docType!=="transfer") return;
     const balances=this.balances();
-    const employeeId=doc.docType==="return"?doc.employeeId:doc.fromEmployeeId;
+    const employeeId=(doc.docType==="return" || doc.docType==="disposal")?doc.employeeId:doc.fromEmployeeId;
     const requested=new Map();
     for(const line of doc.items) requested.set(line.itemId,(requested.get(line.itemId)||0)+line.quantity);
     for(const [itemId,quantity] of requested){
@@ -316,8 +318,9 @@ export class CustodyStore {
       if(fromDate && !opening && d.date>=fromDate) opening=snapshot();
       for(const line of Array.isArray(d.items)?d.items:[]){
         let direction=0,movementType="";
-        if(d.docType==="issue" && d.employeeId===employeeId){direction=1;movementType="تسليم عهدة";}
-        else if(d.docType==="return" && d.employeeId===employeeId){direction=-1;movementType="إرجاع عهدة";}
+        if(d.docType==="issue" && d.employeeId===employeeId){direction=1;movementType="صرف عهدة";}
+        else if(d.docType==="return" && d.employeeId===employeeId){direction=-1;movementType="توريد عهدة";}
+        else if(d.docType==="disposal" && d.employeeId===employeeId){direction=-1;movementType="إتلاف عهدة";}
         else if(d.docType==="transfer" && d.fromEmployeeId===employeeId){direction=-1;movementType="نقل عهدة صادر";}
         else if(d.docType==="transfer" && d.toEmployeeId===employeeId){direction=1;movementType="نقل عهدة وارد";}
         if(!direction) continue;
@@ -348,7 +351,7 @@ export class CustodyStore {
             else totals[currency].outgoingUnpricedQuantity+=quantity;
           }
           movements.push({
-            date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),documentId:entry.id,
+            date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),referenceNo:d.referenceNo||"",documentId:entry.id,
             movementType,itemId,itemCode:state.itemCode,itemName:state.itemName,unit:state.unit,
             direction:direction>0?"in":"out",quantity,signedQuantity,unitValue:amountKnown?rawValue:null,
             currency,currencyLabel:currencyLabels[currency],movementValue:signedValue,valueSource,
