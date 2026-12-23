@@ -151,7 +151,7 @@ export class CustodyStore {
   cleanDocument(raw){
     const d=raw && typeof raw==="object"?raw:{};
     const type=String(d.docType||"");
-    if(!["issue","return","transfer","inventory"].includes(type)) fail("نوع مستند العهد غير صحيح.");
+    if(!["issue","return","transfer"].includes(type)) fail("نوع مستند العهد غير صحيح.");
     const date=cleanText(d.date,10);
     if(!isValidIsoDate(date)) fail("تاريخ المستند غير صحيح.");
     const items=Array.isArray(d.items)?d.items:[];
