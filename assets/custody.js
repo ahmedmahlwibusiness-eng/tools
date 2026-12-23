@@ -44,10 +44,10 @@ function meta(record){
  n.appendChild(el('div',{text:'تاريخ الإدخال: '+fmt(record.createdAt)}));
  n.appendChild(el('div',{text:'معدل السجل: '+safe(record.updatedByName||record.updatedBy)}));
  n.appendChild(el('div',{text:'تاريخ التعديل: '+fmt(record.updatedAt)}));
- if(record.isDeleted){n.appendChild(el('div',{text:'حاذف السجل: '+safe(record.deletedByName||record.deletedBy)}));n.appendChild(el('div',{text:'تاريخ الحذف: '+fmt(record.deletedAt)}));n.appendChild(el('div',{text:'سبب الحذف: '+safe(record.deleteReason)}))}
+ if(record.isDeleted){n.appendChild(el('div',{text:'حذف السجل بواسطة: '+safe(record.deletedByName||record.deletedBy)}));n.appendChild(el('div',{text:'تاريخ الحذف: '+fmt(record.deletedAt)}));n.appendChild(el('div',{text:'سبب الحذف: '+safe(record.deleteReason)}))}
  return n;
 }
-function statusPill(record){var label=record.status==='approved'?'معتمد':record.status==='cancelled'?'ملغى':record.status==='draft'?'مسودة':'نشط';return el('span',{className:'custody-pill '+(record.status==='draft'?'pending':record.status==='cancelled'?'cancelled':'')},[label])}
+function statusPill(record){var label=record.isDeleted?'محذوف':record.status==='approved'?'معتمد':record.status==='cancelled'?'ملغى':record.status==='draft'?'مسودة':'نشط';return el('span',{className:'custody-pill '+(record.isDeleted||record.status==='cancelled'?'cancelled':record.status==='draft'?'pending':'')},[label])}
 function showForm(title,fields,initial,onSave){
  var dialog=el('dialog',{className:'custody-dialog'}),form=el('form',{className:'custody-card'});form.appendChild(el('h2',{text:title}));
  var controls={};var grid=el('div',{className:'custody-form'});
@@ -74,6 +74,7 @@ function recordActions(kind,r){
  }
  if((kind==='employees'||kind==='items')&&can(kind+'.edit'))box.appendChild(button('تعديل',function(){editRecord(kind,r)}));
  if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',async function(){var reason=prompt('اكتب سبب حذف السجل:');if(reason===null)return;try{await api({command:'delete',entity:kind,id:r.id,reason:reason});await refresh();setNotice('تم حذف السجل من القوائم مع الاحتفاظ بأثره.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+ if(kind==='documents'&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',async function(){var reason=prompt('اكتب سبب حذف مسودة السند:');if(reason===null)return;try{await api({command:'delete',entity:'documents',id:r.id,reason:reason});await refresh();setNotice('تم حذف المسودة مع الاحتفاظ بأثرها.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
  if(kind==='documents'&&r.status==='draft'&&can('documents.approve'))box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
  if(kind==='documents'&&(r.status==='draft'||r.status==='approved')&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;try{await api({command:'cancel',id:r.id,reason:reason});await refresh();setNotice('تم إلغاء السند وتسجيل السبب.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
  return box;
@@ -118,9 +119,11 @@ async function renderItems(){
  var rows=(state.data.items||[]).map(function(r){return [r.itemCode,r.itemName,r.category,r.unit,r.referenceValue==null?'—':r.referenceValue,r.currency||'—',meta(r),recordActions('items',r)]});
  section.appendChild(table(['كود الصنف','اسم الصنف','التصنيف','الوحدة','السعر المرجعي','العملة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
-function renderDocuments(){
+async function renderDocuments(){
+ var listing=await api({command:'list',entity:'documents',includeDeleted:state.includeDeleted===true});state.data.documents=listing.records||[];
  var section=card('حركات العهد','التسليم والإرجاع والنقل تُحفظ كمسودات ثم تعتمد بصلاحية مستقلة.');
- if(can('documents.add'))section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
+ if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
+ if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',createDocument,'primary'));
  var rows=(state.data.documents||[]).map(function(r){
   var emp=(state.data.employees||[]).find(x=>x.id===r.employeeId);
   var fromEmp=(state.data.employees||[]).find(x=>x.id===r.fromEmployeeId);
@@ -173,8 +176,14 @@ async function renderAudit(){
  var node=card('سجل التدقيق','يعرض من أنشأ السجل ومن عدّله ومن حذفه ووقت العملية وسبب الحذف.');
  if(!can('audit.view')&&!isAdmin()){node.appendChild(el('p',{className:'custody-empty',text:'ليس لديك صلاحية عرض سجل التدقيق.'}));panel.appendChild(node);return}
  var res=await api({command:'audit'});state.audit=res.events||[];
- var rows=state.audit.map(x=>[x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—']);
- node.appendChild(table(['نوع السجل','معرّف السجل','العملية','منفذ العملية','التاريخ والوقت','السبب'],rows));panel.appendChild(node);
+ var rows=state.audit.map(x=>{
+  var details=el('details');details.appendChild(el('summary',{text:'عرض التفاصيل'}));
+  var pre=el('pre',{text:JSON.stringify({before:x.before,after:x.after},null,2)});
+  pre.style.cssText='max-width:520px;max-height:260px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:left;font-size:.72rem;background:var(--bg);padding:.6rem;border-radius:8px';
+  details.appendChild(pre);
+  return [x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—',details];
+ });
+ node.appendChild(table(['نوع السجل','معرّف السجل','العملية','منفذ العملية','التاريخ والوقت','السبب','التغييرات المسجلة'],rows));panel.appendChild(node);
 }
 async function renderPermissions(){
  var node=card('صلاحيات وحدة العهد','مدير النظام وحده يستطيع منح وسحب صلاحيات الإضافة والتعديل والحذف والاعتماد.');
@@ -197,7 +206,7 @@ async function renderTab(){
  if(state.tab==='dashboard')renderDashboard();
  else if(state.tab==='employees')await renderEmployees();
  else if(state.tab==='items')await renderItems();
- else if(state.tab==='documents')renderDocuments();
+ else if(state.tab==='documents')await renderDocuments();
  else if(state.tab==='reports')renderReports();
  else if(state.tab==='audit')await renderAudit();
  else if(state.tab==='permissions')await renderPermissions();
