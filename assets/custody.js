@@ -66,19 +66,44 @@ function renderDashboard(){
  node.appendChild(el('p',{className:'custody-muted',text:'تظهر بيانات هذه الوحدة وفق صلاحيات حسابك. عمليات الإضافة والتعديل والحذف والاعتماد تتطلب تفويضاً مستقلاً من مدير النظام.'}));
  panel.appendChild(node);
 }
+function documentOwner(record){return !!(record&&state.data&&state.data.actor&&record.createdBy===state.data.actor.key)}
+function statusText(status){return {draft:'مسودة',submitted:'بانتظار الاعتماد',returned:'معاد للتعديل',approved:'معتمد',cancelled:'ملغى'}[status]||status||'—'}
+function showDocumentDetails(record){
+ var dialog=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
+ content.appendChild(el('h2',{text:'تفاصيل سند '+({issue:'تسليم',return:'إرجاع',transfer:'نقل'}[record.docType]||'عهدة')}));
+ var info=el('div',{className:'custody-statement-identity'});
+ [['رقم السند',record.documentNo||record.id],['التاريخ',record.date],['الحالة',statusText(record.status)],['مدخل السجل',record.createdByName||'—']].forEach(function(pair){var cell=el('div',{className:'custody-statement-identity-item'});cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:safe(pair[1])}));info.appendChild(cell)});
+ content.appendChild(info);
+ var findEmployee=function(id){var e=(state.data.employees||[]).find(function(x){return x.id===id});return e?e.employeeName+' — '+e.employeeNo:(id||'—')};
+ if(record.docType==='transfer'){content.appendChild(el('p',{text:'من الموظف: '+findEmployee(record.fromEmployeeId)}));content.appendChild(el('p',{text:'إلى الموظف: '+findEmployee(record.toEmployeeId)}))}
+ else content.appendChild(el('p',{text:'الموظف: '+findEmployee(record.employeeId)}));
+ var rows=(record.items||[]).map(function(line){var amount=line.unitValue==null?null:Number(line.unitValue)*Number(line.quantity||0);return [line.itemCode||line.itemId,line.itemName||'—',line.quantity,line.unit||'—',line.unitValue==null?'—':line.unitValue,line.currency||'—',amount===null?'غير مسعر':amount.toLocaleString('ar-YE')+' '+line.currency,line.serialNo||'—']});
+ var itemCard=card('أصناف السند','القيم المسجلة وقت إنشاء السند.');itemCard.appendChild(table(['الكود','الصنف','الكمية','الوحدة','قيمة الوحدة','العملة','قيمة السطر','التسلسل'],rows));content.appendChild(itemCard);
+ if(record.notes)content.appendChild(el('p',{className:'custody-notice',text:'ملاحظات / سبب الحركة: '+record.notes}));
+ if(record.returnReason)content.appendChild(el('p',{className:'custody-notice warning',text:'سبب الإرجاع للتعديل: '+record.returnReason}));
+ content.appendChild(button('إغلاق',function(){dialog.close();dialog.remove()}));
+ dialog.appendChild(content);D.body.appendChild(dialog);dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
+}
 function recordActions(kind,r){
  var box=el('div',{className:'custody-actions'});
- if(r.isDeleted){
-  if(isAdmin())box.appendChild(button('استعادة',async function(){if(!confirm('استعادة هذا السجل إلى القوائم النشطة؟'))return;try{await api({command:'restore',entity:kind,id:r.id});await renderTab();setNotice('تمت استعادة السجل.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
-  return box;
- }
+ if(r.isDeleted){if(isAdmin())box.appendChild(button('استعادة',async function(){if(!confirm('استعادة هذا السجل إلى القوائم النشطة؟'))return;try{await api({command:'restore',entity:kind,id:r.id});await renderTab();setNotice('تمت استعادة السجل.','success')}catch(e){setNotice(e.message,'error')}},'primary'));return box}
  if((kind==='employees'||kind==='items')&&can(kind+'.edit'))box.appendChild(button('تعديل',function(){editRecord(kind,r)}));
  if((kind==='employees'||kind==='items')&&can(kind+'.delete'))box.appendChild(button('حذف',async function(){var reason=prompt('اكتب سبب حذف السجل:');if(reason===null)return;try{await api({command:'delete',entity:kind,id:r.id,reason:reason});await refresh();setNotice('تم حذف السجل من القوائم مع الاحتفاظ بأثره.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
- if(kind==='documents'&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',async function(){var reason=prompt('اكتب سبب حذف مسودة السند:');if(reason===null)return;try{await api({command:'delete',entity:'documents',id:r.id,reason:reason});await refresh();setNotice('تم حذف المسودة مع الاحتفاظ بأثرها.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
- if(kind==='documents'&&r.status==='draft'&&can('documents.approve'))box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
- if(kind==='documents'&&(r.status==='draft'||r.status==='approved')&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;try{await api({command:'cancel',id:r.id,reason:reason});await refresh();setNotice('تم إلغاء السند وتسجيل السبب.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+ if(kind==='documents'){
+  box.appendChild(button('عرض التفاصيل',function(){showDocumentDetails(r)}));
+  var owner=documentOwner(r);
+  if(owner&&can('documents.edit')&&(r.status==='draft'||r.status==='returned'))box.appendChild(button(r.status==='returned'?'تعديل وإعادة الإرسال':'تعديل المسودة',function(){createDocument(r)},'primary'));
+  if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;try{await api({command:'submit',id:r.id});await refresh();setNotice('تم إرسال السند للاعتماد.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
+  if((r.status==='submitted'||r.status==='draft')&&can('documents.approve')){
+   box.appendChild(button('اعتماد',async function(){try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}catch(e){setNotice(e.message,'error')}},'primary'));
+   box.appendChild(button('إرجاع للتعديل',async function(){var reason=prompt('اكتب سبب إعادة السند إلى منشئه للتعديل:');if(reason===null)return;if(reason.trim().length<3){setNotice('سبب الإرجاع إلزامي (3 أحرف على الأقل).','error');return}try{await api({command:'return_for_correction',id:r.id,reason:reason});await refresh();setNotice('أُعيد السند إلى منشئه.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+  }
+  if(owner&&r.status==='draft'&&can('documents.delete'))box.appendChild(button('حذف المسودة',async function(){var reason=prompt('اكتب سبب حذف مسودة السند:');if(reason===null)return;try{await api({command:'delete',entity:'documents',id:r.id,reason:reason});await refresh();setNotice('تم حذف المسودة.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+  if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;try{await api({command:'cancel',id:r.id,reason:reason});await refresh();setNotice('تم إلغاء السند.','success')}catch(e){setNotice(e.message,'error')}},'danger'));
+ }
  return box;
 }
+
 function editRecord(kind,r){
  if(kind==='employees')showForm('تعديل بيانات الموظف',[
   {key:'employeeNo',label:'رقم الموظف',required:true},{key:'employeeName',label:'اسم الموظف',required:true},
