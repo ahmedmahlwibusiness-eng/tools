@@ -99,9 +99,14 @@ function loadCustodyXlsx(){
  if(window.XLSX)return Promise.resolve(window.XLSX);
  if(custodyXlsxPromise)return custodyXlsxPromise;
  custodyXlsxPromise=new Promise(function(resolve,reject){
-  var script=D.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.async=true;
-  script.onload=function(){window.XLSX?resolve(window.XLSX):reject(new Error('تعذّر تحميل مكتبة Excel.'))};
-  script.onerror=function(){custodyXlsxPromise=null;reject(new Error('تعذّر تحميل مكتبة Excel. تحقق من الإنترنت.'))};D.head.appendChild(script);
+  var sources=['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
+  function attempt(index){
+   if(index>=sources.length){custodyXlsxPromise=null;reject(new Error('تعذّر تحميل مكتبة Excel من مصادر التنزيل. تحقق من الاتصال ثم أعد المحاولة.'));return}
+   var script=D.createElement('script');script.src=sources[index];script.async=true;
+   script.onload=function(){window.XLSX?resolve(window.XLSX):attempt(index+1)};
+   script.onerror=function(){script.remove();attempt(index+1)};D.head.appendChild(script);
+  }
+  attempt(0);
  });
  return custodyXlsxPromise;
 }
@@ -124,6 +129,10 @@ function importCell(row,labels){var keys=Object.keys(row||{});for(var i=0;i<labe
 function importDate(v){
  if(v==null||String(v).trim()==='')return '';
  if(v instanceof Date&&!isNaN(v.getTime()))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+ if(typeof v==='number'||/^\d{4,6}(\.\d+)?$/.test(String(v).trim())){
+  var code=window.XLSX&&XLSX.SSF&&XLSX.SSF.parse_date_code?XLSX.SSF.parse_date_code(Number(v)):null;
+  if(code&&code.y&&code.m&&code.d)return code.y+'-'+String(code.m).padStart(2,'0')+'-'+String(code.d).padStart(2,'0');
+ }
  var s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
  var m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(!m)throw new Error('تاريخ التعيين غير صحيح: '+s);
  var d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));
@@ -172,8 +181,9 @@ function chooseCustodyImport(kind){
 }
 function addCustodyImportButtons(section,kind){
  var toolbar=section.querySelector('.custody-card-head');
- toolbar.appendChild(button('تنزيل نموذج Excel',function(){setNotice('جارٍ تجهيز النموذج…');downloadCustodyTemplate(kind).then(function(){setNotice('تم تنزيل النموذج. املأه ثم ارفعه.','success')}).catch(function(e){setNotice(e.message,'error')})}));
- if(can(kind+'.import'))toolbar.appendChild(button('رفع ملف Excel',function(){chooseCustodyImport(kind)},'primary'));
+ var subject=kind==='employees'?'الموظفين':'الأصناف';
+ toolbar.appendChild(button('تنزيل نموذج '+subject,function(){setNotice('جارٍ تجهيز نموذج '+subject+'…');downloadCustodyTemplate(kind).then(function(){setNotice('تم تنزيل نموذج '+subject+'. املأه ثم ارفعه.','success')}).catch(function(e){setNotice(e.message,'error')})}));
+ if(can(kind+'.import'))toolbar.appendChild(button('رفع قاعدة '+subject,function(){chooseCustodyImport(kind)},'primary'));
 }
 
 async function renderEmployees(){
@@ -266,7 +276,7 @@ async function renderAudit(){
   var pre=el('pre',{text:JSON.stringify({before:x.before,after:x.after},null,2)});
   pre.style.cssText='max-width:520px;max-height:260px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:left;font-size:.72rem;background:var(--bg);padding:.6rem;border-radius:8px';
   details.appendChild(pre);
-  return [x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—',details];
+  return [x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='imported_created'?'استيراد سجل جديد':x.action==='imported_updated'?'تحديث بالاستيراد':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—',details];
  });
  node.appendChild(table(['نوع السجل','معرّف السجل','العملية','منفذ العملية','التاريخ والوقت','السبب','التغييرات المسجلة'],rows));panel.appendChild(node);
 }
