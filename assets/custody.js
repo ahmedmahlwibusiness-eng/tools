@@ -504,7 +504,6 @@ function createDocument(existing){
    picker.showModal();search.focus();
   }
   input.addEventListener('click',openPicker);
-  choose.addEventListener('click',function(event){event.preventDefault();openPicker()});
   return {
    element:wrap,getId:function(){return selectedId},focus:function(){openPicker()},
    setHidden:function(hidden){wrap.hidden=hidden;input.required=!hidden},
