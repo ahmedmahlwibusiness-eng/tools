@@ -118,7 +118,7 @@ function downloadCustodyTemplate(kind){
   var guide=X.utils.aoa_to_sheet([['تعليمات التعبئة'],['لا تغيّر أسماء الأعمدة في الصف الأول أو اسم ورقة البيانات.'],['الحقول ذات النجمة (*) إلزامية.'],['الأرقام والأكواد يجب أن تكون فريدة، وأدخلها كنص إذا بدأت بأصفار.'],['الخلايا الاختيارية الفارغة لا تمسح بيانات السجل الموجود عند التحديث.'],['الاستيراد يضيف الجديد ويحدّث المطابق ولا يحذف السجلات الغائبة عن الملف.'],['الحد الأقصى 1000 سجل في كل عملية.'],['العملة المسموحة: YER أو SAR.']]);
   guide['!cols']=[{wch:110}];X.utils.book_append_sheet(wb,guide,'تعليمات');
   X.writeFile(wb,kind==='employees'?'نموذج_استيراد_الموظفين.xlsx':'نموذج_استيراد_الأصناف.xlsx');
- }).catch(function(e){setNotice(e.message,'error')});
+ });
 }
 function importCell(row,labels){var keys=Object.keys(row||{});for(var i=0;i<labels.length;i++){var k=keys.find(function(x){return String(x).trim()===labels[i]});if(k!==undefined)return row[k]}return ''}
 function importDate(v){
