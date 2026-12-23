@@ -70,21 +70,81 @@ function renderDashboard(){
 }
 function documentOwner(record){return !!(record&&state.data&&state.data.actor&&record.createdBy===state.data.actor.key)}
 function statusText(status){return {draft:'مسودة',submitted:'بانتظار الاعتماد',returned:'معاد للتعديل',approved:'معتمد',cancelled:'ملغى'}[status]||status||'—'}
+function formatCustodyNumber(value){
+ var number=Number(value);
+ if(value===null||value===undefined||value===""||!Number.isFinite(number))return "—";
+ return new Intl.NumberFormat('en-US',{useGrouping:true,minimumFractionDigits:2,maximumFractionDigits:2}).format(number);
+}
 function showDocumentDetails(record){
  var dialog=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
  content.appendChild(el('h2',{text:'تفاصيل سند '+({issue:'تسليم',return:'إرجاع',transfer:'نقل'}[record.docType]||'عهدة')}));
  var info=el('div',{className:'custody-statement-identity'});
- [['رقم السند',record.documentNo||record.id],['التاريخ',record.date],['الحالة',statusText(record.status)],['مدخل السجل',record.createdByName||'—']].forEach(function(pair){var cell=el('div',{className:'custody-statement-identity-item'});cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:safe(pair[1])}));info.appendChild(cell)});
+ [['رقم السند',record.documentNo||record.id],['التاريخ',record.date],['الحالة',statusText(record.status)],['مدخل السجل',record.createdByName||'—']].forEach(function(pair){
+  var cell=el('div',{className:'custody-statement-identity-item'});
+  cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:safe(pair[1])}));info.appendChild(cell);
+ });
  content.appendChild(info);
- var findEmployee=function(id){var e=(state.data.employees||[]).find(function(x){return x.id===id});return e?e.employeeName+' — '+e.employeeNo:(id||'—')};
- if(record.docType==='transfer'){content.appendChild(el('p',{text:'من الموظف: '+findEmployee(record.fromEmployeeId)}));content.appendChild(el('p',{text:'إلى الموظف: '+findEmployee(record.toEmployeeId)}))}
- else content.appendChild(el('p',{text:'الموظف: '+findEmployee(record.employeeId)}));
- var rows=(record.items||[]).map(function(line){var amount=line.unitValue==null?null:Number(line.unitValue)*Number(line.quantity||0);return [line.itemCode||line.itemId,line.itemName||'—',line.quantity,line.unit||'—',line.unitValue==null?'—':line.unitValue,line.currency||'—',amount===null?'غير مسعر':amount.toLocaleString('ar-YE')+' '+line.currency,line.serialNo||'—']});
- var itemCard=card('أصناف السند','القيم المسجلة وقت إنشاء السند.');itemCard.appendChild(table(['الكود','الصنف','الكمية','الوحدة','قيمة الوحدة','العملة','قيمة السطر','التسلسل'],rows));content.appendChild(itemCard);
+ var findEmployee=function(id){
+  var e=(state.data.employees||[]).find(function(x){return x.id===id});
+  return e?e.employeeName+' — '+e.employeeNo:(id||'—');
+ };
+ if(record.docType==='transfer'){
+  content.appendChild(el('p',{text:'من الموظف: '+findEmployee(record.fromEmployeeId)}));
+  content.appendChild(el('p',{text:'إلى الموظف: '+findEmployee(record.toEmployeeId)}));
+ }else content.appendChild(el('p',{text:'الموظف: '+findEmployee(record.employeeId)}));
+ var totals={YER:0,SAR:0},rows=(record.items||[]).map(function(line){
+  var amount=line.unitValue==null?null:Number(line.unitValue)*Number(line.quantity||0);
+  var currency=line.currency||'—';
+  if(amount!==null&&Number.isFinite(amount)&&Object.prototype.hasOwnProperty.call(totals,currency))totals[currency]+=amount;
+  return [
+   line.itemCode||line.itemId,line.itemName||'—',formatCustodyNumber(line.quantity),line.unit||'—',
+   formatCustodyNumber(line.unitValue),currency,
+   amount===null||!Number.isFinite(amount)?'غير مسعر':formatCustodyNumber(amount)+' '+currency,
+   line.serialNo||'—'
+  ];
+ });
+ var itemCard=card('أصناف السند','القيم المسجلة وقت إنشاء السند.');
+ itemCard.appendChild(table(['الكود','الصنف','الكمية','الوحدة','قيمة الوحدة','العملة','قيمة السطر','التسلسل'],rows));
+ content.appendChild(itemCard);
+ var totalGrid=el('div',{className:'custody-metrics'});
+ totalGrid.appendChild(metric('إجمالي السند بالريال اليمني',formatCustodyNumber(totals.YER)));
+ totalGrid.appendChild(metric('إجمالي السند بالريال السعودي',formatCustodyNumber(totals.SAR)));
+ content.appendChild(totalGrid);
  if(record.notes)content.appendChild(el('p',{className:'custody-notice',text:'ملاحظات / سبب الحركة: '+record.notes}));
  if(record.returnReason)content.appendChild(el('p',{className:'custody-notice warning',text:'سبب الإرجاع للتعديل: '+record.returnReason}));
- content.appendChild(button('إغلاق',function(){dialog.close();dialog.remove()}));
- dialog.appendChild(content);D.body.appendChild(dialog);dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
+ var actions=el('div',{className:'custody-actions custody-detail-actions'});
+ if(can('documents.approve')&&record.status==='submitted'){
+  actions.appendChild(button('اعتماد السند',async function(){
+   var approveButton=actions.querySelector('button');
+   approveButton.disabled=true;
+   try{
+    await api({command:'approve',id:record.id});
+    dialog.close();dialog.remove();await refresh();
+    setNotice('تم اعتماد السند وتحديث رصيد العهد.','success');
+   }catch(error){setNotice(error.message,'error');approveButton.disabled=false}
+  },'primary'));
+  actions.appendChild(button('رفض الاعتماد وإرجاع للتعديل',async function(){
+   var reason=prompt('اكتب سبب رفض الاعتماد وإعادة السند إلى منشئه للتعديل:');
+   if(reason===null)return;
+   if(reason.trim().length<3){setNotice('سبب رفض الاعتماد إلزامي (3 أحرف على الأقل).','error');return}
+   var rejectButton=actions.querySelectorAll('button')[1];rejectButton.disabled=true;
+   try{
+    await api({command:'return_for_correction',id:record.id,reason:reason});
+    dialog.close();dialog.remove();await refresh();
+    setNotice('تم رفض الاعتماد وإرجاع السند إلى منشئه مع السبب.','success');
+   }catch(error){setNotice(error.message,'error');rejectButton.disabled=false}
+  },'danger'));
+ }
+ var isOwner=!!(state.data&&state.data.actor&&record.createdBy===state.data.actor.key);
+ if(isOwner&&can('documents.edit')&&(record.status==='draft'||record.status==='returned')){
+  actions.appendChild(button(record.status==='returned'?'تعديل السند وإعادة الإرسال':'تعديل المسودة',function(){
+   dialog.close();dialog.remove();createDocument(record);
+  },'primary'));
+ }
+ actions.appendChild(button('إغلاق',function(){dialog.close();dialog.remove()}));
+ content.appendChild(actions);
+ dialog.appendChild(content);D.body.appendChild(dialog);
+ dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
 }
 function recordActions(kind,r){
  var box=el('div',{className:'custody-actions'});
@@ -462,12 +522,11 @@ function createDocument(existing){
 }
 
 function reportNumber(value){
- return Number(value||0).toLocaleString('ar-YE',{maximumFractionDigits:3});
+ return formatCustodyNumber(Number(value||0));
 }
 function reportMoney(value,currency){
  if(value===null||value===undefined||!Number.isFinite(Number(value)))return "غير مسعر";
- var formatted=Number(value).toLocaleString('ar-YE',{minimumFractionDigits:2,maximumFractionDigits:2});
- return formatted+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":"");
+ return formatCustodyNumber(value)+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":"");
 }
 function reportValueSource(valueSource){
  return valueSource==="document"?"قيمة مدخلة في السند":valueSource==="item_reference"?"السعر المرجعي للصنف": "غير مسعّر";
