@@ -377,7 +377,7 @@ test("issue custody can be recorded without a prior employee balance", () => {
 
 test("Arabic custody date formatter renders day, month name, and year", () => {
   const start = ui.indexOf("function formatCustodyDocumentDate(value){");
-  const end = ui.indexOf("\\nfunction localDateInputValue()", start);
+  const end = ui.indexOf("function localDateInputValue()", start);
   assert.ok(start >= 0 && end > start);
   const formatter = new Function(ui.slice(start, end) + "\\nreturn formatCustodyDocumentDate;")();
   assert.equal(formatter("2026-12-24"), "24 / ديسمبر / 2026");
