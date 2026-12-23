@@ -214,8 +214,8 @@ async function renderTab(){
 async function refresh(){
  var data=await api({command:'bootstrap'});state.data=data;
  $('#custody-user').textContent=data.actor.name||'المستخدم';$('#custody-role').textContent=data.actor.isAdmin?'مدير النظام':'مستخدم بوحدة العهد';
- $('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
- $('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ $$('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
+ $$('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
  await renderTab();
 }
 $$('#custody-tabs button').forEach(function(b){b.addEventListener('click',async function(){state.tab=b.dataset.tab;$$('#custody-tabs button').forEach(x=>x.classList.toggle('is-active',x===b));try{await renderTab()}catch(e){setNotice(e.message,'error')}})});
