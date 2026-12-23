@@ -358,11 +358,11 @@ async function renderDocuments(){
   var toEmp=(state.data.employees||[]).find(x=>x.id===r.toEmployeeId);
   var kind={issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[r.docType]||r.docType;
   var employeeLabel=r.docType==='transfer'?((fromEmp&&fromEmp.employeeName)||'—')+' ← '+((toEmp&&toEmp.employeeName)||'—'):((emp&&emp.employeeName)||'—');
-  var row=[r.documentNo||r.id.slice(0,14),r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
+  var row=[r.documentNo||r.id.slice(0,14),r.referenceNo||'—',r.date,kind,employeeLabel,String((r.items||[]).length)+' صنف',statusPill(r),meta(r),recordActions('documents',r)];
   if(canBulk)row.unshift(eligible.includes(r)?section._makeBulkCheckbox(r):'—');
   return row;
  });
- var headers=['رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'];
+ var headers=['رقم السند','رقم المرجع','التاريخ','النوع','الموظف','التفاصيل','الحالة','تتبع السجل','الإجراءات'];
  if(canBulk)headers.unshift('تحديد');
  section.appendChild(table(headers,rows));panel.appendChild(section);
  if(section._syncBulk)section._syncBulk();
