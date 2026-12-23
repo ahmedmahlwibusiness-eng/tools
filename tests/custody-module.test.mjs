@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.match(page, /assets\/custody\.js\?v=9/);
+  assert.match(page, /assets\/custody\.js\?v=10/);
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -94,13 +94,13 @@ test("Excel templates are generated right-to-left", () => {
   assert.match(ui, /wb\\.Workbook=wb\\.Workbook\\|\\|\\{\\};wb\\.Workbook\\.Views=\\[\\{RTL:true\\}\\]/);
 });
 test("voucher employee fields search by employee number or similar name", () => {
-  assert.match(ui, /function makeEmployeeLookup\\(label,placeholder\\)/);
+  assert.ok(ui.includes("function makeEmployeeLookup(label,placeholder)"));
   assert.match(ui, /employeeNo/);
   assert.match(ui, /employeeName/);
   assert.match(ui, /ابحث باسم الموظف أو الرقم الوظيفي/);
   assert.match(ui, /fromLookup=makeEmployeeLookup/);
   assert.match(ui, /toLookup=makeEmployeeLookup/);
-  assert.match(ui, /employeeLookup\\.getId\\(\\)/);
+  assert.ok(ui.includes("employeeLookup.getId()"));
   assert.match(css, /custody-employee-results/);
 });
 
