@@ -1,6 +1,8 @@
 // Gemini direct-chat artifact JSON must remain server-side response data.
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
+import { CustodyStore } from "./custody-store.js";
+export { CustodyStore };
 
 export function isValidIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -346,7 +348,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_workspace", "ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks", "employee_custody"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -928,7 +930,7 @@ async function runReminderScheduler(env, scheduledTime) {
 function defaultAccess() {
   return {
     schemaVersion: 2,
-    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, account_tree: false, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true, forms_center: true },
+    defaults: { ai_assistant: false, ai_writer: false, ai_report: false, ai_translate: false, ai_summarize: false, ai_self: false, ai_ideas: false, ai_proofread: false, pdf: true, ocr: true, rec: true, account_tree: false, budget: false, whiteboard: false, certificates: false, transfer_memos: false, overtime: false, employee_academy: true, forms_center: true, employee_custody: false },
     users: {}, userNames: {}
   };
 }
@@ -3610,6 +3612,74 @@ export default {
     }
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
+
+
+    // Employee custody module: Center authentication + tool grant + isolated Durable Object store.
+    if (url.pathname === "/api/custody" && request.method === "POST") {
+      let identity;
+      try { identity = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.ACCESS_KV) return json({ error: { message: "خدمة صلاحيات مركز الأدوات غير متاحة." } }, 503, cors);
+      const access = await readAccess(env);
+      const internalAccess = identity.internal === true ? await readInternalAccess(env) : null;
+      const allowed = await isToolAllowed(identity.email || "", "employee_custody", access, env, identity, internalAccess);
+      if (!allowed) return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام إدارة عهد الموظفين." } }, 403, cors);
+      if (!env.CUSTODY_STORE) return json({ error: { message: "مخزن بيانات العهد غير مربوط بالخادم. يلزم نشر ربط CustodyStore." } }, 503, cors);
+      let body;
+      try { body = await request.json(); }
+      catch { return json({ error: { message: "بيانات الطلب غير صالحة." } }, 400, cors); }
+      const actorIsAdmin = isAdmin(identity.email || "", env, identity);
+      const actorKey = identity.internal === true
+        ? "i:" + String(identity.username || "").toLowerCase()
+        : "f:" + String(identity.claims && identity.claims.sub || "");
+      const actorName = String(identity.displayName ||
+        (identity.claims && (identity.claims.name || identity.claims.displayName)) ||
+        identity.email || identity.username || "مستخدم").trim().slice(0, 120);
+      if (!actorKey || actorKey === "f:") return json({ error: { message: "تعذّر تحديد هوية المستخدم." } }, 401, cors);
+      if (String(body.command || "") === "directory") {
+        if (!actorIsAdmin) return json({ error: { message: "قائمة المستخدمين متاحة لمدير النظام فقط." } }, 403, cors);
+        try {
+          const tracked = await listTrackedUsers(env, null);
+          const users = (tracked.users || []).map(user => ({
+            internal: user.internal === true,
+            username: user.internal === true ? String(user.username || "") : "",
+            uid: user.internal === true ? "" : String(user.uid || ""),
+            displayName: String(user.displayName || user.username || user.email || "").slice(0, 100),
+            email: String(user.email || "").slice(0, 160),
+            department: String(user.department || "").slice(0, 100),
+            role: String(user.role || "user"),
+            enabled: user.internal === true ? user.enabled === true : String(user.accountStatus || "active") === "active"
+          })).filter(user => user.internal ? !!user.username && user.enabled : !!user.uid && user.enabled);
+          return json({ ok: true, users }, 200, cors);
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر تحميل دليل المستخدمين." } }, 400, cors);
+        }
+      }
+      if (String(body.command || "") === "set_permissions" && !actorIsAdmin) {
+        return json({ error: { message: "إدارة صلاحيات وحدة العهد متاحة لمدير النظام فقط." } }, 403, cors);
+      }
+      try {
+        const stub = env.CUSTODY_STORE.get(env.CUSTODY_STORE.idFromName("employee-custody-v1"));
+        const payload = {
+          ...body,
+          actor: {
+            key: actorKey,
+            name: actorName,
+            isAdmin: actorIsAdmin,
+            isOwner: identity.internal === true && identity.role === "owner"
+          }
+        };
+        const upstream = await stub.fetch("https://custody-store.internal/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await upstream.json().catch(() => ({ error: "رد مخزن العهد غير صالح." }));
+        return json(result, upstream.status, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذّر الوصول إلى مخزن العهد." } }, 503, cors);
+      }
+    }
 
     // Dedicated PostgreSQL overtime backend. The Center session is checked here;
     // only the tool-specific session token is forwarded to the isolated service.
