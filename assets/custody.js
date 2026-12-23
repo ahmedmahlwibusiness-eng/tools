@@ -172,7 +172,7 @@ function chooseCustodyImport(kind){
 }
 function addCustodyImportButtons(section,kind){
  var toolbar=section.querySelector('.custody-card-head');
- toolbar.appendChild(button('تنزيل نموذج Excel',function(){setNotice('جارٍ تجهيز النموذج…');downloadCustodyTemplate(kind).then(function(){setNotice('تم تنزيل النموذج. املأه ثم ارفعه.','success')})}));
+ toolbar.appendChild(button('تنزيل نموذج Excel',function(){setNotice('جارٍ تجهيز النموذج…');downloadCustodyTemplate(kind).then(function(){setNotice('تم تنزيل النموذج. املأه ثم ارفعه.','success')}).catch(function(e){setNotice(e.message,'error')})}));
  if(can(kind+'.import'))toolbar.appendChild(button('رفع ملف Excel',function(){chooseCustodyImport(kind)},'primary'));
 }
 
