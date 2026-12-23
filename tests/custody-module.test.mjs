@@ -192,3 +192,11 @@ test("document workflow keeps creator records private and shows separate queue c
   assert.ok(ui.includes("معادة للتعديل"));
   assert.ok(ui.includes("state.data.actor.key"));
 });
+
+
+test("only submitted custody documents enter the manager approval queue", () => {
+  assert.ok(store.includes('if(before.status!=="submitted") fail("السند "+(before.documentNo||id)+" لم يرسله منشئه بعد للاعتماد.",409);'));
+  assert.ok(store.includes('if(before.status!=="submitted") fail("المستند لم يرسله منشئه للاعتماد بعد.",409);'));
+  assert.ok(ui.includes("r.status==='submitted'&&can('documents.approve')"));
+  assert.ok(ui.includes("!r.isDeleted&&r.status==='submitted'"));
+});
