@@ -382,24 +382,143 @@ function createDocument(){
  });
  dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
 }
+function reportNumber(value){
+ return Number(value||0).toLocaleString('ar-YE',{maximumFractionDigits:3});
+}
+function reportMoney(value,currency){
+ if(value===null||value===undefined||!Number.isFinite(Number(value)))return "غير مسعر";
+ var formatted=Number(value).toLocaleString('ar-YE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ return formatted+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":"");
+}
+function makeReportEmployeePicker(){
+ var selectedId="",employees=state.data.employees||[];
+ var wrap=el('div',{className:'custody-field custody-employee-lookup'});
+ wrap.appendChild(el('span',{text:'الموظف المطلوب كشف حسابه'}));
+ var input=el('input',{type:'search',placeholder:'ابحث بالاسم أو الرقم الوظيفي',autocomplete:'off'});
+ var results=el('div',{className:'custody-employee-results'});results.hidden=true;
+ input.addEventListener('input',function(){
+  selectedId="";results.textContent='';
+  var query=String(input.value||'').trim().toLocaleLowerCase();
+  if(!query){results.hidden=true;return}
+  var normalized=query.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  var found=employees.filter(function(e){return String(e.employeeNo||'').toLocaleLowerCase().includes(normalized)||String(e.employeeName||'').toLocaleLowerCase().includes(query)}).slice(0,40);
+  if(!found.length)results.appendChild(el('div',{className:'custody-employee-no-results',text:'لا توجد نتائج مطابقة.'}));
+  found.forEach(function(e){
+   var b=button(String(e.employeeName||'')+' — '+String(e.employeeNo||''),function(){selectedId=e.id;input.value=String(e.employeeNo||'')+' — '+String(e.employeeName||'');results.hidden=true;results.textContent=''},'custody-employee-result');
+   results.appendChild(b);
+  });
+  results.hidden=false;
+ });
+ wrap.appendChild(input);wrap.appendChild(results);
+ return {element:wrap,getId:function(){return selectedId},focus:function(){input.focus()}};
+}
+function statementItemsTable(items,currency){
+ return table(['كود الصنف','اسم الأداة','الوحدة','الرصيد','متوسط قيمة الوحدة','إجمالي القيمة','كمية غير مسعّرة'],
+  (items||[]).map(function(x){return [x.itemCode,x.itemName,x.unit,reportNumber(x.quantity),reportMoney(x.unitValue,currency),reportMoney(x.value,currency),reportNumber(x.unpricedQuantity)]}));
+}
+function renderStatementPage(page,statement){
+ var section=el('section',{className:'custody-statement-page'});
+ var heading=el('div',{className:'custody-statement-heading'});
+ heading.appendChild(el('div',{className:'custody-statement-brand',text:'مركز الأدوات — إدارة عهد الموظفين'}));
+ heading.appendChild(el('h2',{text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
+ heading.appendChild(el('p',{text:'العملة: '+(page.currency==='YER'?'YER':page.currency==='SAR'?'SAR':'غير محددة')}));
+ section.appendChild(heading);
+ var identity=card('بيانات الموظف','كشف تفصيلي لحركات العهد المعتمدة فقط.');
+ var identityGrid=el('div',{className:'custody-statement-identity'});
+ [
+  ['اسم الموظف',statement.employee.employeeName],
+  ['الرقم الوظيفي',statement.employee.employeeNo],
+  ['القسم',statement.employee.department||'—'],
+  ['المسمى الوظيفي',statement.employee.jobTitle||'—'],
+  ['من تاريخ',statement.period.fromDate||'بداية السجل'],
+  ['إلى تاريخ',statement.period.toDate||'حتى آخر حركة'],
+  ['تاريخ إعداد الكشف',fmt(statement.generatedAt)]
+ ].forEach(function(pair){var item=el('div',{className:'custody-statement-identity-item'});item.appendChild(el('span',{text:pair[0]}));item.appendChild(el('strong',{text:safe(pair[1])}));identityGrid.appendChild(item)});
+ identity.appendChild(identityGrid);section.appendChild(identity);
+ var summary=card('ملخص الكشف','كل المبالغ في هذه الصفحة بعملة '+page.currency+'.');
+ var metrics=el('div',{className:'custody-metrics'});
+ metrics.appendChild(metric('رصيد بداية الفترة',reportNumber(page.opening.quantity)));
+ metrics.appendChild(metric('قيمة بداية الفترة',reportMoney(page.opening.totalValue,page.currency)));
+ metrics.appendChild(metric('الكميات المستلمة',reportNumber(page.totals.incomingQuantity)));
+ metrics.appendChild(metric('قيمة المستلم',reportMoney(page.totals.incomingValue,page.currency)));
+ metrics.appendChild(metric('الكميات المصروفة',reportNumber(page.totals.outgoingQuantity)));
+ metrics.appendChild(metric('قيمة المصروف',reportMoney(page.totals.outgoingValue,page.currency)));
+ metrics.appendChild(metric('إجمالي عدد الأدوات',reportNumber(page.closing.quantity)));
+ metrics.appendChild(metric('إجمالي مبلغ العهدة',reportMoney(page.closing.totalValue,page.currency)));
+ summary.appendChild(metrics);
+ if(page.opening.unpricedQuantity>0.000001||page.closing.unpricedQuantity>0.000001){
+  summary.appendChild(el('p',{className:'custody-notice',text:'تنبيه: توجد كميات غير مسعّرة قدرها '+reportNumber(page.closing.unpricedQuantity)+'؛ لم تُحتسب ضمن إجمالي المبلغ.'}));
+ }
+ section.appendChild(summary);
+ var movementsCard=card('تفاصيل الحركة','تظهر كل حركة مع قيمة الأداة وقيمة الحركة والرصيد بعد الحركة.');
+ var movementRows=(page.movements||[]).map(function(m){
+  return [m.date,m.documentNo,m.movementType,m.itemCode,m.itemName,
+   m.direction==='in'?reportNumber(m.quantity):'—',
+   m.direction==='out'?reportNumber(m.quantity):'—',
+   reportMoney(m.unitValue,page.currency),
+   m.valueKnown?reportMoney(Math.abs(m.movementValue),page.currency):'غير مسعر',
+   reportNumber(m.balanceQuantity)];
+ });
+ movementsCard.appendChild(table(['التاريخ','رقم السند','نوع الحركة','كود الأداة','اسم الأداة','وارد','صادر','قيمة الوحدة','قيمة الحركة','الرصيد'],movementRows));
+ section.appendChild(movementsCard);
+ var closingCard=card('تفصيل العهد القائمة','الأصناف التي لا يزال لها رصيد في عهدة الموظف بهذه العملة.');
+ closingCard.appendChild(statementItemsTable(page.closing.items,page.currency));section.appendChild(closingCard);
+ var footer=el('div',{className:'custody-statement-footer'});
+ footer.appendChild(el('strong',{text:'الإجمالي النهائي — '+page.currencyLabel}));
+ footer.appendChild(el('div',{text:'إجمالي عدد الأدوات / الوحدات: '+reportNumber(page.closing.quantity)}));
+ footer.appendChild(el('div',{text:'عدد أنواع الأدوات: '+reportNumber(page.closing.distinctItems)}));
+ footer.appendChild(el('div',{text:'إجمالي مبلغ العهدة: '+reportMoney(page.closing.totalValue,page.currency)}));
+ section.appendChild(footer);
+ return section;
+}
+function renderStatementResult(result,container){
+ container.textContent='';
+ var statement=result.statement||result;
+ var toolbar=el('div',{className:'custody-actions custody-noprint'});
+ toolbar.appendChild(button('طباعة الكشف',function(){window.print()},'primary'));
+ container.appendChild(toolbar);
+ var pages=el('div',{className:'custody-statement-pages'});
+ if(!statement.pages||!statement.pages.length){
+  pages.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات أو أرصدة لهذا الموظف خلال الفترة المحددة.'}));
+ }else{
+  statement.pages.forEach(function(p){pages.appendChild(renderStatementPage(p,statement))});
+ }
+ container.appendChild(pages);
+}
 function renderReports(){
- var node=card('التقارير المختصرة','الملخص محسوب من السجلات المركزية المتاحة.');
+ var node=card('التقارير','التقارير التفصيلية لحركة العهد وقيمتها المالية.');
  var s=state.data.summary||{},m=el('div',{className:'custody-metrics'});
  [['عدد الموظفين',s.employees||0],['عدد الأصناف',s.items||0],['السندات المعتمدة',s.approvedDocuments||0],['السندات المسودة',s.draftDocuments||0]].forEach(x=>m.appendChild(metric(x[0],x[1])));
  node.appendChild(m);panel.appendChild(node);
+ var statementCard=card('كشف حساب موظف','كشف حركة تفصيلي حسب العملة، مع صفحة مستقلة للريال اليمني وصفحة مستقلة للريال السعودي.');
+ var picker=makeReportEmployeePicker(),dateGrid=el('div',{className:'custody-form'});
+ var from=el('input',{type:'date'}),to=el('input',{type:'date'});
+ function dateField(label,input){var wrap=el('label',{className:'custody-field'});wrap.appendChild(el('span',{text:label}));wrap.appendChild(input);dateGrid.appendChild(wrap)}
+ dateField('من تاريخ',from);dateField('إلى تاريخ',to);
+ var form=el('div',{className:'custody-card'});form.appendChild(picker.element);form.appendChild(dateGrid);
+ var actions=el('div',{className:'custody-actions'}),generate=button('إعداد كشف حساب الموظف',async function(){
+  if(!picker.getId()){setNotice('ابحث عن الموظف واختره من النتائج أولاً.','error');picker.focus();return}
+  generate.disabled=true;setNotice('جارٍ إعداد كشف حساب الموظف…');
+  try{var result=await api({command:'employee_statement',employeeId:picker.getId(),fromDate:from.value,toDate:to.value});renderStatementResult(result,output);setNotice('تم إعداد كشف الحساب وتقسيمه حسب العملة.','success')}
+  catch(error){setNotice(error.message,'error')}finally{generate.disabled=false}
+ },'primary');
+ actions.appendChild(generate);form.appendChild(actions);
+ var output=el('div',{className:'custody-statement-output'});
+ statementCard.appendChild(form);statementCard.appendChild(output);panel.appendChild(statementCard);
 }
 async function renderAudit(){
- var node=card('سجل التدقيق','يعرض من أنشأ السجل ومن عدّله ومن حذفه ووقت العملية وسبب الحذف.');
+ var node=card('سجل التدقيق','يوضح نوع السجل وبيانه والعملية المحددة ومن نفذها ووقت التنفيذ وسببها.');
  if(!can('audit.view')&&!isAdmin()){node.appendChild(el('p',{className:'custody-empty',text:'ليس لديك صلاحية عرض سجل التدقيق.'}));panel.appendChild(node);return}
  var res=await api({command:'audit'});state.audit=res.events||[];
- var rows=state.audit.map(x=>{
-  var details=el('details');details.appendChild(el('summary',{text:'عرض التفاصيل'}));
+ var rows=state.audit.map(function(x){
+  var details=el('details');details.appendChild(el('summary',{text:'عرض القيم قبل / بعد'}));
   var pre=el('pre',{text:JSON.stringify({before:x.before,after:x.after},null,2)});
   pre.style.cssText='max-width:520px;max-height:260px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:left;font-size:.72rem;background:var(--bg);padding:.6rem;border-radius:8px';
   details.appendChild(pre);
-  return [x.entity,x.recordId,x.action==='created'?'إنشاء':x.action==='updated'?'تعديل':x.action==='imported_created'?'استيراد سجل جديد':x.action==='imported_updated'?'تحديث بالاستيراد':x.action==='deleted'?'حذف سجل':x.action==='approved'?'اعتماد':x.action==='cancelled'?'إلغاء':x.action==='permissions'?'تعديل صلاحيات':x.action==='restored'?'استعادة سجل':x.action,x.actorName,fmt(x.at),x.reason||'—',details];
+  return [auditEntityLabel(x.entity),auditRecordLabel(x),auditOperationLabel(x),x.actorName,fmt(x.at),x.reason||'—',details];
  });
- node.appendChild(table(['نوع السجل','معرّف السجل','العملية','منفذ العملية','التاريخ والوقت','السبب','التغييرات المسجلة'],rows));panel.appendChild(node);
+ node.appendChild(table(['نوع السجل','بيان السجل','العملية بالتفصيل','منفذ العملية','التاريخ والوقت','السبب','التغييرات المسجلة'],rows));
+ panel.appendChild(node);
 }
 async function renderPermissions(){
  var node=card('صلاحيات وحدة العهد','مدير النظام وحده يستطيع منح وسحب صلاحيات الإضافة والتعديل والحذف والاعتماد.');
