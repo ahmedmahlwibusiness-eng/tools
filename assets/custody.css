@@ -345,7 +345,7 @@ dialog.custody-item-picker-dialog{
  .custody-line .custody-item-lookup{grid-column:1/-1}
  .custody-line-remove-field{grid-column:1/-1}
  .custody-item-searchline{grid-template-columns:minmax(0,1fr) auto auto}
- .custody-item-picker-row{grid-template-columns:32px minmax(66px,.8fr) minmax(0,1.5fr) minmax(52px,.6fr)}
+ .custody-item-picker-row{grid-template-columns:28px minmax(54px,.7fr) minmax(0,1.45fr) minmax(44px,.5fr) minmax(66px,.72fr)}
  .custody-item-picker-row>*:last-child{font-weight:700}
  .custody-item-picker-head{font-size:.66rem}
  .custody-item-picker-row span,.custody-item-picker-row strong{font-size:.72rem}
