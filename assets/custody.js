@@ -176,7 +176,7 @@ function showDocumentDetails(record){
  if(can('documents.approve')&&record.status==='submitted'){
   actions.appendChild(button('اعتماد السند',async function(){
    var approveButton=actions.querySelectorAll('button')[1];approveButton.disabled=true;
-   try{await api({command:'approve',id:record.id});dialog.close();dialog.remove();printArea.remove();await refresh();setNotice('تم اعتماد السند وتحديث رصيد العهد.','success')}
+   try{await api({command:'approve',id:record.id});dialog.close();dialog.remove();printArea.remove();await refreshAfterMutation('تم اعتماد السند وتحديث رصيد العهد.')}
    catch(error){setNotice(error.message,'error');approveButton.disabled=false}
   },'primary'));
   actions.appendChild(button('رفض الاعتماد وإرجاع للتعديل',async function(){
@@ -184,7 +184,7 @@ function showDocumentDetails(record){
    if(reason===null)return;
    if(reason.trim().length<3){setNotice('سبب رفض الاعتماد إلزامي (3 أحرف على الأقل).','error');return}
    var rejectButton=actions.querySelectorAll('button')[2];rejectButton.disabled=true;
-   try{await api({command:'return_for_correction',id:record.id,reason:reason});dialog.close();dialog.remove();printArea.remove();await refresh();setNotice('تم رفض الاعتماد وإرجاع السند إلى منشئه مع السبب.','success')}
+   try{await api({command:'return_for_correction',id:record.id,reason:reason});dialog.close();dialog.remove();printArea.remove();await refreshAfterMutation('تم رفض الاعتماد وإرجاع السند إلى منشئه مع السبب.')}
    catch(error){setNotice(error.message,'error');rejectButton.disabled=false}
   },'danger'));
  }
@@ -231,20 +231,20 @@ function recordActions(kind,r){
   if(owner&&r.status==='draft'&&can('documents.add'))box.appendChild(button('إرسال للاعتماد',async function(){
    var trigger=this;if(!confirm('إرسال السند إلى مدير النظام للمراجعة؟'))return;
    trigger.disabled=true;
-   try{await api({command:'submit',id:r.id});await refresh();setNotice('تم إرسال السند للاعتماد.','success')}
+   try{await api({command:'submit',id:r.id});await refreshAfterMutation('تم إرسال السند للاعتماد.')}
    catch(error){setNotice(error.message,'error');trigger.disabled=false}
   },'primary'));
   if(r.status==='submitted'&&can('documents.approve')){
    box.appendChild(button('اعتماد',async function(){
     var trigger=this;trigger.disabled=true;
-    try{await api({command:'approve',id:r.id});await refresh();setNotice('تم اعتماد السند.','success')}
+    try{await api({command:'approve',id:r.id});await refreshAfterMutation('تم اعتماد السند.')}
     catch(error){setNotice(error.message,'error');trigger.disabled=false}
    },'primary'));
    box.appendChild(button('إرجاع للتعديل',async function(){
     var reason=prompt('اكتب سبب إعادة السند إلى منشئه للتعديل:');if(reason===null)return;
     if(reason.trim().length<3){setNotice('سبب الإرجاع إلزامي (3 أحرف على الأقل).','error');return}
     var trigger=this;trigger.disabled=true;
-    try{await api({command:'return_for_correction',id:r.id,reason:reason.trim()});await refresh();setNotice('أُعيد السند إلى منشئه.','success')}
+    try{await api({command:'return_for_correction',id:r.id,reason:reason.trim()});await refreshAfterMutation('أُعيد السند إلى منشئه.')}
     catch(error){setNotice(error.message,'error');trigger.disabled=false}
    },'danger'));
   }
@@ -253,7 +253,7 @@ function recordActions(kind,r){
    var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;
    if(reason.trim().length<3){setNotice('سبب الإلغاء إلزامي (3 أحرف على الأقل).','error');return}
    var trigger=this;trigger.disabled=true;
-   try{await api({command:'cancel',id:r.id,reason:reason.trim()});await refresh();setNotice('تم إلغاء السند.','success')}
+   try{await api({command:'cancel',id:r.id,reason:reason.trim()});await refreshAfterMutation('تم إلغاء السند.')}
    catch(error){setNotice(error.message,'error');trigger.disabled=false}
   },'danger'));
  }
@@ -266,13 +266,13 @@ function editRecord(kind,r){
   {key:'department',label:'القسم'},{key:'jobTitle',label:'المسمى الوظيفي'},{key:'branch',label:'الفرع'},
   {key:'employmentStatus',label:'الحالة الوظيفية',options:['على رأس العمل','منقول','منتهي الخدمة','موقوف'].map(x=>({label:x,value:x}))},
   {key:'hireDate',label:'تاريخ التعيين',type:'date'},{key:'phone',label:'الهاتف'},{key:'notes',label:'ملاحظات',multiline:true}
- ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل بيانات الموظف.','success')});
+ ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refreshAfterMutation('تم تعديل بيانات الموظف.')});
  else if(kind==='items')showForm('تعديل بيانات الصنف',[
   {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
   {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
   {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
   {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
- ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل الصنف.','success')});
+ ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refreshAfterMutation('تم تعديل الصنف.')});
 }
 
 var custodyXlsxPromise=null;
@@ -345,7 +345,7 @@ function custodyImportPreview(kind,fileName,records,result){
  else content.appendChild(el('p',{className:'custody-notice success',text:'اجتاز الملف الفحص الأولي. راجع الأعداد قبل الاعتماد.'}));
  var actions=el('div',{className:'custody-actions'}),approve=el('button',{type:'button',className:'primary'},['اعتماد الاستيراد']);approve.disabled=(result.errorCount||0)>0||!records.length;
  var cancel=button('إلغاء',function(){dlg.close();dlg.remove()});
- approve.addEventListener('click',async function(){approve.disabled=true;cancel.disabled=true;try{var done=await api({command:'import',entity:kind,records:records});dlg.close();dlg.remove();await refresh();setNotice('تم الاستيراد: '+done.created+' سجل جديد و'+done.updated+' سجل محدّث.','success')}catch(e){setNotice(e.message,'error');approve.disabled=false;cancel.disabled=false}});
+ approve.addEventListener('click',async function(){approve.disabled=true;cancel.disabled=true;try{var done=await api({command:'import',entity:kind,records:records});dlg.close();dlg.remove();await refreshAfterMutation('تم الاستيراد: '+done.created+' سجل جديد و'+done.updated+' سجل محدّث.')}catch(e){setNotice(e.message,'error');approve.disabled=false;cancel.disabled=false}});
  actions.appendChild(approve);actions.appendChild(cancel);content.appendChild(actions);dlg.appendChild(content);D.body.appendChild(dlg);dlg.addEventListener('close',function(){dlg.remove()});dlg.showModal();
 }
 async function startCustodyImport(kind,file){
@@ -378,7 +378,7 @@ async function renderEmployees(){
  {key:'department',label:'القسم'},{key:'jobTitle',label:'المسمى الوظيفي'},{key:'branch',label:'الفرع'},
  {key:'employmentStatus',label:'الحالة الوظيفية',value:'على رأس العمل',options:['على رأس العمل','منقول','منتهي الخدمة','موقوف'].map(x=>({label:x,value:x}))},
  {key:'hireDate',label:'تاريخ التعيين',type:'date'},{key:'phone',label:'الهاتف'},{key:'notes',label:'ملاحظات',multiline:true}
- ],{},async function(data){await api({command:'create',entity:'employees',data:data});await refresh();setNotice('تمت إضافة الموظف.','success')} )},'primary'));
+ ],{},async function(data){await api({command:'create',entity:'employees',data:data});await refreshAfterMutation('تمت إضافة الموظف.')} )},'primary'));
  var rows=(state.data.employees||[]).map(function(r){return [r.employeeNo,r.employeeName,r.department,r.jobTitle,r.employmentStatus,meta(r),recordActions('employees',r)]});
  section.appendChild(table(['رقم الموظف','اسم الموظف','القسم','المسمى الوظيفي','الحالة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
@@ -392,7 +392,7 @@ async function renderItems(){
  {key:'category',label:'التصنيف'},{key:'unit',label:'وحدة القياس',required:true},{key:'referenceValue',label:'سعر الوحدة المرجعي',type:'number',required:true},
  {key:'currency',label:'العملة',required:true,options:[{label:'اختر العملة',value:''},{label:'ريال يمني YER',value:'YER'},{label:'ريال سعودي SAR',value:'SAR'}]},
  {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
- ],{},async function(data){data.requiresSerial=false;await api({command:'create',entity:'items',data:data});await refresh();setNotice('تمت إضافة الصنف.','success')})},'primary'));
+ ],{},async function(data){data.requiresSerial=false;await api({command:'create',entity:'items',data:data});await refreshAfterMutation('تمت إضافة الصنف.')})},'primary'));
  var rows=(state.data.items||[]).map(function(r){return [r.itemCode,r.itemName,r.category,r.unit,r.referenceValue==null?'—':r.referenceValue,r.currency||'—',meta(r),recordActions('items',r)]});
  section.appendChild(table(['كود الصنف','اسم الصنف','التصنيف','الوحدة','السعر المرجعي','العملة','تتبع السجل','الإجراءات'],rows));panel.appendChild(section);
 }
@@ -414,7 +414,7 @@ async function renderDocuments(){
    var ids=Array.from(selected);if(!ids.length)return;
    if(!confirm('سيتم اعتماد '+ids.length+' سند من السندات المحددة. هل تريد المتابعة؟'))return;
    bulkBtn.disabled=true;approveAllBtn.disabled=true;
-   try{var result=await api({command:'bulk_approve',ids:ids});await refresh();setNotice('تم اعتماد '+result.approved+' سند من المحدد.','success')}
+   try{var result=await api({command:'bulk_approve',ids:ids});await refreshAfterMutation('تم اعتماد '+result.approved+' سند من المحدد.')}
    catch(e){setNotice(e.message,'error');bulkBtn.disabled=false;approveAllBtn.disabled=false}
   },'primary');
   bulkBtn.disabled=true;
@@ -423,7 +423,7 @@ async function renderDocuments(){
    if(eligible.length>500){setNotice('عدد السندات يتجاوز الحد الأقصى للاعتماد الجماعي (500). استخدم التحديد على دفعات.','error');return}
    if(!confirm('سيتم اعتماد جميع السندات المنتظرة وعددها '+eligible.length+' سند. هل تريد المتابعة؟'))return;
    approveAllBtn.disabled=true;bulkBtn.disabled=true;
-   try{var result=await api({command:'bulk_approve',ids:eligible.map(function(r){return r.id})});await refresh();setNotice('تم اعتماد جميع السندات: '+result.approved+' سند.','success')}
+   try{var result=await api({command:'bulk_approve',ids:eligible.map(function(r){return r.id})});await refreshAfterMutation('تم اعتماد جميع السندات: '+result.approved+' سند.')}
    catch(e){setNotice(e.message,'error');approveAllBtn.disabled=false;bulkBtn.disabled=selected.size===0}
   },'primary');
   approveAllBtn.disabled=eligible.length===0||eligible.length>500;
