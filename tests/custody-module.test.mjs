@@ -72,7 +72,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=13"));
+  assert.ok(page.includes("assets/custody.js?v=14"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -136,6 +136,7 @@ test("employee statement report returns independent YER, SAR and unspecified cur
   assert.ok(ui.includes("custody-statement-page"));
   assert.ok(ui.includes("طباعة الكشف"));
   assert.ok(ui.includes("إجمالي مبلغ العهدة"));
+  assert.ok(ui.includes("مصدر القيمة"));
   assert.ok(css.includes("break-after:page"));
   assert.ok(css.includes("@page{size:A4 portrait"));
 });
