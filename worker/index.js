@@ -3632,7 +3632,17 @@ export default {
       const actorKey = identity.internal === true
         ? "i:" + normalizeInternalUsername(identity.username || "")
         : "f:" + String(identity.claims && identity.claims.sub || "");
+      let actorProfile = null;
+      if (env.ACCESS_KV) {
+        try {
+          const profileKey = identity.internal === true
+            ? INTERNAL_USER_PREFIX + normalizeInternalUsername(identity.username || "")
+            : MEMBER_PREFIX + String(identity.claims && identity.claims.sub || "");
+          if (profileKey && !profileKey.endsWith("undefined")) actorProfile = await env.ACCESS_KV.get(profileKey, "json");
+        } catch { actorProfile = null; }
+      }
       const actorName = String(identity.displayName ||
+        (actorProfile && (actorProfile.displayName || actorProfile.fullName)) ||
         (identity.claims && (identity.claims.name || identity.claims.displayName)) ||
         identity.email || identity.username || "مستخدم").trim().slice(0, 120);
       if (!actorKey || actorKey === "f:") return json({ error: { message: "تعذّر تحديد هوية المستخدم." } }, 401, cors);
