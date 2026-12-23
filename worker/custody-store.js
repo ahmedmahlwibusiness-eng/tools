@@ -99,6 +99,7 @@ export class CustodyStore {
     if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>granted.has(p))) {
       granted.add("documents.view"); granted.add("employees.view"); granted.add("items.view");
     }
+    if (granted.has("reports.view")) granted.add("employees.view");
     return [...granted];
   }
   require(actor,permissions,permission){
@@ -206,18 +207,30 @@ export class CustodyStore {
     if(!items.length || items.length>200) fail("يجب إدخال صنف واحد على الأقل وبحد أقصى 200 صنف.");
     const lines=items.map((line,index)=>{
       const itemId=cleanText(line && line.itemId,80), quantity=Number(line && line.quantity);
-      const unitValue=line && line.unitValue!=null && line.unitValue!=="" ? Number(line.unitValue) : null;
-      const currency=cleanText(line && line.currency,3).toUpperCase();
       if(!itemId || !Number.isFinite(quantity) || quantity<=0) fail("راجع الصنف والكمية في السطر "+(index+1)+".");
-      if(unitValue!==null && (!Number.isFinite(unitValue)||unitValue<0)) fail("قيمة الوحدة غير صحيحة في السطر "+(index+1)+".");
+      const itemRecord=this.getRecord(itemId,"items");
+      const enteredValue=line && line.unitValue!=null && line.unitValue!=="" ? Number(line.unitValue) : null;
+      if(enteredValue!==null && (!Number.isFinite(enteredValue)||enteredValue<0)) fail("قيمة الوحدة غير صحيحة في السطر "+(index+1)+".");
+      const unitValue=enteredValue!==null?enteredValue:
+        (itemRecord.referenceValue!==null && itemRecord.referenceValue!==undefined && itemRecord.referenceValue!=="" ? Number(itemRecord.referenceValue) : null);
+      const enteredCurrency=cleanText(line && line.currency,3).toUpperCase();
+      const currency=enteredCurrency || cleanText(itemRecord.currency,3).toUpperCase();
       if(currency && !["YER","SAR"].includes(currency)) fail("عملة السطر يجب أن تكون YER أو SAR.");
-      return {itemId,quantity,unitValue,currency:currency||null,serialNo:cleanText(line.serialNo,100),condition:cleanText(line.condition,40),notes:cleanText(line.notes,300)};
+      return {
+        itemId, itemCode:itemRecord.itemCode||"", itemName:itemRecord.itemName||"", unit:itemRecord.unit||"",
+        quantity,unitValue,currency:currency||"",
+        valuationSource:enteredValue!==null?"document":unitValue!==null?"item_reference":"unpriced",
+        serialNo:cleanText(line && line.serialNo,100),condition:cleanText(line && line.condition,40),
+        notes:cleanText(line && line.notes,300)
+      };
     });
     const employeeId=cleanText(d.employeeId,80),fromEmployeeId=cleanText(d.fromEmployeeId,80),toEmployeeId=cleanText(d.toEmployeeId,80);
     if(type==="issue" || type==="return"){
       if(!employeeId) fail("حدد الموظف في المستند.");
+      this.getRecord(employeeId,"employees");
     }
     if(type==="transfer" && (!fromEmployeeId || !toEmployeeId || fromEmployeeId===toEmployeeId)) fail("حدد الموظف السابق والجديد بشكل صحيح.");
+    if(type==="transfer"){this.getRecord(fromEmployeeId,"employees");this.getRecord(toEmployeeId,"employees");}
     return {docType:type,date,employeeId,fromEmployeeId,toEmployeeId,items:lines,notes:cleanText(d.notes,1000),reason:cleanText(d.reason,500)};
   }
   assertUnique(kind,payload,ignoreId=""){
@@ -295,6 +308,7 @@ export class CustodyStore {
     for(const entry of docs){
       const d=entry.doc;
       const inPeriod=(!fromDate || d.date>=fromDate) && (!toDate || d.date<=toDate);
+      if(fromDate && !opening && d.date>=fromDate) opening=snapshot();
       for(const line of Array.isArray(d.items)?d.items:[]){
         let direction=0,movementType="";
         if(d.docType==="issue" && d.employeeId===employeeId){direction=1;movementType="تسليم عهدة";}
@@ -337,7 +351,6 @@ export class CustodyStore {
           });
         }
       }
-      if(fromDate && !opening && d.date>=fromDate) opening=snapshot();
     }
     if(!opening) opening=snapshot();
     const summarize=(map,currency)=>{
@@ -594,6 +607,7 @@ export class CustodyStore {
         if (["documents.add","documents.edit","documents.approve","documents.cancel","documents.delete"].some(p=>cleanSet.has(p))) {
           cleanSet.add("documents.view"); cleanSet.add("employees.view"); cleanSet.add("items.view");
         }
+        if (cleanSet.has("reports.view")) cleanSet.add("employees.view");
         const clean=[...cleanSet];
         if(clean.length>ALL_PERMISSIONS.length) fail("عدد الصلاحيات غير صالح.");
         const now=nowIso();
