@@ -6,8 +6,8 @@ if(!TG||!panel||!notice||!app)return;
 var base=String((TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
 var state={tab:'dashboard',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false};
 var PERM_LABELS={
- 'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين',
- 'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف',
+ 'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين','employees.import':'استيراد الموظفين من Excel',
+ 'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف','items.import':'استيراد الأصناف من Excel',
  'documents.view':'عرض حركات العهد','documents.add':'إضافة سندات العهد','documents.edit':'تعديل المسودات',
  'documents.delete':'حذف مستندات (غير معتمد)','documents.approve':'اعتماد السندات','documents.cancel':'إلغاء السندات',
  'reports.view':'عرض التقارير','audit.view':'عرض سجل التدقيق','permissions.manage':'إدارة الصلاحيات'
@@ -93,9 +93,93 @@ function editRecord(kind,r){
   {key:'description',label:'الوصف',multiline:true},{key:'notes',label:'ملاحظات',multiline:true}
  ],r,async function(data){await api({command:'update',entity:kind,id:r.id,data:data});await refresh();setNotice('تم تعديل الصنف.','success')});
 }
+
+var custodyXlsxPromise=null;
+function loadCustodyXlsx(){
+ if(window.XLSX)return Promise.resolve(window.XLSX);
+ if(custodyXlsxPromise)return custodyXlsxPromise;
+ custodyXlsxPromise=new Promise(function(resolve,reject){
+  var script=D.createElement('script');script.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';script.async=true;
+  script.onload=function(){window.XLSX?resolve(window.XLSX):reject(new Error('تعذّر تحميل مكتبة Excel.'))};
+  script.onerror=function(){custodyXlsxPromise=null;reject(new Error('تعذّر تحميل مكتبة Excel. تحقق من الإنترنت.'))};D.head.appendChild(script);
+ });
+ return custodyXlsxPromise;
+}
+var CUSTODY_IMPORT_FIELDS={
+ employees:[['employeeNo','رقم الموظف*',20],['employeeName','اسم الموظف*',30],['department','القسم',22],['jobTitle','المسمى الوظيفي',24],['branch','الفرع',18],['employmentStatus','الحالة الوظيفية',20],['hireDate','تاريخ التعيين',18],['phone','رقم الهاتف',20],['notes','ملاحظات',30]],
+ items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي',22],['currency','العملة (YER/SAR)',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
+};
+function downloadCustodyTemplate(kind){
+ return loadCustodyXlsx().then(function(X){
+  var fields=CUSTODY_IMPORT_FIELDS[kind],wb=X.utils.book_new(),rows=[fields.map(function(f){return f[1]})];
+  for(var i=0;i<200;i++)rows.push(fields.map(function(){return ''}));
+  var ws=X.utils.aoa_to_sheet(rows);ws['!cols']=fields.map(function(f){return {wch:f[2]}});ws['!autofilter']={ref:'A1:'+X.utils.encode_col(fields.length-1)+'201'};
+  X.utils.book_append_sheet(wb,ws,kind==='employees'?'الموظفون':'الأصناف');
+  var guide=X.utils.aoa_to_sheet([['تعليمات التعبئة'],['لا تغيّر أسماء الأعمدة في الصف الأول أو اسم ورقة البيانات.'],['الحقول ذات النجمة (*) إلزامية.'],['الأرقام والأكواد يجب أن تكون فريدة، وأدخلها كنص إذا بدأت بأصفار.'],['الخلايا الاختيارية الفارغة لا تمسح بيانات السجل الموجود عند التحديث.'],['الاستيراد يضيف الجديد ويحدّث المطابق ولا يحذف السجلات الغائبة عن الملف.'],['الحد الأقصى 1000 سجل في كل عملية.'],['العملة المسموحة: YER أو SAR.']]);
+  guide['!cols']=[{wch:110}];X.utils.book_append_sheet(wb,guide,'تعليمات');
+  X.writeFile(wb,kind==='employees'?'نموذج_استيراد_الموظفين.xlsx':'نموذج_استيراد_الأصناف.xlsx');
+ }).catch(function(e){setNotice(e.message,'error')});
+}
+function importCell(row,labels){var keys=Object.keys(row||{});for(var i=0;i<labels.length;i++){var k=keys.find(function(x){return String(x).trim()===labels[i]});if(k!==undefined)return row[k]}return ''}
+function importDate(v){
+ if(v==null||String(v).trim()==='')return '';
+ if(v instanceof Date&&!isNaN(v.getTime()))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+ var s=String(v).trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+ var m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(!m)throw new Error('تاريخ التعيين غير صحيح: '+s);
+ var d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),dt=new Date(Date.UTC(y,mo-1,d));
+ if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)throw new Error('تاريخ التعيين غير صحيح: '+s);
+ return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function custodyRowsFromExcel(kind,rows){
+ var out=[];(rows||[]).forEach(function(r){
+  if(kind==='employees'){
+   var no=String(importCell(r,['رقم الموظف*','رقم الموظف','Employee No'])||'').trim(),name=String(importCell(r,['اسم الموظف*','اسم الموظف','Employee Name'])||'').trim();if(!no&&!name)return;
+   out.push({employeeNo:no,employeeName:name,department:String(importCell(r,['القسم'])||'').trim(),jobTitle:String(importCell(r,['المسمى الوظيفي'])||'').trim(),branch:String(importCell(r,['الفرع'])||'').trim(),employmentStatus:String(importCell(r,['الحالة الوظيفية'])||'').trim(),hireDate:importDate(importCell(r,['تاريخ التعيين'])),phone:String(importCell(r,['رقم الهاتف','الهاتف'])||'').trim(),notes:String(importCell(r,['ملاحظات'])||'').trim()});
+  }else{
+   var code=String(importCell(r,['كود الصنف*','كود الصنف','Item Code'])||'').trim(),name2=String(importCell(r,['اسم الصنف*','اسم الصنف','Item Name'])||'').trim();if(!code&&!name2)return;
+   var value=importCell(r,['سعر الوحدة المرجعي','السعر المرجعي']),currency=String(importCell(r,['العملة (YER/SAR)','العملة'])||'').trim().toUpperCase(),serial=String(importCell(r,['يتطلب رقماً تسلسلياً؟','يتطلب رقم تسلسلي؟'])||'').trim().toLowerCase();
+   var item={itemCode:code,itemName:name2,category:String(importCell(r,['التصنيف'])||'').trim(),unit:String(importCell(r,['وحدة القياس*','وحدة القياس'])||'').trim(),referenceValue:value===''||value===null?null:Number(String(value).replace(/[,،\s]/g,'')),currency:currency||null,description:String(importCell(r,['وصف الصنف','الوصف'])||'').trim(),notes:String(importCell(r,['ملاحظات'])||'').trim()};
+   if(serial!=='')item.requiresSerial=['نعم','yes','true','1','y'].includes(serial);out.push(item);
+  }
+ });return out;
+}
+function custodyImportPreview(kind,fileName,records,result){
+ var dlg=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
+ content.appendChild(el('h2',{text:'معاينة استيراد '+(kind==='employees'?'الموظفين':'الأصناف')}));
+ content.appendChild(el('p',{className:'custody-muted',text:fileName+' — لم يتم حفظ أي بيانات حتى الآن.'}));
+ var metrics=el('div',{className:'custody-metrics'});
+ [['إجمالي الصفوف',result.total],['سجلات جديدة',result.created],['سجلات ستُحدّث',result.updated],['صفوف بها أخطاء',result.errorCount]].forEach(function(x){metrics.appendChild(metric(x[0],x[1]||0))});content.appendChild(metrics);
+ var pcard=card('عينة من الصفوف','أول 20 صفاً بعد فحص المفاتيح.');pcard.appendChild(table(['صف Excel','الرقم / الكود','الإجراء'],(result.preview||[]).map(function(x){return [x.row,x.key,x.action==='create'?'إضافة':'تحديث']})));content.appendChild(pcard);
+ if(result.errors&&result.errors.length){var ec=card('الأخطاء','صحّح الصفوف التالية ثم أعد رفع الملف.');ec.appendChild(table(['الصف','الرقم / الكود','سبب الرفض'],result.errors.map(function(x){return [x.row,x.key||'—',x.message]})));content.appendChild(ec)}
+ else content.appendChild(el('p',{className:'custody-notice success',text:'اجتاز الملف الفحص الأولي. راجع الأعداد قبل الاعتماد.'}));
+ var actions=el('div',{className:'custody-actions'}),approve=el('button',{type:'button',className:'primary'},['اعتماد الاستيراد']);approve.disabled=(result.errorCount||0)>0||!records.length;
+ var cancel=button('إلغاء',function(){dlg.close();dlg.remove()});
+ approve.addEventListener('click',async function(){approve.disabled=true;cancel.disabled=true;try{var done=await api({command:'import',entity:kind,records:records});dlg.close();dlg.remove();await refresh();setNotice('تم الاستيراد: '+done.created+' سجل جديد و'+done.updated+' سجل محدّث.','success')}catch(e){setNotice(e.message,'error');approve.disabled=false;cancel.disabled=false}});
+ actions.appendChild(approve);actions.appendChild(cancel);content.appendChild(actions);dlg.appendChild(content);D.body.appendChild(dlg);dlg.addEventListener('close',function(){dlg.remove()});dlg.showModal();
+}
+async function startCustodyImport(kind,file){
+ if(!file)return;if(file.size>5*1024*1024)throw new Error('حجم الملف يتجاوز 5 ميجابايت.');
+ var X=await loadCustodyXlsx(),book=X.read(await file.arrayBuffer(),{type:'array',cellDates:true}),sheet=book.Sheets[kind==='employees'?'الموظفون':'الأصناف']||book.Sheets[book.SheetNames[0]];
+ if(!sheet)throw new Error('لم يتم العثور على ورقة البيانات.');
+ var raw=X.utils.sheet_to_json(sheet,{defval:'',raw:false,blankrows:false}),records=custodyRowsFromExcel(kind,raw);
+ if(!records.length)throw new Error('لا توجد صفوف بيانات قابلة للاستيراد.');if(records.length>1000)throw new Error('الحد الأقصى 1000 سجل.');
+ var result=await api({command:'preview_import',entity:kind,records:records});custodyImportPreview(kind,file.name,records,result);
+}
+function chooseCustodyImport(kind){
+ var input=D.createElement('input');input.type='file';input.accept='.xlsx,.xls,.csv';input.hidden=true;D.body.appendChild(input);
+ input.addEventListener('change',async function(){var f=input.files&&input.files[0];if(!f){input.remove();return}setNotice('جارٍ قراءة ملف Excel وفحص البيانات…');try{await startCustodyImport(kind,f);setNotice('اكتملت المعاينة. راجع النتائج قبل الاعتماد.','success')}catch(e){setNotice(e.message||'تعذّر قراءة الملف.','error')}finally{input.remove()}});
+ input.click();
+}
+function addCustodyImportButtons(section,kind){
+ var toolbar=section.querySelector('.custody-card-head');
+ toolbar.appendChild(button('تنزيل نموذج Excel',function(){setNotice('جارٍ تجهيز النموذج…');downloadCustodyTemplate(kind).then(function(){setNotice('تم تنزيل النموذج. املأه ثم ارفعه.','success')})}));
+ if(can(kind+'.import'))toolbar.appendChild(button('رفع ملف Excel',function(){chooseCustodyImport(kind)},'primary'));
+}
+
 async function renderEmployees(){
  var listing=await api({command:'list',entity:'employees',includeDeleted:state.includeDeleted===true});state.data.employees=listing.records||[];
  var section=card('دليل الموظفين','رقم الموظف هو مفتاح المطابقة، ولا يعتمد النظام على الاسم كمفتاح.');
+ addCustodyImportButtons(section,'employees');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('employees.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة موظف',function(){showForm('إضافة موظف',[
  {key:'employeeNo',label:'رقم الموظف',required:true},{key:'employeeName',label:'اسم الموظف',required:true},
@@ -109,6 +193,7 @@ async function renderEmployees(){
 async function renderItems(){
  var listing=await api({command:'list',entity:'items',includeDeleted:state.includeDeleted===true});state.data.items=listing.records||[];
  var section=card('دليل الأصناف','كود الصنف فريد. يمكن ترك السعر المرجعي فارغاً وتحديد القيمة عند تسليم العهدة.');
+ addCustodyImportButtons(section,'items');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('items.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إضافة صنف',function(){showForm('إضافة صنف',[
  {key:'itemCode',label:'كود الصنف',required:true},{key:'itemName',label:'اسم الصنف',required:true},
