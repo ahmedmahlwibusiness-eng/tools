@@ -43,3 +43,10 @@
 .custody-permission input{accent-color:var(--c1,#4338ca);width:1.1rem;height:1.1rem}
 .custody-empty{padding:1.5rem;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
 @media(max-width:640px){.custody-hero{padding:1.2rem}.custody-hero-mark{width:3.6rem;height:3.6rem;font-size:2.2rem}.custody-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.custody-tabs button{font-size:.82rem;padding:.55rem}.custody-line{grid-template-columns:1fr 1fr}.custody-line .line-item{grid-column:1/-1}}
+
+dialog.custody-dialog{width:min(1040px,calc(100% - 1rem));max-width:1040px;max-height:92vh;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);box-shadow:0 24px 80px #0004;overflow:auto}
+dialog.custody-dialog::backdrop{background:rgba(8,16,28,.58);backdrop-filter:blur(3px)}
+dialog.custody-dialog>.custody-card{border:0;border-radius:18px;box-shadow:none;max-height:none}
+dialog.custody-dialog h2{margin:0}
+dialog.custody-dialog .custody-actions{position:sticky;bottom:-1.1rem;background:var(--card);padding:.8rem 0 .2rem}
+.custody-empty td{text-align:center;color:var(--muted);padding:1.2rem}
