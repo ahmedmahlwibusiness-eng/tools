@@ -60,7 +60,8 @@ test("document numbering and stock balance protections are present", () => {
   assert.match(store, /custody_sequences/);
   assert.match(store, /payload\.documentNo="CUS-"/);
   assert.match(store, /UPDATE custody_sequences SET last_number=last_number\+1/);
-  assert.match(store, /const requested=new Map\(\)/);\n  assert.match(store, /\["issue","return","transfer"\]/);\n  assert.doesNotMatch(store, /inventory/);
+  assert.match(store, /const requested=new Map\(\)/);
+  assert.match(store, /\["issue","return","transfer"\]/);\n  assert.doesNotMatch(store, /inventory/);
   assert.match(store, /this\.balances\(id\)/);
   assert.match(store, /لا يمكن إلغاء السند لأن كمياته استُخدمت في حركات لاحقة/);
 });
