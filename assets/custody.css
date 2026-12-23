@@ -50,3 +50,16 @@ dialog.custody-dialog>.custody-card{border:0;border-radius:18px;box-shadow:none;
 dialog.custody-dialog h2{margin:0}
 dialog.custody-dialog .custody-actions{position:sticky;bottom:-1.1rem;background:var(--card);padding:.8rem 0 .2rem}
 .custody-empty td{text-align:center;color:var(--muted);padding:1.2rem}
+
+/* Searchable employee picker in custody vouchers */
+.custody-employee-lookup{position:relative;min-width:0}
+.custody-employee-searchline{display:flex;align-items:stretch;gap:.4rem;min-width:0}
+.custody-employee-searchline input{flex:1;min-width:0;width:100%;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.custody-employee-searchline input:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 28%,transparent);border-color:var(--c1,#4338ca)}
+.custody-employee-clear{flex:none;border:1px solid var(--line);border-radius:10px;padding:.45rem .7rem;background:var(--bg);color:var(--muted);font:inherit;font-size:.78rem;cursor:pointer}
+.custody-employee-results{display:grid;gap:.35rem;max-height:230px;overflow:auto;padding:.4rem;margin-top:.35rem;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 10px 24px #00000012}
+.custody-employee-results[hidden]{display:none}
+.custody-employee-result{display:grid;gap:.12rem;width:100%;padding:.65rem .75rem;text-align:right;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
+.custody-employee-result:hover,.custody-employee-result:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 25%,transparent);background:color-mix(in srgb,var(--c1,#4338ca) 7%,var(--card))}
+.custody-employee-result span,.custody-employee-result small{font-size:.77rem;color:var(--muted)}
+.custody-employee-no-results{padding:.75rem;color:var(--muted);font-size:.82rem;text-align:center}
