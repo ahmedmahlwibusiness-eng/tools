@@ -105,3 +105,39 @@ dialog.custody-dialog .custody-actions{position:sticky;bottom:-1.1rem;background
  .custody-statement-page .custody-notice{display:none!important}
  .custody-noprint{display:none!important}
 }
+
+/* Compact floating employee search results: overlays the form instead of pushing fields down */
+.custody-employee-lookup{position:relative;min-width:0;z-index:1;overflow:visible}
+.custody-employee-lookup.is-open{z-index:80}
+.custody-employee-searchline{position:relative;z-index:1}
+.custody-employee-results{
+ position:absolute!important;top:calc(100% + .35rem);right:0;left:auto;width:min(360px,calc(100vw - 3rem));
+ display:grid;gap:.2rem;max-height:184px;overflow-y:auto;overflow-x:hidden;
+ padding:.3rem;margin:0;border:1px solid var(--line);border-radius:11px;
+ background:var(--card);box-shadow:0 12px 30px #0003;z-index:10000;
+}
+.custody-employee-results[hidden]{display:none!important}
+.custody-employee-result{
+ display:flex;align-items:center;justify-content:space-between;gap:.55rem;width:100%;
+ min-height:34px;padding:.38rem .55rem;border:0;border-radius:7px;
+ background:var(--bg);color:var(--text);text-align:right;font:inherit;cursor:pointer;
+}
+.custody-employee-result strong{font-size:.82rem;font-weight:650}
+.custody-employee-result span{font-size:.73rem;color:var(--muted);white-space:nowrap}
+.custody-employee-result small{display:none}
+.custody-employee-result:hover,.custody-employee-result:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 28%,transparent);background:color-mix(in srgb,var(--c1,#4338ca) 8%,var(--card))}
+.custody-employee-more,.custody-employee-no-results{padding:.35rem .5rem;font-size:.72rem;text-align:center;color:var(--muted)}
+.custody-employee-clear{padding:.35rem .55rem;font-size:.73rem}
+.custody-bulk-bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:.75rem 0;padding:.7rem .85rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.custody-bulk-select{display:inline-flex;align-items:center;gap:.5rem;font-size:.85rem;font-weight:600;cursor:pointer}
+.custody-bulk-select input,.custody-table input[type=checkbox]{width:1.05rem;height:1.05rem;accent-color:var(--c1,#4338ca);cursor:pointer}
+.custody-bulk-bar button:disabled{opacity:.5;cursor:not-allowed}
+.custody-pill.submitted{background:#e4edff;color:#244b91}
+.custody-pill.returned{background:#fff0df;color:#9c4c08}
+.custody-pill.draft{background:#f1edff;color:#5a43a4}
+.custody-notice.warning{border-color:#d9a24e;color:#87500a;background:color-mix(in srgb,#d9a24e 10%,var(--card))}
+.custody-meta .custody-return-reason{color:#9c4c08;font-weight:650}
+@media(max-width:640px){
+ .custody-employee-results{width:min(320px,calc(100vw - 2.5rem));max-height:170px}
+ .custody-bulk-bar{align-items:flex-start}
+}
