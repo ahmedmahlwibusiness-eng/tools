@@ -256,6 +256,114 @@ export class CustodyStore {
       if(quantity>current+0.000001) fail("الكمية المطلوبة أكبر من الرصيد المتاح للصنف "+itemId+". الرصيد الحالي: "+current,409);
     }
   }
+  employeeStatement(employeeId,fromDate="",toDate=""){
+    const employee=this.getRecord(employeeId,"employees");
+    if(fromDate && !isValidCustodyDate(fromDate)) fail("تاريخ بداية الكشف غير صحيح.");
+    if(toDate && !isValidCustodyDate(toDate)) fail("تاريخ نهاية الكشف غير صحيح.");
+    if(fromDate && toDate && fromDate>toDate) fail("تاريخ بداية الكشف يجب ألا يتجاوز تاريخ النهاية.");
+    const itemRows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='items'").toArray();
+    const itemMap=new Map(itemRows.map(row=>[row.record_id,parseJson(row.payload_json,{})]));
+    const docs=this.sql.exec("SELECT record_id,payload_json,created_at FROM custody_records WHERE entity_type='documents' AND status='approved' AND is_deleted=0").toArray()
+      .map(row=>({id:row.record_id,createdAt:row.created_at,doc:parseJson(row.payload_json,{})}))
+      .filter(x=>x.doc.date && (!toDate || x.doc.date<=toDate))
+      .sort((a,b)=>String(a.doc.date).localeCompare(String(b.doc.date)) || String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id));
+    const balances=new Map();
+    const ensure=(itemId,item)=> {
+      if(!balances.has(itemId)) balances.set(itemId,{itemId,itemCode:item.itemCode||itemId,itemName:item.itemName||"صنف محذوف",unit:item.unit||"",quantity:0,values:{YER:0,SAR:0,UNSPECIFIED:0}});
+      return balances.get(itemId);
+    };
+    const totals={incomingQuantity:0,outgoingQuantity:0,incomingValues:{YER:0,SAR:0,UNSPECIFIED:0},outgoingValues:{YER:0,SAR:0,UNSPECIFIED:0}};
+    const movements=[];
+    const apply=(doc,line,direction,movementLabel,documentRow)=>{
+      const item=itemMap.get(line.itemId)||{};
+      const current=ensure(line.itemId,{...item,itemCode:line.itemCode||item.itemCode,itemName:line.itemName||item.itemName,unit:line.unit||item.unit});
+      const quantity=Math.abs(Number(line.quantity||0));
+      const unitValue=line.unitValue!==null && line.unitValue!==undefined && line.unitValue!=="" ? Number(line.unitValue) :
+        (item.referenceValue!==null && item.referenceValue!==undefined && item.referenceValue!=="" ? Number(item.referenceValue) : null);
+      const currency=String(line.currency||item.currency||"UNSPECIFIED").toUpperCase();
+      const bucket=["YER","SAR"].includes(currency)?currency:"UNSPECIFIED";
+      const signedQuantity=direction*quantity;
+      const movementValue=unitValue===null || !Number.isFinite(unitValue) ? null : signedQuantity*unitValue;
+      current.quantity+=signedQuantity;
+      if(movementValue!==null) current.values[bucket]+=movementValue;
+      if(direction>0){
+        totals.incomingQuantity+=quantity;
+        if(movementValue!==null) totals.incomingValues[bucket]+=movementValue;
+      }else{
+        totals.outgoingQuantity+=quantity;
+        if(movementValue!==null) totals.outgoingValues[bucket]+=Math.abs(movementValue);
+      }
+      const record={
+        date:doc.date,documentNo:doc.documentNo||documentRow.id.slice(0,14),documentId:documentRow.id,
+        docType:doc.docType,movementType:movementLabel,itemId:line.itemId,
+        itemCode:line.itemCode||item.itemCode||line.itemId,itemName:line.itemName||item.itemName||"صنف محذوف",
+        unit:line.unit||item.unit||"",direction:direction>0?"in":"out",quantity,
+        signedQuantity,unitValue,currency:bucket,movementValue,
+        balanceQuantity:current.quantity,
+        balanceValues:{...current.values},notes:doc.notes||""
+      };
+      return record;
+    };
+    for(const entry of docs){
+      const d=entry.doc;
+      const isOpening=!!(fromDate && d.date<fromDate);
+      const included=!fromDate || d.date>=fromDate;
+      for(const line of Array.isArray(d.items)?d.items:[]){
+        let direction=0,label="";
+        if(d.docType==="issue" && d.employeeId===employeeId){direction=1;label="تسليم عهدة";}
+        else if(d.docType==="return" && d.employeeId===employeeId){direction=-1;label="إرجاع عهدة";}
+        else if(d.docType==="transfer" && d.fromEmployeeId===employeeId){direction=-1;label="نقل عهدة صادر";}
+        else if(d.docType==="transfer" && d.toEmployeeId===employeeId){direction=1;label="نقل عهدة وارد";}
+        if(!direction) continue;
+        const movement=apply(d,line,direction,label,entry);
+        if(included) movements.push(movement);
+      }
+      if(isOpening) continue;
+    }
+    const openingBalances=new Map();
+    const closingBalances=[];
+    for(const [itemId,b] of balances.entries()){
+      // Reconstruct opening balance from all approved movements before the selected period.
+      openingBalances.set(itemId,{quantity:0,values:{YER:0,SAR:0,UNSPECIFIED:0},itemCode:b.itemCode,itemName:b.itemName,unit:b.unit});
+      closingBalances.push({...b,values:{...b.values}});
+    }
+    if(fromDate){
+      for(const entry of docs.filter(x=>x.doc.date<fromDate)){
+        const d=entry.doc;
+        for(const line of Array.isArray(d.items)?d.items:[]){
+          let dir=0;
+          if((d.docType==="issue"||d.docType==="return")&&d.employeeId===employeeId) dir=d.docType==="issue"?1:-1;
+          else if(d.docType==="transfer"&&d.fromEmployeeId===employeeId) dir=-1;
+          else if(d.docType==="transfer"&&d.toEmployeeId===employeeId) dir=1;
+          if(!dir)continue;
+          const item=itemMap.get(line.itemId)||{};
+          const opening=openingBalances.get(line.itemId)||{quantity:0,values:{YER:0,SAR:0,UNSPECIFIED:0},itemCode:line.itemCode||item.itemCode||line.itemId,itemName:line.itemName||item.itemName||"صنف محذوف",unit:line.unit||item.unit||""};
+          const qty=Math.abs(Number(line.quantity||0)),unitValue=line.unitValue!==null&&line.unitValue!==undefined&&line.unitValue!==""?Number(line.unitValue):(item.referenceValue==null?null:Number(item.referenceValue));
+          const currency=String(line.currency||item.currency||"UNSPECIFIED").toUpperCase(),bucket=["YER","SAR"].includes(currency)?currency:"UNSPECIFIED";
+          opening.quantity+=dir*qty;
+          if(unitValue!==null&&Number.isFinite(unitValue))opening.values[bucket]+=dir*qty*unitValue;
+          openingBalances.set(line.itemId,opening);
+        }
+      }
+    }
+    const openQty=[...openingBalances.values()].reduce((sum,x)=>sum+Math.max(0,x.quantity),0);
+    const openValues={YER:0,SAR:0,UNSPECIFIED:0};
+    for(const b of openingBalances.values()) for(const c of Object.keys(openValues)) openValues[c]+=b.values[c];
+    const closeQty=[...balances.values()].reduce((sum,x)=>sum+Math.max(0,x.quantity),0);
+    const closeValues={YER:0,SAR:0,UNSPECIFIED:0};
+    for(const b of balances.values())for(const c of Object.keys(closeValues))closeValues[c]+=b.values[c];
+    const positiveItems=[...balances.values()].filter(x=>x.quantity>0.000001);
+    return {
+      employee:{id:employeeId,employeeNo:employee.employeeNo,employeeName:employee.employeeName,department:employee.department||"",jobTitle:employee.jobTitle||""},
+      period:{fromDate:fromDate||"",toDate:toDate||""},
+      opening:{quantity:openQty,values:openValues},
+      totals:{incomingQuantity:totals.incomingQuantity,outgoingQuantity:totals.outgoingQuantity,
+        incomingValues:totals.incomingValues,outgoingValues:totals.outgoingValues},
+      closing:{quantity:closeQty,distinctItems:positiveItems.length,values:closeValues},
+      movements,
+      generatedAt:nowIso()
+    };
+  }
   async fetch(request){
     if(request.method!=="POST") return this.response({error:"Method not allowed"},405);
     let input; try{input=await request.json();}catch{return this.response({error:"بيانات الطلب غير صالحة."},400);}
@@ -474,6 +582,13 @@ export class CustodyStore {
           this.audit(targetKey,"permissions","permissions",actor,null,{permissions:clean},"تحديث صلاحيات مستخدم وحدة العهد");
         });
         return this.response({ok:true,permissions:clean},200);
+      }
+      if(command==="employee_statement"){
+        this.require(actor,perms,"reports.view");
+        const employeeId=cleanText(input.employeeId,100);
+        if(!employeeId) fail("حدد الموظف المطلوب إعداد كشف حسابه.");
+        const statement=this.employeeStatement(employeeId,cleanText(input.fromDate,10),cleanText(input.toDate,10));
+        return this.response({ok:true,statement},200);
       }
       if(command==="reports"){
         this.require(actor,perms,"reports.view");
