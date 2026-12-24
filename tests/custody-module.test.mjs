@@ -354,7 +354,8 @@ test("approved custody documents can have approval revoked and be safely returne
   assert.ok(ui.includes("approvalRevokedByName"));
   assert.ok(ui.includes('event.action==="approval_revoked_for_correction"'));
   assert.ok(ui.includes("'documents.cancel':'إلغاء الاعتماد أو السندات'"));
-  assert.ok(ui.includes("before.status==='returned'"));
+  assert.ok(ui.includes("existing.status==='returned'"));
+  assert.ok(ui.includes("submitAfterUpdate:isReturned"));
   assert.ok(ui.includes("submitAfterUpdate"));
   assert.ok(ui.includes("إعادة إرسال السند بعد التصحيح"));
   assert.ok(ui.includes("if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',"));
