@@ -4,7 +4,7 @@
    ============================================================ */
 (function(){
 'use strict';
-var G=window.TG||{},OR=window.OR;
+var G=window.TG||{},OR=window.OR,toast=(window.TG&&window.TG.toast)||function(message){window.alert(message)};
 var legacy=window.TG_RECON;
 function el(tag,attrs,kids){
  var n=document.createElement(tag);
@@ -252,6 +252,7 @@ function openingTool(node){
   ]));
  }
  function render(){
+  node.textContent='';
   oldSection.hidden=false;newSection.hidden=false;
   card.textContent='';
   card.appendChild(el('div',{class:'tgt-opts'},[
@@ -260,10 +261,8 @@ function openingTool(node){
   ]));
   card.appendChild(el('div',{class:'rc-files'},[oldSection,newSection]));
   card.appendChild(el('div',{class:'tgt-row'},[
-   button('ابدأ مطابقة الأرصدة','runOpening','btn primary')
+   button('ابدأ مطابقة الأرصدة',run,'btn primary')
   ]));
-  card.querySelector('button.runOpening');
-  card.lastElementChild.querySelector('button').addEventListener('click',run);
   card.appendChild(prog);card.appendChild(status);card.appendChild(resultBox);
   node.appendChild(card);
   node.appendChild(el('p',{class:'tgt-note',text:'الخصوصية: ملفات الحسابات تُقرأ وتعالج داخل المتصفح فقط. لا يتم إرسال محتوى الملفات إلى الذكاء الاصطناعي أو خادم المطابقة. يتم تنزيل التقرير على جهازك.'}));
