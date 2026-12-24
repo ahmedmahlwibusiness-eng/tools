@@ -1505,6 +1505,98 @@ async function openCustodyPurgeDialog(){
  dialog.addEventListener('close',function(){dialog.remove()});
  dialog.showModal();
 }
+async function renderPrintSettings(){
+ var node=card('بيانات ترويسة الطباعة','أدخل بيانات الجهة وارفع الشعار الذي سيظهر أعلى تقارير العهد عند الطباعة. هذه البيانات مشتركة لكل مستخدمي وحدة العهد.');
+ if(!isAdmin()){
+  node.appendChild(el('p',{className:'custody-empty',text:'تعديل بيانات الترويسة متاح لمدير النظام فقط.'}));
+  panel.appendChild(node);return;
+ }
+ var loaded;
+ try{loaded=await api({command:'print_header_get'});state.printHeader=loaded.printHeader||{}}
+ catch(error){node.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر تحميل بيانات الترويسة.'}));panel.appendChild(node);return}
+ var saved=state.printHeader||{};
+ var form=el('div',{className:'custody-print-settings-form'});
+ var fields={};
+ function addTextField(key,label,placeholder,value){
+  var wrap=el('label',{className:'custody-field custody-print-settings-field'});
+  wrap.appendChild(el('span',{text:label}));
+  var input=el('input',{type:'text',maxlength:key==='address'?'240':key==='footerNote'?'240':'180',placeholder:placeholder||'',value:value||''});
+  wrap.appendChild(input);form.appendChild(wrap);fields[key]=input;
+ }
+ function addAreaField(key,label,placeholder,value){
+  var wrap=el('label',{className:'custody-field custody-print-settings-field custody-print-settings-wide'});
+  wrap.appendChild(el('span',{text:label}));
+  var area=D.createElement('textarea');area.rows=2;area.maxLength=240;area.placeholder=placeholder||'';area.value=value||'';
+  wrap.appendChild(area);form.appendChild(wrap);fields[key]=area;
+ }
+ addTextField('companyName','اسم الشركة / الجهة','اكتب الاسم الذي يظهر أعلى التقرير',saved.companyName);
+ addTextField('subtitle','السطر التعريفي','مثال: الإدارة المالية أو اسم المصنع',saved.subtitle);
+ addAreaField('address','العنوان','المدينة، الشارع، الموقع أو أي بيانات تعريفية',saved.address);
+ addTextField('phone','رقم الهاتف','رقم التواصل',saved.phone);
+ addTextField('email','البريد الإلكتروني','البريد الرسمي',saved.email);
+ addTextField('registration','رقم السجل أو الرقم الضريبي','اختياري',saved.registration);
+ addAreaField('footerNote','ملاحظة إضافية','تظهر ضمن بيانات الترويسة قبل محتوى التقرير',saved.footerNote);
+
+ var logoCard=el('section',{className:'custody-logo-settings'});
+ logoCard.appendChild(el('h3',{text:'شعار الشركة'}));
+ logoCard.appendChild(el('p',{className:'custody-muted',text:'ارفع صورة PNG أو JPG أو WEBP. الحد الأقصى 650 كيلوبايت. ستظهر الصورة في ترويسة الكشف عند الطباعة.'}));
+ var logoRow=el('div',{className:'custody-logo-settings-row'});
+ var preview=el('div',{className:'custody-logo-preview'});
+ var previewImage=D.createElement('img');previewImage.alt='معاينة شعار الجهة';previewImage.hidden=!saved.logoDataUrl;
+ if(saved.logoDataUrl)previewImage.src=saved.logoDataUrl;
+ var empty=el('span',{text:'لا يوجد شعار مرفوع'});empty.hidden=!!saved.logoDataUrl;
+ preview.appendChild(previewImage);preview.appendChild(empty);
+ var upload=el('label',{className:'custody-logo-upload custody-field'});
+ upload.appendChild(el('span',{text:'اختيار صورة الشعار'}));
+ var fileInput=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp'});
+ upload.appendChild(fileInput);
+ var uploadHint=el('small',{className:'custody-muted',text:'الصيغ المدعومة: PNG / JPG / WEBP'});
+ upload.appendChild(uploadHint);
+ logoRow.appendChild(preview);logoRow.appendChild(upload);logoCard.appendChild(logoRow);
+ var logoActions=el('div',{className:'custody-actions'});
+ var removeLogo=button('إزالة الشعار',function(){
+  currentLogo='';fileInput.value='';previewImage.removeAttribute('src');previewImage.hidden=true;empty.hidden=false;
+ },'secondary');
+ logoActions.appendChild(removeLogo);logoCard.appendChild(logoActions);
+ var currentLogo=saved.logoDataUrl||'';
+ fileInput.addEventListener('change',function(){
+  var file=fileInput.files&&fileInput.files[0];if(!file)return;
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)){
+   setNotice('صيغة الشعار غير مدعومة. استخدم PNG أو JPG أو WEBP.','error');fileInput.value='';return;
+  }
+  if(file.size>650*1024){
+   setNotice('حجم الشعار يتجاوز 650 كيلوبايت. اختر صورة أصغر.','error');fileInput.value='';return;
+  }
+  var reader=new FileReader();
+  reader.onload=function(){
+   currentLogo=String(reader.result||'');
+   previewImage.src=currentLogo;previewImage.hidden=false;empty.hidden=true;
+   setNotice('تم تجهيز معاينة الشعار. اضغط حفظ الإعدادات لاعتماده.','success');
+  };
+  reader.onerror=function(){setNotice('تعذرت قراءة صورة الشعار.','error');fileInput.value=''};
+  reader.readAsDataURL(file);
+ });
+ node.appendChild(form);node.appendChild(logoCard);
+ var note=el('div',{className:'custody-notice',text:'ملاحظة: لن يتغير شكل مركز الأدوات أو ثيمه؛ هذه البيانات خاصة بترويسة التقارير المطبوعة فقط.'});
+ node.appendChild(note);
+ var status=el('div',{className:'custody-muted custody-print-settings-status',text:saved.updatedAt?'آخر تحديث: '+fmt(saved.updatedAt):'لم تُحفظ ترويسة مخصصة بعد.'});
+ node.appendChild(status);
+ var save=button('حفظ بيانات الترويسة والشعار',async function(){
+  save.disabled=true;save.textContent='جارٍ حفظ بيانات الترويسة…';
+  var payload={};
+  Object.keys(fields).forEach(function(key){payload[key]=String(fields[key].value||'').trim()});
+  payload.logoDataUrl=currentLogo;
+  try{
+   var result=await api({command:'print_header_save',printHeader:payload});
+   state.printHeader=result.printHeader||payload;
+   status.textContent='تم الحفظ مركزياً — آخر تحديث: '+fmt(state.printHeader.updatedAt);
+   setNotice('تم حفظ بيانات الترويسة والشعار. ستظهر في تقارير الطباعة للمستخدمين المخولين.','success');
+  }catch(error){setNotice(error.message||'تعذّر حفظ بيانات الترويسة.','error')}
+  finally{save.disabled=false;save.textContent='حفظ بيانات الترويسة والشعار'}
+ },'primary');
+ node.appendChild(el('div',{className:'custody-actions'},[save]));
+ panel.appendChild(node);
+}
 async function renderPermissions(){
  var node=card('صلاحيات وحدة العهد','مدير النظام وحده يستطيع منح وسحب صلاحيات الإضافة والتعديل والحذف والاعتماد.');
  if(!isAdmin()){node.appendChild(el('p',{className:'custody-empty',text:'هذه الشاشة متاحة لمدير النظام فقط.'}));panel.appendChild(node);return}
