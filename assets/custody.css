@@ -1035,3 +1035,6 @@ dialog.custody-item-picker-dialog{
  .custody-aggregate-print-area .custody-report-toggle,
  .custody-aggregate-print-area .custody-noprint{display:none!important}
 }
+
+.custody-actions button.custody-revoke-approval{max-width:190px;white-space:normal;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:760px){.custody-actions button.custody-revoke-approval{max-width:100%;flex:1 1 160px}}
