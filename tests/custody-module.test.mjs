@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=47"));
+  assert.ok(page.includes("assets/custody.js?v=48"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -129,6 +129,27 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
 });
 
+test("analytical statement only shows a merge note when duplicate items are actually merged", () => {
+  assert.ok(ui.includes("var mergedItemCount=0"));
+  assert.ok(ui.includes("itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1)"));
+  assert.ok(ui.includes("if(mergedItemCount>0)"));
+  assert.ok(ui.includes("g.documents.join('\\n')"));
+  assert.ok(ui.includes("('+g.documents.length+' سند)"));
+  assert.ok(ui.includes("className:'custody-merge-note'"));
+});
+test("employee statement print keeps currency totals with details and shows rights on every currency page", () => {
+  assert.ok(ui.includes("custody-statement-rights"));
+  assert.ok(ui.includes("جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات"));
+  assert.ok(ui.includes("كشف حساب عهدة موظف — '+page.currencyLabel"));
+  assert.ok(css.includes("@page custody-employee-statement"));
+  assert.ok(css.includes("page:custody-employee-statement!important"));
+  assert.ok(css.includes("break-before:avoid-page!important"));
+  assert.ok(css.includes("break-inside:avoid!important;page-break-inside:avoid!important"));
+  assert.ok(css.includes("writing-mode:vertical-rl!important"));
+  assert.ok(css.includes("rotate(180deg)!important"));
+  assert.ok(css.includes(".custody-analysis-page .custody-card{"));
+  assert.ok(css.includes(".custody-analysis-page .custody-table-wrap{"));
+});
 test("custody print letterhead is separately editable and centrally stored", () => {
   assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_settings"));
   assert.ok(store.includes('command==="print_header_get"'));
@@ -150,8 +171,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=21"));
-  assert.ok(page.includes("assets/custody.js?v=47"));
+  assert.ok(page.includes("assets/custody.css?v=22"));
+  assert.ok(page.includes("assets/custody.js?v=48"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -521,8 +542,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=21"));
-  assert.ok(page.includes("assets/custody.js?v=47"));
+  assert.ok(page.includes("assets/custody.css?v=22"));
+  assert.ok(page.includes("assets/custody.js?v=48"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
