@@ -158,8 +158,8 @@ test("aggregate custody report prints in portrait A4 with currency totals, print
   assert.ok(ui.includes("['م','الرقم الوظيفي','اسم الموظف','إجمالي YER','إجمالي SAR','الكشف التحليلي']"));
   const aggregate = ui.slice(ui.indexOf("function renderAggregateReport"),ui.indexOf("async function renderReports"));
   assert.ok(aggregate.includes("custody-aggregate-total-row"));
-  assert.ok(aggregate.includes("reportMoney(totals.YER,'YER')"));
-  assert.ok(aggregate.includes("reportMoney(totals.SAR,'SAR')"));
+  assert.ok(aggregate.includes("formatCustodyNumber(totals.YER)"));
+  assert.ok(aggregate.includes("formatCustodyNumber(totals.SAR)"));
   assert.ok(!aggregate.includes("UNSPECIFIED"));
   assert.ok(aggregate.includes("طُبع بواسطة"));
   assert.ok(aggregate.includes("تاريخ ووقت الطباعة"));
