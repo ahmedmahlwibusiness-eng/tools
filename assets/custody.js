@@ -1634,7 +1634,8 @@ async function refresh(){
  var data=await api({command:'bootstrap'});state.data=data;
  $('#custody-user').textContent=data.actor.name||'المستخدم';$('#custody-role').textContent=data.actor.isAdmin?'مدير النظام':'مستخدم بوحدة العهد';
  $$('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
- $('[data-tab="permissions"],[data-tab="printSettings"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ $$('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ $$('[data-tab="printSettings"]').forEach(function(b){b.hidden=!data.canManagePermissions});
  var summary=data.summary||{},counts={submitted:summary.submittedDocuments||0,returned:summary.returnedDocuments||0,draft:summary.draftDocuments||0,approved:summary.approvedDocuments||0};
  $$('[data-count-for]').forEach(function(b){var value=counts[b.dataset.countFor]||0;b.textContent=String(value);b.hidden=value===0});
  syncCustodyNavigation();
