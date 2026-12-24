@@ -41,3 +41,11 @@
  .ot-report-tools,.ot-card-head .ot-pill{display:none!important}
  .ot-report-filter{display:none!important}
 }
+
+
+.ot-report-tabs{display:flex;gap:7px;overflow:auto;margin:0 0 18px;padding:2px 0 10px}
+.ot-report-tabs button{border:1px solid #dce5ed;background:#fff;color:#496174;border-radius:9px;padding:9px 14px;white-space:nowrap;cursor:pointer;font-size:12px}
+.ot-report-tabs button.active{background:#e4f2ef;color:#08766f;border-color:#bcdcd5;font-weight:800}
+.ot-payroll-summary{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.ot-payroll-total{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:11px 14px;border:1px solid #dce8e5;background:#f4faf8;border-radius:10px;color:#526e70;font-size:11px}
+.ot-payroll-total b{color:#08766f;font-size:14px}
