@@ -1448,6 +1448,7 @@ function renderAggregateReport(container,mergeInput){
    }
   },'primary');
   printActions.appendChild(printButton);
+  printActions.appendChild(el('small',{className:'custody-print-settings-hint custody-noprint',text:'لمنع تكرار التاريخ واسم الصفحة، ألغِ خيار «رؤوس وتذييلات» في نافذة الطباعة.'}));
   var excelButton=button('تنزيل الكشف Excel',async function(){
    excelButton.disabled=true;excelButton.textContent='جارٍ تجهيز ملف Excel…';
    try{
