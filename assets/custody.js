@@ -1352,8 +1352,10 @@ function analyticalItemCell(itemName,continuation){
 }
 function formatStatementMovementDate(value){
  var raw=String(value||'');
- var match=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
- return match?match[3]+'/'+match[2]+'/'+match[1]:(raw||'—');
+ if(raw.length===10&&raw.charAt(4)==='-'&&raw.charAt(7)==='-'){
+  return raw.slice(8,10)+'/'+raw.slice(5,7)+'/'+raw.slice(0,4);
+ }
+ return raw||'—';
 }
 function analyticalNarrationCell(entries){
  var list=el('div',{className:'custody-analysis-narration-list'});
