@@ -347,7 +347,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
       where = "b.department_id=$1";
     }
     const result = await db.query(
-      "SELECT b.batch_id,b.batch_no,b.period_type,b.from_date,b.to_date,b.status,b.created_at,d.name AS department_name," +
+      "SELECT b.batch_id,b.batch_no,b.department_id,b.period_type,b.from_date,b.to_date,b.status,b.created_at,d.name AS department_name," +
       "(SELECT COUNT(*) FROM overtime.shifts s WHERE s.batch_id=b.batch_id)::int AS shift_count," +
       "(SELECT COALESCE(SUM(g.overtime_amount),0)::numeric(14,2)::text FROM overtime.segments g " +
       "JOIN overtime.shifts s USING(shift_id) WHERE s.batch_id=b.batch_id) AS total_amount " +
