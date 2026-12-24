@@ -1441,7 +1441,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  var movements=page.movements||[];
  if(!movements.length)detail.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات خلال الفترة المحددة. يظهر الرصيد المتبقي أعلاه إن وجد.'}));
  else {
-  var analyticalTable=table(['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة'],analyticalRows(movements,page.currency,mergeRepeated));
+  var analyticalTable=table(['اسم العهدة','نوع السند','البيان','عدد العهدة','مبلغ العهدة'],analyticalRows(movements,page.currency,mergeRepeated));
   analyticalTable.classList.add('custody-analysis-table-wrap');
   var reportTable=analyticalTable.querySelector('table');
   if(reportTable){
