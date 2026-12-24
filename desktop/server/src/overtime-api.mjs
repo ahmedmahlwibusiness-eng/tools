@@ -62,7 +62,7 @@ async function audit(db, actor, item) {
 
 async function getBatch(db, batchId) {
   const result = await db.query(
-    "SELECT b.*,d.name AS department_name,p.company_name,p.currency_code,p.time_zone " +
+    "SELECT b.*,b.from_date::text AS from_date,b.to_date::text AS to_date,d.name AS department_name,p.company_name,p.currency_code,p.time_zone " +
     "FROM overtime.batches b JOIN overtime.departments d USING(department_id) " +
     "CROSS JOIN overtime.company_profile p WHERE b.batch_id=$1 AND p.profile_id=1",
     [batchId]
@@ -72,7 +72,7 @@ async function getBatch(db, batchId) {
 
 async function getSettings(db, endDate) {
   const result = await db.query(
-    "SELECT settings_id,version_no,effective_from,regular_multiplier::text,friday_multiplier::text,holiday_multiplier::text " +
+    "SELECT settings_id,version_no,effective_from::text AS effective_from,regular_multiplier::text,friday_multiplier::text,holiday_multiplier::text " +
     "FROM overtime.settings WHERE effective_from<=$1 ORDER BY effective_from",
     [endDate]
   );
@@ -81,7 +81,7 @@ async function getSettings(db, endDate) {
 
 async function getHolidays(db, startDate, endDate) {
   const result = await db.query(
-    "SELECT holiday_id,name,start_date,end_date,department_id FROM overtime.holidays " +
+    "SELECT holiday_id,name,start_date::text AS start_date,end_date::text AS end_date,department_id FROM overtime.holidays " +
     "WHERE is_active=TRUE AND start_date<=$2 AND end_date>=$1",
     [startDate, endDate]
   );
@@ -396,7 +396,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
       where = "b.department_id=$1";
     }
     const result = await db.query(
-      "SELECT b.batch_id,b.batch_no,b.department_id,b.period_type,b.from_date,b.to_date,b.status,b.created_at,d.name AS department_name," +
+      "SELECT b.batch_id,b.batch_no,b.department_id,b.period_type,b.from_date::text AS from_date,b.to_date::text AS to_date,b.status,b.created_at,d.name AS department_name," +
       "(SELECT COUNT(*) FROM overtime.shifts s WHERE s.batch_id=b.batch_id)::int AS shift_count," +
       "(SELECT COALESCE(SUM(g.overtime_amount),0)::numeric(14,2)::text FROM overtime.segments g " +
       "JOIN overtime.shifts s USING(shift_id) WHERE s.batch_id=b.batch_id) AS total_amount " +
@@ -646,7 +646,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
     if (!batch) throw httpError("الدفعة غير موجودة.",404);
     if (!canViewDepartment(moduleActor,batch.department_id)) throw httpError("لا تملك صلاحية عرض هذه الدفعة.",403);
     const grouped = await db.query(
-      "SELECT e.employee_id,e.employee_no,e.full_name,e.job_title,g.work_date," +
+      "SELECT e.employee_id,e.employee_no,e.full_name,e.job_title,g.work_date::text AS work_date," +
       "SUM(g.raw_hours)::numeric(10,4)::text AS raw_hours," +
       "SUM(g.equivalent_hours)::numeric(10,4)::text AS equivalent_hours," +
       "SUM(g.overtime_amount)::numeric(14,2)::text AS overtime_amount," +
@@ -656,7 +656,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
       [batch.batch_id]
     );
     const detail = await db.query(
-      "SELECT e.employee_no,e.full_name,e.job_title,g.work_date,g.day_type,g.raw_hours::text," +
+      "SELECT e.employee_no,e.full_name,e.job_title,g.work_date::text AS work_date,g.day_type,g.raw_hours::text," +
       "g.multiplier_snapshot::text,g.equivalent_hours::text,g.hourly_rate_snapshot::text,g.overtime_amount::text," +
       "g.currency_code,s.purpose,s.notes,g.override_reason " +
       "FROM overtime.shifts s JOIN overtime.employees e USING(employee_id) JOIN overtime.segments g USING(shift_id) " +
@@ -744,7 +744,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
     if (!batch) throw httpError("الدفعة غير موجودة.", 404);
     if (!canViewDepartment(moduleActor, batch.department_id)) throw httpError("لا تملك صلاحية عرض هذه الدفعة.", 403);
     const result = await db.query(
-      "SELECT e.employee_id,e.employee_no,e.full_name,e.job_title,g.work_date,g.day_type," +
+      "SELECT e.employee_id,e.employee_no,e.full_name,e.job_title,g.work_date::text AS work_date,g.day_type," +
       "SUM(g.raw_hours)::numeric(10,4)::text AS raw_hours,SUM(g.equivalent_hours)::numeric(10,4)::text AS equivalent_hours," +
       "SUM(g.overtime_amount)::numeric(14,2)::text AS overtime_amount," +
       "string_agg(DISTINCT s.purpose,'؛ ' ORDER BY s.purpose) AS purposes," +
@@ -841,7 +841,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
     if (moduleActor.overtimeRole !== "system_admin") throw httpError("عرض الإعدادات متاح لمدير النظام فقط.", 403);
     const profile = await db.query("SELECT * FROM overtime.company_profile WHERE profile_id=1");
     const settings = await db.query(
-      "SELECT settings_id,version_no,effective_from,regular_multiplier::text,friday_multiplier::text,holiday_multiplier::text,is_active,reason " +
+      "SELECT settings_id,version_no,effective_from::text AS effective_from,regular_multiplier::text,friday_multiplier::text,holiday_multiplier::text,is_active,reason " +
       "FROM overtime.settings ORDER BY effective_from DESC"
     );
     return { status: 200, body: { profile: profile.rows[0], settings: settings.rows } };
@@ -897,7 +897,7 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
 
   if (method === "GET" && path === "/api/v1/overtime/holidays") {
     const rows = await db.query(
-      "SELECT holiday_id,name,start_date,end_date,department_id,is_active,notes FROM overtime.holidays ORDER BY start_date DESC"
+      "SELECT holiday_id,name,start_date::text AS start_date,end_date::text AS end_date,department_id,is_active,notes FROM overtime.holidays ORDER BY start_date DESC"
     );
     return { status: 200, body: { holidays: rows.rows } };
   }
