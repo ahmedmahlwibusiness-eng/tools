@@ -573,16 +573,18 @@ test("system administrator can edit, submit and delete draft custody vouchers cr
   assert.ok(store.includes('deletionOrder:"newest_to_oldest"'));
 });
 
-test("voucher print can run directly without opening a details modal or using a delayed print call", () => {
+test("voucher, draft, approval and edited-document printing uses one isolated top-level print host", () => {
   assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
   assert.ok(ui.includes("if(printOnly){"));
-  assert.ok(ui.includes("D.body.appendChild(printArea);"));
-  assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
-  assert.ok(ui.includes("try{window.print();setNotice('تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success')}"));
+  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage)"));
+  assert.ok(ui.includes("printCustodyElement(printArea,'voucher'"));
+  assert.ok(ui.includes("printHost.appendChild(source.cloneNode(true))"));
+  assert.ok(ui.includes("D.body.appendChild(printHost)"));
+  assert.ok(ui.includes("window.addEventListener('afterprint',cleanup,{once:true})"));
   assert.ok(ui.includes("showDocumentDetails(r,true)"));
   assert.ok(ui.includes("dialog.close();showDocumentDetails(record,true)"));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
-  assert.ok(css.includes("body>.custody-voucher-print"));
+  assert.ok(css.includes(".custody-print-session--voucher .custody-voucher-print"));
 });
 
 test("manager actions remain available for other users' employee and item records", () => {
