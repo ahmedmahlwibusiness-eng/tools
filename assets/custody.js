@@ -1397,7 +1397,7 @@ async function renderReports(){
  showMode('analysis');panel.appendChild(root);
 }
 function auditEntityLabel(entity){
- return {employees:"موظف",items:"صنف",documents:"سند عهدة",permissions:"صلاحيات مستخدم"}[entity]||"سجل";
+ return {employees:"موظف",items:"صنف",documents:"سند عهدة",permissions:"صلاحيات مستخدم",settings:"إعدادات الطباعة"}[entity]||"سجل";
 }
 function auditRecordLabel(event){
  var data=event.after||event.before||{},entity=event.entity;
