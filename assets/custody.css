@@ -904,7 +904,7 @@ dialog.custody-item-picker-dialog{
   }
  }
  html,body{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important}
- body>*:not(.custody-aggregate-print-area){display:none!important}
+ body>*:not(.custody-aggregate-print-area):not(.custody-print-session){display:none!important}
  body>.custody-aggregate-print-area,
  body>.custody-aggregate-print-area *{visibility:visible!important}
  body>.custody-aggregate-print-area{
@@ -1038,3 +1038,100 @@ dialog.custody-item-picker-dialog{
 
 .custody-actions button.custody-revoke-approval{max-width:190px;white-space:normal;line-height:1.45;overflow-wrap:anywhere}
 @media(max-width:760px){.custody-actions button.custody-revoke-approval{max-width:100%;flex:1 1 160px}}
+
+
+/* ===== Unified print pipeline for vouchers, drafts, approvals, edits and employee statements ===== */
+.custody-print-session{display:none}
+@media print{
+ @page{size:A4 portrait;margin:12mm}
+ html,body{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important}
+ body>*:not(.custody-aggregate-print-area):not(.custody-print-session){display:none!important}
+ body>.custody-print-session,
+ body>.custody-print-session *{visibility:visible!important}
+ body>.custody-print-session{
+  display:block!important;position:static!important;inset:auto!important;
+  width:100%!important;max-width:none!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:visible!important;
+  background:#fff!important;color:#111!important;direction:rtl!important;
+ }
+ body>.custody-print-session--voucher>.custody-voucher-print{
+  display:block!important;position:static!important;inset:auto!important;
+  width:100%!important;max-width:none!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:visible!important;
+  background:#fff!important;color:#111!important;font-family:Arial,sans-serif!important;
+  direction:rtl!important;box-sizing:border-box!important;
+ }
+ .custody-print-session--voucher .custody-voucher-print-copyright{
+  position:fixed!important;top:0!important;right:-16mm!important;bottom:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  writing-mode:vertical-rl!important;direction:rtl!important;white-space:nowrap!important;
+  font-size:8pt!important;font-weight:700!important;letter-spacing:.1pt!important;
+  color:#333!important;border-left:1px solid #bbb!important;padding-left:2mm!important;
+ }
+ .custody-print-session--voucher .custody-voucher-print-brand{font-size:11pt!important;font-weight:700!important;color:#334155!important;margin-bottom:5mm!important}
+ .custody-print-session--voucher .custody-voucher-print h1{font-size:19pt!important;text-align:center!important;margin:0 0 7mm!important;padding:4mm!important;border-bottom:2px solid #222!important}
+ .custody-print-session--voucher .custody-voucher-print-meta{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3mm!important;margin-bottom:5mm!important}
+ .custody-print-session--voucher .custody-voucher-print-meta>div{display:flex!important;justify-content:space-between!important;gap:3mm!important;padding:3mm!important;border:1px solid #bbb!important;border-radius:2mm!important}
+ .custody-print-session--voucher .custody-voucher-print-meta span{color:#444!important}
+ .custody-print-session--voucher .custody-voucher-print-employee{padding:3mm 0!important;font-weight:700!important}
+ .custody-print-session--voucher .custody-voucher-print-table,
+ .custody-print-session--voucher .custody-voucher-print-table table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8pt!important}
+ .custody-print-session--voucher .custody-voucher-print-table th,
+ .custody-print-session--voucher .custody-voucher-print-table td{padding:2.3mm!important;border:1px solid #aaa!important;color:#111!important}
+ .custody-print-session--voucher .custody-voucher-print-table th{background:#edf1f5!important}
+ .custody-print-session--voucher .custody-voucher-print-totals{display:flex!important;justify-content:space-between!important;gap:5mm!important;margin:5mm 0!important;padding:4mm!important;border:1px solid #888!important;font-size:10pt!important}
+ .custody-print-session--voucher .custody-voucher-print-narration{padding:4mm!important;border:1px solid #aaa!important;margin:5mm 0!important;line-height:1.8!important}
+ .custody-print-session--voucher .custody-voucher-print-audit{display:flex!important;justify-content:space-between!important;gap:5mm!important;margin-top:8mm!important;padding-top:3mm!important;border-top:1px solid #888!important;font-size:9pt!important}
+ .custody-print-session--voucher .custody-voucher-print-signatures{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6mm!important;margin-top:18mm!important;text-align:center!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .custody-print-session--voucher .custody-voucher-print-signatures div{padding-top:3mm!important;border-top:1px solid #777!important;font-size:9pt!important}
+
+ body>.custody-print-session--statement>.custody-statement-pages{
+  display:block!important;position:static!important;inset:auto!important;
+  width:100%!important;max-width:none!important;min-width:0!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:visible!important;
+ }
+ .custody-print-session--statement .custody-statement-page{
+  display:block!important;position:static!important;width:100%!important;max-width:none!important;
+  min-width:0!important;min-height:0!important;height:auto!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;overflow:visible!important;background:#fff!important;color:#111!important;
+  break-after:page!important;page-break-after:always!important;
+ }
+ .custody-print-session--statement .custody-statement-page:last-child{
+  break-after:auto!important;page-break-after:auto!important;
+ }
+ .custody-print-session--statement .custody-statement-page .custody-card{
+  display:block!important;margin:0 0 5mm!important;padding:3mm!important;
+  border:1px solid #ccc!important;border-radius:0!important;box-shadow:none!important;
+  overflow:visible!important;background:#fff!important;color:#111!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-statement-heading{
+  display:grid!important;background:#e8eef2!important;color:#111!important;
+  border:1px solid #9aa8b2!important;border-radius:0!important;padding:4mm!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-statement-heading h2,
+ .custody-print-session--statement .custody-statement-heading p,
+ .custody-print-session--statement .custody-statement-brand{color:#111!important}
+ .custody-print-session--statement .custody-statement-identity-item{background:#fff!important;border-color:#ccc!important}
+ .custody-print-session--statement .custody-table-wrap{display:block!important;overflow:visible!important;border:1px solid #bbb!important}
+ .custody-print-session--statement .custody-table{display:table!important;min-width:0!important;width:100%!important;font-size:7.5pt!important;border-collapse:collapse!important}
+ .custody-print-session--statement .custody-table thead{display:table-header-group!important}
+ .custody-print-session--statement .custody-table th,
+ .custody-print-session--statement .custody-table td{padding:1.7mm!important;border:1px solid #ccc!important;color:#111!important;vertical-align:middle!important;overflow-wrap:anywhere!important}
+ .custody-print-session--statement .custody-table th{background:#edf1f4!important}
+ .custody-print-session--statement .custody-statement-footer{
+  display:grid!important;background:#f4f6f7!important;border:1.5px solid #777!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-statement-page .custody-metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2mm!important}
+ .custody-print-session--statement .custody-statement-page .custody-metric{padding:2mm!important;border:1px solid #ccc!important;background:#fff!important}
+ .custody-print-session--statement .custody-statement-page .custody-metric span{color:#555!important;font-size:7pt!important}
+ .custody-print-session--statement .custody-statement-page .custody-metric strong{color:#111!important;font-size:9pt!important}
+ .custody-print-session--statement .custody-notice{display:none!important}
+ .custody-print-session .custody-noprint{display:none!important}
+}
