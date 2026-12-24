@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=36"));
+  assert.ok(page.includes("assets/custody.js?v=37"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -127,6 +127,23 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
   assert.ok(ui.includes("لا تجمع العملات المختلفة في إجمالي نقدي واحد"));
+});
+
+test("custody print letterhead is separately editable and centrally stored", () => {
+  assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_settings"));
+  assert.ok(store.includes('command==="print_header_get"'));
+  assert.ok(store.includes('command==="print_header_save"'));
+  assert.ok(store.includes("if(!actor.isAdmin) fail(\"تعديل ترويسة الطباعة متاح لمدير النظام فقط.\""));
+  assert.ok(store.includes("650 كيلوبايت"));
+  assert.ok(store.includes("hasLogo:!!value.logoDataUrl"));
+  assert.ok(page.includes('data-tab="printSettings"'));
+  assert.ok(ui.includes("async function renderPrintSettings()"));
+  assert.ok(ui.includes("اختيار صورة الشعار"));
+  assert.ok(ui.includes("حفظ بيانات الترويسة والشعار"));
+  assert.ok(ui.includes("function makeCustodyPrintHeader()"));
+  assert.ok(ui.includes("aggregateLetterhead"));
+  assert.ok(css.includes(".custody-print-letterhead"));
+  assert.ok(css.includes(".custody-logo-settings"));
 });
 
 test("custody Durable Object has a SQLite binding and a migration", () => {
@@ -407,8 +424,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=14"));
-  assert.ok(page.includes("assets/custody.js?v=36"));
+  assert.ok(page.includes("assets/custody.css?v=15"));
+  assert.ok(page.includes("assets/custody.js?v=37"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
