@@ -81,6 +81,13 @@ export class CustodyStore {
       sequence_key TEXT PRIMARY KEY,
       last_number INTEGER NOT NULL DEFAULT 0
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS custody_settings (
+      setting_key TEXT PRIMARY KEY,
+      payload_json TEXT NOT NULL,
+      updated_by TEXT NOT NULL,
+      updated_by_name TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
     this.sql.exec("INSERT INTO custody_system_sequence(sequence_key,last_number) VALUES('custody',0) ON CONFLICT(sequence_key) DO NOTHING");
     this.backfillSystemSerials();
   }
@@ -236,6 +243,43 @@ export class CustodyStore {
       newId("audit"),recordId,kind,action,actor.key,actor.name,nowIso(),cleanText(reason,500),
       before==null?null:JSON.stringify(before),after==null?null:JSON.stringify(after)
     );
+  }
+  getPrintHeader(){
+    const row=this.sql.exec("SELECT payload_json,updated_by_name,updated_at FROM custody_settings WHERE setting_key='print_header'").toArray()[0];
+    const payload=row?parseJson(row.payload_json,{}):{};
+    return {...payload,updatedByName:row?row.updated_by_name:"",updatedAt:row?row.updated_at:""};
+  }
+  savePrintHeader(input,actor){
+    const source=input&&typeof input==="object"?input:{};
+    const clean={
+      companyName:cleanText(source.companyName,160),
+      subtitle:cleanText(source.subtitle,180),
+      address:cleanText(source.address,240),
+      phone:cleanText(source.phone,80),
+      email:cleanText(source.email,120),
+      registration:cleanText(source.registration,120),
+      footerNote:cleanText(source.footerNote,240)
+    };
+    const logo=String(source.logoDataUrl||"");
+    if(logo){
+      const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(logo);
+      if(!match)fail("صيغة الشعار غير مدعومة. استخدم PNG أو JPG أو WEBP.");
+      if(logo.length>900000)fail("حجم الشعار كبير. الحد الأقصى 650 كيلوبايت تقريباً.");
+      clean.logoDataUrl=logo;
+    }else clean.logoDataUrl="";
+    const now=nowIso();
+    const before=this.getPrintHeader();
+    this.ctx.storage.transactionSync(()=>{
+      this.sql.exec("INSERT INTO custody_settings(setting_key,payload_json,updated_by,updated_by_name,updated_at) VALUES('print_header',?,?,?,?) ON CONFLICT(setting_key) DO UPDATE SET payload_json=excluded.payload_json,updated_by=excluded.updated_by,updated_by_name=excluded.updated_by_name,updated_at=excluded.updated_at",
+        JSON.stringify(clean),actor.key,actor.name,now);
+      const auditPayload=value=>({
+        companyName:value.companyName||"",subtitle:value.subtitle||"",address:value.address||"",
+        phone:value.phone||"",email:value.email||"",registration:value.registration||"",
+        footerNote:value.footerNote||"",hasLogo:!!value.logoDataUrl
+      });
+      this.audit("PRINT_HEADER","settings","updated",actor,auditPayload(before),auditPayload(clean),"تحديث بيانات ترويسة طباعة تقارير العهد");
+    });
+    return {...clean,updatedByName:actor.name,updatedAt:now};
   }
   purgeSummary(){
     const records={employees:{active:0,deleted:0,total:0},items:{active:0,deleted:0,total:0},documents:{active:0,deleted:0,total:0}};
@@ -1070,6 +1114,15 @@ export class CustodyStore {
           this.audit(targetKey,"permissions","permissions",actor,null,{permissions:clean},"تحديث صلاحيات مستخدم وحدة العهد");
         });
         return this.response({ok:true,permissions:clean},200);
+      }
+      if(command==="print_header_get"){
+        this.require(actor,perms,"reports.view");
+        return this.response({ok:true,printHeader:this.getPrintHeader()},200);
+      }
+      if(command==="print_header_save"){
+        if(!actor.isAdmin) fail("تعديل ترويسة الطباعة متاح لمدير النظام فقط.",403);
+        const printHeader=this.savePrintHeader(input.printHeader||{},actor);
+        return this.response({ok:true,printHeader},200);
       }
       if(command==="employee_statement"){
         this.require(actor,perms,"reports.view");
