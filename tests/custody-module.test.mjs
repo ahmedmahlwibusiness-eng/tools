@@ -357,7 +357,7 @@ test("approved custody documents can have approval revoked and be safely returne
   assert.ok(ui.includes("existing.status==='returned'"));
   assert.ok(ui.includes("submitAfterUpdate:isReturned"));
   assert.ok(ui.includes("submitAfterUpdate"));
-  assert.ok(ui.includes("إعادة إرسال السند بعد التصحيح"));
+  assert.ok(store.includes("إعادة إرسال السند بعد التصحيح"));
   assert.ok(ui.includes("if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',"));
   assert.ok(css.includes(".custody-actions button.custody-revoke-approval"));
   assert.ok(css.includes("max-width:190px"));
