@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=43"));
+  assert.ok(page.includes("assets/custody.js?v=44"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -150,8 +150,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=18"));
-  assert.ok(page.includes("assets/custody.js?v=43"));
+  assert.ok(page.includes("assets/custody.css?v=19"));
+  assert.ok(page.includes("assets/custody.js?v=44"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -164,6 +164,18 @@ test("aggregate custody report prints in portrait A4 with currency totals, print
   assert.ok(aggregate.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("بيانات التقرير"));
   assert.ok(aggregate.includes("custody-aggregate-first-block"));
+  assert.ok(aggregate.includes("custody-aggregate-print-area"));
+  assert.ok(aggregate.includes("printArea.appendChild(printPages.cloneNode(true))"));
+  assert.ok(aggregate.includes("D.body.appendChild(printArea)"));
+  assert.ok(aggregate.includes("afterprint"));
+  assert.ok(!aggregate.includes("custody-aggregate-print-footer"));
+  assert.ok(aggregate.includes("custody-print-settings-hint"));
+  assert.ok(css.includes("body>.custody-aggregate-print-area"));
+  assert.ok(css.includes("body>*:not(.custody-aggregate-print-area)"));
+  assert.ok(css.includes("break-inside:auto!important"));
+  assert.ok(css.includes("border:0!important"));
+  assert.ok(css.includes("font-size:7.6pt!important"));
+  assert.ok(css.includes("position:fixed!important;left:1.5mm!important;top:50%"));
   assert.ok(aggregate.includes("firstBlock.appendChild(aggregateLetterhead)"));
   assert.ok(aggregate.includes("printPages.appendChild(firstBlock)"));
   assert.ok(ui.includes('ws["!autofilter"]'));
@@ -464,8 +476,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=18"));
-  assert.ok(page.includes("assets/custody.js?v=43"));
+  assert.ok(page.includes("assets/custody.css?v=19"));
+  assert.ok(page.includes("assets/custody.js?v=44"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
