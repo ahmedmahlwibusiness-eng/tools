@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=44"));
+  assert.ok(page.includes("assets/custody.js?v=45"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -151,7 +151,7 @@ test("custody print letterhead is separately editable and centrally stored", () 
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
   assert.ok(page.includes("assets/custody.css?v=19"));
-  assert.ok(page.includes("assets/custody.js?v=44"));
+  assert.ok(page.includes("assets/custody.js?v=45"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -337,6 +337,24 @@ test("custody document detail modal offers approve and return-for-correction act
   assert.ok(ui.includes("تعديل السند وإعادة الإرسال"));
   assert.ok(ui.includes("can('documents.approve')&&record.status==='submitted'"));
 });
+test("approved custody documents can have approval revoked and be safely returned for correction", () => {
+  assert.ok(store.includes('command==="revoke_approval_for_correction"'));
+  assert.ok(store.includes('this.require(actor,perms,"documents.cancel")'));
+  assert.ok(store.includes('if(before.status!=="approved") fail("يمكن إلغاء الاعتماد للسندات المعتمدة فقط.",409)'));
+  assert.ok(store.includes("const balancesAfter=this.balances(id)"));
+  assert.ok(store.includes("quantity < -0.000001"));
+  assert.ok(store.includes("status='returned'"));
+  assert.ok(store.includes("approval_revoked_for_correction"));
+  assert.ok(store.includes("approvalRevocationReason:reason"));
+  assert.ok(ui.includes("إلغاء الاعتماد وإعادة للتعديل"));
+  assert.ok(ui.includes("api({command:'revoke_approval_for_correction',id:record.id,reason:reason})"));
+  assert.ok(ui.includes("api({command:'revoke_approval_for_correction',id:record.id,reason:reason})"));
+  assert.ok(ui.includes("approvalRevokedByName"));
+  assert.ok(ui.includes('event.action==="approval_revoked_for_correction"'));
+  assert.ok(ui.includes("before.status==='returned'"));
+  assert.ok(ui.includes("submitAfterUpdate"));
+  assert.ok(ui.includes("إعادة إرسال السند بعد التصحيح"));
+});
 test("custody detail and statement numbers use Western digits, grouping and two decimals", () => {
   assert.ok(ui.includes("new Intl.NumberFormat('en-US',{useGrouping:true,minimumFractionDigits:2,maximumFractionDigits:2})"));
   assert.ok(ui.includes("formatCustodyNumber(line.quantity)"));
@@ -477,7 +495,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=19"));
-  assert.ok(page.includes("assets/custody.js?v=44"));
+  assert.ok(page.includes("assets/custody.js?v=45"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
