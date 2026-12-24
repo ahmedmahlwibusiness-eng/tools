@@ -602,3 +602,43 @@ dialog.custody-item-picker-dialog{
  .custody-aggregate-output .custody-table{min-width:0!important}
  .custody-analysis-page .custody-table{min-width:0!important}
 }
+
+
+/* ===== User-managed print letterhead ===== */
+.custody-print-letterhead{display:flex;align-items:center;gap:1rem;min-width:0;padding:1rem 1.15rem;border:1px solid var(--line);border-bottom:3px solid var(--c2);border-radius:13px;background:var(--card);color:var(--text);direction:rtl}
+.custody-print-logo{display:grid;place-items:center;flex:none;width:112px;height:82px;padding:.3rem;border:1px dashed var(--line);border-radius:10px;background:var(--bg)}
+.custody-print-logo img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.custody-print-company{display:grid;gap:.22rem;flex:1;min-width:0}
+.custody-print-company-name{font-size:1.35rem;font-weight:800;color:var(--c1)}
+.custody-print-subtitle{font-size:.95rem;font-weight:700;color:var(--text)}
+.custody-print-contact{font-size:.72rem;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}
+.custody-print-footer-note{padding-top:.3rem;border-top:1px solid var(--line);font-size:.72rem;color:var(--muted)}
+.custody-print-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:.7rem}
+.custody-print-settings-field{min-width:0}
+.custody-print-settings-field input,.custody-print-settings-field textarea{width:100%;min-width:0;box-sizing:border-box}
+.custody-print-settings-wide{grid-column:1/-1}
+.custody-logo-settings{display:grid;gap:.6rem;margin-top:1rem;padding:1rem;border:1px solid var(--line);border-radius:15px;background:var(--bg)}
+.custody-logo-settings h3{margin:0;font-size:1rem}
+.custody-logo-settings>p{margin:0}
+.custody-logo-settings-row{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.custody-logo-preview{display:grid;place-items:center;width:170px;height:112px;padding:.6rem;border:1px dashed var(--line);border-radius:12px;background:var(--card);color:var(--muted);font-size:.75rem;text-align:center}
+.custody-logo-preview img{max-width:100%;max-height:100%;object-fit:contain}
+.custody-logo-preview img[hidden],.custody-logo-preview span[hidden]{display:none}
+.custody-logo-upload{display:grid;gap:.45rem;min-width:220px}
+.custody-logo-upload input{max-width:100%;padding:.55rem;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text)}
+.custody-print-settings-status{margin-top:.6rem}
+@media(max-width:640px){
+ .custody-print-settings-form{grid-template-columns:1fr}
+ .custody-print-settings-wide{grid-column:auto}
+ .custody-print-letterhead{align-items:flex-start;padding:.75rem;gap:.65rem}
+ .custody-print-logo{width:82px;height:68px}
+ .custody-print-company-name{font-size:1.05rem}
+ .custody-print-contact{font-size:.67rem}
+}
+@media print{
+ .custody-print-letterhead{display:flex!important;break-inside:avoid;page-break-inside:avoid;margin-bottom:8mm;padding:5mm 4mm;border:1px solid #9aabb7!important;border-bottom:2px solid #167d82!important;border-radius:0!important;background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .custody-print-logo{width:28mm;height:20mm;border:0!important;background:#fff!important}
+ .custody-print-company-name{color:#17364d!important;font-size:15pt!important}
+ .custody-print-subtitle,.custody-print-contact,.custody-print-footer-note{color:#222!important}
+ .custody-print-settings-form,.custody-logo-settings,.custody-print-settings-status{break-inside:avoid}
+}
