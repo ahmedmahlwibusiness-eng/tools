@@ -38,7 +38,7 @@ var OLD_CONTROL=[
 ];
 function digits(s){return String(s==null?'':s).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))}).replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})}
 O.norm=function(s){
- s=digits(s).normalize?s.normalize('NFKC'):digits(s);
+ s=digits(s);if(s.normalize)s=s.normalize('NFKC');
  s=String(s==null?'':s).replace(/[\u064B-\u065F\u0670\u0640]/g,'').trim();
  s=s.replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/[ىئ]/g,'ي').replace(/ؤ/g,'و');
  s=s.replace(/[ـ]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
@@ -218,14 +218,15 @@ O.readWorkbook=function(wb,role,name,region){
    var k=normKey(r.code,r.currency);
    if(detailKeys[k]){
     controls.push({source:r.source,region:r.region,sheet:r.sheet,code:r.code,name:r.name,currency:r.currency,mainNet:r.net,detailNet:detailSums[k]||0,difference:r.net-(detailSums[k]||0),note:'حساب رقابي مستبعد من المطابقة التفصيلية لمنع الازدواجية'});
-   }else allDetail.push(r);
+   }
   });
   /* السجلات التحليلية هي أساس المطابقة؛ أضف الحسابات المستقلة فقط من الميزان الرئيسي */
   allMain.forEach(function(r){if(!detailKeys[normKey(r.code,r.currency)])allDetail.push(r)});
   allMain=[];
  }else{
   var detailsByCatCur={};
-  allDetail.forEach(function(r){var k=r.category+'|'+r.currency;detailsByCatCur[k]=(detailsByCatCur[k]||0)+r.net});
+  var oldDetailRecords=allDetail.concat(allMain.filter(function(r){return r.category!=='الصناديق والبنوك والمخازن'}));
+  oldDetailRecords.forEach(function(r){var k=r.category+'|'+r.currency;detailsByCatCur[k]=(detailsByCatCur[k]||0)+r.net});
   var controlGroups={};
   allMain.forEach(function(r){
    var found=null;
