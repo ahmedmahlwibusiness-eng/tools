@@ -195,6 +195,150 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
     return { status: 201, body: { employee: result.rows[0] } };
   }
 
+  // One-step registration: create the department batch, add all shifts, and submit atomically.
+  if (method === "POST" && path === "/api/v1/overtime/quick-entry") {
+    if (moduleActor.overtimeRole !== "department_head") {
+      throw httpError("التسجيل السريع متاح لرئيس القسم فقط.", 403);
+    }
+
+    const body = await readJson();
+    const periodType = String(body.periodType || "custom");
+    if (!["daily", "weekly", "monthly", "custom"].includes(periodType)) {
+      throw httpError("نوع الفترة غير صالح.");
+    }
+    const fromDate = validDate(body.fromDate, "من تاريخ");
+    const toDate = validDate(body.toDate, "إلى تاريخ");
+    if (toDate < fromDate) throw httpError("نهاية الفترة تسبق بدايتها.");
+    if (periodType === "daily" && fromDate !== toDate) {
+      throw httpError("الفترة اليومية يجب أن تكون ليوم واحد.");
+    }
+    if (periodType === "weekly" && (Date.parse(toDate) - Date.parse(fromDate)) / 86400000 > 6) {
+      throw httpError("الفترة الأسبوعية لا تتجاوز سبعة أيام.");
+    }
+    if (periodType === "monthly" && fromDate.slice(0, 7) !== toDate.slice(0, 7)) {
+      throw httpError("الفترة الشهرية يجب أن تقع داخل شهر واحد.");
+    }
+    if (!Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 400) {
+      throw httpError("أضف سجلاً واحداً على الأقل، وبحد أقصى 400 سجل في العملية الواحدة.");
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const profileResult = await client.query(
+        "SELECT company_name,currency_code,time_zone FROM overtime.company_profile WHERE profile_id=1"
+      );
+      if (!profileResult.rowCount) throw httpError("بيانات الشركة غير مهيأة.");
+      const profile = profileResult.rows[0];
+      const settingsRows = await getSettings(client, toDate);
+      if (!settingsRows.length) throw httpError("لا توجد سياسة أجر إضافي سارية خلال الفترة المحددة.");
+
+      const batchResult = await client.query(
+        "INSERT INTO overtime.batches(department_id,period_type,from_date,to_date,purpose,created_by) " +
+        "VALUES($1,$2,$3,$4,$5,$6) RETURNING batch_id,batch_no,period_type,from_date,to_date,status",
+        [moduleActor.overtimeDepartmentId, periodType, fromDate, toDate,
+          String(body.purpose || "").trim().slice(0, 1000), actor.userId]
+      );
+      const batch = batchResult.rows[0];
+      await audit(client, moduleActor, {
+        batchId: batch.batch_id, action: "quick_batch_created",
+        newValue: { batchNo: batch.batch_no, fromDate, toDate, rowCount: body.rows.length }, ip
+      });
+
+      const totals = { rows: 0, rawHours: new Decimal(0), equivalentHours: new Decimal(0), amount: new Decimal(0) };
+      for (let index = 0; index < body.rows.length; index += 1) {
+        const row = body.rows[index] || {};
+        const employeeId = required(row.employeeId, "الموظف في السطر " + (index + 1), 80);
+        const employeeResult = await client.query(
+          "SELECT employee_id,employee_no,full_name,department_id,hourly_rate,currency_code " +
+          "FROM overtime.employees WHERE employee_id=$1 AND department_id=$2 AND is_active=TRUE",
+          [employeeId, moduleActor.overtimeDepartmentId]
+        );
+        const employee = employeeResult.rows[0];
+        if (!employee) throw httpError("الموظف في السطر " + (index + 1) + " غير نشط أو لا يتبع قسمك.");
+
+        const startLocal = required(row.startLocal, "بداية العمل في السطر " + (index + 1), 40);
+        const endLocal = required(row.endLocal, "نهاية العمل في السطر " + (index + 1), 40);
+        const startDate = validDate(startLocal.slice(0, 10), "تاريخ بداية العمل");
+        const endDateTime = Temporal.PlainDateTime.from(endLocal);
+        const endTime = endDateTime.toPlainTime();
+        const workEndDate = endTime.equals(Temporal.PlainTime.from("00:00"))
+          ? endDateTime.toPlainDate().subtract({ days: 1 }).toString()
+          : endDateTime.toPlainDate().toString();
+
+        if (startDate < fromDate || workEndDate > toDate || workEndDate < startDate) {
+          throw httpError("تاريخ العمل في السطر " + (index + 1) + " خارج فترة التسجيل.");
+        }
+
+        const purpose = required(row.purpose || body.purpose, "غرض العمل في السطر " + (index + 1), 1000);
+        const holidays = await getHolidays(client, startDate, workEndDate);
+        const segments = calculateShift({
+          startLocal, endLocal, timeZone: profile.time_zone, holidays,
+          settingsRows, hourlyRate: employee.hourly_rate,
+          currencyCode: employee.currency_code, departmentId: moduleActor.overtimeDepartmentId, purpose
+        });
+
+        const shiftResult = await client.query(
+          "INSERT INTO overtime.shifts(batch_id,employee_id,work_date_range,started_at,ended_at,time_zone_snapshot,purpose,notes,hourly_rate_snapshot,currency_code) " +
+          "VALUES($1,$2,daterange($3::date,($4::date + 1),'[)'),$5,$6,$7,$8,$9,$10,$11) RETURNING shift_id",
+          [batch.batch_id, employee.employee_id, startDate, workEndDate,
+            segments[0].startAt, segments[segments.length - 1].endAt,
+            profile.time_zone, purpose, String(row.notes || "").trim().slice(0, 1000),
+            employee.hourly_rate, employee.currency_code]
+        );
+        const shiftId = shiftResult.rows[0].shift_id;
+        await insertSegments(client, shiftId, segments);
+        const shiftTotals = summarizeSegments(segments);
+        totals.rows += 1;
+        totals.rawHours = totals.rawHours.plus(shiftTotals.rawHours);
+        totals.equivalentHours = totals.equivalentHours.plus(shiftTotals.equivalentHours);
+        totals.amount = totals.amount.plus(shiftTotals.amount);
+
+        await audit(client, moduleActor, {
+          batchId: batch.batch_id, shiftId, action: "shift_created",
+          newValue: {
+            employeeId: employee.employee_id, employeeNo: employee.employee_no,
+            start: segments[0].startAt, end: segments[segments.length - 1].endAt,
+            purpose, totals: shiftTotals
+          }, ip
+        });
+      }
+
+      // The transition reserves employee dates and is protected by PostgreSQL exclusion constraints.
+      await client.query(
+        "UPDATE overtime.batches SET status='pending_admin',submitted_at=now(),updated_at=now() WHERE batch_id=$1",
+        [batch.batch_id]
+      );
+      await audit(client, moduleActor, {
+        batchId: batch.batch_id, action: "submitted",
+        oldValue: { status: "draft" },
+        newValue: { status: "pending_admin", rowCount: totals.rows }, ip
+      });
+      await client.query("COMMIT");
+
+      return {
+        status: 201,
+        body: {
+          batch: { ...batch, status: "pending_admin" },
+          totals: {
+            rows: totals.rows,
+            rawHours: totals.rawHours.toFixed(4),
+            equivalentHours: totals.equivalentHours.toFixed(4),
+            amount: totals.amount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)
+          }
+        }
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error.code === "23P01") {
+        throw httpError("تعذر ترحيل التسجيل: يوجد تداخل في أيام العمل لموظف ضمن هذه العملية أو مع عملية معتمدة سابقة. راجع تواريخ الموظف وسجلاته.", 409);
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   if (method === "GET" && path === "/api/v1/overtime/batches") {
     const params = [];
     let where = "TRUE";
