@@ -1278,3 +1278,131 @@ dialog.custody-item-picker-dialog{
  }
  .custody-print-session--statement .custody-statement-print-label{display:none!important}
 }
+
+
+/* ===== Compact analytical statement layout: identity strip, inline balances and unified rows ===== */
+.custody-analysis-page{gap:.5rem!important;padding:.65rem!important}
+.custody-analysis-page .custody-statement-heading{padding:.65rem .85rem!important;gap:.15rem!important;border-radius:10px!important}
+.custody-analysis-page .custody-statement-heading h2{font-size:1.05rem!important;margin:.08rem 0!important}
+.custody-analysis-page .custody-statement-heading p{font-size:.75rem!important}
+.custody-analysis-identity{
+ display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+ gap:.25rem .85rem!important;padding:.2rem .35rem!important;
+ border-bottom:1px solid var(--line)!important;
+}
+.custody-analysis-identity .custody-statement-identity-item{
+ display:flex!important;align-items:baseline!important;gap:.28rem!important;
+ min-width:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ background:transparent!important;
+}
+.custody-analysis-identity .custody-statement-identity-item span{font-size:.68rem!important;color:var(--muted)!important}
+.custody-analysis-identity .custody-statement-identity-item strong{font-size:.76rem!important;font-weight:700!important}
+.custody-analysis-summary-line{
+ display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+ gap:.25rem .9rem!important;padding:.4rem .55rem!important;
+ border:0!important;border-right:2px solid var(--c2)!important;border-radius:0!important;
+ background:var(--bg)!important;font-size:.75rem!important;
+}
+.custody-analysis-summary-item{white-space:nowrap!important}
+.custody-analysis-summary-item>span{color:var(--muted)!important}
+.custody-analysis-summary-item strong{font-weight:800!important;color:var(--text)!important}
+.custody-analysis-details{margin:0!important;padding:.45rem .55rem!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.custody-analysis-details .custody-card-head{margin:0 0 .35rem!important;padding:0 0 .3rem!important;border-bottom:1px solid var(--line)!important}
+.custody-analysis-details .custody-card-head h2{font-size:.88rem!important;margin:0!important}
+.custody-analysis-details .custody-card-head p{display:none!important}
+.custody-analysis-details .custody-analysis-table-wrap{border:0!important;border-radius:0!important;overflow-x:auto!important}
+.custody-analysis-details .custody-table{width:100%!important;min-width:780px!important;table-layout:fixed!important;border-collapse:collapse!important}
+.custody-analysis-details .custody-table th,
+.custody-analysis-details .custody-table td{padding:.42rem .48rem!important;vertical-align:middle!important}
+.custody-analysis-item-cell{display:grid;gap:.2rem;min-width:0}
+.custody-analysis-item-name{font-weight:800;line-height:1.35}
+.custody-analysis-document-refs{display:grid;gap:.12rem;padding-top:.15rem;border-top:1px dotted var(--line);color:var(--muted);font-size:.7rem;line-height:1.35}
+.custody-analysis-document-ref{overflow-wrap:anywhere}
+.custody-analysis-document-count{color:var(--c2);font-weight:700}
+.custody-analysis-details .custody-table td:nth-child(3){white-space:pre-line;line-height:1.45}
+.custody-analysis-details .custody-table th:nth-child(1){width:24%}
+.custody-analysis-details .custody-table th:nth-child(2){width:14%}
+.custody-analysis-details .custody-table th:nth-child(3){width:34%}
+.custody-analysis-details .custody-table th:nth-child(4){width:12%}
+.custody-analysis-details .custody-table th:nth-child(5){width:16%}
+.custody-analysis-page .custody-statement-footer{
+ display:grid!important;gap:.18rem!important;margin:.35rem 0 0!important;padding:.4rem .65rem!important;
+ border:1px solid var(--line)!important;border-right:2px solid var(--c1)!important;
+ border-radius:0!important;background:var(--bg)!important;font-size:.76rem!important;
+}
+.custody-analysis-page .custody-statement-footer strong{font-size:.85rem!important}
+.custody-analysis-page .custody-statement-footer div:last-child{font-size:.9rem!important}
+@media(max-width:680px){
+ .custody-analysis-identity{gap:.35rem .65rem!important}
+ .custody-analysis-summary-line{gap:.45rem .7rem!important}
+ .custody-analysis-details{padding:.35rem 0!important}
+ .custody-analysis-details .custody-table{min-width:720px!important}
+}
+@media print{
+ .custody-print-session--statement .custody-analysis-page{
+  gap:1.3mm!important;padding:0 0 0 2mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-heading{
+  padding:1.5mm 2.2mm!important;margin:0 0 1mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-heading h2{font-size:9.5pt!important}
+ .custody-print-session--statement .custody-analysis-page .custody-statement-heading p{font-size:6.4pt!important}
+ .custody-print-session--statement .custody-analysis-identity{
+  display:flex!important;flex-wrap:wrap!important;gap:.7mm 2.8mm!important;
+  margin:0 0 1mm!important;padding:.6mm 1mm!important;
+  border-bottom:.4pt solid #cbd3d9!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item{
+  display:flex!important;gap:.8mm!important;padding:0!important;
+  border:0!important;background:transparent!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item span{font-size:5.8pt!important}
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item strong{font-size:6.6pt!important}
+ .custody-print-session--statement .custody-analysis-summary-line{
+  display:flex!important;flex-wrap:wrap!important;gap:.8mm 3mm!important;
+  margin:0 0 1mm!important;padding:1mm 1.6mm!important;
+  border:0!important;border-right:1.5pt solid #167d82!important;
+  border-radius:0!important;background:#f5f7f8!important;font-size:6.3pt!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-analysis-summary-item{white-space:nowrap!important}
+ .custody-print-session--statement .custody-analysis-details{
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;background:#fff!important;overflow:visible!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-card-head{
+  margin:0 0 .7mm!important;padding:.5mm 0!important;border-bottom:.5pt solid #aeb9c1!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-card-head h2{font-size:7.5pt!important}
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-table-wrap{
+  border:0!important;border-radius:0!important;overflow:visible!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  table-layout:fixed!important;font-size:6.6pt!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  padding:1.1mm 1.25mm!important;line-height:1.2!important;
+  border:.5pt solid #cbd3d9!important;overflow-wrap:anywhere!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(1){width:24%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(2){width:14%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(3){width:34%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(4){width:12%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(5){width:16%!important}
+ .custody-print-session--statement .custody-analysis-item-name{font-size:6.8pt!important}
+ .custody-print-session--statement .custody-analysis-document-refs{gap:.1mm!important;padding-top:.35mm!important;font-size:5.8pt!important;line-height:1.15!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(3){
+  white-space:pre-line!important;font-size:6.1pt!important;line-height:1.25!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-footer{
+  margin:1mm 0 0!important;padding:1.3mm 2mm!important;gap:.3mm!important;
+  border: .6pt solid #87939b!important;border-right:1.5pt solid #17364d!important;
+  border-radius:0!important;background:#f7f9fa!important;font-size:6.5pt!important;
+  break-before:avoid-page!important;page-break-before:avoid!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-footer strong{font-size:7.4pt!important}
+ .custody-print-session--statement .custody-analysis-page .custody-statement-footer div:last-child{font-size:7.5pt!important}
+}
