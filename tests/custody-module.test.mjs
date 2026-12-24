@@ -128,7 +128,7 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("function analyticalVoucherCell(movement)"));
   assert.ok(ui.includes("'رقم السند / التاريخ / المرجع','نوع الحركة','رقم الصنف / اسم الصنف'"));
   assert.ok(ui.includes("كشف أرصدة العهد"));
-  assert.ok(ui.includes("عرض الكشف التحليلي"));
+  assert.ok(ui.includes("عرض كشف الأرصدة"));
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
 });
 
@@ -805,7 +805,7 @@ test("Steel World custody statement uses the official logo, a compact combined i
   assert.ok(report.includes("page.totals.outgoingQuantity"));
   assert.ok(report.includes("page.closing.quantity"));
   assert.ok(report.includes("page.closing.totalValue"));
-  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName,0)"));
+  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName)"));
   assert.ok(rows.includes("analyticalUnitCell(m)"));
   assert.ok(ui.includes('return currency==="YER"?"YER":currency==="SAR"?"SAR":"—"'));
   assert.ok(css.includes("#214d96"));
@@ -828,7 +828,7 @@ test("standard movement statement keeps voucher, movement type, stacked item cod
   const rows = ui.slice(ui.indexOf("function analyticalRows("),ui.indexOf("function analyticalStatementRepeatHeader"));
   const report = ui.slice(ui.indexOf("function renderAnalyticalStatementPage"),ui.indexOf("function custodyStatementNeedsLandscape"));
   assert.ok(rows.includes("analyticalVoucherCell(m)"));
-  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName,0)"));
+  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName)"));
   assert.ok(ui.includes("code.setAttribute('dir','ltr')"));
   assert.ok(report.includes("'رقم الصنف / اسم الصنف'"));
   assert.ok(report.includes("'رقم السند / التاريخ / المرجع'"));
