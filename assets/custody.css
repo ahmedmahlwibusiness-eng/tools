@@ -852,3 +852,33 @@ dialog.custody-item-picker-dialog{
   font-size:6.2pt!important;line-height:1.2!important;text-align:center!important;
  }
 }
+
+
+/* Keep editable company letterhead, report title and metadata together at the top of page one. */
+.custody-aggregate-first-block{display:grid;gap:.45rem;min-width:0;break-inside:avoid;page-break-inside:avoid}
+.custody-aggregate-first-block .custody-print-letterhead{margin-bottom:.1rem}
+.custody-aggregate-first-block .custody-aggregate-report-heading{margin-top:0}
+.custody-report-result>.custody-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.custody-report-result>.custody-actions button{min-height:42px}
+@media print{
+ .custody-aggregate-print .custody-aggregate-first-block{
+  display:grid!important;gap:1.5mm!important;
+  break-inside:avoid-page!important;page-break-inside:avoid!important;
+  break-after:avoid-page!important;page-break-after:avoid!important;
+  margin:0 0 2mm!important;padding:0!important;
+ }
+ .custody-aggregate-print .custody-aggregate-first-block>.custody-print-letterhead{
+  display:flex!important;margin:0 0 1mm!important;
+  break-after:avoid-page!important;page-break-after:avoid!important;
+  break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-aggregate-print .custody-aggregate-first-block>.custody-aggregate-report-heading{
+  margin:0 0 1mm!important;break-before:avoid-page!important;page-break-before:avoid!important;
+ }
+ .custody-aggregate-print .custody-aggregate-first-block>.custody-aggregate-report-meta{
+  margin:0!important;break-before:avoid-page!important;page-break-before:avoid!important;
+ }
+ .custody-aggregate-print .custody-aggregate-first-block+.custody-aggregate-list{
+  break-before:avoid-page!important;page-break-before:avoid!important;
+ }
+}
