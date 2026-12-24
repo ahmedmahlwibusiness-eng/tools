@@ -126,7 +126,7 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("['رقم السند','نوع السند','اسم العهدة','عدد العهدة','مبلغ العهدة']"));
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
-  assert.ok(ui.includes("لا تجمع العملات المختلفة في إجمالي نقدي واحد"));
+  assert.ok(ui.includes("مع إبقاء كل عملة في إجمالي مستقل."));
 });
 
 test("custody print letterhead is separately editable and centrally stored", () => {
