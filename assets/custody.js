@@ -1359,21 +1359,6 @@ function formatStatementMovementDate(value){
  }
  return raw||'—';
 }
-function analyticalNarrationCell(entries){
- var list=el('div',{className:'custody-analysis-narration-list'});
- (Array.isArray(entries)?entries:[]).forEach(function(entry){
-  var row=el('div',{className:'custody-analysis-narration-item'});
-  var ref=el('div',{className:'custody-analysis-narration-ref'});
-  ref.appendChild(el('span',{className:'custody-analysis-narration-ref-label',text:'رقم السند'}));
-  var number=el('b',{className:'custody-analysis-narration-ref-number',text:safe(entry.documentNo||'—')});
-  number.setAttribute('dir','ltr');
-  ref.appendChild(number);
-  row.appendChild(ref);
-  row.appendChild(el('span',{className:'custody-analysis-narration-text',text:safe(entry.narration||'—')}));
-  list.appendChild(row);
- });
- return list.childNodes.length?list:'—';
-}
 function analyticalMergedVoucherCell(entry){
  var cell=el('div',{className:'custody-merged-voucher-cell'});
  var number=el('strong',{className:'custody-merged-voucher-number',text:safe(entry.documentNo||'—')});
@@ -1383,14 +1368,14 @@ function analyticalMergedVoucherCell(entry){
  if(entry.referenceNo)cell.appendChild(el('small',{className:'custody-merged-voucher-date',text:'المرجع: '+safe(entry.referenceNo)}));
  return cell;
 }
-function analyticalMergedNarrationCell(entry,currency){
- var cell=el('div',{className:'custody-merged-narration-cell'});
- cell.appendChild(el('span',{className:'custody-merged-narration-text',text:safe(entry.narration||'—')}));
+function analyticalMergedAmountCell(entry,currency){
+ var cell=el('div',{className:'custody-merged-amount-cell'});
  var amount=entry.knownCount>0?reportMoney(entry.amount,currency):'غير مسعر';
  if(entry.unpricedQuantity>0.000001){
   amount+=(entry.knownCount?' + ':'')+'غير مسعر: '+reportNumber(entry.unpricedQuantity);
  }
- cell.appendChild(el('small',{className:'custody-merged-voucher-amount',text:'الكمية: '+reportNumber(entry.signedQuantity)+'  |  المبلغ: '+amount}));
+ cell.appendChild(el('strong',{className:'custody-merged-amount-quantity',text:'الكمية: '+reportNumber(entry.signedQuantity)}));
+ cell.appendChild(el('small',{className:'custody-merged-voucher-amount',text:'المبلغ: '+amount}));
  return cell;
 }
 function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency){
@@ -1401,10 +1386,10 @@ function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency){
   return [
    analyticalMergedVoucherCell(entry),
    entry.types.join('، ')||'—',
-   analyticalMergedNarrationCell(entry,currency)
+   analyticalMergedAmountCell(entry,currency)
   ];
  });
- var nested=table(['رقم السند / التاريخ','نوع الحركة','البيان والمرجع'],detailRows);
+ var nested=table(['رقم السند / التاريخ / المرجع','نوع الحركة','الكمية / المبلغ'],detailRows);
  nested.classList.add('custody-merged-detail-table-wrap');
  var nestedTable=nested.querySelector('table');
  if(nestedTable)nestedTable.classList.add('custody-merged-detail-table');
@@ -1416,11 +1401,8 @@ function analyticalItemGroupKey(movement,index){
  return identity?identity.toLocaleLowerCase():'unidentified-movement-'+index;
 }
 function analyticalEntryChunkWeight(entry){
- var narration=String(entry.narration||'');
  var typeText=Array.isArray(entry.types)?entry.types.join('، '):'';
- var estimatedCharacters=narration.length+Math.ceil(typeText.length*.45);
- var estimatedLines=Math.max(1,Math.ceil(estimatedCharacters/55));
- return 1+estimatedLines;
+ return 1+Math.max(1,Math.ceil(typeText.length/24));
 }
 function analyticalVoucherCell(movement){
  var cell=el('div',{className:'custody-analysis-voucher-cell'});
@@ -1435,11 +1417,6 @@ function analyticalMovementTypeCell(movement){
  var tone=/صرف/.test(type)?'is-issue':(/توريد/.test(type)?'is-return':(/نقل/.test(type)?'is-transfer':(/إتلاف/.test(type)?'is-disposal':'')));
  var cell=el('div',{className:'custody-analysis-movement-cell'});
  cell.appendChild(el('strong',{className:'custody-analysis-type-pill '+tone,text:safe(type||'—')}));
- return cell;
-}
-function analyticalMovementNarrationCell(movement){
- var cell=el('div',{className:'custody-analysis-narration-cell'});
- cell.appendChild(el('span',{text:safe(movement.narration||movement.notes||'—')}));
  return cell;
 }
 function analyticalAssetDetailCell(movement){
@@ -1470,7 +1447,7 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
    if(orientation==='portrait'){
     return [
      analyticalVoucherCell(m),
-     (function(){var cell=analyticalMovementTypeCell(m);cell.appendChild(analyticalMovementNarrationCell(m));return cell})(),
+     analyticalMovementTypeCell(m),
      analyticalAssetDetailCell(m),
      incoming,
      outgoing,
@@ -1478,11 +1455,9 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
     ];
    }
    return [
-    formatStatementMovementDate(m.date),
     analyticalVoucherCell(m),
     analyticalMovementTypeCell(m),
     analyticalAssetDetailCell(m),
-    analyticalMovementNarrationCell(m),
     incoming,
     outgoing,
     reportNumber(m.balanceQuantity),
@@ -1506,13 +1481,12 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
    group.typeSet.add(m.movementType);
    group.types.push(m.movementType);
   }
-  var narration=String(m.narration||m.notes||'').trim();
   var documentNo=String(m.documentNo||m.documentId||'—');
   var documentKey=String(m.documentId||m.documentNo||('movement-'+index));
   if(!group.entries.has(documentKey)){
    group.entries.set(documentKey,{
     documentNo:documentNo,date:m.date||'',referenceNo:m.referenceNo||'',
-    types:[],typeSet:new Set(),narrations:[],narrationSet:new Set(),
+    types:[],typeSet:new Set(),
     signedQuantity:0,amount:0,knownCount:0,unpricedQuantity:0
    });
   }
@@ -1521,10 +1495,6 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
   if(m.movementType&&!entry.typeSet.has(m.movementType)){
    entry.typeSet.add(m.movementType);
    entry.types.push(m.movementType);
-  }
-  if(narration&&!entry.narrationSet.has(narration)){
-   entry.narrationSet.add(narration);
-   entry.narrations.push(narration);
   }
   if(m.valueKnown&&Number.isFinite(Number(m.movementValue))){
    var movementValue=Number(m.movementValue);
@@ -1544,7 +1514,6 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
    return {
     documentNo:entry.documentNo,date:entry.date,referenceNo:entry.referenceNo,
     types:entry.types,
-    narration:entry.narrations.join('؛ ')||'—',
     signedQuantity:entry.signedQuantity,
     amount:entry.amount,knownCount:entry.knownCount,
     unpricedQuantity:entry.unpricedQuantity
@@ -1556,7 +1525,7 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
   }
 
   // Split a very large item into self-contained printable chunks.
-  // Short voucher notes allow up to 3 vouchers per chunk; long notes reduce chunk size.
+  // Each chunk stays short and readable because the description column is intentionally omitted.
   var offset=0,chunkIndex=0;
   while(offset<entries.length){
    var chunk=[],chunkWeight=0;
@@ -1705,8 +1674,8 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
  var detail=el('section',{className:'custody-card custody-analysis-details custody-report-detail-panel'});
  detail.appendChild(reportSectionTitle('تفاصيل حركة العهد'));
  detail.appendChild(el('p',{className:'custody-report-detail-hint',text:mergeRepeated
-  ?'تجميع الأصناف المتكررة مع إظهار كل سند ومرجعه وتاريخه وبيانه.'
-  :'كل حركة معروضة مستقلة مع رقم السند والمرجع والبيان والرصيد بعد الحركة.'}));
+  ?'تجميع الأصناف المتكررة مع إظهار كل سند ومرجعه وتاريخه ونوع حركته.'
+  :'كل حركة معروضة مستقلة مع رقم السند والمرجع ونوع الحركة والرصيد بعد الحركة.'}));
  var movements=Array.isArray(page.movements)?page.movements:[];
  if(!movements.length){
   detail.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات خلال الفترة المحددة. يظهر الرصيد المتبقي أعلاه إن وجد.'}));
@@ -1714,8 +1683,8 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
   var analyticalHeaders=mergeRepeated
    ?['اسم العهدة','نوع الحركات','تفاصيل السندات المرتبطة','صافي الكمية','إجمالي القيمة']
    :(orientation==='portrait'
-    ?['السند / التاريخ / المرجع','نوع الحركة والبيان','بيانات العهدة','وارد','صادر','الرصيد / قيمة الحركة']
-    :['التاريخ','رقم السند / المرجع','نوع الحركة','العهدة','البيان','وارد','صادر','الرصيد','قيمة الحركة']);
+    ?['رقم السند / التاريخ / المرجع','نوع الحركة','بيانات العهدة','وارد','صادر','الرصيد / قيمة الحركة']
+    :['رقم السند / التاريخ / المرجع','نوع الحركة','العهدة','وارد','صادر','الرصيد','قيمة الحركة']);
   var analyticalTable=table(analyticalHeaders,analyticalRows(movements,page.currency,mergeRepeated,orientation));
   analyticalTable.classList.add('custody-analysis-table-wrap');
   var reportTable=analyticalTable.querySelector('table');
@@ -1751,7 +1720,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
   });
   itemOccurrences.forEach(function(count){if(count>1)mergedItemCount++});
  }
- if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم تجميع '+mergedItemCount+' صنف متكرر. تظهر تفاصيل كل سند ونوع حركته وبيانه ومرجعه وتاريخه، بينما يعرض صافي العدد والقيمة مرة واحدة لكل صنف.'}));
+ if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم تجميع '+mergedItemCount+' صنف متكرر. تظهر تفاصيل كل سند ونوع حركته ومرجعه وتاريخه، بينما يعرض صافي العدد والقيمة مرة واحدة لكل صنف.'}));
  section.appendChild(detail);
 
  var totals=el('div',{className:'custody-report-grand-total'});
@@ -1771,17 +1740,17 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
  return section;
 }
 function custodyStatementNeedsLandscape(statements,mergeRepeated){
- var movementCount=0,maxNarration=0,maxAssetName=0,maxReference=0,maxDocument=0,maxVouchersPerItem=0,hasRepeatedItem=false;
+ var needsLandscape=false;
  (Array.isArray(statements)?statements:[]).forEach(function(statement){
   (Array.isArray(statement.pages)?statement.pages:[]).forEach(function(page){
+   var movements=Array.isArray(page.movements)?page.movements:[];
+   var pageMovementCount=movements.length;
+   var maxAssetName=0,maxReference=0,maxDocument=0,maxVouchersPerItem=0,hasRepeatedItem=false;
    var perItem=new Map();
-   (Array.isArray(page.movements)?page.movements:[]).forEach(function(movement){
-    movementCount++;
-    var narration=String(movement.narration||movement.notes||'').trim();
+   movements.forEach(function(movement){
     var itemName=String(movement.itemName||'').trim();
     var reference=String(movement.referenceNo||'').trim();
     var documentNo=String(movement.documentNo||'').trim();
-    maxNarration=Math.max(maxNarration,narration.length);
     maxAssetName=Math.max(maxAssetName,itemName.length);
     maxReference=Math.max(maxReference,reference.length);
     maxDocument=Math.max(maxDocument,documentNo.length);
@@ -1793,11 +1762,13 @@ function custodyStatementNeedsLandscape(statements,mergeRepeated){
     maxVouchersPerItem=Math.max(maxVouchersPerItem,vouchers.size);
     if(vouchers.size>1)hasRepeatedItem=true;
    });
+   var pageNeedsLandscape=mergeRepeated
+    ?hasRepeatedItem||pageMovementCount>1||maxAssetName>34||maxReference>10||maxVouchersPerItem>1
+    :maxAssetName>36||maxReference>16||maxDocument>16;
+   if(pageNeedsLandscape)needsLandscape=true;
   });
  });
- if(!movementCount)return false;
- if(mergeRepeated)return hasRepeatedItem||movementCount>2||maxNarration>34||maxAssetName>34||maxReference>10||maxVouchersPerItem>1;
- return maxNarration>48||maxAssetName>36||maxReference>16||maxDocument>16;
+ return needsLandscape;
 }
 function renderAnalyticalStatements(statements,container,mergeRepeated){
  state.reportOrientation='auto';

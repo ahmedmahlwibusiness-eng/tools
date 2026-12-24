@@ -3442,3 +3442,41 @@ dialog.custody-item-picker-dialog{
  .custody-print-session--statement .custody-report-unpriced-note{display:block!important}
  .custody-print-session--statement .custody-noprint{display:none!important}
 }
+
+
+/* ===== Compact statement rows: no narration column, no duplicate date, readable voucher details ===== */
+.custody-analysis-merged-table .custody-merged-detail-table th:nth-child(1),
+.custody-analysis-merged-table .custody-merged-detail-table td:nth-child(1){width:42%!important}
+.custody-analysis-merged-table .custody-merged-detail-table th:nth-child(2),
+.custody-analysis-merged-table .custody-merged-detail-table td:nth-child(2){width:24%!important}
+.custody-analysis-merged-table .custody-merged-detail-table th:nth-child(3),
+.custody-analysis-merged-table .custody-merged-detail-table td:nth-child(3){width:34%!important}
+.custody-merged-amount-cell{display:grid!important;gap:.6mm!important;justify-items:center!important;min-width:0!important}
+.custody-merged-amount-quantity{font-size:7.2pt!important;font-weight:900!important;color:#123d59!important;white-space:nowrap!important}
+.custody-merged-voucher-amount{font-size:6.8pt!important;font-weight:800!important;line-height:1.35!important;overflow-wrap:anywhere!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(1),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(1){width:18%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(2),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(2){width:11%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(3),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(3){width:22%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(4),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(4),
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(5),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(5){width:8%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(6),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(6){width:13%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(7),
+.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(7){width:20%!important}
+@media print{
+ .custody-print-session--statement .custody-merged-detail-table th,
+ .custody-print-session--statement .custody-merged-detail-table td{
+  padding:1.1mm .8mm!important;font-size:6.8pt!important;line-height:1.25!important;overflow-wrap:anywhere!important;
+ }
+ .custody-print-session--statement .custody-merged-amount-quantity{font-size:6.8pt!important}
+ .custody-print-session--statement .custody-merged-voucher-amount{font-size:6.2pt!important}
+ .custody-print-session--statement .custody-analysis-detail-landscape th,
+ .custody-print-session--statement .custody-analysis-detail-landscape td{
+  padding:1.4mm .8mm!important;font-size:7pt!important;line-height:1.3!important;
+ }
+}
