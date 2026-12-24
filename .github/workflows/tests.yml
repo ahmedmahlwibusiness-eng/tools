@@ -48,6 +48,8 @@ jobs:
           node --check assets/reminders.js
           node --check assets/tasks.js
           node --check assets/engine-recon.js
+          node --check assets/engine-opening.js
+          node --check assets/tools-opening.js
           node --check assets/engine-ocr.js
           node --input-type=module --check < worker/index.js
           node --input-type=module --check < worker/services/python-client.js
