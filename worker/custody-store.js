@@ -541,7 +541,7 @@ export class CustodyStore {
             direction:direction>0?"in":"out",quantity,signedQuantity,unitValue:amountKnown?rawValue:null,
             currency,currencyLabel:currencyLabels[currency],movementValue:signedValue,valueSource,
             balanceQuantity:state.quantityByCurrency[currency],balanceValue:state.values[currency],
-            valueKnown:amountKnown,notes:d.notes||"",narration
+            valueKnown:amountKnown,notes:d.notes||""
           });
         }
       }
