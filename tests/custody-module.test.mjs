@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=50"));
+  assert.ok(page.includes("assets/custody.js?v=58"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -123,30 +123,31 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("تحديد جميع الموظفين"));
   assert.ok(ui.includes("function analyticalRows(movements,currency,mergeRepeated)"));
   assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
+  assert.ok(ui.includes("?['اسم العهدة','نوع الحركات','تفاصيل السندات المرتبطة','إجمالي العدد','إجمالي المبلغ']"));
+  assert.ok(ui.includes(":['اسم العهدة','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
 });
 
-test("analytical employee statement uses compact metadata and one unified table with narration", () => {
+test("analytical employee statement shows only employee identity and a unified currency table", () => {
   const analytical = ui.slice(ui.indexOf("function renderAnalyticalStatementPage"),ui.indexOf("function renderAnalyticalStatements"));
-  assert.ok(ui.includes("function analyticalItemCell(itemName,documents)"));
-  assert.ok(ui.includes("custody-analysis-document-refs"));
-  assert.ok(ui.includes("custody-analysis-document-ref"));
-  assert.ok(ui.includes("g.documents.join('\\n')")===false || ui.includes("analyticalItemCell(g.itemName,g.documents)"));
-  assert.ok(analytical.includes("custody-analysis-identity"));
-  assert.ok(analytical.includes("custody-analysis-summary-line"));
+  assert.ok(ui.includes("function analyticalItemCell(itemName,continuation)"));
+  assert.ok(ui.includes("function analyticalNarrationCell(entries)"));
+  assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
+  assert.ok(analytical.includes("custody-analysis-person-line"));
+  assert.ok(analytical.includes("statement.employee.employeeName"));
+  assert.ok(analytical.includes("statement.employee.employeeNo"));
+  assert.ok(!analytical.includes("page.opening"));
+  assert.ok(!analytical.includes("page.totals"));
   assert.ok(analytical.includes("custody-analysis-details"));
-  assert.ok(analytical.includes("['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
+  assert.ok(analytical.includes("var analyticalHeaders=mergeRepeated"));
+  assert.ok(analytical.includes("page.closing.totalValue"));
   assert.ok(ui.includes("m.narration||m.notes||'—'"));
-  assert.ok(ui.includes("g.narrations.join('\\n')"));
-  assert.ok(css.includes(".custody-analysis-identity"));
-  assert.ok(css.includes(".custody-analysis-summary-line"));
-  assert.ok(css.includes(".custody-analysis-item-cell"));
-  assert.ok(css.includes(".custody-analysis-document-refs"));
+  assert.ok(css.includes(".custody-analysis-person-line"));
   assert.ok(css.includes(".custody-analysis-details .custody-table th:nth-child(3)"));
-  assert.ok(css.includes(".custody-print-session--statement .custody-analysis-details .custody-table"));
+  assert.ok(css.includes(".custody-analysis-merged-table"));
+  assert.ok(css.includes(".custody-merged-detail-table"));
 });
 test("analytical statement merges repeated items into voucher-detail chunks without hiding movements", () => {
   assert.ok(ui.includes("var mergedItemCount=0"));
@@ -164,26 +165,20 @@ test("analytical statement merges repeated items into voucher-detail chunks with
   assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
   assert.ok(ui.includes("تفاصيل كل سند ونوع حركته وبيانه ومرجعه"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
-  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table th:nth-child(1){width:28%!important}"));
+  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table th:nth-child(1),"));
+  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table td:nth-child(3){width:52%!important}"));
   assert.ok(css.includes(".custody-analysis-merged-table td:nth-child(5){width:21%!important}"));
   assert.ok(css.includes("break-inside:avoid-page!important"));
   assert.ok(css.includes("display:table-header-group!important"));
 });
-test("employee statement print keeps currency totals with details and shows rights on every currency page", () => {
-  assert.ok(ui.includes("custody-statement-rights"));
-  assert.ok(ui.includes("className:'custody-statement-rights custody-print-rights-global'"));
-  assert.ok(css.includes(".custody-print-session--statement>.custody-print-rights-global"));
-  assert.ok(css.includes("position:fixed!important;left:1.5mm!important"));
+test("employee statement print keeps currency totals and copyright with each currency report", () => {
+  assert.ok(ui.includes("function statementCopyrightNode()"));
+  assert.ok(ui.includes("custody-statement-copyright"));
   assert.ok(ui.includes("جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات"));
-  assert.ok(ui.includes("كشف حساب عهدة موظف — '+page.currencyLabel"));
   assert.ok(css.includes("@page custody-employee-statement"));
   assert.ok(css.includes("page:custody-employee-statement!important"));
-  assert.ok(css.includes("break-before:avoid-page!important"));
   assert.ok(css.includes("break-inside:avoid!important;page-break-inside:avoid!important"));
-  assert.ok(css.includes("writing-mode:vertical-rl!important"));
-  assert.ok(css.includes("rotate(180deg)!important"));
-  assert.ok(css.includes(".custody-analysis-page .custody-card{"));
-  assert.ok(css.includes(".custody-analysis-page .custody-table-wrap{"));
+  assert.ok(css.includes(".custody-print-session--statement .custody-analysis-page .custody-statement-copyright"));
 });
 test("custody print letterhead is separately editable and centrally stored", () => {
   assert.ok(store.includes("CREATE TABLE IF NOT EXISTS custody_settings"));
@@ -206,8 +201,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=24"));
-  assert.ok(page.includes("assets/custody.js?v=50"));
+  assert.ok(page.includes("assets/custody.css?v=35"));
+  assert.ok(page.includes("assets/custody.js?v=58"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -577,8 +572,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=24"));
-  assert.ok(page.includes("assets/custody.js?v=50"));
+  assert.ok(page.includes("assets/custody.css?v=35"));
+  assert.ok(page.includes("assets/custody.js?v=58"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
