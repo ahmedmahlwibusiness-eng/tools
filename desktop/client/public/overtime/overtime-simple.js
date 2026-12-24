@@ -616,6 +616,11 @@
         if (item) await showView(item.dataset.view);
       });
       contentRoot.addEventListener("click", async event => {
+        const viewItem = event.target.closest("[data-view]");
+        if (viewItem) {
+          await showView(viewItem.dataset.view);
+          return;
+        }
         const item = event.target.closest("[data-action], [data-admin-tab]");
         if (!item) return;
         if (item.dataset.adminTab) {
