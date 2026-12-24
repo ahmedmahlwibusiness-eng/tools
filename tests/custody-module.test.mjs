@@ -122,8 +122,8 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("function makeReportEmployeePicker()"));
   assert.ok(ui.includes("تحديد جميع الموظفين"));
   assert.ok(ui.includes("function analyticalRows(movements,currency,mergeRepeated)"));
-  assert.ok(ui.includes("دمج الصنف المتكرر داخل حساب الموظف نفسه"));
-  assert.ok(ui.includes("['رقم السند','نوع السند','اسم العهدة','عدد العهدة','مبلغ العهدة']"));
+  assert.ok(ui.includes("if(mergedItemCount>0)"));
+  assert.ok(ui.includes("['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
@@ -139,7 +139,7 @@ test("analytical employee statement uses compact metadata and one unified table 
   assert.ok(analytical.includes("custody-analysis-summary-line"));
   assert.ok(analytical.includes("custody-analysis-details"));
   assert.ok(analytical.includes("['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
-  assert.ok(analytical.includes("m.narration||m.notes||'—'"));
+  assert.ok(ui.includes("m.narration||m.notes||'—'"));
   assert.ok(analytical.includes("g.narrations.join"));
   assert.ok(css.includes(".custody-analysis-identity"));
   assert.ok(css.includes(".custody-analysis-summary-line"));
