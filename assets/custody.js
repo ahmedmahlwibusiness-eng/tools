@@ -59,6 +59,11 @@ function meta(record){
  n.appendChild(el('div',{text:'تاريخ التعديل: '+fmt(record.updatedAt)}));
  if(record.isDeleted){n.appendChild(el('div',{text:'حذف السجل بواسطة: '+safe(record.deletedByName||record.deletedBy)}));n.appendChild(el('div',{text:'تاريخ الحذف: '+fmt(record.deletedAt)}));n.appendChild(el('div',{text:'سبب الحذف: '+safe(record.deleteReason)}))}
  if(record.status==='returned'&&record.returnReason)n.appendChild(el('div',{className:'custody-return-reason',text:'سبب الإرجاع: '+safe(record.returnReason)}));
+ if(record.approvalRevokedAt){
+  n.appendChild(el('div',{text:'أُلغي الاعتماد بواسطة: '+safe(record.approvalRevokedByName||'—')}));
+  n.appendChild(el('div',{text:'تاريخ إلغاء الاعتماد: '+fmt(record.approvalRevokedAt)}));
+  n.appendChild(el('div',{className:'custody-return-reason',text:'سبب إلغاء الاعتماد: '+safe(record.approvalRevocationReason||record.returnReason||'—')}));
+ }
  if(record.status==='submitted')n.appendChild(el('div',{text:'الحالة: بانتظار مراجعة مدير النظام'}));
  return n;
 }
@@ -331,6 +336,11 @@ function showDocumentDetails(record,printOnly){
    catch(error){setNotice(error.message,'error');rejectButton.disabled=false}
   },'danger'));
  }
+ if(record.status==='approved'&&can('documents.cancel')){
+  actions.appendChild(button('إلغاء الاعتماد وإعادة للتعديل',function(){
+   returnApprovedDocumentToCorrection(record,this,function(){dialog.close();dialog.remove();printArea.remove()});
+  },'danger'));
+ }
  var canManage=canManageDocument(record);
  if(canManage&&can('documents.edit')&&(record.status==='draft'||record.status==='returned')){
   actions.appendChild(button(record.status==='returned'?'تعديل السند وإعادة الإرسال':'تعديل المسودة',function(){dialog.close();dialog.remove();printArea.remove();createDocument(record)},'primary'));
@@ -375,6 +385,27 @@ async function deleteCustodyRecord(kind,record,trigger){
   if(trigger.isConnected){trigger.disabled=false;trigger.textContent=original}
  }
 }
+async function returnApprovedDocumentToCorrection(record,trigger,onSuccess){
+ var reason=prompt('اكتب سبب إلغاء الاعتماد وإعادة السند للتعديل:');
+ if(reason===null)return;
+ reason=reason.trim();
+ if(reason.length<3){
+  setNotice('سبب إلغاء الاعتماد إلزامي (3 أحرف على الأقل).','error');return;
+ }
+ var number=record.documentNo||record.id;
+ if(!confirm('سيتم إلغاء اعتماد السند '+number+' وإعادته إلى منشئه للتعديل. سيُعكس أثره على رصيد العهد.\n\nإذا استُخدمت كمياته في حركات لاحقة، سيرفض النظام العملية لحماية الأرصدة.\n\nهل تريد المتابعة؟'))return;
+ var original=trigger?trigger.textContent:'';
+ if(trigger){trigger.disabled=true;trigger.textContent='جارٍ إلغاء الاعتماد…'}
+ try{
+  await api({command:'revoke_approval_for_correction',id:record.id,reason:reason});
+  if(typeof onSuccess==='function')onSuccess();
+  await refreshAfterMutation('تم إلغاء اعتماد السند وإعادته للتعديل. عُكس أثره على رصيد العهد، ويمكن لمنشئه تعديله وإعادة إرساله للاعتماد.');
+ }catch(error){
+  setNotice(error.message||'تعذّر إلغاء الاعتماد وإعادة السند للتعديل.','error');
+ }finally{
+  if(trigger&&trigger.isConnected){trigger.disabled=false;trigger.textContent=original}
+ }
+}
 function recordActions(kind,r){
  var box=el('div',{className:'custody-actions'});
  if(r.isDeleted){
@@ -413,6 +444,9 @@ function recordActions(kind,r){
    },'danger'));
   }
   if(can('documents.delete')&&(isAdmin()||(owner&&r.status==='draft')))box.appendChild(button(isAdmin()?'حذف السند وتسلسله':'حذف المسودة',function(){deleteCustodyRecord('documents',r,this)},'danger'));
+  if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء الاعتماد وإعادة للتعديل',function(){
+   returnApprovedDocumentToCorrection(r,this);
+  },'danger'));
   if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){
    var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;
    if(reason.trim().length<3){setNotice('سبب الإلغاء إلزامي (3 أحرف على الأقل).','error');return}
@@ -1606,6 +1640,7 @@ function auditOperationLabel(event){
  if(event.action==="deleted")return "حذف منطقي لـ "+auditEntityLabel(event.entity);
  if(event.action==="restored")return "استعادة "+auditEntityLabel(event.entity)+" من المحذوفات";
  if(event.action==="approved")return "اعتماد سند "+type;
+ if(event.action==="approval_revoked_for_correction")return "إلغاء اعتماد وإعادة سند "+type+" للتعديل";
  if(event.action==="cancelled")return "إلغاء سند "+type;
  if(event.action==="permissions")return "تعديل صلاحيات مستخدم";
  return "عملية على "+auditEntityLabel(event.entity);
