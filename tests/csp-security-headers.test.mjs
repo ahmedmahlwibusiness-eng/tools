@@ -41,7 +41,7 @@ test('Worker attaches report-only CSP to the tools landing page and every HTML t
 });
 
 test('Worker does not attach document CSP to static JavaScript assets', async () => {
-  const response = await worker.fetch(new Request(origin + '/tools/assets/core.js?v=78'), {
+  const response = await worker.fetch(new Request(origin + '/tools/assets/core.js?v=87'), {
     ASSETS: mockAssets('text/javascript; charset=utf-8')
   });
 

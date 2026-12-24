@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
+          node --check assets/core.js
+          node --check assets/custody.js
           node --check assets/tools.js
           node --check assets/chat.js
           node --check assets/tools-recon.js
