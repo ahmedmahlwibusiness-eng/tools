@@ -36,6 +36,7 @@ function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 // Aggregate custody report now keeps its letterhead on page one and exports a two-sheet Excel workbook.
 // Print isolation release: render from a body-level clone, eliminate the blank cover page, and preserve the vertical copyright on every sheet.
 // Approval correction release: approved vouchers can be safely unapproved, returned to the creator, audited, and resubmitted after edits.
+// Unified printing release: voucher, draft, approval, edit and employee statement print through isolated body-level sessions.
 // Regression assertion aligned to the returned-document editor state and submitAfterUpdate flow.
 export class CustodyStore {
   constructor(ctx, env) {
