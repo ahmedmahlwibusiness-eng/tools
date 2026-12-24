@@ -1143,14 +1143,8 @@ dialog.custody-item-picker-dialog{
 @media print{
  @page custody-employee-statement{
   size:A4 portrait;
-  margin:9mm 11mm 18mm 18mm;
-  @bottom-center{
-    content:"جميع الحقوق محفوظة © مركز الأدوات - تطوير الذات وتنمية المهارات";
-    font-family:"IBM Plex Sans Arabic",sans-serif;
-    font-size:6pt;
-    color:#374151;
-   }
-   @bottom-left{
+  margin:9mm 11mm 16mm 18mm;
+  @bottom-left{
    content:"صفحة " counter(page) " من " counter(pages);
    font-family:"IBM Plex Sans Arabic",sans-serif;
    font-size:7pt;
@@ -1426,6 +1420,95 @@ dialog.custody-item-picker-dialog{
  .custody-print-session--statement .custody-statement-page + .custody-statement-page{
   break-before:page!important;
   page-break-before:always!important;
+ }
+ .custody-print-session--statement .custody-statement-rights{display:none!important}
+}
+
+
+/* ===== Final visual QA: analytical statement print ===== */
+.custody-analysis-identity{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.45rem!important}
+.custody-analysis-identity .custody-statement-identity-item{
+ display:grid!important;align-content:start!important;gap:.18rem!important;min-width:0!important;
+ padding:.42rem .5rem!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--bg)!important
+}
+.custody-analysis-identity .custody-statement-identity-item span{font-size:.68rem!important;color:var(--muted)!important}
+.custody-analysis-identity .custody-statement-identity-item strong{font-size:.78rem!important;overflow-wrap:anywhere!important}
+.custody-ltr-value{direction:ltr!important;unicode-bidi:isolate!important;text-align:left!important;display:inline-block!important}
+.custody-analysis-summary-line{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:.4rem .6rem!important;
+ padding:.5rem .65rem!important;border:1px solid var(--line)!important;border-right:2px solid var(--c2)!important;background:var(--bg)!important
+}
+.custody-analysis-summary-item{display:grid!important;gap:.08rem!important;min-width:0!important;white-space:normal!important}
+.custody-analysis-summary-item>span{font-size:.68rem!important;color:var(--muted)!important}
+.custody-analysis-summary-item strong{font-size:.82rem!important;overflow-wrap:anywhere!important}
+.custody-analysis-narration-list{display:grid!important;gap:1mm!important;min-width:0!important}
+.custody-analysis-narration-item{
+ display:grid!important;gap:.5mm!important;padding:1mm 1.2mm!important;border:1px solid #d8e0e5!important;
+ border-radius:1.2mm!important;background:#fbfcfd!important;break-inside:avoid!important;page-break-inside:avoid!important
+}
+.custody-analysis-narration-ref{color:#536474!important;font-size:5.8pt!important;font-weight:700!important;direction:ltr!important;unicode-bidi:plaintext!important;text-align:right!important;overflow-wrap:anywhere!important}
+.custody-analysis-narration-text{font-size:6.4pt!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.custody-merge-note{margin:1mm 0 0!important;padding:1mm 1.5mm!important;border-right:1.5pt solid #167d82!important;background:#f5f8fa!important;color:#374151!important;font-size:6pt!important;line-height:1.3!important}
+.custody-statement-copyright{
+ margin:2mm 0 0!important;padding:1.2mm 0 0!important;border-top:.5pt solid #cbd3d9!important;
+ color:#374151!important;text-align:center!important;direction:rtl!important;font-size:6pt!important;line-height:1.3!important
+}
+@media(max-width:760px){
+ .custody-analysis-identity{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .custody-analysis-summary-line{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media print{
+ .custody-print-session--statement .custody-statement-page{
+  page:custody-employee-statement!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;
+  width:100%!important;min-width:0!important;min-height:260mm!important;height:auto!important;overflow:visible!important;
+  break-after:auto!important;page-break-after:auto!important
+ }
+ .custody-print-session--statement .custody-statement-page + .custody-statement-page{break-before:page!important;page-break-before:always!important}
+ .custody-print-session--statement .custody-statement-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ .custody-print-session--statement .custody-analysis-identity{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1mm!important;margin:0 0 1.2mm!important
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item{
+  display:grid!important;gap:.35mm!important;padding:1mm 1.2mm!important;border:.5pt solid #d2d9de!important;
+  border-radius:0!important;background:#fff!important
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item span{font-size:5.8pt!important}
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item strong{font-size:6.5pt!important;line-height:1.2!important}
+ .custody-print-session--statement .custody-analysis-summary-line{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:1mm 2mm!important;
+  margin:0 0 1.2mm!important;padding:1.2mm 1.8mm!important;border:0!important;border-right:1.5pt solid #167d82!important;
+  border-radius:0!important;background:#f5f7f8!important
+ }
+ .custody-print-session--statement .custody-analysis-summary-item{display:grid!important;gap:.2mm!important;white-space:normal!important}
+ .custody-print-session--statement .custody-analysis-summary-item>span{font-size:5.7pt!important}
+ .custody-print-session--statement .custody-analysis-summary-item strong{font-size:6.7pt!important}
+ .custody-print-session--statement .custody-analysis-details,
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-table-wrap,
+ .custody-print-session--statement .custody-analysis-details .custody-table-wrap{
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;
+  overflow:visible!important;overflow-x:visible!important;overflow-y:visible!important;scrollbar-width:none!important;
+  border:0!important;border-radius:0!important
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-table-wrap::-webkit-scrollbar,
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-table-wrap *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table{
+  display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;
+  border-collapse:collapse!important;overflow:visible!important
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  padding:1mm 1.2mm!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:top!important
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(1){width:24%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(2){width:14%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(3){width:34%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(4){width:12%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(5){width:16%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(3){white-space:normal!important}
+ .custody-print-session--statement .custody-analysis-page .custody-statement-footer{margin-top:1.5mm!important}
+ .custody-print-session--statement .custody-analysis-page .custody-statement-copyright{
+  margin-top:auto!important;padding-top:1.5mm!important;min-height:5mm!important;border-top:.5pt solid #cbd3d9!important;
+  color:#374151!important;font-size:6pt!important;text-align:center!important
  }
  .custody-print-session--statement .custody-statement-rights{display:none!important}
 }
