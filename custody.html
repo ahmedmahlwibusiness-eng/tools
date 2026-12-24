@@ -9,31 +9,67 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=51">
-<link rel="stylesheet" href="assets/custody.css?v=12">
+<link rel="stylesheet" href="assets/custody.css?v=13">
 </head>
 <body>
 <div id="chrome"></div>
 <main class="wrap custody-page">
-  <header class="custody-hero">
-    <div><span class="custody-kicker">OPERATIONS / إدارة الأصول</span><h1>إدارة عهد الموظفين</h1><p>إدارة الموظفين والأصناف وسندات التسليم والإرجاع والنقل مع سجل تدقيق مركزي.</p></div>
-    <div class="custody-hero-mark" aria-hidden="true">C</div>
-  </header>
   <div id="custody-notice" class="custody-notice" role="status" aria-live="polite">جارٍ التحقق من صلاحية الدخول…</div>
   <section id="custody-app" hidden>
-    <div class="custody-toolbar">
-      <div><strong id="custody-user"></strong><small id="custody-role">مستخدم مركز الأدوات</small></div>
-      <button class="btn" id="custody-refresh" type="button">تحديث البيانات</button>
+    <div class="custody-shell" id="custody-shell">
+      <aside class="custody-sidebar" aria-label="التنقل في إدارة العهد">
+        <div class="custody-brand">
+          <span class="custody-brand-mark" aria-hidden="true">ع</span>
+          <span class="custody-brand-copy"><strong>إدارة العهد</strong><small>مركز الأدوات</small></span>
+        </div>
+        <nav class="custody-nav" id="custody-tabs" aria-label="وحدات إدارة العهد">
+          <div class="custody-nav-group">
+            <span class="custody-nav-group-title">الرئيسية</span>
+            <button class="is-active" type="button" data-tab="dashboard" title="لوحة المعلومات"><span class="custody-nav-icon" aria-hidden="true">▦</span><span class="custody-nav-label">لوحة المعلومات</span></button>
+          </div>
+          <div class="custody-nav-group">
+            <span class="custody-nav-group-title">بيانات العهد</span>
+            <button type="button" data-tab="employees" title="دليل الموظفين"><span class="custody-nav-icon" aria-hidden="true">♙</span><span class="custody-nav-label">دليل الموظفين</span></button>
+            <button type="button" data-tab="items" title="دليل الأصناف"><span class="custody-nav-icon" aria-hidden="true">▤</span><span class="custody-nav-label">دليل الأصناف</span></button>
+          </div>
+          <div class="custody-nav-group">
+            <span class="custody-nav-group-title">حركات العهد</span>
+            <button type="button" data-tab="documents" data-filter="" title="جميع السندات"><span class="custody-nav-icon" aria-hidden="true">⇄</span><span class="custody-nav-label">جميع السندات</span></button>
+          </div>
+          <div class="custody-nav-group">
+            <span class="custody-nav-group-title">المراجعة والاعتماد</span>
+            <button type="button" data-tab="documents" data-filter="submitted" title="بانتظار الاعتماد"><span class="custody-nav-icon" aria-hidden="true">◷</span><span class="custody-nav-label">بانتظار الاعتماد</span><span class="custody-nav-count" data-count-for="submitted">0</span></button>
+            <button type="button" data-tab="documents" data-filter="returned" title="معادة للتعديل"><span class="custody-nav-icon" aria-hidden="true">↶</span><span class="custody-nav-label">معادة للتعديل</span><span class="custody-nav-count" data-count-for="returned">0</span></button>
+            <button type="button" data-tab="documents" data-filter="draft" title="المسودات"><span class="custody-nav-icon" aria-hidden="true">✎</span><span class="custody-nav-label">المسودات</span><span class="custody-nav-count" data-count-for="draft">0</span></button>
+            <button type="button" data-tab="documents" data-filter="approved" title="السندات المعتمدة"><span class="custody-nav-icon" aria-hidden="true">✓</span><span class="custody-nav-label">السندات المعتمدة</span><span class="custody-nav-count" data-count-for="approved">0</span></button>
+          </div>
+          <div class="custody-nav-group">
+            <span class="custody-nav-group-title">التقارير والرقابة</span>
+            <button type="button" data-tab="reports" title="التقارير"><span class="custody-nav-icon" aria-hidden="true">▥</span><span class="custody-nav-label">التقارير وكشوف الحساب</span></button>
+            <button type="button" data-tab="audit" data-admin="true" title="سجل التدقيق"><span class="custody-nav-icon" aria-hidden="true">◉</span><span class="custody-nav-label">سجل التدقيق</span></button>
+            <button type="button" data-tab="permissions" data-admin="true" title="الصلاحيات"><span class="custody-nav-icon" aria-hidden="true">⚙</span><span class="custody-nav-label">الصلاحيات والإدارة</span></button>
+          </div>
+        </nav>
+        <div class="custody-sidebar-user">
+          <span class="custody-user-avatar" aria-hidden="true">م</span>
+          <span class="custody-sidebar-user-copy"><strong id="custody-user">المستخدم</strong><small id="custody-role">مستخدم مركز الأدوات</small></span>
+        </div>
+      </aside>
+      <button class="custody-sidebar-backdrop" id="custody-sidebar-backdrop" type="button" aria-label="إغلاق القائمة"></button>
+      <div class="custody-main">
+        <header class="custody-topbar">
+          <div class="custody-heading-wrap">
+            <button class="custody-menu-toggle" id="custody-menu-toggle" type="button" aria-label="طي أو فتح القائمة" aria-expanded="true">☰</button>
+            <div class="custody-page-heading">
+              <span>مركز الأدوات <span aria-hidden="true">/</span> إدارة عهد الموظفين</span>
+              <h1 id="custody-page-title">لوحة المعلومات</h1>
+            </div>
+          </div>
+          <button class="btn custody-refresh" id="custody-refresh" type="button"><span aria-hidden="true">↻</span> تحديث البيانات</button>
+        </header>
+        <section id="custody-panel" class="custody-panel" aria-live="polite"></section>
+      </div>
     </div>
-    <nav class="custody-tabs" id="custody-tabs" aria-label="وحدات إدارة العهد">
-      <button class="is-active" data-tab="dashboard">لوحة المعلومات</button>
-      <button data-tab="employees">الموظفون</button>
-      <button data-tab="items">الأصناف</button>
-      <button data-tab="documents">حركات العهد</button>
-      <button data-tab="reports">التقارير</button>
-      <button data-tab="audit" data-admin="true">سجل التدقيق</button>
-      <button data-tab="permissions" data-admin="true">الصلاحيات</button>
-    </nav>
-    <section id="custody-panel" class="custody-panel"></section>
   </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
@@ -41,6 +77,6 @@
 <script src="assets/config.js?v=10"></script>
 <script src="assets/core.js?v=86"></script>
 <script>TG.init()</script>
-<script src="assets/custody.js?v=31"></script>
+<script src="assets/custody.js?v=32"></script>
 </body>
 </html>
