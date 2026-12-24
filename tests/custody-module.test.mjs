@@ -137,6 +137,9 @@ test("custody print letterhead is separately editable and centrally stored", () 
   assert.ok(store.includes("650 كيلوبايت"));
   assert.ok(store.includes("hasLogo:!!value.logoDataUrl"));
   assert.ok(page.includes('data-tab="printSettings"'));
+  assert.ok(ui.includes(String.fromCharCode(36,36) + "('[data-tab=\"printSettings\"]').forEach("));
+  assert.ok(store.includes("clean.logoDataUrl=logo;"));
+  assert.ok(!store.includes("DELETE FROM custody_settings"));
   assert.ok(ui.includes("async function renderPrintSettings()"));
   assert.ok(ui.includes("اختيار صورة الشعار"));
   assert.ok(ui.includes("حفظ بيانات الترويسة والشعار"));
