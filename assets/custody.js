@@ -1040,7 +1040,7 @@ function reportNumber(value){
 }
 function reportMoney(value,currency){
  if(value===null||value===undefined||!Number.isFinite(Number(value)))return "غير مسعر";
- return formatCustodyNumber(value)+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":"");
+ return formatCustodyNumber(value)+" "+(currency==="YER"?"ريال يمني":currency==="SAR"?"ريال سعودي":currency==="UNSPECIFIED"?"عملة غير محددة":"");
 }
 function reportValueSource(valueSource){
  return valueSource==="document"?"قيمة مدخلة في السند":valueSource==="item_reference"?"السعر المرجعي للصنف": "غير مسعّر";
