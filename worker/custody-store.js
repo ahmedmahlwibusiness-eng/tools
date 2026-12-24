@@ -34,6 +34,7 @@ function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 // Portrait report currency cells use compact numeric amounts under their own currency headings.
 // Test asset reference is aligned with custody.js v42 for the portrait aggregate print release.
 // Aggregate custody report now keeps its letterhead on page one and exports a two-sheet Excel workbook.
+// Print isolation release: render from a body-level clone, eliminate the blank cover page, and preserve the vertical copyright on every sheet.
 export class CustodyStore {
   constructor(ctx, env) {
     this.ctx=ctx; this.env=env; this.sql=ctx.storage.sql;
