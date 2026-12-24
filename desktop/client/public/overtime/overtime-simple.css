@@ -1,0 +1,43 @@
+
+.ot-summary-total{margin:14px 0 0;color:#728491;font-size:13px}.ot-summary-total b{color:#17445a;font-size:19px}
+.ot-home-actions-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ot-home-action{display:grid;gap:8px;text-align:right;border:1px solid #dfe9ed;background:linear-gradient(145deg,#fff,#f5faf9);border-radius:13px;padding:18px;cursor:pointer;color:#1b3b52}
+.ot-home-action b{font-size:14px}.ot-home-action span{font-size:11px;line-height:1.8;color:#718391}
+.ot-period-form{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+.ot-quick-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.ot-quick-section-head h3{margin:0 0 4px}.ot-quick-section-head p{margin:0}
+.ot-quick-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 1.4fr 36px;gap:10px;align-items:end;padding:12px;margin:10px 0;border:1px solid #e4ebef;background:#fbfcfd;border-radius:12px}
+.ot-row-purpose{min-width:180px}
+.ot-row-remove{height:40px;width:36px;border:1px solid #edd4d0;background:#fff5f3;color:#a34435;border-radius:9px;font-size:22px;cursor:pointer}
+.ot-quick-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid #e8edf1}
+.ot-quick-footer .ot-note{max-width:760px;margin:0}
+.ot-detail-summary{display:flex;gap:24px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;background:#f5f8fa;border-radius:10px;color:#637888;font-size:12px}
+.ot-detail-summary b{color:#1b4d65;font-size:15px}
+.ot-report-filter{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;padding:14px;margin-bottom:18px;background:#f8fafb;border:1px solid #e7edf1;border-radius:12px}
+.ot-report-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ot-admin-tabs{display:flex;gap:7px;overflow:auto;margin:0 0 18px;padding:2px 0 10px}
+.ot-admin-tabs button{border:1px solid #dce5ed;background:#fff;color:#496174;border-radius:9px;padding:9px 13px;white-space:nowrap;cursor:pointer;font-size:12px}
+.ot-admin-tabs button.active{background:#e4f2ef;color:#08766f;border-color:#bcdcd5;font-weight:800}
+.ot-admin-forms{align-items:start}
+.ot-subcard{padding:16px;border:1px solid #e5ebef;border-radius:12px;background:#fbfcfd;margin-bottom:14px}
+.ot-subcard h3{margin:0 0 14px;color:#1b3b52}
+.ot-subcard .ot-form{margin-bottom:12px}
+.ot-dept-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ot-alert{border:1px solid #f0ddbd}
+@media(max-width:1000px){
+ .ot-quick-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ot-row-remove{grid-column:1/-1;width:100%;height:34px}
+ .ot-period-form,.ot-report-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ot-home-actions-grid{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+ .ot-quick-row,.ot-period-form,.ot-report-filter{grid-template-columns:1fr}
+ .ot-row-remove{grid-column:auto}
+ .ot-quick-footer{align-items:stretch}
+ .ot-quick-footer .ot-button{width:100%}
+ .ot-detail-summary{gap:10px;flex-direction:column}
+}
+@media print{
+ .ot-report-tools,.ot-card-head .ot-pill{display:none!important}
+ .ot-report-filter{display:none!important}
+}
