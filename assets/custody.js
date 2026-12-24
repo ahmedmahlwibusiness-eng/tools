@@ -1321,8 +1321,8 @@ function renderAggregateReport(container,mergeInput){
     index+1,
     row.employee.employeeNo||'—',
     row.employee.employeeName||'—',
-    reportMoney(yer.totalValue||0,'YER'),
-    reportMoney(sar.totalValue||0,'SAR'),
+    formatCustodyNumber(yer.totalValue||0),
+    formatCustodyNumber(sar.totalValue||0),
     show
    ];
   });
@@ -1336,8 +1336,8 @@ function renderAggregateReport(container,mergeInput){
   [
    '','',
    'الإجمالي العام',
-   reportMoney(totals.YER,'YER'),
-   reportMoney(totals.SAR,'SAR'),
+   formatCustodyNumber(totals.YER),
+   formatCustodyNumber(totals.SAR),
    ''
   ].forEach(function(value,index){
    var cell=el('td',{text:value});
