@@ -148,14 +148,24 @@ test("analytical employee statement uses compact metadata and one unified table 
   assert.ok(css.includes(".custody-analysis-details .custody-table th:nth-child(3)"));
   assert.ok(css.includes(".custody-print-session--statement .custody-analysis-details .custody-table"));
 });
-test("analytical statement only shows a merge note when duplicate items are actually merged", () => {
+test("analytical statement merges repeated items into voucher-detail chunks without hiding movements", () => {
   assert.ok(ui.includes("var mergedItemCount=0"));
   assert.ok(ui.includes("itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1)"));
   assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("analyticalItemCell(g.itemName,g.documents)"));
-  assert.ok(ui.includes("custody-analysis-document-count"));
-  assert.ok(ui.includes("عدد السندات: "));
+  assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
+  assert.ok(ui.includes("function analyticalMergedVoucherCell(entry)"));
+  assert.ok(ui.includes("group.entries=new Map()"));
+  assert.ok(ui.includes("var documentKey=String(m.documentId||m.documentNo||('movement-'+index))"));
+  assert.ok(ui.includes("var CHUNK_SIZE=3"));
+  assert.ok(ui.includes("analyticalItemCell(group.itemName,firstChunk?0:chunkIndex+1)"));
+  assert.ok(ui.includes("entry.types.join('، ')||'—'"));
+  assert.ok(ui.includes("الكمية: '+reportNumber(entry.signedQuantity)"));
+  assert.ok(ui.includes("custody-analysis-merged-row"));
   assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
+  assert.ok(ui.includes("تفاصيل كل سند ونوع حركته وبيانه ومرجعه"));
+  assert.ok(css.includes(".custody-analysis-merged-table"));
+  assert.ok(css.includes("break-inside:avoid-page!important"));
+  assert.ok(css.includes("display:table-header-group!important"));
 });
 test("employee statement print keeps currency totals with details and shows rights on every currency page", () => {
   assert.ok(ui.includes("custody-statement-rights"));
