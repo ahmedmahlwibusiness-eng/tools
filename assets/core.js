@@ -198,6 +198,94 @@ function today(d){d=d||new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-
 function on(key,def){var v=C[key]===undefined?def:C[key];return !/^(لا|no|false|0|إخفاء|اخفاء)$/i.test(v)}
 var toastEl,toastT;
 function toast(msg,action,fn){if(toastEl)toastEl.remove();clearTimeout(toastT);toastEl=el('div',{'class':'toast',role:'status'},[msg,action?el('button',{type:'button',text:action,onclick:function(){fn();toastEl.remove()}}):null]);($('dialog[open]:last-of-type')||B).appendChild(toastEl);toastT=setTimeout(function(){toastEl.remove()},action?9000:2800)}
+var tgErrorDialog=null,tgErrorMessageNode=null,tgErrorDetailsNode=null,tgErrorSourceNode=null,tgErrorQueue=[],tgErrorLastSignature='',tgErrorLastTime=0;
+function rawErrorText(error){
+ if(error&&typeof error==='object'){
+  if(error.stack)return String(error.stack);
+  if(error.message)return String(error.message);
+  try{return JSON.stringify(error)}catch(e){}
+ }
+ return String(error||'');
+}
+function friendlyErrorText(raw){
+ var value=String(raw||'').trim();
+ if(/signedQuantity\s+is\s+not\s+defined/i.test(value))return'تعذّر إعداد تقرير حركة العهد بسبب خلل في احتساب الكمية المرتبطة بالسند. حدّث الصفحة ثم أعد المحاولة.';
+ if(/failed to fetch|networkerror|load failed|network request failed|connection (?:refused|reset|lost)/i.test(value))return'تعذّر الاتصال بالخدمة المطلوبة. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+ if(/permission denied|unauthorized|forbidden|\b401\b|\b403\b|insufficient permission/i.test(value))return'لا تملك صلاحية تنفيذ هذه العملية، أو انتهت جلسة الدخول. سجّل الدخول مجدداً أو راجع صلاحياتك.';
+ if(/timeout|timed out|\b5\d\d\b|service unavailable|gateway/i.test(value))return'استغرقت الخدمة وقتاً أطول من المعتاد أو أنها غير متاحة مؤقتاً. أعد المحاولة بعد قليل.';
+ if(/auth\/network-request-failed|firebase.*network/i.test(value))return'تعذّر الاتصال بخدمة تسجيل الدخول. تحقق من اتصال الإنترنت ثم أعد المحاولة.';
+ if(/[؀-ۿ]/.test(value)&&!/(?:ReferenceError|TypeError|SyntaxError|is not defined|undefined)/i.test(value))return value.slice(0,900);
+ return'حدث خطأ غير متوقع أثناء تنفيذ العملية. أعد المحاولة، وإذا تكرر الخلل فتواصل مع مسؤول النظام.';
+}
+function createErrorDialog(){
+ if(tgErrorDialog)return;
+ var style=D.getElementById('tg-global-error-style');
+ if(!style){
+  style=el('style',{id:'tg-global-error-style'});
+  style.textContent='.tg-error-dialog{width:min(480px,calc(100% - 28px));max-width:480px;max-height:85vh;padding:0;border:1px solid #e7b7b7;border-radius:20px;background:var(--card,#fff);color:var(--text,#17283c);box-shadow:0 24px 80px #07172b45;overflow:auto}.tg-error-dialog::backdrop{background:rgba(8,18,32,.58);backdrop-filter:blur(3px)}.tg-error-card{padding:24px;direction:rtl;text-align:right;font-family:inherit}.tg-error-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}.tg-error-mark{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:#fde8e8;color:#a52828;font-size:25px;font-weight:800}.tg-error-title{margin:0;font-size:1.12rem;font-weight:800;color:var(--text,#17283c)}.tg-error-source{display:block;margin-top:3px;font-size:.75rem;color:var(--muted,#788596)}.tg-error-message{margin:0 0 18px;line-height:1.9;font-size:.94rem;color:var(--text,#17283c);overflow-wrap:anywhere}.tg-error-details{margin:-4px 0 18px;color:var(--muted,#687789);font-size:.78rem}.tg-error-details summary{cursor:pointer;font-weight:650}.tg-error-details pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;padding:9px;border-radius:9px;background:var(--surface,#f2f4f8);font:11px/1.5 monospace}.tg-error-actions{display:flex;justify-content:flex-start}.tg-error-close{min-height:42px;padding:9px 22px;border:0;border-radius:11px;background:var(--primary,#183a58);color:#fff;font:inherit;font-weight:700;cursor:pointer}.tg-error-close:focus-visible{outline:3px solid #64a9e8;outline-offset:3px}@media(max-width:480px){.tg-error-card{padding:18px}.tg-error-dialog{border-radius:16px}}';
+  D.head.appendChild(style);
+ }
+ tgErrorDialog=el('dialog',{'class':'tg-error-dialog',dir:'rtl',role:'alertdialog','aria-modal':'true','aria-labelledby':'tg-error-title','aria-describedby':'tg-error-message'});
+ var card=el('div',{'class':'tg-error-card'});
+ var head=el('div',{'class':'tg-error-head'});
+ head.appendChild(el('span',{'class':'tg-error-mark','aria-hidden':'true',text:'!'}));
+ var heading=el('div',{});
+ heading.appendChild(el('h2',{id:'tg-error-title','class':'tg-error-title',text:'حدث خطأ'}));
+ tgErrorSourceNode=el('small',{'class':'tg-error-source',text:'مركز الأدوات'});
+ heading.appendChild(tgErrorSourceNode);head.appendChild(heading);
+ tgErrorMessageNode=el('p',{id:'tg-error-message','class':'tg-error-message'});
+ var details=el('details',{'class':'tg-error-details'});
+ details.appendChild(el('summary',{text:'تفاصيل إضافية للمسؤول'}));
+ tgErrorDetailsNode=el('pre',{});details.appendChild(tgErrorDetailsNode);
+ var close=el('button',{type:'button','class':'tg-error-close',text:'إغلاق الرسالة'});
+ close.addEventListener('click',function(){if(tgErrorDialog&&tgErrorDialog.open)tgErrorDialog.close()});
+ card.appendChild(head);card.appendChild(tgErrorMessageNode);card.appendChild(details);
+ card.appendChild(el('div',{'class':'tg-error-actions'},[close]));
+ tgErrorDialog.appendChild(card);B.appendChild(tgErrorDialog);
+ tgErrorDialog.addEventListener('close',function(){presentNextError()});
+}
+function presentNextError(){
+ if(!tgErrorDialog||tgErrorDialog.open||!tgErrorQueue.length)return;
+ var next=tgErrorQueue.shift();
+ tgErrorMessageNode.textContent=next.message;
+ tgErrorDetailsNode.textContent=next.detail||'لا تتوفر تفاصيل إضافية.';
+ tgErrorSourceNode.textContent=next.source||'مركز الأدوات';
+ try{tgErrorDialog.showModal()}catch(error){tgErrorDialog.setAttribute('open','');}
+}
+function showError(error,meta){
+ try{
+  var raw=rawErrorText(error),signature=raw.slice(0,500),now=Date.now();
+  if(signature&&signature===tgErrorLastSignature&&now-tgErrorLastTime<1800)return;
+  tgErrorLastSignature=signature;tgErrorLastTime=now;
+  tgErrorQueue.push({message:friendlyErrorText(raw),detail:raw,source:meta&&meta.source?String(meta.source):'مركز الأدوات'});
+  createErrorDialog();presentNextError();
+ }catch(internalError){
+  if(window.console&&console.error)console.error('Global error dialog failed',internalError,error);
+ }
+}
+function isFailureFeedback(message){
+ return /^(?:حدث خطأ|خطأ(?:\s|:|：)|تعذّر|تعذر|فشل|لم يتم|لم ينجح|لا يمكن|غير قادر|انتهت جلسة|failed\b|error\b|referenceerror\b|typeerror\b|syntaxerror\b|networkerror\b|unauthorized\b|forbidden\b)/i.test(String(message||'').trim());
+}
+function installGlobalErrorHandlers(){
+ if(window.__TG_GLOBAL_ERROR_HANDLERS__)return;
+ window.__TG_GLOBAL_ERROR_HANDLERS__=true;
+ window.addEventListener('error',function(event){
+  var target=event&&event.target;
+  if(target&&target!==window&&/^(SCRIPT|LINK)$/i.test(target.tagName||'')){
+   var resource=target.src||target.href||'مورد من موارد الصفحة';
+   showError('تعذّر تحميل ملف مطلوب من مركز الأدوات. تحقق من الاتصال ثم حدّث الصفحة.',{source:'تحميل موارد الصفحة: '+resource});
+   return;
+  }
+  if(event&&(event.error||event.message))showError(event.error||event.message,{source:'خطأ أثناء تشغيل الصفحة'});
+ },true);
+ window.addEventListener('unhandledrejection',function(event){
+  showError(event&&event.reason?event.reason:'تعذّر إكمال طلب غير متوقع.',{source:'خطأ أثناء تنفيذ طلب'});
+ });
+}
+function toast(msg,action,fn,kind){
+ if(kind==='error'||isFailureFeedback(msg)){showError(msg,{source:'مركز الأدوات'});return}
+ if(toastEl)toastEl.remove();clearTimeout(toastT);toastEl=el('div',{'class':'toast',role:'status'},[msg,action?el('button',{type:'button',text:action,onclick:function(){fn();toastEl.remove()}}):null]);($('dialog[open]:last-of-type')||B).appendChild(toastEl);toastT=setTimeout(function(){toastEl.remove()},action?9000:2800)
+}
 function copy(t){var done=function(){toast('تم النسخ ✓')};var old=function(){var a=el('textarea',{});a.value=t;B.appendChild(a);a.select();try{D.execCommand('copy');done()}catch(e){toast('تعذر النسخ')}a.remove()};if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,old);else old()}
 
 /* تنتقل الجلسة من المدونة عبر تذكرة قصيرة أحادية الاستخدام، لا عبر عنوان الصفحة. */
@@ -1740,5 +1828,6 @@ function init(){
  }).catch(function(){});
 }
 
-window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
+installGlobalErrorHandlers();
+window.TG={D:D,H:H,B:B,$:$,$:$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,showError:showError,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
 })();

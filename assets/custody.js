@@ -13,6 +13,11 @@ var PERM_LABELS={
  'reports.view':'عرض التقارير','audit.view':'عرض سجل التدقيق','permissions.manage':'إدارة الصلاحيات'
 };
 function setNotice(message,kind){
+ if(kind==='error'&&typeof TG.showError==='function'){
+  notice.hidden=true;
+  TG.showError(message,{source:'إدارة العهد'});
+  return;
+ }
  notice.hidden=false;
  notice.textContent=String(message||'');
  notice.className='custody-notice'+(kind?' '+kind:'');
@@ -1472,6 +1477,8 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
   });
   var group=grouped.get(itemKey);
   var movementQuantity=Math.abs(Number(m.quantity||0));
+  var signedQuantity=m.signedQuantity!==null&&m.signedQuantity!==undefined&&m.signedQuantity!==''?Number(m.signedQuantity):NaN;
+  if(!Number.isFinite(signedQuantity))signedQuantity=m.direction==='in'?movementQuantity:-movementQuantity;
   if(m.direction==='in')group.incomingQuantity+=movementQuantity;
   if(m.direction==='out')group.outgoingQuantity+=movementQuantity;
   group.balanceQuantity=Number(m.balanceQuantity||0);

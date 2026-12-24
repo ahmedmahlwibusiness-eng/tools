@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=64"));
+  assert.ok(page.includes("assets/custody.js?v=65"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -164,6 +164,8 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(ui.includes("entries:new Map()"));
   assert.ok(ui.includes("var documentKey=String(m.documentId||m.documentNo||('movement-'+index))"));
   assert.ok(ui.includes("var rows=[],CHUNK_SIZE=3"));
+  assert.ok(rows.includes("var signedQuantity=m.signedQuantity!==null&&m.signedQuantity!==undefined&&m.signedQuantity!==''?Number(m.signedQuantity):NaN;"));
+  assert.ok(rows.includes("if(!Number.isFinite(signedQuantity))signedQuantity=m.direction==='in'?movementQuantity:-movementQuantity;"));
   assert.ok(ui.includes("analyticalReportItemCell(group.itemCode,group.itemName,firstChunk?0:chunkIndex+1)"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.incomingQuantity):'—'"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.outgoingQuantity):'—'"));
@@ -211,7 +213,7 @@ test("custody print letterhead is separately editable and centrally stored", () 
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
   assert.ok(page.includes("assets/custody.css?v=41"));
-  assert.ok(page.includes("assets/custody.js?v=64"));
+  assert.ok(page.includes("assets/custody.js?v=65"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -586,7 +588,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=41"));
-  assert.ok(page.includes("assets/custody.js?v=64"));
+  assert.ok(page.includes("assets/custody.js?v=65"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -761,7 +763,7 @@ test("employee custody analytical statements use the approved automatic A4 portr
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
   assert.ok(page.includes('custody.css?v=41'));
-  assert.ok(page.includes('custody.js?v=64'));
+  assert.ok(page.includes('custody.js?v=65'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, quantities and running balance without narration", () => {
@@ -809,7 +811,7 @@ test("custody analytical report uses Steel World blue and red visual identity", 
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes("@page custody-employee-statement-landscape"));
   assert.ok(page.includes("custody.css?v=41"));
-  assert.ok(page.includes("custody.js?v=64"));
+  assert.ok(page.includes("custody.js?v=65"));
 });
 
 
@@ -825,7 +827,7 @@ test("merged custody voucher details show voucher date reference type and amount
   assert.ok(css.includes("width:42%!important"));
   assert.ok(css.includes("width:34%!important"));
   assert.ok(page.includes("custody.css?v=41"));
-  assert.ok(page.includes("custody.js?v=64"));
+  assert.ok(page.includes("custody.js?v=65"));
 });
 
 
@@ -849,5 +851,14 @@ test("Steel World custody statement uses the official logo, a compact combined i
   assert.ok(css.includes("#214d96"));
   assert.ok(css.includes("#e3262e"));
   assert.ok(page.includes("custody.css?v=41"));
-  assert.ok(page.includes("custody.js?v=64"));
+  assert.ok(page.includes("custody.js?v=65"));
+});
+
+ 
+test("the tools center displays Arabic dismissible dialogs for runtime and promise errors", () => {
+  assert.ok(core.includes("function showError(error,meta)"));
+  assert.ok(core.includes("role:'alertdialog'"));
+  assert.ok(core.includes("unhandledrejection"));
+  assert.ok(core.includes("tg-error-close"));
+  assert.ok(core.includes("showError:showError"));
 });
