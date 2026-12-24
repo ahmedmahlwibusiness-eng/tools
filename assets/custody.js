@@ -1313,7 +1313,7 @@ async function refresh(){
  syncCustodyNavigation();
  await renderTab();
 }
-$('#custody-tabs button').forEach(function(b){b.addEventListener('click',function(){openCustodyTab(b.dataset.tab,b.dataset.filter||'')})});
+Array.prototype.forEach.call(D.querySelectorAll('#custody-tabs button'),function(b){b.addEventListener('click',function(){openCustodyTab(b.dataset.tab,b.dataset.filter||'')})});
 var menuToggle=$('#custody-menu-toggle'),sidebarBackdrop=$('#custody-sidebar-backdrop'),custodyShell=$('#custody-shell');
 if(menuToggle&&custodyShell)menuToggle.addEventListener('click',function(){
  if(window.innerWidth<=760){custodyShell.classList.toggle('is-open');menuToggle.setAttribute('aria-expanded',custodyShell.classList.contains('is-open')?'true':'false')}
