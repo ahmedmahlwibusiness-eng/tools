@@ -1426,7 +1426,26 @@ function renderAggregateReport(container,mergeInput){
   var printButton=button('معاينة / طباعة الكشف الإجمالي',function(){
    printedBy.textContent=(state.data&&state.data.actor&&state.data.actor.name)||'مستخدم مركز الأدوات';
    printedAt.textContent=fmt(new Date().toISOString());
-   window.print();
+   var printArea=el('div',{className:'custody-aggregate-print-area'});
+   printArea.appendChild(printPages.cloneNode(true));
+   D.body.appendChild(printArea);
+   var cleanupDone=false,cleanupTimer=0;
+   function cleanupAggregatePrint(){
+    if(cleanupDone)return;
+    cleanupDone=true;
+    if(cleanupTimer)window.clearTimeout(cleanupTimer);
+    window.removeEventListener('afterprint',cleanupAggregatePrint);
+    printArea.remove();
+   }
+   window.addEventListener('afterprint',cleanupAggregatePrint,{once:true});
+   cleanupTimer=window.setTimeout(cleanupAggregatePrint,60000);
+   try{
+    window.print();
+    setNotice('تم تجهيز الكشف للطباعة. ألغِ خيار «رؤوس وتذييلات» في نافذة الطباعة لإزالة بيانات المتصفح المكررة.','success');
+   }catch(printError){
+    cleanupAggregatePrint();
+    setNotice('تعذّرت الطباعة: '+(printError.message||'يرجى السماح للمتصفح بفتح نافذة الطباعة.'),'error');
+   }
   },'primary');
   printActions.appendChild(printButton);
   var excelButton=button('تنزيل الكشف Excel',async function(){
@@ -1485,10 +1504,6 @@ function renderAggregateReport(container,mergeInput){
   });
   printPages.appendChild(signatures);
 
-  var printFooter=el('div',{className:'custody-aggregate-print-footer'});
-  printFooter.appendChild(el('span',{text:'إدارة عهد الموظفين'}));
-  printFooter.appendChild(el('span',{text:'كشف إجمالي العهد لدى الموظفين'}));
-  printPages.appendChild(printFooter);
   container.appendChild(printActions);container.appendChild(printPages);
  }).catch(function(error){
   container.textContent='';
