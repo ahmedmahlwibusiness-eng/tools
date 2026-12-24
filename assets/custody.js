@@ -1536,7 +1536,7 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
    entry.unpricedQuantity+=unpriced;
   }
  });
- var rows=[];
+ var rows=[],CHUNK_SIZE=3;
  grouped.forEach(function(group){
   var entries=Array.from(group.entries.values()).map(function(entry){
    return {
@@ -1558,7 +1558,7 @@ function analyticalRows(movements,currency,mergeRepeated,orientation){
   var offset=0,chunkIndex=0;
   while(offset<entries.length){
    var chunk=[],chunkWeight=0;
-   while(offset<entries.length&&chunk.length<3){
+   while(offset<entries.length&&chunk.length<CHUNK_SIZE){
     var nextEntry=entries[offset];
     var nextWeight=analyticalEntryChunkWeight(nextEntry);
     if(chunk.length&&chunkWeight+nextWeight>7)break;
@@ -1696,7 +1696,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
   });
   itemOccurrences.forEach(function(count){if(count>1)mergedItemCount++});
  }
- if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم تجميع '+mergedItemCount+' صنف متكرر. تظهر تفاصيل كل سند ونوع حركته وتاريخه ومرجعه وبيانه، بينما يعرض صافي العدد والقيمة مرة واحدة لكل صنف.'}));
+ if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم تجميع '+mergedItemCount+' صنف متكرر. تظهر تفاصيل كل سند ونوع حركته وبيانه ومرجعه وتاريخه، بينما يعرض صافي العدد والقيمة مرة واحدة لكل صنف.'}));
  section.appendChild(detail);
  section.appendChild(statementCopyrightNode());
  return section;

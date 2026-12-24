@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=58"));
+  assert.ok(page.includes("assets/custody.js?v=60"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -136,7 +136,7 @@ test("analytical employee statement shows only employee identity and a unified c
   assert.ok(ui.includes("function analyticalItemCell(itemName,continuation)"));
   assert.ok(ui.includes("function analyticalNarrationCell(entries)"));
   assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
-  assert.ok(analytical.includes("custody-analysis-person-line"));
+  assert.ok(analytical.includes("custody-analysis-identity"));
   assert.ok(analytical.includes("statement.employee.employeeName"));
   assert.ok(analytical.includes("statement.employee.employeeNo"));
   assert.ok(analytical.includes("page.opening.totalValue"));
@@ -207,8 +207,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=35"));
-  assert.ok(page.includes("assets/custody.js?v=58"));
+  assert.ok(page.includes("assets/custody.css?v=37"));
+  assert.ok(page.includes("assets/custody.js?v=60"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -509,7 +509,7 @@ test("custody voucher print uses the shared isolated print host for draft, appro
   assert.ok(ui.includes("جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات"));
   assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
   assert.ok(ui.includes("if(printOnly){"));
-  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage)"));
+  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage,options)"));
   assert.ok(ui.includes("printCustodyElement(printArea,'voucher'"));
   assert.ok(ui.includes("box.appendChild(button('طباعة',function(){showDocumentDetails(r,true)},'primary'))"));
   assert.ok(ui.includes("window.addEventListener('afterprint',cleanup,{once:true})"));
@@ -521,7 +521,7 @@ test("custody voucher print uses the shared isolated print host for draft, appro
 });
 test("employee statement and analytical statement both use the isolated print session", () => {
   assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز كشف حساب الموظف للطباعة.')"));
-  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.')"));
+  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.',{orientation:orientation})"));
   assert.ok(ui.includes("custody-statement-pages"));
   assert.ok(css.includes("body>.custody-print-session--statement>.custody-statement-pages"));
   assert.ok(css.includes(".custody-print-session--statement .custody-statement-page"));
@@ -578,8 +578,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=35"));
-  assert.ok(page.includes("assets/custody.js?v=58"));
+  assert.ok(page.includes("assets/custody.css?v=37"));
+  assert.ok(page.includes("assets/custody.js?v=60"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -634,7 +634,7 @@ test("system administrator can edit, submit and delete draft custody vouchers cr
 test("voucher, draft, approval and edited-document printing uses one isolated top-level print host", () => {
   assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
   assert.ok(ui.includes("if(printOnly){"));
-  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage)"));
+  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage,options)"));
   assert.ok(ui.includes("printCustodyElement(printArea,'voucher'"));
   assert.ok(ui.includes("printHost.appendChild(source.cloneNode(true))"));
   assert.ok(ui.includes("D.body.appendChild(printHost)"));
@@ -744,8 +744,8 @@ test("employee custody analytical statements support true A4 portrait and landsc
   assert.ok(ui.includes("data-orientation"));
   assert.ok(ui.includes("is-portrait"));
   assert.ok(ui.includes("is-landscape"));
-  assert.ok(ui.includes("analytical-detail-portrait"));
-  assert.ok(ui.includes("analytical-detail-landscape"));
+  assert.ok(ui.includes("custody-analysis-detail-portrait"));
+  assert.ok(ui.includes("custody-analysis-detail-landscape"));
   assert.ok(css.includes("@page custody-employee-statement-landscape"));
   assert.ok(css.includes("size:A4 landscape"));
   assert.ok(css.includes("body>.custody-print-session--statement.is-portrait"));
@@ -761,8 +761,8 @@ test("detailed custody statement preserves voucher, reference, asset, narration,
   assert.ok(ui.includes("movement.referenceNo"));
   assert.ok(ui.includes("movement.narration||movement.notes||'—'"));
   assert.ok(ui.includes("movement.balanceQuantity"));
-  assert.ok(ui.includes("movement.direction==='in'"));
-  assert.ok(ui.includes("movement.direction==='out'"));
+  assert.ok(ui.includes("m.direction==='in'"));
+  assert.ok(ui.includes("m.direction==='out'"));
   assert.ok(ui.includes("reportValueSource(movement.valueSource)"));
   assert.ok(ui.includes("قيمة الحركة"));
 });
