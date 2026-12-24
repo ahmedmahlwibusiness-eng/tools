@@ -9,7 +9,7 @@ var PERM_LABELS={
  'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين','employees.import':'استيراد الموظفين من Excel',
  'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف','items.import':'استيراد الأصناف من Excel',
  'documents.view':'عرض حركات العهد','documents.add':'إضافة سندات العهد','documents.edit':'تعديل المسودات',
- 'documents.delete':'حذف مستندات (غير معتمد)','documents.approve':'اعتماد السندات','documents.cancel':'إلغاء السندات',
+ 'documents.delete':'حذف مستندات (غير معتمد)','documents.approve':'اعتماد السندات','documents.cancel':'إلغاء الاعتماد أو السندات',
  'reports.view':'عرض التقارير','audit.view':'عرض سجل التدقيق','permissions.manage':'إدارة الصلاحيات'
 };
 function setNotice(message,kind){
