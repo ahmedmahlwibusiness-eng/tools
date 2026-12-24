@@ -1065,6 +1065,35 @@ export class CustodyStore {
         });
         return this.response({ok:true,message:"تم اعتماد المستند وتحديث رصيد العهد."},200);
       }
+      if(command==="revoke_approval_for_correction"){
+        const id=cleanText(input.id,100),reason=cleanText(input.reason,500);
+        if(reason.length<3) fail("سبب إلغاء الاعتماد وإعادة السند للتعديل إلزامي (3 أحرف على الأقل).");
+        this.require(actor,perms,"documents.cancel");
+        const before=this.getRecord(id,"documents");
+        if(before.status!=="approved") fail("يمكن إلغاء الاعتماد للسندات المعتمدة فقط.",409);
+        const balancesAfter=this.balances(id);
+        for(const [key,quantity] of balancesAfter.entries()){
+          if(quantity < -0.000001){
+            fail("لا يمكن إلغاء الاعتماد لأن حركة لاحقة استخدمت كمية من هذا السند. سوِّ الحركة اللاحقة أولاً ثم أعد المحاولة. الصنف/الموظف: "+key,409);
+          }
+        }
+        const now=nowIso();
+        const payload={
+          ...before,
+          returnReason:reason,
+          returnedAt:now,
+          returnedByName:actor.name,
+          approvalRevokedAt:now,
+          approvalRevokedByName:actor.name,
+          approvalRevocationReason:reason
+        };
+        this.ctx.storage.transactionSync(()=>{
+          this.sql.exec("UPDATE custody_records SET payload_json=?,status='returned',updated_by=?,updated_by_name=?,updated_at=?,revision=revision+1 WHERE record_id=? AND status='approved' AND is_deleted=0",
+            JSON.stringify(payload),actor.key,actor.name,now,id);
+          this.audit(id,"documents","approval_revoked_for_correction",actor,before,{...payload,status:"returned"},reason);
+        });
+        return this.response({ok:true,message:"تم إلغاء اعتماد السند وإعادته للتعديل، وعكس أثره على رصيد العهد."},200);
+      }
       if(command==="cancel"){
         const id=cleanText(input.id,100),reason=cleanText(input.reason,500);
         if(!reason) fail("سبب الإلغاء إلزامي.");
