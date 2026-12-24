@@ -1260,7 +1260,7 @@ function renderAnalyticalStatements(statements,container,mergeRepeated){
  });
  container.appendChild(pages);
 }
-function renderAggregateReport(container,mergeRepeated){
+function renderAggregateReport(container,mergeInput){
  container.textContent='';
  var loading=el('div',{className:'custody-notice',text:'جارٍ إعداد الكشف الإجمالي لجميع الموظفين…'});
  container.appendChild(loading);
@@ -1281,19 +1281,21 @@ function renderAggregateReport(container,mergeRepeated){
   summary.appendChild(metrics);container.appendChild(summary);
   var list=card('إجمالي عهد الموظفين','استخدم زر «عرض الكشف التحليلي» لعرض السندات والأصناف والكمية والمبلغ لكل موظف.');
   var detailHost=el('div',{className:'custody-statement-output custody-aggregate-detail'});
-  var expandedId='';
+  var expandedId='',expandedStatements=[];
+  if(mergeInput)mergeInput.addEventListener('change',function(){if(expandedStatements.length)renderAnalyticalStatements(expandedStatements,detailHost,mergeInput.checked)});
   var rows=employees.map(function(row){
    var currencies=row.currencies||{},yer=currencies.YER||{},sar=currencies.SAR||{},unspecified=currencies.UNSPECIFIED||{};
    var show=button('عرض الكشف التحليلي',async function(){
-    if(expandedId===row.employee.id){expandedId='';detailHost.textContent='';return}
+    if(expandedId===row.employee.id){expandedId='';expandedStatements=[];detailHost.textContent='';return}
     expandedId=row.employee.id;detailHost.textContent='جارٍ تحميل كشف '+row.employee.employeeName+'…';
     try{
      var statementResult=await api({command:'employee_statements',employeeIds:[row.employee.id]});
+     expandedStatements=statementResult.statements||[];
      detailHost.textContent='';
      var heading=el('div',{className:'custody-card'});
      heading.appendChild(el('h2',{text:'الكشف التحليلي — '+row.employee.employeeName}));
      detailHost.appendChild(heading);
-     renderAnalyticalStatements(statementResult.statements,detailHost,mergeRepeated);
+     renderAnalyticalStatements(expandedStatements,detailHost,mergeInput?mergeInput.checked:false);
     }catch(error){detailHost.textContent='';detailHost.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر تحميل كشف الموظف.'}))}
    },'primary');
    return [row.employee.employeeName+' — '+row.employee.employeeNo,
@@ -1304,7 +1306,9 @@ function renderAggregateReport(container,mergeRepeated){
   list.appendChild(detailHost);container.appendChild(list);
   var printActions=el('div',{className:'custody-actions custody-noprint'});
   printActions.appendChild(button('طباعة الكشف الإجمالي',function(){window.print()},'primary'));
-  container.insertBefore(printActions,summary);
+  var printPages=el('div',{className:'custody-statement-pages'});
+  printPages.appendChild(summary);printPages.appendChild(list);
+  container.appendChild(printActions);container.appendChild(printPages);
  }).catch(function(error){
   container.textContent='';
   container.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر إعداد الكشف الإجمالي.'}));
@@ -1328,11 +1332,10 @@ function renderReports(){
    var wrapper=el('div',{className:'custody-report-result'});
    var mergeLine=el('label',{className:'custody-report-toggle'});
    var merge=D.createElement('input');merge.type='checkbox';merge.checked=false;
-   mergeLine.appendChild(mergeLine.firstChild||D.createTextNode(''));
    mergeLine.appendChild(merge);mergeLine.appendChild(el('span',{text:'دمج الصنف المتكرر عند عرض كشف الموظف'}));
    wrapper.appendChild(mergeLine);
    var output=el('div',{className:'custody-aggregate-output'});wrapper.appendChild(output);contentHost.appendChild(wrapper);
-   renderAggregateReport(output,merge.checked);
+   renderAggregateReport(output,merge);
    return;
   }
   var panelCard=card('الكشف التحليلي','حدد موظفاً واحداً أو عدة موظفين أو اختر جميع الموظفين لإعداد كشوف تفصيلية منفصلة.');
