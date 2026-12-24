@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=87/);
-  assert.ok(page.includes("assets/custody.js?v=67"));
+  assert.ok(page.includes("assets/custody.js?v=68"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -121,7 +121,7 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(store.includes("movementValue:signedValue"));
   assert.ok(ui.includes("function makeReportEmployeePicker()"));
   assert.ok(ui.includes("تحديد جميع الموظفين"));
-  assert.ok(ui.includes("function analyticalRows(movements,currency,mergeRepeated,orientation)"));
+  assert.ok(ui.includes("function analyticalRows(movements,currency)"));
   assert.ok(ui.includes("if(mergedItemCount>0)"));
   assert.ok(ui.includes("الصنف (الكود - الاسم)"));
   assert.ok(ui.includes("تفاصيل السندات المرتبطة"));
@@ -148,39 +148,16 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(analytical.includes("page.totals.incomingQuantity"));
   assert.ok(analytical.includes("page.totals.outgoingQuantity"));
   assert.ok(analytical.includes("custody-report-detail-panel"));
-  assert.ok(analytical.includes("var analyticalHeaders=mergeRepeated?["));
+  assert.ok(analytical.includes("var analyticalHeaders=["));
   assert.ok(analytical.includes("orientation==='portrait'"));
   assert.ok(analytical.includes("page.closing.totalValue"));
   assert.ok(!rows.includes("movement.narration"));
   assert.ok(!rows.includes("البيان"));
   assert.ok(css.includes(".custody-report-employee-panel"));
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
-  assert.ok(css.includes(".custody-analysis-merged-table"));
-  assert.ok(css.includes(".custody-merged-detail-list"));
-});test("analytical statement merges repeated items into voucher-detail chunks without hiding movements", () => {
-  assert.ok(ui.includes("var mergedItemCount=0"));
-  assert.ok(ui.includes("itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1)"));
-  assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
-  assert.ok(ui.includes("function analyticalMergedVoucherCell(entry)"));
-  assert.ok(ui.includes("entries:new Map()"));
-  assert.ok(ui.includes("var documentKey=String(m.documentId||m.documentNo||('movement-'+index))"));
-  assert.ok(ui.includes("var rows=[],CHUNK_SIZE=3"));
-  assert.ok(ui.includes("analyticalReportItemCell(group.itemCode,group.itemName,firstChunk?0:chunkIndex+1)"));
-  assert.ok(ui.includes("firstChunk?reportNumber(group.incomingQuantity):'—'"));
-  assert.ok(ui.includes("firstChunk?reportNumber(group.outgoingQuantity):'—'"));
-  assert.ok(ui.includes("(entry.types||[]).join('، ')||'—'"));
-  assert.ok(ui.includes("الكمية: '+reportNumber(entry.signedQuantity)"));
-  assert.ok(ui.includes("custody-analysis-merged-row"));
-  assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
-  assert.ok(ui.includes("تفاصيل كل سند ونوع حركته ومرجعه"));
-  assert.ok(css.includes(".custody-analysis-merged-table"));
-  assert.ok(css.includes(".custody-report-sheet .custody-analysis-merged-table.custody-analysis-detail-portrait td:nth-child(4){width:24%!important}"));
-  assert.ok(css.includes(".custody-report-sheet .custody-analysis-merged-table.custody-analysis-detail-landscape td:nth-child(4){width:24%!important}"));
-  assert.ok(css.includes("break-inside:avoid-page!important"));
-  assert.ok(css.includes("display:table-header-group!important"));
-});
-test("employee statement print keeps currency totals and copyright with each currency report", () => {
+  assert.ok(css.includes(".custody-analysis-detail-standard"));
+  assert.ok(css.includes(".custody-report-item-code"));
+});test("employee statement print keeps currency totals and copyright with each currency report", () => {
   assert.ok(ui.includes("function statementCopyrightNode()"));
   assert.ok(ui.includes("reportCurrencyCode(page.currency)"));
   assert.ok(ui.includes("custody-statement-copyright"));
@@ -211,8 +188,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=43"));
-  assert.ok(page.includes("assets/custody.js?v=67"));
+  assert.ok(page.includes("assets/custody.css?v=44"));
+  assert.ok(page.includes("assets/custody.js?v=68"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -586,8 +563,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=43"));
-  assert.ok(page.includes("assets/custody.js?v=67"));
+  assert.ok(page.includes("assets/custody.css?v=44"));
+  assert.ok(page.includes("assets/custody.js?v=68"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -749,7 +726,7 @@ test("employee custody analytical statements use the approved automatic A4 portr
   assert.ok(ui.includes("custody-report-auto-status"));
   assert.ok(ui.includes("A4 أفقي"));
   assert.ok(ui.includes("A4 عمودي"));
-  assert.ok(ui.includes("function custodyStatementNeedsLandscape(statements,mergeRepeated)"));
+  assert.ok(ui.includes("function custodyStatementNeedsLandscape(statements)"));
   assert.ok(ui.includes("data-orientation"));
   assert.ok(ui.includes("is-portrait"));
   assert.ok(ui.includes("is-landscape"));
@@ -761,8 +738,8 @@ test("employee custody analytical statements use the approved automatic A4 portr
   assert.ok(css.includes("body>.custody-print-session--statement.is-landscape"));
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
-  assert.ok(page.includes('custody.css?v=43'));
-  assert.ok(page.includes('custody.js?v=67'));
+  assert.ok(page.includes('custody.css?v=44'));
+  assert.ok(page.includes('custody.js?v=68'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, quantities and running balance without narration", () => {
@@ -777,19 +754,19 @@ test("detailed custody statement preserves voucher, reference, asset, quantities
   assert.ok(ui.includes("قيمة الحركة"));
 });test("employee custody report automatically chooses orientation from each currency page layout", () => {
   assert.ok(ui.includes("reportOrientation:'auto'"));
-  assert.ok(ui.includes("custodyStatementNeedsLandscape(statements,mergeRepeated)"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(statements)"));
   assert.ok(ui.includes("pageMovementCount>1"));
   assert.ok(ui.includes("maxAssetName>36"));
   assert.ok(ui.includes("maxVouchersPerItem>1"));
-  assert.ok(ui.includes("orientation:'auto',statements:statements,mergeRepeated:mergeRepeated"));
+  assert.ok(ui.includes("orientation:'auto',statements:statements"));
   assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
-  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements,!!options.mergeRepeated)"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements)"));
   assert.ok(css.includes(".custody-report-auto-status"));
 });test("custody statement print resolves the correct paper orientation at click time without manual selection", () => {
   assert.ok(ui.includes("orientation:'auto',statements:statements,mergeRepeated:mergeRepeated"));
   assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
   assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements,!!options.mergeRepeated)"));
-  assert.ok(ui.includes("if(printOrientation!==orientation)renderAnalyticalStatements(statements,container,mergeRepeated)"));
+  assert.ok(ui.includes("if(printOrientation!==orientation)renderAnalyticalStatements(statements,container)"));
   assert.ok(ui.includes("printCustodyElement(currentPages,'statement'"));
   assert.ok(!ui.includes("button('عمودي A4'"));
   assert.ok(!ui.includes("button('أفقي A4'"));
@@ -803,31 +780,14 @@ test("custody analytical report uses Steel World blue and red visual identity", 
   assert.ok(!report.includes("custody-report-grand-total"));
   assert.ok(ui.includes("assets/steel-world-logo.webp"));
   assert.ok(ui.includes("custody-report-signatures"));
-  assert.ok(ui.includes("تقرير مدمج"));
+  assert.ok(ui.includes("text:'كشف حركة'"));
   assert.ok(css.includes(".custody-report-titlebar"));
   assert.ok(css.includes("#214d96"));
   assert.ok(css.includes("#e3262e"));
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes("@page custody-employee-statement-landscape"));
-  assert.ok(page.includes("custody.css?v=43"));
-  assert.ok(page.includes("custody.js?v=67"));
-});
-
-
-test("merged custody voucher details render compact cards and allocate a usable details column", () => {
-  const merged = ui.slice(ui.indexOf("function analyticalMergedDetailsCell("),ui.indexOf("function analyticalItemGroupKey"));
-  assert.ok(merged.includes("analyticalMergedVoucherCell(entry)"));
-  assert.ok(merged.includes("analyticalMergedAmountCell(entry,currency)"));
-  assert.ok(merged.includes("custody-merged-detail-list"));
-  assert.ok(merged.includes("custody-merged-voucher-card"));
-  assert.ok(!merged.includes("var nested=table("));
-  assert.ok(!merged.includes("custody-merged-detail-table"));
-  assert.ok(!merged.includes("entry.narration"));
-  assert.ok(css.includes(".custody-merged-voucher-card"));
-  assert.ok(css.includes("td:nth-child(4){width:24%!important}"));
-  assert.ok(css.includes("td:nth-child(8){width:19%!important}"));
-  assert.ok(page.includes("custody.css?v=43"));
-  assert.ok(page.includes("custody.js?v=67"));
+  assert.ok(page.includes("custody.css?v=44"));
+  assert.ok(page.includes("custody.js?v=68"));
 });
 
 
@@ -838,8 +798,8 @@ test("Steel World custody statement uses the official logo, a compact combined i
   assert.ok(report.includes("عالم الصلب للصناعات الحديدية"));
   assert.ok(report.includes("STEEL WORLD FOR STEEL INDUSTRIES"));
   assert.ok(!report.includes("custody-report-summary-panel"));
-  assert.ok(report.includes("الصنف (الكود - الاسم)"));
-  assert.ok(report.includes("الوحدة"));
+  assert.ok(report.includes("'رقم الصنف / اسم الصنف'"));
+  assert.ok(report.includes("'الوحدة'"));
   assert.ok(report.includes("colspan:'4'"));
   assert.ok(report.includes("page.totals.incomingQuantity"));
   assert.ok(report.includes("page.totals.outgoingQuantity"));
@@ -850,8 +810,8 @@ test("Steel World custody statement uses the official logo, a compact combined i
   assert.ok(ui.includes('return currency==="YER"?"YER":currency==="SAR"?"SAR":"—"'));
   assert.ok(css.includes("#214d96"));
   assert.ok(css.includes("#e3262e"));
-  assert.ok(page.includes("custody.css?v=43"));
-  assert.ok(page.includes("custody.js?v=67"));
+  assert.ok(page.includes("custody.css?v=44"));
+  assert.ok(page.includes("custody.js?v=68"));
 });
 
  
@@ -876,6 +836,22 @@ test("standard movement statement keeps voucher, movement type, stacked item cod
   assert.ok(css.includes(".custody-analysis-detail-standard .custody-report-item-code"));
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-landscape td:nth-child(3){width:20%!important}"));
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-portrait td:nth-child(3){width:23%!important}"));
-  assert.ok(page.includes("custody.css?v=43"));
-  assert.ok(page.includes("custody.js?v=67"));
+  assert.ok(page.includes("custody.css?v=44"));
+  assert.ok(page.includes("custody.js?v=68"));
+});
+
+ 
+test("custody reports expose only movement and balance report types with no merge option", () => {
+  assert.ok(ui.includes("button('كشف حركة العهد'"));
+  assert.ok(ui.includes("button('كشف أرصدة العهد'"));
+  assert.ok(!ui.includes("mergeRepeated"));
+  assert.ok(!ui.includes("دمج الصنف المتكرر"));
+  assert.ok(!ui.includes("mergeLine"));
+  assert.ok(ui.includes("function renderBalanceStatements(statements,container)"));
+  assert.ok(ui.includes("function renderBalanceStatementPage(page,statement)"));
+  assert.ok(ui.includes("renderBalanceStatements(expandedStatements,detailHost)"));
+  assert.ok(ui.includes("function analyticalRows(movements,currency)"));
+  assert.ok(css.includes(".custody-report-sheet .custody-balance-table"));
+  assert.ok(page.includes("custody.css?v=44"));
+  assert.ok(page.includes("custody.js?v=68"));
 });

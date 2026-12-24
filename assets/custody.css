@@ -3709,3 +3709,26 @@ dialog.custody-item-picker-dialog{
  .custody-print-session--statement .custody-report-sheet .custody-analysis-detail-standard .custody-report-item-code{font-size:6.8pt!important}
  .custody-print-session--statement .custody-report-sheet .custody-analysis-detail-standard .custody-report-item-name{font-size:6.6pt!important}
 }
+
+/* ===== Employee custody balance report ===== */
+.custody-report-sheet .custody-balance-table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl!important}
+.custody-report-sheet .custody-balance-table th,.custody-report-sheet .custody-balance-table td{
+ text-align:center!important;vertical-align:middle!important;overflow-wrap:anywhere!important;padding:1.5mm .8mm!important;line-height:1.35!important;
+}
+.custody-report-sheet .custody-balance-table th{background:#214d96!important;color:#fff!important;border:1px solid #6d84ad!important;font-size:7pt!important;font-weight:900!important}
+.custody-report-sheet .custody-balance-table td{background:#fff!important;color:#30343c!important;border:1px solid #c4ccd8!important;font-size:6.8pt!important;font-weight:700!important}
+.custody-report-sheet .custody-balance-table tbody tr:nth-child(even) td{background:#f6f8fb!important}
+.custody-report-sheet .custody-balance-table th:nth-child(1),.custody-report-sheet .custody-balance-table td:nth-child(1){width:4%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(2),.custody-report-sheet .custody-balance-table td:nth-child(2){width:12%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(3),.custody-report-sheet .custody-balance-table td:nth-child(3){width:20%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(4),.custody-report-sheet .custody-balance-table td:nth-child(4){width:7%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(5),.custody-report-sheet .custody-balance-table td:nth-child(5){width:10%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(6),.custody-report-sheet .custody-balance-table td:nth-child(6){width:8%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(7),.custody-report-sheet .custody-balance-table td:nth-child(7){width:8%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(8),.custody-report-sheet .custody-balance-table td:nth-child(8){width:11%!important}
+.custody-report-sheet .custody-balance-table th:nth-child(9),.custody-report-sheet .custody-balance-table td:nth-child(9){width:20%!important}
+.custody-report-sheet .custody-balance-table .custody-analysis-total-row td{background:#edf2fb!important;border-top:1.2pt solid #214d96!important;border-bottom:1.2pt solid #214d96!important;font-weight:900!important}
+@media print{
+ .custody-print-session--statement .custody-report-sheet .custody-balance-table th{background:#214d96!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ .custody-print-session--statement .custody-report-sheet .custody-balance-table td{font-size:6.5pt!important;padding:1.1mm .6mm!important}
+}
