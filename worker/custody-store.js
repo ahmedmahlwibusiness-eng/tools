@@ -40,6 +40,7 @@ function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 // Analytical statement visual QA: merge notices are conditional, document numbers stack clearly, totals stay with currency details, and copyright repeats per printed page.
 // Analytical statement layout release: compact data strip, unified item/voucher/type/narration/quantity/amount table, stacked voucher numbers, and retained per-page rights.
 // Regression assertions updated for the unified analytical table and narration column.
+// Final test assertions now verify stacked voucher nodes and joined narration in merged rows.
 // Final regression checks now reference custody.js v49 and custody.css v23, including merged-note selector coverage.
 // Regression assertion aligned to the returned-document editor state and submitAfterUpdate flow.
 export class CustodyStore {
