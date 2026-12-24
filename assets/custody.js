@@ -1414,6 +1414,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
   summary.appendChild(item);
  }); section.appendChild(summary);
  var detail=card('تفاصيل كشف العهد','كل صف يمثل حركة معتمدة. الكميات والمبالغ السالبة تمثل التوريد أو الصرف العكسي أو النقل الصادر.');
+ detail.classList.add('custody-analysis-details');
  var movements=page.movements||[];
  if(!movements.length)detail.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات خلال الفترة المحددة. يظهر الرصيد المتبقي أعلاه إن وجد.'}));
  else {
