@@ -38,6 +38,7 @@ function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 // Approval correction release: approved vouchers can be safely unapproved, returned to the creator, audited, and resubmitted after edits.
 // Unified printing release: voucher, draft, approval, edit and employee statement print through isolated body-level sessions.
 // Analytical statement visual QA: merge notices are conditional, document numbers stack clearly, totals stay with currency details, and copyright repeats per printed page.
+// Final regression checks now reference custody.js v49 and custody.css v23, including merged-note selector coverage.
 // Regression assertion aligned to the returned-document editor state and submitAfterUpdate flow.
 export class CustodyStore {
   constructor(ctx, env) {
