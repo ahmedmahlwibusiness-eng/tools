@@ -109,7 +109,7 @@ test("custody dashboard shows real activity and state-filtered document queues",
   assert.ok(ui.includes("api({command:'list',entity:'documents'})"));
   assert.ok(ui.includes("r.status===state.documentFilter"));
   assert.ok(ui.includes("function syncCustodyNavigation()"));
-  assert.ok(ui.includes("$('#custody-tabs button').forEach("));
+  assert.ok(ui.includes(String.fromCharCode(36,36) + "('#custody-tabs button').forEach("));
   assert.ok(page.includes('data-count-for="submitted"'));
   assert.ok(ui.includes("فتح قائمة الاعتماد"));
 });
