@@ -149,7 +149,7 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(!rows.includes("movement.narration"));
   assert.ok(!rows.includes("البيان"));
   assert.ok(css.includes(".custody-report-employee-panel"));
-  assert.ok(css.includes(".custody-report-detail-panel .custody-table th:nth-child(3)"));
+  assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
   assert.ok(css.includes(".custody-merged-detail-table"));
 });test("analytical statement merges repeated items into voucher-detail chunks without hiding movements", () => {
@@ -753,8 +753,8 @@ test("employee custody analytical statements use the approved automatic A4 portr
   assert.ok(css.includes("body>.custody-print-session--statement.is-landscape"));
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
-  assert.ok(page.includes('custody.css?v=39'));
-  assert.ok(page.includes('custody.js?v=62'));
+  assert.ok(page.includes('custody.css?v=40'));
+  assert.ok(page.includes('custody.js?v=63'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, quantities and running balance without narration", () => {
@@ -798,8 +798,8 @@ test("custody analytical report uses the approved navy and teal visual hierarchy
   assert.ok(css.includes(".custody-report-summary-card.tone-opening"));
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes("@page custody-employee-statement-landscape"));
-  assert.ok(page.includes("custody.css?v=39"));
-  assert.ok(page.includes("custody.js?v=62"));
+  assert.ok(page.includes("custody.css?v=40"));
+  assert.ok(page.includes("custody.js?v=63"));
 });
 
 
