@@ -3177,3 +3177,268 @@ dialog.custody-item-picker-dialog{
  border-inline-start:3px solid #167d82;border-radius:6px;
  background:#edf8f6;color:#31535a;font-size:.78rem;font-weight:600
 }
+
+
+/* ===== Approved custody statement skin: navy + teal, clear identity, summary and tables ===== */
+.custody-report-sheet{
+ box-sizing:border-box!important;width:100%;max-width:297mm;margin:0 auto 1.2rem!important;
+ padding:7mm!important;border:1px solid #cbd7df!important;border-radius:13px!important;
+ background:#fff!important;color:#172c40!important;
+ box-shadow:0 7px 22px rgba(18,42,62,.12)!important;
+ font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif!important;direction:rtl!important;
+}
+.custody-report-masthead{
+ display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr)!important;
+ gap:0!important;direction:ltr!important;min-height:25mm!important;margin:0 0 4mm!important;
+ border-radius:10px!important;overflow:hidden!important;background:#f1f6fa!important;border:1px solid #d3e0e8!important;
+}
+.custody-report-brand{
+ display:flex!important;align-items:center!important;justify-content:center!important;gap:3mm!important;
+ min-width:0!important;padding:3mm!important;direction:rtl!important;
+ background:linear-gradient(135deg,#f8fbfe,#eaf2f8)!important;
+}
+.custody-report-brand-mark{
+ display:grid!important;place-items:center!important;flex:0 0 15mm!important;width:15mm!important;height:15mm!important;
+ border-radius:50%!important;background:#0d4775!important;color:#fff!important;
+ font-family:"Lalezar","IBM Plex Sans Arabic",sans-serif!important;font-size:22pt!important;font-weight:900!important;
+ box-shadow:0 3px 10px rgba(7,49,83,.22)!important;
+}
+.custody-report-brand-copy{display:grid!important;gap:1mm!important;min-width:0!important;color:#0e3b62!important}
+.custody-report-brand-copy strong{font-size:12pt!important;font-weight:900!important;line-height:1.35!important}
+.custody-report-brand-copy small{font-family:Arial,sans-serif!important;font-size:7.5pt!important;font-weight:700!important;color:#3b607e!important}
+.custody-report-company-header{
+ display:flex!important;align-items:center!important;justify-content:center!important;gap:3mm!important;
+ width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+}
+.custody-report-company-header .custody-print-logo{flex:0 0 19mm!important;width:19mm!important;height:19mm!important}
+.custody-report-company-header .custody-print-logo img{width:100%!important;height:100%!important;object-fit:contain!important}
+.custody-report-company-header .custody-print-company{min-width:0!important;display:grid!important;gap:1mm!important;text-align:right!important}
+.custody-report-company-header .custody-print-company-name{font-size:11pt!important;color:#0d416b!important;font-weight:900!important}
+.custody-report-company-header .custody-print-subtitle{font-size:7.5pt!important;color:#2d5a7d!important}
+.custody-report-company-header .custody-print-contact,.custody-report-company-header .custody-print-footer-note{font-size:6.5pt!important;color:#526b7e!important}
+.custody-report-titlebar{
+ position:relative!important;display:flex!important;flex-direction:column!important;justify-content:center!important;
+ align-items:flex-start!important;gap:2mm!important;min-width:0!important;padding:4mm 6mm!important;
+ direction:rtl!important;color:#fff!important;background:linear-gradient(112deg,#071f42 0%,#0c315b 58%,#0b4565 100%)!important;
+ border-bottom:3px solid #11a5a0!important;
+}
+.custody-report-titlebar:before{
+ content:"";position:absolute;top:0;bottom:0;left:0;width:4mm;
+ background:linear-gradient(180deg,#14c4b4,#087a9b)!important;clip-path:polygon(45% 0,100% 0,52% 100%,0 100%)!important;
+}
+.custody-report-titlebar h1{margin:0!important;padding:0!important;color:#fff!important;font-size:18pt!important;font-weight:900!important;line-height:1.2!important}
+.custody-report-title-meta{display:flex!important;align-items:center!important;gap:2mm!important;flex-wrap:wrap!important}
+.custody-report-mode-pill{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:7mm!important;
+ padding:1mm 4mm!important;border-radius:20px!important;color:#0b3658!important;background:#fff!important;font-size:8pt!important;font-weight:900!important;
+}
+.custody-report-currency-pill{
+ display:inline-flex!important;align-items:center!important;min-height:7mm!important;padding:1mm 3mm!important;
+ border:1px solid rgba(255,255,255,.58)!important;border-radius:8px!important;color:#fff!important;
+ background:rgba(255,255,255,.08)!important;font-size:7.5pt!important;font-weight:800!important;
+}
+.custody-report-section-title{position:relative!important;z-index:1!important;display:flex!important;justify-content:flex-start!important;margin:0 0 -1px!important;padding:0 0 0 2mm!important}
+.custody-report-section-title span{
+ display:inline-flex!important;align-items:center!important;min-height:7mm!important;padding:1mm 5mm!important;
+ border-radius:12px 12px 0 0!important;background:#0a355e!important;color:#fff!important;font-size:8.5pt!important;font-weight:900!important;
+}
+.custody-report-employee-panel,.custody-report-summary-panel{
+ position:relative!important;margin:0 0 3.5mm!important;padding:0!important;border:1px solid #9fb8c9!important;border-radius:11px!important;
+ background:linear-gradient(180deg,#fff,#f7fafc)!important;box-shadow:0 2px 7px rgba(14,52,82,.06)!important;overflow:hidden!important;
+}
+.custody-report-employee-panel>.custody-report-section-title,.custody-report-summary-panel>.custody-report-section-title{padding-right:2mm!important}
+.custody-report-employee-body{display:grid!important;grid-template-columns:17mm minmax(0,1fr)!important;gap:3mm!important;align-items:center!important;padding:3mm!important}
+.custody-report-employee-avatar{
+ display:grid!important;place-items:center!important;width:15mm!important;height:15mm!important;
+ border:1px solid #a9c0d1!important;border-radius:8px!important;background:linear-gradient(145deg,#f2f8fd,#e3eef7)!important;
+ color:#0a4c78!important;font-size:24pt!important;font-weight:900!important;
+}
+.custody-report-employee-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2mm 4mm!important;min-width:0!important}
+.custody-report-employee-field{display:flex!important;align-items:baseline!important;gap:1.2mm!important;min-width:0!important;padding:1mm 0!important;border-bottom:1px solid #e1e9ef!important}
+.custody-report-employee-field span{color:#0b5c74!important;font-size:7.1pt!important;font-weight:800!important;white-space:nowrap!important}
+.custody-report-employee-field strong{min-width:0!important;color:#172b3e!important;font-size:8pt!important;font-weight:800!important;overflow-wrap:anywhere!important}
+.custody-report-employee-field:last-child{grid-column:span 2!important}
+.custody-report-summary-panel{padding:0 2.5mm 2.5mm!important}
+.custody-report-summary-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2.2mm!important;padding:1.5mm 0 0!important}
+.custody-report-summary-card{
+ display:flex!important;align-items:center!important;gap:2mm!important;min-width:0!important;min-height:24mm!important;
+ padding:2.2mm 2.5mm!important;border:1px solid transparent!important;border-radius:9px!important;box-sizing:border-box!important;
+}
+.custody-report-summary-card.tone-opening{background:#e4f6e9!important;border-color:#b9e6c6!important}
+.custody-report-summary-card.tone-incoming{background:#e1f1ff!important;border-color:#bfdcf4!important}
+.custody-report-summary-card.tone-outgoing{background:#ffe8e9!important;border-color:#f4c9cc!important}
+.custody-report-summary-card.tone-closing{background:#eee9ff!important;border-color:#d6cef5!important}
+.custody-report-summary-icon{
+ display:grid!important;place-items:center!important;flex:0 0 9mm!important;width:9mm!important;height:9mm!important;border-radius:50%!important;
+ background:#fff!important;box-shadow:0 2px 5px rgba(18,42,62,.12)!important;color:#087e91!important;font-size:16pt!important;font-weight:900!important;line-height:1!important;
+}
+.tone-opening .custody-report-summary-icon{color:#238a48!important}
+.tone-incoming .custody-report-summary-icon{color:#087eb1!important}
+.tone-outgoing .custody-report-summary-icon{color:#c7444b!important}
+.tone-closing .custody-report-summary-icon{color:#6d54b8!important}
+.custody-report-summary-copy{display:grid!important;gap:.7mm!important;min-width:0!important}
+.custody-report-summary-copy strong{font-size:8pt!important;font-weight:900!important;color:#102d47!important}
+.custody-report-summary-copy span{font-size:7.5pt!important;font-weight:700!important;color:#29465e!important}
+.custody-report-summary-copy b{font-size:9pt!important;font-weight:900!important;color:#0c2941!important;white-space:nowrap!important}
+.custody-report-unpriced-note{margin:2mm 0 0!important;padding:1.5mm 2mm!important;border:1px solid #e8c46a!important;border-radius:7px!important;background:#fff8e6!important;color:#7b5512!important;font-size:7pt!important}
+.custody-report-detail-panel{
+ margin:0 0 3mm!important;padding:0 2.5mm 2.5mm!important;border:1px solid #b9c9d4!important;border-radius:10px!important;
+ background:#fff!important;box-shadow:0 2px 8px rgba(18,42,62,.06)!important;
+}
+.custody-report-detail-panel>.custody-report-section-title{padding-right:2mm!important}
+.custody-report-detail-hint{margin:1.5mm 0!important;color:#5b6f7c!important;font-size:7pt!important;line-height:1.45!important}
+.custody-report-detail-panel .custody-analysis-table-wrap{
+ width:100%!important;min-width:0!important;max-width:100%!important;overflow:visible!important;border:1px solid #9eafbb!important;border-radius:7px!important;
+}
+.custody-report-detail-panel .custody-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl!important}
+.custody-report-detail-panel .custody-table thead th{
+ background:#082b53!important;color:#fff!important;border:1px solid #617c95!important;font-size:7.3pt!important;font-weight:900!important;
+ text-align:center!important;padding:2mm 1mm!important;line-height:1.35!important;
+}
+.custody-report-detail-panel .custody-table tbody td{
+ color:#172c40!important;border:1px solid #b9c6cf!important;font-size:7.2pt!important;font-weight:650!important;
+ text-align:center!important;padding:1.8mm 1mm!important;line-height:1.45!important;vertical-align:middle!important;overflow-wrap:anywhere!important;
+}
+.custody-report-detail-panel .custody-table tbody tr:nth-child(even) td{background:#f2f6fa!important}
+.custody-report-detail-panel .custody-table tbody tr:nth-child(odd) td{background:#fff!important}
+.custody-analysis-type-pill{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:.8mm 2mm!important;
+ border:1px solid transparent!important;border-radius:5px!important;font-size:7pt!important;font-weight:900!important;white-space:normal!important;
+}
+.custody-analysis-type-pill.is-issue{background:#dff4e4!important;border-color:#a8dbb6!important;color:#17663a!important}
+.custody-analysis-type-pill.is-return{background:#dceeff!important;border-color:#a8d0ef!important;color:#075c93!important}
+.custody-analysis-type-pill.is-transfer{background:#fff0c9!important;border-color:#efd38a!important;color:#79520a!important}
+.custody-analysis-type-pill.is-disposal{background:#ffe0e2!important;border-color:#efb8bd!important;color:#982c36!important}
+.custody-report-detail-panel .custody-analysis-total-row td{
+ background:#dff3f5!important;border-top:1.4pt solid #188a9b!important;border-bottom:1.4pt solid #188a9b!important;color:#102f47!important;font-weight:900!important;
+}
+.custody-report-detail-panel .custody-analysis-total-row td:first-child{background:#dff3f5!important;border-right:0!important;border-left:0!important}
+.custody-report-detail-panel .custody-analysis-total-amount strong{color:#092e4c!important;font-size:9pt!important;font-weight:900!important}
+.custody-report-grand-total{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;gap:2mm!important;flex-wrap:wrap!important;
+ margin:0 0 4mm!important;padding:2.2mm 3mm!important;border:1px solid #2b94af!important;border-radius:8px!important;
+ background:linear-gradient(90deg,#d9f4f5,#d9eaf8)!important;color:#0a3556!important;font-size:8pt!important;font-weight:800!important;
+}
+.custody-report-grand-total strong{font-size:9pt!important;font-weight:900!important;color:#092e4c!important}
+.custody-report-grand-total span{white-space:nowrap!important;color:#123e5a!important}
+.custody-report-grand-total b{font-size:10pt!important;font-weight:900!important;color:#062b4d!important}
+.custody-report-signatures{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3mm!important;margin:0 0 3mm!important}
+.custody-report-signature{
+ display:grid!important;gap:1mm!important;min-height:16mm!important;padding:2mm 3mm!important;
+ border:1px solid #adc0cc!important;border-radius:7px!important;background:#fbfdff!important;
+}
+.custody-report-signature strong{color:#0d3659!important;font-size:8pt!important;font-weight:900!important}
+.custody-report-signature span{color:#536c7e!important;font-size:6.8pt!important}
+.custody-report-signature i{display:block!important;height:5mm!important;border-bottom:1px dotted #71899b!important}
+.custody-report-print-meta{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:2mm!important;padding:1.5mm 0!important;border-top:1px solid #cbd9e2!important;color:#526c7e!important;font-size:6.6pt!important}
+.custody-report-auto-status{
+ display:flex!important;align-items:center!important;gap:.5rem!important;flex-wrap:wrap!important;
+ padding:.55rem .8rem!important;border:1px solid #b9d9d7!important;border-radius:9px!important;
+ background:#eff9f8!important;color:#164a55!important;font-size:.82rem!important;
+}
+.custody-report-auto-status strong{font-weight:900!important;color:#0c4758!important}
+.custody-report-auto-status b{padding:.2rem .65rem!important;border-radius:6px!important;background:#0c3d67!important;color:#fff!important;font-size:.78rem!important}
+.custody-report-auto-status small{color:#55717d!important;font-size:.74rem!important}
+.custody-report-auto-dot{width:8px!important;height:8px!important;border-radius:50%!important;background:#0fa18f!important}
+.custody-report-fit-note{display:none!important}
+.custody-statement-pages[data-orientation="portrait"] .custody-report-sheet{max-width:210mm!important}
+.custody-statement-pages[data-orientation="landscape"] .custody-report-sheet{max-width:297mm!important}
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(1),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(1){width:21%!important}
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(2),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(2){width:25%!important}
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(3),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(3){width:23%!important}
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(4),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(4),
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(5),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(5){width:8%!important}
+.custody-report-sheet .custody-analysis-detail-portrait th:nth-child(6),.custody-report-sheet .custody-analysis-detail-portrait td:nth-child(6){width:15%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(1),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(1){width:8%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(2),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(2){width:12%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(3),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(3){width:10%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(4),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(4){width:16%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(5),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(5){width:24%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(6),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(6),
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(7),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(7){width:6%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(8),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(8){width:8%!important}
+.custody-report-sheet .custody-analysis-detail-landscape th:nth-child(9),.custody-report-sheet .custody-analysis-detail-landscape td:nth-child(9){width:10%!important}
+@media(max-width:760px){
+ .custody-report-sheet{padding:3mm!important;border-radius:9px!important}
+ .custody-report-masthead{grid-template-columns:1fr!important;direction:rtl!important}
+ .custody-report-brand{justify-content:flex-start!important;min-height:20mm!important}
+ .custody-report-titlebar{min-height:20mm!important}
+ .custody-report-titlebar h1{font-size:14pt!important}
+ .custody-report-employee-body{grid-template-columns:13mm minmax(0,1fr)!important;gap:2mm!important}
+ .custody-report-employee-avatar{width:12mm!important;height:12mm!important;font-size:19pt!important}
+ .custody-report-employee-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .custody-report-employee-field:last-child{grid-column:span 2!important}
+ .custody-report-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .custody-report-summary-card{min-height:20mm!important;padding:2mm!important}
+ .custody-report-signatures{grid-template-columns:1fr!important}
+}
+@media print{
+ @page custody-employee-statement{
+  size:A4 portrait;margin:8mm 8mm 14mm;
+  @bottom-center{content:"جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات";font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:6pt;font-weight:800;color:#103754}
+  @bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#34566b}
+  @bottom-right{content:"كشف حساب عهدة موظف";font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#34566b}
+ }
+ @page custody-employee-statement-landscape{
+  size:A4 landscape;margin:7mm 8mm 13mm;
+  @bottom-center{content:"جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات";font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:6pt;font-weight:800;color:#103754}
+  @bottom-left{content:"صفحة " counter(page) " من " counter(pages);font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#34566b}
+  @bottom-right{content:"كشف حساب عهدة موظف";font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#34566b}
+ }
+ body>.custody-print-session--statement.is-portrait{page:custody-employee-statement!important}
+ body>.custody-print-session--statement.is-landscape{page:custody-employee-statement-landscape!important}
+ .custody-print-session--statement .custody-statement-pages{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+ .custody-print-session--statement .custody-report-sheet{
+  width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;
+  break-after:page!important;page-break-after:always!important;
+ }
+ .custody-print-session--statement .custody-report-sheet:last-child{break-after:auto!important;page-break-after:auto!important}
+ .custody-print-session--statement .custody-report-masthead{
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr)!important;min-height:23mm!important;margin:0 0 2.5mm!important;border-radius:2mm!important;
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+ .custody-print-session--statement .custody-report-brand{padding:2mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ .custody-print-session--statement .custody-report-titlebar{padding:3mm 5mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ .custody-print-session--statement .custody-report-titlebar h1{font-size:15pt!important}
+ .custody-print-session--statement .custody-report-section-title span{
+  min-height:6mm!important;background:#0a355e!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+ .custody-print-session--statement .custody-report-employee-panel,
+ .custody-print-session--statement .custody-report-summary-panel,
+ .custody-print-session--statement .custody-report-detail-panel{
+  margin:0 0 2.5mm!important;box-shadow:none!important;break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-report-employee-body{padding:2mm!important}
+ .custody-print-session--statement .custody-report-employee-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1.2mm 3mm!important}
+ .custody-print-session--statement .custody-report-employee-field span{font-size:6.8pt!important}
+ .custody-print-session--statement .custody-report-employee-field strong{font-size:7.4pt!important}
+ .custody-print-session--statement .custody-report-summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1.5mm!important}
+ .custody-print-session--statement .custody-report-summary-card{
+  min-height:18mm!important;padding:1.5mm 2mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+ .custody-print-session--statement .custody-report-summary-icon{width:7mm!important;height:7mm!important;flex-basis:7mm!important;font-size:12pt!important}
+ .custody-print-session--statement .custody-report-summary-copy strong{font-size:7pt!important}
+ .custody-print-session--statement .custody-report-summary-copy span{font-size:6.8pt!important}
+ .custody-print-session--statement .custody-report-summary-copy b{font-size:8pt!important}
+ .custody-print-session--statement .custody-report-detail-panel{break-inside:auto!important;page-break-inside:auto!important}
+ .custody-print-session--statement .custody-report-detail-panel .custody-table{width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important}
+ .custody-print-session--statement .custody-report-detail-panel .custody-table thead{display:table-header-group!important}
+ .custody-print-session--statement .custody-report-detail-panel .custody-table th{
+  background:#082b53!important;color:#fff!important;border:1px solid #617c95!important;font-size:7pt!important;padding:1.5mm .8mm!important;
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+ .custody-print-session--statement .custody-report-detail-panel .custody-table td{
+  color:#172c40!important;border:1px solid #b9c6cf!important;font-size:6.8pt!important;padding:1.3mm .7mm!important;line-height:1.35!important;overflow-wrap:anywhere!important;
+ }
+ .custody-print-session--statement .custody-report-detail-panel .custody-table tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}
+ .custody-print-session--statement .custody-report-detail-panel .custody-analysis-type-pill{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ .custody-print-session--statement .custody-report-grand-total{
+  margin:2mm 0!important;padding:1.8mm 2.5mm!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;break-inside:avoid!important;page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-report-signatures{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ .custody-print-session--statement .custody-report-signature{min-height:13mm!important;padding:1.5mm 2mm!important}
+ .custody-print-session--statement .custody-report-print-meta{font-size:6pt!important}
+ .custody-print-session--statement .custody-statement-copyright{display:none!important}
+ .custody-print-session--statement .custody-report-unpriced-note{display:block!important}
+ .custody-print-session--statement .custody-noprint{display:none!important}
+}

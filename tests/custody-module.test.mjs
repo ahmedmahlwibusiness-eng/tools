@@ -136,7 +136,7 @@ test("analytical employee statement shows only employee identity and a unified c
   assert.ok(ui.includes("function analyticalItemCell(itemName,continuation)"));
   assert.ok(ui.includes("function analyticalNarrationCell(entries)"));
   assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
-  assert.ok(analytical.includes("custody-analysis-identity"));
+  assert.ok(analytical.includes("custody-report-employee-panel"));
   assert.ok(analytical.includes("statement.employee.employeeName"));
   assert.ok(analytical.includes("statement.employee.employeeNo"));
   assert.ok(analytical.includes("page.opening.totalValue"));
@@ -520,8 +520,9 @@ test("custody voucher print uses the shared isolated print host for draft, appro
   assert.ok(css.includes("@page{size:A4 portrait"));
 });
 test("employee statement and analytical statement both use the isolated print session", () => {
-  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز كشف حساب الموظف للطباعة.')"));
-  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.',{orientation:orientation})"));
+  assert.ok(ui.includes("function renderStatementResult(result,container)"));
+  assert.ok(ui.includes("renderAnalyticalStatements([statement],container,false)"));
+  assert.ok(ui.includes("printCustodyElement(currentPages,'statement'"));
   assert.ok(ui.includes("custody-statement-pages"));
   assert.ok(css.includes("body>.custody-print-session--statement>.custody-statement-pages"));
   assert.ok(css.includes(".custody-print-session--statement .custody-statement-page"));
@@ -737,11 +738,10 @@ test("new custody voucher button calls createDocument without passing the click 
 });
 
 
-test("employee custody analytical statements support true A4 portrait and landscape layouts", () => {
-  assert.ok(ui.includes("custody-report-orientation"));
-  assert.ok(ui.includes("تلقائي"));
-  assert.ok(ui.includes("عمودي A4"));
-  assert.ok(ui.includes("أفقي A4"));
+test("employee custody analytical statements use the approved automatic A4 portrait and landscape layouts", () => {
+  assert.ok(ui.includes("custody-report-auto-status"));
+  assert.ok(ui.includes("A4 أفقي"));
+  assert.ok(ui.includes("A4 عمودي"));
   assert.ok(ui.includes("function custodyStatementNeedsLandscape(statements,mergeRepeated)"));
   assert.ok(ui.includes("data-orientation"));
   assert.ok(ui.includes("is-portrait"));
@@ -754,8 +754,8 @@ test("employee custody analytical statements support true A4 portrait and landsc
   assert.ok(css.includes("body>.custody-print-session--statement.is-landscape"));
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
-  assert.ok(page.includes('custody.css?v=38'));
-  assert.ok(page.includes('custody.js?v=61'));
+  assert.ok(page.includes('custody.css?v=39'));
+  assert.ok(page.includes('custody.js?v=62'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, narration, quantities and running balance in both orientations", () => {
@@ -770,15 +770,41 @@ test("detailed custody statement preserves voucher, reference, asset, narration,
 });
 
 
-test("employee custody report automatically chooses landscape when portrait cells would be cramped", () => {
+test("employee custody report automatically chooses an orientation from movement density and merged details", () => {
   assert.ok(ui.includes("reportOrientation:'auto'"));
   assert.ok(ui.includes("custodyStatementNeedsLandscape(statements,mergeRepeated)"));
-  assert.ok(ui.includes("maxNarration>62"));
-  assert.ok(ui.includes("maxAssetName>52"));
-  assert.ok(ui.includes("maxVouchersPerItem>2"));
-  assert.ok(ui.includes("orientationChoice==='auto'?'primary':'secondary'"));
-  assert.ok(ui.includes("اختير الأفقي تلقائياً لاستيعاب تفاصيل الحركات دون تزاحم."));
-  assert.ok(ui.includes("اختير العمودي تلقائياً لأن البيانات تتسع له بوضوح."));
-  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.',{orientation:orientation})"));
-  assert.ok(css.includes(".custody-report-fit-note"));
+  assert.ok(ui.includes("movementCount>2"));
+  assert.ok(ui.includes("maxNarration>48"));
+  assert.ok(ui.includes("maxAssetName>36"));
+  assert.ok(ui.includes("maxVouchersPerItem>1"));
+  assert.ok(ui.includes("orientation:'auto',statements:statements,mergeRepeated:mergeRepeated"));
+  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements,!!options.mergeRepeated)"));
+  assert.ok(css.includes(".custody-report-auto-status"));
+});
+
+
+test("custody statement print resolves the correct paper orientation at click time without manual selection", () => {
+  assert.ok(ui.includes("orientation:'auto',statements:statements,mergeRepeated:mergeRepeated"));
+  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements,!!options.mergeRepeated)"));
+  assert.ok(ui.includes("if(printOrientation!==orientation)renderAnalyticalStatements(statements,container,mergeRepeated)"));
+  assert.ok(ui.includes("printCustodyElement(currentPages,'statement'"));
+  assert.ok(!ui.includes("button('عمودي A4'"));
+  assert.ok(!ui.includes("button('أفقي A4'"));
+});
+
+test("custody analytical report uses the approved navy and teal visual hierarchy", () => {
+  assert.ok(ui.includes("custody-report-masthead"));
+  assert.ok(ui.includes("custody-report-employee-panel"));
+  assert.ok(ui.includes("custody-report-summary-grid"));
+  assert.ok(ui.includes("custody-report-grand-total"));
+  assert.ok(ui.includes("custody-report-signatures"));
+  assert.ok(ui.includes("تقرير مدمج"));
+  assert.ok(css.includes(".custody-report-titlebar"));
+  assert.ok(css.includes(".custody-report-summary-card.tone-opening"));
+  assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
+  assert.ok(css.includes("@page custody-employee-statement-landscape"));
+  assert.ok(page.includes("custody.css?v=39"));
+  assert.ok(page.includes("custody.js?v=62"));
 });
