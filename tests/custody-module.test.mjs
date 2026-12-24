@@ -755,17 +755,17 @@ test("detailed custody statement preserves voucher, reference, asset, quantities
 });test("employee custody report automatically chooses orientation from each currency page layout", () => {
   assert.ok(ui.includes("reportOrientation:'auto'"));
   assert.ok(ui.includes("custodyStatementNeedsLandscape(statements)"));
-  assert.ok(ui.includes("pageMovementCount>1"));
-  assert.ok(ui.includes("maxAssetName>36"));
-  assert.ok(ui.includes("maxVouchersPerItem>1"));
+  assert.ok(ui.includes("movements.length>1"));
+  assert.ok(ui.includes("maxAssetName>30"));
+  assert.ok(ui.includes("maxReference>12||maxDocument>16"));
   assert.ok(ui.includes("orientation:'auto',statements:statements"));
-  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
+  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements)?'landscape':'portrait'"));
   assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements)"));
   assert.ok(css.includes(".custody-report-auto-status"));
 });test("custody statement print resolves the correct paper orientation at click time without manual selection", () => {
-  assert.ok(ui.includes("orientation:'auto',statements:statements,mergeRepeated:mergeRepeated"));
-  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'"));
-  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements,!!options.mergeRepeated)"));
+  assert.ok(ui.includes("orientation:'auto',statements:statements"));
+  assert.ok(ui.includes("var printOrientation=custodyStatementNeedsLandscape(statements)?'landscape':'portrait'"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(options.statements)"));
   assert.ok(ui.includes("if(printOrientation!==orientation)renderAnalyticalStatements(statements,container)"));
   assert.ok(ui.includes("printCustodyElement(currentPages,'statement'"));
   assert.ok(!ui.includes("button('عمودي A4'"));
@@ -854,4 +854,17 @@ test("custody reports expose only movement and balance report types with no merg
   assert.ok(css.includes(".custody-report-sheet .custody-balance-table"));
   assert.ok(page.includes("custody.css?v=44"));
   assert.ok(page.includes("custody.js?v=68"));
+});
+
+ 
+test("employee custody balance report displays item-level opening, incoming, outgoing and current balances", () => {
+  const balance = ui.slice(ui.indexOf("function renderBalanceStatementPage("),ui.indexOf("function renderBalanceStatements("));
+  assert.ok(balance.includes("page.closing.items"));
+  assert.ok(balance.includes("page.opening.items"));
+  assert.ok(balance.includes("movement.direction==='in'"));
+  assert.ok(balance.includes("movement.direction==='out'"));
+  assert.ok(balance.includes("'رصيد أول المدة'"));
+  assert.ok(balance.includes("'الرصيد الحالي'"));
+  assert.ok(balance.includes("'قيمة الرصيد'"));
+  assert.ok(css.includes(".custody-report-sheet .custody-balance-table"));
 });
