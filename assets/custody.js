@@ -4,7 +4,7 @@ var TG=window.TG, D=document, $=function(s,c){return(c||D).querySelector(s)}, $$
 var panel=$('#custody-panel'),notice=$('#custody-notice'),app=$('#custody-app');
 if(!TG||!panel||!notice||!app)return;
 var base=String((TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={tab:'dashboard',documentFilter:'',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false,printHeader:null,reportOrientation:'landscape'};
+var state={tab:'dashboard',documentFilter:'',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false,printHeader:null,reportOrientation:'auto'};
 var PERM_LABELS={
  'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين','employees.import':'استيراد الموظفين من Excel',
  'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف','items.import':'استيراد الأصناف من Excel',
@@ -234,7 +234,7 @@ function formatVoucherTimestamp(value){
 }
 function printCustodyElement(source,kind,successMessage,options){
  if(!source){setNotice('تعذّر تجهيز محتوى الطباعة. أعد فتح المستند أو الكشف ثم حاول مجدداً.','error');return}
- var orientation=options&&options.orientation==='portrait'?'portrait':(options&&options.orientation==='landscape'?'landscape':(state.reportOrientation||'landscape'));
+ var orientation=options&&options.orientation==='portrait'?'portrait':(options&&options.orientation==='landscape'?'landscape':(state.reportOrientation==='portrait'?'portrait':'landscape'));
  var printHost=el('div',{className:'custody-print-session custody-print-session-'+kind});
  if(kind==='statement')printHost.classList.add(orientation==='portrait'?'is-portrait':'is-landscape');
  printHost.appendChild(source.cloneNode(true));
@@ -1701,15 +1701,49 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
  section.appendChild(statementCopyrightNode());
  return section;
 }
-function renderAnalyticalStatements(statements,container,mergeRepeated,orientation){
- orientation=orientation==='portrait'?'portrait':(orientation==='landscape'?'landscape':(state.reportOrientation||'landscape'));
- state.reportOrientation=orientation;
+function custodyStatementNeedsLandscape(statements,mergeRepeated){
+ var maxNarration=0,maxAssetName=0,maxReference=0,maxDocument=0,maxVouchersPerItem=0;
+ (Array.isArray(statements)?statements:[]).forEach(function(statement){
+  (Array.isArray(statement.pages)?statement.pages:[]).forEach(function(page){
+   var perItem=new Map();
+   (Array.isArray(page.movements)?page.movements:[]).forEach(function(movement){
+    var narration=String(movement.narration||movement.notes||'').trim();
+    var itemName=String(movement.itemName||'').trim();
+    var reference=String(movement.referenceNo||'').trim();
+    var documentNo=String(movement.documentNo||'').trim();
+    maxNarration=Math.max(maxNarration,narration.length);
+    maxAssetName=Math.max(maxAssetName,itemName.length);
+    maxReference=Math.max(maxReference,reference.length);
+    maxDocument=Math.max(maxDocument,documentNo.length);
+    var itemKey=String(movement.itemId||movement.itemCode||itemName||'unknown');
+    if(!perItem.has(itemKey))perItem.set(itemKey,new Set());
+    perItem.get(itemKey).add(String(movement.documentId||documentNo||'unknown'));
+   });
+   perItem.forEach(function(vouchers){maxVouchersPerItem=Math.max(maxVouchersPerItem,vouchers.size)});
+  });
+ });
+ // Merged rows contain a nested voucher table; its description column is narrower in portrait.
+ if(mergeRepeated){
+  return maxNarration>42||maxAssetName>44||maxReference>12||maxVouchersPerItem>2;
+ }
+ // The portrait detail layout combines voucher/reference and type/narration into compact cells.
+ return maxNarration>62||maxAssetName>52||maxReference>18||maxDocument>16;
+}
+function renderAnalyticalStatements(statements,container,mergeRepeated,orientationChoice){
+ orientationChoice=orientationChoice==='portrait'?'portrait':(orientationChoice==='landscape'?'landscape':(orientationChoice==='auto'?'auto':(state.reportOrientation||'auto')));
+ state.reportOrientation=orientationChoice;
+ var orientation=orientationChoice==='auto'?(custodyStatementNeedsLandscape(statements,mergeRepeated)?'landscape':'portrait'):orientationChoice;
  container.textContent='';
  var toolbar=el('div',{className:'custody-actions custody-noprint custody-statement-toolbar'});
  var orientationPicker=el('div',{className:'custody-report-orientation','aria-label':'اتجاه عرض وطباعة الكشف'});
- orientationPicker.appendChild(button('عمودي A4',function(){renderAnalyticalStatements(statements,container,mergeRepeated,'portrait')},orientation==='portrait'?'primary':'secondary'));
- orientationPicker.appendChild(button('أفقي A4',function(){renderAnalyticalStatements(statements,container,mergeRepeated,'landscape')},orientation==='landscape'?'primary':'secondary'));
+ orientationPicker.appendChild(button('تلقائي',function(){renderAnalyticalStatements(statements,container,mergeRepeated,'auto')},orientationChoice==='auto'?'primary':'secondary'));
+ orientationPicker.appendChild(button('عمودي A4',function(){renderAnalyticalStatements(statements,container,mergeRepeated,'portrait')},orientationChoice==='portrait'?'primary':'secondary'));
+ orientationPicker.appendChild(button('أفقي A4',function(){renderAnalyticalStatements(statements,container,mergeRepeated,'landscape')},orientationChoice==='landscape'?'primary':'secondary'));
  toolbar.appendChild(orientationPicker);
+ var fitNote=orientationChoice==='auto'
+  ?el('small',{className:'custody-report-fit-note',text:orientation==='landscape'?'اختير الأفقي تلقائياً لاستيعاب تفاصيل الحركات دون تزاحم.':'اختير العمودي تلقائياً لأن البيانات تتسع له بوضوح.'})
+  :el('small',{className:'custody-report-fit-note',text:'تم اختيار الاتجاه يدوياً.'});
+ toolbar.appendChild(fitNote);
  toolbar.appendChild(button('طباعة الكشف التحليلي',function(){printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.',{orientation:orientation})},'primary'));
  container.appendChild(toolbar);
  var pages=el('div',{className:'custody-statement-pages','data-orientation':orientation});

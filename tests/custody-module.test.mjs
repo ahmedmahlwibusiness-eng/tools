@@ -739,8 +739,10 @@ test("new custody voucher button calls createDocument without passing the click 
 
 test("employee custody analytical statements support true A4 portrait and landscape layouts", () => {
   assert.ok(ui.includes("custody-report-orientation"));
+  assert.ok(ui.includes("تلقائي"));
   assert.ok(ui.includes("عمودي A4"));
   assert.ok(ui.includes("أفقي A4"));
+  assert.ok(ui.includes("function custodyStatementNeedsLandscape(statements,mergeRepeated)"));
   assert.ok(ui.includes("data-orientation"));
   assert.ok(ui.includes("is-portrait"));
   assert.ok(ui.includes("is-landscape"));
@@ -752,8 +754,8 @@ test("employee custody analytical statements support true A4 portrait and landsc
   assert.ok(css.includes("body>.custody-print-session--statement.is-landscape"));
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
-  assert.ok(page.includes('custody.css?v=37'));
-  assert.ok(page.includes('custody.js?v=60'));
+  assert.ok(page.includes('custody.css?v=38'));
+  assert.ok(page.includes('custody.js?v=61'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, narration, quantities and running balance in both orientations", () => {
@@ -765,4 +767,18 @@ test("detailed custody statement preserves voucher, reference, asset, narration,
   assert.ok(ui.includes("m.direction==='out'"));
   assert.ok(ui.includes("reportValueSource(movement.valueSource)"));
   assert.ok(ui.includes("قيمة الحركة"));
+});
+
+
+test("employee custody report automatically chooses landscape when portrait cells would be cramped", () => {
+  assert.ok(ui.includes("reportOrientation:'auto'"));
+  assert.ok(ui.includes("custodyStatementNeedsLandscape(statements,mergeRepeated)"));
+  assert.ok(ui.includes("maxNarration>62"));
+  assert.ok(ui.includes("maxAssetName>52"));
+  assert.ok(ui.includes("maxVouchersPerItem>2"));
+  assert.ok(ui.includes("orientationChoice==='auto'?'primary':'secondary'"));
+  assert.ok(ui.includes("اختير الأفقي تلقائياً لاستيعاب تفاصيل الحركات دون تزاحم."));
+  assert.ok(ui.includes("اختير العمودي تلقائياً لأن البيانات تتسع له بوضوح."));
+  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.',{orientation:orientation})"));
+  assert.ok(css.includes(".custody-report-fit-note"));
 });

@@ -3171,3 +3171,9 @@ dialog.custody-item-picker-dialog{
   -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
  }
 }
+
+.custody-report-fit-note{
+ display:inline-flex;align-items:center;min-height:34px;padding:.25rem .65rem;
+ border-inline-start:3px solid #167d82;border-radius:6px;
+ background:#edf8f6;color:#31535a;font-size:.78rem;font-weight:600
+}
