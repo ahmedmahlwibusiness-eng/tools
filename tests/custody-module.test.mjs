@@ -122,12 +122,12 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("function makeReportEmployeePicker()"));
   assert.ok(ui.includes("تحديد جميع الموظفين"));
   assert.ok(ui.includes("function analyticalRows(movements,currency)"));
-  assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("الصنف (الكود - الاسم)"));
-  assert.ok(ui.includes("تفاصيل السندات المرتبطة"));
-  assert.ok(ui.includes("custody-merged-voucher-heading"));
-  assert.ok(ui.includes("الصنف (الكود - الاسم)','الوحدة','نوع الحركة','تفاصيل السندات المرتبطة"));
-  assert.ok(ui.includes("الكشف الإجمالي"));
+  assert.ok(ui.includes("function renderBalanceStatementPage(page,statement)"));
+  assert.ok(ui.includes("'رقم الصنف / اسم الصنف'"));
+  assert.ok(ui.includes("'رقم السند / التاريخ / المرجع'"));
+  assert.ok(ui.includes("function analyticalVoucherCell(movement)"));
+  assert.ok(ui.includes("'رقم السند / التاريخ / المرجع','نوع الحركة','رقم الصنف / اسم الصنف'"));
+  assert.ok(ui.includes("كشف أرصدة العهد"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
 });
@@ -135,11 +135,11 @@ test("custody reports support analytical multi-employee and aggregate employee v
 test("analytical employee statement shows employee identity and compact currency tables", () => {
   const analytical = ui.slice(ui.indexOf("function renderAnalyticalStatementPage"),ui.indexOf("function custodyStatementNeedsLandscape"));
   const rows = ui.slice(ui.indexOf("function analyticalRows("),ui.indexOf("function analyticalStatementRepeatHeader"));
-  assert.ok(rows.includes("var signedQuantity=m.signedQuantity!==null&&m.signedQuantity!==undefined&&m.signedQuantity!==''?Number(m.signedQuantity):NaN;"));
-  assert.ok(rows.includes("if(!Number.isFinite(signedQuantity))signedQuantity=m.direction==='in'?movementQuantity:-movementQuantity;"));
-  assert.ok(ui.includes("function analyticalReportItemCell(itemCode,itemName,continuation)"));
+  assert.ok(rows.includes("var incoming=m.direction==='in'?reportNumber(m.quantity):'—';"));
+  assert.ok(rows.includes("var outgoing=m.direction==='out'?reportNumber(m.quantity):'—';"));
+  assert.ok(ui.includes("function analyticalReportItemCell(itemCode,itemName)"));
   assert.ok(ui.includes("function analyticalUnitCell(movement)"));
-  assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
+  assert.ok(ui.includes("function analyticalReportItemCell(itemCode,itemName)"));
   assert.ok(analytical.includes("custody-report-employee-panel"));
   assert.ok(analytical.includes("statement.employee.employeeName"));
   assert.ok(analytical.includes("statement.employee.employeeNo"));
@@ -193,13 +193,13 @@ test("aggregate custody report prints in portrait A4 with currency totals, print
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
-  assert.ok(ui.includes("['م','الرقم الوظيفي','اسم الموظف','إجمالي YER','إجمالي SAR','الكشف التحليلي']"));
+  assert.ok(ui.includes("['م','الرقم الوظيفي','اسم الموظف','إجمالي YER','إجمالي SAR','كشف الأرصدة']"));
   const aggregate = ui.slice(ui.indexOf("function renderAggregateReport"),ui.indexOf("async function renderReports"));
   assert.ok(aggregate.includes("custody-aggregate-total-row"));
   assert.ok(ui.includes("function downloadAggregateCustodyExcel("));
   assert.ok(aggregate.includes("تنزيل الكشف Excel"));
   assert.ok(ui.includes("X.utils.aoa_to_sheet(rows)"));
-  assert.ok(aggregate.includes("الكشف الإجمالي"));
+  assert.ok(aggregate.includes("كشف أرصدة العهد"));
   assert.ok(ui.includes("بيانات التقرير"));
   assert.ok(aggregate.includes("custody-aggregate-first-block"));
   assert.ok(aggregate.includes("custody-aggregate-print-area"));
@@ -523,7 +523,7 @@ test("employee statement omits the crowded narration column while retaining vouc
   assert.ok(!rows.includes("البيان"));
   assert.ok(rows.includes("analyticalVoucherCell(m)"));
   assert.ok(rows.includes("analyticalMovementTypeCell(m)"));
-  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName,0)"));
+  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName)"));
   assert.ok(rows.includes("analyticalUnitCell(m)"));
 });test("employee picker opens only once per click", () => {
   assert.ok(ui.includes("var choose=button('اختيار',openPicker,'primary')"));
