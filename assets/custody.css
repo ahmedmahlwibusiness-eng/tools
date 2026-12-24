@@ -2253,3 +2253,297 @@ dialog.custody-item-picker-dialog{
   color:#000!important;border-top:1pt solid #333!important;font-weight:700!important;
  }
 }
+
+
+/* ===== Refined A4 custody report: balanced columns, clean hierarchy ===== */
+.custody-analysis-details .custody-table{
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+ table-layout:fixed!important;
+ border-collapse:collapse!important;
+ border-spacing:0!important;
+ direction:rtl!important;
+}
+.custody-analysis-details .custody-table th,
+.custody-analysis-details .custody-table td{
+ box-sizing:border-box!important;
+ min-width:0!important;
+ vertical-align:middle!important;
+ text-align:center!important;
+ overflow-wrap:normal!important;
+ word-break:normal!important;
+}
+.custody-analysis-details .custody-table th{
+ white-space:normal!important;
+ line-height:1.4!important;
+ padding:2.5mm 1.4mm!important;
+}
+.custody-analysis-details .custody-table th:nth-child(1),
+.custody-analysis-details .custody-table td:nth-child(1){width:20%!important}
+.custody-analysis-details .custody-table th:nth-child(2),
+.custody-analysis-details .custody-table td:nth-child(2){width:14%!important}
+.custody-analysis-details .custody-table th:nth-child(3),
+.custody-analysis-details .custody-table td:nth-child(3){width:29%!important}
+.custody-analysis-details .custody-table th:nth-child(4),
+.custody-analysis-details .custody-table td:nth-child(4){width:13%!important}
+.custody-analysis-details .custody-table th:nth-child(5),
+.custody-analysis-details .custody-table td:nth-child(5){width:24%!important}
+
+/* Clear, balanced employee identification cards. */
+.custody-analysis-person-line{
+ display:grid!important;
+ grid-template-columns:minmax(0,1.65fr) minmax(0,.85fr)!important;
+ gap:2.5mm!important;
+ align-items:stretch!important;
+ border:0!important;
+ background:transparent!important;
+}
+.custody-analysis-person-item{
+ display:grid!important;
+ grid-template-columns:1fr!important;
+ align-content:center!important;
+ gap:1.2mm!important;
+ min-width:0!important;
+ padding:2mm 2.5mm!important;
+ border:1px solid #70777d!important;
+ border-right:2px solid #111!important;
+ background:#f7f8f9!important;
+}
+.custody-analysis-person-item span{
+ display:block!important;
+ font-size:8.5pt!important;
+ color:#000!important;
+ font-weight:700!important;
+}
+.custody-analysis-person-item strong{
+ display:block!important;
+ font-size:11pt!important;
+ color:#000!important;
+ font-weight:900!important;
+ line-height:1.45!important;
+}
+
+/* More space and a neat visual grouping for voucher references and their notes. */
+.custody-analysis-narration-list{display:grid!important;gap:1.8mm!important}
+.custody-analysis-narration-item{
+ display:grid!important;
+ gap:1mm!important;
+ padding:1.8mm 2mm!important;
+ border:1px solid #8a9197!important;
+ border-radius:1.2mm!important;
+ background:#fafbfc!important;
+}
+.custody-analysis-narration-ref{
+ display:flex!important;
+ flex-direction:row!important;
+ align-items:center!important;
+ justify-content:flex-start!important;
+ gap:1.5mm!important;
+ white-space:nowrap!important;
+ line-height:1.35!important;
+}
+.custody-analysis-narration-ref-label{white-space:nowrap!important}
+.custody-analysis-narration-ref-number{
+ white-space:nowrap!important;
+ direction:ltr!important;
+ unicode-bidi:isolate!important;
+}
+
+/* Alternating rows make it easier to follow across five columns. */
+.custody-analysis-details .custody-table tbody tr:nth-child(even) td{
+ background:#f7f8f9!important;
+}
+.custody-analysis-details .custody-table tbody tr:nth-child(odd) td{
+ background:#fff!important;
+}
+.custody-analysis-details .custody-table thead th{
+ background:#e7ebee!important;
+ border:1pt solid #222!important;
+ text-align:center!important;
+}
+.custody-analysis-details .custody-table tbody td{
+ border:1pt solid #444!important;
+}
+.custody-analysis-details .custody-analysis-total-row td{
+ padding:2.5mm 1.5mm!important;
+ background:#eef1f3!important;
+ border-top:1.3pt solid #111!important;
+ border-bottom:1pt solid #222!important;
+}
+.custody-analysis-details .custody-analysis-total-row td:first-child{
+ background:transparent!important;
+ border-left:0!important;
+ border-right:0!important;
+}
+.custody-analysis-details .custody-analysis-total-amount{
+ background:#e4e8eb!important;
+ text-align:center!important;
+}
+.custody-analysis-details .custody-analysis-total-amount strong{
+ display:inline-block!important;
+ white-space:nowrap!important;
+ font-size:9.4pt!important;
+ font-weight:900!important;
+}
+.custody-analysis-page .custody-merge-note{
+ margin:3mm 0 0!important;
+ padding:2.2mm 3mm!important;
+ border:1px solid #777!important;
+ border-right:2pt solid #111!important;
+ border-radius:1mm!important;
+ background:#f7f8f9!important;
+ line-height:1.55!important;
+}
+
+@media print{
+ .custody-print-session--statement .custody-analysis-details,
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-table-wrap,
+ .custody-print-session--statement .custody-analysis-details .custody-table-wrap{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  overflow-x:visible!important;
+  overflow-y:visible!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  table-layout:fixed!important;
+  border-collapse:collapse!important;
+  direction:rtl!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  box-sizing:border-box!important;
+  min-width:0!important;
+  text-align:center!important;
+  vertical-align:middle!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th{
+  white-space:normal!important;
+  font-size:9.6pt!important;
+  font-weight:900!important;
+  line-height:1.4!important;
+  padding:2.8mm 1.4mm!important;
+  background:#e7ebee!important;
+  border:1pt solid #222!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  font-size:9.4pt!important;
+  font-weight:700!important;
+  line-height:1.5!important;
+  padding:2.8mm 1.4mm!important;
+  border:1pt solid #444!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(1),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(1){width:20%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(2),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(2){width:14%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(3),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(3){width:29%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(4),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(4){width:13%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(5),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(5){width:24%!important}
+
+ .custody-print-session--statement .custody-analysis-person-line{
+  display:grid!important;
+  grid-template-columns:minmax(0,1.65fr) minmax(0,.85fr)!important;
+  gap:2.5mm!important;
+  align-items:stretch!important;
+  margin:0 0 2.5mm!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item{
+  display:grid!important;
+  grid-template-columns:1fr!important;
+  align-content:center!important;
+  gap:1.2mm!important;
+  min-width:0!important;
+  min-height:16mm!important;
+  padding:2mm 2.5mm!important;
+  border:.7pt solid #555!important;
+  border-right:1.5pt solid #111!important;
+  border-radius:0!important;
+  background:#f7f8f9!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item span{
+  display:block!important;
+  font-size:8.5pt!important;
+  font-weight:800!important;
+  color:#000!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item strong{
+  display:block!important;
+  font-size:11pt!important;
+  line-height:1.45!important;
+  font-weight:900!important;
+  color:#000!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-list{gap:1.8mm!important}
+ .custody-print-session--statement .custody-analysis-narration-item{
+  display:grid!important;
+  gap:1mm!important;
+  padding:1.8mm 2mm!important;
+  border:.7pt solid #777!important;
+  border-radius:0!important;
+  background:#fafbfc!important;
+  break-inside:avoid!important;
+  page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-ref{
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  flex-wrap:nowrap!important;
+  gap:1.5mm!important;
+  white-space:nowrap!important;
+  font-size:8pt!important;
+  line-height:1.35!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-ref-label,
+ .custody-print-session--statement .custody-analysis-narration-ref-number{
+  font-size:8pt!important;
+  white-space:nowrap!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-text{
+  font-size:9.2pt!important;
+  line-height:1.55!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table tbody tr:nth-child(even) td{
+  background:#f7f8f9!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table tbody tr:nth-child(odd) td{
+  background:#fff!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-row td{
+  padding:2.5mm 1.5mm!important;
+  background:#eef1f3!important;
+  border-top:1.3pt solid #111!important;
+  border-bottom:1pt solid #222!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-row td:first-child{
+  background:transparent!important;border-left:0!important;border-right:0!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-amount{
+  background:#e4e8eb!important;text-align:center!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-amount strong{
+  white-space:nowrap!important;font-size:9.4pt!important;font-weight:900!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-merge-note{
+  margin:3mm 0 0!important;padding:2.2mm 3mm!important;
+  border:1px solid #777!important;border-right:2pt solid #111!important;
+  background:#f7f8f9!important;font-size:8.5pt!important;line-height:1.55!important;
+ }
+}
