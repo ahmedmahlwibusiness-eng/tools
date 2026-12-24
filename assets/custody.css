@@ -553,3 +553,52 @@ dialog.custody-item-picker-dialog{
 @media(prefers-reduced-motion:reduce){
  .custody-sidebar,.custody-shortcut,.custody-nav button{transition:none}
 }
+
+
+/* ===== Analytical and aggregate custody reports ===== */
+.custody-reports-workspace{display:grid;gap:1rem;min-width:0}
+.custody-report-mode{display:flex;gap:.45rem;flex-wrap:wrap;padding:.45rem;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.custody-report-mode button{min-height:42px;padding:.55rem 1rem;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+.custody-report-mode button:hover{background:var(--bg);color:var(--text)}
+.custody-report-mode button.primary{background:linear-gradient(120deg,var(--c1),var(--c2));color:#fff;box-shadow:0 8px 18px -12px var(--c1)}
+.custody-report-mode-content{min-width:0}
+.custody-report-picker{display:grid;gap:.55rem;padding:.9rem;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.custody-report-picker>span{font-size:.85rem;font-weight:700}
+.custody-report-picker>input{width:100%;min-width:0;min-height:44px;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
+.custody-report-picker-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.custody-report-picker-actions button{min-height:36px;padding:.4rem .7rem}
+.custody-report-picker-count{font-size:.78rem;color:var(--c2);font-weight:700}
+.custody-report-picker-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;max-height:250px;overflow:auto;padding:.4rem;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.custody-report-picker-results[hidden]{display:none}
+.custody-report-option{display:flex;align-items:center;gap:.5rem;min-width:0;padding:.5rem .55rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:.78rem;cursor:pointer}
+.custody-report-option:hover{border-color:var(--c2);background:color-mix(in srgb,var(--c2) 7%,var(--card))}
+.custody-report-option input{width:17px;height:17px;flex:none;accent-color:var(--c2)}
+.custody-report-option span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custody-report-toggle{display:flex;align-items:center;gap:.55rem;min-height:42px;padding:.6rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:.82rem;font-weight:600;cursor:pointer}
+.custody-report-toggle input{width:18px;height:18px;flex:none;accent-color:var(--c2)}
+.custody-analysis-page{gap:.9rem}
+.custody-analysis-page .custody-statement-heading{margin-bottom:.1rem}
+.custody-analysis-page .custody-table{min-width:690px}
+.custody-analysis-metrics{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.custody-analysis-metrics .custody-metric strong{font-size:1.18rem}
+.custody-merge-note{margin:0;padding:.45rem .65rem;border-radius:8px;background:var(--bg)}
+.custody-aggregate-detail{margin-top:1rem;padding-top:1rem;border-top:1px dashed var(--line)}
+.custody-aggregate-output{display:grid;gap:1rem;min-width:0}
+.custody-aggregate-output>.custody-statement-pages>.custody-card{break-inside:avoid}
+.custody-aggregate-output .custody-table{min-width:680px}
+.custody-report-result{display:grid;gap:.8rem}
+.custody-report-result>.custody-report-toggle{width:max-content;max-width:100%}
+@media(max-width:680px){
+ .custody-report-picker-results{grid-template-columns:1fr;max-height:220px}
+ .custody-report-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custody-report-mode button{padding:.5rem .35rem;font-size:.78rem}
+ .custody-report-picker-actions button{flex:1}
+ .custody-analysis-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custody-analysis-page .custody-table{min-width:620px}
+}
+@media print{
+ .custody-report-mode,.custody-report-picker,.custody-report-toggle,.custody-noprint{display:none!important}
+ .custody-aggregate-output .custody-statement-pages{display:block!important}
+ .custody-aggregate-output .custody-table{min-width:0!important}
+ .custody-analysis-page .custody-table{min-width:0!important}
+}
