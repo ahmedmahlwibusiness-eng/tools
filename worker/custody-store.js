@@ -1071,8 +1071,19 @@ export class CustodyStore {
         this.require(actor,perms,"documents.cancel");
         const before=this.getRecord(id,"documents");
         if(before.status!=="approved") fail("يمكن إلغاء الاعتماد للسندات المعتمدة فقط.",409);
-        const balancesAfter=this.balances(id);
-        for(const [key,quantity] of balancesAfter.entries()){
+        const balancesAfter=this.balances(id),affectedKeys=new Set();
+        for(const line of Array.isArray(before.items)?before.items:[]){
+          const itemId=String(line.itemId||"");
+          if(!itemId)continue;
+          if(before.docType==="transfer"){
+            if(before.fromEmployeeId)affectedKeys.add(String(before.fromEmployeeId)+"|"+itemId);
+            if(before.toEmployeeId)affectedKeys.add(String(before.toEmployeeId)+"|"+itemId);
+          }else if(before.employeeId){
+            affectedKeys.add(String(before.employeeId)+"|"+itemId);
+          }
+        }
+        for(const key of affectedKeys){
+          const quantity=Number(balancesAfter.get(key)||0);
           if(quantity < -0.000001){
             fail("لا يمكن إلغاء الاعتماد لأن حركة لاحقة استخدمت كمية من هذا السند. سوِّ الحركة اللاحقة أولاً ثم أعد المحاولة. الصنف/الموظف: "+key,409);
           }
