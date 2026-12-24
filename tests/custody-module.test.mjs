@@ -832,7 +832,7 @@ test("standard movement statement keeps voucher, movement type, stacked item cod
   assert.ok(ui.includes("code.setAttribute('dir','ltr')"));
   assert.ok(report.includes("'رقم الصنف / اسم الصنف'"));
   assert.ok(report.includes("'رقم السند / التاريخ / المرجع'"));
-  assert.ok(ui.includes("reportTable.classList.add('custody-analysis-detail-standard')"));
+  assert.ok(ui.includes("reportTable.classList.add('custody-analysis-detail-table','custody-analysis-detail-standard')"));
   assert.ok(css.includes(".custody-analysis-detail-standard .custody-report-item-code"));
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-landscape td:nth-child(3){width:20%!important}"));
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-portrait td:nth-child(3){width:23%!important}"));
