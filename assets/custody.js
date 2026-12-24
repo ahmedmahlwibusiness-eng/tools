@@ -1298,6 +1298,8 @@ function renderStatementPage(page,statement){
  footer.appendChild(el('div',{text:'عدد أنواع الأدوات: '+reportNumber(page.closing.distinctItems)}));
  footer.appendChild(el('div',{text:'إجمالي مبلغ العهدة: '+reportMoney(page.closing.totalValue,page.currency)}));
  section.appendChild(footer);
+ section.appendChild(el('div',{className:'custody-statement-rights',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
+ section.appendChild(el('div',{className:'custody-statement-print-label',text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
  return section;
 }
 function renderStatementResult(result,container){
@@ -1337,8 +1339,8 @@ function analyticalRows(movements,currency,mergeRepeated){
   else g.unpricedQuantity+=Math.abs(Number(m.quantity||m.signedQuantity||0));
  });
  return Array.from(grouped.values()).map(function(g){
-  var documentLabel=g.documents.join('، ')||'—';
-  if(g.documents.length>1)documentLabel+=' ('+g.documents.length+' سند)';
+  var documentLabel=g.documents.join('\n')||'—';
+  if(g.documents.length>1)documentLabel+='\n('+g.documents.length+' سند)';
   var amount=g.knownCount===0?'غير مسعر':reportMoney(g.amount,currency);
   if(g.unpricedQuantity>0.000001)amount=(g.knownCount?'جزئي: ':'')+amount+' — غير مسعر: '+reportNumber(g.unpricedQuantity);
   return [documentLabel,g.types.join('، ')||'—',g.itemName,reportNumber(g.quantity),amount];
@@ -1375,7 +1377,16 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  var movements=page.movements||[];
  if(!movements.length)detail.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات خلال الفترة المحددة. يظهر الرصيد المتبقي أعلاه إن وجد.'}));
  else detail.appendChild(table(['رقم السند','نوع السند','اسم العهدة','عدد العهدة','مبلغ العهدة'],analyticalRows(movements,page.currency,mergeRepeated)));
- if(mergeRepeated&&movements.length)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم دمج الصنف المتكرر داخل حساب الموظف الواحد، وجُمعت أرقام السندات وأنواع الحركات في صف واحد. لا يتم دمج العملات المختلفة.'}));
+ var mergedItemCount=0;
+ if(mergeRepeated){
+  var itemOccurrences=new Map();
+  movements.forEach(function(m){
+   var itemKey=String(m.itemId||m.itemCode||m.itemName||'unknown');
+   itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1);
+  });
+  itemOccurrences.forEach(function(count){if(count>1)mergedItemCount++});
+ }
+ if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم دمج '+mergedItemCount+' صنف متكرر داخل حساب الموظف. أرقام السندات المرتبطة بكل صنف موضحة في عمود رقم السند.'}));
  section.appendChild(detail);
  var footer=el('div',{className:'custody-statement-footer'});
  footer.appendChild(el('strong',{text:'الإجمالي — '+page.currencyLabel}));
@@ -1383,6 +1394,8 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  footer.appendChild(el('div',{text:'مبلغ العهدة القائم: '+reportMoney(page.closing.totalValue,page.currency)}));
  if(page.closing.unpricedQuantity>0.000001)footer.appendChild(el('div',{text:'كمية غير مسعّرة: '+reportNumber(page.closing.unpricedQuantity)}));
  section.appendChild(footer);
+ section.appendChild(el('div',{className:'custody-statement-rights',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
+ section.appendChild(el('div',{className:'custody-statement-print-label',text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
  return section;
 }
 function renderAnalyticalStatements(statements,container,mergeRepeated){
