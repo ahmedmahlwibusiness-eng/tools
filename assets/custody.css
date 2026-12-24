@@ -474,6 +474,7 @@ dialog.custody-item-picker-dialog{
 .custody-dashboard-metric.pending .custody-dashboard-metric-icon{background:color-mix(in srgb,#d99a2b 13%,var(--card));color:#bb811f}
 .custody-dashboard-metric.returned .custody-dashboard-metric-icon{background:color-mix(in srgb,#c16d45 12%,var(--card));color:#bd6941}
 .custody-dashboard-metric.approved .custody-dashboard-metric-icon{background:color-mix(in srgb,#26986d 12%,var(--card));color:#26986d}
+.custody-dashboard-metric.cancelled .custody-dashboard-metric-icon{background:color-mix(in srgb,#b42318 12%,var(--card));color:#b42318}
 .custody-dashboard-metric-copy{display:grid;gap:.05rem;min-width:0}
 .custody-dashboard-metric-copy>span{color:var(--muted);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .custody-dashboard-metric-copy strong{font-size:1.45rem;line-height:1.3;color:var(--text);font-variant-numeric:tabular-nums}
@@ -1142,8 +1143,14 @@ dialog.custody-item-picker-dialog{
 @media print{
  @page custody-employee-statement{
   size:A4 portrait;
-  margin:9mm 11mm 14mm 18mm;
-  @bottom-left{
+  margin:9mm 11mm 18mm 18mm;
+  @bottom-center{
+    content:"جميع الحقوق محفوظة © مركز الأدوات - تطوير الذات وتنمية المهارات";
+    font-family:"IBM Plex Sans Arabic",sans-serif;
+    font-size:6pt;
+    color:#374151;
+   }
+   @bottom-left{
    content:"صفحة " counter(page) " من " counter(pages);
    font-family:"IBM Plex Sans Arabic",sans-serif;
    font-size:7pt;
@@ -1405,4 +1412,20 @@ dialog.custody-item-picker-dialog{
  }
  .custody-print-session--statement .custody-analysis-page .custody-statement-footer strong{font-size:7.4pt!important}
  .custody-print-session--statement .custody-analysis-page .custody-statement-footer div:last-child{font-size:7.5pt!important}
+}
+
+
+/* Final A4 statement pagination: start each later statement on a new page,
+   and never insert a page break after the final statement. */
+@media print{
+ .custody-print-session--statement .custody-statement-page{
+  min-height:0!important;
+  break-after:auto!important;
+  page-break-after:auto!important;
+ }
+ .custody-print-session--statement .custody-statement-page + .custody-statement-page{
+  break-before:page!important;
+  page-break-before:always!important;
+ }
+ .custody-print-session--statement .custody-statement-rights{display:none!important}
 }
