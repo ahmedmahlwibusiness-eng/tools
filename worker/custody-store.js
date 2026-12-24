@@ -539,6 +539,151 @@ export class CustodyStore {
       pages,generatedAt:nowIso()
     };
   }
+  employeeStatements(employeeIds,fromDate="",toDate="",includeMovements=true){
+    if(fromDate && !isValidCustodyDate(fromDate)) fail("تاريخ بداية الكشف غير صحيح.");
+    if(toDate && !isValidCustodyDate(toDate)) fail("تاريخ نهاية الكشف غير صحيح.");
+    if(fromDate && toDate && fromDate>toDate) fail("تاريخ بداية الكشف يجب ألا يتجاوز تاريخ النهاية.");
+    const ids=[...new Set((Array.isArray(employeeIds)?employeeIds:[]).map(id=>cleanText(id,100)).filter(Boolean))];
+    if(!ids.length) fail("حدد موظفاً واحداً على الأقل لإعداد الكشف.");
+    if(ids.length>1000) fail("عدد الموظفين المحدد يتجاوز الحد المتاح في تقرير واحد.");
+    const employees=ids.map(id=>this.getRecord(id,"employees"));
+    const employeeMap=new Map(employees.map(employee=>[employee.id,employee]));
+    const itemRows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='items'").toArray();
+    const itemMap=new Map(itemRows.map(row=>[row.record_id,parseJson(row.payload_json,{})]));
+    const docs=this.sql.exec("SELECT record_id,payload_json,created_at FROM custody_records WHERE entity_type='documents' AND status='approved' AND is_deleted=0").toArray()
+      .map(row=>({id:row.record_id,createdAt:row.created_at,doc:parseJson(row.payload_json,{})}))
+      .filter(entry=>entry.doc.date && (!toDate || entry.doc.date<=toDate))
+      .sort((a,b)=>String(a.doc.date).localeCompare(String(b.doc.date)) ||
+        String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id));
+    const CURRENCIES=["YER","SAR","UNSPECIFIED"];
+    const currencyLabels={YER:"الريال اليمني",SAR:"الريال السعودي",UNSPECIFIED:"غير محددة العملة"};
+    const makeState=()=>({quantity:0,quantityByCurrency:{YER:0,SAR:0,UNSPECIFIED:0},values:{YER:0,SAR:0,UNSPECIFIED:0},unpricedQuantity:{YER:0,SAR:0,UNSPECIFIED:0}});
+    const makeTotals=()=>({
+      YER:{incomingQuantity:0,outgoingQuantity:0,incomingValue:0,outgoingValue:0,incomingUnpricedQuantity:0,outgoingUnpricedQuantity:0},
+      SAR:{incomingQuantity:0,outgoingQuantity:0,incomingValue:0,outgoingValue:0,incomingUnpricedQuantity:0,outgoingUnpricedQuantity:0},
+      UNSPECIFIED:{incomingQuantity:0,outgoingQuantity:0,incomingValue:0,outgoingValue:0,incomingUnpricedQuantity:0,outgoingUnpricedQuantity:0}
+    });
+    const states=new Map(ids.map(id=>[id,{balances:new Map(),totals:makeTotals(),movements:[]} ]));
+    const getItemState=(employeeState,itemId,line,item)=>{
+      if(!employeeState.balances.has(itemId)) employeeState.balances.set(itemId,{
+        itemId,itemCode:line.itemCode||item.itemCode||itemId,
+        itemName:line.itemName||item.itemName||"صنف محذوف",
+        unit:line.unit||item.unit||"",...makeState()
+      });
+      return employeeState.balances.get(itemId);
+    };
+    const snapshot=()=>{
+      const copy=new Map();
+      for(const [employeeId,employeeState] of states){
+        const items=new Map();
+        for(const [itemId,item] of employeeState.balances) items.set(itemId,{
+          ...item,quantityByCurrency:{...item.quantityByCurrency},values:{...item.values},unpricedQuantity:{...item.unpricedQuantity}
+        });
+        copy.set(employeeId,items);
+      }
+      return copy;
+    };
+    let opening=fromDate?null:snapshot();
+    const employeeName=(id)=>{
+      if(employeeMap.has(id))return employeeMap.get(id).employeeName;
+      const record=this.getRecord(id,"employees");employeeMap.set(id,record);return record.employeeName;
+    };
+    for(const entry of docs){
+      const d=entry.doc;
+      if(fromDate && !opening && d.date>=fromDate) opening=snapshot();
+      const inPeriod=(!fromDate || d.date>=fromDate) && (!toDate || d.date<=toDate);
+      for(const line of Array.isArray(d.items)?d.items:[]){
+        const item=itemMap.get(line.itemId)||{};
+        const itemId=String(line.itemId||"");
+        const quantity=Math.abs(Number(line.quantity||0));
+        const rawValue=line.unitValue!==null && line.unitValue!==undefined && line.unitValue!=="" ? Number(line.unitValue) :
+          (item.referenceValue!==null && item.referenceValue!==undefined && item.referenceValue!=="" ? Number(item.referenceValue) : null);
+        const currencyText=String(line.currency||item.currency||"UNSPECIFIED").toUpperCase();
+        const currency=CURRENCIES.includes(currencyText)?currencyText:"UNSPECIFIED";
+        const amountKnown=rawValue!==null && Number.isFinite(rawValue);
+        const valueSource=line.valuationSource || (line.unitValue!==null && line.unitValue!==undefined && line.unitValue!==""?"document":amountKnown?"item_reference":"unpriced");
+        const impacts=[];
+        if(d.docType==="issue" && states.has(String(d.employeeId||""))) impacts.push({employeeId:String(d.employeeId),direction:1,movementType:"صرف عهدة"});
+        else if(d.docType==="return" && states.has(String(d.employeeId||""))) impacts.push({employeeId:String(d.employeeId),direction:-1,movementType:"توريد عهدة"});
+        else if(d.docType==="disposal" && states.has(String(d.employeeId||""))) impacts.push({employeeId:String(d.employeeId),direction:-1,movementType:"إتلاف عهدة"});
+        else if(d.docType==="transfer"){
+          if(states.has(String(d.fromEmployeeId||""))) impacts.push({employeeId:String(d.fromEmployeeId),direction:-1,movementType:"نقل عهدة صادر",otherEmployeeId:String(d.toEmployeeId||"")});
+          if(states.has(String(d.toEmployeeId||""))) impacts.push({employeeId:String(d.toEmployeeId),direction:1,movementType:"نقل عهدة وارد",otherEmployeeId:String(d.fromEmployeeId||"")});
+        }
+        for(const impact of impacts){
+          const employeeState=states.get(impact.employeeId);
+          const state=this.getStatementItemState(employeeState.balances,itemId,line,item,makeState);
+          const signedQuantity=impact.direction*quantity;
+          const signedValue=amountKnown?signedQuantity*rawValue:null;
+          state.quantity+=signedQuantity;
+          state.quantityByCurrency[currency]+=signedQuantity;
+          if(amountKnown)state.values[currency]+=signedValue;
+          else state.unpricedQuantity[currency]+=signedQuantity;
+          if(inPeriod){
+            const periodTotals=employeeState.totals[currency];
+            if(impact.direction>0){
+              periodTotals.incomingQuantity+=quantity;
+              if(amountKnown)periodTotals.incomingValue+=quantity*rawValue;
+              else periodTotals.incomingUnpricedQuantity+=quantity;
+            }else{
+              periodTotals.outgoingQuantity+=quantity;
+              if(amountKnown)periodTotals.outgoingValue+=quantity*rawValue;
+              else periodTotals.outgoingUnpricedQuantity+=quantity;
+            }
+            if(includeMovements){
+              let narration=d.notes||"";
+              if(d.docType==="transfer"){
+                narration=(impact.direction>0?"عليكم مقابل نقل العهدة من ":"لكم مقابل نقل العهدة إلى ")+employeeName(impact.otherEmployeeId)+" - رقم المرجع: "+(d.referenceNo||"—");
+              }else if(d.docType==="issue") narration="عليكم مقابل صرف عهدة عينية - رقم المرجع: "+(d.referenceNo||"—");
+              else if(d.docType==="return") narration="لكم مقابل توريد عهدة عينية - رقم المرجع: "+(d.referenceNo||"—");
+              else if(d.docType==="disposal") narration="لكم مقابل محضر إتلاف عهدة - رقم المرجع: "+(d.referenceNo||"—");
+              employeeState.movements.push({
+                date:d.date,documentNo:d.documentNo||entry.id.slice(0,14),referenceNo:d.referenceNo||"",narration,
+                documentId:entry.id,movementType:impact.movementType,itemId,
+                itemCode:state.itemCode,itemName:state.itemName,unit:state.unit,
+                direction:impact.direction>0?"in":"out",quantity,signedQuantity,
+                unitValue:amountKnown?rawValue:null,currency,currencyLabel:currencyLabels[currency],
+                movementValue:signedValue,valueSource,currencyAmountKnown:amountKnown,
+                balanceQuantity:state.quantityByCurrency[currency],balanceValue:state.values[currency],
+                valueKnown:amountKnown,notes:d.notes||""
+              });
+            }
+          }
+        }
+      }
+    }
+    if(!opening)opening=snapshot();
+    const summarize=(map,currency)=>{
+      const items=[];let quantity=0,totalValue=0,unpricedQuantity=0;
+      for(const item of map.values()){
+        const qty=Number(item.quantityByCurrency[currency]||0);
+        if(qty<=0.000001)continue;
+        const value=Number(item.values[currency]||0);
+        const unpriced=Math.max(0,Number(item.unpricedQuantity[currency]||0));
+        quantity+=qty;totalValue+=value;unpricedQuantity+=unpriced;
+        items.push({itemId:item.itemId,itemCode:item.itemCode,itemName:item.itemName,unit:item.unit,
+          quantity:qty,value,unitValue:qty>0?value/qty:null,unpricedQuantity:unpriced});
+      }
+      items.sort((a,b)=>String(a.itemCode).localeCompare(String(b.itemCode),"ar"));
+      return {quantity,distinctItems:items.length,totalValue,unpricedQuantity,items};
+    };
+    return employees.map(employee=>{
+      const employeeState=states.get(employee.id);
+      const openingItems=opening.get(employee.id)||new Map();
+      const pages=CURRENCIES.map(currency=>{
+        const openingSummary=summarize(openingItems,currency);
+        const closingSummary=summarize(employeeState.balances,currency);
+        return {currency,currencyLabel:currencyLabels[currency],opening:openingSummary,
+          totals:{...employeeState.totals[currency]},closing:closingSummary,
+          movements:includeMovements?employeeState.movements.filter(movement=>movement.currency===currency):[],
+          period:{fromDate:fromDate||"",toDate:toDate||""}};
+      }).filter(page=>page.opening.quantity>0.000001||page.closing.quantity>0.000001||
+        page.movements.length>0||page.opening.items.length>0);
+      return {employee:{id:employee.id,employeeNo:employee.employeeNo,employeeName:employee.employeeName,
+        department:employee.department||"",jobTitle:employee.jobTitle||""},
+        period:{fromDate:fromDate||"",toDate:toDate||""},pages,generatedAt:nowIso()};
+    });
+  }
   getStatementItemState(balances,itemId,line,item,makeState){
     if(!balances.has(itemId)) balances.set(itemId,{
       itemId,itemCode:line.itemCode||item.itemCode||itemId,
