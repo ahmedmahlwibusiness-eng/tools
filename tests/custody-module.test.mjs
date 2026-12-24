@@ -140,7 +140,7 @@ test("analytical employee statement uses compact metadata and one unified table 
   assert.ok(analytical.includes("custody-analysis-details"));
   assert.ok(analytical.includes("['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
   assert.ok(ui.includes("m.narration||m.notes||'—'"));
-  assert.ok(analytical.includes("g.narrations.join"));
+  assert.ok(ui.includes("g.narrations.join('\\n')"));
   assert.ok(css.includes(".custody-analysis-identity"));
   assert.ok(css.includes(".custody-analysis-summary-line"));
   assert.ok(css.includes(".custody-analysis-item-cell"));
@@ -152,7 +152,7 @@ test("analytical statement only shows a merge note when duplicate items are actu
   assert.ok(ui.includes("var mergedItemCount=0"));
   assert.ok(ui.includes("itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1)"));
   assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("g.documents.join('\\n')"));
+  assert.ok(ui.includes("analyticalItemCell(g.itemName,g.documents)"));
   assert.ok(ui.includes("('+g.documents.length+' سند)"));
   assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
 });
