@@ -36,6 +36,11 @@ var OLD_CONTROL=[
  {p:'12025',c:'سلف وعهد الموظفين'},{p:'12026',c:'سلف وعهد الموظفين'},
  {p:'12029009',c:'ذمم مدينة أخرى'}
 ];
+var INVENTORY_PAIRS=[
+ ['مصنع الخاوي','مخزون المصنع'],['فرع المكلا','مخزون جول مسحه'],
+ ['فرع الدرين','مخزون الدرين'],['فرع المشروع','مخزون المشروع'],
+ ['فرع المهره','مخزون المهره'],['فرع سقطري','مخزون سقطري'],['فرع فوه','مخزون فوه']
+];
 function digits(s){return String(s==null?'':s).replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))}).replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))})}
 O.norm=function(s){
  s=digits(s);if(s.normalize)s=s.normalize('NFKC');
@@ -373,6 +378,25 @@ O.match=function(oldRecords,newRecords,options){
   if(c.length===1)add([o],[c[0]],'فرق في الرصيد','عكس إشارة المدين/الدائن: القيمة متقاربة والاسم متشابه؛ راجع القيد.','reverse','مرتفعة');
   else if(c.length>1)queue(o,c,'احتمال عكس إشارة مع أكثر من مرشح.');
  });
+ /* المرحلة 7: فروق تقييم المخزون وفق أزواج المواقع الواردة في سياسة المطابقة */
+ INVENTORY_PAIRS.forEach(function(pair){
+  var left=old.filter(function(o){return availableO(o)&&o.currency==='SAR'&&O.norm(o.name).indexOf('مخزون')>=0&&O.norm(o.name).indexOf(O.norm(pair[0]))>=0});
+  var right=fresh.filter(function(n){return availableN(n)&&n.currency==='SAR'&&O.norm(n.name).indexOf('مخزون')>=0&&O.norm(n.name).indexOf(O.norm(pair[1]))>=0});
+  if(left.length===1&&right.length===1)add(left,right,'فرق في الرصيد','فرق تقييم مخزون بين النظامين وفق ربط الموقع المعتمد: '+pair[0]+' ↔ '+pair[1]+'.','inventory-difference','مراجعة');
+ });
+ /* بعض المشاريع تتغير صياغتها بين النظامين؛ نثبت الربط ونظهر فرق الرصيد */
+ old.forEach(function(o){
+  if(!availableO(o)||o.category!=='المشاريع')return;
+  var no=O.norm(o.name);
+  var candidates=fresh.filter(function(n){
+   if(!availableN(n)||!sameCurrency(o,n)||n.category!=='المشاريع')return false;
+   var nn=O.norm(n.name);
+   return (no.indexOf('بيت المصنع')>=0&&nn.indexOf('بيت المصنع')>=0)||
+    (no.indexOf('استراحه')>=0&&no.indexOf('خلف')>=0&&nn.indexOf('استراحه')>=0&&nn.indexOf('خلف')>=0);
+  });
+  if(candidates.length===1)add([o],candidates,'فرق في الرصيد','فرق في رصيد المشروع بين النظامين.','project-difference','مراجعة');
+  else if(candidates.length>1)queue(o,candidates.slice(0,5),'يوجد أكثر من حساب مشروع محتمل؛ يلزم تحديد الحساب الصحيح.');
+ });
  /* المرحلة 7: الحسابات عالية التشابه ذات الفارق — تبقى معلّمة للمراجعة */
  old.forEach(function(o){
   if(!availableO(o))return;
@@ -412,7 +436,8 @@ O.approve=function(result,item,index){
  var candidate=item.candidates[index],oldList=item.old||[];
  if(!candidate||oldList.some(function(x){return result.usedOld[x.id]})||result.usedNew[candidate.id])return false;
  oldList.forEach(function(x){result.usedOld[x.id]=true;delete result.pendingOld[x.id]});
- result.usedNew[candidate.id]=true;delete result.pendingNew[candidate.id];
+ (item.candidates||[]).forEach(function(x){delete result.pendingNew[x.id]});
+ result.usedNew[candidate.id]=true;
  var exact=oldList.reduce(function(s,x){return s+x.net},0)===candidate.net;
  result.matches.push(makePair(oldList,[candidate],exact?'مطابق باختلاف الاسم':'فرق في الرصيد','اعتماد يدوي بعد مراجعة المرشح.','manual','اعتماد المستخدم'));
  item.resolved=true;item.approved=candidate;return true;
