@@ -1290,23 +1290,27 @@ function renderAggregateReport(container,mergeInput){
  api({command:'employee_balance_summary'}).then(function(result){
   container.textContent='';
   var employees=result.employees||[];
-  var totals={YER:0,SAR:0,UNSPECIFIED:0},counts={YER:0,SAR:0,UNSPECIFIED:0};
+  var totals={YER:0,SAR:0,UNSPECIFIED:0};
   employees.forEach(function(row){['YER','SAR','UNSPECIFIED'].forEach(function(currency){
    var value=row.currencies&&row.currencies[currency]||{};
-   totals[currency]+=Number(value.totalValue||0);counts[currency]+=Number(value.quantity||0);
+   totals[currency]+=Number(value.totalValue||0);
   })});
-  var summary=card('خلاصة أرصدة الموظفين','إجمالي قيمة العهد القائمة لكل الموظفين. لا تجمع العملات المختلفة في إجمالي نقدي واحد.');
-  var metrics=el('div',{className:'custody-metrics'});
-  metrics.appendChild(metric('عدد الموظفين',employees.length));
+
+  var summary=card('خلاصة أرصدة الموظفين','إجمالي قيمة العهد القائمة لكل الموظفين، مع إبقاء كل عملة في إجمالي مستقل.');
+  summary.classList.add('custody-aggregate-summary');
+  var metrics=el('div',{className:'custody-metrics custody-aggregate-currency-metrics'});
   metrics.appendChild(metric('إجمالي الريال اليمني',reportMoney(totals.YER,'YER')));
   metrics.appendChild(metric('إجمالي الريال السعودي',reportMoney(totals.SAR,'SAR')));
-  metrics.appendChild(metric('عملات غير محددة',reportMoney(totals.UNSPECIFIED,'UNSPECIFIED')));
+  metrics.appendChild(metric('إجمالي العملات غير المحددة',reportMoney(totals.UNSPECIFIED,'UNSPECIFIED')));
   summary.appendChild(metrics);
-  var list=card('إجمالي عهد الموظفين','استخدم زر «عرض الكشف التحليلي» لعرض السندات والأصناف والكمية والمبلغ لكل موظف.');
-  var detailHost=el('div',{className:'custody-statement-output custody-aggregate-detail'});
+
+  var list=card('تفاصيل أرصدة الموظفين','');
+  list.classList.add('custody-aggregate-list');
+  var detailHost=el('div',{className:'custody-statement-output custody-aggregate-detail custody-noprint'});
   var expandedId='',expandedStatements=[];
   if(mergeInput)mergeInput.addEventListener('change',function(){if(expandedStatements.length)renderAnalyticalStatements(expandedStatements,detailHost,mergeInput.checked)});
-  var rows=employees.map(function(row){
+
+  var rows=employees.map(function(row,index){
    var currencies=row.currencies||{},yer=currencies.YER||{},sar=currencies.SAR||{},unspecified=currencies.UNSPECIFIED||{};
    var show=button('عرض الكشف التحليلي',async function(){
     if(expandedId===row.employee.id){expandedId='';expandedStatements=[];detailHost.textContent='';return}
@@ -1320,18 +1324,68 @@ function renderAggregateReport(container,mergeInput){
      detailHost.appendChild(heading);
      renderAnalyticalStatements(expandedStatements,detailHost,mergeInput?mergeInput.checked:false);
     }catch(error){detailHost.textContent='';detailHost.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر تحميل كشف الموظف.'}))}
-   },'primary');
-   return [row.employee.employeeName+' — '+row.employee.employeeNo,
-    reportMoney(yer.totalValue||0,'YER'),reportMoney(sar.totalValue||0,'SAR'),
-    reportMoney(unspecified.totalValue||0,'UNSPECIFIED'),show];
+   },'primary custody-noprint');
+   return [
+    index+1,
+    row.employee.employeeNo||'—',
+    row.employee.employeeName||'—',
+    reportMoney(yer.totalValue||0,'YER'),
+    reportMoney(sar.totalValue||0,'SAR'),
+    reportMoney(unspecified.totalValue||0,'UNSPECIFIED'),
+    show
+   ];
   });
-  list.appendChild(table(['اسم الموظف','إجمالي العهدة YER','إجمالي العهدة SAR','عملة غير محددة','الكشف التحليلي'],rows));
+  var aggregateTable=table(
+   ['م','الرقم الوظيفي','اسم الموظف','إجمالي العهدة YER','إجمالي العهدة SAR','عملات غير محددة','الكشف التحليلي'],
+   rows
+  );
+  aggregateTable.classList.add('custody-aggregate-table-wrap');
+  list.appendChild(aggregateTable);
   list.appendChild(detailHost);
+
   var printActions=el('div',{className:'custody-actions custody-noprint'});
-  printActions.appendChild(button('طباعة الكشف الإجمالي',function(){window.print()},'primary'));
-  var printPages=el('div',{className:'custody-statement-pages'});
-  var aggregateLetterhead=makeCustodyPrintHeader();if(aggregateLetterhead)printPages.appendChild(aggregateLetterhead);
-  printPages.appendChild(summary);printPages.appendChild(list);
+  printActions.appendChild(button('معاينة / طباعة الكشف الإجمالي',function(){window.print()},'primary'));
+  var printPages=el('div',{className:'custody-statement-pages custody-aggregate-print'});
+  var aggregateLetterhead=makeCustodyPrintHeader();
+  if(aggregateLetterhead)printPages.appendChild(aggregateLetterhead);
+
+  var reportHeading=el('div',{className:'custody-aggregate-report-heading'});
+  reportHeading.appendChild(el('h2',{text:'كشف إجمالي العهد لدى الموظفين'}));
+  reportHeading.appendChild(el('p',{text:'الأرصدة القائمة حتى تاريخ إعداد التقرير'}));
+  printPages.appendChild(reportHeading);
+
+  var reportMeta=el('div',{className:'custody-aggregate-report-meta'});
+  reportMeta.appendChild(el('div',{},[
+   el('span',{text:'تاريخ التقرير'}),
+   el('strong',{text:fmt(result.generatedAt||new Date().toISOString())})
+  ]));
+  reportMeta.appendChild(el('div',{},[
+   el('span',{text:'عدد الموظفين'}),
+   el('strong',{text:String(employees.length)})
+  ]));
+  printPages.appendChild(reportMeta);
+  printPages.appendChild(summary);
+  printPages.appendChild(list);
+
+  var note=el('div',{className:'custody-aggregate-note'});
+  note.appendChild(el('strong',{text:'ملاحظة:'}));
+  note.appendChild(el('span',{text:'لا يتم جمع العملات المختلفة في إجمالي نقدي واحد. وتُعرض قيمة كل عملة في عمودها المستقل.'}));
+  printPages.appendChild(note);
+
+  var signatures=el('div',{className:'custody-aggregate-signatures'});
+  [['إعداد','الاسم والتوقيع'],['مراجعة','الاسم والتوقيع'],['اعتماد','الاسم والتوقيع']].forEach(function(pair){
+   var item=el('div',{className:'custody-aggregate-signature'});
+   item.appendChild(el('strong',{text:pair[0]}));
+   item.appendChild(el('span',{text:pair[1]}));
+   item.appendChild(el('i',{}));
+   signatures.appendChild(item);
+  });
+  printPages.appendChild(signatures);
+
+  var printFooter=el('div',{className:'custody-aggregate-print-footer'});
+  printFooter.appendChild(el('span',{text:'إدارة عهد الموظفين'}));
+  printFooter.appendChild(el('span',{text:'كشف إجمالي العهد لدى الموظفين'}));
+  printPages.appendChild(printFooter);
   container.appendChild(printActions);container.appendChild(printPages);
  }).catch(function(error){
   container.textContent='';
