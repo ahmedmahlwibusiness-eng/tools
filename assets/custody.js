@@ -4,7 +4,7 @@ var TG=window.TG, D=document, $=function(s,c){return(c||D).querySelector(s)}, $$
 var panel=$('#custody-panel'),notice=$('#custody-notice'),app=$('#custody-app');
 if(!TG||!panel||!notice||!app)return;
 var base=String((TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={tab:'dashboard',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false};
+var state={tab:'dashboard',documentFilter:'',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false};
 var PERM_LABELS={
  'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين','employees.import':'استيراد الموظفين من Excel',
  'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف','items.import':'استيراد الأصناف من Excel',
@@ -92,12 +92,118 @@ function showForm(title,fields,initial,onSave){
  });
  dialog.addEventListener('close',function(){dialog.remove()});dialog.showModal();
 }
-function renderDashboard(){
- var node=card('لوحة المعلومات','ملخص السجلات المتاحة لحسابك.');
- var m=el('div',{className:'custody-metrics'});
- var s=state.data.summary||{};m.appendChild(metric('الموظفون',s.employees||0));m.appendChild(metric('الأصناف',s.items||0));m.appendChild(metric('سندات العهد',s.documents||0));m.appendChild(metric('بانتظار الاعتماد',s.submittedDocuments||0));m.appendChild(metric('معادة للتعديل',s.returnedDocuments||0));m.appendChild(metric('السندات المعتمدة',s.approvedDocuments||0));m.appendChild(metric('المسودات',s.draftDocuments||0));node.appendChild(m);
- node.appendChild(el('p',{className:'custody-muted',text:'تظهر بيانات هذه الوحدة وفق صلاحيات حسابك. عمليات الإضافة والتعديل والحذف والاعتماد تتطلب تفويضاً مستقلاً من مدير النظام.'}));
- panel.appendChild(node);
+function custodyNavTitle(){
+ if(state.tab==='documents'){
+  return state.includeDeleted?'السجلات المحذوفة':({
+   submitted:'بانتظار الاعتماد',returned:'معادة للتعديل',draft:'المسودات',approved:'السندات المعتمدة'
+  }[state.documentFilter]||'جميع السندات');
+ }
+ return ({dashboard:'لوحة المعلومات',employees:'دليل الموظفين',items:'دليل الأصناف',reports:'التقارير وكشوف الحساب',audit:'سجل التدقيق',permissions:'الصلاحيات والإدارة'})[state.tab]||'إدارة عهد الموظفين';
+}
+function syncCustodyNavigation(){
+ $$('#custody-tabs button').forEach(function(b){
+  var active=b.dataset.tab===state.tab&&(state.tab!=='documents'||(b.dataset.filter||'')===(state.documentFilter||''));
+  b.classList.toggle('is-active',active);
+  if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+ });
+ var title=$('#custody-page-title');if(title)title.textContent=custodyNavTitle();
+}
+async function openCustodyTab(tab,filter){
+ state.tab=tab;state.documentFilter=filter||'';state.includeDeleted=false;
+ syncCustodyNavigation();
+ var shell=$('#custody-shell');if(shell)shell.classList.remove('is-open');
+ try{await renderTab()}catch(error){setNotice(error.message||'تعذّر فتح القسم المطلوب.','error')}
+}
+function dashboardMetric(label,value,glyph,kind){
+ var node=el('div',{className:'custody-dashboard-metric '+(kind||'')});
+ node.appendChild(el('span',{className:'custody-dashboard-metric-icon',text:glyph}));
+ node.appendChild(el('div',{className:'custody-dashboard-metric-copy'},[
+  el('span',{text:label}),el('strong',{text:safe(value)})
+ ]));
+ return node;
+}
+function dashboardShortcut(label,hint,glyph,fn){
+ var node=el('button',{type:'button',className:'custody-shortcut'});
+ node.appendChild(el('span',{className:'custody-shortcut-icon',text:glyph}));
+ node.appendChild(el('span',{className:'custody-shortcut-copy'},[
+  el('strong',{text:label}),el('small',{text:hint})
+ ]));
+ node.appendChild(el('span',{className:'custody-shortcut-arrow',text:'←','aria-hidden':'true'}));
+ node.addEventListener('click',fn);return node;
+}
+async function renderDashboard(){
+ var s=state.data.summary||{};
+ var root=el('div',{className:'custody-dashboard'});
+ var welcome=el('section',{className:'custody-dashboard-welcome'});
+ welcome.appendChild(el('div',{className:'custody-dashboard-welcome-copy'},[
+  el('span',{className:'custody-kicker',text:'OPERATIONS / ASSET MANAGEMENT'}),
+  el('h2',{text:'مرحباً بك في إدارة عهد الموظفين'}),
+  el('p',{text:'تابع أرصدة العهد، وأنشئ السندات، وراجع عمليات التسليم والتوريد والنقل من مكان واحد.'})
+ ]));
+ var welcomeActions=el('div',{className:'custody-dashboard-welcome-actions'});
+ if(can('documents.add'))welcomeActions.appendChild(button('＋ إنشاء سند جديد',function(){createDocument()},'primary'));
+ welcomeActions.appendChild(button('عرض جميع السندات',function(){openCustodyTab('documents','')}));
+ welcome.appendChild(welcomeActions);root.appendChild(welcome);
+
+ var metrics=el('div',{className:'custody-dashboard-metrics'});
+ [
+  ['الموظفون',s.employees||0,'♙','people'],
+  ['الأصناف',s.items||0,'▤','items'],
+  ['إجمالي السندات',s.documents||0,'⇄','documents'],
+  ['بانتظار الاعتماد',s.submittedDocuments||0,'◷','pending'],
+  ['معادة للتعديل',s.returnedDocuments||0,'↶','returned'],
+  ['السندات المعتمدة',s.approvedDocuments||0,'✓','approved'],
+  ['المسودات',s.draftDocuments||0,'✎','draft']
+ ].forEach(function(item){metrics.appendChild(dashboardMetric(item[0],item[1],item[2],item[3]))});
+ root.appendChild(metrics);
+
+ var shortcuts=el('section',{className:'custody-dashboard-section'});
+ shortcuts.appendChild(el('div',{className:'custody-dashboard-section-head'},[
+  el('div',{},[el('h2',{text:'الوصول السريع'}),el('p',{text:'انتقل مباشرة إلى المهام والبيانات الأكثر استخداماً.'})])
+ ]));
+ var shortcutGrid=el('div',{className:'custody-shortcut-grid'});
+ shortcutGrid.appendChild(dashboardShortcut('الموظفون','إدارة ملفات الموظفين','♙',function(){openCustodyTab('employees')}));
+ shortcutGrid.appendChild(dashboardShortcut('الأصناف','دليل الأصناف ووحداتها','▤',function(){openCustodyTab('items')}));
+ shortcutGrid.appendChild(dashboardShortcut('حركات العهد','عرض السندات والحركات','⇄',function(){openCustodyTab('documents','')}));
+ shortcutGrid.appendChild(dashboardShortcut('التقارير','كشوف الحساب والتقارير','▥',function(){openCustodyTab('reports')}));
+ shortcuts.appendChild(shortcutGrid);root.appendChild(shortcuts);
+
+ var bottom=el('div',{className:'custody-dashboard-bottom'});
+ var activity=card('أحدث حركات العهد','آخر السندات المسجلة والمتاحة وفق صلاحيات حسابك.');
+ var review=card('متابعة الاعتمادات','السندات التي تحتاج إلى مراجعة واعتماد.');
+ if(can('documents.view')){
+  try{
+   var listing=await api({command:'list',entity:'documents'});
+   var recent=(listing.records||[]).filter(function(r){return !r.isDeleted;}).slice().sort(function(a,b){
+    return String(b.createdAt||b.date||'').localeCompare(String(a.createdAt||a.date||''));
+   });
+   var recentRows=recent.slice(0,6).map(function(r){
+    var kind={issue:'صرف',return:'توريد',transfer:'نقل',disposal:'إتلاف'}[r.docType]||'عهدة';
+    return [r.systemSerial||'—',r.referenceNo||'—',kind,formatCustodyDocumentDate(r.date),statusPill(r)];
+   });
+   activity.appendChild(table(['التسلسل','رقم المرجع','الحركة','التاريخ','الحالة'],recentRows));
+   var pending=recent.filter(function(r){return r.status==='submitted';});
+   if(can('documents.approve')){
+    var reviewRows=pending.slice(0,5).map(function(r){return [r.systemSerial||r.documentNo||'—',r.referenceNo||'—',formatCustodyDocumentDate(r.date),statusPill(r)]});
+    review.appendChild(table(['رقم السند','المرجع','التاريخ','الحالة'],reviewRows));
+    review.appendChild(button('فتح قائمة الاعتماد',function(){openCustodyTab('documents','submitted')}));
+   }else{
+    review.appendChild(el('div',{className:'custody-review-summary'},[
+     el('strong',{text:String(s.submittedDocuments||0)}),
+     el('span',{text:'سند بانتظار الاعتماد على مستوى الوحدة'})
+    ]));
+    review.appendChild(el('p',{className:'custody-muted',text:'تظهر تفاصيل الاعتماد للمستخدمين المخولين فقط.'}));
+   }
+  }catch(error){
+   activity.appendChild(el('div',{className:'custody-empty',text:'تعذّر تحميل أحدث الحركات. استخدم زر تحديث البيانات للمحاولة مجدداً.'}));
+   review.appendChild(el('div',{className:'custody-empty',text:'تعذّر تحميل قائمة الاعتمادات حالياً.'}));
+  }
+ }else{
+  activity.appendChild(el('div',{className:'custody-empty',text:'لا تتوفر لك صلاحية عرض حركات العهد.'}));
+  review.appendChild(el('div',{className:'custody-empty',text:'تظهر هذه القائمة للمستخدمين المخولين فقط.'}));
+ }
+ bottom.appendChild(activity);bottom.appendChild(review);root.appendChild(bottom);
+ panel.appendChild(root);
 }
 function documentOwner(record){return !!(record&&state.data&&state.data.actor&&record.createdBy===state.data.actor.key)}
 function canManageDocument(record){return isAdmin()||documentOwner(record)}
@@ -457,10 +563,14 @@ async function renderItems(){
 async function renderDocuments(){
  var listing=await api({command:'list',entity:'documents',includeDeleted:state.includeDeleted===true});
  state.data.documents=listing.records||[];
- var section=card('حركات العهد','راجع تفاصيل كل سند. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
+ var section=card(filterTitle,'راجع تفاصيل السندات المتاحة في هذا العرض. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
  if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
  if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',function(){createDocument()},'primary'));
- var documents=state.data.documents||[];
+ var allDocuments=state.data.documents||[];
+ var documents=state.includeDeleted?allDocuments:allDocuments.filter(function(r){return !state.documentFilter||r.status===state.documentFilter;});
+ var filterTitle=state.includeDeleted?'السجلات المحذوفة':({
+  submitted:'بانتظار الاعتماد',returned:'السندات المعادة للتعديل',draft:'مسوداتي والمسودات المتاحة',approved:'السندات المعتمدة'
+ }[state.documentFilter]||'جميع السندات');
  var canBulk=can('documents.approve')&&!state.includeDeleted;
  var eligible=documents.filter(function(r){return !r.isDeleted&&r.status==='submitted'});
  var selected=new Set();
@@ -1150,7 +1260,7 @@ async function openCustodyPurgeDialog(){
    var result=await api({command:'purge_all',confirmation:phrase.value.trim(),reason:reason.value.trim()});
    dialog.close();dialog.remove();
    state.includeDeleted=false;state.tab='dashboard';
-   $('#custody-tabs button').forEach(function(tab){tab.classList.toggle('is-active',tab.dataset.tab==='dashboard')});
+   state.documentFilter='';syncCustodyNavigation();
    await refresh();
    setNotice('تم مسح جميع بيانات وحدة العهد بنجاح. تم حذف '+result.deletedRecords+' سجل وإعادة ضبط تسلسل كل سنة ليبدأ من 000001.','success');
   }catch(error){
@@ -1185,7 +1295,7 @@ async function renderPermissionsRefresh(){await refresh();state.tab='permissions
 async function renderTab(){
  panel.textContent='';
  if(!state.data)return;
- if(state.tab==='dashboard')renderDashboard();
+ if(state.tab==='dashboard')await renderDashboard();
  else if(state.tab==='employees')await renderEmployees();
  else if(state.tab==='items')await renderItems();
  else if(state.tab==='documents')await renderDocuments();
@@ -1197,10 +1307,20 @@ async function refresh(){
  var data=await api({command:'bootstrap'});state.data=data;
  $('#custody-user').textContent=data.actor.name||'المستخدم';$('#custody-role').textContent=data.actor.isAdmin?'مدير النظام':'مستخدم بوحدة العهد';
  $$('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
- $$('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ $('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ var summary=data.summary||{},counts={submitted:summary.submittedDocuments||0,returned:summary.returnedDocuments||0,draft:summary.draftDocuments||0,approved:summary.approvedDocuments||0};
+ $('[data-count-for]').forEach(function(b){var value=counts[b.dataset.countFor]||0;b.textContent=String(value);b.hidden=value===0});
+ syncCustodyNavigation();
  await renderTab();
 }
-$$('#custody-tabs button').forEach(function(b){b.addEventListener('click',async function(){state.tab=b.dataset.tab;$$('#custody-tabs button').forEach(x=>x.classList.toggle('is-active',x===b));try{await renderTab()}catch(e){setNotice(e.message,'error')}})});
+$('#custody-tabs button').forEach(function(b){b.addEventListener('click',function(){openCustodyTab(b.dataset.tab,b.dataset.filter||'')})});
+var menuToggle=$('#custody-menu-toggle'),sidebarBackdrop=$('#custody-sidebar-backdrop'),custodyShell=$('#custody-shell');
+if(menuToggle&&custodyShell)menuToggle.addEventListener('click',function(){
+ if(window.innerWidth<=760){custodyShell.classList.toggle('is-open');menuToggle.setAttribute('aria-expanded',custodyShell.classList.contains('is-open')?'true':'false')}
+ else{custodyShell.classList.toggle('is-collapsed');menuToggle.setAttribute('aria-expanded',custodyShell.classList.contains('is-collapsed')?'false':'true')}
+});
+if(sidebarBackdrop&&custodyShell)sidebarBackdrop.addEventListener('click',function(){custodyShell.classList.remove('is-open');if(menuToggle)menuToggle.setAttribute('aria-expanded','false')});
+window.addEventListener('resize',function(){if(window.innerWidth>760&&custodyShell)custodyShell.classList.remove('is-open')});
 $('#custody-refresh').addEventListener('click',async function(){try{await refresh();setNotice('تم تحديث البيانات.','success')}catch(e){setNotice(e.message,'error')}});
 (async function init(){try{if(!TG.loggedIn()){setNotice('سجّل الدخول إلى مركز الأدوات أولاً.','error');return}await refresh();app.hidden=false;notice.hidden=true}catch(e){setNotice(e.message,'error')}})();
 })();
