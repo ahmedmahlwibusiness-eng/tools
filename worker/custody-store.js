@@ -788,7 +788,8 @@ export class CustodyStore {
           draftDocuments:documents.filter(x=>x.status==="draft").length,
           submittedDocuments:documents.filter(x=>x.status==="submitted").length,
           returnedDocuments:documents.filter(x=>x.status==="returned").length,
-          approvedDocuments:documents.filter(x=>x.status==="approved").length};
+          approvedDocuments:documents.filter(x=>x.status==="approved").length,
+          cancelledDocuments:documents.filter(x=>x.status==="cancelled").length};
         const visibleDocuments=actor.isAdmin||perms.includes("documents.approve")?documents:documents.filter(x=>x.createdBy===actor.key);
         return this.response({ok:true,actor:{key:actor.key,name:actor.name,isAdmin:actor.isAdmin},permissions:perms,summary,
           employees:perms.includes("employees.view")||actor.isAdmin?employees:[],
