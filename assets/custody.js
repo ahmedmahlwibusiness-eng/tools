@@ -236,6 +236,21 @@ function printCustodyElement(source,kind,successMessage){
  if(!source){setNotice('تعذّر تجهيز محتوى الطباعة. أعد فتح المستند أو الكشف ثم حاول مجدداً.','error');return}
  var printHost=el('div',{className:'custody-print-session custody-print-session-'+kind});
  printHost.appendChild(source.cloneNode(true));
+ if(kind==='statement'){
+  printHost.querySelectorAll('.custody-analysis-details,.custody-analysis-table-wrap,.custody-table-wrap').forEach(function(node){
+   ['overflow','overflow-x','overflow-y'].forEach(function(property){node.style.setProperty(property,'visible','important')});
+   node.style.setProperty('width','100%','important');
+   node.style.setProperty('min-width','0','important');
+   node.style.setProperty('max-width','100%','important');
+   node.style.setProperty('max-height','none','important');
+  });
+  printHost.querySelectorAll('.custody-analysis-details .custody-table').forEach(function(tableNode){
+   tableNode.style.setProperty('width','100%','important');
+   tableNode.style.setProperty('min-width','0','important');
+   tableNode.style.setProperty('max-width','100%','important');
+   tableNode.style.setProperty('table-layout','fixed','important');
+  });
+ }
  D.body.appendChild(printHost);
  var cleaned=false,cleanupTimer=0;
  function cleanup(){
@@ -1678,7 +1693,7 @@ async function renderReports(){
   function dateField(label,input){var field=el('label',{className:'custody-field'});field.appendChild(el('span',{text:label}));field.appendChild(input);dateGrid.appendChild(field)}
   dateField('من تاريخ (اختياري)',from);dateField('إلى تاريخ (اختياري)',to);
   var mergeLine=el('label',{className:'custody-report-toggle'});
-  var merge=D.createElement('input');merge.type='checkbox';merge.checked=false;
+  var merge=D.createElement('input');merge.type='checkbox';merge.checked=true;
   mergeLine.appendChild(merge);mergeLine.appendChild(el('span',{text:'دمج الصنف المتكرر داخل حساب الموظف نفسه'}));
   var actions=el('div',{className:'custody-actions'});
   var output=el('div',{className:'custody-statement-output'});
