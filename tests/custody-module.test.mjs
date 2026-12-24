@@ -89,6 +89,30 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(css, /dialog\.custody-dialog/);
 });
 
+test("custody workspace uses grouped RTL navigation and the shared Center theme", () => {
+  assert.match(page, /dir="rtl"/);
+  assert.ok(page.includes('class="custody-shell"'));
+  assert.ok(page.includes('data-tab="documents" data-filter="submitted"'));
+  assert.ok(page.includes('data-tab="documents" data-filter="returned"'));
+  assert.ok(page.includes('data-tab="documents" data-filter="draft"'));
+  assert.ok(page.includes('data-tab="documents" data-filter="approved"'));
+  assert.ok(page.includes('id="custody-menu-toggle"'));
+  assert.ok(css.includes("var(--c1)"));
+  assert.ok(css.includes("var(--c2)"));
+  assert.ok(css.includes("var(--bg)"));
+  assert.ok(css.includes(".custody-shell.is-collapsed"));
+  assert.ok(css.includes("@media(max-width:760px)"));
+});
+
+test("custody dashboard shows real activity and state-filtered document queues", () => {
+  assert.ok(ui.includes("async function renderDashboard()"));
+  assert.ok(ui.includes("api({command:'list',entity:'documents'})"));
+  assert.ok(ui.includes("r.status===state.documentFilter"));
+  assert.ok(ui.includes("function syncCustodyNavigation()"));
+  assert.ok(ui.includes("data-count-for"));
+  assert.ok(ui.includes("فتح قائمة الاعتماد"));
+});
+
 test("custody Durable Object has a SQLite binding and a migration", () => {
   assert.match(wrangler, /name = "CUSTODY_STORE"/);
   assert.match(wrangler, /class_name = "CustodyStore"/);
