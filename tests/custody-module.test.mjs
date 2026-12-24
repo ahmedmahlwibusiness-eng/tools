@@ -178,8 +178,8 @@ test("employee statement report returns independent YER, SAR and unspecified cur
   assert.ok(store.includes("outgoingValue"));
   assert.ok(store.includes("closing:closingSummary"));
   assert.ok(store.includes('command==="employee_statement"'));
-  assert.ok(ui.includes("كشف حساب موظف"));
-  assert.ok(ui.includes("إعداد كشف حساب الموظف"));
+  assert.ok(ui.includes("الكشف التحليلي"));
+  assert.ok(ui.includes("إعداد الكشف التحليلي"));
   assert.ok(ui.includes("custody-statement-page"));
   assert.ok(ui.includes("طباعة الكشف"));
   assert.ok(ui.includes("إجمالي مبلغ العهدة"));
