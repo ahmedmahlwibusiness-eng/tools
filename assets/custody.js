@@ -223,6 +223,31 @@ function formatVoucherTimestamp(value){
  var date=new Date(value);if(isNaN(date.getTime()))return safe(value);
  return date.toLocaleString('en-GB',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 }
+function printCustodyElement(source,kind,successMessage){
+ if(!source){setNotice('تعذّر تجهيز محتوى الطباعة. أعد فتح المستند أو الكشف ثم حاول مجدداً.','error');return}
+ var printHost=el('div',{className:'custody-print-session custody-print-session-'+kind});
+ printHost.appendChild(source.cloneNode(true));
+ D.body.appendChild(printHost);
+ var cleaned=false,cleanupTimer=0;
+ function cleanup(){
+  if(cleaned)return;
+  cleaned=true;
+  if(cleanupTimer)window.clearTimeout(cleanupTimer);
+  window.removeEventListener('afterprint',cleanup);
+  printHost.remove();
+ }
+ window.addEventListener('afterprint',cleanup,{once:true});
+ cleanupTimer=window.setTimeout(cleanup,300000);
+ try{
+  // Force style/layout calculation before opening the browser print dialog.
+  void printHost.offsetHeight;
+  window.print();
+  setNotice(successMessage||'تم تجهيز المستند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success');
+ }catch(error){
+  cleanup();
+  setNotice('تعذّرت الطباعة: '+(error.message||'يرجى إعادة المحاولة بعد تحديث الصفحة.'),'error');
+ }
+}
 function showDocumentDetails(record,printOnly){
  var dialog=el('dialog',{className:'custody-dialog'}),content=el('section',{className:'custody-card'});
  var typeName={issue:'صرف عهدة',return:'توريد عهدة',transfer:'نقل عهدة',disposal:'إتلاف عهدة'}[record.docType]||'عهدة';
@@ -304,19 +329,7 @@ function showDocumentDetails(record,printOnly){
   el('div',{text:'معدّ السند'}),el('div',{text:'مستلم العهدة'}),el('div',{text:'اعتماد مدير النظام'})
  ]));
  if(printOnly){
-  var printCleanupDone=false,printCleanupTimer=0;
-  function cleanupPrintArea(){
-   if(printCleanupDone)return;
-   printCleanupDone=true;
-   if(printCleanupTimer)window.clearTimeout(printCleanupTimer);
-   window.removeEventListener('afterprint',cleanupPrintArea);
-   printArea.remove();
-  }
-  D.body.appendChild(printArea);
-  window.addEventListener('afterprint',cleanupPrintArea,{once:true});
-  printCleanupTimer=window.setTimeout(cleanupPrintArea,60000);
-  try{window.print();setNotice('تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success')}
-  catch(printError){cleanupPrintArea();setNotice('تعذّرت الطباعة: يرجى السماح للمتصفح بفتح نافذة الطباعة. '+(printError.message||''),'error')}
+  printCustodyElement(printArea,'voucher','تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».');
   return;
  }
  var actions=el('div',{className:'custody-actions custody-detail-actions'});
@@ -1291,7 +1304,7 @@ function renderStatementResult(result,container){
  container.textContent='';
  var statement=result.statement||result;
  var toolbar=el('div',{className:'custody-actions custody-noprint'});
- toolbar.appendChild(button('طباعة الكشف',function(){window.print()},'primary'));
+ toolbar.appendChild(button('طباعة الكشف',function(){printCustodyElement(pages,'statement','تم تجهيز كشف حساب الموظف للطباعة.')},'primary'));
  container.appendChild(toolbar);
  var pages=el('div',{className:'custody-statement-pages'});
  if(!statement.pages||!statement.pages.length){
@@ -1375,7 +1388,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
 function renderAnalyticalStatements(statements,container,mergeRepeated){
  container.textContent='';
  var toolbar=el('div',{className:'custody-actions custody-noprint'});
- toolbar.appendChild(button('طباعة الكشف التحليلي',function(){window.print()},'primary'));
+ toolbar.appendChild(button('طباعة الكشف التحليلي',function(){printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.')},'primary'));
  container.appendChild(toolbar);
  var pages=el('div',{className:'custody-statement-pages'});
  var statementList=Array.isArray(statements)?statements:[];
