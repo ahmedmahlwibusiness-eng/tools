@@ -158,6 +158,7 @@ async function renderDashboard(){
   ['بانتظار الاعتماد',s.submittedDocuments||0,'◷','pending'],
   ['معادة للتعديل',s.returnedDocuments||0,'↶','returned'],
   ['السندات المعتمدة',s.approvedDocuments||0,'✓','approved'],
+  ['المستندات الملغاة',s.cancelledDocuments||0,'×','cancelled'],
   ['المسودات',s.draftDocuments||0,'✎','draft']
  ].forEach(function(item){metrics.appendChild(dashboardMetric(item[0],item[1],item[2],item[3]))});
  root.appendChild(metrics);
@@ -227,9 +228,6 @@ function printCustodyElement(source,kind,successMessage){
  if(!source){setNotice('تعذّر تجهيز محتوى الطباعة. أعد فتح المستند أو الكشف ثم حاول مجدداً.','error');return}
  var printHost=el('div',{className:'custody-print-session custody-print-session-'+kind});
  printHost.appendChild(source.cloneNode(true));
- if(kind==='statement'){
-  printHost.appendChild(el('div',{className:'custody-statement-rights custody-print-rights-global',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
- }
  D.body.appendChild(printHost);
  var cleaned=false,cleanupTimer=0;
  function cleanup(){
