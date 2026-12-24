@@ -29,6 +29,14 @@ function setInlineNotice(target,message,kind){
 function el(tag,attrs,children){var n=D.createElement(tag);Object.keys(attrs||{}).forEach(function(k){if(k==='text')n.textContent=attrs[k];else if(k==='className')n.className=attrs[k];else n.setAttribute(k,attrs[k])});(children||[]).forEach(function(x){n.appendChild(typeof x==='string'?D.createTextNode(x):x)});return n}
 function safe(value){return value==null?'':String(value)}
 function fmt(value){if(!value)return'—';try{return new Date(value).toLocaleString('ar-YE')}catch(e){return safe(value)}}
+function formatStatementDateTime(value){
+ if(!value)return '—';
+ var date=new Date(value);if(!Number.isFinite(date.getTime()))return safe(value);
+ var pad=function(n){return String(n).padStart(2,'0')};
+ var hours=date.getHours(),period=hours>=12?'م':'ص',hour=hours%12||12;
+ return pad(date.getDate())+'/'+pad(date.getMonth()+1)+'/'+date.getFullYear()+
+  ' - '+pad(hour)+':'+pad(date.getMinutes())+' '+period;
+}
 function perms(){return state.data&&Array.isArray(state.data.permissions)?state.data.permissions:[]}
 function can(key){return !!(state.data&&state.data.actor&&state.data.actor.isAdmin)||perms().includes(key)}
 function isAdmin(){return !!(state.data&&state.data.actor&&state.data.actor.isAdmin)}
@@ -1245,6 +1253,9 @@ function statementItemsTable(items,currency){
  return table(['كود الصنف','اسم الأداة','الوحدة','الرصيد','متوسط قيمة الوحدة','إجمالي القيمة','كمية غير مسعّرة'],
   (items||[]).map(function(x){return [x.itemCode,x.itemName,x.unit,reportNumber(x.quantity),reportMoney(x.unitValue,currency),reportMoney(x.value,currency),reportNumber(x.unpricedQuantity)]}));
 }
+function statementCopyrightNode(){
+ return el('div',{className:'custody-statement-copyright',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'});
+}
 function renderStatementPage(page,statement){
  var section=el('section',{className:'custody-statement-page'});
  var heading=el('div',{className:'custody-statement-heading'});
@@ -1299,6 +1310,7 @@ function renderStatementPage(page,statement){
  footer.appendChild(el('div',{text:'عدد أنواع الأدوات: '+reportNumber(page.closing.distinctItems)}));
  footer.appendChild(el('div',{text:'إجمالي مبلغ العهدة: '+reportMoney(page.closing.totalValue,page.currency)}));
  section.appendChild(footer);
+ section.appendChild(statementCopyrightNode());
  return section;
 }
 function renderStatementResult(result,container){
@@ -1327,6 +1339,16 @@ function analyticalItemCell(itemName,documents){
  }
  return cell;
 }
+function analyticalNarrationCell(entries){
+ var list=el('div',{className:'custody-analysis-narration-list'});
+ (Array.isArray(entries)?entries:[]).forEach(function(entry){
+  var row=el('div',{className:'custody-analysis-narration-item'});
+  row.appendChild(el('small',{className:'custody-analysis-narration-ref',text:'رقم السند: '+safe(entry.documentNo||'—')}));
+  row.appendChild(el('span',{className:'custody-analysis-narration-text',text:safe(entry.narration||'—')}));
+  list.appendChild(row);
+ });
+ return list.childNodes.length?list:'—';
+}
 function analyticalRows(movements,currency,mergeRepeated){
  if(!mergeRepeated){
   return (movements||[]).map(function(m){
@@ -1347,6 +1369,7 @@ function analyticalRows(movements,currency,mergeRepeated){
    documents:[],documentIds:new Set(),
    types:[],typeSet:new Set(),
    narrations:[],narrationSet:new Set(),
+   entries:[],entryKeys:new Set(),
    quantity:0,amount:0,knownCount:0,unpricedQuantity:0
   });
   var g=grouped.get(key);
@@ -1363,6 +1386,11 @@ function analyticalRows(movements,currency,mergeRepeated){
   if(narration&&!g.narrationSet.has(narration)){
    g.narrationSet.add(narration);g.narrations.push(narration);
   }
+  var documentNo=String(m.documentNo||m.documentId||'—');
+  var entryKey=documentNo+'|'+narration;
+  if(!g.entryKeys.has(entryKey)){
+   g.entryKeys.add(entryKey);g.entries.push({documentNo:documentNo,narration:narration||'—'});
+  }
   if(m.valueKnown){g.amount+=Number(m.movementValue||0);g.knownCount++}
   else g.unpricedQuantity+=Math.abs(Number(m.quantity||m.signedQuantity||0));
  });
@@ -1372,7 +1400,7 @@ function analyticalRows(movements,currency,mergeRepeated){
   return [
    analyticalItemCell(g.itemName,g.documents),
    g.types.join('، ')||'—',
-   g.narrations.join('\n')||'—',
+   analyticalNarrationCell(g.entries),
    reportNumber(g.quantity),
    amount
   ];
@@ -1394,7 +1422,11 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
   ['تاريخ إعداد الكشف',fmt(statement.generatedAt)]
  ].forEach(function(pair){
   var cell=el('div',{className:'custody-statement-identity-item'});
-  cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:safe(pair[1])}));identity.appendChild(cell);
+  cell.appendChild(el('span',{text:pair[0]}));
+  var value=pair[0]==='تاريخ إعداد الكشف'?formatStatementDateTime(statement.generatedAt):pair[1];
+  var strong=el('strong',{text:safe(value)});
+  if(pair[0]==='تاريخ إعداد الكشف'){strong.setAttribute('dir','ltr');strong.classList.add('custody-ltr-value')}
+  cell.appendChild(strong);identity.appendChild(cell);
  });
  section.appendChild(identity);
  var summary=el('div',{className:'custody-analysis-summary-line'});
@@ -1437,6 +1469,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  footer.appendChild(el('div',{text:'مبلغ العهدة القائم: '+reportMoney(page.closing.totalValue,page.currency)}));
  if(page.closing.unpricedQuantity>0.000001)footer.appendChild(el('div',{text:'كمية غير مسعّرة: '+reportNumber(page.closing.unpricedQuantity)}));
  section.appendChild(footer);
+ section.appendChild(statementCopyrightNode());
  return section;
 }
 function renderAnalyticalStatements(statements,container,mergeRepeated){
