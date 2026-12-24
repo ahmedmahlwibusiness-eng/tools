@@ -38,6 +38,8 @@
   let batches = [];
   let selectedBatch = null;
   let reportData = null;
+  let activeReportTab = "batches";
+  let payrollQuery = "";
   let rowSequence = 0;
 
   function esc(value) {
@@ -268,16 +270,103 @@
 
   async function renderReports() {
     await loadBase();
-    const departmentOptions = option("", "كل الأقسام") + departments.map(d => option(d.department_id, d.name)).join("");
     contentRoot.innerHTML =
-      '<section class="ot-card"><div class="ot-card-head"><div><h2>التقارير والمسيرات</h2><p class="muted">ابحث في العمليات حسب الفترة والقسم والحالة، ثم افتح كشف الموظفين أو نزّل Excel.</p></div>' +
-      '<button class="ot-button" type="button" data-action="refresh-reports">تحديث</button></div>' +
-      '<form id="ot-report-filter" class="ot-form ot-report-filter">' +
-      field("من تاريخ", "fromDate", "date") + field("إلى تاريخ", "toDate", "date") +
-      selectField("القسم", "departmentId", departmentOptions) +
-      selectField("الحالة", "status", option("", "كل الحالات") + Object.keys(statusLabels).map(k => option(k, statusLabels[k])).join("")) +
-      '<div class="ot-actions"><button class="ot-button primary" type="submit">تطبيق التصفية</button><button class="ot-button" type="reset">مسح التصفية</button></div>' +
-      "</form><div id=\"ot-report-batches\">" + batchRowsTable(batches) + "</div></section>";
+      '<section class="ot-card"><div class="ot-card-head"><div><h2>التقارير والمسيرات</h2><p class="muted">تقارير تفصيلية للعمليات وكشف تراكمي لمستحقات الموظفين.</p></div></div>' +
+      '<div class="ot-report-tabs">' +
+      '<button type="button" data-report-tab="batches" class="' + (activeReportTab === "batches" ? "active" : "") + '">تقارير العمليات</button>' +
+      '<button type="button" data-report-tab="payroll" class="' + (activeReportTab === "payroll" ? "active" : "") + '">كشف مستحقات الموظفين</button>' +
+      '</div><div id="ot-report-tab-content"></div></section>';
+    await showReportTab(activeReportTab);
+  }
+  async function showReportTab(tab) {
+    activeReportTab = tab;
+    $$(".ot-report-tabs [data-report-tab]").forEach(b => b.classList.toggle("active", b.dataset.reportTab === tab));
+    const root = $("#ot-report-tab-content");
+    if (!root) return;
+    if (tab === "batches") {
+      const departmentOptions = option("", "كل الأقسام") + departments.map(d => option(d.department_id, d.name)).join("");
+      root.innerHTML =
+        '<form id="ot-report-filter" class="ot-form ot-report-filter">' +
+        field("من تاريخ", "fromDate", "date") + field("إلى تاريخ", "toDate", "date") +
+        selectField("القسم", "departmentId", departmentOptions) +
+        selectField("الحالة", "status", option("", "كل الحالات") + Object.keys(statusLabels).map(k => option(k, statusLabels[k])).join("")) +
+        '<div class="ot-actions"><button class="ot-button primary" type="submit">تطبيق التصفية</button><button class="ot-button" type="reset">مسح التصفية</button></div>' +
+        "</form><div id=\"ot-report-batches\">" + batchRowsTable(batches) + "</div>";
+    } else {
+      const year = new Date().getFullYear();
+      root.innerHTML =
+        '<form id="ot-payroll-filter" class="ot-form ot-report-filter">' +
+        field("من تاريخ", "fromDate", "date", year + "-01-01") +
+        field("إلى تاريخ", "toDate", "date", year + "-12-31") +
+        selectField("القسم", "departmentId", option("", "كل الأقسام") + departments.map(d => option(d.department_id, d.name)).join("")) +
+        selectField("الموظف (اختياري)", "employeeId", option("", "كل الموظفين") + employees.map(e => option(e.employee_id, e.employee_no + " · " + e.full_name)).join("")) +
+        '<div class="ot-actions"><button class="ot-button primary" type="submit">عرض الكشف</button><button class="ot-button" type="button" data-action="export-payroll">تنزيل Excel</button></div>' +
+        '</form><div id="ot-payroll-results">' + empty("اختر الفترة ثم اضغط عرض الكشف.") + "</div>";
+      await runPayrollQuery();
+    }
+  }
+  function payrollQueryString() {
+    const form = $("#ot-payroll-filter");
+    const values = Object.fromEntries(new FormData(form).entries());
+    const params = new URLSearchParams();
+    ["fromDate", "toDate", "departmentId", "employeeId"].forEach(key => {
+      if (values[key]) params.set(key, values[key]);
+    });
+    return params.toString();
+  }
+  async function runPayrollQuery() {
+    const query = payrollQueryString();
+    payrollQuery = query;
+    const result = await api("/api/v1/overtime/payroll" + (query ? "?" + query : ""));
+    const rows = result.rows || [];
+    const container = $("#ot-payroll-results");
+    if (!container) return;
+    if (!rows.length) {
+      container.innerHTML = empty("لا توجد مستحقات معتمدة أو مصروفة ضمن الفترة المحددة.");
+      return;
+    }
+    const currencyTotals = new Map();
+    rows.forEach(row => {
+      const currency = row.currency_code || "";
+      const current = currencyTotals.get(currency) || { total: 0, paid: 0, due: 0 };
+      current.total += Number(row.total_amount || 0);
+      current.paid += Number(row.paid_amount || 0);
+      current.due += Number(row.due_amount || 0);
+      currencyTotals.set(currency, current);
+    });
+    const summary = Array.from(currencyTotals.entries()).map(([currency, values]) =>
+      '<span class="ot-payroll-total"><b>' + esc(currency) + '</b><span>الإجمالي ' + number(values.total) +
+      '</span><span>المصروف ' + number(values.paid) + '</span><span>المتبقي ' + number(values.due) + "</span></span>"
+    ).join("");
+    container.innerHTML =
+      '<div class="ot-payroll-summary">' + summary + "</div>" +
+      '<div class="ot-table-wrap"><table class="ot-table"><thead><tr><th>القسم</th><th>الموظف</th><th>الرقم</th><th>عدد المسيرات</th><th>فعلي</th><th>معادل</th><th>إجمالي المستحق</th><th>المصروف</th><th>المتبقي</th><th>العملة</th><th>المراجع</th></tr></thead><tbody>' +
+      rows.map(row => "<tr><td>" + esc(row.department_name) + "</td><td>" + esc(row.full_name) +
+        "</td><td>" + esc(row.employee_no) + "</td><td>" + number(row.batch_count) +
+        "</td><td>" + number(row.raw_hours) + "</td><td>" + number(row.equivalent_hours) +
+        "</td><td>" + number(row.total_amount) + "</td><td>" + number(row.paid_amount) +
+        "</td><td>" + number(row.due_amount) + "</td><td>" + esc(row.currency_code) +
+        "</td><td>" + esc(row.batch_numbers || "—") + "</td></tr>").join("") +
+      "</tbody></table></div>";
+  }
+  async function downloadPayrollExcel() {
+    const query = payrollQueryString();
+    const response = await fetch("/api/v1/overtime/payroll.xlsx" + (query ? "?" + query : ""), {
+      method: "GET", credentials: "same-origin"
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.message || "تعذر تنزيل كشف مستحقات الموظفين.");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "كشف-مستحقات-الموظفين.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
   function filteredBatches(data) {
     const form = $("#ot-report-filter");
