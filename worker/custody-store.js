@@ -1078,6 +1078,34 @@ export class CustodyStore {
         const statement=this.employeeStatement(employeeId,cleanText(input.fromDate,10),cleanText(input.toDate,10));
         return this.response({ok:true,statement},200);
       }
+      if(command==="employee_statements"){
+        this.require(actor,perms,"reports.view");
+        const employees=input.allEmployees===true?this.listRecords("employees"):[];
+        const employeeIds=input.allEmployees===true?employees.map(employee=>employee.id):
+          (Array.isArray(input.employeeIds)?input.employeeIds.map(id=>cleanText(id,100)).filter(Boolean):[]);
+        if(!employeeIds.length) fail("حدد موظفاً واحداً على الأقل أو اختر جميع الموظفين.");
+        const statements=this.employeeStatements(employeeIds,cleanText(input.fromDate,10),cleanText(input.toDate,10),true);
+        return this.response({ok:true,statements},200);
+      }
+      if(command==="employee_balance_summary"){
+        this.require(actor,perms,"reports.view");
+        const employees=this.listRecords("employees");
+        const statements=this.employeeStatements(employees.map(employee=>employee.id),"","",false);
+        const byId=new Map(statements.map(statement=>[statement.employee.id,statement]));
+        const CURRENCIES=["YER","SAR","UNSPECIFIED"];
+        const summary=employees.map(employee=>{
+          const statement=byId.get(employee.id),currencies={};
+          for(const currency of CURRENCIES){
+            const page=statement&&statement.pages.find(item=>item.currency===currency);
+            const closing=page?page.closing:{quantity:0,totalValue:0,unpricedQuantity:0,distinctItems:0};
+            currencies[currency]={quantity:closing.quantity||0,totalValue:closing.totalValue||0,
+              unpricedQuantity:closing.unpricedQuantity||0,distinctItems:closing.distinctItems||0};
+          }
+          return {employee:{id:employee.id,employeeNo:employee.employeeNo,employeeName:employee.employeeName,
+            department:employee.department||"",jobTitle:employee.jobTitle||"",employmentStatus:employee.employmentStatus||""},currencies};
+        });
+        return this.response({ok:true,employees:summary,generatedAt:nowIso()},200);
+      }
       if(command==="reports"){
         this.require(actor,perms,"reports.view");
         const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents");
