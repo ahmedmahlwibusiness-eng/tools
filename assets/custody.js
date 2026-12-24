@@ -339,7 +339,7 @@ function showDocumentDetails(record,printOnly){
  if(record.status==='approved'&&can('documents.cancel')){
   actions.appendChild(button('إلغاء الاعتماد وإعادة للتعديل',function(){
    returnApprovedDocumentToCorrection(record,this,function(){dialog.close();dialog.remove();printArea.remove()});
-  },'danger'));
+  },'danger custody-revoke-approval'));
  }
  var canManage=canManageDocument(record);
  if(canManage&&can('documents.edit')&&(record.status==='draft'||record.status==='returned')){
@@ -446,7 +446,7 @@ function recordActions(kind,r){
   if(can('documents.delete')&&(isAdmin()||(owner&&r.status==='draft')))box.appendChild(button(isAdmin()?'حذف السند وتسلسله':'حذف المسودة',function(){deleteCustodyRecord('documents',r,this)},'danger'));
   if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء الاعتماد وإعادة للتعديل',function(){
    returnApprovedDocumentToCorrection(r,this);
-  },'danger'));
+  },'danger custody-revoke-approval'));
   if(r.status==='approved'&&can('documents.cancel'))box.appendChild(button('إلغاء',async function(){
    var reason=prompt('سبب الإلغاء إلزامي:');if(reason===null)return;
    if(reason.trim().length<3){setNotice('سبب الإلغاء إلزامي (3 أحرف على الأقل).','error');return}
