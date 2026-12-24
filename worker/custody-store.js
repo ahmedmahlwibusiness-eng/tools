@@ -244,6 +244,7 @@ export class CustodyStore {
       before==null?null:JSON.stringify(before),after==null?null:JSON.stringify(after)
     );
   }
+  // Print branding is centrally shared by custody users and intentionally survives operational record resets.
   getPrintHeader(){
     const row=this.sql.exec("SELECT payload_json,updated_by_name,updated_at FROM custody_settings WHERE setting_key='print_header'").toArray()[0];
     const payload=row?parseJson(row.payload_json,{}):{};
