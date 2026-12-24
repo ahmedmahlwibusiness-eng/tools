@@ -29,6 +29,7 @@ function isValidCustodyDate(value){
 }
 function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 
+// Aggregate custody report print markup is deployed with this store release to keep report assets and settings in sync.
 export class CustodyStore {
   constructor(ctx, env) {
     this.ctx=ctx; this.env=env; this.sql=ctx.storage.sql;
