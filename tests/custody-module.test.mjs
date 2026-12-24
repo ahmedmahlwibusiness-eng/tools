@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=32"));
+  assert.ok(page.includes("assets/custody.js?v=33"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -109,6 +109,7 @@ test("custody dashboard shows real activity and state-filtered document queues",
   assert.ok(ui.includes("api({command:'list',entity:'documents'})"));
   assert.ok(ui.includes("r.status===state.documentFilter"));
   assert.ok(ui.includes("function syncCustodyNavigation()"));
+  assert.ok(ui.includes("$('#custody-tabs button').forEach("));
   assert.ok(page.includes('data-count-for="submitted"'));
   assert.ok(ui.includes("فتح قائمة الاعتماد"));
 });
@@ -392,7 +393,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=13"));
-  assert.ok(page.includes("assets/custody.js?v=32"));
+  assert.ok(page.includes("assets/custody.js?v=33"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
