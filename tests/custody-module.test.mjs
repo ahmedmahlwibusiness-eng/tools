@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=33"));
+  assert.ok(page.includes("assets/custody.js?v=34"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -109,7 +109,7 @@ test("custody dashboard shows real activity and state-filtered document queues",
   assert.ok(ui.includes("api({command:'list',entity:'documents'})"));
   assert.ok(ui.includes("r.status===state.documentFilter"));
   assert.ok(ui.includes("function syncCustodyNavigation()"));
-  assert.ok(ui.includes(String.fromCharCode(36,36) + "('#custody-tabs button').forEach("));
+  assert.ok(ui.includes("Array.prototype.forEach.call(D.querySelectorAll(\'#custody-tabs button\')"));
   assert.ok(page.includes('data-count-for="submitted"'));
   assert.ok(ui.includes("فتح قائمة الاعتماد"));
 });
