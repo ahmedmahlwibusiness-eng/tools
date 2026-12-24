@@ -497,7 +497,7 @@ function downloadAggregateCustodyExcel(employees,totals,reportInfo){
   var ws=X.utils.aoa_to_sheet(rows);
   ws["!cols"]=[{wch:7},{wch:18},{wch:38},{wch:20},{wch:20}];
   ws["!merges"]=merges;
-  if(employees.length)ws["!autofilter"]={ref:"A"+(headerRow+1)+":E"+(headerRow+employees.length)};
+  if(employees.length)ws["!autofilter"]={ref:"A"+(headerRow+1)+":E"+(headerRow+employees.length+1)};
   ["D","E"].forEach(function(col){
    for(var row=dataStart;row<=totalRow;row++){
     var cell=ws[col+(row+1)];
