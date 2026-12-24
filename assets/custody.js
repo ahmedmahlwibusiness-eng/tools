@@ -1370,11 +1370,13 @@ function formatStatementMovementDate(value){
 }
 function analyticalMergedVoucherCell(entry){
  var cell=el('div',{className:'custody-merged-voucher-cell'});
+ var heading=el('div',{className:'custody-merged-voucher-heading'});
  var number=el('strong',{className:'custody-merged-voucher-number',text:safe(entry.documentNo||'—')});
  number.setAttribute('dir','ltr');
- cell.appendChild(number);
- cell.appendChild(el('small',{className:'custody-merged-voucher-date',text:formatStatementMovementDate(entry.date)}));
- if(entry.referenceNo)cell.appendChild(el('small',{className:'custody-merged-voucher-date',text:'المرجع: '+safe(entry.referenceNo)}));
+ heading.appendChild(number);
+ heading.appendChild(el('small',{className:'custody-merged-voucher-date',text:formatStatementMovementDate(entry.date)}));
+ cell.appendChild(heading);
+ if(entry.referenceNo)cell.appendChild(el('small',{className:'custody-merged-voucher-reference',text:'المرجع: '+safe(entry.referenceNo)}));
  return cell;
 }
 function analyticalMergedAmountCell(entry,currency){
@@ -1391,18 +1393,15 @@ function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency){
  var group=el('div',{className:'custody-merged-detail-group'});
  var endIndex=startIndex+entries.length;
  group.appendChild(el('div',{className:'custody-merged-detail-count',text:'السندات المرتبطة '+(startIndex+1)+'–'+endIndex+' من '+totalCount}));
- var detailRows=entries.map(function(entry){
-  return [
-   analyticalMergedVoucherCell(entry),
-   entry.types.join('، ')||'—',
-   analyticalMergedAmountCell(entry,currency)
-  ];
+ var list=el('div',{className:'custody-merged-detail-list'});
+ entries.forEach(function(entry){
+  var card=el('div',{className:'custody-merged-voucher-card'});
+  card.appendChild(analyticalMergedVoucherCell(entry));
+  card.appendChild(el('strong',{className:'custody-merged-voucher-type',text:(entry.types||[]).join('، ')||'—'}));
+  card.appendChild(analyticalMergedAmountCell(entry,currency));
+  list.appendChild(card);
  });
- var nested=table(['رقم السند / التاريخ / المرجع','نوع الحركة','الكمية / المبلغ'],detailRows);
- nested.classList.add('custody-merged-detail-table-wrap');
- var nestedTable=nested.querySelector('table');
- if(nestedTable)nestedTable.classList.add('custody-merged-detail-table');
- group.appendChild(nested);
+ group.appendChild(list);
  return group;
 }
 function analyticalItemGroupKey(movement,index){
