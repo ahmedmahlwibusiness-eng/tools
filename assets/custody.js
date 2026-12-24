@@ -563,14 +563,14 @@ async function renderItems(){
 async function renderDocuments(){
  var listing=await api({command:'list',entity:'documents',includeDeleted:state.includeDeleted===true});
  state.data.documents=listing.records||[];
- var section=card(filterTitle,'راجع تفاصيل السندات المتاحة في هذا العرض. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
- if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
- if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',function(){createDocument()},'primary'));
  var allDocuments=state.data.documents||[];
  var documents=state.includeDeleted?allDocuments:allDocuments.filter(function(r){return !state.documentFilter||r.status===state.documentFilter;});
  var filterTitle=state.includeDeleted?'السجلات المحذوفة':({
   submitted:'بانتظار الاعتماد',returned:'السندات المعادة للتعديل',draft:'مسوداتي والمسودات المتاحة',approved:'السندات المعتمدة'
  }[state.documentFilter]||'جميع السندات');
+ var section=card(filterTitle,'راجع تفاصيل السندات المتاحة في هذا العرض. يستطيع المدير اعتماد سند منفرد أو تحديد عدة سندات واعتمادها دفعة واحدة.');
+ if(isAdmin())section.querySelector('.custody-card-head').appendChild(button(state.includeDeleted?'عرض السجلات النشطة':'عرض السجلات المحذوفة',async function(){state.includeDeleted=!state.includeDeleted;await renderTab()}));
+ if(can('documents.add')&&!state.includeDeleted)section.querySelector('.custody-card-head').appendChild(button('إنشاء سند',function(){createDocument()},'primary'));
  var canBulk=can('documents.approve')&&!state.includeDeleted;
  var eligible=documents.filter(function(r){return !r.isDeleted&&r.status==='submitted'});
  var selected=new Set();
