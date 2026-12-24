@@ -121,10 +121,11 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(store.includes("movementValue:signedValue"));
   assert.ok(ui.includes("function makeReportEmployeePicker()"));
   assert.ok(ui.includes("تحديد جميع الموظفين"));
-  assert.ok(ui.includes("function analyticalRows(movements,currency,mergeRepeated)"));
+  assert.ok(ui.includes("function analyticalRows(movements,currency,mergeRepeated,orientation)"));
   assert.ok(ui.includes("if(mergedItemCount>0)"));
-  assert.ok(ui.includes("?['اسم العهدة','نوع الحركات','تفاصيل السندات المرتبطة','إجمالي العدد','إجمالي المبلغ']"));
-  assert.ok(ui.includes(":['اسم العهدة','نوع السند','البيان','عدد العهدة','مبلغ العهدة']"));
+  assert.ok(ui.includes("?['اسم العهدة','نوع الحركات','تفاصيل السندات المرتبطة','صافي الكمية','إجمالي القيمة']"));
+  assert.ok(ui.includes("السند / التاريخ / المرجع"));
+  assert.ok(ui.includes("التاريخ','رقم السند / المرجع','نوع الحركة','العهدة','البيان','وارد','صادر','الرصيد','قيمة الحركة"));
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
   assert.ok(store.includes('CURRENCIES=["YER","SAR","UNSPECIFIED"]'));
@@ -138,12 +139,17 @@ test("analytical employee statement shows only employee identity and a unified c
   assert.ok(analytical.includes("custody-analysis-person-line"));
   assert.ok(analytical.includes("statement.employee.employeeName"));
   assert.ok(analytical.includes("statement.employee.employeeNo"));
-  assert.ok(!analytical.includes("page.opening"));
-  assert.ok(!analytical.includes("page.totals"));
+  assert.ok(analytical.includes("page.opening.totalValue"));
+  assert.ok(analytical.includes("page.totals.incomingValue"));
+  assert.ok(analytical.includes("page.totals.outgoingValue"));
   assert.ok(analytical.includes("custody-analysis-details"));
   assert.ok(analytical.includes("var analyticalHeaders=mergeRepeated"));
+  assert.ok(analytical.includes("orientation==='portrait'"));
   assert.ok(analytical.includes("page.closing.totalValue"));
-  assert.ok(ui.includes("m.narration||m.notes||'—'"));
+  assert.ok(analytical.includes("page.opening.totalValue"));
+  assert.ok(analytical.includes("page.totals.incomingValue"));
+  assert.ok(analytical.includes("page.totals.outgoingValue"));
+  assert.ok(ui.includes("movement.narration||movement.notes||'—'"));
   assert.ok(css.includes(".custody-analysis-person-line"));
   assert.ok(css.includes(".custody-analysis-details .custody-table th:nth-child(3)"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
@@ -530,7 +536,7 @@ test("global aggregate print hiding does not hide voucher or statement print ses
   assert.ok(ui.includes("D.body.appendChild(printHost)"));
 });
 test("employee statement includes movement narration column", () => {
-  assert.ok(ui.includes("m.narration||m.notes||'—'"));
+  assert.ok(ui.includes("movement.narration||movement.notes||'—'"));
   assert.ok(ui.includes("'البيان'"));
 });
 
@@ -728,4 +734,35 @@ test("new custody voucher button calls createDocument without passing the click 
   assert.ok(!ui.includes("button('إنشاء سند',createDocument,'primary')"));
   assert.ok(ui.includes("function createDocument(existing){"));
   assert.ok(ui.includes("if(existing&&!existing.id){"));
+});
+
+
+test("employee custody analytical statements support true A4 portrait and landscape layouts", () => {
+  assert.ok(ui.includes("custody-report-orientation"));
+  assert.ok(ui.includes("عمودي A4"));
+  assert.ok(ui.includes("أفقي A4"));
+  assert.ok(ui.includes("data-orientation"));
+  assert.ok(ui.includes("is-portrait"));
+  assert.ok(ui.includes("is-landscape"));
+  assert.ok(ui.includes("analytical-detail-portrait"));
+  assert.ok(ui.includes("analytical-detail-landscape"));
+  assert.ok(css.includes("@page custody-employee-statement-landscape"));
+  assert.ok(css.includes("size:A4 landscape"));
+  assert.ok(css.includes("body>.custody-print-session--statement.is-portrait"));
+  assert.ok(css.includes("body>.custody-print-session--statement.is-landscape"));
+  assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
+  assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
+  assert.ok(page.includes('custody.css?v=37'));
+  assert.ok(page.includes('custody.js?v=60'));
+});
+
+test("detailed custody statement preserves voucher, reference, asset, narration, quantities and running balance in both orientations", () => {
+  assert.ok(ui.includes("analyticalVoucherCell(m)"));
+  assert.ok(ui.includes("movement.referenceNo"));
+  assert.ok(ui.includes("movement.narration||movement.notes||'—'"));
+  assert.ok(ui.includes("movement.balanceQuantity"));
+  assert.ok(ui.includes("movement.direction==='in'"));
+  assert.ok(ui.includes("movement.direction==='out'"));
+  assert.ok(ui.includes("reportValueSource(movement.valueSource)"));
+  assert.ok(ui.includes("قيمة الحركة"));
 });

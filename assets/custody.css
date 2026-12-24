@@ -2952,3 +2952,222 @@ dialog.custody-item-picker-dialog{
   display:none!important;
  }
 }
+
+
+/* ===== Employee custody statements: selectable A4 portrait / landscape ===== */
+.custody-statement-toolbar{align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+.custody-report-orientation{display:inline-flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.custody-report-orientation button{min-height:38px;padding:.45rem .9rem;border-radius:9px}
+.custody-report-orientation button.secondary{background:var(--bg);border:1px solid var(--line);color:var(--text)}
+.custody-statement-pages[data-orientation="portrait"] .custody-statement-page{
+ max-width:210mm;width:100%;margin-inline:auto;
+}
+.custody-statement-pages[data-orientation="landscape"] .custody-statement-page{
+ max-width:297mm;width:100%;margin-inline:auto;
+}
+.custody-analysis-report-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:.6rem;
+ padding:.65rem .9rem;border-radius:10px;
+ background:linear-gradient(110deg,#14243a,#1d5264);color:#fff;
+ border-bottom:3px solid #167d82;
+}
+.custody-analysis-report-heading h2{margin:0;color:#fff;font-size:1.12rem}
+.custody-analysis-report-heading>span{
+ padding:.25rem .65rem;border:1px solid rgba(255,255,255,.5);
+ border-radius:7px;color:#fff;font-size:.8rem;white-space:nowrap
+}
+.custody-analysis-identity{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45rem;
+ padding:.55rem;border:1px solid var(--line);border-radius:10px;background:var(--bg)
+}
+.custody-analysis-info-cell{display:grid;gap:.15rem;min-width:0}
+.custody-analysis-info-cell small{font-size:.7rem;color:var(--muted)}
+.custody-analysis-info-cell strong{font-size:.83rem;overflow-wrap:anywhere}
+.custody-analysis-summary-line{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;
+ padding:.45rem;border:1px solid #c9e5e1;border-radius:10px;background:#edf8f6
+}
+.custody-analysis-summary-cell{
+ display:grid;gap:.16rem;padding:.35rem .55rem;min-width:0;
+ border-inline-start:1px solid #badbd5
+}
+.custody-analysis-summary-cell:last-child{border-inline-start:0}
+.custody-analysis-summary-cell strong{font-size:.76rem;color:#12666a}
+.custody-analysis-summary-cell span{font-size:.8rem;font-weight:800}
+.custody-analysis-summary-cell small{font-size:.72rem;color:#334b53}
+.custody-analysis-details .custody-analysis-detail-landscape,
+.custody-analysis-details .custody-analysis-detail-portrait{
+ width:100%;min-width:0;table-layout:fixed;border-collapse:collapse
+}
+.custody-analysis-details .custody-analysis-detail-landscape th,
+.custody-analysis-details .custody-analysis-detail-landscape td{
+ text-align:center;vertical-align:middle;overflow-wrap:anywhere
+}
+.custody-analysis-detail-landscape th:nth-child(1),
+.custody-analysis-detail-landscape td:nth-child(1){width:8%}
+.custody-analysis-detail-landscape th:nth-child(2),
+.custody-analysis-detail-landscape td:nth-child(2){width:12%}
+.custody-analysis-detail-landscape th:nth-child(3),
+.custody-analysis-detail-landscape td:nth-child(3){width:10%}
+.custody-analysis-detail-landscape th:nth-child(4),
+.custody-analysis-detail-landscape td:nth-child(4){width:16%}
+.custody-analysis-detail-landscape th:nth-child(5),
+.custody-analysis-detail-landscape td:nth-child(5){width:24%}
+.custody-analysis-detail-landscape th:nth-child(6),
+.custody-analysis-detail-landscape td:nth-child(6),
+.custody-analysis-detail-landscape th:nth-child(7),
+.custody-analysis-detail-landscape td:nth-child(7){width:6%}
+.custody-analysis-detail-landscape th:nth-child(8),
+.custody-analysis-detail-landscape td:nth-child(8){width:8%}
+.custody-analysis-detail-landscape th:nth-child(9),
+.custody-analysis-detail-landscape td:nth-child(9){width:10%}
+.custody-analysis-voucher-cell,.custody-analysis-asset-cell,
+.custody-analysis-movement-cell,.custody-analysis-balance-cell,
+.custody-analysis-value-cell{display:grid;gap:.2rem;min-width:0;justify-items:center}
+.custody-analysis-voucher-cell strong,.custody-analysis-asset-cell strong{
+ direction:ltr;font-size:.78rem
+}
+.custody-analysis-voucher-cell small,.custody-analysis-asset-cell small,
+.custody-analysis-value-cell small,.custody-analysis-balance-cell small{
+ font-size:.68rem;color:var(--muted);line-height:1.35
+}
+.custody-analysis-asset-cell span{font-weight:700;line-height:1.35}
+.custody-analysis-type-pill{
+ display:inline-block;padding:.2rem .45rem;border-radius:6px;
+ background:#e7f4f2;color:#12666a;font-size:.72rem
+}
+.custody-analysis-narration-cell{
+ font-size:.76rem;line-height:1.45;text-align:right;overflow-wrap:anywhere
+}
+.custody-analysis-movement-cell .custody-analysis-narration-cell{margin-top:.2rem}
+.custody-analysis-value-cell strong{font-size:.78rem}
+.custody-analysis-balance-cell strong{font-size:.78rem}
+.custody-analysis-detail-portrait th,
+.custody-analysis-detail-portrait td{
+ min-width:0;text-align:center;vertical-align:middle;overflow-wrap:anywhere
+}
+.custody-analysis-detail-portrait th:nth-child(1),
+.custody-analysis-detail-portrait td:nth-child(1){width:21%}
+.custody-analysis-detail-portrait th:nth-child(2),
+.custody-analysis-detail-portrait td:nth-child(2){width:25%}
+.custody-analysis-detail-portrait th:nth-child(3),
+.custody-analysis-detail-portrait td:nth-child(3){width:23%}
+.custody-analysis-detail-portrait th:nth-child(4),
+.custody-analysis-detail-portrait td:nth-child(4),
+.custody-analysis-detail-portrait th:nth-child(5),
+.custody-analysis-detail-portrait td:nth-child(5){width:8%}
+.custody-analysis-detail-portrait th:nth-child(6),
+.custody-analysis-detail-portrait td:nth-child(6){width:15%}
+.custody-statement-pages[data-orientation="portrait"] .custody-analysis-details .custody-table{
+ min-width:0;width:100%;table-layout:fixed
+}
+.custody-statement-pages[data-orientation="portrait"] .custody-analysis-details .custody-analysis-merged-table{
+ font-size:.76rem
+}
+.custody-statement-pages[data-orientation="portrait"] .custody-merged-detail-table{
+ font-size:.7rem
+}
+.custody-statement-pages[data-orientation="landscape"] .custody-analysis-details .custody-analysis-table-wrap{
+ width:100%;min-width:0
+}
+@media(max-width:760px){
+ .custody-analysis-identity{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custody-analysis-summary-line{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .custody-analysis-summary-cell:nth-child(2){border-inline-start:0}
+ .custody-analysis-report-heading{align-items:flex-start;flex-direction:column}
+ .custody-statement-toolbar{align-items:stretch}
+ .custody-report-orientation{width:100%}
+ .custody-report-orientation button{flex:1}
+}
+@media print{
+ @page custody-employee-statement-landscape{
+  size:A4 landscape;
+  margin:8mm 8mm 14mm;
+  @bottom-center{
+   content:"جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات";
+   font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;
+   font-size:5.8pt;font-weight:700;color:#111;
+  }
+  @bottom-left{
+   content:"صفحة " counter(page) " من " counter(pages);
+   font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#374151;
+  }
+  @bottom-right{
+   content:"كشف حساب عهدة موظف";
+   font-family:"IBM Plex Sans Arabic",sans-serif;font-size:7pt;color:#374151;
+  }
+ }
+ body>.custody-print-session--statement.is-portrait{page:custody-employee-statement!important}
+ body>.custody-print-session--statement.is-landscape{page:custody-employee-statement-landscape!important}
+ .custody-print-session--statement.is-portrait .custody-statement-page{
+  page:custody-employee-statement!important;min-height:260mm!important
+ }
+ .custody-print-session--statement.is-landscape .custody-statement-page{
+  page:custody-employee-statement-landscape!important;min-height:185mm!important
+ }
+ .custody-print-session--statement.is-portrait .custody-analysis-detail-portrait{
+  width:100%!important;min-width:0!important;table-layout:fixed!important;font-size:7pt!important
+ }
+ .custody-print-session--statement.is-portrait .custody-analysis-detail-portrait th,
+ .custody-print-session--statement.is-portrait .custody-analysis-detail-portrait td{
+  padding:1.5mm .8mm!important;font-size:7pt!important;line-height:1.35!important;
+  overflow-wrap:anywhere!important;word-break:normal!important
+ }
+ .custody-print-session--statement.is-landscape .custody-analysis-detail-landscape{
+  width:100%!important;min-width:0!important;table-layout:fixed!important;font-size:7.2pt!important
+ }
+ .custody-print-session--statement.is-landscape .custody-analysis-detail-landscape th,
+ .custody-print-session--statement.is-landscape .custody-analysis-detail-landscape td{
+  padding:1.3mm .7mm!important;font-size:7.2pt!important;line-height:1.35!important;
+  overflow-wrap:anywhere!important
+ }
+ .custody-print-session--statement .custody-analysis-report-heading{
+  padding:2.5mm 3mm!important;border:1pt solid #243c50!important;border-bottom:2pt solid #167d82!important;
+  background:#14243a!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+ }
+ .custody-print-session--statement .custody-analysis-report-heading h2,
+ .custody-print-session--statement .custody-analysis-report-heading>span{color:#fff!important}
+ .custody-print-session--statement .custody-analysis-identity{
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:1.2mm!important;
+  padding:1.5mm!important;margin:0 0 1.5mm!important
+ }
+ .custody-print-session--statement .custody-analysis-info-cell small{font-size:6.3pt!important}
+ .custody-print-session--statement .custody-analysis-info-cell strong{font-size:7.2pt!important}
+ .custody-print-session--statement .custody-analysis-summary-line{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:1mm!important;
+  padding:1mm!important;margin:0 0 1.5mm!important;background:#edf8f6!important;
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+ }
+ .custody-print-session--statement .custody-analysis-summary-cell{
+  padding:1mm 1.5mm!important;border-inline-start:1px solid #badbd5!important
+ }
+ .custody-print-session--statement .custody-analysis-summary-cell strong{font-size:6.7pt!important}
+ .custody-print-session--statement .custody-analysis-summary-cell span{font-size:7.2pt!important}
+ .custody-print-session--statement .custody-analysis-summary-cell small{font-size:6.4pt!important}
+ .custody-print-session--statement .custody-analysis-detail-portrait th,
+ .custody-print-session--statement .custody-analysis-detail-portrait td,
+ .custody-print-session--statement .custody-analysis-detail-landscape th,
+ .custody-print-session--statement .custody-analysis-detail-landscape td{
+  border:1px solid #8999a5!important;color:#111!important;vertical-align:middle!important;
+ }
+ .custody-print-session--statement .custody-analysis-detail-portrait thead,
+ .custody-print-session--statement .custody-analysis-detail-landscape thead{display:table-header-group!important}
+ .custody-print-session--statement .custody-analysis-detail-portrait th,
+ .custody-print-session--statement .custody-analysis-detail-landscape th{
+  background:#eaf0f5!important;font-weight:900!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+ }
+ .custody-print-session--statement .custody-analysis-detail-portrait tbody tr,
+ .custody-print-session--statement .custody-analysis-detail-landscape tbody tr{
+  break-inside:avoid!important;page-break-inside:avoid!important
+ }
+ .custody-print-session--statement.is-portrait .custody-analysis-detail-portrait .custody-analysis-voucher-cell strong,
+ .custody-print-session--statement.is-portrait .custody-analysis-detail-portrait .custody-analysis-asset-cell strong,
+ .custody-print-session--statement.is-landscape .custody-analysis-detail-landscape .custody-analysis-voucher-cell strong,
+ .custody-print-session--statement.is-landscape .custody-analysis-detail-landscape .custody-analysis-asset-cell strong{
+  font-size:6.8pt!important
+ }
+ .custody-print-session--statement .custody-analysis-type-pill{
+  border:1px solid #8999a5!important;background:#edf4f4!important;color:#111!important;
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+ }
+}
