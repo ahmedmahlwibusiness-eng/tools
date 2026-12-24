@@ -30,6 +30,7 @@ function isValidCustodyDate(value){
 function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 
 // Aggregate custody report print markup is deployed with this store release to keep report assets and settings in sync.
+// Final print layout metadata: portrait A4, currency totals, printer identity and per-page rights imprint.
 export class CustodyStore {
   constructor(ctx, env) {
     this.ctx=ctx; this.env=env; this.sql=ctx.storage.sql;
