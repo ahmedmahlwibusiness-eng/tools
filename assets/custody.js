@@ -1737,7 +1737,9 @@ function financialBalanceIsZero(employeeRow){
  var currencies=employeeRow&&employeeRow.currencies||{};
  return ['YER','SAR','UNSPECIFIED'].every(function(currency){
   var balance=currencies[currency]||{};
-  return Math.abs(Number(balance.quantity||0))<=0.000001;
+  var valueIsZero=Math.abs(Number(balance.totalValue||0))<=0.000001;
+  var valuationIsComplete=Math.abs(Number(balance.unpricedQuantity||0))<=0.000001;
+  return valueIsZero&&valuationIsComplete;
  });
 }
 function financialAmountText(balance,currency){

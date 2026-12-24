@@ -894,3 +894,12 @@ test("movement screen can produce a financial-only all-employee custody summary 
   assert.ok(page.includes("custody.css?v=45"));
   assert.ok(page.includes("custody.js?v=69"));
 });
+
+ 
+test("financial zero-balance exclusion is based on monetary values and retains unpriced balances", () => {
+  const filter = ui.slice(ui.indexOf("function financialBalanceIsZero("),ui.indexOf("function financialAmountText("));
+  assert.ok(filter.includes("balance.totalValue"));
+  assert.ok(filter.includes("balance.unpricedQuantity"));
+  assert.ok(filter.includes("valueIsZero&&valuationIsComplete"));
+  assert.ok(ui.includes("تجاهل الموظفين ذوي الأرصدة الصفرية"));
+});
