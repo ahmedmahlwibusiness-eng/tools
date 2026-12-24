@@ -86,6 +86,8 @@ function openingTool(node){
  function setBusy(v,msg){st.busy=v;prog.hidden=!v;if(msg)status.textContent=msg}
  async function readOne(file,role,region){
   var name=file.name||'ملف';
+  if(G.lib)await G.lib('xlsx');
+  if(!window.XLSX||!window.XLSX.read)throw new Error('تعذر تحميل مكتبة Excel المحلية. تحقق من اتصال المكتبة ثم أعد المحاولة.');
   if(!/\.(xlsx|xls|xlsm|csv)$/i.test(name))throw new Error('صيغة غير مدعومة: '+name);
   if(file.size>80*1024*1024)throw new Error('حجم الملف يتجاوز 80 ميغابايت: '+name);
   var buf=await file.arrayBuffer();
