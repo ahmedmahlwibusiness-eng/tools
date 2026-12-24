@@ -2000,3 +2000,80 @@ dialog.custody-item-picker-dialog{
   border-top:.6pt solid #cbd3d9!important;font-size:7pt!important;line-height:1.4!important;
  }
 }
+
+
+/* ===== Final table balance and slightly larger print typography ===== */
+.custody-analysis-details .custody-table{
+ width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;
+}
+.custody-analysis-details .custody-table th:nth-child(1),
+.custody-analysis-details .custody-table td:nth-child(1){width:20%!important}
+.custody-analysis-details .custody-table th:nth-child(2),
+.custody-analysis-details .custody-table td:nth-child(2){width:11%!important}
+.custody-analysis-details .custody-table th:nth-child(3),
+.custody-analysis-details .custody-table td:nth-child(3){width:33%!important}
+.custody-analysis-details .custody-table th:nth-child(4),
+.custody-analysis-details .custody-table td:nth-child(4){width:9%!important}
+.custody-analysis-details .custody-table th:nth-child(5),
+.custody-analysis-details .custody-table td:nth-child(5){width:27%!important}
+
+@media print{
+ .custody-print-session--statement .custody-analysis-details .custody-table{
+  width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  font-size:9.4pt!important;
+  line-height:1.55!important;
+  padding:3mm 1.8mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th{
+  font-size:9.6pt!important;
+  line-height:1.45!important;
+  padding:2.8mm 1.8mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(1),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(1){width:20%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(2),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(2){width:11%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(3),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(3){width:33%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(4),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(4){width:9%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-table th:nth-child(5),
+ .custody-print-session--statement .custody-analysis-details .custody-table td:nth-child(5){width:27%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-item-name{
+  font-size:10.5pt!important;line-height:1.55!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-ref{
+  gap:2mm!important;font-size:8pt!important;line-height:1.45!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-ref-label,
+ .custody-print-session--statement .custody-analysis-narration-ref-number{
+  font-size:8pt!important;
+ }
+ .custody-print-session--statement .custody-analysis-narration-text{
+  font-size:9.2pt!important;line-height:1.6!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item{
+  gap:3mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item span{
+  font-size:9pt!important;
+ }
+ .custody-print-session--statement .custody-analysis-person-item strong{
+  font-size:11.5pt!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-row td{
+  padding:2.8mm 1.8mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-total-amount strong{
+  white-space:nowrap!important;font-size:9.2pt!important;line-height:1.45!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-merge-note{
+  font-size:8.5pt!important;line-height:1.6!important;padding:2.5mm 3mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-copyright{
+  font-size:7.5pt!important;
+ }
+}
