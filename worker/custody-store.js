@@ -35,6 +35,7 @@ function newId(prefix){ return prefix + "-" + crypto.randomUUID(); }
 // Test asset reference is aligned with custody.js v42 for the portrait aggregate print release.
 // Aggregate custody report now keeps its letterhead on page one and exports a two-sheet Excel workbook.
 // Print isolation release: render from a body-level clone, eliminate the blank cover page, and preserve the vertical copyright on every sheet.
+// Approval correction release: approved vouchers can be safely unapproved, returned to the creator, audited, and resubmitted after edits.
 export class CustodyStore {
   constructor(ctx, env) {
     this.ctx=ctx; this.env=env; this.sql=ctx.storage.sql;
