@@ -4,7 +4,7 @@ var TG=window.TG, D=document, $=function(s,c){return(c||D).querySelector(s)}, $$
 var panel=$('#custody-panel'),notice=$('#custody-notice'),app=$('#custody-app');
 if(!TG||!panel||!notice||!app)return;
 var base=String((TG.C||{})['رابط خادم الذكاء الاصطناعي']||'').replace(/\/+$/,'');
-var state={tab:'dashboard',documentFilter:'',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false};
+var state={tab:'dashboard',documentFilter:'',data:null,audit:[],directory:[],permissions:[],catalog:[],selectedUser:'',includeDeleted:false,printHeader:null};
 var PERM_LABELS={
  'employees.view':'عرض الموظفين','employees.add':'إضافة الموظفين','employees.edit':'تعديل الموظفين','employees.delete':'حذف الموظفين','employees.import':'استيراد الموظفين من Excel',
  'items.view':'عرض الأصناف','items.add':'إضافة الأصناف','items.edit':'تعديل الأصناف','items.delete':'حذف الأصناف','items.import':'استيراد الأصناف من Excel',
@@ -98,7 +98,7 @@ function custodyNavTitle(){
    submitted:'بانتظار الاعتماد',returned:'معادة للتعديل',draft:'المسودات',approved:'السندات المعتمدة'
   }[state.documentFilter]||'جميع السندات');
  }
- return ({dashboard:'لوحة المعلومات',employees:'دليل الموظفين',items:'دليل الأصناف',reports:'التقارير وكشوف الحساب',audit:'سجل التدقيق',permissions:'الصلاحيات والإدارة'})[state.tab]||'إدارة عهد الموظفين';
+ return ({dashboard:'لوحة المعلومات',employees:'دليل الموظفين',items:'دليل الأصناف',reports:'التقارير وكشوف الحساب',audit:'سجل التدقيق',permissions:'الصلاحيات والإدارة',printSettings:'بيانات ترويسة الطباعة'})[state.tab]||'إدارة عهد الموظفين';
 }
 function syncCustodyNavigation(){
  $$('#custody-tabs button').forEach(function(b){
@@ -1045,6 +1045,29 @@ function reportMoney(value,currency){
 function reportValueSource(valueSource){
  return valueSource==="document"?"قيمة مدخلة في السند":valueSource==="item_reference"?"السعر المرجعي للصنف": "غير مسعّر";
 }
+function makeCustodyPrintHeader(){
+ var data=state.printHeader||{};
+ var hasCompany=!!(data.companyName||data.subtitle||data.address||data.phone||data.email||data.registration||data.footerNote||data.logoDataUrl);
+ if(!hasCompany)return null;
+ var header=el('div',{className:'custody-print-letterhead'});
+ if(data.logoDataUrl){
+  var logoBox=el('div',{className:'custody-print-logo'});
+  var image=el('img',{src:data.logoDataUrl,alt:'شعار الجهة'});
+  logoBox.appendChild(image);header.appendChild(logoBox);
+ }
+ var details=el('div',{className:'custody-print-company'});
+ if(data.companyName)details.appendChild(el('strong',{className:'custody-print-company-name',text:data.companyName}));
+ if(data.subtitle)details.appendChild(el('div',{className:'custody-print-subtitle',text:data.subtitle}));
+ var contacts=[];
+ if(data.address)contacts.push('العنوان: '+data.address);
+ if(data.phone)contacts.push('هاتف: '+data.phone);
+ if(data.email)contacts.push('البريد: '+data.email);
+ if(data.registration)contacts.push('السجل/الرقم: '+data.registration);
+ if(contacts.length)details.appendChild(el('div',{className:'custody-print-contact',text:contacts.join('  |  ')}));
+ if(data.footerNote)details.appendChild(el('div',{className:'custody-print-footer-note',text:data.footerNote}));
+ header.appendChild(details);
+ return header;
+}
 function makeReportEmployeePicker(){
  var employees=state.data.employees||[],selected=new Set();
  var wrap=el('div',{className:'custody-field custody-report-picker'});
@@ -1103,7 +1126,7 @@ function statementItemsTable(items,currency){
 function renderStatementPage(page,statement){
  var section=el('section',{className:'custody-statement-page'});
  var heading=el('div',{className:'custody-statement-heading'});
- heading.appendChild(el('div',{className:'custody-statement-brand',text:'مركز الأدوات — إدارة عهد الموظفين'}));
+ var letterhead=makeCustodyPrintHeader();if(letterhead)section.appendChild(letterhead);
  heading.appendChild(el('h2',{text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
  heading.appendChild(el('p',{text:'العملة: '+(page.currency==='YER'?'YER':page.currency==='SAR'?'SAR':'غير محددة')}));
  section.appendChild(heading);
@@ -1203,7 +1226,7 @@ function analyticalRows(movements,currency,mergeRepeated){
 function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  var section=el('section',{className:'custody-statement-page custody-analysis-page'});
  var heading=el('div',{className:'custody-statement-heading'});
- heading.appendChild(el('div',{className:'custody-statement-brand',text:'مركز الأدوات — إدارة عهد الموظفين'}));
+ var letterhead=makeCustodyPrintHeader();if(letterhead)section.appendChild(letterhead);
  heading.appendChild(el('h2',{text:'الكشف التحليلي — '+page.currencyLabel}));
  heading.appendChild(el('p',{text:'الموظف: '+statement.employee.employeeName+' — الرقم الوظيفي: '+statement.employee.employeeNo+
   ' — العملة: '+(page.currency==='YER'?'YER':page.currency==='SAR'?'SAR':'غير محددة')}));
@@ -1307,6 +1330,7 @@ function renderAggregateReport(container,mergeInput){
   var printActions=el('div',{className:'custody-actions custody-noprint'});
   printActions.appendChild(button('طباعة الكشف الإجمالي',function(){window.print()},'primary'));
   var printPages=el('div',{className:'custody-statement-pages'});
+  var aggregateLetterhead=makeCustodyPrintHeader();if(aggregateLetterhead)printPages.appendChild(aggregateLetterhead);
   printPages.appendChild(summary);printPages.appendChild(list);
   container.appendChild(printActions);container.appendChild(printPages);
  }).catch(function(error){
@@ -1314,7 +1338,9 @@ function renderAggregateReport(container,mergeInput){
   container.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر إعداد الكشف الإجمالي.'}));
  });
 }
-function renderReports(){
+async function renderReports(){
+ try{var headerResult=await api({command:'print_header_get'});state.printHeader=headerResult.printHeader||{}}
+ catch(error){state.printHeader=state.printHeader||{};setNotice('تعذّر تحميل بيانات ترويسة الطباعة: '+(error.message||''),'error')}
  var root=el('div',{className:'custody-reports-workspace'});
  var overview=card('التقارير','نوعان من تقارير العهد: كشف تحليلي تفصيلي للحركات، وكشف إجمالي لقيمة العهد القائمة لدى جميع الموظفين.');
  var s=state.data.summary||{},metrics=el('div',{className:'custody-metrics'});
@@ -1507,15 +1533,16 @@ async function renderTab(){
  else if(state.tab==='employees')await renderEmployees();
  else if(state.tab==='items')await renderItems();
  else if(state.tab==='documents')await renderDocuments();
- else if(state.tab==='reports')renderReports();
+ else if(state.tab==='reports')await renderReports();
  else if(state.tab==='audit')await renderAudit();
  else if(state.tab==='permissions')await renderPermissions();
+ else if(state.tab==='printSettings')await renderPrintSettings();
 }
 async function refresh(){
  var data=await api({command:'bootstrap'});state.data=data;
  $('#custody-user').textContent=data.actor.name||'المستخدم';$('#custody-role').textContent=data.actor.isAdmin?'مدير النظام':'مستخدم بوحدة العهد';
  $$('[data-tab="audit"]').forEach(function(b){b.hidden=!data.canViewAudit});
- $$('[data-tab="permissions"]').forEach(function(b){b.hidden=!data.canManagePermissions});
+ $('[data-tab="permissions"],[data-tab="printSettings"]').forEach(function(b){b.hidden=!data.canManagePermissions});
  var summary=data.summary||{},counts={submitted:summary.submittedDocuments||0,returned:summary.returnedDocuments||0,draft:summary.draftDocuments||0,approved:summary.approvedDocuments||0};
  $$('[data-count-for]').forEach(function(b){var value=counts[b.dataset.countFor]||0;b.textContent=String(value);b.hidden=value===0});
  syncCustodyNavigation();
