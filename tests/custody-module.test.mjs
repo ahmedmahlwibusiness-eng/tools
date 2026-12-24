@@ -135,7 +135,7 @@ test("analytical statement only shows a merge note when duplicate items are actu
   assert.ok(ui.includes("if(mergedItemCount>0)"));
   assert.ok(ui.includes("g.documents.join('\\n')"));
   assert.ok(ui.includes("('+g.documents.length+' سند)"));
-  assert.ok(ui.includes("className:'custody-merge-note'"));
+  assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
 });
 test("employee statement print keeps currency totals with details and shows rights on every currency page", () => {
   assert.ok(ui.includes("custody-statement-rights"));
