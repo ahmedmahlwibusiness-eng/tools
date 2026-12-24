@@ -393,7 +393,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=13"));
-  assert.ok(page.includes("assets/custody.js?v=33"));
+  assert.ok(page.includes("assets/custody.js?v=34"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
