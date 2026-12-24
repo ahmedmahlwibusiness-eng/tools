@@ -1429,7 +1429,10 @@ function analyticalMovementTypeCell(movement){
 }
 function analyticalReportItemCell(itemCode,itemName,continuation){
  var cell=el('div',{className:'custody-analysis-asset-cell custody-report-item-cell'});
- cell.appendChild(el('strong',{className:'custody-report-item-code',text:safe(itemCode||'—')}));
+ var code=el('strong',{className:'custody-report-item-code',text:safe(itemCode||'—')});
+ code.setAttribute('dir','ltr');
+ code.setAttribute('aria-label','رقم الصنف '+safe(itemCode||'غير محدد'));
+ cell.appendChild(code);
  cell.appendChild(el('span',{className:'custody-report-item-name',text:safe(itemName||'—')}));
  if(continuation)cell.appendChild(el('small',{className:'custody-analysis-item-continuation',text:'تكملة السندات المرتبطة ('+continuation+')'}));
  return cell;
@@ -1667,9 +1670,12 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
  if(!movements.length){
   detail.appendChild(el('div',{className:'custody-empty',text:'لا توجد حركات خلال الفترة المحددة. يظهر الرصيد المتبقي أعلاه إن وجد.'}));
  }else{
-  var analyticalHeaders=[
+  var analyticalHeaders=mergeRepeated?[
    'الصنف (الكود - الاسم)','الوحدة','نوع الحركة','تفاصيل السندات المرتبطة',
    'وارد','صادر','الرصيد','قيمة الحركة'
+  ]:[
+   'رقم السند / التاريخ / المرجع','نوع الحركة','رقم الصنف / اسم الصنف','الوحدة',
+   'وارد','صادر','الرصيد بعد الحركة','قيمة الحركة'
   ];
   var analyticalTable=table(analyticalHeaders,analyticalRows(movements,page.currency,mergeRepeated,orientation));
   analyticalTable.classList.add('custody-analysis-table-wrap');
@@ -1683,6 +1689,7 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated,orientation)
     repeatRow.appendChild(repeatCell);reportHead.insertBefore(repeatRow,reportHead.firstChild);
    }
    reportTable.classList.add(mergeRepeated?'custody-analysis-merged-table':'custody-analysis-detail-table');
+   if(!mergeRepeated)reportTable.classList.add('custody-analysis-detail-standard');
    reportTable.classList.add(orientation==='portrait'?'custody-analysis-detail-portrait':'custody-analysis-detail-landscape');
    if(mergeRepeated){
     var mergedBody=reportTable.tBodies&&reportTable.tBodies[0];

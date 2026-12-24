@@ -862,3 +862,20 @@ test("the tools center displays Arabic dismissible dialogs for runtime and promi
   assert.ok(core.includes("tg-error-close"));
   assert.ok(core.includes("showError:showError"));
 });
+
+ 
+test("standard movement statement keeps voucher, movement type, stacked item code/name and amount columns aligned", () => {
+  const rows = ui.slice(ui.indexOf("function analyticalRows("),ui.indexOf("function analyticalStatementRepeatHeader"));
+  const report = ui.slice(ui.indexOf("function renderAnalyticalStatementPage"),ui.indexOf("function custodyStatementNeedsLandscape"));
+  assert.ok(rows.includes("analyticalVoucherCell(m)"));
+  assert.ok(rows.includes("analyticalReportItemCell(m.itemCode,m.itemName,0)"));
+  assert.ok(ui.includes("code.setAttribute('dir','ltr')"));
+  assert.ok(report.includes("'رقم الصنف / اسم الصنف'"));
+  assert.ok(report.includes("'السند / التاريخ / المرجع'"));
+  assert.ok(ui.includes("reportTable.classList.add('custody-analysis-detail-standard')"));
+  assert.ok(css.includes(".custody-analysis-detail-standard .custody-report-item-code"));
+  assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-landscape td:nth-child(3){width:20%!important}"));
+  assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-portrait td:nth-child(3){width:23%!important}"));
+  assert.ok(page.includes("custody.css?v=43"));
+  assert.ok(page.includes("custody.js?v=67"));
+});
