@@ -125,7 +125,7 @@ test("custody reports support analytical multi-employee and aggregate employee v
   assert.ok(ui.includes("if(mergedItemCount>0)"));
   assert.ok(ui.includes("الصنف (الكود - الاسم)"));
   assert.ok(ui.includes("تفاصيل السندات المرتبطة"));
-  assert.ok(ui.includes("السند / التاريخ / المرجع"));
+  assert.ok(ui.includes("custody-merged-voucher-heading"));
   assert.ok(ui.includes("الصنف (الكود - الاسم)','الوحدة','نوع الحركة','تفاصيل السندات المرتبطة"));
   assert.ok(ui.includes("الكشف الإجمالي"));
   assert.ok(ui.includes("عرض الكشف التحليلي"));
@@ -156,7 +156,7 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(css.includes(".custody-report-employee-panel"));
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
-  assert.ok(css.includes(".custody-merged-detail-table"));
+  assert.ok(css.includes(".custody-merged-detail-list"));
 });test("analytical statement merges repeated items into voucher-detail chunks without hiding movements", () => {
   assert.ok(ui.includes("var mergedItemCount=0"));
   assert.ok(ui.includes("itemOccurrences.set(itemKey,(itemOccurrences.get(itemKey)||0)+1)"));
@@ -169,15 +169,14 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(ui.includes("analyticalReportItemCell(group.itemCode,group.itemName,firstChunk?0:chunkIndex+1)"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.incomingQuantity):'—'"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.outgoingQuantity):'—'"));
-  assert.ok(ui.includes("entry.types.join('، ')||'—'"));
+  assert.ok(ui.includes("(entry.types||[]).join('، ')||'—'"));
   assert.ok(ui.includes("الكمية: '+reportNumber(entry.signedQuantity)"));
   assert.ok(ui.includes("custody-analysis-merged-row"));
   assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
   assert.ok(ui.includes("تفاصيل كل سند ونوع حركته ومرجعه"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
-  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table th:nth-child(1),"));
-  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table td:nth-child(3){width:52%!important}"));
-  assert.ok(css.includes(".custody-analysis-merged-table td:nth-child(5){width:21%!important}"));
+  assert.ok(css.includes(".custody-report-sheet .custody-analysis-merged-table.custody-analysis-detail-portrait td:nth-child(4){width:24%!important}"));
+  assert.ok(css.includes(".custody-report-sheet .custody-analysis-merged-table.custody-analysis-detail-landscape td:nth-child(4){width:24%!important}"));
   assert.ok(css.includes("break-inside:avoid-page!important"));
   assert.ok(css.includes("display:table-header-group!important"));
 });
