@@ -455,6 +455,80 @@ function loadCustodyXlsx(){
  });
  return custodyXlsxPromise;
 }
+function downloadAggregateCustodyExcel(employees,totals,reportInfo){
+ return loadCustodyXlsx().then(function(X){
+  var wb=X.utils.book_new(),rows=[],merges=[];
+  wb.Workbook=wb.Workbook||{};wb.Workbook.Views=[{RTL:true}];
+  var branding=state.printHeader||{},actor=state.data&&state.data.actor||{};
+  function addMergedLine(value){
+   var rowIndex=rows.length;rows.push([value||""]);
+   merges.push({s:{r:rowIndex,c:0},e:{r:rowIndex,c:4}});
+  }
+  if(branding.companyName)addMergedLine(branding.companyName);
+  if(branding.subtitle)addMergedLine(branding.subtitle);
+  var contacts=[];
+  if(branding.address)contacts.push("العنوان: "+branding.address);
+  if(branding.phone)contacts.push("هاتف: "+branding.phone);
+  if(branding.email)contacts.push("البريد: "+branding.email);
+  if(branding.registration)contacts.push("السجل: "+branding.registration);
+  if(contacts.length)addMergedLine(contacts.join(" | "));
+  addMergedLine("كشف إجمالي العهد لدى الموظفين");
+  var reportDate=fmt(reportInfo.generatedAt||new Date().toISOString());
+  rows.push(["تاريخ التقرير",reportDate,"عدد الموظفين",employees.length,""]);
+  rows.push(["طُبع بواسطة",actor.name||"مستخدم مركز الأدوات","تاريخ ووقت التنزيل",fmt(reportInfo.exportedAt),""]);
+  rows.push(["","","","",""]);
+  var headerRow=rows.length;
+  rows.push(["م","الرقم الوظيفي","اسم الموظف","إجمالي YER","إجمالي SAR"]);
+  var dataStart=rows.length;
+  employees.forEach(function(row,index){
+   var currencies=row.currencies||{},yer=currencies.YER||{},sar=currencies.SAR||{};
+   rows.push([
+    index+1,
+    String(row.employee.employeeNo||"—"),
+    String(row.employee.employeeName||"—"),
+    Number(yer.totalValue||0),
+    Number(sar.totalValue||0)
+   ]);
+  });
+  var totalRow=rows.length;
+  rows.push(["","","الإجمالي العام",Number(totals.YER||0),Number(totals.SAR||0)]);
+  rows.push(["","","","",""]);
+  addMergedLine("جميع حقوق الحفظ والنشر محفوظة © مركز الأدوات — تطوير الذات وتنمية المهارات");
+  var ws=X.utils.aoa_to_sheet(rows);
+  ws["!cols"]=[{wch:7},{wch:18},{wch:38},{wch:20},{wch:20}];
+  ws["!merges"]=merges;
+  if(employees.length)ws["!autofilter"]={ref:"A"+(headerRow+1)+":E"+(headerRow+employees.length)};
+  ["D","E"].forEach(function(col){
+   for(var row=dataStart;row<=totalRow;row++){
+    var cell=ws[col+(row+1)];
+    if(cell&&typeof cell.v==="number")cell.z="#,##0.00";
+   }
+  });
+  ["A","B","C","D","E"].forEach(function(col){
+   var header=ws[col+(headerRow+1)];if(header)header.s={font:{bold:true},alignment:{horizontal:"center",vertical:"center"}};
+  });
+  X.utils.book_append_sheet(wb,ws,"الكشف الإجمالي");
+  var info=X.utils.aoa_to_sheet([
+   ["بيانات التقرير","القيمة"],
+   ["اسم الشركة",branding.companyName||""],
+   ["السطر التعريفي",branding.subtitle||""],
+   ["العنوان",branding.address||""],
+   ["الهاتف",branding.phone||""],
+   ["البريد الإلكتروني",branding.email||""],
+   ["رقم السجل",branding.registration||""],
+   ["تاريخ التقرير",reportDate],
+   ["عدد الموظفين",employees.length],
+   ["طُبع بواسطة",actor.name||"مستخدم مركز الأدوات"],
+   ["تاريخ ووقت التنزيل",fmt(reportInfo.exportedAt)],
+   ["إجمالي YER",Number(totals.YER||0)],
+   ["إجمالي SAR",Number(totals.SAR||0)]
+  ]);
+  info["!cols"]=[{wch:28},{wch:60}];
+  X.utils.book_append_sheet(wb,info,"بيانات التقرير");
+  var datePart=String(reportInfo.exportedAt||new Date().toISOString()).slice(0,10);
+  X.writeFile(wb,"كشف_إجمالي_العهد_"+datePart+".xlsx",{compression:true});
+ });
+}
 var CUSTODY_IMPORT_FIELDS={
  employees:[['employeeNo','رقم الموظف*',20],['employeeName','اسم الموظف*',30],['department','القسم',22],['jobTitle','المسمى الوظيفي',24],['branch','الفرع',18],['employmentStatus','الحالة الوظيفية',20],['hireDate','تاريخ التعيين',18],['phone','رقم الهاتف',20],['notes','ملاحظات',30]],
  items:[['itemCode','كود الصنف*',20],['itemName','اسم الصنف*',30],['category','التصنيف',20],['unit','وحدة القياس*',18],['referenceValue','سعر الوحدة المرجعي',22],['currency','العملة (YER/SAR)',18],['requiresSerial','يتطلب رقماً تسلسلياً؟',24],['description','وصف الصنف',30],['notes','ملاحظات',30]]
@@ -1355,14 +1429,27 @@ function renderAggregateReport(container,mergeInput){
    window.print();
   },'primary');
   printActions.appendChild(printButton);
+  var excelButton=button('تنزيل الكشف Excel',async function(){
+   excelButton.disabled=true;excelButton.textContent='جارٍ تجهيز ملف Excel…';
+   try{
+    await downloadAggregateCustodyExcel(employees,totals,{
+     generatedAt:result.generatedAt,
+     exportedAt:new Date().toISOString()
+    });
+    setNotice('تم تنزيل الكشف الإجمالي بصيغة Excel.','success');
+   }catch(error){setNotice(error.message||'تعذّر تنزيل ملف Excel.','error')}
+   finally{excelButton.disabled=false;excelButton.textContent='تنزيل الكشف Excel'}
+  },'secondary');
+  printActions.appendChild(excelButton);
   var printPages=el('div',{className:'custody-statement-pages custody-aggregate-print'});
+  var firstBlock=el('div',{className:'custody-aggregate-first-block'});
   var aggregateLetterhead=makeCustodyPrintHeader();
-  if(aggregateLetterhead)printPages.appendChild(aggregateLetterhead);
+  if(aggregateLetterhead)firstBlock.appendChild(aggregateLetterhead);
 
   var reportHeading=el('div',{className:'custody-aggregate-report-heading'});
   reportHeading.appendChild(el('h2',{text:'كشف إجمالي العهد لدى الموظفين'}));
   reportHeading.appendChild(el('p',{text:'الأرصدة القائمة حتى تاريخ إعداد التقرير'}));
-  printPages.appendChild(reportHeading);
+  firstBlock.appendChild(reportHeading);
 
   var reportMeta=el('div',{className:'custody-aggregate-report-meta'});
   reportMeta.appendChild(el('div',{},[
@@ -1381,7 +1468,8 @@ function renderAggregateReport(container,mergeInput){
   printAtBox.appendChild(el('span',{text:'تاريخ ووقت الطباعة'}));
   var printedAt=el('strong',{text:'يُحدد عند الطباعة'});printAtBox.appendChild(printedAt);
   reportMeta.appendChild(printAtBox);
-  printPages.appendChild(reportMeta);
+  firstBlock.appendChild(reportMeta);
+  printPages.appendChild(firstBlock);
   printPages.appendChild(list);
 
   var rights=el('div',{className:'custody-aggregate-rights',text:'جميع حقوق الحفظ والنشر محفوظة © مركز الأدوات — تطوير الذات وتنمية المهارات'});
