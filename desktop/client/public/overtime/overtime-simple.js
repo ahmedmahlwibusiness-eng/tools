@@ -168,7 +168,7 @@
       '<label class="ot-field"><span>الموظف</span><select name="employeeId" required>' + employeeOptions() + "</select></label>" +
       '<label class="ot-field"><span>بداية العمل</span><input name="startLocal" type="datetime-local" required></label>' +
       '<label class="ot-field"><span>نهاية العمل</span><input name="endLocal" type="datetime-local" required></label>' +
-      '<label class="ot-field ot-row-purpose"><span>غرض العمل</span><input name="purpose" maxlength="1000" required placeholder="مثلاً: استكمال أمر إنتاج"></label>' +
+      '<label class="ot-field ot-row-purpose"><span>غرض مختلف (اختياري)</span><input name="purpose" maxlength="1000" placeholder="يستخدم البيان العام عند تركه فارغاً"></label>' +
       '<button type="button" class="ot-row-remove" data-action="remove-row" data-id="' + id + '" aria-label="حذف السطر">×</button>' +
       "</div>";
   }
