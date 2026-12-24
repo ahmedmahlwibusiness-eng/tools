@@ -1278,7 +1278,7 @@ function renderAggregateReport(container,mergeInput){
   metrics.appendChild(metric('إجمالي الريال اليمني',reportMoney(totals.YER,'YER')));
   metrics.appendChild(metric('إجمالي الريال السعودي',reportMoney(totals.SAR,'SAR')));
   metrics.appendChild(metric('عملات غير محددة',reportMoney(totals.UNSPECIFIED,'UNSPECIFIED')));
-  summary.appendChild(metrics);container.appendChild(summary);
+  summary.appendChild(metrics);
   var list=card('إجمالي عهد الموظفين','استخدم زر «عرض الكشف التحليلي» لعرض السندات والأصناف والكمية والمبلغ لكل موظف.');
   var detailHost=el('div',{className:'custody-statement-output custody-aggregate-detail'});
   var expandedId='',expandedStatements=[];
@@ -1303,7 +1303,7 @@ function renderAggregateReport(container,mergeInput){
     reportMoney(unspecified.totalValue||0,'UNSPECIFIED'),show];
   });
   list.appendChild(table(['اسم الموظف','إجمالي العهدة YER','إجمالي العهدة SAR','عملة غير محددة','الكشف التحليلي'],rows));
-  list.appendChild(detailHost);container.appendChild(list);
+  list.appendChild(detailHost);
   var printActions=el('div',{className:'custody-actions custody-noprint'});
   printActions.appendChild(button('طباعة الكشف الإجمالي',function(){window.print()},'primary'));
   var printPages=el('div',{className:'custody-statement-pages'});
