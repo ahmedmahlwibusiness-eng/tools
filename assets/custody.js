@@ -227,6 +227,9 @@ function printCustodyElement(source,kind,successMessage){
  if(!source){setNotice('تعذّر تجهيز محتوى الطباعة. أعد فتح المستند أو الكشف ثم حاول مجدداً.','error');return}
  var printHost=el('div',{className:'custody-print-session custody-print-session-'+kind});
  printHost.appendChild(source.cloneNode(true));
+ if(kind==='statement'){
+  printHost.appendChild(el('div',{className:'custody-statement-rights custody-print-rights-global',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
+ }
  D.body.appendChild(printHost);
  var cleaned=false,cleanupTimer=0;
  function cleanup(){
@@ -1298,8 +1301,6 @@ function renderStatementPage(page,statement){
  footer.appendChild(el('div',{text:'عدد أنواع الأدوات: '+reportNumber(page.closing.distinctItems)}));
  footer.appendChild(el('div',{text:'إجمالي مبلغ العهدة: '+reportMoney(page.closing.totalValue,page.currency)}));
  section.appendChild(footer);
- section.appendChild(el('div',{className:'custody-statement-rights',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
- section.appendChild(el('div',{className:'custody-statement-print-label',text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
  return section;
 }
 function renderStatementResult(result,container){
@@ -1394,8 +1395,6 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  footer.appendChild(el('div',{text:'مبلغ العهدة القائم: '+reportMoney(page.closing.totalValue,page.currency)}));
  if(page.closing.unpricedQuantity>0.000001)footer.appendChild(el('div',{text:'كمية غير مسعّرة: '+reportNumber(page.closing.unpricedQuantity)}));
  section.appendChild(footer);
- section.appendChild(el('div',{className:'custody-statement-rights',text:'جميع حقوق الحفظ والنشر محفوظة © مدونة تطوير الذات وتنمية المهارات'}));
- section.appendChild(el('div',{className:'custody-statement-print-label',text:'كشف حساب عهدة موظف — '+page.currencyLabel}));
  return section;
 }
 function renderAnalyticalStatements(statements,container,mergeRepeated){
