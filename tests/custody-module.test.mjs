@@ -154,9 +154,9 @@ test("analytical statement merges repeated items into voucher-detail chunks with
   assert.ok(ui.includes("if(mergedItemCount>0)"));
   assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
   assert.ok(ui.includes("function analyticalMergedVoucherCell(entry)"));
-  assert.ok(ui.includes("group.entries=new Map()"));
+  assert.ok(ui.includes("entries:new Map()"));
   assert.ok(ui.includes("var documentKey=String(m.documentId||m.documentNo||('movement-'+index))"));
-  assert.ok(ui.includes("var CHUNK_SIZE=3"));
+  assert.ok(ui.includes("var rows=[],CHUNK_SIZE=3"));
   assert.ok(ui.includes("analyticalItemCell(group.itemName,firstChunk?0:chunkIndex+1)"));
   assert.ok(ui.includes("entry.types.join('، ')||'—'"));
   assert.ok(ui.includes("الكمية: '+reportNumber(entry.signedQuantity)"));
@@ -164,6 +164,8 @@ test("analytical statement merges repeated items into voucher-detail chunks with
   assert.ok(ui.includes("className:'custody-muted custody-merge-note'"));
   assert.ok(ui.includes("تفاصيل كل سند ونوع حركته وبيانه ومرجعه"));
   assert.ok(css.includes(".custody-analysis-merged-table"));
+  assert.ok(css.includes(".custody-analysis-details .custody-merged-detail-table th:nth-child(1){width:28%!important}"));
+  assert.ok(css.includes(".custody-analysis-merged-table td:nth-child(5){width:21%!important}"));
   assert.ok(css.includes("break-inside:avoid-page!important"));
   assert.ok(css.includes("display:table-header-group!important"));
 });
