@@ -2748,3 +2748,44 @@ dialog.custody-item-picker-dialog{
  .custody-print-session--statement .custody-analysis-merged-table th:nth-child(5),
  .custody-print-session--statement .custody-analysis-merged-table td:nth-child(5){width:21%!important}
 }
+
+.custody-analysis-details .custody-analysis-merged-table th:nth-child(1),
+.custody-analysis-details .custody-analysis-merged-table td:nth-child(1){width:16%!important}
+.custody-analysis-details .custody-analysis-merged-table th:nth-child(2),
+.custody-analysis-details .custody-analysis-merged-table td:nth-child(2){width:12%!important}
+.custody-analysis-details .custody-analysis-merged-table th:nth-child(3),
+.custody-analysis-details .custody-analysis-merged-table td:nth-child(3){width:38%!important}
+.custody-analysis-details .custody-analysis-merged-table th:nth-child(4),
+.custody-analysis-details .custody-analysis-merged-table td:nth-child(4){width:13%!important}
+.custody-analysis-details .custody-analysis-merged-table th:nth-child(5),
+.custody-analysis-details .custody-analysis-merged-table td:nth-child(5){width:21%!important}
+
+.custody-analysis-details .custody-merged-detail-table th:nth-child(1),
+.custody-analysis-details .custody-merged-detail-table td:nth-child(1){width:28%!important}
+.custody-analysis-details .custody-merged-detail-table th:nth-child(2),
+.custody-analysis-details .custody-merged-detail-table td:nth-child(2){width:20%!important}
+.custody-analysis-details .custody-merged-detail-table th:nth-child(3),
+.custody-analysis-details .custody-merged-detail-table td:nth-child(3){width:52%!important}
+
+
+@media print{
+ .custody-print-session--statement .custody-analysis-details .custody-analysis-merged-table thead{
+  display:table-header-group!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table thead{
+  display:table-header-group!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table td{
+  min-width:0!important;
+  box-sizing:border-box!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table th:nth-child(1),
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table td:nth-child(1){width:28%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table th:nth-child(2),
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table td:nth-child(2){width:20%!important}
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table th:nth-child(3),
+ .custody-print-session--statement .custody-analysis-details .custody-merged-detail-table td:nth-child(3){width:52%!important}
+}
