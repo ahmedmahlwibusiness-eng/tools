@@ -1424,7 +1424,7 @@ function analyticalRows(movements,currency){
 function analyticalStatementRepeatHeader(page,statement){
  var content=el('div',{className:'custody-analysis-repeat-head-content'});
  var titleLine=el('div',{className:'custody-analysis-repeat-title-line'});
- titleLine.appendChild(el('strong',{className:'custody-analysis-repeat-title',text:'الكشف التحليلي — '+reportCurrencyCode(page.currency)}));
+ titleLine.appendChild(el('strong',{className:'custody-analysis-repeat-title',text:'كشف حركة العهدة — '+reportCurrencyCode(page.currency)}));
  titleLine.appendChild(el('span',{className:'custody-analysis-repeat-currency',text:reportCurrencyCode(page.currency)}));
  content.appendChild(titleLine);
 
@@ -1607,6 +1607,14 @@ function renderAnalyticalStatements(statements,container){
   }
   statement.pages.forEach(function(page){pages.appendChild(renderAnalyticalStatementPage(page,statement,orientation))});
  });
+ var balancePrintButton=button('طباعة كشف أرصدة العهد',function(){
+  var balanceHost=el('div',{});
+  renderBalanceStatements(statements,balanceHost);
+  var balancePages=$('.custody-statement-pages',balanceHost);
+  if(!balancePages){setNotice('تعذّر تجهيز كشف الأرصدة؛ أعد إعداد كشف الحركة ثم حاول مرة أخرى.','error');return}
+  printCustodyElement(balancePages,'statement','تم تجهيز كشف أرصدة العهد للموظفين المحددين.',{orientation:'landscape'});
+ },'secondary');
+ toolbar.appendChild(balancePrintButton);
  var printButton=button('طباعة كشف الحركة',function(){
   var printOrientation=custodyStatementNeedsLandscape(statements)?'landscape':'portrait';
   if(printOrientation!==orientation)renderAnalyticalStatements(statements,container);
@@ -1724,6 +1732,129 @@ function renderBalanceStatements(statements,container){
   printCustodyElement(pages,'statement','تم تجهيز كشف الأرصدة للطباعة.',{orientation:'landscape'});
  },'primary'));
  container.appendChild(toolbar);container.appendChild(pages);
+}
+function financialBalanceIsZero(employeeRow){
+ var currencies=employeeRow&&employeeRow.currencies||{};
+ return ['YER','SAR','UNSPECIFIED'].every(function(currency){
+  var balance=currencies[currency]||{};
+  return Math.abs(Number(balance.quantity||0))<=0.000001;
+ });
+}
+function financialAmountText(balance,currency){
+ balance=balance||{};
+ var value=Number(balance.totalValue||0);
+ var unpriced=Math.abs(Number(balance.unpricedQuantity||0))>0.000001;
+ var formatted=currency==='UNSPECIFIED'
+  ?formatCustodyNumber(value)
+  :reportMoney(value,currency);
+ if(unpriced)return value>0.000001?'قيمة جزئية: '+formatted:'غير مسعر';
+ return formatted;
+}
+async function renderFinancialAggregateReport(container,ignoreZeroBalances){
+ container.textContent='';
+ container.appendChild(el('div',{className:'custody-notice',text:'جارٍ حساب إجمالي المبالغ لجميع الموظفين…'}));
+ try{
+  var result=await api({command:'employee_balance_summary'});
+  var allEmployees=Array.isArray(result.employees)?result.employees:[];
+  var employees=ignoreZeroBalances?allEmployees.filter(function(row){return !financialBalanceIsZero(row)}):allEmployees.slice();
+  var currencies=['YER','SAR','UNSPECIFIED'];
+  var totals={YER:0,SAR:0,UNSPECIFIED:0};
+  var hasUnpriced={YER:false,SAR:false,UNSPECIFIED:false};
+  employees.forEach(function(row){
+   currencies.forEach(function(currency){
+    var balance=row.currencies&&row.currencies[currency]||{};
+    totals[currency]+=Number(balance.totalValue||0);
+    if(Math.abs(Number(balance.unpricedQuantity||0))>0.000001)hasUnpriced[currency]=true;
+   });
+  });
+
+  var sheet=el('section',{className:'custody-report-sheet custody-financial-aggregate-sheet'});
+  var masthead=el('div',{className:'custody-report-masthead'});
+  var brand=el('div',{className:'custody-report-brand'});
+  brand.appendChild(el('img',{className:'custody-report-company-logo',src:'assets/steel-world-logo.webp',alt:'شعار عالم الصلب للصناعات الحديدية'}));
+  brand.appendChild(el('div',{className:'custody-report-brand-copy'},[
+   el('strong',{text:'عالم الصلب للصناعات الحديدية'}),
+   el('small',{text:'STEEL WORLD FOR STEEL INDUSTRIES'})
+  ]));
+  var titlebar=el('div',{className:'custody-report-titlebar'});
+  titlebar.appendChild(el('h1',{text:'كشف إجمالي المبالغ في عهد الموظفين'}));
+  titlebar.appendChild(el('div',{className:'custody-report-title-meta'},[
+   el('span',{className:'custody-report-mode-pill',text:'كشف مالي إجمالي'}),
+   el('span',{className:'custody-report-currency-pill',text:'جميع العملات'})
+  ]));
+  masthead.appendChild(brand);masthead.appendChild(titlebar);sheet.appendChild(masthead);
+
+  var letterhead=makeCustodyPrintHeader();
+  if(letterhead)sheet.appendChild(letterhead);
+  var meta=el('div',{className:'custody-financial-aggregate-meta'});
+  [
+   ['تاريخ التقرير',fmt(result.generatedAt||new Date().toISOString())],
+   ['عدد الموظفين',String(employees.length)],
+   ['الأرصدة الصفرية',ignoreZeroBalances?'مستبعدة':'مشمولة']
+  ].forEach(function(pair){
+   var cell=el('div',{});
+   cell.appendChild(el('span',{text:pair[0]}));cell.appendChild(el('strong',{text:pair[1]}));
+   meta.appendChild(cell);
+  });
+  sheet.appendChild(meta);
+
+  var detail=el('section',{className:'custody-card custody-financial-aggregate-detail'});
+  detail.appendChild(reportSectionTitle('المبالغ القائمة حسب الموظف والعملة'));
+  detail.appendChild(el('p',{className:'custody-report-detail-hint',text:'يعرض المبالغ فقط دون كميات أو تفاصيل أصناف. كل عملة مستقلة ولا يتم جمع العملات المختلفة معاً.'}));
+  var rows=employees.map(function(row,index){
+   var values=row.currencies||{};
+   return [
+    index+1,row.employee&&row.employee.employeeNo||'—',
+    row.employee&&row.employee.employeeName||'—',
+    financialAmountText(values.YER,'YER'),
+    financialAmountText(values.SAR,'SAR'),
+    financialAmountText(values.UNSPECIFIED,'UNSPECIFIED')
+   ];
+  });
+  var reportTable=table([
+   'م','الرقم الوظيفي','اسم الموظف',
+   'الريال اليمني (YER)','الريال السعودي (SAR)','عملة غير محددة'
+  ],rows);
+  reportTable.classList.add('custody-analysis-table-wrap');
+  var tableElement=reportTable.querySelector('table');
+  if(tableElement){
+   tableElement.classList.add('custody-financial-aggregate-table');
+   var foot=el('tfoot'),total=el('tr',{className:'custody-financial-aggregate-total'});
+   total.appendChild(el('td',{colspan:'3',text:'الإجمالي العام'}));
+   currencies.forEach(function(currency){
+    var value=hasUnpriced[currency]
+     ?(totals[currency]>0.000001?'قيمة جزئية: ':'')+(totals[currency]>0.000001?(currency==='UNSPECIFIED'?formatCustodyNumber(totals[currency]):reportMoney(totals[currency],currency)):'غير مسعر')
+     :(currency==='UNSPECIFIED'?formatCustodyNumber(totals[currency]):reportMoney(totals[currency],currency));
+    total.appendChild(el('td',{text:value}));
+   });
+   foot.appendChild(total);tableElement.appendChild(foot);
+  }
+  detail.appendChild(reportTable);
+  if(currencies.some(function(currency){return hasUnpriced[currency]})){
+   detail.appendChild(el('p',{className:'custody-financial-aggregate-note',text:'تنبيه: توجد أرصدة لم تتوفر لها قيمة مسعّرة؛ تظهر بعبارة «غير مسعر» أو «قيمة جزئية»، ولا تدخل قيمتها غير المعروفة ضمن الإجماليات.'}));
+  }
+  sheet.appendChild(detail);
+  sheet.appendChild(reportSignatureBlock());
+  sheet.appendChild(statementCopyrightNode());
+
+  var pages=el('div',{className:'custody-statement-pages','data-orientation':'landscape'});
+  pages.appendChild(sheet);
+  var toolbar=el('div',{className:'custody-actions custody-noprint custody-statement-toolbar'});
+  toolbar.appendChild(el('div',{className:'custody-report-auto-status'},[
+   el('span',{className:'custody-report-auto-dot'}),
+   el('strong',{text:'كشف إجمالي مالي — A4 أفقي'}),
+   el('small',{text:ignoreZeroBalances?'تم استبعاد الموظفين ذوي الأرصدة الصفرية.':'تم تضمين جميع الموظفين.'})
+  ]));
+  toolbar.appendChild(button('طباعة الكشف الإجمالي المالي',function(){
+   printCustodyElement(pages,'statement','تم تجهيز الكشف الإجمالي المالي للطباعة.',{orientation:'landscape'});
+  },'primary'));
+  container.textContent='';
+  container.appendChild(toolbar);
+  container.appendChild(pages);
+ }catch(error){
+  container.textContent='';
+  container.appendChild(el('div',{className:'custody-notice error',text:error.message||'تعذّر إعداد الكشف الإجمالي المالي.'}));
+ }
 }
 function renderAggregateReport(container){
  container.textContent='';
@@ -1925,6 +2056,26 @@ async function renderReports(){
     actions.appendChild(generate);
   panelCard.appendChild(picker.element);panelCard.appendChild(dateGrid);panelCard.appendChild(actions);panelCard.appendChild(output);
   contentHost.appendChild(panelCard);
+
+  var financialCard=card('كشف إجمالي مبالغ جميع الموظفين','كشف مالي مختصر يعرض مبالغ العهد حسب الموظف والعملة، دون تفاصيل الأصناف أو الكميات.');
+  var financialOptions=el('div',{className:'custody-financial-aggregate-controls'});
+  var ignoreZero=el('input',{type:'checkbox'});
+  var ignoreZeroLabel=el('label',{className:'custody-financial-zero-option'});
+  ignoreZeroLabel.appendChild(ignoreZero);
+  ignoreZeroLabel.appendChild(el('span',{text:'تجاهل الموظفين ذوي الأرصدة الصفرية'}));
+  financialOptions.appendChild(ignoreZeroLabel);
+  financialOptions.appendChild(el('small',{className:'custody-muted',text:'عند تفعيل الخيار، يتم استبعاد الموظف فقط إذا لم يكن لديه أي رصيد قائم في جميع العملات.'}));
+  var financialOutput=el('div',{className:'custody-financial-aggregate-output'});
+  var financialGenerate=button('إعداد الكشف الإجمالي المالي',async function(){
+   financialGenerate.disabled=true;
+   financialGenerate.textContent='جارٍ إعداد الكشف…';
+   try{await renderFinancialAggregateReport(financialOutput,ignoreZero.checked)}
+   finally{financialGenerate.disabled=false;financialGenerate.textContent='إعداد الكشف الإجمالي المالي'}
+  },'primary');
+  financialOptions.appendChild(financialGenerate);
+  financialCard.appendChild(financialOptions);
+  financialCard.appendChild(financialOutput);
+  contentHost.appendChild(financialCard);
  }
  showMode('movement');panel.appendChild(root);
 }

@@ -3732,3 +3732,64 @@ dialog.custody-item-picker-dialog{
  .custody-print-session--statement .custody-report-sheet .custody-balance-table th{background:#214d96!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
  .custody-print-session--statement .custody-report-sheet .custody-balance-table td{font-size:6.5pt!important;padding:1.1mm .6mm!important}
 }
+
+/* ===== Financial-only employee custody summary ===== */
+.custody-financial-aggregate-controls{
+ display:flex!important;align-items:center!important;gap:10px!important;flex-wrap:wrap!important;
+ padding:12px 14px!important;border:1px solid #cbd7e2!important;border-radius:10px!important;background:#f7f9fc!important;
+}
+.custody-financial-zero-option{display:inline-flex!important;align-items:center!important;gap:8px!important;font-weight:800!important;color:#173c5a!important;cursor:pointer!important}
+.custody-financial-zero-option input{width:17px!important;height:17px!important;accent-color:#214d96!important}
+.custody-financial-aggregate-controls>small{flex-basis:100%!important;margin-inline-start:25px!important;line-height:1.6!important}
+.custody-financial-aggregate-output{margin-top:12px!important}
+.custody-financial-aggregate-sheet{direction:rtl!important}
+.custody-financial-aggregate-meta{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2mm!important;margin:2mm 0 3mm!important;
+}
+.custody-financial-aggregate-meta>div{
+ display:grid!important;gap:1mm!important;padding:2mm 2.5mm!important;border:1px solid #c5d2df!important;border-radius:6px!important;background:#f7f9fc!important;
+}
+.custody-financial-aggregate-meta span{font-size:7pt!important;color:#5b6f7c!important;font-weight:700!important}
+.custody-financial-aggregate-meta strong{font-size:8pt!important;color:#123d5d!important;font-weight:900!important}
+.custody-financial-aggregate-detail{
+ margin:0 0 3mm!important;padding:0 2.5mm 2.5mm!important;border:1px solid #b9c9d4!important;border-radius:10px!important;background:#fff!important;
+}
+.custody-financial-aggregate-table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;direction:rtl!important}
+.custody-financial-aggregate-table th{
+ padding:2mm 1mm!important;background:#082b53!important;color:#fff!important;border:1px solid #617c95!important;
+ font-size:7.4pt!important;font-weight:900!important;text-align:center!important;line-height:1.35!important;
+}
+.custody-financial-aggregate-table td{
+ padding:2mm 1mm!important;background:#fff!important;color:#172c40!important;border:1px solid #b9c6cf!important;
+ font-size:7.4pt!important;font-weight:750!important;text-align:center!important;vertical-align:middle!important;line-height:1.45!important;overflow-wrap:anywhere!important;
+}
+.custody-financial-aggregate-table tbody tr:nth-child(even) td{background:#f2f6fa!important}
+.custody-financial-aggregate-table th:nth-child(1),.custody-financial-aggregate-table td:nth-child(1){width:5%!important}
+.custody-financial-aggregate-table th:nth-child(2),.custody-financial-aggregate-table td:nth-child(2){width:15%!important}
+.custody-financial-aggregate-table th:nth-child(3),.custody-financial-aggregate-table td:nth-child(3){width:29%!important}
+.custody-financial-aggregate-table th:nth-child(4),.custody-financial-aggregate-table td:nth-child(4){width:17%!important}
+.custody-financial-aggregate-table th:nth-child(5),.custody-financial-aggregate-table td:nth-child(5){width:17%!important}
+.custody-financial-aggregate-table th:nth-child(6),.custody-financial-aggregate-table td:nth-child(6){width:17%!important}
+.custody-financial-aggregate-table tfoot td{
+ background:#e0edf8!important;border-top:1.5pt solid #214d96!important;border-bottom:1.5pt solid #214d96!important;color:#102f4a!important;font-weight:900!important;
+}
+.custody-financial-aggregate-note{
+ margin:2mm 0!important;padding:1.7mm 2.2mm!important;border:1px solid #e5c46a!important;border-radius:6px!important;
+ background:#fff8e8!important;color:#76520d!important;font-size:7pt!important;line-height:1.55!important;
+}
+@media(max-width:760px){
+ .custody-financial-aggregate-meta{grid-template-columns:1fr!important}
+ .custody-financial-aggregate-controls{align-items:flex-start!important}
+}
+@media print{
+ .custody-print-session--statement .custody-financial-aggregate-meta{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .custody-print-session--statement .custody-financial-aggregate-table{width:100%!important;table-layout:fixed!important}
+ .custody-print-session--statement .custody-financial-aggregate-table th{
+  background:#082b53!important;color:#fff!important;font-size:7.5pt!important;padding:2mm 1mm!important;
+  -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+ .custody-print-session--statement .custody-financial-aggregate-table td{font-size:7.3pt!important;padding:2mm 1mm!important}
+ .custody-print-session--statement .custody-financial-aggregate-table tfoot td{
+  background:#e0edf8!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+ }
+}
