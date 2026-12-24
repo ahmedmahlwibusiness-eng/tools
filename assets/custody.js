@@ -1426,38 +1426,8 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  var heading=el('div',{className:'custody-statement-heading'});
  var letterhead=makeCustodyPrintHeader();if(letterhead)section.appendChild(letterhead);
  heading.appendChild(el('h2',{text:'الكشف التحليلي — '+page.currencyLabel}));
- heading.appendChild(el('p',{text:'الموظف: '+statement.employee.employeeName+' — الرقم الوظيفي: '+statement.employee.employeeNo+
-  ' — العملة: '+(page.currency==='YER'?'YER':page.currency==='SAR'?'SAR':'غير محددة')}));
+ heading.appendChild(el('p',{text:'العملة: '+(page.currency==='YER'?'YER':page.currency==='SAR'?'SAR':'غير محددة')}));
  section.appendChild(heading);
- var identity=el('div',{className:'custody-statement-identity custody-analysis-identity'});
- [
-  ['اسم الموظف',statement.employee.employeeName],['الرقم الوظيفي',statement.employee.employeeNo],
-  ['القسم',statement.employee.department||'—'],['المسمى الوظيفي',statement.employee.jobTitle||'—'],
-  ['من تاريخ',statement.period.fromDate||'بداية السجل'],['إلى تاريخ',statement.period.toDate||'حتى آخر حركة'],
-  ['تاريخ إعداد الكشف',fmt(statement.generatedAt)]
- ].forEach(function(pair){
-  var cell=el('div',{className:'custody-statement-identity-item'});
-  cell.appendChild(el('span',{text:pair[0]}));
-  var value=pair[0]==='تاريخ إعداد الكشف'?formatStatementDateTime(statement.generatedAt):pair[1];
-  var strong=el('strong',{text:safe(value)});
-  if(pair[0]==='تاريخ إعداد الكشف'){strong.setAttribute('dir','ltr');strong.classList.add('custody-ltr-value')}
-  cell.appendChild(strong);identity.appendChild(cell);
- });
- section.appendChild(identity);
- var summary=el('div',{className:'custody-analysis-summary-line'});
- [
-  ['رصيد أول المدة',reportNumber(page.opening.quantity)],
-  ['قيمة أول المدة',reportMoney(page.opening.totalValue,page.currency)],
-  ['الوارد',reportNumber(page.totals.incomingQuantity)],
-  ['الصادر',reportNumber(page.totals.outgoingQuantity)],
-  ['الرصيد الحالي',reportNumber(page.closing.quantity)],
-  ['مبلغ العهدة المتبقي',reportMoney(page.closing.totalValue,page.currency)]
- ].forEach(function(pair){
-  var item=el('span',{className:'custody-analysis-summary-item'});
-  item.appendChild(el('span',{text:pair[0]+': '}));
-  item.appendChild(el('strong',{text:pair[1]}));
-  summary.appendChild(item);
- }); section.appendChild(summary);
  var detail=card('تفاصيل كشف العهد','كل صف يمثل حركة معتمدة. الكميات والمبالغ السالبة تمثل التوريد أو الصرف العكسي أو النقل الصادر.');
  detail.classList.add('custody-analysis-details');
  var movements=page.movements||[];
@@ -1465,6 +1435,16 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  else {
   var analyticalTable=table(['اسم العهدة / رقم السند','نوع السند','البيان','عدد العهدة','مبلغ العهدة'],analyticalRows(movements,page.currency,mergeRepeated));
   analyticalTable.classList.add('custody-analysis-table-wrap');
+  var reportTable=analyticalTable.querySelector('table');
+  if(reportTable){
+   var totalFoot=el('tfoot'),totalRow=el('tr',{className:'custody-analysis-total-row'});
+   totalRow.appendChild(el('td',{colspan:'4'}));
+   var amountTotal=el('td',{className:'custody-analysis-total-amount'});
+   amountTotal.appendChild(el('strong',{text:'الإجمالي: '+reportMoney(page.closing.totalValue,page.currency)}));
+   totalRow.appendChild(amountTotal);
+   totalFoot.appendChild(totalRow);
+   reportTable.appendChild(totalFoot);
+  }
   detail.appendChild(analyticalTable);
  }
  var mergedItemCount=0;
@@ -1478,12 +1458,6 @@ function renderAnalyticalStatementPage(page,statement,mergeRepeated){
  }
  if(mergedItemCount>0)detail.appendChild(el('p',{className:'custody-muted custody-merge-note',text:'تم دمج '+mergedItemCount+' صنف متكرر داخل حساب الموظف. أرقام السندات المرتبطة بكل صنف موضحة في عمود رقم السند.'}));
  section.appendChild(detail);
- var footer=el('div',{className:'custody-statement-footer'});
- footer.appendChild(el('strong',{text:'الإجمالي — '+page.currencyLabel}));
- footer.appendChild(el('div',{text:'كمية العهدة القائمة: '+reportNumber(page.closing.quantity)}));
- footer.appendChild(el('div',{text:'مبلغ العهدة القائم: '+reportMoney(page.closing.totalValue,page.currency)}));
- if(page.closing.unpricedQuantity>0.000001)footer.appendChild(el('div',{text:'كمية غير مسعّرة: '+reportNumber(page.closing.unpricedQuantity)}));
- section.appendChild(footer);
  section.appendChild(statementCopyrightNode());
  return section;
 }
