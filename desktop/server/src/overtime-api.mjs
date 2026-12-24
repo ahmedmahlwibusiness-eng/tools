@@ -88,6 +88,55 @@ async function getHolidays(db, startDate, endDate) {
   return result.rows;
 }
 
+function buildPayrollFilters(moduleActor, req) {
+  const query = new URL(req.url, "http://local").searchParams;
+  const fromDate = query.get("fromDate") ? validDate(query.get("fromDate"), "من تاريخ") : null;
+  const toDate = query.get("toDate") ? validDate(query.get("toDate"), "إلى تاريخ") : null;
+  if (fromDate && toDate && toDate < fromDate) throw httpError("نهاية الفترة تسبق بدايتها.");
+  const params = [];
+  const where = ["b.status IN ('approved_for_print','paid')"];
+  if (moduleActor.overtimeRole === "department_head") {
+    params.push(moduleActor.overtimeDepartmentId);
+    where.push("b.department_id=$" + params.length);
+  } else if (query.get("departmentId")) {
+    params.push(query.get("departmentId"));
+    where.push("b.department_id=$" + params.length);
+  }
+  if (fromDate) {
+    params.push(fromDate);
+    where.push("b.from_date >= $" + params.length);
+  }
+  if (toDate) {
+    params.push(toDate);
+    where.push("b.to_date <= $" + params.length);
+  }
+  if (query.get("employeeId")) {
+    params.push(query.get("employeeId"));
+    where.push("e.employee_id=$" + params.length);
+  }
+  return { whereSql: where.join(" AND "), params, fromDate, toDate };
+}
+
+async function readPayrollRows(db, filters) {
+  const result = await db.query(
+    "SELECT e.employee_id,e.employee_no,e.full_name,e.job_title,d.name AS department_name,g.currency_code," +
+    "COUNT(DISTINCT b.batch_id)::int AS batch_count," +
+    "COALESCE(SUM(g.raw_hours),0)::numeric(12,4)::text AS raw_hours," +
+    "COALESCE(SUM(g.equivalent_hours),0)::numeric(12,4)::text AS equivalent_hours," +
+    "COALESCE(SUM(g.overtime_amount),0)::numeric(14,2)::text AS total_amount," +
+    "COALESCE(SUM(CASE WHEN b.status='paid' THEN g.overtime_amount ELSE 0 END),0)::numeric(14,2)::text AS paid_amount," +
+    "COALESCE(SUM(CASE WHEN b.status='approved_for_print' THEN g.overtime_amount ELSE 0 END),0)::numeric(14,2)::text AS due_amount," +
+    "string_agg(DISTINCT b.batch_no::text,', ' ORDER BY b.batch_no::text) AS batch_numbers " +
+    "FROM overtime.shifts s JOIN overtime.employees e USING(employee_id) " +
+    "JOIN overtime.departments d USING(department_id) JOIN overtime.segments g USING(shift_id) " +
+    "JOIN overtime.batches b USING(batch_id) WHERE " + filters.whereSql +
+    " GROUP BY e.employee_id,e.employee_no,e.full_name,e.job_title,d.name,g.currency_code " +
+    "ORDER BY d.name,e.full_name,g.currency_code",
+    filters.params
+  );
+  return result.rows;
+}
+
 async function insertSegments(client, shiftId, segments) {
   for (const part of segments) {
     await client.query(
@@ -738,6 +787,54 @@ export async function handleOvertimeApi({ path, method, req, db, actor, readJson
         rawHours: item.rawHours.toFixed(4), equivalentHours: item.equivalentHours.toFixed(4), amount: item.amount.toDecimalPlaces(2,Decimal.ROUND_HALF_UP).toFixed(2)
       }))
     } };
+  }
+
+  if (method === "GET" && (path === "/api/v1/overtime/payroll" || path === "/api/v1/overtime/payroll.xlsx")) {
+    const filters = buildPayrollFilters(moduleActor, req);
+    const rows = await readPayrollRows(db, filters);
+    if (path.endsWith(".xlsx")) {
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "مركز الأدوات - نظام الأجر الإضافي";
+      workbook.created = new Date();
+      const sheet = workbook.addWorksheet("كشف مستحقات الموظفين", {
+        views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }]
+      });
+      sheet.columns = [
+        { header: "القسم", key: "department", width: 22 },
+        { header: "الرقم الوظيفي", key: "employeeNo", width: 16 },
+        { header: "اسم الموظف", key: "employeeName", width: 26 },
+        { header: "المسمى الوظيفي", key: "jobTitle", width: 22 },
+        { header: "عدد المسيرات", key: "batchCount", width: 14 },
+        { header: "الساعات الفعلية", key: "rawHours", width: 16 },
+        { header: "الساعات المعادلة", key: "equivalentHours", width: 18 },
+        { header: "إجمالي المستحق", key: "totalAmount", width: 18 },
+        { header: "المصروف", key: "paidAmount", width: 16 },
+        { header: "المتبقي", key: "dueAmount", width: 16 },
+        { header: "العملة", key: "currency", width: 10 },
+        { header: "أرقام المسيرات", key: "batchNumbers", width: 32 }
+      ];
+      for (const row of rows) {
+        sheet.addRow({
+          department: row.department_name, employeeNo: row.employee_no,
+          employeeName: row.full_name, jobTitle: row.job_title,
+          batchCount: row.batch_count, rawHours: Number(row.raw_hours),
+          equivalentHours: Number(row.equivalent_hours), totalAmount: Number(row.total_amount),
+          paidAmount: Number(row.paid_amount), dueAmount: Number(row.due_amount),
+          currency: row.currency_code, batchNumbers: row.batch_numbers
+        });
+      }
+      sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF17445A" } };
+      const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+      return {
+        status: 200, binary: buffer, fileName: "overtime-employee-payroll.xlsx",
+        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      };
+    }
+    return {
+      status: 200,
+      body: { filters: { fromDate: filters.fromDate, toDate: filters.toDate }, rows }
+    };
   }
 
   if (method === "GET" && path === "/api/v1/overtime/settings") {
