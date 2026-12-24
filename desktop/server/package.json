@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test ../../tests/desktop-update-control.test.mjs ../../tests/desktop-schema.test.mjs",
-    "check": "node --check src/update-policy.mjs && node --check src/update-coordinator.mjs && node --check src/release-stager.mjs && node --check src/server.mjs && node --check src/migrate.mjs && node --check src/backup.mjs && node --check ../../scripts/sign-desktop-release.mjs && node --check ../../scripts/generate-desktop-release-keypair.mjs && node --check ../../desktop/client/main.mjs && node --check ../../desktop/client/preload.mjs && node --check ../../desktop/client/connection.js && node --check ../../desktop/client/public/app.js && node --check src/overtime-domain.mjs && node --check src/overtime-api.mjs && node --check src/migrate-overtime.mjs",
+    "check": "node --check src/update-policy.mjs && node --check src/update-coordinator.mjs && node --check src/release-stager.mjs && node --check src/server.mjs && node --check src/migrate.mjs && node --check src/backup.mjs && node --check ../../scripts/sign-desktop-release.mjs && node --check ../../scripts/generate-desktop-release-keypair.mjs && node --check ../../desktop/client/main.mjs && node --check ../../desktop/client/preload.mjs && node --check ../../desktop/client/connection.js && node --check ../../desktop/client/public/app.js && node --check src/overtime-domain.mjs && node --check src/overtime-api.mjs && node --check ../client/public/overtime/overtime-simple.js && node --check src/migrate-overtime.mjs",
     "migrate": "node src/migrate.mjs",
     "backup": "node src/backup.mjs",
     "test:overtime": "node --test tests/overtime-*.test.mjs",
