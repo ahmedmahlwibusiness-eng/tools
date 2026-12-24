@@ -454,6 +454,7 @@ test("custody voucher print uses the shared isolated print host for draft, appro
   assert.ok(ui.includes("if(printOnly){"));
   assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage)"));
   assert.ok(ui.includes("printCustodyElement(printArea,'voucher'"));
+  assert.ok(ui.includes("box.appendChild(button('طباعة',function(){showDocumentDetails(r,true)},'primary'))"));
   assert.ok(ui.includes("window.addEventListener('afterprint',cleanup,{once:true})"));
   assert.ok(ui.includes("تم تجهيز السند للطباعة."));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
