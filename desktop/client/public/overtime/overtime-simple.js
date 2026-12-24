@@ -197,7 +197,7 @@
       '<div class="ot-form ot-period-form">' +
       field("من تاريخ", "fromDate", "date", "", "required") +
       field("إلى تاريخ", "toDate", "date", "", "required") +
-      field("بيان العمل الإضافي", "purpose", "text", "", 'maxlength="1000" required') +
+      field("بيان العمل الإضافي", "batchPurpose", "text", "", 'maxlength="1000" required') +
       "</div>" +
       '<div class="ot-quick-section-head"><div><h3>الموظفون والورديات</h3><p class="muted">كل سطر يمثل وردية لموظف. يمكن إضافة جميع السجلات قبل الحفظ.</p></div>' +
       button("إضافة سطر", "add-row", "", "secondary") + "</div>" +
@@ -486,7 +486,7 @@
         const periodType = data.fromDate === data.toDate ? "daily" : "custom";
         const result = await api("/api/v1/overtime/quick-entry", "POST", {
           periodType, fromDate: data.fromDate, toDate: data.toDate,
-          purpose: data.purpose, rows
+          purpose: data.batchPurpose, rows
         });
         await loadBatches();
         await showView("dashboard");
