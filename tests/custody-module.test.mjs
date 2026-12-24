@@ -135,6 +135,8 @@ test("custody reports support analytical multi-employee and aggregate employee v
 test("analytical employee statement shows employee identity and compact currency tables", () => {
   const analytical = ui.slice(ui.indexOf("function renderAnalyticalStatementPage"),ui.indexOf("function custodyStatementNeedsLandscape"));
   const rows = ui.slice(ui.indexOf("function analyticalRows("),ui.indexOf("function analyticalStatementRepeatHeader"));
+  assert.ok(rows.includes("var signedQuantity=m.signedQuantity!==null&&m.signedQuantity!==undefined&&m.signedQuantity!==''?Number(m.signedQuantity):NaN;"));
+  assert.ok(rows.includes("if(!Number.isFinite(signedQuantity))signedQuantity=m.direction==='in'?movementQuantity:-movementQuantity;"));
   assert.ok(ui.includes("function analyticalReportItemCell(itemCode,itemName,continuation)"));
   assert.ok(ui.includes("function analyticalUnitCell(movement)"));
   assert.ok(ui.includes("function analyticalMergedDetailsCell(entries,totalCount,startIndex,currency)"));
@@ -164,8 +166,6 @@ test("analytical employee statement shows employee identity and compact currency
   assert.ok(ui.includes("entries:new Map()"));
   assert.ok(ui.includes("var documentKey=String(m.documentId||m.documentNo||('movement-'+index))"));
   assert.ok(ui.includes("var rows=[],CHUNK_SIZE=3"));
-  assert.ok(rows.includes("var signedQuantity=m.signedQuantity!==null&&m.signedQuantity!==undefined&&m.signedQuantity!==''?Number(m.signedQuantity):NaN;"));
-  assert.ok(rows.includes("if(!Number.isFinite(signedQuantity))signedQuantity=m.direction==='in'?movementQuantity:-movementQuantity;"));
   assert.ok(ui.includes("analyticalReportItemCell(group.itemCode,group.itemName,firstChunk?0:chunkIndex+1)"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.incomingQuantity):'—'"));
   assert.ok(ui.includes("firstChunk?reportNumber(group.outgoingQuantity):'—'"));
