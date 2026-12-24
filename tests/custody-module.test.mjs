@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=86/);
-  assert.ok(page.includes("assets/custody.js?v=46"));
+  assert.ok(page.includes("assets/custody.js?v=47"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -150,8 +150,8 @@ test("custody print letterhead is separately editable and centrally stored", () 
 });
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
-  assert.ok(page.includes("assets/custody.css?v=20"));
-  assert.ok(page.includes("assets/custody.js?v=46"));
+  assert.ok(page.includes("assets/custody.css?v=21"));
+  assert.ok(page.includes("assets/custody.js?v=47"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -442,7 +442,7 @@ test("custody date defaults to local current date and item unit is auto-filled",
   assert.ok(ui.includes("unit.value=selectedItem&&selectedItem.unit?selectedItem.unit:''"));
   assert.ok(ui.includes("[['الكمية *',qty],['الوحدة',unit]"));
 });
-test("custody voucher print includes reference, employee, created by and created date", () => {
+test("custody voucher print uses the shared isolated print host for draft, approved and edited vouchers", () => {
   assert.ok(ui.includes("function formatVoucherTimestamp(value)"));
   assert.ok(ui.includes("button('طباعة السند'"));
   assert.ok(ui.includes("مدخل السجل: "));
@@ -452,12 +452,30 @@ test("custody voucher print includes reference, employee, created by and created
   assert.ok(ui.includes("جميع الحقوق محفوظة © مدونة تطوير الذات وتنمية المهارات"));
   assert.ok(ui.includes("function showDocumentDetails(record,printOnly)"));
   assert.ok(ui.includes("if(printOnly){"));
-  assert.ok(ui.includes("window.addEventListener('afterprint',cleanupPrintArea,{once:true})"));
-  assert.ok(ui.includes("try{window.print();setNotice('تم تجهيز السند للطباعة. اختر الطابعة أو «حفظ بصيغة PDF».','success')}"));
+  assert.ok(ui.includes("function printCustodyElement(source,kind,successMessage)"));
+  assert.ok(ui.includes("printCustodyElement(printArea,'voucher'"));
+  assert.ok(ui.includes("window.addEventListener('afterprint',cleanup,{once:true})"));
+  assert.ok(ui.includes("تم تجهيز السند للطباعة."));
   assert.ok(!ui.includes("window.setTimeout(function(){window.print()},150)"));
   assert.ok(css.includes(".custody-voucher-print-copyright"));
-  assert.ok(css.includes("body>.custody-voucher-print"));
+  assert.ok(css.includes(".custody-print-session--voucher .custody-voucher-print"));
   assert.ok(css.includes("@page{size:A4 portrait"));
+});
+test("employee statement and analytical statement both use the isolated print session", () => {
+  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز كشف حساب الموظف للطباعة.')"));
+  assert.ok(ui.includes("printCustodyElement(pages,'statement','تم تجهيز الكشف التحليلي للطباعة.')"));
+  assert.ok(ui.includes("custody-statement-pages"));
+  assert.ok(css.includes("body>.custody-print-session--statement>.custody-statement-pages"));
+  assert.ok(css.includes(".custody-print-session--statement .custody-statement-page"));
+  assert.ok(css.includes("display:table-header-group!important"));
+});
+test("global aggregate print hiding does not hide voucher or statement print sessions", () => {
+  assert.ok(css.includes("body>*:not(.custody-aggregate-print-area):not(.custody-print-session)"));
+  assert.ok(css.includes("body>.custody-print-session,"));
+  assert.ok(css.includes("body>.custody-print-session *{visibility:visible!important}"));
+  assert.ok(css.includes(".custody-print-session{display:none}"));
+  assert.ok(ui.includes("printHost.appendChild(source.cloneNode(true))"));
+  assert.ok(ui.includes("D.body.appendChild(printHost)"));
 });
 test("employee statement includes movement narration column", () => {
   assert.ok(ui.includes("m.narration||m.notes||'—'"));
@@ -502,8 +520,8 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes(".custody-date-native"));
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
-  assert.ok(page.includes("assets/custody.css?v=20"));
-  assert.ok(page.includes("assets/custody.js?v=46"));
+  assert.ok(page.includes("assets/custody.css?v=21"));
+  assert.ok(page.includes("assets/custody.js?v=47"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
