@@ -687,7 +687,7 @@ dialog.custody-item-picker-dialog{
    color:#374151;
   }
   @bottom-right{
-   content:"كشف إجمالي العهد لدى الموظفين";
+   content:"إدارة عهد الموظفين";
    font-family:"IBM Plex Sans Arabic",sans-serif;
    font-size:8pt;
    color:#374151;
@@ -752,7 +752,7 @@ dialog.custody-item-picker-dialog{
    color:#374151;
   }
   @bottom-right{
-   content:"كشف إجمالي العهد لدى الموظفين";
+   content:"إدارة عهد الموظفين";
    font-family:"IBM Plex Sans Arabic",sans-serif;
    font-size:7pt;
    color:#374151;
@@ -898,7 +898,7 @@ dialog.custody-item-picker-dialog{
    color:#374151;
   }
   @bottom-right{
-   content:"كشف إجمالي العهد لدى الموظفين";
+   content:"إدارة عهد الموظفين";
    font-family:"IBM Plex Sans Arabic",sans-serif;
    font-size:7pt;
    color:#374151;
@@ -1511,4 +1511,140 @@ dialog.custody-item-picker-dialog{
   color:#374151!important;font-size:6pt!important;text-align:center!important
  }
  .custody-print-session--statement .custody-statement-rights{display:none!important}
+}
+
+
+/* ===== Corrected A4 flow: keep each currency statement and its totals together ===== */
+@media print{
+ .custody-print-session--statement .custody-statement-page{
+  display:block!important;
+  position:relative!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  padding:0 0 0 2mm!important;
+  overflow:visible!important;
+  break-after:auto!important;
+  page-break-after:auto!important;
+ }
+ .custody-print-session--statement .custody-statement-page + .custody-statement-page{
+  break-before:page!important;
+  page-break-before:always!important;
+ }
+ .custody-print-session--statement .custody-statement-page:last-child{
+  break-after:auto!important;
+  page-break-after:auto!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  align-items:stretch!important;
+  gap:1mm 1.5mm!important;
+  margin:0 0 1.2mm!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item{
+  display:grid!important;
+  flex:0 0 calc(25% - 1.2mm)!important;
+  width:calc(25% - 1.2mm)!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  gap:.3mm!important;
+  padding:.8mm 1mm!important;
+  border:.5pt solid #d2d9de!important;
+  border-radius:0!important;
+  background:#fff!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item span{
+  font-size:5.5pt!important;
+ }
+ .custody-print-session--statement .custody-analysis-identity .custody-statement-identity-item strong{
+  font-size:6.2pt!important;
+  line-height:1.15!important;
+  overflow-wrap:anywhere!important;
+ }
+ .custody-print-session--statement .custody-analysis-summary-line{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  gap:.8mm 1.5mm!important;
+  margin:0 0 1.2mm!important;
+  padding:1mm 1.5mm!important;
+  border:0!important;
+  border-right:1.5pt solid #167d82!important;
+  border-radius:0!important;
+  background:#f5f7f8!important;
+ }
+ .custody-print-session--statement .custody-analysis-summary-item{
+  display:grid!important;
+  flex:0 0 calc(33.333% - 1.2mm)!important;
+  width:calc(33.333% - 1.2mm)!important;
+  min-width:0!important;
+  gap:.1mm!important;
+  white-space:normal!important;
+ }
+ .custody-print-session--statement .custody-analysis-summary-item>span{font-size:5.5pt!important}
+ .custody-print-session--statement .custody-analysis-summary-item strong{font-size:6.4pt!important}
+ .custody-print-session--statement .custody-analysis-details,
+ .custody-print-session--statement .custody-analysis-table-wrap,
+ .custody-print-session--statement .custody-table-wrap{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  overflow-x:visible!important;
+  overflow-y:visible!important;
+  scrollbar-width:none!important;
+  border:0!important;
+  border-radius:0!important;
+ }
+ .custody-print-session--statement .custody-analysis-table-wrap::-webkit-scrollbar,
+ .custody-print-session--statement .custody-table-wrap::-webkit-scrollbar,
+ .custody-print-session--statement .custody-analysis-table-wrap *::-webkit-scrollbar,
+ .custody-print-session--statement .custody-table-wrap *::-webkit-scrollbar{
+  display:none!important;
+  width:0!important;
+  height:0!important;
+  background:transparent!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table{
+  display:table!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  table-layout:fixed!important;
+  border-collapse:collapse!important;
+  overflow:visible!important;
+ }
+ .custody-print-session--statement .custody-analysis-details .custody-table th,
+ .custody-print-session--statement .custody-analysis-details .custody-table td{
+  white-space:normal!important;
+  padding:1mm 1.2mm!important;
+  overflow-wrap:anywhere!important;
+  vertical-align:top!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-footer{
+  display:grid!important;
+  margin:1.2mm 0 0!important;
+  break-inside:avoid!important;
+  page-break-inside:avoid!important;
+ }
+ .custody-print-session--statement .custody-analysis-page .custody-statement-copyright{
+  display:block!important;
+  margin:1.5mm 0 0!important;
+  padding:1mm 0 0!important;
+  min-height:0!important;
+  border-top:.5pt solid #cbd3d9!important;
+  color:#374151!important;
+  font-size:5.8pt!important;
+  text-align:center!important;
+  break-inside:avoid!important;
+  page-break-inside:avoid!important;
+ }
 }
