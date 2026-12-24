@@ -195,10 +195,9 @@
       '<section class="ot-card"><div class="ot-card-head"><div><h2>تسجيل الإضافي في عملية واحدة</h2><p class="muted">أدخل الفترة ثم أضف جميع الموظفين والورديات. يحسب النظام المستحقات ويرسل العملية للمراجعة عند الحفظ.</p></div><span class="ot-pill good">تسجيل جماعي</span></div>' +
       '<form id="ot-quick-form">' +
       '<div class="ot-form ot-period-form">' +
-      selectField("الفترة", "periodType", option("daily", "يومي") + option("weekly", "أسبوعي") + option("monthly", "شهري") + option("custom", "فترة مخصصة"), "required") +
       field("من تاريخ", "fromDate", "date", "", "required") +
       field("إلى تاريخ", "toDate", "date", "", "required") +
-      field("البيان العام (اختياري)", "purpose", "text", "", 'maxlength="1000"') +
+      field("بيان العمل الإضافي", "purpose", "text", "", 'maxlength="1000" required') +
       "</div>" +
       '<div class="ot-quick-section-head"><div><h3>الموظفون والورديات</h3><p class="muted">كل سطر يمثل وردية لموظف. يمكن إضافة جميع السجلات قبل الحفظ.</p></div>' +
       button("إضافة سطر", "add-row", "", "secondary") + "</div>" +
@@ -481,11 +480,12 @@
           endLocal: $("input[name=endLocal]", row).value,
           purpose: $("input[name=purpose]", row).value.trim()
         }));
-        if (rows.some(r => !r.employeeId || !r.startLocal || !r.endLocal || !r.purpose)) {
-          throw new Error("أكمل بيانات جميع السطور أو احذف السطر غير المستخدم.");
+        if (rows.some(r => !r.employeeId || !r.startLocal || !r.endLocal)) {
+          throw new Error("أكمل بيانات الموظف وبداية ونهاية العمل في جميع السطور أو احذف السطر غير المستخدم.");
         }
+        const periodType = data.fromDate === data.toDate ? "daily" : "custom";
         const result = await api("/api/v1/overtime/quick-entry", "POST", {
-          periodType: data.periodType, fromDate: data.fromDate, toDate: data.toDate,
+          periodType, fromDate: data.fromDate, toDate: data.toDate,
           purpose: data.purpose, rows
         });
         await loadBatches();
