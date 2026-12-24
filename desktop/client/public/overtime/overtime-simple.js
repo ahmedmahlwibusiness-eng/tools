@@ -608,6 +608,8 @@
       } else if (form.id === "ot-report-filter") {
         const rows = filteredBatches(batches);
         $("#ot-report-batches").innerHTML = batchRowsTable(rows);
+      } else if (form.id === "ot-payroll-filter") {
+        await runPayrollQuery();
       }
     } catch (error) {
       message(error.message, "error");
@@ -677,6 +679,10 @@
       message("تم إعادة الاحتساب وتوثيق الاستثناء.", "success");
       return;
     }
+    if (action === "export-payroll") {
+      await downloadPayrollExcel();
+      return;
+    }
     if (action === "open-report") {
       await showReport(id);
       return;
@@ -708,6 +714,12 @@
         const viewItem = event.target.closest("[data-view]");
         if (viewItem) {
           await showView(viewItem.dataset.view);
+          return;
+        }
+        const reportTab = event.target.closest("[data-report-tab]");
+        if (reportTab) {
+          try { await showReportTab(reportTab.dataset.reportTab); }
+          catch (error) { message(error.message, "error"); }
           return;
         }
         const item = event.target.closest("[data-action], [data-admin-tab]");
