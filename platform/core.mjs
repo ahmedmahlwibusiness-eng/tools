@@ -242,6 +242,18 @@ export function assertPlatformState(state) {
       fail('orphan_person_account_link', 'Person-account link references a missing entity');
     }
     if (link.status === 'active') {
+      const verification = requireObject(link.verification, 'identity_verification');
+      requireEnum(verification.method, LINK_METHODS, 'verification_method');
+      const verifiedBy = requireId(verification.verifiedBy, 'verified_by');
+      if (!personIds.has(verifiedBy)) {
+        fail('identity_verifier_not_found', 'Identity verifier does not exist');
+      }
+      requireTimestamp(verification.verifiedAt, 'identity_verified_at');
+      if (verification.method === 'admin_attestation' && !state.platformRoleAssignments.some((item) =>
+        item.personId === verifiedBy && item.role === 'platform_owner' && item.status === 'active'
+      )) {
+        fail('platform_attestation_not_authorized', 'Administrative identity attestation requires an active platform owner');
+      }
       if (activeLinkedAccounts.has(link.accountId)) {
         fail('account_linked_to_multiple_people', 'An active account may belong to only one person');
       }
@@ -444,12 +456,19 @@ export function linkAccountToPerson(state, input) {
   const personId = requireId(input.personId, 'person_id');
   const accountId = requireId(input.accountId, 'account_id');
   requirePerson(state, personId, true);
-  if (!findBy(state.accounts, 'accountId', accountId)) fail('account_not_found', 'Account does not exist');
+  const account = findBy(state.accounts, 'accountId', accountId);
+  if (!account) fail('account_not_found', 'Account does not exist');
+  if (account.status !== 'active') fail('account_not_active', 'Only an active account can be linked');
   const verification = requireObject(input.verification, 'verification');
   const method = requireEnum(verification.method, LINK_METHODS, 'verification_method');
   const verifiedBy = requireId(verification.verifiedBy, 'verified_by');
-  requirePerson(state, verifiedBy, false);
+  requirePerson(state, verifiedBy, true);
   const verifiedAt = requireTimestamp(verification.verifiedAt, 'verified_at');
+  if (method === 'admin_attestation' && !state.platformRoleAssignments.some((item) =>
+    item.personId === verifiedBy && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    fail('platform_attestation_not_authorized', 'Administrative identity attestation requires an active platform owner');
+  }
   if (state.personAccountLinks.some((item) => item.accountId === accountId && item.status === 'active')) {
     fail('account_already_linked', 'Account already has an active person link');
   }
@@ -920,9 +939,8 @@ export function evaluateAuthorization(state, request) {
   let workspaceMembership = null;
   if (workspaceId) {
     workspace = findBy(state.workspaces, 'workspaceId', workspaceId);
-    if (!workspace || workspace.groupId !== groupId || workspace.status !== 'active') {
-      return deny('workspace_not_in_group');
-    }
+    if (!workspace || workspace.groupId !== groupId) return deny('workspace_not_in_group');
+    if (workspace.status !== 'active') return deny('workspace_not_active');
     workspaceMembership = state.workspaceMemberships.find((item) =>
       item.workspaceId === workspaceId && item.groupId === groupId && item.personId === personId
     ) || null;
