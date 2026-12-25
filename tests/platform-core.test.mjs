@@ -69,8 +69,20 @@ function linkedActor(state, personId, accountId) {
 }
 
 function group(state, groupId, ownerPersonId, suffix = groupId) {
-  return createGroup(state, {
+  let next = state;
+  if (!next.platformRoleAssignments.some((item) =>
+    item.personId === ownerPersonId && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    next = assignPlatformRole(next, {
+      assignmentId: 'platform-owner-' + suffix,
+      personId: ownerPersonId,
+      role: 'platform_owner',
+      createdAt: NOW
+    });
+  }
+  return createGroup(next, {
     groupId,
+    actorPersonId: ownerPersonId,
     name: 'مجموعة ' + groupId,
     ownerPersonId,
     defaultWorkspaceId: 'ws-default-' + suffix,
@@ -179,6 +191,31 @@ test('account and provider identity remain separate from a person until explicit
     verification: { method: 'dual_account_proof', verifiedBy: 'p1', verifiedAt: NOW }
   });
   assert.equal(state.personAccountLinks[0].status, 'active');
+});
+
+test('only an active platform owner may create a group', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'regular-person');
+  const input = {
+    groupId: 'g-locked',
+    actorPersonId: 'regular-person',
+    ownerPersonId: 'regular-person',
+    name: 'مجموعة تجريبية',
+    defaultWorkspaceId: 'ws-default-locked',
+    ownerMembershipId: 'gm-owner-locked',
+    ownerWorkspaceMembershipId: 'wm-owner-locked',
+    createdAt: NOW
+  };
+  assert.throws(() => createGroup(state, input), { code: 'platform_owner_required' });
+
+  state = assignPlatformRole(state, {
+    assignmentId: 'platform-owner-regular',
+    personId: 'regular-person',
+    role: 'platform_owner',
+    createdAt: NOW
+  });
+  state = createGroup(state, input);
+  assert.equal(state.groups[0].groupId, 'g-locked');
 });
 
 test('a provider subject cannot be registered twice', () => {
