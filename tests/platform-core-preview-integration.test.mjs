@@ -53,7 +53,7 @@ test('Preview mode stays out of production and D1 is bound only to the dedicated
   assert.ok(previewConfig.includes('PLATFORM_CORE_PREVIEW_MODE = "1"'));
   assert.equal(previewD1Sections, 1);
   assert.match(previewD1Config, /^binding = "PLATFORM_CORE_PREVIEW_DB"$/m);
-  assert.match(previewD1Config, /^database_name = "tools-center-platform-core-preview"$/m);
+  assert.match(previewD1Config, /^database_name = "preview-test"$/m);
   assert.match(previewD1Config, /^database_id = "[0-9a-f-]{36}"$/im);
   assert.match(previewD1Config, /^migrations_dir = "migrations-platform-core-preview"$/m);
   assert.ok(!wrangler.split(String.fromCharCode(10)).some(line => line.trim() === '[[d1_databases]]'));
