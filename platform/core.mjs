@@ -29,7 +29,7 @@ const GROUP_STATUSES = Object.freeze(['active', 'suspended', 'archived']);
 const MEMBERSHIP_STATUSES = Object.freeze(['active', 'pending', 'suspended', 'revoked']);
 const WORKSPACE_TYPES = Object.freeze(['general', 'department', 'project', 'team', 'personal']);
 const WORKSPACE_VISIBILITY = Object.freeze(['group_members', 'members_only', 'private']);
-const LINK_METHODS = Object.freeze(['dual_account_proof', 'admin_attestation']);
+const LINK_METHODS = Object.freeze(['dual_account_proof', 'admin_attestation', 'platform_bootstrap']);
 const PLATFORM_ROLES = Object.freeze(['platform_owner', 'platform_assistant']);
 const EMPLOYMENT_STATUSES = Object.freeze(['active', 'ended', 'suspended']);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -254,6 +254,14 @@ export function assertPlatformState(state) {
       )) {
         fail('platform_attestation_not_authorized', 'Administrative identity attestation requires an active platform owner');
       }
+      if (verification.method === 'platform_bootstrap' && (
+        verifiedBy !== link.personId ||
+        !state.platformRoleAssignments.some((item) =>
+          item.personId === link.personId && item.role === 'platform_owner' && item.status === 'active'
+        )
+      )) {
+        fail('platform_bootstrap_not_authorized', 'Platform bootstrap link is not backed by an active first owner');
+      }
       if (activeLinkedAccounts.has(link.accountId)) {
         fail('account_linked_to_multiple_people', 'An active account may belong to only one person');
       }
@@ -468,6 +476,14 @@ export function linkAccountToPerson(state, input) {
     item.personId === verifiedBy && item.role === 'platform_owner' && item.status === 'active'
   )) {
     fail('platform_attestation_not_authorized', 'Administrative identity attestation requires an active platform owner');
+  }
+  if (method === 'platform_bootstrap' && (
+    verifiedBy !== personId ||
+    !state.platformRoleAssignments.some((item) =>
+      item.personId === personId && item.role === 'platform_owner' && item.status === 'active'
+    )
+  )) {
+    fail('platform_bootstrap_not_authorized', 'Platform bootstrap may only link the first owner identity to its newly created person');
   }
   if (state.personAccountLinks.some((item) => item.accountId === accountId && item.status === 'active')) {
     fail('account_already_linked', 'Account already has an active person link');
