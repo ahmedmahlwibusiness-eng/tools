@@ -57,6 +57,7 @@ test('the platform administration screen uses the shared theme and owner navigat
   assert.ok(adminPage.includes('noindex'));
   assert.ok(adminScript.includes("TG.loggedIn()"));
   assert.ok(adminScript.includes("TG.getIdToken()"));
+  assert.ok(adminScript.includes("else if (key === 'selected') node.selected = value === true"));
   assert.ok(adminScript.includes('/groups'));
   assert.ok(adminScript.includes('/workspaces/'));
   assert.ok(adminScript.includes('/permission-grants'));
