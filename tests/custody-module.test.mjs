@@ -247,8 +247,8 @@ test("Excel templates are generated right-to-left", () => {
 });
 test("voucher employee selection opens a separate searchable picker dialog", () => {
   assert.ok(ui.includes("function makeEmployeeLookup(label,onChange)"));
-  assert.ok(ui.includes("normalizePickerSearch(employee.employeeNo)"));
-  assert.ok(ui.includes("normalizePickerSearch(employee.employeeName)"));
+  assert.ok(ui.includes("api({command:'list',entity:'employees',limit:50,search:search.value.trim()})"));
+  assert.ok(ui.includes("loadEmployeeById(id)"));
   assert.ok(ui.includes("custody-employee-picker-dialog"));
   assert.ok(ui.includes("custody-employee-picker-search"));
   assert.ok(ui.includes("fromLookup=makeEmployeeLookup"));
