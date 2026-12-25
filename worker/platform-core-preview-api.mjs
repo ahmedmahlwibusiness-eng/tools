@@ -80,12 +80,16 @@ function resolvePlatformOwnerPerson(state, actor, subject) {
 }
 
 async function readJson(request) {
-  const length = Number(request.headers.get('Content-Length') || 0);
-  if (length > MAX_BODY_BYTES) fail('request_too_large', 'The request body exceeds the allowed size');
   const type = String(request.headers.get('Content-Type') || '').toLowerCase();
   if (!type.includes('application/json')) fail('json_required', 'The request must use application/json');
+  let raw;
+  try { raw = await request.text(); }
+  catch { fail('invalid_json', 'The request body could not be read'); }
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    fail('request_too_large', 'The request body exceeds the allowed size');
+  }
   let body;
-  try { body = await request.json(); }
+  try { body = JSON.parse(raw); }
   catch { fail('invalid_json', 'The request JSON is invalid'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) fail('invalid_request_body', 'The request body must be an object');
   return body;
