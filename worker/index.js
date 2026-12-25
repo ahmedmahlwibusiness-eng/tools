@@ -2,6 +2,7 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 import { CustodyStore } from "./custody-store.js";
+import { handlePlatformCorePreviewRequest } from "./platform-core-preview-api.mjs";
 export { CustodyStore };
 
 export function isValidIsoDate(value) {
@@ -3613,6 +3614,19 @@ export default {
 
     if (!cors) return json({ error: { message: "الموقع غير مدرج ضمن المصادر المسموح بها." } }, 403);
 
+
+    // Platform groups/workspaces are a Preview-only owner surface. They use a
+    // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores.
+    if (url.pathname.startsWith("/api/platform-core/preview/")) {
+      let platformOwner;
+      try { platformOwner = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!canManageMemberPermissions(platformOwner, env)) {
+        return json({ error: { message: "إدارة نواة المجموعات متاحة لمالك النظام فقط." } }, 403, cors);
+      }
+      const result = await handlePlatformCorePreviewRequest(request, env, platformOwner);
+      return json(result.body, result.status, { ...cors, ...(result.headers || {}) });
+    }
 
     // Employee custody module: Center authentication + tool grant + isolated Durable Object store.
     if (url.pathname === "/api/custody" && request.method === "POST") {
