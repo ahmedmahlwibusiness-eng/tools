@@ -600,6 +600,13 @@ export function createGroup(state, input) {
   requireObject(input, 'group_input');
   const groupId = requireId(input.groupId, 'group_id');
   if (findBy(state.groups, 'groupId', groupId)) fail('duplicate_group', 'Group already exists');
+  const actorPersonId = requireId(input.actorPersonId, 'actor_person_id');
+  requirePerson(state, actorPersonId, true);
+  if (!state.platformRoleAssignments.some((item) =>
+    item.personId === actorPersonId && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    fail('platform_owner_required', 'Only an active platform owner may create a group');
+  }
   const ownerPersonId = requireId(input.ownerPersonId, 'owner_person_id');
   requirePerson(state, ownerPersonId, true);
   const createdAt = requireTimestamp(input.createdAt, 'created_at');
