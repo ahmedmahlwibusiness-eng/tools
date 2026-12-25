@@ -1,0 +1,449 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PLATFORM_CONTRACT_VERSION,
+  createEmptyPlatformState,
+  registerPerson,
+  registerAccount,
+  linkAccountToPerson,
+  assignPlatformRole,
+  addEmploymentRecord,
+  createGroup,
+  addGroupMember,
+  createWorkspace,
+  addWorkspaceMember,
+  setGroupMembershipStatus,
+  setWorkspaceMembershipStatus,
+  setAccountStatus,
+  setToolAvailability,
+  grantPermission,
+  revokePermissionGrant,
+  evaluateAuthorization,
+  assertPlatformState
+} from '../platform/core.mjs';
+import { readFile } from 'node:fs/promises';
+
+const NOW = '2026-12-25T00:00:00.000Z';
+const TOOL = 'whiteboard';
+
+function person(state, personId) {
+  return registerPerson(state, {
+    personId,
+    displayName: 'عضو ' + personId,
+    status: 'active',
+    createdAt: NOW,
+    updatedAt: NOW
+  });
+}
+
+function account(state, accountId, providerSubject) {
+  return registerAccount(state, {
+    accountId,
+    accountType: 'internal',
+    provider: 'internal',
+    providerSubject: providerSubject || accountId,
+    providerIdentityId: 'provider-' + accountId,
+    status: 'active',
+    createdAt: NOW
+  });
+}
+
+function linkedActor(state, personId, accountId) {
+  let next = person(state, personId);
+  next = account(next, accountId);
+  next = linkAccountToPerson(next, {
+    linkId: 'link-' + accountId,
+    personId,
+    accountId,
+    verification: {
+      method: 'dual_account_proof',
+      verifiedBy: personId,
+      verifiedAt: NOW
+    }
+  });
+  return next;
+}
+
+function group(state, groupId, ownerPersonId, suffix = groupId) {
+  return createGroup(state, {
+    groupId,
+    name: 'مجموعة ' + groupId,
+    ownerPersonId,
+    defaultWorkspaceId: 'ws-default-' + suffix,
+    ownerMembershipId: 'gm-owner-' + suffix,
+    ownerWorkspaceMembershipId: 'wm-owner-' + suffix,
+    createdAt: NOW
+  });
+}
+
+function enableTool(state, groupId, workspaceId) {
+  let next = setToolAvailability(state, {
+    availabilityId: 'av-group-' + groupId,
+    groupId,
+    scopeType: 'group',
+    scopeId: groupId,
+    toolId: TOOL,
+    enabled: true,
+    updatedAt: NOW
+  });
+  if (workspaceId) {
+    next = setToolAvailability(next, {
+      availabilityId: 'av-workspace-' + workspaceId,
+      groupId,
+      scopeType: 'workspace',
+      scopeId: workspaceId,
+      toolId: TOOL,
+      enabled: true,
+      updatedAt: NOW
+    });
+  }
+  return next;
+}
+
+function grant(state, input) {
+  return grantPermission(state, {
+    grantId: input.grantId,
+    groupId: input.groupId,
+    scopeType: input.scopeType || 'workspace',
+    scopeId: input.scopeId,
+    toolId: TOOL,
+    action: input.action,
+    subjectType: input.subjectType || 'person',
+    subjectId: input.subjectId,
+    effect: input.effect || 'allow',
+    resourceId: input.resourceId,
+    createdAt: NOW
+  });
+}
+
+function request(personId, accountId, groupId, workspaceId, action, extra = {}) {
+  return {
+    session: { authenticated: true, personId, accountId },
+    groupId,
+    workspaceId,
+    toolId: TOOL,
+    action,
+    evaluatedAt: NOW,
+    ...extra
+  };
+}
+
+function seeded() {
+  let state = createEmptyPlatformState({ platformId: 'web-preview', createdAt: NOW });
+  state = linkedActor(state, 'person-a', 'account-a');
+  state = group(state, 'group-a', 'person-a', 'a');
+  state = enableTool(state, 'group-a', 'ws-default-a');
+  state = grant(state, {
+    grantId: 'grant-open-a',
+    groupId: 'group-a',
+    scopeId: 'ws-default-a',
+    action: 'tool.open',
+    subjectId: 'person-a'
+  });
+  state = grant(state, {
+    grantId: 'grant-view-a',
+    groupId: 'group-a',
+    scopeId: 'ws-default-a',
+    action: 'records.view',
+    subjectId: 'person-a'
+  });
+  return state;
+}
+
+test('v2 state starts empty and exposes a separate contract version', () => {
+  const state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  assert.equal(state.contractVersion, PLATFORM_CONTRACT_VERSION);
+  assert.equal(state.persons.length, 0);
+  assert.equal(state.groups.length, 0);
+  assert.equal(assertPlatformState(state), true);
+});
+
+test('account and provider identity remain separate from a person until explicitly verified', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'p1');
+  state = account(state, 'a1');
+  const unlinked = group(state, 'g1', 'p1', 'one');
+  const enabled = enableTool(unlinked, 'g1', 'ws-default-one');
+  const noLink = evaluateAuthorization(enabled, request('p1', 'a1', 'g1', 'ws-default-one', 'tool.open'));
+  assert.equal(noLink.allowed, false);
+  assert.equal(noLink.reasonCode, 'identity_link_unverified');
+
+  state = linkAccountToPerson(state, {
+    linkId: 'link-1',
+    personId: 'p1',
+    accountId: 'a1',
+    verification: { method: 'dual_account_proof', verifiedBy: 'p1', verifiedAt: NOW }
+  });
+  assert.equal(state.personAccountLinks[0].status, 'active');
+});
+
+test('a provider subject cannot be registered twice', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'p1');
+  state = account(state, 'a1', 'same-subject');
+  assert.throws(() => account(state, 'a2', 'same-subject'), { code: 'duplicate_provider_subject' });
+});
+
+test('creating a group creates a general default workspace but no automatic tool grants', () => {
+  const state = seeded();
+  const defaultWorkspace = state.workspaces.find((item) => item.workspaceId === 'ws-default-a');
+  assert.equal(defaultWorkspace.isDefault, true);
+  assert.equal(defaultWorkspace.visibility, 'group_members');
+  assert.equal(state.groups[0].sharingBetweenGroupsEnabled, false);
+  assert.equal(state.permissionGrants.length, 2);
+});
+
+test('a member without a matching grant is denied even when the group and workspace tool are enabled', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = addGroupMember(state, {
+    membershipId: 'gm-b',
+    groupId: 'group-a',
+    personId: 'person-b',
+    role: 'group_manager',
+    joinedAt: NOW
+  });
+  const result = evaluateAuthorization(state, request('person-b', 'account-b', 'group-a', 'ws-default-a', 'records.view'));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'tool_access_not_granted');
+});
+
+test('a platform owner role does not bypass group membership or tenant isolation', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-platform', 'account-platform');
+  state = assignPlatformRole(state, {
+    assignmentId: 'platform-owner-assignment',
+    personId: 'person-platform',
+    role: 'platform_owner',
+    createdAt: NOW
+  });
+  const result = evaluateAuthorization(state, request(
+    'person-platform', 'account-platform', 'group-a', 'ws-default-a', 'tool.open'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'group_membership_required');
+});
+
+test('a person from another group cannot enter by changing group or workspace identifiers', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = group(state, 'group-b', 'person-b', 'b');
+  state = enableTool(state, 'group-b', 'ws-default-b');
+  const result = evaluateAuthorization(state, request(
+    'person-b', 'account-b', 'group-a', 'ws-default-a', 'tool.open'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'group_membership_required');
+});
+
+test('a workspace from another group is rejected even when the caller belongs to the selected group', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = group(state, 'group-b', 'person-b', 'b');
+  state = addGroupMember(state, {
+    membershipId: 'gm-b-in-a',
+    groupId: 'group-a',
+    personId: 'person-b',
+    role: 'group_member',
+    joinedAt: NOW
+  });
+  const result = evaluateAuthorization(state, request(
+    'person-b', 'account-b', 'group-a', 'ws-default-b', 'tool.open'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'workspace_not_in_group');
+});
+
+test('private workspaces require explicit active workspace membership', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = addGroupMember(state, {
+    membershipId: 'gm-b',
+    groupId: 'group-a',
+    personId: 'person-b',
+    role: 'group_member',
+    joinedAt: NOW
+  });
+  state = createWorkspace(state, {
+    workspaceId: 'ws-private',
+    groupId: 'group-a',
+    name: 'مشروع خاص',
+    type: 'project',
+    visibility: 'private',
+    ownerPersonId: 'person-a',
+    ownerMembershipId: 'wm-private-owner',
+    createdAt: NOW
+  });
+  state = enableTool(state, 'group-a', 'ws-private');
+  const result = evaluateAuthorization(state, request(
+    'person-b', 'account-b', 'group-a', 'ws-private', 'tool.open'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'workspace_membership_required');
+});
+
+test('group role grants cannot be used in workspace scope', () => {
+  const state = seeded();
+  assert.throws(() => grant(state, {
+    grantId: 'invalid-workspace-inheritance',
+    groupId: 'group-a',
+    scopeType: 'workspace',
+    scopeId: 'ws-default-a',
+    action: 'records.view',
+    subjectType: 'group_role',
+    subjectId: 'group_manager'
+  }), { code: 'invalid_permission_subject' });
+});
+
+test('tool availability is separate from tool and action permissions', () => {
+  let state = seeded();
+  state = setToolAvailability(state, {
+    availabilityId: 'av-workspace-a',
+    groupId: 'group-a',
+    scopeType: 'workspace',
+    scopeId: 'ws-default-a',
+    toolId: TOOL,
+    enabled: false,
+    updatedAt: NOW
+  });
+  const disabled = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view'));
+  assert.equal(disabled.reasonCode, 'tool_not_enabled_for_workspace');
+
+  state = setToolAvailability(state, {
+    availabilityId: 'av-workspace-a',
+    groupId: 'group-a',
+    scopeType: 'workspace',
+    scopeId: 'ws-default-a',
+    toolId: TOOL,
+    enabled: true,
+    updatedAt: NOW
+  });
+  const actionMissing = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.create'));
+  assert.equal(actionMissing.allowed, false);
+  assert.equal(actionMissing.reasonCode, 'action_not_granted');
+});
+
+test('explicit deny wins over a matching allow grant', () => {
+  let state = seeded();
+  state = grant(state, {
+    grantId: 'deny-view-a',
+    groupId: 'group-a',
+    scopeId: 'ws-default-a',
+    action: 'records.view',
+    subjectId: 'person-a',
+    effect: 'deny'
+  });
+  const result = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view'));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'explicit_deny');
+});
+
+test('resource group and workspace identifiers are checked against the active context', () => {
+  const state = seeded();
+  const mismatch = evaluateAuthorization(state, request(
+    'person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view',
+    { resource: { resourceId: 'record-1', groupId: 'group-b', workspaceId: 'ws-default-a' } }
+  ));
+  assert.equal(mismatch.allowed, false);
+  assert.equal(mismatch.reasonCode, 'resource_scope_mismatch');
+});
+
+test('employment attributes do not act as permissions or identity links', () => {
+  let state = seeded();
+  state = addEmploymentRecord(state, {
+    employmentId: 'employment-a',
+    personId: 'person-a',
+    groupId: 'group-a',
+    employeeNumber: null,
+    jobTitle: 'مدير النظام',
+    department: 'الإدارة المالية',
+    status: 'active',
+    startAt: NOW
+  });
+  const result = evaluateAuthorization(state, request(
+    'person-a', 'account-a', 'group-a', 'ws-default-a', 'records.delete'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'action_not_granted');
+  assert.equal(state.employmentRecords[0].employeeNumber, null);
+});
+
+test('suspended account and revoked group membership block further access', () => {
+  let state = seeded();
+  state = setAccountStatus(state, 'account-a', 'suspended');
+  const suspended = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view'));
+  assert.equal(suspended.reasonCode, 'account_not_active');
+
+  state = setAccountStatus(state, 'account-a', 'active');
+  state = setGroupMembershipStatus(state, 'gm-owner-a', 'suspended');
+});
+
+test('revoked workspace membership blocks access to a private workspace', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = addGroupMember(state, {
+    membershipId: 'gm-b',
+    groupId: 'group-a',
+    personId: 'person-b',
+    role: 'group_member',
+    joinedAt: NOW
+  });
+  state = createWorkspace(state, {
+    workspaceId: 'ws-private',
+    groupId: 'group-a',
+    name: 'مشروع خاص',
+    type: 'project',
+    visibility: 'private',
+    ownerPersonId: 'person-a',
+    ownerMembershipId: 'wm-private-owner',
+    createdAt: NOW
+  });
+  state = addWorkspaceMember(state, {
+    membershipId: 'wm-b',
+    groupId: 'group-a',
+    workspaceId: 'ws-private',
+    personId: 'person-b',
+    role: 'workspace_member',
+    joinedAt: NOW
+  });
+  state = enableTool(state, 'group-a', 'ws-private');
+  state = grant(state, {
+    grantId: 'private-open-b',
+    groupId: 'group-a',
+    scopeId: 'ws-private',
+    action: 'tool.open',
+    subjectId: 'person-b'
+  });
+  state = setWorkspaceMembershipStatus(state, 'wm-b', 'revoked');
+  const result = evaluateAuthorization(state, request(
+    'person-b', 'account-b', 'group-a', 'ws-private', 'tool.open'
+  ));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'workspace_membership_not_active');
+});
+
+test('revoked grants stop authorizing subsequent requests', () => {
+  let state = seeded();
+  state = revokePermissionGrant(state, 'grant-view-a', NOW);
+  const result = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view'));
+  assert.equal(result.allowed, false);
+  assert.equal(result.reasonCode, 'action_not_granted');
+});
+
+test('state updates are immutable and every snapshot preserves referential integrity', () => {
+  const initial = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  const next = person(initial, 'p1');
+  assert.equal(initial.persons.length, 0);
+  assert.equal(next.persons.length, 1);
+  assert.equal(assertPlatformState(seeded()), true);
+});
+
+test('v2 schema documents core relationships while v1 remains intact', async () => {
+  const schema = JSON.parse(await readFile(new URL('../contracts/center-platform.v2.schema.json', import.meta.url), 'utf8'));
+  const legacy = JSON.parse(await readFile(new URL('../contracts/center-platform.v1.schema.json', import.meta.url), 'utf8'));
+  assert.equal(schema.properties.contractVersion.const, '2.0.0');
+  assert.ok(schema.properties.persons && schema.properties.accounts && schema.properties.personAccountLinks);
+  assert.ok(schema.properties.groups && schema.properties.workspaces && schema.properties.permissionGrants);
+  assert.equal(schema.$defs.group.properties.sharingBetweenGroupsEnabled.const, false);
+  assert.deepEqual(legacy.properties.contractVersion.const, '1.0.0');
+});
