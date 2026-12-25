@@ -911,6 +911,8 @@ test("custody lists use server-side cursor pagination, search and document statu
   assert.ok(store.includes("nextCursor:hasMore&&last?{createdAt:last.created_at,id:last.record_id}:null"));
   assert.ok(store.includes("(record_id LIKE ? OR payload_json LIKE ?)"));
   assert.ok(store.includes('created_by = ?'));
+  assert.ok(store.includes('!permissions.includes("documents.approve")'));
+  assert.ok(store.includes("this.listRecordsPage(kind,input,actor,perms)"));
   assert.ok(ui.includes("loadCustodyList(kind,reset)"));
   assert.ok(ui.includes("addCustodyListSearch(section,'employees'"));
   assert.ok(ui.includes("addCustodyListSearch(section,'items'"));

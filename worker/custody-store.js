@@ -189,13 +189,13 @@ export class CustodyStore {
     }
     return summary;
   }
-  listRecordsPage(kind,input,actor){
+  listRecordsPage(kind,input,actor,permissions){
     const includeDeleted=input.includeDeleted===true&&actor.isAdmin;
     const rawLimit=Number(input.limit);
     const limit=Number.isFinite(rawLimit)&&rawLimit>0?Math.min(200,Math.max(20,Math.floor(rawLimit))):100;
     const conditions=["entity_type = ?"],params=[kind];
     if(!includeDeleted) conditions.push("is_deleted = 0");
-    if(kind==="documents"&&!actor.isAdmin){conditions.push("created_by = ?");params.push(actor.key);}
+    if(kind==="documents"&&!actor.isAdmin&&!permissions.includes("documents.approve")){conditions.push("created_by = ?");params.push(actor.key);}
     const status=cleanText(input.status,20);
     if(status){
       if(kind!=="documents"||!["draft","submitted","returned","approved","cancelled"].includes(status)) fail("حالة التصفية غير صالحة.");
@@ -907,7 +907,7 @@ export class CustodyStore {
         const kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع القائمة غير صالح.");
         this.require(actor,perms,kind+".view");
-        const page=this.listRecordsPage(kind,input,actor);
+        const page=this.listRecordsPage(kind,input,actor,perms);
         return this.response({ok:true,...page},200);
       }
       if(command==="create"){
