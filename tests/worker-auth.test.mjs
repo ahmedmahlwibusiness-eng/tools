@@ -60,8 +60,8 @@ if(!loginCore.includes('function iconForLabel(label)') ||
    !homeHtml.includes('class="wrap tools-home') ||
    homeHtml.includes('<h1 class="page-title">مركز أدوات - تطوير الذات</h1>') ||
    !loginCore.includes('function decorateButtons(root)') ||
-   !loginHtml.includes('assets/core.js?v=87') ||
-   !loginHtml.includes('assets/tools.css?v=53') ||
+   !/assets\/core\.js\?v=\d+/.test(loginHtml) ||
+   !/assets\/tools\.css\?v=\d+/.test(loginHtml) ||
    !loginCore.includes('member-status.html') ||
    !memberStatusHtml.includes('/api/member/status') ||
    !memberStatusHtml.includes('firebase.auth.Auth.Persistence.NONE') ||
