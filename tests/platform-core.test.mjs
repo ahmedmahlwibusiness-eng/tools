@@ -218,6 +218,39 @@ test('only an active platform owner may create a group', () => {
   assert.equal(state.groups[0].groupId, 'g-locked');
 });
 
+test('first platform owner can explicitly bootstrap only their own new identity link', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'bootstrap-owner');
+  state = account(state, 'bootstrap-account');
+  state = assignPlatformRole(state, {
+    assignmentId: 'bootstrap-owner-role',
+    personId: 'bootstrap-owner',
+    role: 'platform_owner',
+    createdAt: NOW
+  });
+  state = linkAccountToPerson(state, {
+    linkId: 'bootstrap-owner-link',
+    personId: 'bootstrap-owner',
+    accountId: 'bootstrap-account',
+    verification: {
+      method: 'platform_bootstrap',
+      verifiedBy: 'bootstrap-owner',
+      verifiedAt: NOW
+    }
+  });
+  assert.equal(state.personAccountLinks[0].status, 'active');
+  assert.throws(() => linkAccountToPerson(state, {
+    linkId: 'bootstrap-other-person-link',
+    personId: 'another-person',
+    accountId: 'bootstrap-account',
+    verification: {
+      method: 'platform_bootstrap',
+      verifiedBy: 'bootstrap-owner',
+      verifiedAt: NOW
+    }
+  }), { code: 'person_not_found' });
+});
+
 test('a provider subject cannot be registered twice', () => {
   let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
   state = person(state, 'p1');
