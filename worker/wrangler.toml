@@ -157,6 +157,12 @@ class_name = "TeamTaskStore"
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
 
+[[previews.d1_databases]]
+binding = "PLATFORM_CORE_PREVIEW_DB"
+database_name = "tools-center-platform-core-preview"
+database_id = "678d9d88-4d14-4b63-9f6e-6e7bb521333a"
+migrations_dir = "migrations-platform-core-preview"
+
 [assets]
 directory = "../"
 base_path = "/tools"
