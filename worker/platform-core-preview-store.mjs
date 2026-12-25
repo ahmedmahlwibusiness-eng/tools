@@ -73,7 +73,7 @@ export class D1PlatformCorePreviewStore {
     }
     assertPlatformState(state);
     const serialized = JSON.stringify(state);
-    if (serialized.length > 900_000) {
+    if (new TextEncoder().encode(serialized).byteLength > 900_000) {
       fail('preview_snapshot_too_large', 'The Preview snapshot exceeds the safe size limit');
     }
     if (typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))) {
