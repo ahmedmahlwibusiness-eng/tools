@@ -270,7 +270,8 @@
             "method": {
               "enum": [
                 "dual_account_proof",
-                "admin_attestation"
+                "admin_attestation",
+                "platform_bootstrap"
               ]
             },
             "verifiedBy": {
