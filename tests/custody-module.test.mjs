@@ -78,7 +78,7 @@ test("custody page uses Center login and the shared application shell", () => {
   assert.match(page, /firebase-app-compat\.js/);
   assert.match(page, /firebase-auth-compat\.js/);
   assert.match(page, /assets\/core\.js\?v=\d+/);
-  assert.ok(page.includes("assets/custody.js?v=70"));
+  assert.ok(page.includes("assets/custody.js?v=71"));
   assert.match(ui, /TG\.getIdToken\(\)/);
   assert.ok(ui.includes("$$('[data-tab=\"audit\"]')"));
   assert.ok(ui.includes("$$('[data-tab=\"permissions\"]')"));
@@ -189,7 +189,7 @@ test("custody print letterhead is separately editable and centrally stored", () 
 
 test("aggregate custody report prints in portrait A4 with currency totals, printer details and a repeating rights imprint", () => {
   assert.ok(page.includes("assets/custody.css?v=46"));
-  assert.ok(page.includes("assets/custody.js?v=70"));
+  assert.ok(page.includes("assets/custody.js?v=71"));
   assert.ok(ui.includes("index+1"));
   assert.ok(ui.includes("row.employee.employeeNo||'—'"));
   assert.ok(ui.includes("row.employee.employeeName||'—'"));
@@ -564,7 +564,7 @@ test("custody form shows a readable Arabic date and keeps a calendar icon", () =
   assert.ok(css.includes("minmax(0,.72fr)"));
   assert.ok(css.includes("minmax(220px,2fr)"));
   assert.ok(page.includes("assets/custody.css?v=46"));
-  assert.ok(page.includes("assets/custody.js?v=70"));
+  assert.ok(page.includes("assets/custody.js?v=71"));
 });
 test("custody create and edit forms submit through explicit validation and prevent duplicate saves", () => {
   assert.ok(ui.includes("form.noValidate=true"));
@@ -739,7 +739,7 @@ test("employee custody analytical statements use the approved automatic A4 portr
   assert.ok(css.includes('custody-statement-pages[data-orientation="portrait"]'));
   assert.ok(css.includes('custody-statement-pages[data-orientation="landscape"]'));
   assert.ok(page.includes('custody.css?v=46'));
-  assert.ok(page.includes('custody.js?v=70'));
+  assert.ok(page.includes('custody.js?v=71'));
 });
 
 test("detailed custody statement preserves voucher, reference, asset, quantities and running balance without narration", () => {
@@ -787,7 +787,7 @@ test("custody analytical report uses Steel World blue and red visual identity", 
   assert.ok(css.includes(".custody-report-detail-panel .custody-table thead th"));
   assert.ok(css.includes("@page custody-employee-statement-landscape"));
   assert.ok(page.includes("custody.css?v=46"));
-  assert.ok(page.includes("custody.js?v=70"));
+  assert.ok(page.includes("custody.js?v=71"));
 });
 
 
@@ -811,7 +811,7 @@ test("Steel World custody statement uses the official logo, a compact combined i
   assert.ok(css.includes("#214d96"));
   assert.ok(css.includes("#e3262e"));
   assert.ok(page.includes("custody.css?v=46"));
-  assert.ok(page.includes("custody.js?v=70"));
+  assert.ok(page.includes("custody.js?v=71"));
 });
 
  
@@ -837,7 +837,7 @@ test("standard movement statement keeps voucher, movement type, stacked item cod
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-landscape td:nth-child(3){width:20%!important}"));
   assert.ok(css.includes("custody-analysis-detail-standard.custody-analysis-detail-portrait td:nth-child(3){width:23%!important}"));
   assert.ok(page.includes("custody.css?v=46"));
-  assert.ok(page.includes("custody.js?v=70"));
+  assert.ok(page.includes("custody.js?v=71"));
 });
 
  
@@ -853,7 +853,7 @@ test("custody reports expose only movement and balance report types with no merg
   assert.ok(ui.includes("function analyticalRows(movements,currency)"));
   assert.ok(css.includes(".custody-report-sheet .custody-balance-table"));
   assert.ok(page.includes("custody.css?v=46"));
-  assert.ok(page.includes("custody.js?v=70"));
+  assert.ok(page.includes("custody.js?v=71"));
 });
 
  
@@ -892,7 +892,7 @@ test("movement screen can produce a financial-only all-employee custody summary 
   assert.ok(css.includes(".custody-financial-aggregate-table"));
   assert.ok(css.includes(".custody-financial-zero-option"));
   assert.ok(page.includes("custody.css?v=46"));
-  assert.ok(page.includes("custody.js?v=70"));
+  assert.ok(page.includes("custody.js?v=71"));
 });
 
  
@@ -928,5 +928,17 @@ test("custody summary and reports count all active records beyond the first disp
   assert.ok(store.includes('this.listAllRecords("employees")'));
   assert.ok(store.includes('this.listAllRecords("items")'));
   assert.ok(store.includes("const counts=this.recordSummary()"));
-  assert.ok(!store.includes('const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents")'));
+  const reportHandler=store.slice(store.indexOf('if(command==="reports")'),store.indexOf('fail("الأمر غير معروف.'));
+  assert.ok(reportHandler.includes("const counts=this.recordSummary()"));
+  assert.ok(!reportHandler.includes("this.listRecords("));
+});
+
+ 
+test("voucher employee and item pickers search the full catalogs on the server", () => {
+  assert.ok(ui.includes("api({command:'list',entity:'employees',limit:50,search:search.value.trim()})"));
+  assert.ok(ui.includes("api({command:'list',entity:'items',limit:50,search:query})"));
+  assert.ok(ui.includes("function cacheEmployeeRecord(employee)"));
+  assert.ok(ui.includes("function cacheItemRecord(item)"));
+  assert.ok(ui.includes("loadEmployeeById(id)"));
+  assert.ok(ui.includes("loadItemById(id)"));
 });
