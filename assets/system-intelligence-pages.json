@@ -23,6 +23,11 @@
       "group": "الإدارة والعضوية"
     },
     {
+      "path": "platform-admin.html",
+      "title": "المجموعات ومساحات العمل — Preview",
+      "group": "الإدارة والعضوية"
+    },
+    {
       "path": "login.html",
       "title": "تسجيل الدخول",
       "group": "الإدارة والعضوية"
