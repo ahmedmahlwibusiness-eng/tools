@@ -114,6 +114,22 @@ function requireState(state) {
     if (!Array.isArray(state[collection])) fail('invalid_state_collection', collection + ' must be an array');
   }
   requireObject(state.platform, 'platform');
+  requireId(state.platform.platformId, 'platform_id');
+  requireEnum(state.platform.status, ['active', 'suspended'], 'platform_status');
+  requireTimestamp(state.platform.createdAt, 'platform_created_at');
+  for (const person of state.persons) {
+    requireId(person.personId, 'person_id');
+    requireText(person.displayName, 'display_name', 120);
+    requireEnum(person.status, PERSON_STATUSES, 'person_status');
+    requireTimestamp(person.createdAt, 'person_created_at');
+    requireTimestamp(person.updatedAt, 'person_updated_at');
+  }
+  for (const account of state.accounts) {
+    requireId(account.accountId, 'account_id');
+    requireEnum(account.accountType, ACCOUNT_TYPES, 'account_type');
+    requireEnum(account.status, ACCOUNT_STATUSES, 'account_status');
+    requireTimestamp(account.createdAt, 'account_created_at');
+  }
   return state;
 }
 
@@ -282,6 +298,14 @@ export function assertPlatformState(state) {
       item.role === 'group_owner' && item.status === 'active'
     );
     if (!ownerMembership) fail('missing_group_owner_membership', 'Group owner must have an active owner membership');
+    const ownerWorkspaceMembership = state.workspaceMemberships.find((item) =>
+      item.groupId === group.groupId && item.workspaceId === group.defaultWorkspaceId &&
+      item.personId === group.ownerPersonId && item.role === 'workspace_manager' &&
+      item.status === 'active'
+    );
+    if (!ownerWorkspaceMembership) {
+      fail('missing_default_workspace_owner', 'Group owner must manage the default workspace');
+    }
   }
 
   const workspaceMemberKeys = new Set();
@@ -453,6 +477,53 @@ export function revokeAccountLink(state, linkId, revokedAt) {
   return replaceState(state, {
     personAccountLinks: state.personAccountLinks.map((item) =>
       item.linkId === id ? { ...item, status: 'revoked', revokedAt: timestamp } : item
+    )
+  });
+}
+
+export function setPlatformStatus(state, status) {
+  requireState(state);
+  requireEnum(status, ['active', 'suspended'], 'platform_status');
+  return replaceState(state, { platform: { ...state.platform, status } });
+}
+
+export function setPersonStatus(state, personId, status, updatedAt) {
+  requireState(state);
+  const id = requireId(personId, 'person_id');
+  requireEnum(status, PERSON_STATUSES, 'person_status');
+  const timestamp = requireTimestamp(updatedAt, 'updated_at');
+  if (!findBy(state.persons, 'personId', id)) fail('person_not_found', 'Person does not exist');
+  return replaceState(state, {
+    persons: state.persons.map((item) =>
+      item.personId === id ? { ...item, status, updatedAt: timestamp } : item
+    )
+  });
+}
+
+export function setGroupStatus(state, groupId, status, updatedAt) {
+  requireState(state);
+  const id = requireId(groupId, 'group_id');
+  requireEnum(status, GROUP_STATUSES, 'group_status');
+  const timestamp = requireTimestamp(updatedAt, 'updated_at');
+  if (!findBy(state.groups, 'groupId', id)) fail('group_not_found', 'Group does not exist');
+  return replaceState(state, {
+    groups: state.groups.map((item) =>
+      item.groupId === id ? { ...item, status, updatedAt: timestamp } : item
+    )
+  });
+}
+
+export function setWorkspaceStatus(state, workspaceId, status, updatedAt) {
+  requireState(state);
+  const id = requireId(workspaceId, 'workspace_id');
+  requireEnum(status, ['active', 'suspended', 'archived'], 'workspace_status');
+  const timestamp = requireTimestamp(updatedAt, 'updated_at');
+  if (!findBy(state.workspaces, 'workspaceId', id)) {
+    fail('workspace_not_found', 'Workspace does not exist');
+  }
+  return replaceState(state, {
+    workspaces: state.workspaces.map((item) =>
+      item.workspaceId === id ? { ...item, status, updatedAt: timestamp } : item
     )
   });
 }
@@ -676,6 +747,10 @@ export function setWorkspaceMembershipStatus(state, membershipId, status) {
   requireEnum(status, MEMBERSHIP_STATUSES, 'workspace_membership_status');
   const membership = findBy(state.workspaceMemberships, 'membershipId', id);
   if (!membership) fail('workspace_membership_not_found', 'Workspace membership does not exist');
+  const workspace = findBy(state.workspaces, 'workspaceId', membership.workspaceId);
+  if (workspace.ownerPersonId === membership.personId && status !== 'active') {
+    fail('workspace_owner_transfer_required', 'Transfer workspace ownership before suspending its owner membership');
+  }
   return replaceState(state, {
     workspaceMemberships: state.workspaceMemberships.map((item) =>
       item.membershipId === id ? { ...item, status } : item
@@ -819,6 +894,7 @@ export function evaluateAuthorization(state, request) {
   const normalizedRequest = { ...request, evaluatedAt };
   const deny = (reason) => makeDecision(normalizedRequest, false, reason, scopeType, scopeId);
 
+  if (state.platform.status !== 'active') return deny('platform_not_active');
   if (request.session.authenticated !== true) return deny('session_required');
   const personId = requireId(request.session.personId, 'session_person_id');
   const accountId = requireId(request.session.accountId, 'session_account_id');
