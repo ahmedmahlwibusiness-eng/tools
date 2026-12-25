@@ -3,7 +3,8 @@
 - تاريخ التحديث: 2026-12-26
 - المستودع: `ahmedmahlwibusiness-eng/tools`
 - الفرع: `preview/platform-core-phase3`
-- آخر Commit: `3b7c666023e0c570f9bfac4a9dc6abc9bd75a389`
+- آخر Commit تنفيذي للكود الذي جرى اختباره ونشره كـPreview: `3b7c666023e0c570f9bfac4a9dc6abc9bd75a389`.
+- أُضيف هذا التقرير لاحقاً في commit توثيقي: `5195f64bd6586fbf3ac2f901bd3de0318d32f4b4`.
 - طلب المراجعة: [#95](https://github.com/ahmedmahlwibusiness-eng/tools/pull/95) — مفتوح ومسودة، غير مدمج.
 - حالة `main`: ما زال عند `57e2199a0010e40e4b1c2a43b3a67307daaeef03` ولم يتغير.
 
