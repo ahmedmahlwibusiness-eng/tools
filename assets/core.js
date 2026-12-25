@@ -709,13 +709,13 @@ var APPEARANCE_FONTS={
  "تشانغا":{family:"Changa",query:"Changa:wght@400;600;700"}
 };
 var APPEARANCE_PRESETS={
- growth:{name:"فولاذي",base:"#f2f5f8",primary:"#315b86",secondary:"#26766f",warm:"#8a6528",top:"#203b56"},
- emerald:{name:"زمردي",base:"#f1f7f4",primary:"#176b53",secondary:"#176b7a",warm:"#8a6a24",top:"#104b3f"},
- sand:{name:"ترابي",base:"#f7f3ea",primary:"#80572f",secondary:"#965b32",warm:"#92511f",top:"#654323"},
- royal:{name:"ملكي",base:"#f4f2fa",primary:"#51417f",secondary:"#3f5b95",warm:"#91601e",top:"#392d60"},
- rose:{name:"عنابي",base:"#f8f2f4",primary:"#783b4e",secondary:"#824c76",warm:"#99562e",top:"#552b3b"},
- ocean:{name:"محيطي",base:"#f0f5f8",primary:"#1f5e83",secondary:"#176f7d",warm:"#96512a",top:"#17445f"},
- forest:{name:"غابي",base:"#f2f6f0",primary:"#3f674b",secondary:"#356b69",warm:"#826228",top:"#2c4b36"}
+ growth:{name:"فولاذي",base:"#f2f5f8",surface:"#ffffff",nightBase:"#111d29",nightSurface:"#1b2b3a",primary:"#315b86",secondary:"#26766f",warm:"#8a6528",top:"#203b56"},
+ emerald:{name:"زمردي",base:"#f1f7f4",surface:"#ffffff",nightBase:"#10211f",nightSurface:"#1a302c",primary:"#176b53",secondary:"#176b7a",warm:"#8a6a24",top:"#104b3f"},
+ sand:{name:"ترابي",base:"#f7f3ea",surface:"#fffdf7",nightBase:"#211b14",nightSurface:"#2d251b",primary:"#80572f",secondary:"#965b32",warm:"#92511f",top:"#654323"},
+ royal:{name:"ملكي",base:"#f4f2fa",surface:"#ffffff",nightBase:"#191727",nightSurface:"#26223a",primary:"#51417f",secondary:"#3f5b95",warm:"#91601e",top:"#392d60"},
+ rose:{name:"عنابي",base:"#f8f2f4",surface:"#ffffff",nightBase:"#21171c",nightSurface:"#30212a",primary:"#783b4e",secondary:"#824c76",warm:"#99562e",top:"#552b3b"},
+ ocean:{name:"محيطي",base:"#f0f5f8",surface:"#ffffff",nightBase:"#101d27",nightSurface:"#192d3a",primary:"#1f5e83",secondary:"#176f7d",warm:"#96512a",top:"#17445f"},
+ forest:{name:"غابي",base:"#f2f6f0",surface:"#ffffff",nightBase:"#142017",nightSurface:"#203025",primary:"#3f674b",secondary:"#356b69",warm:"#826228",top:"#2c4b36"}
 };
 var DEFAULT_APPEARANCE={mode:"light",preset:"growth",font:"بلكس",headFont:"لاليزار",logoFont:"لاليزار",size:100,lh:"1.9",backgroundMode:"grad"};
 var appearancePrefs=null,appearancePrefsAccount="",appearancePrefsLoaded=false,appearanceSaveTimer=null,appearanceLoadSequence=0;
@@ -916,7 +916,7 @@ function appearancePanel(){
   presets.appendChild(el("button",{
    type:"button","class":"appearance-preset","data-preset":key,
    "aria-label":"ثيم "+p.name,title:p.name,
-   style:"--preset-base:"+p.base+";--preset-a:"+p.primary+";--preset-b:"+p.secondary+";--preset-c:"+p.warm,
+   style:"--preset-base:"+p.base+";--preset-surface:"+p.surface+";--preset-night-base:"+p.nightBase+";--preset-night-surface:"+p.nightSurface+";--preset-c:"+p.warm,
    onclick:function(){
     saved.preset=key;delete saved.color;delete saved.secondaryColor;delete saved.warmColor;
     colorInputs.color.value=p.primary;colorInputs.secondaryColor.value=p.secondary;colorInputs.warmColor.value=p.warm;
@@ -990,11 +990,11 @@ function appearancePanel(){
  ],true));
  panel.appendChild(section("الثيمات والألوان","ألوان جاهزة أو تخصيص يدوي",[
   el("div",{"class":"appearance-theme-group"},[
-   el("b",{text:"اختر ثيماً لونياً — التوزيع ثابت 60% / 30% / 10%"}),presets
+   el("b",{text:"معاينة توزيع المساحات: خلفية 60% / بطاقات 30% / إبراز 10%. الألوان الزاهية للأزرار والروابط."}),presets
   ]),
   el("div",{"class":"appearance-colors"},[
-   color("color","اللون المساند (30%)",APPEARANCE_PRESETS[saved.preset||"growth"].primary),
-   color("secondaryColor","درجة إضافية من اللون المساند",APPEARANCE_PRESETS[saved.preset||"growth"].secondary),
+   color("color","اللون الأساسي للأزرار والروابط",APPEARANCE_PRESETS[saved.preset||"growth"].primary),
+   color("secondaryColor","لون ثانوي للعناصر",APPEARANCE_PRESETS[saved.preset||"growth"].secondary),
    color("warmColor","لون لفت الانتباه (10%)",APPEARANCE_PRESETS[saved.preset||"growth"].warm)
   ])
  ],false));
