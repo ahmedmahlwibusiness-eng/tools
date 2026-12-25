@@ -67,6 +67,7 @@ export class CustodyStore {
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS ix_custody_records_type ON custody_records(entity_type,is_deleted,created_at)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS ix_custody_records_status ON custody_records(entity_type,status,is_deleted)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS ix_custody_records_page ON custody_records(entity_type,is_deleted,created_at DESC,record_id DESC)");
     this.sql.exec(`CREATE TABLE IF NOT EXISTS custody_permissions (
       actor_key TEXT PRIMARY KEY,
       actor_name TEXT NOT NULL,
@@ -160,9 +161,69 @@ export class CustodyStore {
   }
   listRecords(kind,includeDeleted=false){
     const rows=includeDeleted
-      ? this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? ORDER BY created_at DESC LIMIT 1000",kind).toArray()
-      : this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? AND is_deleted = 0 ORDER BY created_at DESC LIMIT 1000",kind).toArray();
+      ? this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? ORDER BY created_at DESC,record_id DESC LIMIT 1000",kind).toArray()
+      : this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? AND is_deleted = 0 ORDER BY created_at DESC,record_id DESC LIMIT 1000",kind).toArray();
     return rows.map(row=>this.rowToRecord(row));
+  }
+  listAllRecords(kind,includeDeleted=false){
+    const rows=includeDeleted
+      ? this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? ORDER BY created_at DESC,record_id DESC",kind).toArray()
+      : this.sql.exec("SELECT * FROM custody_records WHERE entity_type = ? AND is_deleted = 0 ORDER BY created_at DESC,record_id DESC",kind).toArray();
+    return rows.map(row=>this.rowToRecord(row));
+  }
+  recordSummary(){
+    const rows=this.sql.exec("SELECT entity_type,status,COUNT(*) AS total FROM custody_records WHERE is_deleted=0 GROUP BY entity_type,status").toArray();
+    const summary={employees:0,items:0,documents:0,draftDocuments:0,submittedDocuments:0,returnedDocuments:0,approvedDocuments:0,cancelledDocuments:0};
+    for(const row of rows){
+      const total=Number(row.total)||0;
+      if(row.entity_type==="employees") summary.employees+=total;
+      else if(row.entity_type==="items") summary.items+=total;
+      else if(row.entity_type==="documents"){
+        summary.documents+=total;
+        if(row.status==="draft") summary.draftDocuments+=total;
+        else if(row.status==="submitted") summary.submittedDocuments+=total;
+        else if(row.status==="returned") summary.returnedDocuments+=total;
+        else if(row.status==="approved") summary.approvedDocuments+=total;
+        else if(row.status==="cancelled") summary.cancelledDocuments+=total;
+      }
+    }
+    return summary;
+  }
+  listRecordsPage(kind,input,actor,permissions){
+    const includeDeleted=input.includeDeleted===true&&actor.isAdmin;
+    const rawLimit=Number(input.limit);
+    const limit=Number.isFinite(rawLimit)&&rawLimit>0?Math.min(200,Math.max(20,Math.floor(rawLimit))):100;
+    const conditions=["entity_type = ?"],params=[kind];
+    if(!includeDeleted) conditions.push("is_deleted = 0");
+    if(kind==="documents"&&!actor.isAdmin&&!permissions.includes("documents.approve")){conditions.push("created_by = ?");params.push(actor.key);}
+    const status=cleanText(input.status,20);
+    if(status){
+      if(kind!=="documents"||!["draft","submitted","returned","approved","cancelled"].includes(status)) fail("حالة التصفية غير صالحة.");
+      conditions.push("status = ?");params.push(status);
+    }
+    const search=cleanText(input.search,80).replace(/[%_]/g,"");
+    if(search){
+      const pattern="%"+search+"%";
+      conditions.push("(record_id LIKE ? OR payload_json LIKE ?)");
+      params.push(pattern,pattern);
+    }
+    const baseWhere=" WHERE "+conditions.join(" AND ");
+    const countRow=this.sql.exec("SELECT COUNT(*) AS total FROM custody_records"+baseWhere,...params).toArray()[0];
+    const pageConditions=conditions.slice(),pageParams=params.slice();
+    if(input.cursor!==undefined&&input.cursor!==null){
+      if(typeof input.cursor!=="object"||Array.isArray(input.cursor)) fail("مؤشر الصفحة غير صالح.");
+      const cursorCreatedAt=cleanText(input.cursor.createdAt,40),cursorId=cleanText(input.cursor.id,100);
+      if(!cursorCreatedAt||!cursorId) fail("مؤشر الصفحة غير مكتمل.");
+      pageConditions.push("(created_at < ? OR (created_at = ? AND record_id < ?))");
+      pageParams.push(cursorCreatedAt,cursorCreatedAt,cursorId);
+    }
+    const rows=this.sql.exec("SELECT * FROM custody_records WHERE "+pageConditions.join(" AND ")+" ORDER BY created_at DESC,record_id DESC LIMIT ?",...pageParams,limit+1).toArray();
+    const hasMore=rows.length>limit;
+    if(hasMore) rows.pop();
+    const records=rows.map(row=>this.rowToRecord(row));
+    const last=rows[rows.length-1];
+    return {records,total:Number(countRow&&countRow.total||0),limit,hasMore,
+      nextCursor:hasMore&&last?{createdAt:last.created_at,id:last.record_id}:null};
   }
   backfillSystemSerials(){
     const rows=this.sql.exec("SELECT record_id,payload_json FROM custody_records WHERE entity_type='documents' ORDER BY created_at ASC,record_id ASC").toArray();
@@ -784,12 +845,7 @@ export class CustodyStore {
       }
       if(command==="bootstrap"){
         const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents");
-        const summary={employees:employees.length,items:items.length,documents:documents.length,
-          draftDocuments:documents.filter(x=>x.status==="draft").length,
-          submittedDocuments:documents.filter(x=>x.status==="submitted").length,
-          returnedDocuments:documents.filter(x=>x.status==="returned").length,
-          approvedDocuments:documents.filter(x=>x.status==="approved").length,
-          cancelledDocuments:documents.filter(x=>x.status==="cancelled").length};
+        const summary=this.recordSummary();
         const visibleDocuments=actor.isAdmin||perms.includes("documents.approve")?documents:documents.filter(x=>x.createdBy===actor.key);
         return this.response({ok:true,actor:{key:actor.key,name:actor.name,isAdmin:actor.isAdmin},permissions:perms,summary,
           employees:perms.includes("employees.view")||actor.isAdmin?employees:[],
@@ -841,7 +897,7 @@ export class CustodyStore {
         if(!employeeId) fail("حدد الموظف لمعرفة الأصناف الموجودة في عهدته.");
         this.getRecord(employeeId,"employees");
         const balances=this.balances();
-        const availableItems=this.listRecords("items").map(item=>({
+        const availableItems=this.listAllRecords("items").map(item=>({
           ...item,
           availableQuantity:Number(balances.get(employeeId+"|"+item.id)||0)
         })).filter(item=>item.availableQuantity>0.000001);
@@ -851,12 +907,8 @@ export class CustodyStore {
         const kind=String(input.entity||"");
         if(!["employees","items","documents"].includes(kind)) fail("نوع القائمة غير صالح.");
         this.require(actor,perms,kind+".view");
-        const includeDeleted=input.includeDeleted===true && actor.isAdmin;
-        let records=this.listRecords(kind,includeDeleted);
-        if(kind==="documents" && !actor.isAdmin && !perms.includes("documents.approve")) {
-          records=records.filter(record=>record.createdBy===actor.key);
-        }
-        return this.response({ok:true,records},200);
+        const page=this.listRecordsPage(kind,input,actor,perms);
+        return this.response({ok:true,...page},200);
       }
       if(command==="create"){
         const kind=String(input.entity||"");
@@ -1190,7 +1242,7 @@ export class CustodyStore {
       }
       if(command==="employee_statements"){
         this.require(actor,perms,"reports.view");
-        const employees=input.allEmployees===true?this.listRecords("employees"):[];
+        const employees=input.allEmployees===true?this.listAllRecords("employees"):[];
         const employeeIds=input.allEmployees===true?employees.map(employee=>employee.id):
           (Array.isArray(input.employeeIds)?input.employeeIds.map(id=>cleanText(id,100)).filter(Boolean):[]);
         if(!employeeIds.length) fail("حدد موظفاً واحداً على الأقل أو اختر جميع الموظفين.");
@@ -1199,7 +1251,7 @@ export class CustodyStore {
       }
       if(command==="employee_balance_summary"){
         this.require(actor,perms,"reports.view");
-        const employees=this.listRecords("employees");
+        const employees=this.listAllRecords("employees");
         const statements=this.employeeStatements(employees.map(employee=>employee.id),"","",false);
         const byId=new Map(statements.map(statement=>[statement.employee.id,statement]));
         const CURRENCIES=["YER","SAR","UNSPECIFIED"];
@@ -1218,15 +1270,13 @@ export class CustodyStore {
       }
       if(command==="reports"){
         this.require(actor,perms,"reports.view");
-        const employees=this.listRecords("employees"),items=this.listRecords("items"),documents=this.listRecords("documents");
-        const approved=documents.filter(x=>x.status==="approved"),drafts=documents.filter(x=>x.status==="draft");
-        const balances=this.balances(),outstanding=[];
+        const counts=this.recordSummary(),balances=this.balances(),outstanding=[];
         for(const [key,quantity] of balances.entries()) if(quantity>0.000001){
           const [employeeId,itemId]=key.split("|");
           outstanding.push({employeeId,itemId,quantity});
         }
-        return this.response({ok:true,summary:{employees:employees.length,items:items.length,documents:documents.length,
-          approved:approved.length,drafts:drafts.length,outstandingLines:outstanding.length}},200);
+        return this.response({ok:true,summary:{employees:counts.employees,items:counts.items,documents:counts.documents,
+          approved:counts.approvedDocuments,drafts:counts.draftDocuments,outstandingLines:outstanding.length}},200);
       }
       fail("الأمر غير معروف.",404);
     }catch(error){

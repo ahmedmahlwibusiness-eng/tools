@@ -3793,3 +3793,12 @@ dialog.custody-item-picker-dialog{
   background:#e0edf8!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
  }
 }
+
+/* Server-side custody list search and cursor pagination */
+.custody-list-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.custody-list-search{flex:1 1 260px;min-width:190px;max-width:520px;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.custody-list-search:focus{outline:2px solid color-mix(in srgb,var(--c1,#4338ca) 25%,transparent);border-color:var(--c1,#4338ca)}
+.custody-pagination{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;padding:.7rem .2rem 0;color:var(--muted);font-size:.82rem}
+.custody-pagination button{border:1px solid var(--c1,#4338ca);border-radius:9px;padding:.55rem .9rem;background:var(--c1,#4338ca);color:#fff;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}
+.custody-pagination button:disabled{opacity:.55;cursor:wait}
+@media(max-width:640px){.custody-list-controls{align-items:stretch}.custody-list-controls button{flex:1}.custody-pagination{align-items:stretch}.custody-pagination button{width:100%}}
