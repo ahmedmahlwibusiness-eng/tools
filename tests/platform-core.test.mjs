@@ -443,7 +443,7 @@ test('suspending the platform, person or group denies authorization', () => {
   state = setWorkspaceStatus(state, 'ws-default-a', 'archived', NOW);
   assert.equal(
     evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view')).reasonCode,
-    'workspace_not_in_group'
+    'workspace_not_active'
   );
 });
 
@@ -515,4 +515,51 @@ test('v2 schema documents core relationships while v1 remains intact', async () 
   assert.ok(schema.properties.groups && schema.properties.workspaces && schema.properties.permissionGrants);
   assert.equal(schema.$defs.group.properties.sharingBetweenGroupsEnabled.const, false);
   assert.deepEqual(legacy.properties.contractVersion.const, '1.0.0');
+});
+
+
+test('administrative account linking requires a platform owner attestation', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'verifier');
+  state = person(state, 'target');
+  state = account(state, 'target-account');
+  const attestation = {
+    linkId: 'admin-link',
+    personId: 'target',
+    accountId: 'target-account',
+    verification: {
+      method: 'admin_attestation',
+      verifiedBy: 'verifier',
+      verifiedAt: NOW
+    }
+  };
+  assert.throws(
+    () => linkAccountToPerson(state, attestation),
+    { code: 'platform_attestation_not_authorized' }
+  );
+  state = assignPlatformRole(state, {
+    assignmentId: 'verifier-owner-role',
+    personId: 'verifier',
+    role: 'platform_owner',
+    createdAt: NOW
+  });
+  state = linkAccountToPerson(state, attestation);
+  assert.equal(state.personAccountLinks[0].status, 'active');
+});
+
+test('inactive accounts cannot be linked to a person', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'target');
+  state = account(state, 'inactive-account');
+  state = setAccountStatus(state, 'inactive-account', 'suspended');
+  assert.throws(() => linkAccountToPerson(state, {
+    linkId: 'inactive-link',
+    personId: 'target',
+    accountId: 'inactive-account',
+    verification: {
+      method: 'dual_account_proof',
+      verifiedBy: 'target',
+      verifiedAt: NOW
+    }
+  }), { code: 'account_not_active' });
 });
