@@ -8,9 +8,9 @@ var PAGE_PATHS=[
  ['index.html','الرئيسية'],['system-intelligence.html','مركز ذكاء النظام'],['about.html','حول المركز'],['account-tree.html','منشئ الأشجار'],
  ['admin.html','لوحة الإدارة'],['academy.html','أكاديمية الموظفين'],['academy-verify.html','التحقق من الشهادات'],
  ['budget.html','الموازنة التقديرية'],['budget-reports.html','تقارير الموازنة'],['pdf-to-excel.html','تحويل PDF إلى Excel'],
- ['image-to-text.html','استخراج النص من الصور'],['reconcile.html','مطابقة الملفات'],['transfer-memos.html','مذكرات التحويل'],['forms-center.html','مركز النماذج والمستندات'],
- ['overtime.html','الأجر الإضافي'],['org-chart.html','الهيكل التنظيمي'],['member-status.html','حالة العضوية'],
- ['ai-studio.html','استوديو الذكاء الاصطناعي'],['ai-tool.html','أدوات الذكاء الاصطناعي'],['chat.html','مركز التواصل'],
+ ['image-to-text.html','استخراج النص من الصور'],['reconcile.html','مطابقة الملفات'],['transfer-memos.html','مذكرات التحويل'],['forms-center.html','مركز النماذج والمستندات'],['team-tasks.html','إدارة التكليفات المشتركة'],
+ ['overtime.html','الأجر الإضافي'],['overtime-beta.html','معاينة الأجر الإضافي — بيتا'],['org-chart.html','الهيكل التنظيمي'],['member-status.html','حالة العضوية'],['custody.html','إدارة عهد الموظفين'],
+ ['ai-studio.html','استوديو الذكاء الاصطناعي'],['ai-tool.html','أدوات الذكاء الاصطناعي'],['chat.html','مركز التواصل'],['ai-chat.html','المساعد الذكي الموحد'],
  ['whiteboard.html','السبورة الذكية'],['certificate-designer.html','مصمم الشهادات'],['privacy.html','الخصوصية'],
  ['login.html','تسجيل الدخول'],['admin-recovery.html','استرداد الإدارة'],['owner-password-recovery.html','استرداد المالك']
 ];
