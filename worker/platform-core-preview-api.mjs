@@ -93,9 +93,10 @@ async function readJson(request) {
 
 function errorStatus(error) {
   const code = String(error && error.code || '');
-  if (/owner_required|attestation_not_authorized|bootstrap_not_authorized/.test(code)) return 403;
+  if (/platform_owner_link_required|owner_required|attestation_not_authorized|bootstrap_not_authorized/.test(code)) return 403;
   if (/not_found/.test(code)) return 404;
-  if (/duplicate|already_|conflict/.test(code)) return 409;
+  if (/platform_bootstrap_required|duplicate|already_|conflict/.test(code)) return 409;
+  if (/actor_identity_missing/.test(code)) return 401;
   if (/database_|preview_database|preview_marker/.test(code)) return 503;
   if (/invalid_|unsupported_|mismatch|orphan_|scope_|membership_|person_not_active|group_not_active|workspace_not_active|account_not_active|owner_transfer_required/.test(code)) return 400;
   return 500;
