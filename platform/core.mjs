@@ -1,0 +1,920 @@
+export const PLATFORM_CONTRACT_VERSION = '2.0.0';
+export const AUTHORIZATION_POLICY_ID = 'center-authz-v2';
+
+export const GROUP_ROLES = Object.freeze([
+  'group_owner', 'group_admin', 'group_manager', 'group_member', 'group_guest'
+]);
+export const WORKSPACE_ROLES = Object.freeze([
+  'workspace_manager', 'workspace_member', 'workspace_guest'
+]);
+export const PERMISSION_ACTIONS = Object.freeze([
+  'tool.open',
+  'records.view',
+  'records.create',
+  'records.edit',
+  'records.delete',
+  'workflow.submit',
+  'workflow.approve',
+  'sharing.manage',
+  'members.manage',
+  'workspace.settings.manage',
+  'audit.view'
+]);
+
+const ACCOUNT_TYPES = Object.freeze(['firebase', 'internal']);
+const PROVIDERS = Object.freeze(['firebase', 'internal']);
+const PERSON_STATUSES = Object.freeze(['active', 'pending', 'suspended', 'deleted']);
+const ACCOUNT_STATUSES = Object.freeze(['active', 'pending', 'suspended', 'deleted']);
+const GROUP_STATUSES = Object.freeze(['active', 'suspended', 'archived']);
+const MEMBERSHIP_STATUSES = Object.freeze(['active', 'pending', 'suspended', 'revoked']);
+const WORKSPACE_TYPES = Object.freeze(['general', 'department', 'project', 'team', 'personal']);
+const WORKSPACE_VISIBILITY = Object.freeze(['group_members', 'members_only', 'private']);
+const LINK_METHODS = Object.freeze(['dual_account_proof', 'admin_attestation']);
+const PLATFORM_ROLES = Object.freeze(['platform_owner', 'platform_assistant']);
+const EMPLOYMENT_STATUSES = Object.freeze(['active', 'ended', 'suspended']);
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+const COLLECTIONS = Object.freeze([
+  'persons',
+  'accounts',
+  'providerIdentities',
+  'personAccountLinks',
+  'platformRoleAssignments',
+  'employmentRecords',
+  'groups',
+  'groupMemberships',
+  'workspaces',
+  'workspaceMemberships',
+  'toolAvailability',
+  'permissionGrants'
+]);
+
+function fail(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  throw error;
+}
+
+function requireObject(value, label) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    fail('invalid_' + label, label + ' must be an object');
+  }
+  return value;
+}
+
+function requireId(value, label) {
+  if (typeof value !== 'string' || !ID_PATTERN.test(value)) {
+    fail('invalid_' + label, label + ' must be a stable non-empty identifier');
+  }
+  return value;
+}
+
+function requireText(value, label, maxLength = 120) {
+  if (typeof value !== 'string') fail('invalid_' + label, label + ' must be text');
+  const normalized = value.trim();
+  if (!normalized || normalized.length > maxLength) {
+    fail('invalid_' + label, label + ' is empty or too long');
+  }
+  return normalized;
+}
+
+function requireTimestamp(value, label) {
+  if (typeof value !== 'string') fail('invalid_' + label, label + ' must be an ISO timestamp');
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString() !== value) {
+    fail('invalid_' + label, label + ' must be a normalized ISO timestamp');
+  }
+  return value;
+}
+
+function requireEnum(value, allowed, label) {
+  if (!allowed.includes(value)) fail('invalid_' + label, label + ' is not supported');
+  return value;
+}
+
+function findBy(collection, key, value) {
+  return collection.find((entry) => entry[key] === value);
+}
+
+function assertUnique(collection, key, label) {
+  const seen = new Set();
+  for (const item of collection) {
+    const value = item[key];
+    if (seen.has(value)) fail('duplicate_' + label, label + ' must be unique');
+    seen.add(value);
+  }
+}
+
+function requireState(state) {
+  requireObject(state, 'state');
+  if (state.contractVersion !== PLATFORM_CONTRACT_VERSION) {
+    fail('unsupported_contract_version', 'The platform snapshot version is not supported');
+  }
+  for (const collection of COLLECTIONS) {
+    if (!Array.isArray(state[collection])) fail('invalid_state_collection', collection + ' must be an array');
+  }
+  requireObject(state.platform, 'platform');
+  return state;
+}
+
+function replaceState(state, patches) {
+  const next = { ...state, ...patches };
+  assertPlatformState(next);
+  return next;
+}
+
+function addToState(state, collection, entity) {
+  return replaceState(state, { [collection]: [...state[collection], entity] });
+}
+
+function requirePerson(state, personId, active = true) {
+  const person = findBy(state.persons, 'personId', personId);
+  if (!person) fail('person_not_found', 'Person does not exist');
+  if (active && person.status !== 'active') fail('person_not_active', 'Person is not active');
+  return person;
+}
+
+function requireGroup(state, groupId, active = true) {
+  const group = findBy(state.groups, 'groupId', groupId);
+  if (!group) fail('group_not_found', 'Group does not exist');
+  if (active && group.status !== 'active') fail('group_not_active', 'Group is not active');
+  return group;
+}
+
+function requireGroupMembership(state, groupId, personId, active = true) {
+  const membership = state.groupMemberships.find((item) =>
+    item.groupId === groupId && item.personId === personId
+  );
+  if (!membership) fail('group_membership_not_found', 'Group membership does not exist');
+  if (active && membership.status !== 'active') {
+    fail('group_membership_not_active', 'Group membership is not active');
+  }
+  return membership;
+}
+
+function requireWorkspace(state, workspaceId, groupId, active = true) {
+  const workspace = findBy(state.workspaces, 'workspaceId', workspaceId);
+  if (!workspace || workspace.groupId !== groupId) {
+    fail('workspace_not_in_group', 'Workspace does not belong to the selected group');
+  }
+  if (active && workspace.status !== 'active') fail('workspace_not_active', 'Workspace is not active');
+  return workspace;
+}
+
+export function createEmptyPlatformState({ platformId, createdAt }) {
+  const state = {
+    contractVersion: PLATFORM_CONTRACT_VERSION,
+    platform: {
+      platformId: requireId(platformId, 'platform_id'),
+      status: 'active',
+      createdAt: requireTimestamp(createdAt, 'created_at')
+    },
+    persons: [],
+    accounts: [],
+    providerIdentities: [],
+    personAccountLinks: [],
+    platformRoleAssignments: [],
+    employmentRecords: [],
+    groups: [],
+    groupMemberships: [],
+    workspaces: [],
+    workspaceMemberships: [],
+    toolAvailability: [],
+    permissionGrants: []
+  };
+  assertPlatformState(state);
+  return state;
+}
+
+export function assertPlatformState(state) {
+  requireState(state);
+  const idFields = {
+    persons: 'personId',
+    accounts: 'accountId',
+    providerIdentities: 'providerIdentityId',
+    personAccountLinks: 'linkId',
+    platformRoleAssignments: 'assignmentId',
+    employmentRecords: 'employmentId',
+    groups: 'groupId',
+    groupMemberships: 'membershipId',
+    workspaces: 'workspaceId',
+    workspaceMemberships: 'membershipId',
+    toolAvailability: 'availabilityId',
+    permissionGrants: 'grantId'
+  };
+  for (const [collection, key] of Object.entries(idFields)) {
+    for (const item of state[collection]) requireObject(item, collection + '_item');
+    assertUnique(state[collection], key, collection + '_' + key);
+  }
+
+  const personIds = new Set(state.persons.map((item) => item.personId));
+  const accountIds = new Set(state.accounts.map((item) => item.accountId));
+  const groupIds = new Set(state.groups.map((item) => item.groupId));
+  const workspaceIds = new Set(state.workspaces.map((item) => item.workspaceId));
+  const providerKeys = new Set();
+
+  for (const identity of state.providerIdentities) {
+    if (!accountIds.has(identity.accountId)) fail('orphan_provider_identity', 'Provider identity has no account');
+    const key = identity.provider + ':' + identity.providerSubject;
+    if (providerKeys.has(key)) fail('duplicate_provider_subject', 'Provider subject is already assigned');
+    providerKeys.add(key);
+  }
+
+  const activeLinkedAccounts = new Set();
+  for (const link of state.personAccountLinks) {
+    if (!personIds.has(link.personId) || !accountIds.has(link.accountId)) {
+      fail('orphan_person_account_link', 'Person-account link references a missing entity');
+    }
+    if (link.status === 'active') {
+      if (activeLinkedAccounts.has(link.accountId)) {
+        fail('account_linked_to_multiple_people', 'An active account may belong to only one person');
+      }
+      activeLinkedAccounts.add(link.accountId);
+    }
+  }
+
+  for (const assignment of state.platformRoleAssignments) {
+    if (!personIds.has(assignment.personId)) fail('orphan_platform_role', 'Platform role references a missing person');
+  }
+
+  for (const employment of state.employmentRecords) {
+    if (!personIds.has(employment.personId) || !groupIds.has(employment.groupId)) {
+      fail('orphan_employment_record', 'Employment record references a missing person or group');
+    }
+  }
+
+  const groupMemberKeys = new Set();
+  for (const membership of state.groupMemberships) {
+    if (!groupIds.has(membership.groupId) || !personIds.has(membership.personId)) {
+      fail('orphan_group_membership', 'Group membership references a missing entity');
+    }
+    const key = membership.groupId + ':' + membership.personId;
+    if (groupMemberKeys.has(key)) fail('duplicate_group_person_membership', 'Person already has a membership in this group');
+    groupMemberKeys.add(key);
+  }
+
+  const defaultWorkspaceCounts = new Map();
+  for (const workspace of state.workspaces) {
+    if (!groupIds.has(workspace.groupId) || !personIds.has(workspace.ownerPersonId)) {
+      fail('orphan_workspace', 'Workspace references a missing group or owner');
+    }
+    if (workspace.isDefault) {
+      defaultWorkspaceCounts.set(workspace.groupId, (defaultWorkspaceCounts.get(workspace.groupId) || 0) + 1);
+      if (workspace.visibility !== 'group_members' || workspace.type !== 'general') {
+        fail('invalid_default_workspace', 'The default workspace must be general and group-visible');
+      }
+    } else if (workspace.visibility === 'group_members') {
+      fail('non_default_group_visibility', 'Only the default workspace may be visible to all group members');
+    }
+  }
+
+  for (const group of state.groups) {
+    if (!personIds.has(group.ownerPersonId)) fail('orphan_group_owner', 'Group owner does not exist');
+    if (defaultWorkspaceCounts.get(group.groupId) !== 1) {
+      fail('invalid_group_default_workspace', 'Each group must have exactly one default workspace');
+    }
+    const defaultWorkspace = findBy(state.workspaces, 'workspaceId', group.defaultWorkspaceId);
+    if (!defaultWorkspace || defaultWorkspace.groupId !== group.groupId || !defaultWorkspace.isDefault) {
+      fail('invalid_group_default_workspace', 'Group default workspace reference is invalid');
+    }
+    const ownerMembership = state.groupMemberships.find((item) =>
+      item.groupId === group.groupId && item.personId === group.ownerPersonId &&
+      item.role === 'group_owner' && item.status === 'active'
+    );
+    if (!ownerMembership) fail('missing_group_owner_membership', 'Group owner must have an active owner membership');
+  }
+
+  const workspaceMemberKeys = new Set();
+  for (const membership of state.workspaceMemberships) {
+    if (!groupIds.has(membership.groupId) || !workspaceIds.has(membership.workspaceId) ||
+        !personIds.has(membership.personId)) {
+      fail('orphan_workspace_membership', 'Workspace membership references a missing entity');
+    }
+    const workspace = findBy(state.workspaces, 'workspaceId', membership.workspaceId);
+    const groupMembership = state.groupMemberships.find((item) =>
+      item.groupId === membership.groupId && item.personId === membership.personId
+    );
+    if (workspace.groupId !== membership.groupId || !groupMembership) {
+      fail('workspace_membership_scope_mismatch', 'Workspace membership is outside the person group membership');
+    }
+    const key = membership.workspaceId + ':' + membership.personId;
+    if (workspaceMemberKeys.has(key)) fail('duplicate_workspace_person_membership', 'Person already has a membership in this workspace');
+    workspaceMemberKeys.add(key);
+  }
+
+  const availabilityKeys = new Set();
+  for (const availability of state.toolAvailability) {
+    if (!groupIds.has(availability.groupId)) fail('orphan_tool_availability', 'Tool availability references a missing group');
+    if (availability.scopeType === 'group') {
+      if (availability.scopeId !== availability.groupId) {
+        fail('tool_availability_scope_mismatch', 'Group availability scope must equal groupId');
+      }
+    } else if (availability.scopeType === 'workspace') {
+      const workspace = findBy(state.workspaces, 'workspaceId', availability.scopeId);
+      if (!workspace || workspace.groupId !== availability.groupId) {
+        fail('tool_availability_scope_mismatch', 'Workspace availability must reference a workspace in the same group');
+      }
+    } else {
+      fail('invalid_tool_availability_scope', 'Unsupported tool availability scope');
+    }
+    const key = availability.scopeType + ':' + availability.scopeId + ':' + availability.toolId;
+    if (availabilityKeys.has(key)) fail('duplicate_tool_availability', 'Tool availability is duplicated for this scope');
+    availabilityKeys.add(key);
+  }
+
+  const grantKeys = new Set();
+  for (const grant of state.permissionGrants) {
+    if (!groupIds.has(grant.groupId)) fail('orphan_permission_grant', 'Permission grant references a missing group');
+    if (grant.scopeType === 'group') {
+      if (grant.scopeId !== grant.groupId) fail('permission_scope_mismatch', 'Group grant scope must equal groupId');
+      if (grant.subjectType === 'workspace_role') {
+        fail('invalid_permission_subject', 'Workspace role cannot grant group-scoped actions');
+      }
+      if (grant.subjectType === 'group_role' && !GROUP_ROLES.includes(grant.subjectId)) {
+        fail('invalid_permission_subject', 'Unsupported group role grant subject');
+      }
+    } else if (grant.scopeType === 'workspace') {
+      const workspace = findBy(state.workspaces, 'workspaceId', grant.scopeId);
+      if (!workspace || workspace.groupId !== grant.groupId) {
+        fail('permission_scope_mismatch', 'Workspace grant must reference a workspace in the same group');
+      }
+      if (grant.subjectType === 'group_role') {
+        fail('invalid_permission_subject', 'Group roles do not inherit into workspace scope');
+      }
+      if (grant.subjectType === 'workspace_role' && !WORKSPACE_ROLES.includes(grant.subjectId)) {
+        fail('invalid_permission_subject', 'Unsupported workspace role grant subject');
+      }
+    } else {
+      fail('invalid_permission_scope', 'Unsupported permission grant scope');
+    }
+    if (grant.subjectType === 'person' && !personIds.has(grant.subjectId)) {
+      fail('orphan_permission_subject', 'Permission grant references a missing person');
+    }
+    if (!PERMISSION_ACTIONS.includes(grant.action)) fail('invalid_permission_action', 'Unsupported permission action');
+    if (!['allow', 'deny'].includes(grant.effect)) fail('invalid_permission_effect', 'Unsupported permission effect');
+    const key = [
+      grant.groupId, grant.scopeType, grant.scopeId, grant.toolId, grant.action,
+      grant.subjectType, grant.subjectId, grant.resourceId || '', grant.effect, grant.status
+    ].join('|');
+    if (grantKeys.has(key)) fail('duplicate_permission_grant', 'Duplicate permission grant');
+    grantKeys.add(key);
+  }
+
+  return true;
+}
+
+export function registerPerson(state, input) {
+  requireState(state);
+  requireObject(input, 'person_input');
+  const person = {
+    personId: requireId(input.personId, 'person_id'),
+    displayName: requireText(input.displayName, 'display_name', 120),
+    status: requireEnum(input.status || 'active', PERSON_STATUSES, 'person_status'),
+    createdAt: requireTimestamp(input.createdAt, 'created_at'),
+    updatedAt: requireTimestamp(input.updatedAt || input.createdAt, 'updated_at')
+  };
+  if (findBy(state.persons, 'personId', person.personId)) fail('duplicate_person', 'Person already exists');
+  return addToState(state, 'persons', person);
+}
+
+export function registerAccount(state, input) {
+  requireState(state);
+  requireObject(input, 'account_input');
+  const accountType = requireEnum(input.accountType, ACCOUNT_TYPES, 'account_type');
+  const provider = requireEnum(input.provider, PROVIDERS, 'provider');
+  if (provider !== accountType) fail('account_provider_mismatch', 'Account type and provider must match');
+  const accountId = requireId(input.accountId, 'account_id');
+  const providerIdentityId = requireId(input.providerIdentityId, 'provider_identity_id');
+  const providerSubject = requireText(input.providerSubject, 'provider_subject', 200);
+  const createdAt = requireTimestamp(input.createdAt, 'created_at');
+  if (findBy(state.accounts, 'accountId', accountId)) fail('duplicate_account', 'Account already exists');
+  if (findBy(state.providerIdentities, 'providerIdentityId', providerIdentityId)) {
+    fail('duplicate_provider_identity_id', 'Provider identity id already exists');
+  }
+  if (state.providerIdentities.some((item) =>
+    item.provider === provider && item.providerSubject === providerSubject
+  )) fail('duplicate_provider_subject', 'Provider subject is already assigned');
+
+  const account = {
+    accountId,
+    accountType,
+    status: requireEnum(input.status || 'active', ACCOUNT_STATUSES, 'account_status'),
+    createdAt
+  };
+  const identity = {
+    providerIdentityId,
+    provider,
+    providerSubject,
+    accountId,
+    createdAt
+  };
+  return replaceState(state, {
+    accounts: [...state.accounts, account],
+    providerIdentities: [...state.providerIdentities, identity]
+  });
+}
+
+export function linkAccountToPerson(state, input) {
+  requireState(state);
+  requireObject(input, 'person_account_link_input');
+  const personId = requireId(input.personId, 'person_id');
+  const accountId = requireId(input.accountId, 'account_id');
+  requirePerson(state, personId, true);
+  if (!findBy(state.accounts, 'accountId', accountId)) fail('account_not_found', 'Account does not exist');
+  const verification = requireObject(input.verification, 'verification');
+  const method = requireEnum(verification.method, LINK_METHODS, 'verification_method');
+  const verifiedBy = requireId(verification.verifiedBy, 'verified_by');
+  requirePerson(state, verifiedBy, false);
+  const verifiedAt = requireTimestamp(verification.verifiedAt, 'verified_at');
+  if (state.personAccountLinks.some((item) => item.accountId === accountId && item.status === 'active')) {
+    fail('account_already_linked', 'Account already has an active person link');
+  }
+  const linkId = requireId(input.linkId, 'link_id');
+  if (findBy(state.personAccountLinks, 'linkId', linkId)) {
+    fail('duplicate_person_account_link', 'Link id already exists');
+  }
+  const link = {
+    linkId,
+    personId,
+    accountId,
+    verification: { method, verifiedBy, verifiedAt },
+    status: 'active'
+  };
+  return addToState(state, 'personAccountLinks', link);
+}
+
+export function revokeAccountLink(state, linkId, revokedAt) {
+  requireState(state);
+  const id = requireId(linkId, 'link_id');
+  const timestamp = requireTimestamp(revokedAt, 'revoked_at');
+  const link = findBy(state.personAccountLinks, 'linkId', id);
+  if (!link) fail('person_account_link_not_found', 'Person-account link does not exist');
+  if (link.status === 'revoked') return state;
+  return replaceState(state, {
+    personAccountLinks: state.personAccountLinks.map((item) =>
+      item.linkId === id ? { ...item, status: 'revoked', revokedAt: timestamp } : item
+    )
+  });
+}
+
+export function assignPlatformRole(state, input) {
+  requireState(state);
+  requireObject(input, 'platform_role_input');
+  const personId = requireId(input.personId, 'person_id');
+  requirePerson(state, personId, true);
+  const role = requireEnum(input.role, PLATFORM_ROLES, 'platform_role');
+  if (state.platformRoleAssignments.some((item) =>
+    item.personId === personId && item.role === role && item.status === 'active'
+  )) fail('duplicate_platform_role', 'Person already has this active platform role');
+  const assignment = {
+    assignmentId: requireId(input.assignmentId, 'assignment_id'),
+    personId,
+    role,
+    status: 'active',
+    createdAt: requireTimestamp(input.createdAt, 'created_at')
+  };
+  return addToState(state, 'platformRoleAssignments', assignment);
+}
+
+export function addEmploymentRecord(state, input) {
+  requireState(state);
+  requireObject(input, 'employment_input');
+  const personId = requireId(input.personId, 'person_id');
+  const groupId = requireId(input.groupId, 'group_id');
+  requirePerson(state, personId, false);
+  requireGroup(state, groupId, false);
+  const employeeNumber = input.employeeNumber == null
+    ? null
+    : requireText(input.employeeNumber, 'employee_number', 80);
+  const record = {
+    employmentId: requireId(input.employmentId, 'employment_id'),
+    personId,
+    groupId,
+    entityId: input.entityId == null ? null : requireId(input.entityId, 'entity_id'),
+    branchId: input.branchId == null ? null : requireId(input.branchId, 'branch_id'),
+    employeeNumber,
+    jobTitle: input.jobTitle == null ? '' : requireText(input.jobTitle, 'job_title', 120),
+    department: input.department == null ? '' : requireText(input.department, 'department', 120),
+    status: requireEnum(input.status || 'active', EMPLOYMENT_STATUSES, 'employment_status'),
+    startAt: requireTimestamp(input.startAt, 'start_at'),
+    endAt: input.endAt == null ? null : requireTimestamp(input.endAt, 'end_at')
+  };
+  if (findBy(state.employmentRecords, 'employmentId', record.employmentId)) {
+    fail('duplicate_employment_record', 'Employment record already exists');
+  }
+  return addToState(state, 'employmentRecords', record);
+}
+
+export function createGroup(state, input) {
+  requireState(state);
+  requireObject(input, 'group_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  if (findBy(state.groups, 'groupId', groupId)) fail('duplicate_group', 'Group already exists');
+  const ownerPersonId = requireId(input.ownerPersonId, 'owner_person_id');
+  requirePerson(state, ownerPersonId, true);
+  const createdAt = requireTimestamp(input.createdAt, 'created_at');
+  const defaultWorkspaceId = requireId(input.defaultWorkspaceId, 'default_workspace_id');
+  const group = {
+    groupId,
+    name: requireText(input.name, 'group_name', 120),
+    ownerPersonId,
+    defaultWorkspaceId,
+    status: 'active',
+    sharingBetweenGroupsEnabled: false,
+    createdAt,
+    updatedAt: requireTimestamp(input.updatedAt || createdAt, 'updated_at')
+  };
+  const groupMembership = {
+    membershipId: requireId(input.ownerMembershipId, 'owner_membership_id'),
+    groupId,
+    personId: ownerPersonId,
+    role: 'group_owner',
+    status: 'active',
+    joinedAt: createdAt
+  };
+  const workspace = {
+    workspaceId: defaultWorkspaceId,
+    groupId,
+    name: requireText(input.defaultWorkspaceName || 'المساحة العامة', 'default_workspace_name', 120),
+    type: 'general',
+    isDefault: true,
+    visibility: 'group_members',
+    ownerPersonId,
+    status: 'active',
+    createdAt,
+    updatedAt: createdAt
+  };
+  const workspaceMembership = {
+    membershipId: requireId(input.ownerWorkspaceMembershipId, 'owner_workspace_membership_id'),
+    groupId,
+    workspaceId: defaultWorkspaceId,
+    personId: ownerPersonId,
+    role: 'workspace_manager',
+    status: 'active',
+    joinedAt: createdAt
+  };
+  return replaceState(state, {
+    groups: [...state.groups, group],
+    groupMemberships: [...state.groupMemberships, groupMembership],
+    workspaces: [...state.workspaces, workspace],
+    workspaceMemberships: [...state.workspaceMemberships, workspaceMembership]
+  });
+}
+
+export function addGroupMember(state, input) {
+  requireState(state);
+  requireObject(input, 'group_membership_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  const personId = requireId(input.personId, 'person_id');
+  requireGroup(state, groupId, true);
+  requirePerson(state, personId, true);
+  if (state.groupMemberships.some((item) => item.groupId === groupId && item.personId === personId)) {
+    fail('duplicate_group_person_membership', 'Person already has a membership in this group');
+  }
+  const role = requireEnum(
+    input.role || 'group_member',
+    GROUP_ROLES.filter((item) => item !== 'group_owner'),
+    'group_role'
+  );
+  const membership = {
+    membershipId: requireId(input.membershipId, 'membership_id'),
+    groupId,
+    personId,
+    role,
+    status: requireEnum(input.status || 'active', MEMBERSHIP_STATUSES, 'membership_status'),
+    joinedAt: requireTimestamp(input.joinedAt, 'joined_at')
+  };
+  return addToState(state, 'groupMemberships', membership);
+}
+
+export function setGroupMembershipStatus(state, membershipId, status) {
+  requireState(state);
+  const id = requireId(membershipId, 'membership_id');
+  requireEnum(status, MEMBERSHIP_STATUSES, 'membership_status');
+  const membership = findBy(state.groupMemberships, 'membershipId', id);
+  if (!membership) fail('group_membership_not_found', 'Group membership does not exist');
+  if (membership.role === 'group_owner' && status !== 'active') {
+    fail('owner_transfer_required', 'Transfer group ownership before suspending its owner membership');
+  }
+  return replaceState(state, {
+    groupMemberships: state.groupMemberships.map((item) =>
+      item.membershipId === id ? { ...item, status } : item
+    )
+  });
+}
+
+export function createWorkspace(state, input) {
+  requireState(state);
+  requireObject(input, 'workspace_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  const ownerPersonId = requireId(input.ownerPersonId, 'owner_person_id');
+  requireGroup(state, groupId, true);
+  requirePerson(state, ownerPersonId, true);
+  requireGroupMembership(state, groupId, ownerPersonId, true);
+  const createdAt = requireTimestamp(input.createdAt, 'created_at');
+  const workspaceId = requireId(input.workspaceId, 'workspace_id');
+  if (findBy(state.workspaces, 'workspaceId', workspaceId)) fail('duplicate_workspace', 'Workspace already exists');
+  const workspace = {
+    workspaceId,
+    groupId,
+    name: requireText(input.name, 'workspace_name', 120),
+    type: requireEnum(input.type, WORKSPACE_TYPES, 'workspace_type'),
+    isDefault: false,
+    visibility: requireEnum(
+      input.visibility || 'members_only',
+      WORKSPACE_VISIBILITY.filter((item) => item !== 'group_members'),
+      'workspace_visibility'
+    ),
+    ownerPersonId,
+    status: 'active',
+    createdAt,
+    updatedAt: requireTimestamp(input.updatedAt || createdAt, 'updated_at')
+  };
+  const ownerMembership = {
+    membershipId: requireId(input.ownerMembershipId, 'owner_membership_id'),
+    groupId,
+    workspaceId,
+    personId: ownerPersonId,
+    role: 'workspace_manager',
+    status: 'active',
+    joinedAt: createdAt
+  };
+  return replaceState(state, {
+    workspaces: [...state.workspaces, workspace],
+    workspaceMemberships: [...state.workspaceMemberships, ownerMembership]
+  });
+}
+
+export function addWorkspaceMember(state, input) {
+  requireState(state);
+  requireObject(input, 'workspace_membership_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  const workspaceId = requireId(input.workspaceId, 'workspace_id');
+  const personId = requireId(input.personId, 'person_id');
+  requireGroup(state, groupId, true);
+  requireWorkspace(state, workspaceId, groupId, true);
+  requirePerson(state, personId, true);
+  requireGroupMembership(state, groupId, personId, true);
+  if (state.workspaceMemberships.some((item) =>
+    item.workspaceId === workspaceId && item.personId === personId
+  )) fail('duplicate_workspace_person_membership', 'Person already has a membership in this workspace');
+  const membership = {
+    membershipId: requireId(input.membershipId, 'membership_id'),
+    groupId,
+    workspaceId,
+    personId,
+    role: requireEnum(input.role || 'workspace_member', WORKSPACE_ROLES, 'workspace_role'),
+    status: requireEnum(input.status || 'active', MEMBERSHIP_STATUSES, 'workspace_membership_status'),
+    joinedAt: requireTimestamp(input.joinedAt, 'joined_at')
+  };
+  return addToState(state, 'workspaceMemberships', membership);
+}
+
+export function setWorkspaceMembershipStatus(state, membershipId, status) {
+  requireState(state);
+  const id = requireId(membershipId, 'membership_id');
+  requireEnum(status, MEMBERSHIP_STATUSES, 'workspace_membership_status');
+  const membership = findBy(state.workspaceMemberships, 'membershipId', id);
+  if (!membership) fail('workspace_membership_not_found', 'Workspace membership does not exist');
+  return replaceState(state, {
+    workspaceMemberships: state.workspaceMemberships.map((item) =>
+      item.membershipId === id ? { ...item, status } : item
+    )
+  });
+}
+
+export function setAccountStatus(state, accountId, status) {
+  requireState(state);
+  const id = requireId(accountId, 'account_id');
+  requireEnum(status, ACCOUNT_STATUSES, 'account_status');
+  if (!findBy(state.accounts, 'accountId', id)) fail('account_not_found', 'Account does not exist');
+  return replaceState(state, {
+    accounts: state.accounts.map((item) => item.accountId === id ? { ...item, status } : item)
+  });
+}
+
+export function setToolAvailability(state, input) {
+  requireState(state);
+  requireObject(input, 'tool_availability_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  requireGroup(state, groupId, true);
+  const scopeType = requireEnum(input.scopeType, ['group', 'workspace'], 'scope_type');
+  const scopeId = requireId(input.scopeId, 'scope_id');
+  if (scopeType === 'group' && scopeId !== groupId) {
+    fail('tool_availability_scope_mismatch', 'Group scope id must equal group id');
+  }
+  if (scopeType === 'workspace') requireWorkspace(state, scopeId, groupId, true);
+  const toolId = requireText(input.toolId, 'tool_id', 120);
+  if (typeof input.enabled !== 'boolean') fail('invalid_enabled', 'enabled must be boolean');
+  const updatedAt = requireTimestamp(input.updatedAt, 'updated_at');
+  const existing = state.toolAvailability.find((item) =>
+    item.scopeType === scopeType && item.scopeId === scopeId && item.toolId === toolId
+  );
+  const availability = {
+    availabilityId: existing ? existing.availabilityId : requireId(input.availabilityId, 'availability_id'),
+    groupId,
+    scopeType,
+    scopeId,
+    toolId,
+    enabled: input.enabled,
+    status: 'active',
+    updatedAt
+  };
+  if (existing) {
+    return replaceState(state, {
+      toolAvailability: state.toolAvailability.map((item) =>
+        item.availabilityId === existing.availabilityId ? availability : item
+      )
+    });
+  }
+  return addToState(state, 'toolAvailability', availability);
+}
+
+export function grantPermission(state, input) {
+  requireState(state);
+  requireObject(input, 'permission_grant_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  requireGroup(state, groupId, true);
+  const scopeType = requireEnum(input.scopeType, ['group', 'workspace'], 'scope_type');
+  const scopeId = requireId(input.scopeId, 'scope_id');
+  if (scopeType === 'group' && scopeId !== groupId) {
+    fail('permission_scope_mismatch', 'Group grant scope id must equal groupId');
+  }
+  if (scopeType === 'workspace') requireWorkspace(state, scopeId, groupId, true);
+  const subjectType = requireEnum(input.subjectType, ['person', 'group_role', 'workspace_role'], 'subject_type');
+  const subjectId = requireText(input.subjectId, 'subject_id', 128);
+  if (subjectType === 'person') requirePerson(state, requireId(subjectId, 'subject_person_id'), false);
+  if (subjectType === 'group_role' && (scopeType !== 'group' || !GROUP_ROLES.includes(subjectId))) {
+    fail('invalid_permission_subject', 'Group role grants must be limited to group scope');
+  }
+  if (subjectType === 'workspace_role' && (scopeType !== 'workspace' || !WORKSPACE_ROLES.includes(subjectId))) {
+    fail('invalid_permission_subject', 'Workspace role grants must be limited to workspace scope');
+  }
+  const grant = {
+    grantId: requireId(input.grantId, 'grant_id'),
+    groupId,
+    scopeType,
+    scopeId,
+    toolId: requireText(input.toolId, 'tool_id', 120),
+    action: requireEnum(input.action, PERMISSION_ACTIONS, 'permission_action'),
+    subjectType,
+    subjectId,
+    effect: requireEnum(input.effect, ['allow', 'deny'], 'permission_effect'),
+    resourceId: input.resourceId == null ? null : requireId(input.resourceId, 'resource_id'),
+    status: 'active',
+    createdAt: requireTimestamp(input.createdAt, 'created_at')
+  };
+  return addToState(state, 'permissionGrants', grant);
+}
+
+export function revokePermissionGrant(state, grantId, revokedAt) {
+  requireState(state);
+  const id = requireId(grantId, 'grant_id');
+  const timestamp = requireTimestamp(revokedAt, 'revoked_at');
+  const grant = findBy(state.permissionGrants, 'grantId', id);
+  if (!grant) fail('permission_grant_not_found', 'Permission grant does not exist');
+  if (grant.status === 'revoked') return state;
+  return replaceState(state, {
+    permissionGrants: state.permissionGrants.map((item) =>
+      item.grantId === id ? { ...item, status: 'revoked', revokedAt: timestamp } : item
+    )
+  });
+}
+
+function isGrantSubjectMatch(grant, personId, groupMembership, workspaceMembership, scopeType) {
+  if (grant.subjectType === 'person') return grant.subjectId === personId;
+  if (grant.subjectType === 'group_role') {
+    return scopeType === 'group' && groupMembership && grant.subjectId === groupMembership.role;
+  }
+  if (grant.subjectType === 'workspace_role') {
+    return scopeType === 'workspace' && workspaceMembership &&
+      workspaceMembership.status === 'active' && grant.subjectId === workspaceMembership.role;
+  }
+  return false;
+}
+
+function makeDecision(request, allowed, reasonCode, scopeType, scopeId) {
+  return {
+    allowed,
+    reasonCode,
+    policyId: AUTHORIZATION_POLICY_ID,
+    scopeType,
+    scopeId,
+    decisionId: request.decisionId == null ? null : String(request.decisionId),
+    evaluatedAt: request.evaluatedAt
+  };
+}
+
+export function evaluateAuthorization(state, request) {
+  requireState(state);
+  requireObject(request, 'authorization_request');
+  requireObject(request.session, 'session');
+  const evaluatedAt = requireTimestamp(request.evaluatedAt, 'evaluated_at');
+  const groupId = requireId(request.groupId, 'group_id');
+  const toolId = requireText(request.toolId, 'tool_id', 120);
+  const action = requireEnum(request.action, PERMISSION_ACTIONS, 'permission_action');
+  const workspaceId = request.workspaceId == null ? null : requireId(request.workspaceId, 'workspace_id');
+  const scopeType = workspaceId ? 'workspace' : 'group';
+  const scopeId = workspaceId || groupId;
+  const normalizedRequest = { ...request, evaluatedAt };
+  const deny = (reason) => makeDecision(normalizedRequest, false, reason, scopeType, scopeId);
+
+  if (request.session.authenticated !== true) return deny('session_required');
+  const personId = requireId(request.session.personId, 'session_person_id');
+  const accountId = requireId(request.session.accountId, 'session_account_id');
+  const person = findBy(state.persons, 'personId', personId);
+  if (!person || person.status !== 'active') return deny('person_not_active');
+  const account = findBy(state.accounts, 'accountId', accountId);
+  if (!account || account.status !== 'active') return deny('account_not_active');
+  const identityLink = state.personAccountLinks.find((item) =>
+    item.personId === personId && item.accountId === accountId &&
+    item.status === 'active' && item.verification &&
+    item.verification.verifiedAt && item.verification.verifiedBy
+  );
+  if (!identityLink) return deny('identity_link_unverified');
+
+  const group = findBy(state.groups, 'groupId', groupId);
+  if (!group || group.status !== 'active') return deny('group_not_active');
+  const groupMembership = state.groupMemberships.find((item) =>
+    item.groupId === groupId && item.personId === personId
+  );
+  if (!groupMembership || groupMembership.status !== 'active') return deny('group_membership_required');
+
+  let workspace = null;
+  let workspaceMembership = null;
+  if (workspaceId) {
+    workspace = findBy(state.workspaces, 'workspaceId', workspaceId);
+    if (!workspace || workspace.groupId !== groupId || workspace.status !== 'active') {
+      return deny('workspace_not_in_group');
+    }
+    workspaceMembership = state.workspaceMemberships.find((item) =>
+      item.workspaceId === workspaceId && item.groupId === groupId && item.personId === personId
+    ) || null;
+    if (workspaceMembership && workspaceMembership.status !== 'active') {
+      return deny('workspace_membership_not_active');
+    }
+    const isDefaultGroupWorkspace = workspace.isDefault === true &&
+      workspace.type === 'general' && workspace.visibility === 'group_members';
+    if (!isDefaultGroupWorkspace && !workspaceMembership) {
+      return deny('workspace_membership_required');
+    }
+  }
+
+  let resourceId = null;
+  if (request.resource) {
+    requireObject(request.resource, 'resource');
+    resourceId = requireId(request.resource.resourceId, 'resource_id');
+    if (request.resource.groupId !== groupId) return deny('resource_scope_mismatch');
+    const resourceWorkspaceId = request.resource.workspaceId == null ? null : request.resource.workspaceId;
+    if (workspaceId) {
+      if (resourceWorkspaceId !== workspaceId) return deny('resource_scope_mismatch');
+    } else if (resourceWorkspaceId !== null) {
+      return deny('resource_scope_mismatch');
+    }
+  }
+
+  const groupAvailability = state.toolAvailability.find((item) =>
+    item.groupId === groupId && item.scopeType === 'group' &&
+    item.scopeId === groupId && item.toolId === toolId &&
+    item.status === 'active' && item.enabled === true
+  );
+  if (!groupAvailability) return deny('tool_not_enabled_for_group');
+
+  if (workspaceId) {
+    const workspaceAvailability = state.toolAvailability.find((item) =>
+      item.groupId === groupId && item.scopeType === 'workspace' &&
+      item.scopeId === workspaceId && item.toolId === toolId &&
+      item.status === 'active' && item.enabled === true
+    );
+    if (!workspaceAvailability) return deny('tool_not_enabled_for_workspace');
+  }
+
+  const matchingGrants = (permissionAction) => state.permissionGrants.filter((grant) =>
+    grant.status === 'active' &&
+    grant.groupId === groupId &&
+    grant.scopeType === scopeType &&
+    grant.scopeId === scopeId &&
+    grant.toolId === toolId &&
+    grant.action === permissionAction &&
+    (grant.resourceId == null || grant.resourceId === resourceId) &&
+    isGrantSubjectMatch(grant, personId, groupMembership, workspaceMembership, scopeType)
+  );
+
+  const permissionResult = (permissionAction) => {
+    const grants = matchingGrants(permissionAction);
+    if (grants.some((grant) => grant.effect === 'deny')) return 'deny';
+    if (grants.some((grant) => grant.effect === 'allow')) return 'allow';
+    return 'none';
+  };
+
+  if (action !== 'tool.open') {
+    const toolAccess = permissionResult('tool.open');
+    if (toolAccess === 'deny') return deny('explicit_deny');
+    if (toolAccess !== 'allow') return deny('tool_access_not_granted');
+  }
+
+  const actionAccess = permissionResult(action);
+  if (actionAccess === 'deny') return deny('explicit_deny');
+  if (actionAccess !== 'allow') return deny('action_not_granted');
+  return makeDecision(normalizedRequest, true, 'allowed', scopeType, scopeId);
+}
