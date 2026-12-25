@@ -15,6 +15,10 @@ import {
   setGroupMembershipStatus,
   setWorkspaceMembershipStatus,
   setAccountStatus,
+  setPlatformStatus,
+  setPersonStatus,
+  setGroupStatus,
+  setWorkspaceStatus,
   setToolAvailability,
   grantPermission,
   revokePermissionGrant,
@@ -368,14 +372,79 @@ test('employment attributes do not act as permissions or identity links', () => 
   assert.equal(state.employmentRecords[0].employeeNumber, null);
 });
 
-test('suspended account and revoked group membership block further access', () => {
+test('suspended accounts and memberships block further access while preserving the group owner', () => {
   let state = seeded();
   state = setAccountStatus(state, 'account-a', 'suspended');
   const suspended = evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view'));
   assert.equal(suspended.reasonCode, 'account_not_active');
 
   state = setAccountStatus(state, 'account-a', 'active');
-  state = setGroupMembershipStatus(state, 'gm-owner-a', 'suspended');
+  state = linkedActor(state, 'person-b', 'account-b');
+  state = addGroupMember(state, {
+    membershipId: 'gm-b',
+    groupId: 'group-a',
+    personId: 'person-b',
+    role: 'group_member',
+    joinedAt: NOW
+  });
+  state = grant(state, {
+    grantId: 'grant-open-b',
+    groupId: 'group-a',
+    scopeId: 'ws-default-a',
+    action: 'tool.open',
+    subjectId: 'person-b'
+  });
+  state = grant(state, {
+    grantId: 'grant-view-b',
+    groupId: 'group-a',
+    scopeId: 'ws-default-a',
+    action: 'records.view',
+    subjectId: 'person-b'
+  });
+  state = setGroupMembershipStatus(state, 'gm-b', 'suspended');
+  const revokedMembership = evaluateAuthorization(state, request(
+    'person-b', 'account-b', 'group-a', 'ws-default-a', 'records.view'
+  ));
+  assert.equal(revokedMembership.reasonCode, 'group_membership_required');
+
+  assert.throws(
+    () => setGroupMembershipStatus(state, 'gm-owner-a', 'suspended'),
+    { code: 'owner_transfer_required' }
+  );
+  assert.throws(
+    () => setWorkspaceMembershipStatus(state, 'wm-owner-a', 'revoked'),
+    { code: 'workspace_owner_transfer_required' }
+  );
+});
+
+test('suspending the platform, person or group denies authorization', () => {
+  let state = seeded();
+  state = setPlatformStatus(state, 'suspended');
+  assert.equal(
+    evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view')).reasonCode,
+    'platform_not_active'
+  );
+
+  state = setPlatformStatus(state, 'active');
+  state = setPersonStatus(state, 'person-a', 'suspended', NOW);
+  assert.equal(
+    evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view')).reasonCode,
+    'person_not_active'
+  );
+
+  state = setPersonStatus(state, 'person-a', 'active', NOW);
+  state = setGroupStatus(state, 'group-a', 'suspended', NOW);
+  assert.equal(
+    evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view')).reasonCode,
+    'group_not_active'
+  );
+
+  state = setGroupStatus(state, 'group-a', 'active', NOW);
+  state = setWorkspaceStatus(state, 'ws-default-a', 'archived', NOW);
+  assert.equal(
+    evaluateAuthorization(state, request('person-a', 'account-a', 'group-a', 'ws-default-a', 'records.view')).reasonCode,
+    'workspace_not_in_group'
+  );
 });
 
 test('revoked workspace membership blocks access to a private workspace', () => {
