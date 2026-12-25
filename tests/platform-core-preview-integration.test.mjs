@@ -44,20 +44,20 @@ test('D1 adapter requires a dedicated marker and optimistic revision check', () 
 test('Preview mode stays out of production and D1 is bound only to the dedicated Preview section', () => {
   const productionConfig = wrangler.split('[previews.vars]')[0];
   const previewConfig = wrangler.split('[previews.vars]')[1] || '';
-  const previewD1Sections = wrangler.match(/^\\[\\[previews\\.d1_databases\\]\\]$/gm) || [];
-  const previewD1Config = (previewConfig.split('[[previews.d1_databases]]')[1] || '').split(/\\n\\[/, 1)[0];
+  const previewD1Sections = previewConfig.split('[[previews.d1_databases]]').length - 1;
+  const previewD1Config = (previewConfig.split('[[previews.d1_databases]]')[1] || '')
+    .split(String.fromCharCode(10) + '[')[0];
 
   assert.ok(!productionConfig.includes('PLATFORM_CORE_PREVIEW_MODE'));
   assert.ok(!productionConfig.includes('PLATFORM_CORE_PREVIEW_DB'));
   assert.ok(previewConfig.includes('PLATFORM_CORE_PREVIEW_MODE = "1"'));
-  assert.equal(previewD1Sections.length, 1);
+  assert.equal(previewD1Sections, 1);
   assert.match(previewD1Config, /^binding = "PLATFORM_CORE_PREVIEW_DB"$/m);
   assert.match(previewD1Config, /^database_name = "tools-center-platform-core-preview"$/m);
   assert.match(previewD1Config, /^database_id = "[0-9a-f-]{36}"$/im);
   assert.match(previewD1Config, /^migrations_dir = "migrations-platform-core-preview"$/m);
-  assert.doesNotMatch(wrangler, /^\\[\\[d1_databases\\]\\]$/m);
+  assert.ok(!wrangler.split(String.fromCharCode(10)).some(line => line.trim() === '[[d1_databases]]'));
 });
-
 test('the platform administration screen uses the shared theme and owner navigation only', () => {
   assert.ok(adminPage.includes('assets/platform-admin.css'));
   assert.ok(adminPage.includes('assets/platform-admin.js'));
