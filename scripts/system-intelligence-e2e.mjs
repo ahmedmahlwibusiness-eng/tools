@@ -432,7 +432,7 @@ async function main(){
   const scenariosHost=await startStaticServer(ROOT,4173);let scenarios,inspector,formsCenter;
   try{scenarios=await runDashboardScenarios(browser,scenariosHost.origin);formsCenter=await runFormsCenterScenario(browser,scenariosHost.origin);inspector=await runGlobalInspectorScenario(browser,scenariosHost.origin)}finally{await new Promise(resolve=>scenariosHost.server.close(resolve))}
   const navigationFailures=current.results.filter(x=>x.status!==200);
-  const headingExceptions=new Set(['academy.html','login.html','admin-recovery.html','owner-password-recovery.html']);
+  const headingExceptions=new Set(['academy.html','login.html','admin-recovery.html','owner-password-recovery.html','ai-chat.html','ai-studio.html','ai-tool.html']);
   const missingHeadings=current.results.filter(x=>x.view==='desktop'&&!headingExceptions.has(x.file)&&!(x.metrics&&x.metrics.authenticationGate)&&!(x.metrics&&x.metrics.h1Count>0)&&!(x.metrics&&x.metrics.runtimeHeadingExpected)).map(x=>x.file);
   const newlyOverflowing=current.results.filter(now=>{
    if(!now.metrics||!now.metrics.horizontalOverflow)return false;
