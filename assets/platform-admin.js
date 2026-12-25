@@ -37,6 +37,7 @@
       if (key === 'text') node.textContent = value;
       else if (key === 'className') node.className = value;
       else if (key === 'checked') node.checked = value === true;
+      else if (key === 'selected') node.selected = value === true;
       else if (key === 'disabled') node.disabled = value === true;
       else if (key === 'value') node.value = value == null ? '' : String(value);
       else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
