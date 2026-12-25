@@ -69,8 +69,10 @@ test('preview D1 adapter refuses unmarked or incompatible databases', async () =
   const wrongVersion = new D1PlatformCorePreviewStore(new FakeD1(PLATFORM_CORE_PREVIEW_MARKER, '1.0.0'));
   await assert.rejects(() => wrongVersion.load(), { code: 'preview_database_marker_mismatch' });
 
-  const missingBinding = new D1PlatformCorePreviewStore(null);
-  await assert.rejects(() => missingBinding.load(), { code: 'preview_database_unavailable' });
+  assert.throws(
+    () => new D1PlatformCorePreviewStore(null),
+    { code: 'preview_database_unavailable' }
+  );
 });
 
 test('preview D1 adapter requires its schema marker before reading snapshots', async () => {
