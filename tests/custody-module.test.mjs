@@ -906,7 +906,7 @@ test("financial zero-balance exclusion is based on monetary values and retains u
 
  
 test("custody lists use server-side cursor pagination, search and document status filters", () => {
-  assert.ok(store.includes("listRecordsPage(kind,input,actor)"));
+  assert.ok(store.includes("listRecordsPage(kind,input,actor,permissions)"));
   assert.ok(store.includes("ORDER BY created_at DESC,record_id DESC LIMIT ?"));
   assert.ok(store.includes("nextCursor:hasMore&&last?{createdAt:last.created_at,id:last.record_id}:null"));
   assert.ok(store.includes("(record_id LIKE ? OR payload_json LIKE ?)"));
