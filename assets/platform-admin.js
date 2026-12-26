@@ -215,19 +215,6 @@
     ]);
   }
 
-  function guideStep(number, title, description, status, href, action, stateClass) {
-    return el('article', { className: 'pp-guide-step' + (stateClass ? ' ' + stateClass : '') }, [
-      el('span', { className: 'pp-guide-number', text: String(number) }),
-      el('div', { className: 'pp-guide-copy' }, [
-        el('strong', { text: title }),
-        el('p', { text: description })
-      ]),
-      el('div', { className: 'pp-guide-side' }, [
-        el('span', { className: 'pp-guide-status ' + (stateClass || 'optional'), text: status }),
-        el('a', { className: 'pp-guide-action', href, text: action })
-      ])
-    ]);
-  }
 
   function renderGroup(group) {
     const members = membersForGroup(group.groupId);
@@ -267,52 +254,6 @@
       grants: 'pp-group-' + group.groupId + '-grants',
       workspaceDetails: 'pp-group-' + group.groupId + '-workspace-details'
     };
-    const guide = el('section', { className: 'pp-action-guide', 'aria-label': 'دليل خطوات إعداد المجموعة' }, [
-      el('div', { className: 'pp-guide-heading' }, [
-        el('div', {}, [
-          el('span', { className: 'pp-step-kicker', text: 'دليل الاستخدام' }),
-          el('h3', { text: 'خطوات إعداد المجموعة' }),
-          el('p', { text: 'اتبع الخطوات بالترتيب. كل خطوة تنقلك مباشرة إلى مكان تنفيذها، ويمكنك تأجيل إعدادات الأدوات حتى تحدد ما يحتاجه الأعضاء.' })
-        ]),
-        el('span', { className: 'pp-guide-flow-label', text: 'من إنشاء الأشخاص إلى منح الصلاحيات' })
-      ]),
-      el('div', { className: 'pp-guide-grid' }, [
-        guideStep(1, 'أضف الأشخاص إلى دليل الأشخاص',
-          'أنشئ بطاقة تعريف لكل موظف أو مستخدم. هذه الخطوة لا تمنحه دخولاً أو صلاحية بحد ذاتها.',
-          activePeopleOutsideGroup ? 'مكتمل' : 'ابدأ هنا', '#pp-person-form', 'إضافة شخص',
-          activePeopleOutsideGroup ? 'done' : 'current'),
-        guideStep(2, 'أضف الأشخاص إلى المجموعة',
-          'اختر الشخص الذي أضفته، ثم حدد دوره. العضوية هي التي تربط الشخص بهذه المجموعة.',
-          activeMemberCount > 1 ? 'مكتمل' : (activePeopleOutsideGroup ? 'الخطوة التالية' : 'بعد الخطوة 1'),
-          '#' + ids.members, 'إدارة الأعضاء',
-          activeMemberCount > 1 ? 'done' : (activePeopleOutsideGroup ? 'current' : 'waiting')),
-        guideStep(3, 'أنشئ مساحات للأقسام أو المشاريع',
-          'المساحة العامة موجودة تلقائياً. أنشئ مساحة إضافية فقط عندما تحتاج فصلاً مستقلاً لقسم أو مشروع.',
-          workspaces.length > 1 ? 'تم إنشاء مساحات إضافية' : 'اختياري',
-          '#' + ids.createWorkspace, 'إنشاء مساحة',
-          workspaces.length > 1 ? 'done' : 'optional'),
-        guideStep(4, 'حدد الأدوات المتاحة للمجموعة',
-          'اختر الأداة من القائمة، ثم حدد هل تكون متاحة أم متوقفة للمجموعة. الإتاحة لا تعني منح كل الصلاحيات.',
-          groupAvailability.length ? 'تم ضبط الإتاحة' : 'لم تُضبط بعد',
-          '#' + ids.availability, 'إعداد الإتاحة',
-          groupAvailability.length ? 'done' : (activeMemberCount > 1 ? 'current' : 'waiting')),
-        guideStep(5, 'حدد ما يستطيع كل عضو فعله',
-          'امنح إجراءً محدداً مثل فتح الأداة أو عرض السجلات أو تعديلها، أو أضف منعاً صريحاً عند الحاجة.',
-          activeGroupGrants.length ? 'توجد منح فعالة' : 'يُضبط بعد الإتاحة',
-          '#' + ids.grants, 'إعداد الصلاحيات',
-          activeGroupGrants.length ? 'done' : (groupAvailability.some((item) => item.enabled) ? 'current' : 'waiting')),
-        guideStep(6, 'خصص إعدادات كل مساحة عمل',
-          'افتح بطاقة المساحة عند الحاجة لإضافة أعضائها وتحديد أدواتها وصلاحياتها بشكل مستقل عن المجموعة.',
-          workspaces.some((item) => !item.isDefault) ? 'توجد مساحات للتخصيص' : 'اختياري حالياً',
-          '#' + ids.workspaceDetails, 'إعداد المساحات',
-          workspaces.some((item) => !item.isDefault) ? 'current' : 'optional')
-      ]),
-      el('div', { className: 'pp-guide-note' }, [
-        el('strong', { text: 'الفرق بين الإتاحة والصلاحية:' }),
-        el('span', { text: 'الإتاحة تحدد هل تظهر الأداة للمجموعة أو المساحة؛ أما الصلاحية فتحدد ما يسمح للشخص بفعله داخل الأداة.' })
-      ])
-    ]);
-    card.appendChild(guide);
     const availableToolIds = new Set(
       (state.snapshot.toolAvailability || [])
         .filter((item) => item.groupId === group.groupId && item.status === 'active' && item.enabled === true)
@@ -557,6 +498,231 @@
       'تظهر إعدادات الأعضاء والإتاحة والصلاحيات لكل مساحة على حدة.', ids.workspaceDetails
     ));
 
+    const stepSections = {
+      members: card.querySelector('#' + ids.members),
+      workspaces: card.querySelector('#' + ids.workspaces),
+      createWorkspace: card.querySelector('#' + ids.createWorkspace),
+      availability: card.querySelector('#' + ids.availability),
+      grants: card.querySelector('#' + ids.grants),
+      workspaceDetails: card.querySelector('#' + ids.workspaceDetails)
+    };
+
+    const peopleStepContent = el('div', { className: 'pp-step-people-content' }, [
+      el('div', { className: 'pp-step-callout' }, [
+        el('strong', { text: 'ابدأ بتسجيل الأشخاص قبل إضافتهم إلى المجموعة.' }),
+        el('p', { text: 'دليل الأشخاص هو سجل تعريفي مستقل. إضافة الشخص هنا لا تنشئ له حساب دخول ولا تمنحه صلاحية تلقائياً.' })
+      ]),
+      el('div', { className: 'pp-step-people-stat' }, [
+        el('strong', { text: String(state.snapshot.persons.filter((person) => person.status === 'active').length) }),
+        el('span', { text: 'أشخاص نشطون في دليل Preview' })
+      ]),
+      el('a', { className: 'btn primary pp-step-link', href: '#pp-person-form', text: 'الانتقال إلى دليل الأشخاص لإضافة شخص' }),
+      el('p', { className: 'pp-step-footnote', text: 'بعد إضافة الشخص ارجع إلى هذا المعالج وانتقل إلى الخطوة التالية لإضافته إلى المجموعة.' })
+    ]);
+
+    const stepDefinitions = [
+      {
+        title: 'الأشخاص',
+        heading: '1. تسجيل الأشخاص',
+        description: 'أنشئ بطاقة لكل موظف أو مستخدم سيشارك في المجموعة. هذه هي نقطة البداية قبل تحديد العضويات.',
+        expected: activePeopleOutsideGroup ? 'يوجد شخص إضافي مسجل ويمكن إضافته إلى المجموعة.' : 'أضف الأشخاص الذين تريد إشراكهم أولاً.',
+        status: activePeopleOutsideGroup ? 'مكتمل' : 'ابدأ هنا',
+        stateClass: activePeopleOutsideGroup ? 'done' : 'current',
+        content: peopleStepContent
+      },
+      {
+        title: 'أعضاء المجموعة',
+        heading: '2. تحديد أعضاء المجموعة',
+        description: 'اختر الأشخاص الذين ينتمون إلى هذه المجموعة وحدد دور كل شخص: عضو أو مدير أو ضيف.',
+        expected: activeMemberCount > 1 ? 'تم ربط أكثر من شخص بالمجموعة.' : 'أضف الأعضاء المطلوبين؛ لن يصبح الشخص عضواً بمجرد تسجيله في الدليل.',
+        status: activeMemberCount > 1 ? 'مكتمل' : (activePeopleOutsideGroup ? 'الخطوة التالية' : 'بانتظار الأشخاص'),
+        stateClass: activeMemberCount > 1 ? 'done' : (activePeopleOutsideGroup ? 'current' : 'waiting'),
+        content: stepSections.members
+      },
+      {
+        title: 'مساحات العمل',
+        heading: '3. إنشاء مساحات العمل',
+        description: 'توجد مساحة عامة افتراضية مع المجموعة. أنشئ مساحة إضافية عندما تحتاج فصلاً مستقلاً لقسم أو مشروع.',
+        expected: 'المساحة العامة جاهزة. المساحات الإضافية اختيارية ويمكن جعلها خاصة أو لأعضاء محددين.',
+        status: workspaces.length > 1 ? 'تمت إضافة مساحة' : 'اختياري',
+        stateClass: workspaces.length > 1 ? 'done' : 'optional',
+        content: [stepSections.workspaces, stepSections.createWorkspace]
+      },
+      {
+        title: 'إتاحة الأدوات',
+        heading: '4. تحديد الأدوات المتاحة',
+        description: 'اختر الأداة من القائمة وحدد هل تكون متاحة للمجموعة أم متوقفة. هذه الخطوة تحدد الإتاحة العامة فقط.',
+        expected: groupAvailability.length ? 'تم تسجيل إعداد إتاحة واحد أو أكثر.' : 'لم يتم تحديد إتاحة أدوات بعد. اتركها دون تغيير حتى تحدد الأدوات المطلوبة.',
+        status: groupAvailability.length ? 'مكتمل' : 'لم تُضبط بعد',
+        stateClass: groupAvailability.length ? 'done' : 'waiting',
+        content: stepSections.availability
+      },
+      {
+        title: 'الصلاحيات',
+        heading: '5. منح صلاحيات الأعضاء',
+        description: 'حدد الأداة والشخص والإجراء المسموح أو الممنوع صراحةً، مثل الفتح أو العرض أو الإنشاء أو التعديل.',
+        expected: activeGroupGrants.length ? 'توجد منح صلاحيات فعالة على مستوى المجموعة.' : 'لا توجد منح بعد. الأفضل ضبط الإتاحة أولاً ثم منح أقل صلاحية يحتاجها كل عضو.',
+        status: activeGroupGrants.length ? 'مكتمل' : 'بعد الإتاحة',
+        stateClass: activeGroupGrants.length ? 'done' : 'waiting',
+        content: stepSections.grants
+      },
+      {
+        title: 'تخصيص المساحات',
+        heading: '6. إعداد كل مساحة بشكل مستقل',
+        description: 'افتح تفاصيل المساحة لإضافة أعضائها وتحديد أدواتها وصلاحياتها. عضوية المجموعة لا تمنح دخولاً تلقائياً إلى المساحة الخاصة.',
+        expected: workspaces.some((item) => !item.isDefault) ? 'يمكنك تخصيص المساحات الإضافية التي أنشأتها.' : 'هذه الخطوة اختيارية الآن؛ ستفيد عند إنشاء مساحات خاصة أو منفصلة.',
+        status: workspaces.some((item) => !item.isDefault) ? 'جاهز للتخصيص' : 'اختياري',
+        stateClass: workspaces.some((item) => !item.isDefault) ? 'current' : 'optional',
+        content: stepSections.workspaceDetails
+      }
+    ];
+
+    const wizard = el('section', { className: 'pp-wizard', 'aria-label': 'معالج إعداد المجموعة' });
+    const wizardHeader = el('div', { className: 'pp-wizard-header' }, [
+      el('div', { className: 'pp-wizard-title' }, [
+        el('span', { className: 'pp-step-kicker', text: 'معالج الإعداد' }),
+        el('h3', { text: 'إعداد المجموعة خطوة بخطوة' }),
+        el('p', { text: 'اختر التبويب أو استخدم التالي والسابق. ستظهر لك خطوة واحدة في كل مرة مع توضيح ما يجب فعله.' })
+      ]),
+      el('div', { className: 'pp-wizard-counter', text: 'الخطوة 1 من 6' })
+    ]);
+    wizard.appendChild(wizardHeader);
+
+    const progress = el('div', { className: 'pp-wizard-progress', 'aria-label': 'تقدم خطوات إعداد المجموعة' }, [
+      el('div', { className: 'pp-wizard-progress-fill' })
+    ]);
+    wizard.appendChild(progress);
+
+    const stepNav = el('div', { className: 'pp-step-tabs', role: 'tablist', 'aria-label': 'خطوات إعداد المجموعة' });
+    const panelHost = el('div', { className: 'pp-wizard-panels' });
+    const progressFill = progress.querySelector('.pp-wizard-progress-fill');
+    const counter = wizardHeader.querySelector('.pp-wizard-counter');
+    const tabs = [];
+    const panels = [];
+    let currentStep = 0;
+    let transitionTimer = null;
+    let previousButton;
+    let nextButton;
+
+    function updateWizardState() {
+      tabs.forEach((tab, index) => {
+        const active = index === currentStep;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        tab.setAttribute('tabindex', active ? '0' : '-1');
+      });
+      progressFill.style.width = (((currentStep + 1) / stepDefinitions.length) * 100) + '%';
+      counter.textContent = 'الخطوة ' + (currentStep + 1) + ' من ' + stepDefinitions.length;
+      previousButton.disabled = currentStep === 0;
+      nextButton.textContent = currentStep === stepDefinitions.length - 1 ? 'العودة إلى البداية' : 'التالي';
+      nextButton.setAttribute('aria-label', currentStep === stepDefinitions.length - 1 ? 'العودة إلى الخطوة الأولى' : 'الانتقال إلى الخطوة التالية');
+    }
+
+    function goToStep(index) {
+      const targetIndex = Math.max(0, Math.min(stepDefinitions.length - 1, index));
+      if (targetIndex === currentStep || !panels[currentStep]) return;
+      const direction = targetIndex > currentStep ? 'forward' : 'backward';
+      if (transitionTimer) window.clearTimeout(transitionTimer);
+      const oldPanel = panels[currentStep];
+      oldPanel.classList.remove('is-entering', 'forward', 'backward');
+      oldPanel.classList.add('is-leaving', direction);
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      transitionTimer = window.setTimeout(() => {
+        oldPanel.hidden = true;
+        oldPanel.classList.remove('is-leaving', 'forward', 'backward');
+        currentStep = targetIndex;
+        const nextPanel = panels[currentStep];
+        nextPanel.hidden = false;
+        nextPanel.classList.remove('is-entering', 'forward', 'backward');
+        void nextPanel.offsetWidth;
+        if (!reduceMotion) nextPanel.classList.add('is-entering', direction);
+        updateWizardState();
+        transitionTimer = null;
+      }, reduceMotion ? 0 : 120);
+    }
+
+    stepDefinitions.forEach((step, index) => {
+      const tabId = 'pp-wizard-' + group.groupId + '-tab-' + (index + 1);
+      const panelId = 'pp-wizard-' + group.groupId + '-panel-' + (index + 1);
+      const tab = el('button', {
+        type: 'button',
+        className: 'pp-step-tab',
+        role: 'tab',
+        'aria-selected': index === 0 ? 'true' : 'false',
+        'aria-controls': panelId,
+        id: tabId,
+        tabindex: index === 0 ? '0' : '-1',
+        onclick: () => goToStep(index)
+      }, [
+        el('span', { className: 'pp-step-tab-number', text: String(index + 1) }),
+        el('span', { className: 'pp-step-tab-label', text: step.title }),
+        el('span', { className: 'pp-step-tab-status ' + step.stateClass, text: step.status })
+      ]);
+      tabs.push(tab);
+      stepNav.appendChild(tab);
+
+      const intro = el('div', { className: 'pp-wizard-instruction' }, [
+        el('div', { className: 'pp-wizard-instruction-title' }, [
+          el('span', { className: 'pp-wizard-step-number', text: 'الخطوة ' + (index + 1) }),
+          el('h4', { text: step.heading })
+        ]),
+        el('p', { text: step.description }),
+        el('div', { className: 'pp-wizard-expected' }, [
+          el('strong', { text: 'النتيجة المتوقعة' }),
+          el('span', { text: step.expected })
+        ])
+      ]);
+      const panel = el('section', {
+        className: 'pp-wizard-panel',
+        id: panelId,
+        role: 'tabpanel',
+        'aria-labelledby': tabId
+      }, [intro]);
+      panel.hidden = index !== 0;
+      const contents = Array.isArray(step.content) ? step.content : [step.content];
+      contents.forEach((node) => {
+        if (node) panel.appendChild(node);
+      });
+      panels.push(panel);
+      panelHost.appendChild(panel);
+    });
+
+    wizard.appendChild(stepNav);
+    wizard.appendChild(panelHost);
+
+    previousButton = el('button', {
+      type: 'button',
+      className: 'btn pp-wizard-secondary',
+      text: 'السابق',
+      disabled: true,
+      onclick: () => goToStep(currentStep - 1)
+    });
+    nextButton = el('button', {
+      type: 'button',
+      className: 'btn primary pp-wizard-next',
+      text: 'التالي',
+      onclick: () => goToStep(currentStep === stepDefinitions.length - 1 ? 0 : currentStep + 1)
+    });
+    const footer = el('div', { className: 'pp-wizard-footer' }, [
+      el('span', { className: 'pp-wizard-hint', text: 'يمكنك الانتقال مباشرةً إلى أي خطوة من التبويبات.' }),
+      el('div', { className: 'pp-wizard-controls' }, [previousButton, nextButton])
+    ]);
+    wizard.appendChild(footer);
+
+    stepNav.addEventListener('keydown', (event) => {
+      let target = currentStep;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') target = Math.min(stepDefinitions.length - 1, currentStep + 1);
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') target = Math.max(0, currentStep - 1);
+      else if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = stepDefinitions.length - 1;
+      else return;
+      event.preventDefault();
+      goToStep(target);
+      tabs[target].focus();
+    });
+
+    updateWizardState();
+    card.appendChild(wizard);
     return card;
   }
 
