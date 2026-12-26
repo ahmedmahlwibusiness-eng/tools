@@ -156,6 +156,11 @@
       "path": "custody.html",
       "title": "إدارة عهد الموظفين",
       "group": "الإدارة والمتابعة"
+    },
+    {
+      "path": "platform-account-link.html",
+      "title": "تأكيد ربط حساب العضو",
+      "category": "account"
     }
   ]
 }
