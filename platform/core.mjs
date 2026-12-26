@@ -193,6 +193,8 @@ export function createEmptyPlatformState({ platformId, createdAt }) {
     providerIdentities: [],
     personAccountLinks: [],
     personAccountLinkChallenges: [],
+    registrationInvitations: [],
+    registrationApplications: [],
     platformRoleAssignments: [],
     employmentRecords: [],
     groups: [],
