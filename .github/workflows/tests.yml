@@ -52,7 +52,7 @@ jobs:
           node --check assets/engine-opening.js
           node --check assets/tools-opening.js
           node --check assets/engine-ocr.js
-          node --check worker/employee-goals-store.js
+          node --input-type=module --check < worker/employee-goals-store.js
           node --input-type=module --check < worker/index.js
           node --input-type=module --check < worker/services/python-client.js
       - name: Run project tests
