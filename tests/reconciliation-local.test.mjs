@@ -172,5 +172,6 @@ test("reconciliation page uses local processing by default and requires explicit
   assert.match(ui, /RC\.reconcileLocal/);
   assert.match(ui, /useAI&&!st\.aiConsent/);
   assert.match(ui, /لا تُرسل ملفاتك أو صفوفها إلى مزوّد AI/);
-  assert.match(ui, /موافقة صريحة/);
+  assert.match(ui, /الموافقة الصريحة/);
+  assert.match(ui, /distinct_source_rows===false/);
 });
