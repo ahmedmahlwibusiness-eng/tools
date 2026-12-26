@@ -65,11 +65,8 @@ function identitySubject(actor) {
 }
 
 function createSecureLinkToken() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  // Two independent cryptographic UUIDs provide a 244-bit bearer token.
+  return crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
 }
 
 async function sha256Token(token) {
