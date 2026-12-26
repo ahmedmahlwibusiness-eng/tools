@@ -10,6 +10,7 @@
   let auth = null;
   let currentUser = null;
   let authMode = 'create';
+  let registrationMethod = 'email';
   let submissionDone = false;
 
   function status(message, kind) {
@@ -123,6 +124,16 @@
       status('تم التحقق من حساب Google. أكمل بقية بياناتك ثم أرسل الطلب.', 'ok');
     } finally { button.disabled = false; }
   }
+  function completeSubmission(result, accountLabel) {
+    submissionDone = true;
+    cleanTokenFromUrl();
+    show('register-form-card', false);
+    show('register-pending-card', true);
+    $('register-pending-message').textContent =
+      'تم استلام طلبك للانضمام إلى «' + (result.groupName || invitation.group.name) +
+      '» باستخدام ' + accountLabel + '. سيراجع المدير بياناتك. لن تتمكن من استخدام أدوات المركز قبل اعتماد الحساب.';
+    status('تم إرسال طلب التسجيل بنجاح. انتظر مراجعة مدير المجموعة.', 'ok');
+  }
   async function submitApplication() {
     if (!currentUser) throw new Error('سجّل الدخول أولاً.');
     const verified = await refreshVerificationState();
@@ -136,15 +147,35 @@
         token: inviteToken,
         ...profile
       }, token);
-      submissionDone = true;
-      cleanTokenFromUrl();
-      show('register-form-card', false);
-      show('register-pending-card', true);
-      $('register-pending-message').textContent =
-        'تم استلام طلبك للانضمام إلى «' + (result.groupName || invitation.group.name) +
-        '». سيراجع المدير بياناتك. لن تتمكن من استخدام أدوات المركز قبل اعتماد الحساب.';
-      status('تم إرسال طلب التسجيل بنجاح. انتظر مراجعة المدير.', 'ok');
+      completeSubmission(result, 'حساب البريد الإلكتروني أو Google');
       try { await auth.signOut(); } catch {}
+    } catch (error) {
+      button.disabled = false;
+      throw error;
+    }
+  }
+  async function submitLocalApplication() {
+    const username = $('register-local-username').value.normalize('NFKC').trim().toLowerCase();
+    const password = $('register-local-password').value;
+    const confirm = $('register-local-password-confirm').value;
+    const profile = profileData();
+    if (!/^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{2,31}$/u.test(username)) {
+      throw new Error('اسم المستخدم يجب أن يكون من 3 إلى 32 حرفاً أو رقماً، ويمكن استخدام النقطة والشرطة.');
+    }
+    if (password.length < 10 || password.length > 128) throw new Error('كلمة المرور يجب أن تكون من 10 إلى 128 حرفاً.');
+    if (password !== confirm) throw new Error('كلمتا المرور غير متطابقتين.');
+    const button = $('register-local-submit');
+    button.disabled = true;
+    try {
+      const result = await api('/registration-applications/local', {
+        token: inviteToken,
+        username,
+        password,
+        ...profile
+      });
+      $('register-local-password').value = '';
+      $('register-local-password-confirm').value = '';
+      completeSubmission(result, 'اليوزر المحلي «' + username + '»');
     } catch (error) {
       button.disabled = false;
       throw error;
@@ -156,6 +187,18 @@
     $('register-login-mode').classList.toggle('active', mode === 'login');
     show('register-create-fields', mode === 'create');
     show('register-login-fields', mode === 'login');
+  }
+  function chooseRegistrationMethod(method) {
+    registrationMethod = method === 'local' ? 'local' : 'email';
+    $('register-email-method').classList.toggle('active', registrationMethod === 'email');
+    $('register-local-method').classList.toggle('active', registrationMethod === 'local');
+    $('register-email-method').setAttribute('aria-selected', String(registrationMethod === 'email'));
+    $('register-local-method').setAttribute('aria-selected', String(registrationMethod === 'local'));
+    show('register-email-auth', registrationMethod === 'email');
+    show('register-local-auth', registrationMethod === 'local');
+    status(registrationMethod === 'local'
+      ? 'أدخل اسم المستخدم وكلمة المرور، ثم أرسل الطلب لمراجعته.'
+      : 'اختر إنشاء حساب بالبريد أو الدخول بحسابك الحالي أو المتابعة باستخدام Google.');
   }
   async function init() {
     if (!inviteToken) {
@@ -169,11 +212,19 @@
     $('register-group-name').textContent = inspected.group.name;
     show('register-group', true);
     show('register-form-card', true);
-    firebaseReady();
-    auth.onAuthStateChanged((user) => {
-      setAuthUser(user);
-      if (user) status('أكمل بياناتك وتأكد من بريدك الإلكتروني لإرسال الطلب.');
-    });
+    $('register-email-method').addEventListener('click', () => chooseRegistrationMethod('email'));
+    $('register-local-method').addEventListener('click', () => chooseRegistrationMethod('local'));
+    $('register-local-submit').addEventListener('click', () => submitLocalApplication().catch((error) => status(error.message, 'error')));
+    try {
+      firebaseReady();
+      auth.onAuthStateChanged((user) => {
+        setAuthUser(user);
+        if (user && registrationMethod === 'email') status('أكمل بياناتك وتأكد من بريدك الإلكتروني لإرسال الطلب.');
+      });
+    } catch (error) {
+      chooseRegistrationMethod('local');
+      status('يمكنك التسجيل باليوزر المحلي الآن. طريقة البريد الإلكتروني غير متاحة في هذه الجلسة: ' + error.message, 'error');
+    }
     $('register-create-mode').addEventListener('click', () => chooseMode('create'));
     $('register-login-mode').addEventListener('click', () => chooseMode('login'));
     $('register-create-account').addEventListener('click', () => createAccount().catch((error) => status(error.message, 'error')));
@@ -186,11 +237,15 @@
     $('register-sign-out').addEventListener('click', () => auth.signOut().then(() => {
       currentUser = null; setAuthUser(null); chooseMode('create'); status('اختر طريقة الدخول أو إنشاء الحساب.');
     }));
-    auth.getRedirectResult().catch(() => {});
-    const existing = auth.currentUser;
-    if (existing) setAuthUser(existing);
-    else chooseMode('create');
-    status('الدعوة صالحة للتسجيل في مجموعة «' + inspected.group.name + '». أكمل البيانات ثم تحقق من بريدك.', 'ok');
+    if (auth) {
+      auth.getRedirectResult().catch(() => {});
+      const existing = auth.currentUser;
+      if (existing) setAuthUser(existing);
+      else chooseMode('create');
+    }
+    if (registrationMethod === 'email') {
+      status('الدعوة صالحة للتسجيل في مجموعة «' + inspected.group.name + '». أكمل البيانات ثم تحقق من بريدك.', 'ok');
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
