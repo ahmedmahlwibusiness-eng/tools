@@ -146,3 +146,100 @@ test("new regional independent balances are not duplicated beside analytic rows"
   assert.equal(newRead.records[0].glCode,"500");
   delete globalThis.XLSX;
 });
+
+
+test("Arabic thousands and decimal separators are parsed without losing cents", () => {
+  assert.equal(OR.cents("١٬٢٣٤٫٥٠"), 123450);
+  assert.equal(OR.cents("(1,234.50)"), -123450);
+  assert.equal(OR.parseCents("مبلغ غير مفهوم").valid, false);
+});
+
+test("zero debit and zero credit balances are matched before zero-untransferred classification", () => {
+  const old = record({code:"OLD-ZERO", debit:0, credit:0, net:0});
+  const fresh = record({code:"NEW-ZERO", debit:0, credit:0, net:0});
+  const result = OR.match([old], [fresh]);
+  assert.equal(result.matches.length, 1);
+  assert.equal(result.matches[0].status, "مطابق تماماً");
+  assert.equal(OR.summary(result).zero, 0);
+});
+
+test("equal net balances with different debit and credit sides are never exact matches", () => {
+  const old = record({debit:10000, credit:5000, net:5000});
+  const fresh = record({code:"NEW-500", debit:5000, credit:0, net:5000});
+  const result = OR.match([old], [fresh]);
+  assert.equal(result.matches.length, 1);
+  assert.equal(result.matches[0].status, "فرق في الرصيد");
+  assert.equal(result.matches[0].kind, "side-difference");
+});
+
+test("different customer surnames are not automatically paired on first name and amount alone", () => {
+  const old = record({category:"العملاء", name:"محمد علي باصيور", net:25000, debit:25000});
+  const fresh = record({category:"العملاء", code:"NEW-PERSON", name:"محمد علي باظروس", net:25000, debit:25000});
+  const result = OR.match([old], [fresh]);
+  assert.equal(result.matches.some(x => x.status === "مطابق تماماً" || x.status === "مطابق باختلاف الاسم"), false);
+  assert.equal(result.review.length, 0);
+  assert.equal(OR.unmatched(result).old.length, 1);
+  assert.equal(OR.unmatched(result).fresh.length, 1);
+});
+
+test("multi-account aggregation compares debit and credit totals independently", () => {
+  const old = record({name:"شركة النور للتجارة", category:"العملاء", debit:10000, credit:0, net:10000});
+  const fresh = [
+    record({code:"NEW-D", name:"شركة النور للتجارة", category:"العملاء", debit:15000, credit:0, net:15000}),
+    record({code:"NEW-C", name:"شركة النور للتجارة", category:"العملاء", debit:0, credit:5000, net:-5000})
+  ];
+  const result = OR.match([old], fresh);
+  assert.equal(result.matches.some(x => x.status === "مطابق إجمالاً"), false);
+  assert.equal(result.matches.some(x => x.status === "مطابق تماماً" || x.status === "مطابق باختلاف الاسم"), false);
+});
+
+test("unreadable amounts and unknown currencies are warned and excluded from automatic matching", () => {
+  const letters = n => {
+    let s = "";
+    for (n++; n; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  };
+  globalThis.XLSX = {
+    utils: {
+      encode_cell: ({r,c}) => letters(c) + (r + 1),
+      decode_range: ref => {
+        const parse = part => {
+          const m = /^([A-Z]+)(\d+)$/.exec(part);
+          let c = 0;
+          for (const ch of m[1]) c = c * 26 + ch.charCodeAt(0) - 64;
+          return {r:Number(m[2])-1,c:c-1};
+        };
+        const [a,b] = ref.split(":");
+        return {s:parse(a),e:parse(b)};
+      }
+    }
+  };
+  const makeSheet = (headers, rows) => {
+    const ws = {};
+    const all = [headers, ...rows];
+    all.forEach((row,r) => row.forEach((v,c) => { ws[letters(c)+(r+1)] = {v}; }));
+    ws["!ref"] = "A1:" + letters(Math.max(...all.map(r => r.length))-1) + all.length;
+    return ws;
+  };
+  try {
+    const wb = {
+      SheetNames:["العملاء"],
+      Sheets:{
+        "العملاء":makeSheet(
+          ["رقم الحساب","اسم الحساب","العملة","مدين","دائن"],
+          [["1001","شركة النور","XYZ","قيمة غير رقمية",0]]
+        )
+      }
+    };
+    const read = OR.readWorkbook(wb,"old","قديم.xlsx","النظام القديم");
+    assert.equal(read.records.length,1);
+    assert.equal(read.records[0].amountValid,false);
+    assert.equal(read.records[0].currencyKnown,false);
+    assert.ok(read.warnings.some(x => x.reason.includes("مبلغ غير مقروء")));
+    assert.ok(read.warnings.some(x => x.reason.includes("رمز العملة غير معروف")));
+    const result = OR.match(read.records,[record({code:"N-1"})]);
+    assert.equal(result.matches.some(x => x.old.length && x.fresh.length),false);
+  } finally {
+    delete globalThis.XLSX;
+  }
+});
