@@ -66,7 +66,7 @@ function identitySubject(actor) {
 
 function createSecureLinkToken() {
   // Two independent cryptographic UUIDs provide a 244-bit bearer token.
-  return crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+  return crypto.randomUUID().split('-').join('') + crypto.randomUUID().split('-').join('');
 }
 
 async function sha256Token(token) {
@@ -630,9 +630,6 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
 
     return response(404, { error: { code: 'preview_route_not_found', message: 'مسار إدارة المنصة غير موجود.' } });
   } catch (error) {
-    if (String(env.PLATFORM_CORE_PREVIEW_DEBUG_ERRORS || '') === '1') {
-      console.error('[platform-core-preview-api]', error && error.stack || error);
-    }
     return response(errorStatus(error), publicError(error));
   }
 }
