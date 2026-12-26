@@ -1357,6 +1357,11 @@ async function authenticatedForAccountLinkClaim(request, env) {
       if (approvalStatus === "rejected") {
         throw new Error("تم رفض طلب عضوية هذا الحساب. لا يمكن إتمام ربطه.");
       }
+    } else {
+      const application = uid ? await env.ACCESS_KV.get(MEMBER_REQUEST_PREFIX + uid, "json") : null;
+      if (application && application.status === "rejected") {
+        throw new Error("تم رفض طلب عضوية هذا الحساب. لا يمكن إتمام ربطه.");
+      }
     }
   }
 
