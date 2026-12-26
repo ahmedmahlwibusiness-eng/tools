@@ -430,3 +430,24 @@ test("compatibility export includes source balance audit and read warnings sheet
     else globalThis.XLSX=originalXLSX;
   }
 });
+
+
+test("dashboard filters include source currencies, categories, and regions held for manual review", () => {
+  const old = record({
+    name:"صندوق فرع المكلا",
+    category:"الصناديق والبنوك والمخازن",
+    currency:"SAR",
+    net:25000,
+    debit:25000
+  });
+  const fresh = [
+    record({code:"N-FILTER-1",name:"صندوق فرع المكلا",category:"الصناديق والبنوك والمخازن",net:25000,debit:25000,region:"عدن"}),
+    record({code:"N-FILTER-2",name:"صندوق فرع المكلا",category:"الصناديق والبنوك والمخازن",net:25000,debit:25000,region:"حضرموت"})
+  ];
+  const result=OR.match([old],fresh);
+  const model=OR.dashboardModel(result);
+  assert.ok(model.categories.includes("الصناديق والبنوك والمخازن"));
+  assert.ok(model.regions.includes("عدن"));
+  assert.ok(model.regions.includes("حضرموت"));
+  assert.ok(model.currencies.includes("SAR"));
+});
