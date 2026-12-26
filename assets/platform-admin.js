@@ -812,10 +812,14 @@
     function updateSelectedCount() {
       selectedCount.textContent = selected.size + ' فعل محدد';
       matrixHost.querySelectorAll('.pp-permission-tool-card').forEach((card) => {
-        const inputs = card.querySelectorAll('input[type="checkbox"]');
-        const count = Array.from(inputs).filter((input) => input.checked).length;
+        const toolId = card.getAttribute('data-tool-id');
+        const count = ACTIONS.filter(([actionId]) => selected.has(toolId + ':' + actionId)).length;
         const badge = card.querySelector('.pp-permission-tool-count');
-        if (badge) badge.textContent = count + ' فعل';
+        if (badge) badge.textContent = count + ' من ' + ACTIONS.length;
+        const selectAllButton = card.querySelector('.pp-tool-select-all');
+        const clearButton = card.querySelector('.pp-tool-clear-all');
+        if (selectAllButton) selectAllButton.disabled = count === ACTIONS.length;
+        if (clearButton) clearButton.disabled = count === 0;
         card.classList.toggle('has-selection', count > 0);
       });
       save.disabled = !personSelect.value || !hasPermissionChanges();
@@ -858,10 +862,28 @@
             el('span', { text: actionLabel })
           ]));
         });
-        const card = el('article', { className: 'pp-permission-tool-card' }, [
+        const selectAllToolActions = button('تحديد الكل', () => {
+          ACTIONS.forEach(([actionId]) => selected.add(toolId + ':' + actionId));
+          actionGrid.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = true; });
+          updateSelectedCount();
+        });
+        selectAllToolActions.classList.add('pp-tool-action-btn', 'pp-tool-select-all');
+        const clearToolActions = button('إلغاء الكل', () => {
+          ACTIONS.forEach(([actionId]) => selected.delete(toolId + ':' + actionId));
+          actionGrid.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = false; });
+          updateSelectedCount();
+        });
+        clearToolActions.classList.add('pp-tool-action-btn', 'pp-tool-clear-all');
+        const card = el('article', { className: 'pp-permission-tool-card', 'data-tool-id': toolId }, [
           el('div', { className: 'pp-permission-tool-head' }, [
-            el('strong', { text: toolLabel }),
-            el('span', { className: 'pp-permission-tool-count', text: '0 فعل' })
+            el('div', { className: 'pp-permission-tool-title' }, [
+              el('strong', { text: toolLabel }),
+              el('span', { className: 'pp-permission-tool-count', text: '0 من ' + ACTIONS.length })
+            ]),
+            el('div', { className: 'pp-permission-tool-actions' }, [
+              selectAllToolActions,
+              clearToolActions
+            ])
           ]),
           actionGrid
         ]);
