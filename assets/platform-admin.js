@@ -201,7 +201,7 @@
             className: 'pp-link-invitation-input',
             value: invitation.claimUrl,
             readonly: true,
-            ariaLabel: 'رابط ربط الحساب المؤقت'
+            'aria-label': 'رابط ربط الحساب المؤقت'
           });
           const copyButton = button('نسخ الرابط', async () => {
             try {
