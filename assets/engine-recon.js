@@ -1,5 +1,5 @@
 /* ============================================================
-   engine-recon.js — محرك مطابقة الحسابات (الإصدار 3)
+   engine-recon.js — محرك مطابقة الحسابات (الإصدار 4: حجز المرشحين الملتبسين والتكرارات)
    - قراءة دقيقة للمبالغ (صيغ عربية/أوروبية/أقواس/سالب) مع تسجيل كل صف لم يُقرأ
    - فحص الرصيد التراكمي والمجاميع المطبوعة للتأكد من سلامة القراءة
    - مطابقة متعددة المراحل: رقم الفاتورة + المبلغ، مجموعات مترابطة، تصفية جزئية،
@@ -132,7 +132,7 @@ RC.extract=function(f,fi,o){
     if(cre!=null&&cre!==0)push(cre>0?'c':'d',cre);
     if(am!=null&&am!==0)push(am>0?'d':'c',am)}
   /* تكرار محتمل داخل الملف نفسه */
-  var seen={};ents.forEach(function(e){var k=[e.date?e.date.getTime():'',e.dir,e.c,e.doc,e.ref,e.desc].join('|');if(seen[k]){warn.push({k:'dup',f:fi,r:e.r,t:'حركة مكررة محتملة (مطابقة للصف '+seen[k]+' في كل الحقول)'})}else seen[k]=e.r});
+  var seen={};ents.forEach(function(e){var k=[e.date?e.date.getTime():'',e.dir,e.c,e.doc,e.ref,e.desc].join('|');if(seen[k]){e.duplicate=true;seen[k].duplicate=true;warn.push({k:'dup',f:fi,r:e.r,t:'حركة مكررة محتملة (مطابقة للصف '+seen[k].r+' في كل الحقول) — تُراجع قبل الاعتماد'});}else seen[k]=e});
   /* مقارنة المجاميع المطبوعة بالمحسوبة (مجموع القسم أو المجموع التراكمي) */
   if(o.skip&&ctl.printed.length){var prevR=0;
     var tt=function(a,dir){var s=0;a.forEach(function(e){if(e.dir===dir)s+=e.c});return s};
@@ -211,13 +211,13 @@ RC.subset=function(pool,val,target,tol,maxK,dref,minK){
     if(sols.length){
       var bs=null,bsc=1e18;
       sols.forEach(function(sl){var sc=0;sl.forEach(function(e){sc+=(dref&&e.date)?Math.abs(e.date-dref):0});if(sc<bsc){bsc=sc;bs=sl}});
-      return{set:bs,alt:sols.length}}}
+      return{set:bs,alt:sols.length,sets:sols.map(function(sl){return sl.slice()})}}}
   return null};
 
 RC.match=function(L,R,o){
   var tolC=Math.round((o.tol||0)*100),win=o.win||'off',same=!!o.same,pairs=[],amb=[],df={},wmax={},cm=o.combo||{on:false,max:4,win:'30'};
   [L,R].forEach(function(a){a.forEach(function(e){Object.keys(e.t).forEach(function(k){df[k]=(df[k]||0)+1;wmax[k]=Math.max(wmax[k]||0,e.t[k])})})});
-  function prep(e,i){e.i=i;e.used=false;e.pair=null;e.fifo=0;e.k=Object.keys(e.t).filter(function(k){return df[k]<=(wmax[k]>=3?60:20)})}
+  function prep(e,i){e.i=i;e.used=false;e.ambiguous=false;e.pair=null;e.fifo=0;e.k=Object.keys(e.t).filter(function(k){return df[k]<=(wmax[k]>=3?60:20)})}
   L.forEach(prep);R.forEach(prep);
   function dirOk(l,r){
     if(o.excludeSameRow&&l.f===r.f&&l.r===r.r)return false;
@@ -235,27 +235,57 @@ RC.match=function(L,R,o){
   function ownK(e){return e.k.filter(function(k){return e.t[k]>=2})}
   function conflict(l,r){if(!o.conflict)return false;var a=ownK(l),b=ownK(r);if(!a.length||!b.length)return false;
     return !a.some(function(k){return r.t[k]!==undefined})&&!b.some(function(k){return l.t[k]!==undefined})}
-  function link(ls,rs,kind,basis,conf){var level=conf||'sure',p={id:pairs.length+1,L:ls,R:rs,kind:kind,basis:basis,conf:level,approved:level!=='maybe',done:false,rejected:false};
+  function link(ls,rs,kind,basis,conf){var level=conf||'sure';if(level==='sure'&&ls.concat(rs).some(function(e){return !!e.duplicate}))level='maybe';var p={id:pairs.length+1,L:ls,R:rs,kind:kind,basis:basis,conf:level,approved:level!=='maybe',done:false,rejected:false};
     ls.forEach(function(e){e.used=true;e.pair=p});rs.forEach(function(e){e.used=true;e.pair=p});pairs.push(p);return p}
   var maxD=win==='off'?-1:win==='any'?1e15:(+win)*864e5;
   var Rby={};R.forEach(function(r){(Rby[r.c]=Rby[r.c]||[]).push(r)});
-  function cand(l){var out=[];for(var d=-tolC;d<=tolC;d++){var a=Rby[l.c+d];if(a)for(var i=0;i<a.length;i++){var r=a[i];if(!r.used&&dirOk(l,r)&&curOk(l,r))out.push(r)}}return out}
-  var notUsed=function(e){return !e.used};
+  function cand(l){var out=[];for(var d=-tolC;d<=tolC;d++){var a=Rby[l.c+d];if(a)for(var i=0;i<a.length;i++){var r=a[i];if(!r.used&&!r.ambiguous&&dirOk(l,r)&&curOk(l,r))out.push(r)}}return out}
+  function markAmb(e){if(e&&!e.used&&!e.ambiguous){e.ambiguous=true;amb.push(e)}}
+  var notUsed=function(e){return !e.used&&!e.ambiguous};
 
-  /* 1) رقم فاتورة مشترك + مبلغ مطابق (اختيار شامل مرتّب بدل الترتيب العشوائي) */
+  /* 1) المرجع القوي + المبلغ: لا نعتمد اختياراً عشوائياً عند تعدد المرشحين المتساويين */
   var edges=[];
-  L.forEach(function(l){cand(l).forEach(function(r){var s=share(l,r);if(s>0)edges.push({l:l,r:r,s:s,a:Math.abs(r.c-l.c),d:dd(l,r)})})});
-  edges.sort(function(x,y){return x.a-y.a||y.s-x.s||x.d-y.d||x.l.i-y.l.i||x.r.i-y.r.i});
-  edges.forEach(function(e){if(e.l.used||e.r.used)return;
-    link([e.l],[e.r],'exact',e.a===0?'رقم الفاتورة والمبلغ متطابقان':'رقم الفاتورة متطابق والمبلغ ضمن السماحية','sure')});
+  L.forEach(function(l){if(l.ambiguous)return;cand(l).forEach(function(r){var s=share(l,r);if(s>0)edges.push({l:l,r:r,s:s,a:Math.abs(r.c-l.c),d:dd(l,r)})})});
+  function refRank(x,y){return x.a-y.a||y.s-x.s||x.d-y.d}
+  function sameRefRank(x,y){return x.a===y.a&&x.s===y.s&&x.d===y.d}
+  var leftTop={},rightTop={};
+  L.forEach(function(l){
+    var list=edges.filter(function(e){return e.l===l}).sort(refRank);
+    if(list.length)leftTop[l.i]={best:list[0],ties:list.filter(function(e,i){return i>0&&sameRefRank(e,list[0])})};
+  });
+  R.forEach(function(r){
+    var list=edges.filter(function(e){return e.r===r}).sort(refRank);
+    if(list.length)rightTop[r.i]={best:list[0],ties:list.filter(function(e,i){return i>0&&sameRefRank(e,list[0])})};
+  });
+  L.forEach(function(l){
+    var t=leftTop[l.i];if(!t)return;
+    if(t.ties.length){markAmb(l);markAmb(t.best.r);t.ties.forEach(function(e){markAmb(e.r)});return}
+    var rt=rightTop[t.best.r.i];
+    if(!rt||rt.ties.length){
+      markAmb(l);markAmb(t.best.r);
+      if(rt)rt.ties.forEach(function(e){markAmb(e.l)});
+      return;
+    }
+    if(rt.best.l!==l){markAmb(l);return}
+  });
+  var uniqueRefEdges=[];
+  L.forEach(function(l){
+    var t=leftTop[l.i];if(!t||l.ambiguous||t.ties.length)return;
+    var rt=rightTop[t.best.r.i];
+    if(rt&&!rt.ties.length&&rt.best.l===l&&!t.best.r.ambiguous)uniqueRefEdges.push(t.best);
+  });
+  uniqueRefEdges.sort(refRank).forEach(function(e){
+    if(e.l.used||e.r.used||e.l.ambiguous||e.r.ambiguous)return;
+    link([e.l],[e.r],'exact',e.a===0?'رقم المرجع والمبلغ متطابقان والمرشح وحيد':'رقم المرجع متطابق والمبلغ ضمن السماحية','sure')
+  });
 
   /* 2) مجموعات مترابطة بأرقام الفواتير (عدة حركات ⟷ عدة حركات، بما فيها تسديد واحد لعدة فواتير) */
   (function(){
     var par={};function find(x){while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x}
-    var all=[];L.forEach(function(e){if(!e.used){e.id='L'+e.i;par[e.id]=e.id;all.push(e)}});R.forEach(function(e){if(!e.used){e.id='R'+e.i;par[e.id]=e.id;all.push(e)}});
+    var all=[];L.forEach(function(e){if(!e.used&&!e.ambiguous){e.id='L'+e.i;par[e.id]=e.id;all.push(e)}});R.forEach(function(e){if(!e.used&&!e.ambiguous){e.id='R'+e.i;par[e.id]=e.id;all.push(e)}});
     var iL={},iR={};
-    L.forEach(function(e){if(!e.used)strongK(e).forEach(function(k){(iL[k]=iL[k]||[]).push(e)})});
-    R.forEach(function(e){if(!e.used)strongK(e).forEach(function(k){(iR[k]=iR[k]||[]).push(e)})});
+    L.forEach(function(e){if(!e.used&&!e.ambiguous)strongK(e).forEach(function(k){(iL[k]=iL[k]||[]).push(e)})});
+    R.forEach(function(e){if(!e.used&&!e.ambiguous)strongK(e).forEach(function(k){(iR[k]=iR[k]||[]).push(e)})});
     Object.keys(iL).forEach(function(k){if(!iR[k])return;var first=iL[k][0];
       iL[k].concat(iR[k]).forEach(function(e){var a=find(first.id),b=find(e.id);if(a!==b)par[a]=b})});
     var comps={};all.forEach(function(e){var r=find(e.id);(comps[r]=comps[r]||[]).push(e)});
@@ -272,7 +302,7 @@ RC.match=function(L,R,o){
         parts=ck.map(function(c){return mem.filter(function(e){return !e.cur||e.cur===c})});
       }
       parts.forEach(function(pm){
-        var A=pm.filter(function(e){return e.id[0]==='L'&&!e.used}),B=pm.filter(function(e){return e.id[0]==='R'&&!e.used});
+        var A=pm.filter(function(e){return e.id[0]==='L'&&!e.used&&!e.ambiguous}),B=pm.filter(function(e){return e.id[0]==='R'&&!e.used&&!e.ambiguous});
         if(!A.length||!B.length||A.length+B.length>60)return;
         var sl=sum(A,sL),sr=sum(B,sR),nm=A.length+' مقابل '+B.length;
         if(sl!==0&&Math.abs(sl-sr)<=tolC){link(A,B,A.length===1&&B.length===1?'exact':'group','حركات مرتبطة بأرقام الفواتير نفسها ('+nm+') ومجموعها متطابق','sure');return}
@@ -280,41 +310,85 @@ RC.match=function(L,R,o){
         var progress=true;
         while(progress){progress=false;
           var aU=A.filter(notUsed),bU=B.filter(notUsed);if(!aU.length||!bU.length)break;
-          for(var q=0;q<aU.length&&!progress;q++){var s1=RC.subset(bU.filter(function(e){return dirOk(aU[q],e)}),function(e){return e.c},aU[q].c,tolC,6,aU[q].date);if(s1){link([aU[q]],s1.set,'subkey','عدة حركات برقم الفاتورة نفسه مجموعها يساوي مبلغ الحركة الأخرى','sure');progress=true}}
-          for(q=0;q<bU.length&&!progress;q++){var s2=RC.subset(aU.filter(function(e){return dirOk(e,bU[q])}),function(e){return e.c},bU[q].c,tolC,6,bU[q].date);if(s2){link(s2.set,[bU[q]],'subkey','عدة حركات برقم الفاتورة نفسه مجموعها يساوي مبلغ الحركة الأخرى','sure');progress=true}}}
+          for(var q=0;q<aU.length&&!progress;q++){var s1=RC.subset(bU.filter(function(e){return dirOk(aU[q],e)}),function(e){return e.c},aU[q].c,tolC,6,aU[q].date);if(s1){if(s1.alt>1){markAmb(aU[q]);s1.sets.forEach(function(set){set.forEach(markAmb)});if(s1.alt>=60)bU.forEach(markAmb)}else link([aU[q]],s1.set,'subkey','عدة حركات برقم الفاتورة نفسه مجموعها يساوي مبلغ الحركة الأخرى','sure');progress=true}}
+          for(q=0;q<bU.length&&!progress;q++){var s2=RC.subset(aU.filter(function(e){return dirOk(e,bU[q])}),function(e){return e.c},bU[q].c,tolC,6,bU[q].date);if(s2){if(s2.alt>1){markAmb(bU[q]);s2.sets.forEach(function(set){set.forEach(markAmb)});if(s2.alt>=60)aU.forEach(markAmb)}else link(s2.set,[bU[q]],'subkey','عدة حركات برقم الفاتورة نفسه مجموعها يساوي مبلغ الحركة الأخرى','sure');progress=true}}}
         var A2=A.filter(notUsed),B2=B.filter(notUsed);
         if(A2.length&&B2.length)link(A2,B2,'diff','أرقام فواتير مشتركة والمجموع مختلف ('+A2.length+' مقابل '+B2.length+')','sure')})})})();
 
-  /* 3) مبلغ مطابق فقط ضمن نافذة تاريخ (مع منع مطابقة فاتورتين مختلفتي الرقم عند وجود الخيار) */
+  /* 3) المبلغ داخل النافذة: المرشح الوحيد يُعرض للمراجعة؛ التعادل لا يُحسم عشوائياً */
   if(maxD>=0){
-    var e3=[];L.forEach(function(l){if(l.used)return;cand(l).forEach(function(r){if(conflict(l,r))return;var d=dd(l,r);if(d>1e14)d=0;else if(d>maxD)return;e3.push({l:l,r:r,a:Math.abs(r.c-l.c),d:d})})});
-    e3.sort(function(x,y){return x.a-y.a||x.d-y.d||x.l.i-y.l.i||x.r.i-y.r.i});
-    e3.forEach(function(e){if(e.l.used||e.r.used)return;link([e.l],[e.r],'amount','مطابقة بالمبلغ فقط (لا يوجد رقم فاتورة مشترك) — راجعها','maybe')})}
+    var e3=[];
+    L.forEach(function(l){if(l.used||l.ambiguous)return;cand(l).forEach(function(r){
+      if(conflict(l,r))return;
+      var d=dd(l,r);
+      if(d<1e14&&d>maxD)return;
+      e3.push({l:l,r:r,a:Math.abs(r.c-l.c),d:d,s:share(l,r)});
+    })});
+    function amountRank(x,y){return x.a-y.a||x.d-y.d||y.s-x.s}
+    function sameAmountRank(x,y){return x.a===y.a&&x.d===y.d&&x.s===y.s}
+    var amountLeftTop={},amountRightTop={};
+    L.forEach(function(l){
+      var list=e3.filter(function(e){return e.l===l}).sort(amountRank);
+      if(list.length)amountLeftTop[l.i]={best:list[0],ties:list.filter(function(e,i){return i>0&&sameAmountRank(e,list[0])})};
+    });
+    R.forEach(function(r){
+      var list=e3.filter(function(e){return e.r===r}).sort(amountRank);
+      if(list.length)amountRightTop[r.i]={best:list[0],ties:list.filter(function(e,i){return i>0&&sameAmountRank(e,list[0])})};
+    });
+    L.forEach(function(l){
+      var t=amountLeftTop[l.i];if(!t)return;
+      if(t.ties.length){markAmb(l);markAmb(t.best.r);t.ties.forEach(function(e){markAmb(e.r)});return}
+      var rt=amountRightTop[t.best.r.i];
+      if(!rt||rt.ties.length){
+        markAmb(l);markAmb(t.best.r);
+        if(rt)rt.ties.forEach(function(e){markAmb(e.l)});
+        return;
+      }
+      if(rt.best.l!==l)markAmb(l);
+    });
+    var uniqueAmountEdges=[];
+    L.forEach(function(l){
+      var t=amountLeftTop[l.i];if(!t||l.ambiguous||t.ties.length)return;
+      var rt=amountRightTop[t.best.r.i];
+      if(rt&&!rt.ties.length&&rt.best.l===l&&!t.best.r.ambiguous)uniqueAmountEdges.push(t.best);
+    });
+    uniqueAmountEdges.sort(amountRank).forEach(function(e){
+      if(e.l.used||e.r.used||e.l.ambiguous||e.r.ambiguous)return;
+      link([e.l],[e.r],'amount','مطابقة بالمبلغ والتاريخ فقط — اقتراح يحتاج مراجعة؛ لا يوجد مرجع قوي مشترك','maybe');
+    });
+  }
 
-  /* 4) عدة حركات ⟷ حركة واحدة بلا رقم فاتورة (مجموع جزئي) */
+  /* 4) عدة حركات مقابل حركة بلا مرجع: البدائل المتعددة تُحجز للمراجعة ولا يُختار أول حل */
   if(cm.on){
     var cwin=cm.win==='any'?1e15:(+cm.win)*864e5,tg=[];
-    L.forEach(function(e){if(!e.used)tg.push({e:e,side:'L'})});R.forEach(function(e){if(!e.used)tg.push({e:e,side:'R'})});
+    L.forEach(function(e){if(!e.used&&!e.ambiguous)tg.push({e:e,side:'L'})});R.forEach(function(e){if(!e.used&&!e.ambiguous)tg.push({e:e,side:'R'})});
     tg.sort(function(a,b){return b.e.c-a.e.c});
-    tg.forEach(function(t){if(t.e.used)return;
-      var src=t.side==='L'?R:L,pool=src.filter(function(x){if(x.used)return false;var l=t.side==='L'?t.e:x,r=t.side==='L'?x:t.e;if(!dirOk(l,r)||!curOk(l,r)||conflict(l,r))return false;var d=dd(l,r);return d>1e14||d<=cwin});
+    tg.forEach(function(t){if(t.e.used||t.e.ambiguous)return;
+      var src=t.side==='L'?R:L,pool=src.filter(function(x){if(x.used||x.ambiguous)return false;var l=t.side==='L'?t.e:x,r=t.side==='L'?x:t.e;if(!dirOk(l,r)||!curOk(l,r)||conflict(l,r))return false;var d=dd(l,r);return d>1e14||d<=cwin});
       if(pool.length<2)return;
       pool.sort(function(a,b){return dd(t.e,a)-dd(t.e,b)});
-      /* حركتان بالنافذة الكاملة؛ ثلاث فأكثر بنافذة أضيق (10 أيام) لأن احتمال المصادفة يتضاعف */
+      /* حركتان بالنافذة الكاملة؛ ثلاث فأكثر بنافذة أضيق لتقليل المصادفات */
       var s=RC.subset(pool.slice(0,40),function(e){return e.c},t.e.c,tolC,2,t.e.date,2);
       if(!s&&(cm.max||4)>=3){var p2=pool.filter(function(x){var d=dd(t.e,x);return d>1e14||d<=Math.min(cwin,10*864e5)}).slice(0,25);
         s=RC.subset(p2,function(e){return e.c},t.e.c,tolC,cm.max||4,t.e.date,3)}
       if(!s)return;
-      if(s.alt>1){amb.push(t.e);return} /* أكثر من احتمال: لا نخمّن، تبقى غير مصفاة */
-      var basis='عدة حركات ('+s.set.length+') بلا رقم فاتورة مجموعها يساوي المبلغ — راجعها';
-      if(t.side==='L')link([t.e],s.set,'combo',basis,'maybe');else link(s.set,[t.e],'combo',basis,'maybe')})}
+      if(s.alt>1){
+        markAmb(t.e);
+        s.sets.forEach(function(set){set.forEach(markAmb)});
+        if(s.alt>=60)pool.forEach(markAmb);
+        return;
+      }
+      var basis='عدة حركات ('+s.set.length+') بلا رقم فاتورة مجموعها يساوي المبلغ — اقتراح يحتاج مراجعة';
+      if(t.side==='L')link([t.e],s.set,'combo',basis,'maybe');else link(s.set,[t.e],'combo',basis,'maybe');
+    });
+  }
 
   /* 5) تصفية الباقي: فرق جزئي يُكمَل بحركة (أو عدة حركات) بلا رقم فاتورة */
   if(o.resid!==false&&(maxD>=0||cm.on)){
     pairs.filter(function(p){return p.kind==='diff'}).forEach(function(p){
       for(var guard=0;guard<4;guard++){
         var net=sum(p.L,sL)-sum(p.R,sR);if(Math.abs(net)<=tolC)break;
-        var needR=net>0,src=needR?R:L,pool=src.filter(function(x){if(x.used)return false;var l=needR?p.L[0]:x,r=needR?x:p.R[0];if(!l||!r)return false;return dirOk(l,r)&&curOk(l,r)&&!conflict(l,r)});
+        var needR=net>0,src=needR?R:L,pool=src.filter(function(x){if(x.used||x.ambiguous)return false;var l=needR?p.L[0]:x,r=needR?x:p.R[0];if(!l||!r)return false;return dirOk(l,r)&&curOk(l,r)&&!conflict(l,r)});
         var dref=(p.L.concat(p.R).filter(function(e){return e.date})[0]||{}).date,tgt=Math.abs(net),got=null;
         function inWin(x){if(maxD<0&&!cm.on)return true;if(!dref||!x.date)return true;return Math.abs(x.date-dref)<=Math.max(maxD,cm.on?(cm.win==='any'?1e15:(+cm.win)*864e5):0)}
         var pl=pool.filter(inWin);
@@ -376,8 +450,8 @@ RC.reconcileLocal=function(leftSource,rightSource,settings){
       amount:amount,
       balance:null,
       row_type:'transaction',
-      confidence:'high',
-      issues:[]
+      confidence:e.duplicate?'review':'high',
+      issues:e.duplicate?['تكرار محتمل داخل الملف — راجع الحركة قبل الاعتماد']:[]
     };
   }
   leftEntries.forEach(function(e,i){e._localTx=asTransaction(e,'L',i)});
@@ -424,8 +498,9 @@ RC.reconcileLocal=function(leftSource,rightSource,settings){
     var amount=differenceCents<=toleranceCents;
     var positive=all.every(function(e){return Number(e.c)>0});
     var distinct=!singleLedger||!pair.L.some(function(l){return pair.R.some(function(r){return l.f===r.f&&l.r===r.r})});
+    var hasDuplicates=all.some(function(e){return !!e.duplicate});
     var confirmed=pair.conf!=='maybe'&&pair.kind!=='diff'&&
-      refs.shared&&refs.every&&currency&&direction&&amount&&positive&&distinct;
+      refs.shared&&refs.every&&currency&&direction&&amount&&positive&&distinct&&!hasDuplicates;
     var kind=pair.kind==='amount'?'amount':pair.kind==='combo'?'combo':
       (pair.kind==='diff'||pair.kind==='resid'?'partial':
       (pair.L.length>1||pair.R.length>1?'group':'reference'));
@@ -435,6 +510,7 @@ RC.reconcileLocal=function(leftSource,rightSource,settings){
     if(!direction)reasons.push('اتجاه الحركات يحتاج مراجعة.');
     if(!amount)reasons.push('يوجد فرق في إجمالي المبالغ.');
     if(!distinct)reasons.push('الحركات من الصف نفسه في الكشف الوسيط.');
+    if(hasDuplicates)reasons.push('توجد حركة مكررة محتملة؛ الاعتماد الآلي ممنوع حتى المراجعة.');
     return{
       id:pair.id,
       left:txList(pair.L),
@@ -455,7 +531,8 @@ RC.reconcileLocal=function(leftSource,rightSource,settings){
         direction:direction,
         amount:amount,
         positive_amounts:positive,
-        distinct_source_rows:distinct
+        distinct_source_rows:distinct,
+        duplicate_free:!hasDuplicates
       }
     };
   });
