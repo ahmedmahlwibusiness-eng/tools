@@ -592,6 +592,19 @@ export function linkAccountToPerson(state, input) {
   const verifiedBy = requireId(verification.verifiedBy, 'verified_by');
   requirePerson(state, verifiedBy, true);
   const verifiedAt = requireTimestamp(verification.verifiedAt, 'verified_at');
+  let verificationRecord = { method, verifiedBy, verifiedAt };
+  if (method === 'registration_approval') {
+    const applicationId = requireId(verification.applicationId, 'registration_application_id');
+    const groupId = requireId(verification.groupId, 'registration_group_id');
+    const application = state.registrationApplications.find((item) => item.applicationId === applicationId);
+    if (!application || application.status !== 'approved' ||
+        application.personId !== personId ||
+        application.groupId !== groupId ||
+        application.reviewedBy !== verifiedBy) {
+      fail('registration_approval_link_mismatch', 'Account link must reference an approved registration application reviewed by this actor');
+    }
+    verificationRecord = { ...verificationRecord, applicationId, groupId };
+  }
   if (method === 'admin_attestation' && !state.platformRoleAssignments.some((item) =>
     item.personId === verifiedBy && item.role === 'platform_owner' && item.status === 'active'
   )) {
@@ -616,7 +629,7 @@ export function linkAccountToPerson(state, input) {
     linkId,
     personId,
     accountId,
-    verification: { method, verifiedBy, verifiedAt },
+    verification: verificationRecord,
     status: 'active'
   };
   return addToState(state, 'personAccountLinks', link);
