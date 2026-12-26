@@ -348,3 +348,25 @@ test("ExcelJS fallback export builds the dashboard workbook including the differ
     else globalThis.XLSX = originalXLSX;
   }
 });
+
+
+test("dashboard dropdown defined names are added using ExcelJS location-then-name order", () => {
+  const calls = [];
+  const workbook = {
+    definedNames: {
+      add: (location, name) => calls.push({location, name})
+    }
+  };
+  const ok = OR.addDashboardDropdownNames(workbook, {
+    OpeningCategories:"'حسابات_اللوحة'!$S$2:$S$9",
+    OpeningRegions:"'حسابات_اللوحة'!$T$2:$T$5",
+    OpeningCurrencies:"'حسابات_اللوحة'!$U$2:$U$8",
+    OpeningStatuses:"'حسابات_اللوحة'!$V$2:$V$9"
+  });
+  assert.equal(ok, true);
+  assert.deepEqual(calls.map(x => x.name), [
+    "OpeningCategories","OpeningRegions","OpeningCurrencies","OpeningStatuses"
+  ]);
+  assert.equal(calls[0].location, "'حسابات_اللوحة'!$S$2:$S$9");
+  assert.equal(OR.addDashboardDropdownNames({}, {}), false);
+});
