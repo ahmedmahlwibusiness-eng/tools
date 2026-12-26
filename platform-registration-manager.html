@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>إدارة التسجيل والاعتماد — مركز الأدوات</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/tools.css?v=53">
+  <link rel="stylesheet" href="assets/platform-registration-manager.css?v=1">
+</head>
+<body class="prm-page">
+  <header class="prm-topbar">
+    <a class="prm-brand" href="./">
+      <span class="prm-mark">TC</span>
+      <span><strong>مركز الأدوات</strong><small>إدارة تسجيل أعضاء المجموعات</small></span>
+    </a>
+    <span class="prm-delegated">صلاحية مفوضة</span>
+  </header>
+
+  <main class="prm-shell">
+    <section class="prm-hero">
+      <span class="prm-eyebrow">مساحة مدير المجموعة</span>
+      <h1>إدارة التسجيل والاعتماد</h1>
+      <p>أرسل روابط التسجيل للموظفين، وراجع بيانات المتقدمين في المجموعات التي منحك مدير النظام صلاحية إدارتها فقط.</p>
+      <div class="prm-hero-meta">
+        <span id="prm-manager-name">جارٍ التحقق من الحساب…</span>
+        <span id="prm-group-count">—</span>
+      </div>
+    </section>
+
+    <div class="prm-toolbar">
+      <div>
+        <strong>مجموعاتي المصرّح بها</strong>
+        <p>لا تظهر هنا إلا المجموعات التي تملك صلاحية إدارة التسجيل فيها.</p>
+      </div>
+      <button id="prm-refresh" class="prm-button prm-button-secondary" type="button">تحديث البيانات</button>
+    </div>
+
+    <div id="prm-status" class="prm-status" role="status" aria-live="polite">جارٍ تحميل البيانات…</div>
+
+    <section id="prm-login-card" class="prm-card" hidden>
+      <h2>تسجيل الدخول مطلوب</h2>
+      <p>سجّل الدخول بحسابك المعتمد في مركز الأدوات. يجب أن يمنحك مدير النظام صلاحية إدارة التسجيل لهذه المجموعة.</p>
+      <button id="prm-login" class="prm-button prm-button-primary" type="button">تسجيل الدخول</button>
+    </section>
+
+    <section id="prm-no-access" class="prm-card" hidden>
+      <h2>لا توجد صلاحية مفوضة</h2>
+      <p>لم يتم منح حسابك صلاحية إدارة التسجيل لأي مجموعة. اطلب من مدير النظام منحك الصلاحية من لوحة إدارة المجموعة.</p>
+      <a class="prm-button prm-button-secondary" href="platform-admin.html">العودة</a>
+    </section>
+
+    <section id="prm-groups" class="prm-groups" hidden></section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="assets/config.js?v=9"></script>
+  <script src="assets/core.js?v=89"></script>
+  <script src="assets/platform-registration-manager.js?v=1"></script>
+</body>
+</html>
