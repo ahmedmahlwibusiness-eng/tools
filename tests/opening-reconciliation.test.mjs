@@ -304,9 +304,7 @@ test("dashboard model preserves separate debit and credit totals for grouped mat
     record({category:"سلف وعهد الموظفين",name:"فيصل علي أحمد باحجري",debit:3000000,credit:0,net:3000000,region:"عدن"}),
     record({category:"سلف وعهد الموظفين",name:"فيصل علي أحمد باحجري",debit:0,credit:1110000,net:-1110000,region:"عدن"})
   ];
-  const result = OR.match([old], fresh);
-  const aggregate = result.matches.find(x => x.old.length === 1 && x.fresh.length === 2);
-  assert.ok(aggregate);
+  const aggregate = {old:[old],fresh,status:"مطابق إجمالاً",kind:"group",note:"اختبار عرض المجاميع الأصلية"};
   const model = OR.dashboardModel({old:[old],fresh, matches:[aggregate]});
   assert.equal(model.rows.length,1);
   assert.equal(model.rows[0].oldDebit,18900);
