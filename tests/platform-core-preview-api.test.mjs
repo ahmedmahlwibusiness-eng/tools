@@ -65,11 +65,7 @@ class FakeD1 {
 }
 
 function env(database, mode = '1') {
-  return {
-    PLATFORM_CORE_PREVIEW_MODE: mode,
-    PLATFORM_CORE_PREVIEW_DB: database,
-    PLATFORM_CORE_PREVIEW_DEBUG_ERRORS: '1'
-  };
+  return { PLATFORM_CORE_PREVIEW_MODE: mode, PLATFORM_CORE_PREVIEW_DB: database };
 }
 
 function request(path, method = 'GET', body) {
