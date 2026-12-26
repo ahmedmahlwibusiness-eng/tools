@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#4338ca">
+  <title>ربط حساب الدخول — مركز الأدوات</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/tools.css?v=53">
+  <link rel="stylesheet" href="assets/platform-account-link.css?v=1">
+</head>
+<body class="pp-link-page">
+  <header class="pp-link-topbar">
+    <a class="pp-link-brand" href="./" aria-label="العودة إلى مركز الأدوات">
+      <span class="pp-link-mark">TC</span>
+      <span><strong>مركز الأدوات</strong><small>ربط حساب الدخول بالشخص</small></span>
+    </a>
+    <span class="pp-link-env">بيئة Preview</span>
+  </header>
+
+  <main class="pp-link-shell">
+    <section class="pp-link-hero">
+      <span class="pp-link-eyebrow">تأكيد هوية العضو</span>
+      <h1>ربط حساب الدخول</h1>
+      <p>تأكد من أنك تستخدم حسابك الشخصي المعتمد في مركز الأدوات، ثم راجع اسم الشخص قبل تأكيد الربط.</p>
+    </section>
+
+    <div id="account-link-status" class="pp-link-status" role="status" aria-live="polite">
+      جارٍ التحقق من الرابط وجلسة الدخول…
+    </div>
+
+    <section id="account-link-login" class="pp-link-card" hidden>
+      <h2>تسجيل الدخول مطلوب</h2>
+      <p>افتح الرابط باستخدام حساب العضو المطلوب ربطه. سيعيدك مركز الأدوات إلى هذه الصفحة بعد تسجيل الدخول.</p>
+      <button id="account-link-login-button" class="btn primary" type="button">تسجيل الدخول بحساب العضو</button>
+    </section>
+
+    <section id="account-link-preview" class="pp-link-card" hidden>
+      <span class="pp-link-kicker">مراجعة قبل التأكيد</span>
+      <h2>سيتم ربط حسابك بالشخص التالي</h2>
+      <div class="pp-link-person">
+        <span class="pp-link-avatar" aria-hidden="true">ش</span>
+        <div>
+          <strong id="account-link-person-name">—</strong>
+          <small>سجل الشخص في نواة المجموعات التجريبية</small>
+        </div>
+      </div>
+      <div class="pp-link-notice">
+        <strong>قبل المتابعة</strong>
+        <p>تأكد أن هذا هو اسمك أو السجل المخصص لك. الربط لا ينقل كلمات المرور، ويمنع استخدام حساب الدخول نفسه لربط شخص آخر.</p>
+      </div>
+      <button id="account-link-confirm" class="btn primary" type="button">تأكيد ربط حسابي بهذا الشخص</button>
+      <p class="pp-link-footnote">الرابط أحادي الاستخدام ومؤقت. بعد نجاح الربط لن يعمل مرة أخرى.</p>
+    </section>
+
+    <section id="account-link-success" class="pp-link-card pp-link-success" hidden>
+      <span class="pp-link-success-mark" aria-hidden="true">✓</span>
+      <h2>تم ربط الحساب بنجاح</h2>
+      <p>أصبح حساب الدخول الحالي مرتبطاً بسجل الشخص:</p>
+      <strong id="account-link-success-name"></strong>
+      <p class="pp-link-footnote">يمكنك الآن إغلاق هذه الصفحة. ستظهر حالة الربط في دليل الأشخاص لدى مالك المنصة بعد تحديث البيانات.</p>
+      <a class="btn" href="./">العودة إلى مركز الأدوات</a>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="assets/config.js?v=9"></script>
+  <script src="assets/core.js?v=89"></script>
+  <script src="assets/platform-account-link.js?v=1"></script>
+</body>
+</html>
