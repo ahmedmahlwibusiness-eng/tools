@@ -868,12 +868,16 @@
           updateSelectedCount();
         });
         selectAllToolActions.classList.add('pp-tool-action-btn', 'pp-tool-select-all');
+        selectAllToolActions.setAttribute('aria-label', 'تحديد جميع أفعال أداة ' + toolLabel);
+        selectAllToolActions.title = 'تحديد جميع أفعال هذه الأداة فقط';
         const clearToolActions = button('إلغاء الكل', () => {
           ACTIONS.forEach(([actionId]) => selected.delete(toolId + ':' + actionId));
           actionGrid.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = false; });
           updateSelectedCount();
         });
         clearToolActions.classList.add('pp-tool-action-btn', 'pp-tool-clear-all');
+        clearToolActions.setAttribute('aria-label', 'إلغاء جميع أفعال أداة ' + toolLabel);
+        clearToolActions.title = 'إلغاء جميع أفعال هذه الأداة فقط';
         const card = el('article', { className: 'pp-permission-tool-card', 'data-tool-id': toolId }, [
           el('div', { className: 'pp-permission-tool-head' }, [
             el('div', { className: 'pp-permission-tool-title' }, [
