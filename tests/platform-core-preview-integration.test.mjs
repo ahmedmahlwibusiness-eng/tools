@@ -36,6 +36,8 @@ test('one-time owner invitation can verify an authenticated account without enro
   assert.ok(auth.includes('claims.email_verified !== true'));
   assert.ok(auth.includes('accountStatus !== "active"'));
   assert.ok(auth.includes('approvalStatus === "rejected"'));
+  assert.ok(auth.includes('MEMBER_REQUEST_PREFIX + uid'));
+  assert.ok(auth.includes('application.status === "rejected"'));
   assert.ok(auth.includes('possession of the invitation plus a verified login authorizes this link only'));
   assert.ok(!auth.includes('throw new Error("طلب عضويتك قيد مراجعة الإدارة.'));
   assert.ok(!auth.includes('if (approvalStatus !== "approved")'));
