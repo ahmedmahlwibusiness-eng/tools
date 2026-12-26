@@ -9,6 +9,7 @@ import {
   createRegistrationInvitation,
   submitRegistrationApplication,
   decideRegistrationApplication,
+  canManageGroupRegistration,
   assignPlatformRole,
   createGroup,
   addGroupMember,
@@ -99,6 +100,20 @@ async function stableAccountId(provider, subject) {
   return 'acc_' + hex.slice(0, 40);
 }
 
+function resolvePlatformPerson(state, subject) {
+  const identity = state.providerIdentities.find((item) =>
+    item.provider === subject.provider && item.providerSubject === subject.subject
+  );
+  if (!identity) fail('platform_owner_link_required', 'This authenticated account has not been explicitly linked to a platform person');
+  const link = state.personAccountLinks.find((item) =>
+    item.accountId === identity.accountId && item.status === 'active'
+  );
+  if (!link) fail('platform_owner_link_required', 'The authenticated account has no active person link');
+  const person = state.persons.find((item) => item.personId === link.personId && item.status === 'active');
+  if (!person) fail('platform_owner_link_required', 'The platform person for this account is not active');
+  return person;
+}
+
 function resolvePlatformOwnerPerson(state, actor, subject) {
   const identity = state.providerIdentities.find((item) =>
     item.provider === subject.provider && item.providerSubject === subject.subject
@@ -135,7 +150,7 @@ async function readJson(request) {
 
 function errorStatus(error) {
   const code = String(error && error.code || '');
-  if (/platform_owner_link_required|owner_required|attestation_not_authorized|bootstrap_not_authorized/.test(code)) return 403;
+  if (/platform_owner_link_required|owner_required|attestation_not_authorized|bootstrap_not_authorized|group_registration_manager_permission_required/.test(code)) return 403;
   if (/not_found/.test(code)) return 404;
   if (/platform_bootstrap_required|duplicate|already_|conflict|person_already_linked|account_link_challenge_used|account_link_challenge_expired|registration_invitation_used|registration_invitation_expired|registration_application_not_pending/.test(code)) return 409;
   if (/actor_identity_missing/.test(code)) return 401;
@@ -448,7 +463,61 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       });
     }
 
-    const owner = resolvePlatformOwnerPerson(current.state, actor, subject);
+    const caller = resolvePlatformPerson(current.state, subject);
+
+    if (path === '/api/platform-core/preview/registration-manager/snapshot' && method === 'GET') {
+      const managedGroups = current.state.groups.filter((group) =>
+        group.status === 'active' && canManageGroupRegistration(current.state, group.groupId, caller.personId)
+      );
+      if (!managedGroups.length) fail('group_registration_manager_permission_required', 'لم يمنحك مدير النظام صلاحية إدارة التسجيل لأي مجموعة.');
+      const groupIds = new Set(managedGroups.map((group) => group.groupId));
+      const applications = current.state.registrationApplications
+        .filter((item) => groupIds.has(item.groupId))
+        .sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt)));
+      return response(200, {
+        revision: current.revision,
+        manager: { personId: caller.personId, displayName: caller.displayName },
+        groups: managedGroups.map((group) => ({ groupId: group.groupId, name: group.name })),
+        applications
+      });
+    }
+
+    if (path.startsWith('/api/platform-core/preview/groups/') && path.endsWith('/registration-manager-access') && method === 'PUT') {
+      const owner = resolvePlatformOwnerPerson(current.state, actor, subject);
+      const parts = path.split('/');
+      const groupId = requiredText(parts[6], 'group_id', 128);
+      const input = await readJson(request);
+      const personId = requiredText(input.personId, 'person_id', 128);
+      const enabled = input.enabled === true;
+      const membership = current.state.groupMemberships.find((item) =>
+        item.groupId === groupId && item.personId === personId && item.status === 'active'
+      );
+      if (!membership || !['group_manager', 'group_admin'].includes(membership.role)) {
+        fail('registration_manager_role_required', 'اختر عضواً نشطاً يحمل دور مدير مجموعة أو مدير إداري.');
+      }
+      const existing = current.state.permissionGrants.filter((grant) =>
+        grant.groupId === groupId && grant.scopeType === 'group' && grant.scopeId === groupId &&
+        grant.toolId === 'platform_registration' && grant.action === 'members.manage' &&
+        grant.subjectType === 'person' && grant.subjectId === personId &&
+        grant.resourceId == null && grant.status === 'active'
+      );
+      if (enabled && existing.length) return response(200, { ok: true, enabled: true, unchanged: true, personId, revision: current.revision });
+      const now = new Date().toISOString();
+      let next = current.state;
+      if (enabled) {
+        next = grantPermission(next, {
+          grantId: newId('permission_grant'), groupId, scopeType: 'group', scopeId: groupId,
+          toolId: 'platform_registration', action: 'members.manage',
+          subjectType: 'person', subjectId: personId, effect: 'allow',
+          createdBy: owner.personId, createdAt: now
+        });
+      } else {
+        for (const grant of existing) next = revokePermissionGrant(next, grant.grantId, now, owner.personId);
+      }
+      const saved = await store.save(current.revision, next, now);
+      if (!saved.saved) fail('preview_revision_conflict', 'تغيّرت صلاحيات المجموعة. حدّث البيانات ثم أعد المحاولة.');
+      return response(200, { ok: true, enabled, personId, revision: saved.revision, grantedBy: owner.personId, revokedCount: enabled ? 0 : existing.length });
+    }
 
     if (path === '/api/platform-core/preview/registration-invitations' && method === 'POST') {
       const input = await readJson(request);
@@ -459,7 +528,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       const invitation = createRegistrationInvitation(current.state, {
         invitationId: newId('registration-invitation'),
         groupId,
-        createdBy: owner.personId,
+        createdBy: caller.personId,
         tokenHash: await sha256Token(token),
         createdAt: now,
         expiresAt
@@ -494,6 +563,9 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       const applicant = current.state.registrationApplications.find((item) => item.applicationId === applicationId);
       if (!applicant || !['pending', 'pending_verification'].includes(applicant.status)) {
         fail('registration_application_not_pending', 'طلب التسجيل غير موجود أو سبق البت فيه.');
+      }
+      if (!canManageGroupRegistration(current.state, applicant.groupId, caller.personId)) {
+        fail('group_registration_manager_permission_required', 'لم يمنحك مدير النظام صلاحية مراجعة طلبات هذه المجموعة.');
       }
       if (decision === 'approved' && applicant.emailVerified !== true) {
         fail('registration_email_not_verified', 'لا يمكن اعتماد الطلب قبل تأكيد البريد الإلكتروني.');
@@ -543,12 +615,6 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
             createdAt: now
           });
         }
-        next = linkAccountToPerson(next, {
-          linkId: newId('person-account-link'),
-          personId,
-          accountId,
-          verification: { method: 'admin_attestation', verifiedBy: owner.personId, verifiedAt: now }
-        });
         next = addGroupMember(next, {
           membershipId: newId('group-membership'),
           groupId: applicant.groupId,
@@ -561,13 +627,25 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       next = decideRegistrationApplication(next, {
         applicationId,
         decision,
-        reviewedBy: owner.personId,
+        reviewedBy: caller.personId,
         reviewedAt: now,
         personId: decision === 'approved' ? personId : undefined,
         rejectionReason
       });
 
       if (decision === 'approved') {
+        next = linkAccountToPerson(next, {
+          linkId: newId('person-account-link'),
+          personId,
+          accountId,
+          verification: {
+            method: 'registration_approval',
+            verifiedBy: caller.personId,
+            verifiedAt: now,
+            applicationId,
+            groupId: applicant.groupId
+          }
+        });
         kvKey = 'member-directory:' + applicant.providerSubject;
         previousKvRecord = await env.ACCESS_KV.get(kvKey, 'json');
         memberRecord = {
@@ -583,7 +661,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           approvalStatus: 'approved',
           accountStatus: 'active',
           approvedAt: now,
-          approvedBy: owner.personId,
+          approvedBy: caller.personId,
           createdAt: applicant.createdAt,
           updatedAt: now
         };
@@ -639,7 +717,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         challengeId,
         personId,
         tokenHash: await sha256Token(token),
-        createdBy: owner.personId,
+        createdBy: resolvePlatformOwnerPerson(current.state, actor, subject).personId,
         createdAt: now,
         expiresAt
       });
@@ -686,7 +764,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       const ownerPersonId = requiredText(input.ownerPersonId, 'owner_person_id', 128);
       return await mutate(store, (state) => createGroup(state, {
         groupId: newId('group'),
-        actorPersonId: owner.personId,
+        actorPersonId: resolvePlatformOwnerPerson(current.state, actor, subject).personId,
         name: requiredText(input.name, 'group_name', 120),
         ownerPersonId,
         defaultWorkspaceId: newId('workspace'),
