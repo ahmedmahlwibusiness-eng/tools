@@ -90,8 +90,8 @@ test('group registration page collects applicant details and supports email or l
   assert.ok(registerScript.includes('/registration-applications/local'));
   assert.ok(registerScript.includes('chooseRegistrationMethod'));
   assert.ok(registerScript.includes('sendEmailVerification'));
-  assert.ok(managerScript.includes("application.provider === 'internal'"));
-  assert.ok(managerScript.includes('application.providerSubject'));
+  assert.ok(registrationManagerScript.includes("application.provider === 'internal'"));
+  assert.ok(registrationManagerScript.includes('application.providerSubject'));
   assert.ok(registerScript.includes('getIdToken(true)'));
   assert.ok(adminScript.includes('إنشاء رابط تسجيل للمجموعة'));
   assert.ok(adminScript.includes('طلبات التسجيل الواردة'));
