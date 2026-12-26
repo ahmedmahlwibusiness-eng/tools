@@ -108,7 +108,8 @@ RC.extract=function(f,fi,o){
   var m=f.map,ents=[],warn=[],rows=f.rows,ctl={d:0,c:0,n:0,printed:[]},i;
   function cell(r,c){return c>=0&&r[c]!=null?r[c]:''}
   function blankish(v){return String(v==null?'':v).replace(/[\s \-–—_.]+/g,'')===''}
-  var amtMode=(m.debit<0&&m.credit<0),dateOrd=RC.detectDateOrder(rows.slice(f.start),m.date);
+  o=o||{};
+  var amtMode=(m.debit<0&&m.credit<0),dateOrd=o.dateOrder==='dmy'?'DMY':o.dateOrder==='mdy'?'MDY':RC.detectDateOrder(rows.slice(f.start),m.date);
   var TOT=/إجمالي|اجمالي|الاجمالي|الإجمالي|مجموع|المجموع|الرصيد|\btotal\b|\bbalance\b/i,OPEN=/رصيد\s*(افتتاحي|سابق|مرحل|اول|أول|الافتتاح)|opening\s*balance|brought\s*forward|balance\s*b\/?f/i;
   for(i=f.start;i<rows.length;i++){var r=rows[i];if(!r)continue;
     var rawD=cell(r,m.debit),rawC=cell(r,m.credit),rawA=amtMode?cell(r,m.amount):'';
@@ -218,8 +219,14 @@ RC.match=function(L,R,o){
   [L,R].forEach(function(a){a.forEach(function(e){Object.keys(e.t).forEach(function(k){df[k]=(df[k]||0)+1;wmax[k]=Math.max(wmax[k]||0,e.t[k])})})});
   function prep(e,i){e.i=i;e.used=false;e.pair=null;e.fifo=0;e.k=Object.keys(e.t).filter(function(k){return df[k]<=(wmax[k]>=3?60:20)})}
   L.forEach(prep);R.forEach(prep);
-  function dirOk(l,r){return same?l.dir===r.dir:l.dir!==r.dir}
-  function curOk(l,r){return o.splitCur===false||!l.cur||!r.cur||l.cur===r.cur}
+  function dirOk(l,r){
+    if(o.excludeSameRow&&l.f===r.f&&l.r===r.r)return false;
+    return same?l.dir===r.dir:l.dir!==r.dir;
+  }
+  function curOk(l,r){
+    if(o.requireKnownCurrency&&(!l.cur||!r.cur))return false;
+    return o.splitCur===false||!l.cur||!r.cur||l.cur===r.cur;
+  }
   function dd(l,r){return l.date&&r.date?Math.abs(l.date-r.date):1e15}
   function sL(e){return e.dir==='d'?e.c:-e.c}
   function sR(e){return(same?e.dir==='d':e.dir==='c')?e.c:-e.c}
@@ -257,8 +264,13 @@ RC.match=function(L,R,o){
       if(!Ls.length||!Rs.length)return;
       /* قسّم حسب العملة عند اختلافها */
       var parts=[mem];
-      if(o.splitCur!==false){var cs={};mem.forEach(function(e){if(e.cur)cs[e.cur]=1});var ck=Object.keys(cs);
-        if(ck.length>1){parts=ck.map(function(c){return mem.filter(function(e){return !e.cur||e.cur===c})})}}
+      var cs={};mem.forEach(function(e){if(e.cur)cs[e.cur]=1});var ck=Object.keys(cs);
+      if(o.requireKnownCurrency){
+        /* العملة المفقودة لا تدخل مجموعة مؤكدة ولا تختلط بعملة معروفة. */
+        parts=ck.map(function(c){return mem.filter(function(e){return e.cur===c})});
+      }else if(o.splitCur!==false&&ck.length>1){
+        parts=ck.map(function(c){return mem.filter(function(e){return !e.cur||e.cur===c})});
+      }
       parts.forEach(function(pm){
         var A=pm.filter(function(e){return e.id[0]==='L'&&!e.used}),B=pm.filter(function(e){return e.id[0]==='R'&&!e.used});
         if(!A.length||!B.length||A.length+B.length>60)return;
@@ -313,6 +325,171 @@ RC.match=function(L,R,o){
         p.kind='resid';p.conf='maybe';p.basis='فرق جزئي برقم الفاتورة، وتمت تصفية الباقي بحركة/حركات مبلغها يطابق المتبقي — راجعها'}})}
 
   return{L:L,R:R,pairs:pairs,amb:amb,o:o}};
+
+/* ---------- المطابقة المحلية المحافظة: دون خدمة AI أو إرسال ملفات ---------- */
+RC.reconcileLocal=function(leftSource,rightSource,settings){
+  settings=settings||{};
+  var mid=settings.mode==='mid',singleLedger=mid&&!rightSource;
+  var invoiceDir=settings.invoiceSide==='credit'?'c':'d';
+  var settlementDir=invoiceDir==='d'?'c':'d';
+  var extractOptions={
+    skip:settings.skipTotals!==false,
+    audit:true,
+    dateOrder:settings.dateOrder||'auto'
+  };
+  var leftRead=RC.extract(leftSource,0,extractOptions);
+  var rightRead=singleLedger?leftRead:(rightSource?RC.extract(rightSource,1,extractOptions):{ents:[],warn:[],ctl:{d:0,c:0,n:0,printed:[],bal:{has:false,checked:0,ok:0,bad:[]}}});
+  var leftEntries,rightEntries;
+  if(mid){
+    leftEntries=leftRead.ents.filter(function(e){return e.dir===invoiceDir});
+    var settlementEntries=singleLedger?leftRead.ents:rightRead.ents;
+    rightEntries=settlementEntries.filter(function(e){return e.dir===settlementDir});
+  }else{
+    leftEntries=leftRead.ents.slice();
+    rightEntries=rightRead.ents.slice();
+  }
+  var comboWindow=String(settings.comboWindow||'off');
+  var matched=RC.match(leftEntries,rightEntries,{
+    tol:Math.max(0,Number(settings.tolerance)||0),
+    win:String(settings.amountWindow||'off'),
+    same:settings.same===true,
+    splitCur:settings.splitCur!==false,
+    conflict:true,
+    combo:{on:comboWindow!=='off',max:Math.min(6,Math.max(2,Number(settings.comboMax)||3)),win:comboWindow},
+    resid:false,
+    requireKnownCurrency:true,
+    excludeSameRow:singleLedger
+  });
+  function asTransaction(e,side,index){
+    var amount=Number(e.c||0)/100;
+    return{
+      id:side+'-'+String(e.r)+'-'+String(index+1),
+      source_row:e.r,
+      date:e.date?RC.fmtDate(e.date):'',
+      document:String(e.doc||''),
+      reference:String(e.ref||''),
+      description:String(e.desc||''),
+      currency:String(e.cur||''),
+      direction:e.dir==='d'?'debit':'credit',
+      debit:e.dir==='d'?amount:0,
+      credit:e.dir==='c'?amount:0,
+      amount:amount,
+      balance:null,
+      row_type:'transaction',
+      confidence:'high',
+      issues:[]
+    };
+  }
+  leftEntries.forEach(function(e,i){e._localTx=asTransaction(e,'L',i)});
+  rightEntries.forEach(function(e,i){e._localTx=asTransaction(e,'R',i)});
+  function sharedKey(a,b){
+    var at=a&&a.t||{},bt=b&&b.t||{};
+    return Object.keys(at).some(function(key){
+      return Number(at[key])>=2&&Number(bt[key])>=2&&Object.prototype.hasOwnProperty.call(bt,key);
+    });
+  }
+  function referenceValidation(L,R){
+    var shared=L.some(function(l){return R.some(function(r){return sharedKey(l,r)})});
+    var every=L.every(function(l){return R.some(function(r){return sharedKey(l,r)})})&&
+      R.every(function(r){return L.some(function(l){return sharedKey(l,r)})});
+    return{shared:shared,every:every};
+  }
+  function oneDirection(entries){
+    var dirs=[];entries.forEach(function(e){if(dirs.indexOf(e.dir)<0)dirs.push(e.dir)});
+    return dirs.length===1?dirs[0]:'';
+  }
+  function control(entries){
+    var debit=0,credit=0;
+    entries.forEach(function(e){if(e.dir==='d')debit+=e.c;else credit+=e.c});
+    return{
+      debit:debit/100,
+      credit:credit/100,
+      printed_total:null,
+      computed_total:(debit+credit)/100
+    };
+  }
+  function txList(entries){return entries.map(function(e){return e._localTx})}
+  var matches=matched.pairs.map(function(pair){
+    var refs=referenceValidation(pair.L,pair.R);
+    var all=pair.L.concat(pair.R);
+    var currencies=all.map(function(e){return String(e.cur||'')});
+    var currency=!!currencies.length&&currencies.every(function(code){return !!code&&code===currencies[0]});
+    var leftDirection=oneDirection(pair.L),rightDirection=oneDirection(pair.R);
+    var direction=!!leftDirection&&!!rightDirection&&
+      (settings.same===true?leftDirection===rightDirection:leftDirection!==rightDirection);
+    var leftCents=pair.L.reduce(function(sum,e){return sum+Number(e.c||0)},0);
+    var rightCents=pair.R.reduce(function(sum,e){return sum+Number(e.c||0)},0);
+    var differenceCents=Math.abs(leftCents-rightCents);
+    var toleranceCents=Math.round(Math.max(0,Number(settings.tolerance)||0)*100);
+    var amount=differenceCents<=toleranceCents;
+    var positive=all.every(function(e){return Number(e.c)>0});
+    var distinct=!singleLedger||!pair.L.some(function(l){return pair.R.some(function(r){return l.f===r.f&&l.r===r.r})});
+    var confirmed=pair.conf!=='maybe'&&pair.kind!=='diff'&&
+      refs.shared&&refs.every&&currency&&direction&&amount&&positive&&distinct;
+    var kind=pair.kind==='amount'?'amount':pair.kind==='combo'?'combo':
+      (pair.kind==='diff'||pair.kind==='resid'?'partial':
+      (pair.L.length>1||pair.R.length>1?'group':'reference'));
+    var reasons=[String(pair.basis||'')];
+    if(!refs.shared)reasons.push('لا يوجد مرجع قوي مشترك.');
+    if(!currency)reasons.push('العملة غير معروفة أو غير موحدة.');
+    if(!direction)reasons.push('اتجاه الحركات يحتاج مراجعة.');
+    if(!amount)reasons.push('يوجد فرق في إجمالي المبالغ.');
+    if(!distinct)reasons.push('الحركات من الصف نفسه في الكشف الوسيط.');
+    return{
+      id:pair.id,
+      left:txList(pair.L),
+      right:txList(pair.R),
+      kind:kind,
+      status:confirmed?'confirmed':'review',
+      approved:confirmed,
+      rejected:false,
+      confidence:confirmed?'high':pair.conf==='maybe'?'low':'medium',
+      reason:reasons.filter(Boolean).join(' — '),
+      amount_left:leftCents/100,
+      amount_right:rightCents/100,
+      difference:differenceCents/100,
+      validation:{
+        shared_reference:refs.shared,
+        every_row_has_reference:refs.every,
+        currency:currency,
+        direction:direction,
+        amount:amount,
+        positive_amounts:positive,
+        distinct_source_rows:distinct
+      }
+    };
+  });
+  var warn=[];
+  function addReadWarnings(read,name){
+    (read.warn||[]).forEach(function(item){
+      warn.push((name||'الملف')+' — الصف '+String(item.r||'?')+': '+String(item.t||'ملاحظة قراءة'));
+    });
+  }
+  addReadWarnings(leftRead,leftSource&&leftSource.name);
+  if(!singleLedger&&rightSource)addReadWarnings(rightRead,rightSource.name);
+  (leftSource&&leftSource.notes||[]).forEach(function(note){warn.push(String(leftSource.name||'الملف الأول')+': '+String(note))});
+  if(!singleLedger)(rightSource&&rightSource.notes||[]).forEach(function(note){warn.push(String(rightSource.name||'الملف الثاني')+': '+String(note))});
+  leftEntries.concat(rightEntries).forEach(function(e){
+    if(!e.cur)warn.push('الصف '+e.r+' ('+(e.f===0?'الطرف الأول':'الطرف الثاني')+'): العملة غير محددة؛ لم يدخل في مطابقة مؤكدة.');
+  });
+  if(matched.amb&&matched.amb.length)warn.push('توجد '+matched.amb.length+' حركة لها أكثر من احتمال تجميعي؛ تُركت بلا مطابقة آلية.');
+  if(!leftEntries.length)warn.push('لم تُستخرج حركات في جانب الفواتير/الطرف الأول. راجع خريطة الأعمدة ونوع الحساب.');
+  if(!rightEntries.length)warn.push('لم تُستخرج حركات في جانب التصفية/الطرف الثاني. راجع خريطة الأعمدة ونوع الحساب.');
+  return{
+    left:txList(leftEntries),
+    right:txList(rightEntries),
+    matches:matches,
+    unmatched_left:leftEntries.filter(function(e){return !e.used}).map(function(e){return e._localTx}),
+    unmatched_right:rightEntries.filter(function(e){return !e.used}).map(function(e){return e._localTx}),
+    warnings:warn,
+    controls:{left:control(leftEntries),right:control(rightEntries)},
+    notes:['تمت القراءة والمطابقة محلياً داخل المتصفح. لم يُرسل محتوى الملف إلى مزوّد ذكاء اصطناعي.'],
+    truncated:false,
+    model:'محرك المطابقة المحلي',
+    local:true,
+    sources:{left:leftSource&&leftSource.name||'',right:singleLedger?(leftSource&&leftSource.name||'الكشف نفسه'):rightSource&&rightSource.name||''}
+  };
+};
 
 /* اعتماد/إلغاء اعتماد المطابقات الاستدلالية. لا تعتمد تلقائياً. */
 RC.approve=function(res,p,yes){if(!p||p.rejected||p.conf!=='maybe')return false;p.approved=!!yes;return true};
