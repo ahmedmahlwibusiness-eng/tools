@@ -310,25 +310,106 @@ function reconTool(node){
     ];
   }
   function exportAIReport(){
-    var ai=st.aiRes,counts=currentCounts();
-    var confirmed=ai.matches.filter(function(m){return !m.rejected&&(m.status==='confirmed'||m.approved)});
-    var pending=ai.matches.filter(function(m){return !m.rejected&&m.status==='review'&&!m.approved});
-    var rejected=ai.matches.filter(function(m){return m.rejected===true});
-    var unmatchedRows=[];
-    ai.unmatched_left.forEach(function(t){unmatchedRows.push(['الأول'].concat(txRows([t])[0].slice(0,12)))});
-    ai.unmatched_right.forEach(function(t){unmatchedRows.push(['الثاني'].concat(txRows([t])[0].slice(0,12)))});
-    var sheets=[
-      {name:'ملخص المطابقة',rows:summaryRows(),header:0},
-      {name:'المطابقات المعتمدة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب المطابقة']].concat(matchRows(confirmed)),header:0},
-      {name:'تحتاج اعتماد',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(matchRows(pending)),header:0},
-      {name:'المطابقات المرفوضة',rows:[['الحالة','الطريقة','تفاصيل الطرف الأول','تفاصيل الطرف الثاني','مبلغ الطرف الأول','مبلغ الطرف الثاني','الفارق','الثقة','سبب الاقتراح']].concat(rejected.map(function(m){var row=matchRows([m])[0];row[0]='مرفوضة من المستخدم';return row})),header:0},
-      {name:'غير المقابل',rows:[['الطرف','الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','النوع']].concat(unmatchedRows),header:0},
-      {name:'حركات الطرف الأول',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.left)),header:0},
-      {name:'حركات الطرف الثاني',rows:[['الصف','التاريخ','المستند','المرجع','البيان','العملة','مدين','دائن','المبلغ','الرصيد','الاتجاه','نوع الصف','الثقة','ملاحظات']].concat(txRows(ai.right)),header:0},
-      {name:'ملاحظات القراءة',rows:[['التنبيه']].concat((ai.warnings||[]).concat(ai.notes||[]).map(function(x){return[String(x)]})),header:0}
-    ];
-    XL.save(sheets,{rtl:true,num:false,fileName:'تقرير المطابقة - '+(st.names[0]||'كشف').replace(/\.[^.]+$/,'').slice(0,36)+'.xlsx'})
-      .catch(function(e){toast('تعذّر إنشاء التقرير: '+(e&&e.message||''))});
+    var ai=st.aiRes||{},matches=ai.matches||[],left=ai.left||[],right=ai.right||[];
+    var usedL={},usedR={},rejectedById={};
+    var rows=[],tol=Math.max(0,Number(st.tol)||0),same=!!st.same;
+    function amount(v){var n=Number(v);return Number.isFinite(n)?n:0}
+    function totals(items){
+      return(items||[]).reduce(function(s,t){
+        var d=amount(t.debit),c=amount(t.credit),a=amount(t.amount);
+        if(!d&&!c&&a){if(t.direction==='debit')d=Math.abs(a);else if(t.direction==='credit')c=Math.abs(a)}
+        s.debit+=d;s.credit+=c;return s;
+      },{debit:0,credit:0});
+    }
+    function text(v){return v==null?'':String(v)}
+    function statusOf(m){
+      if(m.rejected)return 'مرفوضة — أعيدت الحركات لغير المقابل';
+      if(m.status==='confirmed'||m.approved)return m.userApproved?'معتمدة يدوياً':'مطابقة مؤكدة';
+      return 'تحتاج مراجعة واعتماد';
+    }
+    function rowFor(m,lt,rt,index,count,diff,note,status){
+      var l=lt||{},r=rt||{};
+      return[
+        index===0?(m?m.id:''):'',
+        status||'',
+        m?text(m.kind):'غير مقابلة',
+        text(l.date),text(l.document),text(l.reference),text(l.description),text(l.currency),
+        amount(l.debit)||null,amount(l.credit)||null,
+        text(r.date),text(r.document),text(r.reference),text(r.description),text(r.currency),
+        amount(r.debit)||null,amount(r.credit)||null,
+        index===0&&diff!==null?diff:null,
+        index===0?note:''
+      ];
+    }
+    function differenceFor(m,ls,rs){
+      var a=totals(ls),b=totals(rs);
+      var debitDelta=same?a.debit-b.debit:a.debit-b.credit;
+      var creditDelta=same?a.credit-b.credit:a.credit-b.debit;
+      var delta=Math.max(Math.abs(debitDelta),Math.abs(creditDelta));
+      var detail=[];
+      if(Math.abs(debitDelta)>tol)detail.push((same?'فرق المدين بين الكشفين: ':'فرق مدين الأول مقابل دائن الثاني: ')+cash(debitDelta));
+      if(Math.abs(creditDelta)>tol)detail.push((same?'فرق الدائن بين الكشفين: ':'فرق دائن الأول مقابل مدين الثاني: ')+cash(creditDelta));
+      if(!detail.length)detail.push('لا يوجد فرق في المبالغ ضمن السماحية المحددة ('+cash(tol)+').');
+      return{value:delta,note:detail.join('؛ ')};
+    }
+    matches.forEach(function(m){
+      var ls=m.left||[],rs=m.right||[];
+      if(m.rejected){
+        ls.concat(rs).forEach(function(t){rejectedById[t.id]=m.reason||'تم رفض اقتراح المطابقة'});
+        return;
+      }
+      ls.forEach(function(t){if(t.id!=null)usedL[t.id]=true});
+      rs.forEach(function(t){if(t.id!=null)usedR[t.id]=true});
+      var diff=differenceFor(m,ls,rs);
+      var note=[text(m.reason),diff.note].filter(Boolean).join(' — ');
+      var count=Math.max(ls.length,rs.length,1);
+      for(var i=0;i<count;i++){
+        rows.push(rowFor(m,ls[i],rs[i],i,count,diff.value,note,statusOf(m)));
+      }
+    });
+    left.forEach(function(t){
+      if(t.id!=null&&usedL[t.id])return;
+      var note=rejectedById[t.id]?'سبق رفض اقتراح: '+rejectedById[t.id]:'لا توجد حركة مقابلة في الكشف الثاني.';
+      rows.push(rowFor(null,t,null,0,1,null,note,'غير مقابل'));
+    });
+    right.forEach(function(t){
+      if(t.id!=null&&usedR[t.id])return;
+      var note=rejectedById[t.id]?'سبق رفض اقتراح: '+rejectedById[t.id]:'لا توجد حركة مقابلة في الكشف الأول.';
+      rows.push(rowFor(null,null,t,0,1,null,note,'غير مقابل'));
+    });
+    var leftTotals=totals(left),rightTotals=totals(right);
+    var confirmed=matches.filter(function(m){return !m.rejected&&(m.status==='confirmed'||m.approved)}).length;
+    var pending=matches.filter(function(m){return !m.rejected&&!(m.status==='confirmed'||m.approved)}).length;
+    var rejected=matches.filter(function(m){return m.rejected}).length;
+    var unmatchedLeft=left.filter(function(t){return t.id==null||!usedL[t.id]}).length;
+    var unmatchedRight=right.filter(function(t){return t.id==null||!usedR[t.id]}).length;
+    var sheetRows=[
+      ['تقرير مطابقة الحركات — الكشفان جنباً إلى جنب'],
+      ['الكشف الأول: '+text(st.names[0]),'الكشف الثاني: '+text(st.names[1]||'—')],
+      ['المطابقات المؤكدة/المعتمدة: '+confirmed,'تحتاج مراجعة: '+pending,'مرفوضة: '+rejected,'غير مقابلة: '+(unmatchedLeft+unmatchedRight),'تاريخ التقرير: '+new Date().toISOString().slice(0,10)],
+      ['رقم المطابقة','الحالة','نوع المطابقة','تاريخ الكشف الأول','مستند الكشف الأول','مرجع الكشف الأول','بيان الكشف الأول','عملة الأول','مدين الأول','دائن الأول','تاريخ الكشف الثاني','مستند الكشف الثاني','مرجع الكشف الثاني','بيان الكشف الثاني','عملة الثاني','مدين الثاني','دائن الثاني','الفارق','الملاحظة / سبب المطابقة']
+    ].concat(rows);
+    sheetRows.push([
+      'الإجمالي حسب الكشفين','','','','','','','',
+      leftTotals.debit,leftTotals.credit,'','','','','',
+      rightTotals.debit,rightTotals.credit,'',
+      'إجمالي الحركات المقروءة قبل المطابقة'
+    ]);
+    var warnings=(ai.warnings||[]).concat(ai.notes||[]);
+    if(warnings.length){
+      sheetRows.push(['ملاحظات القراءة والتحليل']);
+      warnings.forEach(function(w){sheetRows.push([text(w)])});
+    }
+    XL.save([{
+      name:'المطابقة الموحدة',
+      rows:sheetRows,
+      header:3
+    }],{
+      rtl:true,
+      num:true,
+      title:'تقرير مطابقة الحركات',
+      fileName:'تقرير مطابقة الحركات - '+(st.names[0]||'كشف').replace(/\\.[^.]+$/,'').slice(0,36)+'.xlsx'
+    }).catch(function(e){toast('تعذّر إنشاء التقرير: '+(e&&e.message||''))});
   }
   function showRes(){
     var ai=st.aiRes;
