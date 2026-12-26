@@ -563,14 +563,21 @@ export function createPersonAccountLinkChallenge(state, input) {
       Date.parse(expiresAt) - Date.parse(createdAt) > 30 * 60 * 1000) {
     fail('invalid_person_account_link_challenge_expiry', 'Challenge expiry must be within thirty minutes');
   }
-  return addToState(state, 'personAccountLinkChallenges', {
-    challengeId,
-    personId,
-    tokenHash,
-    createdBy,
-    createdAt,
-    expiresAt,
-    status: 'pending'
+  const retainedChallenges = state.personAccountLinkChallenges.map((item) =>
+    item.personId === personId && item.status === 'pending'
+      ? { ...item, status: 'revoked', revokedAt: createdAt }
+      : item
+  );
+  return replaceState(state, {
+    personAccountLinkChallenges: [...retainedChallenges, {
+      challengeId,
+      personId,
+      tokenHash,
+      createdBy,
+      createdAt,
+      expiresAt,
+      status: 'pending'
+    }]
   });
 }
 
@@ -591,11 +598,13 @@ export function consumePersonAccountLinkChallenge(state, challengeId, accountId,
     fail('account_link_challenge_expired', 'The account link request has expired');
   }
   return replaceState(state, {
-    personAccountLinkChallenges: state.personAccountLinkChallenges.map((item) =>
-      item.challengeId === id
-        ? { ...item, status: 'claimed', claimedAccountId: accountId, claimedAt: timestamp }
-        : item
-    )
+    personAccountLinkChallenges: state.personAccountLinkChallenges.map((item) => {
+      if (item.personId !== challenge.personId || item.status !== 'pending') return item;
+      if (item.challengeId === id) {
+        return { ...item, status: 'claimed', claimedAccountId: accountId, claimedAt: timestamp };
+      }
+      return { ...item, status: 'revoked', revokedAt: timestamp };
+    })
   });
 }
 
