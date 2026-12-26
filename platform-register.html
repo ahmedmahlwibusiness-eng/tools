@@ -9,7 +9,7 @@
   <title>التسجيل بدعوة — مركز الأدوات</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/tools.css?v=53">
-  <link rel="stylesheet" href="assets/platform-register.css?v=1">
+  <link rel="stylesheet" href="assets/platform-register.css?v=2">
 </head>
 <body class="pp-register-page">
   <header class="pp-register-topbar">
@@ -65,6 +65,11 @@
       <div class="pp-register-divider"><span>حساب الدخول</span></div>
       <div id="register-auth-state" class="pp-register-auth-state">
         <div id="register-account-choice">
+          <div class="pp-register-auth-tabs pp-register-method-tabs" role="tablist" aria-label="طريقة التسجيل">
+            <button id="register-email-method" class="active" type="button" role="tab" aria-selected="true">البريد الإلكتروني / Google</button>
+            <button id="register-local-method" type="button" role="tab" aria-selected="false">يوزر محلي</button>
+          </div>
+          <div id="register-email-auth">
           <div class="pp-register-auth-tabs">
             <button id="register-create-mode" class="active" type="button">إنشاء حساب جديد</button>
             <button id="register-login-mode" type="button">لدي حساب بالفعل</button>
@@ -100,6 +105,27 @@
             <span class="pp-register-google-mark">G</span>
             المتابعة باستخدام Google
           </button>
+          </div>
+          <div id="register-local-auth" class="pp-register-local-auth" hidden>
+            <div class="pp-register-local-note">
+              أنشئ حساباً باسم مستخدم وكلمة مرور دون الحاجة إلى بريد إلكتروني. لن يتم تفعيل الحساب قبل مراجعة مدير المجموعة واعتماده.
+            </div>
+            <div class="pp-register-auth-fields">
+              <label class="pp-register-field">
+                <span>اسم المستخدم المحلي <b>*</b></span>
+                <input id="register-local-username" required minlength="3" maxlength="32" autocomplete="username" dir="auto" placeholder="من 3 إلى 32 حرفاً أو رقماً">
+              </label>
+              <label class="pp-register-field">
+                <span>كلمة المرور <b>*</b></span>
+                <input id="register-local-password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل">
+              </label>
+              <label class="pp-register-field">
+                <span>تأكيد كلمة المرور <b>*</b></span>
+                <input id="register-local-password-confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password" dir="ltr" placeholder="أعد كتابة كلمة المرور">
+              </label>
+              <button id="register-local-submit" class="btn primary" type="button">إرسال طلب التسجيل باليوزر المحلي</button>
+            </div>
+          </div>
         </div>
 
         <div id="register-signed-in" class="pp-register-signed-in" hidden>
@@ -143,6 +169,6 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="assets/config.js?v=9"></script>
-  <script src="assets/platform-register.js?v=1"></script>
+  <script src="assets/platform-register.js?v=2"></script>
 </body>
 </html>
