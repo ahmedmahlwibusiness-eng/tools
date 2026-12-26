@@ -310,7 +310,7 @@ test('system owner grants and revokes scoped registration management for a group
     { ...env(database), ACCESS_KV },
     managerActor
   );
-  assert.equal(approved.status, 200);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
   assert.equal(approved.body.decision, 'approved');
   const approvedState = JSON.parse(database.row.snapshot_json);
   const createdPerson = approvedState.persons.find((item) => item.displayName === 'متقدم جديد');
@@ -551,7 +551,7 @@ test('manager issues a group registration link and the applicant is created only
     { ...env(database), ACCESS_KV },
     actor
   );
-  assert.equal(approvalResult.status, 200);
+  assert.equal(approvalResult.status, 200, JSON.stringify(approvalResult.body));
   assert.equal(approvalResult.body.decision, 'approved');
   assert.ok(approvalResult.body.personId);
   savedState = JSON.parse(database.row.snapshot_json);
