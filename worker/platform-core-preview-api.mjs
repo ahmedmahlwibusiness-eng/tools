@@ -6,6 +6,11 @@ import {
   linkAccountToPerson,
   createPersonAccountLinkChallenge,
   consumePersonAccountLinkChallenge,
+  createRegistrationInvitation,
+  submitRegistrationApplication,
+  decideRegistrationApplication,
+  registerPerson as registerPlatformPerson,
+  addGroupMember,
   assignPlatformRole,
   createGroup,
   addGroupMember,
@@ -290,6 +295,69 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
     if (!current.state) {
       return response(409, { error: { code: 'platform_bootstrap_required', message: 'ابدأ بتهيئة مالك المنصة.' } });
     }
+    if (path === '/api/platform-core/preview/registration-invitations/inspect' && method === 'POST') {
+      const input = await readJson(request);
+      const token = requiredText(input.token, 'registration_invitation_token', 128);
+      const tokenHash = await sha256Token(token);
+      const current = await store.load();
+      if (!current.state) fail('platform_bootstrap_required', 'Platform is not initialized');
+      const invitation = current.state.registrationInvitations.find((item) => item.tokenHash === tokenHash);
+      if (!invitation || invitation.status !== 'pending' || Date.parse(invitation.expiresAt) <= Date.now()) {
+        fail('registration_invitation_invalid', 'رابط التسجيل غير صالح أو منتهي الصلاحية.');
+      }
+      const group = current.state.groups.find((item) => item.groupId === invitation.groupId && item.status === 'active');
+      if (!group) fail('registration_group_unavailable', 'المجموعة لم تعد متاحة للتسجيل.');
+      return response(200, {
+        valid: true,
+        group: { groupId: group.groupId, name: group.name },
+        expiresAt: invitation.expiresAt
+      });
+    }
+
+    if (path === '/api/platform-core/preview/registration-applications' && method === 'POST') {
+      const input = await readJson(request);
+      const subject = identitySubject(actor);
+      if (subject.provider !== 'firebase') fail('registration_firebase_required', 'يجب استخدام حساب بريد إلكتروني أو Google للتسجيل.');
+      const email = String(actor && actor.email || actor && actor.claims && actor.claims.email || '').trim().toLowerCase();
+      if (!email || !actor.claims || actor.claims.email_verified !== true) {
+        fail('registration_email_not_verified', 'أكد بريدك الإلكتروني قبل إرسال طلب التسجيل.');
+      }
+      const now = new Date().toISOString();
+      const current = await store.load();
+      if (!current.state) fail('platform_bootstrap_required', 'Platform is not initialized');
+      const token = requiredText(input.token, 'registration_invitation_token', 128);
+      const next = submitRegistrationApplication(current.state, {
+        applicationId: newId('registration-application'),
+        tokenHash: await sha256Token(token),
+        provider: subject.provider,
+        providerSubject: subject.subject,
+        email,
+        displayName: requiredText(input.displayName, 'display_name', 120),
+        jobTitle: requiredText(input.jobTitle, 'job_title', 120),
+        department: String(input.department || '').trim().slice(0, 120),
+        employeeNumber: String(input.employeeNumber || '').trim().slice(0, 40),
+        emailVerified: true,
+        createdAt: now
+      });
+      const saved = await store.save(current.revision, next, now);
+      if (!saved.saved) {
+        return response(409, {
+          error: { code: 'preview_revision_conflict', message: 'تغيرت البيانات أثناء إرسال الطلب. حدّث الصفحة وحاول مرة أخرى.', currentRevision: saved.revision }
+        });
+      }
+      const application = next.registrationApplications[next.registrationApplications.length - 1];
+      const invitation = next.registrationInvitations.find((item) => item.invitationId === application.invitationId);
+      const group = next.groups.find((item) => item.groupId === application.groupId);
+      return response(201, {
+        ok: true,
+        applicationId: application.applicationId,
+        status: application.status,
+        groupName: group && group.name || '',
+        submittedAt: application.createdAt,
+        revision: saved.revision
+      });
+    }
+
     const subject = identitySubject(actor);
 
     if (path === '/api/platform-core/preview/account-link-claims/inspect' && method === 'POST') {
@@ -383,6 +451,184 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
     }
 
     const owner = resolvePlatformOwnerPerson(current.state, actor, subject);
+
+    if (path === '/api/platform-core/preview/registration-invitations' && method === 'POST') {
+      const input = await readJson(request);
+      const groupId = requiredText(input.groupId, 'group_id', 128);
+      const token = createSecureLinkToken();
+      const now = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const invitation = createRegistrationInvitation(current.state, {
+        invitationId: newId('registration-invitation'),
+        groupId,
+        createdBy: owner.personId,
+        tokenHash: await sha256Token(token),
+        createdAt: now,
+        expiresAt
+      });
+      const saved = await store.save(current.revision, invitation, now);
+      if (!saved.saved) return response(409, {
+        error: { code: 'preview_revision_conflict', message: 'تغيرت البيانات أثناء إنشاء رابط التسجيل. حدّث الصفحة وحاول مجدداً.' }
+      });
+      const claimUrl = new URL('/tools/platform-register.html', new URL(request.url).origin);
+      claimUrl.hash = 'invite=' + encodeURIComponent(token);
+      const group = current.state.groups.find((item) => item.groupId === groupId);
+      return response(201, {
+        ok: true,
+        invitationId: invitation.registrationInvitations[invitation.registrationInvitations.length - 1].invitationId,
+        groupName: group && group.name || '',
+        claimUrl: claimUrl.toString(),
+        expiresAt,
+        revision: saved.revision
+      });
+    }
+
+    const registrationDecisionRoute = /^\\/api\\/platform-core\\/preview\\/registration-applications\\/([A-Za-z0-9._:-]+)\\/decision$/.exec(path);
+    if (registrationDecisionRoute && method === 'POST') {
+      const input = await readJson(request);
+      const applicationId = registrationDecisionRoute[1];
+      const decision = input.decision === 'approve' ? 'approved' : input.decision;
+      if (!['approved', 'rejected'].includes(decision)) fail('invalid_registration_decision', 'قرار الطلب غير صالح.');
+      const rejectionReason = String(input.rejectionReason || '').trim().slice(0, 500);
+      if (decision === 'rejected' && rejectionReason.length < 3) {
+        fail('registration_rejection_reason_required', 'اكتب سبباً واضحاً لرفض الطلب.');
+      }
+      const applicant = current.state.registrationApplications.find((item) => item.applicationId === applicationId);
+      if (!applicant || !['pending', 'pending_verification'].includes(applicant.status)) {
+        fail('registration_application_not_pending', 'طلب التسجيل غير موجود أو سبق البت فيه.');
+      }
+      if (decision === 'approved' && applicant.emailVerified !== true) {
+        fail('registration_email_not_verified', 'لا يمكن اعتماد الطلب قبل تأكيد البريد الإلكتروني.');
+      }
+
+      const now = new Date().toISOString();
+      let next = current.state;
+      let personId = '';
+      let accountId = '';
+      let kvKey = '';
+      let previousKvRecord = null;
+      let memberRecord = null;
+      if (decision === 'approved') {
+        if (!env.ACCESS_KV) fail('member_directory_unavailable', 'مخزن اعتماد العضويات غير متاح حالياً.');
+        const identity = next.providerIdentities.find((item) =>
+          item.provider === applicant.provider && item.providerSubject === applicant.providerSubject
+        );
+        if (identity) {
+          accountId = identity.accountId;
+          if (next.personAccountLinks.some((item) => item.accountId === accountId && item.status === 'active')) {
+            fail('registration_account_already_linked', 'حساب المتقدم مرتبط بشخص آخر بالفعل.');
+          }
+          const existingAccount = next.accounts.find((item) => item.accountId === accountId);
+          if (!existingAccount || existingAccount.status !== 'active') fail('registration_account_inactive', 'حساب المتقدم غير نشط.');
+        } else {
+          accountId = await stableAccountId(applicant.provider, applicant.providerSubject);
+          if (next.accounts.some((item) => item.accountId === accountId)) {
+            fail('registration_account_conflict', 'يوجد تعارض في معرّف حساب المتقدم.');
+          }
+        }
+        personId = newId('person');
+        next = registerPlatformPerson(next, {
+          personId,
+          displayName: applicant.displayName,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now
+        });
+        if (!identity) {
+          next = registerAccount(next, {
+            accountId,
+            accountType: 'firebase',
+            provider: 'firebase',
+            providerSubject: applicant.providerSubject,
+            providerIdentityId: newId('provider-identity'),
+            status: 'active',
+            createdAt: now
+          });
+        }
+        next = linkAccountToPerson(next, {
+          linkId: newId('person-account-link'),
+          personId,
+          accountId,
+          verification: { method: 'admin_attestation', verifiedBy: owner.personId, verifiedAt: now }
+        });
+        next = addGroupMember(next, {
+          membershipId: newId('group-membership'),
+          groupId: applicant.groupId,
+          personId,
+          role: 'group_member',
+          status: 'active',
+          joinedAt: now
+        });
+      }
+      next = decideRegistrationApplication(next, {
+        applicationId,
+        decision,
+        reviewedBy: owner.personId,
+        reviewedAt: now,
+        personId: decision === 'approved' ? personId : undefined,
+        rejectionReason
+      });
+
+      if (decision === 'approved') {
+        kvKey = 'member-directory:' + applicant.providerSubject;
+        previousKvRecord = await env.ACCESS_KV.get(kvKey, 'json');
+        memberRecord = {
+          uid: applicant.providerSubject,
+          email: applicant.email,
+          displayName: applicant.displayName,
+          jobTitle: applicant.jobTitle,
+          department: applicant.department || '',
+          employeeNumber: applicant.employeeNumber || '',
+          emailVerified: true,
+          signInProvider: 'firebase',
+          linkedProviders: [],
+          approvalStatus: 'approved',
+          accountStatus: 'active',
+          approvedAt: now,
+          approvedBy: owner.personId,
+          createdAt: applicant.createdAt,
+          updatedAt: now
+        };
+        await env.ACCESS_KV.put(kvKey, JSON.stringify(memberRecord));
+      }
+
+      let saved;
+      try {
+        saved = await store.save(current.revision, next, now);
+      } catch (error) {
+        if (decision === 'approved' && kvKey) {
+          if (previousKvRecord) await env.ACCESS_KV.put(kvKey, JSON.stringify(previousKvRecord));
+          else await env.ACCESS_KV.delete(kvKey);
+        }
+        throw error;
+      }
+      if (!saved.saved) {
+        if (decision === 'approved' && kvKey) {
+          if (previousKvRecord) await env.ACCESS_KV.put(kvKey, JSON.stringify(previousKvRecord));
+          else await env.ACCESS_KV.delete(kvKey);
+        }
+        return response(409, { error: { code: 'preview_revision_conflict', message: 'تغيرت بيانات المنصة أثناء الاعتماد. حدّث البيانات ثم أعد المحاولة.' } });
+      }
+      if (decision === 'rejected' && env.ACCESS_KV) {
+        const legacyKey = 'member-request:' + applicant.providerSubject;
+        const legacyRequest = await env.ACCESS_KV.get(legacyKey, 'json');
+        if (legacyRequest) {
+          legacyRequest.status = 'rejected';
+          legacyRequest.rejectionReason = rejectionReason;
+          legacyRequest.updatedAt = now;
+          await env.ACCESS_KV.put(legacyKey, JSON.stringify(legacyRequest));
+        }
+      }
+      return response(200, {
+        ok: true,
+        decision,
+        applicationId,
+        personId,
+        personName: applicant.displayName,
+        revision: saved.revision,
+        accountActivated: decision === 'approved'
+      });
+    }
 
     if (path === '/api/platform-core/preview/account-link-challenges' && method === 'POST') {
       const input = await readJson(request);
