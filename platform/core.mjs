@@ -39,6 +39,7 @@ const COLLECTIONS = Object.freeze([
   'accounts',
   'providerIdentities',
   'personAccountLinks',
+  'personAccountLinkChallenges',
   'platformRoleAssignments',
   'employmentRecords',
   'groups',
@@ -189,6 +190,7 @@ export function createEmptyPlatformState({ platformId, createdAt }) {
     accounts: [],
     providerIdentities: [],
     personAccountLinks: [],
+    personAccountLinkChallenges: [],
     platformRoleAssignments: [],
     employmentRecords: [],
     groups: [],
@@ -209,6 +211,7 @@ export function assertPlatformState(state) {
     accounts: 'accountId',
     providerIdentities: 'providerIdentityId',
     personAccountLinks: 'linkId',
+    personAccountLinkChallenges: 'challengeId',
     platformRoleAssignments: 'assignmentId',
     employmentRecords: 'employmentId',
     groups: 'groupId',
@@ -266,6 +269,34 @@ export function assertPlatformState(state) {
         fail('account_linked_to_multiple_people', 'An active account may belong to only one person');
       }
       activeLinkedAccounts.add(link.accountId);
+    }
+  }
+
+  const challengeHashes = new Set();
+  for (const challenge of state.personAccountLinkChallenges) {
+    requireObject(challenge, 'person_account_link_challenge');
+    if (!personIds.has(challenge.personId) || !personIds.has(challenge.createdBy)) {
+      fail('orphan_person_account_link_challenge', 'Account link challenge references a missing person');
+    }
+    if (!/^[a-f0-9]{64}$/.test(String(challenge.tokenHash || ''))) {
+      fail('invalid_person_account_link_challenge_hash', 'Challenge token hash must be a SHA-256 hex digest');
+    }
+    if (challengeHashes.has(challenge.tokenHash)) {
+      fail('duplicate_person_account_link_challenge_hash', 'Challenge token hash must be unique');
+    }
+    challengeHashes.add(challenge.tokenHash);
+    requireTimestamp(challenge.createdAt, 'person_account_link_challenge_created_at');
+    requireTimestamp(challenge.expiresAt, 'person_account_link_challenge_expires_at');
+    if (Date.parse(challenge.expiresAt) <= Date.parse(challenge.createdAt) ||
+        Date.parse(challenge.expiresAt) - Date.parse(challenge.createdAt) > 30 * 60 * 1000) {
+      fail('invalid_person_account_link_challenge_expiry', 'Account link challenge must expire within thirty minutes');
+    }
+    requireEnum(challenge.status, ['pending', 'claimed', 'revoked'], 'person_account_link_challenge_status');
+    if (challenge.status === 'claimed') {
+      if (!accountIds.has(challenge.claimedAccountId)) {
+        fail('orphan_person_account_link_challenge_claim', 'Claimed account link challenge references a missing account');
+      }
+      requireTimestamp(challenge.claimedAt, 'person_account_link_challenge_claimed_at');
     }
   }
 
@@ -500,6 +531,72 @@ export function linkAccountToPerson(state, input) {
     status: 'active'
   };
   return addToState(state, 'personAccountLinks', link);
+}
+
+export function createPersonAccountLinkChallenge(state, input) {
+  requireState(state);
+  requireObject(input, 'person_account_link_challenge_input');
+  const personId = requireId(input.personId, 'person_id');
+  const createdBy = requireId(input.createdBy, 'created_by');
+  requirePerson(state, personId, true);
+  requirePerson(state, createdBy, true);
+  if (!state.platformRoleAssignments.some((item) =>
+    item.personId === createdBy && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    fail('platform_attestation_not_authorized', 'Only the active platform owner can create an account link challenge');
+  }
+  if (state.personAccountLinks.some((item) => item.personId === personId && item.status === 'active')) {
+    fail('person_already_linked', 'This person already has an active account link');
+  }
+  const challengeId = requireId(input.challengeId, 'challenge_id');
+  if (findBy(state.personAccountLinkChallenges, 'challengeId', challengeId)) {
+    fail('duplicate_person_account_link_challenge', 'Challenge id already exists');
+  }
+  const tokenHash = requireText(input.tokenHash, 'challenge_token_hash', 64);
+  if (!/^[a-f0-9]{64}$/.test(tokenHash) ||
+      state.personAccountLinkChallenges.some((item) => item.tokenHash === tokenHash)) {
+    fail('invalid_person_account_link_challenge_hash', 'Challenge token hash is invalid or already used');
+  }
+  const createdAt = requireTimestamp(input.createdAt, 'challenge_created_at');
+  const expiresAt = requireTimestamp(input.expiresAt, 'challenge_expires_at');
+  if (Date.parse(expiresAt) <= Date.parse(createdAt) ||
+      Date.parse(expiresAt) - Date.parse(createdAt) > 30 * 60 * 1000) {
+    fail('invalid_person_account_link_challenge_expiry', 'Challenge expiry must be within thirty minutes');
+  }
+  return addToState(state, 'personAccountLinkChallenges', {
+    challengeId,
+    personId,
+    tokenHash,
+    createdBy,
+    createdAt,
+    expiresAt,
+    status: 'pending'
+  });
+}
+
+export function consumePersonAccountLinkChallenge(state, challengeId, accountId, claimedAt) {
+  requireState(state);
+  const id = requireId(challengeId, 'challenge_id');
+  const account = findBy(state.accounts, 'accountId', requireId(accountId, 'account_id'));
+  if (!account || account.status !== 'active') {
+    fail('account_not_active', 'Only an active account can complete an account link');
+  }
+  const timestamp = requireTimestamp(claimedAt, 'challenge_claimed_at');
+  const challenge = findBy(state.personAccountLinkChallenges, 'challengeId', id);
+  if (!challenge) fail('account_link_challenge_not_found', 'The account link request does not exist');
+  if (challenge.status !== 'pending') {
+    fail('account_link_challenge_used', 'The account link request has already been used or revoked');
+  }
+  if (Date.parse(challenge.expiresAt) <= Date.parse(timestamp)) {
+    fail('account_link_challenge_expired', 'The account link request has expired');
+  }
+  return replaceState(state, {
+    personAccountLinkChallenges: state.personAccountLinkChallenges.map((item) =>
+      item.challengeId === id
+        ? { ...item, status: 'claimed', claimedAccountId: accountId, claimedAt: timestamp }
+        : item
+    )
+  });
 }
 
 export function revokeAccountLink(state, linkId, revokedAt) {
