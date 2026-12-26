@@ -21,8 +21,30 @@ test('Preview platform routes authenticate first and require the current system 
   assert.ok(routeBlock.includes('const isMemberAccountClaim = request.method === "POST"'));
   assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/inspect"'));
   assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/complete"'));
+  assert.ok(routeBlock.includes('? await authenticatedForAccountLinkClaim(request, env)'));
+  assert.ok(routeBlock.includes(': await authenticated(request, env)'));
   assert.ok(routeBlock.includes('!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)'));
   assert.ok(routeBlock.includes('handlePlatformCorePreviewRequest(request, env, platformActor)'));
+});
+
+test('one-time owner invitation can verify an authenticated account without enrolling it in legacy member access', () => {
+  const auth = worker.slice(
+    worker.indexOf('async function authenticatedForAccountLinkClaim(request, env)'),
+    worker.indexOf('async function authenticated(request, env)')
+  );
+  assert.ok(auth.includes('await verifyFirebaseToken(token'));
+  assert.ok(auth.includes('claims.email_verified !== true'));
+  assert.ok(auth.includes('accountStatus !== "active"'));
+  assert.ok(auth.includes('approvalStatus === "rejected"'));
+  assert.ok(auth.includes('possession of the invitation plus a verified login authorizes this link only'));
+  assert.ok(!auth.includes('throw new Error("طلب عضويتك قيد مراجعة الإدارة.'));
+  assert.ok(!auth.includes('if (approvalStatus !== "approved")'));
+  const ordinaryAuth = worker.slice(
+    worker.indexOf('async function authenticated(request, env)'),
+    worker.indexOf('async function academyLearnerProfile')
+  );
+  assert.ok(ordinaryAuth.includes('if (approvalStatus !== "approved")'));
+  assert.ok(ordinaryAuth.includes('if (!member)'));
 });
 
 test('Preview platform API has an explicit mode gate and never falls back to legacy stores', () => {
