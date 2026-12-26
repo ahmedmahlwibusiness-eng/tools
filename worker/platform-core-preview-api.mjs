@@ -4,6 +4,8 @@ import {
   registerPerson,
   registerAccount,
   linkAccountToPerson,
+  createPersonAccountLinkChallenge,
+  consumePersonAccountLinkChallenge,
   assignPlatformRole,
   createGroup,
   addGroupMember,
@@ -62,6 +64,34 @@ function identitySubject(actor) {
   return { provider: 'firebase', subject, accountType: 'firebase' };
 }
 
+function createSecureLinkToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+
+async function sha256Token(token) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function resolvePendingLinkChallenge(state, tokenHash, now) {
+  const challenge = state.personAccountLinkChallenges.find((item) => item.tokenHash === tokenHash);
+  if (!challenge) fail('account_link_challenge_not_found', 'رابط ربط الحساب غير صالح أو لم يعد متاحاً.');
+  if (challenge.status !== 'pending') fail('account_link_challenge_used', 'تم استخدام رابط ربط الحساب أو إلغاؤه.');
+  if (Date.parse(challenge.expiresAt) <= Date.parse(now)) {
+    fail('account_link_challenge_expired', 'انتهت صلاحية رابط ربط الحساب. اطلب رابطاً جديداً من مالك المنصة.');
+  }
+  const person = state.persons.find((item) => item.personId === challenge.personId && item.status === 'active');
+  if (!person) fail('person_not_active', 'الشخص المستهدف غير متاح حالياً.');
+  if (state.personAccountLinks.some((item) => item.personId === person.personId && item.status === 'active')) {
+    fail('person_already_linked', 'هذا الشخص مرتبط بحساب دخول بالفعل.');
+  }
+  return { challenge, person };
+}
+
 async function stableAccountId(provider, subject) {
   const bytes = new TextEncoder().encode(provider + ':' + subject);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -107,7 +137,7 @@ function errorStatus(error) {
   const code = String(error && error.code || '');
   if (/platform_owner_link_required|owner_required|attestation_not_authorized|bootstrap_not_authorized/.test(code)) return 403;
   if (/not_found/.test(code)) return 404;
-  if (/platform_bootstrap_required|duplicate|already_|conflict/.test(code)) return 409;
+  if (/platform_bootstrap_required|duplicate|already_|conflict|person_already_linked|account_link_challenge_used|account_link_challenge_expired/.test(code)) return 409;
   if (/actor_identity_missing/.test(code)) return 401;
   if (/database_|preview_database|preview_marker/.test(code)) return 503;
   if (/invalid_|unknown_|unsupported_|mismatch|orphan_|scope_|membership_|permission_subject_not_member|person_not_active|group_not_active|workspace_not_active|account_not_active|owner_transfer_required/.test(code)) return 400;
@@ -264,7 +294,135 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       return response(409, { error: { code: 'platform_bootstrap_required', message: 'ابدأ بتهيئة مالك المنصة.' } });
     }
     const subject = identitySubject(actor);
+
+    if (path === '/api/platform-core/preview/account-link-claims/inspect' && method === 'POST') {
+      const input = await readJson(request);
+      const token = requiredText(input.token, 'account_link_token', 128);
+      const now = new Date().toISOString();
+      const tokenHash = await sha256Token(token);
+      const { challenge, person } = resolvePendingLinkChallenge(current.state, tokenHash, now);
+      const accountId = await stableAccountId(subject.provider, subject.subject);
+      const existingIdentity = current.state.providerIdentities.find((item) =>
+        item.provider === subject.provider && item.providerSubject === subject.subject
+      );
+      const existingAccount = existingIdentity && current.state.accounts.find((item) =>
+        item.accountId === existingIdentity.accountId
+      );
+      if (existingAccount && existingAccount.status !== 'active') {
+        fail('account_not_active', 'حساب الدخول الحالي غير نشط.');
+      }
+      const linked = current.state.personAccountLinks.find((item) =>
+        item.accountId === (existingIdentity ? existingIdentity.accountId : accountId) && item.status === 'active'
+      );
+      if (linked) fail('account_already_linked', 'حساب الدخول الحالي مرتبط بشخص آخر بالفعل.');
+      return response(200, {
+        valid: true,
+        person: { displayName: person.displayName },
+        expiresAt: challenge.expiresAt,
+        accountProvider: subject.provider
+      });
+    }
+
+    if (path === '/api/platform-core/preview/account-link-claims/complete' && method === 'POST') {
+      const input = await readJson(request);
+      const token = requiredText(input.token, 'account_link_token', 128);
+      const now = new Date().toISOString();
+      const tokenHash = await sha256Token(token);
+      const { challenge, person } = resolvePendingLinkChallenge(current.state, tokenHash, now);
+      const accountId = await stableAccountId(subject.provider, subject.subject);
+      const existingIdentity = current.state.providerIdentities.find((item) =>
+        item.provider === subject.provider && item.providerSubject === subject.subject
+      );
+      let next = current.state;
+      let account;
+      if (existingIdentity) {
+        account = next.accounts.find((item) => item.accountId === existingIdentity.accountId);
+        if (!account || account.status !== 'active') fail('account_not_active', 'حساب الدخول الحالي غير نشط.');
+      } else {
+        if (next.accounts.some((item) => item.accountId === accountId)) {
+          fail('duplicate_account', 'يوجد تعارض في هوية حساب الدخول. تواصل مع مالك المنصة.');
+        }
+        account = {
+          accountId,
+          accountType: subject.accountType,
+          provider: subject.provider,
+          providerSubject: subject.subject,
+          providerIdentityId: newId('provider'),
+          status: 'active',
+          createdAt: now
+        };
+        next = registerAccount(next, account);
+      }
+      if (next.personAccountLinks.some((item) => item.accountId === account.accountId && item.status === 'active')) {
+        fail('account_already_linked', 'حساب الدخول الحالي مرتبط بشخص آخر بالفعل.');
+      }
+      next = linkAccountToPerson(next, {
+        linkId: newId('person_account_link'),
+        personId: person.personId,
+        accountId: account.accountId,
+        verification: {
+          method: 'dual_account_proof',
+          verifiedBy: challenge.createdBy,
+          verifiedAt: now
+        }
+      });
+      next = consumePersonAccountLinkChallenge(next, challenge.challengeId, account.accountId, now);
+      const saved = await store.save(current.revision, next, now);
+      if (!saved.saved) {
+        return response(409, {
+          error: {
+            code: 'preview_revision_conflict',
+            message: 'تغيّرت بيانات المنصة أثناء عملية الربط. اطلب تحديث الصفحة ورابط ربط جديداً.',
+            currentRevision: saved.revision
+          }
+        });
+      }
+      return response(200, {
+        ok: true,
+        linked: true,
+        revision: saved.revision,
+        person: { personId: person.personId, displayName: person.displayName }
+      });
+    }
+
     const owner = resolvePlatformOwnerPerson(current.state, actor, subject);
+
+    if (path === '/api/platform-core/preview/account-link-challenges' && method === 'POST') {
+      const input = await readJson(request);
+      const personId = requiredText(input.personId, 'person_id', 128);
+      const token = createSecureLinkToken();
+      const now = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const challengeId = newId('person_account_link_challenge');
+      const next = createPersonAccountLinkChallenge(current.state, {
+        challengeId,
+        personId,
+        tokenHash: await sha256Token(token),
+        createdBy: owner.personId,
+        createdAt: now,
+        expiresAt
+      });
+      const saved = await store.save(current.revision, next, now);
+      if (!saved.saved) {
+        return response(409, {
+          error: {
+            code: 'preview_revision_conflict',
+            message: 'تغيّرت بيانات المنصة أثناء إنشاء الرابط. حدّث البيانات ثم أعد المحاولة.',
+            currentRevision: saved.revision
+          }
+        });
+      }
+      const claimUrl = new URL('/tools/platform-account-link.html', new URL(request.url).origin);
+      claimUrl.searchParams.set('token', token);
+      return response(201, {
+        ok: true,
+        challengeId,
+        personName: next.persons.find((item) => item.personId === personId).displayName,
+        expiresAt,
+        claimUrl: claimUrl.toString(),
+        revision: saved.revision
+      });
+    }
 
     if (path === '/api/platform-core/preview/snapshot' && method === 'GET') {
       return response(200, { revision: current.revision, state: current.state });
