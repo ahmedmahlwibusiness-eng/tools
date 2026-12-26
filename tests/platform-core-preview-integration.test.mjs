@@ -18,8 +18,11 @@ test('Preview platform routes authenticate first and require the current system 
   assert.ok(route >= 0);
   const routeBlock = worker.slice(route, route + 1100);
   assert.ok(routeBlock.includes('await authenticated(request, env)'));
-  assert.ok(routeBlock.includes('canManageMemberPermissions(platformOwner, env)'));
-  assert.ok(routeBlock.includes('handlePlatformCorePreviewRequest(request, env, platformOwner)'));
+  assert.ok(routeBlock.includes('const isMemberAccountClaim = request.method === "POST"'));
+  assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/inspect"'));
+  assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/complete"'));
+  assert.ok(routeBlock.includes('!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)'));
+  assert.ok(routeBlock.includes('handlePlatformCorePreviewRequest(request, env, platformActor)'));
 });
 
 test('Preview platform API has an explicit mode gate and never falls back to legacy stores', () => {
