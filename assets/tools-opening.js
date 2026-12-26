@@ -175,7 +175,7 @@ function openingTool(node){
    el('div',{},[el('b',{text:String(u.old.length+u.fresh.length)}),'حسابات بلا مقابل']),
    el('div',{},[el('b',{text:String(s.review)}),'تحتاج مراجعة']),
    el('div',{},[el('b',{text:String(controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length)}),'فوارق رقابية']),
-   el('div',{},[el('b',{text:coverage.ok?'100%':'تحقق مطلوب'}),'اكتمال تغطية السجلات'])
+   el('div',{},[el('b',{text:coverage.ok?'100%':'تحقق مطلوب'}),'تغطية السجلات المقروءة'])
   ]));
   var controlDiff=controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length;
   resultBox.appendChild(el('div',{class:'rc-audit '+(s.review||controlDiff||r.warnings.length||!coverage.ok?'bad':'good')},[
