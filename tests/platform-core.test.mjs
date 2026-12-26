@@ -6,6 +6,8 @@ import {
   registerPerson,
   registerAccount,
   linkAccountToPerson,
+  createPersonAccountLinkChallenge,
+  consumePersonAccountLinkChallenge,
   assignPlatformRole,
   addEmploymentRecord,
   createGroup,
@@ -165,6 +167,73 @@ function seeded() {
   });
   return state;
 }
+
+test('one-time account link challenges require an owner, expire, and revoke sibling invitations after claim', () => {
+  let state = seeded();
+  state = person(state, 'person-link-target');
+
+  const first = {
+    challengeId: 'challenge-first',
+    personId: 'person-link-target',
+    tokenHash: 'a'.repeat(64),
+    createdBy: 'person-a',
+    createdAt: NOW,
+    expiresAt: '2026-12-25T00:15:00.000Z'
+  };
+  state = createPersonAccountLinkChallenge(state, first);
+  assert.equal(state.personAccountLinkChallenges[0].status, 'pending');
+
+  const second = {
+    ...first,
+    challengeId: 'challenge-second',
+    tokenHash: 'b'.repeat(64)
+  };
+  state = createPersonAccountLinkChallenge(state, second);
+  assert.equal(state.personAccountLinkChallenges.find((item) => item.challengeId === 'challenge-first').status, 'revoked');
+  assert.equal(state.personAccountLinkChallenges.find((item) => item.challengeId === 'challenge-second').status, 'pending');
+
+  state = account(state, 'account-link-target');
+  state = consumePersonAccountLinkChallenge(
+    state,
+    'challenge-second',
+    'account-link-target',
+    '2026-12-25T00:05:00.000Z'
+  );
+  assert.equal(state.personAccountLinkChallenges.find((item) => item.challengeId === 'challenge-second').status, 'claimed');
+  assert.equal(state.personAccountLinkChallenges.find((item) => item.challengeId === 'challenge-second').claimedAccountId, 'account-link-target');
+  assert.equal(assertPlatformState(state), true);
+});
+
+test('one-time account link challenge cannot be created by a non-owner or claimed after expiry', () => {
+  let state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
+  state = person(state, 'person-owner-candidate');
+  state = person(state, 'person-target');
+  assert.throws(() => createPersonAccountLinkChallenge(state, {
+    challengeId: 'challenge-not-owner',
+    personId: 'person-target',
+    tokenHash: 'c'.repeat(64),
+    createdBy: 'person-owner-candidate',
+    createdAt: NOW,
+    expiresAt: '2026-12-25T00:15:00.000Z'
+  }), (error) => error.code === 'platform_attestation_not_authorized');
+
+  state = group(state, 'group-owner', 'person-owner-candidate', 'link-challenge');
+  state = createPersonAccountLinkChallenge(state, {
+    challengeId: 'challenge-expired',
+    personId: 'person-target',
+    tokenHash: 'd'.repeat(64),
+    createdBy: 'person-owner-candidate',
+    createdAt: NOW,
+    expiresAt: '2026-12-25T00:15:00.000Z'
+  });
+  state = account(state, 'account-expired-claim');
+  assert.throws(() => consumePersonAccountLinkChallenge(
+    state,
+    'challenge-expired',
+    'account-expired-claim',
+    '2026-12-25T00:16:00.000Z'
+  ), (error) => error.code === 'account_link_challenge_expired');
+});
 
 test('v2 state starts empty and exposes a separate contract version', () => {
   const state = createEmptyPlatformState({ platformId: 'preview', createdAt: NOW });
