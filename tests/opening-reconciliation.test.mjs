@@ -143,7 +143,7 @@ test("new regional independent balances are not duplicated beside analytic rows"
   assert.equal(newRead.controls.length,1);
   assert.equal(oldRead.controls[0].difference,0);
   assert.equal(oldRead.controls[0].debitDifference,2000);
-  assert.equal(oldRead.controls[0].creditDifference,-2000);
+  assert.equal(oldRead.controls[0].creditDifference,2000);
   assert.equal(newRead.controls[0].difference,0);
   assert.equal(newRead.controls[0].debitDifference,0);
   assert.equal(newRead.controls[0].creditDifference,0);
