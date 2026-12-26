@@ -174,9 +174,9 @@ function openingTool(node){
    el('div',{},[el('b',{text:String(s.difference)}),'فوارق رصيد']),
    el('div',{},[el('b',{text:String(u.old.length+u.fresh.length)}),'حسابات بلا مقابل']),
    el('div',{},[el('b',{text:String(s.review)}),'تحتاج مراجعة']),
-   el('div',{},[el('b',{text:String(controls.filter(function(x){return x.difference!==0}).length)}),'فوارق رقابية'])
+   el('div',{},[el('b',{text:String(controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length)}),'فوارق رقابية'])
   ]));
-  var controlDiff=controls.filter(function(x){return x.difference!==0}).length;
+  var controlDiff=controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length;
   resultBox.appendChild(el('div',{class:'rc-audit '+(s.review||controlDiff||r.warnings.length?'bad':'good')},[
    el('b',{text:(s.review?'هناك '+s.review+' مرشحات تحتاج اعتماداً. ':'')+(controlDiff?'هناك '+controlDiff+' فروق في الحسابات الرقابية. ':'')+(r.warnings.length?'هناك '+r.warnings.length+' ملاحظات قراءة.':'لا توجد ملاحظات استيراد أو فوارق رقابية.')}),
    el('small',{text:'النتيجة المحاسبية لا تعتمد آلياً عند وجود أكثر من مرشح محتمل. راجع المرشحات وفروق الأرصدة قبل اعتماد الأرصدة الافتتاحية.'})
@@ -236,8 +236,12 @@ function openingTool(node){
     return[(o[0]||n[0]||{}).category||'',n.map(function(x){return x.region}).join(' + '),' '+((o[0]||n[0]||{}).currency||''),o.map(function(x){return x.name}).join(' + '),money(on),n.map(function(x){return x.name}).join(' + '),money(nn),money(on-nn),p.status,p.note];
    })));
   }else if(st.tab==='controls'){
-   body.appendChild(panelTable(['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','صافي الرقابي','مجموع التفصيلي','الفارق','البيان'],controls.map(function(x){
-    return[x.source,x.region,x.sheet,x.code,x.name,x.currency,money(x.mainNet),money(x.detailNet),money(x.difference),x.note];
+   body.appendChild(panelTable(['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','البيان'],controls.map(function(x){
+    return[x.source,x.region,x.sheet,x.code,x.name,x.currency,
+     money(x.mainDebit),money(x.detailDebit),money(x.debitDifference),
+     money(x.mainCredit),money(x.detailCredit),money(x.creditDifference),
+     money(x.mainNet),money(x.detailNet),money(x.difference),
+     x.amountValid===false?'غير مكتملة':'مكتملة',x.note];
    })));
   }else if(st.tab==='open'){
    var openRows=[];
