@@ -370,3 +370,62 @@ test("dashboard dropdown defined names are added using ExcelJS location-then-nam
   assert.equal(calls[0].location, "'حسابات_اللوحة'!$S$2:$S$9");
   assert.equal(OR.addDashboardDropdownNames({}, {}), false);
 });
+
+
+test("coverage audit accounts for source rows held for manual review and leftover candidates", () => {
+  const old = record({name:"صندوق فرع المكلا",net:25000,debit:25000});
+  const fresh = [
+    record({code:"N-COV-1",name:"صندوق فرع المكلا",net:25000,debit:25000}),
+    record({code:"N-COV-2",name:"صندوق فرع المكلا",net:25000,debit:25000,region:"حضرموت"})
+  ];
+  const result = OR.match([old], fresh);
+  const pendingAudit = OR.auditCoverage(result);
+  assert.equal(pendingAudit.ok, true);
+  assert.equal(pendingAudit.oldAccounted, 1);
+  assert.equal(pendingAudit.newAccounted, 2);
+  assert.equal(pendingAudit.pendingOld, 1);
+  assert.equal(pendingAudit.pendingNew, 2);
+  assert.equal(OR.approve(result, result.review[0], 0), true);
+  const approvedAudit = OR.auditCoverage(result);
+  assert.equal(approvedAudit.ok, true);
+  assert.equal(approvedAudit.oldAccounted, 1);
+  assert.equal(approvedAudit.newAccounted, 2);
+  assert.equal(approvedAudit.pendingOld, 0);
+  assert.equal(approvedAudit.pendingNew, 0);
+});
+
+test("cents parser accepts European separators and currency text without silent zero conversion", () => {
+  assert.equal(OR.cents("1.234,56"), 123456);
+  assert.equal(OR.cents("1 234,50"), 123450);
+  assert.equal(OR.cents("12 ريال"), 1200);
+  assert.equal(OR.parseCents("12 ريال").valid, true);
+  assert.equal(OR.parseCents("1.23.45,6").valid, false);
+});
+
+test("compatibility export includes source balance audit and read warnings sheets", async () => {
+  const old = record({id:"old-audit",debit:10000,credit:0,net:10000});
+  const fresh = record({id:"new-audit",code:"N-AUDIT",debit:9000,credit:0,net:9000});
+  const result = OR.match([old],[fresh]);
+  result.warnings=[["sample.xlsx","ورقة تجريبية",4,"مبلغ غير مقروء في عمود دائن"]];
+  const originalXLSX=globalThis.XLSX;
+  const captured={sheets:[],filename:null};
+  globalThis.XLSX={
+    utils:{
+      book_new:()=>({SheetNames:[],Sheets:{}}),
+      aoa_to_sheet:rows=>({rows}),
+      book_append_sheet:(wb,ws,name)=>{wb.SheetNames.push(name);wb.Sheets[name]=ws;captured.sheets.push(name);}
+    },
+    writeFile:(wb,filename)=>{captured.filename=filename;captured.workbook=wb;}
+  };
+  try{
+    await OR.export(result,[],[]);
+    assert.ok(captured.sheets.includes("تدقيق التوازن"));
+    assert.ok(captured.sheets.includes("تقرير السلامة"));
+    assert.ok(captured.sheets.includes("ملاحظات القراءة"));
+    const quality=captured.workbook.Sheets["تقرير السلامة"].rows;
+    assert.ok(quality.some(row=>row[0]==="سلامة تغطية السجلات"&&row[1]==="ناجح"));
+  }finally{
+    if(originalXLSX===undefined)delete globalThis.XLSX;
+    else globalThis.XLSX=originalXLSX;
+  }
+});
