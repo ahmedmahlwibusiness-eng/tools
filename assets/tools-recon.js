@@ -551,7 +551,7 @@ function reconTool(node){
     res.appendChild(el('div',{'class':'tgt-row'},[
       btn('تنزيل تقرير المطابقة (Excel)','down',exportAIReport,'primary'),
       btn('إعادة تحليل البيانات','refresh',run),
-      btn('تغيير الملفات',null,function(){st.f=[null,null];st.aiRes=null;res.hidden=true;render()})
+      btn('تغيير الملفات',null,function(){st.f=[null,null];st.same=false;st.sameTouched=false;st.aiRes=null;res.hidden=true;render()})
     ]));
   }
   async function run(){
@@ -598,7 +598,7 @@ function reconTool(node){
       lab('نوع المطابقة',sel([
         ['two','بين كشفين: المدين في ملف يقابله الدائن في الآخر'],
         ['mid','كشف حساب وسيط: الفواتير والتصفية']
-      ],st.mode,function(v){st.mode=v;st.aiRes=null;st.f=[null,null];res.hidden=true;render()})),
+      ],st.mode,function(v){st.mode=v;st.same=false;st.sameTouched=false;st.aiRes=null;st.f=[null,null];res.hidden=true;render()})),
       mid?lab('الفواتير هي',sel([
         ['d','المدين (حساب عميل)'],['c','الدائن (حساب مورد)']
       ],st.inv,function(v){st.inv=v})):
