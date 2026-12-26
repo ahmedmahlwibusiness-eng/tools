@@ -846,13 +846,13 @@ O.export=async function(result,controls,names){
   categories.forEach(function(cat,i){
    var rr=catStart+1+i;ws.getCell(rr,1).value=cat;
    statusList.forEach(function(st,jj){
-    var col=2+jj,cl=g.XLSX.utils.encode_col?g.XLSX.utils.encode_col(col-1):String.fromCharCode(64+col);
+    var col=2+jj,cl=colLetter(col);
     ws.getCell(rr,col).value={formula:'COUNTIFS('+keepRange+',1,'+aRange+',$A'+rr+','+dRange+','+cl+'$'+catStart+')'};
     ws.getCell(rr,col).numFmt='#,##0';
    });
    var totalCol=2+statusList.length,rateCol=totalCol+1;
    ws.getCell(rr,totalCol).value={formula:'SUM(B'+rr+':H'+rr+')'};
-   ws.getCell(rr,rateCol).value={formula:'IFERROR((C'+rr+'+D'+rr+')/'+colLetter(totalCol)+rr+',0)'};
+   ws.getCell(rr,rateCol).value={formula:'IFERROR((B'+rr+'+C'+rr+'+D'+rr+')/'+colLetter(totalCol)+rr+',0)'};
    ws.getCell(rr,rateCol).numFmt='0.0%';
    for(var cc3=1;cc3<=rateCol;cc3++)ws.getCell(rr,cc3).border=tableBorder;
   });
