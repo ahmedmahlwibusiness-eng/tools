@@ -359,7 +359,7 @@ export function assertPlatformState(state) {
     requireTimestamp(application.createdAt, 'registration_application_created_at');
     requireTimestamp(application.updatedAt, 'registration_application_updated_at');
     if (application.status === 'approved') {
-      if (!application.emailVerified || !personIds.has(application.personId) || !personAccountLinks.some((link) =>
+      if (!application.emailVerified || !personIds.has(application.personId) || !state.personAccountLinks.some((link) =>
         link.personId === application.personId && link.status === 'active'
       )) {
         fail('invalid_approved_registration_application', 'Approved application must have verified email and a linked person');
