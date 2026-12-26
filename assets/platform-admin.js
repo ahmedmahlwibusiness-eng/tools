@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const BASE = String((window.TGC || {})['رابط خادم الذكاء الاصطناعي'] || '').replace(/\/+$/, '');
   const API = '/api/platform-core/preview';
-  const state = { token: '', snapshot: null, revision: 0, busy: false, wizardSteps: {}, linkInvitations: {} };
+  const state = { token: '', snapshot: null, revision: 0, busy: false, wizardSteps: {}, registrationInvitations: {} };
 
   const ACTIONS = [
     ['tool.open', 'فتح الأداة'],
@@ -155,86 +155,30 @@
     target.replaceChildren();
     const people = state.snapshot.persons || [];
     if (!people.length) {
-      target.appendChild(el('div', { className: 'pp-empty', text: 'لا يوجد أشخاص بعد.' }));
+      target.appendChild(el('div', { className: 'pp-empty', text: 'لا يوجد أشخاص معتمدون بعد. أنشئ رابط دعوة من المجموعة ليُسجل الموظف بنفسه.' }));
       return;
     }
     people.forEach((person) => {
       const accountCount = state.snapshot.personAccountLinks.filter((link) =>
         link.personId === person.personId && link.status === 'active'
       ).length;
-      const entry = el('div', { className: 'pp-person-entry' });
-      const row = el('div', { className: 'pp-person-row' }, [
-        el('div', {}, [
-          el('strong', { text: person.displayName }),
-          el('br'),
-          el('small', { text: person.personId })
-        ]),
-        el('span', { className: 'pp-chip ' + (accountCount ? 'pp-link-chip-done' : 'pp-link-chip-pending'),
-          text: accountCount ? 'مرتبط بحساب دخول' : 'لم يربط بحساب دخول' })
-      ]);
-      if (!accountCount) {
-        const actions = el('div', { className: 'pp-person-link-actions' });
-        const invitation = state.linkInvitations[person.personId];
-        const issueButton = button(invitation ? 'إنشاء رابط جديد' : 'إنشاء رابط ربط', async () => {
-          if (state.busy) return;
-          issueButton.disabled = true;
-          try {
-            const result = await api('/account-link-challenges', 'POST', { personId: person.personId });
-            state.linkInvitations[person.personId] = {
-              claimUrl: result.claimUrl,
-              expiresAt: result.expiresAt,
-              challengeId: result.challengeId
-            };
-            state.revision = result.revision;
-            $('pp-revision').textContent = 'إصدار البيانات: ' + state.revision;
-            renderPeople();
-            say('تم إنشاء رابط ربط مؤقت للشخص ' + person.displayName + '. أرسله إليه ليكمل الربط من حسابه.', 'ok');
-          } catch (error) {
-            say(error.message, 'bad');
-            issueButton.disabled = false;
-          }
-        }, 'primary');
-        actions.appendChild(issueButton);
-        entry.append(row, actions);
-        if (invitation) {
-          const linkInput = el('input', {
-            className: 'pp-link-invitation-input',
-            value: invitation.claimUrl,
-            readonly: true,
-            'aria-label': 'رابط ربط الحساب المؤقت'
-          });
-          const copyButton = button('نسخ الرابط', async () => {
-            try {
-              if (window.TG && typeof TG.copy === 'function') {
-                await TG.copy(invitation.claimUrl);
-              } else if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(invitation.claimUrl);
-              } else {
-                linkInput.focus();
-                linkInput.select();
-                document.execCommand('copy');
-              }
-              say('تم نسخ الرابط. أرسله إلى صاحب الحساب ليكمل الربط خلال 15 دقيقة.', 'ok');
-            } catch {
-              linkInput.focus();
-              linkInput.select();
-              say('حدد الرابط وانسخه يدوياً.', 'bad');
-            }
-          });
-          copyButton.classList.add('pp-link-copy-button');
-          entry.appendChild(el('div', { className: 'pp-link-invitation' }, [
-            el('div', { className: 'pp-link-invitation-copy' }, [
-              el('strong', { text: 'رابط الربط صالح لمدة 15 دقيقة' }),
-              el('span', { text: 'لا تستخدمه لحسابك أنت. أرسله إلى الشخص المطلوب ليفتحه بعد تسجيل الدخول بحسابه الشخصي.' })
-            ]),
-            linkInput,
-            copyButton
-          ]));
-        }
-      } else {
-        entry.appendChild(row);
-      }
-      target.appendChild(entry);
+      const membershipCount = state.snapshot.groupMemberships.filter((item) =>
+        item.personId === person.personId && item.status === 'active'
+      ).length;
+      target.appendChild(el('div', { className: 'pp-person-entry' }, [
+        el('div', { className: 'pp-person-row' }, [
+          el('div', {}, [
+            el('strong', { text: person.displayName }),
+            el('br'),
+            el('small', { text: person.personId })
+          ]),
+          el('div', { className: 'pp-person-row-meta' }, [
+            el('span', { className: 'pp-chip ' + (accountCount ? 'pp-link-chip-done' : 'pp-link-chip-pending'),
+              text: accountCount ? 'مرتبط بحساب دخول' : 'غير مرتبط بحساب دخول' }),
+            el('span', { className: 'pp-chip', text: membershipCount + ' عضوية' })
+          ])
+        ])
+      ]));
     });
   }
 
@@ -349,6 +293,74 @@
     ]));
 
     const memberBody = el('div', { className: 'pp-section-stack' });
+    const registrationApps = (state.snapshot.registrationApplications || [])
+      .filter((item) => item.groupId === group.groupId)
+      .sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt)));
+    const applicationsPanel = el('div', { className: 'pp-registration-applications' });
+    applicationsPanel.appendChild(el('div', { className: 'pp-registration-applications-head' }, [
+      el('strong', { text: 'طلبات التسجيل الواردة' }),
+      el('span', { className: 'pp-chip', text: registrationApps.length + ' طلب' })
+    ]));
+    if (!registrationApps.length) {
+      applicationsPanel.appendChild(el('div', { className: 'pp-empty', text: 'لا توجد طلبات تسجيل حتى الآن. أرسل رابط الدعوة من الخطوة الأولى.' }));
+    } else {
+      registrationApps.forEach((application) => {
+        const statusLabels = {
+          pending_verification: 'بانتظار تأكيد البريد',
+          pending: 'بانتظار مراجعة المدير',
+          approved: 'تم الاعتماد',
+          rejected: 'مرفوض'
+        };
+        const statusClass = application.status === 'approved' ? 'done'
+          : application.status === 'rejected' ? 'rejected'
+          : application.status === 'pending' ? 'current' : 'waiting';
+        const details = el('div', { className: 'pp-registration-app-details' }, [
+          el('div', { className: 'pp-registration-app-title' }, [
+            el('strong', { text: application.displayName }),
+            el('span', { className: 'pp-chip pp-registration-status ' + statusClass, text: statusLabels[application.status] || application.status })
+          ]),
+          el('div', { className: 'pp-registration-app-fields' }, [
+            el('span', { text: 'البريد: ' + application.email }),
+            el('span', { text: 'المسمى: ' + application.jobTitle }),
+            el('span', { text: 'القسم: ' + (application.department || 'غير محدد') }),
+            el('span', { text: 'الرقم الوظيفي: ' + (application.employeeNumber || 'غير محدد') }),
+            el('span', { text: 'تاريخ الطلب: ' + new Date(application.createdAt).toLocaleString('ar') })
+          ])
+        ]);
+        const row = el('article', { className: 'pp-registration-app-card' }, [details]);
+        if (application.status === 'pending') {
+          const actions = el('div', { className: 'pp-registration-app-actions' });
+          actions.append(
+            button('اعتماد الحساب', async () => {
+              if (!window.confirm('هل راجعت بيانات «' + application.displayName + '» وتريد اعتماد الحساب وإضافته إلى هذه المجموعة؟')) return;
+              try {
+                const result = await api('/registration-applications/' + encodeURIComponent(application.applicationId) + '/decision', 'POST', { decision: 'approved' });
+                await refresh();
+                say('تم اعتماد «' + result.personName + '» وربط حسابه وإضافته إلى المجموعة.', 'ok');
+              } catch (error) { say(error.message, 'bad'); }
+            }, 'primary'),
+            button('رفض الطلب', async () => {
+              const reason = window.prompt('اكتب سبب رفض طلب «' + application.displayName + '»:');
+              if (!reason || reason.trim().length < 3) return;
+              try {
+                await api('/registration-applications/' + encodeURIComponent(application.applicationId) + '/decision', 'POST', {
+                  decision: 'rejected', rejectionReason: reason.trim()
+                });
+                await refresh();
+                say('تم رفض طلب التسجيل وتسجيل السبب.', 'ok');
+              } catch (error) { say(error.message, 'bad'); }
+            })
+          );
+          row.appendChild(actions);
+        } else if (application.status === 'pending_verification') {
+          row.appendChild(el('p', { className: 'pp-registration-awaiting', text: 'لن يتاح اعتماد هذا الطلب حتى يؤكد المتقدم بريده الإلكتروني.' }));
+        } else if (application.status === 'rejected' && application.rejectionReason) {
+          row.appendChild(el('p', { className: 'pp-registration-rejection', text: 'سبب الرفض: ' + application.rejectionReason }));
+        }
+        applicationsPanel.appendChild(row);
+      });
+    }
+    memberBody.appendChild(applicationsPanel);
     memberBody.appendChild(renderChips(
       members,
       'pp-member-list',
@@ -543,36 +555,84 @@
       workspaceDetails: card.querySelector('#' + ids.workspaceDetails)
     };
 
-    const peopleStepContent = el('div', { className: 'pp-step-people-content' }, [
-      el('div', { className: 'pp-step-callout' }, [
-        el('strong', { text: 'ابدأ بتسجيل الأشخاص قبل إضافتهم إلى المجموعة.' }),
-        el('p', { text: 'دليل الأشخاص هو سجل تعريفي مستقل. إضافة الشخص هنا لا تنشئ له حساب دخول ولا تمنحه صلاحية تلقائياً.' })
-      ]),
-      el('div', { className: 'pp-step-people-stat' }, [
-        el('strong', { text: String(state.snapshot.persons.filter((person) => person.status === 'active').length) }),
-        el('span', { text: 'أشخاص نشطون في دليل Preview' })
-      ]),
-      el('a', { className: 'btn primary pp-step-link', href: '#pp-person-form', text: 'الانتقال إلى دليل الأشخاص لإضافة شخص' }),
-      el('p', { className: 'pp-step-footnote', text: 'بعد إضافة الشخص ارجع إلى هذا المعالج وانتقل إلى الخطوة التالية لإضافته إلى المجموعة.' })
+    const registrationInviteContent = el('div', { className: 'pp-registration-invite-panel' });
+    const inviteIntro = el('div', { className: 'pp-step-callout' }, [
+      el('strong', { text: 'أرسل رابط التسجيل للموظف، ودعه يكتب بياناته بنفسه.' }),
+      el('p', { text: 'لا تكتب اسم الموظف هنا. أنشئ رابطاً خاصاً بهذه المجموعة، ثم أرسله للموظف. بعد التسجيل يظهر طلبه للمراجعة، ولا يُنشأ سجل الشخص إلا عند الاعتماد.' })
     ]);
+    const inviteButton = button('إنشاء رابط تسجيل للمجموعة', async () => {
+      if (state.busy) return;
+      inviteButton.disabled = true;
+      try {
+        const result = await api('/registration-invitations', 'POST', { groupId: group.groupId });
+        state.registrationInvitations[group.groupId] = {
+          claimUrl: result.claimUrl,
+          expiresAt: result.expiresAt,
+          invitationId: result.invitationId
+        };
+        state.revision = result.revision;
+        $('pp-revision').textContent = 'إصدار البيانات: ' + state.revision;
+        renderInviteLink();
+        say('تم إنشاء رابط تسجيل للمجموعة «' + result.groupName + '». أرسله إلى الموظف المطلوب.', 'ok');
+      } catch (error) {
+        say(error.message, 'bad');
+      } finally {
+        inviteButton.disabled = false;
+      }
+    }, 'primary');
+    const inviteLinkArea = el('div', { className: 'pp-registration-invite-link', hidden: true });
+    function renderInviteLink() {
+      const invitation = state.registrationInvitations[group.groupId];
+      inviteLinkArea.replaceChildren();
+      if (!invitation) {
+        inviteLinkArea.hidden = true;
+        return;
+      }
+      inviteLinkArea.hidden = false;
+      const input = el('input', {
+        className: 'pp-link-invitation-input',
+        value: invitation.claimUrl,
+        readonly: true,
+        'aria-label': 'رابط التسجيل للمجموعة'
+      });
+      const copy = button('نسخ رابط التسجيل', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(invitation.claimUrl);
+          else { input.focus(); input.select(); document.execCommand('copy'); }
+          say('تم نسخ رابط التسجيل. أرسله للموظف؛ الرابط صالح لمدة 7 أيام ولمتقدم واحد.', 'ok');
+        } catch {
+          input.focus(); input.select(); say('حدد الرابط وانسخه يدوياً.', 'bad');
+        }
+      });
+      copy.classList.add('pp-link-copy-button');
+      inviteLinkArea.append(
+        el('strong', { text: 'الرابط جاهز للإرسال' }),
+        el('small', { text: 'صالح حتى ' + new Date(invitation.expiresAt).toLocaleString('ar') + ' ولمتقدم واحد.' }),
+        input, copy
+      );
+    }
+    registrationInviteContent.append(inviteIntro, inviteButton, inviteLinkArea);
+    renderInviteLink();
 
     const stepDefinitions = [
       {
-        title: 'الأشخاص',
-        heading: '1. تسجيل الأشخاص',
-        description: 'أنشئ بطاقة لكل موظف أو مستخدم سيشارك في المجموعة. هذه هي نقطة البداية قبل تحديد العضويات.',
-        expected: activePeopleOutsideGroup ? 'يوجد شخص إضافي مسجل ويمكن إضافته إلى المجموعة.' : 'أضف الأشخاص الذين تريد إشراكهم أولاً.',
-        status: activePeopleOutsideGroup ? 'مكتمل' : 'ابدأ هنا',
-        stateClass: activePeopleOutsideGroup ? 'done' : 'current',
-        content: peopleStepContent
+        title: 'دعوة للتسجيل',
+        heading: '1. إرسال رابط التسجيل',
+        description: 'أنشئ رابط دعوة لهذه المجموعة وأرسله إلى الموظف. لا تحتاج إلى إدخال اسمه أو بريده مسبقاً.',
+        expected: state.registrationInvitations[group.groupId] ? 'تم إنشاء رابط دعوة. أرسله للموظف، ثم انتقل لمراجعة طلبه عند وصوله.' : 'أنشئ رابطاً جديداً. الرابط يستخدمه متقدم واحد وينتهي بعد سبعة أيام.',
+        status: state.registrationInvitations[group.groupId] ? 'الرابط جاهز' : 'ابدأ هنا',
+        stateClass: state.registrationInvitations[group.groupId] ? 'done' : 'current',
+        content: registrationInviteContent
       },
       {
-        title: 'أعضاء المجموعة',
-        heading: '2. تحديد أعضاء المجموعة',
-        description: 'اختر الأشخاص الذين ينتمون إلى هذه المجموعة وحدد دور كل شخص: عضو أو مدير أو ضيف.',
-        expected: activeMemberCount > 1 ? 'تم ربط أكثر من شخص بالمجموعة.' : 'أضف الأعضاء المطلوبين؛ لن يصبح الشخص عضواً بمجرد تسجيله في الدليل.',
-        status: activeMemberCount > 1 ? 'مكتمل' : (activePeopleOutsideGroup ? 'الخطوة التالية' : 'بانتظار الأشخاص'),
-        stateClass: activeMemberCount > 1 ? 'done' : (activePeopleOutsideGroup ? 'current' : 'waiting'),
+        title: 'مراجعة الطلبات',
+        heading: '2. مراجعة طلبات التسجيل والأعضاء',
+        description: 'تظهر هنا بيانات الموظفين الذين سجلوا بأنفسهم عبر رابط الدعوة. راجعها ثم اعتمد الحساب أو ارفض الطلب مع السبب.',
+        expected: (state.snapshot.registrationApplications || []).some((item) => item.groupId === group.groupId && item.status === 'pending')
+          ? 'توجد طلبات جاهزة لمراجعتك.'
+          : 'ستظهر الطلبات الجديدة هنا بعد إرسال الموظف بياناته وتأكيد بريده الإلكتروني.',
+        status: (state.snapshot.registrationApplications || []).some((item) => item.groupId === group.groupId && item.status === 'pending') ? 'توجد طلبات' : 'بانتظار الطلبات',
+        stateClass: (state.snapshot.registrationApplications || []).some((item) => item.groupId === group.groupId && item.status === 'pending') ? 'current' : 'waiting',
         content: stepSections.members
       },
       {
@@ -1085,10 +1145,6 @@
       show('pp-bootstrap', false);
       show('pp-console', true);
       say('تم إنشاء سجل مالك المنصة وربط حساب الدخول الحالي صراحةً.', 'ok');
-    });
-
-    submitForm($('pp-person-form'), async function () {
-      await api('/people', 'POST', { displayName: $('pp-person-name').value.trim() });
     });
 
     submitForm($('pp-group-form'), async function () {
