@@ -801,7 +801,7 @@ O.export=async function(result,controls,names){
   ws.getCell('A1').font={name:'Arial',size:22,bold:true,color:{argb:'FFFFFFFF'}};
   ws.getCell('A1').alignment={horizontal:'right',vertical:'middle'};
   for(var rr=1;rr<=2;rr++)for(var cc=1;cc<=12;cc++)ws.getCell(rr,cc).fill={type:'pattern',pattern:'solid',fgColor:{argb:navy}};
-  ws.mergeCells('A3:L3');ws.getCell('A3').value='النظام القديم مقابل ملفات الأقاليم الجديدة — تتحدث المؤشرات عند تغيير عوامل التصفية';
+  ws.mergeCells('A3:L3');ws.getCell('A3').value='النظام القديم مقابل الأقاليم الجديدة — المرشحات تحدّث المؤشرات والتفاصيل؛ الرسوم صور ملخصة وقت التصدير.';
   ws.getCell('A3').font={name:'Arial',size:11,color:{argb:'FFFFFFFF'}};
   ws.getCell('A3').alignment={horizontal:'right'};
   for(var cc2=1;cc2<=12;cc2++)ws.getCell(3,cc2).fill={type:'pattern',pattern:'solid',fgColor:{argb:navy}};
@@ -843,7 +843,11 @@ O.export=async function(result,controls,names){
    OpeningStatuses:"'حسابات_اللوحة'!$V$2:$V$"+(stOptions.length+1)
   });
   filters.forEach(function(f){
-   try{ws.getCell(f.cell).dataValidation={type:'list',allowBlank:false,formulae:['='+f.name],showErrorMessage:true,errorTitle:'قيمة غير مسموحة',error:'اختر قيمة من القائمة.'}}catch(e){}
+   ws.getCell(f.cell).dataValidation={
+    type:'list',allowBlank:false,formulae:['='+f.name],
+    showErrorMessage:true,errorStyle:'stop',errorTitle:'قيمة غير مسموحة',
+    error:'اختر قيمة من القائمة.'
+   };
   });
   var baseRange="'حسابات_اللوحة'!$R$2:$R$"+helperEnd;
   var keepRange="'حسابات_اللوحة'!$Q$2:$Q$"+helperEnd;
@@ -966,6 +970,94 @@ O.export=async function(result,controls,names){
   ws.getCell('F'+regionStart).font={name:'Arial',size:10,bold:true,color:{argb:navy}};
   for(var ci=1;ci<=12;ci++)ws.getColumn(ci).width=ci===1?26:(ci===5?3:ci===6?13:15);
   ws.getColumn(4).width=22;ws.getColumn(10).width=18;ws.getColumn(11).width=18;ws.getColumn(12).width=18;
+
+  /* صور رسوم توضيحية ثابتة عند التصدير؛ الجداول والمؤشرات أسفلها تبقى مرتبطة بالمرشحات. */
+  function chartCanvas(title){
+   if(!g.document||!g.document.createElement)return null;
+   var canvas=g.document.createElement('canvas');
+   canvas.width=1200;canvas.height=500;
+   var ctx=canvas.getContext&&canvas.getContext('2d');
+   if(!ctx)return null;
+   ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='middle';
+   ctx.fillStyle='#143577';ctx.font='bold 30px Arial';ctx.fillText(title,1145,42);
+   ctx.strokeStyle='#D0D7E2';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(40,82);ctx.lineTo(1160,82);ctx.stroke();
+   return{canvas:canvas,ctx:ctx};
+  }
+  function doughnutPng(title,items){
+   var box=chartCanvas(title);if(!box)return null;
+   var ctx=box.ctx,total=items.reduce(function(s,x){return s+Math.max(0,x.value||0)},0);
+   var palette=['#1D4799','#6F93D6','#8BB6A0','#E3B341','#E3202A','#8A3033','#7C838E'];
+   var cx=320,cy=285,r=150,start=-Math.PI/2;
+   if(total>0)items.forEach(function(item,i){
+    var value=Math.max(0,item.value||0);if(!value)return;
+    var end=start+(value/total)*Math.PI*2;
+    ctx.beginPath();ctx.arc(cx,cy,r,start,end);ctx.strokeStyle=palette[i%palette.length];
+    ctx.lineWidth=68;ctx.lineCap='butt';ctx.stroke();start=end;
+   });
+   ctx.textAlign='center';ctx.fillStyle='#143577';ctx.font='bold 34px Arial';
+   ctx.fillText(String(total),cx,cy-8);ctx.font='20px Arial';ctx.fillStyle='#64748B';
+   ctx.fillText('إجمالي النتائج',cx,cy+32);
+   ctx.textAlign='right';ctx.direction='rtl';
+   items.forEach(function(item,i){
+    var y=135+i*48;
+    ctx.fillStyle=palette[i%palette.length];ctx.fillRect(690,y-12,24,24);
+    ctx.fillStyle='#1F2937';ctx.font='20px Arial';ctx.fillText(item.label,1125,y);
+    ctx.fillStyle='#143577';ctx.font='bold 20px Arial';ctx.textAlign='left';
+    ctx.fillText(String(item.value||0),640,y);ctx.textAlign='right';
+   });
+   return box.canvas.toDataURL('image/png');
+  }
+  function stackedPng(title,items){
+   var box=chartCanvas(title);if(!box)return null;
+   var ctx=box.ctx,palette=['#1D4799','#E3202A'];
+   var max=1;items.forEach(function(x){max=Math.max(max,(x.good||0)+(x.other||0))});
+   ctx.font='18px Arial';ctx.textAlign='right';ctx.direction='rtl';
+   ctx.fillStyle=palette[0];ctx.fillRect(740,105,22,22);ctx.fillStyle='#334155';ctx.fillText('مطابق',710,117);
+   ctx.fillStyle=palette[1];ctx.fillRect(560,105,22,22);ctx.fillStyle='#334155';ctx.fillText('فروقات / غير مطابق',530,117);
+   var visible=items.slice(0,7);
+   visible.forEach(function(item,i){
+    var y=170+i*45,good=Math.max(0,item.good||0),other=Math.max(0,item.other||0);
+    var barX=330,barWidth=640,goodWidth=barWidth*(good/max),otherWidth=barWidth*(other/max);
+    ctx.fillStyle='#F1F5F9';ctx.fillRect(barX,y-13,barWidth,26);
+    ctx.fillStyle=palette[0];ctx.fillRect(barX,y-13,goodWidth,26);
+    ctx.fillStyle=palette[1];ctx.fillRect(barX+goodWidth,y-13,otherWidth,26);
+    ctx.fillStyle='#1F2937';ctx.textAlign='right';ctx.font='18px Arial';
+    var label=String(item.label||'');if(label.length>25)label=label.slice(0,24)+'…';
+    ctx.fillText(label,285,y);
+    ctx.textAlign='left';ctx.fillStyle='#475569';ctx.font='16px Arial';
+    ctx.fillText(String(good)+' / '+String(other),barX+barWidth+12,y);
+   });
+   return box.canvas.toDataURL('image/png');
+  }
+  function addSnapshot(png,range){
+   if(!png||typeof wb.addImage!=='function'||typeof ws.addImage!=='function')return false;
+   var id=wb.addImage({base64:png,extension:'png'});ws.addImage(id,range);return true;
+  }
+  var acceptedStatuses={'مطابق تماماً':1,'مطابق باختلاف الاسم':1,'مطابق إجمالاً':1};
+  var categoryChart=categories.map(function(cat){
+   var list=rows.filter(function(r){return r.category===cat});
+   return{label:cat,good:list.filter(function(r){return acceptedStatuses[r.status]}).length,
+    other:list.filter(function(r){return !acceptedStatuses[r.status]}).length};
+  }).filter(function(x){return x.good+x.other>0});
+  var regionChart=regions.map(function(reg){
+   var list=rows.filter(function(r){return r.region===reg});
+   return{label:reg,good:list.filter(function(r){return acceptedStatuses[r.status]}).length,
+    other:list.filter(function(r){return !acceptedStatuses[r.status]}).length};
+  }).filter(function(x){return x.good+x.other>0});
+  var statusChart=statusList.map(function(st){return{label:st,value:rows.filter(function(r){return r.status===st}).length}});
+  var chartStart=regHdr+Math.max(regions.length,1)+4;
+  try{
+   addSnapshot(doughnutPng('توزيع حالات المطابقة',statusChart),'A'+chartStart+':F'+(chartStart+16));
+   addSnapshot(stackedPng('المطابقة حسب الفئة',categoryChart),'G'+chartStart+':L'+(chartStart+16));
+   addSnapshot(stackedPng('المطابقة حسب الإقليم',regionChart),'A'+(chartStart+18)+':L'+(chartStart+35));
+   ws.mergeCells('A'+(chartStart+36)+':L'+(chartStart+36));
+   ws.getCell('A'+(chartStart+36)).value='ملاحظة: الرسوم صور ملخصة للحظة إنشاء التقرير؛ القوائم المنسدلة والجداول والمؤشرات والصافي حسب العملة تتحدث داخل Excel.';
+   ws.getCell('A'+(chartStart+36)).font={name:'Arial',size:10,italic:true,color:{argb:'FF64748B'}};
+   ws.getCell('A'+(chartStart+36)).alignment={horizontal:'right'};
+  }catch(chartError){
+   if(g.console&&g.console.warn)g.console.warn('تعذر إدراج الرسوم التوضيحية؛ تبقى جداول التحليل متاحة:',chartError);
+  }
   var last=helperEnd;
   helperData.forEach(function(r,i){
    var hr=i+2;
@@ -973,7 +1065,7 @@ O.export=async function(result,controls,names){
    helper.getCell(hr,18).value={formula:'--('+base+')'};
    helper.getCell(hr,17).value={formula:'--('+base+'*OR(\'لوحة المعلومات\'!$H$6="الكل",D'+hr+'=\'لوحة المعلومات\'!$H$6))'};
   });
-  helper.state='hidden';
+  helper.state='veryHidden';
   var details=wb.addWorksheet('تفاصيل اللوحة',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
   var detailHeaders=['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','صافي القديم','رقم الجديد','اسم الجديد','صافي الجديد','الفارق','الحالة','ملاحظة'];
   details.addRow(detailHeaders);formatHeader(details,1,1,detailHeaders.length);
@@ -996,7 +1088,25 @@ O.export=async function(result,controls,names){
   addSheet('النظام القديم',['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],oldRows,[26,18,42,12,16,16,16,28,10]);
   addSheet('النظام الجديد',['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows,[18,26,18,42,12,16,16,16,28,10]);
   addSheet('غير المقابل',['المصدر','الفئة','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف'],unmatchedRows,[22,26,18,42,12,16,28,10]);
+  addSheet('تدقيق التوازن',['العملة','عدد القديم','مدين القديم','دائن القديم','صافي القديم','عدد الجديد','مدين الجديد','دائن الجديد','صافي الجديد','فارق المدين','فارق الدائن','فارق الصافي','مبالغ غير مقروءة','عملات مجهولة'],balanceAuditRows,[14,12,17,17,17,12,17,17,17,17,17,17,18,16]);
+  addSheet('تقرير السلامة',qualityRows[0],qualityRows.slice(1),[32,20,78]);
+  addSheet('ملاحظات القراءة',['الملف','الورقة','الصف','الملاحظة'],warningRows.length?warningRows:[['لا توجد ملاحظات','','','']], [28,28,10,80]);
   var buf=await wb.xlsx.writeBuffer();
+  /* نعيد فتح الملف بالمكتبة نفسها قبل تنزيله للتأكد من سلامة ZIP/XML والأوراق والمرشحات. */
+  var checkedWb=new g.ExcelJS.Workbook();
+  await checkedWb.xlsx.load(buf);
+  var checkedDash=checkedWb.getWorksheet('لوحة المعلومات');
+  var checkedSummary=checkedWb.getWorksheet('الخلاصة');
+  var checkedHelper=checkedWb.getWorksheet('حسابات_اللوحة');
+  if(!checkedDash||!checkedSummary||!checkedHelper)throw new Error('فشل فحص بنية المصنف بعد الحفظ.');
+  if(checkedSummary.rowCount<allRows.length+1)throw new Error('فشل فحص الخلاصة: عدد الصفوف أقل من عدد النتائج.');
+  ['B6','D6','F6','H6'].forEach(function(address){
+   var validation=checkedDash.getCell(address).dataValidation;
+   if(!validation||validation.type!=='list')throw new Error('فشل فحص القائمة المنسدلة '+address+'.');
+  });
+  if(checkedHelper.state!=='veryHidden')throw new Error('ورقة الحسابات المساعدة ليست مخفية بالكامل.');
+  var formulaCell=checkedDash.getCell('A9').value;
+  if(!formulaCell||!formulaCell.formula)throw new Error('فشل فحص معادلات لوحة المعلومات.');
   if(g.TG&&g.TG.dl)g.TG.dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'تقرير_مطابقة_الأرصدة_لوحة_تفاعلية.xlsx');
   else throw new Error('تعذر تنزيل التقرير من المتصفح.');
   return true;
