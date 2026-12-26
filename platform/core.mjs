@@ -40,6 +40,8 @@ const COLLECTIONS = Object.freeze([
   'providerIdentities',
   'personAccountLinks',
   'personAccountLinkChallenges',
+  'registrationInvitations',
+  'registrationApplications',
   'platformRoleAssignments',
   'employmentRecords',
   'groups',
@@ -212,6 +214,8 @@ export function assertPlatformState(state) {
     providerIdentities: 'providerIdentityId',
     personAccountLinks: 'linkId',
     personAccountLinkChallenges: 'challengeId',
+    registrationInvitations: 'invitationId',
+    registrationApplications: 'applicationId',
     platformRoleAssignments: 'assignmentId',
     employmentRecords: 'employmentId',
     groups: 'groupId',
@@ -297,6 +301,78 @@ export function assertPlatformState(state) {
         fail('orphan_person_account_link_challenge_claim', 'Claimed account link challenge references a missing account');
       }
       requireTimestamp(challenge.claimedAt, 'person_account_link_challenge_claimed_at');
+    }
+  }
+
+  const invitationHashes = new Set();
+  for (const invitation of state.registrationInvitations) {
+    requireObject(invitation, 'registration_invitation');
+    if (!groupIds.has(invitation.groupId) || !personIds.has(invitation.createdBy)) {
+      fail('orphan_registration_invitation', 'Registration invitation references a missing group or creator');
+    }
+    if (!/^[a-f0-9]{64}$/.test(String(invitation.tokenHash || ''))) {
+      fail('invalid_registration_invitation_hash', 'Registration invitation token hash must be SHA-256');
+    }
+    if (invitationHashes.has(invitation.tokenHash)) fail('duplicate_registration_invitation_hash', 'Registration invitation token hash must be unique');
+    invitationHashes.add(invitation.tokenHash);
+    requireTimestamp(invitation.createdAt, 'registration_invitation_created_at');
+    requireTimestamp(invitation.expiresAt, 'registration_invitation_expires_at');
+    const lifetime = Date.parse(invitation.expiresAt) - Date.parse(invitation.createdAt);
+    if (lifetime <= 0 || lifetime > 14 * 24 * 60 * 60 * 1000) {
+      fail('invalid_registration_invitation_expiry', 'Registration invitation must expire within fourteen days');
+    }
+    requireEnum(invitation.status, ['pending', 'used', 'revoked'], 'registration_invitation_status');
+    if (invitation.status === 'used' && !state.registrationApplications.some((item) => item.applicationId === invitation.applicationId)) {
+      fail('orphan_registration_invitation_application', 'Used registration invitation must reference its application');
+    }
+  }
+
+  const applicationSubjects = new Set();
+  for (const application of state.registrationApplications) {
+    requireObject(application, 'registration_application');
+    const invitation = state.registrationInvitations.find((item) => item.invitationId === application.invitationId);
+    if (!invitation || invitation.groupId !== application.groupId || !groupIds.has(application.groupId)) {
+      fail('orphan_registration_application', 'Registration application references an invalid invitation or group');
+    }
+    if (!['firebase'].includes(application.provider) || !String(application.providerSubject || '').trim()) {
+      fail('invalid_registration_applicant_identity', 'Registration application must have an authenticated Firebase identity');
+    }
+    const subjectKey = application.provider + ':' + application.providerSubject;
+    if (applicationSubjects.has(subjectKey)) {
+      fail('duplicate_registration_applicant_identity', 'A login identity may have only one registration application');
+    }
+    applicationSubjects.add(subjectKey);
+    if (String(application.email || '') !== String(application.email || '').trim().toLowerCase() ||
+        !String(application.email || '').includes('@')) {
+      fail('invalid_registration_applicant_email', 'Registration applicant email must be normalized');
+    }
+    requireText(application.displayName, 'registration_display_name', 120);
+    requireText(application.jobTitle, 'registration_job_title', 120);
+    requireText(application.department || '-', 'registration_department', 120);
+    if (application.employeeNumber != null && String(application.employeeNumber).length > 40) {
+      fail('invalid_registration_employee_number', 'Employee number is too long');
+    }
+    if (typeof application.emailVerified !== 'boolean') {
+      fail('invalid_registration_email_verification', 'Email verification state must be boolean');
+    }
+    requireEnum(application.status, ['pending_verification', 'pending', 'approved', 'rejected'], 'registration_application_status');
+    requireTimestamp(application.createdAt, 'registration_application_created_at');
+    requireTimestamp(application.updatedAt, 'registration_application_updated_at');
+    if (application.status === 'approved') {
+      if (!application.emailVerified || !personIds.has(application.personId) || !personAccountLinks.some((link) =>
+        link.personId === application.personId && link.status === 'active'
+      )) {
+        fail('invalid_approved_registration_application', 'Approved application must have verified email and a linked person');
+      }
+      if (!state.groupMemberships.some((membership) =>
+        membership.groupId === application.groupId && membership.personId === application.personId && membership.status === 'active'
+      )) {
+        fail('approved_registration_missing_membership', 'Approved registration must be an active member of its invited group');
+      }
+    }
+    if (['approved', 'rejected'].includes(application.status)) {
+      if (!personIds.has(application.reviewedBy)) fail('orphan_registration_application_reviewer', 'Decided registration application requires a reviewer');
+      requireTimestamp(application.reviewedAt, 'registration_application_reviewed_at');
     }
   }
 
@@ -531,6 +607,142 @@ export function linkAccountToPerson(state, input) {
     status: 'active'
   };
   return addToState(state, 'personAccountLinks', link);
+}
+
+export function createRegistrationInvitation(state, input) {
+  requireState(state);
+  requireObject(input, 'registration_invitation_input');
+  const groupId = requireId(input.groupId, 'group_id');
+  const createdBy = requireId(input.createdBy, 'created_by');
+  requireGroup(state, groupId, true);
+  requirePerson(state, createdBy, true);
+  if (!state.platformRoleAssignments.some((item) =>
+    item.personId === createdBy && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    fail('platform_owner_required', 'Only the platform owner may issue Preview registration invitations');
+  }
+  const invitationId = requireId(input.invitationId, 'invitation_id');
+  if (findBy(state.registrationInvitations, 'invitationId', invitationId)) {
+    fail('duplicate_registration_invitation', 'Registration invitation id already exists');
+  }
+  const tokenHash = requireText(input.tokenHash, 'registration_invitation_hash', 64);
+  if (!/^[a-f0-9]{64}$/.test(tokenHash) ||
+      state.registrationInvitations.some((item) => item.tokenHash === tokenHash)) {
+    fail('invalid_registration_invitation_hash', 'Registration invitation hash is invalid or duplicated');
+  }
+  const createdAt = requireTimestamp(input.createdAt, 'registration_invitation_created_at');
+  const expiresAt = requireTimestamp(input.expiresAt, 'registration_invitation_expires_at');
+  const lifetime = Date.parse(expiresAt) - Date.parse(createdAt);
+  if (lifetime <= 0 || lifetime > 14 * 24 * 60 * 60 * 1000) {
+    fail('invalid_registration_invitation_expiry', 'Registration invitation must expire within fourteen days');
+  }
+  return addToState(state, 'registrationInvitations', {
+    invitationId, groupId, createdBy, tokenHash, createdAt, expiresAt,
+    role: 'group_member', status: 'pending'
+  });
+}
+
+export function submitRegistrationApplication(state, input) {
+  requireState(state);
+  requireObject(input, 'registration_application_input');
+  const tokenHash = requireText(input.tokenHash, 'registration_invitation_hash', 64);
+  const invitation = state.registrationInvitations.find((item) => item.tokenHash === tokenHash);
+  if (!invitation) fail('registration_invitation_not_found', 'Registration invitation is invalid');
+  if (invitation.status !== 'pending') fail('registration_invitation_used', 'Registration invitation was already used or revoked');
+  const createdAt = requireTimestamp(input.createdAt, 'registration_application_created_at');
+  if (Date.parse(invitation.expiresAt) <= Date.parse(createdAt)) {
+    fail('registration_invitation_expired', 'Registration invitation has expired');
+  }
+  const provider = requireEnum(input.provider, ['firebase'], 'registration_provider');
+  const providerSubject = requireText(input.providerSubject, 'registration_provider_subject', 128);
+  if (state.providerIdentities.some((item) => item.provider === provider && item.providerSubject === providerSubject) ||
+      state.registrationApplications.some((item) => item.provider === provider && item.providerSubject === providerSubject)) {
+    fail('registration_account_already_used', 'This login account is already linked or has a registration request');
+  }
+  const applicationId = requireId(input.applicationId, 'application_id');
+  if (findBy(state.registrationApplications, 'applicationId', applicationId)) {
+    fail('duplicate_registration_application', 'Registration application already exists');
+  }
+  const email = requireText(input.email, 'registration_email', 180).toLowerCase();
+  if (!email.includes('@')) fail('invalid_registration_email', 'Registration email is invalid');
+  const emailVerified = input.emailVerified === true;
+  const application = {
+    applicationId,
+    invitationId: invitation.invitationId,
+    groupId: invitation.groupId,
+    provider,
+    providerSubject,
+    email,
+    displayName: requireText(input.displayName, 'display_name', 120),
+    jobTitle: requireText(input.jobTitle, 'job_title', 120),
+    department: String(input.department || '').trim().slice(0, 120),
+    employeeNumber: String(input.employeeNumber || '').trim().slice(0, 40),
+    emailVerified,
+    status: emailVerified ? 'pending' : 'pending_verification',
+    createdAt,
+    updatedAt: createdAt
+  };
+  return replaceState(state, {
+    registrationInvitations: state.registrationInvitations.map((item) =>
+      item.invitationId === invitation.invitationId
+        ? { ...item, status: 'used', applicationId }
+        : item
+    ),
+    registrationApplications: [...state.registrationApplications, application]
+  });
+}
+
+export function verifyRegistrationApplication(state, input) {
+  requireState(state);
+  requireObject(input, 'registration_application_verification_input');
+  const provider = requireEnum(input.provider, ['firebase'], 'registration_provider');
+  const providerSubject = requireText(input.providerSubject, 'registration_provider_subject', 128);
+  const application = state.registrationApplications.find((item) =>
+    item.provider === provider && item.providerSubject === providerSubject
+  );
+  if (!application || application.status !== 'pending_verification') {
+    return state;
+  }
+  const now = requireTimestamp(input.verifiedAt, 'registration_email_verified_at');
+  return replaceState(state, {
+    registrationApplications: state.registrationApplications.map((item) =>
+      item.applicationId === application.applicationId
+        ? { ...item, emailVerified: true, status: 'pending', updatedAt: now }
+        : item
+    )
+  });
+}
+
+export function decideRegistrationApplication(state, input) {
+  requireState(state);
+  requireObject(input, 'registration_application_decision_input');
+  const applicationId = requireId(input.applicationId, 'application_id');
+  const reviewerId = requireId(input.reviewedBy, 'reviewed_by');
+  requirePerson(state, reviewerId, true);
+  if (!state.platformRoleAssignments.some((item) =>
+    item.personId === reviewerId && item.role === 'platform_owner' && item.status === 'active'
+  )) {
+    fail('platform_owner_required', 'Only the platform owner may decide registration applications');
+  }
+  const application = findBy(state.registrationApplications, 'applicationId', applicationId);
+  if (!application || !['pending', 'pending_verification'].includes(application.status)) {
+    fail('registration_application_not_pending', 'Registration application is not pending review');
+  }
+  const decision = requireEnum(input.decision, ['approved', 'rejected'], 'registration_decision');
+  if (decision === 'approved' && !application.emailVerified) {
+    fail('registration_email_not_verified', 'Applicant must verify the email address before approval');
+  }
+  const reviewedAt = requireTimestamp(input.reviewedAt, 'registration_reviewed_at');
+  const rejectionReason = decision === 'rejected'
+    ? requireText(input.rejectionReason, 'registration_rejection_reason', 500)
+    : '';
+  return replaceState(state, {
+    registrationApplications: state.registrationApplications.map((item) =>
+      item.applicationId === applicationId
+        ? { ...item, status: decision, reviewedBy: reviewerId, reviewedAt, rejectionReason, updatedAt: reviewedAt }
+        : item
+    )
+  });
 }
 
 export function createPersonAccountLinkChallenge(state, input) {
