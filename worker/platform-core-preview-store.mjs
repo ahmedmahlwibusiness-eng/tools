@@ -51,6 +51,12 @@ export class D1PlatformCorePreviewStore {
     let state;
     try {
       state = JSON.parse(row.snapshot_json);
+      // Backward-compatible extension: earlier Preview v2 snapshots predate
+      // one-time account-link challenges. Add the empty collection in memory;
+      // the next legitimate save persists it without resetting D1.
+      if (!Array.isArray(state.personAccountLinkChallenges)) {
+        state.personAccountLinkChallenges = [];
+      }
       assertPlatformState(state);
     } catch (error) {
       fail('preview_snapshot_invalid', 'The Preview platform snapshot is invalid: ' + String(error && error.message || 'invalid snapshot'));
