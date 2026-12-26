@@ -55,7 +55,7 @@ function reconTool(node){
   var st={
     mode:'two',f:[null,null],tol:'0',win:'off',skip:true,busy:false,
     same:false,inv:'d',conflict:true,combo:'off',cmax:'3',fifo:false,
-    splitCur:true,pdfHow:'ai-all',tab:'sum',dateOrder:'auto',
+    splitCur:true,analysisMode:'local',aiConsent:false,pdfHow:'auto',tab:'sum',dateOrder:'auto',
     language:'auto',direction:'auto',documentType:'statement',hint:'',
     aiRes:null,names:[]
   };
@@ -98,10 +98,12 @@ function reconTool(node){
     try{
       var f={name:file.name,kind:'',sheets:[],sheet:'',get:null,rows:[],notes:[]};
       if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
-        if(!AI.ready())throw new Error('قراءة PDF تتطلب تفعيل خدمة المعالجة. راجع إعدادات الخدمة أولاً.');
+        var readHow=st.analysisMode==='ai'?'ai-all':'auto';
+        if(readHow!=='auto'&&!st.aiConsent)throw new Error('قبل قراءة PDF بالذكاء الاصطناعي، فعّل موافقة إرسال الملف إلى المزوّد الخارجي.');
+        if(readHow!=='auto'&&!AI.ready())throw new Error('خدمة الذكاء الاصطناعي غير مهيّأة. راجع إعدادات الخدمة أولاً.');
         f.kind='pdf';
         var r=await RD.readPdf(file,{
-          say:say,how:'ai-all',ocr:true,lang:'ara+eng',maxPages:400,
+          say:say,how:readHow,ocr:true,lang:'ara+eng',maxPages:400,
           hint:st.hint,
           aiSettings:readSettings()
         });
@@ -257,6 +259,10 @@ function reconTool(node){
     st.aiRes.unmatched_right=st.aiRes.right.filter(function(t){return !usedR[t.id]});
   }
   function approve(match){
+    if(match&&match.validation&&match.validation.distinct_source_rows===false){
+      toast('لا يمكن اعتماد الاقتراح لأن الطرفين يعودان إلى الصف نفسه في الكشف الوسيط.');
+      return;
+    }
     if(!canApprove(match)){
       toast('لا يمكن اعتماد الاقتراح: إحدى الحركات مستخدمة في مطابقة أخرى مؤكدة. ارفض أحد الاقتراحين أولاً.');
       return;
@@ -464,13 +470,15 @@ function reconTool(node){
     if(!a)return toast('اختر الملف الأول أولاً.');
     if(st.mode==='two'&&!b)return toast('اختر الملف الثاني أيضاً.');
     if(st.busy)return;
-    if(!AI.ready())return toast('خدمة المعالجة غير مفعّلة. راجع إعدادات الخدمة أولاً.');
+    var useAI=st.analysisMode==='ai';
+    if(useAI&&!st.aiConsent)return toast('لم تتم الموافقة على إرسال بيانات الملفات. فعّل الموافقة الصريحة أو اختر المعالجة المحلية.');
+    if(useAI&&!AI.ready())return toast('خدمة المعالجة غير مفعّلة. راجع إعدادات الخدمة أولاً.');
     st.busy=true;res.hidden=true;st.aiRes=null;
     try{
-      var leftSource={name:a.name,rows:a.rows,start:a.start,map:a.map};
+      var leftSource={name:a.name,rows:a.rows,start:a.start,map:a.map,notes:a.notes||[]};
       var singleLedger=st.mode==='mid'&&!b;
-      var rightSource=singleLedger?{name:a.name+' — تقسيم المدين/الدائن',rows:a.rows,start:a.start,map:a.map}:
-        b?{name:b.name,rows:b.rows,start:b.start,map:b.map}:null;
+      var rightSource=singleLedger?(useAI?{name:a.name+' — تقسيم المدين/الدائن',rows:a.rows,start:a.start,map:a.map,notes:a.notes||[]}:null):
+        b?{name:b.name,rows:b.rows,start:b.start,map:b.map,notes:b.notes||[]}:null;
       var settings={
         mode:st.mode,
         same:st.same,
@@ -485,8 +493,8 @@ function reconTool(node){
         singleLedger:singleLedger
       };
       st.names=[a.name,b?b.name:(singleLedger?'الكشف نفسه — جانب التصفية':'')];
-      say('جارٍ تجهيز الصفوف والتعليمات وفق اختياراتك…',0.12);
-      var ai=await AI.reconcileTables(leftSource,rightSource,settings);
+      say(useAI?'جارٍ تجهيز الصفوف وإرسالها إلى خدمة التحليل التي اخترتها…':'جارٍ استخراج الحركات ومطابقتها محلياً داخل المتصفح…',0.12);
+      var ai=useAI?await AI.reconcileTables(leftSource,rightSource,settings):RC.reconcileLocal(leftSource,rightSource,settings);
       if(ai.truncated)throw new Error('أشار الرد إلى أن النتيجة غير مكتملة. لم تُعتمد أي نتيجة؛ قسّم الكشف إلى فترة أصغر وأعد المحاولة.');
       st.aiRes=ai;st.settings=settings;st.tab='sum';st.busy=false;prog.hidden=true;showRes();
     }catch(e){
@@ -541,12 +549,27 @@ function reconTool(node){
         lab('ملاحظات إضافية',el('input',{type:'text',value:st.hint,placeholder:'مثال: رقم الفاتورة موجود داخل البيان بعد كلمة INV',onchange:function(){st.hint=this.value}}))
       ])
     ]);
+    var analysisMode=lab('طريقة المعالجة',sel([
+      ['local','محلية — لا تُرسل الملفات إلى خدمة ذكاء اصطناعي'],
+      ['ai','مساعدة ذكاء اصطناعي — إرسال البيانات إلى المزوّد الخارجي']
+    ],st.analysisMode,function(v){
+      if(v===st.analysisMode)return;
+      if(st.f.some(Boolean)&&!window.confirm('سيؤدي تغيير طريقة المعالجة إلى إفراغ معاينة الملفات الحالية. ستحتاج إلى اختيار الملفات من جديد. هل تريد المتابعة؟')){render();return}
+      st.analysisMode=v;st.aiConsent=false;st.f=[null,null];st.aiRes=null;res.hidden=true;render();
+    }));
+    var privacyNote=el('p',{'class':'tgt-note',text:st.analysisMode==='local'
+      ?'المعالجة المحلية هي الوضع الافتراضي: قراءة PDF وOCR واستخراج الحركات والمطابقة تتم داخل المتصفح. لا تُرسل ملفاتك أو صفوفها إلى مزوّد AI.'
+      :'هذا الوضع يرسل محتوى PDF أو الصفوف المستخرجة من Excel إلى خدمة الذكاء الاصطناعي التي اخترتها. لا تتابع إلا إذا كان مسموحاً لك بمشاركة هذه البيانات مع المزوّد.'
+    });
+    var aiConsent=chk('أوافق على إرسال محتوى الملفات والبيانات المستخرجة إلى مزوّد الذكاء الاصطناعي لهذا التحليل.',st.aiConsent,function(v){st.aiConsent=v});
+    aiConsent.hidden=st.analysisMode!=='ai';
     var aiBox=AI.panel(null,'rec');
+    aiBox.hidden=st.analysisMode!=='ai';
     var note=el('p',{'class':'tgt-note',text:
-      'تتم قراءة صفحات PDF وتحليل صفوف Excel لاستخراج الحركات والمراجع وإجراء المطابقة. لا تُعتمد المطابقة لمجرد تشابه المبلغ؛ المرجع والعملة والاتجاه والمبلغ عناصر التحقق الأساسية. الاقتراحات غير المؤكدة تحتاج اعتمادك.'
+      'لا تُعتمد المطابقة لمجرد تشابه المبلغ؛ المرجع والعملة والاتجاه والمبلغ عناصر التحقق الأساسية. المطابقات غير المؤكدة تبقى للمراجعة اليدوية، والحركات غير المقروءة تظهر في التنبيهات.'
     });
     node.appendChild(el('div',{'class':'tgt-card'},[
-      top,adv,aiBox,
+      top,analysisMode,privacyNote,aiConsent,aiBox,adv,
       el('div',{'class':'rc-files'},[slotEl(0),slotEl(1)]),
       el('div',{'class':'tgt-row'},btn('ابدأ التحليل والمطابقة','target',run,'primary')),
       prog,res
