@@ -413,7 +413,7 @@ function reconTool(node){
     ].concat(rows);
     sheetRows.push(customerBalanceReport?[
       'الإجمالي حسب الكشفين','','','','','','',
-      leftTotals.debit,leftTotals.credit,'','','','','',
+      leftTotals.debit,leftTotals.credit,'','','','',
       rightTotals.debit,rightTotals.credit,'',
       'إجمالي أرصدة العملاء المقروءة قبل المطابقة'
     ]:[
