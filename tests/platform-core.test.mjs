@@ -312,6 +312,84 @@ test('registration invitation collects applicant details and creates the person 
   assert.equal(assertPlatformState(state), true);
 });
 
+test('local username registration can be approved without email verification and linked to its invited group', () => {
+  let state = seeded();
+  state = createRegistrationInvitation(state, {
+    invitationId: 'registration-local-invitation',
+    groupId: 'group-a',
+    createdBy: 'person-a',
+    tokenHash: 'c'.repeat(64),
+    createdAt: NOW,
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  });
+  state = submitRegistrationApplication(state, {
+    applicationId: 'registration-local-application',
+    tokenHash: 'c'.repeat(64),
+    provider: 'internal',
+    providerSubject: 'localmember',
+    email: '',
+    displayName: 'عضو محلي',
+    jobTitle: 'محاسب',
+    department: 'الشؤون المالية',
+    employeeNumber: '2048',
+    emailVerified: false,
+    createdAt: '2026-12-25T00:01:00.000Z'
+  });
+  assert.equal(state.registrationApplications[0].status, 'pending');
+  assert.equal(state.registrationApplications[0].provider, 'internal');
+  assert.equal(state.registrationApplications[0].email, '');
+  assert.equal(state.registrationApplications[0].emailVerified, false);
+  assert.equal(state.persons.length, 1);
+
+  state = registerPerson(state, {
+    personId: 'person-local-member',
+    displayName: 'عضو محلي',
+    status: 'active',
+    createdAt: '2026-12-25T00:02:00.000Z',
+    updatedAt: '2026-12-25T00:02:00.000Z'
+  });
+  state = registerAccount(state, {
+    accountId: 'account-local-member',
+    accountType: 'internal',
+    provider: 'internal',
+    providerSubject: 'localmember',
+    providerIdentityId: 'provider-local-member',
+    status: 'active',
+    createdAt: '2026-12-25T00:02:00.000Z'
+  });
+  state = addGroupMember(state, {
+    membershipId: 'membership-local-member',
+    groupId: 'group-a',
+    personId: 'person-local-member',
+    role: 'group_member',
+    status: 'active',
+    joinedAt: '2026-12-25T00:02:00.000Z'
+  });
+  state = linkAccountToPerson(state, {
+    linkId: 'link-local-member',
+    personId: 'person-local-member',
+    accountId: 'account-local-member',
+    verification: {
+      method: 'registration_approval',
+      verifiedBy: 'person-a',
+      verifiedAt: '2026-12-25T00:02:00.000Z',
+      applicationId: 'registration-local-application',
+      groupId: 'group-a'
+    }
+  });
+  state = decideRegistrationApplication(state, {
+    applicationId: 'registration-local-application',
+    decision: 'approved',
+    reviewedBy: 'person-a',
+    reviewedAt: '2026-12-25T00:02:00.000Z',
+    personId: 'person-local-member'
+  });
+  assert.equal(state.registrationApplications[0].status, 'approved');
+  assert.equal(state.personAccountLinks.find((item) => item.personId === 'person-local-member').status, 'active');
+  assert.equal(state.groupMemberships.find((item) => item.personId === 'person-local-member').status, 'active');
+  assert.equal(assertPlatformState(state), true);
+});
+
 test('registration invitation is single-use, cannot be submitted twice, and cannot be approved before email verification', () => {
   let state = seeded();
   state = createRegistrationInvitation(state, {
