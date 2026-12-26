@@ -259,6 +259,10 @@ function reconTool(node){
     st.aiRes.unmatched_right=st.aiRes.right.filter(function(t){return !usedR[t.id]});
   }
   function approve(match){
+    if(match&&match.validation&&match.validation.distinct_source_rows===false){
+      toast('لا يمكن اعتماد الاقتراح لأن الطرفين يعودان إلى الصف نفسه في الكشف الوسيط.');
+      return;
+    }
     if(!canApprove(match)){
       toast('لا يمكن اعتماد الاقتراح: إحدى الحركات مستخدمة في مطابقة أخرى مؤكدة. ارفض أحد الاقتراحين أولاً.');
       return;
