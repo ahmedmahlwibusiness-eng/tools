@@ -215,6 +215,127 @@ test('bootstrapped identity can create people, groups, workspaces and scope-spec
 });
 
 
+test('system owner grants and revokes scoped registration management for a group manager', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  const ownerId = bootstrap.body.owner.personId;
+  const createdGroup = await call(database, '/groups', 'POST', {
+    name: 'مجموعة المدير المفوض',
+    ownerPersonId: ownerId
+  });
+  const group = createdGroup.body.state.groups[0];
+  const createdManager = await call(database, '/people', 'POST', { displayName: 'مدير المجموعة' });
+  const manager = createdManager.body.state.persons.find((item) => item.personId !== ownerId);
+  await call(database, '/groups/' + group.groupId + '/members', 'POST', {
+    personId: manager.personId,
+    role: 'group_manager'
+  });
+
+  let state = JSON.parse(database.row.snapshot_json);
+  state = registerAccount(state, {
+    accountId: 'account-manager-preview',
+    accountType: 'internal',
+    provider: 'internal',
+    providerSubject: 'preview-manager',
+    providerIdentityId: 'provider-manager-preview',
+    status: 'active',
+    createdAt: NOW
+  });
+  state = linkAccountToPerson(state, {
+    linkId: 'link-manager-preview',
+    personId: manager.personId,
+    accountId: 'account-manager-preview',
+    verification: {
+      method: 'dual_account_proof',
+      verifiedBy: manager.personId,
+      verifiedAt: NOW
+    }
+  });
+  database.row.snapshot_json = JSON.stringify(state);
+
+  const managerActor = {
+    internal: true,
+    username: 'preview-manager',
+    displayName: 'مدير المجموعة',
+    role: 'user',
+    email: 'manager@example.invalid'
+  };
+  const deniedBeforeGrant = await call(database, '/registration-manager/snapshot', 'GET', undefined, managerActor);
+  assert.equal(deniedBeforeGrant.status, 403);
+  assert.equal(deniedBeforeGrant.body.error.code, 'group_registration_manager_permission_required');
+
+  const granted = await call(database, '/groups/' + group.groupId + '/registration-manager-access', 'PUT', {
+    personId: manager.personId,
+    enabled: true
+  });
+  assert.equal(granted.status, 200);
+  assert.equal(granted.body.enabled, true);
+  const managerSnapshot = await call(database, '/registration-manager/snapshot', 'GET', undefined, managerActor);
+  assert.equal(managerSnapshot.status, 200);
+  assert.deepEqual(managerSnapshot.body.groups.map((item) => item.groupId), [group.groupId]);
+
+  const invitation = await call(database, '/registration-invitations', 'POST', { groupId: group.groupId }, managerActor);
+  assert.equal(invitation.status, 201);
+  assert.equal(invitation.body.groupName, 'مجموعة المدير المفوض');
+  const token = new URLSearchParams(new URL(invitation.body.claimUrl).hash.slice(1)).get('invite');
+  assert.ok(token);
+
+  const applicantActor = {
+    internal: false,
+    claims: { sub: 'firebase-delegated-applicant', email: 'new-member@example.invalid', email_verified: true },
+    email: 'new-member@example.invalid'
+  };
+  const submitted = await call(database, '/registration-applications', 'POST', {
+    token,
+    displayName: 'متقدم جديد',
+    jobTitle: 'محاسب',
+    department: 'الشؤون المالية',
+    employeeNumber: '2044'
+  }, applicantActor);
+  assert.equal(submitted.status, 201);
+
+  const kv = new Map();
+  const ACCESS_KV = {
+    async get(key, type) {
+      const value = kv.get(key);
+      if (value == null) return null;
+      return type === 'json' ? JSON.parse(value) : value;
+    },
+    async put(key, value) { kv.set(key, String(value)); },
+    async delete(key) { kv.delete(key); }
+  };
+  const approved = await handlePlatformCorePreviewRequest(
+    request('/registration-applications/' + submitted.body.applicationId + '/decision', 'POST', { decision: 'approved' }),
+    { ...env(database), ACCESS_KV },
+    managerActor
+  );
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.decision, 'approved');
+  const approvedState = JSON.parse(database.row.snapshot_json);
+  const createdPerson = approvedState.persons.find((item) => item.displayName === 'متقدم جديد');
+  assert.ok(createdPerson);
+  assert.ok(approvedState.groupMemberships.some((item) => item.groupId === group.groupId && item.personId === createdPerson.personId && item.status === 'active'));
+  const accountLink = approvedState.personAccountLinks.find((item) => item.personId === createdPerson.personId && item.status === 'active');
+  assert.equal(accountLink.verification.method, 'registration_approval');
+  assert.equal(accountLink.verification.verifiedBy, manager.personId);
+  assert.equal(approvedState.registrationApplications.find((item) => item.applicationId === submitted.body.applicationId).reviewedBy, manager.personId);
+
+  const revoked = await call(database, '/groups/' + group.groupId + '/registration-manager-access', 'PUT', {
+    personId: manager.personId,
+    enabled: false
+  });
+  assert.equal(revoked.status, 200);
+  assert.equal(revoked.body.enabled, false);
+  const deniedAfterRevoke = await call(database, '/registration-invitations', 'POST', { groupId: group.groupId }, managerActor);
+  assert.equal(deniedAfterRevoke.status, 403);
+  assert.equal(deniedAfterRevoke.body.error.code, 'group_registration_manager_permission_required');
+  const savedGrant = JSON.parse(database.row.snapshot_json).permissionGrants.find((item) =>
+    item.toolId === 'platform_registration' && item.subjectId === manager.personId
+  );
+  assert.equal(savedGrant.status, 'revoked');
+  assert.equal(savedGrant.revokedBy, ownerId);
+});
+
 test('bulk availability updates the complete registered tool catalog in one revision and rejects unknown tools', async () => {
   const database = new FakeD1();
   const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
