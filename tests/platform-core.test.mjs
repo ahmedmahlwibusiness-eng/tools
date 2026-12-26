@@ -8,6 +8,10 @@ import {
   linkAccountToPerson,
   createPersonAccountLinkChallenge,
   consumePersonAccountLinkChallenge,
+  createRegistrationInvitation,
+  submitRegistrationApplication,
+  verifyRegistrationApplication,
+  decideRegistrationApplication,
   assignPlatformRole,
   addEmploymentRecord,
   createGroup,
@@ -167,6 +171,135 @@ function seeded() {
   });
   return state;
 }
+
+test('registration invitation collects applicant details and creates the person only after owner approval', () => {
+  let state = seeded();
+  const originalPersonCount = state.persons.length;
+  state = createRegistrationInvitation(state, {
+    invitationId: 'registration-invitation-a',
+    groupId: 'group-a',
+    createdBy: 'person-a',
+    tokenHash: 'a'.repeat(64),
+    createdAt: NOW,
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  });
+  assert.equal(state.persons.length, originalPersonCount);
+  assert.equal(state.registrationInvitations[0].status, 'pending');
+
+  state = submitRegistrationApplication(state, {
+    applicationId: 'registration-application-a',
+    tokenHash: 'a'.repeat(64),
+    provider: 'firebase',
+    providerSubject: 'firebase-employee-001',
+    email: 'employee@example.invalid',
+    displayName: 'موظف جديد',
+    jobTitle: 'محاسب',
+    department: 'الشؤون المالية',
+    employeeNumber: '1042',
+    emailVerified: false,
+    createdAt: '2026-12-25T00:01:00.000Z'
+  });
+  assert.equal(state.persons.length, originalPersonCount);
+  assert.equal(state.registrationApplications[0].status, 'pending_verification');
+  assert.equal(state.registrationInvitations[0].status, 'used');
+
+  state = verifyRegistrationApplication(state, {
+    provider: 'firebase',
+    providerSubject: 'firebase-employee-001',
+    verifiedAt: '2026-12-25T00:02:00.000Z'
+  });
+  const application = state.registrationApplications[0];
+  assert.equal(application.status, 'pending');
+  assert.equal(application.emailVerified, true);
+  assert.equal(state.persons.length, originalPersonCount);
+
+  state = registerPerson(state, {
+    personId: 'person-new-employee',
+    displayName: application.displayName,
+    status: 'active',
+    createdAt: '2026-12-25T00:03:00.000Z',
+    updatedAt: '2026-12-25T00:03:00.000Z'
+  });
+  state = registerAccount(state, {
+    accountId: 'account-new-employee',
+    accountType: 'firebase',
+    provider: 'firebase',
+    providerSubject: application.providerSubject,
+    providerIdentityId: 'provider-new-employee',
+    status: 'active',
+    createdAt: '2026-12-25T00:03:00.000Z'
+  });
+  state = linkAccountToPerson(state, {
+    linkId: 'link-new-employee',
+    personId: 'person-new-employee',
+    accountId: 'account-new-employee',
+    verification: {
+      method: 'admin_attestation',
+      verifiedBy: 'person-a',
+      verifiedAt: '2026-12-25T00:03:00.000Z'
+    }
+  });
+  state = addGroupMember(state, {
+    membershipId: 'membership-new-employee',
+    groupId: 'group-a',
+    personId: 'person-new-employee',
+    role: 'group_member',
+    status: 'active',
+    joinedAt: '2026-12-25T00:03:00.000Z'
+  });
+  state = decideRegistrationApplication(state, {
+    applicationId: 'registration-application-a',
+    decision: 'approved',
+    reviewedBy: 'person-a',
+    reviewedAt: '2026-12-25T00:03:00.000Z',
+    personId: 'person-new-employee'
+  });
+  assert.equal(state.registrationApplications[0].status, 'approved');
+  assert.equal(state.registrationApplications[0].personId, 'person-new-employee');
+  assert.equal(assertPlatformState(state), true);
+});
+
+test('registration invitation is single-use, cannot be submitted twice, and cannot be approved before email verification', () => {
+  let state = seeded();
+  state = createRegistrationInvitation(state, {
+    invitationId: 'registration-invitation-once',
+    groupId: 'group-a',
+    createdBy: 'person-a',
+    tokenHash: 'b'.repeat(64),
+    createdAt: NOW,
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  });
+  state = submitRegistrationApplication(state, {
+    applicationId: 'registration-application-once',
+    tokenHash: 'b'.repeat(64),
+    provider: 'firebase',
+    providerSubject: 'firebase-unverified',
+    email: 'unverified@example.invalid',
+    displayName: 'متقدم غير مؤكد',
+    jobTitle: 'مراجع',
+    department: '',
+    emailVerified: false,
+    createdAt: '2026-12-25T00:01:00.000Z'
+  });
+  assert.throws(() => submitRegistrationApplication(state, {
+    applicationId: 'registration-application-replay',
+    tokenHash: 'b'.repeat(64),
+    provider: 'firebase',
+    providerSubject: 'firebase-replay',
+    email: 'replay@example.invalid',
+    displayName: 'إعادة استخدام',
+    jobTitle: 'مراجع',
+    emailVerified: true,
+    createdAt: '2026-12-25T00:02:00.000Z'
+  }), (error) => error.code === 'registration_invitation_used');
+  assert.throws(() => decideRegistrationApplication(state, {
+    applicationId: 'registration-application-once',
+    decision: 'approved',
+    reviewedBy: 'person-a',
+    reviewedAt: '2026-12-25T00:03:00.000Z',
+    personId: 'person-not-created'
+  }), (error) => error.code === 'registration_email_not_verified');
+});
 
 test('one-time account link challenges require an owner, expire, and revoke sibling invitations after claim', () => {
   let state = seeded();
