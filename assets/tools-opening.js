@@ -252,7 +252,7 @@ function openingTool(node){
    body.appendChild(panelTable(['الملف','الورقة','الصف','الملاحظة'],r.warnings));
   }
   resultBox.appendChild(el('div',{class:'tgt-row'},[
-   button('تنزيل تقرير Excel شامل',function(){try{OR.export(r,controls,[])}catch(e){toast(e.message)}},'btn primary'),
+   button('تنزيل تقرير Excel شامل',function(){try{Promise.resolve(OR.export(r,controls,[])).catch(function(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))})}catch(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))}},'btn primary'),
    button('إعادة المطابقة',run,'btn'),
    button('تغيير الملفات',function(){st.old=null;st.regions=[];st.result=null;oldInput.value='';newInput.value='';oldMeta.textContent='لم يتم اختيار ملف النظام القديم.';regionMeta.textContent='لم يتم اختيار ملفات الأقاليم.';resultBox.hidden=true;render();},'btn')
   ]));
