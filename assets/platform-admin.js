@@ -361,6 +361,72 @@
       });
     }
     memberBody.appendChild(applicationsPanel);
+
+    const registrationManagers = members.filter((membership) =>
+      membership.status === 'active' &&
+      ['group_manager', 'group_admin'].includes(membership.role) &&
+      membership.person && membership.person.status === 'active'
+    );
+    const managerDelegationPanel = el('div', { className: 'pp-registration-manager-delegation' });
+    managerDelegationPanel.appendChild(el('div', { className: 'pp-registration-manager-delegation-head' }, [
+      el('div', {}, [
+        el('strong', { text: 'صلاحية إدارة التسجيل والاعتماد' }),
+        el('p', { text: 'مدير النظام وحده يمنح هذه الصلاحية أو يسحبها. مدير المجموعة لا يحصل عليها تلقائياً بسبب دوره.' })
+      ]),
+      el('span', { className: 'pp-chip', text: registrationManagers.length + ' مدير مرشح' })
+    ]));
+    if (!registrationManagers.length) {
+      managerDelegationPanel.appendChild(el('div', {
+        className: 'pp-empty',
+        text: 'لا يوجد مدير مجموعة أو مدير إداري في هذه المجموعة بعد. عيّن دور مدير مجموعة أولاً، ثم يمكنك منحه صلاحية إدارة التسجيل.'
+      }));
+    } else {
+      registrationManagers.forEach((membership) => {
+        const person = membership.person;
+        const activeGrant = (state.snapshot.permissionGrants || []).some((grant) =>
+          grant.groupId === group.groupId &&
+          grant.scopeType === 'group' &&
+          grant.scopeId === group.groupId &&
+          grant.toolId === 'platform_registration' &&
+          grant.action === 'members.manage' &&
+          grant.subjectType === 'person' &&
+          grant.subjectId === person.personId &&
+          grant.effect === 'allow' &&
+          grant.status === 'active' &&
+          grant.resourceId == null
+        );
+        const roleLabel = membership.role === 'group_manager' ? 'مدير مجموعة' : 'مدير إداري';
+        const row = el('div', { className: 'pp-registration-manager-row' }, [
+          el('div', { className: 'pp-registration-manager-identity' }, [
+            el('strong', { text: person.displayName }),
+            el('small', { text: roleLabel + ' · ' + person.personId })
+          ]),
+          el('div', { className: 'pp-registration-manager-control' }, [
+            el('span', { className: 'pp-registration-manager-status ' + (activeGrant ? 'enabled' : 'disabled'),
+              text: activeGrant ? 'صلاحية مفعّلة' : 'لا يملك صلاحية التسجيل' }),
+            button(activeGrant ? 'سحب الصلاحية' : 'منح الصلاحية', async () => {
+              const enabled = !activeGrant;
+              if (!window.confirm(enabled
+                ? 'هل تمنح «' + person.displayName + '» صلاحية إرسال دعوات التسجيل ومراجعة طلبات هذه المجموعة؟'
+                : 'هل تسحب صلاحية إدارة التسجيل والاعتماد من «' + person.displayName + '»؟')) return;
+              try {
+                const result = await api('/groups/' + encodeURIComponent(group.groupId) + '/registration-manager-access', 'PUT', {
+                  personId: person.personId,
+                  enabled
+                });
+                await refresh();
+                say(enabled
+                  ? 'تم منح «' + person.displayName + '» صلاحية إدارة التسجيل والاعتماد.'
+                  : 'تم سحب صلاحية إدارة التسجيل والاعتماد من «' + person.displayName + '».', 'ok');
+              } catch (error) { say(error.message, 'bad'); }
+            }, activeGrant ? 'danger' : 'primary')
+          ])
+        ]);
+        managerDelegationPanel.appendChild(row);
+      });
+    }
+    memberBody.appendChild(managerDelegationPanel);
+
     memberBody.appendChild(renderChips(
       members,
       'pp-member-list',
