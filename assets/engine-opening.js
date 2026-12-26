@@ -634,11 +634,14 @@ O.auditCoverage=function(result){
   });
  });
  var pendingOld=Object.keys(result.pendingOld||{}),pendingNew=Object.keys(result.pendingNew||{});
+ var unmatched=O.unmatched?O.unmatched(result):{old:[],fresh:[]};
  var accountedOld={},accountedNew={};
  Object.keys(seenOld).forEach(function(id){accountedOld[id]=true});
  Object.keys(seenNew).forEach(function(id){accountedNew[id]=true});
  pendingOld.forEach(function(id){accountedOld[id]=true});
  pendingNew.forEach(function(id){accountedNew[id]=true});
+ (unmatched.old||[]).forEach(function(r){accountedOld[r.id]=true});
+ (unmatched.fresh||[]).forEach(function(r){accountedNew[r.id]=true});
  var missingOld=Object.keys(oldIds).filter(function(id){return !accountedOld[id]});
  var missingNew=Object.keys(newIds).filter(function(id){return !accountedNew[id]});
  var extraOld=Object.keys(seenOld).filter(function(id){return !oldIds[id]}).concat(pendingOld.filter(function(id){return !oldIds[id]}));
