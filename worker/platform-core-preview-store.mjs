@@ -57,6 +57,12 @@ export class D1PlatformCorePreviewStore {
       if (!Array.isArray(state.personAccountLinkChallenges)) {
         state.personAccountLinkChallenges = [];
       }
+      if (!Array.isArray(state.registrationInvitations)) {
+        state.registrationInvitations = [];
+      }
+      if (!Array.isArray(state.registrationApplications)) {
+        state.registrationApplications = [];
+      }
       assertPlatformState(state);
     } catch (error) {
       fail('preview_snapshot_invalid', 'The Preview platform snapshot is invalid: ' + String(error && error.message || 'invalid snapshot'));
