@@ -406,7 +406,11 @@ test('manager issues a group registration link and the applicant is created only
     token,
     displayName: 'محاولة ثانية',
     jobTitle: 'محاسب'
-  }, { ...applicantActor, claims: { ...applicantActor.claims, email_verified: false } });
+  }, {
+    internal: false,
+    claims: { sub: 'firebase-applicant-replay', email: 'replay@example.invalid', email_verified: true },
+    email: 'replay@example.invalid'
+  });
   assert.equal(rejectedUnverified.status, 409);
   assert.equal(rejectedUnverified.body.error.code, 'registration_invitation_used');
 
