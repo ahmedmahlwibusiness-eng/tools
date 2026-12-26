@@ -161,6 +161,11 @@
       "path": "platform-account-link.html",
       "title": "تأكيد ربط حساب العضو",
       "category": "account"
+    },
+    {
+      "path": "platform-register.html",
+      "title": "التسجيل بدعوة — مركز الأدوات",
+      "category": "membership"
     }
   ]
 }
