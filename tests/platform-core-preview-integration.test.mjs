@@ -21,9 +21,13 @@ const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, regist
 test('Preview platform routes allow only group-scoped registration manager operations outside owner administration', () => {
   const route = worker.indexOf('if (url.pathname.startsWith("/api/platform-core/preview/"))');
   assert.ok(route >= 0);
-  const routeBlock = worker.slice(route, route + 2200);
+  const routeBlock = worker.slice(route, route + 5200);
   assert.ok(routeBlock.includes('isRegistrationInviteInspect'));
   assert.ok(routeBlock.includes('isRegistrationSubmission'));
+  assert.ok(routeBlock.includes('isLocalRegistrationSubmission'));
+  assert.ok(routeBlock.includes('internalRequestRateAllowed(request, env)'));
+  assert.ok(routeBlock.includes('createInternalPasswordRecord(data.password)'));
+  assert.ok(routeBlock.includes('pending_group_registration'));
   assert.ok(routeBlock.includes('isRegistrationManagerRead'));
   assert.ok(routeBlock.includes('isRegistrationManagerInvite'));
   assert.ok(routeBlock.includes('isRegistrationManagerDecision'));
@@ -44,7 +48,7 @@ test('delegated registration manager page uses scoped registration endpoints and
   assert.ok(registrationManagerScript.includes('لا توجد صلاحية مفوضة') || registrationManagerPage.includes('لا توجد صلاحية مفوضة'));
 });
 
-test('invitation registration requires a verified Firebase login but does not require prior member enrollment', () => {
+test('invitation registration supports both verified Firebase identities and isolated local username requests', () => {
   const auth = worker.slice(
     worker.indexOf('async function authenticatedForRegistration(request, env)'),
     worker.indexOf('async function authenticated(request, env)')
@@ -74,14 +78,20 @@ test('Preview platform API has an explicit mode gate and never falls back to leg
   assert.ok(!api.includes('TRANSFER_MEMO_STORE'));
 });
 
-test('group registration page collects applicant details without asking the manager to pre-create a person', () => {
+test('group registration page collects applicant details and supports email or local username credentials', () => {
   assert.ok(registerPage.includes('id="register-profile-form"'));
   assert.ok(registerPage.includes('id="register-name"'));
   assert.ok(registerPage.includes('id="register-job-title"'));
+  assert.ok(registerPage.includes('id="register-local-username"'));
+  assert.ok(registerPage.includes('id="register-local-password"'));
   assert.ok(registerPage.includes('platform-register.js'));
   assert.ok(registerScript.includes('/registration-invitations/inspect'));
   assert.ok(registerScript.includes('/registration-applications'));
+  assert.ok(registerScript.includes('/registration-applications/local'));
+  assert.ok(registerScript.includes('chooseRegistrationMethod'));
   assert.ok(registerScript.includes('sendEmailVerification'));
+  assert.ok(managerScript.includes("application.provider === 'internal'"));
+  assert.ok(managerScript.includes('application.providerSubject'));
   assert.ok(registerScript.includes('getIdToken(true)'));
   assert.ok(adminScript.includes('إنشاء رابط تسجيل للمجموعة'));
   assert.ok(adminScript.includes('طلبات التسجيل الواردة'));
