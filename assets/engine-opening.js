@@ -678,6 +678,14 @@ O.dashboardModel=function(result){
   statusCounts[row.status]=(statusCounts[row.status]||0)+1;
   return row;
  });
+ (result.old||[]).concat(result.fresh||[]).forEach(function(r){
+  if(r.category)categories[r.category]=true;
+  if(r.currency)currencies[r.currency]=true;
+ });
+ (result.fresh||[]).forEach(function(r){if(r.region)regions[r.region]=true});
+ (result.review||[]).filter(function(x){return !x.resolved}).forEach(function(item){
+  (item.candidates||[]).forEach(function(n){if(n.region)regions[n.region]=true});
+ });
  return{
   rows:rows,statuses:statuses,
   categories:Object.keys(categories).sort(),regions:Object.keys(regions).sort(),
