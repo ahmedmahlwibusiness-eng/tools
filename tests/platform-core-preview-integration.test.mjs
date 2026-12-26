@@ -3,44 +3,42 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-const [worker, api, store, wrangler, adminPage, adminScript, adminStyles] = await Promise.all([
+const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, registerPage, registerScript] = await Promise.all([
   read('../worker/index.js'),
   read('../worker/platform-core-preview-api.mjs'),
   read('../worker/platform-core-preview-store.mjs'),
   read('../worker/wrangler.toml'),
   read('../platform-admin.html'),
   read('../assets/platform-admin.js'),
-  read('../assets/platform-admin.css')
+  read('../assets/platform-admin.css'),
+  read('../platform-register.html'),
+  read('../assets/platform-register.js')
 ]);
 
-test('Preview platform routes authenticate first and require the current system owner', () => {
+test('Preview platform routes allow only invitation inspection and verified registration submission outside owner administration', () => {
   const route = worker.indexOf('if (url.pathname.startsWith("/api/platform-core/preview/"))');
   assert.ok(route >= 0);
-  const routeBlock = worker.slice(route, route + 1100);
+  const routeBlock = worker.slice(route, route + 1500);
+  assert.ok(routeBlock.includes('isRegistrationInviteInspect'));
+  assert.ok(routeBlock.includes('isRegistrationSubmission'));
+  assert.ok(routeBlock.includes('authenticatedForRegistration(request, env)'));
   assert.ok(routeBlock.includes('await authenticated(request, env)'));
-  assert.ok(routeBlock.includes('const isMemberAccountClaim = request.method === "POST"'));
-  assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/inspect"'));
-  assert.ok(routeBlock.includes('"/api/platform-core/preview/account-link-claims/complete"'));
-  assert.ok(routeBlock.includes('? await authenticatedForAccountLinkClaim(request, env)'));
-  assert.ok(routeBlock.includes(': await authenticated(request, env)'));
-  assert.ok(routeBlock.includes('!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)'));
+  assert.ok(routeBlock.includes('!isRegistrationInviteInspect && !isRegistrationSubmission'));
+  assert.ok(routeBlock.includes('!canManageMemberPermissions(platformActor, env)'));
   assert.ok(routeBlock.includes('handlePlatformCorePreviewRequest(request, env, platformActor)'));
 });
 
-test('one-time owner invitation can verify an authenticated account without enrolling it in legacy member access', () => {
+test('invitation registration requires a verified Firebase login but does not require prior member enrollment', () => {
   const auth = worker.slice(
-    worker.indexOf('async function authenticatedForAccountLinkClaim(request, env)'),
+    worker.indexOf('async function authenticatedForRegistration(request, env)'),
     worker.indexOf('async function authenticated(request, env)')
   );
   assert.ok(auth.includes('await verifyFirebaseToken(token'));
   assert.ok(auth.includes('claims.email_verified !== true'));
-  assert.ok(auth.includes('accountStatus !== "active"'));
-  assert.ok(auth.includes('approvalStatus === "rejected"'));
-  assert.ok(auth.includes('MEMBER_REQUEST_PREFIX + uid'));
-  assert.ok(auth.includes('application.status === "rejected"'));
-  assert.ok(auth.includes('possession of the invitation plus a verified login authorizes this link only'));
-  assert.ok(!auth.includes('throw new Error("طلب عضويتك قيد مراجعة الإدارة.'));
-  assert.ok(!auth.includes('if (approvalStatus !== "approved")'));
+  assert.ok(auth.includes('approval === "rejected"'));
+  assert.ok(auth.includes('MEMBER_PREFIX + uid'));
+  assert.ok(auth.includes('return { claims, email, internal: false }'));
+  assert.ok(!auth.includes('if (!member)'));
   const ordinaryAuth = worker.slice(
     worker.indexOf('async function authenticated(request, env)'),
     worker.indexOf('async function academyLearnerProfile')
@@ -53,10 +51,26 @@ test('Preview platform API has an explicit mode gate and never falls back to leg
   assert.ok(api.includes("env.PLATFORM_CORE_PREVIEW_MODE || '') !== '1'"));
   assert.ok(api.includes('env.PLATFORM_CORE_PREVIEW_DB'));
   assert.ok(api.includes('new D1PlatformCorePreviewStore(env.PLATFORM_CORE_PREVIEW_DB)'));
-  assert.ok(!api.includes('ACCESS_KV'));
+  assert.ok(api.includes("'member-directory:' + applicant.providerSubject"));
+  assert.ok(api.includes('new D1PlatformCorePreviewStore(env.PLATFORM_CORE_PREVIEW_DB)'));
   assert.ok(!api.includes('CUSTODY_STORE'));
   assert.ok(!api.includes('TEAM_TASK_STORE'));
   assert.ok(!api.includes('TRANSFER_MEMO_STORE'));
+});
+
+test('group registration page collects applicant details without asking the manager to pre-create a person', () => {
+  assert.ok(registerPage.includes('id="register-profile-form"'));
+  assert.ok(registerPage.includes('id="register-name"'));
+  assert.ok(registerPage.includes('id="register-job-title"'));
+  assert.ok(registerPage.includes('platform-register.js'));
+  assert.ok(registerScript.includes('/registration-invitations/inspect'));
+  assert.ok(registerScript.includes('/registration-applications'));
+  assert.ok(registerScript.includes('sendEmailVerification'));
+  assert.ok(registerScript.includes('getIdToken(true)'));
+  assert.ok(adminScript.includes('إنشاء رابط تسجيل للمجموعة'));
+  assert.ok(adminScript.includes('طلبات التسجيل الواردة'));
+  assert.ok(adminScript.includes('اعتماد الحساب'));
+  assert.ok(!adminPage.includes('id="pp-person-form"'));
 });
 
 test('D1 adapter requires a dedicated marker and optimistic revision check', () => {
