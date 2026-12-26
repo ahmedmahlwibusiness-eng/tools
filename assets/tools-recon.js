@@ -350,7 +350,7 @@ function reconTool(node){
       if(Math.abs(debitDelta)>tol)detail.push((same?'فرق المدين بين الكشفين: ':'فرق مدين الأول مقابل دائن الثاني: ')+cash(debitDelta));
       if(Math.abs(creditDelta)>tol)detail.push((same?'فرق الدائن بين الكشفين: ':'فرق دائن الأول مقابل مدين الثاني: ')+cash(creditDelta));
       if(!detail.length)detail.push('لا يوجد فرق في المبالغ ضمن السماحية المحددة ('+cash(tol)+').');
-      return{value:delta,note:detail.join('؛ ')};
+      return{value:delta>tol?delta:null,note:detail.join('؛ ')};
     }
     matches.forEach(function(m){
       var ls=m.left||[],rs=m.right||[];
