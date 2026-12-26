@@ -570,9 +570,13 @@
           expiresAt: result.expiresAt,
           invitationId: result.invitationId
         };
+        state.registrationInvitations[group.groupId] = {
+          claimUrl: result.claimUrl,
+          expiresAt: result.expiresAt,
+          invitationId: result.invitationId
+        };
         state.revision = result.revision;
-        $('pp-revision').textContent = 'إصدار البيانات: ' + state.revision;
-        renderInviteLink();
+        await refresh();
         say('تم إنشاء رابط تسجيل للمجموعة «' + result.groupName + '». أرسله إلى الموظف المطلوب.', 'ok');
       } catch (error) {
         say(error.message, 'bad');
