@@ -318,6 +318,8 @@ function reconTool(node){
   }
   function exportAIReport(){
     var ai=st.aiRes||{},matches=ai.matches||[],left=ai.left||[],right=ai.right||[];
+    var customerBalanceReport=!!(st.f[0]&&st.f[1]&&
+      st.f[0].layout==='customer-balance'&&st.f[1].layout==='customer-balance');
     var usedL={},usedR={},rejectedById={};
     var rows=[],tol=Math.max(0,Number(st.tol)||0),same=!!(st.settings&&st.settings.same);
     function amount(v){var n=Number(v);return Number.isFinite(n)?n:0}
@@ -336,6 +338,17 @@ function reconTool(node){
     }
     function rowFor(m,lt,rt,index,count,diff,note,status){
       var l=lt||{},r=rt||{};
+      if(customerBalanceReport)return[
+        index===0?(m?m.id:''):'',
+        status||'',
+        m?text(m.kind):'غير مقابلة',
+        amount(l.source_row)||null,text(l.reference),text(l.description),text(l.currency),
+        amount(l.debit)||null,amount(l.credit)||null,
+        amount(r.source_row)||null,text(r.reference),text(r.description),text(r.currency),
+        amount(r.debit)||null,amount(r.credit)||null,
+        index===0&&diff!==null?diff:null,
+        index===0?note:''
+      ];
       return[
         index===0?(m?m.id:''):'',
         status||'',
@@ -391,12 +404,19 @@ function reconTool(node){
     var unmatchedLeft=left.filter(function(t){return t.id==null||!usedL[t.id]}).length;
     var unmatchedRight=right.filter(function(t){return t.id==null||!usedR[t.id]}).length;
     var sheetRows=[
-      ['تقرير مطابقة الحركات — الكشفان جنباً إلى جنب'],
+      [customerBalanceReport?'تقرير مطابقة أرصدة العملاء — الكشفان جنباً إلى جنب':'تقرير مطابقة الحركات — الكشفان جنباً إلى جنب'],
       ['الكشف الأول: '+text(st.names[0]),'الكشف الثاني: '+text(st.names[1]||'—')],
       ['المطابقات المؤكدة/المعتمدة: '+confirmed,'تحتاج مراجعة: '+pending,'مرفوضة: '+rejected,'غير مقابلة: '+(unmatchedLeft+unmatchedRight),'اتجاه المطابقة: '+(same?'مدين مقابل مدين / دائن مقابل دائن':'مدين مقابل دائن'),'تاريخ التقرير: '+new Date().toISOString().slice(0,10)],
-      ['رقم المطابقة','الحالة','نوع المطابقة','تاريخ الكشف الأول','مستند الكشف الأول','مرجع الكشف الأول','بيان الكشف الأول','عملة الأول','مدين الأول','دائن الأول','تاريخ الكشف الثاني','مستند الكشف الثاني','مرجع الكشف الثاني','بيان الكشف الثاني','عملة الثاني','مدين الثاني','دائن الثاني','الفارق','الملاحظة / سبب المطابقة']
+      (customerBalanceReport
+        ?['رقم المطابقة','الحالة','نوع المطابقة','صف المصدر الأول','رقم العميل الأول','اسم العميل الأول','العملة الأولى','رصيد مدين الأول','رصيد دائن الأول','صف المصدر الثاني','رقم العميل الثاني','اسم العميل الثاني','العملة الثانية','رصيد مدين الثاني','رصيد دائن الثاني','الفارق','الملاحظة / سبب المطابقة']
+        :['رقم المطابقة','الحالة','نوع المطابقة','تاريخ الكشف الأول','مستند الكشف الأول','مرجع الكشف الأول','بيان الكشف الأول','عملة الأول','مدين الأول','دائن الأول','تاريخ الكشف الثاني','مستند الكشف الثاني','مرجع الكشف الثاني','بيان الكشف الثاني','عملة الثاني','مدين الثاني','دائن الثاني','الفارق','الملاحظة / سبب المطابقة'])
     ].concat(rows);
-    sheetRows.push([
+    sheetRows.push(customerBalanceReport?[
+      'الإجمالي حسب الكشفين','','','','','','',
+      leftTotals.debit,leftTotals.credit,'','','','','',
+      rightTotals.debit,rightTotals.credit,'',
+      'إجمالي أرصدة العملاء المقروءة قبل المطابقة'
+    ]:[
       'الإجمالي حسب الكشفين','','','','','','','',
       leftTotals.debit,leftTotals.credit,'','','','','',
       rightTotals.debit,rightTotals.credit,'',
@@ -414,9 +434,9 @@ function reconTool(node){
     }],{
       rtl:true,
       num:true,
-      textColumns:[0,4,5,11,12],
-      title:'تقرير مطابقة الحركات',
-      fileName:'تقرير مطابقة الحركات - '+(st.names[0]||'كشف').replace(/\\.[^.]+$/,'').slice(0,36)+'.xlsx'
+      textColumns:customerBalanceReport?[0,4,5,10,11]:[0,4,5,11,12],
+      title:customerBalanceReport?'تقرير مطابقة أرصدة العملاء':'تقرير مطابقة الحركات',
+      fileName:(customerBalanceReport?'تقرير مطابقة أرصدة العملاء - ':'تقرير مطابقة الحركات - ')+(st.names[0]||'كشف').replace(/\\.[^.]+$/,'').slice(0,36)+'.xlsx'
     }).catch(function(e){toast('تعذّر إنشاء التقرير: '+(e&&e.message||''))});
   }
   function showRes(){
