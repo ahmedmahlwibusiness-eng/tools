@@ -9,11 +9,12 @@
 'use strict';
 var O={};
 var CURRENCY={
-  '$$':'USD','USD':'USD','US$':'USD','دولار':'USD','دولار امريكي':'USD',
-  '$$-OLD':'USD-OLD','USN':'USD-OLD','USD-OLD':'USD-OLD',
-  'درهم':'AED','AED':'AED','رس':'SAR','ر.س':'SAR','SAR':'SAR',
-  'ري':'YER','ر.ي':'YER','YER':'YER','رع':'OMR','ر.ع':'OMR','OMR':'OMR',
-  'EUR':'EUR','يورو':'EUR'
+ '$':'USD','$$':'USD','USD':'USD','US$':'USD','دولار':'USD','دولار امريكي':'USD',
+ '$-OLD':'USD-OLD','$$-OLD':'USD-OLD','USN':'USD-OLD','USD-OLD':'USD-OLD',
+ 'USD OLD':'USD-OLD','USD_OLD':'USD-OLD','دولار قديم':'USD-OLD',
+ 'درهم':'AED','درهم اماراتي':'AED','AED':'AED','رس':'SAR','ر.س':'SAR','SAR':'SAR','ريال سعودي':'SAR',
+ 'ري':'YER','ر.ي':'YER','YER':'YER','ريال يمني':'YER','رع':'OMR','ر.ع':'OMR','OMR':'OMR','ريال عماني':'OMR',
+ 'EUR':'EUR','يورو':'EUR'
 };
 var CAT=[
  'الصناديق والبنوك والمخازن','العملاء','الموردين المحليين','سلف وعهد الموظفين',
@@ -62,31 +63,52 @@ O.currency=function(v){
  var raw=String(v==null?'':v).trim().toUpperCase();
  if(CURRENCY[raw])return CURRENCY[raw];
  if(CURRENCY[s])return CURRENCY[s];
- if(/دولار|\$/.test(s))return/USD-OLD|USN/.test(raw)?'USD-OLD':'USD';
+ if(/دولار.*قديم|قديم.*دولار|USD.?OLD|USN/.test(raw))return'USD-OLD';
+ if(/دولار|\$/.test(s))return'USD';
  if(/درهم/.test(s))return'AED';
  if(/ريال.*يمن|يمني|^ري$/.test(s))return'YER';
  if(/ريال.*سعود|سعودي|^رس$/.test(s))return'SAR';
  if(/ريال.*عمان|عماني|^رع$/.test(s))return'OMR';
  return raw.replace(/\s+/g,' ').trim();
 };
-O.cents=function(v){
- if(v==null||v==='')return 0;
- if(typeof v==='number'&&isFinite(v))return Math.round(Math.abs(v)*100+1e-7)*(v<0?-1:1);
- var s=digits(v).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim(),neg=false;
- if(!s)return 0;
- if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
- if(/^\s*[-−]/.test(s)||/[-−]\s*$/.test(s))neg=!neg;
- s=s.replace(/^[+\-−]|[+\-−]$/g,'');
- s=s.replace(/[^\d.,']/g,'');
- if(!s)return 0;
- if(/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');
- else if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s))s=s.replace(/,/g,'');
- else if(/^\d+,\d{1,2}$/.test(s))s=s.replace(',','.');
- else s=s.replace(/[,' ]/g,'');
+var KNOWN_CURRENCY={USD:1,'USD-OLD':1,AED:1,SAR:1,YER:1,OMR:1,EUR:1};
+O.isKnownCurrency=function(v){return !!KNOWN_CURRENCY[O.currency(v)]};
+O.parseCents=function(v){
+ if(v==null||v==='')return{value:0,valid:true,empty:true};
+ if(typeof v==='number')return isFinite(v)?{value:Math.round(Math.abs(v)*100+1e-7)*(v<0?-1:1),valid:true,empty:false}:{value:0,valid:false,empty:false};
+ var s=digits(v).replace(/[\u066B]/g,'.').replace(/[\u066C]/g,',')
+  .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim();
+ if(!s||/^[-—–]$/.test(s))return{value:0,valid:true,empty:true};
+ var neg=false,wrapped=/^\(.*\)$/.test(s);
+ if((s.indexOf('(')>=0||s.indexOf(')')>=0)&&!wrapped)return{value:0,valid:false,empty:false};
+ if(wrapped){neg=true;s=s.slice(1,-1).trim()}
+ var lead=/^[+\-−]/.test(s),trail=/[+\-−]$/.test(s);
+ if(lead&&trail)return{value:0,valid:false,empty:false};
+ if(lead||trail){
+  var sign=lead?s.charAt(0):s.charAt(s.length-1);
+  if(sign==='-'||sign==='−')neg=!neg;
+  s=lead?s.slice(1):s.slice(0,-1);
+ }
+ s=s.replace(/(?:USD-OLD|USD|USN|AED|SAR|YER|OMR|EUR|دولار(?:\s*امريكي)?(?:\s*قديم)?|درهم(?:\s*اماراتي)?|ريال(?:\s*(?:يمني|سعودي|عماني))?|ر\.ي|ر\.س|ر\.ع)/gi,'');
+ s=s.replace(/[$€£]/g,'').replace(/[\s\u00a0'’]/g,'');
+ if(!s||!/^[0-9.,]+$/.test(s))return{value:0,valid:false,empty:false};
+ if(s.indexOf('.')>=0&&s.indexOf(',')>=0){
+  if(/^\d{1,3}(?:\.\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(s))s=s.replace(/,/g,'');
+  else return{value:0,valid:false,empty:false};
+ }else if(s.indexOf(',')>=0){
+  if(/^\d{1,3}(?:,\d{3})+$/.test(s))s=s.replace(/,/g,'');
+  else if(/^\d+,\d+$/.test(s))s=s.replace(',','.');
+  else return{value:0,valid:false,empty:false};
+ }else if(s.indexOf('.')>=0){
+  if(/^\d{1,3}(?:\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  else if(!/^\d+(?:\.\d+)?$/.test(s))return{value:0,valid:false,empty:false};
+ }else if(!/^\d+$/.test(s))return{value:0,valid:false,empty:false};
  var n=Number(s);
- if(!isFinite(n))return 0;
- return Math.round(Math.abs(n)*100+1e-7)*(neg?-1:1);
+ if(!isFinite(n))return{value:0,valid:false,empty:false};
+ return{value:Math.round(Math.abs(n)*100+1e-7)*(neg?-1:1),valid:true,empty:false};
 };
+O.cents=function(v){return O.parseCents(v).value;};
 O.category=function(sheet){
  var s=O.norm(sheet).replace(/\s/g,'');
  if(/عميل/.test(s))return'العملاء';
@@ -109,6 +131,19 @@ O.firstNameCompatible=function(a,b){
  if(x[0]===y[0])return true;
  if(Math.abs(x[0].length-y[0].length)<=1&&O.levRatio(x[0],y[0])>=.78)return true;
  return (x.length>1&&x[0]+x[1]===y[0])||(y.length>1&&y[0]+y[1]===x[0]);
+};
+O.lastNameCompatible=function(a,b){
+ var x=O.core(a),y=O.core(b);
+ if(x.length<2||y.length<2)return true;
+ var lx=x[x.length-1],ly=y[y.length-1];
+ if(lx===ly||O.levRatio(lx,ly)>=.72)return true;
+ if(x.indexOf(ly)>=0||y.indexOf(lx)>=0)return true;
+ for(var i=Math.max(0,x.length-2);i<x.length;i++){
+  for(var j=Math.max(0,y.length-2);j<y.length;j++){
+   if(x[i]===y[j]&&x[i].length>=4)return true;
+  }
+ }
+ return false;
 };
 O.levRatio=function(a,b){
  a=String(a);b=String(b);if(a===b)return 1;
@@ -174,10 +209,12 @@ function detectSheet(ws){
  }
  return best;
 }
-function rawMoney(ws,row,roles,side){
- var c=roles[side];if(c!=null)return O.cents(getCell(ws,row,c));
- if(side==='debit'||side==='credit')return 0;
- return 0;
+function rawMoney(ws,row,roles,side,warnings,workbookName,sheetName){
+ var c=roles[side];
+ if(c==null)return{value:0,valid:true};
+ var parsed=O.parseCents(getCell(ws,row,c));
+ if(!parsed.valid)warnings.push({file:workbookName,sheet:sheetName,row:row+1,reason:'مبلغ غير مقروء في عمود '+(side==='debit'?'مدين':'دائن')+'؛ لم يدخل في المطابقة الآلية.'});
+ return parsed;
 }
 function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
  var info=detectSheet(ws);if(!info)return{main:[],detail:[],ignored:true};
@@ -191,18 +228,32 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
   var code=getCodeCell(ws,r,codeCol);
   if(!code&&!name)continue;
   if(!name||!code){warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'صف ناقص: رقم الحساب أو الاسم غير موجود'});continue}
-  var debit=rawMoney(ws,r,roles,'debit'),credit=rawMoney(ws,r,roles,'credit'),net=0;
+  var dr=rawMoney(ws,r,roles,'debit',warnings,workbookName,sheetName);
+  var cr=rawMoney(ws,r,roles,'credit',warnings,workbookName,sheetName);
+  var debit=dr.value,credit=cr.value,net=0,amountValid=dr.valid&&cr.valid;
   if(roles.debit!=null||roles.credit!=null)net=debit-credit;
-  else if(roles.net!=null)net=O.cents(getCell(ws,r,roles.net));
-  else if(roles.balance!=null)net=O.cents(getCell(ws,r,roles.balance));
-  else if(roles.amount!=null)net=O.cents(getCell(ws,r,roles.amount));
-  var ccy=roles.currency!=null?O.currency(getCell(ws,r,roles.currency)):'';
-  if(!ccy)ccy='';
+  else if(roles.net!=null||roles.balance!=null){
+   var netCol=roles.net!=null?roles.net:roles.balance,netParsed=O.parseCents(getCell(ws,r,netCol));
+   if(!netParsed.valid){
+    amountValid=false;
+    warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'صافي الرصيد أو الرصيد غير مقروء؛ لم يدخل في المطابقة الآلية.'});
+   }
+   net=netParsed.value;debit=Math.max(net,0);credit=Math.max(-net,0);
+  }else if(roles.amount!=null){
+   var amountParsed=O.parseCents(getCell(ws,r,roles.amount));
+   amountValid=false;
+   warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:amountParsed.valid?'عمود المبلغ لا يحدد هل القيمة مدين أم دائن؛ لم يدخل في المطابقة الآلية.':'مبلغ غير مقروء؛ لم يدخل في المطابقة الآلية.'});
+   net=amountParsed.value;
+  }
+  var currencyRaw=roles.currency!=null?getCell(ws,r,roles.currency):'';
+  var ccy=O.currency(currencyRaw),currencyKnown=!!ccy&&O.isKnownCurrency(currencyRaw);
+  if(!ccy)warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'العملة غير محددة؛ لم يدخل الحساب في المطابقة الآلية.'});
+  else if(!currencyKnown)warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'رمز العملة غير معروف ('+ccy+')؛ راجعه قبل المطابقة.'});
   var rec={
    id:0,side:role,region:region||'',source:workbookName,sheet:sheetName,row:r+1,
    category:O.category(sheetName),code:code,name:name,currency:ccy,
-   debit:debit,credit:credit,net:net,glCode:hasAnalytic?getCodeCell(ws,r,roles.glCode):'',
-   analytic:hasAnalytic
+   debit:debit,credit:credit,net:net,amountValid:amountValid,currencyKnown:currencyKnown,
+   glCode:hasAnalytic?getCodeCell(ws,r,roles.glCode):'',analytic:hasAnalytic
   };
   out.push(rec);
  }
@@ -218,11 +269,22 @@ O.readWorkbook=function(wb,role,name,region){
  var controls=[];
  if(role==='new'){
   var detailKeys={},detailSums={};
-  allDetail.forEach(function(r){var k=normKey(r.glCode,r.currency);detailKeys[k]=true;detailSums[k]=(detailSums[k]||0)+r.net});
+  allDetail.forEach(function(r){
+   var k=normKey(r.glCode,r.currency),sum=detailSums[k]||(detailSums[k]={debit:0,credit:0,net:0,valid:true});
+   detailKeys[k]=true;sum.debit+=r.debit;sum.credit+=r.credit;sum.net+=r.net;sum.valid=sum.valid&&r.amountValid!==false;
+  });
   allMain.forEach(function(r){
-   var k=normKey(r.code,r.currency);
+   var k=normKey(r.code,r.currency),sum=detailSums[k];
    if(detailKeys[k]){
-    controls.push({source:r.source,region:r.region,sheet:r.sheet,code:r.code,name:r.name,currency:r.currency,mainNet:r.net,detailNet:detailSums[k]||0,difference:r.net-(detailSums[k]||0),note:'حساب رقابي مستبعد من المطابقة التفصيلية لمنع الازدواجية'});
+    sum=sum||{debit:0,credit:0,net:0,valid:true};
+    controls.push({
+     source:r.source,region:r.region,sheet:r.sheet,code:r.code,name:r.name,currency:r.currency,
+     mainDebit:r.debit,mainCredit:r.credit,detailDebit:sum.debit,detailCredit:sum.credit,
+     debitDifference:r.debit-sum.debit,creditDifference:r.credit-sum.credit,
+     mainNet:r.net,detailNet:sum.net,difference:r.net-sum.net,
+     amountValid:r.amountValid!==false&&sum.valid,
+     note:'حساب رقابي مستبعد من المطابقة التفصيلية لمنع الازدواجية'
+    });
    }
   });
   /* السجلات التحليلية هي أساس المطابقة؛ أضف الحسابات المستقلة فقط من الميزان الرئيسي */
@@ -231,19 +293,31 @@ O.readWorkbook=function(wb,role,name,region){
  }else{
   var detailsByCatCur={};
   var oldDetailRecords=allDetail.concat(allMain.filter(function(r){return r.category!=='الصناديق والبنوك والمخازن'}));
-  oldDetailRecords.forEach(function(r){var k=r.category+'|'+r.currency;detailsByCatCur[k]=(detailsByCatCur[k]||0)+r.net});
+  oldDetailRecords.forEach(function(r){
+   var k=r.category+'|'+r.currency,sum=detailsByCatCur[k]||(detailsByCatCur[k]={debit:0,credit:0,net:0,valid:true});
+   sum.debit+=r.debit;sum.credit+=r.credit;sum.net+=r.net;sum.valid=sum.valid&&r.amountValid!==false;
+  });
   var controlGroups={};
   allMain.forEach(function(r){
    var found=null;
    for(var i=0;i<OLD_CONTROL.length;i++)if(r.code.indexOf(OLD_CONTROL[i].p)===0){found=OLD_CONTROL[i];break}
    if(!found){allDetail.push(r);return}
    var key=found.c+'|'+r.currency;
-   if(!controlGroups[key])controlGroups[key]={cat:found.c,currency:r.currency,items:[],net:0};
-   controlGroups[key].items.push(r);controlGroups[key].net+=r.net;
+   if(!controlGroups[key])controlGroups[key]={cat:found.c,currency:r.currency,items:[],debit:0,credit:0,net:0,valid:true};
+   controlGroups[key].items.push(r);controlGroups[key].debit+=r.debit;controlGroups[key].credit+=r.credit;
+   controlGroups[key].net+=r.net;controlGroups[key].valid=controlGroups[key].valid&&r.amountValid!==false;
   });
   Object.keys(controlGroups).forEach(function(k){
-   var grp=controlGroups[k],detail=detailsByCatCur[k]||0;
-   controls.push({source:name,region:'النظام القديم',sheet:'الصناديق والبنوك والذمم',code:grp.items.map(function(x){return x.code}).join('، '),name:'حسابات رقابية — '+grp.cat,currency:grp.currency,mainNet:grp.net,detailNet:detail,difference:grp.net-detail,note:'استُبعد من المطابقة التفصيلية لمنع ازدواجية الحسابات الرقابية'});
+   var grp=controlGroups[k],detail=detailsByCatCur[k]||{debit:0,credit:0,net:0,valid:true};
+   controls.push({
+    source:name,region:'النظام القديم',sheet:'الصناديق والبنوك والذمم',
+    code:grp.items.map(function(x){return x.code}).join('، '),name:'حسابات رقابية — '+grp.cat,currency:grp.currency,
+    mainDebit:grp.debit,mainCredit:grp.credit,detailDebit:detail.debit,detailCredit:detail.credit,
+    debitDifference:grp.debit-detail.debit,creditDifference:grp.credit-detail.credit,
+    mainNet:grp.net,detailNet:detail.net,difference:grp.net-detail.net,
+    amountValid:grp.valid&&detail.valid,
+    note:'استُبعد من المطابقة التفصيلية لمنع ازدواجية الحسابات الرقابية'
+   });
   });
  }
  var records=allDetail;
@@ -253,29 +327,44 @@ O.readWorkbook=function(wb,role,name,region){
 function setIds(a,prefix){a.forEach(function(r,i){r.id=prefix+i})}
 function sameCurrency(a,b){return a.currency===b.currency}
 function isPersonCategory(cat){return cat==='سلف وعهد الموظفين'||cat==='العملاء'}
+function personNameCompatible(a,b){
+ if(!isPersonCategory(a.category)&&!isPersonCategory(b.category))return true;
+ return O.firstNameCompatible(a.name,b.name)&&O.lastNameCompatible(a.name,b.name);
+}
 function sumNet(a){return a.reduce(function(s,r){return s+r.net},0)}
+function balanceTotals(a){
+ return{debit:a.reduce(function(s,r){return s+r.debit},0),credit:a.reduce(function(s,r){return s+r.credit},0)};
+}
+function sameSides(a,b){return a.debit===b.debit&&a.credit===b.credit}
+function sidesWithin(a,b,tol){return Math.abs(a.debit-b.debit)<=tol&&Math.abs(a.credit-b.credit)<=tol}
+function isZeroOpening(r){return r.debit===0&&r.credit===0&&r.net===0}
 function makePair(oldList,newList,status,note,kind,confidence){
  return{old:oldList.slice(),fresh:newList.slice(),status:status,note:note||'',kind:kind||'one-to-one',confidence:confidence||'عالية',manual:false};
 }
-function combinations(pool,k,target,tol,visit){
+function combinations(pool,k,target,tol){
  var count=0,found=null,chosen=[];
- function walk(from,left,total){
+ function walk(from,left,totalDebit,totalCredit){
   if(found||count>50000)return;
   count++;
-  if(left===0){if(Math.abs(total-target)<=tol)found=chosen.slice();return}
+  if(left===0){
+   if(Math.abs(totalDebit-target.debit)<=tol&&Math.abs(totalCredit-target.credit)<=tol)found=chosen.slice();
+   return;
+  }
   for(var i=from;i<=pool.length-left;i++){
-   chosen.push(pool[i]);walk(i+1,left-1,total+pool[i].net);chosen.pop();if(found)return;
+   chosen.push(pool[i]);walk(i+1,left-1,totalDebit+pool[i].debit,totalCredit+pool[i].credit);
+   chosen.pop();if(found)return;
   }
  }
- walk(0,k,0);return found;
+ walk(0,k,0,0);return found;
 }
 O.match=function(oldRecords,newRecords,options){
  options=options||{};
  var old=oldRecords.map(function(r){return Object.assign({},r)}),fresh=newRecords.map(function(r){return Object.assign({},r)});
  setIds(old,'O');setIds(fresh,'N');
  var usedO={},usedN={},pendingO={},pendingN={},matches=[],review=[],learned={};
- function availableO(r){return !usedO[r.id]&&!pendingO[r.id]}
- function availableN(r){return !usedN[r.id]&&!pendingN[r.id]}
+ function eligible(r){return r.amountValid!==false&&r.currencyKnown!==false&&!!r.currency}
+ function availableO(r){return eligible(r)&&!usedO[r.id]&&!pendingO[r.id]}
+ function availableN(r){return eligible(r)&&!usedN[r.id]&&!pendingN[r.id]}
  function add(ol,nl,status,note,kind,confidence){
   ol.forEach(function(r){usedO[r.id]=true;delete pendingO[r.id]});
   nl.forEach(function(r){usedN[r.id]=true;delete pendingN[r.id]});
@@ -294,12 +383,17 @@ O.match=function(oldRecords,newRecords,options){
   return fresh.filter(function(n){return availableN(n)&&sameCurrency(o,n)&&o.currency!==''&&predicate(o,n)});
  }
  function oneToOne(oldItem,items,label,why){
-  if(items.length===1){add([oldItem],[items[0]],label,why,'one-to-one','عالية');return true}
+  var exact=items.filter(function(n){return sameSides(oldItem,n)});
+  if(exact.length===1){add([oldItem],[exact[0]],label,why,'one-to-one','عالية');return true}
+  if(exact.length>1){queue(oldItem,exact,'تعدد المرشحين المتطابقين في المدين والدائن؛ يجب اختيار الحساب الصحيح يدوياً.');return true}
+  if(items.length===1){
+   add([oldItem],[items[0]],'فرق في الرصيد',why+' — صافي الرصيد متساوٍ لكن توزيع المدين والدائن مختلف.','side-difference','مراجعة');
+   return true;
+  }
   if(items.length>1){queue(oldItem,items,'أكثر من مرشح يحمل شروط '+why+'؛ يجب اختيار الحساب الصحيح يدوياً.');return true}
   return false;
  }
- /* المرحلة 0: الأرصدة الصفرية */
- old.forEach(function(o){if(availableO(o)&&o.net===0)add([o],[],'رصيد صفري لم يرحل','صافي الرصيد صفر؛ لا يؤثر على إجمالي المطابقة.','zero','عالية')});
+ /* تصنيف الأرصدة الصفرية يتم بعد البحث عن الحساب المقابل. */
  /* المرحلة 1: الاسم المطابق والرصيد المطابق، الفئة نفسها أولاً ثم إعادة التصنيف */
  [true,false].forEach(function(sameCat){
   old.forEach(function(o){
@@ -314,7 +408,7 @@ O.match=function(oldRecords,newRecords,options){
    if(!availableO(o))return;
    var core=O.core(o.name).join(' ');
    if(!core)return;
-   var c=candidates(o,function(a,b){return a.net===b.net&&O.core(a.name).join(' ')===core&&(!sameCat||a.category===b.category)});
+   var c=candidates(o,function(a,b){return a.net===b.net&&O.core(b.name).join(' ')===core&&(!sameCat||a.category===b.category)&&personNameCompatible(a,b)});
    if(c.length)oneToOne(o,c,'مطابق باختلاف الاسم',sameCat?'تطابق الجوهر الاسمي وصافي الرصيد.':'تطابق الجوهر مع إعادة تصنيف حساب.');
   });
  });
@@ -327,15 +421,23 @@ O.match=function(oldRecords,newRecords,options){
  });
  Object.keys(empGroups).forEach(function(k){
   var group=empGroups[k];if(group.length<2)return;
-  var name=group[0].name,total=sumNet(group);
-  var c=old.filter(function(o){return availableO(o)&&o.category==='سلف وعهد الموظفين'&&sameCurrency(o,group[0])&&Math.abs(o.net-total)<=100&&O.nameScore(o.name,name)>=.6&&O.firstNameCompatible(o.name,name)});
-  if(c.length===1)add(c,group,Math.abs(c[0].net-total)<=1?'مطابق إجمالاً':'فرق في الرصيد','مجموع '+group.length+' أسطر للموظف (سلفة مؤقتة/دائمة) مقابل حساب واحد في القديم.','group','عالية');
-  else if(c.length>1)queue(c[0],group,'توجد أكثر من ذمة قديمة محتملة لمجموعة السلف المجزأة؛ يلزم التحقق.');
+  var name=group[0].name,total=balanceTotals(group);
+  var c=old.filter(function(o){
+   return availableO(o)&&o.category==='سلف وعهد الموظفين'&&sameCurrency(o,group[0])&&
+    sidesWithin({debit:o.debit,credit:o.credit},total,100)&&O.nameScore(o.name,name)>=.6&&personNameCompatible(o,group[0]);
+  });
+  if(c.length===1){
+   var exactGroup=sidesWithin(balanceTotals([c[0]]),total,0);
+   add(c,group,exactGroup?'مطابق إجمالاً':'فرق في الرصيد',
+    'مجموع '+group.length+' أسطر للموظف (سلفة مؤقتة + دائمة) مقابل حساب واحد في القديم.'+
+    (exactGroup?'':' مع اختلاف في توزيع أو قيمة المدين والدائن.'),
+    'group',exactGroup?'عالية':'مراجعة');
+  }else if(c.length>1)queue(c[0],group,'توجد أكثر من ذمة قديمة محتملة لمجموعة السلف المجزأة؛ يلزم التحقق.');
  });
  /* المرحلة 4ب: التعلم عبر العملات من الربط الثابت الذي ثبت في مرحلة سابقة */
  old.forEach(function(o){
   if(!availableO(o))return;
-  var hits=fresh.filter(function(n){return availableN(n)&&n.currency===o.currency&&n.net===o.net&&learned[o.code+'|'+n.region+'|'+n.code]});
+  var hits=fresh.filter(function(n){return availableN(n)&&n.currency===o.currency&&n.net===o.net&&sameSides(o,n)&&learned[o.code+'|'+n.region+'|'+n.code]});
   if(hits.length===1)add([o],hits,'مطابق باختلاف الاسم','رقم الحساب المقابل سبق التحقق منه بعملة أخرى، والرصيد مطابق.','cross-currency','عالية');
   else if(hits.length>1)queue(o,hits,'تعدد الحسابات المرتبطة برقم الحساب في عملات أخرى.');
  });
@@ -345,36 +447,48 @@ O.match=function(oldRecords,newRecords,options){
   var threshold=Math.abs(o.net)>=10000?.50:.65;
   var c=candidates(o,function(a,b){
    if(Math.abs(a.net-b.net)>1)return false;
-   if(isPersonCategory(a.category)&&isPersonCategory(b.category)&&!O.firstNameCompatible(a.name,b.name))return false;
+   if(!personNameCompatible(a,b))return false;
    return O.nameScore(a.name,b.name)>=threshold;
-  }).map(function(n){return{r:n,s:O.nameScore(o.name,n.name)+(o.category===n.category?.04:0)}}).sort(function(a,b){return b.s-a.s});
-  if(c.length===1)add([o],[c[0].r],'مطابق باختلاف الاسم','تطابق الرصيد مع تشابه اسمي مرتفع ('+Math.round(c[0].s*100)+'%).','fuzzy','مرتفعة');
-  else if(c.length>1){
-   if(c[0].s-c[1].s>=.1)add([o],[c[0].r],'مطابق باختلاف الاسم','تطابق الرصيد مع أفضل مرشح اسمي واضح ('+Math.round(c[0].s*100)+'%).','fuzzy','مرتفعة');
-   else queue(o,c.slice(0,5).map(function(x){return x.r}),'تشابه الرصيد والاسم جيد، لكن توجد مرشحات متقاربة؛ يلزم اعتماد يدوي.');
+  }).map(function(n){
+   return{r:n,s:O.nameScore(o.name,n.name)+(o.category===n.category?.04:0)+(sameSides(o,n)?.08:0)};
+  }).sort(function(a,b){return b.s-a.s});
+  if(c.length===1){
+   var sideOk=sameSides(o,c[0].r);
+   add([o],[c[0].r],sideOk?'مطابق باختلاف الاسم':'فرق في الرصيد',
+    'تطابق اسمي بدرجة مرتفعة ('+Math.round(c[0].s*100)+'%).'+(sideOk?'':' صافي الرصيد متساوٍ أو قريب لكن توزيع المدين والدائن مختلف.'),
+    sideOk?'fuzzy':'side-difference',sideOk?'مرتفعة':'مراجعة');
+  }else if(c.length>1){
+   if(c[0].s-c[1].s>=.1){
+    var sideOk=sameSides(o,c[0].r);
+    add([o],[c[0].r],sideOk?'مطابق باختلاف الاسم':'فرق في الرصيد',
+     'تطابق مع أفضل مرشح اسمي واضح ('+Math.round(c[0].s*100)+'%).'+(sideOk?'':' يوجد اختلاف في طرفي المدين والدائن.'),
+     sideOk?'fuzzy':'side-difference',sideOk?'مرتفعة':'مراجعة');
+   }else queue(o,c.slice(0,5).map(function(x){return x.r}),'تشابه الرصيد والاسم جيد، لكن توجد مرشحات متقاربة؛ يلزم اعتماد يدوي.');
   }
  });
  /* المرحلة 5: المطابقة متعددة الأطراف بالاسم والعملة وصافي مجموع الأرصدة */
  old.forEach(function(o){
   if(!availableO(o))return;
-  var pool=fresh.filter(function(n){return availableN(n)&&sameCurrency(o,n)&&O.nameScore(o.name,n.name)>=.68&&(!isPersonCategory(o.category)||O.firstNameCompatible(o.name,n.name))});
+  var pool=fresh.filter(function(n){return availableN(n)&&sameCurrency(o,n)&&personNameCompatible(o,n)&&O.nameScore(o.name,n.name)>=.68});
   if(pool.length<2||pool.length>10)return;
   for(var k=2;k<=Math.min(6,pool.length);k++){
-   var group=combinations(pool,k,o.net,5);if(group){add([o],group,'مطابق إجمالاً','مجموع '+k+' حسابات في الجديد يقابل حساباً واحداً في القديم.','many-to-one','متوسطة');break}
+   var group=combinations(pool,k,{debit:o.debit,credit:o.credit},0);
+   if(group){add([o],group,'مطابق إجمالاً','مجموع '+k+' حسابات في الجديد يساوي المدين والدائن للحساب الواحد في القديم.','many-to-one','متوسطة');break}
   }
  });
  fresh.forEach(function(n){
   if(!availableN(n))return;
-  var pool=old.filter(function(o){return availableO(o)&&sameCurrency(o,n)&&O.nameScore(o.name,n.name)>=.68&&(!isPersonCategory(o.category)||O.firstNameCompatible(o.name,n.name))});
+  var pool=old.filter(function(o){return availableO(o)&&sameCurrency(o,n)&&personNameCompatible(o,n)&&O.nameScore(o.name,n.name)>=.68});
   if(pool.length<2||pool.length>10)return;
   for(var k=2;k<=Math.min(6,pool.length);k++){
-   var group=combinations(pool,k,n.net,5);if(group){add(group,[n],'مطابق إجمالاً','مجموع '+k+' حسابات في القديم يقابل حساباً واحداً في الجديد.','one-to-many','متوسطة');break}
+   var group=combinations(pool,k,{debit:n.debit,credit:n.credit},0);
+   if(group){add(group,[n],'مطابق إجمالاً','مجموع '+k+' حسابات في القديم يساوي المدين والدائن للحساب الواحد في الجديد.','one-to-many','متوسطة');break}
   }
  });
  /* المرحلة 6: كشف عكس الإشارة */
  old.forEach(function(o){
   if(!availableO(o)||Math.abs(o.net)<100)return;
-  var c=candidates(o,function(a,b){return Math.abs(a.net+b.net)<=5&&O.nameScore(a.name,b.name)>=.68&&(!isPersonCategory(a.category)||O.firstNameCompatible(a.name,b.name))});
+  var c=candidates(o,function(a,b){return Math.abs(a.net+b.net)<=5&&O.nameScore(a.name,b.name)>=.68&&personNameCompatible(a,b)});
   if(c.length===1)add([o],[c[0]],'فرق في الرصيد','عكس إشارة المدين/الدائن: القيمة متقاربة والاسم متشابه؛ راجع القيد.','reverse','مرتفعة');
   else if(c.length>1)queue(o,c,'احتمال عكس إشارة مع أكثر من مرشح.');
  });
@@ -404,7 +518,7 @@ O.match=function(oldRecords,newRecords,options){
    if(!availableN(n)||!sameCurrency(o,n))return false;
    var oi=/مخزون/.test(O.norm(o.name)),ni=/مخزون/.test(O.norm(n.name));
    if(oi!==ni)return false;
-   if((o.category==='سلف وعهد الموظفين'||o.category==='العملاء')&&!O.firstNameCompatible(o.name,n.name))return false;
+   if(!personNameCompatible(o,n))return false
    return O.nameScore(o.name,n.name)>=.78;
   }).sort(function(a,b){return O.nameScore(o.name,b.name)-O.nameScore(o.name,a.name)});
   if(c.length===1)add([o],[c[0]],'فرق في الرصيد','الاسم متشابه بدرجة مرتفعة لكن صافي الرصيد مختلف؛ يلزم فحص سبب الفرق.','difference','مراجعة');
@@ -421,7 +535,14 @@ O.match=function(oldRecords,newRecords,options){
  });
  var rows=matches.slice();
  fresh.forEach(function(n){if(!usedN[n.id]&&!pendingN[n.id])rows.push(makePair([],[n],'في الجديد فقط',n.duplicateNote||'موجود في النظام الجديد دون مقابل في القديم.','new-only',n.duplicateNote?'تنبيه':'—'))});
- old.forEach(function(o){if(!usedO[o.id]&&!pendingO[o.id])rows.push(makePair([o],[],'لم يرحل','رصيد النظام القديم لم يظهر له مقابل في النظام الجديد.','old-only','—'))});
+ old.forEach(function(o){
+  if(!usedO[o.id]&&!pendingO[o.id]){
+   var zero=isZeroOpening(o);
+   rows.push(makePair([o],[],zero?'رصيد صفري لم يرحل':'لم يرحل',
+    zero?'رصيد مدين ودائن يساوي صفراً، ولم يظهر حساب مقابل مطابق.':'رصيد النظام القديم لم يظهر له مقابل في النظام الجديد.',
+    zero?'zero':'old-only','—'));
+  }
+ });
  rows.sort(function(a,b){
   var ca=(a.old[0]||a.fresh[0]||{}).category||'',cb=(b.old[0]||b.fresh[0]||{}).category||'';
   var ia=CAT.indexOf(ca),ib=CAT.indexOf(cb);if(ia<0)ia=99;if(ib<0)ib=99;
@@ -438,8 +559,9 @@ O.approve=function(result,item,index){
  oldList.forEach(function(x){result.usedOld[x.id]=true;delete result.pendingOld[x.id]});
  (item.candidates||[]).forEach(function(x){delete result.pendingNew[x.id]});
  result.usedNew[candidate.id]=true;
- var exact=oldList.reduce(function(s,x){return s+x.net},0)===candidate.net;
- result.matches.push(makePair(oldList,[candidate],exact?'مطابق باختلاف الاسم':'فرق في الرصيد','اعتماد يدوي بعد مراجعة المرشح.','manual','اعتماد المستخدم'));
+ var oldTotals=balanceTotals(oldList),exact=oldTotals.debit===candidate.debit&&oldTotals.credit===candidate.credit;
+ result.matches.push(makePair(oldList,[candidate],exact?'مطابق باختلاف الاسم':'فرق في الرصيد',
+  'اعتماد يدوي بعد مراجعة المرشح.'+(exact?'':' مع اختلاف في طرفي المدين والدائن.'),'manual',exact?'اعتماد المستخدم':'مراجعة بعد الاعتماد'));
  item.resolved=true;item.approved=candidate;return true;
 };
 O.unmatched=function(result){
@@ -463,6 +585,8 @@ O.export=function(result,controls,names){
    o.reduce(function(s,x){return s+x.debit},0)/100,o.reduce(function(s,x){return s+x.credit},0)/100,
    n.map(function(x){return x.code}).join(' + '),n.map(function(x){return x.name}).join(' + '),
    n.reduce(function(s,x){return s+x.debit},0)/100,n.reduce(function(s,x){return s+x.credit},0)/100,
+   (o.reduce(function(s,x){return s+x.debit},0)-n.reduce(function(s,x){return s+x.debit},0))/100,
+   (o.reduce(function(s,x){return s+x.credit},0)-n.reduce(function(s,x){return s+x.credit},0))/100,
    (ol-nl)/100,p.status,p.kind,p.note]);
  });
  var reviewRows=[];
@@ -481,10 +605,18 @@ O.export=function(result,controls,names){
   ['مرشحات تنتظر المراجعة',s.review],['تاريخ التقرير',new Date().toISOString().slice(0,10)]
  ];
  sheet('لوحة المعلومات',dash,[38,24]);
- sheet('الخلاصة',[['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الجديد','مدين الجديد','دائن الجديد','صافي الفارق','الحالة','نوع المطابقة','ملاحظة']].concat(all),[26,18,12,18,42,16,16,18,42,16,16,16,22,20,52]);
- var diff=all.filter(function(r){return r[12]==='فرق في الرصيد'||r[12]==='لم يرحل'||r[12]==='في الجديد فقط'});
- sheet('الفوارق',[['الفئة','الإقليم','العملة','اسم الحساب','صافي القديم','صافي الجديد','الفارق','الحالة','ملاحظة']].concat(diff.map(function(r){return[r[0],r[1],r[2],r[4]||r[8],r[5]-r[6],r[9]-r[10],r[11],r[12],r[14]]})),[26,18,12,42,16,16,16,22,52]);
- sheet('مطابقة الرقابية',[['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','صافي الرقابي','مجموع التفصيلي','الفارق','البيان']].concat(controlRows),[22,16,28,22,38,12,18,18,16,52]);
+ sheet('الخلاصة',[['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','نوع المطابقة','ملاحظة']].concat(all),[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,20,52]);
+ var diff=all.filter(function(r){return r[14]==='فرق في الرصيد'||r[14]==='لم يرحل'||r[14]==='في الجديد فقط'});
+ sheet('الفوارق',[['الفئة','الإقليم','العملة','اسم الحساب','مدين القديم','مدين الجديد','فرق المدين','دائن القديم','دائن الجديد','فرق الدائن','صافي القديم','صافي الجديد','صافي الفارق','الحالة','ملاحظة']].concat(diff.map(function(r){
+  return[r[0],r[1],r[2],r[4]||r[8],r[5],r[9],r[11],r[6],r[10],r[12],r[5]-r[6],r[9]-r[10],r[13],r[14],r[16]];
+ })),[26,18,12,42,16,16,16,16,16,16,16,16,16,22,52]);
+ var controlRowsFull=(controls||[]).map(function(x){return[
+  x.source,x.region||'',x.sheet||'',x.code,x.name,x.currency,
+  (x.mainDebit||0)/100,(x.detailDebit||0)/100,(x.debitDifference||0)/100,
+  (x.mainCredit||0)/100,(x.detailCredit||0)/100,(x.creditDifference||0)/100,
+  (x.mainNet||0)/100,(x.detailNet||0)/100,(x.difference||0)/100,x.note
+ ]});
+ sheet('مطابقة الرقابية',[['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','البيان']].concat(controlRowsFull),[22,16,28,22,38,12,16,16,14,16,16,14,16,16,14,52]);
  sheet('مرشحات للمراجعة',[['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة']].concat(reviewRows),[12,18,38,12,16,18,18,38,16,56]);
  sheet('النظام القديم',[['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف']].concat(result.old.map(function(x){return[x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]})),[26,18,42,12,16,16,16,28,10]);
  sheet('النظام الجديد',[['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف']].concat(result.fresh.map(function(x){return[x.region,x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]})),[18,26,18,42,12,16,16,16,28,10]);
