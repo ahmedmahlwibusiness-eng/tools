@@ -277,7 +277,7 @@ export function assertPlatformState(state) {
         );
         const pendingApproval = application &&
           application.status === 'pending' &&
-          application.emailVerified === true &&
+          (application.provider === 'internal' || application.emailVerified === true) &&
           application.groupId === verification.groupId &&
           canManageGroupRegistration(state, verification.groupId, verifiedBy) &&
           state.groupMemberships.some((membership) =>
@@ -359,17 +359,25 @@ export function assertPlatformState(state) {
     if (!invitation || invitation.groupId !== application.groupId || !groupIds.has(application.groupId)) {
       fail('orphan_registration_application', 'Registration application references an invalid invitation or group');
     }
-    if (!['firebase'].includes(application.provider) || !String(application.providerSubject || '').trim()) {
-      fail('invalid_registration_applicant_identity', 'Registration application must have an authenticated Firebase identity');
+    if (!['firebase', 'internal'].includes(application.provider) || !String(application.providerSubject || '').trim()) {
+      fail('invalid_registration_applicant_identity', 'Registration application must have a supported login identity');
+    }
+    if (application.provider === 'internal' &&
+        !/^[\p{L}\p{N}][\p{L}\p{N}._-]{2,31}$/u.test(String(application.providerSubject || ''))) {
+      fail('invalid_registration_local_username', 'Local registration username is invalid');
     }
     const subjectKey = application.provider + ':' + application.providerSubject;
     if (applicationSubjects.has(subjectKey)) {
       fail('duplicate_registration_applicant_identity', 'A login identity may have only one registration application');
     }
     applicationSubjects.add(subjectKey);
-    if (String(application.email || '') !== String(application.email || '').trim().toLowerCase() ||
-        !String(application.email || '').includes('@')) {
+    const applicantEmail = String(application.email || '');
+    if (application.provider === 'firebase' &&
+        (applicantEmail !== applicantEmail.trim().toLowerCase() || !applicantEmail.includes('@'))) {
       fail('invalid_registration_applicant_email', 'Registration applicant email must be normalized');
+    }
+    if (application.provider === 'internal' && applicantEmail !== '') {
+      fail('invalid_registration_applicant_email', 'Local registration must not contain an email address');
     }
     requireText(application.displayName, 'registration_display_name', 120);
     requireText(application.jobTitle, 'registration_job_title', 120);
@@ -384,10 +392,11 @@ export function assertPlatformState(state) {
     requireTimestamp(application.createdAt, 'registration_application_created_at');
     requireTimestamp(application.updatedAt, 'registration_application_updated_at');
     if (application.status === 'approved') {
-      if (!application.emailVerified || !personIds.has(application.personId) || !state.personAccountLinks.some((link) =>
-        link.personId === application.personId && link.status === 'active'
-      )) {
-        fail('invalid_approved_registration_application', 'Approved application must have verified email and a linked person');
+      if ((application.provider === 'firebase' && !application.emailVerified) ||
+          !personIds.has(application.personId) || !state.personAccountLinks.some((link) =>
+            link.personId === application.personId && link.status === 'active'
+          )) {
+        fail('invalid_approved_registration_application', 'Approved application must have a valid login identity and a linked person');
       }
       if (!state.groupMemberships.some((membership) =>
         membership.groupId === application.groupId && membership.personId === application.personId && membership.status === 'active'
@@ -726,8 +735,11 @@ export function submitRegistrationApplication(state, input) {
   if (Date.parse(invitation.expiresAt) <= Date.parse(createdAt)) {
     fail('registration_invitation_expired', 'Registration invitation has expired');
   }
-  const provider = requireEnum(input.provider, ['firebase'], 'registration_provider');
+  const provider = requireEnum(input.provider, ['firebase', 'internal'], 'registration_provider');
   const providerSubject = requireText(input.providerSubject, 'registration_provider_subject', 128);
+  if (provider === 'internal' && !/^[\p{L}\p{N}][\p{L}\p{N}._-]{2,31}$/u.test(providerSubject)) {
+    fail('invalid_registration_local_username', 'Local registration username is invalid');
+  }
   if (state.providerIdentities.some((item) => item.provider === provider && item.providerSubject === providerSubject) ||
       state.registrationApplications.some((item) => item.provider === provider && item.providerSubject === providerSubject)) {
     fail('registration_account_already_used', 'This login account is already linked or has a registration request');
@@ -736,9 +748,12 @@ export function submitRegistrationApplication(state, input) {
   if (findBy(state.registrationApplications, 'applicationId', applicationId)) {
     fail('duplicate_registration_application', 'Registration application already exists');
   }
-  const email = requireText(input.email, 'registration_email', 180).toLowerCase();
-  if (!email.includes('@')) fail('invalid_registration_email', 'Registration email is invalid');
-  const emailVerified = input.emailVerified === true;
+  const email = provider === 'firebase'
+    ? requireText(input.email, 'registration_email', 180).toLowerCase()
+    : String(input.email || '').trim();
+  if (provider === 'firebase' && !email.includes('@')) fail('invalid_registration_email', 'Registration email is invalid');
+  if (provider === 'internal' && email) fail('invalid_registration_email', 'Local registration must not include an email');
+  const emailVerified = provider === 'firebase' && input.emailVerified === true;
   const application = {
     applicationId,
     invitationId: invitation.invitationId,
@@ -751,7 +766,7 @@ export function submitRegistrationApplication(state, input) {
     department: String(input.department || '').trim().slice(0, 120),
     employeeNumber: String(input.employeeNumber || '').trim().slice(0, 40),
     emailVerified,
-    status: emailVerified ? 'pending' : 'pending_verification',
+    status: provider === 'internal' || emailVerified ? 'pending' : 'pending_verification',
     createdAt,
     updatedAt: createdAt
   };
@@ -800,7 +815,7 @@ export function decideRegistrationApplication(state, input) {
     fail('group_registration_manager_permission_required', 'لا تملك صلاحية مراجعة طلبات هذه المجموعة.');
   }
   const decision = requireEnum(input.decision, ['approved', 'rejected'], 'registration_decision');
-  if (decision === 'approved' && !application.emailVerified) {
+  if (decision === 'approved' && application.provider === 'firebase' && !application.emailVerified) {
     fail('registration_email_not_verified', 'Applicant must verify the email address before approval');
   }
   const reviewedAt = requireTimestamp(input.reviewedAt, 'registration_reviewed_at');
