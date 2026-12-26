@@ -13,7 +13,7 @@ function api(path,method,data){return fetch(worker+path,{method:method||"GET",he
 function active(g){return !["approved","cancelled"].includes(g.status)}
 function overdue(g){return active(g)&&g.endDate<todayKey()}
 function dueSoon(g){var now=todayKey(),d=new Date();d.setDate(d.getDate()+7);var end=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return active(g)&&g.endDate>=now&&g.endDate<=end}
-function weighted(items){var list=items.filter(active),sum=0,weight=0;list.forEach(function(g){var w=Math.max(1,Number(g.weight)||1);sum+=Math.max(0,Math.min(100,Number(g.progress)||0))*w;weight+=w});return weight?Math.round(sum/weight):0}
+function weighted(items){var list=items.filter(function(goal){return goal.status!=="cancelled"}),sum=0,weight=0;list.forEach(function(g){var w=Math.max(1,Number(g.weight)||1);sum+=Math.max(0,Math.min(100,Number(g.progress)||0))*w;weight+=w});return weight?Math.round(sum/weight):0}
 function levelText(g){return levelLabels[g.level]||"شخصي"}
 function statusText(g){return overdue(g)?"متأخر":(statusLabels[g.status]||g.status)}
 function renderStats(){
@@ -45,9 +45,10 @@ function renderList(){
  })
 }
 function statGroup(items,name){
+ var considered=items.filter(function(goal){return goal.status!=="cancelled"});
  var totalWeight=0,weightedProgress=0,activeCount=0,lateCount=0,approved=0;
- items.forEach(function(g){var weight=Math.max(1,Number(g.weight)||1);totalWeight+=weight;weightedProgress+=(Number(g.progress)||0)*weight;if(active(g))activeCount++;if(overdue(g))lateCount++;if(g.status==="approved")approved++});
- return {name:name,total:items.length,active:activeCount,late:lateCount,approved:approved,score:totalWeight?Math.round(weightedProgress/totalWeight):0}
+ considered.forEach(function(g){var weight=Math.max(1,Number(g.weight)||1);totalWeight+=weight;weightedProgress+=(Number(g.progress)||0)*weight;if(active(g))activeCount++;if(overdue(g))lateCount++;if(g.status==="approved")approved++});
+ return {name:name,total:considered.length,active:activeCount,late:lateCount,approved:approved,score:totalWeight?Math.round(weightedProgress/totalWeight):0}
 }
 function reportItems(){
  var from=$("eg-from").value,to=$("eg-to").value;
