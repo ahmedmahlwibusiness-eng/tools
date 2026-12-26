@@ -165,7 +165,7 @@ function openingTool(node){
  function renderResult(){
   var r=st.result;if(!r)return;
   resultBox.hidden=false;resultBox.textContent='';
-  var s=OR.summary(r),u=OR.unmatched(r),controls=r.controls||[];
+  var s=OR.summary(r),u=OR.unmatched(r),controls=r.controls||[],coverage=OR.auditCoverage(r);
   resultBox.appendChild(el('p',{class:'tgt-stat',text:'اكتملت مطابقة الأرصدة محلياً. الحسابات الرقابية مستبعدة من المقارنة التفصيلية وتظهر في تقرير تدقيق مستقل.'}));
   resultBox.appendChild(el('div',{class:'rc-stats'},[
    el('div',{},[el('b',{text:String(s.oldCount)}),'حسابات النظام القديم']),
@@ -174,11 +174,12 @@ function openingTool(node){
    el('div',{},[el('b',{text:String(s.difference)}),'فوارق رصيد']),
    el('div',{},[el('b',{text:String(u.old.length+u.fresh.length)}),'حسابات بلا مقابل']),
    el('div',{},[el('b',{text:String(s.review)}),'تحتاج مراجعة']),
-   el('div',{},[el('b',{text:String(controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length)}),'فوارق رقابية'])
+   el('div',{},[el('b',{text:String(controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length)}),'فوارق رقابية']),
+   el('div',{},[el('b',{text:coverage.ok?'100%':'تحقق مطلوب'}),'اكتمال تغطية السجلات'])
   ]));
   var controlDiff=controls.filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length;
-  resultBox.appendChild(el('div',{class:'rc-audit '+(s.review||controlDiff||r.warnings.length?'bad':'good')},[
-   el('b',{text:(s.review?'هناك '+s.review+' مرشحات تحتاج اعتماداً. ':'')+(controlDiff?'هناك '+controlDiff+' فروق في الحسابات الرقابية. ':'')+(r.warnings.length?'هناك '+r.warnings.length+' ملاحظات قراءة.':'لا توجد ملاحظات استيراد أو فوارق رقابية.')}),
+  resultBox.appendChild(el('div',{class:'rc-audit '+(s.review||controlDiff||r.warnings.length||!coverage.ok?'bad':'good')},[
+   el('b',{text:(!coverage.ok?'فشل فحص تغطية السجلات؛ لا تعتمد التقرير. ': 'تم احتساب '+coverage.oldAccounted+'/'+coverage.oldTotal+' من القديم و'+coverage.newAccounted+'/'+coverage.newTotal+' من الجديد. ')+(s.review?'هناك '+s.review+' مرشحات تحتاج اعتماداً. ':'')+(controlDiff?'هناك '+controlDiff+' فروق في الحسابات الرقابية. ':'')+(r.warnings.length?'هناك '+r.warnings.length+' ملاحظات قراءة.':'لا توجد ملاحظات استيراد أو فوارق رقابية.')}),
    el('small',{text:'النتيجة المحاسبية لا تعتمد آلياً عند وجود أكثر من مرشح محتمل. راجع المرشحات وفروق الأرصدة قبل اعتماد الأرصدة الافتتاحية.'})
   ]));
   var tabs=[
