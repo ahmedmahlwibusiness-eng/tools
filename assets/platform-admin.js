@@ -814,7 +814,7 @@
       matrixHost.replaceChildren();
       const subjectId = personSelect.value;
       const effect = effectSelect.value;
-      save.disabled = !subjectId || state.busy;
+      save.disabled = !subjectId;
       if (!subjectId) {
         existingCount = 0;
         selectedCount.textContent = 'اختر الشخص أولاً';
@@ -858,7 +858,7 @@
 
     personSelect.addEventListener('change', renderMatrix);
     effectSelect.addEventListener('change', renderMatrix);
-    personSelect.addEventListener('change', () => { save.disabled = !personSelect.value || state.busy; });
+    personSelect.addEventListener('change', () => { save.disabled = !personSelect.value; });
 
     const toolbar = el('div', { className: 'pp-matrix-toolbar' }, [
       selectedCount,
