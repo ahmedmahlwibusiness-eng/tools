@@ -94,6 +94,7 @@ tag = "v4"
 new_sqlite_classes = ["OvertimeStore"]
 
 [previews.vars]
+PLATFORM_CORE_PREVIEW_MODE = "1"
 ALLOWED_ORIGINS = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com,https://ahmedmahlwibusiness-eng.github.io,https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev,https://pdf-to-excel-pyodide-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
 BLOGGER_ORIGIN = "https://ahmed-mahlwi-tatwir-aldhaat.blogspot.com"
 TOOLS_ORIGIN = "https://integration-ai-permissions-and-push-blogger-tools-gemini.ahmedmahlwibusiness.workers.dev"
@@ -155,6 +156,12 @@ class_name = "TeamTaskStore"
 [[previews.durable_objects.bindings]]
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
+
+[[previews.d1_databases]]
+binding = "PLATFORM_CORE_PREVIEW_DB"
+database_name = "preview-test"
+database_id = "678d9d88-4d14-4b63-9f6e-6e7bb521333a"
+migrations_dir = "migrations-platform-core-preview"
 
 [assets]
 directory = "../"

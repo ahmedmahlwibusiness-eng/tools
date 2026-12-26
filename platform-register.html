@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#4338ca">
+  <title>التسجيل بدعوة — مركز الأدوات</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/tools.css?v=53">
+  <link rel="stylesheet" href="assets/platform-register.css?v=2">
+</head>
+<body class="pp-register-page">
+  <header class="pp-register-topbar">
+    <a class="pp-register-brand" href="./" aria-label="مركز الأدوات">
+      <span class="pp-register-mark">TC</span>
+      <span><strong>مركز الأدوات</strong><small>طلب الانضمام إلى مجموعة عمل</small></span>
+    </a>
+    <span class="pp-register-env">تسجيل بدعوة</span>
+  </header>
+
+  <main class="pp-register-shell">
+    <section class="pp-register-hero">
+      <span class="pp-register-eyebrow">دعوة للانضمام</span>
+      <h1>أكمل بيانات التسجيل بنفسك</h1>
+      <p>سجّل بياناتك الصحيحة. سيراجع المدير الطلب ويعتمد الحساب قبل تفعيل دخولك إلى مركز الأدوات.</p>
+      <div id="register-group" class="pp-register-group" hidden>
+        <span>المجموعة التي دُعيت إليها</span>
+        <strong id="register-group-name"></strong>
+      </div>
+    </section>
+
+    <div id="register-status" class="pp-register-status" role="status" aria-live="polite">جارٍ التحقق من رابط الدعوة…</div>
+
+    <section id="register-form-card" class="pp-register-card" hidden>
+      <div class="pp-register-card-head">
+        <div>
+          <span class="pp-register-kicker">بيانات المتقدم</span>
+          <h2>بياناتك الشخصية والوظيفية</h2>
+          <p>اكتب البيانات كما هي في سجلات العمل. لا يحتاج المدير إلى إدخال اسمك مسبقاً.</p>
+        </div>
+        <span class="pp-register-step">1 / 2</span>
+      </div>
+
+      <form id="register-profile-form" class="pp-register-fields">
+        <label class="pp-register-field">
+          <span>الاسم الكامل <b>*</b></span>
+          <input id="register-name" required maxlength="120" autocomplete="name" placeholder="اكتب اسمك الرباعي">
+        </label>
+        <label class="pp-register-field">
+          <span>المسمى الوظيفي <b>*</b></span>
+          <input id="register-job-title" required maxlength="120" autocomplete="organization-title" placeholder="مثال: محاسب">
+        </label>
+        <label class="pp-register-field">
+          <span>القسم / الإدارة</span>
+          <input id="register-department" maxlength="120" placeholder="مثال: الشؤون المالية">
+        </label>
+        <label class="pp-register-field">
+          <span>الرقم الوظيفي</span>
+          <input id="register-employee-number" maxlength="40" placeholder="اختياري">
+        </label>
+      </form>
+
+      <div class="pp-register-divider"><span>حساب الدخول</span></div>
+      <div id="register-auth-state" class="pp-register-auth-state">
+        <div id="register-account-choice">
+          <div class="pp-register-auth-tabs pp-register-method-tabs" role="tablist" aria-label="طريقة التسجيل">
+            <button id="register-email-method" class="active" type="button" role="tab" aria-selected="true">البريد الإلكتروني / Google</button>
+            <button id="register-local-method" type="button" role="tab" aria-selected="false">يوزر محلي</button>
+          </div>
+          <div id="register-email-auth">
+          <div class="pp-register-auth-tabs">
+            <button id="register-create-mode" class="active" type="button">إنشاء حساب جديد</button>
+            <button id="register-login-mode" type="button">لدي حساب بالفعل</button>
+          </div>
+          <div id="register-create-fields" class="pp-register-auth-fields">
+            <label class="pp-register-field">
+              <span>البريد الإلكتروني <b>*</b></span>
+              <input id="register-email" type="email" required maxlength="180" autocomplete="email" dir="ltr" placeholder="name@example.com">
+            </label>
+            <label class="pp-register-field">
+              <span>كلمة المرور <b>*</b></span>
+              <input id="register-password" type="password" minlength="6" autocomplete="new-password" placeholder="6 أحرف على الأقل">
+            </label>
+            <label class="pp-register-field">
+              <span>تأكيد كلمة المرور <b>*</b></span>
+              <input id="register-password-confirm" type="password" minlength="6" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور">
+            </label>
+            <button id="register-create-account" class="btn primary" type="button">إنشاء الحساب وإرسال تأكيد البريد</button>
+          </div>
+          <div id="register-login-fields" class="pp-register-auth-fields" hidden>
+            <label class="pp-register-field">
+              <span>البريد الإلكتروني</span>
+              <input id="register-login-email" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com">
+            </label>
+            <label class="pp-register-field">
+              <span>كلمة المرور</span>
+              <input id="register-login-password" type="password" autocomplete="current-password">
+            </label>
+            <button id="register-sign-in" class="btn primary" type="button">الدخول بهذا الحساب</button>
+          </div>
+          <div class="pp-register-google-separator"><span>أو</span></div>
+          <button id="register-google" class="btn pp-register-google" type="button">
+            <span class="pp-register-google-mark">G</span>
+            المتابعة باستخدام Google
+          </button>
+          </div>
+          <div id="register-local-auth" class="pp-register-local-auth" hidden>
+            <div class="pp-register-local-note">
+              أنشئ حساباً باسم مستخدم وكلمة مرور دون الحاجة إلى بريد إلكتروني. لن يتم تفعيل الحساب قبل مراجعة مدير المجموعة واعتماده.
+            </div>
+            <div class="pp-register-auth-fields">
+              <label class="pp-register-field">
+                <span>اسم المستخدم المحلي <b>*</b></span>
+                <input id="register-local-username" required minlength="3" maxlength="32" autocomplete="username" dir="auto" placeholder="من 3 إلى 32 حرفاً أو رقماً">
+              </label>
+              <label class="pp-register-field">
+                <span>كلمة المرور <b>*</b></span>
+                <input id="register-local-password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل">
+              </label>
+              <label class="pp-register-field">
+                <span>تأكيد كلمة المرور <b>*</b></span>
+                <input id="register-local-password-confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password" dir="ltr" placeholder="أعد كتابة كلمة المرور">
+              </label>
+              <button id="register-local-submit" class="btn primary" type="button">إرسال طلب التسجيل باليوزر المحلي</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="register-signed-in" class="pp-register-signed-in" hidden>
+          <div class="pp-register-account">
+            <span class="pp-register-account-icon">✓</span>
+            <div><strong id="register-account-name">—</strong><small id="register-account-email">—</small></div>
+          </div>
+          <div id="register-verification-note" class="pp-register-verification">
+            أكد بريدك الإلكتروني أولاً. بعد التأكيد اضغط زر التحديث ثم أرسل الطلب.
+          </div>
+          <div class="pp-register-auth-actions">
+            <button id="register-refresh-verification" class="btn" type="button">تحديث حالة تأكيد البريد</button>
+            <button id="register-sign-out" class="btn pp-register-muted" type="button">تغيير الحساب</button>
+          </div>
+          <button id="register-submit" class="btn primary" type="button" disabled>إرسال طلب التسجيل إلى المدير</button>
+        </div>
+      </div>
+
+      <p class="pp-register-privacy">لن تظهر بياناتك للآخرين. يطّلع عليها المدير المخوّل لمراجعة طلب الانضمام فقط. لن تُنشأ عضويتك قبل الاعتماد.</p>
+    </section>
+
+    <section id="register-pending-card" class="pp-register-card pp-register-outcome" hidden>
+      <span class="pp-register-outcome-icon">✓</span>
+      <h2>تم إرسال طلبك للمراجعة</h2>
+      <p id="register-pending-message">وصلت بياناتك إلى المدير، وحسابك بانتظار المراجعة والاعتماد.</p>
+      <div class="pp-register-review-steps">
+        <span class="done">استلام البيانات</span>
+        <span class="current">مراجعة المدير</span>
+        <span>اعتماد الحساب</span>
+      </div>
+      <a class="btn pp-register-muted" href="./">العودة إلى مركز الأدوات</a>
+    </section>
+
+    <section id="register-invalid-card" class="pp-register-card pp-register-outcome" hidden>
+      <span class="pp-register-outcome-icon error">!</span>
+      <h2>رابط التسجيل غير متاح</h2>
+      <p>قد يكون الرابط منتهي الصلاحية أو سبق استخدامه. تواصل مع المدير للحصول على رابط جديد.</p>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="assets/config.js?v=9"></script>
+  <script src="assets/platform-register.js?v=2"></script>
+</body>
+</html>

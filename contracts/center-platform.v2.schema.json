@@ -1,0 +1,878 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ahmedmahlwibusiness-eng.github.io/tools/contracts/center-platform.v2.schema.json",
+  "title": "Tools Center Platform Core Contract v2",
+  "description": "Preview-only domain contract for identity, groups, workspaces and authorization. It does not connect to or define the separate ERP system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "platform",
+    "persons",
+    "accounts",
+    "providerIdentities",
+    "personAccountLinks",
+    "platformRoleAssignments",
+    "employmentRecords",
+    "groups",
+    "groupMemberships",
+    "workspaces",
+    "workspaceMemberships",
+    "toolAvailability",
+    "permissionGrants"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "2.0.0"
+    },
+    "platform": {
+      "$ref": "#/$defs/platform"
+    },
+    "persons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/person"
+      }
+    },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/account"
+      }
+    },
+    "providerIdentities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/providerIdentity"
+      }
+    },
+    "personAccountLinks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/personAccountLink"
+      }
+    },
+    "platformRoleAssignments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/platformRoleAssignment"
+      }
+    },
+    "employmentRecords": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/employmentRecord"
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/group"
+      }
+    },
+    "groupMemberships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/groupMembership"
+      }
+    },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/workspace"
+      }
+    },
+    "workspaceMemberships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/workspaceMembership"
+      }
+    },
+    "toolAvailability": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/toolAvailability"
+      }
+    },
+    "permissionGrants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/permissionGrant"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nonEmptyName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platformId",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "platformId": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "displayName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "displayName": {
+          "$ref": "#/$defs/nonEmptyName"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending",
+            "suspended",
+            "deleted"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "accountType",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/id"
+        },
+        "accountType": {
+          "enum": [
+            "firebase",
+            "internal"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending",
+            "suspended",
+            "deleted"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "providerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerIdentityId",
+        "provider",
+        "providerSubject",
+        "accountId",
+        "createdAt"
+      ],
+      "properties": {
+        "providerIdentityId": {
+          "$ref": "#/$defs/id"
+        },
+        "provider": {
+          "enum": [
+            "firebase",
+            "internal"
+          ]
+        },
+        "providerSubject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "accountId": {
+          "$ref": "#/$defs/id"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "personAccountLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "linkId",
+        "personId",
+        "accountId",
+        "verification",
+        "status"
+      ],
+      "properties": {
+        "linkId": {
+          "$ref": "#/$defs/id"
+        },
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "accountId": {
+          "$ref": "#/$defs/id"
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "verifiedBy",
+            "verifiedAt"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "dual_account_proof",
+                "admin_attestation",
+                "platform_bootstrap"
+              ]
+            },
+            "verifiedBy": {
+              "$ref": "#/$defs/id"
+            },
+            "verifiedAt": {
+              "$ref": "#/$defs/timestamp"
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "revokedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "platformRoleAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assignmentId",
+        "personId",
+        "role",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "assignmentId": {
+          "$ref": "#/$defs/id"
+        },
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "platform_owner",
+            "platform_assistant"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "revokedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "employmentRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "employmentId",
+        "personId",
+        "groupId",
+        "status",
+        "startAt"
+      ],
+      "properties": {
+        "employmentId": {
+          "$ref": "#/$defs/id"
+        },
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "entityId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branchId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "employeeNumber": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "enum": [
+            "active",
+            "ended",
+            "suspended"
+          ]
+        },
+        "startAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "endAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "groupId",
+        "name",
+        "ownerPersonId",
+        "defaultWorkspaceId",
+        "status",
+        "sharingBetweenGroupsEnabled",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyName"
+        },
+        "ownerPersonId": {
+          "$ref": "#/$defs/id"
+        },
+        "defaultWorkspaceId": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended",
+            "archived"
+          ]
+        },
+        "sharingBetweenGroupsEnabled": {
+          "const": false
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "groupMembership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "membershipId",
+        "groupId",
+        "personId",
+        "role",
+        "status",
+        "joinedAt"
+      ],
+      "properties": {
+        "membershipId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "group_owner",
+            "group_admin",
+            "group_manager",
+            "group_member",
+            "group_guest"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending",
+            "suspended",
+            "revoked"
+          ]
+        },
+        "joinedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "groupId",
+        "name",
+        "type",
+        "isDefault",
+        "visibility",
+        "ownerPersonId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "workspaceId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyName"
+        },
+        "type": {
+          "enum": [
+            "general",
+            "department",
+            "project",
+            "team",
+            "personal"
+          ]
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "enum": [
+            "group_members",
+            "members_only",
+            "private"
+          ]
+        },
+        "ownerPersonId": {
+          "$ref": "#/$defs/id"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "suspended",
+            "archived"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "workspaceMembership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "membershipId",
+        "groupId",
+        "workspaceId",
+        "personId",
+        "role",
+        "status",
+        "joinedAt"
+      ],
+      "properties": {
+        "membershipId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "workspaceId": {
+          "$ref": "#/$defs/id"
+        },
+        "personId": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "workspace_manager",
+            "workspace_member",
+            "workspace_guest"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "pending",
+            "suspended",
+            "revoked"
+          ]
+        },
+        "joinedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "toolAvailability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "availabilityId",
+        "groupId",
+        "scopeType",
+        "scopeId",
+        "toolId",
+        "enabled",
+        "status",
+        "updatedAt"
+      ],
+      "properties": {
+        "availabilityId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeType": {
+          "enum": [
+            "group",
+            "workspace"
+          ]
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "permissionGrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grantId",
+        "groupId",
+        "scopeType",
+        "scopeId",
+        "toolId",
+        "action",
+        "subjectType",
+        "subjectId",
+        "effect",
+        "status",
+        "createdAt"
+      ],
+      "properties": {
+        "grantId": {
+          "$ref": "#/$defs/id"
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "scopeType": {
+          "enum": [
+            "group",
+            "workspace"
+          ]
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "enum": [
+            "tool.open",
+            "records.view",
+            "records.create",
+            "records.edit",
+            "records.delete",
+            "workflow.submit",
+            "workflow.approve",
+            "sharing.manage",
+            "members.manage",
+            "workspace.settings.manage",
+            "audit.view"
+          ]
+        },
+        "subjectType": {
+          "enum": [
+            "person",
+            "group_role",
+            "workspace_role"
+          ]
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny"
+          ]
+        },
+        "resourceId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "revokedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "authorizationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "session",
+        "groupId",
+        "toolId",
+        "action",
+        "evaluatedAt"
+      ],
+      "properties": {
+        "session": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authenticated",
+            "personId",
+            "accountId"
+          ],
+          "properties": {
+            "authenticated": {
+              "type": "boolean"
+            },
+            "personId": {
+              "$ref": "#/$defs/id"
+            },
+            "accountId": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        "groupId": {
+          "$ref": "#/$defs/id"
+        },
+        "workspaceId": {
+          "$ref": "#/$defs/id"
+        },
+        "toolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "action": {
+          "$ref": "#/$defs/permissionGrant/properties/action"
+        },
+        "resource": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "resourceId",
+            "groupId"
+          ],
+          "properties": {
+            "resourceId": {
+              "$ref": "#/$defs/id"
+            },
+            "groupId": {
+              "$ref": "#/$defs/id"
+            },
+            "workspaceId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "decisionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "evaluatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "authorizationDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allowed",
+        "reasonCode",
+        "policyId",
+        "scopeType",
+        "scopeId",
+        "evaluatedAt"
+      ],
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "reasonCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "policyId": {
+          "const": "center-authz-v2"
+        },
+        "scopeType": {
+          "enum": [
+            "group",
+            "workspace"
+          ]
+        },
+        "scopeId": {
+          "$ref": "#/$defs/id"
+        },
+        "decisionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "evaluatedAt": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    }
+  }
+}

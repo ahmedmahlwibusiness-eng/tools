@@ -36,6 +36,7 @@ jobs:
           node --check assets/ai-studio.js
           node --check assets/report-assistant.js
           node --check assets/admin.js
+          node --check assets/platform-admin.js
           node --check assets/account-tree-model.js
           node --check assets/account-tree.js
           node --check assets/transfer-memos.js

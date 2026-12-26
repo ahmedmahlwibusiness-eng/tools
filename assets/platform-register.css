@@ -1,0 +1,69 @@
+.pp-register-page{min-height:100vh;background:var(--bg,#f4f5fb);color:var(--text,#182238)}
+.pp-register-topbar{height:70px;background:var(--card,#fff);border-bottom:1px solid var(--line,#e2e6f0);display:flex;align-items:center;justify-content:space-between;padding:0 max(1rem,calc((100vw - 980px)/2));gap:1rem}
+.pp-register-brand{display:flex;align-items:center;gap:.75rem;text-decoration:none;color:inherit}
+.pp-register-mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(140deg,#4338ca,#0e9ba6);color:#fff;font-weight:900}
+.pp-register-brand>span:last-child{display:grid;gap:.1rem}
+.pp-register-brand strong{font-size:.96rem}.pp-register-brand small{font-size:.74rem;color:var(--muted,#68758d)}
+.pp-register-env{font-size:.75rem;font-weight:800;color:#187344;background:#eefaf2;border:1px solid #b8ddc5;border-radius:99px;padding:.35rem .75rem}
+.pp-register-shell{width:min(820px,calc(100% - 2rem));margin:2rem auto 5rem;display:grid;gap:1rem}
+.pp-register-hero{padding:2rem;border-radius:22px;background:linear-gradient(115deg,#14243a,#1d4057 66%,#126f70);color:#fff;box-shadow:0 16px 38px rgba(20,36,58,.13)}
+.pp-register-eyebrow,.pp-register-kicker{font-size:.77rem;color:#9ce3dc;font-weight:900}
+.pp-register-hero h1{font-size:clamp(1.6rem,4vw,2.25rem);line-height:1.4;margin:.35rem 0 .3rem;color:#fff}
+.pp-register-hero>p{font-size:.92rem;line-height:1.9;color:#d7e3ed;margin:0}
+.pp-register-group{display:grid;gap:.15rem;margin-top:1.1rem;padding:.7rem .9rem;border:1px solid rgba(255,255,255,.2);border-radius:13px;background:rgba(255,255,255,.08)}
+.pp-register-group span{font-size:.73rem;color:#c9dedf}.pp-register-group strong{font-size:.96rem;color:#fff}
+.pp-register-status{padding:.85rem 1rem;border-radius:13px;border:1px solid var(--line,#e2e6f0);background:var(--card,#fff);font-size:.86rem;line-height:1.8;color:var(--muted,#68758d)}
+.pp-register-status.error{border-color:#e5b2b2;color:#a12d2d;background:#fff7f7}.pp-register-status.ok{border-color:#a9d6ba;color:#176c40;background:#f1fbf4}
+.pp-register-card{display:grid;gap:1.1rem;padding:clamp(1.1rem,3vw,1.8rem);border:1px solid var(--line,#e2e6f0);border-radius:20px;background:var(--card,#fff);box-shadow:0 8px 28px rgba(26,39,74,.06)}
+.pp-register-card[hidden],.pp-register-auth-fields[hidden],.pp-register-account-choice[hidden],.pp-register-signed-in[hidden]{display:none!important}
+.pp-register-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.pp-register-card-head h2,.pp-register-outcome h2{font-size:1.18rem;line-height:1.5;margin:.2rem 0}
+.pp-register-card-head p,.pp-register-outcome>p{font-size:.86rem;line-height:1.8;color:var(--muted,#68758d);margin:0}
+.pp-register-step{font-size:.74rem;font-weight:900;color:#4338ca;background:#f1efff;border-radius:99px;padding:.36rem .7rem;white-space:nowrap}
+.pp-register-fields,.pp-register-auth-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.pp-register-field{display:grid;gap:.38rem;min-width:0}
+.pp-register-field>span{font-size:.82rem;font-weight:800;color:var(--text,#182238)}
+.pp-register-field b{color:#c24b44}
+.pp-register-field input{width:100%;min-width:0;min-height:45px;border:1px solid var(--line,#dce1eb);border-radius:11px;background:var(--bg,#f6f7fc);padding:.65rem .8rem;color:var(--text,#182238);font:inherit;font-size:.86rem;outline:none}
+.pp-register-field input:focus{border-color:#6156d9;box-shadow:0 0 0 3px rgba(67,56,202,.1)}
+.pp-register-divider{height:1px;background:var(--line,#e2e6f0);position:relative;margin:.15rem 0}
+.pp-register-divider span{position:absolute;top:50%;right:0;transform:translateY(-50%);background:var(--card,#fff);padding-inline-end:.75rem;font-size:.84rem;font-weight:900}
+.pp-register-auth-tabs{display:flex;gap:.4rem;padding:.25rem;background:var(--bg,#f4f5fb);border-radius:12px;width:max-content;max-width:100%}
+.pp-register-auth-tabs button{border:0;background:transparent;color:var(--muted,#68758d);padding:.55rem .9rem;border-radius:9px;font:inherit;font-size:.8rem;font-weight:900;cursor:pointer}
+.pp-register-auth-tabs button.active{background:var(--card,#fff);color:#4338ca;box-shadow:0 2px 8px rgba(26,39,74,.08)}
+.pp-register-auth-fields{margin-top:.85rem}
+.pp-register-auth-fields .btn{grid-column:1/-1}
+.pp-register-card .btn{min-height:45px;border-radius:12px;padding:.65rem 1rem;font:inherit;font-size:.85rem;font-weight:900;cursor:pointer}
+.pp-register-card .btn.primary{background:linear-gradient(110deg,#4338ca,#0e9ba6);color:#fff;border:0}
+.pp-register-card .btn:disabled{opacity:.5;cursor:not-allowed}
+.pp-register-google-separator{display:flex;align-items:center;gap:.7rem;color:var(--muted,#68758d);font-size:.76rem;margin:.8rem 0}
+.pp-register-google-separator:before,.pp-register-google-separator:after{content:"";height:1px;background:var(--line,#e2e6f0);flex:1}
+.pp-register-google{display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;background:var(--card,#fff);border:1px solid var(--line,#dce1eb);color:var(--text,#182238)}
+.pp-register-google-mark{width:24px;height:24px;display:grid;place-items:center;border:1px solid var(--line,#e2e6f0);border-radius:50%;font-weight:900;color:#4285f4}
+.pp-register-signed-in{display:grid;gap:.8rem}
+.pp-register-account{display:flex;align-items:center;gap:.7rem;padding:.8rem;border:1px solid var(--line,#e2e6f0);border-radius:13px;background:var(--bg,#f4f5fb)}
+.pp-register-account-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:50%;background:#eaf8ef;color:#187344;font-weight:900}
+.pp-register-account>div{display:grid;gap:.15rem;min-width:0}.pp-register-account strong{font-size:.88rem}.pp-register-account small{font-size:.76rem;color:var(--muted,#68758d);direction:ltr;text-align:right}
+.pp-register-verification{padding:.75rem .9rem;border-radius:12px;border:1px solid #ead9aa;background:#fffbef;color:#80550c;font-size:.82rem;line-height:1.8}
+.pp-register-verification.verified{border-color:#b7ddc5;background:#f1fbf4;color:#176c40}
+.pp-register-auth-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.pp-register-muted{background:var(--bg,#f4f5fb);border:1px solid var(--line,#dce1eb);color:var(--text,#182238);text-decoration:none;text-align:center}
+.pp-register-privacy,.pp-register-footnote{margin:0;font-size:.75rem;color:var(--muted,#68758d);line-height:1.8}
+.pp-register-outcome{justify-items:start}
+.pp-register-outcome-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#eaf8ef;color:#187344;font-size:1.4rem;font-weight:900}
+.pp-register-outcome-icon.error{background:#fff2f0;color:#b33d32}
+.pp-register-review-steps{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.pp-register-review-steps span{padding:.65rem .4rem;border:1px solid var(--line,#e2e6f0);border-radius:11px;text-align:center;font-size:.75rem;font-weight:800;color:var(--muted,#68758d)}
+.pp-register-review-steps .done{color:#176c40;background:#f1fbf4;border-color:#b7ddc5}
+.pp-register-review-steps .current{color:#4338ca;background:#f3f1ff;border-color:#c9c3f5}
+@media(max-width:640px){.pp-register-topbar{height:62px;padding:0 .8rem}.pp-register-shell{margin:1rem auto 3rem}.pp-register-hero{padding:1.3rem}.pp-register-fields,.pp-register-auth-fields{grid-template-columns:1fr}.pp-register-card-head{display:grid}.pp-register-review-steps{grid-template-columns:1fr}}
+
+/* Local username registration method */
+.pp-register-method-tabs{display:flex;width:100%;margin-bottom:.9rem}
+.pp-register-method-tabs button{flex:1;min-width:0;text-align:center}
+.pp-register-local-auth{display:grid;gap:.8rem;margin-top:.2rem}
+.pp-register-local-note{padding:.75rem .9rem;border:1px solid var(--line,#dce1eb);border-radius:12px;background:var(--bg,#f4f5fb);color:var(--muted,#68758d);font-size:.8rem;line-height:1.9}
+.pp-register-local-auth .pp-register-auth-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.pp-register-local-auth .pp-register-auth-fields>.pp-register-field:last-of-type{grid-column:1/-1}
+.pp-register-local-auth .pp-register-auth-fields>.btn{grid-column:1/-1}
+@media(max-width:640px){.pp-register-local-auth .pp-register-auth-fields{grid-template-columns:1fr}.pp-register-local-auth .pp-register-auth-fields>.pp-register-field:last-of-type{grid-column:auto}.pp-register-method-tabs button{padding:.55rem .45rem;font-size:.73rem}}

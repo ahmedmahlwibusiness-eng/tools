@@ -1215,6 +1215,8 @@ document.addEventListener('DOMContentLoaded',async function(){
  if(!adminToken){say('انتهت جلسة الدخول. سجّل الدخول مجدداً.',true);return}
  try{
   adminContext=await request('/api/admin/context','GET',null,adminToken);
+  var platformCoreLink=$('platform-core-admin-link');
+  if(platformCoreLink)platformCoreLink.hidden=!(adminContext.canManageMemberPermissions===true);
   var intelligenceLink=$('system-intelligence-link');
   if(intelligenceLink)intelligenceLink.hidden=!(adminContext.canManageSystemIntelligence===true);
   var intelligenceShortcut=$('system-intelligence-shortcut');

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#4338ca">
+  <title>إدارة المجموعات ومساحات العمل — Preview</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/tools.css?v=53">
+  <link rel="stylesheet" href="assets/platform-admin.css?v=11">
+</head>
+<body class="platform-preview-page">
+  <header class="pp-topbar">
+    <div class="pp-topbar-inner">
+      <a class="pp-brand" href="./" aria-label="العودة إلى مركز الأدوات">
+        <span class="pp-brand-mark">TC</span>
+        <span><strong>مركز الأدوات</strong><small>نواة المجموعات ومساحات العمل</small></span>
+      </a>
+      <div class="pp-top-actions">
+        <span class="pp-env"><i></i> بيئة Preview</span>
+        <a class="btn" href="admin.html">لوحة الإدارة</a>
+        <a class="btn" href="./">المركز</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pp-shell">
+    <section class="pp-hero">
+      <div>
+        <span class="pp-eyebrow">إدارة المنصة · الإصدار 2</span>
+        <h1>المجموعات ومساحات العمل</h1>
+        <p>أنشئ المجموعات، حدّد المالك والأعضاء، ثم أنشئ مساحات العمل واضبط إتاحة الأدوات والصلاحيات بشكل مستقل.</p>
+      </div>
+      <div class="pp-hero-stat"><strong>v2</strong><small>نواة تجريبية معزولة</small></div>
+    </section>
+
+    <div id="pp-status" class="pp-status" role="status" aria-live="polite">جارٍ التحقق من جلسة الدخول وإعداد Preview…</div>
+
+    <section id="pp-login" class="pp-card" hidden>
+      <h2>تسجيل الدخول مطلوب</h2>
+      <p>افتح لوحة الإدارة وسجّل الدخول بحساب مالك النظام، ثم ارجع إلى هذه الصفحة.</p>
+      <a class="btn primary" href="admin.html">الانتقال إلى لوحة الإدارة</a>
+    </section>
+
+    <section id="pp-unconfigured" class="pp-card pp-warning" hidden>
+      <div class="pp-warning-icon">!</div>
+      <div>
+        <h2>قاعدة بيانات Preview غير مربوطة بعد</h2>
+        <p>لم يتم العثور على ربط <code>PLATFORM_CORE_PREVIEW_DB</code>. لم تُستخدم قاعدة ACCESS_KV أو أي قاعدة أداة قائمة كبديل.</p>
+        <p>بعد إنشاء قاعدة D1 مخصصة للمعاينة وتثبيت علامة <code>tools-center-platform-core-preview-v1</code>، ستعمل إدارة المجموعات من هذه الشاشة.</p>
+        <a href="https://github.com/ahmedmahlwibusiness-eng/tools/blob/preview/platform-core-phase3/docs/architecture/PHASE-4-PREVIEW-STORAGE-SETUP-AR.md" target="_blank" rel="noopener">تعليمات تجهيز قاعدة Preview</a>
+      </div>
+    </section>
+
+    <section id="pp-bootstrap" class="pp-card" hidden>
+      <div class="pp-card-heading">
+        <div><span class="pp-kicker">التهيئة الأولى</span><h2>تسجيل مالك المنصة التجريبي</h2></div>
+        <span class="pp-pill">مرة واحدة</span>
+      </div>
+      <p class="pp-muted">سيُنشأ سجل شخص مستقل ويرتبط بحساب الدخول الحالي بعد مصادقة مالك النظام. لا يتم البحث عن حساب قديم مطابق أو دمجه تلقائياً.</p>
+      <form id="pp-bootstrap-form" class="pp-form pp-form-inline">
+        <label class="pp-field">الاسم الظاهر لمالك المنصة
+          <input id="pp-bootstrap-name" name="displayName" maxlength="120" required placeholder="الاسم الظاهر">
+        </label>
+        <button class="btn primary" type="submit">تهيئة مالك المنصة</button>
+      </form>
+    </section>
+
+    <section id="pp-console" hidden>
+      <div class="pp-overview">
+        <article class="pp-metric"><span>الأشخاص</span><strong id="pp-count-people">0</strong></article>
+        <article class="pp-metric"><span>المجموعات</span><strong id="pp-count-groups">0</strong></article>
+        <article class="pp-metric"><span>مساحات العمل</span><strong id="pp-count-workspaces">0</strong></article>
+        <article class="pp-metric"><span>منح الصلاحيات</span><strong id="pp-count-grants">0</strong></article>
+      </div>
+
+      <section class="pp-card">
+        <div class="pp-card-heading">
+          <div><span class="pp-kicker">دليل الأشخاص</span><h2>الأشخاص المسجلون في نواة Preview</h2><p>الشخص مستقل عن حساب الدخول وعن سجل العمل.</p></div>
+          <button id="pp-refresh" class="btn" type="button">تحديث البيانات</button>
+        </div>
+        <p class="pp-muted">يُنشأ سجل الشخص تلقائياً بعد مراجعة طلب التسجيل واعتماده. لا يحتاج المدير إلى إدخال بياناته يدوياً.</p>
+        <div id="pp-people-list" class="pp-people-list"></div>
+      </section>
+
+      <section class="pp-card">
+        <div class="pp-card-heading">
+          <div><span class="pp-kicker">حد العزل الأعلى</span><h2>إنشاء مجموعة جديدة</h2><p>كل مجموعة لها مالك ومساحة عامة افتراضية، ولا تفتح الأدوات تلقائياً.</p></div>
+        </div>
+        <form id="pp-group-form" class="pp-form pp-form-inline">
+          <label class="pp-field">اسم المجموعة
+            <input id="pp-group-name" maxlength="120" required placeholder="مثال: الشركة الرئيسية">
+          </label>
+          <label class="pp-field">مالك المجموعة
+            <select id="pp-group-owner" required></select>
+          </label>
+          <button class="btn primary" type="submit">إنشاء المجموعة</button>
+        </form>
+      </section>
+
+      <section class="pp-card">
+        <div class="pp-card-heading">
+          <div><span class="pp-kicker">إدارة النطاقات</span><h2>المجموعات ومساحات العمل</h2><p>العضوية والإتاحة والمنح مستقلة لكل مجموعة ومساحة.</p></div>
+        </div>
+        <div id="pp-groups-list" class="pp-groups-list"></div>
+      </section>
+
+      <footer class="pp-footer">
+        <span id="pp-revision">الإصدار: —</span>
+        <span>لا توجد مزامنة مع النسخة المحلية أو ERP أو المدونة.</span>
+      </footer>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+  <script src="assets/config.js?v=9"></script>
+  <script src="assets/core.js?v=89"></script>
+  <script src="assets/platform-admin.js?v=12"></script>
+</body>
+</html>
