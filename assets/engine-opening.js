@@ -611,6 +611,13 @@ O.summary=function(result){
   difference:counts['فرق في الرصيد']||0,zero:counts['رصيد صفري لم يرحل']||0,oldOnly:counts['لم يرحل']||0,newOnly:counts['في الجديد فقط']||0};
 };
 
+O.addDashboardDropdownNames=function(workbook,ranges){
+ if(!workbook||!workbook.definedNames||typeof workbook.definedNames.add!=='function')return false;
+ Object.keys(ranges||{}).forEach(function(name){
+  workbook.definedNames.add(ranges[name],name);
+ });
+ return true;
+};
 O.dashboardModel=function(result){
  var statuses=['مطابق تماماً','مطابق باختلاف الاسم','مطابق إجمالاً','رصيد صفري لم يرحل','فرق في الرصيد','لم يرحل','في الجديد فقط'];
  var categories={},regions={},currencies={},statusCounts={};
@@ -746,14 +753,14 @@ O.export=async function(result,controls,names){
    return letter+'$2:$'+letter+'$'+(values.length+1);
   }
   var catRange=optionColumn(19,catOptions),regRange=optionColumn(20,regOptions),curRange=optionColumn(21,curOptions),statusRange=optionColumn(22,stOptions);
-  if(wb.definedNames&&wb.definedNames.add){
-   wb.definedNames.add('OpeningCategories',"'حسابات_اللوحة'!$S$2:$S$"+(catOptions.length+1));
-   wb.definedNames.add('OpeningRegions',"'حسابات_اللوحة'!$T$2:$T$"+(regOptions.length+1));
-   wb.definedNames.add('OpeningCurrencies',"'حسابات_اللوحة'!$U$2:$U$"+(curOptions.length+1));
-   wb.definedNames.add('OpeningStatuses',"'حسابات_اللوحة'!$V$2:$V$"+(stOptions.length+1));
-  }
+  O.addDashboardDropdownNames(wb,{
+   OpeningCategories:"'حسابات_اللوحة'!$S$2:$S$"+(catOptions.length+1),
+   OpeningRegions:"'حسابات_اللوحة'!$T$2:$T$"+(regOptions.length+1),
+   OpeningCurrencies:"'حسابات_اللوحة'!$U$2:$U$"+(curOptions.length+1),
+   OpeningStatuses:"'حسابات_اللوحة'!$V$2:$V$"+(stOptions.length+1)
+  });
   filters.forEach(function(f){
-   try{ws.getCell(f.cell).dataValidation={type:'list',allowBlank:false,formulae:[f.name],showErrorMessage:true,errorTitle:'قيمة غير مسموحة',error:'اختر قيمة من القائمة.'}}catch(e){}
+   try{ws.getCell(f.cell).dataValidation={type:'list',allowBlank:false,formulae:['='+f.name],showErrorMessage:true,errorTitle:'قيمة غير مسموحة',error:'اختر قيمة من القائمة.'}}catch(e){}
   });
   var baseRange="'حسابات_اللوحة'!$R$2:$R$"+helperEnd;
   var keepRange="'حسابات_اللوحة'!$Q$2:$Q$"+helperEnd;
