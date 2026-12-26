@@ -3692,6 +3692,8 @@ export default {
         url.pathname === "/api/platform-core/preview/registration-invitations/inspect";
       const isRegistrationSubmission = request.method === "POST" &&
         url.pathname === "/api/platform-core/preview/registration-applications";
+      const isLocalRegistrationSubmission = request.method === "POST" &&
+        url.pathname === "/api/platform-core/preview/registration-applications/local";
       const isRegistrationManagerRead = request.method === "GET" &&
         url.pathname === "/api/platform-core/preview/registration-manager/snapshot";
       const isRegistrationManagerInvite = request.method === "POST" &&
@@ -3700,6 +3702,72 @@ export default {
         /^\/api\/platform-core\/preview\/registration-applications\/[A-Za-z0-9._:-]+\/decision$/.test(url.pathname);
       const isDelegatedRegistrationManagerRoute =
         isRegistrationManagerRead || isRegistrationManagerInvite || isRegistrationManagerDecision;
+      if (isLocalRegistrationSubmission) {
+        if (!env.ACCESS_KV) return json({ error: { message: "خدمة الحسابات المحلية غير متاحة حالياً." } }, 503, cors);
+        if (!(await internalRequestRateAllowed(request, env))) {
+          return json({ error: { message: "وصلت إلى الحد المؤقت لطلبات التسجيل من هذا الاتصال. حاول بعد 15 دقيقة." } }, 429, cors);
+        }
+        let data;
+        try { data = await request.clone().json(); }
+        catch { return json({ error: { message: "بيانات التسجيل غير صالحة." } }, 400, cors); }
+        let username;
+        try { username = normalizeInternalUsername(data.username); }
+        catch (error) { return json({ error: { message: error.message || "اسم المستخدم غير صالح." } }, 400, cors); }
+        const displayName = String(data.displayName || "").trim().slice(0, 80);
+        const jobTitle = String(data.jobTitle || "").trim().slice(0, 100);
+        if (displayName.length < 2) return json({ error: { message: "أدخل الاسم الكامل." } }, 400, cors);
+        if (jobTitle.length < 2) return json({ error: { message: "المسمى الوظيفي مطلوب." } }, 400, cors);
+        let passwordRecord;
+        try { passwordRecord = await createInternalPasswordRecord(data.password); }
+        catch (error) { return json({ error: { message: error.message || "كلمة المرور غير صالحة." } }, 400, cors); }
+        const userKey = INTERNAL_USER_PREFIX + username;
+        if (await env.ACCESS_KV.get(userKey, "json")) {
+          return json({ error: { message: "اسم المستخدم مستخدم بالفعل. اختر اسماً آخر." } }, 409, cors);
+        }
+        const requestKey = INTERNAL_USER_REQUEST_PREFIX + username;
+        const previousRequest = await env.ACCESS_KV.get(requestKey, "json");
+        if (previousRequest && ["pending", "pending_group_registration"].includes(previousRequest.status)) {
+          return json({ error: { message: "يوجد طلب تسجيل معلّق بهذا الاسم بالفعل." } }, 409, cors);
+        }
+        const applicationId = "registration-application_" + crypto.randomUUID();
+        const now = new Date().toISOString();
+        const pendingRequest = {
+          requestType: "platform_group_registration",
+          applicationId,
+          username,
+          displayName,
+          jobTitle,
+          employeeNumber: String(data.employeeNumber || "").trim().slice(0, 50),
+          department: String(data.department || "").trim().slice(0, 100),
+          passwordRecord,
+          status: "pending_group_registration",
+          createdAt: now,
+          updatedAt: now,
+          sourceIpHash: await sha256Hex(String(request.headers.get("CF-Connecting-IP") || "unknown"))
+        };
+        try {
+          await env.ACCESS_KV.put(requestKey, JSON.stringify(pendingRequest));
+        } catch (error) {
+          return json({ error: { message: error.message || "تعذّر حفظ طلب الحساب المحلي." } }, 503, cors);
+        }
+        const delegatedRequest = new Request(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: JSON.stringify({ ...data, username, applicationId })
+        });
+        const result = await handlePlatformCorePreviewRequest(delegatedRequest, env, {
+          internal: true,
+          username,
+          displayName,
+          jobTitle,
+          registrationApplicant: true
+        });
+        if (result.status < 200 || result.status >= 300) {
+          if (previousRequest) await env.ACCESS_KV.put(requestKey, JSON.stringify(previousRequest));
+          else await env.ACCESS_KV.delete(requestKey);
+        }
+        return json(result.body, result.status, { ...cors, ...(result.headers || {}) });
+      }
       let platformActor = null;
       if (!isRegistrationInviteInspect) {
         try {
@@ -6578,7 +6646,7 @@ const origin = request.headers.get("Origin") || "";
         const user = await env.ACCESS_KV.get(INTERNAL_USER_PREFIX + username, "json");
         if (!user) {
           const pending = await env.ACCESS_KV.get(INTERNAL_USER_REQUEST_PREFIX + username, "json");
-          if (pending && pending.status === "pending") {
+          if (pending && ["pending", "pending_group_registration"].includes(pending.status)) {
             return json({ error: { message: "طلب المستخدم المحلي قيد مراجعة المدير. ستتمكن من الدخول بعد الموافقة." } }, 403, cors);
           }
         }
