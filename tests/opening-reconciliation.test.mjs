@@ -27,7 +27,9 @@ function record(overrides = {}) {
 test("Arabic normalization, currency aliases, and half-up cents", () => {
   assert.equal(OR.norm("أَحْمَدُ / محلوي"), OR.norm("احمد محلوي"));
   assert.equal(OR.currency("USN"), "USD-OLD");
-  assert.equal(OR.currency("$$-old"), "USD-OLD");
+  assert.equal(OR.currency("$-old"), "USD-OLD");
+  assert.equal(OR.currency("$"), "USD");
+  assert.equal(OR.currency("$"), "USD");
   assert.equal(OR.currency("ري"), "YER");
   assert.equal(OR.cents("12.005"), 1201);
   assert.equal(OR.cents("(1,234.50)"), -123450);
