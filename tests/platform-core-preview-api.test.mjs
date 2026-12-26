@@ -438,7 +438,7 @@ test('manager issues a group registration link and the applicant is created only
   assert.equal(member.displayName, 'موظف جديد');
 });
 
-test('registration application cannot be approved before the email is verified', async () => {
+test('registration invite is not consumed until the applicant verifies the email address', async () => {
   const database = new FakeD1();
   const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
   const ownerId = bootstrap.body.owner.personId;
@@ -449,41 +449,36 @@ test('registration application cannot be approved before the email is verified',
   const group = createdGroup.body.state.groups[0];
   const invitation = await call(database, '/registration-invitations', 'POST', { groupId: group.groupId });
   const token = new URLSearchParams(new URL(invitation.body.claimUrl).hash.slice(1)).get('invite');
-  const applicantActor = {
+
+  const unverifiedActor = {
+    internal: false,
+    claims: { sub: 'firebase-applicant-unverified', email: 'wait@example.invalid', email_verified: false },
+    email: 'wait@example.invalid'
+  };
+  const rejected = await call(database, '/registration-applications', 'POST', {
+    token, displayName: 'متقدم', jobTitle: 'موظف'
+  }, unverifiedActor);
+  assert.equal(rejected.status, 400);
+  assert.equal(rejected.body.error.code, 'registration_email_not_verified');
+
+  const unchanged = await call(database, '/snapshot', 'GET');
+  assert.equal(unchanged.body.state.registrationInvitations[0].status, 'pending');
+  assert.equal(unchanged.body.state.registrationApplications.length, 0);
+
+  const verifiedActor = {
     internal: false,
     claims: { sub: 'firebase-applicant-unverified', email: 'wait@example.invalid', email_verified: true },
     email: 'wait@example.invalid'
   };
-  const submission = await call(database, '/registration-applications', 'POST', {
+  const accepted = await call(database, '/registration-applications', 'POST', {
     token, displayName: 'متقدم', jobTitle: 'موظف'
-  }, applicantActor);
-  assert.equal(submission.status, 201);
-
-  const state = JSON.parse(database.row.snapshot_json);
-  const app = state.registrationApplications[0];
-  // The approval route is protected by the emailVerified flag stored on the application.
-  // Force the pending-verification state using the model to exercise the server rule.
-  const { verifyRegistrationApplication } = await import('../platform/core.mjs');
-  const current = await call(database, '/snapshot', 'GET');
-  const unverifiedState = current.body.state;
-  const { D1PlatformCorePreviewStore } = await import('../worker/platform-core-preview-store.mjs');
-  const store = new D1PlatformCorePreviewStore(database);
-  const loaded = await store.load();
-  const updated = {
-    ...loaded.state,
-    registrationApplications: loaded.state.registrationApplications.map((item) => ({
-      ...item, emailVerified: false, status: 'pending_verification'
-    }))
-  };
-  await store.save(loaded.revision, updated, NOW);
-  const ACCESS_KV = { async get(){return null;}, async put(){}, async delete(){} };
-  const result = await handlePlatformCorePreviewRequest(
-    request('/registration-applications/' + app.applicationId + '/decision', 'POST', { decision: 'approved' }),
-    { ...env(database), ACCESS_KV },
-    actor
-  );
-  assert.equal(result.status, 400);
-  assert.equal(result.body.error.code, 'registration_email_not_verified');
+  }, verifiedActor);
+  assert.equal(accepted.status, 201);
+  assert.equal(accepted.body.status, 'pending');
+  const submitted = await call(database, '/snapshot', 'GET');
+  assert.equal(submitted.body.state.registrationApplications.length, 1);
+  assert.equal(submitted.body.state.persons.length, 1);
+  assert.equal(submitted.body.state.registrationInvitations[0].status, 'used');
 });
 
 test('owner-issued account link invitation can be claimed once by a separately authenticated member account', async () => {
