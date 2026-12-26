@@ -716,6 +716,7 @@ O.export=async function(result,controls,names){
   var base=('اقليم '+String(region||'غير محدد')).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31).trim()||'اقليم';
   var name=base,n=2;while(used[name]){var suffix=' '+n++;name=base.slice(0,31-suffix.length)+suffix}used[name]=true;return name;
  }
+ var regionNameRegistry={},sourceRegionSheetNames=sourceRegions.map(function(region){return regionSheetName(region,regionNameRegistry)});
  var unmatchedRows=[];
  un.old.forEach(function(x){unmatchedRows.push(['قديم',x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
  un.fresh.forEach(function(x){unmatchedRows.push(['جديد — '+x.region,x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
@@ -1095,8 +1096,8 @@ O.export=async function(result,controls,names){
   addSheet('مرشحات للمراجعة',['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'],reviewRows,[12,18,38,12,16,18,18,38,16,56]);
   addSheet('النظام القديم',['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],oldRows,[26,18,42,12,16,16,16,28,10]);
   addSheet('النظام الجديد',['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows,[18,26,18,42,12,16,16,16,28,10]);
-  var usedRegionSheets={};sourceRegions.forEach(function(region){
-   addSheet(regionSheetName(region,usedRegionSheets),['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows.filter(function(r){return r[0]===region}),[18,26,18,42,12,16,16,16,28,10]);
+  sourceRegionSheetNames.forEach(function(sheetName,i){var region=sourceRegions[i];
+   addSheet(sheetName,['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows.filter(function(r){return r[0]===region}),[18,26,18,42,12,16,16,16,28,10]);
   });
   addSheet('غير المقابل',['المصدر','الفئة','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف'],unmatchedRows,[22,26,18,42,12,16,28,10]);
   addSheet('تدقيق التوازن',['العملة','عدد القديم','مدين القديم','دائن القديم','صافي القديم','عدد الجديد','مدين الجديد','دائن الجديد','صافي الجديد','فارق المدين','فارق الدائن','فارق الصافي','مبالغ غير مقروءة','عملات مجهولة'],balanceAuditRows,[14,12,17,17,17,12,17,17,17,17,17,17,18,16]);
@@ -1110,6 +1111,7 @@ O.export=async function(result,controls,names){
   var checkedSummary=checkedWb.getWorksheet('الخلاصة');
   var checkedHelper=checkedWb.getWorksheet('حسابات_اللوحة');
   if(!checkedDash||!checkedSummary||!checkedHelper)throw new Error('فشل فحص بنية المصنف بعد الحفظ.');
+  sourceRegionSheetNames.forEach(function(name){if(!checkedWb.getWorksheet(name))throw new Error('ورقة الإقليم غير موجودة بعد إعادة الفتح: '+name)});
   if(checkedSummary.rowCount<allRows.length+1)throw new Error('فشل فحص الخلاصة: عدد الصفوف أقل من عدد النتائج.');
   ['B6','D6','F6','H6'].forEach(function(address){
    var validation=checkedDash.getCell(address).dataValidation;
@@ -1164,8 +1166,8 @@ O.export=async function(result,controls,names){
   add('مرشحات للمراجعة',['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'],reviewRows,[12,18,38,12,16,18,18,38,16,56]);
   add('النظام القديم',['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],oldRows,[26,18,42,12,16,16,16,28,10]);
   add('النظام الجديد',['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows,[18,26,18,42,12,16,16,16,28,10]);
-  var usedRegionSheetsLite={};sourceRegions.forEach(function(region){
-   add(regionSheetName(region,usedRegionSheetsLite),['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows.filter(function(r){return r[0]===region}),[18,26,18,42,12,16,16,16,28,10]);
+  sourceRegionSheetNames.forEach(function(sheetName,i){var region=sourceRegions[i];
+   add(sheetName,['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows.filter(function(r){return r[0]===region}),[18,26,18,42,12,16,16,16,28,10]);
   });
   add('غير المقابل',['المصدر','الفئة','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف'],unmatchedRows,[22,26,18,42,12,16,28,10]);
   add('تدقيق التوازن',['العملة','عدد القديم','مدين القديم','دائن القديم','صافي القديم','عدد الجديد','مدين الجديد','دائن الجديد','صافي الجديد','فارق المدين','فارق الدائن','فارق الصافي','مبالغ غير مقروءة','عملات مجهولة'],balanceAuditRows,[14,12,17,17,17,12,17,17,17,17,17,17,18,16]);
