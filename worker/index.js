@@ -1322,6 +1322,49 @@ function firebaseLinkedProviders(claims) {
   return [...new Set(providers.filter(provider => ["password", "google.com"].includes(provider)))].slice(0, 8);
 }
 
+// Account-link invitations are explicit, one-time owner authorization for a single
+// person identity association. They require a valid verified login but do not
+// require the legacy general-member approval that protects normal tool access.
+async function authenticatedForAccountLinkClaim(request, env) {
+  const token = bearer(request);
+  if (!token) throw new Error("سجّل الدخول أولاً.");
+  if (token.startsWith("it_")) return readInternalSession(token, env, request);
+
+  const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
+  if (claims.email_verified !== true) throw new Error("يجب تأكيد البريد الإلكتروني أولاً.");
+  const email = String(claims.email || "").trim().toLowerCase();
+  if (!email) throw new Error("لا يوجد بريد إلكتروني موثّق لهذا الحساب.");
+
+  if (env.ACCESS_KV) {
+    const legacyAdminsDisabled = await env.ACCESS_KV.get(INTERNAL_LEGACY_ADMINS_DISABLED_KEY);
+    if (legacyAdminsDisabled && parseAllowlist(env.ADMIN_EMAILS).has(email)) {
+      throw new Error("تم إيقاف صلاحيات مدير الموقع القديمة بعد استرداد المدير الرئيسي. سجّل الدخول باسم المستخدم الداخلي الجديد.");
+    }
+    const revoked = await env.ACCESS_KV.get(INTERNAL_LEGACY_REVOKED_PREFIX + await sha256Hex(email));
+    if (revoked) throw new Error("تم إيقاف دخول المدير القديم بعد استبدال حساب الإدارة. سجّل الدخول باسم المستخدم الداخلي الجديد.");
+
+    const uid = String(claims.sub || "");
+    const member = uid ? await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json") : null;
+    if (member) {
+      const accountStatus = String(member.accountStatus || "active");
+      const approvalStatus = String(member.approvalStatus || "approved");
+      if (accountStatus === "deleted" || approvalStatus === "deleted") {
+        throw new Error("تم حذف هذا الحساب من مركز الأدوات.");
+      }
+      if (accountStatus !== "active") {
+        throw new Error("هذا الحساب موقوف مؤقتاً ولا يمكن ربطه.");
+      }
+      if (approvalStatus === "rejected") {
+        throw new Error("تم رفض طلب عضوية هذا الحساب. لا يمكن إتمام ربطه.");
+      }
+    }
+  }
+
+  // Missing or pending legacy membership is intentionally not a blocker here:
+  // possession of the invitation plus a verified login authorizes this link only.
+  return { claims, email, internal: false };
+}
+
 async function authenticated(request, env) {
   const token = bearer(request);
   if (!token) throw new Error("سجّل الدخول أولاً.");
@@ -3618,13 +3661,18 @@ export default {
     // Platform groups/workspaces are a Preview-only owner surface. They use a
     // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores.
     if (url.pathname.startsWith("/api/platform-core/preview/")) {
-      let platformActor;
-      try { platformActor = await authenticated(request, env); }
-      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
       const isMemberAccountClaim = request.method === "POST" && [
         "/api/platform-core/preview/account-link-claims/inspect",
         "/api/platform-core/preview/account-link-claims/complete"
       ].includes(url.pathname);
+      let platformActor;
+      try {
+        platformActor = isMemberAccountClaim
+          ? await authenticatedForAccountLinkClaim(request, env)
+          : await authenticated(request, env);
+      } catch (error) {
+        return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors);
+      }
       if (!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)) {
         return json({ error: { message: "إدارة نواة المجموعات متاحة لمالك النظام فقط." } }, 403, cors);
       }
