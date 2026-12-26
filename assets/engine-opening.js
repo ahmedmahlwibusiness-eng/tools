@@ -101,7 +101,7 @@ O.parseCents=function(v){
   else if(/^\d+,\d+$/.test(s))s=s.replace(',','.');
   else return{value:0,valid:false,empty:false};
  }else if(s.indexOf('.')>=0){
-  if(/^\d{1,3}(?:\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  if(/^\d{1,3}(?:\.\d{3}){2,}$/.test(s))s=s.replace(/\./g,'');
   else if(!/^\d+(?:\.\d+)?$/.test(s))return{value:0,valid:false,empty:false};
  }else if(!/^\d+$/.test(s))return{value:0,valid:false,empty:false};
  var n=Number(s);
@@ -174,7 +174,7 @@ function headerRole(h){
  if(/اسم\/?الحساب|اسمالحساب|accountname|اسم الحساب/.test(s))return'name';
  if(/الاسم\/الحساب|الاسم|^اسم$|^name$/.test(s))return'name';
  if(/مدين|debit|\bdr\b/.test(s))return'debit';
- if(/دائن|credit|\bcr\b/.test(s))return'credit';
+ if(/دائن|داين|credit|\bcr\b/.test(s))return'credit';
  if(/العملة|عمله|currency|\bccy\b/.test(s))return'currency';
  if(/صافيالرصيد|الرصيدالصافي|netbalance/.test(compact))return'net';
  if(/رصيدمدين/.test(compact))return'debit';
