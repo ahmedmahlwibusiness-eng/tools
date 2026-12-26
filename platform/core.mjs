@@ -739,7 +739,8 @@ export function decideRegistrationApplication(state, input) {
   return replaceState(state, {
     registrationApplications: state.registrationApplications.map((item) =>
       item.applicationId === applicationId
-        ? { ...item, status: decision, reviewedBy: reviewerId, reviewedAt, rejectionReason, updatedAt: reviewedAt }
+        ? { ...item, status: decision, personId: decision === 'approved' ? requireId(input.personId, 'person_id') : null,
+            reviewedBy: reviewerId, reviewedAt, rejectionReason, updatedAt: reviewedAt }
         : item
     )
   });
