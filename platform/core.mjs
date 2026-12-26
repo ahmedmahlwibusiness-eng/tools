@@ -29,7 +29,7 @@ const GROUP_STATUSES = Object.freeze(['active', 'suspended', 'archived']);
 const MEMBERSHIP_STATUSES = Object.freeze(['active', 'pending', 'suspended', 'revoked']);
 const WORKSPACE_TYPES = Object.freeze(['general', 'department', 'project', 'team', 'personal']);
 const WORKSPACE_VISIBILITY = Object.freeze(['group_members', 'members_only', 'private']);
-const LINK_METHODS = Object.freeze(['dual_account_proof', 'admin_attestation', 'platform_bootstrap']);
+const LINK_METHODS = Object.freeze(['dual_account_proof', 'admin_attestation', 'platform_bootstrap', 'registration_approval']);
 const PLATFORM_ROLES = Object.freeze(['platform_owner', 'platform_assistant']);
 const EMPLOYMENT_STATUSES = Object.freeze(['active', 'ended', 'suspended']);
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -270,6 +270,17 @@ export function assertPlatformState(state) {
         )
       )) {
         fail('platform_bootstrap_not_authorized', 'Platform bootstrap link is not backed by an active first owner');
+      }
+      if (verification.method === 'registration_approval') {
+        const application = state.registrationApplications.find((item) =>
+          item.applicationId === verification.applicationId
+        );
+        if (!application || application.status !== 'approved' ||
+            application.personId !== link.personId ||
+            application.groupId !== verification.groupId ||
+            application.reviewedBy !== verifiedBy) {
+          fail('registration_approval_link_mismatch', 'Registration account link must match its approved application and reviewer');
+        }
       }
       if (activeLinkedAccounts.has(link.accountId)) {
         fail('account_linked_to_multiple_people', 'An active account may belong to only one person');
@@ -611,6 +622,31 @@ export function linkAccountToPerson(state, input) {
   return addToState(state, 'personAccountLinks', link);
 }
 
+export function canManageGroupRegistration(state, groupId, personId) {
+  requireState(state);
+  const group = requireGroup(state, requireId(groupId, 'group_id'), true);
+  const person = requirePerson(state, requireId(personId, 'person_id'), true);
+  if (state.platformRoleAssignments.some((item) =>
+    item.personId === person.personId && item.role === 'platform_owner' && item.status === 'active'
+  )) return true;
+  const membership = state.groupMemberships.find((item) =>
+    item.groupId === group.groupId && item.personId === person.personId && item.status === 'active'
+  );
+  if (!membership || !['group_manager', 'group_admin'].includes(membership.role)) return false;
+  return state.permissionGrants.some((grant) =>
+    grant.groupId === group.groupId &&
+    grant.scopeType === 'group' &&
+    grant.scopeId === group.groupId &&
+    grant.toolId === 'platform_registration' &&
+    grant.action === 'members.manage' &&
+    grant.subjectType === 'person' &&
+    grant.subjectId === person.personId &&
+    grant.effect === 'allow' &&
+    grant.resourceId == null &&
+    grant.status === 'active'
+  );
+}
+
 export function createRegistrationInvitation(state, input) {
   requireState(state);
   requireObject(input, 'registration_invitation_input');
@@ -618,10 +654,8 @@ export function createRegistrationInvitation(state, input) {
   const createdBy = requireId(input.createdBy, 'created_by');
   requireGroup(state, groupId, true);
   requirePerson(state, createdBy, true);
-  if (!state.platformRoleAssignments.some((item) =>
-    item.personId === createdBy && item.role === 'platform_owner' && item.status === 'active'
-  )) {
-    fail('platform_owner_required', 'Only the platform owner may issue Preview registration invitations');
+  if (!canManageGroupRegistration(state, groupId, createdBy)) {
+    fail('group_registration_manager_permission_required', 'لا تملك صلاحية إدارة دعوات التسجيل لهذه المجموعة.');
   }
   const invitationId = requireId(input.invitationId, 'invitation_id');
   if (findBy(state.registrationInvitations, 'invitationId', invitationId)) {
@@ -721,14 +755,12 @@ export function decideRegistrationApplication(state, input) {
   const applicationId = requireId(input.applicationId, 'application_id');
   const reviewerId = requireId(input.reviewedBy, 'reviewed_by');
   requirePerson(state, reviewerId, true);
-  if (!state.platformRoleAssignments.some((item) =>
-    item.personId === reviewerId && item.role === 'platform_owner' && item.status === 'active'
-  )) {
-    fail('platform_owner_required', 'Only the platform owner may decide registration applications');
-  }
   const application = findBy(state.registrationApplications, 'applicationId', applicationId);
   if (!application || !['pending', 'pending_verification'].includes(application.status)) {
     fail('registration_application_not_pending', 'Registration application is not pending review');
+  }
+  if (!canManageGroupRegistration(state, application.groupId, reviewerId)) {
+    fail('group_registration_manager_permission_required', 'لا تملك صلاحية مراجعة طلبات هذه المجموعة.');
   }
   const decision = requireEnum(input.decision, ['approved', 'rejected'], 'registration_decision');
   if (decision === 'approved' && !application.emailVerified) {
