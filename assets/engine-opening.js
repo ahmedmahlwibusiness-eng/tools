@@ -728,10 +728,13 @@ O.export=async function(result,controls,names){
   var x=currencyAudit[cur];
   if(r.amountValid===false)x.invalid++;
   if(r.currencyKnown===false)x.unknown++;
+  var validAmounts=r.amountValid!==false&&r.currencyKnown!==false;
   if(r.id&&String(r.id).charAt(0)==='O'){
-   x.oldCount++;x.oldDebit+=r.debit||0;x.oldCredit+=r.credit||0;
+   x.oldCount++;
+   if(validAmounts){x.oldDebit+=r.debit||0;x.oldCredit+=r.credit||0;}
   }else{
-   x.newCount++;x.newDebit+=r.debit||0;x.newCredit+=r.credit||0;
+   x.newCount++;
+   if(validAmounts){x.newDebit+=r.debit||0;x.newCredit+=r.credit||0;}
   }
  });
  var balanceAuditRows=Object.keys(currencyAudit).sort().map(function(cur){
