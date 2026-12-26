@@ -73,7 +73,8 @@ function renderReports(){
 function exportReport(){
  var rows=[["نوع التقرير","الإدارة / الموظف","عدد الأهداف","نشطة","متأخرة","معتمدة","الإنجاز المرجح"]];
  [["إدارة","department"],["موظف","employee"]].forEach(function(config){reportGroups(config[1]).forEach(function(g){rows.push([config[0],g.name,g.total,g.active,g.late,g.approved,g.score+"%"])})});
- var csv="\uFEFF"+rows.map(function(row){return row.map(function(value){return '"'+String(value).replace(/"/g,'""')+'"'}).join(",")}).join("\r\n");
+ var csvCell=function(value){var text=String(value);if(/^[\s]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'};
+ var csv="\uFEFF"+rows.map(function(row){return row.map(csvCell).join(",")}).join("\r\n");
  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="تقرير-الأهداف-"+todayKey()+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)
 }
 function detailField(parent,label,value){var box=el("div");box.appendChild(el("strong","",label));box.appendChild(el("p","",value||"—"));parent.appendChild(box)}
@@ -116,8 +117,14 @@ function populatePeople(){
 async function load(){
  var data=await api("/api/employee-goals");goals=Array.isArray(data.goals)?data.goals:[];manager=!!(data.permissions&&data.permissions.manager);globalManager=!!(data.permissions&&data.permissions.globalManager);scopeDepartment=String(data.permissions&&data.permissions.scopeDepartment||"");actor=data.permissions&&data.permissions.actor||actor;people=Array.isArray(data.people)?data.people:[];
  populatePeople();$("eg-reports").hidden=!manager;renderStats();renderList();renderReports();
- $("eg-create-level").disabled=!manager;if(!manager){$("eg-create-level").value="personal";$("eg-create-level").closest("label").hidden=true;$("eg-department-wrap").hidden=true}else{$("eg-create-level").closest("label").hidden=false;$("eg-department-wrap").hidden=false}
+ $("eg-create-level").disabled=!manager;
+ var companyOption=$("eg-create-level").querySelector('option[value="company"]');
+ if(companyOption)companyOption.disabled=!!(manager&&!globalManager);
+ if(!manager){$("eg-create-level").value="personal";$("eg-create-level").closest("label").hidden=true;$("eg-department-wrap").hidden=true}
+ else{$("eg-create-level").closest("label").hidden=false;$("eg-department-wrap").hidden=false}
  if(!manager){$("eg-create-form").elements.department.value=actor&&actor.department||""}
+ else if(!globalManager){$("eg-create-form").elements.department.value=scopeDepartment;$("eg-create-form").elements.department.readOnly=true}
+ else{$("eg-create-form").elements.department.readOnly=false}
  if(selectedId&&!$("eg-detail").hidden)showDetail(selectedId)
 }
 async function authorize(){
