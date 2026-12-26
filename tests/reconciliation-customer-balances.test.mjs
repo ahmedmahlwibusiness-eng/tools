@@ -98,7 +98,10 @@ test("reconciliation defaults same-side comparison for two customer balance file
   assert.match(ui, /function effectiveSame\(\)/);
   assert.match(ui, /layout==='customer-balance'/);
   assert.match(ui, /same:effectiveSame\(\)/);
-  assert.match(ui, /textColumns:\[0,4,5,11,12\]/);
+  assert.match(ui, /textColumns:customerBalanceReport\?\[0,4,5,10,11\]:\[0,4,5,11,12\]/);
+  assert.match(ui, /customerBalanceReport\?'تقرير مطابقة أرصدة العملاء/);
+  assert.match(ui, /'رقم العميل الأول','اسم العميل الأول','العملة الأولى'/);
+  assert.match(ui, /'رقم العميل الثاني','اسم العميل الثاني','العملة الثانية'/);
   assert.match(excel, /textCols\.indexOf\(ci\)<0/);
   assert.match(excel, /cell\.t='s';cell\.v=String\(v\)/);
 });
