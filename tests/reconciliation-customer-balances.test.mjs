@@ -71,7 +71,7 @@ test("customer balance reconciliation preserves customer identity and currency a
   const customer = result.left.find(item => item.reference === "51365");
   assert.ok(customer);
   assert.equal(customer.description, "مجموعة ماجد الحبيشي - سقطرى رس");
-  assert.equal(customer.currency, "رس");
+  assert.equal(customer.currency, "SAR");
   assert.ok(!result.warnings.some(item => item.includes("العملة غير محددة")));
 });
 
