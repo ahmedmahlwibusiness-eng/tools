@@ -275,11 +275,23 @@ export function assertPlatformState(state) {
         const application = state.registrationApplications.find((item) =>
           item.applicationId === verification.applicationId
         );
-        if (!application || application.status !== 'approved' ||
-            application.personId !== link.personId ||
-            application.groupId !== verification.groupId ||
-            application.reviewedBy !== verifiedBy) {
-          fail('registration_approval_link_mismatch', 'Registration account link must match its approved application and reviewer');
+        const pendingApproval = application &&
+          application.status === 'pending' &&
+          application.emailVerified === true &&
+          application.groupId === verification.groupId &&
+          canManageGroupRegistration(state, verification.groupId, verifiedBy) &&
+          state.groupMemberships.some((membership) =>
+            membership.groupId === verification.groupId &&
+            membership.personId === link.personId &&
+            membership.status === 'active'
+          );
+        const completedApproval = application &&
+          application.status === 'approved' &&
+          application.personId === link.personId &&
+          application.groupId === verification.groupId &&
+          application.reviewedBy === verifiedBy;
+        if (!pendingApproval && !completedApproval) {
+          fail('registration_approval_link_mismatch', 'Registration account link must match a verified application and authorized reviewer');
         }
       }
       if (activeLinkedAccounts.has(link.accountId)) {
@@ -597,11 +609,23 @@ export function linkAccountToPerson(state, input) {
     const applicationId = requireId(verification.applicationId, 'registration_application_id');
     const groupId = requireId(verification.groupId, 'registration_group_id');
     const application = state.registrationApplications.find((item) => item.applicationId === applicationId);
-    if (!application || application.status !== 'approved' ||
-        application.personId !== personId ||
-        application.groupId !== groupId ||
-        application.reviewedBy !== verifiedBy) {
-      fail('registration_approval_link_mismatch', 'Account link must reference an approved registration application reviewed by this actor');
+    const pendingApproval = application &&
+      application.status === 'pending' &&
+      application.emailVerified === true &&
+      application.groupId === groupId &&
+      canManageGroupRegistration(state, groupId, verifiedBy) &&
+      state.groupMemberships.some((membership) =>
+        membership.groupId === groupId &&
+        membership.personId === personId &&
+        membership.status === 'active'
+      );
+    const completedApproval = application &&
+      application.status === 'approved' &&
+      application.personId === personId &&
+      application.groupId === groupId &&
+      application.reviewedBy === verifiedBy;
+    if (!pendingApproval && !completedApproval) {
+      fail('registration_approval_link_mismatch', 'Account link must belong to a verified registration application reviewed by an authorized group manager');
     }
     verificationRecord = { ...verificationRecord, applicationId, groupId };
   }
