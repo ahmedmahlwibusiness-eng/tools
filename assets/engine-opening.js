@@ -58,10 +58,10 @@ O.code=function(v,cell){
  return digits(s).replace(/[\s،,]/g,'').trim();
 };
 O.currency=function(v){
- var s=O.norm(v).replace(/\s/g,'').toUpperCase();
- if(!s)return'';
  var raw=String(v==null?'':v).trim().toUpperCase();
  if(CURRENCY[raw])return CURRENCY[raw];
+ var s=O.norm(v).replace(/\s/g,'').toUpperCase();
+ if(!s)return'';
  if(CURRENCY[s])return CURRENCY[s];
  if(/دولار.*قديم|قديم.*دولار|USD.?OLD|USN/.test(raw))return'USD-OLD';
  if(/دولار|\$/.test(s))return'USD';
