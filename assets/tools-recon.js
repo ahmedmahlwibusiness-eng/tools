@@ -54,7 +54,7 @@ async function xlsOpen(file){
 function reconTool(node){
   var st={
     mode:'two',f:[null,null],tol:'0',win:'off',skip:true,busy:false,
-    same:false,inv:'d',conflict:true,combo:'off',cmax:'3',fifo:false,
+    same:false,sameTouched:false,inv:'d',conflict:true,combo:'off',cmax:'3',fifo:false,
     splitCur:true,analysisMode:'local',aiConsent:false,pdfHow:'auto',tab:'sum',dateOrder:'auto',
     language:'auto',direction:'auto',documentType:'statement',hint:'',
     aiRes:null,names:[]
@@ -81,11 +81,16 @@ function reconTool(node){
       dateOrder:st.dateOrder,hint:st.hint
     };
   }
+  function effectiveSame(){
+    if(st.sameTouched)return st.same;
+    return st.mode==='two'&&!!(st.f[0]&&st.f[1]&&
+      st.f[0].layout==='customer-balance'&&st.f[1].layout==='customer-balance');
+  }
   function setRows(f,rows){
     rows=(rows||[]).map(function(r){return r.slice?r.slice():[]});
     f.rows=rows;
     var d=RC.detect(rows);
-    f.start=d.start;f.map=d.map;f.heads=d.heads;f.found=d.found;
+    f.start=d.start;f.map=d.map;f.heads=d.heads;f.found=d.found;f.layout=d.layout||'general';
     var w=0;rows.forEach(function(r){w=Math.max(w,r.length)});
     f.ncols=Math.min(40,w);
   }
@@ -94,7 +99,7 @@ function reconTool(node){
     var extension=String(file.name||'').toLowerCase().split('.').pop();
     if(['pdf','xlsx','xls','xlsm','csv','tsv'].indexOf(extension)<0)return toast('صيغة الملف غير مدعومة. اختر PDF أو Excel أو CSV أو TSV.');
     if(Number(file.size)>45*1024*1024)return toast('حجم الملف يتجاوز الحد الحالي البالغ 45 ميغابايت.');
-    st.f[i]=null;st.busy=true;res.hidden=true;st.aiRes=null;
+    st.f[i]=null;st.sameTouched=false;st.busy=true;res.hidden=true;st.aiRes=null;
     try{
       var f={name:file.name,kind:'',sheets:[],sheet:'',get:null,rows:[],notes:[]};
       if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
@@ -181,7 +186,9 @@ function reconTool(node){
         'تم تجهيز '+nonempty+' صف غير فارغ للمعالجة. لم تُحتسب الحركات محلياً.'
       }));
       pv.appendChild(el('p',{'class':'tgt-note',text:
-        mapped.length?'تلميحات الأعمدة المختارة: '+mapped.join(' · '):'لم تحدد أعمدة يدوياً؛ سيتم تحديد الأعمدة من الترويسات ومحتوى الصفوف.'
+        f.layout==='customer-balance'
+          ?'تم التعرف على كشف أرصدة العملاء: رقم العميل مرجع للمطابقة، اسم العميل بيان، وAc_Y عملة. سيُقارن المدين بالمدين والدائن بالدائن تلقائياً عند مقارنة كشفين من هذا النوع.'
+          :(mapped.length?'تلميحات الأعمدة المختارة: '+mapped.join(' · '):'لم تحدد أعمدة يدوياً؛ سيتم تحديد الأعمدة من الترويسات ومحتوى الصفوف.')
       }));
       var sample=f.rows.slice(Math.max(0,f.start>0?f.start-1:0),Math.min(f.rows.length,Math.max(0,f.start>0?f.start-1:0)+7));
       if(sample.length){
@@ -312,7 +319,7 @@ function reconTool(node){
   function exportAIReport(){
     var ai=st.aiRes||{},matches=ai.matches||[],left=ai.left||[],right=ai.right||[];
     var usedL={},usedR={},rejectedById={};
-    var rows=[],tol=Math.max(0,Number(st.tol)||0),same=!!st.same;
+    var rows=[],tol=Math.max(0,Number(st.tol)||0),same=!!(st.settings&&st.settings.same);
     function amount(v){var n=Number(v);return Number.isFinite(n)?n:0}
     function totals(items){
       return(items||[]).reduce(function(s,t){
@@ -386,7 +393,7 @@ function reconTool(node){
     var sheetRows=[
       ['تقرير مطابقة الحركات — الكشفان جنباً إلى جنب'],
       ['الكشف الأول: '+text(st.names[0]),'الكشف الثاني: '+text(st.names[1]||'—')],
-      ['المطابقات المؤكدة/المعتمدة: '+confirmed,'تحتاج مراجعة: '+pending,'مرفوضة: '+rejected,'غير مقابلة: '+(unmatchedLeft+unmatchedRight),'تاريخ التقرير: '+new Date().toISOString().slice(0,10)],
+      ['المطابقات المؤكدة/المعتمدة: '+confirmed,'تحتاج مراجعة: '+pending,'مرفوضة: '+rejected,'غير مقابلة: '+(unmatchedLeft+unmatchedRight),'اتجاه المطابقة: '+(same?'مدين مقابل مدين / دائن مقابل دائن':'مدين مقابل دائن'),'تاريخ التقرير: '+new Date().toISOString().slice(0,10)],
       ['رقم المطابقة','الحالة','نوع المطابقة','تاريخ الكشف الأول','مستند الكشف الأول','مرجع الكشف الأول','بيان الكشف الأول','عملة الأول','مدين الأول','دائن الأول','تاريخ الكشف الثاني','مستند الكشف الثاني','مرجع الكشف الثاني','بيان الكشف الثاني','عملة الثاني','مدين الثاني','دائن الثاني','الفارق','الملاحظة / سبب المطابقة']
     ].concat(rows);
     sheetRows.push([
@@ -407,6 +414,7 @@ function reconTool(node){
     }],{
       rtl:true,
       num:true,
+      textColumns:[0,4,5,11,12],
       title:'تقرير مطابقة الحركات',
       fileName:'تقرير مطابقة الحركات - '+(st.names[0]||'كشف').replace(/\\.[^.]+$/,'').slice(0,36)+'.xlsx'
     }).catch(function(e){toast('تعذّر إنشاء التقرير: '+(e&&e.message||''))});
@@ -562,7 +570,7 @@ function reconTool(node){
         b?{name:b.name,rows:b.rows,start:b.start,map:b.map,notes:b.notes||[]}:null;
       var settings={
         mode:st.mode,
-        same:st.same,
+        same:effectiveSame(),
         invoiceSide:st.inv==='c'?'credit':'debit',
         tolerance:+st.tol,
         amountWindow:st.win,
@@ -596,7 +604,7 @@ function reconTool(node){
       ],st.inv,function(v){st.inv=v})):
       lab('اتجاه المقابلة',sel([
         ['m','مدين ↔ دائن (حسابان متقابلان)'],['s','مدين ↔ مدين (مقارنة نسختين)']
-      ],st.same?'s':'m',function(v){st.same=v==='s'})),
+      ],effectiveSame()?'s':'m',function(v){st.same=v==='s';st.sameTouched=true})),
       lab('سماحية فرق المبلغ',sel([
         ['0','تطابق تام'],['0.01','0.01'],['0.05','0.05'],['0.5','0.50'],['1','1.00']
       ],st.tol,function(v){st.tol=v})),
