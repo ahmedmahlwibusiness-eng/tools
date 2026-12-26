@@ -413,7 +413,8 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         });
       }
       const claimUrl = new URL('/tools/platform-account-link.html', new URL(request.url).origin);
-      claimUrl.searchParams.set('token', token);
+      // Keep the bearer token in the URL fragment so it is not sent in HTTP requests or referrer headers.
+      claimUrl.hash = 'token=' + encodeURIComponent(token);
       return response(201, {
         ok: true,
         challengeId,
