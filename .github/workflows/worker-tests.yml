@@ -54,7 +54,7 @@ jobs:
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
           node --check assets/certificate.js
-          node --check worker/employee-goals-store.js
+          node --input-type=module --check < worker/employee-goals-store.js
           node --input-type=module --check < worker/index.js
           node --check sw.js
           node --check scripts/generate-vapid.mjs
