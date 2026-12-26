@@ -89,7 +89,7 @@ test("matching page defaults to conservative mode and keeps manual review contro
   assert.match(ui, /readHow=st\.analysisMode==='ai'\?'ai-all':'auto'/);
   assert.match(ui, /RC\.reconcileLocal/);
   assert.match(ui, /useAI&&!st\.aiConsent/);
-  assert.match(ui, /المطابقات المرفوضة/);
+  assert.match(ui, /name:'المطابقة الموحدة'/);
   assert.match(ui, /rejected\.map/);
   assert.match(ui, /45\*1024\*1024/);
 });
