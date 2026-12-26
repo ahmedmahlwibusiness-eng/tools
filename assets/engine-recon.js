@@ -96,12 +96,34 @@ RC.mapHead=function(t){var mp={};
   t.forEach(function(h,j){if(!h)return;for(var q=0;q<RC.ORD.length;q++){var f=RC.ORD[q];if(mp[f]==null&&RC.H[f].test(h)){mp[f]=j;return}}});
   if(mp.debit!=null||mp.credit!=null)delete mp.amount;return mp};
 RC.detect=function(rows){
+  /* كشف أرصدة العملاء: ترويسة متعددة الصفوف مع رقم العميل والاسم ورمز العملة */
+  var customerLimit=Math.min(rows.length,20);
+  for(var ch=0;ch<customerLimit;ch++){
+    var h1=rows[ch]||[],h2=rows[ch+1]||[],idCols=[],nameCol=-1,curCol=-1,dc=-1,cc=-1;
+    function ht(v){return String(v==null?'':v).trim().replace(/\s+/g,' ')}
+    for(var cj=0;cj<Math.max(h1.length,h2.length);cj++){
+      var top=ht(h1[cj]),bottom=ht(h2[cj]),combined=(top+' '+bottom).trim();
+      if(/رقم\s*العميل/i.test(top))idCols.push(cj);
+      if(/اسم\s*العميل/i.test(top))nameCol=cj;
+      if(/^(?:AC[_\s-]?Y|العملة|عملة|CURRENCY)$/i.test(top))curCol=cj;
+      if(RC.H.debit.test(combined))dc=cj;
+      if(RC.H.credit.test(combined))cc=cj;
+    }
+    if(idCols.length&&nameCol>=0&&curCol>=0&&dc>=0&&cc>=0&&dc!==cc){
+      var cm=RC.blank(),customerHeads=[];
+      cm.ref=idCols.length>1?idCols[1]:idCols[0];
+      cm.desc=nameCol;cm.cur=curCol;cm.debit=dc;cm.credit=cc;
+      for(var cj2=0;cj2<Math.max(h1.length,h2.length);cj2++)
+        customerHeads[cj2]=[ht(h1[cj2]),ht(h2[cj2])].filter(Boolean).join(' / ');
+      return{start:ch+2,map:cm,heads:customerHeads,found:true,layout:'customer-balance'};
+    }
+  }
   var best={s:-1,i:0,span:1,mp:{},t:[]},lim=Math.min(rows.length,80);
   function texts(i,span){var t=[];for(var k=0;k<span&&i+k<rows.length;k++)(rows[i+k]||[]).forEach(function(c,j){if(typeof c==='string'&&c.trim())t[j]=((t[j]||'')+' '+c).trim()});return t}
   for(var i=0;i<lim;i++)for(var span=1;span<=2;span++){var t=texts(i,span),mp=RC.mapHead(t),s=Object.keys(mp).length+((mp.debit!=null||mp.credit!=null)?2:0);if(s>best.s)best={s:s,i:i,span:span,mp:mp,t:t}}
-  if(best.s<3)return{start:0,map:RC.blank(),heads:[],found:false};
+  if(best.s<3)return{start:0,map:RC.blank(),heads:[],found:false,layout:'general'};
   var m=RC.blank();for(var k in best.mp)m[k]=best.mp[k];
-  return{start:best.i+best.span,map:m,heads:best.t,found:true}};
+  return{start:best.i+best.span,map:m,heads:best.t,found:true,layout:'general'}};
 
 /* ---------- تحويل صفوف الملف إلى حركات (مع سجل بكل ما لم يُقرأ) ---------- */
 RC.extract=function(f,fi,o){
@@ -110,7 +132,7 @@ RC.extract=function(f,fi,o){
   function blankish(v){return String(v==null?'':v).replace(/[\s \-–—_.]+/g,'')===''}
   o=o||{};
   var amtMode=(m.debit<0&&m.credit<0),dateOrd=o.dateOrder==='dmy'?'DMY':o.dateOrder==='mdy'?'MDY':RC.detectDateOrder(rows.slice(f.start),m.date);
-  var TOT=/إجمالي|اجمالي|الاجمالي|الإجمالي|مجموع|المجموع|الرصيد|\btotal\b|\bbalance\b/i,OPEN=/رصيد\s*(افتتاحي|سابق|مرحل|اول|أول|الافتتاح)|opening\s*balance|brought\s*forward|balance\s*b\/?f/i;
+  var TOT=/(?:^|[\s:：])(?:إجمالي|اجمالي|الاجمالي|الإجمالي|المجموع|مجموع)(?=$|[\s:：])|(?:^|[\s:：])الرصيد(?:\s|$|[:：])|\btotal\b|\bbalance\b/i,OPEN=/رصيد\s*(افتتاحي|سابق|مرحل|اول|أول|الافتتاح)|opening\s*balance|brought\s*forward|balance\s*b\/?f/i;
   for(i=f.start;i<rows.length;i++){var r=rows[i];if(!r)continue;
     var rawD=cell(r,m.debit),rawC=cell(r,m.credit),rawA=amtMode?cell(r,m.amount):'';
     if((typeof rawD==='string'&&RC.H.debit.test(rawD)&&RC.amt(rawD)==null)||(typeof rawC==='string'&&RC.H.credit.test(rawC)&&RC.amt(rawC)==null))continue; /* ترويسة مكررة */
@@ -132,7 +154,7 @@ RC.extract=function(f,fi,o){
     if(cre!=null&&cre!==0)push(cre>0?'c':'d',cre);
     if(am!=null&&am!==0)push(am>0?'d':'c',am)}
   /* تكرار محتمل داخل الملف نفسه */
-  var seen={};ents.forEach(function(e){var k=[e.date?e.date.getTime():'',e.dir,e.c,e.doc,e.ref,e.desc].join('|');if(seen[k]){e.duplicate=true;seen[k].duplicate=true;warn.push({k:'dup',f:fi,r:e.r,t:'حركة مكررة محتملة (مطابقة للصف '+seen[k].r+' في كل الحقول) — تُراجع قبل الاعتماد'});}else seen[k]=e});
+  var seen={};ents.forEach(function(e){var k=[e.date?e.date.getTime():'',e.dir,e.c,e.cur,e.doc,e.ref,e.desc].join('|');if(seen[k]){e.duplicate=true;seen[k].duplicate=true;warn.push({k:'dup',f:fi,r:e.r,t:'حركة مكررة محتملة (مطابقة للصف '+seen[k].r+' في كل الحقول) — تُراجع قبل الاعتماد'});}else seen[k]=e});
   /* مقارنة المجاميع المطبوعة بالمحسوبة (مجموع القسم أو المجموع التراكمي) */
   if(o.skip&&ctl.printed.length){var prevR=0;
     var tt=function(a,dir){var s=0;a.forEach(function(e){if(e.dir===dir)s+=e.c});return s};
