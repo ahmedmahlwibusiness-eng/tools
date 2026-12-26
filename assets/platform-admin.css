@@ -342,3 +342,25 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .pp-registration-app-actions .btn{width:100%}
  .pp-registration-invite-panel>.btn{width:100%}
 }
+
+/* System-owner delegation of group registration management */
+.pp-registration-manager-delegation{display:grid;gap:.75rem;padding:.9rem;border:1px solid color-mix(in srgb,var(--c1) 25%,var(--line));border-radius:15px;background:color-mix(in srgb,var(--c1) 3%,var(--card))}
+.pp-registration-manager-delegation-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem}
+.pp-registration-manager-delegation-head strong{font-size:.9rem}
+.pp-registration-manager-delegation-head p{margin:.22rem 0 0;color:var(--muted);font-size:.77rem;line-height:1.75}
+.pp-registration-manager-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.pp-registration-manager-identity{display:grid;gap:.2rem;min-width:0}
+.pp-registration-manager-identity strong{font-size:.84rem}
+.pp-registration-manager-identity small{font-size:.7rem;color:var(--muted)}
+.pp-registration-manager-control{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.pp-registration-manager-status{font-size:.72rem;font-weight:900;white-space:nowrap}
+.pp-registration-manager-status.enabled{color:#187344}
+.pp-registration-manager-status.disabled{color:var(--muted)}
+.pp-registration-manager-control .btn{min-height:36px;padding:.4rem .8rem;border-radius:10px;font-size:.74rem;font-weight:900}
+.pp-registration-manager-control .btn.danger{background:#fff0f0;color:#a32c2c;border:1px solid #efc2c2}
+@media(max-width:620px){
+ .pp-registration-manager-delegation-head{flex-direction:column}
+ .pp-registration-manager-row{align-items:flex-start;flex-direction:column}
+ .pp-registration-manager-control{width:100%;justify-content:space-between}
+ .pp-registration-manager-control .btn{flex:1}
+}
