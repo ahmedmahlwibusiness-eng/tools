@@ -422,6 +422,7 @@ test("compatibility export includes source balance audit and read warnings sheet
     assert.ok(captured.sheets.includes("تدقيق التوازن"));
     assert.ok(captured.sheets.includes("تقرير السلامة"));
     assert.ok(captured.sheets.includes("ملاحظات القراءة"));
+    assert.ok(captured.sheets.includes("اقليم عدن"));
     const quality=captured.workbook.Sheets["تقرير السلامة"].rows;
     assert.ok(quality.some(row=>row[0]==="سلامة تغطية السجلات"&&row[1]==="ناجح"));
   }finally{
