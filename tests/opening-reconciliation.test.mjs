@@ -249,3 +249,44 @@ test("unreadable amounts and unknown currencies are warned and excluded from aut
     delete globalThis.XLSX;
   }
 });
+
+
+test("split employee advances are grouped before a matching segment is consumed individually", () => {
+  const old = record({
+    category:"سلف وعهد الموظفين",
+    code:"OLD-EMP-7",
+    name:"احمد محمد علي",
+    debit:30000,
+    credit:0,
+    net:30000
+  });
+  const fresh = [
+    record({category:"سلف وعهد الموظفين",code:"EMP-7",name:"احمد محمد علي",debit:30000,credit:0,net:30000}),
+    record({category:"سلف وعهد الموظفين",code:"EMP-7",name:"احمد محمد علي",debit:0,credit:0,net:0,row:3})
+  ];
+  const result = OR.match([old], fresh);
+  const aggregate = result.matches.find(x => x.kind === "group" && x.status === "مطابق إجمالاً");
+  assert.ok(aggregate);
+  assert.equal(aggregate.fresh.length, 2);
+  assert.equal(result.matches.some(x => x.fresh.length === 1 && x.fresh[0].net === 30000), false);
+});
+
+test("reversed debit and credit on a split employee advance is linked only as a difference for review", () => {
+  const old = record({
+    category:"سلف وعهد الموظفين",
+    code:"OLD-EMP-8",
+    name:"احمد محمد علي",
+    debit:30000,
+    credit:0,
+    net:30000
+  });
+  const fresh = [
+    record({category:"سلف وعهد الموظفين",code:"EMP-8",name:"احمد محمد علي",debit:0,credit:15000,net:-15000}),
+    record({category:"سلف وعهد الموظفين",code:"EMP-8",name:"احمد محمد علي",debit:0,credit:15000,net:-15000,row:3})
+  ];
+  const result = OR.match([old], fresh);
+  const reversed = result.matches.find(x => x.kind === "reverse-group");
+  assert.ok(reversed);
+  assert.equal(reversed.status, "فرق في الرصيد");
+  assert.equal(reversed.fresh.length, 2);
+});
