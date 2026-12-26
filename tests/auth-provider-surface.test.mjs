@@ -235,7 +235,7 @@ test('floating settings combine member password reset, internal password change,
 
 
 test('tool pages provide a visible return-to-tools link in the header', () => {
-  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','overtime-beta.html','forms-center.html','team-tasks.html','custody.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'budget.html','budget-reports.html','chat.html','whiteboard.html','certificate-designer.html','account-tree.html','academy.html','transfer-memos.html','overtime.html','overtime-beta.html','forms-center.html','team-tasks.html','employee-goals.html','custody.html'].indexOf(here)>=0;"));
   assert.ok(core.includes("var backTools=isToolPage?el('a',{'class':'btn btn-back-tools',href:'./'"));
   assert.ok(core.includes("title:'العودة إلى قائمة الأدوات'"));
   assert.ok(core.includes("text:'العودة إلى الأدوات'"));

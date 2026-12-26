@@ -13,12 +13,13 @@ var labels={
  overtime:'نظام الأجر الإضافي',
  transfer_memos:'مذكرات التحويل',
  employee_academy:'أكاديمية تطوير الموظفين',
- forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',employee_custody:'إدارة عهد الموظفين',employee_custody:'إدارة عهد الموظفين',
+ forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',employee_custody:'إدارة عهد الموظفين',employee_goals:'منظومة الأهداف والإنجازات',
 };
 var internalToolLabels={transfer_memos:'مذكرات التحويل',overtime:'نظام الأجر الإضافي',employee_academy:'أكاديمية تطوير الموظفين'};
 internalToolLabels.account_tree='صانع شجرة دليل الحسابات';
 internalToolLabels.forms_center='مركز النماذج والمستندات';
 internalToolLabels.team_tasks='إدارة التكليفات المشتركة';
+internalToolLabels.employee_goals='منظومة الأهداف والإنجازات';
 internalToolLabels.employee_custody='إدارة عهد الموظفين';
 
 var memoSignLabels={
@@ -29,7 +30,7 @@ var memoSignLabels={
 };
 var aiIds=['ai_workspace'];
 var memoSignIds=['memo_sign_accounts','memo_sign_audit','memo_sign_finance','memo_sign_management'];
-var access={schemaVersion:2,defaults:{ai_workspace:false,ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true,team_tasks:false,employee_custody:false},users:{},userNames:{}};
+var access={schemaVersion:2,defaults:{ai_workspace:false,ai_assistant:false,ai_writer:false,ai_report:false,ai_translate:false,ai_summarize:false,ai_self:false,ai_ideas:false,ai_proofread:false,pdf:true,ocr:true,rec:true,account_tree:false,budget:false,whiteboard:false,certificates:false,transfer_memos:false,overtime:false,employee_academy:true,forms_center:true,team_tasks:false,employee_custody:false,employee_goals:false},users:{},userNames:{}};
 var registeredUsers=[],memberRequests=[],internalUserRequests=[],nextUserPage=null,adminToken='',usersLoading=false,accessDirty=false;
 var adminContext=null,managementAccess={schemaVersion:1,users:{}},managementUsers=[],managementDirty=false;
 var reminders=[],editingReminderId='';
@@ -40,7 +41,7 @@ var systemModuleLabels={
  ai_workspace:'المساعد الذكي',
  pdf:'تحويل PDF إلى Excel',ocr:'استخراج النص من الصور',rec:'مطابقة الملفات',
  account_tree:'صانع شجرة دليل الحسابات',budget:'الموازنة التقديرية',whiteboard:'استوديو الإبداع والتخطيط الذكي',
- certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل',forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة'
+ certificates:'مصمم الشهادات',transfer_memos:'مذكرات التحويل',forms_center:'مركز النماذج والمستندات',team_tasks:'إدارة التكليفات المشتركة',employee_goals:'منظومة الأهداف والإنجازات'
 };
 
 var base=String((window.TGC||{})['رابط خادم الذكاء الاصطناعي']||'').trim();while(base.charAt(base.length-1)==='/')base=base.slice(0,-1);
@@ -301,7 +302,7 @@ function renderMemberRequests(){
    var scopeBox=document.createElement('div');scopeBox.className='admin-grid';
    var scopeTitle=document.createElement('strong');scopeTitle.textContent='تفويضات المساعد';scopeBox.appendChild(scopeTitle);
    var scopeInputs=[];
-   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)'],['manage_team_tasks','إدارة التكليفات المشتركة ومراجعتها']].forEach(function(item){
+   [['manage_tool_permissions','إدارة صلاحيات أدوات الموظفين'],['manage_academy_managers','إدارة مديري الأكاديمية'],['manage_system_intelligence','فحص النظام وإعداد تقارير التشخيص (قراءة فقط)'],['manage_team_tasks','إدارة التكليفات المشتركة ومراجعتها'],['manage_employee_goals','إدارة الأهداف ومؤشرات الأداء ضمن القسم']].forEach(function(item){
     var label=document.createElement('label');label.className='admin-check';var input=document.createElement('input');input.type='checkbox';input.value=item[0];input.checked=(user.assistantScopes||[]).includes(item[0]);label.appendChild(input);label.appendChild(document.createTextNode(item[1]));scopeBox.appendChild(label);scopeInputs.push(input);
    });
    var scopeSave=document.createElement('button');scopeSave.type='button';scopeSave.className='btn';scopeSave.textContent='حفظ تفويضات المساعد';

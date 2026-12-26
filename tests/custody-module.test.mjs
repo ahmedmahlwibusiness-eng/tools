@@ -17,7 +17,7 @@ test("employee custody is a separately permission-gated Center tool", () => {
   assert.match(worker, /isToolAllowed\(identity\.email \|\| "", "employee_custody"/);
   assert.match(worker, /employee_custody: false/);
   assert.match(core, /id:'employee_custody',t:'إدارة عهد الموظفين'/);
-  assert.ok(core.includes("'team-tasks.html','custody.html'].indexOf(here)>=0;"));
+  assert.ok(core.includes("'team-tasks.html','employee-goals.html','custody.html'].indexOf(here)>=0;"));
   assert.match(admin, /employee_custody:'إدارة عهد الموظفين'/);
   assert.match(admin, /employee_custody:false/);
 });

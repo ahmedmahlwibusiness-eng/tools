@@ -77,6 +77,10 @@ class_name = "TeamTaskStore"
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
 
+[[durable_objects.bindings]]
+name = "EMPLOYEE_GOALS_STORE"
+class_name = "EmployeeGoalsStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TransferTicketStore"]
@@ -156,6 +160,10 @@ class_name = "TeamTaskStore"
 name = "CUSTODY_STORE"
 class_name = "CustodyStore"
 
+[[previews.durable_objects.bindings]]
+name = "EMPLOYEE_GOALS_STORE"
+class_name = "EmployeeGoalsStore"
+
 [assets]
 directory = "../"
 base_path = "/tools"
@@ -174,3 +182,7 @@ new_sqlite_classes = ["TeamTaskStore"]
 [[migrations]]
 tag = "v7"
 new_sqlite_classes = ["CustodyStore"]
+
+[[migrations]]
+tag = "v8"
+new_sqlite_classes = ["EmployeeGoalsStore"]

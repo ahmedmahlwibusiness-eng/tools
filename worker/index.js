@@ -2,7 +2,8 @@
 import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 import { CustodyStore } from "./custody-store.js";
-export { CustodyStore };
+import { EmployeeGoalsStore } from "./employee-goals-store.js";
+export { CustodyStore, EmployeeGoalsStore };
 
 export function isValidIsoDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -348,7 +349,7 @@ const INTERNAL_RESET_TTL_SECONDS = 30 * 60;
 const INTERNAL_PASSWORD_ITERATIONS = 100000;
 const AI_TOOL_IDS = ["ai_workspace", "ai_assistant", "ai_writer", "ai_report", "ai_translate", "ai_summarize", "ai_self", "ai_ideas", "ai_proofread"];
 // Overtime access is individually granted by the system administrator to selected accounts.
-const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks", "employee_custody"];
+const TOOL_IDS = [...AI_TOOL_IDS, "pdf", "ocr", "rec", "account_tree", "budget", "whiteboard", "certificates", "transfer_memos", "overtime", "employee_academy", "forms_center", "team_tasks", "employee_custody", "employee_goals"];
 const MEMO_SIGN_PERMISSION_IDS = ["memo_sign_accounts", "memo_sign_audit", "memo_sign_finance", "memo_sign_management"];
 const ACCESS_PERMISSION_IDS = [...TOOL_IDS];
 const TRANSFER_MEMO_ACTION_PERMISSION_IDS = [
@@ -1003,7 +1004,7 @@ async function isToolAllowed(email, id, access, env, identity, internalAccess, s
       if (Object.prototype.hasOwnProperty.call(ownInternal, id)) return ownInternal[id] === true;
       return AI_TOOL_IDS.some(legacyId => legacyId !== id && ownInternal[legacyId] === true);
     }
-    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks"));
+    return ownInternal[id] === true || (id === "employee_academy" && hasAssistantScope(identity, "manage_academy_managers")) || (id === "team_tasks" && hasAssistantScope(identity, "manage_team_tasks")) || (id === "employee_goals" && hasAssistantScope(identity, "manage_employee_goals"));
   }
   if (isAdmin(email, env, identity)) return true;
   const own = access.users[email] || {};
@@ -1520,7 +1521,7 @@ async function readOrganizationDirectory(env) {
   const saved = env.ACCESS_KV ? await env.ACCESS_KV.get(ORGANIZATION_DIRECTORY_KEY, "json") : null;
   return normalizeOrganizationDirectory(saved || { departments: [], jobTitles: [], specializations: [] });
 }
-const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers", "manage_system_intelligence", "manage_team_tasks"];
+const ASSISTANT_SCOPE_IDS = ["manage_tool_permissions", "manage_organization_directory", "manage_academy_managers", "manage_system_intelligence", "manage_team_tasks", "manage_employee_goals"];
 export function cleanAssistantScopes(input) {
   if (!Array.isArray(input)) return [];
   return [...new Set(input.filter(scope => ASSISTANT_SCOPE_IDS.includes(scope)))];
@@ -2335,7 +2336,7 @@ function cleanAccessInput(data) {
   for (const id of ACCESS_PERMISSION_IDS) {
     if (typeof data.defaults?.[id] === "boolean") defaults[id] = data.defaults[id];
     else if (AI_TOOL_IDS.includes(id)) defaults[id] = data.defaults?.ai === true && legacyMode === "all";
-    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks"].includes(id) ? false : true;
+    else defaults[id] = ["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks", "employee_goals"].includes(id) ? false : true;
   }
   const users = {};
   for (const [rawEmail, rawPerms] of Object.entries(data.users || {})) {
@@ -2625,6 +2626,25 @@ async function teamTaskStoreCommand(env, payload) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(result.error || "تعذّر تنفيذ عملية التكليف.");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+
+async function employeeGoalsStoreCommand(env, payload) {
+  if (!env.EMPLOYEE_GOALS_STORE) throw new Error("مخزن الأهداف والإنجازات غير مربوط بخادم الأدوات.");
+  const id = env.EMPLOYEE_GOALS_STORE.idFromName("central-employee-goals-v1");
+  const stub = env.EMPLOYEE_GOALS_STORE.get(id);
+  const response = await stub.fetch("https://employee-goals.internal/command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload || {})
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "تعذر تنفيذ عملية الهدف.");
     error.status = response.status;
     throw error;
   }
@@ -5882,6 +5902,220 @@ const origin = request.headers.get("Origin") || "";
         return json(cleaned, 200, cors);
       } catch (error) {
         return json({ error: { message: error.message || "تعذّر حفظ المهام." } }, 400, cors);
+      }
+    }
+
+    // Employee goals: isolated Durable Object storage with server-side role and department checks.
+    if (url.pathname === "/api/employee-goals" || url.pathname.startsWith("/api/employee-goals/")) {
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
+      if (!env.EMPLOYEE_GOALS_STORE) return json({ error: { message: "مخزن الأهداف غير مربوط بالخادم." } }, 503, cors);
+      try {
+        const access = await readAccess(env);
+        const internalAccess = auth.internal === true ? await readInternalAccess(env) : null;
+        const allowed = await isToolAllowed(auth.email || "", "employee_goals", access, env, auth, internalAccess);
+        if (!allowed) return json({ error: { message: "لم تُمنح حسابك صلاحية استخدام منظومة الأهداف." } }, 403, cors);
+
+        const actor = chatActor(auth);
+        const globalManager = isAdmin(auth.email || "", env, auth);
+        const assistantManager = hasAssistantScope(auth, "manage_employee_goals");
+        const manager = globalManager || assistantManager;
+        const managerDepartment = assistantManager && !globalManager ? String(actor.department || "").trim() : "";
+        if (assistantManager && !globalManager && !managerDepartment) {
+          return json({ error: { message: "لا يمكن تفعيل إدارة الأهداف قبل تحديد القسم في الملف الوظيفي للمساعد." } }, 403, cors);
+        }
+        const canManageGoal = goal => globalManager || (
+          assistantManager && goal && goal.level !== "company" && teamTaskDepartmentAllowed(goal, managerDepartment)
+        );
+        const canViewGoal = goal => {
+          if (!goal) return false;
+          if (globalManager || goal.level === "company") return true;
+          if (assistantManager && teamTaskDepartmentAllowed(goal, managerDepartment)) return true;
+          if (actor.key && (goal.assignee && goal.assignee.key === actor.key || goal.createdBy && goal.createdBy.key === actor.key)) return true;
+          return !!(actor.department && goal.level === "department" &&
+            String(goal.department || "").trim().toLocaleLowerCase() === String(actor.department).trim().toLocaleLowerCase());
+        };
+        const path = url.pathname;
+
+        if (path === "/api/employee-goals" && request.method === "GET") {
+          const result = await employeeGoalsStoreCommand(env, { command: "list" });
+          const visible = (result.goals || []).filter(canViewGoal);
+          let people = [];
+          if (manager) {
+            const directory = await listTrackedUsers(env, null);
+            people = (directory.users || []).map(person => person.internal ? {
+              key: "i:" + String(person.username || "").toLowerCase(),
+              displayName: String(person.displayName || person.username || "مستخدم"),
+              username: String(person.username || ""),
+              department: String(person.department || ""),
+              jobTitle: String(person.jobTitle || "")
+            } : {
+              key: "f:" + String(person.uid || ""),
+              displayName: String(person.displayName || person.email || "مستخدم"),
+              email: String(person.email || ""),
+              department: String(person.department || ""),
+              jobTitle: String(person.jobTitle || "")
+            }).filter(person => person.key.length > 2 && (
+              globalManager || String(person.department || "").trim().toLocaleLowerCase() === managerDepartment.toLocaleLowerCase()
+            ));
+          }
+          return json({ goals: visible, people, permissions: { manager, globalManager, scopeDepartment: managerDepartment, actor } }, 200, cors);
+        }
+
+        if (path === "/api/employee-goals" && request.method === "POST") {
+          const body = await request.json();
+          if (!body || typeof body !== "object") return json({ error: { message: "بيانات الهدف غير صحيحة." } }, 400, cors);
+          const requestedLevel = String(body.level || "personal");
+          if (!manager && requestedLevel !== "personal") {
+            return json({ error: { message: "يمكن للموظف إنشاء أهدافه الشخصية فقط." } }, 403, cors);
+          }
+          if (assistantManager && !globalManager && requestedLevel === "company") {
+            return json({ error: { message: "إدارة الأهداف على مستوى الشركة متاحة لمسؤول النظام فقط." } }, 403, cors);
+          }
+
+          let assignee = actor;
+          if (manager && body.assigneeKey && body.assigneeKey !== actor.key) {
+            const directory = await listTrackedUsers(env, null);
+            const target = (directory.users || []).find(person =>
+              person.internal
+                ? "i:" + String(person.username || "").toLowerCase() === String(body.assigneeKey)
+                : "f:" + String(person.uid || "") === String(body.assigneeKey)
+            );
+            if (!target) return json({ error: { message: "الموظف المحدد غير موجود أو حسابه غير نشط." } }, 400, cors);
+            if (assistantManager && !globalManager &&
+                String(target.department || "").trim().toLocaleLowerCase() !== managerDepartment.toLocaleLowerCase()) {
+              return json({ error: { message: "لا يمكن إسناد هدف إلى موظف خارج القسم المفوض." } }, 403, cors);
+            }
+            assignee = target.internal ? {
+              key: "i:" + String(target.username).toLowerCase(),
+              username: String(target.username),
+              displayName: String(target.displayName || target.username),
+              department: String(target.department || ""),
+              jobTitle: String(target.jobTitle || "")
+            } : {
+              key: "f:" + String(target.uid),
+              email: String(target.email || ""),
+              displayName: String(target.displayName || target.email || "مستخدم"),
+              department: String(target.department || ""),
+              jobTitle: String(target.jobTitle || "")
+            };
+          }
+
+          const data = { ...body };
+          data.level = manager ? requestedLevel : "personal";
+          if (assistantManager && !globalManager) data.department = managerDepartment;
+          else if (!manager) data.department = String(actor.department || "");
+          else data.department = String(body.department || assignee.department || "");
+          if (data.level === "department" && data.department &&
+              assignee.department && data.department.trim().toLocaleLowerCase() !== assignee.department.trim().toLocaleLowerCase()) {
+            return json({ error: { message: "يجب أن يتبع الموظف المسؤول الإدارة المحددة للهدف." } }, 400, cors);
+          }
+          if (data.level === "department" && !data.department) {
+            return json({ error: { message: "حدد الإدارة أو القسم للهدف." } }, 400, cors);
+          }
+          if (data.level === "company" && !globalManager) {
+            return json({ error: { message: "إنشاء أهداف الشركة متاح لمسؤول النظام فقط." } }, 403, cors);
+          }
+          if (data.parentGoalId) {
+            const parent = await employeeGoalsStoreCommand(env, { command: "get", id: String(data.parentGoalId) });
+            if (!canViewGoal(parent.goal)) return json({ error: { message: "الهدف الرئيسي غير موجود أو لا تملك صلاحية الاطلاع عليه." } }, 403, cors);
+          }
+          const created = await employeeGoalsStoreCommand(env, { command: "create", data, actor, assignee });
+          await recordInternalAudit(env, auth, "employee_goal_created", String(created.goal && created.goal.id || ""));
+          if (assignee.key !== actor.key) {
+            try {
+              await appendAppNotification(env, assignee.key, {
+                eventKey: "employee-goal:" + created.goal.id + ":assigned",
+                title: "هدف جديد",
+                message: "تم إسناد هدف إليك: " + created.goal.title,
+                sourceLabel: "الأهداف والإنجازات",
+                url: "./employee-goals.html",
+                actor
+              });
+            } catch {}
+          }
+          return json({ ok: true, goal: created.goal }, 201, cors);
+        }
+
+        const match = /^\/api\/employee-goals\/([^/]+)(?:\/(submit|review|delete))?$/.exec(path);
+        if (!match) return json({ error: { message: "مسار الهدف غير موجود." } }, 404, cors);
+        const id = decodeURIComponent(match[1]);
+        const action = match[2] || "";
+
+        if (!action && request.method === "GET") {
+          const result = await employeeGoalsStoreCommand(env, { command: "get", id });
+          if (!canViewGoal(result.goal)) return json({ error: { message: "الهدف غير موجود أو لا تملك صلاحية عرضه." } }, 404, cors);
+          return json({ goal: result.goal, permissions: { manager: canManageGoal(result.goal), actor } }, 200, cors);
+        }
+
+        if (!action && request.method === "PATCH") {
+          const current = await employeeGoalsStoreCommand(env, { command: "get", id });
+          const goal = current.goal;
+          const canManage = canManageGoal(goal);
+          if (!goal || (!canManage && (!goal.assignee || goal.assignee.key !== actor.key))) {
+            return json({ error: { message: "لا تملك صلاحية تحديث هذا الهدف." } }, 403, cors);
+          }
+          const body = await request.json();
+          if (!canManage && Object.keys(body || {}).some(key => !["progress", "actualValue", "updateNote"].includes(key))) {
+            return json({ error: { message: "يمكن للموظف تحديث الإنجاز والملاحظات فقط." } }, 403, cors);
+          }
+          const updated = await employeeGoalsStoreCommand(env, { command: "update", id, data: body, actor, manager: canManage });
+          return json({ ok: true, goal: updated.goal }, 200, cors);
+        }
+
+        if (action === "submit" && request.method === "POST") {
+          const current = await employeeGoalsStoreCommand(env, { command: "get", id });
+          if (!current.goal || !current.goal.assignee || current.goal.assignee.key !== actor.key) {
+            return json({ error: { message: "إرسال الإنجاز للمراجعة متاح للموظف المسؤول عن الهدف فقط." } }, 403, cors);
+          }
+          const submitted = await employeeGoalsStoreCommand(env, { command: "submit", id, actor });
+          if (submitted.goal.createdBy && submitted.goal.createdBy.key !== actor.key) {
+            try {
+              await appendAppNotification(env, submitted.goal.createdBy.key, {
+                eventKey: "employee-goal:" + id + ":review:" + submitted.goal.revision,
+                title: "هدف بانتظار المراجعة",
+                message: "أرسل الموظف إنجاز الهدف «" + submitted.goal.title + "» للمراجعة.",
+                sourceLabel: "الأهداف والإنجازات",
+                url: "./employee-goals.html",
+                actor
+              });
+            } catch {}
+          }
+          return json({ ok: true, goal: submitted.goal }, 200, cors);
+        }
+
+        if (action === "review" && request.method === "POST") {
+          const current = await employeeGoalsStoreCommand(env, { command: "get", id });
+          if (!canManageGoal(current.goal)) return json({ error: { message: "لا تملك صلاحية مراجعة هدف خارج نطاق إدارتك." } }, 403, cors);
+          const body = await request.json();
+          const reviewed = await employeeGoalsStoreCommand(env, { command: "review", id, data: body, actor });
+          if (reviewed.goal.assignee && reviewed.goal.assignee.key !== actor.key) {
+            try {
+              await appendAppNotification(env, reviewed.goal.assignee.key, {
+                eventKey: "employee-goal:" + id + ":decision:" + reviewed.goal.revision,
+                title: reviewed.goal.status === "approved" ? "تم اعتماد الهدف" : "أعيد الهدف للتحديث",
+                message: reviewed.goal.reviewNote || "تم تحديث حالة الهدف.",
+                sourceLabel: "الأهداف والإنجازات",
+                url: "./employee-goals.html",
+                actor
+              });
+            } catch {}
+          }
+          return json({ ok: true, goal: reviewed.goal }, 200, cors);
+        }
+
+        if (action === "delete" && request.method === "POST") {
+          const current = await employeeGoalsStoreCommand(env, { command: "get", id });
+          if (!canManageGoal(current.goal)) return json({ error: { message: "لا تملك صلاحية أرشفة هدف خارج نطاق إدارتك." } }, 403, cors);
+          const archived = await employeeGoalsStoreCommand(env, { command: "delete", id, actor });
+          await recordInternalAudit(env, auth, "employee_goal_archived", id);
+          return json({ ok: true, goal: archived.goal }, 200, cors);
+        }
+
+        return json({ error: { message: "الطريقة غير مدعومة لهذا المسار." } }, 405, cors);
+      } catch (error) {
+        return json({ error: { message: error.message || "تعذر تنفيذ عملية الهدف." } }, Number(error.status) || 400, cors);
       }
     }
 
