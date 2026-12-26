@@ -633,7 +633,9 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
 
     return response(404, { error: { code: 'preview_route_not_found', message: 'مسار إدارة المنصة غير موجود.' } });
   } catch (error) {
-    console.error('[platform-core-preview-api]', error && error.stack || error);
+    if (String(env.PLATFORM_CORE_PREVIEW_DEBUG_ERRORS || '') === '1') {
+      console.error('[platform-core-preview-api]', error && error.stack || error);
+    }
     return response(errorStatus(error), publicError(error));
   }
 }
