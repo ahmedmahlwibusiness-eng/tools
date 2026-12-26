@@ -16,7 +16,8 @@ const customerRows = [
   [5003, "بن دول للحديد - فرع سيئون/05407351", 5003, "$$", 28442.15, ""],
   [5002, "محلات حسان حسني قاسم", 5002, "ري", 1200, ""],
   [5003, "بن دول للحديد - فرع سيئون/05407351", 5003, "درهم", "", 75.8],
-  [51365, "مجموعة ماجد الحبيشي - سقطرى رس", 51365, "رس", 6.08, ""]
+  [51365, "مجموعة ماجد الحبيشي - سقطرى رس", 51365, "رس", 6.08, ""],
+  [51400, "مجموعه الاتحاد/علي احمد هندي رس", 51400, "رس", "", 945.5]
 ];
 
 function customerSource(name) {
@@ -61,9 +62,9 @@ test("customer balance reconciliation preserves customer identity and currency a
   const right = customerSource("العملاء - النظام الجديد.xlsx");
   const result = RC.reconcileLocal(left, right, baseSettings);
 
-  assert.equal(result.left.length, 5);
-  assert.equal(result.right.length, 5);
-  assert.equal(result.matches.length, 5);
+  assert.equal(result.left.length, 6);
+  assert.equal(result.right.length, 6);
+  assert.equal(result.matches.length, 6);
   assert.ok(result.matches.every(item => item.status === "confirmed"));
   assert.equal(result.unmatched_left.length, 0);
   assert.equal(result.unmatched_right.length, 0);
@@ -89,7 +90,8 @@ test("customer names beginning with مجموعة are not skipped as total rows",
   const left = customerSource("كشف العملاء.xlsx");
   const extracted = RC.extract(left, 0, {skip: true, audit: true, dateOrder: "auto"});
   assert.ok(extracted.ents.some(item => item.ref === "51365"));
-  assert.ok(!extracted.warn.some(item => item.r === 9 && item.k === "skip"));
+  assert.ok(extracted.ents.some(item => item.ref === "51400"));
+  assert.ok(!extracted.warn.some(item => [9, 10].includes(item.r) && item.k === "skip"));
 });
 
 test("reconciliation defaults same-side comparison for two customer balance files and preserves identifier text in Excel", async () => {
