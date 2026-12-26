@@ -314,3 +314,37 @@ test("dashboard model preserves separate debit and credit totals for grouped mat
   assert.equal(model.rows[0].newNet,18900);
   assert.equal(model.rows[0].difference,0);
 });
+
+
+test("ExcelJS fallback export builds the dashboard workbook including the differences sheet", async () => {
+  const old = record({id:"old-export", debit:10000, credit:0, net:10000});
+  const fresh = record({id:"new-export", code:"N-EXPORT", debit:9000, credit:0, net:9000});
+  const result = OR.match([old], [fresh]);
+  const originalXLSX = globalThis.XLSX;
+  const captured = {sheets:[],filename:null};
+  globalThis.XLSX = {
+    utils: {
+      book_new: () => ({SheetNames:[],Sheets:{}}),
+      aoa_to_sheet: rows => ({rows}),
+      book_append_sheet: (wb, sheet, name) => {
+        wb.SheetNames.push(name);
+        wb.Sheets[name] = sheet;
+        captured.sheets.push(name);
+      }
+    },
+    writeFile: (wb, filename) => {
+      captured.filename = filename;
+      captured.workbook = wb;
+    }
+  };
+  try {
+    await OR.export(result, [], []);
+    assert.ok(captured.sheets.includes("لوحة المعلومات"));
+    assert.ok(captured.sheets.includes("الفوارق"));
+    assert.ok(captured.sheets.includes("الخلاصة"));
+    assert.equal(captured.filename, "تقرير_مطابقة_الأرصدة_لوحة_تفاعلية.xlsx");
+  } finally {
+    if (originalXLSX === undefined) delete globalThis.XLSX;
+    else globalThis.XLSX = originalXLSX;
+  }
+});
