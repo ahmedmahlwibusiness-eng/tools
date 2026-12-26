@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const BASE = String((window.TGC || {})['رابط خادم الذكاء الاصطناعي'] || '').replace(/\/+$/, '');
   const API = '/api/platform-core/preview';
-  const state = { token: '', snapshot: null, revision: 0, busy: false, wizardSteps: {} };
+  const state = { token: '', snapshot: null, revision: 0, busy: false, wizardSteps: {}, linkInvitations: {} };
 
   const ACTIONS = [
     ['tool.open', 'فتح الأداة'],
@@ -162,14 +162,79 @@
       const accountCount = state.snapshot.personAccountLinks.filter((link) =>
         link.personId === person.personId && link.status === 'active'
       ).length;
-      target.appendChild(el('div', { className: 'pp-person-row' }, [
+      const entry = el('div', { className: 'pp-person-entry' });
+      const row = el('div', { className: 'pp-person-row' }, [
         el('div', {}, [
           el('strong', { text: person.displayName }),
           el('br'),
           el('small', { text: person.personId })
         ]),
-        el('span', { className: 'pp-chip', text: accountCount ? 'مرتبط بحساب' : 'لم يربط بحساب دخول' })
-      ]));
+        el('span', { className: 'pp-chip ' + (accountCount ? 'pp-link-chip-done' : 'pp-link-chip-pending'),
+          text: accountCount ? 'مرتبط بحساب دخول' : 'لم يربط بحساب دخول' })
+      ]);
+      if (!accountCount) {
+        const actions = el('div', { className: 'pp-person-link-actions' });
+        const invitation = state.linkInvitations[person.personId];
+        const issueButton = button(invitation ? 'إنشاء رابط جديد' : 'إنشاء رابط ربط', async () => {
+          if (state.busy) return;
+          issueButton.disabled = true;
+          try {
+            const result = await api('/account-link-challenges', 'POST', { personId: person.personId });
+            state.linkInvitations[person.personId] = {
+              claimUrl: result.claimUrl,
+              expiresAt: result.expiresAt,
+              challengeId: result.challengeId
+            };
+            state.revision = result.revision;
+            $('pp-revision').textContent = 'إصدار البيانات: ' + state.revision;
+            renderPeople();
+            say('تم إنشاء رابط ربط مؤقت للشخص ' + person.displayName + '. أرسله إليه ليكمل الربط من حسابه.', 'ok');
+          } catch (error) {
+            say(error.message, 'bad');
+            issueButton.disabled = false;
+          }
+        }, 'primary');
+        actions.appendChild(issueButton);
+        entry.append(row, actions);
+        if (invitation) {
+          const linkInput = el('input', {
+            className: 'pp-link-invitation-input',
+            value: invitation.claimUrl,
+            readonly: true,
+            ariaLabel: 'رابط ربط الحساب المؤقت'
+          });
+          const copyButton = button('نسخ الرابط', async () => {
+            try {
+              if (window.TG && typeof TG.copy === 'function') {
+                await TG.copy(invitation.claimUrl);
+              } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(invitation.claimUrl);
+              } else {
+                linkInput.focus();
+                linkInput.select();
+                document.execCommand('copy');
+              }
+              say('تم نسخ الرابط. أرسله إلى صاحب الحساب ليكمل الربط خلال 15 دقيقة.', 'ok');
+            } catch {
+              linkInput.focus();
+              linkInput.select();
+              say('حدد الرابط وانسخه يدوياً.', 'bad');
+            }
+          });
+          copyButton.classList.add('pp-link-copy-button');
+          entry.appendChild(el('div', { className: 'pp-link-invitation' }, [
+            el('div', { className: 'pp-link-invitation-copy' }, [
+              el('strong', { text: 'رابط الربط صالح لمدة 15 دقيقة' }),
+              el('span', { text: 'لا تستخدمه لحسابك أنت. أرسله إلى الشخص المطلوب ليفتحه بعد تسجيل الدخول بحسابه الشخصي.' })
+            ]),
+            linkInput,
+            copyButton
+          ]));
+        }
+      } else {
+        entry.appendChild(row);
+      }
+      target.appendChild(entry);
     });
   }
 
