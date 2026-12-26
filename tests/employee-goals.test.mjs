@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { EmployeeGoalsStore } from "../worker/employee-goals-store.js";
+import { cleanAssistantScopes, hasAssistantScope } from "../worker/index.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 function memoryStorage() {
@@ -133,6 +134,13 @@ test("store caps event history and validates IDs for retrieval", async () => {
   assert.equal((await list.json()).goals.length, 205);
 });
 
+
+test("employee goals department delegation is limited to assistant accounts", () => {
+  assert.deepEqual(cleanAssistantScopes(["manage_employee_goals", "manage_employee_goals", "other"]), ["manage_employee_goals"]);
+  assert.equal(hasAssistantScope({internal:true,role:"assistant",assistantScopes:["manage_employee_goals"]}, "manage_employee_goals"), true);
+  assert.equal(hasAssistantScope({internal:true,role:"user",assistantScopes:["manage_employee_goals"]}, "manage_employee_goals"), false);
+});
+
 test("Worker, catalog, page, admin and Worker binding expose the separate goals tool", async () => {
   const [worker, core, admin, page, config, tests] = await Promise.all([
     read("../worker/index.js"),
@@ -145,6 +153,8 @@ test("Worker, catalog, page, admin and Worker binding expose the separate goals 
   assert.ok(worker.includes('"employee_goals"'));
   assert.ok(worker.includes("/api/employee-goals"));
   assert.ok(worker.includes("EMPLOYEE_GOALS_STORE"));
+  assert.ok(worker.includes('hasAssistantScope(auth, "manage_employee_goals")'));
+  assert.ok(worker.includes('canManageGoal'));
   assert.ok(core.includes("id:'employee_goals'"));
   assert.ok(core.includes("employee-goals.html"));
   assert.ok(admin.includes("employee_goals"));
