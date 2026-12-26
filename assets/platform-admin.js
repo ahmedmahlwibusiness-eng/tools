@@ -375,6 +375,11 @@
       ]),
       el('span', { className: 'pp-chip', text: registrationManagers.length + ' مدير مرشح' })
     ]));
+    const managerWorkspaceLink = el('a', {
+      className: 'pp-registration-manager-page-link',
+      href: 'platform-registration-manager.html',
+      text: 'رابط صفحة مدير التسجيل المفوض'
+    });
     if (!registrationManagers.length) {
       managerDelegationPanel.appendChild(el('div', {
         className: 'pp-empty',
@@ -425,6 +430,7 @@
         managerDelegationPanel.appendChild(row);
       });
     }
+    managerDelegationPanel.appendChild(managerWorkspaceLink);
     memberBody.appendChild(managerDelegationPanel);
 
     memberBody.appendChild(renderChips(
