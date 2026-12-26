@@ -60,7 +60,8 @@ test("local reconciliation confirms only a strong reference with matching curren
     direction: true,
     amount: true,
     positive_amounts: true,
-    distinct_source_rows: true
+    distinct_source_rows: true,
+    duplicate_free: true
   });
   assert.equal(result.unmatched_left.length, 0);
   assert.equal(result.unmatched_right.length, 0);
