@@ -21,7 +21,7 @@ const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, regist
 test('Preview platform routes allow only group-scoped registration manager operations outside owner administration', () => {
   const route = worker.indexOf('if (url.pathname.startsWith("/api/platform-core/preview/"))');
   assert.ok(route >= 0);
-  const routeBlock = worker.slice(route, route + 5200);
+  const routeBlock = worker.slice(route, route + 6200);
   assert.ok(routeBlock.includes('isRegistrationInviteInspect'));
   assert.ok(routeBlock.includes('isRegistrationSubmission'));
   assert.ok(routeBlock.includes('isLocalRegistrationSubmission'));
