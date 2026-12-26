@@ -2,7 +2,7 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const BASE = String((window.TGC || {})['رابط خادم الذكاء الاصطناعي'] || '').replace(/\\/+$/, '');
+  const BASE = String((window.TGC || {})['رابط خادم الذكاء الاصطناعي'] || '').replace(/\/+$/, '');
   const API = '/api/platform-core/preview';
   let token = new URLSearchParams(String(location.hash || '').replace(/^#/, '')).get('token') || '';
   let targetPersonName = '';
