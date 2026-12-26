@@ -610,56 +610,357 @@ O.summary=function(result){
   exact:counts['مطابق تماماً']||0,renamed:counts['مطابق باختلاف الاسم']||0,aggregate:counts['مطابق إجمالاً']||0,
   difference:counts['فرق في الرصيد']||0,zero:counts['رصيد صفري لم يرحل']||0,oldOnly:counts['لم يرحل']||0,newOnly:counts['في الجديد فقط']||0};
 };
-O.export=function(result,controls,names){
- var un=O.unmatched(result),pairs=result.matches,all=[];
- pairs.forEach(function(p){
-  var o=p.old,n=p.fresh,ol=sumNet(o),nl=sumNet(n),base=o[0]||n[0]||{};
-  all.push([base.category||'',n.map(function(x){return x.region}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i}).join(' + ')||'لم يرحل',base.currency||'',
-   o.map(function(x){return x.code}).join(' + '),o.map(function(x){return x.name}).join(' + '),
-   o.reduce(function(s,x){return s+x.debit},0)/100,o.reduce(function(s,x){return s+x.credit},0)/100,
-   n.map(function(x){return x.code}).join(' + '),n.map(function(x){return x.name}).join(' + '),
-   n.reduce(function(s,x){return s+x.debit},0)/100,n.reduce(function(s,x){return s+x.credit},0)/100,
-   (o.reduce(function(s,x){return s+x.debit},0)-n.reduce(function(s,x){return s+x.debit},0))/100,
-   (o.reduce(function(s,x){return s+x.credit},0)-n.reduce(function(s,x){return s+x.credit},0))/100,
-   (ol-nl)/100,p.status,p.kind,p.note]);
+
+O.dashboardModel=function(result){
+ var statuses=['مطابق تماماً','مطابق باختلاف الاسم','مطابق إجمالاً','رصيد صفري لم يرحل','فرق في الرصيد','لم يرحل','في الجديد فقط'];
+ var categories={},regions={},currencies={},statusCounts={};
+ function total(list,key){return list.reduce(function(sum,x){return sum+Number(x[key]||0)},0)}
+ var rows=(result.matches||[]).map(function(p){
+  var old=p.old||[],fresh=p.fresh||[],base=old[0]||fresh[0]||{};
+  var regs=fresh.map(function(x){return x.region}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i});
+  var row={
+   category:base.category||'أخرى',region:regs.join(' + ')||'لم يرحل',currency:base.currency||'غير محددة',
+   status:p.status,oldDebit:total(old,'debit')/100,oldCredit:total(old,'credit')/100,
+   newDebit:total(fresh,'debit')/100,newCredit:total(fresh,'credit')/100,
+   oldNet:sumNet(old)/100,newNet:sumNet(fresh)/100,
+   difference:(sumNet(old)-sumNet(fresh))/100,
+   oldCode:old.map(function(x){return x.code}).join(' + '),
+   oldName:old.map(function(x){return x.name}).join(' + '),
+   newCode:fresh.map(function(x){return x.code}).join(' + '),
+   newName:fresh.map(function(x){return x.name}).join(' + '),note:p.note||'',kind:p.kind||''
+  };
+  categories[row.category]=true;regions[row.region]=true;currencies[row.currency]=true;
+  statusCounts[row.status]=(statusCounts[row.status]||0)+1;
+  return row;
  });
- var reviewRows=[];
- result.review.filter(function(x){return !x.resolved}).forEach(function(x){x.candidates.forEach(function(n){reviewRows.push([x.id,x.old[0].code,x.old[0].name,x.old[0].currency,x.old[0].net/100,n.region,n.code,n.name,n.net/100,x.reason])})});
- var controlRows=(controls||[]).map(function(x){return[x.source,x.region||'',x.sheet||'',x.code,x.name,x.currency,x.mainNet/100,x.detailNet/100,x.difference/100,x.note]});
- var wb=g.XLSX.utils.book_new();
- function sheet(name,rows,widths){
-  var ws=g.XLSX.utils.aoa_to_sheet(rows);ws['!cols']=(widths||[]).map(function(w){return{wch:w}});
-  ws['!views']=[{rightToLeft:true}];g.XLSX.utils.book_append_sheet(wb,ws,name);
- }
- var s=O.summary(result),dash=[
-  ['تقرير مطابقة الأرصدة الافتتاحية'],
-  ['عدد حسابات النظام القديم',s.oldCount],['عدد حسابات النظام الجديد',s.newCount],
-  ['مطابق تماماً',s.exact],['مطابق باختلاف الاسم',s.renamed],['مطابق إجمالاً',s.aggregate],
-  ['فرق في الرصيد',s.difference],['رصيد صفري لم يرحل',s.zero],['لم يرحل',s.oldOnly],['في الجديد فقط',s.newOnly],
-  ['مرشحات تنتظر المراجعة',s.review],['تاريخ التقرير',new Date().toISOString().slice(0,10)]
- ];
- sheet('لوحة المعلومات',dash,[38,24]);
- sheet('الخلاصة',[['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','نوع المطابقة','ملاحظة']].concat(all),[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,20,52]);
- var diff=all.filter(function(r){return r[14]==='فرق في الرصيد'||r[14]==='لم يرحل'||r[14]==='في الجديد فقط'});
- sheet('الفوارق',[['الفئة','الإقليم','العملة','اسم الحساب','مدين القديم','مدين الجديد','فرق المدين','دائن القديم','دائن الجديد','فرق الدائن','صافي القديم','صافي الجديد','صافي الفارق','الحالة','ملاحظة']].concat(diff.map(function(r){
-  return[r[0],r[1],r[2],r[4]||r[8],r[5],r[9],r[11],r[6],r[10],r[12],r[5]-r[6],r[9]-r[10],r[13],r[14],r[16]];
- })),[26,18,12,42,16,16,16,16,16,16,16,16,16,22,52]);
- var controlRowsFull=(controls||[]).map(function(x){return[
-  x.source,x.region||'',x.sheet||'',x.code,x.name,x.currency,
-  (x.mainDebit||0)/100,(x.detailDebit||0)/100,(x.debitDifference||0)/100,
-  (x.mainCredit||0)/100,(x.detailCredit||0)/100,(x.creditDifference||0)/100,
-  (x.mainNet||0)/100,(x.detailNet||0)/100,(x.difference||0)/100,x.note
- ]});
- sheet('مطابقة الرقابية',[['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','البيان']].concat(controlRowsFull),[22,16,28,22,38,12,16,16,14,16,16,14,16,16,14,52]);
- sheet('مرشحات للمراجعة',[['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة']].concat(reviewRows),[12,18,38,12,16,18,18,38,16,56]);
- sheet('النظام القديم',[['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف']].concat(result.old.map(function(x){return[x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]})),[26,18,42,12,16,16,16,28,10]);
- sheet('النظام الجديد',[['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف']].concat(result.fresh.map(function(x){return[x.region,x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]})),[18,26,18,42,12,16,16,16,28,10]);
- var uRows=[['المصدر','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف']];
- un.old.forEach(function(x){uRows.push(['قديم',x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
- un.fresh.forEach(function(x){uRows.push(['جديد — '+x.region,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
- sheet('غير المقابل',uRows,[22,18,42,12,16,28,10]);
- try{g.XLSX.writeFile(wb,'تقرير_مطابقة_الأرصدة.xlsx')}catch(e){throw new Error('تعذر إنشاء ملف Excel: '+e.message)}
+ return{
+  rows:rows,statuses:statuses,
+  categories:Object.keys(categories).sort(),regions:Object.keys(regions).sort(),
+  currencies:Object.keys(currencies).sort(),statusCounts:statusCounts,
+  oldCount:(result.old||[]).length,newCount:(result.fresh||[]).length
+ };
 };
+O.export=async function(result,controls,names){
+ var model=O.dashboardModel(result),rows=model.rows;
+ var un=O.unmatched(result),controlList=controls||result.controls||[];
+ var reviewRows=[];
+ (result.review||[]).filter(function(x){return !x.resolved}).forEach(function(x){
+  (x.candidates||[]).forEach(function(n){
+   var o=(x.old||[])[0]||{};
+   reviewRows.push([x.id,o.code||'',o.name||'',o.currency||'',(o.net||0)/100,n.region||'',n.code||'',n.name||'',(n.net||0)/100,x.reason||'']);
+  });
+ });
+ var allRows=rows.map(function(r){
+  return[r.category,r.region,r.currency,r.oldCode,r.oldName,r.oldDebit,r.oldCredit,
+   r.newCode,r.newName,r.newDebit,r.newCredit,
+   r.oldDebit-r.newDebit,r.oldCredit-r.newCredit,r.difference,r.status,r.kind,r.note];
+ });
+ var controlRows=controlList.map(function(x){
+  return[x.source||'',x.region||'',x.sheet||'',x.code||'',x.name||'',x.currency||'',
+   (x.mainDebit||0)/100,(x.detailDebit||0)/100,(x.debitDifference||0)/100,
+   (x.mainCredit||0)/100,(x.detailCredit||0)/100,(x.creditDifference||0)/100,
+   (x.mainNet||0)/100,(x.detailNet||0)/100,(x.difference||0)/100,
+   x.amountValid===false?'غير مكتملة':'مكتملة',x.note||''];
+ });
+ var oldRows=(result.old||[]).map(function(x){return[x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]});
+ var newRows=(result.fresh||[]).map(function(x){return[x.region,x.category,x.code,x.name,x.currency,x.debit/100,x.credit/100,x.net/100,x.sheet,x.row]});
+ var unmatchedRows=[];
+ un.old.forEach(function(x){unmatchedRows.push(['قديم',x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
+ un.fresh.forEach(function(x){unmatchedRows.push(['جديد — '+x.region,x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
+ var currencies=model.currencies,categories=model.categories,regions=model.regions;
+ var statusList=model.statuses;
+ var countStatus=function(st){return rows.filter(function(r){return r.status===st}).length};
+ function makeExcelJS(){
+  var wb=new g.ExcelJS.Workbook();
+  wb.creator='مركز الأدوات';wb.subject='مطابقة الأرصدة الافتتاحية';
+  wb.title='تقرير مطابقة الأرصدة الافتتاحية';
+  wb.calcProperties={calcMode:'auto',fullCalcOnLoad:true,forceFullCalc:true};
+  var navy='FF143577',blue='FF1D4799',dark='FF1F4E78',sky='FF6F93D6',red='FFE3202A';
+  var paleBlue='FFDCE5F5',paleGreen='FFE2EFDA',paleYellow='FFFFF2CC',paleRed='FFFCE4D6',zebra='FFF7F9FC',border='FFD0D7E2';
+  var thin={style:'thin',color:{argb:border}};
+  var tableBorder={top:thin,left:thin,bottom:thin,right:thin};
+  function formatHeader(ws,row,from,to){
+   for(var c=from;c<=to;c++){
+    var cell=ws.getCell(row,c);cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:dark}};
+    cell.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+    cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};cell.border=tableBorder;
+   }
+   ws.getRow(row).height=28;
+  }
+  function addSheet(name,headers,data,widths){
+   var ws=wb.addWorksheet(name,{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
+   ws.addRow(headers);
+   (data||[]).forEach(function(r){ws.addRow(r)});
+   formatHeader(ws,1,1,headers.length);
+   ws.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,(data||[]).length+1),column:headers.length}};
+   widths.forEach(function(w,i){ws.getColumn(i+1).width=w});
+   for(var ri=2;ri<=(data||[]).length+1;ri++){
+    var row=ws.getRow(ri);
+    row.eachCell({includeEmpty:true},function(cell){
+     cell.font={name:'Arial',size:10,color:{argb:'FF1F2937'}};
+     cell.border=tableBorder;
+     cell.alignment={vertical:'center',wrapText:false};
+     if(ri%2===1)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:zebra}};
+    });
+   }
+   return ws;
+  }
+  var ws=wb.addWorksheet('لوحة المعلومات',{views:[{rightToLeft:true,showGridLines:false}]});
+  ws.mergeCells('A1:L2');ws.getCell('A1').value='لوحة مطابقة الأرصدة الافتتاحية';
+  ws.getCell('A1').font={name:'Arial',size:22,bold:true,color:{argb:'FFFFFFFF'}};
+  ws.getCell('A1').alignment={horizontal:'right',vertical:'middle'};
+  for(var rr=1;rr<=2;rr++)for(var cc=1;cc<=12;cc++)ws.getCell(rr,cc).fill={type:'pattern',pattern:'solid',fgColor:{argb:navy}};
+  ws.mergeCells('A3:L3');ws.getCell('A3').value='النظام القديم مقابل ملفات الأقاليم الجديدة — تتحدث المؤشرات عند تغيير عوامل التصفية';
+  ws.getCell('A3').font={name:'Arial',size:11,color:{argb:'FFFFFFFF'}};
+  ws.getCell('A3').alignment={horizontal:'right'};
+  for(var cc2=1;cc2<=12;cc2++)ws.getCell(3,cc2).fill={type:'pattern',pattern:'solid',fgColor:{argb:navy}};
+  ws.getRow(1).height=27;ws.getRow(2).height=20;ws.getRow(3).height=24;
+  var filters=[
+   {label:'الفئة',cell:'B6',name:'OpeningCategories',list:categories},
+   {label:'الإقليم',cell:'D6',name:'OpeningRegions',list:regions},
+   {label:'العملة',cell:'F6',name:'OpeningCurrencies',list:currencies},
+   {label:'الحالة',cell:'H6',name:'OpeningStatuses',list:statusList}
+  ];
+  filters.forEach(function(f,i){
+   var col=1+i*2;ws.getCell(5,col).value=f.label;
+   ws.getCell(5,col).font={name:'Arial',size:10,bold:true,color:{argb:navy}};
+   ws.getCell(5,col).alignment={horizontal:'center'};
+   ws.getCell(f.cell).value='الكل';
+   ws.getCell(f.cell).fill={type:'pattern',pattern:'solid',fgColor:{argb:paleBlue}};
+   ws.getCell(f.cell).font={name:'Arial',size:10,bold:true,color:{argb:blue}};
+   ws.getCell(f.cell).alignment={horizontal:'center'};
+   ws.getCell(f.cell).border=tableBorder;
+  });
+  var helper=wb.addWorksheet('حسابات_اللوحة',{views:[{rightToLeft:true}]});
+  var helperHeaders=['الفئة','الإقليم','العملة','الحالة','مدين القديم','دائن القديم','مدين الجديد','دائن الجديد','صافي القديم','صافي الجديد','صافي الفارق','رقم القديم','اسم القديم','رقم الجديد','اسم الجديد','ملاحظة','داخل التصفية','بدون تصفية الحالة'];
+  helper.addRow(helperHeaders);
+  var helperData=rows.map(function(r){return[r.category,r.region,r.currency,r.status,r.oldDebit,r.oldCredit,r.newDebit,r.newCredit,r.oldNet,r.newNet,r.difference,r.oldCode,r.oldName,r.newCode,r.newName,r.note]});
+  helperData.forEach(function(r){helper.addRow(r)});
+  var helperEnd=Math.max(2,helperData.length+1);
+  var catOptions=['الكل'].concat(categories),regOptions=['الكل'].concat(regions),curOptions=['الكل'].concat(currencies),stOptions=['الكل'].concat(statusList);
+  function optionColumn(col,values){
+   values.forEach(function(v,i){helper.getCell(i+2,col).value=v});
+   var letter=g.XLSX.utils.encode_col?g.XLSX.utils.encode_col(col-1):String.fromCharCode(64+col);
+   return letter+'$2:$'+letter+'$'+(values.length+1);
+  }
+  var catRange=optionColumn(19,catOptions),regRange=optionColumn(20,regOptions),curRange=optionColumn(21,curOptions),statusRange=optionColumn(22,stOptions);
+  if(wb.definedNames&&wb.definedNames.add){
+   wb.definedNames.add('OpeningCategories',"'حسابات_اللوحة'!$S$2:$S$"+(catOptions.length+1));
+   wb.definedNames.add('OpeningRegions',"'حسابات_اللوحة'!$T$2:$T$"+(regOptions.length+1));
+   wb.definedNames.add('OpeningCurrencies',"'حسابات_اللوحة'!$U$2:$U$"+(curOptions.length+1));
+   wb.definedNames.add('OpeningStatuses',"'حسابات_اللوحة'!$V$2:$V$"+(stOptions.length+1));
+  }
+  filters.forEach(function(f){
+   try{ws.getCell(f.cell).dataValidation={type:'list',allowBlank:false,formulae:[f.name],showErrorMessage:true,errorTitle:'قيمة غير مسموحة',error:'اختر قيمة من القائمة.'}}catch(e){}
+  });
+  var baseRange="'حسابات_اللوحة'!$R$2:$R$"+helperEnd;
+  var keepRange="'حسابات_اللوحة'!$Q$2:$Q$"+helperEnd;
+  var aRange="'حسابات_اللوحة'!$A$2:$A$"+helperEnd;
+  var bRange="'حسابات_اللوحة'!$B$2:$B$"+helperEnd;
+  var cRange="'حسابات_اللوحة'!$C$2:$C$"+helperEnd;
+  var dRange="'حسابات_اللوحة'!$D$2:$D$"+helperEnd;
+  var eRange="'حسابات_اللوحة'!$E$2:$E$"+helperEnd;
+  var fRange="'حسابات_اللوحة'!$F$2:$F$"+helperEnd;
+  var gRange="'حسابات_اللوحة'!$G$2:$G$"+helperEnd;
+  var hRange="'حسابات_اللوحة'!$H$2:$H$"+helperEnd;
+  var iRange="'حسابات_اللوحة'!$I$2:$I$"+helperEnd;
+  var jRange="'حسابات_اللوحة'!$J$2:$J$"+helperEnd;
+  var criteria=[
+   [aRange,'IF($B$6="الكل","*",$B$6)'],
+   [bRange,'IF($D$6="الكل","*",$D$6)'],
+   [cRange,'IF($F$6="الكل","*",$F$6)'],
+   [dRange,'IF($H$6="الكل","*",$H$6)']
+  ];
+  function countFormula(status){
+   var f='COUNTIFS('+keepRange+',1';
+   if(status)f+=','+dRange+',"'+status.replace(/"/g,'""')+'"';
+   return f+')';
+  }
+  function countWithBase(status){
+   var f='COUNTIFS('+baseRange+',1';
+   if(status)f+=','+dRange+',"'+status.replace(/"/g,'""')+'"';
+   return f+')';
+  }
+  function countFiltered(extraRange,extraValue){
+   var f='COUNTIFS('+keepRange+',1';
+   if(extraRange)f+=','+extraRange+',"'+String(extraValue).replace(/"/g,'""')+'"';
+   return f+')';
+  }
+  var totalF=countFormula(null),exactF=countFormula('مطابق تماماً');
+  var renamedF=countFormula('مطابق باختلاف الاسم'),aggregateF=countFormula('مطابق إجمالاً');
+  var zeroF=countFormula('رصيد صفري لم يرحل'),diffF=countFormula('فرق في الرصيد');
+  var oldOnlyF=countFormula('لم يرحل'),newOnlyF=countFormula('في الجديد فقط');
+  var kpis=[
+   ['A8:B8','A9:B10','إجمالي أسطر التصفية',totalF,blue,'#,##0'],
+   ['C8:D8','C9:D10','مطابق تماماً',exactF,'FF1D4799','#,##0'],
+   ['E8:F8','E9:F10','مطابق بالاسم / إجمالاً','('+renamedF+'+'+aggregateF+')',sky,'#,##0'],
+   ['G8:H8','G9:H10','الفوارق وغير المرحل','('+diffF+'+'+oldOnlyF+'+'+newOnlyF+')',red,'#,##0'],
+   ['I8:J8','I9:J10','أرصدة صفرية',zeroF,'FF7C838E','#,##0'],
+   ['K8:L8','K9:L10','نسبة المطابقة','IFERROR(('+exactF+'+'+renamedF+'+'+aggregateF+')/('+totalF+'),0)',navy,'0.0%']
+  ];
+  kpis.forEach(function(k){
+   ws.mergeCells(k[0]);ws.mergeCells(k[1]);
+   var hc=ws.getCell(k[0].split(':')[0]),vc=ws.getCell(k[1].split(':')[0]);
+   hc.value=k[2];hc.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+   hc.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+   vc.value={formula:k[3]};vc.font={name:'Arial',size:21,bold:true,color:{argb:k[4]}};
+   vc.alignment={horizontal:'center',vertical:'middle'};vc.numFmt=k[5];
+   var bounds=g.XLSX.utils.decode_range?g.XLSX.utils.decode_range(k[0]):null;
+   var m=k[0].split(':')[0],m2=k[1].split(':')[0];
+   [hc,vc].forEach(function(cell){cell.border=tableBorder});
+   hc.fill={type:'pattern',pattern:'solid',fgColor:{argb:blue}};
+   vc.fill={type:'pattern',pattern:'solid',fgColor:{argb:paleBlue}};
+  });
+  ws.getRow(8).height=24;ws.getRow(9).height=28;ws.getRow(10).height=24;
+  ws.mergeCells('A12:D12');ws.getCell('A12').value='توزيع الحالات حسب التصفية';
+  ws.mergeCells('F12:J12');ws.getCell('F12').value='صافي الأرصدة حسب العملة';
+  ws.getCell('A12').font={name:'Arial',size:12,bold:true,color:{argb:navy}};
+  ws.getCell('F12').font={name:'Arial',size:12,bold:true,color:{argb:navy}};
+  var statusHeaders=['الحالة','العدد','النسبة','المؤشر'];
+  statusHeaders.forEach(function(v,i){ws.getCell(13,i+1).value=v});
+  formatHeader(ws,13,1,4);
+  statusList.forEach(function(st,i){
+   var rr=14+i;ws.getCell(rr,1).value=st;ws.getCell(rr,2).value={formula:countWithBase(st)};
+   ws.getCell(rr,3).value={formula:'IFERROR(B'+rr+'/SUM(B$14:B$20),0)'};
+   ws.getCell(rr,3).numFmt='0.0%';ws.getCell(rr,4).value={formula:'REPT("■",MIN(30,ROUND(B'+rr+'/MAX(1,MAX(B$14:B$20))*30,0)))'};
+   ws.getCell(rr,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:st==='فرق في الرصيد'||st==='لم يرحل'||st==='في الجديد فقط'?paleRed:paleGreen}};
+   for(var cc=1;cc<=4;cc++){ws.getCell(rr,cc).border=tableBorder;ws.getCell(rr,cc).alignment={vertical:'center',wrapText:true}}
+  });
+  try{ws.addConditionalFormatting({ref:'B14:B20',rules:[{type:'dataBar',priority:1,color:'FF1D4799',gradient:true}]})}catch(e){}
+  ['العملة','صافي القديم','صافي الجديد','الفارق'].forEach(function(v,i){ws.getCell(13,6+i).value=v});
+  formatHeader(ws,13,6,9);
+  currencies.forEach(function(cur,i){
+   var rr=14+i;ws.getCell(rr,6).value=cur;
+   ws.getCell(rr,7).value={formula:'SUMIFS('+iRange+','+keepRange+',1,'+cRange+',$F'+rr+')'};
+   ws.getCell(rr,8).value={formula:'SUMIFS('+jRange+','+keepRange+',1,'+cRange+',$F'+rr+')'};
+   ws.getCell(rr,9).value={formula:'G'+rr+'-H'+rr};
+   for(var cc2=6;cc2<=9;cc2++){ws.getCell(rr,cc2).border=tableBorder;ws.getCell(rr,cc2).numFmt='#,##0.00;[Red]-#,##0.00;-'}
+  });
+  var catStart=23;
+  ws.mergeCells('A22:J22');ws.getCell('A22').value='نتائج المطابقة حسب الفئة';
+  ws.getCell('A22').font={name:'Arial',size:12,bold:true,color:{argb:navy}};
+  var catStatusHeaders=['الفئة'].concat(statusList).concat(['الإجمالي','نسبة المطابقة']);
+  catStatusHeaders.forEach(function(v,i){ws.getCell(catStart,i+1).value=v});
+  formatHeader(ws,catStart,1,catStatusHeaders.length);
+  categories.forEach(function(cat,i){
+   var rr=catStart+1+i;ws.getCell(rr,1).value=cat;
+   statusList.forEach(function(st,jj){
+    var col=2+jj,cl=g.XLSX.utils.encode_col?g.XLSX.utils.encode_col(col-1):String.fromCharCode(64+col);
+    ws.getCell(rr,col).value={formula:'COUNTIFS('+keepRange+',1,'+aRange+',$A'+rr+','+dRange+','+cl+'$'+catStart+')'};
+    ws.getCell(rr,col).numFmt='#,##0';
+   });
+   var totalCol=2+statusList.length,rateCol=totalCol+1;
+   ws.getCell(rr,totalCol).value={formula:'SUM(B'+rr+':H'+rr+')'};
+   ws.getCell(rr,rateCol).value={formula:'IFERROR((C'+rr+'+D'+rr+')/'+g.XLSX.utils.encode_col(totalCol-1)+rr+',0)'};
+   ws.getCell(rr,rateCol).numFmt='0.0%';
+   for(var cc3=1;cc3<=rateCol;cc3++)ws.getCell(rr,cc3).border=tableBorder;
+  });
+  ws.getRow(22).height=22;
+  var regionStart=catStart+categories.length+3;
+  ws.mergeCells('A'+regionStart+':D'+regionStart);ws.getCell('A'+regionStart).value='توزيع النتائج حسب الإقليم';
+  ws.getCell('A'+regionStart).font={name:'Arial',size:12,bold:true,color:{argb:navy}};
+  var regHdr=regionStart+1;
+  ['الإقليم','إجمالي الأسطر','مطابق','غير مطابق'].forEach(function(v,i){ws.getCell(regHdr,i+1).value=v});
+  formatHeader(ws,regHdr,1,4);
+  regions.forEach(function(reg,i){
+   var rr=regHdr+1+i;ws.getCell(rr,1).value=reg;
+   ws.getCell(rr,2).value={formula:'COUNTIFS('+keepRange+',1,'+bRange+',$A'+rr+')'};
+   ws.getCell(rr,3).value={formula:'COUNTIFS('+keepRange+',1,'+bRange+',$A'+rr+','+dRange+', "مطابق تماماً")+COUNTIFS('+keepRange+',1,'+bRange+',$A'+rr+','+dRange+', "مطابق باختلاف الاسم")+COUNTIFS('+keepRange+',1,'+bRange+',$A'+rr+','+dRange+', "مطابق إجمالاً")'};
+   ws.getCell(rr,4).value={formula:'B'+rr+'-C'+rr};
+   for(var cc4=1;cc4<=4;cc4++)ws.getCell(rr,cc4).border=tableBorder;
+  });
+  try{ws.addConditionalFormatting({ref:'B'+(regHdr+1)+':B'+(regHdr+regions.length),rules:[{type:'dataBar',priority:1,color:'FF6F93D6',gradient:true}]})}catch(e){}
+  ws.mergeCells('F'+regionStart+':L'+regionStart);ws.getCell('F'+regionStart).value='تفاصيل الحسابات: ورقة «تفاصيل اللوحة» تعرض أول 300 سطر وتستجيب لعوامل التصفية.';
+  ws.getCell('F'+regionStart).font={name:'Arial',size:10,bold:true,color:{argb:navy}};
+  for(var ci=1;ci<=12;ci++)ws.getColumn(ci).width=ci===1?26:(ci===5?3:ci===6?13:15);
+  ws.getColumn(4).width=22;ws.getColumn(10).width=18;ws.getColumn(11).width=18;ws.getColumn(12).width=18;
+  var last=helperEnd;
+  helperData.forEach(function(r,i){
+   var hr=i+2;
+   var base='AND(OR(\\'لوحة المعلومات\\'!$B$6="الكل",A'+hr+'=\\'لوحة المعلومات\\'!$B$6),OR(\\'لوحة المعلومات\\'!$D$6="الكل",B'+hr+'=\\'لوحة المعلومات\\'!$D$6),OR(\\'لوحة المعلومات\\'!$F$6="الكل",C'+hr+'=\\'لوحة المعلومات\\'!$F$6))';
+   helper.getCell(hr,18).value={formula:'--('+base+')'};
+   helper.getCell(hr,17).value={formula:'--('+base+'*OR(\\'لوحة المعلومات\\'!$H$6="الكل",D'+hr+'=\\'لوحة المعلومات\\'!$H$6))'};
+  });
+  helper.state='hidden';
+  var details=wb.addWorksheet('تفاصيل اللوحة',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
+  var detailHeaders=['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','صافي القديم','رقم الجديد','اسم الجديد','صافي الجديد','الفارق','الحالة','ملاحظة'];
+  details.addRow(detailHeaders);formatHeader(details,1,1,detailHeaders.length);
+  var sourceCols=[1,2,3,12,13,9,14,15,10,11,4,16];
+  for(var di=1;di<=300;di++){
+   var targetRow=di+1;
+   var idxFormula='AGGREGATE(15,6,(ROW(\\'حسابات_اللوحة\\'!$Q$2:$Q$'+last+')-ROW(\\'حسابات_اللوحة\\'!$Q$2)+1)/(\\'حسابات_اللوحة\\'!$Q$2:$Q$'+last+'=1),ROWS($A$2:A'+targetRow+'))';
+   sourceCols.forEach(function(sourceCol,j){
+    var letter=g.XLSX.utils.encode_col(sourceCol-1);
+    details.getCell(targetRow,j+1).value={formula:'IFERROR(INDEX(\\'حسابات_اللوحة\\'!$'+letter+'$2:$'+letter+'$'+last+','+idxFormula+'),"")'};
+   });
+  }
+  details.autoFilter={from:{row:1,column:1},to:{row:301,column:detailHeaders.length}};
+  [24,15,10,18,40,16,18,40,16,16,22,44].forEach(function(w,i){details.getColumn(i+1).width=w});
+  details.getRow(1).height=28;
+  addSheet('الخلاصة',['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','نوع المطابقة','ملاحظة'],allRows,[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,20,52]);
+  var diffRows=allRows.filter(function(r){return r[14]==='فرق في الرصيد'||r[14]==='لم يرحل'||r[14]==='في الجديد فقط'});
+  addSheet('الفوارق',['الفئة','الإقليم','العملة','رقم القديم','اسم الحساب القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الحساب الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','ملاحظة'],diffRows.map(function(r){return[r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11],r[12],r[13],r[14],r[16]]}),[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,52]);
+  addSheet('مطابقة الرقابية',['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','البيان'],controlRows,[22,16,28,22,38,12,16,16,14,16,16,14,16,16,14,16,52]);
+  addSheet('مرشحات للمراجعة',['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'],reviewRows,[12,18,38,12,16,18,18,38,16,56]);
+  addSheet('النظام القديم',['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],oldRows,[26,18,42,12,16,16,16,28,10]);
+  addSheet('النظام الجديد',['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows,[18,26,18,42,12,16,16,16,28,10]);
+  addSheet('غير المقابل',['المصدر','الفئة','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف'],unmatchedRows,[22,26,18,42,12,16,28,10]);
+  var buf=await wb.xlsx.writeBuffer();
+  if(g.TG&&g.TG.dl)g.TG.dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'تقرير_مطابقة_الأرصدة_لوحة_تفاعلية.xlsx');
+  else throw new Error('تعذر تنزيل التقرير من المتصفح.');
+  return true;
+ }
+ async function makeSheetJS(){
+  if(!g.XLSX&&g.TG&&g.TG.lib)await g.TG.lib('xlsx');
+  if(!g.XLSX)throw new Error('مكتبة Excel غير متاحة.');
+  var wb=g.XLSX.utils.book_new();
+  function add(name,head,data,widths){
+   var ws=g.XLSX.utils.aoa_to_sheet([head].concat(data||[]));
+   ws['!cols']=widths.map(function(w){return{wch:w}});
+   ws['!views']=[{rightToLeft:true}];
+   g.XLSX.utils.book_append_sheet(wb,ws,name);
+  }
+  var statusRows=statusList.map(function(st){return[st,rows.filter(function(r){return r.status===st}).length]});
+  var currencyRows=currencies.map(function(cur){
+   var rr=rows.filter(function(r){return r.currency===cur});
+   return[cur,rr.reduce(function(s,x){return s+x.oldNet,0}),rr.reduce(function(s,x){return s+x.newNet,0})];
+  });
+  var dash=[
+   ['لوحة مطابقة الأرصدة الافتتاحية'],
+   ['إجمالي الحسابات القديمة',model.oldCount],['إجمالي الحسابات الجديدة',model.newCount],
+   ['إجمالي أسطر النتائج',rows.length],
+   ['مطابق تماماً',countStatus('مطابق تماماً')],
+   ['مطابق باختلاف الاسم',countStatus('مطابق باختلاف الاسم')],
+   ['مطابق إجمالاً',countStatus('مطابق إجمالاً')],
+   ['فرق في الرصيد',countStatus('فرق في الرصيد')],
+   ['لم يرحل',countStatus('لم يرحل')],
+   ['في الجديد فقط',countStatus('في الجديد فقط')],
+   ['رصيد صفري لم يرحل',countStatus('رصيد صفري لم يرحل')],
+   ['مرشحات للمراجعة',(result.review||[]).filter(function(x){return !x.resolved}).length]
+  ];
+  add('لوحة المعلومات',['المؤشر','القيمة'],dash, [38,24]);
+  add('توزيع الحالات',['الحالة','العدد'],statusRows,[32,18]);
+  add('صافي حسب العملة',['العملة','صافي القديم','صافي الجديد','الفارق'],currencyRows.map(function(r){return[r[0],r[1],r[2],r[1]-r[2]]}),[14,20,20,20]);
+  add('الخلاصة',['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','نوع المطابقة','ملاحظة'],allRows,[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,20,52]);
+  add('الفوارق',['الفئة','الإقليم','العملة','رقم القديم','اسم الحساب القديم','مدين القديم','دائن القديم','رقم الجديد','اسم الحساب الجديد','مدين الجديد','دائن الجديد','فارق المدين','فارق الدائن','صافي الفارق','الحالة','ملاحظة'],diffRows.map(function(r){return[r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11],r[12],r[13],r[14],r[16]]}),[26,18,12,18,42,16,16,18,42,16,16,16,16,16,22,52]);
+  add('مطابقة الرقابية',['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','البيان'],controlRows,[22,16,28,22,38,12,16,16,14,16,16,14,16,16,14,16,52]);
+  add('مرشحات للمراجعة',['رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم','الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'],reviewRows,[12,18,38,12,16,18,18,38,16,56]);
+  add('النظام القديم',['الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],oldRows,[26,18,42,12,16,16,16,28,10]);
+  add('النظام الجديد',['الإقليم','الفئة','رقم الحساب','اسم الحساب','العملة','مدين','دائن','صافي الرصيد','الورقة','الصف'],newRows,[18,26,18,42,12,16,16,16,28,10]);
+  add('غير المقابل',['المصدر','الفئة','رقم الحساب','اسم الحساب','العملة','صافي الرصيد','الورقة','الصف'],unmatchedRows,[22,26,18,42,12,16,28,10]);
+  wb.Workbook={Views:[{RTL:true}]};
+  g.XLSX.writeFile(wb,'تقرير_مطابقة_الأرصدة_لوحة_تفاعلية.xlsx');
+  return true;
+ }
+ try{
+  if(g.TG&&g.TG.lib)await g.TG.lib('exc');
+  if(g.ExcelJS&&g.TG&&g.TG.dl)return await makeExcelJS();
+ }catch(e){
+  if(g.console&&g.console.warn)g.console.warn('ExcelJS dashboard export fallback:',e);
+ }
+ return makeSheetJS();
+};
+
 g.OR=O;
 if(typeof module!=='undefined'&&module.exports)module.exports=O;
 })(typeof window!=='undefined'?window:globalThis);
