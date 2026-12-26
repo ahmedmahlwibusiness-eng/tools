@@ -1231,22 +1231,25 @@ export function grantPermission(state, input) {
     subjectId,
     effect: requireEnum(input.effect, ['allow', 'deny'], 'permission_effect'),
     resourceId: input.resourceId == null ? null : requireId(input.resourceId, 'resource_id'),
+    createdBy: input.createdBy == null ? null : requireId(input.createdBy, 'created_by'),
     status: 'active',
     createdAt: requireTimestamp(input.createdAt, 'created_at')
   };
   return addToState(state, 'permissionGrants', grant);
 }
 
-export function revokePermissionGrant(state, grantId, revokedAt) {
+export function revokePermissionGrant(state, grantId, revokedAt, revokedBy = null) {
   requireState(state);
   const id = requireId(grantId, 'grant_id');
   const timestamp = requireTimestamp(revokedAt, 'revoked_at');
+  const actorId = revokedBy == null ? null : requireId(revokedBy, 'revoked_by');
+  if (actorId) requirePerson(state, actorId, true);
   const grant = findBy(state.permissionGrants, 'grantId', id);
   if (!grant) fail('permission_grant_not_found', 'Permission grant does not exist');
   if (grant.status === 'revoked') return state;
   return replaceState(state, {
     permissionGrants: state.permissionGrants.map((item) =>
-      item.grantId === id ? { ...item, status: 'revoked', revokedAt: timestamp } : item
+      item.grantId === id ? { ...item, status: 'revoked', revokedAt: timestamp, revokedBy: actorId } : item
     )
   });
 }
