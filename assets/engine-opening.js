@@ -382,6 +382,22 @@ O.match=function(oldRecords,newRecords,options){
  function candidates(o,predicate){
   return fresh.filter(function(n){return availableN(n)&&sameCurrency(o,n)&&o.currency!==''&&predicate(o,n)});
  }
+ /* تجميع السلف المجزأة أولاً حتى لا تُستهلك إحدى القطع كمطابقة مستقلة قبل تجميعها. */
+ var splitAdvanceIds={},splitAdvanceGroups={};
+ fresh.forEach(function(n){
+  if(!eligible(n)||n.category!=='سلف وعهد الموظفين'||!n.code)return;
+  var key=[n.region,n.code,n.currency].join('|');
+  (splitAdvanceGroups[key]||(splitAdvanceGroups[key]=[])).push(n);
+ });
+ Object.keys(splitAdvanceGroups).forEach(function(k){
+  var group=splitAdvanceGroups[k];
+  if(group.length<2)return;
+  var first=group[0];
+  var samePerson=group.every(function(n){
+   return personNameCompatible(first,n)&&O.nameScore(first.name,n.name)>=.78;
+  });
+  if(samePerson)group.forEach(function(n){splitAdvanceIds[n.id]=true});
+ });
  function oneToOne(oldItem,items,label,why){
   var exact=items.filter(function(n){return sameSides(oldItem,n)});
   if(exact.length===1){add([oldItem],[exact[0]],label,why,'one-to-one','عالية');return true}
@@ -398,7 +414,7 @@ O.match=function(oldRecords,newRecords,options){
  [true,false].forEach(function(sameCat){
   old.forEach(function(o){
    if(!availableO(o))return;
-   var c=candidates(o,function(a,b){return a.net===b.net&&O.norm(a.name)===O.norm(b.name)&&(!sameCat||a.category===b.category)});
+   var c=candidates(o,function(a,b){return !splitAdvanceIds[b.id]&&a.net===b.net&&O.norm(a.name)===O.norm(b.name)&&(!sameCat||a.category===b.category)});
    if(c.length)oneToOne(o,c,'مطابق تماماً',sameCat?'تطابق الاسم والعملة وصافي الرصيد.':'تطابق تام مع إعادة تصنيف من '+o.category+' إلى '+c[0].category);
   });
  });
@@ -408,14 +424,14 @@ O.match=function(oldRecords,newRecords,options){
    if(!availableO(o))return;
    var core=O.core(o.name).join(' ');
    if(!core)return;
-   var c=candidates(o,function(a,b){return a.net===b.net&&O.core(b.name).join(' ')===core&&(!sameCat||a.category===b.category)&&personNameCompatible(a,b)});
+   var c=candidates(o,function(a,b){return !splitAdvanceIds[b.id]&&a.net===b.net&&O.core(b.name).join(' ')===core&&(!sameCat||a.category===b.category)&&personNameCompatible(a,b)});
    if(c.length)oneToOne(o,c,'مطابق باختلاف الاسم',sameCat?'تطابق الجوهر الاسمي وصافي الرصيد.':'تطابق الجوهر مع إعادة تصنيف حساب.');
   });
  });
  /* المرحلة 3: تجميع السلف/العهد المجزأة للموظف الواحد */
  var empGroups={};
  fresh.forEach(function(n){
-  if(!availableN(n)||n.category!=='سلف وعهد الموظفين'||!n.code)return;
+  if(!availableN(n)||!splitAdvanceIds[n.id]||n.category!=='سلف وعهد الموظفين'||!n.code)return;
   var key=[n.region,n.code,n.currency].join('|');
   (empGroups[key]||(empGroups[key]=[])).push(n);
  });
@@ -434,11 +450,29 @@ O.match=function(oldRecords,newRecords,options){
     'group',exactGroup?'عالية':'مراجعة');
   }else if(c.length>1)queue(c[0],group,'توجد أكثر من ذمة قديمة محتملة لمجموعة السلف المجزأة؛ يلزم التحقق.');
  });
- /* المرحلة 4ب: التعلم عبر العملات من الربط الثابت الذي ثبت في مرحلة سابقة */
+ /* عكس الإشارة لمجموعة سلف: لا نربط تلقائياً إلا عند انعكاس مجموع المدين والدائن فعلياً
+    وتوافق هوية الموظف، ومع وجود مرشح قديم واحد فقط. */
+ Object.keys(empGroups).forEach(function(k){
+  var group=empGroups[k];
+  if(group.length<2||!group.every(availableN))return;
+  var total=balanceTotals(group),groupName=group[0].name;
+  var candidatesOld=old.filter(function(o){
+   if(!availableO(o)||o.category!=='سلف وعهد الموظفين'||!sameCurrency(o,group[0]))return false;
+   if(!group.every(function(n){return personNameCompatible(o,n)}))return false;
+   return Math.abs(o.debit-total.credit)<=5&&Math.abs(o.credit-total.debit)<=5&&
+    O.nameScore(o.name,groupName)>=.68;
+  });
+  if(candidatesOld.length===1){
+   add([candidatesOld[0]],group,'فرق في الرصيد',
+    'عكس إشارة المدين والدائن لمجموع '+group.length+' أسطر سلف؛ تم ربطه للمراجعة وليس كمطابقة سليمة.',
+    'reverse-group','مراجعة');
+  }
+ });
+ /* المرحلة 4ب: إعادة استخدام الربط المتعلم لرقم الحساب مع التحقق من العملة والرصيد */
  old.forEach(function(o){
   if(!availableO(o))return;
   var hits=fresh.filter(function(n){return availableN(n)&&n.currency===o.currency&&n.net===o.net&&sameSides(o,n)&&learned[o.code+'|'+n.region+'|'+n.code]});
-  if(hits.length===1)add([o],hits,'مطابق باختلاف الاسم','رقم الحساب المقابل سبق التحقق منه بعملة أخرى، والرصيد مطابق.','cross-currency','عالية');
+  if(hits.length===1)add([o],hits,'مطابق باختلاف الاسم','رقم الحساب المقابل سبق التحقق منه في ربط سابق بالإقليم، والعملة والرصيد متطابقان.','learned-code','عالية');
   else if(hits.length>1)queue(o,hits,'تعدد الحسابات المرتبطة برقم الحساب في عملات أخرى.');
  });
  /* المرحلة 4: تشابه الاسم مع تطابق الرصيد */
