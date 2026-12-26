@@ -28,6 +28,7 @@ import {
   setToolAvailability,
   grantPermission,
   revokePermissionGrant,
+  canManageGroupRegistration,
   evaluateAuthorization,
   assertPlatformState
 } from '../platform/core.mjs';
@@ -171,6 +172,58 @@ function seeded() {
   });
   return state;
 }
+
+test('group registration management requires an explicit owner grant and stops immediately when revoked', () => {
+  let state = seeded();
+  state = linkedActor(state, 'person-manager', 'account-manager');
+  state = addGroupMember(state, {
+    membershipId: 'manager-membership-a',
+    groupId: 'group-a',
+    personId: 'person-manager',
+    role: 'group_manager',
+    status: 'active',
+    joinedAt: NOW
+  });
+
+  assert.equal(canManageGroupRegistration(state, 'group-a', 'person-a'), true);
+  assert.equal(canManageGroupRegistration(state, 'group-a', 'person-manager'), false);
+  assert.throws(() => createRegistrationInvitation(state, {
+    invitationId: 'registration-invite-denied',
+    groupId: 'group-a',
+    createdBy: 'person-manager',
+    tokenHash: 'e'.repeat(64),
+    createdAt: NOW,
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  }), (error) => error.code === 'group_registration_manager_permission_required');
+
+  state = grantPermission(state, {
+    grantId: 'registration-manager-grant-a',
+    groupId: 'group-a',
+    scopeType: 'group',
+    scopeId: 'group-a',
+    toolId: 'platform_registration',
+    action: 'members.manage',
+    subjectType: 'person',
+    subjectId: 'person-manager',
+    effect: 'allow',
+    createdBy: 'person-a',
+    createdAt: NOW
+  });
+  assert.equal(canManageGroupRegistration(state, 'group-a', 'person-manager'), true);
+  state = createRegistrationInvitation(state, {
+    invitationId: 'registration-invite-allowed',
+    groupId: 'group-a',
+    createdBy: 'person-manager',
+    tokenHash: 'f'.repeat(64),
+    createdAt: NOW,
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  });
+  assert.equal(state.registrationInvitations[0].createdBy, 'person-manager');
+
+  state = revokePermissionGrant(state, 'registration-manager-grant-a', '2026-12-25T00:10:00.000Z', 'person-a');
+  assert.equal(canManageGroupRegistration(state, 'group-a', 'person-manager'), false);
+  assert.equal(state.permissionGrants.find((item) => item.grantId === 'registration-manager-grant-a').revokedBy, 'person-a');
+});
 
 test('registration invitation collects applicant details and creates the person only after owner approval', () => {
   let state = seeded();
