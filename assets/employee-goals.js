@@ -20,7 +20,7 @@ function renderStats(){
  var box=$("eg-stats");box.textContent="";
  var values=[["إجمالي الأهداف",goals.length],["قيد التنفيذ",goals.filter(function(g){return ["planned","in_progress","returned"].includes(g.status)}).length],["بانتظار المراجعة",goals.filter(function(g){return g.status==="pending_review"}).length],["أهداف معتمدة",goals.filter(function(g){return g.status==="approved"}).length],["أهداف متأخرة",goals.filter(overdue).length]];
  values.forEach(function(item){var card=el("div","eg-stat");card.appendChild(el("strong","",item[1]));card.appendChild(el("span","",item[0]));box.appendChild(card)});
- var value=weighted(goals),ring=$("eg-ring");ring.style.setProperty("--eg-progress",String(value));$("eg-weighted").textContent=value+"%";ring.setAttribute("aria-label","نسبة الإنجاز المرجح "+value+" بالمئة)
+ var value=weighted(goals),ring=$("eg-ring");ring.style.setProperty("--eg-progress",String(value));$("eg-weighted").textContent=value+"%";ring.setAttribute("aria-label","نسبة الإنجاز المرجح "+value+" بالمئة");
 }
 function filteredGoals(){
  var query=$("eg-search").value.trim().toLocaleLowerCase(),level=$("eg-level").value,status=$("eg-status").value;
