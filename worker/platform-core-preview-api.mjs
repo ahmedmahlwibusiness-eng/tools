@@ -9,8 +9,6 @@ import {
   createRegistrationInvitation,
   submitRegistrationApplication,
   decideRegistrationApplication,
-  registerPerson as registerPlatformPerson,
-  addGroupMember,
   assignPlatformRole,
   createGroup,
   addGroupMember,
@@ -139,10 +137,10 @@ function errorStatus(error) {
   const code = String(error && error.code || '');
   if (/platform_owner_link_required|owner_required|attestation_not_authorized|bootstrap_not_authorized/.test(code)) return 403;
   if (/not_found/.test(code)) return 404;
-  if (/platform_bootstrap_required|duplicate|already_|conflict|person_already_linked|account_link_challenge_used|account_link_challenge_expired/.test(code)) return 409;
+  if (/platform_bootstrap_required|duplicate|already_|conflict|person_already_linked|account_link_challenge_used|account_link_challenge_expired|registration_invitation_used|registration_invitation_expired|registration_application_not_pending/.test(code)) return 409;
   if (/actor_identity_missing/.test(code)) return 401;
   if (/database_|preview_database|preview_marker/.test(code)) return 503;
-  if (/invalid_|unknown_|unsupported_|mismatch|orphan_|scope_|membership_|permission_subject_not_member|person_not_active|group_not_active|workspace_not_active|account_not_active|owner_transfer_required/.test(code)) return 400;
+  if (/invalid_|unknown_|unsupported_|mismatch|orphan_|scope_|membership_|permission_subject_not_member|person_not_active|group_not_active|workspace_not_active|account_not_active|owner_transfer_required|registration_email_not_verified|registration_invitation_invalid/.test(code)) return 400;
   return 500;
 }
 
@@ -483,7 +481,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       });
     }
 
-    const registrationDecisionRoute = /^\\/api\\/platform-core\\/preview\\/registration-applications\\/([A-Za-z0-9._:-]+)\\/decision$/.exec(path);
+    const registrationDecisionRoute = /^\/api\/platform-core\/preview\/registration-applications\/([A-Za-z0-9._:-]+)\/decision$/.exec(path);
     if (registrationDecisionRoute && method === 'POST') {
       const input = await readJson(request);
       const applicationId = registrationDecisionRoute[1];
@@ -527,7 +525,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           }
         }
         personId = newId('person');
-        next = registerPlatformPerson(next, {
+        next = registerPerson(next, {
           personId,
           displayName: applicant.displayName,
           status: 'active',
