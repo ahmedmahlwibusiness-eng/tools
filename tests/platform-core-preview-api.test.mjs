@@ -214,6 +214,153 @@ test('bootstrapped identity can create people, groups, workspaces and scope-spec
   assert.equal(revoked.body.state.permissionGrants[0].status, 'revoked');
 });
 
+
+test('bulk availability updates the complete registered tool catalog in one revision and rejects unknown tools', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  const ownerId = bootstrap.body.owner.personId;
+  const createdGroup = await call(database, '/groups', 'POST', {
+    name: 'مجموعة الإتاحة',
+    ownerPersonId: ownerId
+  });
+  const group = createdGroup.body.state.groups[0];
+
+  const saved = await call(database, '/tool-availability/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'group',
+    scopeId: group.groupId,
+    enabledToolIds: ['pdf', 'whiteboard', 'budget']
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.state.toolAvailability.length, 22);
+  assert.equal(saved.body.state.toolAvailability.filter((item) => item.enabled).length, 3);
+  assert.equal(saved.body.state.toolAvailability.find((item) => item.toolId === 'pdf').enabled, true);
+  assert.equal(saved.body.state.toolAvailability.find((item) => item.toolId === 'overtime').enabled, false);
+
+  const revisionBeforeInvalid = saved.body.revision;
+  const invalid = await call(database, '/tool-availability/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'group',
+    scopeId: group.groupId,
+    enabledToolIds: ['pdf', 'not-a-real-tool']
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.error.code, 'unknown_tool_id');
+  const afterInvalid = await call(database, '/snapshot', 'GET');
+  assert.equal(afterInvalid.body.revision, revisionBeforeInvalid);
+  assert.equal(afterInvalid.body.state.toolAvailability.filter((item) => item.enabled).length, 3);
+});
+
+test('bulk permission matrix reconciles one subject and effect while preserving explicit opposite decisions', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  const ownerId = bootstrap.body.owner.personId;
+  const addedPerson = await call(database, '/people', 'POST', { displayName: 'عضو الصلاحيات' });
+  const memberPerson = addedPerson.body.state.persons.find((item) => item.personId !== ownerId);
+  const createdGroup = await call(database, '/groups', 'POST', {
+    name: 'مجموعة الصلاحيات',
+    ownerPersonId: ownerId
+  });
+  const group = createdGroup.body.state.groups[0];
+  await call(database, '/groups/' + group.groupId + '/members', 'POST', {
+    personId: memberPerson.personId,
+    role: 'group_member'
+  });
+  const createdWorkspace = await call(database, '/groups/' + group.groupId + '/workspaces', 'POST', {
+    name: 'مساحة خاصة',
+    type: 'team',
+    visibility: 'private',
+    ownerPersonId: ownerId
+  });
+  const workspace = createdWorkspace.body.state.workspaces.find((item) => !item.isDefault);
+
+  const blocked = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'allow',
+    permissions: [{ toolId: 'whiteboard', action: 'tool.open' }]
+  });
+  assert.equal(blocked.status, 400);
+  assert.equal(blocked.body.error.code, 'permission_subject_not_member');
+
+  const workspaceMember = await call(database, '/workspaces/' + workspace.workspaceId + '/members', 'POST', {
+    personId: memberPerson.personId,
+    role: 'workspace_member'
+  });
+  assert.equal(workspaceMember.status, 200);
+
+  const firstSave = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'allow',
+    permissions: [
+      { toolId: 'whiteboard', action: 'tool.open' },
+      { toolId: 'whiteboard', action: 'records.view' }
+    ]
+  });
+  assert.equal(firstSave.status, 200);
+  assert.equal(firstSave.body.state.permissionGrants.filter((item) => item.status === 'active' && item.effect === 'allow').length, 2);
+
+  const secondSave = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'allow',
+    permissions: [{ toolId: 'whiteboard', action: 'records.view' }]
+  });
+  assert.equal(secondSave.status, 200);
+  assert.equal(secondSave.body.state.permissionGrants.filter((item) => item.status === 'active' && item.effect === 'allow').length, 1);
+  assert.equal(secondSave.body.state.permissionGrants.find((item) => item.action === 'tool.open').status, 'revoked');
+
+  const denySave = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'deny',
+    permissions: [{ toolId: 'whiteboard', action: 'tool.open' }]
+  });
+  assert.equal(denySave.status, 200);
+  assert.equal(denySave.body.state.permissionGrants.filter((item) => item.status === 'active').length, 2);
+
+  const updateAllowOnly = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'allow',
+    permissions: [{ toolId: 'whiteboard', action: 'records.edit' }]
+  });
+  assert.equal(updateAllowOnly.status, 200);
+  const active = updateAllowOnly.body.state.permissionGrants.filter((item) => item.status === 'active');
+  assert.equal(active.length, 2);
+  assert.ok(active.some((item) => item.effect === 'deny' && item.action === 'tool.open'));
+  assert.ok(active.some((item) => item.effect === 'allow' && item.action === 'records.edit'));
+
+  const clearDeny = await call(database, '/permission-grants/bulk', 'PUT', {
+    groupId: group.groupId,
+    scopeType: 'workspace',
+    scopeId: workspace.workspaceId,
+    subjectType: 'person',
+    subjectId: memberPerson.personId,
+    effect: 'deny',
+    permissions: []
+  });
+  assert.equal(clearDeny.status, 200);
+  assert.equal(clearDeny.body.state.permissionGrants.filter((item) => item.status === 'active').length, 1);
+  assert.ok(clearDeny.body.state.permissionGrants.some((item) => item.effect === 'allow' && item.status === 'active'));
+});
+
 test('Preview API rejects unknown accounts that are not linked to the stored platform owner', async () => {
   const database = new FakeD1();
   await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
