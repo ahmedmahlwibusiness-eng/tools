@@ -620,7 +620,7 @@ export function linkAccountToPerson(state, input) {
     const application = state.registrationApplications.find((item) => item.applicationId === applicationId);
     const pendingApproval = application &&
       application.status === 'pending' &&
-      application.emailVerified === true &&
+      (application.provider === 'internal' || application.emailVerified === true) &&
       application.groupId === groupId &&
       canManageGroupRegistration(state, groupId, verifiedBy) &&
       state.groupMemberships.some((membership) =>
