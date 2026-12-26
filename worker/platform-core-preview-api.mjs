@@ -624,15 +624,6 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           joinedAt: now
         });
       }
-      next = decideRegistrationApplication(next, {
-        applicationId,
-        decision,
-        reviewedBy: caller.personId,
-        reviewedAt: now,
-        personId: decision === 'approved' ? personId : undefined,
-        rejectionReason
-      });
-
       if (decision === 'approved') {
         next = linkAccountToPerson(next, {
           linkId: newId('person-account-link'),
@@ -646,6 +637,17 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
             groupId: applicant.groupId
           }
         });
+      }
+      next = decideRegistrationApplication(next, {
+        applicationId,
+        decision,
+        reviewedBy: caller.personId,
+        reviewedAt: now,
+        personId: decision === 'approved' ? personId : undefined,
+        rejectionReason
+      });
+
+      if (decision === 'approved') {
         kvKey = 'member-directory:' + applicant.providerSubject;
         previousKvRecord = await env.ACCESS_KV.get(kvKey, 'json');
         memberRecord = {
