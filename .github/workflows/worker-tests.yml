@@ -42,6 +42,7 @@ jobs:
         run: |
           node --check assets/reminders.js
           node --check assets/tasks.js
+          node --check assets/employee-goals.js
           node --check assets/core.js
           node --check assets/account-tree-model.js
           node --check assets/account-tree.js
@@ -53,6 +54,7 @@ jobs:
           node --check assets/brand-kit.js
           node --check assets/whiteboard.js
           node --check assets/certificate.js
+          node --check worker/employee-goals-store.js
           node --input-type=module --check < worker/index.js
           node --check sw.js
           node --check scripts/generate-vapid.mjs
@@ -72,3 +74,5 @@ jobs:
         run: node tests/presence.test.mjs
       - name: Run employee academy course studio tests
         run: node tests/academy-course-studio.test.mjs
+      - name: Run employee goals store and permissions tests
+        run: node --test tests/employee-goals.test.mjs
