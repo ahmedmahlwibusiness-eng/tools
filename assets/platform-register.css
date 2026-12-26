@@ -57,3 +57,13 @@
 .pp-register-review-steps .done{color:#176c40;background:#f1fbf4;border-color:#b7ddc5}
 .pp-register-review-steps .current{color:#4338ca;background:#f3f1ff;border-color:#c9c3f5}
 @media(max-width:640px){.pp-register-topbar{height:62px;padding:0 .8rem}.pp-register-shell{margin:1rem auto 3rem}.pp-register-hero{padding:1.3rem}.pp-register-fields,.pp-register-auth-fields{grid-template-columns:1fr}.pp-register-card-head{display:grid}.pp-register-review-steps{grid-template-columns:1fr}}
+
+/* Local username registration method */
+.pp-register-method-tabs{display:flex;width:100%;margin-bottom:.9rem}
+.pp-register-method-tabs button{flex:1;min-width:0;text-align:center}
+.pp-register-local-auth{display:grid;gap:.8rem;margin-top:.2rem}
+.pp-register-local-note{padding:.75rem .9rem;border:1px solid var(--line,#dce1eb);border-radius:12px;background:var(--bg,#f4f5fb);color:var(--muted,#68758d);font-size:.8rem;line-height:1.9}
+.pp-register-local-auth .pp-register-auth-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.pp-register-local-auth .pp-register-auth-fields>.pp-register-field:last-of-type{grid-column:1/-1}
+.pp-register-local-auth .pp-register-auth-fields>.btn{grid-column:1/-1}
+@media(max-width:640px){.pp-register-local-auth .pp-register-auth-fields{grid-template-columns:1fr}.pp-register-local-auth .pp-register-auth-fields>.pp-register-field:last-of-type{grid-column:auto}.pp-register-method-tabs button{padding:.55rem .45rem;font-size:.73rem}}
