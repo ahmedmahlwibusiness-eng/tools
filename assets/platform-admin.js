@@ -704,6 +704,8 @@
       .filter((item) => item.groupId === groupId && item.scopeType === scopeType &&
         item.scopeId === scopeId && item.status === 'active' && item.enabled === true)
       .map((item) => item.toolId));
+    const originalSelected = new Set(selected);
+    let save;
     const selectedCount = el('strong', { className: 'pp-matrix-count', text: String(selected.size) + ' من ' + TOOL_OPTIONS.length + ' أداة محددة' });
     const grid = el('div', { className: 'pp-tool-choice-grid' });
 
@@ -713,6 +715,9 @@
         const input = label.querySelector('input');
         label.classList.toggle('selected', input.checked);
       });
+      const changed = selected.size !== originalSelected.size ||
+        Array.from(selected).some((toolId) => !originalSelected.has(toolId));
+      if (save) save.disabled = !changed;
     }
 
     TOOL_OPTIONS.forEach(([toolId, toolLabel]) => {
@@ -744,9 +749,9 @@
       el('div', { className: 'pp-matrix-toolbar-actions' }, [selectAll, clearAll]),
       selectedCount
     ]);
-    const save = el('button', { type: 'button', className: 'btn primary', text: 'حفظ إتاحة الأدوات' });
+    save = el('button', { type: 'button', className: 'btn primary', text: 'حفظ إتاحة الأدوات' });
     save.addEventListener('click', async () => {
-      if (state.busy) return;
+      if (state.busy || save.disabled) return;
       state.busy = true;
       save.disabled = true;
       try {
@@ -787,6 +792,7 @@
     const save = el('button', { type: 'button', className: 'btn primary', text: 'حفظ صلاحيات الشخص' });
     save.disabled = true;
     let selected = new Set();
+    let originalSelected = new Set();
     let existingCount = 0;
 
     const controlBar = el('div', { className: 'pp-permission-controls' }, [
@@ -798,6 +804,11 @@
       el('span', { text: 'المحدد يعني إنشاء القرار المختار. غير المحدد يعني عدم منحه؛ ولا يتحول إلى منع تلقائي. قرارات المنع الصريح تُدار عند اختيار «منع صريح».' })
     ]);
 
+    function hasPermissionChanges() {
+      return selected.size !== originalSelected.size ||
+        Array.from(selected).some((key) => !originalSelected.has(key));
+    }
+
     function updateSelectedCount() {
       selectedCount.textContent = selected.size + ' فعل محدد';
       matrixHost.querySelectorAll('.pp-permission-tool-card').forEach((card) => {
@@ -807,10 +818,12 @@
         if (badge) badge.textContent = count + ' فعل';
         card.classList.toggle('has-selection', count > 0);
       });
+      save.disabled = !personSelect.value || !hasPermissionChanges();
     }
 
     function renderMatrix() {
       selected = new Set();
+      originalSelected = new Set();
       matrixHost.replaceChildren();
       const subjectId = personSelect.value;
       const effect = effectSelect.value;
@@ -828,6 +841,7 @@
       );
       existingCount = existing.length;
       existing.forEach((item) => selected.add(item.toolId + ':' + item.action));
+      originalSelected = new Set(selected);
 
       TOOL_OPTIONS.forEach(([toolId, toolLabel]) => {
         const actionGrid = el('div', { className: 'pp-permission-action-grid' });
@@ -858,19 +872,18 @@
 
     personSelect.addEventListener('change', renderMatrix);
     effectSelect.addEventListener('change', renderMatrix);
-    personSelect.addEventListener('change', () => { save.disabled = !personSelect.value; });
 
     const toolbar = el('div', { className: 'pp-matrix-toolbar' }, [
       selectedCount,
       el('span', { className: 'pp-permission-scope-note', text: scopeType === 'group' ? 'نطاق القرار: المجموعة' : 'نطاق القرار: مساحة العمل المحددة' })
     ]);
     save.addEventListener('click', async () => {
-      if (state.busy || !personSelect.value) return;
+      if (state.busy || !personSelect.value || !hasPermissionChanges()) return;
       const permissions = Array.from(selected).map((key) => {
         const index = key.indexOf(':');
         return { toolId: key.slice(0, index), action: key.slice(index + 1) };
       });
-      if (permissions.length < existingCount) {
+      if (existingCount > 0) {
         const message = effectSelect.value === 'deny'
           ? 'سيستبدل هذا الحفظ قرارات المنع الصريح لهذا الشخص في هذا النطاق فقط. هل تريد المتابعة؟'
           : 'سيستبدل هذا الحفظ صلاحيات السماح لهذا الشخص في هذا النطاق فقط. لن تتحول الاختيارات غير المحددة إلى منع صريح. هل تريد المتابعة؟';
@@ -894,7 +907,7 @@
         say(error.message, 'bad');
       } finally {
         state.busy = false;
-        save.disabled = !personSelect.value;
+        save.disabled = !personSelect.value || !hasPermissionChanges();
       }
     });
 
