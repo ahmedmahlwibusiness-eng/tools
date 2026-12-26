@@ -137,16 +137,16 @@ export class EmployeeGoalsStore {
         return this.response({ goal }, 201);
       }
 
-      const id = String(input.id || "");
-      if (!/^goal-[0-9a-f-]{36}$/i.test(id)) {
-        return this.response({ error: "معرّف الهدف غير صالح." }, 400);
-      }
-
       if (command === "list") {
         const records = await this.ctx.storage.list({ prefix: "goal:", limit: 2000 });
         const goals = Array.from(records.values()).filter(Boolean)
           .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
         return this.response({ goals });
+      }
+
+      const id = String(input.id || "");
+      if (!/^goal-[0-9a-f-]{36}$/i.test(id)) {
+        return this.response({ error: "معرّف الهدف غير صالح." }, 400);
       }
 
       if (command === "get") {
