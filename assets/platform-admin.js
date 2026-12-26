@@ -195,9 +195,14 @@
     return wrap;
   }
 
-  function makeSection(title, content) {
+  function makeSection(title, content, description) {
     return el('section', { className: 'pp-section' }, [
-      el('div', { className: 'pp-section-head' }, [el('strong', { text: title })]),
+      el('div', { className: 'pp-section-head' }, [
+        el('div', { className: 'pp-section-title' }, [
+          el('strong', { text: title }),
+          description ? el('small', { text: description }) : null
+        ])
+      ]),
       content
     ]);
   }
@@ -205,32 +210,42 @@
   function renderGroup(group) {
     const members = membersForGroup(group.groupId);
     const workspaces = state.snapshot.workspaces.filter((item) => item.groupId === group.groupId);
-    const workspaceById = (id) => workspaces.find((item) => item.workspaceId === id);
+    const card = el('article', { className: 'pp-group-card pp-main-group-card' });
 
-    const card = el('article', { className: 'pp-group-card' });
     const header = el('div', { className: 'pp-group-head' }, [
-      el('div', {}, [
+      el('div', { className: 'pp-group-title' }, [
+        el('span', { className: 'pp-step-kicker', text: 'المجموعة' }),
         el('h3', { text: group.name }),
         el('small', { text: group.groupId })
       ]),
-      el('span', { className: 'pp-pill', text: 'المالك: ' + personName(group.ownerPersonId) })
+      el('div', { className: 'pp-group-meta' }, [
+        el('span', { className: 'pp-pill', text: 'المالك: ' + personName(group.ownerPersonId) }),
+        el('span', { className: 'pp-pill pp-pill-muted', text: members.length + ' أعضاء' }),
+        el('span', { className: 'pp-pill pp-pill-muted', text: workspaces.length + ' مساحات عمل' })
+      ])
     ]);
     card.appendChild(header);
 
-    card.appendChild(makeSection('أعضاء المجموعة (' + members.length + ')', renderChips(
+    const memberBody = el('div', { className: 'pp-section-stack' });
+    memberBody.appendChild(renderChips(
       members,
       'pp-member-list',
-      (membership) => personName(membership.personId) + ' · ' + membership.role.replace('group_', '')
-    )));
+      (membership) => {
+        const role = membership.role === 'group_manager' ? 'مدير مجموعة'
+          : membership.role === 'group_admin' ? 'مدير إداري'
+          : membership.role === 'group_guest' ? 'ضيف' : 'عضو';
+        return personName(membership.personId) + ' · ' + role;
+      }
+    ));
 
     const addMemberForm = el('form', { className: 'pp-inline-form' });
     const existingIds = new Set(members.map((item) => item.personId));
     const availablePeople = state.snapshot.persons.filter((person) =>
       !existingIds.has(person.personId) && person.status === 'active'
     );
-    const personField = selectField('الشخص', personOptions(availablePeople, true), '');
-    const roleField = selectField('الدور', GROUP_ROLES, 'group_member');
-    const addMemberButton = el('button', { type: 'submit', className: 'btn primary', text: 'إضافة عضو' });
+    const personField = selectField('الشخص المراد إضافته', personOptions(availablePeople, true), '');
+    const roleField = selectField('دوره داخل المجموعة', GROUP_ROLES, 'group_member');
+    const addMemberButton = el('button', { type: 'submit', className: 'btn primary', text: 'إضافة عضو للمجموعة' });
     if (!availablePeople.length) addMemberButton.disabled = true;
     addMemberForm.append(personField, roleField, addMemberButton);
     submitForm(addMemberForm, async () => {
@@ -240,25 +255,38 @@
         role: roleField.querySelector('select').value
       });
     });
-    card.appendChild(addMemberForm);
+    memberBody.appendChild(addMemberForm);
+    card.appendChild(makeSection(
+      '1. أعضاء المجموعة',
+      memberBody,
+      'راجع الأعضاء الحاليين، ثم أضف الأشخاص وحدد دور كل واحد داخل هذه المجموعة.'
+    ));
 
     const workspaceList = el('div', { className: 'pp-workspace-list' });
-    workspaces.forEach((workspace) => {
-      const memberCount = workspaceMembers(workspace.workspaceId).length;
-      workspaceList.appendChild(el('span', { className: 'pp-chip' }, [
-        workspace.name,
-        el('small', { text: workspace.isDefault ? 'عامة' : workspace.visibility }),
-        el('small', { text: memberCount + ' عضو مساحة' })
-      ]));
-    });
-    card.appendChild(makeSection('مساحات العمل (' + workspaces.length + ')', workspaceList));
+    if (!workspaces.length) {
+      workspaceList.appendChild(el('div', { className: 'pp-empty', text: 'لا توجد مساحات عمل بعد.' }));
+    } else {
+      workspaces.forEach((workspace) => {
+        const memberCount = workspaceMembers(workspace.workspaceId).length;
+        workspaceList.appendChild(el('span', { className: 'pp-chip' }, [
+          el('strong', { text: workspace.name }),
+          el('small', { text: workspace.isDefault ? 'عامة' : workspace.visibility === 'private' ? 'خاصة' : 'أعضاء محددون' }),
+          el('small', { text: memberCount + ' عضو' })
+        ]));
+      });
+    }
+    card.appendChild(makeSection(
+      '2. مساحات العمل الحالية',
+      workspaceList,
+      'المساحة العامة تُنشأ تلقائياً مع المجموعة. ويمكنك إنشاء مساحات إضافية للأقسام أو المشاريع.'
+    ));
 
-    const createWorkspaceForm = el('form', { className: 'pp-inline-form' });
+    const createWorkspaceForm = el('form', { className: 'pp-inline-form pp-workspace-create-form' });
     const workspaceName = el('label', { className: 'pp-field' }, [
       'اسم مساحة العمل',
       el('input', { required: true, maxlength: '120', placeholder: 'مثال: الإدارة المالية' })
     ]);
-    const workspaceType = selectField('النوع', [
+    const workspaceType = selectField('نوع المساحة', [
       ['department', 'إدارة / قسم'],
       ['project', 'مشروع'],
       ['team', 'فريق'],
@@ -267,11 +295,11 @@
     const workspaceOwner = selectField('مدير مساحة العمل', members.map((item) =>
       [item.personId, personName(item.personId)]
     ), group.ownerPersonId);
-    const workspaceVisibility = selectField('الخصوصية', [
+    const workspaceVisibility = selectField('حدود الوصول', [
       ['members_only', 'الأعضاء المحددون فقط'],
       ['private', 'خاصة']
     ], 'members_only');
-    const createWorkspaceButton = el('button', { type: 'submit', className: 'btn primary', text: 'إنشاء مساحة' });
+    const createWorkspaceButton = el('button', { type: 'submit', className: 'btn primary', text: 'إنشاء مساحة العمل' });
     createWorkspaceForm.append(workspaceName, workspaceType, workspaceOwner, workspaceVisibility, createWorkspaceButton);
     submitForm(createWorkspaceForm, async () => {
       await api('/groups/' + encodeURIComponent(group.groupId) + '/workspaces', 'POST', {
@@ -281,16 +309,20 @@
         ownerPersonId: workspaceOwner.querySelector('select').value
       });
     });
-    card.appendChild(createWorkspaceForm);
+    card.appendChild(makeSection(
+      '3. إنشاء مساحة عمل جديدة',
+      createWorkspaceForm,
+      'اختر الاسم والنوع والمسؤول وحدد من يستطيع الوصول إليها.'
+    ));
 
-    const availabilityForm = el('form', { className: 'pp-inline-form' });
+    const availabilityForm = el('form', { className: 'pp-inline-form pp-compact-form' });
     const toolName = el('label', { className: 'pp-field' }, [
       'معرّف الأداة',
       el('input', { required: true, maxlength: '120', placeholder: 'مثال: whiteboard' })
     ]);
     const enableChoice = el('label', { className: 'pp-field' }, [
       'حالة الإتاحة',
-      el('select', {}, optionList([['true', 'مفعّلة'], ['false', 'متوقفة']], 'true'))
+      el('select', {}, optionList([['true', 'متاحة للمجموعة'], ['false', 'غير متاحة']], 'true'))
     ]);
     const availabilityButton = el('button', { type: 'submit', className: 'btn', text: 'حفظ إتاحة الأداة' });
     availabilityForm.append(toolName, enableChoice, availabilityButton);
@@ -303,39 +335,59 @@
         enabled: enableChoice.querySelector('select').value === 'true'
       });
     });
-    card.appendChild(makeSection('إتاحة الأدوات للمجموعة', availabilityForm));
+    card.appendChild(makeSection(
+      '4. إتاحة الأدوات للمجموعة',
+      availabilityForm,
+      'الإتاحة تحدد هل يمكن استخدام الأداة في نطاق المجموعة؛ ولا تمنح الأعضاء صلاحيات الأفعال تلقائياً.'
+    ));
 
     const grantsForm = buildGrantForm(group.groupId, group.groupId, members, 'صلاحيات على مستوى المجموعة');
-    card.appendChild(makeSection('منح صلاحيات الأفعال', grantsForm));
+    card.appendChild(makeSection(
+      '5. منح صلاحيات الأفعال',
+      grantsForm,
+      'اختر الأداة والشخص والإجراء، ثم قرر السماح أو المنع الصريح.'
+    ));
 
-    workspaces.forEach((workspace) => {
-      const subCard = el('div', { className: 'pp-group-card' });
+    const workspaceDetails = el('div', { className: 'pp-workspace-details' });
+    workspaces.forEach((workspace, index) => {
+      const subCard = el('section', { className: 'pp-group-card pp-workspace-card' });
       subCard.appendChild(el('div', { className: 'pp-group-head' }, [
-        el('div', {}, [
-          el('strong', { text: workspace.name }),
-          el('br'),
+        el('div', { className: 'pp-group-title' }, [
+          el('span', { className: 'pp-step-kicker', text: 'مساحة عمل ' + (index + 1) }),
+          el('h3', { text: workspace.name }),
           el('small', { text: workspace.workspaceId })
         ]),
-        el('span', { className: 'pp-pill', text: workspace.isDefault ? 'المساحة العامة' : workspace.visibility === 'private' ? 'خاصة' : 'أعضاء محددون' })
+        el('span', {
+          className: 'pp-pill',
+          text: workspace.isDefault ? 'المساحة العامة' : workspace.visibility === 'private' ? 'مساحة خاصة' : 'أعضاء محددون'
+        })
       ]));
 
       const currentMembers = workspaceMembers(workspace.workspaceId);
-      subCard.appendChild(makeSection('أعضاء المساحة (' + currentMembers.length + ')', renderChips(
-        currentMembers,
-        'pp-member-list',
-        (membership) => personName(membership.personId) + ' · ' + membership.role.replace('workspace_', '')
-      )));
+      subCard.appendChild(makeSection(
+        'أعضاء هذه المساحة (' + currentMembers.length + ')',
+        renderChips(
+          currentMembers,
+          'pp-member-list',
+          (membership) => {
+            const role = membership.role === 'workspace_manager' ? 'مدير مساحة'
+              : membership.role === 'workspace_guest' ? 'ضيف' : 'عضو مساحة';
+            return personName(membership.personId) + ' · ' + role;
+          }
+        ),
+        'الأعضاء المضافون إلى المجموعة لا يدخلون هذه المساحة الخاصة تلقائياً.'
+      ));
 
       const availableWorkspaceMembers = members.filter((member) =>
         !currentMembers.some((existing) => existing.personId === member.personId) && member.status === 'active'
       );
-      const addWorkspaceMemberForm = el('form', { className: 'pp-inline-form' });
-      const wsPerson = selectField('عضو المجموعة', personOptions(
+      const addWorkspaceMemberForm = el('form', { className: 'pp-inline-form pp-compact-form' });
+      const wsPerson = selectField('عضو من المجموعة', personOptions(
         availableWorkspaceMembers.map((item) => item.person),
         true
       ), '');
-      const wsRole = selectField('دور المساحة', WORKSPACE_ROLES, 'workspace_member');
-      const wsAdd = el('button', { type: 'submit', className: 'btn', text: 'إضافة للمساحة' });
+      const wsRole = selectField('دوره داخل المساحة', WORKSPACE_ROLES, 'workspace_member');
+      const wsAdd = el('button', { type: 'submit', className: 'btn primary', text: 'إضافة للمساحة' });
       if (!availableWorkspaceMembers.length) wsAdd.disabled = true;
       addWorkspaceMemberForm.append(wsPerson, wsRole, wsAdd);
       submitForm(addWorkspaceMemberForm, async () => {
@@ -345,18 +397,23 @@
           role: wsRole.querySelector('select').value
         });
       });
-      subCard.appendChild(addWorkspaceMemberForm);
+      subCard.appendChild(makeSection(
+        'إضافة عضو إلى المساحة',
+        addWorkspaceMemberForm,
+        'اختر عضواً من أعضاء المجموعة وحدد دوره في هذه المساحة فقط.'
+      ));
 
-      const wsAvailability = el('form', { className: 'pp-inline-form' });
+      const wsAvailability = el('form', { className: 'pp-inline-form pp-compact-form' });
       const wsTool = el('label', { className: 'pp-field' }, [
         'معرّف الأداة',
         el('input', { required: true, maxlength: '120', placeholder: 'مثال: whiteboard' })
       ]);
       const wsEnabled = el('label', { className: 'pp-field' }, [
-        'الإتاحة',
-        el('select', {}, optionList([['true', 'مفعّلة'], ['false', 'متوقفة']], 'true'))
+        'حالة الإتاحة',
+        el('select', {}, optionList([['true', 'متاحة في هذه المساحة'], ['false', 'غير متاحة']], 'true'))
       ]);
-      wsAvailability.append(wsTool, wsEnabled, el('button', { type: 'submit', className: 'btn', text: 'حفظ إتاحة المساحة' }));
+      const wsAvailabilityButton = el('button', { type: 'submit', className: 'btn', text: 'حفظ إتاحة المساحة' });
+      wsAvailability.append(wsTool, wsEnabled, wsAvailabilityButton);
       submitForm(wsAvailability, async () => {
         await api('/tool-availability', 'PUT', {
           groupId: group.groupId,
@@ -366,10 +423,25 @@
           enabled: wsEnabled.querySelector('select').value === 'true'
         });
       });
-      subCard.appendChild(wsAvailability);
-      subCard.appendChild(buildGrantForm(group.groupId, workspace.workspaceId, members, 'صلاحيات هذه المساحة'));
-      card.appendChild(subCard);
+      subCard.appendChild(makeSection(
+        'إتاحة الأدوات في هذه المساحة',
+        wsAvailability,
+        'يمكن أن تختلف إتاحة الأداة في مساحة عن بقية مساحات المجموعة.'
+      ));
+
+      const workspaceGrants = buildGrantForm(group.groupId, workspace.workspaceId, members, 'صلاحيات هذه المساحة');
+      subCard.appendChild(makeSection(
+        'صلاحيات الأفعال في هذه المساحة',
+        workspaceGrants,
+        'المنح هنا تخص هذه المساحة، وتبقى منفصلة عن المنح العامة للمجموعة.'
+      ));
+      workspaceDetails.appendChild(subCard);
     });
+    card.appendChild(makeSection(
+      '6. إعدادات مساحات العمل بالتفصيل',
+      workspaceDetails,
+      'تظهر إعدادات الأعضاء والإتاحة والصلاحيات لكل مساحة على حدة.'
+    ));
 
     return card;
   }
