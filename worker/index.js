@@ -1370,6 +1370,28 @@ async function authenticatedForAccountLinkClaim(request, env) {
   return { claims, email, internal: false };
 }
 
+async function authenticatedForRegistration(request, env) {
+  const token = bearer(request);
+  if (!token || token.startsWith("it_")) throw new Error("استخدم حساب البريد الإلكتروني أو Google للتسجيل.");
+  const claims = await verifyFirebaseToken(token, String(env.FIREBASE_PROJECT_ID || "").trim());
+  const email = String(claims.email || "").trim().toLowerCase();
+  const uid = String(claims.sub || "");
+  if (!email || !uid) throw new Error("تعذّر تحديد حساب التسجيل.");
+  if (claims.email_verified !== true) throw new Error("أكد بريدك الإلكتروني أولاً قبل إرسال طلب التسجيل.");
+  if (env.ACCESS_KV) {
+    const member = await env.ACCESS_KV.get(MEMBER_PREFIX + uid, "json");
+    if (member) {
+      const status = String(member.accountStatus || "active");
+      const approval = String(member.approvalStatus || "approved");
+      if (status !== "active" || approval === "deleted") throw new Error("هذا الحساب موقوف أو محذوف.");
+      if (approval === "rejected") throw new Error("سبق رفض طلب عضوية هذا الحساب. تواصل مع المدير.");
+    }
+    const previous = await env.ACCESS_KV.get(MEMBER_REQUEST_PREFIX + uid, "json");
+    if (previous && previous.status === "rejected") throw new Error("سبق رفض طلب تسجيل هذا الحساب. تواصل مع المدير.");
+  }
+  return { claims, email, internal: false };
+}
+
 async function authenticated(request, env) {
   const token = bearer(request);
   if (!token) throw new Error("سجّل الدخول أولاً.");
@@ -3666,19 +3688,22 @@ export default {
     // Platform groups/workspaces are a Preview-only owner surface. They use a
     // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores.
     if (url.pathname.startsWith("/api/platform-core/preview/")) {
-      const isMemberAccountClaim = request.method === "POST" && [
-        "/api/platform-core/preview/account-link-claims/inspect",
-        "/api/platform-core/preview/account-link-claims/complete"
-      ].includes(url.pathname);
-      let platformActor;
-      try {
-        platformActor = isMemberAccountClaim
-          ? await authenticatedForAccountLinkClaim(request, env)
-          : await authenticated(request, env);
-      } catch (error) {
-        return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors);
+      const isRegistrationInviteInspect = request.method === "POST" &&
+        url.pathname === "/api/platform-core/preview/registration-invitations/inspect";
+      const isRegistrationSubmission = request.method === "POST" &&
+        url.pathname === "/api/platform-core/preview/registration-applications";
+      let platformActor = null;
+      if (!isRegistrationInviteInspect) {
+        try {
+          platformActor = isRegistrationSubmission
+            ? await authenticatedForRegistration(request, env)
+            : await authenticated(request, env);
+        } catch (error) {
+          return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors);
+        }
       }
-      if (!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)) {
+      if (!isRegistrationInviteInspect && !isRegistrationSubmission &&
+          !canManageMemberPermissions(platformActor, env)) {
         return json({ error: { message: "إدارة نواة المجموعات متاحة لمالك النظام فقط." } }, 403, cors);
       }
       const result = await handlePlatformCorePreviewRequest(request, env, platformActor);
