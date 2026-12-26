@@ -31,6 +31,8 @@
     ['workspace_guest', 'ضيف']
   ];
 
+  const TOOL_OPTIONS = [["ai_workspace","مساحة العمل الذكية"],["ai_assistant","المساعد الذكي"],["ai_writer","الكاتب الذكي"],["ai_report","صانع التقارير الذكي"],["ai_translate","الترجمة الذكية"],["ai_summarize","التلخيص الذكي"],["ai_self","تطوير الذات"],["ai_ideas","توليد الأفكار"],["ai_proofread","التدقيق اللغوي"],["pdf","تحويل PDF إلى Excel"],["ocr","استخراج النص من الصور"],["rec","مطابقة الملفات"],["account_tree","صانع شجرة دليل الحسابات"],["budget","الموازنة التقديرية"],["whiteboard","السبورة الذكية"],["certificates","مصمم الشهادات"],["transfer_memos","مذكرات التحويل"],["overtime","نظام الأجر الإضافي"],["employee_academy","أكاديمية تطوير الموظفين"],["forms_center","مركز النماذج والمستندات"],["team_tasks","إدارة التكليفات المشتركة"],["employee_custody","إدارة عهد الموظفين"]];
+
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
     Object.entries(attrs || {}).forEach(([key, value]) => {
@@ -70,6 +72,12 @@
       label,
       el('select', {}, optionList(items, selected))
     ]);
+  }
+
+  function toolField() {
+    const field = selectField('الأداة', [['', 'اختر الأداة'], ...TOOL_OPTIONS], '');
+    field.querySelector('select').required = true;
+    return field;
   }
 
   function field(label, inputId, placeholder, maxLength) {
@@ -226,6 +234,36 @@
     ]);
     card.appendChild(header);
 
+    const activeMemberCount = members.filter((item) => item.status === 'active').length;
+    const availableToolIds = new Set(
+      (state.snapshot.toolAvailability || [])
+        .filter((item) => item.groupId === group.groupId && item.status === 'active' && item.enabled === true)
+        .map((item) => item.toolId)
+    );
+    const activeGrantCount = (state.snapshot.permissionGrants || [])
+      .filter((item) => item.groupId === group.groupId && item.status === 'active').length;
+    card.appendChild(el('div', {
+      className: 'pp-group-summary',
+      'aria-label': 'ملخص حالة المجموعة ومساحات العمل'
+    }, [
+      el('article', { className: 'pp-summary-item' }, [
+        el('span', { text: 'الأعضاء النشطون' }),
+        el('strong', { text: String(activeMemberCount) })
+      ]),
+      el('article', { className: 'pp-summary-item' }, [
+        el('span', { text: 'مساحات العمل' }),
+        el('strong', { text: String(workspaces.length) })
+      ]),
+      el('article', { className: 'pp-summary-item' }, [
+        el('span', { text: 'الأدوات المتاحة' }),
+        el('strong', { text: String(availableToolIds.size) })
+      ]),
+      el('article', { className: 'pp-summary-item' }, [
+        el('span', { text: 'منح الصلاحيات الفعالة' }),
+        el('strong', { text: String(activeGrantCount) })
+      ])
+    ]));
+
     const memberBody = el('div', { className: 'pp-section-stack' });
     memberBody.appendChild(renderChips(
       members,
@@ -316,10 +354,7 @@
     ));
 
     const availabilityForm = el('form', { className: 'pp-inline-form pp-compact-form' });
-    const toolName = el('label', { className: 'pp-field' }, [
-      'معرّف الأداة',
-      el('input', { required: true, maxlength: '120', placeholder: 'مثال: whiteboard' })
-    ]);
+    const toolName = toolField();
     const enableChoice = el('label', { className: 'pp-field' }, [
       'حالة الإتاحة',
       el('select', {}, optionList([['true', 'متاحة للمجموعة'], ['false', 'غير متاحة']], 'true'))
@@ -331,7 +366,7 @@
         groupId: group.groupId,
         scopeType: 'group',
         scopeId: group.groupId,
-        toolId: toolName.querySelector('input').value.trim(),
+        toolId: toolName.querySelector('select').value,
         enabled: enableChoice.querySelector('select').value === 'true'
       });
     });
@@ -350,20 +385,24 @@
 
     const workspaceDetails = el('div', { className: 'pp-workspace-details' });
     workspaces.forEach((workspace, index) => {
-      const subCard = el('section', { className: 'pp-group-card pp-workspace-card' });
-      subCard.appendChild(el('div', { className: 'pp-group-head' }, [
+      const currentMembers = workspaceMembers(workspace.workspaceId);
+      const subCard = el('details', { className: 'pp-group-card pp-workspace-card pp-workspace-disclosure' });
+      const workspaceSummary = el('summary', { className: 'pp-workspace-summary' }, [
         el('div', { className: 'pp-group-title' }, [
           el('span', { className: 'pp-step-kicker', text: 'مساحة عمل ' + (index + 1) }),
           el('h3', { text: workspace.name }),
           el('small', { text: workspace.workspaceId })
         ]),
-        el('span', {
-          className: 'pp-pill',
-          text: workspace.isDefault ? 'المساحة العامة' : workspace.visibility === 'private' ? 'مساحة خاصة' : 'أعضاء محددون'
-        })
-      ]));
-
-      const currentMembers = workspaceMembers(workspace.workspaceId);
+        el('div', { className: 'pp-workspace-summary-meta' }, [
+          el('span', {
+            className: 'pp-pill',
+            text: workspace.isDefault ? 'المساحة العامة' : workspace.visibility === 'private' ? 'مساحة خاصة' : 'أعضاء محددون'
+          }),
+          el('span', { className: 'pp-pill pp-pill-muted', text: currentMembers.length + ' أعضاء' })
+        ]),
+        el('span', { className: 'pp-workspace-chevron', text: '⌄', 'aria-hidden': 'true' })
+      ]);
+      subCard.appendChild(workspaceSummary);
       subCard.appendChild(makeSection(
         'أعضاء هذه المساحة (' + currentMembers.length + ')',
         renderChips(
@@ -404,10 +443,7 @@
       ));
 
       const wsAvailability = el('form', { className: 'pp-inline-form pp-compact-form' });
-      const wsTool = el('label', { className: 'pp-field' }, [
-        'معرّف الأداة',
-        el('input', { required: true, maxlength: '120', placeholder: 'مثال: whiteboard' })
-      ]);
+      const wsTool = toolField();
       const wsEnabled = el('label', { className: 'pp-field' }, [
         'حالة الإتاحة',
         el('select', {}, optionList([['true', 'متاحة في هذه المساحة'], ['false', 'غير متاحة']], 'true'))
@@ -419,7 +455,7 @@
           groupId: group.groupId,
           scopeType: 'workspace',
           scopeId: workspace.workspaceId,
-          toolId: wsTool.querySelector('input').value.trim(),
+          toolId: wsTool.querySelector('select').value,
           enabled: wsEnabled.querySelector('select').value === 'true'
         });
       });
@@ -448,10 +484,7 @@
 
   function buildGrantForm(groupId, scopeId, members, title) {
     const form = el('form', { className: 'pp-inline-form' });
-    const tool = el('label', { className: 'pp-field' }, [
-      'معرّف الأداة',
-      el('input', { required: true, maxlength: '120', placeholder: 'مثال: whiteboard' })
-    ]);
+    const tool = toolField();
     const person = selectField('الشخص المستهدف', personOptions(
       members.map((item) => item.person),
       true
@@ -477,7 +510,7 @@
           groupId,
           scopeType: scopeId === groupId ? 'group' : 'workspace',
           scopeId,
-          toolId: tool.querySelector('input').value.trim(),
+          toolId: tool.querySelector('select').value,
           action: action.querySelector('select').value,
           subjectType: 'person',
           subjectId: person.querySelector('select').value,
