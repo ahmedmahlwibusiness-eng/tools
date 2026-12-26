@@ -321,6 +321,91 @@ test('system owner grants and revokes scoped registration management for a group
   assert.equal(accountLink.verification.verifiedBy, manager.personId);
   assert.equal(approvedState.registrationApplications.find((item) => item.applicationId === submitted.body.applicationId).reviewedBy, manager.personId);
 
+  const localInvitation = await call(database, '/registration-invitations', 'POST', { groupId: group.groupId }, managerActor);
+  assert.equal(localInvitation.status, 201);
+  const localToken = new URLSearchParams(new URL(localInvitation.body.claimUrl).hash.slice(1)).get('invite');
+  assert.ok(localToken);
+  const localApplicationId = 'registration-application-local-member';
+  await ACCESS_KV.put('internal-user-request:localmember', JSON.stringify({
+    requestType: 'platform_group_registration',
+    applicationId: localApplicationId,
+    username: 'localmember',
+    displayName: 'عضو محلي',
+    jobTitle: 'محاسب',
+    department: 'الشؤون المالية',
+    employeeNumber: '2048',
+    passwordRecord: {
+      algorithm: 'PBKDF2-SHA256',
+      iterations: 310000,
+      salt: 'test-salt',
+      hash: 'test-password-hash'
+    },
+    status: 'pending_group_registration',
+    createdAt: NOW,
+    updatedAt: NOW
+  }));
+  const localApplicantActor = {
+    internal: true,
+    username: 'localmember',
+    displayName: 'عضو محلي',
+    jobTitle: 'محاسب',
+    registrationApplicant: true
+  };
+  const localSubmitted = await handlePlatformCorePreviewRequest(
+    request('/registration-applications/local', 'POST', {
+      token: localToken,
+      applicationId: localApplicationId,
+      username: 'localmember',
+      displayName: 'عضو محلي',
+      jobTitle: 'محاسب',
+      department: 'الشؤون المالية',
+      employeeNumber: '2048'
+    }),
+    { ...env(database), ACCESS_KV },
+    localApplicantActor
+  );
+  assert.equal(localSubmitted.status, 201, JSON.stringify(localSubmitted.body));
+  assert.equal(localSubmitted.body.status, 'pending');
+  const localPendingState = JSON.parse(database.row.snapshot_json);
+  const localApplication = localPendingState.registrationApplications.find((item) => item.applicationId === localApplicationId);
+  assert.equal(localApplication.provider, 'internal');
+  assert.equal(localApplication.providerSubject, 'localmember');
+  assert.equal(localApplication.email, '');
+  assert.equal(localApplication.emailVerified, false);
+  assert.equal(localPendingState.persons.some((item) => item.displayName === 'عضو محلي'), false);
+  assert.equal(await ACCESS_KV.get('internal-user:localmember', 'json'), null);
+
+  const localApproved = await handlePlatformCorePreviewRequest(
+    request('/registration-applications/' + localApplicationId + '/decision', 'POST', { decision: 'approved' }),
+    { ...env(database), ACCESS_KV },
+    managerActor
+  );
+  assert.equal(localApproved.status, 200, JSON.stringify(localApproved.body));
+  assert.equal(localApproved.body.accountProvider, 'internal');
+  const activeLocalUser = await ACCESS_KV.get('internal-user:localmember', 'json');
+  assert.equal(activeLocalUser.enabled, true);
+  assert.equal(activeLocalUser.username, 'localmember');
+  assert.equal(activeLocalUser.role, 'user');
+  assert.deepEqual(activeLocalUser.password, {
+    algorithm: 'PBKDF2-SHA256',
+    iterations: 310000,
+    salt: 'test-salt',
+    hash: 'test-password-hash'
+  });
+  const completedLocalRequest = await ACCESS_KV.get('internal-user-request:localmember', 'json');
+  assert.equal(completedLocalRequest.status, 'approved');
+  assert.equal(completedLocalRequest.passwordRecord, null);
+  const approvedLocalState = JSON.parse(database.row.snapshot_json);
+  const localPerson = approvedLocalState.persons.find((item) => item.displayName === 'عضو محلي');
+  assert.ok(localPerson);
+  assert.ok(approvedLocalState.groupMemberships.some((item) =>
+    item.groupId === group.groupId && item.personId === localPerson.personId && item.status === 'active'
+  ));
+  assert.ok(approvedLocalState.personAccountLinks.some((item) =>
+    item.personId === localPerson.personId && item.status === 'active' &&
+    item.verification.method === 'registration_approval'
+  ));
+
   const revoked = await call(database, '/groups/' + group.groupId + '/registration-manager-access', 'PUT', {
     personId: manager.personId,
     enabled: false
