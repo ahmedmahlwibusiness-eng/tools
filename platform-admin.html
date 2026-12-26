@@ -8,7 +8,7 @@
   <title>إدارة المجموعات ومساحات العمل — Preview</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/tools.css?v=53">
-  <link rel="stylesheet" href="assets/platform-admin.css?v=8">
+  <link rel="stylesheet" href="assets/platform-admin.css?v=9">
 </head>
 <body class="platform-preview-page">
   <header class="pp-topbar">
@@ -80,12 +80,7 @@
           <div><span class="pp-kicker">دليل الأشخاص</span><h2>الأشخاص المسجلون في نواة Preview</h2><p>الشخص مستقل عن حساب الدخول وعن سجل العمل.</p></div>
           <button id="pp-refresh" class="btn" type="button">تحديث البيانات</button>
         </div>
-        <form id="pp-person-form" class="pp-form pp-form-inline">
-          <label class="pp-field">اسم الشخص
-            <input id="pp-person-name" maxlength="120" required placeholder="اسم الشخص">
-          </label>
-          <button class="btn primary" type="submit">إضافة شخص</button>
-        </form>
+        <p class="pp-muted">يُنشأ سجل الشخص تلقائياً بعد مراجعة طلب التسجيل واعتماده. لا يحتاج المدير إلى إدخال بياناته يدوياً.</p>
         <div id="pp-people-list" class="pp-people-list"></div>
       </section>
 
@@ -122,6 +117,6 @@
   <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
   <script src="assets/config.js?v=9"></script>
   <script src="assets/core.js?v=89"></script>
-  <script src="assets/platform-admin.js?v=9"></script>
+  <script src="assets/platform-admin.js?v=10"></script>
 </body>
 </html>
