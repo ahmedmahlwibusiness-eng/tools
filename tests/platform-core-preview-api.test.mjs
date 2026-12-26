@@ -361,6 +361,91 @@ test('bulk permission matrix reconciles one subject and effect while preserving 
   assert.ok(clearDeny.body.state.permissionGrants.some((item) => item.effect === 'allow' && item.status === 'active'));
 });
 
+test('owner-issued account link invitation can be claimed once by a separately authenticated member account', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  const ownerId = bootstrap.body.owner.personId;
+  const personResult = await call(database, '/people', 'POST', { displayName: 'عضو يريد ربط حسابه' });
+  const target = personResult.body.state.persons.find((item) => item.personId !== ownerId);
+  const invitation = await call(database, '/account-link-challenges', 'POST', { personId: target.personId });
+  assert.equal(invitation.status, 201);
+  assert.equal(invitation.body.personName, 'عضو يريد ربط حسابه');
+  assert.match(invitation.body.claimUrl, /#token=/);
+  assert.equal(new URL(invitation.body.claimUrl).search, '');
+
+  const token = new URLSearchParams(new URL(invitation.body.claimUrl).hash.slice(1)).get('token');
+  assert.ok(token);
+  assert.ok(!database.row.snapshot_json.includes(token));
+  assert.ok(database.row.snapshot_json.includes('tokenHash'));
+
+  const memberActor = {
+    internal: false,
+    claims: { sub: 'firebase-member-uid-123' },
+    email: 'member@example.invalid'
+  };
+  const inspected = await call(database, '/account-link-claims/inspect', 'POST', { token }, memberActor);
+  assert.equal(inspected.status, 200);
+  assert.equal(inspected.body.person.displayName, 'عضو يريد ربط حسابه');
+
+  const completed = await call(database, '/account-link-claims/complete', 'POST', { token }, memberActor);
+  assert.equal(completed.status, 200);
+  assert.equal(completed.body.linked, true);
+  assert.equal(completed.body.person.personId, target.personId);
+
+  const state = JSON.parse(database.row.snapshot_json);
+  const link = state.personAccountLinks.find((item) => item.personId === target.personId && item.status === 'active');
+  assert.ok(link);
+  assert.equal(link.verification.method, 'dual_account_proof');
+  assert.equal(link.verification.verifiedBy, ownerId);
+  const identity = state.providerIdentities.find((item) => item.provider === 'firebase' && item.providerSubject === memberActor.claims.sub);
+  assert.ok(identity);
+  assert.equal(identity.accountId, link.accountId);
+  assert.equal(state.personAccountLinkChallenges.find((item) => item.challengeId === invitation.body.challengeId).status, 'claimed');
+
+  const replay = await call(database, '/account-link-claims/complete', 'POST', { token }, memberActor);
+  assert.equal(replay.status, 409);
+  assert.equal(replay.body.error.code, 'account_link_challenge_used');
+});
+
+test('account link claim rejects a login identity already linked to another person', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  const ownerId = bootstrap.body.owner.personId;
+  const firstPersonResult = await call(database, '/people', 'POST', { displayName: 'الشخص الأول' });
+  const firstPerson = firstPersonResult.body.state.persons.find((item) => item.personId !== ownerId);
+  const memberActor = {
+    internal: false,
+    claims: { sub: 'firebase-member-already-linked' },
+    email: 'linked@example.invalid'
+  };
+  const firstInvite = await call(database, '/account-link-challenges', 'POST', { personId: firstPerson.personId });
+  const firstToken = new URLSearchParams(new URL(firstInvite.body.claimUrl).hash.slice(1)).get('token');
+  const firstComplete = await call(database, '/account-link-claims/complete', 'POST', { token: firstToken }, memberActor);
+  assert.equal(firstComplete.status, 200);
+
+  const secondPersonResult = await call(database, '/people', 'POST', { displayName: 'الشخص الثاني' });
+  const secondPerson = secondPersonResult.body.state.persons.find((item) =>
+    item.personId !== ownerId && item.personId !== firstPerson.personId
+  );
+  const secondInvite = await call(database, '/account-link-challenges', 'POST', { personId: secondPerson.personId });
+  const secondToken = new URLSearchParams(new URL(secondInvite.body.claimUrl).hash.slice(1)).get('token');
+  const inspected = await call(database, '/account-link-claims/inspect', 'POST', { token: secondToken }, memberActor);
+  assert.equal(inspected.status, 409);
+  assert.equal(inspected.body.error.code, 'account_already_linked');
+});
+
+test('legacy Preview snapshots load with the new challenge collection without resetting data', async () => {
+  const database = new FakeD1();
+  const bootstrap = await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
+  assert.equal(bootstrap.status, 201);
+  const state = JSON.parse(database.row.snapshot_json);
+  delete state.personAccountLinkChallenges;
+  database.row.snapshot_json = JSON.stringify(state);
+  const snapshot = await call(database, '/snapshot', 'GET');
+  assert.equal(snapshot.status, 200);
+  assert.deepEqual(snapshot.body.state.personAccountLinkChallenges, []);
+  assert.equal(snapshot.body.state.persons.length, 1);
+});
 test('Preview API rejects unknown accounts that are not linked to the stored platform owner', async () => {
   const database = new FakeD1();
   await call(database, '/bootstrap', 'POST', { displayName: 'مالك Preview' });
