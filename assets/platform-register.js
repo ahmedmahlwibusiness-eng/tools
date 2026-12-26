@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const config = window.TGC || {};
-  const base = String(config['رابط خادم الذكاء الاصطناعي'] || '').replace(/\\/+$/, '');
+  const base = String(config['رابط خادم الذكاء الاصطناعي'] || '').replace(/\/+$/, '');
   const apiBase = '/api/platform-core/preview';
   const hash = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
   let inviteToken = hash.get('invite') || '';
