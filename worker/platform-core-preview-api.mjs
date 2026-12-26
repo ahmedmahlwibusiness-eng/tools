@@ -11,12 +11,20 @@ import {
   addWorkspaceMember,
   setToolAvailability,
   grantPermission,
+  PERMISSION_ACTIONS,
   revokePermissionGrant
 } from '../platform/core.mjs';
 import { D1PlatformCorePreviewStore } from './platform-core-preview-store.mjs';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 16 * 1024;
+const PLATFORM_TOOL_IDS = Object.freeze([
+  'ai_workspace', 'ai_assistant', 'ai_writer', 'ai_report', 'ai_translate',
+  'ai_summarize', 'ai_self', 'ai_ideas', 'ai_proofread', 'pdf', 'ocr', 'rec',
+  'account_tree', 'budget', 'whiteboard', 'certificates', 'transfer_memos',
+  'overtime', 'employee_academy', 'forms_center', 'team_tasks', 'employee_custody'
+]);
+const PLATFORM_TOOL_ID_SET = new Set(PLATFORM_TOOL_IDS);
 
 function response(status, body) {
   return { status, body, headers: JSON_HEADERS };
@@ -117,6 +125,35 @@ function publicError(error) {
       message: String(error && error.message || 'تعذّر إكمال الطلب.')
     }
   };
+}
+
+function validatedUniqueArray(value, label, validator, maxItems) {
+  if (!Array.isArray(value) || value.length > maxItems) {
+    fail('invalid_' + label, label + ' must be an array within the allowed size');
+  }
+  const result = [];
+  const seen = new Set();
+  for (const item of value) {
+    const clean = validator(item);
+    if (seen.has(clean)) fail('duplicate_' + label, label + ' contains duplicate entries');
+    seen.add(clean);
+    result.push(clean);
+  }
+  return result;
+}
+
+function validateBulkScope(state, groupId, scopeType, scopeId) {
+  if (!['group', 'workspace'].includes(scopeType)) fail('invalid_scope_type', 'Scope type must be group or workspace');
+  const group = state.groups.find((item) => item.groupId === groupId && item.status === 'active');
+  if (!group) fail('group_not_found', 'Group does not exist or is inactive');
+  if (scopeType === 'group') {
+    if (scopeId !== groupId) fail('scope_mismatch', 'Group scope id must equal group id');
+    return;
+  }
+  const workspace = state.workspaces.find((item) =>
+    item.workspaceId === scopeId && item.groupId === groupId && item.status === 'active'
+  );
+  if (!workspace) fail('workspace_not_found', 'Workspace does not belong to the selected group or is inactive');
 }
 
 async function mutate(store, mutateState) {
@@ -303,6 +340,96 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           status: input.status === 'pending' ? 'pending' : 'active',
           joinedAt: new Date().toISOString()
         });
+      });
+    }
+
+    if (path === '/api/platform-core/preview/tool-availability/bulk' && method === 'PUT') {
+      const input = await readJson(request);
+      const groupId = requiredText(input.groupId, 'group_id', 128);
+      const scopeType = input.scopeType || 'group';
+      const scopeId = requiredText(input.scopeId, 'scope_id', 128);
+      const enabledToolIds = validatedUniqueArray(input.enabledToolIds, 'enabled_tool_ids', (value) => {
+        const id = requiredText(value, 'tool_id', 120);
+        if (!PLATFORM_TOOL_ID_SET.has(id)) fail('unknown_tool_id', 'Tool id is not registered in the Preview platform catalog');
+        return id;
+      }, PLATFORM_TOOL_IDS.length);
+      const enabledSet = new Set(enabledToolIds);
+      const updatedAt = new Date().toISOString();
+      return await mutate(store, (state) => {
+        validateBulkScope(state, groupId, scopeType, scopeId);
+        let next = state;
+        for (const toolId of PLATFORM_TOOL_IDS) {
+          next = setToolAvailability(next, {
+            availabilityId: newId('tool_availability'),
+            groupId, scopeType, scopeId, toolId,
+            enabled: enabledSet.has(toolId),
+            updatedAt
+          });
+        }
+        return next;
+      });
+    }
+
+    if (path === '/api/platform-core/preview/permission-grants/bulk' && method === 'PUT') {
+      const input = await readJson(request);
+      const groupId = requiredText(input.groupId, 'group_id', 128);
+      const scopeType = input.scopeType || 'group';
+      const scopeId = requiredText(input.scopeId, 'scope_id', 128);
+      const subjectType = input.subjectType || 'person';
+      if (subjectType !== 'person') fail('invalid_permission_subject', 'Bulk permission matrix currently requires a person subject');
+      const subjectId = requiredText(input.subjectId, 'subject_id', 128);
+      const effect = input.effect || 'allow';
+      if (!['allow', 'deny'].includes(effect)) fail('invalid_permission_effect', 'Effect must be allow or deny');
+      const permissions = Array.isArray(input.permissions) ? input.permissions : null;
+      if (!permissions || permissions.length > PLATFORM_TOOL_IDS.length * PERMISSION_ACTIONS.length) {
+        fail('invalid_permissions', 'Permissions must be an array within the allowed matrix size');
+      }
+      const desired = new Set();
+      for (const item of permissions) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) fail('invalid_permission_item', 'Each permission must be an object');
+        const toolId = requiredText(item.toolId, 'tool_id', 120);
+        const action = requiredText(item.action, 'action', 80);
+        if (!PLATFORM_TOOL_ID_SET.has(toolId)) fail('unknown_tool_id', 'Tool id is not registered in the Preview platform catalog');
+        if (!PERMISSION_ACTIONS.includes(action)) fail('unknown_permission_action', 'Permission action is not supported by the platform contract');
+        const key = toolId + ':' + action;
+        if (desired.has(key)) fail('duplicate_permission', 'Permissions contain duplicate tool/action entries');
+        desired.add(key);
+      }
+      const createdAt = new Date().toISOString();
+      return await mutate(store, (state) => {
+        validateBulkScope(state, groupId, scopeType, scopeId);
+        const person = state.persons.find((item) => item.personId === subjectId && item.status === 'active');
+        if (!person) fail('permission_subject_not_found', 'Permission subject person does not exist or is inactive');
+        const membershipExists = scopeType === 'group'
+          ? state.groupMemberships.some((item) => item.groupId === groupId && item.personId === subjectId && item.status === 'active')
+          : state.workspaceMemberships.some((item) => item.groupId === groupId && item.workspaceId === scopeId && item.personId === subjectId && item.status === 'active');
+        if (!membershipExists) fail('permission_subject_not_member', 'Permission subject must be an active member of the selected scope');
+
+        let next = state;
+        const existing = state.permissionGrants.filter((item) =>
+          item.groupId === groupId && item.scopeType === scopeType && item.scopeId === scopeId &&
+          item.subjectType === 'person' && item.subjectId === subjectId &&
+          item.effect === effect && item.resourceId == null && item.status === 'active'
+        );
+        const retained = new Set();
+        for (const grant of existing) {
+          const key = grant.toolId + ':' + grant.action;
+          if (desired.has(key) && !retained.has(key)) retained.add(key);
+          else next = revokePermissionGrant(next, grant.grantId, createdAt);
+        }
+        for (const key of desired) {
+          if (retained.has(key)) continue;
+          const separator = key.indexOf(':');
+          next = grantPermission(next, {
+            grantId: newId('permission_grant'),
+            groupId, scopeType, scopeId,
+            toolId: key.slice(0, separator),
+            action: key.slice(separator + 1),
+            subjectType: 'person', subjectId, effect,
+            createdAt
+          });
+        }
+        return next;
       });
     }
 
