@@ -650,12 +650,12 @@ O.export=async function(result,controls,names){
    reviewRows.push([x.id,o.code||'',o.name||'',o.currency||'',(o.net||0)/100,n.region||'',n.code||'',n.name||'',(n.net||0)/100,x.reason||'']);
   });
  });
- var diffRows=allRows.filter(function(r){return r[14]==='فرق في الرصيد'||r[14]==='لم يرحل'||r[14]==='في الجديد فقط'});
  var allRows=rows.map(function(r){
   return[r.category,r.region,r.currency,r.oldCode,r.oldName,r.oldDebit,r.oldCredit,
    r.newCode,r.newName,r.newDebit,r.newCredit,
    r.oldDebit-r.newDebit,r.oldCredit-r.newCredit,r.difference,r.status,r.kind,r.note];
  });
+ var diffRows=allRows.filter(function(r){return r[14]==='فرق في الرصيد'||r[14]==='لم يرحل'||r[14]==='في الجديد فقط'});
  var controlRows=controlList.map(function(x){
   return[x.source||'',x.region||'',x.sheet||'',x.code||'',x.name||'',x.currency||'',
    (x.mainDebit||0)/100,(x.detailDebit||0)/100,(x.debitDifference||0)/100,
