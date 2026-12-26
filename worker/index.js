@@ -3618,13 +3618,17 @@ export default {
     // Platform groups/workspaces are a Preview-only owner surface. They use a
     // dedicated D1 binding and never fall back to ACCESS_KV or existing tool stores.
     if (url.pathname.startsWith("/api/platform-core/preview/")) {
-      let platformOwner;
-      try { platformOwner = await authenticated(request, env); }
+      let platformActor;
+      try { platformActor = await authenticated(request, env); }
       catch (error) { return json({ error: { message: error.message || "تسجيل الدخول مطلوب." } }, 401, cors); }
-      if (!canManageMemberPermissions(platformOwner, env)) {
+      const isMemberAccountClaim = request.method === "POST" && [
+        "/api/platform-core/preview/account-link-claims/inspect",
+        "/api/platform-core/preview/account-link-claims/complete"
+      ].includes(url.pathname);
+      if (!isMemberAccountClaim && !canManageMemberPermissions(platformActor, env)) {
         return json({ error: { message: "إدارة نواة المجموعات متاحة لمالك النظام فقط." } }, 403, cors);
       }
-      const result = await handlePlatformCorePreviewRequest(request, env, platformOwner);
+      const result = await handlePlatformCorePreviewRequest(request, env, platformActor);
       return json(result.body, result.status, { ...cors, ...(result.headers || {}) });
     }
 
