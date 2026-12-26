@@ -286,3 +286,22 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .pp-permission-tool-actions{width:100%}
  .pp-tool-action-btn{flex:1}
 }
+
+/* Person account link invitation */
+.pp-person-entry{display:grid;gap:.45rem}
+.pp-person-entry .pp-person-row{margin:0}
+.pp-person-link-actions{display:flex;justify-content:flex-start;gap:.5rem;padding-inline-start:.2rem}
+.pp-person-link-actions .btn{min-height:36px;padding:.4rem .8rem;border-radius:10px;font-size:.76rem;font-weight:900}
+.pp-link-chip-done{border-color:#b6ddc4;background:#effaf2;color:#176c40}
+.pp-link-chip-pending{border-color:#ead9aa;background:#fffbef;color:#80550c}
+.pp-link-invitation{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:center;padding:.8rem;border:1px solid color-mix(in srgb,var(--c1) 26%,var(--line));border-radius:13px;background:color-mix(in srgb,var(--c1) 4%,var(--card))}
+.pp-link-invitation-copy{grid-column:1/-1;display:grid;gap:.15rem}
+.pp-link-invitation-copy strong{font-size:.82rem;color:var(--text)}
+.pp-link-invitation-copy span{font-size:.76rem;color:var(--muted);line-height:1.7}
+.pp-link-invitation-input{min-width:0;width:100%;min-height:40px;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font-size:.72rem;direction:ltr;text-align:left}
+.pp-link-copy-button{min-height:40px;padding:.5rem .8rem;border-radius:10px;font-size:.78rem;font-weight:900;white-space:nowrap}
+@media(max-width:560px){
+ .pp-link-invitation{grid-template-columns:1fr}
+ .pp-link-copy-button{width:100%}
+ .pp-person-link-actions .btn{width:100%}
+}
