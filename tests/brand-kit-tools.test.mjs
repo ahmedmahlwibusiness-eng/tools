@@ -61,6 +61,6 @@ test('brand kit validates stored logo data before CSS background and image previ
 test('new design tools are disabled by default until an administrator grants access', async () => {
   const [worker, admin] = await Promise.all([read('worker/index.js'), read('assets/admin.js')]);
   assert.match(worker, /whiteboard: false, certificates: false/);
-  assert.match(worker, /\["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks"\]\.includes\(id\) \? false : true/);
+  assert.match(worker, /\["account_tree", "budget", "whiteboard", "certificates", "overtime", "team_tasks", "employee_goals"\]\.includes\(id\) \? false : true/);
   assert.match(admin, /whiteboard:false,certificates:false/);
 });
