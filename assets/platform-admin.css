@@ -272,3 +272,17 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .pp-matrix-toolbar{align-items:flex-start}
  .pp-matrix-footer .btn{width:100%}
 }
+
+/* Per-tool permission bulk controls */
+.pp-permission-tool-head{align-items:center;gap:.6rem}
+.pp-permission-tool-title{display:flex;align-items:center;gap:.5rem;min-width:0;flex:1}
+.pp-permission-tool-title strong{min-width:0}
+.pp-permission-tool-actions{display:flex;align-items:center;gap:.3rem;flex:none}
+.pp-tool-action-btn{min-height:27px;padding:.23rem .48rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--link);font-size:.66rem;font-weight:900;white-space:nowrap}
+.pp-tool-action-btn:hover:not(:disabled){border-color:var(--c1);background:color-mix(in srgb,var(--c1) 7%,var(--card))}
+.pp-tool-action-btn:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:560px){
+ .pp-permission-tool-head{align-items:flex-start;flex-direction:column}
+ .pp-permission-tool-actions{width:100%}
+ .pp-tool-action-btn{flex:1}
+}
