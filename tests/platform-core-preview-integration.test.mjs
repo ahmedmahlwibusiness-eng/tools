@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, registerPage, registerScript] = await Promise.all([
+const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, registerPage, registerScript, registrationManagerPage, registrationManagerScript, registrationManagerStyles] = await Promise.all([
   read('../worker/index.js'),
   read('../worker/platform-core-preview-api.mjs'),
   read('../worker/platform-core-preview-store.mjs'),
@@ -12,20 +12,36 @@ const [worker, api, store, wrangler, adminPage, adminScript, adminStyles, regist
   read('../assets/platform-admin.js'),
   read('../assets/platform-admin.css'),
   read('../platform-register.html'),
-  read('../assets/platform-register.js')
+  read('../assets/platform-register.js'),
+  read('../platform-registration-manager.html'),
+  read('../assets/platform-registration-manager.js'),
+  read('../assets/platform-registration-manager.css')
 ]);
 
-test('Preview platform routes allow only invitation inspection and verified registration submission outside owner administration', () => {
+test('Preview platform routes allow only group-scoped registration manager operations outside owner administration', () => {
   const route = worker.indexOf('if (url.pathname.startsWith("/api/platform-core/preview/"))');
   assert.ok(route >= 0);
-  const routeBlock = worker.slice(route, route + 1500);
+  const routeBlock = worker.slice(route, route + 2200);
   assert.ok(routeBlock.includes('isRegistrationInviteInspect'));
   assert.ok(routeBlock.includes('isRegistrationSubmission'));
+  assert.ok(routeBlock.includes('isRegistrationManagerRead'));
+  assert.ok(routeBlock.includes('isRegistrationManagerInvite'));
+  assert.ok(routeBlock.includes('isRegistrationManagerDecision'));
   assert.ok(routeBlock.includes('authenticatedForRegistration(request, env)'));
   assert.ok(routeBlock.includes('await authenticated(request, env)'));
-  assert.ok(routeBlock.includes('!isRegistrationInviteInspect && !isRegistrationSubmission'));
+  assert.ok(routeBlock.includes('!isDelegatedRegistrationManagerRoute'));
   assert.ok(routeBlock.includes('!canManageMemberPermissions(platformActor, env)'));
   assert.ok(routeBlock.includes('handlePlatformCorePreviewRequest(request, env, platformActor)'));
+  assert.ok(!routeBlock.includes('registration-manager-access'));
+});
+
+test('delegated registration manager page uses scoped registration endpoints and never requests full platform snapshot', () => {
+  assert.ok(registrationManagerPage.includes('id="prm-groups"'));
+  assert.ok(registrationManagerScript.includes('/registration-manager/snapshot'));
+  assert.ok(registrationManagerScript.includes('/registration-invitations'));
+  assert.ok(registrationManagerScript.includes('/registration-applications/'));
+  assert.ok(!registrationManagerScript.includes("'/snapshot'"));
+  assert.ok(registrationManagerScript.includes('لا توجد صلاحية مفوضة') || registrationManagerPage.includes('لا توجد صلاحية مفوضة'));
 });
 
 test('invitation registration requires a verified Firebase login but does not require prior member enrollment', () => {
