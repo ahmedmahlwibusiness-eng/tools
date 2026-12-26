@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const BASE = String((window.TGC || {})['رابط خادم الذكاء الاصطناعي'] || '').replace(/\/+$/, '');
   const API = '/api/platform-core/preview';
-  const state = { token: '', snapshot: null, revision: 0, busy: false };
+  const state = { token: '', snapshot: null, revision: 0, busy: false, wizardSteps: {} };
 
   const ACTIONS = [
     ['tool.open', 'فتح الأداة'],
@@ -372,34 +372,18 @@
       'اختر الاسم والنوع والمسؤول وحدد من يستطيع الوصول إليها.', ids.createWorkspace
     ));
 
-    const availabilityForm = el('form', { className: 'pp-inline-form pp-compact-form' });
-    const toolName = toolField();
-    const enableChoice = el('label', { className: 'pp-field' }, [
-      'حالة الإتاحة',
-      el('select', {}, optionList([['true', 'متاحة للمجموعة'], ['false', 'غير متاحة']], 'true'))
-    ]);
-    const availabilityButton = el('button', { type: 'submit', className: 'btn', text: 'حفظ إتاحة الأداة' });
-    availabilityForm.append(toolName, enableChoice, availabilityButton);
-    submitForm(availabilityForm, async () => {
-      await api('/tool-availability', 'PUT', {
-        groupId: group.groupId,
-        scopeType: 'group',
-        scopeId: group.groupId,
-        toolId: toolName.querySelector('select').value,
-        enabled: enableChoice.querySelector('select').value === 'true'
-      });
-    });
+    const availabilityMatrix = buildAvailabilityMatrix(group.groupId, 'group', group.groupId);
     card.appendChild(makeSection(
       '4. إتاحة الأدوات للمجموعة',
-      availabilityForm,
-      'الإتاحة تحدد هل يمكن استخدام الأداة في نطاق المجموعة؛ ولا تمنح الأعضاء صلاحيات الأفعال تلقائياً.', ids.availability
+      availabilityMatrix,
+      'حدد جميع الأدوات التي تريد إتاحتها. المربعات غير المحددة ستبقى متوقفة لهذه المجموعة فقط.', ids.availability
     ));
 
-    const grantsForm = buildGrantForm(group.groupId, group.groupId, members, 'صلاحيات على مستوى المجموعة');
+    const permissionMatrix = buildPermissionMatrix(group.groupId, 'group', group.groupId, members);
     card.appendChild(makeSection(
-      '5. منح صلاحيات الأفعال',
-      grantsForm,
-      'اختر الأداة والشخص والإجراء، ثم قرر السماح أو المنع الصريح.', ids.grants
+      '5. صلاحيات أعضاء المجموعة',
+      permissionMatrix,
+      'اختر الشخص ثم حدد الأفعال المسموحة أو الممنوعة صراحةً عبر مربعات الاختيار.', ids.grants
     ));
 
     const workspaceDetails = el('div', { className: 'pp-workspace-details' });
@@ -461,34 +445,21 @@
         'اختر عضواً من أعضاء المجموعة وحدد دوره في هذه المساحة فقط.'
       ));
 
-      const wsAvailability = el('form', { className: 'pp-inline-form pp-compact-form' });
-      const wsTool = toolField();
-      const wsEnabled = el('label', { className: 'pp-field' }, [
-        'حالة الإتاحة',
-        el('select', {}, optionList([['true', 'متاحة في هذه المساحة'], ['false', 'غير متاحة']], 'true'))
-      ]);
-      const wsAvailabilityButton = el('button', { type: 'submit', className: 'btn', text: 'حفظ إتاحة المساحة' });
-      wsAvailability.append(wsTool, wsEnabled, wsAvailabilityButton);
-      submitForm(wsAvailability, async () => {
-        await api('/tool-availability', 'PUT', {
-          groupId: group.groupId,
-          scopeType: 'workspace',
-          scopeId: workspace.workspaceId,
-          toolId: wsTool.querySelector('select').value,
-          enabled: wsEnabled.querySelector('select').value === 'true'
-        });
-      });
+      const wsAvailability = buildAvailabilityMatrix(group.groupId, 'workspace', workspace.workspaceId);
       subCard.appendChild(makeSection(
         'إتاحة الأدوات في هذه المساحة',
         wsAvailability,
-        'يمكن أن تختلف إتاحة الأداة في مساحة عن بقية مساحات المجموعة.'
+        'حدد الأدوات المتاحة داخل هذه المساحة فقط؛ ولا يغيّر ذلك إتاحتها في بقية المساحات.'
       ));
 
-      const workspaceGrants = buildGrantForm(group.groupId, workspace.workspaceId, members, 'صلاحيات هذه المساحة');
+      const workspacePermissionMembers = currentMembers
+        .map((membership) => members.find((item) => item.personId === membership.personId))
+        .filter((item) => item && item.status === 'active');
+      const workspaceGrants = buildPermissionMatrix(group.groupId, 'workspace', workspace.workspaceId, workspacePermissionMembers);
       subCard.appendChild(makeSection(
-        'صلاحيات الأفعال في هذه المساحة',
+        'صلاحيات أعضاء هذه المساحة',
         workspaceGrants,
-        'المنح هنا تخص هذه المساحة، وتبقى منفصلة عن المنح العامة للمجموعة.'
+        'تُطبّق هذه القرارات على أعضاء المساحة فقط، وتبقى مستقلة عن صلاحيات المجموعة.'
       ));
       workspaceDetails.appendChild(subCard);
     });
@@ -599,7 +570,7 @@
     const counter = wizardHeader.querySelector('.pp-wizard-counter');
     const tabs = [];
     const panels = [];
-    let currentStep = 0;
+    let currentStep = Math.max(0, Math.min(5, Number(state.wizardSteps[group.groupId] || 0)));
     let transitionTimer = null;
     let previousButton;
     let nextButton;
@@ -631,6 +602,7 @@
         oldPanel.hidden = true;
         oldPanel.classList.remove('is-leaving', 'forward', 'backward');
         currentStep = targetIndex;
+        state.wizardSteps[group.groupId] = targetIndex;
         const nextPanel = panels[currentStep];
         nextPanel.hidden = false;
         nextPanel.classList.remove('is-entering', 'forward', 'backward');
@@ -678,7 +650,7 @@
         role: 'tabpanel',
         'aria-labelledby': tabId
       }, [intro]);
-      panel.hidden = index !== 0;
+      panel.hidden = index !== currentStep;
       const contents = Array.isArray(step.content) ? step.content : [step.content];
       contents.forEach((node) => {
         if (node) panel.appendChild(node);
@@ -726,51 +698,209 @@
     return card;
   }
 
-  function buildGrantForm(groupId, scopeId, members, title) {
-    const form = el('form', { className: 'pp-inline-form' });
-    const tool = toolField();
-    const person = selectField('الشخص المستهدف', personOptions(
-      members.map((item) => item.person),
-      true
-    ), '');
-    const action = selectField('الإجراء', ACTIONS, 'tool.open');
-    const effect = selectField('القرار', [
-      ['allow', 'سماح'],
-      ['deny', 'منع صريح']
-    ], 'allow');
-    const submit = el('button', { type: 'submit', className: 'btn primary', text: 'حفظ المنح' });
-    form.append(tool, person, action, effect, submit);
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
+  function buildAvailabilityMatrix(groupId, scopeType, scopeId) {
+    const root = el('div', { className: 'pp-bulk-matrix pp-availability-matrix' });
+    const selected = new Set((state.snapshot.toolAvailability || [])
+      .filter((item) => item.groupId === groupId && item.scopeType === scopeType &&
+        item.scopeId === scopeId && item.status === 'active' && item.enabled === true)
+      .map((item) => item.toolId));
+    const selectedCount = el('strong', { className: 'pp-matrix-count', text: String(selected.size) + ' من ' + TOOL_OPTIONS.length + ' أداة محددة' });
+    const grid = el('div', { className: 'pp-tool-choice-grid' });
+
+    function updateCount() {
+      selectedCount.textContent = String(selected.size) + ' من ' + TOOL_OPTIONS.length + ' أداة محددة';
+      grid.querySelectorAll('.pp-tool-choice').forEach((label) => {
+        const input = label.querySelector('input');
+        label.classList.toggle('selected', input.checked);
+      });
+    }
+
+    TOOL_OPTIONS.forEach(([toolId, toolLabel]) => {
+      const input = el('input', { type: 'checkbox', checked: selected.has(toolId) });
+      input.addEventListener('change', () => {
+        if (input.checked) selected.add(toolId);
+        else selected.delete(toolId);
+        updateCount();
+      });
+      grid.appendChild(el('label', { className: 'pp-tool-choice' + (input.checked ? ' selected' : '') }, [
+        input,
+        el('span', { className: 'pp-tool-choice-name', text: toolLabel })
+      ]));
+    });
+
+    const selectAll = button('تحديد الكل', () => {
+      TOOL_OPTIONS.forEach(([toolId]) => selected.add(toolId));
+      grid.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = true; });
+      updateCount();
+    });
+    selectAll.classList.add('pp-matrix-utility');
+    const clearAll = button('إلغاء الكل', () => {
+      selected.clear();
+      grid.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = false; });
+      updateCount();
+    });
+    clearAll.classList.add('pp-matrix-utility');
+    const utilities = el('div', { className: 'pp-matrix-toolbar' }, [
+      el('div', { className: 'pp-matrix-toolbar-actions' }, [selectAll, clearAll]),
+      selectedCount
+    ]);
+    const save = el('button', { type: 'button', className: 'btn primary', text: 'حفظ إتاحة الأدوات' });
+    save.addEventListener('click', async () => {
       if (state.busy) return;
-      if (!person.querySelector('select').value) {
-        say('اختر الشخص المستهدف لمنح الصلاحية.', 'bad');
-        return;
-      }
       state.busy = true;
-      submit.disabled = true;
+      save.disabled = true;
       try {
-        await api('/permission-grants', 'POST', {
+        const result = await api('/tool-availability/bulk', 'PUT', {
           groupId,
-          scopeType: scopeId === groupId ? 'group' : 'workspace',
+          scopeType,
           scopeId,
-          toolId: tool.querySelector('select').value,
-          action: action.querySelector('select').value,
-          subjectType: 'person',
-          subjectId: person.querySelector('select').value,
-          effect: effect.querySelector('select').value
+          enabledToolIds: Array.from(selected)
         });
-        form.reset();
         await refresh();
-        say('تم حفظ قرار الصلاحية.', 'ok');
+        say('تم حفظ إتاحة ' + selected.size + ' أداة. رقم المراجعة ' + result.revision + '.', 'ok');
       } catch (error) {
         say(error.message, 'bad');
       } finally {
         state.busy = false;
-        submit.disabled = false;
+        save.disabled = false;
       }
     });
-    return form;
+    root.append(utilities, grid, el('div', { className: 'pp-matrix-footer' }, [save]));
+    updateCount();
+    return root;
+  }
+
+  function buildPermissionMatrix(groupId, scopeType, scopeId, members) {
+    const root = el('div', { className: 'pp-bulk-matrix pp-permission-matrix' });
+    const eligiblePeople = members
+      .filter((item) => item.status === 'active' && item.person && item.person.status === 'active')
+      .map((item) => item.person);
+    const personField = selectField('الشخص المستهدف', personOptions(eligiblePeople, true), '');
+    const effectField = selectField('نوع القرار', [
+      ['allow', 'سماح بالفعل'],
+      ['deny', 'منع صريح من الفعل']
+    ], 'allow');
+    const personSelect = personField.querySelector('select');
+    const effectSelect = effectField.querySelector('select');
+    const matrixHost = el('div', { className: 'pp-permission-grid-host' });
+    const selectedCount = el('strong', { className: 'pp-matrix-count', text: 'اختر الشخص أولاً' });
+    const save = el('button', { type: 'button', className: 'btn primary', text: 'حفظ صلاحيات الشخص' });
+    save.disabled = true;
+    let selected = new Set();
+    let existingCount = 0;
+
+    const controlBar = el('div', { className: 'pp-permission-controls' }, [
+      personField,
+      effectField
+    ]);
+    const explanation = el('div', { className: 'pp-permission-explanation' }, [
+      el('strong', { text: 'كيف تعمل الاختيارات؟' }),
+      el('span', { text: 'المحدد يعني إنشاء القرار المختار. غير المحدد يعني عدم منحه؛ ولا يتحول إلى منع تلقائي. قرارات المنع الصريح تُدار عند اختيار «منع صريح».' })
+    ]);
+
+    function updateSelectedCount() {
+      selectedCount.textContent = selected.size + ' فعل محدد';
+      matrixHost.querySelectorAll('.pp-permission-tool-card').forEach((card) => {
+        const inputs = card.querySelectorAll('input[type="checkbox"]');
+        const count = Array.from(inputs).filter((input) => input.checked).length;
+        const badge = card.querySelector('.pp-permission-tool-count');
+        if (badge) badge.textContent = count + ' فعل';
+        card.classList.toggle('has-selection', count > 0);
+      });
+    }
+
+    function renderMatrix() {
+      selected = new Set();
+      matrixHost.replaceChildren();
+      const subjectId = personSelect.value;
+      const effect = effectSelect.value;
+      save.disabled = !subjectId || state.busy;
+      if (!subjectId) {
+        existingCount = 0;
+        selectedCount.textContent = 'اختر الشخص أولاً';
+        matrixHost.appendChild(el('div', { className: 'pp-empty', text: 'اختر الشخص المستهدف لعرض صلاحياته الحالية وتحديد الأفعال التي يحتاجها.' }));
+        return;
+      }
+      const existing = (state.snapshot.permissionGrants || []).filter((item) =>
+        item.groupId === groupId && item.scopeType === scopeType && item.scopeId === scopeId &&
+        item.subjectType === 'person' && item.subjectId === subjectId &&
+        item.effect === effect && item.resourceId == null && item.status === 'active'
+      );
+      existingCount = existing.length;
+      existing.forEach((item) => selected.add(item.toolId + ':' + item.action));
+
+      TOOL_OPTIONS.forEach(([toolId, toolLabel]) => {
+        const actionGrid = el('div', { className: 'pp-permission-action-grid' });
+        ACTIONS.forEach(([actionId, actionLabel]) => {
+          const key = toolId + ':' + actionId;
+          const input = el('input', { type: 'checkbox', checked: selected.has(key) });
+          input.addEventListener('change', () => {
+            if (input.checked) selected.add(key);
+            else selected.delete(key);
+            updateSelectedCount();
+          });
+          actionGrid.appendChild(el('label', { className: 'pp-permission-choice' }, [
+            input,
+            el('span', { text: actionLabel })
+          ]));
+        });
+        const card = el('article', { className: 'pp-permission-tool-card' }, [
+          el('div', { className: 'pp-permission-tool-head' }, [
+            el('strong', { text: toolLabel }),
+            el('span', { className: 'pp-permission-tool-count', text: '0 فعل' })
+          ]),
+          actionGrid
+        ]);
+        matrixHost.appendChild(card);
+      });
+      updateSelectedCount();
+    }
+
+    personSelect.addEventListener('change', renderMatrix);
+    effectSelect.addEventListener('change', renderMatrix);
+    personSelect.addEventListener('change', () => { save.disabled = !personSelect.value || state.busy; });
+
+    const toolbar = el('div', { className: 'pp-matrix-toolbar' }, [
+      selectedCount,
+      el('span', { className: 'pp-permission-scope-note', text: scopeType === 'group' ? 'نطاق القرار: المجموعة' : 'نطاق القرار: مساحة العمل المحددة' })
+    ]);
+    save.addEventListener('click', async () => {
+      if (state.busy || !personSelect.value) return;
+      const permissions = Array.from(selected).map((key) => {
+        const index = key.indexOf(':');
+        return { toolId: key.slice(0, index), action: key.slice(index + 1) };
+      });
+      if (permissions.length < existingCount) {
+        const message = effectSelect.value === 'deny'
+          ? 'سيستبدل هذا الحفظ قرارات المنع الصريح لهذا الشخص في هذا النطاق فقط. هل تريد المتابعة؟'
+          : 'سيستبدل هذا الحفظ صلاحيات السماح لهذا الشخص في هذا النطاق فقط. لن تتحول الاختيارات غير المحددة إلى منع صريح. هل تريد المتابعة؟';
+        if (!window.confirm(message)) return;
+      }
+      state.busy = true;
+      save.disabled = true;
+      try {
+        const result = await api('/permission-grants/bulk', 'PUT', {
+          groupId,
+          scopeType,
+          scopeId,
+          subjectType: 'person',
+          subjectId: personSelect.value,
+          effect: effectSelect.value,
+          permissions
+        });
+        await refresh();
+        say('تم تحديث ' + permissions.length + ' قرار لهذا الشخص. رقم المراجعة ' + result.revision + '.', 'ok');
+      } catch (error) {
+        say(error.message, 'bad');
+      } finally {
+        state.busy = false;
+        save.disabled = !personSelect.value;
+      }
+    });
+
+    root.append(controlBar, explanation, toolbar, matrixHost, el('div', { className: 'pp-matrix-footer' }, [save]));
+    renderMatrix();
+    return root;
   }
 
   function renderGroups() {
