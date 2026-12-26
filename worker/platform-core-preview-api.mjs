@@ -327,20 +327,33 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       });
     }
 
-    if (path === '/api/platform-core/preview/registration-applications' && method === 'POST') {
+    const isFirebaseRegistration = path === '/api/platform-core/preview/registration-applications';
+    const isLocalRegistration = path === '/api/platform-core/preview/registration-applications/local';
+    if ((isFirebaseRegistration || isLocalRegistration) && method === 'POST') {
       const input = await readJson(request);
       const subject = identitySubject(actor);
-      if (subject.provider !== 'firebase') fail('registration_firebase_required', 'يجب استخدام حساب بريد إلكتروني أو Google للتسجيل.');
-      const email = String(actor && actor.email || actor && actor.claims && actor.claims.email || '').trim().toLowerCase();
-      if (!email || !actor.claims || actor.claims.email_verified !== true) {
-        fail('registration_email_not_verified', 'أكد بريدك الإلكتروني قبل إرسال طلب التسجيل.');
+      let email = '';
+      let emailVerified = false;
+      let applicationId = newId('registration-application');
+      if (isFirebaseRegistration && subject.provider === 'firebase') {
+        email = String(actor && actor.email || actor && actor.claims && actor.claims.email || '').trim().toLowerCase();
+        if (!email || !actor.claims || actor.claims.email_verified !== true) {
+          fail('registration_email_not_verified', 'أكد بريدك الإلكتروني قبل إرسال طلب التسجيل.');
+        }
+        emailVerified = true;
+      } else if (isLocalRegistration && subject.provider === 'internal' && actor.registrationApplicant === true) {
+        const submittedUsername = requiredText(input.username, 'local_username', 32).toLowerCase();
+        if (submittedUsername !== subject.subject) fail('registration_local_identity_mismatch', 'اسم المستخدم غير مطابق لهوية التسجيل.');
+        applicationId = requiredText(input.applicationId, 'application_id', 128);
+      } else {
+        fail('registration_provider_mismatch', 'طريقة تسجيل الدخول لا تطابق طريقة التسجيل المختارة.');
       }
       const now = new Date().toISOString();
       const current = await store.load();
       if (!current.state) fail('platform_bootstrap_required', 'Platform is not initialized');
       const token = requiredText(input.token, 'registration_invitation_token', 128);
       const next = submitRegistrationApplication(current.state, {
-        applicationId: newId('registration-application'),
+        applicationId,
         tokenHash: await sha256Token(token),
         provider: subject.provider,
         providerSubject: subject.subject,
@@ -349,7 +362,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         jobTitle: requiredText(input.jobTitle, 'job_title', 120),
         department: String(input.department || '').trim().slice(0, 120),
         employeeNumber: String(input.employeeNumber || '').trim().slice(0, 40),
-        emailVerified: true,
+        emailVerified,
         createdAt: now
       });
       const saved = await store.save(current.revision, next, now);
@@ -359,7 +372,6 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         });
       }
       const application = next.registrationApplications[next.registrationApplications.length - 1];
-      const invitation = next.registrationInvitations.find((item) => item.invitationId === application.invitationId);
       const group = next.groups.find((item) => item.groupId === application.groupId);
       return response(201, {
         ok: true,
@@ -567,7 +579,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       if (!canManageGroupRegistration(current.state, applicant.groupId, caller.personId)) {
         fail('group_registration_manager_permission_required', 'لم يمنحك مدير النظام صلاحية مراجعة طلبات هذه المجموعة.');
       }
-      if (decision === 'approved' && applicant.emailVerified !== true) {
+      if (decision === 'approved' && applicant.provider === 'firebase' && applicant.emailVerified !== true) {
         fail('registration_email_not_verified', 'لا يمكن اعتماد الطلب قبل تأكيد البريد الإلكتروني.');
       }
 
@@ -578,6 +590,10 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
       let kvKey = '';
       let previousKvRecord = null;
       let memberRecord = null;
+      let localRequestKey = '';
+      let previousLocalRequest = null;
+      let localUserKey = '';
+      let previousLocalUser = null;
       if (decision === 'approved') {
         if (!env.ACCESS_KV) fail('member_directory_unavailable', 'مخزن اعتماد العضويات غير متاح حالياً.');
         const identity = next.providerIdentities.find((item) =>
@@ -607,8 +623,8 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         if (!identity) {
           next = registerAccount(next, {
             accountId,
-            accountType: 'firebase',
-            provider: 'firebase',
+            accountType: applicant.provider === 'internal' ? 'internal' : 'firebase',
+            provider: applicant.provider,
             providerSubject: applicant.providerSubject,
             providerIdentityId: newId('provider-identity'),
             status: 'active',
@@ -647,7 +663,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         rejectionReason
       });
 
-      if (decision === 'approved') {
+      if (decision === 'approved' && applicant.provider === 'firebase') {
         kvKey = 'member-directory:' + applicant.providerSubject;
         previousKvRecord = await env.ACCESS_KV.get(kvKey, 'json');
         memberRecord = {
@@ -668,6 +684,80 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           updatedAt: now
         };
         await env.ACCESS_KV.put(kvKey, JSON.stringify(memberRecord));
+      } else if (decision === 'approved' && applicant.provider === 'internal') {
+        const username = applicant.providerSubject;
+        localRequestKey = 'internal-user-request:' + username;
+        localUserKey = 'internal-user:' + username;
+        previousLocalRequest = await env.ACCESS_KV.get(localRequestKey, 'json');
+        previousLocalUser = await env.ACCESS_KV.get(localUserKey, 'json');
+        if (!previousLocalRequest ||
+            previousLocalRequest.requestType !== 'platform_group_registration' ||
+            previousLocalRequest.status !== 'pending_group_registration' ||
+            previousLocalRequest.applicationId !== applicationId) {
+          fail('local_registration_credentials_missing', 'بيانات حساب المستخدم المحلي غير موجودة أو لا تطابق طلب المجموعة.');
+        }
+        if (previousLocalUser) fail('registration_local_username_taken', 'اسم المستخدم أصبح مستخدماً بالفعل.');
+        const passwordRecord = previousLocalRequest.passwordRecord;
+        if (!passwordRecord || passwordRecord.algorithm !== 'PBKDF2-SHA256' || !passwordRecord.salt || !passwordRecord.hash) {
+          fail('registration_local_password_invalid', 'بيانات كلمة المرور المحلية غير صالحة. اطلب من المتقدم إعادة التسجيل.');
+        }
+        const localUser = {
+          username,
+          displayName: applicant.displayName,
+          jobTitle: applicant.jobTitle,
+          employeeNumber: applicant.employeeNumber || '',
+          department: applicant.department || '',
+          specialization: '',
+          role: 'user',
+          assistantScopes: [],
+          enabled: true,
+          mustChangePassword: false,
+          password: passwordRecord,
+          createdAt: previousLocalRequest.createdAt || applicant.createdAt,
+          updatedAt: now,
+          lastLoginAt: '',
+          registrationSource: 'group_invitation',
+          groupId: applicant.groupId,
+          personId,
+          approvedAt: now,
+          approvedBy: caller.personId
+        };
+        const completedRequest = {
+          ...previousLocalRequest,
+          status: 'approved',
+          passwordRecord: null,
+          decidedAt: now,
+          decidedBy: caller.personId,
+          personId
+        };
+        try {
+          await env.ACCESS_KV.put(localUserKey, JSON.stringify(localUser));
+          await env.ACCESS_KV.put(localRequestKey, JSON.stringify(completedRequest));
+        } catch (error) {
+          if (previousLocalUser) await env.ACCESS_KV.put(localUserKey, JSON.stringify(previousLocalUser));
+          else await env.ACCESS_KV.delete(localUserKey);
+          if (previousLocalRequest) await env.ACCESS_KV.put(localRequestKey, JSON.stringify(previousLocalRequest));
+          else await env.ACCESS_KV.delete(localRequestKey);
+          throw error;
+        }
+      } else if (decision === 'rejected' && applicant.provider === 'internal') {
+        localRequestKey = 'internal-user-request:' + applicant.providerSubject;
+        previousLocalRequest = await env.ACCESS_KV.get(localRequestKey, 'json');
+        if (previousLocalRequest &&
+            previousLocalRequest.requestType === 'platform_group_registration' &&
+            previousLocalRequest.applicationId === applicationId &&
+            previousLocalRequest.status === 'pending_group_registration') {
+          await env.ACCESS_KV.put(localRequestKey, JSON.stringify({
+            ...previousLocalRequest,
+            status: 'rejected',
+            passwordRecord: null,
+            rejectionReason,
+            decidedAt: now,
+            decidedBy: caller.personId
+          }));
+        } else {
+          localRequestKey = '';
+        }
       }
 
       let saved;
@@ -678,12 +768,28 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
           if (previousKvRecord) await env.ACCESS_KV.put(kvKey, JSON.stringify(previousKvRecord));
           else await env.ACCESS_KV.delete(kvKey);
         }
+        if (localRequestKey) {
+          if (previousLocalRequest) await env.ACCESS_KV.put(localRequestKey, JSON.stringify(previousLocalRequest));
+          else await env.ACCESS_KV.delete(localRequestKey);
+        }
+        if (localUserKey) {
+          if (previousLocalUser) await env.ACCESS_KV.put(localUserKey, JSON.stringify(previousLocalUser));
+          else await env.ACCESS_KV.delete(localUserKey);
+        }
         throw error;
       }
       if (!saved.saved) {
         if (decision === 'approved' && kvKey) {
           if (previousKvRecord) await env.ACCESS_KV.put(kvKey, JSON.stringify(previousKvRecord));
           else await env.ACCESS_KV.delete(kvKey);
+        }
+        if (localRequestKey) {
+          if (previousLocalRequest) await env.ACCESS_KV.put(localRequestKey, JSON.stringify(previousLocalRequest));
+          else await env.ACCESS_KV.delete(localRequestKey);
+        }
+        if (localUserKey) {
+          if (previousLocalUser) await env.ACCESS_KV.put(localUserKey, JSON.stringify(previousLocalUser));
+          else await env.ACCESS_KV.delete(localUserKey);
         }
         return response(409, { error: { code: 'preview_revision_conflict', message: 'تغيرت بيانات المنصة أثناء الاعتماد. حدّث البيانات ثم أعد المحاولة.' } });
       }
@@ -703,6 +809,8 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
         applicationId,
         personId,
         personName: applicant.displayName,
+        accountProvider: applicant.provider,
+        accountSubject: applicant.providerSubject,
         revision: saved.revision,
         accountActivated: decision === 'approved'
       });
