@@ -618,6 +618,41 @@ O.addDashboardDropdownNames=function(workbook,ranges){
  });
  return true;
 };
+O.auditCoverage=function(result){
+ result=result||{};
+ var oldIds={},newIds={},seenOld={},seenNew={},duplicateOld=[],duplicateNew=[];
+ (result.old||[]).forEach(function(r){oldIds[r.id]=true});
+ (result.fresh||[]).forEach(function(r){newIds[r.id]=true});
+ (result.matches||[]).forEach(function(p){
+  (p.old||[]).forEach(function(r){
+   if(seenOld[r.id])duplicateOld.push(r.id);
+   seenOld[r.id]=true;
+  });
+  (p.fresh||[]).forEach(function(r){
+   if(seenNew[r.id])duplicateNew.push(r.id);
+   seenNew[r.id]=true;
+  });
+ });
+ var pendingOld=Object.keys(result.pendingOld||{}),pendingNew=Object.keys(result.pendingNew||{});
+ var accountedOld={},accountedNew={};
+ Object.keys(seenOld).forEach(function(id){accountedOld[id]=true});
+ Object.keys(seenNew).forEach(function(id){accountedNew[id]=true});
+ pendingOld.forEach(function(id){accountedOld[id]=true});
+ pendingNew.forEach(function(id){accountedNew[id]=true});
+ var missingOld=Object.keys(oldIds).filter(function(id){return !accountedOld[id]});
+ var missingNew=Object.keys(newIds).filter(function(id){return !accountedNew[id]});
+ var extraOld=Object.keys(seenOld).filter(function(id){return !oldIds[id]}).concat(pendingOld.filter(function(id){return !oldIds[id]}));
+ var extraNew=Object.keys(seenNew).filter(function(id){return !newIds[id]}).concat(pendingNew.filter(function(id){return !newIds[id]}));
+ var ok=!duplicateOld.length&&!duplicateNew.length&&!missingOld.length&&!missingNew.length&&!extraOld.length&&!extraNew.length;
+ return{
+  ok:ok,oldTotal:Object.keys(oldIds).length,newTotal:Object.keys(newIds).length,
+  oldAccounted:Object.keys(accountedOld).filter(function(id){return oldIds[id]}).length,
+  newAccounted:Object.keys(accountedNew).filter(function(id){return newIds[id]}).length,
+  pendingOld:pendingOld.length,pendingNew:pendingNew.length,
+  duplicateOld:duplicateOld,duplicateNew:duplicateNew,
+  missingOld:missingOld,missingNew:missingNew,extraOld:extraOld,extraNew:extraNew
+ };
+};
 O.dashboardModel=function(result){
  var statuses=['مطابق تماماً','مطابق باختلاف الاسم','مطابق إجمالاً','رصيد صفري لم يرحل','فرق في الرصيد','لم يرحل','في الجديد فقط'];
  var categories={},regions={},currencies={},statusCounts={};
@@ -648,7 +683,8 @@ O.dashboardModel=function(result){
  };
 };
 O.export=async function(result,controls,names){
- var model=O.dashboardModel(result),rows=model.rows;
+ var model=O.dashboardModel(result),rows=model.rows,coverage=O.auditCoverage(result);
+ if(!coverage.ok)throw new Error('توقف التصدير: فشل فحص تغطية السجلات أو اكتُشف تكرار/إسقاط في المطابقة. راجع نتائج المطابقة قبل التصدير.');
  var un=O.unmatched(result),controlList=controls||result.controls||[];
  var reviewRows=[];
  (result.review||[]).filter(function(x){return !x.resolved}).forEach(function(x){
@@ -675,6 +711,50 @@ O.export=async function(result,controls,names){
  var unmatchedRows=[];
  un.old.forEach(function(x){unmatchedRows.push(['قديم',x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
  un.fresh.forEach(function(x){unmatchedRows.push(['جديد — '+x.region,x.category,x.code,x.name,x.currency,x.net/100,x.sheet,x.row])});
+ var warningRows=(result.warnings||[]).map(function(w){
+  if(Array.isArray(w))return[w[0]||'',w[1]||'',w[2]||'',w[3]||''];
+  return[w.file||'',w.sheet||'',w.row||'',w.reason||String(w)];
+ });
+ var currencyAudit={},allSource=[].concat(result.old||[],result.fresh||[]);
+ allSource.forEach(function(r){
+  var cur=r.currency||'غير محددة';
+  if(!currencyAudit[cur])currencyAudit[cur]={
+   oldCount:0,oldDebit:0,oldCredit:0,newCount:0,newDebit:0,newCredit:0,
+   invalid:0,unknown:0
+  };
+  var x=currencyAudit[cur];
+  if(r.amountValid===false)x.invalid++;
+  if(r.currencyKnown===false)x.unknown++;
+  if(r.id&&String(r.id).charAt(0)==='O'){
+   x.oldCount++;x.oldDebit+=r.debit||0;x.oldCredit+=r.credit||0;
+  }else{
+   x.newCount++;x.newDebit+=r.debit||0;x.newCredit+=r.credit||0;
+  }
+ });
+ var balanceAuditRows=Object.keys(currencyAudit).sort().map(function(cur){
+  var x=currencyAudit[cur],oldNet=x.oldDebit-x.oldCredit,newNet=x.newDebit-x.newCredit;
+  return[cur,x.oldCount,x.oldDebit/100,x.oldCredit/100,oldNet/100,
+   x.newCount,x.newDebit/100,x.newCredit/100,newNet/100,
+   (x.oldDebit-x.newDebit)/100,(x.oldCredit-x.newCredit)/100,(oldNet-newNet)/100,
+   x.invalid,x.unknown];
+ });
+ var invalidAmounts=allSource.filter(function(x){return x.amountValid===false}).length;
+ var unknownCurrencies=allSource.filter(function(x){return x.currencyKnown===false}).length;
+ var qualityRows=[
+  ['البند','القيمة','التوضيح'],
+  ['سلامة تغطية السجلات',coverage.ok?'ناجح':'فشل','كل سجل قديم/جديد موجود مرة واحدة أو قيد المراجعة اليدوية.'],
+  ['سجلات النظام القديم',coverage.oldTotal,'إجمالي السجلات التي قرأها المحرك.'],
+  ['سجلات النظام الجديد',coverage.newTotal,'إجمالي السجلات التي قرأها المحرك.'],
+  ['السجلات القديمة المحسوبة',coverage.oldAccounted,'تشمل المطابقات والحسابات غير المقابلة والمرشحات المعلقة.'],
+  ['السجلات الجديدة المحسوبة',coverage.newAccounted,'تشمل المطابقات والحسابات غير المقابلة والمرشحات المعلقة.'],
+  ['مرشحات قديمة معلقة',coverage.pendingOld,'لا تُعتمد آلياً قبل اختيار المستخدم.'],
+  ['مرشحات جديدة معلقة',coverage.pendingNew,'مرشحات محجوزة للمراجعة اليدوية.'],
+  ['مبالغ غير مقروءة',invalidAmounts,'تُستبعد من المطابقة الآلية ولا تُحوّل إلى صفر صحيح.'],
+  ['عملات غير معروفة',unknownCurrencies,'تُستبعد من المطابقة الآلية حتى تصحيح العملة.'],
+  ['ملاحظات القراءة والتجاوز',warningRows.length,'راجع ورقة ملاحظات القراءة قبل الاعتماد.'],
+  ['فروقات الحسابات الرقابية',(controlList||[]).filter(function(x){return x.amountValid===false||x.debitDifference!==0||x.creditDifference!==0||x.difference!==0}).length,'تُعرض المدين والدائن والصافي كلٌ على حدة.']
+ ];
+
  var currencies=model.currencies,categories=model.categories,regions=model.regions;
  var statusList=model.statuses;
  var countStatus=function(st){return rows.filter(function(r){return r.status===st}).length};
