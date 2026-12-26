@@ -7,6 +7,7 @@ import {
   PLATFORM_CORE_PREVIEW_MARKER,
   PLATFORM_CORE_PREVIEW_CONTRACT
 } from '../worker/platform-core-preview-store.mjs';
+import { registerAccount, linkAccountToPerson } from '../platform/core.mjs';
 
 const NOW = '2026-12-25T21:00:00.000Z';
 const actor = {
