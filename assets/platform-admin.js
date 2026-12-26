@@ -203,8 +203,8 @@
     return wrap;
   }
 
-  function makeSection(title, content, description) {
-    return el('section', { className: 'pp-section' }, [
+  function makeSection(title, content, description, sectionId) {
+    return el('section', { className: 'pp-section', id: sectionId || null }, [
       el('div', { className: 'pp-section-head' }, [
         el('div', { className: 'pp-section-title' }, [
           el('strong', { text: title }),
@@ -212,6 +212,20 @@
         ])
       ]),
       content
+    ]);
+  }
+
+  function guideStep(number, title, description, status, href, action, stateClass) {
+    return el('article', { className: 'pp-guide-step' + (stateClass ? ' ' + stateClass : '') }, [
+      el('span', { className: 'pp-guide-number', text: String(number) }),
+      el('div', { className: 'pp-guide-copy' }, [
+        el('strong', { text: title }),
+        el('p', { text: description })
+      ]),
+      el('div', { className: 'pp-guide-side' }, [
+        el('span', { className: 'pp-guide-status ' + (stateClass || 'optional'), text: status }),
+        el('a', { className: 'pp-guide-action', href, text: action })
+      ])
     ]);
   }
 
@@ -235,6 +249,70 @@
     card.appendChild(header);
 
     const activeMemberCount = members.filter((item) => item.status === 'active').length;
+    const activePeopleOutsideGroup = state.snapshot.persons.filter((person) =>
+      person.status === 'active' && person.personId !== group.ownerPersonId
+    ).length;
+    const groupAvailability = (state.snapshot.toolAvailability || []).filter((item) =>
+      item.groupId === group.groupId && item.scopeType === 'group' &&
+      item.scopeId === group.groupId && item.status === 'active'
+    );
+    const activeGroupGrants = (state.snapshot.permissionGrants || []).filter((item) =>
+      item.groupId === group.groupId && item.scopeType === 'group' && item.status === 'active'
+    );
+    const ids = {
+      members: 'pp-group-' + group.groupId + '-members',
+      workspaces: 'pp-group-' + group.groupId + '-workspace-list',
+      createWorkspace: 'pp-group-' + group.groupId + '-workspace-create',
+      availability: 'pp-group-' + group.groupId + '-availability',
+      grants: 'pp-group-' + group.groupId + '-grants',
+      workspaceDetails: 'pp-group-' + group.groupId + '-workspace-details'
+    };
+    const guide = el('section', { className: 'pp-action-guide', 'aria-label': 'دليل خطوات إعداد المجموعة' }, [
+      el('div', { className: 'pp-guide-heading' }, [
+        el('div', {}, [
+          el('span', { className: 'pp-step-kicker', text: 'دليل الاستخدام' }),
+          el('h3', { text: 'خطوات إعداد المجموعة' }),
+          el('p', { text: 'اتبع الخطوات بالترتيب. كل خطوة تنقلك مباشرة إلى مكان تنفيذها، ويمكنك تأجيل إعدادات الأدوات حتى تحدد ما يحتاجه الأعضاء.' })
+        ]),
+        el('span', { className: 'pp-guide-flow-label', text: 'من إنشاء الأشخاص إلى منح الصلاحيات' })
+      ]),
+      el('div', { className: 'pp-guide-grid' }, [
+        guideStep(1, 'أضف الأشخاص إلى دليل الأشخاص',
+          'أنشئ بطاقة تعريف لكل موظف أو مستخدم. هذه الخطوة لا تمنحه دخولاً أو صلاحية بحد ذاتها.',
+          activePeopleOutsideGroup ? 'مكتمل' : 'ابدأ هنا', '#pp-person-form', 'إضافة شخص',
+          activePeopleOutsideGroup ? 'done' : 'current'),
+        guideStep(2, 'أضف الأشخاص إلى المجموعة',
+          'اختر الشخص الذي أضفته، ثم حدد دوره. العضوية هي التي تربط الشخص بهذه المجموعة.',
+          activeMemberCount > 1 ? 'مكتمل' : (activePeopleOutsideGroup ? 'الخطوة التالية' : 'بعد الخطوة 1'),
+          '#' + ids.members, 'إدارة الأعضاء',
+          activeMemberCount > 1 ? 'done' : (activePeopleOutsideGroup ? 'current' : 'waiting')),
+        guideStep(3, 'أنشئ مساحات للأقسام أو المشاريع',
+          'المساحة العامة موجودة تلقائياً. أنشئ مساحة إضافية فقط عندما تحتاج فصلاً مستقلاً لقسم أو مشروع.',
+          workspaces.length > 1 ? 'تم إنشاء مساحات إضافية' : 'اختياري',
+          '#' + ids.createWorkspace, 'إنشاء مساحة',
+          workspaces.length > 1 ? 'done' : 'optional'),
+        guideStep(4, 'حدد الأدوات المتاحة للمجموعة',
+          'اختر الأداة من القائمة، ثم حدد هل تكون متاحة أم متوقفة للمجموعة. الإتاحة لا تعني منح كل الصلاحيات.',
+          groupAvailability.length ? 'تم ضبط الإتاحة' : 'لم تُضبط بعد',
+          '#' + ids.availability, 'إعداد الإتاحة',
+          groupAvailability.length ? 'done' : (activeMemberCount > 1 ? 'current' : 'waiting')),
+        guideStep(5, 'حدد ما يستطيع كل عضو فعله',
+          'امنح إجراءً محدداً مثل فتح الأداة أو عرض السجلات أو تعديلها، أو أضف منعاً صريحاً عند الحاجة.',
+          activeGroupGrants.length ? 'توجد منح فعالة' : 'يُضبط بعد الإتاحة',
+          '#' + ids.grants, 'إعداد الصلاحيات',
+          activeGroupGrants.length ? 'done' : (groupAvailability.some((item) => item.enabled) ? 'current' : 'waiting')),
+        guideStep(6, 'خصص إعدادات كل مساحة عمل',
+          'افتح بطاقة المساحة عند الحاجة لإضافة أعضائها وتحديد أدواتها وصلاحياتها بشكل مستقل عن المجموعة.',
+          workspaces.some((item) => !item.isDefault) ? 'توجد مساحات للتخصيص' : 'اختياري حالياً',
+          '#' + ids.workspaceDetails, 'إعداد المساحات',
+          workspaces.some((item) => !item.isDefault) ? 'current' : 'optional')
+      ]),
+      el('div', { className: 'pp-guide-note' }, [
+        el('strong', { text: 'الفرق بين الإتاحة والصلاحية:' }),
+        el('span', { text: 'الإتاحة تحدد هل تظهر الأداة للمجموعة أو المساحة؛ أما الصلاحية فتحدد ما يسمح للشخص بفعله داخل الأداة.' })
+      ])
+    ]);
+    card.appendChild(guide);
     const availableToolIds = new Set(
       (state.snapshot.toolAvailability || [])
         .filter((item) => item.groupId === group.groupId && item.status === 'active' && item.enabled === true)
@@ -297,7 +375,7 @@
     card.appendChild(makeSection(
       '1. أعضاء المجموعة',
       memberBody,
-      'راجع الأعضاء الحاليين، ثم أضف الأشخاص وحدد دور كل واحد داخل هذه المجموعة.'
+      'راجع الأعضاء الحاليين، ثم أضف الأشخاص وحدد دور كل واحد داخل هذه المجموعة.', ids.members
     ));
 
     const workspaceList = el('div', { className: 'pp-workspace-list' });
@@ -316,7 +394,7 @@
     card.appendChild(makeSection(
       '2. مساحات العمل الحالية',
       workspaceList,
-      'المساحة العامة تُنشأ تلقائياً مع المجموعة. ويمكنك إنشاء مساحات إضافية للأقسام أو المشاريع.'
+      'المساحة العامة تُنشأ تلقائياً مع المجموعة. ويمكنك إنشاء مساحات إضافية للأقسام أو المشاريع.', ids.workspaces
     ));
 
     const createWorkspaceForm = el('form', { className: 'pp-inline-form pp-workspace-create-form' });
@@ -350,7 +428,7 @@
     card.appendChild(makeSection(
       '3. إنشاء مساحة عمل جديدة',
       createWorkspaceForm,
-      'اختر الاسم والنوع والمسؤول وحدد من يستطيع الوصول إليها.'
+      'اختر الاسم والنوع والمسؤول وحدد من يستطيع الوصول إليها.', ids.createWorkspace
     ));
 
     const availabilityForm = el('form', { className: 'pp-inline-form pp-compact-form' });
@@ -373,14 +451,14 @@
     card.appendChild(makeSection(
       '4. إتاحة الأدوات للمجموعة',
       availabilityForm,
-      'الإتاحة تحدد هل يمكن استخدام الأداة في نطاق المجموعة؛ ولا تمنح الأعضاء صلاحيات الأفعال تلقائياً.'
+      'الإتاحة تحدد هل يمكن استخدام الأداة في نطاق المجموعة؛ ولا تمنح الأعضاء صلاحيات الأفعال تلقائياً.', ids.availability
     ));
 
     const grantsForm = buildGrantForm(group.groupId, group.groupId, members, 'صلاحيات على مستوى المجموعة');
     card.appendChild(makeSection(
       '5. منح صلاحيات الأفعال',
       grantsForm,
-      'اختر الأداة والشخص والإجراء، ثم قرر السماح أو المنع الصريح.'
+      'اختر الأداة والشخص والإجراء، ثم قرر السماح أو المنع الصريح.', ids.grants
     ));
 
     const workspaceDetails = el('div', { className: 'pp-workspace-details' });
@@ -476,7 +554,7 @@
     card.appendChild(makeSection(
       '6. إعدادات مساحات العمل بالتفصيل',
       workspaceDetails,
-      'تظهر إعدادات الأعضاء والإتاحة والصلاحيات لكل مساحة على حدة.'
+      'تظهر إعدادات الأعضاء والإتاحة والصلاحيات لكل مساحة على حدة.', ids.workspaceDetails
     ));
 
     return card;
