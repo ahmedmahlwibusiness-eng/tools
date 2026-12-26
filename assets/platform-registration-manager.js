@@ -51,13 +51,15 @@
     badge.textContent = labels[application.status] || application.status;
     head.append(name, badge);
     const fields = document.createElement('div'); fields.className = 'prm-app-fields';
-    [
-      ['البريد الإلكتروني', application.email],
+    const accountRows = application.provider === 'internal'
+      ? [['نوع الحساب', 'يوزر محلي'], ['اسم المستخدم', application.providerSubject || 'غير محدد']]
+      : [['نوع الحساب', 'بريد إلكتروني'], ['البريد الإلكتروني', application.email || 'غير محدد']];
+    accountRows.concat([
       ['المسمى الوظيفي', application.jobTitle],
       ['القسم / الإدارة', application.department || 'غير محدد'],
       ['الرقم الوظيفي', application.employeeNumber || 'غير محدد'],
       ['تاريخ التقديم', new Date(application.createdAt).toLocaleString('ar')]
-    ].forEach(([label, value]) => {
+    ]).forEach(([label, value]) => {
       const span = document.createElement('span'); span.textContent = label + ': ' + value; fields.appendChild(span);
     });
     card.append(head, fields);
