@@ -166,6 +166,11 @@
       "path": "platform-register.html",
       "title": "التسجيل بدعوة — مركز الأدوات",
       "category": "membership"
+    },
+    {
+      "path": "platform-registration-manager.html",
+      "title": "إدارة التسجيل والاعتماد لمدير المجموعة",
+      "category": "platform"
     }
   ]
 }
