@@ -117,7 +117,7 @@ test("new regional independent balances are not duplicated beside analytic rows"
       ),
       "الصناديق والبنوك والذمم":makeSheet(
         ["الرقم","الاسم / الحساب","العملة","مدين","دائن"],
-        [["12021001001","حساب عملاء رقابي","SAR",100,0]]
+        [["12021001001","حساب عملاء رقابي","SAR",120,20]]
       )
     }
   };
@@ -142,7 +142,11 @@ test("new regional independent balances are not duplicated beside analytic rows"
   assert.equal(oldRead.controls.length,1);
   assert.equal(newRead.controls.length,1);
   assert.equal(oldRead.controls[0].difference,0);
+  assert.equal(oldRead.controls[0].debitDifference,2000);
+  assert.equal(oldRead.controls[0].creditDifference,-2000);
   assert.equal(newRead.controls[0].difference,0);
+  assert.equal(newRead.controls[0].debitDifference,0);
+  assert.equal(newRead.controls[0].creditDifference,0);
   assert.equal(newRead.records[0].glCode,"500");
   delete globalThis.XLSX;
 });
