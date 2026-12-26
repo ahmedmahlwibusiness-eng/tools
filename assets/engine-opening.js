@@ -670,7 +670,7 @@ O.export=async function(result,controls,names){
  var currencies=model.currencies,categories=model.categories,regions=model.regions;
  var statusList=model.statuses;
  var countStatus=function(st){return rows.filter(function(r){return r.status===st}).length};
- function makeExcelJS(){
+ async function makeExcelJS(){
   var wb=new g.ExcelJS.Workbook();
   wb.creator='مركز الأدوات';wb.subject='مطابقة الأرصدة الافتتاحية';
   wb.title='تقرير مطابقة الأرصدة الافتتاحية';
