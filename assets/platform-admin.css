@@ -364,3 +364,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
  .pp-registration-manager-control{width:100%;justify-content:space-between}
  .pp-registration-manager-control .btn{flex:1}
 }
+
+.pp-registration-manager-page-link{justify-self:start;display:inline-flex;align-items:center;min-height:34px;padding:.35rem .7rem;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--link);font-size:.74rem;font-weight:900;text-decoration:none}
+.pp-registration-manager-page-link:hover{border-color:var(--c1);background:color-mix(in srgb,var(--c1) 6%,var(--card))}
