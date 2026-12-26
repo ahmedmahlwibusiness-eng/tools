@@ -3692,6 +3692,14 @@ export default {
         url.pathname === "/api/platform-core/preview/registration-invitations/inspect";
       const isRegistrationSubmission = request.method === "POST" &&
         url.pathname === "/api/platform-core/preview/registration-applications";
+      const isRegistrationManagerRead = request.method === "GET" &&
+        url.pathname === "/api/platform-core/preview/registration-manager/snapshot";
+      const isRegistrationManagerInvite = request.method === "POST" &&
+        url.pathname === "/api/platform-core/preview/registration-invitations";
+      const isRegistrationManagerDecision = request.method === "POST" &&
+        /^\/api\/platform-core\/preview\/registration-applications\/[A-Za-z0-9._:-]+\/decision$/.test(url.pathname);
+      const isDelegatedRegistrationManagerRoute =
+        isRegistrationManagerRead || isRegistrationManagerInvite || isRegistrationManagerDecision;
       let platformActor = null;
       if (!isRegistrationInviteInspect) {
         try {
@@ -3703,7 +3711,7 @@ export default {
         }
       }
       if (!isRegistrationInviteInspect && !isRegistrationSubmission &&
-          !canManageMemberPermissions(platformActor, env)) {
+          !isDelegatedRegistrationManagerRoute && !canManageMemberPermissions(platformActor, env)) {
         return json({ error: { message: "إدارة نواة المجموعات متاحة لمالك النظام فقط." } }, 403, cors);
       }
       const result = await handlePlatformCorePreviewRequest(request, env, platformActor);
