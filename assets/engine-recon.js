@@ -549,7 +549,7 @@ RC.reconcileLocal=function(leftSource,rightSource,settings){
   leftEntries.concat(rightEntries).forEach(function(e){
     if(!e.cur)warn.push('الصف '+e.r+' ('+(e.f===0?'الطرف الأول':'الطرف الثاني')+'): العملة غير محددة؛ لم يدخل في مطابقة مؤكدة.');
   });
-  if(matched.amb&&matched.amb.length)warn.push('توجد '+matched.amb.length+' حركة لها أكثر من احتمال تجميعي؛ تُركت بلا مطابقة آلية.');
+  if(matched.amb&&matched.amb.length)warn.push('توجد '+matched.amb.length+' حركة لها أكثر من مرشح متقارب أو أكثر من مجموعة تجميعية؛ تُركت بلا مطابقة آلية حتى المراجعة.');
   if(!leftEntries.length)warn.push('لم تُستخرج حركات في جانب الفواتير/الطرف الأول. راجع خريطة الأعمدة ونوع الحساب.');
   if(!rightEntries.length)warn.push('لم تُستخرج حركات في جانب التصفية/الطرف الثاني. راجع خريطة الأعمدة ونوع الحساب.');
   return{
