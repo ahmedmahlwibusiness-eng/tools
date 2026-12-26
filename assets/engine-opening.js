@@ -731,6 +731,7 @@ O.export=async function(result,controls,names){
    ws.getCell(f.cell).alignment={horizontal:'center'};
    ws.getCell(f.cell).border=tableBorder;
   });
+  function colLetter(n){var s='';while(n>0){var r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s}
   var helper=wb.addWorksheet('حسابات_اللوحة',{views:[{rightToLeft:true}]});
   var helperHeaders=['الفئة','الإقليم','العملة','الحالة','مدين القديم','دائن القديم','مدين الجديد','دائن الجديد','صافي القديم','صافي الجديد','صافي الفارق','رقم القديم','اسم القديم','رقم الجديد','اسم الجديد','ملاحظة','داخل التصفية','بدون تصفية الحالة'];
   helper.addRow(helperHeaders);
@@ -740,7 +741,7 @@ O.export=async function(result,controls,names){
   var catOptions=['الكل'].concat(categories),regOptions=['الكل'].concat(regions),curOptions=['الكل'].concat(currencies),stOptions=['الكل'].concat(statusList);
   function optionColumn(col,values){
    values.forEach(function(v,i){helper.getCell(i+2,col).value=v});
-   var letter=g.XLSX.utils.encode_col?g.XLSX.utils.encode_col(col-1):String.fromCharCode(64+col);
+   var letter=colLetter(col);
    return letter+'$2:$'+letter+'$'+(values.length+1);
   }
   var catRange=optionColumn(19,catOptions),regRange=optionColumn(20,regOptions),curRange=optionColumn(21,curOptions),statusRange=optionColumn(22,stOptions);
@@ -805,7 +806,7 @@ O.export=async function(result,controls,names){
    hc.alignment={horizontal:'center',vertical:'middle',wrapText:true};
    vc.value={formula:k[3]};vc.font={name:'Arial',size:21,bold:true,color:{argb:k[4]}};
    vc.alignment={horizontal:'center',vertical:'middle'};vc.numFmt=k[5];
-   var bounds=g.XLSX.utils.decode_range?g.XLSX.utils.decode_range(k[0]):null;
+   
    var m=k[0].split(':')[0],m2=k[1].split(':')[0];
    [hc,vc].forEach(function(cell){cell.border=tableBorder});
    hc.fill={type:'pattern',pattern:'solid',fgColor:{argb:blue}};
@@ -851,7 +852,7 @@ O.export=async function(result,controls,names){
    });
    var totalCol=2+statusList.length,rateCol=totalCol+1;
    ws.getCell(rr,totalCol).value={formula:'SUM(B'+rr+':H'+rr+')'};
-   ws.getCell(rr,rateCol).value={formula:'IFERROR((C'+rr+'+D'+rr+')/'+g.XLSX.utils.encode_col(totalCol-1)+rr+',0)'};
+   ws.getCell(rr,rateCol).value={formula:'IFERROR((C'+rr+'+D'+rr+')/'+colLetter(totalCol)+rr+',0)'};
    ws.getCell(rr,rateCol).numFmt='0.0%';
    for(var cc3=1;cc3<=rateCol;cc3++)ws.getCell(rr,cc3).border=tableBorder;
   });
@@ -877,9 +878,9 @@ O.export=async function(result,controls,names){
   var last=helperEnd;
   helperData.forEach(function(r,i){
    var hr=i+2;
-   var base='AND(OR(\\'لوحة المعلومات\\'!$B$6="الكل",A'+hr+'=\\'لوحة المعلومات\\'!$B$6),OR(\\'لوحة المعلومات\\'!$D$6="الكل",B'+hr+'=\\'لوحة المعلومات\\'!$D$6),OR(\\'لوحة المعلومات\\'!$F$6="الكل",C'+hr+'=\\'لوحة المعلومات\\'!$F$6))';
+   var base='AND(OR(\'لوحة المعلومات\'!$B$6="الكل",A'+hr+'=\'لوحة المعلومات\'!$B$6),OR(\'لوحة المعلومات\'!$D$6="الكل",B'+hr+'=\'لوحة المعلومات\'!$D$6),OR(\'لوحة المعلومات\'!$F$6="الكل",C'+hr+'=\'لوحة المعلومات\'!$F$6))';
    helper.getCell(hr,18).value={formula:'--('+base+')'};
-   helper.getCell(hr,17).value={formula:'--('+base+'*OR(\\'لوحة المعلومات\\'!$H$6="الكل",D'+hr+'=\\'لوحة المعلومات\\'!$H$6))'};
+   helper.getCell(hr,17).value={formula:'--('+base+'*OR(\'لوحة المعلومات\'!$H$6="الكل",D'+hr+'=\'لوحة المعلومات\'!$H$6))'};
   });
   helper.state='hidden';
   var details=wb.addWorksheet('تفاصيل اللوحة',{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
@@ -888,10 +889,10 @@ O.export=async function(result,controls,names){
   var sourceCols=[1,2,3,12,13,9,14,15,10,11,4,16];
   for(var di=1;di<=300;di++){
    var targetRow=di+1;
-   var idxFormula='AGGREGATE(15,6,(ROW(\\'حسابات_اللوحة\\'!$Q$2:$Q$'+last+')-ROW(\\'حسابات_اللوحة\\'!$Q$2)+1)/(\\'حسابات_اللوحة\\'!$Q$2:$Q$'+last+'=1),ROWS($A$2:A'+targetRow+'))';
+   var idxFormula='AGGREGATE(15,6,(ROW(\'حسابات_اللوحة\'!$Q$2:$Q$'+last+')-ROW(\'حسابات_اللوحة\'!$Q$2)+1)/(\'حسابات_اللوحة\'!$Q$2:$Q$'+last+'=1),ROWS($A$2:A'+targetRow+'))';
    sourceCols.forEach(function(sourceCol,j){
-    var letter=g.XLSX.utils.encode_col(sourceCol-1);
-    details.getCell(targetRow,j+1).value={formula:'IFERROR(INDEX(\\'حسابات_اللوحة\\'!$'+letter+'$2:$'+letter+'$'+last+','+idxFormula+'),"")'};
+    var letter=colLetter(sourceCol);
+    details.getCell(targetRow,j+1).value={formula:'IFERROR(INDEX(\'حسابات_اللوحة\'!$'+letter+'$2:$'+letter+'$'+last+','+idxFormula+'),"")'};
    });
   }
   details.autoFilter={from:{row:1,column:1},to:{row:301,column:detailHeaders.length}};
