@@ -485,7 +485,7 @@ export async function handlePlatformCorePreviewRequest(request, env, actor) {
     if (path.startsWith('/api/platform-core/preview/groups/') && path.endsWith('/registration-manager-access') && method === 'PUT') {
       const owner = resolvePlatformOwnerPerson(current.state, actor, subject);
       const parts = path.split('/');
-      const groupId = requiredText(parts[6], 'group_id', 128);
+      const groupId = requiredText(parts[5], 'group_id', 128);
       const input = await readJson(request);
       const personId = requiredText(input.personId, 'person_id', 128);
       const enabled = input.enabled === true;
