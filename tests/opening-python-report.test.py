@@ -84,6 +84,7 @@ class OpeningPythonReportTests(unittest.TestCase):
             self.assertEqual(wb["الخلاصة"]["G3"].value, None)
             self.assertEqual(wb["الخلاصة"]["J3"].value, 30000)
             self.assertEqual(wb["الخلاصة"]["K3"].value, 11100)
+            self.assertIn("متطابق صافياً فقط", wb["الخلاصة"]["N3"].value)
             for name in (
                 "تدقيق المدين والدائن", "تدقيق التوازن", "تقرير السلامة",
                 "ملاحظات القراءة", "مرشحات للمراجعة", "حسابات_اللوحة",
