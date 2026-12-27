@@ -453,7 +453,9 @@ def test_currency_column_is_kept_per_row_and_not_inferred_from_first_value():
         "include_currency": True,
     })
     table = result["pages"][0]["table_data"][0]
-    assert table["currency"] == "غير محددة"
-    assert table["currency_status"] == "unknown"
+    assert table["currency"] == "متعددة"
+    assert table["currency_status"] == "row_scoped"
+    assert table["currency_candidates"] == ["USD", "YER"]
     assert table["rows"][1][2] == "USD"
     assert table["rows"][2][2] == "YER"
+    assert result["currencies"] == ["USD", "YER"]
