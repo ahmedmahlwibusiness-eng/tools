@@ -79,7 +79,7 @@ function openingTool(node){
    el('b',{text:'اختر ملفاً واحداً أو أكثر للمقارنة'}),
    el('small',{text:'اختر أي ملف Excel أو CSV يحتوي على الحسابات؛ لا يشترط أن يكون ملف إقليم.'}),
    newInput
-  ]),regionMeta
+  ]),sourceMeta
  ]);
  oldInput.addEventListener('change',function(){if(oldInput.files&&oldInput.files[0])loadOld(oldInput.files[0])});
  newInput.addEventListener('change',function(){if(newInput.files&&newInput.files.length)loadSources(Array.from(newInput.files))});
@@ -121,14 +121,14 @@ function openingTool(node){
    st.sources=parsed;
    var count=parsed.reduce(function(s,x){return s+x.records.length},0);
    var controls=parsed.reduce(function(s,x){return s+x.controls.length},0);
-   regionMeta.textContent='تم تحميل '+parsed.length+' ملف/ملفات، بإجمالي '+count+' حساباً جديداً، وفصل '+controls+' حساباً رقابياً.';
+   sourceMeta.textContent='تم تحميل '+parsed.length+' ملف/ملفات، بإجمالي '+count+' حساباً جديداً، وفصل '+controls+' حساباً رقابياً.';
    status.textContent='تم تحميل ملفات المقارنة بنجاح.';
-  }catch(e){st.regions=[];regionMeta.textContent='تعذر تحميل ملفات المقارنة: '+e.message;status.textContent='لم يكتمل استيراد ملفات المقارنة.'}
+  }catch(e){st.sources=[];sourceMeta.textContent='تعذر تحميل ملفات المقارنة: '+e.message;status.textContent='لم يكتمل استيراد ملفات المقارنة.'}
   setBusy(false);render();
  }
  function allWarnings(){
   var out=[];
-  [st.old].concat(st.regions).forEach(function(f){
+  [st.old].concat(st.sources).forEach(function(f){
    if(!f)return;
    (f.warnings||[]).forEach(function(w){out.push([w.file,w.sheet,w.row||'',w.reason])});
    (f.skipped||[]).forEach(function(s){out.push([f.name,s,'','لم تُكتشف بنية حسابات مناسبة في هذه الورقة؛ تم تجاوزها.'])});
@@ -137,15 +137,15 @@ function openingTool(node){
  }
  function allControls(){
   var out=[];if(st.old)out=out.concat(st.old.controls||[]);
-  st.regions.forEach(function(f){out=out.concat(f.controls||[])});
+  st.sources.forEach(function(f){out=out.concat(f.controls||[])});
   return out;
  }
  async function run(){
   if(st.busy)return;
   if(!st.old)return toast('اختر ملف النظام القديم أولاً.');
-  if(!st.regions.length)return toast('اختر ملفاً واحداً على الأقل للمقارنة.');
+  if(!st.sources.length)return toast('اختر ملفاً واحداً على الأقل للمقارنة.');
   var old=st.old.records,newer=[];
-  st.regions.forEach(function(f){newer=newer.concat(f.records)});
+  st.sources.forEach(function(f){newer=newer.concat(f.records)});
   if(!newer.length)return toast('لا توجد حسابات في ملفات النظام الجديد.');
   /* توحيد معرّفات السجلات بعد جمع جميع الملفات المقارنة. */
   OR.assignUniqueIds(old,newer);
@@ -294,7 +294,7 @@ function openingTool(node){
   resultBox.appendChild(el('div',{class:'tgt-row'},[
    button('تنزيل تقرير Excel شامل',function(){try{Promise.resolve(OR.export(r,controls,[])).catch(function(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))})}catch(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))}},'btn primary'),
    button('إعادة المطابقة',run,'btn'),
-   button('تغيير الملفات',function(){st.old=null;st.regions=[];st.result=null;oldInput.value='';newInput.value='';oldMeta.textContent='لم يتم اختيار ملف النظام القديم.';regionMeta.textContent='لم يتم اختيار ملفات المقارنة.';resultBox.hidden=true;render();},'btn')
+   button('تغيير الملفات',function(){st.old=null;st.sources=[];st.result=null;oldInput.value='';newInput.value='';oldMeta.textContent='لم يتم اختيار ملف النظام القديم.';sourceMeta.textContent='لم يتم اختيار ملفات المقارنة.';resultBox.hidden=true;render();},'btn')
   ]));
  }
  function render(){
