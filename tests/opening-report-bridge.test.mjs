@@ -19,7 +19,7 @@ test("Python dashboard bridge serializes matcher records with original debit and
     const old = {
       id:"O0",category:"سلف وعهد الموظفين",code:"OLD-1",name:"فيصل علي أحمد",
       currency:"SAR",region:"النظام القديم",source:"old.xlsx",sheet:"السلف",
-      row:2,debit:1890000,credit:0,net:1890000,amountValid:true,currencyKnown:true
+      row:2,debit:1890000,credit:0,net:1890000,debitRaw:18900.00135,creditRaw:0,netRaw:18900.00135,amountValid:true,currencyKnown:true
     };
     const fresh = [
       {
@@ -50,6 +50,8 @@ test("Python dashboard bridge serializes matcher records with original debit and
     assert.deepEqual(payload.matches[0].oldIds,["O0"]);
     assert.deepEqual(payload.matches[0].newIds,["N0","N1"]);
     assert.equal(payload.old[0].debit,1890000);
+    assert.equal(payload.old[0].debitRaw,18900.00135);
+    assert.equal(payload.old[0].netRaw,18900.00135);
     assert.equal(payload.fresh[0].debit,3000000);
     assert.equal(payload.fresh[1].credit,1110000);
     assert.equal(payload.controls[0].mainDebit,300000);
