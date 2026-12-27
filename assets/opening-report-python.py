@@ -1760,13 +1760,17 @@ def _browser_source_records(payload):
         CAT_ORDER.index(x['cat']) if x['cat'] in CAT_ORDER else 99,
         x['cur'], x['code'],
     ))
-    source_priority = {'حضرموت': 0, 'عدن': 1}
-    fresh = [
-        item for _, item in sorted(
-            enumerate(fresh),
-            key=lambda pair: (source_priority.get(pair[1].get('region'), 2), pair[0]),
-        )
-    ]
+    def source_order(pair):
+        label = norm_basic(pair[1].get('region', ''))
+        if 'حضرموت' in label:
+            priority = 0
+        elif 'عدن' in label:
+            priority = 1
+        else:
+            priority = 2
+        return priority, pair[0]
+
+    fresh = [item for _, item in sorted(enumerate(fresh), key=source_order)]
     for index, record in enumerate(old):
         record['id'] = index
     for index, record in enumerate(fresh):
