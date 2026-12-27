@@ -74,16 +74,16 @@ O.currency=function(v){
 var KNOWN_CURRENCY={USD:1,'USD-OLD':1,AED:1,SAR:1,YER:1,OMR:1,EUR:1};
 O.isKnownCurrency=function(v){return !!KNOWN_CURRENCY[O.currency(v)]};
 O.parseCents=function(v){
- if(v==null||v==='')return{value:0,valid:true,empty:true};
- if(typeof v==='number')return isFinite(v)?{value:Math.round(Math.abs(v)*100+1e-7)*(v<0?-1:1),valid:true,empty:false}:{value:0,valid:false,empty:false};
+ if(v==null||v==='')return{value:0,raw:0,valid:true,empty:true};
+ if(typeof v==='number')return isFinite(v)?{value:Math.round(Math.abs(v)*100+1e-7)*(v<0?-1:1),raw:v,valid:true,empty:false}:{value:0,raw:0,valid:false,empty:false};
  var s=digits(v).replace(/[\u066B]/g,'.').replace(/[\u066C]/g,',')
   .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim();
- if(!s||/^[-—–]$/.test(s))return{value:0,valid:true,empty:true};
+ if(!s||/^[-—–]$/.test(s))return{value:0,raw:0,valid:true,empty:true};
  var neg=false,wrapped=/^\(.*\)$/.test(s);
- if((s.indexOf('(')>=0||s.indexOf(')')>=0)&&!wrapped)return{value:0,valid:false,empty:false};
+ if((s.indexOf('(')>=0||s.indexOf(')')>=0)&&!wrapped)return{value:0,raw:0,valid:false,empty:false};
  if(wrapped){neg=true;s=s.slice(1,-1).trim()}
  var lead=/^[+\-−]/.test(s),trail=/[+\-−]$/.test(s);
- if(lead&&trail)return{value:0,valid:false,empty:false};
+ if(lead&&trail)return{value:0,raw:0,valid:false,empty:false};
  if(lead||trail){
   var sign=lead?s.charAt(0):s.charAt(s.length-1);
   if(sign==='-'||sign==='−')neg=!neg;
@@ -91,22 +91,22 @@ O.parseCents=function(v){
  }
  s=s.replace(/(?:USD-OLD|USD|USN|AED|SAR|YER|OMR|EUR|دولار(?:\s*امريكي)?(?:\s*قديم)?|درهم(?:\s*اماراتي)?|ريال(?:\s*(?:يمني|سعودي|عماني))?|ر\.ي|ر\.س|ر\.ع)/gi,'');
  s=s.replace(/[$€£]/g,'').replace(/[\s\u00a0'’]/g,'');
- if(!s||!/^[0-9.,]+$/.test(s))return{value:0,valid:false,empty:false};
+ if(!s||!/^[0-9.,]+$/.test(s))return{value:0,raw:0,valid:false,empty:false};
  if(s.indexOf('.')>=0&&s.indexOf(',')>=0){
   if(/^\d{1,3}(?:\.\d{3})+,\d+$/.test(s))s=s.replace(/\./g,'').replace(',','.');
   else if(/^\d{1,3}(?:,\d{3})+\.\d+$/.test(s))s=s.replace(/,/g,'');
-  else return{value:0,valid:false,empty:false};
+  else return{value:0,raw:0,valid:false,empty:false};
  }else if(s.indexOf(',')>=0){
   if(/^\d{1,3}(?:,\d{3})+$/.test(s))s=s.replace(/,/g,'');
   else if(/^\d+,\d+$/.test(s))s=s.replace(',','.');
   else return{value:0,valid:false,empty:false};
  }else if(s.indexOf('.')>=0){
   if(/^\d{1,3}(?:\.\d{3}){2,}$/.test(s))s=s.replace(/\./g,'');
-  else if(!/^\d+(?:\.\d+)?$/.test(s))return{value:0,valid:false,empty:false};
- }else if(!/^\d+$/.test(s))return{value:0,valid:false,empty:false};
+  else if(!/^\d+(?:\.\d+)?$/.test(s))return{value:0,raw:0,valid:false,empty:false};
+ }else if(!/^\d+$/.test(s))return{value:0,raw:0,valid:false,empty:false};
  var n=Number(s);
- if(!isFinite(n))return{value:0,valid:false,empty:false};
- return{value:Math.round(Math.abs(n)*100+1e-7)*(neg?-1:1),valid:true,empty:false};
+ if(!isFinite(n))return{value:0,raw:0,valid:false,empty:false};
+ return{value:Math.round(Math.abs(n)*100+1e-7)*(neg?-1:1),raw:n*(neg?-1:1),valid:true,empty:false};
 };
 O.cents=function(v){return O.parseCents(v).value;};
 O.category=function(sheet){
@@ -238,19 +238,28 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
   var dr=rawMoney(ws,r,roles,'debit',warnings,workbookName,sheetName);
   var cr=rawMoney(ws,r,roles,'credit',warnings,workbookName,sheetName);
   var debit=dr.value,credit=cr.value,net=0,amountValid=dr.valid&&cr.valid;
-  if(roles.debit!=null||roles.credit!=null)net=debit-credit;
-  else if(roles.net!=null||roles.balance!=null){
+  var debitRaw=dr.raw===undefined?debit/100:dr.raw;
+  var creditRaw=cr.raw===undefined?credit/100:cr.raw;
+  var netRaw=0;
+  if(roles.debit!=null||roles.credit!=null){
+   netRaw=debitRaw-creditRaw;
+   net=O.parseCents(netRaw).value;
+  }else if(roles.net!=null||roles.balance!=null){
    var netCol=roles.net!=null?roles.net:roles.balance,netParsed=O.parseCents(getCell(ws,r,netCol));
    if(!netParsed.valid){
     amountValid=false;
     warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'صافي الرصيد أو الرصيد غير مقروء؛ لم يدخل في المطابقة الآلية.'});
    }
-   net=netParsed.value;debit=Math.max(net,0);credit=Math.max(-net,0);
+   net=netParsed.value;netRaw=netParsed.raw===undefined?net/100:netParsed.raw;
+   debit=Math.max(net,0);credit=Math.max(-net,0);
+   debitRaw=Math.max(netRaw,0);creditRaw=Math.max(-netRaw,0);
   }else if(roles.amount!=null){
    var amountParsed=O.parseCents(getCell(ws,r,roles.amount));
    amountValid=false;
    warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:amountParsed.valid?'عمود المبلغ لا يحدد هل القيمة مدين أم دائن؛ لم يدخل في المطابقة الآلية.':'مبلغ غير مقروء؛ لم يدخل في المطابقة الآلية.'});
-   net=amountParsed.value;
+   net=amountParsed.value;netRaw=amountParsed.raw===undefined?net/100:amountParsed.raw;
+   debit=Math.max(net,0);credit=Math.max(-net,0);
+   debitRaw=Math.max(netRaw,0);creditRaw=Math.max(-netRaw,0);
   }
   var currencyRaw=currencyValue;
   var ccy=O.currency(currencyRaw),currencyKnown=!!ccy&&O.isKnownCurrency(currencyRaw);
@@ -259,7 +268,8 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
   var rec={
    id:0,side:role,region:region||'',source:workbookName,sheet:sheetName,row:r+1,
    category:O.category(sheetName),code:code,name:name,currency:ccy,
-   debit:debit,credit:credit,net:net,amountValid:amountValid,currencyKnown:currencyKnown,
+   debit:debit,credit:credit,net:net,debitRaw:debitRaw,creditRaw:creditRaw,netRaw:netRaw,
+   amountValid:amountValid,currencyKnown:currencyKnown,
    glCode:roles.glCode!=null?getCodeCell(ws,r,roles.glCode):code,
    glName:roles.name!=null?String(getCell(ws,r,roles.name)||'').trim():name,
    analytic:hasAnalytic
