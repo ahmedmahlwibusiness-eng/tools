@@ -3,12 +3,49 @@
 'use strict';
 var OR=g.OR;
 if(!OR)throw new Error('محرك مطابقة الأرصدة غير محمّل.');
-var worker=null,nextId=1,pending={};
+var worker=null,nextId=1,pending={},activeDownloadUrl=null;
 var scriptUrl=(document.currentScript&&document.currentScript.src)||document.baseURI;
 
+function clearDownload(){
+ if(activeDownloadUrl){try{URL.revokeObjectURL(activeDownloadUrl)}catch(e){}activeDownloadUrl=null}
+}
 function statusMessage(message){
+ clearDownload();
  var node=document.querySelector('.tgt-card [role="status"]');
  if(node)node.textContent=message;
+}
+function addFallbackDownload(blob,filename){
+ var node=document.querySelector('.tgt-card [role="status"]');
+ if(!node){
+  var card=document.querySelector('.tgt-card')||document.body;
+  node=document.createElement('p');node.className='tgt-note';node.setAttribute('role','status');card.appendChild(node);
+ }
+ clearDownload();
+ activeDownloadUrl=URL.createObjectURL(blob);
+ var link=document.createElement('a');
+ link.href=activeDownloadUrl;
+ link.download=filename;
+ link.className='btn primary';
+ link.textContent='تنزيل ملف Excel الآن';
+ link.setAttribute('data-tg-excel-download','');
+ link.style.display='inline-flex';
+ link.style.marginInlineStart='10px';
+ node.appendChild(document.createTextNode(' '));
+ node.appendChild(link);
+}
+function requestSaveHandle(filename){
+ if(typeof g.showSaveFilePicker!=='function')return Promise.resolve(null);
+ try{
+  return g.showSaveFilePicker({
+   suggestedName:filename,
+   types:[{description:'Excel Workbook',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]
+  }).catch(function(){return null});
+ }catch(e){return Promise.resolve(null)}
+}
+async function writeWorkbook(handle,blob){
+ var writable=await handle.createWritable();
+ try{await writable.write(blob);await writable.close()}
+ catch(error){try{await writable.abort()}catch(ignore){}throw error}
 }
 function plainRecord(r){
  return{
@@ -87,16 +124,29 @@ function startWorker(){
   if(data.type==='done'){
    try{
     var blob=new Blob([data.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    if(g.TG&&typeof g.TG.dl==='function')g.TG.dl(blob,'تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx');
-    else{
-     var a=document.createElement('a');a.href=URL.createObjectURL(blob);
-     a.download='تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx';
-     document.body.appendChild(a);a.click();
-     setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
-    }
+    var filename='تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx';
     var summary=data.summary||{};
-    statusMessage('تم إنشاء تقرير Python بنجاح: '+(summary.sheets||0)+' ورقة، '+(summary.charts||0)+' رسوم أصلية، '+(summary.validations||0)+' قوائم منسدلة، '+(summary.formulas||0).toLocaleString('en-US')+' معادلة.');
-    item.resolve(summary);
+    var detail=(summary.sheets||0)+' ورقة، '+(summary.charts||0)+' رسوم أصلية، '+(summary.validations||0)+' قوائم منسدلة، '+(summary.formulas||0).toLocaleString('en-US')+' معادلة.';
+    var savePromise=item.saveHandlePromise||Promise.resolve(null);
+    savePromise.then(async function(handle){
+     if(handle){
+      try{
+       await writeWorkbook(handle,blob);
+       statusMessage('تم حفظ ملف Excel في الموقع الذي اخترته بنجاح. '+detail);
+      }catch(saveError){
+       statusMessage('تم إنشاء الملف لكن تعذرت الكتابة إلى الموقع المختار. استخدم رابط التنزيل الاحتياطي: '+detail);
+       addFallbackDownload(blob,filename);
+      }
+     }else{
+      statusMessage('تم تجهيز ملف Excel. اضغط رابط التنزيل التالي لحفظه على جهازك. '+detail);
+      addFallbackDownload(blob,filename);
+     }
+     item.resolve(summary);
+    }).catch(function(){
+     statusMessage('تم تجهيز ملف Excel. اضغط رابط التنزيل التالي لحفظه على جهازك. '+detail);
+     addFallbackDownload(blob,filename);
+     item.resolve(summary);
+    });
    }catch(e){item.reject(e)}
   }
  };
@@ -116,11 +166,13 @@ OR.export=function(result,controls){
    return Promise.reject(new Error('توقف التصدير: فشل تدقيق تغطية السجلات. راجع السجلات المكررة أو غير المحتسبة أولاً.'));
   }
  }catch(e){return Promise.reject(e)}
+ var filename='تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx';
+ var saveHandlePromise=requestSaveHandle(filename);
  return new Promise(function(resolve,reject){
   try{
    var w=startWorker(),id=nextId++;
-   pending[id]={resolve:resolve,reject:reject};
-   statusMessage('جارٍ تجهيز بيئة Python لأول استخدام ثم إنشاء لوحة Excel الأصلية…');
+   pending[id]={resolve:resolve,reject:reject,saveHandlePromise:saveHandlePromise};
+   statusMessage('جارٍ تجهيز Python وإنشاء تقرير Excel…');
    w.postMessage({type:'generate',id:id,payload:payload});
   }catch(e){reject(e)}
  });
