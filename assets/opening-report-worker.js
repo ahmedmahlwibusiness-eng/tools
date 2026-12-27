@@ -28,7 +28,7 @@ async function loadPython(){
   await py.loadPackage('micropip');
   await py.runPythonAsync("import micropip\nawait micropip.install('openpyxl==3.1.5')");
   send('progress',{message:'تم تجهيز openpyxl؛ جارٍ تحميل مولّد لوحة v6…'});
-  var response=await fetch(new URL('opening-report-python.py',self.location.href).href,{cache:'force-cache'});
+  var response=await fetch(new URL('opening-report-python.py?v=1',self.location.href).href,{cache:'force-cache'});
   if(!response.ok)throw new Error('تعذر تحميل ملف مولّد التقرير Python ('+response.status+').');
   var source=await response.text();
   await py.runPythonAsync(source);
