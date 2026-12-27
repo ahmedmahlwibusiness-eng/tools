@@ -218,7 +218,7 @@ function rawMoney(ws,row,roles,side,warnings,workbookName,sheetName){
 }
 function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
  var info=detectSheet(ws);if(!info)return{main:[],detail:[],ignored:true};
- var roles=info.roles,hasAnalytic=roles.analyticCode!=null&&roles.analyticName!=null;
+ var roles=info.roles,hasAnalytic=role==='new'&&roles.analyticCode!=null&&roles.analyticName!=null;
  var codeCol=hasAnalytic?roles.analyticCode:(roles.glCode!=null?roles.glCode:roles.code);
  var nameCol=hasAnalytic?roles.analyticName:roles.name;
  if(codeCol==null||nameCol==null){warnings.push({file:workbookName,sheet:sheetName,reason:'تعذر تحديد رقم الحساب أو اسم الحساب'});return{main:[],detail:[],ignored:true}}
@@ -253,7 +253,9 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
    id:0,side:role,region:region||'',source:workbookName,sheet:sheetName,row:r+1,
    category:O.category(sheetName),code:code,name:name,currency:ccy,
    debit:debit,credit:credit,net:net,amountValid:amountValid,currencyKnown:currencyKnown,
-   glCode:hasAnalytic?getCodeCell(ws,r,roles.glCode):'',analytic:hasAnalytic
+   glCode:roles.glCode!=null?getCodeCell(ws,r,roles.glCode):code,
+   glName:roles.name!=null?String(getCell(ws,r,roles.name)||'').trim():name,
+   analytic:hasAnalytic
   };
   out.push(rec);
  }
@@ -287,8 +289,10 @@ O.readWorkbook=function(wb,role,name,region){
     });
    }
   });
-  /* السجلات التحليلية هي أساس المطابقة؛ أضف الحسابات المستقلة فقط من الميزان الرئيسي */
-  allMain.forEach(function(r){if(!detailKeys[normKey(r.code,r.currency)])allDetail.push(r)});
+  /* Python v6 ordering: independent main-ledger accounts first, then analytical detail rows. */
+  var independentMain=[];
+  allMain.forEach(function(r){if(!detailKeys[normKey(r.code,r.currency)])independentMain.push(r)});
+  allDetail=independentMain.concat(allDetail);
   allMain=[];
  }else{
   var detailsByCatCur={};
