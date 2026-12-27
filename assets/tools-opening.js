@@ -47,7 +47,7 @@ function sourceLabel(file,index){
 function openingTool(node){
  var st={old:null,sources:[],busy:false,result:null,tab:'summary'};
  var card=el('div',{class:'tgt-card'});
- var status=el('p',{class:'tgt-note',role:'status',text:'اختر ملف النظام القديم وملفاً واحداً أو أكثر يحتوي على الحسابات المراد مقارنتها. لا يشترط تقسيمها حسب الأقاليم.'});
+ var status=el('p',{class:'tgt-note',role:'status',text:'اختر ملف النظام القديم وملفاً واحداً أو أكثر يحتوي على الحسابات المراد مقارنتها. يمكن أن يكون أي كشف Excel يحتوي على حسابات.'});
  var oldMeta=el('div',{class:'tgt-note',text:'لم يتم اختيار ملف النظام القديم.'});
  var sourceMeta=el('div',{class:'tgt-note',text:'لم يتم اختيار ملفات المقارنة.'});
  var resultBox=el('div',{class:'tgt-res',hidden:true});
@@ -71,7 +71,7 @@ function openingTool(node){
   el('label',{class:'tgt-drop',tabindex:'0'},[
    el('span',{text:'📚',style:'font-size:2rem'}),
    el('b',{text:'اختر ملفاً واحداً أو أكثر للمقارنة'}),
-   el('small',{text:'اختر أي ملف Excel أو CSV يحتوي على الحسابات؛ لا يشترط أن يكون ملف إقليم.'}),
+   el('small',{text:'اختر أي ملف Excel أو CSV يحتوي على الحسابات؛ ليس مطلوباً أن يكون الملف تابعاً لإقليم أو نظام بعينه.'}),
    newInput
   ]),sourceMeta
  ]);
