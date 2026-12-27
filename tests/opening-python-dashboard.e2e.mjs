@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { createHash } from "node:crypto";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mime = {
@@ -66,10 +67,16 @@ try {
   ]);
   assert.match(download.suggestedFilename(),/v6\.xlsx$/);
   const downloadPath = await download.path();
+  const downloadBytes = await fs.readFile(downloadPath);
   const downloadStat = await fs.stat(downloadPath);
   assert.ok(downloadStat.size>10000);
+  assert.equal(downloadBytes.subarray(0,4).toString("hex"),"504b0304");
+  assert.ok(downloadBytes.lastIndexOf(Buffer.from("504b0506","hex"))>=Math.max(0,downloadBytes.length-65557));
+  assert.equal(downloadBytes.length,summary.bytes);
+  assert.equal(createHash("sha256").update(downloadBytes).digest("hex"),summary.sha256);
+  assert.ok(summary.packageEntries>=20);
   assert.deepEqual(errors,[]);
-  const result = {summary,linkInfo,download:{name:download.suggestedFilename(),size:downloadStat.size},errors};
+  const result = {summary,linkInfo,download:{name:download.suggestedFilename(),size:downloadStat.size,sha256:createHash("sha256").update(downloadBytes).digest("hex")},errors};
   process.stdout.write(JSON.stringify(result,null,2)+"\n");
 } finally {
   await context.close();
