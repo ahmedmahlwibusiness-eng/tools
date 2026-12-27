@@ -1000,9 +1000,10 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
             r['old_code'], r['old_name'], r['old_dr'] or None, r['old_cr'] or None,
             r['new_code'], r['new_name'], r['new_dr'] or None, r['new_cr'] or None,
             f'=ROUND(N(F{ri})-N(J{ri}),2)', f'=ROUND(N(G{ri})-N(K{ri}),2)',
-            f'=IF(H{ri}="",IF(AND(L{ri}=0,M{ri}=0),"رصيد صفري - لم يرحل","ارصدة لم ترحل"),'
+            f'=IF(H{ri}="",IF(AND(L{ri}=0,M{ri}=0),"رصيد صفري - لم يرحل","أرصدة لم ترحل"),'
             f'IF(D{ri}="","في الجديد فقط",'
-            f'IF(ROUND((N(F{ri})-N(G{ri}))-(N(J{ri})-N(K{ri})),2)=0,"مطابق","غير مطابق")))',
+            f'IF(AND(L{ri}=0,M{ri}=0),"مطابق",'
+            f'IF(ROUND((N(F{ri})-N(G{ri}))-(N(J{ri})-N(K{ri})),2)=0,"متطابق صافياً فقط - فرق مدين/دائن","غير مطابق"))))',
             r['cls'], r['note'],
         ]
         for ci, v in enumerate(vals, 1):
