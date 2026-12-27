@@ -5,8 +5,8 @@ var pyodidePromise=null;
 var queue=[];
 var busy=false;
 
-function send(type,data){
- self.postMessage(Object.assign({type:type},data||{}));
+function send(type,data,transfer){
+ self.postMessage(Object.assign({type:type},data||{}),transfer||[]);
 }
 async function loadPython(){
  if(pyodidePromise)return pyodidePromise;
@@ -55,6 +55,7 @@ async function runTask(task){
  if(!summary.ok)throw new Error('لم يؤكد محرك Python اكتمال إنشاء التقرير.');
  var bytes=py.FS.readFile('/tmp/opening-reconciliation-v6.xlsx');
  var buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+ if(!summary.bytes||summary.bytes!==buffer.byteLength)throw new Error('حجم ملف Excel بعد قراءته لا يطابق الحجم الذي تحقّق منه Python.');
  send('done',{id:task.id,buffer:buffer,summary:summary},[buffer]);
 }
 async function processQueue(){
