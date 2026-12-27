@@ -72,6 +72,99 @@ def test_numeric_parser_is_conservative():
     assert parse_date_or_number("25.50%")[0:2] == ("number", 0.255)
 
 
+def test_numeric_parser_keeps_decimal_precision_without_float_conversion():
+    from decimal import Decimal
+
+    kind, value, number_format, note = parse_date_or_number(
+        "1234567890.12", number_format="dot", allow_dates=False
+    )
+    assert kind == "number"
+    assert isinstance(value, Decimal)
+    assert value == Decimal("1234567890.12")
+    assert number_format == "#,##0.00"
+    assert note is None
+
+
+def test_write_xlsx_preserves_onyx_account_document_and_reference_numbers_as_text():
+    from openpyxl import load_workbook
+
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory) / "onyx-identifiers.xlsx"
+        write_xlsx({
+            "sheets": [{
+                "name": "كشف أونكس",
+                "rows": [
+                    ["التاريخ", "نوع المستند", "رقم المستند", "البيان", "رقم المرجع", "مدين", "دائن", "الرصيد", "رقم الحساب"],
+                    ["2026-12-01", "فاتورة", "202612001", "حركة", "50001234", "1,234.50", "", "1,234.50", "123456789"],
+                ],
+                "header": 0,
+                "date_columns": [0],
+            }],
+            "rtl": True,
+        }, str(output))
+        workbook = load_workbook(output, data_only=True)
+        ws = workbook["كشف أونكس"]
+        assert ws["C2"].value == "202612001" and ws["C2"].data_type == "s"
+        assert ws["E2"].value == "50001234" and ws["E2"].data_type == "s"
+        assert ws["I2"].value == "123456789" and ws["I2"].data_type == "s"
+        assert ws["F2"].value == 1234.5
+        assert ws["A2"].value.year == 2026
+        assert ws["A1"].fill.fgColor.rgb == "FF1E3A5F"
+        assert ws.freeze_panes == "A2"
+        assert ws.auto_filter.ref == "A1:I2"
+
+
+def test_table_currency_banner_is_detected_inside_rows_without_duplicate_currency():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "heading_text": "كشف حساب",
+            "table_data": [{
+                "table_index": 1,
+                "heading_text": "جدول الحركات",
+                "rows": [
+                    ["العملة", "USD"],
+                    ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"],
+                    ["05/01/2026", "حركة", "10.00", "", "10.00"],
+                ],
+                "row_sources": [[], [], []],
+            }],
+        }],
+        "include_currency": True,
+    })
+    page = result["pages"][0]
+    table = page["table_data"][0]
+    assert table["currency"] == "USD"
+    assert table["currency_status"] == "explicit"
+    assert table["currency_evidence"] == "العملة USD"
+    assert table["rows"][0][-1] == ""
+    assert table["rows"][1][-1] == "العملة"
+    assert table["rows"][2][-1] == "USD"
+
+
+def test_reversed_arabic_currency_banner_is_detected_inside_table():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "heading_text": "كشف حساب",
+            "table_data": [{
+                "table_index": 1,
+                "heading_text": "جدول الحركات",
+                "rows": [
+                    ["ةلمعلا", "يدوعس لاير"],
+                    ["التاريخ", "البيان", "مدين", "دائن", "الرصيد"],
+                    ["05/01/2026", "حركة", "10.00", "", "10.00"],
+                ],
+                "row_sources": [[], [], []],
+            }],
+        }],
+        "include_currency": True,
+    })
+    table = result["pages"][0]["table_data"][0]
+    assert table["currency"] == "SAR"
+    assert table["currency_status"] == "explicit"
+
+
 def test_date_parser_keeps_ambiguous_dates_as_text():
     assert parse_date_or_number("2026-12-08")[0] == "date"
     assert parse_date_or_number("03/04/2026")[0] == "text"
