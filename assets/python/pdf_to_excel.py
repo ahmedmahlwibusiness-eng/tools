@@ -342,7 +342,7 @@ def _assign_currency_to_rows(
             if row_index == header_index and not row[currency_col].strip():
                 row[currency_col] = "العملة"
             elif row_index != header_index and not row[currency_col].strip():
-                row[currency_col] = currency
+                row[currency_col] = "" if _is_currency_banner_row(row) else currency
         return normalized
     currency_col = max((len(row) for row in normalized), default=0)
     if 0 <= header_index < len(normalized):
@@ -355,7 +355,7 @@ def _assign_currency_to_rows(
         while len(row) < currency_col:
             row.append("")
         if row_index != header_index:
-            row.append(currency)
+            row.append("" if _is_currency_banner_row(row) else currency)
     return normalized
 
 
@@ -503,7 +503,7 @@ def parse_date_or_number(
         number = -number
     if percent:
         number /= Decimal(100)
-    numeric: int | float = int(number) if number == number.to_integral_value() else float(number)
+    numeric: int | Decimal = int(number) if number == number.to_integral_value() else number
     if percent:
         excel_format = "0" + ("." + "0" * len(fraction_part) if fraction_part else "") + "%"
     elif has_decimal:
@@ -512,6 +512,42 @@ def parse_date_or_number(
         excel_format = "#,##0" if group_sep else "0"
     return "number", numeric, excel_format, None
 
+
+
+_IDENTIFIER_HEADER_RE = re.compile(
+    r"\\b(?:account|acct|customer|client|supplier|vendor|employee|staff|product|item|"
+    r"reference|ref|document|voucher|invoice|transaction)\\s*(?:no\\.?|number|#|id|code)\\b|"
+    r"^\\s*(?:reference|ref)\\s*$|"
+    r"رقم\\s*(?:الحساب|المستند|المرجع|المورد|العميل|الصنف|الموظف|القيد|الفاتورة|السند|الحركة|"
+    r"الطلب|التحليلي|مركز\\s*التكلفة)|"
+    r"(?:رمز|كود)\\s*(?:الحساب|التحليلي|التحليل|المورد|العميل|الصنف|الموظف|مركز\\s*التكلفة)|"
+    r"رقم\\s*مرجع|المرجع|"
+    r"analytic\\s*(?:code|no\\.?|number|id)|cost\\s*center\\s*(?:code|no\\.?|number|id)",
+    re.I,
+)
+
+
+def _identifier_columns(rows: list[list[Any]], header_index: int) -> set[int]:
+    """Return columns whose values are identifiers and must remain Excel text."""
+    if not isinstance(rows, list) or header_index < 0 or header_index >= len(rows):
+        return set()
+    header_rows = rows[max(0, header_index - 1):header_index + 1]
+    width = max((len(row) for row in header_rows if isinstance(row, list)), default=0)
+    identifiers: set[int] = set()
+    for column_index in range(width):
+        value = " ".join(
+            str(row[column_index] or "").strip()
+            for row in header_rows
+            if isinstance(row, list)
+            and column_index < len(row)
+            and str(row[column_index] or "").strip()
+        )
+        if any(
+            _IDENTIFIER_HEADER_RE.search(form)
+            for form in _sheet_header_text_forms(value)
+        ):
+            identifiers.add(column_index)
+    return identifiers
 
 def _find_header(rows: list[list[Any]]) -> int:
     header_words = re.compile(
@@ -766,14 +802,17 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
     workbook.creator = creator
     workbook.lastModifiedBy = creator
     workbook.title = title
-    header_fill = PatternFill("solid", fgColor="FFFFC000")
+    header_fill = PatternFill("solid", fgColor="FF1E3A5F")
     warning_fill = PatternFill("solid", fgColor="FFFFE2E1")
-    thin = Side(style="thin", color="FFBFBFBF")
+    zebra_fill = PatternFill("solid", fgColor="FFF8FAFC")
+    white_fill = PatternFill("solid", fgColor="FFFFFFFF")
+    thin = Side(style="thin", color="FFCBD5E0")
     header_border = Border(top=thin, bottom=thin, left=thin, right=thin)
+    grid_border = Border(left=thin, right=thin, top=thin, bottom=thin)
     used_names: set[str] = set()
 
     for sheet_index, sheet in enumerate(sheets):
-        base_name = re.sub(r"[\\/?*:\[\]]", " ", str(sheet.get("name") or f"ورقة {sheet_index + 1}"))[:31].strip() or f"ورقة {sheet_index + 1}"
+        base_name = re.sub(r"[\\/?*:\\[\\]]", " ", str(sheet.get("name") or f"ورقة {sheet_index + 1}"))[:31].strip() or f"ورقة {sheet_index + 1}"
         name, suffix = base_name, 2
         while name in used_names:
             tag = f" {suffix}"
@@ -783,24 +822,52 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
         ws = workbook.active if sheet_index == 0 else workbook.create_sheet()
         ws.title = name
         ws.sheet_view.rightToLeft = rtl
+        ws.sheet_view.showGridLines = False
+        ws.page_setup.orientation = "landscape"
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
         rows = sheet.get("rows") or []
         flags = sheet.get("flags") or {}
         header = int(sheet.get("header", -1))
         date_columns = {int(value) for value in (sheet.get("date_columns") or [])}
+        identifier_columns = _identifier_columns(rows, header)
         sheet_date_order = sheet.get("date_order") or date_order
         if 0 <= header < 6:
             ws.freeze_panes = f"A{header + 2}"
+            ws.print_title_rows = f"{header + 1}:{header + 1}"
         max_columns = max((len(row) for row in rows), default=0)
         if max_columns > 200 or len(rows) > 250000:
             raise ValueError("حجم جدول Excel يتجاوز الحدود المسموحة.")
         widths = [8] * (max_columns + (1 if flags else 0))
         for row_index, row in enumerate(rows):
-            for col_index, raw in enumerate(row):
+            flag_value = (
+                flags.get(str(row_index), flags.get(row_index))
+                if isinstance(flags, dict) else None
+            )
+            row_lines = 1
+            for col_index in range(max_columns):
+                raw = row[col_index] if col_index < len(row) else None
                 cell = ws.cell(row=row_index + 1, column=col_index + 1)
+                cell.border = grid_border
+                if row_index == header:
+                    cell.font = Font(name="Arial", size=11, bold=True, color="FFFFFFFF")
+                    cell.fill = header_fill
+                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                else:
+                    cell.font = Font(name="Arial", size=11)
+                    cell.fill = warning_fill if flag_value else (zebra_fill if row_index % 2 else white_fill)
+                    cell.alignment = Alignment(
+                        horizontal=("right" if rtl else "left"),
+                        vertical="center",
+                        wrap_text=True,
+                    )
                 if raw is None or raw == "":
                     continue
                 text = str(raw)[:8000]
-                if convert_numbers and row_index != header:
+                row_lines = max(row_lines, text.count("\\n") + 1, (len(text) + 59) // 60)
+                if convert_numbers and row_index != header and col_index not in identifier_columns:
                     cell_date_order = sheet_date_order if col_index in date_columns else "auto"
                     kind, value, number_fmt, _review_note = parse_date_or_number(
                         text,
@@ -815,33 +882,33 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
                     cell.data_type = "s"
                 if number_fmt:
                     cell.number_format = number_fmt
-                cell.font = Font(name="Arial", size=11)
+                if kind != "text":
+                    cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=True)
                 widths[col_index] = min(60, max(widths[col_index], len(text) + 2))
-                if row_index == header:
-                    cell.font = Font(name="Arial", size=11, bold=True)
-                    cell.fill = header_fill
-                    cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-                    cell.border = header_border
-                elif str(row_index) in flags or row_index in flags:
-                    cell.fill = warning_fill
-            flag_value = flags.get(str(row_index), flags.get(row_index)) if isinstance(flags, dict) else None
             if flag_value:
                 flag_cell = ws.cell(row=row_index + 1, column=max_columns + 1)
                 flag_cell.value = str(flag_value)[:8000]
                 flag_cell.data_type = "s"
                 flag_cell.font = Font(name="Arial", size=10, color="FFB91C1C")
+                flag_cell.fill = warning_fill
+                flag_cell.border = grid_border
+                flag_cell.alignment = Alignment(horizontal="right" if rtl else "left", vertical="center", wrap_text=True)
                 widths[max_columns] = 70
+                row_lines = max(row_lines, (len(str(flag_value)) + 59) // 60)
+            ws.row_dimensions[row_index + 1].height = min(72, max(21, row_lines * 16 + 5))
         if flags and 0 <= header < len(rows):
             flag_header = ws.cell(row=header + 1, column=max_columns + 1)
             flag_header.value = "ملاحظة التحقق"
             flag_header.data_type = "s"
-            flag_header.font = Font(name="Arial", size=11, bold=True)
+            flag_header.font = Font(name="Arial", size=11, bold=True, color="FFFFFFFF")
             flag_header.fill = header_fill
             flag_header.border = header_border
+            flag_header.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         for index, width in enumerate(widths, 1):
             ws.column_dimensions[get_column_letter(index)].width = min(70, max(8, width))
-        if 0 <= header < len(rows) and len(rows) > header + 1 and max_columns:
-            ws.auto_filter.ref = f"A{header + 1}:{get_column_letter(max_columns)}{len(rows)}"
+        filter_columns = max_columns + (1 if flags else 0)
+        if 0 <= header < len(rows) and len(rows) > header + 1 and filter_columns:
+            ws.auto_filter.ref = f"A{header + 1}:{get_column_letter(filter_columns)}{len(rows)}"
 
     notes = [str(note)[:1000] for note in (payload.get("notes") or []) if str(note).strip()]
     if notes:
@@ -852,12 +919,24 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
             suffix += 1
         note_ws = workbook.create_sheet(note_name)
         note_ws.sheet_view.rightToLeft = rtl
+        note_ws.sheet_view.showGridLines = False
+        note_ws.freeze_panes = "A2"
         note_ws.append(["ملاحظات التحقق"])
-        note_ws["A1"].font = Font(name="Arial", size=11, bold=True)
+        note_ws["A1"].font = Font(name="Arial", size=11, bold=True, color="FFFFFFFF")
         note_ws["A1"].fill = header_fill
-        for note in notes[:5000]:
+        note_ws["A1"].border = header_border
+        note_ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+        for note_index, note in enumerate(notes[:5000], 2):
             note_ws.append([note])
+            cell = note_ws.cell(row=note_index, column=1)
+            cell.font = Font(name="Arial", size=10)
+            cell.fill = zebra_fill if note_index % 2 == 0 else white_fill
+            cell.border = grid_border
+            cell.alignment = Alignment(horizontal="right" if rtl else "left", vertical="top", wrap_text=True)
+            note_ws.row_dimensions[note_index].height = min(60, max(21, ((len(note) + 89) // 90) * 16 + 5))
         note_ws.column_dimensions["A"].width = 100
+        if notes:
+            note_ws.auto_filter.ref = f"A1:A{min(len(notes) + 1, 5001)}"
     if not sheets:
         raise ValueError("لا توجد بيانات لإنشاء ملف Excel.")
     workbook.save(output_path)
@@ -886,7 +965,12 @@ _TABLE_HEADER_TERMS = (
 
 def _currency_candidates_from_text(value: Any) -> list[str]:
     text = normalize_text(value)
-    return [code for code, pattern in _CURRENCY_PATTERNS.items() if pattern.search(text)]
+    forms = _sheet_header_text_forms(text)
+    return sorted({
+        code
+        for code, pattern in _CURRENCY_PATTERNS.items()
+        if any(pattern.search(form) for form in forms)
+    })
 
 
 def _page_heading_text(page: dict[str, Any]) -> str:
@@ -948,6 +1032,42 @@ def _currency_column_index(rows: list[list[Any]]) -> tuple[int, int]:
     return -1, header_index
 
 
+
+def _is_currency_banner_row(row: list[Any]) -> bool:
+    text = " ".join(str(value or "").strip() for value in row if value not in (None, ""))
+    forms = _sheet_header_text_forms(text)
+    has_label = any(_CURRENCY_HEADER_RE.search(form) for form in forms)
+    return has_label and bool(_currency_candidates_from_text(text))
+
+
+def _table_currency_label_evidence(rows: list[list[Any]]) -> str:
+    """Find an explicit currency label in the first table rows, not transaction text."""
+    if not isinstance(rows, list):
+        return ""
+    for row_index, row in enumerate(rows[:8]):
+        if not isinstance(row, (list, tuple)):
+            continue
+        row_text = " ".join(str(value or "").strip() for value in row if value not in (None, ""))
+        if not row_text:
+            continue
+        forms = _sheet_header_text_forms(row_text)
+        if not any(_CURRENCY_HEADER_RE.search(form) for form in forms):
+            continue
+        evidence = [row_text]
+        if not _currency_candidates_from_text(row_text) and row_index + 1 < min(len(rows), 8):
+            next_row = rows[row_index + 1]
+            if isinstance(next_row, (list, tuple)):
+                next_text = " ".join(
+                    str(value or "").strip()
+                    for value in next_row
+                    if value not in (None, "")
+                )
+                if _currency_candidates_from_text(next_text):
+                    evidence.append(next_text)
+        return "\\n".join(evidence)
+    return ""
+
+
 def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
     """Assign currencies per extracted table, falling back to page context only when safe.
 
@@ -975,6 +1095,12 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
         candidates = _currency_header_candidates(heading)
         ai_code = str(ai_currency or "").strip().upper()
         location = f"الصفحة {page_number}" + (f"، الجدول {table_number}" if table_number else "")
+        is_labelled = any(_CURRENCY_HEADER_RE.search(form) for form in _sheet_header_text_forms(heading))
+        if is_labelled and not candidates:
+            notes.append(
+                f"{location}: وُجد عنوان للعملة داخل الكشف لكن رمز العملة غير واضح؛ لم يتم استخدام العملة السابقة."
+            )
+            return "غير محددة", "unknown", [], heading[:500]
         if len(candidates) == 1 and ai_code in _CURRENCY_PATTERNS and ai_code != candidates[0]:
             notes.append(
                 f"{location}: تعارضت قراءة العملة المحلية ({candidates[0]}) مع مراجعة Gemini ({ai_code})؛ لم تُعتمد أي منهما تلقائياً."
@@ -1013,7 +1139,12 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
             for table_index, table in enumerate(table_data, 1):
                 table_heading = str(table.get("heading_text") or "")
                 table_candidates = _currency_header_candidates(table_heading)
-                evidence = table_heading if table_candidates else page_heading
+                row_currency_evidence = _table_currency_label_evidence(table.get("rows") or [])
+                evidence = (
+                    table_heading if table_candidates
+                    else row_currency_evidence if row_currency_evidence
+                    else page_heading
+                )
                 currency, status, candidates, currency_evidence = resolve_currency(
                     evidence,
                     ai_currency if evidence == page_heading else "",
