@@ -704,11 +704,11 @@ _SEMANTIC_HEADER_ROLE_PATTERNS = {
     "balance": _HEADER_ROLE_PATTERNS["balance"],
     "amount": _HEADER_ROLE_PATTERNS["amount"],
     "currency": _HEADER_ROLE_PATTERNS["currency"],
-    "account_number": re.compile(r"\\baccount\\s*(?:no\\.?|number|code)\\b|رقم\\s*الحساب", re.I),
-    "analytic_code": re.compile(r"\\banalytic\\s*(?:code|no\\.?|number|id)\\b|(?:رمز|كود)\\s*(?:التحليل|التحليلي)|الكود\\s+التحليلي", re.I),
-    "analytic_name": re.compile(r"\\banalytic\\s*name\\b|اسم\\s*(?:التحليل|التحليلي)|الاسم\\s+التحليلي", re.I),
-    "cost_center": re.compile(r"\\bcost\\s*center\\b|مركز\\s+التكلفة", re.I),
-    "supplier_number": re.compile(r"\\bsupplier\\s*(?:no\\.?|number|code)\\b|رقم\\s*المورد", re.I),
+    "account_number": re.compile(r"\baccount\s*(?:no\.?|number|code)\b|رقم\s*الحساب", re.I),
+    "analytic_code": re.compile(r"\banalytic\s*(?:code|no\.?|number|id)\b|(?:رمز|كود)\s*(?:التحليل|التحليلي)|الكود\s+التحليلي", re.I),
+    "analytic_name": re.compile(r"\banalytic\s*name\b|اسم\s*(?:التحليل|التحليلي)|الاسم\s+التحليلي", re.I),
+    "cost_center": re.compile(r"\bcost\s*center\b|مركز\s+التكلفة", re.I),
+    "supplier_number": re.compile(r"\bsupplier\s*(?:no\.?|number|code)\b|رقم\s*المورد", re.I),
 }
 
 
