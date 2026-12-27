@@ -28,7 +28,7 @@ async function loadPython(){
   await py.loadPackage('micropip');
   await py.runPythonAsync("import micropip\nawait micropip.install('openpyxl==3.1.5')");
   send('progress',{message:'تم تجهيز openpyxl؛ جارٍ تحميل مولّد لوحة v6…'});
-  var response=await fetch(new URL('opening-report-python.py?v=2',self.location.href).href,{cache:'no-store'});
+  var response=await fetch(new URL('opening-report-python.py?v=3',self.location.href).href,{cache:'no-store'});
   if(!response.ok)throw new Error('تعذر تحميل ملف مولّد التقرير Python ('+response.status+').');
   var source=await response.text();
   await py.runPythonAsync(source);
@@ -39,8 +39,16 @@ async function loadPython(){
 }
 async function runTask(task){
  var py=await loadPython();
- if(!py.FS.analyzePath('/tmp').exists)py.FS.mkdirTree('/tmp');
  py.globals.set('payload_json',JSON.stringify(task.payload));
+ if(task.type==='match'){
+  var matchText=await py.runPythonAsync("match_payload_json(payload_json)");
+  var matchResult=JSON.parse(matchText);
+  if(!matchResult.ok)throw new Error('لم يؤكد محرك Python v6 اكتمال المطابقة.');
+  send('matched',{id:task.id,result:matchResult});
+  return;
+ }
+ if(task.type!=='generate')throw new Error('نوع مهمة غير معروف لمحرك Python.');
+ if(!py.FS.analyzePath('/tmp').exists)py.FS.mkdirTree('/tmp');
  py.globals.set('report_path','/tmp/opening-reconciliation-v6.xlsx');
  var summaryText=await py.runPythonAsync("build_report_from_payload(payload_json, report_path)");
  var summary=JSON.parse(summaryText);
@@ -61,7 +69,7 @@ async function processQueue(){
 }
 self.onmessage=function(event){
  var data=event.data||{};
- if(data.type!=='generate')return;
+ if(data.type!=='generate'&&data.type!=='match')return;
  queue.push(data);
  processQueue();
 };
