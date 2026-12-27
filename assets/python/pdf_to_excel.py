@@ -1146,21 +1146,29 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
 
             for table_index, table in enumerate(table_data, 1):
                 table_heading = str(table.get("heading_text") or "")
+                table_rows_raw = table.get("rows") or []
                 table_candidates = _currency_header_candidates(table_heading)
                 table_heading_labelled = any(
                     _CURRENCY_HEADER_RE.search(form)
                     for form in _sheet_header_text_forms(table_heading)
                 )
-                row_currency_evidence = _table_currency_label_evidence(table.get("rows") or [])
+                row_currency_evidence = _table_currency_label_evidence(table_rows_raw)
+                currency_column, _currency_header = _currency_column_index(table_rows_raw)
+                has_currency_column = currency_column >= 0
+                if has_currency_column:
+                    # Transaction-level currency values outrank any page title
+                    # or inherited currency context.
+                    previous_currency = None
                 evidence = (
-                    table_heading if table_candidates or table_heading_labelled
-                    else row_currency_evidence if row_currency_evidence
+                    row_currency_evidence if row_currency_evidence
+                    else "" if has_currency_column
+                    else table_heading if table_candidates or table_heading_labelled
                     else page_heading
                 )
                 currency, status, candidates, currency_evidence = resolve_currency(
                     evidence,
-                    ai_currency if evidence == page_heading else "",
-                    previous_currency,
+                    ai_currency if evidence == page_heading and not has_currency_column else "",
+                    None if has_currency_column else previous_currency,
                     page_index,
                     table_index,
                 )
