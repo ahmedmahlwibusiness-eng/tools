@@ -378,6 +378,12 @@ function combinations(pool,k,target,tol){
  }
  walk(0,k,0,0);return found;
 }
+/* Give IDs a single namespace across the old ledger and every selected region file. */
+O.assignUniqueIds=function(oldRecords,newRecords){
+ (oldRecords||[]).forEach(function(record,index){record.id='O'+index});
+ (newRecords||[]).forEach(function(record,index){record.id='N'+index});
+ return{old:oldRecords||[],fresh:newRecords||[]};
+};
 O.match=function(oldRecords,newRecords,options){
  options=options||{};
  var old=oldRecords.map(function(r){return Object.assign({},r)}),fresh=newRecords.map(function(r){return Object.assign({},r)});
