@@ -961,6 +961,8 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     ws_kh   = wb.create_sheet('الخلاصة')
     ws_ctrl = wb.create_sheet('مطابقة_الرقابية')
     ws_calc = wb.create_sheet('حسابات_اللوحة')
+    wb.active = wb.sheetnames.index('لوحة المعلومات')
+    ws_dash.sheet_view.tabSelected = True
 
     for ws in [ws_dash, ws_sum, ws_old, *region_sheets.values(), ws_diff, ws_kh, ws_ctrl]:
         ws.views.sheetView[0].rightToLeft = True
@@ -1954,6 +1956,35 @@ def build_report_from_payload(payload_json, out_path):
         1 for ws in check.worksheets for row in ws.iter_rows()
         for cell in row if cell.data_type == 'f'
     )
+
+    # Verify real worksheet contents, not just ZIP integrity and workbook metadata.
+    old_sheet = check['النظام القديم']
+    summary_sheet = check['الخلاصة']
+    old_rows_written = max(0, old_sheet.max_row - 1)
+    summary_rows_written = max(0, summary_sheet.max_row - 3)
+    if old_rows_written != len(old):
+        raise ValueError(
+            f'ورقة النظام القديم غير مكتملة: كُتب {old_rows_written} صفاً من أصل {len(old)}.'
+        )
+    if summary_rows_written < len(results):
+        raise ValueError(
+            f'ورقة الخلاصة غير مكتملة: كُتب {summary_rows_written} صفاً من أصل {len(results)}.'
+        )
+    region_rows_written = {}
+    for region in regions:
+        sheet_name = f'اقليم {region}' if not region.startswith('اقليم') else region
+        if sheet_name not in check.sheetnames:
+            raise ValueError(f'ورقة الإقليم غير موجودة في المصنف: {sheet_name}.')
+        actual_rows = max(0, check[sheet_name].max_row - 1)
+        expected_rows = sum(1 for record in fresh if record['region'] == region)
+        region_rows_written[region] = actual_rows
+        if actual_rows != expected_rows:
+            raise ValueError(
+                f'ورقة {sheet_name} غير مكتملة: كُتب {actual_rows} صفاً من أصل {expected_rows}.'
+            )
+    if len(old) + len(fresh) > 0 and old_rows_written + sum(region_rows_written.values()) == 0:
+        raise ValueError('المصنف الناتج لا يحتوي على بيانات حسابات رغم وجود سجلات مستوردة.')
+
     summary = _browser_match_summary(results)
     with open(out_path, 'rb') as generated_file:
         generated_bytes = generated_file.read()
@@ -1968,6 +1999,11 @@ def build_report_from_payload(payload_json, out_path):
         'bytes': len(generated_bytes),
         'sha256': package_hash,
         'packageEntries': package_entries,
+        'activeSheet': check.active.title,
+        'oldRows': old_rows_written,
+        'newRows': sum(region_rows_written.values()),
+        'regionRows': region_rows_written,
+        'summaryRows': summary_rows_written,
         'sheets': len(check.sheetnames),
         'charts': len(check['لوحة المعلومات']._charts),
         'validations': len(check['لوحة المعلومات'].data_validations.dataValidation),
