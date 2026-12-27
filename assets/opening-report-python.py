@@ -968,6 +968,18 @@ def run_matching(old_records: list, new_records: list) -> list:
 # ==============================================================================
 # 5. بناء مصنف Excel التفاعلي المطابق 100% لـ «تقرير مطابقة الأرصدة الافتتاحية.xlsx»
 # ==============================================================================
+def source_worksheet_title(source_name: str) -> str:
+    source = str(source_name or 'مصدر غير مسمى').strip()
+    if source in ('عدن', 'حضرموت', 'الحديدة', 'صنعاء', 'تعز'):
+        title = 'اقليم ' + source
+    elif source.startswith('اقليم '):
+        title = source
+    else:
+        title = 'ملف ' + source
+    title = re.sub(r'[\\/*?:\\[\\]]', '_', title).strip().strip("'")
+    return (title or 'ملف مقارنة')[:31]
+
+
 def build_excel_report(old_records, new_records, results, control_audit_rows, region_names: list, out_path: str, hide_control: bool = False):
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -1016,7 +1028,14 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     ws_old  = wb.create_sheet('النظام القديم')
     region_sheets = {}
     for rn in region_names:
-        region_sheets[rn] = wb.create_sheet(f'اقليم {rn}' if not rn.startswith('اقليم') else rn)
+        sheet_title = source_worksheet_title(rn)
+        base_title = sheet_title
+        suffix = 2
+        while sheet_title in wb.sheetnames:
+            ending = f' ({suffix})'
+            sheet_title = base_title[:31 - len(ending)] + ending
+            suffix += 1
+        region_sheets[rn] = wb.create_sheet(sheet_title)
     ws_diff = wb.create_sheet('الفوارق')
     ws_kh   = wb.create_sheet('الخلاصة')
     ws_ctrl = wb.create_sheet('مطابقة_الرقابية')
@@ -1046,7 +1065,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     ws_kh.row_dimensions[1].height = 24
 
     kh_hdrs = [
-        'الفئة', 'الإقليم', 'العملة', 'رقم الحساب', 'اسم الحساب', 'مدين', 'دائن',
+        'الفئة', 'المصدر / الملف', 'العملة', 'رقم الحساب', 'اسم الحساب', 'مدين', 'دائن',
         'رقم الحساب', 'اسم الحساب', 'مدين', 'دائن', 'فارق مدين', 'فارق دائن',
         'الحالة', 'التصنيف', 'ملاحظة',
     ]
@@ -1121,7 +1140,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     # --- 3) ورقة الفوارق المربوطة حيّاً بالخلاصة ---
     ws_diff['A1'] = 'الفوارق والأرصدة التي تحتاج مراجعة (مرتبة حسب العملة ثم حجم الفارق)'
     ws_diff['A1'].font = F_TITLE; ws_diff.row_dimensions[1].height = 28
-    for ci, h in enumerate(['نوع الفارق', 'الفئة', 'الإقليم', 'العملة', 'اسم الحساب', 'رصيد القديم', 'رصيد الجديد', 'الفارق', 'ملاحظة'], 1):
+    for ci, h in enumerate(['نوع الفارق', 'الفئة', 'المصدر / الملف', 'العملة', 'اسم الحساب', 'رصيد القديم', 'رصيد الجديد', 'الفارق', 'ملاحظة'], 1):
         c = ws_diff.cell(3, ci, h); c.fill = FILL_HDR_TBL; c.font = F_HDR; c.alignment = AL_C; c.border = BDR_C
     ws_diff.row_dimensions[3].height = 24
     disc_rows.sort(key=lambda x: (CUR_ORDER.index(x[1]) if x[1] in CUR_ORDER else 99, -x[2]))
@@ -1164,7 +1183,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
         ws_ctrl.column_dimensions[get_column_letter(ci)].width = w
 
     # --- 5) ورقة ملخص ---
-    ws_sum['A1'] = f'ملخص المطابقة: النظام القديم مقابل افتتاحي ({regions_banner})'
+    ws_sum['A1'] = f'ملخص المطابقة: النظام القديم مقابل ملفات الحسابات ({regions_banner})'
     ws_sum['A1'].font = F_TITLE; ws_sum.row_dimensions[1].height = 28
     for ci, h in enumerate(['العملة', 'قديم - مدين', 'قديم - دائن', 'جديد - مدين', 'جديد - دائن', 'فارق المدين', 'فارق الدائن', 'صافي القديم', 'صافي الجديد', 'صافي الفارق'], 1):
         c = ws_sum.cell(3, ci, h); c.fill = FILL_HDR_TBL; c.font = F_HDR; c.alignment = AL_C; c.border = BDR_C
@@ -1287,7 +1306,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
 
     ws_dash.merge_cells('C6:D6')
     ws_dash.merge_cells('J6:K6')
-    for ci, lbl in ((2, 'الفئة'), (5, 'الإقليم'), (7, 'العملة'), (9, 'الحالة')):
+    for ci, lbl in ((2, 'الفئة'), (5, 'المصدر / الملف'), (7, 'العملة'), (9, 'الحالة')):
         c = ws_dash.cell(6, ci, lbl); c.font = Font(name='Arial', size=11, bold=True, color=C_DARK_GREY); c.alignment = AL_C
     for cref, dv_f in (
         ('C6', f'=حسابات_اللوحة!$O$1:$O${len(dd_cats)}'),
@@ -1407,7 +1426,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
 
     ch3 = BarChart()
     ch3.type = 'col'; ch3.grouping = 'stacked'; ch3.overlap = 100
-    ch3.title = 'المطابقة حسب الإقليم'; ch3.width = 12.0; ch3.height = 8.5
+    ch3.title = 'المطابقة حسب الملف المصدر'; ch3.width = 12.0; ch3.height = 8.5
     ch3.add_data(Reference(ws_calc, min_col=28, max_col=29, min_row=1, max_row=1 + len(regs_present)), titles_from_data=True)
     ch3.set_categories(Reference(ws_calc, min_col=27, min_row=2, max_row=1 + len(regs_present)))
     ch3.series[0].graphicalProperties.solidFill = C_BLUE
@@ -1422,7 +1441,7 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     ws_dash['B44'] = f'="عدد الأسطر ضمن التصفية: "&TEXT(MAX(حسابات_اللوحة!$K${KH_S}:$K${KH_E}),"#,##0")&IF(MAX(حسابات_اللوحة!$K${KH_S}:$K${KH_E})>300," — يظهر أول 300، والباقي في ورقة الخلاصة","")'
     ws_dash['B44'].font = Font(name='Arial', size=10, bold=True, color=C_MID_GREY); ws_dash['B44'].alignment = AL_R; ws_dash.row_dimensions[44].height = 20
 
-    for rng, txt in (('B45:B45', 'الفئة'), ('C45:C45', 'الإقليم'), ('D45:D45', 'العملة'), ('E45:E45', 'قديم / جديد'),
+    for rng, txt in (('B45:B45', 'الفئة'), ('C45:C45', 'المصدر / الملف'), ('D45:D45', 'العملة'), ('E45:E45', 'قديم / جديد'),
                      ('F45:H45', 'اسم الحساب'), ('I45:I45', 'الحالة'), ('J45:J45', 'الرصيد القديم'), ('K45:K45', 'الرصيد الجديد'), ('L45:M45', 'الفارق')):
         if rng.split(':')[0] != rng.split(':')[1]:
             ws_dash.merge_cells(rng)
@@ -1939,7 +1958,7 @@ def _add_browser_audits(path,payload,old_records,new_records):
             float(Decimal(str(c.get('mainNet',0)))/100),float(Decimal(str(c.get('detailNet',0)))/100),
             float(Decimal(str(c.get('difference',0)))/100),
             'غير مكتملة' if c.get('amountValid') is False else 'مكتملة',c.get('note','')])
-    add('تدقيق المدين والدائن',['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة',
+    add('تدقيق المدين والدائن',['المصدر','المصدر / الملف','الورقة','رقم الحساب','اسم الحساب','العملة',
         'مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن',
         'صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','ملاحظة'],ctrl,
         [20,16,26,22,38,12,16,16,14,16,16,14,16,16,14,16,56])
@@ -1984,14 +2003,91 @@ def _add_browser_audits(path,payload,old_records,new_records):
             ])
     add('مرشحات للمراجعة',[
         'رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم',
-        'الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'
+        'المصدر / الملف','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'
     ],review_rows or [['لا توجد مرشحات','','','','','','','','','']],[12,18,38,12,16,18,18,38,16,56])
     wb.save(path)
 
 
+def _results_from_browser_matches(payload, old, fresh):
+    old_by_source = {record['_source_id']: index for index, record in enumerate(old)}
+    new_by_source = {record['_source_id']: index for index, record in enumerate(fresh)}
+    if len(old_by_source) != len(old) or len(new_by_source) != len(fresh):
+        raise ValueError('تكررت معرّفات مصدر الحسابات؛ لا يمكن إنشاء تقرير موثوق.')
+
+    rows = []
+    unknown_old, unknown_new = [], []
+    for pair in payload.get('matches') or []:
+        old_positions, new_positions = [], []
+        for source_id in pair.get('oldIds') or []:
+            key = str(source_id)
+            if key not in old_by_source:
+                unknown_old.append(key)
+            else:
+                old_positions.append(old_by_source[key])
+        for source_id in pair.get('newIds') or []:
+            key = str(source_id)
+            if key not in new_by_source:
+                unknown_new.append(key)
+            else:
+                new_positions.append(new_by_source[key])
+        old_group = [old[index] for index in old_positions]
+        new_group = [fresh[index] for index in new_positions]
+
+        cat = old_group[0]['cat'] if old_group else (new_group[0]['cat'] if new_group else 'أخرى')
+        cur = old_group[0]['cur'] if old_group else (new_group[0]['cur'] if new_group else '')
+        source_label = format_region_label({record.get('region', '') for record in new_group})
+
+        if len(old_group) == 1:
+            old_dr, old_cr = old_group[0]['dr'], old_group[0]['cr']
+        elif len(old_group) > 1:
+            old_net = r2(sum(record['net_raw'] for record in old_group))
+            old_dr, old_cr = (old_net, 0.0) if old_net > 0 else (0.0, -old_net)
+        else:
+            old_dr, old_cr = 0.0, 0.0
+
+        if len(new_group) == 1:
+            new_dr, new_cr = new_group[0]['dr'], new_group[0]['cr']
+        elif len(new_group) > 1:
+            new_net = r2(sum(record['net_raw'] for record in new_group))
+            new_dr, new_cr = (new_net, 0.0) if new_net > 0 else (0.0, -new_net)
+        else:
+            new_dr, new_cr = 0.0, 0.0
+
+        rows.append({
+            'cat': cat, 'region': source_label, 'cur': cur,
+            'old_code': ' + '.join(record['code'] for record in old_group),
+            'old_name': ' + '.join(record['name'] for record in old_group),
+            'old_dr': r2(old_dr), 'old_cr': r2(old_cr),
+            'new_code': ' + '.join(record['code'] for record in new_group),
+            'new_name': ' + '.join(record['name'] for record in new_group),
+            'new_dr': r2(new_dr), 'new_cr': r2(new_cr),
+            'cls': str(pair.get('status') or 'تحتاج مراجعة'),
+            'note': str(pair.get('note') or ''),
+            'old_ids': old_positions, 'new_ids': new_positions,
+        })
+
+    if unknown_old or unknown_new:
+        raise ValueError(
+            'تعذر ربط نتائج المطابقة بالسجلات الأصلية: '
+            f'قديم={unknown_old[:8]}، جديد={unknown_new[:8]}.'
+        )
+    coverage = _browser_match_coverage(rows, len(old), len(fresh))
+    if not coverage['ok']:
+        raise ValueError(
+            'نتائج المطابقة المحفوظة لا تغطي جميع السجلات أو تحتوي تكراراً: '
+            f"قديم {coverage['oldAccounted']}/{coverage['oldTotal']}، "
+            f"جديد {coverage['newAccounted']}/{coverage['newTotal']}."
+        )
+    return rows, coverage
+
+
 def build_report_from_payload(payload_json, out_path):
     payload = json.loads(payload_json) if isinstance(payload_json, str) else payload_json
-    old, fresh, results, coverage = _prepare_browser_data(payload)
+    old, fresh = _browser_source_records(payload)
+    if isinstance(payload.get('matches'), list):
+        results, coverage = _results_from_browser_matches(payload, old, fresh)
+    else:
+        old, fresh, results, coverage = _prepare_browser_data(payload)
 
     controls = []
     for c in payload.get('controls') or []:
@@ -2035,9 +2131,9 @@ def build_report_from_payload(payload_json, out_path):
         )
     region_rows_written = {}
     for region in regions:
-        sheet_name = f'اقليم {region}' if not region.startswith('اقليم') else region
+        sheet_name = source_worksheet_title(region)
         if sheet_name not in check.sheetnames:
-            raise ValueError(f'ورقة الإقليم غير موجودة في المصنف: {sheet_name}.')
+            raise ValueError(f'ورقة ملف المقارنة غير موجودة في المصنف: {sheet_name}.')
         actual_rows = max(0, check[sheet_name].max_row - 1)
         expected_rows = sum(1 for record in fresh if record['region'] == region)
         region_rows_written[region] = actual_rows
@@ -2076,7 +2172,9 @@ def build_report_from_payload(payload_json, out_path):
         'matchRate': summary['matchRate'],
         'statusCounts': summary['statusCounts'],
         'matcher': 'Python v6',
+        'matcherElapsedMs': float((payload.get('matcherSummary') or {}).get('elapsedMs', 0)),
         'regions': regions,
+        'sources': regions,
         'coverage': coverage,
         'message': message,
     }, ensure_ascii=False)
