@@ -74,6 +74,20 @@ class OpeningPythonReportTests(unittest.TestCase):
             "reviews": [],
         }
 
+    def test_browser_record_preserves_subcent_raw_amounts(self):
+        item = {
+            "id": "SUBCENT", "category": "مشاريع", "sheet": "مشاريع",
+            "code": "P-1", "name": "مبلغ كسري", "currency": "YER",
+            "debit": 0, "credit": 0, "net": 0,
+            "debitRaw": 0.00135, "creditRaw": 0.0, "netRaw": 0.00135,
+            "amountValid": True, "currencyKnown": True,
+        }
+        record = REPORT._browser_record(item, "old", 0)
+        self.assertAlmostEqual(record["dr_raw"], 0.00135, places=9)
+        self.assertAlmostEqual(record["net_raw"], 0.00135, places=9)
+        self.assertEqual(record["dr"], 0.0)
+        self.assertEqual(record["net_r"], 0.0)
+
     def test_python_matcher_ignores_stale_javascript_pairs(self):
         payload = self.payload()
         payload["matches"] = [{
