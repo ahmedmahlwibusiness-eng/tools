@@ -149,7 +149,7 @@ def parse_amount(val) -> float:
         return 0.0
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=50000)
 def norm_basic(s: str) -> str:
     if not s:
         return ''
@@ -174,14 +174,14 @@ def normalize_currency(raw) -> str:
     return key_up
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=50000)
 def norm_clean(s: str) -> str:
     s = re.sub(r'\b\d{7,}\b', ' ', norm_basic(s))
     s = re.sub(r'[/\\\-–—_\(\)\[\]\+\.,،:؛"\'\*]+', ' ', s)
     return re.sub(r'\s+', ' ', s).strip()
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=50000)
 def norm_core_tokens(s: str) -> list:
     toks = norm_clean(s).split()
     core = [t for t in toks if t not in PREFIX_WORDS and len(t) > 1]
@@ -192,7 +192,7 @@ def shared_token_count(s1: str, s2: str) -> int:
     return len(set(norm_core_tokens(s1)) & set(norm_core_tokens(s2)))
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=40000)
 def name_sim(s1: str, s2: str) -> float:
     c1, c2 = norm_clean(s1), norm_clean(s2)
     if not c1 or not c2:
@@ -214,7 +214,7 @@ def name_sim(s1: str, s2: str) -> float:
     )
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=40000)
 def name_sim_upper_bound(s1: str, s2: str) -> float:
     """Safe upper bound for name_sim; never removes a possible threshold match."""
     c1, c2 = norm_clean(s1), norm_clean(s2)
@@ -244,7 +244,7 @@ def name_sim_upper_bound(s1: str, s2: str) -> float:
     )
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=30000)
 def first_name_compatible(s1: str, s2: str) -> bool:
     t1, t2 = norm_core_tokens(s1), norm_core_tokens(s2)
     if not t1 or not t2:
@@ -258,7 +258,7 @@ def first_name_compatible(s1: str, s2: str) -> bool:
     return False
 
 
-@lru_cache(maxsize=100000)
+@lru_cache(maxsize=30000)
 def last_name_compatible(s1: str, s2: str) -> bool:
     t1, t2 = norm_core_tokens(s1), norm_core_tokens(s2)
     if len(t1) < 2 or len(t2) < 2:
