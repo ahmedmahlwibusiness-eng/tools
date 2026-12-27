@@ -1044,11 +1044,19 @@ def _table_currency_label_evidence(rows: list[list[Any]]) -> str:
     """Find an explicit currency label in the first table rows, not transaction text."""
     if not isinstance(rows, list):
         return ""
+    header_index = _find_header(rows)
     for row_index, row in enumerate(rows[:8]):
         if not isinstance(row, (list, tuple)):
             continue
         row_text = " ".join(str(value or "").strip() for value in row if value not in (None, ""))
         if not row_text:
+            continue
+        # A currency column stores a value per transaction. Its first value
+        # must not be mistaken for a table-wide currency banner.
+        if row_index == header_index and any(
+            _CURRENCY_HEADER_RE.fullmatch(normalize_text(value))
+            for value in row if value not in (None, "")
+        ):
             continue
         forms = _sheet_header_text_forms(row_text)
         if not any(_CURRENCY_HEADER_RE.search(form) for form in forms):
@@ -1139,9 +1147,13 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
             for table_index, table in enumerate(table_data, 1):
                 table_heading = str(table.get("heading_text") or "")
                 table_candidates = _currency_header_candidates(table_heading)
+                table_heading_labelled = any(
+                    _CURRENCY_HEADER_RE.search(form)
+                    for form in _sheet_header_text_forms(table_heading)
+                )
                 row_currency_evidence = _table_currency_label_evidence(table.get("rows") or [])
                 evidence = (
-                    table_heading if table_candidates
+                    table_heading if table_candidates or table_heading_labelled
                     else row_currency_evidence if row_currency_evidence
                     else page_heading
                 )
