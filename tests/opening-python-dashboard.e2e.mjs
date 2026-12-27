@@ -58,6 +58,11 @@ try {
   assert.equal(summary.charts,3);
   assert.equal(summary.validations,4);
   assert.ok(summary.formulas>1000);
+  assert.equal(summary.activeSheet,"لوحة المعلومات");
+  assert.equal(summary.oldRows,1);
+  assert.equal(summary.newRows,6);
+  assert.equal(summary.summaryRows,1);
+  assert.deepEqual(summary.regionRows,{ "عدن":6 });
   assert.ok(summary.sheets>=13);
   assert.ok(linkInfo.href);
   assert.match(linkInfo.name,/v6\.xlsx$/);
