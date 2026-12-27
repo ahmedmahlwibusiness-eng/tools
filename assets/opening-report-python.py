@@ -1600,7 +1600,9 @@ def _browser_record(item, side, index):
          'name':name,'cur':str(item.get('currency') or ''),
          'dr_raw':float(dr),'cr_raw':float(cr),'dr':float(dr),'cr':float(cr),
          'net_raw':float(net),'net_r':float(net),'both_sides':bool(dr and cr),
-         'nb':norm_basic(name),'core':' '.join(norm_core_tokens(name))}
+         'nb':norm_basic(name),'core':' '.join(norm_core_tokens(name)),
+         'amountValid':item.get('amountValid') is not False,
+         'currencyKnown':item.get('currencyKnown') is not False}
     if side=='new':
         row.update({'region':str(item.get('region') or 'غير محدد'),
                     'gl_code':str(item.get('glCode') or ''),
@@ -1646,8 +1648,12 @@ def _add_browser_audits(path,payload,old_records,new_records):
 
     curr=defaultdict(lambda:[0,0.0,0.0,0,0.0,0.0])
     for x in old_records:
+        if not x.get('amountValid',True) or not x.get('currencyKnown',True) or not x.get('cur'):
+            continue
         t=curr[x['cur']];t[0]+=1;t[1]+=x['dr'];t[2]+=x['cr']
     for x in new_records:
+        if not x.get('amountValid',True) or not x.get('currencyKnown',True) or not x.get('cur'):
+            continue
         t=curr[x['cur']];t[3]+=1;t[4]+=x['dr'];t[5]+=x['cr']
     balances=[]
     for cur,t in sorted(curr.items()):
