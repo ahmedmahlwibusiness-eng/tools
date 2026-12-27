@@ -6,7 +6,7 @@ from pathlib import Path
 from reportlab.pdfgen import canvas
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "assets" / "python"))
-from pdfplumber_engine import _merge_page_boundary_continuations, extract_pdfplumber
+from pdfplumber_engine import _header_role_columns, _merge_page_boundary_continuations, extract_pdfplumber
 from pdf_to_excel import assign_page_currencies
 
 
@@ -235,3 +235,30 @@ def test_boundary_merge_does_not_consume_financial_data_as_a_text_fragment():
     assert notes == []
     assert previous_table["rows"][1][3] == "بيان سابق"
     assert len(current_table["rows"]) == 2
+
+
+
+def test_onyx_ledger_semantic_headers_include_account_analytic_and_cost_center_roles():
+    rows = [
+        [
+            "التاريخ", "نوع المستند", "رقم المستند", "البيان", "رقم المرجع",
+            "مدين", "دائن", "الرصيد", "رقم الحساب", "الرمز التحليلي",
+            "اسم التحليلي", "مركز التكلفة", "رقم المورد",
+        ],
+        ["05/12/2026", "فاتورة", "32135", "حركة", "6669", "100.00", "", "100.00",
+         "001002003", "A-01", "مصروفات", "CC-01", "00045"],
+    ]
+    roles = _header_role_columns(rows)
+    assert roles["date"] == {0}
+    assert roles["document_type"] == {1}
+    assert roles["document_number"] == {2}
+    assert roles["description"] == {3}
+    assert roles["reference"] == {4}
+    assert roles["debit"] == {5}
+    assert roles["credit"] == {6}
+    assert roles["balance"] == {7}
+    assert roles["account_number"] == {8}
+    assert roles["analytic_code"] == {9}
+    assert roles["analytic_name"] == {10}
+    assert roles["cost_center"] == {11}
+    assert roles["supplier_number"] == {12}
