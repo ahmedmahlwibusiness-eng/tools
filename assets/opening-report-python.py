@@ -1620,18 +1620,25 @@ def _browser_record(item, side, index):
 
 
 def _browser_match_coverage(results, old_count, new_count):
-    used_old = [i for row in results for i in row.get('old_ids', [])]
-    used_new = [i for row in results for i in row.get('new_ids', [])]
-    duplicate_old = sorted({i for i in used_old if used_old.count(i) > 1})
-    duplicate_new = sorted({i for i in used_new if used_new.count(i) > 1})
-    missing_old = sorted(set(range(old_count)) - set(used_old))
-    missing_new = sorted(set(range(new_count)) - set(used_new))
+    old_counts = defaultdict(int)
+    new_counts = defaultdict(int)
+    for row in results:
+        for index in row.get('old_ids', []):
+            old_counts[index] += 1
+        for index in row.get('new_ids', []):
+            new_counts[index] += 1
+    duplicate_old = sorted(index for index, count in old_counts.items() if count > 1)
+    duplicate_new = sorted(index for index, count in new_counts.items() if count > 1)
+    matched_old = set(old_counts)
+    matched_new = set(new_counts)
+    missing_old = sorted(set(range(old_count)) - matched_old)
+    missing_new = sorted(set(range(new_count)) - matched_new)
     ok = not duplicate_old and not duplicate_new and not missing_old and not missing_new
     return {
         'ok': ok,
-        'oldAccounted': len(set(used_old)),
+        'oldAccounted': len(matched_old),
         'oldTotal': old_count,
-        'newAccounted': len(set(used_new)),
+        'newAccounted': len(matched_new),
         'newTotal': new_count,
         'duplicateOld': duplicate_old,
         'duplicateNew': duplicate_new,
@@ -1674,6 +1681,8 @@ def _prepare_browser_data(payload):
         i for i, record in enumerate(fresh)
         if record.get('amountValid', True) and record.get('currencyKnown', True) and record.get('cur')
     ]
+    valid_old_set = set(valid_old_positions)
+    valid_new_set = set(valid_new_positions)
 
     engine_old, engine_new = [], []
     for position in valid_old_positions:
@@ -1695,7 +1704,7 @@ def _prepare_browser_data(payload):
     # Invalid amounts and unknown currencies remain visible as unmatched records;
     # they are never allowed to create an automatic match.
     for position, record in enumerate(old):
-        if position in valid_old_positions:
+        if position in valid_old_set:
             continue
         reason = 'مبلغ غير مقروء' if not record.get('amountValid', True) else 'عملة غير معروفة أو غير محددة'
         results.append({
@@ -1707,7 +1716,7 @@ def _prepare_browser_data(payload):
             'old_ids': [position], 'new_ids': [],
         })
     for position, record in enumerate(fresh):
-        if position in valid_new_positions:
+        if position in valid_new_set:
             continue
         reason = 'مبلغ غير مقروء' if not record.get('amountValid', True) else 'عملة غير معروفة أو غير محددة'
         results.append({
