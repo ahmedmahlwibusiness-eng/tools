@@ -17,7 +17,7 @@
 
   function getWorker() {
     if (worker) return worker;
-    worker = new Worker("assets/pdf-python-worker.js?v=7", {
+    worker = new Worker("assets/pdf-python-worker.js?v=8", {
       type: "module",
       name: "pdf-to-excel-python"
     });
@@ -78,6 +78,14 @@
       });
     },
 
+
+    extractSmartPdf: function (file, options, onProgress) {
+      if (!file || typeof file.arrayBuffer !== "function") return Promise.reject(new Error("ملف PDF غير صالح للمحرك الذكي."));
+      if (Number(file.size || 0) > 80 * 1024 * 1024) return Promise.reject(new Error("حجم PDF يتجاوز الحد المحلي للمحرك الذكي (80 ميجابايت)."));
+      return file.arrayBuffer().then(function (buffer) {
+        return request("smart-extract-pdf", { pdf: buffer, options: options || {} }, onProgress, [buffer]);
+      });
+    },
     extractCamelot: function (file, pages, options, onProgress) {
       if (!file || typeof file.arrayBuffer !== "function") {
         return Promise.reject(new Error("ملف PDF غير صالح لمحرك Camelot."));

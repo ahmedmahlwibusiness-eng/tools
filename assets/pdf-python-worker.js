@@ -3,6 +3,29 @@ import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyod
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const PYTHON_SOURCE = new URL("./python/pdf_to_excel.py", import.meta.url);
 const CAMELOT_SOURCE = new URL("./python/camelot_engine.py", import.meta.url);
+const SMART_ENGINE_PARTS = [
+  new URL("./python/pdf_smart_engine_v23_parts/part-00.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-01a.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-01b.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-02.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-03.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-04.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-05.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-06.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-07.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-08.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-09.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-10.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-11.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-12.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-13.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-14.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-15.b64", import.meta.url),
+  new URL("./python/pdf_smart_engine_v23_parts/part-16.b64", import.meta.url)
+];
+const SMART_ENGINE_ARCHIVE_SIZE = 40859;
+const SMART_ENGINE_ARCHIVE_SHA256 = "cf91da381f7696570ce53e55b2131ce9e429f73f5047d16b463e6db0d27dba29";
+let smartEnginePromise = null;
 const OUTPUT_PATH = "/tmp/pdf-to-excel-local.xlsx";
 const INPUT_PDF_PATH = "/tmp/pdf-to-excel-input.pdf";
 let pyodidePromise = null;
@@ -118,6 +141,61 @@ async function ensureCamelot(pyodide, id) {
   return camelotPromise;
 }
 
+
+async function ensureSmartEngine(pyodide, id) {
+  if (!smartEnginePromise) {
+    smartEnginePromise = (async () => {
+      await ensurePdfPlumber(pyodide, id);
+      report(id, "تحميل أجزاء حزمة محرك PDF الذكي v2.3…");
+      const encodedParts = await Promise.all(SMART_ENGINE_PARTS.map(async (url) => {
+        const response = await fetch(url, { cache: "no-cache" });
+        if (!response.ok) throw new Error("تعذّر تحميل جزء من حزمة المحرك الذكي (HTTP " + response.status + ").");
+        return (await response.text()).trim();
+      }));
+      const encoded = encodedParts.join("");
+      if (encoded.length !== 54480) throw new Error("حزمة المحرك الذكي غير مكتملة (طول Base64 غير مطابق).");
+      const binary = atob(encoded);
+      const archiveBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      if (archiveBytes.byteLength !== SMART_ENGINE_ARCHIVE_SIZE) throw new Error("حجم حزمة المحرك الذكي غير مطابق.");
+      const digest = await crypto.subtle.digest("SHA-256", archiveBytes);
+      const digestHex = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+      if (digestHex !== SMART_ENGINE_ARCHIVE_SHA256) throw new Error("فشل التحقق من سلامة حزمة المحرك الذكي.");
+      const archivePath = "/tmp/pdf-smart-engine-v23.tar.gz";
+      pyodide.FS.writeFile(archivePath, archiveBytes);
+      try {
+        await pyodide.runPythonAsync(`
+import os, sys, tarfile
+from pathlib import PurePosixPath
+_archive_path = "/tmp/pdf-smart-engine-v23.tar.gz"
+_target_root = "/app"
+os.makedirs(_target_root, exist_ok=True)
+with tarfile.open(_archive_path, "r:gz") as _archive:
+    _members = _archive.getmembers()
+    for _member in _members:
+        _name = _member.name
+        _parts = PurePosixPath(_name).parts
+        if _name.startswith("/") or not _parts or _parts[0] != "pdf_to_excel_engine" or ".." in _parts or ":" in _parts[0]:
+            raise ValueError("Unsafe path in PDF smart engine archive")
+        if not (_member.isfile() or _member.isdir()):
+            raise ValueError("Unsupported archive entry in PDF smart engine")
+    _archive.extractall(path=_target_root, members=_members)
+if _target_root not in sys.path:
+    sys.path.insert(0, _target_root)
+from pdf_to_excel_engine import WorkerBridge
+_PDF_SMART_BRIDGE_V23 = WorkerBridge()
+`);
+      } finally {
+        try { pyodide.FS.unlink(archivePath); } catch (_) {}
+      }
+      report(id, "محرك PDF الذكي v2.3 جاهز.");
+    })().catch((error) => {
+      smartEnginePromise = null;
+      throw error;
+    });
+  }
+  return smartEnginePromise;
+}
+
 async function handleMessage(event) {
   const data = event.data || {};
   const id = data.id;
@@ -127,6 +205,37 @@ async function handleMessage(event) {
       self.postMessage({ id, kind: "result", result: { ready: true, runtime: "Pyodide 314.0.8" } });
       return;
     }
+
+    if (data.action === "smart-extract-pdf") {
+      const payload = data.payload || {};
+      if (!(payload.pdf instanceof ArrayBuffer)) throw new Error("لم تصل بيانات PDF إلى المحرك الذكي.");
+      const pdfBytes = new Uint8Array(payload.pdf);
+      if (!pdfBytes.length) throw new Error("ملف PDF فارغ.");
+      if (pdfBytes.byteLength > 80 * 1024 * 1024) throw new Error("حجم PDF يتجاوز الحد المحلي لمحرك PDF الذكي (80 ميجابايت).");
+      await ensureSmartEngine(pyodide, id);
+      report(id, "تحليل بنية الصفحات واستخراج البيانات بالمحرك الذكي v2.3…");
+      pyodide.globals.set("_SMART_PDF_BYTES", pdfBytes);
+      pyodide.globals.set("_SMART_PDF_PROGRESS", (current, total, message) => {
+        report(id, message || ("معالجة الصفحة " + current + " من " + total));
+      });
+      try {
+        const resultJson = await pyodide.runPythonAsync(`
+import json
+_smart_result = _PDF_SMART_BRIDGE_V23.dispatch(
+    "extract-pdf",
+    {"pdf_bytes": bytes(_SMART_PDF_BYTES), "include_rows": True},
+    on_progress=lambda current, total, message: _SMART_PDF_PROGRESS(current, total, message)
+)
+json.dumps(_smart_result, ensure_ascii=False)
+`);
+        self.postMessage({ id, kind: "result", result: JSON.parse(String(resultJson)) });
+      } finally {
+        pyodide.globals.delete("_SMART_PDF_BYTES");
+        pyodide.globals.delete("_SMART_PDF_PROGRESS");
+      }
+      return;
+    }
+
     if (data.action === "extract-pdf") {
       await ensurePdfPlumber(pyodide, id);
       const payload = data.payload || {};
