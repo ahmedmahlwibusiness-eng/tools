@@ -980,6 +980,27 @@ def source_worksheet_title(source_name: str) -> str:
     return (title or 'ملف مقارنة')[:31]
 
 
+def source_worksheet_titles(source_names):
+    reserved = {
+        'لوحة المعلومات', 'ملخص', 'النظام القديم', 'الفوارق', 'الخلاصة',
+        'مطابقة_الرقابية', 'حسابات_اللوحة', 'تدقيق المدين والدائن',
+        'تدقيق التوازن', 'تقرير السلامة', 'ملاحظات القراءة', 'مرشحات للمراجعة',
+    }
+    used = set(reserved)
+    result = {}
+    for source in source_names:
+        base = source_worksheet_title(source)
+        title = base
+        suffix = 2
+        while title in used:
+            ending = f' ({suffix})'
+            title = base[:31 - len(ending)] + ending
+            suffix += 1
+        used.add(title)
+        result[source] = title
+    return result
+
+
 def build_excel_report(old_records, new_records, results, control_audit_rows, region_names: list, out_path: str, hide_control: bool = False):
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -1027,15 +1048,9 @@ def build_excel_report(old_records, new_records, results, control_audit_rows, re
     ws_sum  = wb.create_sheet('ملخص')
     ws_old  = wb.create_sheet('النظام القديم')
     region_sheets = {}
+    source_titles = source_worksheet_titles(region_names)
     for rn in region_names:
-        sheet_title = source_worksheet_title(rn)
-        base_title = sheet_title
-        suffix = 2
-        while sheet_title in wb.sheetnames:
-            ending = f' ({suffix})'
-            sheet_title = base_title[:31 - len(ending)] + ending
-            suffix += 1
-        region_sheets[rn] = wb.create_sheet(sheet_title)
+        region_sheets[rn] = wb.create_sheet(source_titles[rn])
     ws_diff = wb.create_sheet('الفوارق')
     ws_kh   = wb.create_sheet('الخلاصة')
     ws_ctrl = wb.create_sheet('مطابقة_الرقابية')
@@ -2130,8 +2145,9 @@ def build_report_from_payload(payload_json, out_path):
             f'ورقة الخلاصة غير مكتملة: كُتب {summary_rows_written} صفاً من أصل {len(results)}.'
         )
     region_rows_written = {}
+    source_titles = source_worksheet_titles(regions)
     for region in regions:
-        sheet_name = source_worksheet_title(region)
+        sheet_name = source_titles[region]
         if sheet_name not in check.sheetnames:
             raise ValueError(f'ورقة ملف المقارنة غير موجودة في المصنف: {sheet_name}.')
         actual_rows = max(0, check[sheet_name].max_row - 1)
@@ -2175,6 +2191,7 @@ def build_report_from_payload(payload_json, out_path):
         'matcherElapsedMs': float((payload.get('matcherSummary') or {}).get('elapsedMs', 0)),
         'regions': regions,
         'sources': regions,
+        'sourceSheetNames': source_titles,
         'coverage': coverage,
         'message': message,
     }, ensure_ascii=False)
