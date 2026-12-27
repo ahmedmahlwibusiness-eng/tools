@@ -438,7 +438,7 @@ def test_currency_column_is_kept_per_row_and_not_inferred_from_first_value():
     result = assign_page_currencies({
         "pages": [{
             "page": 1,
-            "heading_text": "كشف حساب",
+            "heading_text": "Currency: USD",
             "table_data": [{
                 "table_index": 1,
                 "heading_text": "جدول الحركات",
