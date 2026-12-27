@@ -170,10 +170,9 @@ function startWorker(){
       addFallbackDownload(blob,filename);
      }
      item.resolve(summary);
-    }).catch(function(){
-     statusMessage('تم تجهيز ملف Excel. اضغط رابط التنزيل التالي لحفظه على جهازك. '+detail);
-     addFallbackDownload(blob,filename);
-     item.resolve(summary);
+    }).catch(function(error){
+     statusMessage('أوقفنا تنزيل الملف لأن التحقق من سلامة XLSX فشل: '+(error&&error.message||error));
+     item.reject(error instanceof Error?error:new Error(String(error||'فشل التحقق من ملف Excel.')));
     });
    }catch(e){item.reject(e)}
   }
