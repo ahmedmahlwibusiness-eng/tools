@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+import hashlib
 from pathlib import Path
 
 import openpyxl
@@ -159,6 +160,10 @@ class OpeningPythonReportTests(unittest.TestCase):
             self.assertEqual(result["validations"], 4)
             self.assertGreater(result["formulas"], 1000)
             self.assertTrue(output.exists())
+            generated = output.read_bytes()
+            self.assertEqual(result["bytes"], len(generated))
+            self.assertEqual(result["sha256"], hashlib.sha256(generated).hexdigest())
+            self.assertGreaterEqual(result["packageEntries"], 20)
 
             with zipfile.ZipFile(output) as archive:
                 self.assertTrue(archive.testzip() is None)
