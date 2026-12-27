@@ -39,6 +39,7 @@ async function loadPython(){
 }
 async function runTask(task){
  var py=await loadPython();
+ if(!py.FS.analyzePath('/tmp').exists)py.FS.mkdirTree('/tmp');
  py.globals.set('payload_json',JSON.stringify(task.payload));
  py.globals.set('report_path','/tmp/opening-reconciliation-v6.xlsx');
  var summaryText=await py.runPythonAsync("build_report_from_payload(payload_json, report_path)");
