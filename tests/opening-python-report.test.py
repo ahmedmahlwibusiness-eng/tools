@@ -105,6 +105,44 @@ class OpeningPythonReportTests(unittest.TestCase):
         invalid = next(row for row in result["matches"] if row["oldIds"] == ["O1"])
         self.assertEqual(invalid["status"], "لم يرحل")
 
+    def test_python_matcher_uses_raw_precision_for_split_advance_totals(self):
+        payload = {
+            "old": [{
+                "id": "O0", "category": "سلف وعهد الموظفين", "sheet": "سلف",
+                "code": "OLD-1", "name": "فيصل علي أحمد باحجري", "currency": "SAR",
+                "debit": 1890001, "credit": 0, "net": 1890001,
+                "debitRaw": 18900.006, "creditRaw": 0.0, "netRaw": 18900.006,
+                "amountValid": True, "currencyKnown": True,
+            }],
+            "fresh": [],
+        }
+        for index in range(5):
+            payload["fresh"].append({
+                "id": f"N{index}", "category": "سلف وعهد الموظفين", "sheet": "ذمم الموظفين",
+                "region": "عدن", "code": "NEW-1",
+                "name": "فيصل علي أحمد باحجري", "currency": "SAR",
+                "debit": 1000001, "credit": 0, "net": 1000001,
+                "debitRaw": 10000.006, "creditRaw": 0.0, "netRaw": 10000.006,
+                "glCode": "12025", "glName": "سلف مؤقتة للموظف",
+                "amountValid": True, "currencyKnown": True,
+            })
+        payload["fresh"].append({
+            "id": "N5", "category": "سلف وعهد الموظفين", "sheet": "ذمم الموظفين",
+            "region": "عدن", "code": "NEW-1",
+            "name": "فيصل علي أحمد باحجري", "currency": "SAR",
+            "debit": 0, "credit": 3110002, "net": -3110002,
+            "debitRaw": 0.0, "creditRaw": 31100.024, "netRaw": -31100.024,
+            "glCode": "12025", "glName": "سلف دائمة للموظف",
+            "amountValid": True, "currencyKnown": True,
+        })
+        result = json.loads(REPORT.match_payload_json(json.dumps(payload, ensure_ascii=False)))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["summary"]["matched"], 1)
+        self.assertEqual(result["summary"]["results"], 1)
+        self.assertEqual(result["matches"][0]["status"], "مطابق إجمالاً")
+        self.assertEqual(result["matches"][0]["oldIds"], ["O0"])
+        self.assertEqual(result["matches"][0]["newIds"], [f"N{i}" for i in range(6)])
+
     def test_native_dashboard_and_audit_sheets_are_generated(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "opening-v6.xlsx"
