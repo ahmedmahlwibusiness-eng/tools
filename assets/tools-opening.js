@@ -41,21 +41,21 @@ function money(cents){
 }
 function net(r){return r?money(r.net):'—'}
 function workbookName(file){return String(file.name||'ملف').replace(/\.[^.]+$/,'')}
-function regionName(file,index){
+function sourceLabel(file,index){
  var n=OR.norm(workbookName(file));
  if(n.indexOf('عدن')>=0)return'عدن';
  if(n.indexOf('حضرموت')>=0)return'حضرموت';
  if(n.indexOf('صنعاء')>=0)return'صنعاء';
  if(n.indexOf('حديده')>=0||n.indexOf('الحديده')>=0)return'الحديدة';
  if(n.indexOf('تعز')>=0)return'تعز';
- return workbookName(file)||('إقليم '+(index+1));
+ return workbookName(file)||('ملف مقارنة '+(index+1));
 }
 function openingTool(node){
- var st={old:null,regions:[],busy:false,result:null,tab:'summary'};
+ var st={old:null,sources:[],busy:false,result:null,tab:'summary'};
  var card=el('div',{class:'tgt-card'});
- var status=el('p',{class:'tgt-note',role:'status',text:'اختر ملف النظام القديم وملفاً واحداً أو أكثر للأقاليم الجديدة. ستتم المعالجة محلياً داخل المتصفح.'});
+ var status=el('p',{class:'tgt-note',role:'status',text:'اختر ملف النظام القديم وملفاً واحداً أو أكثر يحتوي على الحسابات المراد مقارنتها. لا يشترط تقسيمها حسب الأقاليم.'});
  var oldMeta=el('div',{class:'tgt-note',text:'لم يتم اختيار ملف النظام القديم.'});
- var regionMeta=el('div',{class:'tgt-note',text:'لم يتم اختيار ملفات الأقاليم.'});
+ var sourceMeta=el('div',{class:'tgt-note',text:'لم يتم اختيار ملفات المقارنة.'});
  var resultBox=el('div',{class:'tgt-res',hidden:true});
  var prog=el('div',{class:'tgt-prog',hidden:true},[
   el('div',{class:'tgt-bar'},[el('i',{style:'width:100%'})]),
@@ -73,16 +73,16 @@ function openingTool(node){
   ]),oldMeta
  ]);
  var newSection=el('section',{class:'rc-sec'},[
-  el('b',{text:'2. ملفات النظام الجديد والأقاليم'}),
+  el('b',{text:'2. ملفات الحسابات المقارنة'}),
   el('label',{class:'tgt-drop',tabindex:'0'},[
    el('span',{text:'📚',style:'font-size:2rem'}),
-   el('b',{text:'اختر ملفات الأقاليم الجديدة'}),
-   el('small',{text:'يمكن اختيار عدن وحضرموت وأي أقاليم إضافية معاً'}),
+   el('b',{text:'اختر ملفاً واحداً أو أكثر للمقارنة'}),
+   el('small',{text:'اختر أي ملف Excel أو CSV يحتوي على الحسابات؛ لا يشترط أن يكون ملف إقليم.'}),
    newInput
   ]),regionMeta
  ]);
  oldInput.addEventListener('change',function(){if(oldInput.files&&oldInput.files[0])loadOld(oldInput.files[0])});
- newInput.addEventListener('change',function(){if(newInput.files&&newInput.files.length)loadRegions(Array.from(newInput.files))});
+ newInput.addEventListener('change',function(){if(newInput.files&&newInput.files.length)loadSources(Array.from(newInput.files))});
  function setBusy(v,msg){st.busy=v;prog.hidden=!v;if(msg)status.textContent=msg}
  async function readOne(file,role,region){
   var name=file.name||'ملف';
@@ -107,23 +107,23 @@ function openingTool(node){
   }catch(e){st.old=null;oldMeta.textContent='تعذر تحميل الملف: '+e.message;status.textContent='لم يكتمل استيراد النظام القديم.'}
   setBusy(false);render();
  }
- async function loadRegions(files){
-  setBusy(true,'جارٍ قراءة ملفات الأقاليم الجديدة…');
+ async function loadSources(files){
+  setBusy(true,'جارٍ قراءة ملفات الحسابات المقارنة…');
   resultBox.hidden=true;st.result=null;
   try{
    var parsed=[];
    for(var i=0;i<files.length;i++){
-    var region=regionName(files[i],i);
+    var region=sourceLabel(files[i],i);
     var item=await readOne(files[i],'new',region);
     if(!item.records.length)throw new Error('لم أجد حسابات قابلة للقراءة في ملف '+files[i].name+'. تحقق من عناوين الأعمدة.');
     parsed.push(item);
    }
-   st.regions=parsed;
+   st.sources=parsed;
    var count=parsed.reduce(function(s,x){return s+x.records.length},0);
    var controls=parsed.reduce(function(s,x){return s+x.controls.length},0);
    regionMeta.textContent='تم تحميل '+parsed.length+' ملف/ملفات، بإجمالي '+count+' حساباً جديداً، وفصل '+controls+' حساباً رقابياً.';
-   status.textContent='تم تحميل ملفات الأقاليم بنجاح.';
-  }catch(e){st.regions=[];regionMeta.textContent='تعذر تحميل ملفات الأقاليم: '+e.message;status.textContent='لم يكتمل استيراد ملفات الأقاليم.'}
+   status.textContent='تم تحميل ملفات المقارنة بنجاح.';
+  }catch(e){st.regions=[];regionMeta.textContent='تعذر تحميل ملفات المقارنة: '+e.message;status.textContent='لم يكتمل استيراد ملفات المقارنة.'}
   setBusy(false);render();
  }
  function allWarnings(){
@@ -143,11 +143,11 @@ function openingTool(node){
  async function run(){
   if(st.busy)return;
   if(!st.old)return toast('اختر ملف النظام القديم أولاً.');
-  if(!st.regions.length)return toast('اختر ملفاً واحداً على الأقل من ملفات الأقاليم الجديدة.');
+  if(!st.regions.length)return toast('اختر ملفاً واحداً على الأقل للمقارنة.');
   var old=st.old.records,newer=[];
   st.regions.forEach(function(f){newer=newer.concat(f.records)});
   if(!newer.length)return toast('لا توجد حسابات في ملفات النظام الجديد.');
-  /* Workbook readers number each region from N0 independently; re-key after combining them. */
+  /* توحيد معرّفات السجلات بعد جمع جميع الملفات المقارنة. */
   OR.assignUniqueIds(old,newer);
   if(!window.TG_OPENING_PYTHON||typeof window.TG_OPENING_PYTHON.match!=='function'){
    return toast('محرك المطابقة الأصلي Python v6 غير جاهز. حدّث الصفحة ثم أعد المحاولة.');
@@ -249,7 +249,7 @@ function openingTool(node){
    body.appendChild(panelTable(['الحالة','عدد الحسابات'],Object.keys(statusRows).map(function(k){return[k,statusRows[k]]})));
    body.appendChild(el('p',{class:'tgt-note',text:'المطابقة تعتمد العملة وصافي الرصيد والاسم والفئة. المطابقات متعددة الأطراف تعرض مجموع الحسابات في الطرفين، والمرشحات الملتبسة لا تُعتمد إلا باختيار المستخدم.'}));
   }else if(st.tab==='matches'){
-   body.appendChild(panelTable(['الفئة','الإقليم','العملة','رقم القديم','اسم القديم','صافي القديم','رقم الجديد','اسم الجديد','صافي الجديد','الفارق','الحالة','الملاحظة'],r.matches.map(fmtPair)));
+   body.appendChild(panelTable(['الفئة','المصدر / الملف','العملة','رقم القديم','اسم القديم','صافي القديم','رقم الجديد','اسم الجديد','صافي الجديد','الفارق','الحالة','الملاحظة'],r.matches.map(fmtPair)));
   }else if(st.tab==='review'){
    var pending=r.review.filter(function(x){return !x.resolved});
    if(!pending.length)body.appendChild(el('p',{class:'tgt-stat',text:'لا توجد مرشحات تنتظر الاعتماد.'}));
@@ -271,7 +271,7 @@ function openingTool(node){
    });
   }else if(st.tab==='diff'){
    var diffs=r.matches.filter(function(p){return p.status==='فرق في الرصيد'||p.status==='لم يرحل'||p.status==='في الجديد فقط'});
-   body.appendChild(panelTable(['الفئة','الإقليم','العملة','اسم القديم','صافي القديم','اسم الجديد','صافي الجديد','الفارق','الحالة','الملاحظة'],diffs.map(function(p){
+   body.appendChild(panelTable(['الفئة','المصدر / الملف','العملة','اسم القديم','صافي القديم','اسم الجديد','صافي الجديد','الفارق','الحالة','الملاحظة'],diffs.map(function(p){
     var o=p.old||[],n=p.fresh||[],on=o.reduce(function(a,x){return a+x.net},0),nn=n.reduce(function(a,x){return a+x.net},0);
     return[(o[0]||n[0]||{}).category||'',n.map(function(x){return x.region}).join(' + '),' '+((o[0]||n[0]||{}).currency||''),o.map(function(x){return x.name}).join(' + '),money(on),n.map(function(x){return x.name}).join(' + '),money(nn),money(on-nn),p.status,p.note];
    })));
@@ -294,7 +294,7 @@ function openingTool(node){
   resultBox.appendChild(el('div',{class:'tgt-row'},[
    button('تنزيل تقرير Excel شامل',function(){try{Promise.resolve(OR.export(r,controls,[])).catch(function(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))})}catch(e){toast('تعذر إنشاء تقرير Excel: '+(e&&e.message||e))}},'btn primary'),
    button('إعادة المطابقة',run,'btn'),
-   button('تغيير الملفات',function(){st.old=null;st.regions=[];st.result=null;oldInput.value='';newInput.value='';oldMeta.textContent='لم يتم اختيار ملف النظام القديم.';regionMeta.textContent='لم يتم اختيار ملفات الأقاليم.';resultBox.hidden=true;render();},'btn')
+   button('تغيير الملفات',function(){st.old=null;st.regions=[];st.result=null;oldInput.value='';newInput.value='';oldMeta.textContent='لم يتم اختيار ملف النظام القديم.';regionMeta.textContent='لم يتم اختيار ملفات المقارنة.';resultBox.hidden=true;render();},'btn')
   ]));
  }
  function render(){
