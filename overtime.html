@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b50">
+<title>إدارة الأجر الإضافي</title>
+<meta name="description" content="إدارة تكليفات العمل الإضافي وساعات الموظفين والاعتماد والتدقيق والصرف داخل مركز الأدوات.">
+<link rel="stylesheet" href="assets/tools.css?v=53">
+<link rel="stylesheet" href="assets/overtime.css?v=5">
+</head>
+<body>
+<div id="chrome"></div>
+<div id="ot-access" class="wrap"></div>
+<main id="ot-shell" class="wrap overtime-wrap" hidden>
+  <header class="ot-head">
+    <div>
+      <a class="ot-back" href="./">← مركز الأدوات</a>
+      <div class="ot-title-row"><span class="ot-mark">OT</span><div><h1>إدارة الأجر الإضافي</h1><p>التكليف، التسجيل، المراجعة، الاعتماد، والصرف.</p></div></div>
+    </div>
+    <div class="ot-head-actions">
+      <span id="ot-user-chip" class="ot-user-chip"></span>
+      <button id="ot-logout" class="ot-btn secondary" type="button" hidden>خروج من حساب الإضافي</button>
+    </div>
+  </header>
+
+  <section id="ot-login" class="ot-login-layout">
+    <div class="ot-login-intro">
+      <span class="ot-eyebrow">TOOLS CENTER · OVERTIME</span>
+      <h2>نظام مركزي لحساب واعتماد العمل الإضافي</h2>
+      <p>سجّل الدخول بحساب الأجر الإضافي المخصص لك. صلاحيات هذا النظام مستقلة عن أدوار الحسابات الأخرى.</p>
+      <div class="ot-login-features">
+        <span>حساب الساعات على الخادم</span>
+        <span>منع التداخل على PostgreSQL</span>
+        <span>سجل اعتماد وتدقيق دائم</span>
+      </div>
+    </div>
+    <form id="ot-login-form" class="ot-login-card" method="post">
+      <div class="ot-login-symbol">OT</div>
+      <h2>تسجيل الدخول</h2>
+      <p>استخدم اسم المستخدم وكلمة المرور التي أنشأها مدير النظام.</p>
+      <label class="ot-field"><span>اسم المستخدم</span><input name="username" autocomplete="username" required maxlength="64"></label>
+      <label class="ot-field"><span>كلمة المرور</span><input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="ot-btn primary block" type="submit">دخول إلى النظام</button>
+      <div id="ot-login-message" class="ot-message" role="status"></div>
+      <small>يُتحقق أيضاً من صلاحية استخدام أداة الأجر الإضافي في مركز الأدوات.</small>
+    </form>
+  </section>
+
+  <section id="ot-app" hidden>
+    <div id="ot-company-strip" class="ot-company-strip"></div>
+    <nav class="ot-nav" id="ot-nav" aria-label="التنقل في نظام الأجر الإضافي"></nav>
+    <div id="ot-message" class="ot-message" role="status" aria-live="polite"></div>
+    <section id="ot-view" aria-live="polite"></section>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=89"></script>
+<script src="assets/overtime.js?v=5"></script>
+<script>
+TG.init();
+TG.gate(document.querySelector('#ot-access'),function(node){
+  TG.allowedIds().then(function(ids){
+    if(ids.indexOf('overtime')>=0){
+      document.querySelector('#ot-shell').hidden=false;
+      node.remove();
+      if(window.OvertimeApp)window.OvertimeApp.start();
+    }else node.appendChild(TG.deniedCard());
+  });
+});
+</script>
+</body>
+</html>

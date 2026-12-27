@@ -1,0 +1,69 @@
+name: Overtime PostgreSQL API tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/overtime-api/**"
+      - "overtime.html"
+      - "assets/overtime.js"
+      - "assets/overtime.css"
+      - "worker/index.js"
+      - "tests/overtime-*.test.mjs"
+      - ".github/workflows/overtime-api-tests.yml"
+  pull_request:
+    paths:
+      - "services/overtime-api/**"
+      - "overtime.html"
+      - "assets/overtime.js"
+      - "assets/overtime.css"
+      - "worker/index.js"
+      - "tests/overtime-*.test.mjs"
+      - ".github/workflows/overtime-api-tests.yml"
+
+jobs:
+  overtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: overtime_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d overtime_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: services/overtime-api
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/overtime_test
+      DATABASE_SSL: disable
+      JWT_SECRET: test-secret-that-is-long-enough-for-ci-32
+      OVERTIME_GATEWAY_SECRET: test-gateway-secret-that-is-long-enough
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Check service syntax
+        run: npm run check
+      - name: Apply PostgreSQL schema
+        run: npm run migrate
+      - name: Run service and database tests
+        run: npm test
+      - name: Check Tools Center Worker syntax
+        working-directory: .
+        run: node --input-type=module --check < worker/index.js
+      - name: Run Tools Center overtime UI and permissions tests
+        working-directory: .
+        run: |
+          node tests/overtime-permissions.test.mjs
+          node tests/overtime-workbook-ui.test.mjs
+          node tests/overtime-model.test.mjs

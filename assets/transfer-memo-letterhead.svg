@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+<rect width="794" height="1123" fill="#fff"/>
+<g>
+<path d="M0 60H145L180 75H0Z" fill="#8b1018"/><path d="M0 69H145L180 83H0Z" fill="#13374d"/>
+<path d="M0 85H92L128 101H0Z" fill="#153a50"/>
+<path d="M56 103L130 18H190L118 103Z" fill="#12374e"/>
+<path d="M116 103L190 18H257L183 103Z" fill="#94141c"/>
+<path d="M158 103L232 18H273L199 103Z" fill="#fff"/>
+<path d="M190 63H297L323 79H190Z" fill="#12374e"/>
+<path d="M195 81H324" stroke="#12374e" stroke-width="5"/>
+</g>
+<g fill="#102c55" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif">
+<text x="390" y="57" font-size="15" font-weight="700" direction="rtl">عالم الصلب للصناعات الحديدية</text>
+</g>
+<text x="390" y="82" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#8d1c25">STEEL WORLD FOR STEEL INDUSTRIES</text>
+<g transform="translate(558 17)">
+<path d="M10 52L36 18L53 18L79 52L65 52L45 28L27 52Z" fill="#14264e"/>
+<path d="M40 52L57 18L75 18L98 52L82 52L66 29L54 52Z" fill="#14264e"/>
+<path d="M12 15L75 2" stroke="#8e141c" stroke-width="6" stroke-linecap="round"/>
+<path d="M23 9L9 2M38 7L28 0M53 5L44 -2" stroke="#8e141c" stroke-width="4" stroke-linecap="round"/>
+<path d="M3 30L98 72" stroke="#17384d" stroke-width="3" opacity=".75"/>
+</g>
+<g opacity=".045" transform="translate(170 360)">
+<path d="M100 180L180 45H245L320 180L285 180L213 74L160 180Z" fill="#182950"/>
+<path d="M220 180L298 45H365L440 180L404 180L333 74L280 180Z" fill="#182950"/>
+<path d="M85 34L430 210" stroke="#9a1d27" stroke-width="20" stroke-linecap="round"/>
+<text x="260" y="280" text-anchor="middle" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="35" font-weight="700" fill="#17294f" direction="rtl">عالم الصلب للصناعات الحديدية</text>
+<text x="260" y="328" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#8e1a24">STEEL WORLD FOR STEEL INDUSTRIES</text>
+</g>
+<g transform="translate(0 1030)">
+<rect width="794" height="80" fill="#12374d"/>
+<path d="M570 0H794V49H570Z" fill="#8d121b"/>
+<path d="M604 0H674L754 80H684Z" fill="#8e1822"/>
+<path d="M655 0H721L794 80H728Z" fill="#fff"/>
+<path d="M692 0H752L794 50V80Z" fill="#12374d"/>
+<text x="34" y="48" font-family="Arial, sans-serif" font-size="19" fill="#fff">780807370　780807371　780807372</text>
+<text x="430" y="48" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="19" fill="#fff" font-weight="700" direction="rtl">الحديدة -</text>
+</g>
+</svg>

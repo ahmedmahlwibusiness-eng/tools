@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14243a">
+<title>منظومة الأهداف والإنجازات | مركز الأدوات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tools.css?v=53">
+<link rel="stylesheet" href="assets/employee-goals.css?v=1">
+</head>
+<body>
+<div id="chrome"></div>
+<main class="wrap eg-page">
+  <section class="eg-hero">
+    <div class="eg-hero-copy">
+      <span class="eg-kicker">GOALS / PERFORMANCE</span>
+      <h1>منظومة الأهداف والإنجازات</h1>
+      <p>حوّل الخطط إلى نتائج قابلة للقياس، وتابع تقدم الشركة والإدارات والموظفين من مساحة واحدة.</p>
+      <a class="eg-academy-link" href="academy.html"><span aria-hidden="true">↗</span> أكاديمية تطوير الموظفين</a>
+    </div>
+    <div class="eg-hero-mark" aria-hidden="true"><span class="eg-orbit eg-orbit-a"></span><span class="eg-orbit eg-orbit-b"></span><span class="eg-target-mark">◎</span></div>
+  </section>
+
+  <section id="eg-gate" class="eg-panel" aria-live="polite">جارٍ التحقق من صلاحية الدخول...</section>
+
+  <div id="eg-app" hidden>
+    <section class="eg-stats" id="eg-stats" aria-label="ملخص الأهداف"></section>
+
+    <section class="eg-overview eg-panel">
+      <div class="eg-overview-copy">
+        <span class="eg-eyebrow">OVERALL PROGRESS</span>
+        <h2>مؤشر الإنجاز المرجّح</h2>
+        <p>يحسب المؤشر من نسب الإنجاز وأوزان الأهداف النشطة ضمن نطاق صلاحيتك.</p>
+      </div>
+      <div class="eg-ring" id="eg-ring" role="img" aria-label="نسبة الإنجاز الإجمالية">
+        <div><strong id="eg-weighted">0%</strong><small>نسبة الإنجاز</small></div>
+      </div>
+    </section>
+
+    <section class="eg-toolbar eg-panel">
+      <div><h2>الأهداف</h2><p>اختر هدفاً للاطلاع على تفاصيله وتحديث الإنجاز.</p></div>
+      <div class="eg-filters">
+        <input id="eg-search" type="search" placeholder="ابحث عن هدف أو موظف أو قسم" aria-label="بحث في الأهداف">
+        <select id="eg-level" aria-label="تصفية حسب المستوى">
+          <option value="">كل المستويات</option>
+          <option value="company">الشركة</option>
+          <option value="department">الإدارة</option>
+          <option value="personal">شخصي</option>
+        </select>
+        <select id="eg-status" aria-label="تصفية حسب الحالة">
+          <option value="">كل الحالات</option>
+          <option value="planned">مخطط</option>
+          <option value="in_progress">قيد التنفيذ</option>
+          <option value="pending_review">بانتظار المراجعة</option>
+          <option value="returned">معاد للتحديث</option>
+          <option value="approved">معتمد</option>
+          <option value="overdue">متأخر</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="eg-layout">
+      <div class="eg-main">
+        <div id="eg-list" class="eg-list" aria-live="polite"></div>
+        <section class="eg-reports eg-panel" id="eg-reports" hidden>
+          <div class="eg-report-head">
+            <div><h2>تقارير الأداء</h2><p>مقارنة الأهداف والإنجاز حسب الإدارة والموظف.</p></div>
+            <button id="eg-export" class="eg-secondary" type="button">تصدير التقرير CSV</button>
+          </div>
+          <div class="eg-report-filters">
+            <label>من تاريخ النهاية<input id="eg-from" type="date"></label>
+            <label>إلى تاريخ النهاية<input id="eg-to" type="date"></label>
+          </div>
+          <h3>إنجاز الإدارات</h3>
+          <div class="eg-table-wrap"><table><thead><tr><th>الإدارة</th><th>الأهداف</th><th>نشطة</th><th>متأخرة</th><th>معتمدة</th><th>الإنجاز المرجّح</th></tr></thead><tbody id="eg-dept-rows"></tbody></table></div>
+          <p id="eg-dept-empty" class="eg-empty" hidden>لا توجد نتائج ضمن الفترة المحددة.</p>
+          <h3>إنجاز الموظفين</h3>
+          <div class="eg-table-wrap"><table><thead><tr><th>الموظف</th><th>الأهداف</th><th>نشطة</th><th>متأخرة</th><th>معتمدة</th><th>الإنجاز المرجّح</th></tr></thead><tbody id="eg-employee-rows"></tbody></table></div>
+          <p id="eg-employee-empty" class="eg-empty" hidden>لا توجد نتائج ضمن الفترة المحددة.</p>
+        </section>
+      </div>
+
+      <aside class="eg-side">
+        <section class="eg-panel eg-create">
+          <div><h2>إضافة هدف</h2><p>أنشئ الهدف وحدد المسؤول والفترة والمستهدف.</p></div>
+          <form id="eg-create-form">
+            <label>اسم الهدف<input name="title" maxlength="180" required placeholder="مثال: خفض زمن إقفال الحسابات"></label>
+            <label>وصف مختصر<textarea name="description" rows="3" maxlength="4000" placeholder="ما النتيجة المطلوبة؟"></textarea></label>
+            <label id="eg-level-wrap">مستوى الهدف<select name="level" id="eg-create-level"><option value="personal">شخصي</option><option value="department">إدارة</option><option value="company">الشركة</option></select></label>
+            <label>تصنيف الهدف<select name="category"><option value="operational">تشغيلي</option><option value="strategic">استراتيجي</option><option value="development">تطوير مهني</option><option value="quality">جودة وتحسين</option><option value="personal">شخصي</option></select></label>
+            <label id="eg-department-wrap">الإدارة / القسم<input name="department" maxlength="100" placeholder="اسم الإدارة أو القسم"></label>
+            <label id="eg-assignee-wrap" hidden>الموظف المسؤول<select name="assigneeKey" id="eg-assignee"><option value="">المسؤول الحالي</option></select></label>
+            <div class="eg-date-pair">
+              <label>من تاريخ<input name="startDate" type="date" required></label>
+              <label>إلى تاريخ<input name="endDate" type="date" required></label>
+            </div>
+            <div class="eg-metric-pair">
+              <label>المستهدف (اختياري)<input name="targetValue" type="number" min="0" step="any" placeholder="مثال: 12"></label>
+              <label>وحدة القياس<input name="unit" maxlength="30" placeholder="عملية، تقرير، ساعة"></label>
+            </div>
+            <label>الوزن النسبي <span class="eg-inline-hint">من 1 إلى 100</span><input name="weight" type="number" min="1" max="100" step="1" value="10" required></label>
+            <button class="eg-primary" type="submit" id="eg-create-submit">حفظ الهدف</button>
+            <p id="eg-create-status" class="eg-status" role="status"></p>
+          </form>
+        </section>
+        <section class="eg-panel eg-guidance">
+          <h3>طريقة العمل</h3>
+          <ol><li>حدد الهدف والمستهدف والفترة.</li><li>سجّل التقدم الفعلي مع ملاحظة مختصرة.</li><li>أرسل الإنجاز للمراجعة عند اكتماله.</li><li>يعتمد المدير الإنجاز أو يعيده مع السبب.</li></ol>
+          <small>الأهداف وسجل تحديثاتها محفوظة في مخزن مستقل عن التكليفات وبيانات ERP.</small>
+        </section>
+      </aside>
+    </section>
+
+    <section class="eg-detail eg-panel" id="eg-detail" hidden></section>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/core.js?v=90"></script>
+<script>TG.init()</script>
+<script src="assets/employee-goals.js?v=1"></script>
+</body></html>

@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ahmedmahlwibusiness-eng.github.io/tools/contracts/desktop-lan-platform.v1.schema.json",
+  "title": "Tools Center Desktop LAN Platform Contract",
+  "description": "Versioned contract for the local-network desktop edition. This contract describes operating state, release approval, and data boundaries; it does not migrate or alter existing production data.",
+  "type": "object",
+  "required": [
+    "contractVersion",
+    "deployment",
+    "roles",
+    "systemModes",
+    "releasePolicy",
+    "dataPolicy",
+    "networkPolicy"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "deployment": {
+      "type": "object",
+      "required": [
+        "topology",
+        "serverIsSourceOfTruth",
+        "clientType",
+        "database"
+      ],
+      "properties": {
+        "topology": {
+          "const": "central_server_lan_clients"
+        },
+        "serverIsSourceOfTruth": {
+          "const": true
+        },
+        "clientType": {
+          "const": "electron_thin_client"
+        },
+        "database": {
+          "const": "postgresql_central_server"
+        },
+        "clientConnectsDirectlyToDatabase": {
+          "const": false
+        },
+        "githubIsRuntimeServer": {
+          "const": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "object",
+      "required": [
+        "owner",
+        "assistant",
+        "user",
+        "legacyAdminHandling"
+      ],
+      "properties": {
+        "owner": {
+          "const": "system_owner"
+        },
+        "assistant": {
+          "const": "system_assistant"
+        },
+        "user": {
+          "const": "user"
+        },
+        "legacyAdminHandling": {
+          "const": "preserve_without_automatic_role_migration"
+        },
+        "singleActiveOwner": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "systemModes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 7,
+      "items": {
+        "enum": [
+          "normal",
+          "notice",
+          "read_only",
+          "maintenance",
+          "emergency_stop",
+          "updating",
+          "health_check"
+        ]
+      }
+    },
+    "releasePolicy": {
+      "type": "object",
+      "required": [
+        "source",
+        "notifyAllClients",
+        "managerApprovalRequired",
+        "verifySignature",
+        "verifySha256",
+        "automaticInstallDisabled",
+        "backupBeforeDatabaseMigration"
+      ],
+      "properties": {
+        "source": {
+          "const": "github_releases"
+        },
+        "notifyAllClients": {
+          "const": true
+        },
+        "managerApprovalRequired": {
+          "const": true
+        },
+        "verifySignature": {
+          "const": true
+        },
+        "verifySha256": {
+          "const": true
+        },
+        "automaticInstallDisabled": {
+          "const": true
+        },
+        "backupBeforeDatabaseMigration": {
+          "const": true
+        },
+        "uiBundleDeliveredBy": {
+          "const": "central_lan_server"
+        },
+        "nativeClientUpdateRequiresApproval": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "dataPolicy": {
+      "type": "object",
+      "required": [
+        "businessDataStoredOnServer",
+        "programFilesSeparateFromData",
+        "noSilentMigration",
+        "preserveExistingBrowserData",
+        "backupBeforeMigration",
+        "erpIndependent"
+      ],
+      "properties": {
+        "businessDataStoredOnServer": {
+          "const": true
+        },
+        "programFilesSeparateFromData": {
+          "const": true
+        },
+        "noSilentMigration": {
+          "const": true
+        },
+        "preserveExistingBrowserData": {
+          "const": true
+        },
+        "backupBeforeMigration": {
+          "const": true
+        },
+        "erpIndependent": {
+          "const": true
+        },
+        "academyBelongsToToolsCenter": {
+          "const": true
+        },
+        "sqliteOnSharedNetworkFile": {
+          "const": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "networkPolicy": {
+      "type": "object",
+      "required": [
+        "lanOnlyByDefault",
+        "httpsRequired",
+        "clientDatabaseAccess",
+        "serverEnforcesMaintenance"
+      ],
+      "properties": {
+        "lanOnlyByDefault": {
+          "const": true
+        },
+        "httpsRequired": {
+          "const": true
+        },
+        "clientDatabaseAccess": {
+          "const": false
+        },
+        "serverEnforcesMaintenance": {
+          "const": true
+        },
+        "coreToolsNeedInternet": {
+          "const": false
+        },
+        "externalAiMayNeedInternet": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
