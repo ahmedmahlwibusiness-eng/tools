@@ -160,8 +160,11 @@ function openingTool(node){
    var matches=output.matches.map(function(p){
     var ol=(p.oldIds||[]).map(function(id){return oldById[String(id)]}).filter(Boolean);
     var nl=(p.newIds||[]).map(function(id){return newById[String(id)]}).filter(Boolean);
-    ol.forEach(function(x){usedOld[String(x.id)]=true});
-    nl.forEach(function(x){usedNew[String(x.id)]=true});
+    /* Unmatched and zero-balance rows remain visible in the unmatched panel. */
+    if(ol.length&&nl.length){
+     ol.forEach(function(x){usedOld[String(x.id)]=true});
+     nl.forEach(function(x){usedNew[String(x.id)]=true});
+    }
     return{
      old:ol,fresh:nl,status:p.status,note:p.note||'',
      kind:p.kind||'python-v6',confidence:p.confidence||'مرجعي',manual:false
