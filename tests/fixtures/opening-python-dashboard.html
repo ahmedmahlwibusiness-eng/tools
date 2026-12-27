@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اختبار لوحة Python</title></head>
+<body>
+<script src="/assets/engine-opening.js?v=8"></script>
+<script>
+window.TG = {
+  dl: function(blob, name) {
+    window.__download = {size:blob.size,name:name,type:blob.type};
+  }
+};
+</script>
+<script src="/assets/opening-report-python.js?v=1"></script>
+<script>
+window.runDashboardTest = async function() {
+  const old = {
+    id:"O0",category:"سلف وعهد الموظفين",code:"OLD-1",name:"فيصل علي أحمد باحجري",
+    currency:"SAR",region:"النظام القديم",source:"old.xlsx",sheet:"السلف",
+    row:2,debit:1890000,credit:0,net:1890000,amountValid:true,currencyKnown:true
+  };
+  const fresh = [
+    {
+      id:"N0",category:"سلف وعهد الموظفين",code:"NEW-1",name:"فيصل علي أحمد باحجري",
+      currency:"SAR",region:"عدن",source:"aden.xlsx",sheet:"السلف المؤقتة",
+      row:2,debit:3000000,credit:0,net:3000000,amountValid:true,currencyKnown:true
+    },
+    {
+      id:"N1",category:"سلف وعهد الموظفين",code:"NEW-1",name:"فيصل علي أحمد باحجري",
+      currency:"SAR",region:"عدن",source:"aden.xlsx",sheet:"السلف الدائمة",
+      row:3,debit:0,credit:1110000,net:-1110000,amountValid:true,currencyKnown:true
+    }
+  ];
+  const result = {
+    old:[old],fresh,
+    matches:[{old:[old],fresh: fresh,status:"مطابق إجمالاً",note:"اختبار تجميع"}],
+    review:[],usedOld:{O0:true},usedNew:{N0:true,N1:true},
+    pendingOld:{},pendingNew:{},warnings:[],controls:[]
+  };
+  return await OR.export(result,[]);
+};
+</script>
+</body>
+</html>
