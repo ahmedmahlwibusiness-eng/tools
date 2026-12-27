@@ -1667,6 +1667,20 @@ def _add_browser_audits(path,payload,old_records,new_records):
     add('تقرير السلامة',['الفحص','النتيجة','التوضيح'],quality,[34,22,72])
     add('ملاحظات القراءة',['الملف','الورقة','الصف','الملاحظة'],
         payload.get('warnings') or [['لا توجد ملاحظات','','','']],[30,28,12,84])
+    review_rows=[]
+    for review in payload.get('reviews') or []:
+        for candidate in review.get('candidates') or []:
+            old=(review.get('old') or [{}])[0]
+            review_rows.append([
+                review.get('id',''),old.get('code',''),old.get('name',''),old.get('currency',''),
+                float(Decimal(str(old.get('net',0)))/100),candidate.get('region',''),
+                candidate.get('code',''),candidate.get('name',''),
+                float(Decimal(str(candidate.get('net',0)))/100),review.get('reason','')
+            ])
+    add('مرشحات للمراجعة',[
+        'رقم المرشح','رقم القديم','اسم القديم','العملة','رصيد القديم',
+        'الإقليم','رقم الجديد','اسم الجديد','رصيد الجديد','سبب المراجعة'
+    ],review_rows or [['لا توجد مرشحات','','','','','','','','','']],[12,18,38,12,16,18,18,38,16,56])
     wb.save(path)
 
 
