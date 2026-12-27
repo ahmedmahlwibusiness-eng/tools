@@ -1959,7 +1959,9 @@ def build_report_from_payload(payload_json, out_path):
         generated_bytes = generated_file.read()
     package_hash = hashlib.sha256(generated_bytes).hexdigest()
     with zipfile.ZipFile(out_path, 'r') as package:
-        package.testzip()
+        corrupt_entry = package.testzip()
+        if corrupt_entry:
+            raise ValueError(f'ملف XLSX الناتج يحتوي جزء ZIP تالفاً: {corrupt_entry}')
         package_entries = len(package.namelist())
     return json.dumps({
         'ok': True,
