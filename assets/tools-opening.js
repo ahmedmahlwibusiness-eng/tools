@@ -140,17 +140,51 @@ function openingTool(node){
   st.regions.forEach(function(f){out=out.concat(f.controls||[])});
   return out;
  }
- function run(){
+ async function run(){
   if(st.busy)return;
   if(!st.old)return toast('اختر ملف النظام القديم أولاً.');
   if(!st.regions.length)return toast('اختر ملفاً واحداً على الأقل من ملفات الأقاليم الجديدة.');
   var old=st.old.records,newer=[];
   st.regions.forEach(function(f){newer=newer.concat(f.records)});
   if(!newer.length)return toast('لا توجد حسابات في ملفات النظام الجديد.');
-  var result=OR.match(old,newer,{});
-  result.controls=allControls();result.warnings=allWarnings();
-  st.result=result;st.tab='summary';
-  renderResult();
+  if(!window.TG_OPENING_PYTHON||typeof window.TG_OPENING_PYTHON.match!=='function'){
+   return toast('محرك المطابقة الأصلي Python v6 غير جاهز. حدّث الصفحة ثم أعد المحاولة.');
+  }
+  setBusy(true,'جارٍ تشغيل خوارزمية المطابقة الأصلية Python v6…');
+  try{
+   var output=await window.TG_OPENING_PYTHON.match(old,newer);
+   if(!output||!output.ok||!Array.isArray(output.matches))throw new Error('لم يرجع محرك Python نتيجة مطابقة صالحة.');
+   var oldById=Object.create(null),newById=Object.create(null),usedOld=Object.create(null),usedNew=Object.create(null);
+   old.forEach(function(x){oldById[String(x.id)]=x});
+   newer.forEach(function(x){newById[String(x.id)]=x});
+   var matches=output.matches.map(function(p){
+    var ol=(p.oldIds||[]).map(function(id){return oldById[String(id)]}).filter(Boolean);
+    var nl=(p.newIds||[]).map(function(id){return newById[String(id)]}).filter(Boolean);
+    ol.forEach(function(x){usedOld[String(x.id)]=true});
+    nl.forEach(function(x){usedNew[String(x.id)]=true});
+    return{
+     old:ol,fresh:nl,status:p.status,note:p.note||'',
+     kind:p.kind||'python-v6',confidence:p.confidence||'مرجعي',manual:false
+    };
+   });
+   var result={
+    old:old,fresh:newer,matches:matches,review:[],
+    usedOld:usedOld,usedNew:usedNew,pendingOld:{},pendingNew:{},
+    warnings:allWarnings(),controls:allControls(),
+    matcher:'Python v6',matcherSummary:output.summary||{}
+   };
+   var coverage=OR.auditCoverage(result);
+   if(!coverage.ok)throw new Error('فشل تدقيق تغطية محرك Python: قديم '+coverage.oldAccounted+'/'+coverage.oldTotal+'، جديد '+coverage.newAccounted+'/'+coverage.newTotal+'.');
+   st.result=result;st.tab='summary';
+   setBusy(false);
+   var summary=output.summary||{};
+   status.textContent='اكتملت المطابقة بمحرك Python v6 الأصلي: '+(summary.matched||0)+' من '+(summary.results||matches.length)+' مجموعة ('+(summary.matchRate||0)+'%).';
+   renderResult();
+  }catch(error){
+   setBusy(false);
+   status.textContent='تعذر إكمال المطابقة بمحرك Python v6: '+(error&&error.message||error);
+   toast('تعذر إكمال المطابقة الأصلية: '+(error&&error.message||error));
+  }
  }
  function fmtPair(p){
   var o=p.old||[],n=p.fresh||[],oldNet=o.reduce(function(s,x){return s+x.net},0),newNet=n.reduce(function(s,x){return s+x.net},0);
@@ -166,7 +200,7 @@ function openingTool(node){
   var r=st.result;if(!r)return;
   resultBox.hidden=false;resultBox.textContent='';
   var s=OR.summary(r),u=OR.unmatched(r),controls=r.controls||[],coverage=OR.auditCoverage(r);
-  resultBox.appendChild(el('p',{class:'tgt-stat',text:'اكتملت مطابقة الأرصدة محلياً. الحسابات الرقابية مستبعدة من المقارنة التفصيلية وتظهر في تقرير تدقيق مستقل.'}));
+  resultBox.appendChild(el('p',{class:'tgt-stat',text:'اكتملت المطابقة باستخدام خوارزمية Python v6 الأصلية. الحسابات الرقابية مستبعدة من المقارنة التفصيلية وتظهر في تقرير تدقيق مستقل.'}));
   resultBox.appendChild(el('div',{class:'rc-stats'},[
    el('div',{},[el('b',{text:String(s.oldCount)}),'حسابات النظام القديم']),
    el('div',{},[el('b',{text:String(s.newCount)}),'حسابات النظام الجديد']),
