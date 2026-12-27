@@ -147,9 +147,8 @@ function openingTool(node){
   var old=st.old.records,newer=[];
   st.regions.forEach(function(f){newer=newer.concat(f.records)});
   if(!newer.length)return toast('لا توجد حسابات في ملفات النظام الجديد.');
-  /* Workbook readers number each region from N0 independently; make browser IDs global and unique. */
-  old.forEach(function(record,index){record.id='O'+index});
-  newer.forEach(function(record,index){record.id='N'+index});
+  /* Workbook readers number each region from N0 independently; re-key after combining them. */
+  OR.assignUniqueIds(old,newer);
   if(!window.TG_OPENING_PYTHON||typeof window.TG_OPENING_PYTHON.match!=='function'){
    return toast('محرك المطابقة الأصلي Python v6 غير جاهز. حدّث الصفحة ثم أعد المحاولة.');
   }
