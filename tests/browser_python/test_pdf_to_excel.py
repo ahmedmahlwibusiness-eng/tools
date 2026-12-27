@@ -76,7 +76,7 @@ def test_numeric_parser_keeps_decimal_precision_without_float_conversion():
     from decimal import Decimal
 
     kind, value, number_format, note = parse_date_or_number(
-        "1234567890.12", number_format="dot", allow_dates=False
+        "1,234,567,890.12", number_format="dot", allow_dates=False
     )
     assert kind == "number"
     assert isinstance(value, Decimal)
