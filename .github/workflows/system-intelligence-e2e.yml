@@ -51,6 +51,9 @@ jobs:
             echo "No previous commit is available; visual comparison will be skipped."
           fi
 
+      - name: Run Python dashboard browser integration test
+        run: node tests/opening-python-dashboard.e2e.mjs
+
       - name: Run desktop, mobile, screenshot comparison and dummy-data scenarios
         run: node scripts/system-intelligence-e2e.mjs
         env:
