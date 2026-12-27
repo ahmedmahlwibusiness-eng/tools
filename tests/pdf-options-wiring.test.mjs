@@ -16,7 +16,7 @@ test("every displayed PDF option is connected to an active conversion path", () 
   const actual = [...pdfTool.matchAll(/data-o="([^"]+)"/g)].map((match) => match[1]);
   const expected = [
     "mode", "dir", "mark", "clean", "hdr", "num",
-    "currency", "ocr", "camelot", "ai", "aiReview",
+    "currency", "ocr", "camelot", "ai", "aiReview", "smartEngine",
   ];
   assert.deepEqual([...new Set(actual)].sort(), [...expected].sort());
 
@@ -32,6 +32,7 @@ test("every displayed PDF option is connected to an active conversion path", () 
     camelot: "if(T.opt('camelot')&&failedPageNumbers.length",
     ai: "var aiEnabled=T.opt('ai')&&AI.ready()",
     aiReview: "var aiReviewMode=String(T.opt('aiReview')||'off')",
+    smartEngine: "if(T.opt('smartEngine'))",
   };
   for (const [option, source] of Object.entries(wiring)) {
     assert.ok(pdfTool.includes(source), `Option "${option}" has no matching processing path`);
@@ -69,7 +70,9 @@ test("the sheet date parser uses namespaced helpers rather than shared globals",
 
 
 test("the published PDF page loads fresh converter, bridge and worker versions", () => {
-  assert.ok(htmlSource.includes("assets/tools.js?v=31"));
-  assert.ok(htmlSource.includes("assets/pdf-python.js?v=7"));
-  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=7'));
+  assert.ok(htmlSource.includes("assets/tools.js?v=32"));
+  assert.ok(htmlSource.includes("assets/pdf-smart-adapter.js?v=2"));
+  assert.ok(htmlSource.includes("assets/pdf-python.js?v=8"));
+  assert.ok(bridgeSource.includes('assets/pdf-python-worker.js?v=8'));
+  assert.ok(bridgeSource.includes("extractSmartPdf:"));
 });
