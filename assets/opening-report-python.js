@@ -53,14 +53,9 @@ async function verifyWorkbookBlob(blob,summary){
  }
  return true;
 }
-function requestSaveHandle(filename){
- if(typeof g.showSaveFilePicker!=='function')return Promise.resolve(null);
- try{
-  return g.showSaveFilePicker({
-   suggestedName:filename,
-   types:[{description:'Excel Workbook',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]
-  }).catch(function(){return null});
- }catch(e){return Promise.resolve(null)}
+function requestSaveHandle(){
+ /* Use one deterministic download path in all browsers; avoids zero-byte save-handle edge cases. */
+ return Promise.resolve(null);
 }
 async function writeWorkbook(handle,blob){
  var writable=await handle.createWritable();
@@ -154,21 +149,13 @@ function startWorker(){
     var filename='تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx';
     var summary=data.summary||{};
     var detail=(summary.sheets||0)+' ورقة، '+(summary.charts||0)+' رسوم أصلية، '+(summary.validations||0)+' قوائم منسدلة، '+(summary.formulas||0).toLocaleString('en-US')+' معادلة.';
-    var savePromise=item.saveHandlePromise||Promise.resolve(null);
-    savePromise.then(async function(handle){
+    Promise.resolve().then(async function(){
      await verifyWorkbookBlob(blob,summary);
-     if(handle){
-      try{
-       await writeWorkbook(handle,blob);
-       statusMessage('تم حفظ ملف Excel في الموقع الذي اخترته بنجاح. '+detail);
-      }catch(saveError){
-       statusMessage('تم إنشاء الملف لكن تعذرت الكتابة إلى الموقع المختار. استخدم رابط التنزيل الاحتياطي: '+detail);
-       addFallbackDownload(blob,filename);
-      }
-     }else{
-      statusMessage('تم تجهيز ملف Excel. اضغط رابط التنزيل التالي لحفظه على جهازك. '+detail);
-      addFallbackDownload(blob,filename);
+     if(!summary.oldRows||!summary.newRows||!summary.summaryRows){
+      throw new Error('الملف لا يحتوي صفوف بيانات فعلية في أوراق المصدر والخلاصة؛ أُوقف التنزيل.');
      }
+     statusMessage('تم التحقق من محتوى Excel: القديم '+summary.oldRows+'، الجديد '+summary.newRows+'، الخلاصة '+summary.summaryRows+' صفاً. اضغط رابط التنزيل. '+detail);
+     addFallbackDownload(blob,filename);
      item.resolve(summary);
     }).catch(function(error){
      statusMessage('أوقفنا تنزيل الملف لأن التحقق من سلامة XLSX فشل: '+(error&&error.message||error));
@@ -208,7 +195,7 @@ OR.export=function(result,controls){
   }
  }catch(e){return Promise.reject(e)}
  var filename='تقرير_مطابقة_الأرصدة_الافتتاحية_v6.xlsx';
- var saveHandlePromise=requestSaveHandle(filename);
+ var saveHandlePromise=requestSaveHandle();
  return new Promise(function(resolve,reject){
   try{
    var w=startWorker(),id=nextId++;
