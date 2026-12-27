@@ -1,5 +1,6 @@
 import sys
 import tempfile
+from decimal import Decimal
 import zipfile
 from pathlib import Path
 
@@ -69,7 +70,8 @@ def test_numeric_parser_is_conservative():
     assert parse_date_or_number("1,234", "auto")[0] == "text"
     assert parse_date_or_number("000123")[0] == "text"
     assert parse_date_or_number("123456789012")[0] == "text"
-    assert parse_date_or_number("25.50%")[0:2] == ("number", 0.255)
+    assert parse_date_or_number("25.50%")[0] == "number"
+    assert parse_date_or_number("25.50%")[1] == Decimal("0.255")
 
 
 def test_numeric_parser_keeps_decimal_precision_without_float_conversion():
