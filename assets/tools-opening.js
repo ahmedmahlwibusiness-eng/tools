@@ -42,12 +42,6 @@ function money(cents){
 function net(r){return r?money(r.net):'—'}
 function workbookName(file){return String(file.name||'ملف').replace(/\.[^.]+$/,'')}
 function sourceLabel(file,index){
- var n=OR.norm(workbookName(file));
- if(n.indexOf('عدن')>=0)return'عدن';
- if(n.indexOf('حضرموت')>=0)return'حضرموت';
- if(n.indexOf('صنعاء')>=0)return'صنعاء';
- if(n.indexOf('حديده')>=0||n.indexOf('الحديده')>=0)return'الحديدة';
- if(n.indexOf('تعز')>=0)return'تعز';
  return workbookName(file)||('ملف مقارنة '+(index+1));
 }
 function openingTool(node){
@@ -111,10 +105,12 @@ function openingTool(node){
   setBusy(true,'جارٍ قراءة ملفات الحسابات المقارنة…');
   resultBox.hidden=true;st.result=null;
   try{
-   var parsed=[];
+   var parsed=[],sourceCounts=Object.create(null);
    for(var i=0;i<files.length;i++){
-    var region=sourceLabel(files[i],i);
-    var item=await readOne(files[i],'new',region);
+    var base=sourceLabel(files[i],i),sourceNo=(sourceCounts[base]||0)+1;
+    sourceCounts[base]=sourceNo;
+    var source=sourceNo===1?base:(base+' ('+sourceNo+')');
+    var item=await readOne(files[i],'new',source);
     if(!item.records.length)throw new Error('لم أجد حسابات قابلة للقراءة في ملف '+files[i].name+'. تحقق من عناوين الأعمدة.');
     parsed.push(item);
    }
@@ -146,7 +142,7 @@ function openingTool(node){
   if(!st.sources.length)return toast('اختر ملفاً واحداً على الأقل للمقارنة.');
   var old=st.old.records,newer=[];
   st.sources.forEach(function(f){newer=newer.concat(f.records)});
-  if(!newer.length)return toast('لا توجد حسابات في ملفات النظام الجديد.');
+  if(!newer.length)return toast('لا توجد حسابات في ملفات المقارنة.');
   /* توحيد معرّفات السجلات بعد جمع جميع الملفات المقارنة. */
   OR.assignUniqueIds(old,newer);
   if(!window.TG_OPENING_PYTHON||typeof window.TG_OPENING_PYTHON.match!=='function'){
@@ -208,7 +204,7 @@ function openingTool(node){
   resultBox.appendChild(el('p',{class:'tgt-stat',text:'اكتملت المطابقة باستخدام خوارزمية Python v6 الأصلية. الحسابات الرقابية مستبعدة من المقارنة التفصيلية وتظهر في تقرير تدقيق مستقل.'}));
   resultBox.appendChild(el('div',{class:'rc-stats'},[
    el('div',{},[el('b',{text:String(s.oldCount)}),'حسابات النظام القديم']),
-   el('div',{},[el('b',{text:String(s.newCount)}),'حسابات النظام الجديد']),
+   el('div',{},[el('b',{text:String(s.newCount)}),'حسابات الملفات المقارنة']),
    el('div',{},[el('b',{text:String(s.exact+s.renamed+s.aggregate)}),'حسابات متطابقة']),
    el('div',{},[el('b',{text:String(s.difference)}),'فوارق رصيد']),
    el('div',{},[el('b',{text:String(u.old.length+u.fresh.length)}),'حسابات بلا مقابل']),
@@ -276,7 +272,7 @@ function openingTool(node){
     return[(o[0]||n[0]||{}).category||'',n.map(function(x){return x.region}).join(' + '),' '+((o[0]||n[0]||{}).currency||''),o.map(function(x){return x.name}).join(' + '),money(on),n.map(function(x){return x.name}).join(' + '),money(nn),money(on-nn),p.status,p.note];
    })));
   }else if(st.tab==='controls'){
-   body.appendChild(panelTable(['المصدر','الإقليم','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','البيان'],controls.map(function(x){
+   body.appendChild(panelTable(['المصدر','المصدر / الملف','الورقة','رقم الحساب','اسم الحساب','العملة','مدين الرقابي','مدين التفصيلي','فرق المدين','دائن الرقابي','دائن التفصيلي','فرق الدائن','صافي الرقابي','صافي التفصيلي','فرق الصافي','سلامة القراءة','البيان'],controls.map(function(x){
     return[x.source,x.region,x.sheet,x.code,x.name,x.currency,
      money(x.mainDebit),money(x.detailDebit),money(x.debitDifference),
      money(x.mainCredit),money(x.detailCredit),money(x.creditDifference),
@@ -303,7 +299,7 @@ function openingTool(node){
   card.textContent='';
   card.appendChild(el('div',{class:'tgt-opts'},[
    el('b',{text:'مطابقة الأرصدة الافتتاحية'}),
-   el('span',{class:'tgt-note',text:'استيراد جميع الأوراق ومقارنة حسابات النظام القديم مع ملفات عدة أقاليم.'})
+   el('span',{class:'tgt-note',text:'استيراد جميع الأوراق ومقارنة حسابات النظام القديم مع أي ملف أو ملفات Excel للحسابات.'})
   ]));
   card.appendChild(el('div',{class:'rc-files'},[oldSection,newSection]));
   card.appendChild(el('div',{class:'tgt-row'},[
