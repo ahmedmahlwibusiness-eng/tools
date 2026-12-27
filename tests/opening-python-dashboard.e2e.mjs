@@ -62,7 +62,8 @@ try {
   assert.equal(summary.oldRows,1);
   assert.equal(summary.newRows,6);
   assert.equal(summary.summaryRows,1);
-  assert.deepEqual(summary.regionRows,{ "عدن":6 });
+  assert.deepEqual(summary.regionRows,{ "كشف_مقارنة_الحسابات":6 });
+  assert.deepEqual(summary.sourceSheetNames,{ "كشف_مقارنة_الحسابات":"ملف كشف_مقارنة_الحسابات" });
   assert.ok(summary.sheets>=13);
   assert.ok(linkInfo.href);
   assert.match(linkInfo.name,/v6\.xlsx$/);
