@@ -33,6 +33,26 @@ function addFallbackDownload(blob,filename){
  node.appendChild(document.createTextNode(' '));
  node.appendChild(link);
 }
+async function verifyWorkbookBlob(blob,summary){
+ var expected=Number(summary&&summary.bytes||0);
+ if(!expected||blob.size!==expected)throw new Error('حجم ملف التنزيل لا يطابق ملف Excel الذي أنشأه Python. أُوقف التنزيل لمنع حفظ ملف تالف.');
+ var head=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+ if(head.length!==4||head[0]!==0x50||head[1]!==0x4b||head[2]!==0x03||head[3]!==0x04){
+  throw new Error('محتوى الملف ليس حزمة Excel XLSX صالحة (توقيع ZIP غير موجود). أُوقف التنزيل.');
+ }
+ var tail=new Uint8Array(await blob.slice(Math.max(0,blob.size-65557)).arrayBuffer());
+ var hasEnd=false;
+ for(var i=tail.length-22;i>=Math.max(0,tail.length-65557);i--){
+  if(tail[i]===0x50&&tail[i+1]===0x4b&&tail[i+2]===0x05&&tail[i+3]===0x06){hasEnd=true;break}
+ }
+ if(!hasEnd)throw new Error('نهاية حزمة Excel غير مكتملة؛ أُوقف التنزيل.');
+ if(summary&&summary.sha256&&g.crypto&&g.crypto.subtle){
+  var digest=await g.crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+  var actual=Array.from(new Uint8Array(digest)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+  if(actual!==summary.sha256)throw new Error('بصمة ملف Excel بعد نقله من Python لا تطابق الملف الأصلي. أُوقف التنزيل.');
+ }
+ return true;
+}
 function requestSaveHandle(filename){
  if(typeof g.showSaveFilePicker!=='function')return Promise.resolve(null);
  try{
@@ -136,6 +156,7 @@ function startWorker(){
     var detail=(summary.sheets||0)+' ورقة، '+(summary.charts||0)+' رسوم أصلية، '+(summary.validations||0)+' قوائم منسدلة، '+(summary.formulas||0).toLocaleString('en-US')+' معادلة.';
     var savePromise=item.saveHandlePromise||Promise.resolve(null);
     savePromise.then(async function(handle){
+     await verifyWorkbookBlob(blob,summary);
      if(handle){
       try{
        await writeWorkbook(handle,blob);
