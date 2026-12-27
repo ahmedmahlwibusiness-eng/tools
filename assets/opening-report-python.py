@@ -1631,19 +1631,25 @@ def _browser_match_coverage(results, old_count, new_count):
     duplicate_new = sorted(index for index, count in new_counts.items() if count > 1)
     matched_old = set(old_counts)
     matched_new = set(new_counts)
-    missing_old = sorted(set(range(old_count)) - matched_old)
-    missing_new = sorted(set(range(new_count)) - matched_new)
-    ok = not duplicate_old and not duplicate_new and not missing_old and not missing_new
+    expected_old = set(range(old_count))
+    expected_new = set(range(new_count))
+    missing_old = sorted(expected_old - matched_old)
+    missing_new = sorted(expected_new - matched_new)
+    extra_old = sorted(matched_old - expected_old)
+    extra_new = sorted(matched_new - expected_new)
+    ok = not duplicate_old and not duplicate_new and not missing_old and not missing_new and not extra_old and not extra_new
     return {
         'ok': ok,
-        'oldAccounted': len(matched_old),
+        'oldAccounted': len(matched_old & expected_old),
         'oldTotal': old_count,
-        'newAccounted': len(matched_new),
+        'newAccounted': len(matched_new & expected_new),
         'newTotal': new_count,
         'duplicateOld': duplicate_old,
         'duplicateNew': duplicate_new,
         'missingOld': missing_old,
         'missingNew': missing_new,
+        'extraOld': extra_old,
+        'extraNew': extra_new,
     }
 
 
@@ -1696,10 +1702,32 @@ def _prepare_browser_data(payload):
 
     results = run_matching(engine_old, engine_new)
 
-    # Map the original engine indexes back to the complete source arrays.
+    # Resolve matcher IDs through an explicit map instead of assuming they are
+    # list offsets. This keeps the source-row identity stable if the matcher
+    # later changes its internal ID representation.
+    old_source_position = {record['id']: position for record, position in zip(engine_old, valid_old_positions)}
+    new_source_position = {record['id']: position for record, position in zip(engine_new, valid_new_positions)}
+    unknown_old_ids, unknown_new_ids = [], []
     for row in results:
-        row['old_ids'] = [valid_old_positions[i] for i in row.get('old_ids', [])]
-        row['new_ids'] = [valid_new_positions[i] for i in row.get('new_ids', [])]
+        mapped_old = []
+        for matcher_id in row.get('old_ids', []):
+            if matcher_id not in old_source_position:
+                unknown_old_ids.append(matcher_id)
+            else:
+                mapped_old.append(old_source_position[matcher_id])
+        mapped_new = []
+        for matcher_id in row.get('new_ids', []):
+            if matcher_id not in new_source_position:
+                unknown_new_ids.append(matcher_id)
+            else:
+                mapped_new.append(new_source_position[matcher_id])
+        row['old_ids'] = mapped_old
+        row['new_ids'] = mapped_new
+    if unknown_old_ids or unknown_new_ids:
+        raise ValueError(
+            'أعاد محرك Python معرّفات غير موجودة في سجلات المصدر: '
+            f'قديم={unknown_old_ids[:8]}، جديد={unknown_new_ids[:8]}.'
+        )
 
     # Invalid amounts and unknown currencies remain visible as unmatched records;
     # they are never allowed to create an automatic match.
@@ -1736,9 +1764,44 @@ def _prepare_browser_data(payload):
         x['old_code'] or x['new_code'],
     ))
     coverage = _browser_match_coverage(results, len(old), len(fresh))
+    if coverage['duplicateOld'] or coverage['duplicateNew'] or coverage['extraOld'] or coverage['extraNew']:
+        raise ValueError(
+            'فشل تدقيق سلامة ربط نتائج Python v6: '
+            f"تكرار قديم={coverage['duplicateOld'][:8]}، "
+            f"تكرار جديد={coverage['duplicateNew'][:8]}، "
+            f"معرّفات قديمة زائدة={coverage['extraOld'][:8]}، "
+            f"معرّفات جديدة زائدة={coverage['extraNew'][:8]}."
+        )
+
+    # Never drop a parsed row when the matcher leaves it unreferenced.
+    # Keep it as unmatched and make the exception visible in its note.
+    for position in coverage['missingOld']:
+        record = old[position]
+        results.append({
+            'cat': record['cat'], 'region': 'لم يرحل', 'cur': record['cur'],
+            'old_code': record['code'], 'old_name': record['name'],
+            'old_dr': record['dr'], 'old_cr': record['cr'],
+            'new_code': '', 'new_name': '', 'new_dr': 0.0, 'new_cr': 0.0,
+            'cls': 'لم يرحل',
+            'note': 'لم يُرجع محرك Python v6 هذا السجل ضمن مجموعة؛ أُظهر منفرداً حفاظاً على التغطية.',
+            'old_ids': [position], 'new_ids': [],
+        })
+    for position in coverage['missingNew']:
+        record = fresh[position]
+        results.append({
+            'cat': record['cat'], 'region': format_region_label({record.get('region', '')}),
+            'cur': record['cur'], 'old_code': '', 'old_name': '',
+            'old_dr': 0.0, 'old_cr': 0.0,
+            'new_code': record['code'], 'new_name': record['name'],
+            'new_dr': record['dr'], 'new_cr': record['cr'],
+            'cls': 'في الجديد فقط',
+            'note': 'لم يُرجع محرك Python v6 هذا السجل ضمن مجموعة؛ أُظهر منفرداً حفاظاً على التغطية.',
+            'old_ids': [], 'new_ids': [position],
+        })
+    coverage = _browser_match_coverage(results, len(old), len(fresh))
     if not coverage['ok']:
         raise ValueError(
-            'فشل تدقيق تغطية المطابقة Python v6: '
+            'فشل تدقيق تغطية المطابقة Python v6 بعد استكمال السجلات غير المحسوبة: '
             f"قديم {coverage['oldAccounted']}/{coverage['oldTotal']}، "
             f"جديد {coverage['newAccounted']}/{coverage['newTotal']}."
         )
