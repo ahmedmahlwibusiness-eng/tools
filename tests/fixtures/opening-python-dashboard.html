@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اختبار لوحة Python</title></head>
 <body>
 <div class="tgt-card"><p class="tgt-note" role="status">جاهز للاختبار</p></div>
-<script src="/assets/engine-opening.js?v=9"></script>
+<script src="/assets/engine-opening.js?v=10"></script>
 <script>
 window.TG = {
   dl: function(blob, name) {
@@ -31,13 +31,25 @@ window.runDashboardTest = async function() {
       row:3,debit:0,credit:1110000,net:-1110000,glCode:"12025",glName:"سلف دائمة للموظف",amountValid:true,currencyKnown:true
     }
   ];
+  const matched = await window.TG_OPENING_PYTHON.match([old],fresh);
+  if (!matched.ok || matched.summary.matched !== 1 || matched.summary.results !== 1) {
+    throw new Error("Python v6 did not group the split advance records: " + JSON.stringify(matched.summary));
+  }
+  const oldById = {O0:old}, newById = {N0:fresh[0],N1:fresh[1]};
+  const usedOld = {}, usedNew = {};
+  const matches = matched.matches.map(pair => {
+    const oldRows = pair.oldIds.map(id=>oldById[id]).filter(Boolean);
+    const newRows = pair.newIds.map(id=>newById[id]).filter(Boolean);
+    oldRows.forEach(row=>usedOld[row.id]=true);
+    newRows.forEach(row=>usedNew[row.id]=true);
+    return {old:oldRows,fresh:newRows,status:pair.status,note:pair.note};
+  });
   const result = {
-    old:[old],fresh,
-    matches:[{old:[old],fresh: fresh,status:"مطابق إجمالاً",note:"اختبار تجميع"}],
-    review:[],usedOld:{O0:true},usedNew:{N0:true,N1:true},
+    old:[old],fresh,matches,review:[],usedOld,usedNew,
     pendingOld:{},pendingNew:{},warnings:[],controls:[]
   };
-  return await OR.export(result,[]);
+  const exported = await OR.export(result,[]);
+  return Object.assign({},exported,{matcher:matched.summary});
 };
 </script>
 </body>
