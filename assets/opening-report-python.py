@@ -1591,24 +1591,184 @@ def main():
 
 
 def _browser_record(item, side, index):
-    dr=Decimal(str(item.get('debit',0)))/Decimal('100')
-    cr=Decimal(str(item.get('credit',0)))/Decimal('100')
-    net=Decimal(str(item.get('net',0)))/Decimal('100')
-    name=str(item.get('name') or '')
-    row={'id':index,'cat':str(item.get('category') or 'أخرى'),
-         'source_sheet':str(item.get('sheet') or ''),'code':str(item.get('code') or ''),
-         'name':name,'cur':str(item.get('currency') or ''),
-         'dr_raw':float(dr),'cr_raw':float(cr),'dr':float(dr),'cr':float(cr),
-         'net_raw':float(net),'net_r':float(net),'both_sides':bool(dr and cr),
-         'nb':norm_basic(name),'core':' '.join(norm_core_tokens(name)),
-         'amountValid':item.get('amountValid') is not False,
-         'currencyKnown':item.get('currencyKnown') is not False}
-    if side=='new':
-        row.update({'region':str(item.get('region') or 'غير محدد'),
-                    'gl_code':str(item.get('glCode') or ''),
-                    'gl_name':str(item.get('glName') or name)})
-    return row
+    dr = Decimal(str(item.get('debit', 0))) / Decimal('100')
+    cr = Decimal(str(item.get('credit', 0))) / Decimal('100')
+    net = Decimal(str(item.get('net', 0))) / Decimal('100')
+    name = str(item.get('name') or '')
+    record = {
+        'id': index,
+        '_source_id': str(item.get('id', index)),
+        'cat': str(item.get('category') or 'أخرى'),
+        'source_sheet': str(item.get('sheet') or ''),
+        'code': str(item.get('code') or ''),
+        'name': name,
+        'cur': str(item.get('currency') or ''),
+        'dr_raw': float(dr), 'cr_raw': float(cr),
+        'dr': r2(dr), 'cr': r2(cr),
+        'net_raw': float(net), 'net_r': r2(net),
+        'both_sides': bool(dr and cr),
+        'nb': norm_basic(name),
+        'core': ' '.join(norm_core_tokens(name)),
+        'gl_code': str(item.get('glCode') or item.get('code') or ''),
+        'gl_name': str(item.get('glName') or name),
+        'amountValid': item.get('amountValid') is not False,
+        'currencyKnown': item.get('currencyKnown') is not False,
+    }
+    if side == 'new':
+        record['region'] = str(item.get('region') or 'غير محدد')
+    return record
 
+
+def _browser_match_coverage(results, old_count, new_count):
+    used_old = [i for row in results for i in row.get('old_ids', [])]
+    used_new = [i for row in results for i in row.get('new_ids', [])]
+    duplicate_old = sorted({i for i in used_old if used_old.count(i) > 1})
+    duplicate_new = sorted({i for i in used_new if used_new.count(i) > 1})
+    missing_old = sorted(set(range(old_count)) - set(used_old))
+    missing_new = sorted(set(range(new_count)) - set(used_new))
+    ok = not duplicate_old and not duplicate_new and not missing_old and not missing_new
+    return {
+        'ok': ok,
+        'oldAccounted': len(set(used_old)),
+        'oldTotal': old_count,
+        'newAccounted': len(set(used_new)),
+        'newTotal': new_count,
+        'duplicateOld': duplicate_old,
+        'duplicateNew': duplicate_new,
+        'missingOld': missing_old,
+        'missingNew': missing_new,
+    }
+
+
+def _prepare_browser_data(payload):
+    old_src = payload.get('old') or []
+    new_src = payload.get('fresh') or []
+    old = [_browser_record(x, 'old', i) for i, x in enumerate(old_src)]
+    fresh = [_browser_record(x, 'new', i) for i, x in enumerate(new_src)]
+
+    # The reference v6 loader sorts old ledgers by category, currency and account code.
+    old.sort(key=lambda x: (
+        CAT_ORDER.index(x['cat']) if x['cat'] in CAT_ORDER else 99,
+        x['cur'], x['code'],
+    ))
+    # Preserve source order within each region, but make the standard input order
+    # deterministic (Hadhramaut first, then Aden), as in the desktop v6 pipeline.
+    region_priority = {'حضرموت': 0, 'عدن': 1}
+    fresh = [
+        item for _, item in sorted(
+            enumerate(fresh),
+            key=lambda pair: (region_priority.get(pair[1].get('region'), 2), pair[0]),
+        )
+    ]
+
+    for index, record in enumerate(old):
+        record['id'] = index
+    for index, record in enumerate(fresh):
+        record['id'] = index
+
+    valid_old_positions = [
+        i for i, record in enumerate(old)
+        if record.get('amountValid', True) and record.get('currencyKnown', True) and record.get('cur')
+    ]
+    valid_new_positions = [
+        i for i, record in enumerate(fresh)
+        if record.get('amountValid', True) and record.get('currencyKnown', True) and record.get('cur')
+    ]
+
+    engine_old, engine_new = [], []
+    for position in valid_old_positions:
+        record = dict(old[position])
+        record['id'] = len(engine_old)
+        engine_old.append(record)
+    for position in valid_new_positions:
+        record = dict(fresh[position])
+        record['id'] = len(engine_new)
+        engine_new.append(record)
+
+    results = run_matching(engine_old, engine_new)
+
+    # Map the original engine indexes back to the complete source arrays.
+    for row in results:
+        row['old_ids'] = [valid_old_positions[i] for i in row.get('old_ids', [])]
+        row['new_ids'] = [valid_new_positions[i] for i in row.get('new_ids', [])]
+
+    # Invalid amounts and unknown currencies remain visible as unmatched records;
+    # they are never allowed to create an automatic match.
+    for position, record in enumerate(old):
+        if position in valid_old_positions:
+            continue
+        reason = 'مبلغ غير مقروء' if not record.get('amountValid', True) else 'عملة غير معروفة أو غير محددة'
+        results.append({
+            'cat': record['cat'], 'region': 'لم يرحل', 'cur': record['cur'],
+            'old_code': record['code'], 'old_name': record['name'],
+            'old_dr': record['dr'], 'old_cr': record['cr'],
+            'new_code': '', 'new_name': '', 'new_dr': 0.0, 'new_cr': 0.0,
+            'cls': 'لم يرحل', 'note': f'استُبعد من المطابقة الآلية: {reason}.',
+            'old_ids': [position], 'new_ids': [],
+        })
+    for position, record in enumerate(fresh):
+        if position in valid_new_positions:
+            continue
+        reason = 'مبلغ غير مقروء' if not record.get('amountValid', True) else 'عملة غير معروفة أو غير محددة'
+        results.append({
+            'cat': record['cat'], 'region': format_region_label({record.get('region', '')}),
+            'cur': record['cur'], 'old_code': '', 'old_name': '',
+            'old_dr': 0.0, 'old_cr': 0.0,
+            'new_code': record['code'], 'new_name': record['name'],
+            'new_dr': record['dr'], 'new_cr': record['cr'],
+            'cls': 'في الجديد فقط', 'note': f'استُبعد من المطابقة الآلية: {reason}.',
+            'old_ids': [], 'new_ids': [position],
+        })
+
+    results.sort(key=lambda x: (
+        CAT_ORDER.index(x['cat']) if x['cat'] in CAT_ORDER else 99,
+        CUR_ORDER.index(x['cur']) if x['cur'] in CUR_ORDER else 99,
+        CLS_ORDER.index(x['cls']) if x['cls'] in CLS_ORDER else 99,
+        x['old_code'] or x['new_code'],
+    ))
+    coverage = _browser_match_coverage(results, len(old), len(fresh))
+    if not coverage['ok']:
+        raise ValueError(
+            'فشل تدقيق تغطية المطابقة Python v6: '
+            f"قديم {coverage['oldAccounted']}/{coverage['oldTotal']}، "
+            f"جديد {coverage['newAccounted']}/{coverage['newTotal']}."
+        )
+    return old, fresh, results, coverage
+
+
+def _browser_match_summary(results):
+    counts = defaultdict(int)
+    for row in results:
+        counts[row['cls']] += 1
+    matched = sum(counts[key] for key in ('مطابق تماماً', 'مطابق باختلاف الاسم', 'مطابق إجمالاً'))
+    return {
+        'results': len(results),
+        'matched': matched,
+        'matchRate': round(matched / len(results) * 100, 2) if results else 0.0,
+        'statusCounts': dict(counts),
+    }
+
+
+def match_payload_json(payload_json):
+    payload = json.loads(payload_json) if isinstance(payload_json, str) else payload_json
+    old, fresh, results, coverage = _prepare_browser_data(payload)
+    matches = []
+    for row in results:
+        matches.append({
+            'oldIds': [old[i]['_source_id'] for i in row.get('old_ids', [])],
+            'newIds': [fresh[i]['_source_id'] for i in row.get('new_ids', [])],
+            'status': row['cls'],
+            'note': row.get('note', ''),
+            'kind': 'python-v6',
+            'confidence': 'مرجعي',
+        })
+    return json.dumps({
+        'ok': True,
+        'matches': matches,
+        'coverage': coverage,
+        'summary': _browser_match_summary(results),
+        'matcher': 'Python v6',
+    }, ensure_ascii=False)
 
 def _add_browser_audits(path,payload,old_records,new_records):
     wb=openpyxl.load_workbook(path)
@@ -1691,39 +1851,49 @@ def _add_browser_audits(path,payload,old_records,new_records):
     wb.save(path)
 
 
-def build_report_from_payload(payload_json,out_path):
-    payload=json.loads(payload_json) if isinstance(payload_json,str) else payload_json
-    old_src=payload.get('old') or [];new_src=payload.get('fresh') or []
-    old=[_browser_record(x,'old',i) for i,x in enumerate(old_src)]
-    fresh=[_browser_record(x,'new',i) for i,x in enumerate(new_src)]
-    om={str(x.get('id')):r for x,r in zip(old_src,old)}
-    nm={str(x.get('id')):r for x,r in zip(new_src,fresh)}
-    results=[]
-    for p in payload.get('matches') or []:
-        ol=[om[str(i)] for i in p.get('oldIds') or [] if str(i) in om]
-        nl=[nm[str(i)] for i in p.get('newIds') or [] if str(i) in nm]
-        base=(ol or nl or [{}])[0]
-        regs={x.get('region','') for x in nl if x.get('region')}
-        results.append({'cat':base.get('cat','أخرى'),'region':format_region_label(regs),
-            'cur':base.get('cur',''),'old_code':' + '.join(x['code'] for x in ol),
-            'old_name':' + '.join(x['name'] for x in ol),
-            'old_dr':round(sum(x['dr'] for x in ol),2),'old_cr':round(sum(x['cr'] for x in ol),2),
-            'new_code':' + '.join(x['code'] for x in nl),'new_name':' + '.join(x['name'] for x in nl),
-            'new_dr':round(sum(x['dr'] for x in nl),2),'new_cr':round(sum(x['cr'] for x in nl),2),
-            'cls':p.get('status',''),'note':p.get('note',''),
-            'old_ids':[x['id'] for x in ol],'new_ids':[x['id'] for x in nl]})
-    controls=[]
+def build_report_from_payload(payload_json, out_path):
+    payload = json.loads(payload_json) if isinstance(payload_json, str) else payload_json
+    old, fresh, results, coverage = _prepare_browser_data(payload)
+
+    controls = []
     for c in payload.get('controls') or []:
-        controls.append((c.get('source',''),c.get('region','')+' — '+c.get('sheet',''),
-            c.get('code',''),c.get('name',''),c.get('currency',''),
-            float(Decimal(str(c.get('mainNet',0)))/100),
-            float(Decimal(str(c.get('detailNet',0)))/100),c.get('note','')))
-    regions=sorted({x.get('region','') for x in fresh if x.get('region')})
-    build_excel_report(old,fresh,results,controls,regions,out_path)
-    _add_browser_audits(out_path,payload,old,fresh)
-    message=verify_saved_xlsx(out_path)
-    check=openpyxl.load_workbook(out_path,data_only=False)
-    formulas=sum(1 for ws in check.worksheets for row in ws.iter_rows() for cell in row if cell.data_type=='f')
-    return json.dumps({'ok':True,'sheets':len(check.sheetnames),'charts':len(check['لوحة المعلومات']._charts),
-        'validations':len(check['لوحة المعلومات'].data_validations.dataValidation),
-        'formulas':formulas,'results':len(results),'regions':regions,'message':message},ensure_ascii=False)
+        controls.append((
+            c.get('source', ''),
+            c.get('region', '') + ' — ' + c.get('sheet', ''),
+            c.get('code', ''),
+            c.get('name', ''),
+            c.get('currency', ''),
+            float(Decimal(str(c.get('mainNet', 0))) / 100),
+            float(Decimal(str(c.get('detailNet', 0))) / 100),
+            c.get('note', ''),
+        ))
+
+    regions = sorted({x.get('region', '') for x in fresh if x.get('region')})
+    build_excel_report(old, fresh, results, controls, regions, out_path)
+
+    audit_payload = dict(payload)
+    audit_payload['coverage'] = coverage
+    _add_browser_audits(out_path, audit_payload, old, fresh)
+
+    message = verify_saved_xlsx(out_path)
+    check = openpyxl.load_workbook(out_path, data_only=False)
+    formulas = sum(
+        1 for ws in check.worksheets for row in ws.iter_rows()
+        for cell in row if cell.data_type == 'f'
+    )
+    summary = _browser_match_summary(results)
+    return json.dumps({
+        'ok': True,
+        'sheets': len(check.sheetnames),
+        'charts': len(check['لوحة المعلومات']._charts),
+        'validations': len(check['لوحة المعلومات'].data_validations.dataValidation),
+        'formulas': formulas,
+        'results': summary['results'],
+        'matched': summary['matched'],
+        'matchRate': summary['matchRate'],
+        'statusCounts': summary['statusCounts'],
+        'matcher': 'Python v6',
+        'regions': regions,
+        'coverage': coverage,
+        'message': message,
+    }, ensure_ascii=False)
