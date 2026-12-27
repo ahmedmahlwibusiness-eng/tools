@@ -36,8 +36,9 @@ const server = http.createServer(async (req,res) => {
 await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
 const address = server.address();
 const browser = await chromium.launch({headless:true});
+const context = await browser.newContext({acceptDownloads:true});
 try {
-  const page = await browser.newPage();
+  const page = await context.newPage();
   page.setDefaultTimeout(240000);
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
@@ -46,17 +47,29 @@ try {
     {waitUntil:"domcontentloaded"}
   );
   const summary = await page.evaluate(async()=>await window.runDashboardTest());
-  const download = await page.evaluate(()=>window.__download);
+  const link = page.locator('[data-tg-excel-download]');
+  await link.waitFor({state:"visible"});
+  const linkInfo = await link.evaluate(a=>({name:a.download,text:a.textContent,href:!!a.href}));
   assert.equal(summary.ok,true);
   assert.equal(summary.charts,3);
   assert.equal(summary.validations,4);
   assert.ok(summary.formulas>1000);
   assert.ok(summary.sheets>=13);
-  assert.ok(download && download.size>10000);
-  assert.match(download.name,/v6\.xlsx$/);
+  assert.ok(linkInfo.href);
+  assert.match(linkInfo.name,/v6\.xlsx$/);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    link.click()
+  ]);
+  assert.match(download.suggestedFilename(),/v6\.xlsx$/);
+  const downloadPath = await download.path();
+  const downloadStat = await fs.stat(downloadPath);
+  assert.ok(downloadStat.size>10000);
   assert.deepEqual(errors,[]);
-  process.stdout.write(JSON.stringify({summary,download,errors},null,2)+"\n");
+  const result = {summary,linkInfo,download:{name:download.suggestedFilename(),size:downloadStat.size},errors};
+  process.stdout.write(JSON.stringify(result,null,2)+"\n");
 } finally {
+  await context.close();
   await browser.close();
   await new Promise(resolve => server.close(resolve));
 }
