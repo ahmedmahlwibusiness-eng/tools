@@ -431,3 +431,29 @@ def test_pyodide_shared_namespace_keeps_sheet_date_helpers_after_pdfplumber_load
     assert prepared["sheets"][0]["date_order"] == "dmy"
     assert prepared["sheets"][0]["date_columns"] == [0]
     assert prepared["review_count"] == 0
+
+
+
+def test_currency_column_is_kept_per_row_and_not_inferred_from_first_value():
+    result = assign_page_currencies({
+        "pages": [{
+            "page": 1,
+            "heading_text": "كشف حساب",
+            "table_data": [{
+                "table_index": 1,
+                "heading_text": "جدول الحركات",
+                "rows": [
+                    ["التاريخ", "البيان", "العملة", "مدين"],
+                    ["05/01/2026", "حركة بالدولار", "USD", "10.00"],
+                    ["06/01/2026", "حركة بالريال", "YER", "20.00"],
+                ],
+                "row_sources": [[], [], []],
+            }],
+        }],
+        "include_currency": True,
+    })
+    table = result["pages"][0]["table_data"][0]
+    assert table["currency"] == "غير محددة"
+    assert table["currency_status"] == "unknown"
+    assert table["rows"][1][2] == "USD"
+    assert table["rows"][2][2] == "YER"
