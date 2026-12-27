@@ -31,6 +31,8 @@ import os
 import re
 import sys
 import zipfile
+import time
+from functools import lru_cache
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 from difflib import SequenceMatcher
@@ -147,6 +149,7 @@ def parse_amount(val) -> float:
         return 0.0
 
 
+@lru_cache(maxsize=100000)
 def norm_basic(s: str) -> str:
     if not s:
         return ''
@@ -171,12 +174,14 @@ def normalize_currency(raw) -> str:
     return key_up
 
 
+@lru_cache(maxsize=100000)
 def norm_clean(s: str) -> str:
     s = re.sub(r'\b\d{7,}\b', ' ', norm_basic(s))
     s = re.sub(r'[/\\\-–—_\(\)\[\]\+\.,،:؛"\'\*]+', ' ', s)
     return re.sub(r'\s+', ' ', s).strip()
 
 
+@lru_cache(maxsize=100000)
 def norm_core_tokens(s: str) -> list:
     toks = norm_clean(s).split()
     core = [t for t in toks if t not in PREFIX_WORDS and len(t) > 1]
@@ -187,6 +192,7 @@ def shared_token_count(s1: str, s2: str) -> int:
     return len(set(norm_core_tokens(s1)) & set(norm_core_tokens(s2)))
 
 
+@lru_cache(maxsize=100000)
 def name_sim(s1: str, s2: str) -> float:
     c1, c2 = norm_clean(s1), norm_clean(s2)
     if not c1 or not c2:
@@ -208,6 +214,37 @@ def name_sim(s1: str, s2: str) -> float:
     )
 
 
+@lru_cache(maxsize=100000)
+def name_sim_upper_bound(s1: str, s2: str) -> float:
+    """Safe upper bound for name_sim; never removes a possible threshold match."""
+    c1, c2 = norm_clean(s1), norm_clean(s2)
+    if not c1 or not c2:
+        return 0.0
+    if c1 == c2:
+        return 1.0
+    t1, t2 = norm_core_tokens(s1), norm_core_tokens(s2)
+    set1, set2 = set(t1), set(t2)
+    shared = len(set1 & set2)
+    token_score = (
+        0.5 * shared / min(len(set1), len(set2))
+        + 0.5 * shared / len(set1 | set2)
+    ) if (set1 and set2) else 0.0
+
+    def ratio_upper(a, b):
+        if not a or not b or not (set(a) & set(b)):
+            return 0.0
+        return 2.0 * min(len(a), len(b)) / (len(a) + len(b))
+
+    return max(
+        ratio_upper(c1, c2),
+        ratio_upper(' '.join(t1), ' '.join(t2)),
+        ratio_upper(' '.join(sorted(t1)), ' '.join(sorted(t2))),
+        ratio_upper(''.join(t1), ''.join(t2)),
+        token_score,
+    )
+
+
+@lru_cache(maxsize=100000)
 def first_name_compatible(s1: str, s2: str) -> bool:
     t1, t2 = norm_core_tokens(s1), norm_core_tokens(s2)
     if not t1 or not t2:
@@ -221,6 +258,7 @@ def first_name_compatible(s1: str, s2: str) -> bool:
     return False
 
 
+@lru_cache(maxsize=100000)
 def last_name_compatible(s1: str, s2: str) -> bool:
     t1, t2 = norm_core_tokens(s1), norm_core_tokens(s2)
     if len(t1) < 2 or len(t2) < 2:
@@ -807,15 +845,15 @@ def run_matching(old_records: list, new_records: list) -> list:
     # [المرحلة 7] فوارق المخازن والمشاريع والحسابات عالية التشابه + حارس الاسم الأول واللقب + كشف تبديل الأرقام
     for o_kw, n_kw in INVENTORY_PAIRS:
         os_m = [o for o in old_records if o['id'] not in matched_old and o['cur'] == 'SAR' and 'مخزون' in o['nb'] and o_kw in o['nb']]
-        ns_m = [n for n in new_records if n['id'] not in matched_new and n['cur'] == 'SAR' and 'مخزون' in n['nb'] and n_kw in n['nb']]
+        ns_m = [n for n in all_new_by_cur['SAR'] if n['id'] not in matched_new and 'مخزون' in n['nb'] and n_kw in n['nb']]
         if len(os_m) == 1 and len(ns_m) == 1:
             add_match(os_m, ns_m, 'فرق في الرصيد', 'فرق تقييم مخزون بين النظامين')
 
     for o in old_records:
         if o['id'] in matched_old or o['cat'] != 'المشاريع':
             continue
-        for n in new_records:
-            if n['id'] in matched_new or n['cur'] != o['cur'] or 'مشروع' not in n['nb']:
+        for n in all_new_by_cur[o['cur']]:
+            if n['id'] in matched_new or 'مشروع' not in n['nb']:
                 continue
             if ('بيت المصنع' in o['nb'] and 'بيت المصنع' in n['nb']) or (
                 'استراحه' in o['nb'] and 'خلف' in o['nb'] and 'استراحه' in n['nb'] and 'خلف' in n['nb']
@@ -823,14 +861,22 @@ def run_matching(old_records: list, new_records: list) -> list:
                 add_match([o], [n], 'فرق في الرصيد', 'فرق في رصيد المشروع بين النظامين')
                 break
 
+    all_new_by_cur = defaultdict(list)
+    for record in new_records:
+        all_new_by_cur[record['cur']].append(record)
+
     diff_pairs, new_by_cur = [], build_new_idx()
     for o in old_records:
         if o['id'] in matched_old:
             continue
-        for n in new_by_cur[o['cur']]:
+        for n in all_new_by_cur[o['cur']]:
             if n['id'] in matched_new or (('مخزون' in o['nb']) != ('مخزون' in n['nb'])):
                 continue
-            sim, ad = name_sim(o['name'], n['name']), abs(o['net_r'] - n['net_r'])
+            ad = abs(o['net_r'] - n['net_r'])
+            threshold = 0.55 if ad <= 1.0 and abs(o['net_r']) >= 100 else 0.78
+            if name_sim_upper_bound(o['name'], n['name']) < threshold:
+                continue
+            sim = name_sim(o['name'], n['name'])
             if ad <= 1.0 and abs(o['net_r']) >= 100 and sim >= 0.55 and first_name_compatible(o['name'], n['name']):
                 diff_pairs.append((sim + 0.25, o, n))
             elif sim >= 0.78:
@@ -859,33 +905,47 @@ def run_matching(old_records: list, new_records: list) -> list:
     rem_new = [n for n in new_records if n['id'] not in matched_new]
 
     cross_cur_old_hint, cross_cur_new_hint = {}, {}
+    rem_new_by_balance = defaultdict(list)
+    for n in rem_new:
+        if abs(n['net_r']) >= 10:
+            rem_new_by_balance[int(round(n['net_r'] * 100))].append(n)
+
     for o in rem_old:
         if abs(o['net_r']) < 10:
             continue
-        for n in rem_new:
-            if o['cur'] == n['cur']:
-                continue
-            if abs(o['net_r'] - n['net_r']) <= 0.05 and name_sim(o['name'], n['name']) >= 0.78:
-                cross_cur_old_hint[o['id']] = f"اشتباه ترحيل بعملة مختلفة ({n['cur']} / {n['region']} / {n['code']})"
-                cross_cur_new_hint[n['id']] = f"اشتباه ترحيل بعملة مختلفة ({o['cur']} بالقديم / {o['code']})"
+        balance_key = int(round(o['net_r'] * 100))
+        for nearby_key in range(balance_key - 5, balance_key + 6):
+            for n in rem_new_by_balance.get(nearby_key, []):
+                if o['cur'] == n['cur']:
+                    continue
+                if abs(o['net_r'] - n['net_r']) <= 0.05 and name_sim(o['name'], n['name']) >= 0.78:
+                    cross_cur_old_hint[o['id']] = f"اشتباه ترحيل بعملة مختلفة ({n['cur']} / {n['region']} / {n['code']})"
+                    cross_cur_new_hint[n['id']] = f"اشتباه ترحيل بعملة مختلفة ({o['cur']} بالقديم / {o['code']})"
 
     rem_old_name_cnt = defaultdict(int)
     for o in rem_old:
         if o['core']:
             rem_old_name_cnt[(o['cur'], o['core'])] += 1
 
+    rem_matched_new_by_balance = defaultdict(list)
+    for row in results:
+        for source_id in row.get('new_ids', []):
+            record = new_records[source_id]
+            rem_matched_new_by_balance[(record['cur'], int(round(record['net_r'] * 100)))].append(record)
+
     for n in rem_new:
         note = 'موجود في النظام الجديد فقط'
         if n['id'] in cross_cur_new_hint:
             note = cross_cur_new_hint[n['id']]
         elif abs(n['net_r']) >= 10:
-            for res in results:
-                if res['cur'] == n['cur'] and res['new_ids']:
-                    for nid in res['new_ids']:
-                        nr = new_records[nid]
-                        if abs(nr['net_r'] - n['net_r']) <= 0.01 and name_sim(nr['name'], n['name']) >= 0.55:
-                            note = f"ازدواج ترحيل محتمل — نفس الرصيد مكرر مع ({nr['source_sheet']} / {nr['code']})"
-                            break
+            balance_key = int(round(n['net_r'] * 100))
+            for nearby_key in range(balance_key - 1, balance_key + 2):
+                for nr in rem_matched_new_by_balance.get((n['cur'], nearby_key), []):
+                    if abs(nr['net_r'] - n['net_r']) <= 0.01 and name_sim(nr['name'], n['name']) >= 0.55:
+                        note = f"ازدواج ترحيل محتمل — نفس الرصيد مكرر مع ({nr['source_sheet']} / {nr['code']})"
+                        break
+                if note != 'موجود في النظام الجديد فقط':
+                    break
         add_match([], [n], 'في الجديد فقط', note)
 
     for o in rem_old:
@@ -1825,8 +1885,10 @@ def _browser_match_summary(results):
 
 
 def match_payload_json(payload_json):
+    started = time.perf_counter()
     payload = json.loads(payload_json) if isinstance(payload_json, str) else payload_json
     old, fresh, results, coverage = _prepare_browser_data(payload)
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     matches = []
     for row in results:
         matches.append({
@@ -1841,8 +1903,9 @@ def match_payload_json(payload_json):
         'ok': True,
         'matches': matches,
         'coverage': coverage,
-        'summary': _browser_match_summary(results),
+        'summary': dict(_browser_match_summary(results), elapsedMs=elapsed_ms),
         'matcher': 'Python v6',
+        'elapsedMs': elapsed_ms,
     }, ensure_ascii=False)
 
 def _add_browser_audits(path,payload,old_records,new_records):
