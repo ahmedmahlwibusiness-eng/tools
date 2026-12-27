@@ -118,6 +118,7 @@ function buildPayload(result,controls){
   }}),
   warnings:result.warnings||[],
   reviews:reviews,
+  matcherSummary:result.matcherSummary||{},
   coverage:coverage
  };
 }
