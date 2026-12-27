@@ -1735,32 +1735,32 @@ def _browser_match_coverage(results, old_count, new_count):
     }
 
 
-def _prepare_browser_data(payload):
+def _browser_source_records(payload):
     old_src = payload.get('old') or []
     new_src = payload.get('fresh') or []
     old = [_browser_record(x, 'old', i) for i, x in enumerate(old_src)]
     fresh = [_browser_record(x, 'new', i) for i, x in enumerate(new_src)]
 
-    # The reference v6 loader sorts old ledgers by category, currency and account code.
     old.sort(key=lambda x: (
         CAT_ORDER.index(x['cat']) if x['cat'] in CAT_ORDER else 99,
         x['cur'], x['code'],
     ))
-    # Preserve source order within each region, but make the standard input order
-    # deterministic (Hadhramaut first, then Aden), as in the desktop v6 pipeline.
-    region_priority = {'حضرموت': 0, 'عدن': 1}
+    source_priority = {'حضرموت': 0, 'عدن': 1}
     fresh = [
         item for _, item in sorted(
             enumerate(fresh),
-            key=lambda pair: (region_priority.get(pair[1].get('region'), 2), pair[0]),
+            key=lambda pair: (source_priority.get(pair[1].get('region'), 2), pair[0]),
         )
     ]
-
     for index, record in enumerate(old):
         record['id'] = index
     for index, record in enumerate(fresh):
         record['id'] = index
+    return old, fresh
 
+
+def _prepare_browser_data(payload):
+    old, fresh = _browser_source_records(payload)
     valid_old_positions = [
         i for i, record in enumerate(old)
         if record.get('amountValid', True) and record.get('currencyKnown', True) and record.get('cur')
