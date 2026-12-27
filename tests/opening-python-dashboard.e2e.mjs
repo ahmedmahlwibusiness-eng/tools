@@ -51,6 +51,10 @@ try {
   await link.waitFor({state:"visible"});
   const linkInfo = await link.evaluate(a=>({name:a.download,text:a.textContent,href:!!a.href}));
   assert.equal(summary.ok,true);
+  assert.equal(summary.matcher.matcher, undefined);
+  assert.equal(summary.matcher.matched,1);
+  assert.equal(summary.matcher.results,1);
+  assert.equal(summary.matcher.matchRate,100);
   assert.equal(summary.charts,3);
   assert.equal(summary.validations,4);
   assert.ok(summary.formulas>1000);
