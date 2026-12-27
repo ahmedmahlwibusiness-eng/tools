@@ -342,7 +342,7 @@ def _assign_currency_to_rows(
             if row_index == header_index and not row[currency_col].strip():
                 row[currency_col] = "العملة"
             elif row_index != header_index and not row[currency_col].strip():
-                row[currency_col] = "" if _is_currency_banner_row(row) else currency
+                row[currency_col] = "" if currency == "متعددة" or _is_currency_banner_row(row) else currency
         return normalized
     currency_col = max((len(row) for row in normalized), default=0)
     if 0 <= header_index < len(normalized):
@@ -1032,6 +1032,22 @@ def _currency_column_index(rows: list[list[Any]]) -> tuple[int, int]:
     return -1, header_index
 
 
+def _currency_codes_from_column(
+    rows: list[list[Any]],
+    currency_column: int,
+    header_index: int,
+) -> list[str]:
+    """Collect explicit currency codes from data cells in a currency column."""
+    codes: set[str] = set()
+    for row_index, row in enumerate(rows):
+        if row_index == header_index or not isinstance(row, (list, tuple)):
+            continue
+        if currency_column >= len(row):
+            continue
+        codes.update(_currency_candidates_from_text(row[currency_column]))
+    return sorted(codes)
+
+
 
 def _is_currency_banner_row(row: list[Any]) -> bool:
     text = " ".join(str(value or "").strip() for value in row if value not in (None, ""))
@@ -1159,19 +1175,36 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
                     # Transaction-level currency values outrank any page title
                     # or inherited currency context.
                     previous_currency = None
-                evidence = (
-                    row_currency_evidence if row_currency_evidence
-                    else "" if has_currency_column
-                    else table_heading if table_candidates or table_heading_labelled
-                    else page_heading
-                )
-                currency, status, candidates, currency_evidence = resolve_currency(
-                    evidence,
-                    ai_currency if evidence == page_heading and not has_currency_column else "",
-                    None if has_currency_column else previous_currency,
-                    page_index,
-                    table_index,
-                )
+                if has_currency_column and not row_currency_evidence:
+                    candidates = _currency_codes_from_column(
+                        table_rows_raw, currency_column, _currency_header
+                    )
+                    if len(candidates) > 1:
+                        currency = "متعددة"
+                        status = "row_scoped"
+                        currency_evidence = "عمود العملة: " + "، ".join(candidates)
+                    elif len(candidates) == 1:
+                        currency = candidates[0]
+                        status = "row_scoped"
+                        currency_evidence = "عمود العملة: " + candidates[0]
+                    else:
+                        currency = "غير محددة"
+                        status = "unknown"
+                        currency_evidence = "عمود العملة موجود لكن لم تُقرأ رموز واضحة."
+                else:
+                    evidence = (
+                        row_currency_evidence if row_currency_evidence
+                        else "" if has_currency_column
+                        else table_heading if table_candidates or table_heading_labelled
+                        else page_heading
+                    )
+                    currency, status, candidates, currency_evidence = resolve_currency(
+                        evidence,
+                        ai_currency if evidence == page_heading and not has_currency_column else "",
+                        None if has_currency_column else previous_currency,
+                        page_index,
+                        table_index,
+                    )
                 if status in {"explicit", "ai_visual_review"}:
                     previous_currency = currency
                 elif status in {"ambiguous", "conflict"}:
@@ -1227,7 +1260,10 @@ def assign_page_currencies(payload: dict[str, Any]) -> dict[str, Any]:
                 str(table.get("currency_evidence") or "")
                 for table in table_data if table.get("currency_evidence")
             )[:500]
-            for code in unique_currencies:
+            detected_table_codes = set(unique_currencies)
+            for table in table_data:
+                detected_table_codes.update(table.get("currency_candidates") or [])
+            for code in sorted(detected_table_codes):
                 if code in _CURRENCY_PATTERNS and code not in all_detected:
                     all_detected.append(code)
             pages.append(page)
