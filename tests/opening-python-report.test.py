@@ -119,8 +119,9 @@ class OpeningPythonReportTests(unittest.TestCase):
             self.assertEqual(grouped[5], 18900)
             self.assertEqual(grouped[6], None)
             self.assertEqual(grouped[7], "NEW-1 + NEW-1")
-            self.assertEqual(grouped[9], 30000)
-            self.assertEqual(grouped[10], 11100)
+            # The original v6 engine represents a multi-line match by its algebraic net.
+            self.assertEqual(grouped[9], 18900)
+            self.assertEqual(grouped[10], None)
             self.assertEqual(grouped[14], "مطابق إجمالاً")
             safety_rows = list(wb["تقرير السلامة"].iter_rows(values_only=True))
             self.assertEqual(next(row[1] for row in safety_rows if row[0] == "مبالغ غير مقروءة"), 1)
