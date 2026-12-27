@@ -327,6 +327,7 @@ function pdfTool(node){
     +'<label class="tgt-chk"><input type="checkbox" data-o="num" checked> تحويل الأرقام والتواريخ الواضحة إلى قيم فعلية في Excel</label>'
     +'</div>'
     +'<section class="tgt-pdf-options" aria-label="خيارات قراءة PDF"><b>خيارات قراءة الصفحات</b><small>تُقرأ الصفحات بمحرك Python محلي داخل المتصفح. لا يُرفع ملف PDF إلى Railway. ويمكن تشغيل الذكاء الاصطناعي اختيارياً للصفحات التي لا يستطيع المحرك المحلي قراءتها.</small><div class="tgt-pdf-checks">'
+    +'<label><input type="checkbox" data-o="smartEngine"> تشغيل محرك PDF الذكي v2.3 (تجريبي — اتركه غير محدد لاستخدام المحرك الحالي)</label>'
     +'<label><input type="checkbox" data-o="currency" checked> إضافة عمود العملة حسب عنوان الجدول أو الصفحة</label>'
     +'<label><input type="checkbox" data-o="ocr" checked> استخدام OCR محلي للصفحات الممسوحة</label>'
     +'<label><input type="checkbox" data-o="camelot" checked> تجربة Camelot 1.0.9 تلقائياً للصفحات التي لم يستخرج منها pdfplumber جدولاً (تحميل إضافي عند الحاجة فقط)</label>'
@@ -385,12 +386,47 @@ function pdfTool(node){
     (async function(){
       if(!window.PDFPython)throw new Error('محرك Python المحلي غير محمّل. حدّث الصفحة ثم أعد المحاولة.');
       T.say('تهيئة Python محلياً داخل المتصفح…',0.04);
+
+      var smartFallbackNote='';
+      if(T.opt('smartEngine')){
+        if(window.PDFPython&&window.PDFPython.extractSmartPdf&&window.PDFSmartAdapter){
+          try{
+            T.say('تشغيل محرك PDF الذكي v2.3 محلياً…',0.08);
+            var smartResult=await window.PDFPython.extractSmartPdf(file,{dir:T.opt('dir')},function(message){
+              T.say(message,0.12);
+            });
+            if(smartResult&&smartResult.ok===true){
+              var smartValidation=(smartResult.diagnostic&&smartResult.diagnostic.validation)||{};
+              var smartOcrPages=Array.isArray(smartValidation.ocr_required_pages)?smartValidation.ocr_required_pages:[];
+              if(smartOcrPages.length){
+                smartFallbackNote='المحرك الذكي v2.3 حدد صفحات مصورة تحتاج OCR ('+smartOcrPages.join('، ')+')؛ تمت إعادة المعالجة عبر مسار PDF.js/OCR الحالي حفاظاً على دعم الملفات المصورة.';
+              }else{
+                var smartState=window.PDFSmartAdapter.toLegacyState(smartResult,{
+                  mode:T.opt('mode'),mark:T.opt('mark'),fileName:file.name
+                });
+                var smartHasRows=smartState.sheets.some(function(sheet){return Array.isArray(sheet.rows)&&sheet.rows.length>1;});
+                if(!smartHasRows)throw new Error('لم ينتج المحرك الذكي صفوف بيانات قابلة للمعاينة.');
+                st=smartState;
+                T.say('اكتمل التحويل بالمحرك الذكي v2.3؛ جارٍ إعداد المعاينة…',0.98);
+                busy=false;retryRow.hidden=true;build();return;
+              }
+            }else{
+              smartFallbackNote='تعذّر اعتماد نتيجة المحرك الذكي v2.3 ('+String(smartResult&&smartResult.error||'استجابة غير صالحة').slice(0,180)+')؛ استمر التحويل بالمحرك الحالي.';
+            }
+          }catch(smartError){
+            smartFallbackNote='تعذّر تشغيل المحرك الذكي v2.3؛ استمر التحويل بالمحرك الحالي. '+String(smartError&&smartError.message||smartError).slice(0,180);
+          }
+        }else{
+          smartFallbackNote='لم تكتمل تهيئة مكونات المحرك الذكي؛ استمر التحويل بالمحرك الحالي.';
+        }
+      }
       var direct=await window.PDFPython.extractPdf(file,{dir:T.opt('dir')},function(message){
         T.say(message,0.12);
       });
       var fallbackRead=null,fallbackBuilt=null,fallbackPages=[];
       var directPages=Array.isArray(direct.pages)?direct.pages:[];
       var extraNotes=[];
+      if(smartFallbackNote)extraNotes.push(smartFallbackNote);
       function pageHasUsableTable(page){
         return Number(page&&page.tables)>0&&Array.isArray(page.rows)&&page.rows.some(function(row){
           return Array.isArray(row)&&row.some(function(cell){return String(cell||'').trim()});
@@ -670,6 +706,15 @@ function pdfTool(node){
       (view.scan?' · '+view.scan+' صفحة ممسوحة':'')+' · Python محلي'+
       (st.camelotPages?' · Camelot '+st.camelotPages+' صفحة':'')+
       (view.ai?' · استعان بالذكاء الاصطناعي':'')}));
+    if(st.smartSummary&&st.smartEngine){
+      var sm=st.smartSummary,metaText='المحرك الذكي v'+st.smartVersion+' · نوع التقرير: '+(sm.document_type||'غير محدد')+' · حالة التحقق: '+(sm.validation_status||'غير محددة');
+      if(sm.account_no)metaText+=' · رقم الحساب: '+sm.account_no;
+      if(sm.account_name)metaText+=' · '+sm.account_name;
+      if(sm.supplier_no)metaText+=' · رقم المورد: '+sm.supplier_no;
+      if(sm.supplier_name)metaText+=' · '+sm.supplier_name;
+      if(sm.period)metaText+=' · '+sm.period;
+      T.res.appendChild(el('p',{'class':'tgt-note',text:metaText}));
+    }
     var detectedCurrencies=Array.from(new Set((st.pages||[]).map(function(page){return String(page.currency||'').trim()}).filter(Boolean)));
     if(detectedCurrencies.length){
       T.res.appendChild(el('p',{'class':'tgt-note',text:'العملات المكتشفة حسب الجداول والصفحات: '+detectedCurrencies.join(' · ')+'. تم إسناد العملة لكل جدول من عنوانه أو من سياق الصفحة عند الحاجة.'}));
