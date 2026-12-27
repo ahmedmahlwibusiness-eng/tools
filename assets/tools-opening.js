@@ -179,7 +179,8 @@ function openingTool(node){
    st.result=result;st.tab='summary';
    setBusy(false);
    var summary=output.summary||{};
-   status.textContent='اكتملت المطابقة بمحرك Python v6 الأصلي: '+(summary.matched||0)+' من '+(summary.results||matches.length)+' مجموعة ('+(summary.matchRate||0)+'%).';
+   var elapsed=Number(summary.elapsedMs||0);
+   status.textContent='اكتملت المطابقة بمحرك Python v6: '+(summary.matched||0)+' من '+(summary.results||matches.length)+' مجموعة ('+(summary.matchRate||0)+'%). زمن المطابقة: '+(elapsed>=1000?(elapsed/1000).toFixed(1)+' ثانية':Math.round(elapsed)+' مللي ثانية')+'.';
    renderResult();
   }catch(error){
    setBusy(false);
