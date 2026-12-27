@@ -5,6 +5,20 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const OR = require("../assets/engine-opening.js");
 
+test("multi-region records receive globally unique IDs before Python matching", () => {
+  const old = [{id:"O0"},{id:"O1"}];
+  const fresh = [
+    {id:"N0",region:"حضرموت"},
+    {id:"N1",region:"حضرموت"},
+    {id:"N0",region:"عدن"},
+    {id:"N1",region:"عدن"}
+  ];
+  OR.assignUniqueIds(old,fresh);
+  assert.deepEqual(old.map(row=>row.id),["O0","O1"]);
+  assert.deepEqual(fresh.map(row=>row.id),["N0","N1","N2","N3"]);
+  assert.equal(new Set(fresh.map(row=>row.id)).size,fresh.length);
+});
+
 test("Python dashboard bridge serializes matcher records with original debit and credit sides", () => {
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
