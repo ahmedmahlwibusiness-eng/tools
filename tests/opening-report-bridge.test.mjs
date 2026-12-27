@@ -15,6 +15,7 @@ test("Python dashboard bridge serializes matcher records with original debit and
   };
   try {
     require("../assets/opening-report-python.js");
+    assert.equal(typeof globalThis.window.TG_OPENING_PYTHON.match, "function");
     const old = {
       id:"O0",category:"سلف وعهد الموظفين",code:"OLD-1",name:"فيصل علي أحمد",
       currency:"SAR",region:"النظام القديم",source:"old.xlsx",sheet:"السلف",
