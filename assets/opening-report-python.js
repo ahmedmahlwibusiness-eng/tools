@@ -129,7 +129,7 @@ function buildPayload(result,controls){
 function startWorker(){
  if(worker)return worker;
  if(typeof g.Worker!=='function')throw new Error('هذا المتصفح لا يدعم تشغيل محرك Python في الخلفية.');
- var url=new URL('opening-report-worker.js?v=5',scriptUrl);
+ var url=new URL('opening-report-worker.js?v=6',scriptUrl);
  worker=new Worker(url.href,{type:'module'});
  worker.onmessage=function(event){
   var data=event.data||{};
