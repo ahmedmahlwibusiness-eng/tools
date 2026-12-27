@@ -1,4 +1,4 @@
-/* opening-report-worker.js — Python/openpyxl dashboard generator */
+/* opening-report-worker.js — Pyodide module worker for native Excel generation */
 'use strict';
 var VERSION='314.0.8';
 var pyodidePromise=null;
@@ -18,8 +18,8 @@ async function loadPython(){
   var py=null,lastError=null;
   for(var i=0;i<bases.length;i++){
    try{
-    importScripts(bases[i]+'pyodide.js');
-    py=await self.loadPyodide({indexURL:bases[i]});
+    var module=await import(bases[i]+'pyodide.mjs');
+    py=await module.loadPyodide({indexURL:bases[i]});
     break;
    }catch(e){lastError=e}
   }
@@ -28,7 +28,7 @@ async function loadPython(){
   await py.loadPackage('micropip');
   await py.runPythonAsync("import micropip\nawait micropip.install('openpyxl==3.1.5')");
   send('progress',{message:'تم تجهيز openpyxl؛ جارٍ تحميل مولّد لوحة v6…'});
-  var response=await fetch(new URL('opening-report-python.py?v=1',self.location.href).href,{cache:'force-cache'});
+  var response=await fetch(new URL('opening-report-python.py?v=2',self.location.href).href,{cache:'no-store'});
   if(!response.ok)throw new Error('تعذر تحميل ملف مولّد التقرير Python ('+response.status+').');
   var source=await response.text();
   await py.runPythonAsync(source);
