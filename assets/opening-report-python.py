@@ -843,6 +843,10 @@ def run_matching(old_records: list, new_records: list) -> list:
                 break
 
     # [المرحلة 7] فوارق المخازن والمشاريع والحسابات عالية التشابه + حارس الاسم الأول واللقب + كشف تبديل الأرقام
+    all_new_by_cur = defaultdict(list)
+    for record in new_records:
+        all_new_by_cur[record['cur']].append(record)
+
     for o_kw, n_kw in INVENTORY_PAIRS:
         os_m = [o for o in old_records if o['id'] not in matched_old and o['cur'] == 'SAR' and 'مخزون' in o['nb'] and o_kw in o['nb']]
         ns_m = [n for n in all_new_by_cur['SAR'] if n['id'] not in matched_new and 'مخزون' in n['nb'] and n_kw in n['nb']]
@@ -860,10 +864,6 @@ def run_matching(old_records: list, new_records: list) -> list:
             ):
                 add_match([o], [n], 'فرق في الرصيد', 'فرق في رصيد المشروع بين النظامين')
                 break
-
-    all_new_by_cur = defaultdict(list)
-    for record in new_records:
-        all_new_by_cur[record['cur']].append(record)
 
     diff_pairs, new_by_cur = [], build_new_idx()
     for o in old_records:
