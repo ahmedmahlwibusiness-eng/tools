@@ -24,6 +24,7 @@
 
 import argparse
 import glob
+import hashlib
 import json
 import math
 import os
@@ -1954,8 +1955,17 @@ def build_report_from_payload(payload_json, out_path):
         for cell in row if cell.data_type == 'f'
     )
     summary = _browser_match_summary(results)
+    with open(out_path, 'rb') as generated_file:
+        generated_bytes = generated_file.read()
+    package_hash = hashlib.sha256(generated_bytes).hexdigest()
+    with zipfile.ZipFile(out_path, 'r') as package:
+        package.testzip()
+        package_entries = len(package.namelist())
     return json.dumps({
         'ok': True,
+        'bytes': len(generated_bytes),
+        'sha256': package_hash,
+        'packageEntries': package_entries,
         'sheets': len(check.sheetnames),
         'charts': len(check['لوحة المعلومات']._charts),
         'validations': len(check['لوحة المعلومات'].data_validations.dataValidation),
