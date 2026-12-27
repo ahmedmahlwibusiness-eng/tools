@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import zipfile
 import hashlib
+from unittest.mock import patch
 from pathlib import Path
 
 import openpyxl
@@ -143,6 +144,45 @@ class OpeningPythonReportTests(unittest.TestCase):
         self.assertEqual(result["matches"][0]["status"], "مطابق إجمالاً")
         self.assertEqual(result["matches"][0]["oldIds"], ["O0"])
         self.assertEqual(result["matches"][0]["newIds"], [f"N{i}" for i in range(6)])
+
+    def test_name_similarity_upper_bound_never_hides_a_valid_match(self):
+        samples = [
+            ("صلاح محمد عوض رمضان", "صلاح محمد عوض بارمضان"),
+            ("سلفة مشتريات - أحمد علي", "سلف مشتريات احمد علي"),
+            ("ورشة الخليدي - حازم أحمد قائد", "حازم احمد قائد الخليدي"),
+            ("مخزون المصنع", "مصنع الخاوي"),
+            ("عبدالرحمن سنان دربع", "دعبس سنان دربع علي الجابري"),
+        ]
+        for left, right in samples:
+            self.assertGreaterEqual(
+                REPORT.name_sim_upper_bound(left, right),
+                REPORT.name_sim(left, right),
+            )
+
+    def test_generic_source_export_reuses_existing_matches_without_rematching(self):
+        payload = self.payload()
+        source_name = "كشف_مقارنة_مخزون"
+        for record in payload["fresh"]:
+            record["region"] = source_name
+        payload["controls"][0]["region"] = source_name
+        payload["matcherSummary"] = {"elapsedMs": 2450.5}
+
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "generic-source.xlsx"
+            with patch.object(REPORT, "run_matching", side_effect=AssertionError("export reran matching")):
+                result = json.loads(REPORT.build_report_from_payload(
+                    json.dumps(payload, ensure_ascii=False), str(output)
+                ))
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["sources"], [source_name])
+            self.assertEqual(result["matcherElapsedMs"], 2450.5)
+            self.assertEqual(result["regionRows"], {source_name: 2})
+            self.assertEqual(result["sourceSheetNames"], {source_name: "ملف " + source_name})
+            workbook = openpyxl.load_workbook(output, data_only=False)
+            self.assertIn("ملف " + source_name, workbook.sheetnames)
+            self.assertEqual(workbook["ملف " + source_name].max_row, 3)
+            self.assertEqual(workbook["الخلاصة"].max_row - 3, 2)
 
     def test_native_dashboard_and_audit_sheets_are_generated(self):
         with tempfile.TemporaryDirectory() as temp:
