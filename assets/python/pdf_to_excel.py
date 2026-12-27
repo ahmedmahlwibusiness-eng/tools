@@ -515,14 +515,14 @@ def parse_date_or_number(
 
 
 _IDENTIFIER_HEADER_RE = re.compile(
-    r"\\b(?:account|acct|customer|client|supplier|vendor|employee|staff|product|item|"
-    r"reference|ref|document|voucher|invoice|transaction)\\s*(?:no\\.?|number|#|id|code)\\b|"
-    r"^\\s*(?:reference|ref)\\s*$|"
-    r"رقم\\s*(?:الحساب|المستند|المرجع|المورد|العميل|الصنف|الموظف|القيد|الفاتورة|السند|الحركة|"
-    r"الطلب|التحليلي|مركز\\s*التكلفة)|"
-    r"(?:رمز|كود)\\s*(?:الحساب|التحليلي|التحليل|المورد|العميل|الصنف|الموظف|مركز\\s*التكلفة)|"
-    r"رقم\\s*مرجع|المرجع|"
-    r"analytic\\s*(?:code|no\\.?|number|id)|cost\\s*center\\s*(?:code|no\\.?|number|id)",
+    r"\b(?:account|acct|customer|client|supplier|vendor|employee|staff|product|item|"
+    r"reference|ref|document|voucher|invoice|transaction)\s*(?:no\.?|number|#|id|code)\b|"
+    r"^\s*(?:reference|ref)\s*$|"
+    r"رقم\s*(?:الحساب|المستند|المرجع|المورد|العميل|الصنف|الموظف|القيد|الفاتورة|السند|الحركة|"
+    r"الطلب|التحليلي|مركز\s*التكلفة)|"
+    r"(?:رمز|كود)\s*(?:الحساب|التحليلي|التحليل|المورد|العميل|الصنف|الموظف|مركز\s*التكلفة)|"
+    r"رقم\s*مرجع|المرجع|"
+    r"analytic\s*(?:code|no\.?|number|id)|cost\s*center\s*(?:code|no\.?|number|id)",
     re.I,
 )
 
@@ -812,7 +812,7 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
     used_names: set[str] = set()
 
     for sheet_index, sheet in enumerate(sheets):
-        base_name = re.sub(r"[\\/?*:\\[\\]]", " ", str(sheet.get("name") or f"ورقة {sheet_index + 1}"))[:31].strip() or f"ورقة {sheet_index + 1}"
+        base_name = re.sub(r"[\\/?*:\[\]]", " ", str(sheet.get("name") or f"ورقة {sheet_index + 1}"))[:31].strip() or f"ورقة {sheet_index + 1}"
         name, suffix = base_name, 2
         while name in used_names:
             tag = f" {suffix}"
@@ -866,7 +866,7 @@ def write_xlsx(payload: dict[str, Any], output_path: str = "/tmp/pdf-to-excel.xl
                 if raw is None or raw == "":
                     continue
                 text = str(raw)[:8000]
-                row_lines = max(row_lines, text.count("\\n") + 1, (len(text) + 59) // 60)
+                row_lines = max(row_lines, text.count("\n") + 1, (len(text) + 59) // 60)
                 if convert_numbers and row_index != header and col_index not in identifier_columns:
                     cell_date_order = sheet_date_order if col_index in date_columns else "auto"
                     kind, value, number_fmt, _review_note = parse_date_or_number(
@@ -1064,7 +1064,7 @@ def _table_currency_label_evidence(rows: list[list[Any]]) -> str:
                 )
                 if _currency_candidates_from_text(next_text):
                     evidence.append(next_text)
-        return "\\n".join(evidence)
+        return "\n".join(evidence)
     return ""
 
 
