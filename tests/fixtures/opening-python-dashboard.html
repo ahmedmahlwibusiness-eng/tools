@@ -25,7 +25,7 @@ window.runDashboardTest = async function() {
   for (let i=0;i<5;i++) {
     fresh.push({
       id:"N"+i,category:"سلف وعهد الموظفين",code:"NEW-1",name:"فيصل علي أحمد باحجري",
-      currency:"SAR",region:"عدن",source:"aden.xlsx",sheet:"السلف المؤقتة",
+      currency:"SAR",region:"كشف_مقارنة_الحسابات",source:"comparison.xlsx",sheet:"السلف المؤقتة",
       row:i+2,debit:1000001,credit:0,net:1000001,
       debitRaw:10000.006,creditRaw:0,netRaw:10000.006,
       glCode:"12025",glName:"سلف مؤقتة للموظف",
@@ -34,7 +34,7 @@ window.runDashboardTest = async function() {
   }
   fresh.push({
     id:"N5",category:"سلف وعهد الموظفين",code:"NEW-1",name:"فيصل علي أحمد باحجري",
-    currency:"SAR",region:"عدن",source:"aden.xlsx",sheet:"السلف الدائمة",
+    currency:"SAR",region:"كشف_مقارنة_الحسابات",source:"comparison.xlsx",sheet:"السلف الدائمة",
     row:7,debit:0,credit:3110002,net:-3110002,
     debitRaw:0,creditRaw:31100.024,netRaw:-31100.024,
     glCode:"12025",glName:"سلف دائمة للموظف",
