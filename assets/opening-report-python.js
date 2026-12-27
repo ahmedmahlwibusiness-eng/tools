@@ -106,7 +106,7 @@ function buildPayload(result,controls){
 function startWorker(){
  if(worker)return worker;
  if(typeof g.Worker!=='function')throw new Error('هذا المتصفح لا يدعم تشغيل محرك Python في الخلفية.');
- var url=new URL('opening-report-worker.js?v=2',scriptUrl);
+ var url=new URL('opening-report-worker.js?v=3',scriptUrl);
  worker=new Worker(url.href,{type:'module'});
  worker.onmessage=function(event){
   var data=event.data||{};
@@ -117,6 +117,10 @@ function startWorker(){
   var item=pending[data.id];
   if(!item)return;
   delete pending[data.id];
+  if(data.type==='matched'){
+   item.resolve(data.result||{});
+   return;
+  }
   if(data.type==='error'){
    item.reject(new Error(data.message||'تعذر إنشاء تقرير Excel بواسطة Python.'));
    return;
@@ -157,6 +161,20 @@ function startWorker(){
  };
  return worker;
 }
+OR.matchPython=function(oldRecords,freshRecords){
+ var payload={
+  old:(oldRecords||[]).map(plainRecord),
+  fresh:(freshRecords||[]).map(plainRecord)
+ };
+ return new Promise(function(resolve,reject){
+  try{
+   var w=startWorker(),id=nextId++;
+   pending[id]={resolve:resolve,reject:reject};
+   statusMessage('جارٍ تشغيل خوارزمية المطابقة الأصلية Python v6…');
+   w.postMessage({type:'match',id:id,payload:payload});
+  }catch(e){reject(e)}
+ });
+};
 OR.export=function(result,controls){
  if(!result) return Promise.reject(new Error('لا توجد نتيجة مطابقة لإنشاء التقرير.'));
  var payload;
@@ -177,5 +195,5 @@ OR.export=function(result,controls){
   }catch(e){reject(e)}
  });
 };
-g.TG_OPENING_PYTHON={version:'314.0.8',buildPayload:buildPayload};
+g.TG_OPENING_PYTHON={version:'314.0.8',buildPayload:buildPayload,match:OR.matchPython};
 })(window);
