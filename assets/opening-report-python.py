@@ -1591,9 +1591,9 @@ def main():
 
 
 def _browser_record(item, side, index):
-    dr = Decimal(str(item.get('debit', 0))) / Decimal('100')
-    cr = Decimal(str(item.get('credit', 0))) / Decimal('100')
-    net = Decimal(str(item.get('net', 0))) / Decimal('100')
+    dr = Decimal(str(item.get('debitRaw', Decimal(str(item.get('debit', 0))) / Decimal('100'))))
+    cr = Decimal(str(item.get('creditRaw', Decimal(str(item.get('credit', 0))) / Decimal('100'))))
+    net = Decimal(str(item.get('netRaw', Decimal(str(item.get('net', 0))) / Decimal('100'))))
     name = str(item.get('name') or '')
     record = {
         'id': index,
