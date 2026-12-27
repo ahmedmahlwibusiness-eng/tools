@@ -99,7 +99,7 @@ O.parseCents=function(v){
  }else if(s.indexOf(',')>=0){
   if(/^\d{1,3}(?:,\d{3})+$/.test(s))s=s.replace(/,/g,'');
   else if(/^\d+,\d+$/.test(s))s=s.replace(',','.');
-  else return{value:0,valid:false,empty:false};
+  else return{value:0,raw:0,valid:false,empty:false};
  }else if(s.indexOf('.')>=0){
   if(/^\d{1,3}(?:\.\d{3}){2,}$/.test(s))s=s.replace(/\./g,'');
   else if(!/^\d+(?:\.\d+)?$/.test(s))return{value:0,raw:0,valid:false,empty:false};
