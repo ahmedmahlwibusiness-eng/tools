@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mime = {
+  ".html":"text/html; charset=utf-8",
+  ".js":"text/javascript; charset=utf-8",
+  ".py":"text/plain; charset=utf-8",
+  ".css":"text/css; charset=utf-8",
+  ".json":"application/json",
+  ".wasm":"application/wasm",
+  ".data":"application/octet-stream"
+};
+const server = http.createServer(async (req,res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url,"http://127.0.0.1").pathname);
+    const file = path.resolve(root,"."+pathname);
+    if (!file.startsWith(root + path.sep)) {
+      res.writeHead(403).end("forbidden");
+      return;
+    }
+    const data = await fs.readFile(file);
+    res.writeHead(200,{
+      "Content-Type":mime[path.extname(file)]||"application/octet-stream",
+      "Cache-Control":"no-store"
+    });
+    res.end(data);
+  } catch {
+    res.writeHead(404).end("not found");
+  }
+});
+await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+const address = server.address();
+const browser = await chromium.launch({headless:true});
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(240000);
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(
+    "http://127.0.0.1:"+address.port+"/tests/fixtures/opening-python-dashboard.html",
+    {waitUntil:"domcontentloaded"}
+  );
+  const summary = await page.evaluate(async()=>await window.runDashboardTest());
+  const download = await page.evaluate(()=>window.__download);
+  assert.equal(summary.ok,true);
+  assert.equal(summary.charts,3);
+  assert.equal(summary.validations,4);
+  assert.ok(summary.formulas>1000);
+  assert.ok(summary.sheets>=13);
+  assert.ok(download && download.size>10000);
+  assert.match(download.name,/v6\.xlsx$/);
+  assert.deepEqual(errors,[]);
+  process.stdout.write(JSON.stringify({summary,download,errors},null,2)+"\n");
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}
