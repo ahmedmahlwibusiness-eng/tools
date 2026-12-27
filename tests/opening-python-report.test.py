@@ -36,12 +36,14 @@ class OpeningPythonReportTests(unittest.TestCase):
                 "id": "N0", "category": "سلف وعهد الموظفين", "sheet": "السلف المؤقتة",
                 "region": "عدن", "code": "NEW-1", "name": "فيصل علي أحمد باحجري",
                 "currency": "SAR", "debit": 3000000, "credit": 0, "net": 3000000,
+                "glCode": "12025", "glName": "سلف مؤقتة للموظف",
                 "amountValid": True, "currencyKnown": True,
             },
             {
                 "id": "N1", "category": "سلف وعهد الموظفين", "sheet": "السلف الدائمة",
                 "region": "عدن", "code": "NEW-1", "name": "فيصل علي أحمد باحجري",
                 "currency": "SAR", "debit": 0, "credit": 1110000, "net": -1110000,
+                "glCode": "12025", "glName": "سلف دائمة للموظف",
                 "amountValid": True, "currencyKnown": True,
             },
         ]
@@ -72,6 +74,23 @@ class OpeningPythonReportTests(unittest.TestCase):
             "reviews": [],
         }
 
+    def test_python_matcher_ignores_stale_javascript_pairs(self):
+        payload = self.payload()
+        payload["matches"] = [{
+            "oldIds": ["O0"], "newIds": ["N0"],
+            "status": "مطابق تماماً", "note": "نتيجة JS قديمة وخاطئة",
+        }]
+        result = json.loads(REPORT.match_payload_json(json.dumps(payload, ensure_ascii=False)))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["matcher"], "Python v6")
+        self.assertEqual(result["summary"]["matched"], 1)
+        self.assertEqual(result["summary"]["results"], 2)
+        group = next(row for row in result["matches"] if row["oldIds"] == ["O0"])
+        self.assertEqual(group["newIds"], ["N0", "N1"])
+        self.assertEqual(group["status"], "مطابق إجمالاً")
+        invalid = next(row for row in result["matches"] if row["oldIds"] == ["O1"])
+        self.assertEqual(invalid["status"], "لم يرحل")
+
     def test_native_dashboard_and_audit_sheets_are_generated(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "opening-v6.xlsx"
@@ -80,6 +99,10 @@ class OpeningPythonReportTests(unittest.TestCase):
             ))
 
             self.assertTrue(result["ok"])
+            self.assertEqual(result["matcher"], "Python v6")
+            self.assertEqual(result["matched"], 1)
+            self.assertEqual(result["results"], 2)
+            self.assertEqual(result["matchRate"], 50.0)
             self.assertEqual(result["charts"], 3)
             self.assertEqual(result["validations"], 4)
             self.assertGreater(result["formulas"], 1000)
@@ -91,11 +114,14 @@ class OpeningPythonReportTests(unittest.TestCase):
             wb = openpyxl.load_workbook(output, data_only=False)
             self.assertEqual(len(wb["لوحة المعلومات"]._charts), 3)
             self.assertEqual(len(wb["لوحة المعلومات"].data_validations.dataValidation), 4)
-            self.assertEqual(wb["الخلاصة"]["F3"].value, 18900)
-            self.assertEqual(wb["الخلاصة"]["G3"].value, None)
-            self.assertEqual(wb["الخلاصة"]["J3"].value, 30000)
-            self.assertEqual(wb["الخلاصة"]["K3"].value, 11100)
-            self.assertIn("متطابق صافياً فقط", wb["الخلاصة"]["N3"].value)
+            summary_rows = list(wb["الخلاصة"].iter_rows(values_only=True))
+            grouped = next(row for row in summary_rows if row[3] == "OLD-1")
+            self.assertEqual(grouped[5], 18900)
+            self.assertEqual(grouped[6], None)
+            self.assertEqual(grouped[7], "NEW-1 + NEW-1")
+            self.assertEqual(grouped[9], 30000)
+            self.assertEqual(grouped[10], 11100)
+            self.assertEqual(grouped[14], "مطابق إجمالاً")
             safety_rows = list(wb["تقرير السلامة"].iter_rows(values_only=True))
             self.assertEqual(next(row[1] for row in safety_rows if row[0] == "مبالغ غير مقروءة"), 1)
             self.assertEqual(next(row[1] for row in safety_rows if row[0] == "عملات غير معروفة"), 1)
