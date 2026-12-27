@@ -226,8 +226,15 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
  for(r=info.row+1;r<=range.e.r;r++){
   var name=String(getCell(ws,r,nameCol)==null?'':getCell(ws,r,nameCol)).trim();
   var code=getCodeCell(ws,r,codeCol);
+  /* Match the Python v6 loader fallback for rows without an analytical value. */
+  if(hasAnalytic&&!code&&roles.glCode!=null)code=getCodeCell(ws,r,roles.glCode);
+  if(hasAnalytic&&!name&&roles.name!=null)name=String(getCell(ws,r,roles.name)||'').trim();
   if(!code&&!name)continue;
   if(!name||!code){warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'صف ناقص: رقم الحساب أو الاسم غير موجود'});continue}
+  var normalizedName=O.norm(name);
+  if(['الاجمالي','المجموع','اجمالي','total','subtotal','الاجمالي العام'].indexOf(normalizedName)>=0)continue;
+  var currencyValue=roles.currency!=null?getCell(ws,r,roles.currency):'';
+  if(currencyValue==null||String(currencyValue).trim()==='')continue;
   var dr=rawMoney(ws,r,roles,'debit',warnings,workbookName,sheetName);
   var cr=rawMoney(ws,r,roles,'credit',warnings,workbookName,sheetName);
   var debit=dr.value,credit=cr.value,net=0,amountValid=dr.valid&&cr.valid;
@@ -245,7 +252,7 @@ function sheetRecords(ws,sheetName,workbookName,role,region,warnings){
    warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:amountParsed.valid?'عمود المبلغ لا يحدد هل القيمة مدين أم دائن؛ لم يدخل في المطابقة الآلية.':'مبلغ غير مقروء؛ لم يدخل في المطابقة الآلية.'});
    net=amountParsed.value;
   }
-  var currencyRaw=roles.currency!=null?getCell(ws,r,roles.currency):'';
+  var currencyRaw=currencyValue;
   var ccy=O.currency(currencyRaw),currencyKnown=!!ccy&&O.isKnownCurrency(currencyRaw);
   if(!ccy)warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'العملة غير محددة؛ لم يدخل الحساب في المطابقة الآلية.'});
   else if(!currencyKnown)warnings.push({file:workbookName,sheet:sheetName,row:r+1,reason:'رمز العملة غير معروف ('+ccy+')؛ راجعه قبل المطابقة.'});
