@@ -6,7 +6,7 @@
   var activeDownloadUrl = null;
 
   function statusMessage(message) {
-    var node = document.querySelector('.tgt-card [role="status"]');
+    var node = document.querySelector('.rc-v94 [data-opening-v94-status]');
     if (node) node.textContent = message;
   }
   function clearDownload() {
@@ -14,7 +14,7 @@
   }
   function addDownloadLink() {
     if (!latestBlob) throw new Error('لم يتم تجهيز تقرير Excel بعد. ابدأ المطابقة أولاً.');
-    var node = document.querySelector('.tgt-card [role="status"]');
+    var node = document.querySelector('.rc-v94 [data-opening-v94-status]');
     if (!node) throw new Error('تعذر العثور على مساحة تنزيل التقرير.');
     clearDownload();
     activeDownloadUrl = URL.createObjectURL(latestBlob);
@@ -27,6 +27,8 @@
     link.style.marginInlineStart = '10px';
     node.appendChild(document.createTextNode(' '));
     node.appendChild(link);
+    // Trigger the download from the original user click; keep the visible link as a retry option.
+    if (typeof link.click === 'function') link.click();
     return true;
   }
   async function verifyWorkbook(blob, summary) {
