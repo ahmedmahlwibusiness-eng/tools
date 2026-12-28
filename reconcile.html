@@ -7,12 +7,13 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <title>مطابقة الملفات</title>
-<meta name="description" content="طابق حركات الحسابات بين ملفين (Excel أو PDF) داخل متصفحك.">
+<meta name="description" content="طابق ملفات الحسابات وكشوف الأرصدة الافتتاحية باستخدام محركات مستقلة داخل المتصفح.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="assets/tools.css?v=53">
+<link rel="stylesheet" href="assets/reconcile-modern.css?v=1">
 </head>
 <body>
 <svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
@@ -22,9 +23,17 @@
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
 </svg>
 <div id="chrome"></div>
-<main class="wrap tools-center">
-<h1 class="page-title">مطابقة الملفات</h1>
-<p class="page-lead">حلّل كشوف PDF وExcel، واستخرج الحركات والمراجع، وراجع المطابقات المقترحة وأسبابها قبل اعتماد النتائج. <a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية ومعالجة الملفات</a>.</p>
+<main class="wrap tools-center reconcile-page">
+<header class="rc-page-intro">
+  <div class="rc-page-intro-copy">
+    <span class="rc-page-eyebrow">ACCOUNTING WORKSPACE / مركز المطابقة</span>
+    <h1>مطابقة الملفات</h1>
+    <p>اختر المحرك المناسب، حمّل الملفات من الطرفين، ثم راجع أسباب المطابقة والفروقات ومصدر كل سجل قبل اعتماد النتيجة.</p>
+  </div>
+  <div class="rc-page-chips" aria-label="خصائص المطابقة">
+    <span>ملفات متعددة</span><span>جميع الشيتات</span><span>تقارير Excel</span>
+  </div>
+</header>
 <div class="tgt-wide"><div class="tgt" data-tool="rec"></div></div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
@@ -43,6 +52,10 @@
 <script src="assets/tools-opening.js?v=13"></script>
 <script src="assets/opening-reconciler-v94-bridge.js?v=3"></script>
 <script src="assets/tools-opening-v94.js?v=2"></script>
+<script src="assets/reconcile-v237-bridge.js?v=1"></script>
+<script src="assets/tools-recon-v237.js?v=1"></script>
+<script src="assets/tools-reconcile-hub.js?v=1"></script>
 <script src="assets/tools.js?v=18"></script>
 </body>
 </html>
+
