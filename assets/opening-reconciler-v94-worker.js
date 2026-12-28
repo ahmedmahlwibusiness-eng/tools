@@ -32,10 +32,9 @@ async function loadPython() {
     await py.runPythonAsync("import micropip\nawait micropip.install('openpyxl==3.1.5')");
 
     send('progress', { message: 'جارٍ تحميل محرك مطابقة الأرصدة الافتتاحية v9.4…' });
-    // The compressed Python bundle is split into reliable static assets.
-    // Parts 04/05 are stored as short base64 text slices to avoid upload corruption.
+    // All nine compressed bundle pieces are stored as binary assets.
     async function fetchAsset(path) {
-      var url = new URL(path + '?v=2', self.location.href);
+      var url = new URL(path + '?v=3', self.location.href);
       var response = await fetch(url.href, { cache: 'no-store' });
       if (!response.ok) throw new Error('تعذر تحميل ملف محرك v9.4: ' + path + ' (' + response.status + ').');
       return response;
@@ -44,20 +43,9 @@ async function loadPython() {
       var suffix = String(index).padStart(2, '0');
       return new Uint8Array(await (await fetchAsset('python/opening-reconciler-v94.py.gz.part' + suffix)).arrayBuffer());
     }
-    async function encodedPart(index) {
-      var suffix = String(index).padStart(2, '0');
-      var slices = await Promise.all([0, 1, 2].map(async function (slice) {
-        var path = 'python/opening-reconciler-v94.py.gz.part' + suffix + '.' + slice + '.txt';
-        return (await fetchAsset(path)).text();
-      }));
-      var binary = atob(slices.join(''));
-      var bytes = new Uint8Array(binary.length);
-      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      return bytes;
-    }
     var partBuffers = await Promise.all([
-      rawPart(0), rawPart(1), rawPart(2), rawPart(3),
-      encodedPart(4), encodedPart(5), rawPart(6), rawPart(7), rawPart(8)
+      rawPart(0), rawPart(1), rawPart(2), rawPart(3), rawPart(4),
+      rawPart(5), rawPart(6), rawPart(7), rawPart(8)
     ]);
     var totalBytes = partBuffers.reduce(function (sum, part) { return sum + part.byteLength; }, 0);
     var compressed = new Uint8Array(totalBytes), offset = 0;

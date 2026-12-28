@@ -52,7 +52,7 @@
   function startWorker() {
     if (worker) return worker;
     if (typeof g.Worker !== 'function') throw new Error('هذا المتصفح لا يدعم تشغيل محرك Python في الخلفية.');
-    worker = new Worker(new URL('opening-reconciler-v94-worker.js?v=2', scriptUrl).href, { type: 'module' });
+    worker = new Worker(new URL('opening-reconciler-v94-worker.js?v=3', scriptUrl).href, { type: 'module' });
     worker.onmessage = function (event) {
       var data = event.data || {};
       if (data.type === 'progress') { statusMessage(data.message || 'جارٍ تشغيل محرك المطابقة…'); return; }
