@@ -130,7 +130,15 @@ class OpeningReconcilerV94BrowserAdapterTests(unittest.TestCase):
                 'right': [{'path': str(right), 'name': 'new.xlsx'}],
             }, ensure_ascii=False), str(root / 'report.xlsx')))
             self.assertTrue(result['coverage']['ok'])
-            self.assertTrue(any(item['status'] == 'مراجعة بشرية' for item in result['matches']))
+            self.assertTrue(any(
+                item.get('resolved') is False and len(item.get('candidates', [])) == 2
+                for item in result['review']
+            ), 'ambiguous duplicate names must remain unresolved for human review')
+            self.assertTrue(any(
+                item['status'] == 'مرشح محتمل يحتاج مراجعة'
+                and 'تعدد مرشحين' in item.get('note', '')
+                for item in result['matches']
+            ), 'the comparison row must be marked as a potential match, not confirmed')
             self.assertFalse(any(item['status'] == 'مطابق تماماً' for item in result['matches']))
 
 if __name__ == '__main__': unittest.main()
