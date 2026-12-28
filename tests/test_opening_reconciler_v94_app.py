@@ -11,11 +11,7 @@ ASSET_ROOT = ROOT / 'assets' / 'python'
 def load_bundle():
     parts = []
     for index in range(9):
-        if index in (4, 5):
-            encoded = ''.join((ASSET_ROOT / f'opening-reconciler-v94.py.gz.part{index:02d}.{slice_index}.txt').read_text(encoding='ascii') for slice_index in range(3))
-            parts.append(__import__('base64').b64decode(encoded, validate=True))
-        else:
-            parts.append((ASSET_ROOT / f'opening-reconciler-v94.py.gz.part{index:02d}').read_bytes())
+        parts.append((ASSET_ROOT / f'opening-reconciler-v94.py.gz.part{index:02d}').read_bytes())
     source = gzip.decompress(b''.join(parts)).decode('utf-8')
     module = {}
     exec(compile(source, 'opening_reconciler_v94_browser.py', 'exec'), module)
@@ -73,5 +69,68 @@ class OpeningReconcilerV94BrowserAdapterTests(unittest.TestCase):
             wb = openpyxl.load_workbook(report)
             try: self.assertEqual(wb.sheetnames, list(MODULE['REPORT_SHEETS']))
             finally: wb.close()
+
+    def test_legacy_currency_aliases_and_flat_code_header_are_supported(self):
+        policy = MODULE['load_policy']()
+        aliases = [('ري', 'YER'), ('رس', 'SAR'), ('رع', 'OMR'), ('درهم', 'AED'), ('$', 'USD'), ('$-old', 'USD-OLD')]
+        for raw, canonical in aliases:
+            self.assertEqual(MODULE['norm_currency'](raw, policy), (canonical, True))
+        self.assertIn('الرقم', MODULE['HEADER_SYNONYMS']['main_code'])
+
+    def test_legacy_flat_rows_match_new_analytic_rows_by_exact_name_and_currency(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            left = root / 'legacy.xlsx'
+            right = root / 'new.xlsx'
+            headers_left = ['الرقم', 'الاسم / الحساب', 'العملة', 'مدين', 'دائن']
+            headers_right = ['رقم الحساب الرئيسي', 'اسم الحساب الرئيسي', 'الرقم التحليلي', 'الاسم التحليلي', 'العملة', 'مدين', 'دائن']
+            self.make_book(left, 'كشف قديم', [
+                headers_left,
+                ['12011011', 'صندوق فرع الاختبار', 'ري', 1250, 0],
+                ['12012007', 'شركة البسيري للصرافة', '$', 12.8, 0],
+                ['12012008', 'بنك تجريبي سعودي', 'رس', 0, 250],
+                ['12012009', 'بنك تجريبي عماني', 'رع', 0, 75],
+                ['12012010', 'صندوق تجريبي درهم', 'درهم', 20, 0],
+            ])
+            self.make_book(right, 'كشف جديد', [
+                headers_right,
+                ['1201', 'حسابات اختبارية', '901', 'صندوق فرع الاختبار', 'YER', 1250, 0],
+                ['1201', 'حسابات اختبارية', '902', 'شركة البسيري للصرافة', 'USD', 12.8, 0],
+                ['2101', 'حسابات اختبارية', '903', 'بنك تجريبي سعودي', 'SAR', 0, 250],
+                ['2101', 'حسابات اختبارية', '904', 'بنك تجريبي عماني', 'OMR', 0, 75],
+                ['1201', 'حسابات اختبارية', '905', 'صندوق تجريبي درهم', 'AED', 20, 0],
+            ])
+            result = json.loads(MODULE['tg_opening_run_files'](json.dumps({
+                'left': [{'path': str(left), 'name': 'legacy.xlsx'}],
+                'right': [{'path': str(right), 'name': 'new.xlsx'}],
+            }, ensure_ascii=False), str(root / 'report.xlsx')))
+            self.assertTrue(result['coverage']['ok'])
+            self.assertEqual(len(result['old']), 5)
+            self.assertEqual(len(result['fresh']), 5)
+            self.assertEqual(len(result['review']), 0)
+            self.assertEqual(len(result['matches']), 5)
+            self.assertTrue(all(m['status'] == 'مطابق تماماً' for m in result['matches']))
+
+    def test_duplicate_analytic_names_remain_in_manual_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            left = root / 'legacy.xlsx'
+            right = root / 'new.xlsx'
+            self.make_book(left, 'كشف قديم', [
+                ['الرقم', 'الاسم / الحساب', 'العملة', 'مدين', 'دائن'],
+                ['501', 'عميل مكرر الاسم', 'رس', 100, 0],
+            ])
+            self.make_book(right, 'كشف جديد', [
+                ['رقم الحساب الرئيسي', 'اسم الحساب الرئيسي', 'الرقم التحليلي', 'الاسم التحليلي', 'العملة', 'مدين', 'دائن'],
+                ['1201', 'العملاء', '801', 'عميل مكرر الاسم', 'SAR', 100, 0],
+                ['1201', 'العملاء', '802', 'عميل مكرر الاسم', 'SAR', 100, 0],
+            ])
+            result = json.loads(MODULE['tg_opening_run_files'](json.dumps({
+                'left': [{'path': str(left), 'name': 'legacy.xlsx'}],
+                'right': [{'path': str(right), 'name': 'new.xlsx'}],
+            }, ensure_ascii=False), str(root / 'report.xlsx')))
+            self.assertTrue(result['coverage']['ok'])
+            self.assertTrue(any(item['status'] == 'مراجعة بشرية' for item in result['matches']))
+            self.assertFalse(any(item['status'] == 'مطابق تماماً' for item in result['matches']))
 
 if __name__ == '__main__': unittest.main()
