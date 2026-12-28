@@ -1017,7 +1017,7 @@ if(appearanceMedia&&appearanceMedia.addEventListener)appearanceMedia.addEventLis
 var premiumNavRoot=null,premiumNavTrigger=null,premiumNavOverlay=null,premiumNavExpanded=!!store.get('premium-nav-expanded',false),premiumNavBusy=false;
 function loadPremiumStyles(){
  if(D.querySelector('link[data-premium-shell]'))return;
- var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=9'});
+ var link=el('link',{rel:'stylesheet',href:'assets/premium-shell.css?v=10'});
  link.setAttribute('data-premium-shell','');D.head.appendChild(link);
 }
 function premiumNavCloseMobile(){
@@ -1808,6 +1808,24 @@ function loadRemindersWidget(){
  s.setAttribute('data-worker',String(C['رابط خادم الذكاء الاصطناعي']||C['رابط خادم الأدوات']||''));
  s.setAttribute('data-tg-reminder-loader','');D.head.appendChild(s)
 }
+function toggleAppearancePanel(){
+ var panel=D.getElementById("appearance-panel")||appearancePanel();
+ panel.hidden=!panel.hidden;
+ return panel;
+}
+function openAppearanceSettings(){
+ var toggle=function(){return toggleAppearancePanel()};
+ if(loggedIn()&&!appearancePrefsLoaded)return loadAccountAppearance().then(toggle);
+ return Promise.resolve(toggle());
+}
+function initAppearanceOnly(){
+ applyAppearance();
+ if(AUTH_KEY){try{authClient()}catch(e){}}
+ if(loggedIn())loadAccountAppearance(true);
+ loadPublicSystemSettings().then(function(){
+  if(loggedIn())loadAccountAppearance(true);else resetAppearanceForGuest();
+ }).catch(function(){});
+}
 function init(){
  loadPremiumStyles();
  applyAppearance();
@@ -1832,5 +1850,5 @@ function init(){
 }
 
 installGlobalErrorHandlers();
-window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,showError:showError,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init};
+window.TG={D:D,H:H,B:B,$:$,$$:$$,C:C,el:el,icon:icon,iconForLabel:iconForLabel,decorateButton:decorateButton,decorateButtons:decorateButtons,btn:btn,toast:toast,showError:showError,copy:copy,store:store,dl:dl,gate:gate,verify:verify,allowedIds:allowedIds,deniedCard:deniedCard,loggedIn:loggedIn,getIdToken:getToken,getAccountIdentity:appearanceIdentity,goLogin:goLogin,enableChatAlerts:enableChatAlerts,canResetOwnerAccount:canResetOwnerAccount,lib:lib,LIBS:LIBS,ocrWorker:ocrWorker,init:init,initAppearanceOnly:initAppearanceOnly,openAppearanceSettings:openAppearanceSettings};
 })();

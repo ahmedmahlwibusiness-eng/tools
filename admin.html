@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="alternate icon" href="assets/favicon.svg">
 <meta name="robots" content="noindex"><title>إعدادات مركز الأدوات</title>
-<link rel="stylesheet" href="assets/tools.css?v=53"><link rel="stylesheet" href="assets/admin-compact.css?v=4"><link rel="stylesheet" href="assets/admin-modern.css?v=2">
+<link rel="stylesheet" href="assets/tools.css?v=53"><link rel="stylesheet" href="assets/admin-compact.css?v=4"><link rel="stylesheet" href="assets/admin-modern.css?v=3">
 <style>
 :root{--admin-radius:20px}
 .admin-shell{width:min(1500px,calc(100% - 3rem));margin:0 auto;padding:1.5rem 0 4rem;display:grid;gap:1rem}
@@ -108,6 +108,7 @@
     <div class="admin-breadcrumb"><span>مركز الأدوات</span><i>/</i><strong id="admin-current-section">الرئيسية</strong></div>
    </div>
    <div class="admin-topbar-actions">
+    <button class="admin-topbar-home admin-appearance-toggle" id="admin-appearance-toggle" type="button" aria-haspopup="dialog" aria-expanded="false">المظهر</button>
     <span class="admin-topbar-state"><span class="admin-live-dot"></span> مساحة إدارية آمنة</span>
     <a class="admin-topbar-home" href="./">فتح المركز <span aria-hidden="true">↗</span></a>
    </div>
@@ -545,7 +546,18 @@
 </div>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth-compat.js"></script>
-<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=89"></script><script src="assets/admin.js?v=80"></script>
+<script src="assets/config.js?v=9"></script><script src="assets/core.js?v=91"></script>
+<script>
+TG.initAppearanceOnly();
+(function(){
+ var button=document.getElementById("admin-appearance-toggle");
+ if(!button)return;
+ button.addEventListener("click",function(){
+  TG.openAppearanceSettings().then(function(panel){button.setAttribute("aria-expanded",String(!panel.hidden))});
+ });
+})();
+</script>
+<script src="assets/admin.js?v=80"></script>
 <script>
 document.addEventListener("DOMContentLoaded",function(){
  var panels=Array.from(document.querySelectorAll("[data-admin-panel]"));
