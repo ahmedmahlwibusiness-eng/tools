@@ -11,10 +11,10 @@ const assetDir = path.join(here, '..', 'assets', 'python');
 function part(index) {
   const suffix = String(index).padStart(2, '0');
   if (index !== 4 && index !== 5) {
-    return fs.readFileSync(path.join(assetDir, `opening-reconciler-v94.py.gz.part${suffix}`));
+    return fs.readFileSync(path.join(assetDir, \`opening-reconciler-v94.py.gz.part\${suffix}\`));
   }
   const encoded = [0, 1, 2].map((slice) => fs.readFileSync(
-    path.join(assetDir, `opening-reconciler-v94.py.gz.part${suffix}.${slice}.txt`), 'ascii'
+    path.join(assetDir, \`opening-reconciler-v94.py.gz.part\${suffix}.\${slice}.txt\`), 'ascii'
   )).join('');
   return Buffer.from(encoded, 'base64');
 }
@@ -34,7 +34,7 @@ test('worker loader fetches all binary and base64-sliced assets without truncati
   const worker = fs.readFileSync(path.join(here, '..', 'assets', 'opening-reconciler-v94-worker.js'), 'utf8');
   assert.match(worker, /rawPart\(0\), rawPart\(1\), rawPart\(2\), rawPart\(3\)/);
   assert.match(worker, /encodedPart\(4\), encodedPart\(5\), rawPart\(6\), rawPart\(7\), rawPart\(8\)/);
-  assert.match(worker, /part' \+ suffix \+ '\\.' \+ slice \+ '\\.txt/);
+  assert.match(worker, /part' \+ suffix \+ '\.' \+ slice \+ '\.txt/);
   assert.match(worker, /\?v=2/);
 });
 
