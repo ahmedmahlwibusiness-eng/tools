@@ -54,5 +54,5 @@ test('v9.4 UI override loads after legacy opening UI and before tool initializat
   assert.match(source, /g\.TG_RECON\s*=\s*function/);
   assert.match(source, /status\.setAttribute\('role', 'status'\)/);
   assert.match(source, /status\.setAttribute\('data-opening-v94-status', 'true'\)/);
-  assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=2') && html.includes('tools-opening-v94.js?v=2'), 'download fix must use cache-busted assets');
+  assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=3') && html.includes('tools-opening-v94.js?v=2'), 'refreshed v9.4 assets must bypass stale browser cache');
 });
