@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "worker/**"
+      - "experiments/reconcile-engine-v2.3.7/**"
       - "assets/**"
       - "*.html"
       - "*.css"
