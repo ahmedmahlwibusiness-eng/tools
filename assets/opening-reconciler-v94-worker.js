@@ -69,10 +69,13 @@ async function loadPython() {
     if (!py.FS.analyzePath('/tmp').exists) py.FS.mkdirTree('/tmp');
     py.FS.writeFile('/tmp/opening-reconciler-v94.py.gz', compressed);
     await py.runPythonAsync([
-      'import gzip, types',
+      'import gzip, sys, types',
       "_tg_v94_source = gzip.open('/tmp/opening-reconciler-v94.py.gz', 'rb').read().decode('utf-8')",
       "tg_opening_v94 = types.ModuleType('tg_opening_reconciler_v94')",
       "tg_opening_v94.__file__ = 'opening-reconciler-v94.py'",
+      // dataclasses resolves the executing class's module through sys.modules.
+      // Register the module before exec() so Pyodide does not see None there.
+      "sys.modules[tg_opening_v94.__name__] = tg_opening_v94",
       "exec(compile(_tg_v94_source, tg_opening_v94.__file__, 'exec'), tg_opening_v94.__dict__)",
       'del _tg_v94_source'
     ].join('\n'));
