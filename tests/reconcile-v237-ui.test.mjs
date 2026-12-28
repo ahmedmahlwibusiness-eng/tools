@@ -80,6 +80,6 @@ test('worker imports the registered browser runner into Python globals before in
   assert.ok(register >= 0, 'browser runner module must be registered');
   assert.ok(invoke > register, 'registered browser runner must be invoked after registration');
   assert.match(worker, /'import tg_reconcile_v237_runner'/);
-  assert.match(worker, /\.join\('\\\\n'\)/);
+  assert.ok(worker.includes(\"].join('\\\\n')\"));
   assert.match(worker, /py\.runPython\(\[[\s\S]*import tg_reconcile_v237_runner[\s\S]*tg_reconcile_v237_runner\.run_reconciliation/);
 });
