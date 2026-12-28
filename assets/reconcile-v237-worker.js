@@ -128,10 +128,9 @@ async function runTask(task) {
     }));
     py.globals.set('tg_v237_report_path', reportPath);
     send('progress', { id: task.id, message: 'جارٍ فحص عناوين الأعمدة واستيعاب الصفوف ومصادرها…', phase: 'ingestion' });
-    var resultText = py.runPython([
-      'import tg_reconcile_v237_runner',
-      'tg_reconcile_v237_runner.run_reconciliation(tg_v237_request_json, tg_v237_report_path)'
-    ].join('\\n'));
+    // Import and invocation are separate calls so the Python source never depends on JS newline escaping.
+    py.runPython('import tg_reconcile_v237_runner');
+    var resultText = py.runPython('tg_reconcile_v237_runner.run_reconciliation(tg_v237_request_json, tg_v237_report_path)');
     resultText = resultText && typeof resultText.toString === 'function' ? resultText.toString() : String(resultText || '{}');
     send('progress', { id: task.id, message: 'اكتملت المطابقة؛ جارٍ التحقق من تقرير Excel…', phase: 'export' });
 

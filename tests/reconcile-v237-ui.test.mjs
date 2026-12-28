@@ -73,13 +73,13 @@ test('all new browser scripts pass Node syntax checks', () => {
 
 
 
-test('worker imports the registered browser runner into Python globals before invoking it', () => {
+test('worker imports the registered browser runner in a separate call before invoking it', () => {
   const worker = read('assets/reconcile-v237-worker.js');
   const register = worker.indexOf("await registerPythonModule(py, 'tg_reconcile_v237_runner'");
-  const invoke = worker.indexOf("tg_reconcile_v237_runner.run_reconciliation(tg_v237_request_json, tg_v237_report_path)");
+  const importRunner = worker.indexOf("py.runPython('import tg_reconcile_v237_runner')");
+  const invokeRunner = worker.indexOf("py.runPython('tg_reconcile_v237_runner.run_reconciliation(tg_v237_request_json, tg_v237_report_path)')");
   assert.ok(register >= 0, 'browser runner module must be registered');
-  assert.ok(invoke > register, 'registered browser runner must be invoked after registration');
-  assert.match(worker, /'import tg_reconcile_v237_runner'/);
-  assert.ok(worker.includes("].join('\\n')"));
-  assert.match(worker, /py\.runPython\(\[[\s\S]*import tg_reconcile_v237_runner[\s\S]*tg_reconcile_v237_runner\.run_reconciliation/);
-});
+  assert.ok(importRunner > register, 'registered browser runner must be imported after registration');
+  assert.ok(invokeRunner > importRunner, 'runner must be invoked after the import call');
+  assert.doesNotMatch(worker.slice(importRunner, invokeRunner), /\\\\n/);
+});;
