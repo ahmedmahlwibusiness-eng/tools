@@ -997,7 +997,8 @@ class ReconciliationRow:
     p2_name: str
     p2_debit: Decimal
     p2_credit: Decimal
-    diff_debit: Optional[Decimal]    diff_credit: Optional[Decimal]
+    diff_debit: Optional[Decimal]
+    diff_credit: Optional[Decimal]
     diff_net: Optional[Decimal]
     status: str
     classification: str
@@ -1996,7 +1997,8 @@ def load_party_folder(
             wb_meta = openpyxl.load_workbook(fpath, read_only=True)
             try:
                 sheet_names = list(wb_meta.sheetnames)
-            finally:                wb_meta.close()
+            finally:
+                wb_meta.close()
             for sh in sheet_names:
                 sheets[sh] = read_xlsx_sheet_safely(str(fpath), sh, audit_logs)
         elif ext == ".xls":
@@ -2995,7 +2997,8 @@ def reconcile_currency_accounts(
         rule_cross_branch = False
         rule_cross_company = False
 
-        if r_scope_type == "company_wide":            if config.get("ALLOW_COMPANY_WIDE_RULES", False):
+        if r_scope_type == "company_wide":
+            if config.get("ALLOW_COMPANY_WIDE_RULES", False):
                 rule_cross_branch = True
             else:
                 review_conflicts.append("القاعدة على مستوى الشركة كلها (company_wide) وسياسة ALLOW_COMPANY_WIDE_RULES غير مفعلة")
@@ -3994,7 +3997,8 @@ def compute_records_fingerprint(
                 str(rec.debit_decimal),
                 str(rec.credit_decimal),
                 str(rec.net_decimal),
-                "1" if rec.is_valid else "0",            ])
+                "1" if rec.is_valid else "0",
+            ])
         )
     canonical_rows.sort()
     digest = hashlib.sha256("\n".join(canonical_rows).encode("utf-8")).hexdigest()
@@ -4993,7 +4997,8 @@ def export_formatted_excel(run_out: EngineRunOutput, config: Dict[str, Any], out
     # ------------------------------------------------------------------
     # الورقة 5: سجل المراجعة والتدقيق (مجموعات المراجعة + المرفوضون للنطاق + غير مكتمل الفحص + التدقيق)
     # ------------------------------------------------------------------
-    t_s5 = time.perf_counter()    ws_aud = wb.create_sheet("سجل المراجعة والتدقيق")
+    t_s5 = time.perf_counter()
+    ws_aud = wb.create_sheet("سجل المراجعة والتدقيق")
     ws_aud.views.sheetView[0].rightToLeft = True
     ws_aud.freeze_panes = "A2"
 
