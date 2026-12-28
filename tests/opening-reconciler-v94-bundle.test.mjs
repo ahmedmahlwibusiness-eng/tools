@@ -35,6 +35,9 @@ test('worker loader fetches all binary and base64-sliced assets without truncati
   assert.match(worker, /rawPart\(0\), rawPart\(1\), rawPart\(2\), rawPart\(3\)/);
   assert.match(worker, /encodedPart\(4\), encodedPart\(5\), rawPart\(6\), rawPart\(7\), rawPart\(8\)/);
   assert.match(worker, /part' \+ suffix \+ '\.' \+ slice \+ '\.txt/);
+  const registerModule = worker.indexOf('sys.modules[tg_opening_v94.__name__] = tg_opening_v94');
+  const executeModule = worker.indexOf("exec(compile(_tg_v94_source, tg_opening_v94.__file__, 'exec')");
+  assert.ok(registerModule >= 0 && registerModule < executeModule, 'Python module must be registered before execution for dataclasses');
   assert.match(worker, /\?v=2/);
 });
 
