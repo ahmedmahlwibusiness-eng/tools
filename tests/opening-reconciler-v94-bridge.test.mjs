@@ -38,7 +38,7 @@ test('run transfers local file buffers and resolves a verified result', async ()
   const h = makeHarness(), leftBytes = new Uint8Array([1,2,3]).buffer, rightBytes = new Uint8Array([4,5,6]).buffer;
   const promise = h.api.run([{ name: 'old.xlsx', bytes: leftBytes }], [{ name: 'new.xlsx', bytes: rightBytes }]);
   const w = h.worker(), sent = w.sent[0];
-  assert.equal(w.url, 'https://example.test/tools/assets/opening-reconciler-v94-worker.js?v=2');
+  assert.equal(w.url, 'https://example.test/tools/assets/opening-reconciler-v94-worker.js?v=3');
   assert.equal(sent.message.type, 'run_pipeline');
   assert.equal(sent.message.payload.left[0].name, 'old.xlsx');
   assert.equal(sent.message.payload.right[0].name, 'new.xlsx');
