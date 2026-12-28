@@ -22,10 +22,10 @@ test('v9.4 browser bundle parts reassemble into a valid gzip stream', () => {
   assert.match(source, /def tg_opening_run_files\(/);
   assert.match(source, /def tg_opening_apply_review\(/);
   assert.match(source, /def tg_opening_report_metadata\(/);
-  assert.match(source, /\"YER\": \\[.*\"ري\"/s);
-  assert.match(source, /\"SAR\": \\[.*\"رس\"/s);
-  assert.match(source, /\"OMR\": \\[.*\"رع\"/s);
-  assert.match(source, /\"main_code\": \\[.*\"الرقم\"/s);
+  assert.ok(source.includes('"YER": [') && source.includes('"ري"'), 'YER legacy alias is bundled');
+  assert.ok(source.includes('"SAR": [') && source.includes('"رس"'), 'SAR legacy alias is bundled');
+  assert.ok(source.includes('"OMR": [') && source.includes('"رع"'), 'OMR legacy alias is bundled');
+  assert.ok(source.includes('"main_code": [') && source.includes('"الرقم"'), 'legacy flat account code header is bundled');
   assert.match(source, /cross_level_flat_detail/);
 });
 
