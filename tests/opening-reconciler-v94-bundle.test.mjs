@@ -11,10 +11,10 @@ const assetDir = path.join(here, '..', 'assets', 'python');
 function part(index) {
   const suffix = String(index).padStart(2, '0');
   if (index !== 4 && index !== 5) {
-    return fs.readFileSync(path.join(assetDir, \`opening-reconciler-v94.py.gz.part\${suffix}\`));
+    return fs.readFileSync(path.join(assetDir, `opening-reconciler-v94.py.gz.part${suffix}`));
   }
   const encoded = [0, 1, 2].map((slice) => fs.readFileSync(
-    path.join(assetDir, \`opening-reconciler-v94.py.gz.part\${suffix}.\${slice}.txt\`), 'ascii'
+    path.join(assetDir, `opening-reconciler-v94.py.gz.part${suffix}.${slice}.txt`), 'ascii'
   )).join('');
   return Buffer.from(encoded, 'base64');
 }
