@@ -52,4 +52,7 @@ test('v9.4 UI override loads after legacy opening UI and before tool initializat
   const source = fs.readFileSync(path.join(here, '..', 'assets', 'tools-opening-v94.js'), 'utf8');
   assert.match(source, /\.multiple\s*=\s*'multiple'/);
   assert.match(source, /g\.TG_RECON\s*=\s*function/);
+  assert.match(source, /status\.setAttribute\('role', 'status'\)/);
+  assert.match(source, /status\.setAttribute\('data-opening-v94-status', 'true'\)/);
+  assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=2') && html.includes('tools-opening-v94.js?v=2'), 'download fix must use cache-busted assets');
 });

@@ -6,7 +6,8 @@ import vm from 'node:vm';
 const bridgeSource = fs.readFileSync(new URL('../assets/opening-reconciler-v94-bridge.js', import.meta.url), 'utf8');
 function makeHarness() {
   const nodes = [];
-  const status = { children: [], textContent: '', appendChild(item) { this.children.push(item); } };
+  const status = { children: [], textContent: '', attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, appendChild(item) { this.children.push(item); } };
+  const links = [];
   class FakeWorker {
     constructor(url, options) { this.url = url; this.options = options; this.sent = []; nodes.push(this); }
     postMessage(message, transfer) { this.sent.push({ message, transfer }); }
@@ -15,14 +16,14 @@ function makeHarness() {
   const document = {
     currentScript: { src: 'https://example.test/tools/assets/opening-reconciler-v94-bridge.js?v=1' },
     baseURI: 'https://example.test/tools/',
-    querySelector() { return status; },
-    createElement() { return { style: {}, setAttribute() {}, appendChild() {}, textContent: '', href: '', download: '', className: '' }; },
+    querySelector(selector) { return selector === '.rc-v94 [data-opening-v94-status]' ? status : null; },
+    createElement() { const item = { style: {}, setAttribute() {}, appendChild() {}, textContent: '', href: '', download: '', className: '', click() { this.clicked = true; } }; links.push(item); return item; },
     createTextNode(text) { return { textContent: text }; }
   };
   const window = { Worker: FakeWorker };
   const context = { window, document, Worker: FakeWorker, URL, Blob, ArrayBuffer, Uint8Array, Promise, Error, console, setTimeout, clearTimeout };
   vm.runInNewContext(bridgeSource, context, { filename: 'opening-reconciler-v94-bridge.js' });
-  return { api: window.TG_OPENING_V94, worker: () => nodes[0] };
+  return { api: window.TG_OPENING_V94, worker: () => nodes[0], status, links };
 }
 function validWorkbookBuffer() {
   const bytes = new Uint8Array(40);
@@ -55,4 +56,9 @@ test('download link is available only after a verified workbook has been receive
   const h = makeHarness(), promise = h.api.run([{ name: 'a.xlsx', bytes: new Uint8Array([1]).buffer }], [{ name: 'b.xlsx', bytes: new Uint8Array([2]).buffer }]);
   const w = h.worker(), message = w.sent[0].message; complete(w, message.id); await promise;
   assert.equal(await h.api.downloadReport(), true);
+  const anchor = h.links[0];
+  assert.ok(anchor, 'download anchor should be created');
+  assert.equal(anchor.download, 'تقرير_مطابقة_الأرصدة_الافتتاحية_v9.4.xlsx');
+  assert.equal(anchor.clicked, true, 'clicking the download button should start the file download');
+  assert.equal(h.status.children.includes(anchor), true, 'a visible retry link should remain available');
 });

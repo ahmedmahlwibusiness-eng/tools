@@ -29,6 +29,9 @@
   g.TG_RECON = function (root) {
     var card = node('section', null, 'tgt-card rc-v94');
     var status = node('p', 'محرك مطابقة الأرصدة الافتتاحية Python v9.4 — تتم المعالجة داخل المتصفح.', 'tgt-note');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('data-opening-v94-status', 'true');
     var left = node('input'), right = node('input'), run, download, output = node('div');
     [left, right].forEach(function (input) { input.type = 'file'; input.multiple = 'multiple'; input.accept = '.xlsx,.xls,.xlsm,.csv'; });
     function busy(flag, message) { left.disabled = right.disabled = run.disabled = flag; status.textContent = message; }
