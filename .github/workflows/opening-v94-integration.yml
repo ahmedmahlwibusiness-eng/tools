@@ -1,0 +1,23 @@
+name: Opening balance v9.4 integration
+on:
+  push:
+    branches: [integrate-opening-reconciler-v9-4]
+  pull_request:
+    branches: [main]
+jobs:
+  browser-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check assets/opening-reconciler-v94-worker.js
+      - run: node --check assets/opening-reconciler-v94-bridge.js
+      - run: node --check assets/tools-opening-v94.js
+      - run: node --test tests/opening-reconciler-v94-bridge.test.mjs tests/opening-reconciler-v94-bundle.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+      - run: python -m unittest tests/test_opening_reconciler_v94_app.py
