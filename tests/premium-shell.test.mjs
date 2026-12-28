@@ -6,9 +6,13 @@ const core = await readFile(new URL('../assets/core.js', import.meta.url), 'utf8
 const styles = await readFile(new URL('../assets/premium-shell.css', import.meta.url), 'utf8');
 const home = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const admin = await readFile(new URL('../admin.html', import.meta.url), 'utf8');
+const adminStyles = await readFile(new URL('../assets/admin-modern.css', import.meta.url), 'utf8');
+const budgetReports = await readFile(new URL('../budget-reports.html', import.meta.url), 'utf8');
 
 test('premium workspace navigation preserves permission-based tool visibility', () => {
   assert.ok(core.includes('function refreshPremiumSidebar()'));
+  assert.ok(core.includes('function initAppearanceOnly()'));
+  assert.ok(core.includes('function openAppearanceSettings()'));
   assert.ok(core.includes('allowedIds()'));
   assert.ok(core.includes('if(!loggedIn())'));
   assert.ok(core.includes('premiumNavSection(group.title,group.icon,items)'));
@@ -17,13 +21,20 @@ test('premium workspace navigation preserves permission-based tool visibility', 
   assert.ok(core.includes("premium-nav-expanded"));
   assert.ok(core.includes("premium-nav-open"));
   assert.ok(core.includes("premium-nav-expanded',premiumNavExpanded"));
-  assert.ok(core.includes("assets/premium-shell.css?v=9"));
+  assert.ok(core.includes("assets/premium-shell.css?v=10"));
   assert.ok(core.includes('var TOOL_GROUPS=['));
   assert.ok(core.includes('var groups=TOOL_GROUPS;'));
   assert.ok(core.includes('TOOL_GROUPS.forEach(function(group)'));
   assert.ok(core.includes('group.ids.indexOf(tool.id)>=0'));
   assert.ok(styles.includes('.premium-sidebar'));
   assert.ok(styles.includes('.workspace-hero'));
+  assert.ok(styles.includes('--premium-navy:color-mix(in srgb,var(--c1)'));
+  assert.ok(styles.includes('background:var(--card)!important'));
+  assert.ok(adminStyles.includes('--admin-primary:var(--c1);'));
+  assert.ok(adminStyles.includes('.admin-page .admin-sidebar{'));
+  assert.ok(admin.includes('id="admin-appearance-toggle"'));
+  assert.ok(admin.includes('TG.initAppearanceOnly()'));
+  assert.ok(budgetReports.includes('TG.init()'));
   assert.ok(styles.includes('.workspace-search'));
   assert.ok(styles.includes('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)'));
   assert.ok(styles.includes('height:164px'));
