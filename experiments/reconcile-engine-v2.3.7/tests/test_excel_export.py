@@ -91,7 +91,8 @@ class TestExcelExportAndTraceabilityRegression(unittest.TestCase):
         out = eng.run_reconciliation_pipeline(p1, [], p2, [], sheet_import_results=_sheets_for(p1, p2))
         self.assertTrue(out.coverage_verified)
 
-        # البند 15: عدم تكرار أو فقدان أي record_id في النتائج        expected_ids = {r.record_id for r in p1 + p2}
+        # البند 15: عدم تكرار أو فقدان أي record_id في النتائج
+        expected_ids = {r.record_id for r in p1 + p2}
         seen_in_results = [rid for row in out.results for rid in (row.p1_record_ids + row.p2_record_ids)]
         self.assertEqual(len(seen_in_results), len(expected_ids))
         self.assertEqual(set(seen_in_results), expected_ids)
