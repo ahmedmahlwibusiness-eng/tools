@@ -8,7 +8,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 LABEL = {"MATCHED": "مطابق مؤكد", "REVIEW_REQUIRED": "يحتاج مراجعة", "UNMATCHED": "غير مطابق",
          "MISSING_IN_A": "في الطرف الثاني فقط", "MISSING_IN_B": "في الطرف الأول فقط", "DATA_ERROR": "خطأ بيانات", "NOT_CHECKED": "لم تُفحص كمجموعة"}
 KIND = {"unresolved": "غير محسوم", "ambiguous": "غير محسوم", "confirmed": "أكد المستخدم أنه غير مالي",
-        "metadata": "معلومات وصفية", "total": "إجمالي", "header": "عناوين", "blank": "فارغ", "restored": "دخل في المطابقة"}
+        "metadata": "معلومات وصفية", "total": "إجمالي", "header": "عناوين", "blank": "فارغ",
+        "restored": "دخل في المطابقة", "info": "تنبيه"}
 
 def add(ws, row, head=False):
     ws.append(row)
@@ -43,15 +44,18 @@ def export(records, excluded, results, recon):
                None if bad else amounts(result["b"]), result["currency"], result["difference"], result["reason"]]
         add(summary, row)
         if result["status"] != "MATCHED" or result["difference"]: add(differences, row)
-    add(source, ["الطرف", "الملف", "الورقة", "الصف", "الحساب", "المرجع", "الاسم", "التاريخ", "العملة", "الصافي", "ملاحظة", "البيانات الأصلية", "أعمدة القراءة"], True)
+    add(source, ["الطرف", "الملف", "الورقة", "الصف", "الحساب الرئيسي", "المرجع", "الاسم", "التاريخ", "العملة", "الصافي",
+                 "ملاحظة", "البيانات الأصلية", "أعمدة القراءة", "اسم الحساب", "الرمز التحليلي", "الوصف", "مركز التكلفة"], True)
     for record in records:
         add(source, [record.side, record.file, record.sheet, record.row, record.account, record.ref, record.name, str(record.date or ""), record.currency,
                      None if record.errors else record.amount, "؛ ".join(record.errors),
-                     " | ".join(f"{column['column']} {column['header']}={column['value']}" for column in record.raw), record.columns])
+                     " | ".join(f"{column['column']} {column['header']}={column['value']}" for column in record.raw), record.columns,
+                     record.account_name, record.analytic, record.description, record.cost_center])
     for filename, sheet_name, number, reason, content, side, kind, currency in excluded:
-        label = "قرار المستخدم" if kind in ("confirmed", "restored") else "مستبعد"
-        add(source, [f"{label} ({side})", filename, sheet_name, number, "", "", "", "", currency, None,
-                     f"{reason}: {KIND[kind]}" + ("؛ إن كان هذا الصف حركة فعلية، فأعد المطابقة باختيار «الملف دون عناوين»." if reason == "صف العناوين" and kind == "header" else ""), content, ""])
+        label = "قرار المستخدم" if kind in ("confirmed", "restored") else "تنبيه" if kind == "info" else "مستبعد"
+        add(source, [f"{label} ({side})", filename, sheet_name, number if number else "", "", "", "", "", currency, None,
+                     f"{reason}: {KIND[kind]}" + ("؛ إن كان هذا الصف حركة فعلية، فأعد المطابقة باختيار «الملف دون عناوين»." if reason == "صف العناوين" and kind == "header" else ""),
+                     content, "", "", "", "", ""])
     add(conclusion, ["العملة", "إجمالي الأول", "إجمالي الثاني (بعد ضبط الاتجاه)", "الفارق", "التوازن المالي", "اكتمال التتبع",
                      "سجلات بها أخطاء", "العملة معروفة", "قابلة للاعتماد", "صفوف غير محسومة لهذه العملة",
                      "صفوف غير محسومة العملة (عامة)", "سجلات بلا عملة (عامة)"], True)
@@ -71,7 +75,7 @@ def export(records, excluded, results, recon):
             dashboard.cell(row_number, column, sum(result["status"] == key and result["currency"] == currency for result in results))
     for sheet in (summary, source, differences): sheet.auto_filter.ref = sheet.dimensions
     for sheet in workbook:
-        for column in "ABCDEFGHIJKLM":
+        for column in "ABCDEFGHIJKLMNOPQ":
             sheet.column_dimensions[column].width = 40 if sheet in (summary, differences) and column in "BDH" else 20
         if sheet is not dashboard: sheet.freeze_panes = "A2"
     output = io.BytesIO(); workbook.save(output); return output.getvalue()
