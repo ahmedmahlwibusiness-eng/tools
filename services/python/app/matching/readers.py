@@ -10,11 +10,23 @@ import openpyxl
 
 from .engine import KNOWN
 
-SYN = {"account": r"رقم الحساب|الحساب التحليلي|الرمز التحليلي|كود الحساب|account\s*(no|code|number)",
-       "name": r"اسم|البيان|الوصف|name|desc", "ref": r"مرجع|فاتورة|السند|ref|invoice|voucher",
-       "date": r"تاريخ|date", "currency": r"عمل[ةه]|currency", "debit": r"مدين|debit",
-       "credit": r"دائن|credit", "type": r"نوع الحركة|type",
-       "amount": r"مبلغ|قيمة|قيمه|صافي|amount|value|\bnet\b"}
+SYN = {
+    "currency": r"عمل[ةه]|currency",
+    "date": r"تاريخ|date",
+    "type": r"نوع الحركة|type",
+    "cost_center": r"مركز (ال)?تكلف[ةه]|cost\s*cent(er|re)",
+    "analytic_name": r"اسم التحليل|البيان التحليلي|اسم الحساب التحليلي|analytic\w*\s*(account\s*)?name",
+    "analytic": r"تحليلي|الحساب الفرعي|كود التحليل|رمز التحليل|الكود الفرعي|الرمز الفرعي|analytic|sub[- ]?(account|code)",
+    "account_name": r"اسم الحساب|account\s*name",
+    "account": r"رقم الحساب|كود الحساب|رمز الحساب|^\s*(ال)?حساب\s*$|حساب (ال)?(مدين|دائن)|(رقم|رمز|كود) (ال)?دليل|(ال)?حساب (ال)?رئيسي|account",
+    "debit": r"مدين|debit",
+    "credit": r"دائن|credit",
+    "amount": r"مبلغ|قيمة|قيمه|صافي|amount|value|\bnet\b",
+    "ref": r"مرجع|فاتورة|السند|المستند|\bref|invoice|voucher|document|\bdoc\b",
+    "name": r"اسم|name",
+    "description": r"البيان|الوصف|التفاصيل|desc|detail|narrat",
+}
+
 CUR = {"ر.س": "SAR", "ريال سعودي": "SAR", "ر.ي": "YER", "ريال يمني": "YER", "دولار": "USD",
        "$": "USD", "يورو": "EUR", "د.إ": "AED", "د.ك": "KWD"}
 TOTAL = re.compile(r"^\s*((الإجمالي|الاجمالي|المجموع|إجمالي)( الكلي| العام)?|(grand )?total)\s*:?\s*$", re.I)
@@ -26,6 +38,7 @@ class Record:
     ref: str = ""; account: str = ""; name: str = ""; date: "date | None" = None
     currency: str = ""; amount: Decimal = Decimal(0)
     errors: list = field(default_factory=list); raw: list = field(default_factory=list); columns: str = ""
+    account_name: str = ""; analytic: str = ""; description: str = ""; cost_center: str = ""
 
 def text(v): return "" if v is None else str(v).translate(AR).strip()
 
@@ -58,18 +71,20 @@ def to_date(v):
     raise ValueError(f"تاريخ غير مقروء: {s}")
 
 MONEY = ("amount", "debit", "credit")
-STRICT = MONEY + ("date", "account", "currency")
-LABELS = {"ref": "المرجع", "account": "رقم الحساب", "name": "الاسم", "date": "التاريخ", "currency": "العملة",
+STRICT = MONEY + ("date", "account", "analytic", "currency", "ref")
+LABELS = {"ref": "المرجع", "account": "رقم الحساب", "account_name": "اسم الحساب",
+          "analytic": "الرمز التحليلي", "analytic_name": "اسم التحليل", "cost_center": "مركز التكلفة",
+          "name": "الاسم", "description": "الوصف", "date": "التاريخ", "currency": "العملة",
           "debit": "مدين", "credit": "دائن", "amount": "المبلغ", "type": "نوع الحركة"}
 
 def roles(h):
-    hit = {k for k, p in SYN.items() if re.search(p, h, re.I)}
-    for k in ("currency", "date", "type", "account"):
-        if k in hit: return {k}
-    if {"debit", "credit"} <= hit: return {"type"}
-    for k in ("debit", "credit", "amount"):
-        if k in hit: return {k}
-    return hit
+    hit = [key for key, pattern in SYN.items() if re.search(pattern, h, re.I)]
+    if not hit: return set()
+    first = hit[0]
+    if first in ("debit", "credit", "amount", "ref", "name", "description"):
+        if "debit" in hit and "credit" in hit: return {"type"}
+        if re.search("نوع|type", h, re.I): return set()
+    return {first}
 
 def candidates(header):
     out = {}
@@ -111,16 +126,26 @@ def infer(header, body, cols):
         if len(nums) == 1: cols["amount"] = added["amount"] = nums[0]
     return added
 
+def plain(value, number_format=""):
+    if isinstance(value, float) and value.is_integer(): value = int(value)
+    if type(value) is int and value >= 0 and re.fullmatch(r"0{2,}", number_format or ""):
+        return str(value).zfill(len(number_format))
+    return value
+
+
 def xls(data):
     import xlrd
-    book = xlrd.open_workbook(file_contents=data)
-    def cell(c):
-        if c.ctype == 3: return xlrd.xldate_as_datetime(c.value, book.datemode)
-        if c.ctype == 4: return bool(c.value)
-        if c.ctype == 5: return xlrd.error_text_from_code.get(c.value, "#خطأ")
-        return c.value
+    book = xlrd.open_workbook(file_contents=data, formatting_info=True)
+    def cell(item):
+        if item.ctype == 3: return xlrd.xldate_as_datetime(item.value, book.datemode)
+        if item.ctype == 4: return bool(item.value)
+        if item.ctype == 5: return xlrd.error_text_from_code.get(item.value, "#خطأ")
+        if item.ctype == 2:
+            number_format = book.format_map[book.xf_list[item.xf_index].format_key].format_str
+            return plain(item.value, number_format)
+        return item.value
     for ws in book.sheets():
-        yield ws.name, [(n + 1, [cell(c) for c in ws.row(n)]) for n in range(ws.nrows)]
+        yield ws.name, [(number + 1, [cell(item) for item in ws.row(number)]) for number in range(ws.nrows)]
 
 def sheets(filename, data):
     if filename.lower().endswith(".csv"):
@@ -134,9 +159,16 @@ def sheets(filename, data):
         formulas = openpyxl.load_workbook(io.BytesIO(data))
         for ws in values:
             rows = []
-            pairs = zip(ws.iter_rows(values_only=True), formulas[ws.title].iter_rows(values_only=True), strict=True)
-            for n, (vr, fr) in enumerate(pairs, 1):
-                rows.append((n, ["صيغة غير محسوبة" if v is None and str(f).startswith("=") else v for v, f in zip(vr, fr, strict=True)]))
+            value_rows = ws.iter_rows()
+            formula_rows = formulas[ws.title].iter_rows(values_only=True)
+            for number, (value_row, formula_row) in enumerate(zip(value_rows, formula_rows, strict=True), 1):
+                row = []
+                for cell, formula in zip(value_row, formula_row, strict=True):
+                    if cell.value is None and str(formula).startswith("="):
+                        row.append("صيغة غير محسوبة")
+                    else:
+                        row.append(plain(cell.value, cell.number_format))
+                rows.append((number, row))
             yield ws.title, rows
     elif filename.lower().endswith(".xls"): yield from xls(data)
     else: raise ValueError("الصيغ المدعومة: xlsx و xls و csv")
@@ -168,93 +200,233 @@ class NeedsMapping(ValueError):
         super().__init__("المطابقة لم تبدأ، عيّن الأعمدة: " + " ؛ ".join(
             f"{x['file']} {x['sheet']}: {x['message']}" for x in issues))
 
+def column_values(body, index):
+    return [row[index] for row in body if index < len(row) and text(row[index])]
+
+
+def share(values, predicate):
+    return sum(1 for value in values if predicate(value)) / len(values) if values else 0
+
+
+def clear_title(value):
+    words = re.findall(r"[^\W\d_]+", re.sub(r"[\u064B-\u0652\u0640]", "", text(value).lower()).translate(
+        str.maketrans("أإآةىئ", "اااهيي")))
+    words = [re.sub(r"^و?ال", "", word) for word in words]
+    known = set("""رقم كود رمز اسم تاريخ حساب تحليلي تحليل رييسي فرعي دليل مركز تكلفه عمله نوع حركه قيد سند مستند مرجع فاتوره
+بيان وصف تفاصيل مدين داين مبلغ قيمه صافي عميل مورد account acc code no number name date ref reference invoice voucher
+document doc description desc details narration debit credit amount value net currency type cost center centre analytic
+sub main transaction""".split())
+    return bool(words) and all(word in known for word in words)
+
+
+def looks_like_data(row):
+    for value in row:
+        if isinstance(value, date): return True
+        raw = text(value)
+        if raw and (re.fullmatch(r"[-(]?\d[\d.,\s]*\)?", raw) or parses(to_date, raw)):
+            return True
+        if currency_of(value) in KNOWN: return True
+    return False
+
+
+def strong_header(row, cands, body):
+    if looks_like_data(row): return False
+    clear = {index: key for key, found in cands.items() for index in found if clear_title(row[index])}
+    money_columns = [index for index, key in clear.items() if key in MONEY]
+    values = [value for index in money_columns for value in column_values(body, index)
+              if text(value) != text(row[index]) and not text(value).startswith("#")]
+    return len(clear) >= 2 and bool(money_columns) and (
+        not values or share(values, lambda value: parses(money, value)) >= 0.5
+    )
+
+
+def narrow(field, found, body):
+    if len(found) < 2: return found
+    def possible(index):
+        values = [text(value) for value in column_values(body, index)]
+        if field in MONEY + ("date",): return any(re.search(r"\d", value) for value in values)
+        if field == "currency": return any(re.search(r"[^\W\d_]|\$", value) for value in values)
+        return bool(values)
+    keep = [index for index in found if possible(index)] or found
+    unique = []
+    for index in keep:
+        duplicate = False
+        for other in unique:
+            if all((index >= len(row) or other >= len(row) or text(row[index]) == text(row[other])) for row in body):
+                duplicate = True
+                break
+        if not duplicate: unique.append(index)
+    return unique
+
+
+def amount_is_debit_minus_credit(body, amount_index, debit_index, credit_index):
+    seen = 0
+    for row in body:
+        values = [row[index] if index is not None and index < len(row) else None
+                  for index in (amount_index, debit_index, credit_index)]
+        if not any(text(value) for value in values): continue
+        try: amount, debit, credit = map(money, values)
+        except ValueError: return False
+        if abs(amount) != abs(abs(debit) - abs(credit)): return False
+        seen += 1
+    return seen > 0
+
+
+def from_content(header, body, used, want_date, want_money, want_currency):
+    spare = [index for index in range(len(header)) if index not in used]
+    out = {}
+    if want_currency:
+        out["currency"] = [index for index in spare if column_values(body, index) and
+                           share(column_values(body, index), lambda value: currency_of(value) in KNOWN) == 1]
+    dates = [index for index in spare if share(column_values(body, index), lambda value: parses(to_date, value)) > 0.8]
+    if want_date: out["date"] = dates
+    if want_money:
+        nums = []
+        for index in spare:
+            values = column_values(body, index)
+            if index in dates or share(values, lambda value: parses(money, value)) <= 0.8: continue
+            parsed = [money(value) for value in values] if all(parses(money, value) for value in values) else []
+            if len(parsed) > 1 and all(b - a == 1 for a, b in zip(parsed, parsed[1:])): continue
+            nums.append(index)
+        out["amount"] = nums
+    return out
+
+
+def find_header(rows, chosen):
+    positional = {value["row"] for value in chosen.values() if isinstance(value, dict) and "row" in value}
+    for index, (number, _) in enumerate(rows):
+        if number in positional: return index
+    fields = {key: value for key, value in chosen.items() if key != "has_header"}
+    for index, (number, row) in enumerate(rows[:50]):
+        hits = candidates(row).keys() | mapped(number, row, fields).keys()
+        if len(hits) >= 2 and set(MONEY) & hits: return index
+    textual = [index for index, (_, row) in enumerate(rows[:50])
+               if sum(isinstance(value, str) and bool(value.strip()) for value in row) >= 2]
+    has_digits_next = lambda index: index + 1 < len(rows) and any(re.search(r"\d", text(value)) for value in rows[index + 1][1])
+    return next((index for index in textual if has_digits_next(index)), textual[0] if textual else None)
+
+
+def virtual_header(rows):
+    return [(0, [""] * max(len(row) for _, row in rows))] + rows
+
+
 def analyze(rows, chosen):
-    positional = {k: v for k, v in chosen.items() if isinstance(v, dict)}
-    fixed = {v["row"] for v in positional.values() if "row" in v}
-    head = next((i for i, (n, _) in enumerate(rows) if n in fixed), None)
-    if head is None:
-        def fits(n, r):
-            keys = candidates(r).keys() | mapped(n, r, chosen).keys()
-            return len(keys) >= 2 and set(MONEY) & keys
-        head = next((i for i, (n, r) in enumerate(rows[:20]) if fits(n, r)), None)
-    if head is None:
-        head = next((i for i, (_, r) in enumerate(rows[:20]) if sum(isinstance(v, str) and bool(v.strip()) for v in r) >= 2), None)
-    if head is None: return None, {}, [], {}
+    has_header = chosen.get("has_header")
+    fields_chosen = {key: value for key, value in chosen.items() if key != "has_header"}
+    head = 0 if has_header is False else find_header(rows, fields_chosen)
+    if head is None: return None, {}, [], {}, {}, []
     number, row = rows[head]
-    header, body = [text(h) for h in row], [r for _, r in rows[head + 1:]]
-    user = mapped(number, row, chosen)
-    missing = [k for k in positional if k not in user]
-    if missing: raise ValueError(f"العمود المعين غير موجود ({'، '.join(LABELS[k] for k in missing)})")
-    cands, issues = candidates(header), []
-    name = lambda i: f"{letter(i)} {header[i] or '(بلا عنوان)'}"
-    issue = lambda field, message: issues.append(dict(field=field, message=message))
+    header, body = [text(value) for value in row], [values for _, values in rows[head + 1:]]
+    user = mapped(number, row, fields_chosen)
+    missing = [key for key, value in fields_chosen.items() if isinstance(value, dict) and key not in user]
+    if missing: raise ValueError(f"العمود المعين غير موجود ({'، '.join(LABELS.get(key, key) for key in missing)})")
+    cands = candidates(header)
+    issue_list, field_confidence, warnings = [], {}, []
+    name = lambda index: f"{letter(index)} {header[index] or '(بلا عنوان)'}"
+    describe = lambda indexes: "، ".join(map(name, indexes))
     cols = dict(user)
-    for k, v in chosen.items():
-        if isinstance(v, str) and header.count(v) > 1:
-            cols.pop(k, None); issue(k, f"{LABELS[k]}: العنوان «{v}» مكرر، اختر العمود بموضعه")
+
+    def issue(field, message, confidence="low"):
+        issue_list.append(dict(field=field, message=message, confidence=confidence))
+
+    def put(field, index, confidence, reason):
+        cols[field] = index
+        field_confidence[field] = dict(confidence=confidence, reason=reason)
+
+    for key, index in user.items(): put(key, index, "high", "تعيين المستخدم")
+    for key, value in fields_chosen.items():
+        if isinstance(value, str) and header.count(value) > 1:
+            cols.pop(key, None)
+            field_confidence.pop(key, None)
+            issue(key, f"{LABELS[key]}: العنوان «{value}» مكرر، اختر العمود بموضعه")
+
+    narrowed = {key: narrow(key, found, body) if key in STRICT else found for key, found in cands.items()}
     skip = set()
-    if "amount" in user and not {"debit", "credit"} & user.keys(): skip = {"debit", "credit"}
-    elif {"debit", "credit"} & user.keys() and "amount" not in user: skip = {"amount"}
+    manual_split = {"debit", "credit"} & user.keys()
+    if "amount" in user and not manual_split: skip = {"debit", "credit"}
+    elif manual_split and "amount" not in user: skip = {"amount"}
     elif "amount" in user: issue("amount", "عُيّن المبلغ مع مدين أو دائن، اختر أحدهما")
     elif cands.get("amount") and (cands.get("debit") or cands.get("credit")):
-        issue("amount", "يوجد عمود مبلغ مع عمود مدين أو دائن، حدد أيهما يُعتمد")
-        skip = set(MONEY)
-    flagged = {x["field"] for x in issues}
-    for k, found in cands.items():
-        if k in cols or k in skip or k in flagged: continue
-        free = [i for i in found if i not in cols.values()]
-        if k in STRICT and len(found) > 1:
-            issue(k, f"{LABELS[k]}: أكثر من مرشح ({'، '.join(map(name, found))})")
-        elif free: cols[k] = free[0]
-    inferred = {}
-    known = lambda k: k in cols or k in cands or k in chosen
-    money_known = any(map(known, MONEY))
-    if not money_known or not known("date"):
-        probe = dict(cols)
-        for k in set(cands) - set(probe): probe[k] = cands[k][0]
-        added = infer(header, body, probe)
-        for k, i in added.items():
-            if (k == "amount" and money_known) or (k == "date" and known("date")): continue
-            cols[k] = inferred[k] = i
-            issue(k, f"{LABELS[k]}: استُنتج من المحتوى ({name(i)})، أكّده")
-        share = lambda i, fn: sum(1 for r in body if i < len(r) and text(r[i]) and parses(fn, r[i])) > 0.8 * max(
-            1, sum(1 for r in body if i < len(r) and text(r[i])))
-        spare = [i for i in range(len(header)) if i not in probe.values()]
-        dates = [i for i in spare if share(i, to_date)]
-        if not known("date") and "date" not in cols and len(dates) > 1:
-            issue("date", f"التاريخ: أكثر من عمود تواريخ ({'، '.join(map(name, dates))})")
-        nums = [i for i in spare if i not in dates and share(i, money)]
-        if not money_known and "amount" not in cols and len(nums) > 1:
-            issue("amount", f"المبلغ: أكثر من عمود رقمي ({'، '.join(map(name, nums))})")
-    if not set(MONEY) & cols.keys() and not any(x["field"] in MONEY for x in issues): head = None
-    return head, cols, issues, inferred
+        amount, debit, credit = (narrowed.get(key, []) for key in MONEY)
+        if len(amount) == 1 and len(debit) <= 1 and len(credit) <= 1 and amount_is_debit_minus_credit(
+            body, amount[0], (debit or [None])[0], (credit or [None])[0]
+        ):
+            skip = {"amount"}
+            warnings.append(f"المبلغ ({name(amount[0])}) يساوي مدين ناقص دائن في كل الصفوف؛ اعتُمد المدين والدائن")
+        else:
+            issue("amount", "يوجد عمود مبلغ مع عمود مدين أو دائن، حدد أيهما يُعتمد")
+            skip = set(MONEY)
+
+    flagged = {item["field"] for item in issue_list}
+    for key, found in narrowed.items():
+        if key in cols or key in skip or key in flagged: continue
+        free = [index for index in found if index not in cols.values()]
+        if key in STRICT and len(found) > 1:
+            issue(key, f"{LABELS[key]}: أكثر من مرشح ({describe(found)})")
+        elif free:
+            index = free[0]
+            values = column_values(body, index)
+            test = money if key in MONEY else to_date if key == "date" else None
+            if test and len(values) >= 5 and share(values, lambda value: parses(test, value)) < 0.5:
+                issue(key, f"{LABELS[key]}: عنوان العمود {name(index)} لكن أغلب قيمه لا تُقرأ، تحقق منه")
+                continue
+            put(key, index, "high", "عنوان واضح")
+
+    known = lambda key: key in cols or key in cands or key in fields_chosen
+    money_known = any(known(key) for key in MONEY)
+    used = set(cols.values()) | {index for found in cands.values() for index in found}
+    guessed = from_content(header, body, used, not known("date"), not money_known, not known("currency"))
+    for key in ("currency", "date", "amount"):
+        found = [index for index in narrow(key, guessed.get(key, []), body) if index not in cols.values()]
+        if len(found) > 1:
+            issue(key, f"{LABELS[key]}: أكثر من عمود محتمل ({describe(found)})")
+        elif found and key == "currency":
+            put(key, found[0], "high", "كل القيم رموز عملات معروفة")
+        elif found:
+            put(key, found[0], "medium", "استنتاج من محتوى الخلايا")
+            issue(key, f"{LABELS[key]}: استُنتج من المحتوى ({name(found[0])})؛ أكّده قبل المطابقة", "medium")
+
+    uses_money = set(MONEY) & cols.keys() or any(item["field"] in MONEY for item in issue_list)
+    if has_header is None and uses_money and not strong_header(row, cands, body):
+        issue_list.insert(0, dict(field="header", confidence="low",
+                                  message=f"الصف {number} قد يكون حركة لا عنواناً؛ حدد هل يحتوي الملف على صف عناوين"))
+    if has_header is False or set(MONEY) & cols.keys() or any(item["field"] in MONEY + ("header",) for item in issue_list):
+        return head, cols, issue_list, {}, field_confidence, warnings
+    return None, cols, issue_list, {}, field_confidence, warnings
+
 
 def parses(fn, v):
     try: fn(v); return True
     except ValueError: return False
 
 def chosen_for(side, filename, sheet, mapping):
-    chosen = {k: v for k, v in (mapping or {}).items() if k in SYN and isinstance(v, str)}
+    chosen = {key: value for key, value in (mapping or {}).items() if key in SYN and isinstance(value, str)}
     for key in ("*", filename, f"{side}:{filename}", f"{side}:{filename}:{sheet}"):
         chosen.update((mapping or {}).get(key, {}))
-    for k, v in chosen.items():
-        if k not in SYN or not (isinstance(v, str) or isinstance(v, dict) and positive_int(v.get("column"))):
-            raise ValueError(f"تعيين أعمدة غير صالح: {k}")
+    for key, value in chosen.items():
+        if key == "has_header" and type(value) is bool: continue
+        if key not in SYN or not (isinstance(value, str) or isinstance(value, dict) and positive_int(value.get("column"))):
+            raise ValueError(f"تعيين أعمدة غير صالح: {key}")
     return chosen
 
 def preview(filename, data, mapping=None, side=""):
     out = []
     for sheet, rows in sheets(filename, data):
-        rows = [(n, list(r)) for n, r in rows if any(text(v) for v in r)]
+        rows = [(number, list(values)) for number, values in rows if any(text(value) for value in values)]
         if not rows: continue
-        head, cols, issues, _ = analyze(rows, chosen_for(side, filename, sheet, mapping))
+        chosen = chosen_for(side, filename, sheet, mapping)
+        if chosen.get("has_header") is False: rows = virtual_header(rows)
+        head, cols, issues, _, fields, warnings = analyze(rows, chosen)
         shown = head if head is not None else 0
-        width = max(i + 1 for _, r in rows for i, v in enumerate(r) if text(v))
-        titles = [text(v) for v in rows[shown][1]] + [""] * width
-        sample = lambda i: [str(r[i]) for _, r in rows[shown + 1:] if i < len(r) and text(r[i])][:3]
-        out.append(dict(file=filename, sheet=sheet, header_row=rows[shown][0], issues=issues,
-                        columns=[dict(column_index=i + 1, column_key=letter(i), header=titles[i], sample=sample(i)) for i in range(width)],
-                        detected={k: i + 1 for k, i in cols.items()} if head is not None else {}))
+        width = max(index + 1 for _, values in rows for index, value in enumerate(values) if text(value))
+        titles = ([text(value) for value in rows[shown][1]] + [""] * width)[:width]
+        sample = lambda index: [str(values[index]) for _, values in rows[shown + 1:]
+                                if index < len(values) and text(values[index])][:3]
+        out.append(dict(file=filename, sheet=sheet, header_row=rows[shown][0], issues=issues, warnings=warnings,
+                        fields=fields,
+                        columns=[dict(column_index=index + 1, column_key=letter(index), header=titles[index],
+                                      sample=sample(index)) for index in range(width)],
+                        detected={key: index + 1 for key, index in cols.items()} if head is not None else {}))
     return out
 
 def currency_of(value):
@@ -287,7 +459,9 @@ def read(side, filename, data, mapping=None, confirmed=(), transactions=()):
         rows = [(n, list(r)) for n, r in rows if any(text(v) for v in r)]
         if not rows: continue
         chosen = chosen_for(side, filename, sheet, mapping)
-        try: head, cols, found, inferred = analyze(rows, chosen)
+        no_header = chosen.get("has_header") is False
+        if no_header: rows = virtual_header(rows)
+        try: head, cols, found, inferred, detected_fields, warnings = analyze(rows, chosen)
         except ValueError as e: raise ValueError(f"{filename} {sheet}: {e}") from e
         if found:
             issues += [dict(x, side=side, file=filename, sheet=sheet) for x in found]; continue
@@ -297,7 +471,12 @@ def read(side, filename, data, mapping=None, confirmed=(), transactions=()):
             continue
         header = [text(h) for h in rows[head][1]]
         if blank: skip(sheet, blank[0], "صفوف فارغة", f"عددها {len(blank)}", "blank")
-        skip(sheet, rows[head][0], "صف العناوين", show(rows[head][1]), "header")
+        if no_header:
+            skip(sheet, 0, "تنبيه التعرف", "ملف دون عناوين بقرار المستخدم", "info")
+        else:
+            skip(sheet, rows[head][0], "صف العناوين", show(rows[head][1]), "header")
+        for warning in warnings:
+            skip(sheet, rows[head][0], "تنبيه التعرف", warning, "info")
         columns = "، ".join(f"{k}={letter(i)}" for k, i in cols.items())
         segment, everything = [], []
         for i, (n, r) in enumerate(rows):
@@ -323,8 +502,10 @@ def read(side, filename, data, mapping=None, confirmed=(), transactions=()):
             segment.append(r); everything.append(r)
             raw = [dict(column_index=j + 1, column=letter(j), header=header[j] if j < len(header) else "",
                         value="" if j >= len(r) or r[j] is None else str(r[j])) for j in range(max(len(header), len(r)))]
-            rec = Record(side, filename, sheet, n, ref=text(get("ref")), account=text(get("account")),
-                         name=text(get("name")), raw=raw, columns=columns)
+            values = {key: text(get(key)) for key in ("ref", "account", "account_name", "analytic", "description", "cost_center")}
+            party = next((text(get(key)) for key in ("analytic_name", "account_name", "name", "description")
+                          if text(get(key))), "")
+            rec = Record(side, filename, sheet, n, name=party, raw=raw, columns=columns, **values)
             rec.currency = currency_of(get("currency"))
             def parse(k, fn):
                 try: return fn(get(k))
