@@ -201,7 +201,8 @@
     }
     state.busy = true;
     state.preview = null;
-    render(state);
+    state.previewReady = false;
+    state.render();
     setMessage(status, 'جارٍ قراءة الملفات واستنتاج الأعمدة…');
     try {
       var form = filesForm(state);
@@ -213,7 +214,7 @@
       setMessage(status, error.message || 'تعذرت معاينة الملفات.', true);
     } finally {
       state.busy = false;
-      render(state);
+      state.render();
     }
   }
 
@@ -287,13 +288,13 @@
           if (row[6] === 'total' || row[6] === 'unresolved') {
             line.appendChild(action('إدراج كحركة', 'quiet', function () {
               state.rowDecisions[key] = 'transaction';
-              render(state);
+              state.render();
             }));
           }
           if (row[6] === 'unresolved') {
             line.appendChild(action('تأكيد أنه غير مالي', 'quiet', function () {
               state.rowDecisions[key] = 'confirmed';
-              render(state);
+              state.render();
             }));
           }
         }
@@ -322,7 +323,7 @@
     }
     state.busy = true;
     state.result = null;
-    render(state);
+    state.render();
     setMessage(status, 'جارٍ التحقق من البيانات وبدء محرك Python…');
     try {
       var form = filesForm(state);
@@ -350,7 +351,7 @@
       setMessage(status, error.message || 'تعذر بدء المطابقة.', true);
     } finally {
       state.busy = false;
-      render(state);
+      state.render();
     }
   }
 
@@ -494,16 +495,8 @@
       state.direction.disabled = state.tolerance.disabled = state.days.disabled = state.maxGroup.disabled = state.busy;
       if (options && typeof options.onBusyChange === 'function') options.onBusyChange(state.busy);
     }
-    var originalRender = render;
-    render = function () { originalRender(state); };
     state.render = render;
-
-    /* Keep the first preview action stateful without exposing any server credential. */
-    previewButton.addEventListener('click', function () {
-      state.previewReady = false;
-      state.mapping = state.mapping || {};
-    });
-    render();
+    state.render();
   }
 
   g.TG_RECON_PYTHON = { mount: mount };
