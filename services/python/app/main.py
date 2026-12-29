@@ -17,10 +17,11 @@ from app.pdf_to_excel import MAX_PDF_BYTES, create_workbook, extract_pdf
 SERVICE_NAME = "document-processing"
 API_VERSION = "v1"
 MAX_EXPORT_BYTES = 12 * 1024 * 1024
+MAX_MATCHING_REQUEST_BYTES = 52 * 1024 * 1024
 
 app = FastAPI(
     title="Tools Python Processing Service",
-    version="0.2.0",
+    version="0.3.0",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -53,6 +54,10 @@ class RequestBodyLimitMiddleware:
             limit = MAX_PDF_BYTES + 1024 * 1024
         elif path == "/v1/pdf-to-excel/export":
             limit = MAX_EXPORT_BYTES
+        elif path in {"/v1/matching/preview", "/v1/matching/jobs"}:
+            limit = MAX_MATCHING_REQUEST_BYTES
+        elif path.startswith("/v1/matching/jobs/"):
+            limit = 1024 * 1024
         else:
             await self.app(scope, receive, send)
             return
@@ -221,6 +226,16 @@ async def capabilities() -> dict[str, Any]:
                 "version": "1",
                 "description": "Create a reviewed XLSX workbook.",
             },
+            {
+                "id": "matching.preview",
+                "version": "1",
+                "description": "Preview source spreadsheets and resolve column mappings.",
+            },
+            {
+                "id": "matching.jobs",
+                "version": "1",
+                "description": "Run user-scoped accounting reconciliation jobs and export reports.",
+            },
         ],
     }
 
@@ -340,3 +355,7 @@ async def pdf_to_excel_export(request: Request) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+from app.matching_api import router as matching_router
+
+app.include_router(matching_router, dependencies=[Depends(require_service_token)])
