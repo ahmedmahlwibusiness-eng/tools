@@ -286,7 +286,7 @@ def from_content(header, body, used, want_date, want_money, want_currency):
             values = column_values(body, index)
             if index in dates or share(values, lambda value: parses(money, value)) <= 0.8: continue
             parsed = [money(value) for value in values] if all(parses(money, value) for value in values) else []
-            if len(parsed) > 1 and all(b - a == 1 for a, b in zip(parsed, parsed[1:])): continue
+            if len(parsed) > 1 and all(b - a == 1 for a, b in zip(parsed, parsed[1:], strict=False)): continue
             nums.append(index)
         out["amount"] = nums
     return out
