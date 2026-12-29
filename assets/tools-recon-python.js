@@ -86,8 +86,8 @@
     return form;
   }
 
-  function scopeKey(file) {
-    return file.side + ':' + file.file + ':' + (file.sheet || '');
+  function scopeKey(file, sheetName) {
+    return file.side + ':' + file.file + ':' + (sheetName || '');
   }
 
   function mappingFor(state) {
@@ -149,7 +149,7 @@
           card.appendChild(issues);
         }
 
-        var key = scopeKey(file);
+        var key = scopeKey(file, sheet.sheet);
         var detected = sheet.detected || {};
         var table = el('div', 'rcpy-map-grid');
         FIELD_LABELS.forEach(function (field) {
