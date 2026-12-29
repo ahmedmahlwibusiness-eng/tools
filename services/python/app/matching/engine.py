@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 from itertools import combinations
+
 from rapidfuzz import fuzz
 
 KNOWN = set("SAR YER USD EUR AED KWD QAR OMR BHD JOD IQD EGP GBP LBP SYP SDG LYD TND DZD MAD TRY CNY JPY CHF INR".split())
