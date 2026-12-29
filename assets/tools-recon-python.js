@@ -3,9 +3,14 @@
   'use strict';
 
   var FIELD_LABELS = [
-    ['account', 'رقم الحساب'],
-    ['name', 'اسم الحساب / البيان'],
-    ['ref', 'المرجع'],
+    ['account', 'رقم الحساب الرئيسي'],
+    ['account_name', 'اسم الحساب'],
+    ['analytic', 'رمز الحساب التحليلي'],
+    ['analytic_name', 'اسم الحساب التحليلي'],
+    ['name', 'اسم الحساب / الطرف'],
+    ['description', 'البيان / الوصف'],
+    ['cost_center', 'مركز التكلفة'],
+    ['ref', 'المرجع / رقم المستند'],
     ['date', 'التاريخ'],
     ['currency', 'العملة'],
     ['amount', 'المبلغ'],
@@ -141,6 +146,66 @@
         heading.appendChild(el('span', 'rcpy-sheet-meta', 'صف العناوين: ' + sheet.header_row));
         card.appendChild(heading);
 
+        var key = scopeKey(file, sheet.sheet);
+        var headerControl = el('label', 'rcpy-map-field');
+        headerControl.appendChild(el('span', '', 'طريقة قراءة الصف الأول'));
+        var headerSelect = el('select', '');
+        [
+          ['', 'اكتشاف تلقائي'],
+          ['true', 'الملف يحتوي على صف عناوين'],
+          ['false', 'الملف دون عناوين']
+        ].forEach(function (choice) {
+          var option = el('option', '', choice[1]);
+          option.value = choice[0];
+          headerSelect.appendChild(option);
+        });
+        var existingHeader = state.mapping[key] && state.mapping[key].has_header;
+        headerSelect.value = existingHeader === true ? 'true' : existingHeader === false ? 'false' : '';
+        headerSelect.addEventListener('change', function () {
+          state.mapping[key] = state.mapping[key] || {};
+          if (headerSelect.value === '') {
+            delete state.mapping[key].has_header;
+          } else {
+            state.mapping[key].has_header = headerSelect.value === 'true';
+          }
+          if (headerSelect.value === 'false') {
+            Object.keys(state.mapping[key]).forEach(function (fieldName) {
+              if (fieldName === 'has_header') return;
+              var selected = (sheet.columns || []).find(function (column) {
+                return Number(column.column_index) === Number(state.mapping[key][fieldName].column);
+              });
+              if (selected) {
+                state.mapping[key][fieldName].row = 0;
+                state.mapping[key][fieldName].header = '';
+              }
+            });
+          } else {
+            Object.keys(state.mapping[key]).forEach(function (fieldName) {
+              if (fieldName !== 'has_header') delete state.mapping[key][fieldName];
+            });
+          }
+          state.previewReady = false;
+          state.render();
+        });
+        card.appendChild(headerControl);
+        headerControl.appendChild(headerSelect);
+
+        if (sheet.fields && Object.keys(sheet.fields).length) {
+          var confidence = el('div', 'rcpy-confidence-list');
+          Object.keys(sheet.fields).forEach(function (fieldName) {
+            var field = FIELD_LABELS.find(function (entry) { return entry[0] === fieldName; });
+            var info = sheet.fields[fieldName] || {};
+            var tier = info.confidence === 'high' ? 'مرتفع' : info.confidence === 'medium' ? 'متوسط — يحتاج تأكيداً' : 'منخفض';
+            confidence.appendChild(el('span', 'rcpy-sheet-meta', (field ? field[1] : fieldName) + ': ' + tier));
+          });
+          card.appendChild(confidence);
+        }
+        if (sheet.warnings && sheet.warnings.length) {
+          var warnings = el('ul', 'rcpy-issues');
+          sheet.warnings.forEach(function (warning) { warnings.appendChild(el('li', '', warning)); });
+          card.appendChild(warnings);
+        }
+
         if (sheet.issues && sheet.issues.length) {
           var issues = el('ul', 'rcpy-issues');
           sheet.issues.forEach(function (issue) {
@@ -149,7 +214,6 @@
           card.appendChild(issues);
         }
 
-        var key = scopeKey(file, sheet.sheet);
         var detected = sheet.detected || {};
         var table = el('div', 'rcpy-map-grid');
         FIELD_LABELS.forEach(function (field) {
@@ -169,6 +233,8 @@
           select.value = defaultIndex ? String(defaultIndex) : '';
           select.addEventListener('change', function () {
             setMapping(state, key, field[0], select.value, sheet.columns || [], sheet.header_row);
+            state.previewReady = false;
+            state.render();
           });
           line.appendChild(select);
           table.appendChild(line);
@@ -221,7 +287,7 @@
   function rowLabel(rows) {
     if (!rows || !rows.length) return '—';
     return rows.map(function (row) {
-      return [row.file, row.sheet, 'صف ' + row.row, row.name || row.ref || row.account || ''].filter(Boolean).join(' / ');
+      return [row.file, row.sheet, 'صف ' + row.row, row.account, row.analytic, row.name || row.description || row.ref || ''].filter(Boolean).join(' / ');
     }).join(' ؛ ');
   }
 

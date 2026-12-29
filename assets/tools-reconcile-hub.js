@@ -38,7 +38,7 @@
     tabBar.setAttribute('role', 'tablist');
     tabBar.setAttribute('aria-label', 'نوع المطابقة');
     var openingTab = tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening');
-    var generalTab = tabButton('المطابقة العامة للحسابات', 'Python · v0.6.1', 'general');
+    var generalTab = tabButton('المطابقة العامة للحسابات', 'Python · v0.6.7', 'general');
     var tabs = [openingTab, generalTab];
     tabs.forEach(function (tab) { tabBar.appendChild(tab); });
 
