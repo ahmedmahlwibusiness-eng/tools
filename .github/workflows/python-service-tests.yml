@@ -1,0 +1,50 @@
+name: Python service tests
+
+on:
+  pull_request:
+    paths:
+      - "services/python/**"
+      - "worker/**"
+      - "assets/tools-recon-python.js"
+      - "assets/tools-reconcile-hub.js"
+      - "reconcile.html"
+      - ".github/workflows/python-service-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/python/**"
+      - "worker/**"
+      - "assets/tools-recon-python.js"
+      - "assets/tools-reconcile-hub.js"
+      - "reconcile.html"
+      - ".github/workflows/python-service-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/python/pyproject.toml
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript libgl1 poppler-utils tesseract-ocr tesseract-ocr-ara
+      - name: Install Python service
+        working-directory: services/python
+        run: python -m pip install -e ".[dev]"
+      - name: Run Python tests
+        working-directory: services/python
+        run: python -m pytest -q
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/tools-recon-python.js
+          node --check assets/tools-reconcile-hub.js
+          node --check worker/services/python-client.js
+          node --check worker/index.js
