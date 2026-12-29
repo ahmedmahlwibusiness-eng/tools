@@ -112,6 +112,10 @@ def test_matching_job_is_user_scoped_and_exports_workbook(monkeypatch):
     assert report.status_code == 200
     workbook = load_workbook(io.BytesIO(report.content), data_only=False)
     assert workbook.sheetnames == ["Dashboard", "Summary", "Source Data", "Differences", "Conclusion"]
+    source_rows = list(workbook["Source Data"].iter_rows(values_only=True))
+    header_rows = [row for row in source_rows if row[10] and "صف العناوين" in str(row[10])]
+    assert len(header_rows) >= 2
+    assert all("الملف دون عناوين" in str(row[10]) for row in header_rows)
     workbook.close()
 
 
