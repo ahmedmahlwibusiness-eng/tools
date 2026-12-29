@@ -410,9 +410,9 @@
     };
     var shell = el('section', 'rcpy-shell');
     var intro = el('div', 'rcpy-intro');
-    intro.appendChild(el('span', 'rcpy-kicker', 'PYTHON MATCHING ENGINE · BETA'));
+    intro.appendChild(el('span', 'rcpy-kicker', 'PYTHON MATCHING ENGINE'));
     intro.appendChild(el('h2', '', 'محرك المطابقة المحاسبية Python'));
-    intro.appendChild(el('p', '', 'نسخة تجريبية تستخدم المحرك المركزي Python مع إبقاء محركات المطابقة الحالية متاحة في التبويبات الأخرى. لا تعتمد التسوية قبل مراجعة كل الفروقات والصفوف المستبعدة.'));
+    intro.appendChild(el('p', '', 'المحرك العام المعتمد لمطابقة ملفات الحسابات. يدعم ملفات متعددة وجميع أوراق العمل، ويعرض الفروقات ومصدر كل سجل. راجع الحالات والصفوف المستبعدة قبل اعتماد التسوية.'));
     shell.appendChild(intro);
 
     var files = el('div', 'rcpy-file-grid');
