@@ -420,13 +420,13 @@
     a.appendChild(el('strong', '', 'ملفات الطرف الأول'));
     a.appendChild(el('span', 'rcpy-muted', 'اختر ملفاً أو أكثر بصيغ XLSX أو XLS أو CSV'));
     var inputA = el('input'); inputA.type = 'file'; inputA.multiple = true; inputA.accept = '.xlsx,.xls,.csv';
-    inputA.addEventListener('change', function () { state.filesA = Array.from(inputA.files || []); state.preview = null; state.result = null; });
+    inputA.addEventListener('change', function () { state.filesA = Array.from(inputA.files || []); state.preview = null; state.previewReady = false; state.result = null; state.jobId = ''; state.mapping = {}; state.rowDecisions = {}; render(); });
     a.appendChild(inputA);
     var b = el('label', 'rcpy-file-card');
     b.appendChild(el('strong', '', 'ملفات الطرف الثاني'));
     b.appendChild(el('span', 'rcpy-muted', 'اختر ملفاً أو أكثر بصيغ XLSX أو XLS أو CSV'));
     var inputB = el('input'); inputB.type = 'file'; inputB.multiple = true; inputB.accept = '.xlsx,.xls,.csv';
-    inputB.addEventListener('change', function () { state.filesB = Array.from(inputB.files || []); state.preview = null; state.result = null; });
+    inputB.addEventListener('change', function () { state.filesB = Array.from(inputB.files || []); state.preview = null; state.previewReady = false; state.result = null; state.jobId = ''; state.mapping = {}; state.rowDecisions = {}; render(); });
     b.appendChild(inputB);
     files.appendChild(a); files.appendChild(b);
     shell.appendChild(files);
