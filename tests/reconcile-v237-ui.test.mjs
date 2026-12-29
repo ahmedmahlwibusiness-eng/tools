@@ -23,6 +23,8 @@ test('reconcile page loads the Python general matcher after the opening-balance 
   assert.ok(html.includes('assets/reconcile-python.css?v=2'));
   assert.ok(!html.includes('assets/reconcile-v237-bridge.js'));
   assert.ok(!html.includes('assets/tools-recon-v237.js'));
+  assert.ok(!html.includes('assets/tools-recon.js'));
+  assert.ok(!html.includes('assets/tools-opening.js'));
 });
 
 test('the hub keeps opening balances separate and replaces the old general matcher with Python', () => {
