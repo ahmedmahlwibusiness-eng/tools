@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { getPythonCapabilities } from "../worker/services/python-client.js";
 
 const capabilities = {
@@ -86,4 +87,10 @@ test("Python client does not forward upstream response details", async () => {
       return true;
     },
   );
+});
+
+test("Worker enables fetch_redirect_error for its pre-2026-12-22 compatibility date", () => {
+  const config = readFileSync(new URL("../worker/wrangler.toml", import.meta.url), "utf8");
+  assert.match(config, /^compatibility_date = "2026-12-04"$/m);
+  assert.match(config, /^compatibility_flags = \["fetch_redirect_error"\]$/m);
 });
