@@ -1,6 +1,7 @@
 """التحقق من الطلب كاملاً قبل إنشاء المهمة. كل خطأ يذكر الحقل والسبب."""
 import json
 from decimal import Decimal, InvalidOperation
+
 from .engine import Config
 from .readers import SYN, sheets
 
@@ -9,13 +10,13 @@ class Invalid(ValueError):
 
 def parse(field, raw, kind):
     try: value = json.loads(raw)
-    except (ValueError, RecursionError): raise Invalid(field, "ليس JSON صالحاً")
+    except (ValueError, RecursionError): raise Invalid(field, "ليس JSON صالحاً") from None
     if not isinstance(value, kind): raise Invalid(field, "البنية غير صحيحة")
     return value
 
 def number(field, raw, low, high, whole=False):
     try: value = Decimal(raw.strip())
-    except (InvalidOperation, AttributeError, TypeError): raise Invalid(field, "ليس رقماً")
+    except (InvalidOperation, AttributeError, TypeError): raise Invalid(field, "ليس رقماً") from None
     if not value.is_finite() or not low <= value <= high or whole and value != value.to_integral_value():
         raise Invalid(field, f"{'عدد صحيح' if whole else 'رقم'} بين {low} و{high}")
     return int(value) if whole else value
@@ -43,7 +44,7 @@ def mapping_and_rows(mapping, confirmed, transactions, files):
     for side, name, data in files:
         try: names = [sheet for sheet, _ in sheets(name, data)]
         except Exception as error:
-            raise Invalid(f"files_{side.lower()}", f"تعذرت قراءة {name}" + (f": {error}" if type(error) is ValueError else ""))
+            raise Invalid(f"files_{side.lower()}", f"تعذرت قراءة {name}" + (f": {error}" if type(error) is ValueError else "")) from error
         keys |= {name, f"{side}:{name}"} | {f"{side}:{name}:{sheet}" for sheet in names}
         places |= {(side, name, sheet) for sheet in names}
     for key, value in mapping.items():
