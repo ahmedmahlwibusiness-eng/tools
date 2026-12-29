@@ -10,7 +10,7 @@ on:
       - "reconcile.html"
       - ".github/workflows/python-service-tests.yml"
   push:
-    branches: [main]
+    branches: [main, "integration/matching-engine-python-v0.6.1"]
     paths:
       - "services/python/**"
       - "worker/**"
