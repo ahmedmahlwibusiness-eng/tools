@@ -250,18 +250,23 @@ async def create_matching_job(
         mapping_value, confirmed_rows, transaction_rows = mapping_and_rows(
             mapping, confirmed, transactions, files
         )
-        records, excluded, issues = [], [], []
-        for side, filename, data in files:
-            try:
-                read_records, read_excluded = read(
-                    side, filename, data, mapping_value, confirmed_rows, transaction_rows
-                )
-                records.extend(read_records)
-                excluded.extend(read_excluded)
-            except NeedsMapping as error:
-                issues.extend(error.issues)
-        if issues:
-            raise NeedsMapping(issues)
+
+        def parse_uploaded_files():
+            records, excluded, issues = [], [], []
+            for side, filename, data in files:
+                try:
+                    read_records, read_excluded = read(
+                        side, filename, data, mapping_value, confirmed_rows, transaction_rows
+                    )
+                    records.extend(read_records)
+                    excluded.extend(read_excluded)
+                except NeedsMapping as error:
+                    issues.extend(error.issues)
+            if issues:
+                raise NeedsMapping(issues)
+            return records, excluded
+
+        records, excluded = await run_in_threadpool(parse_uploaded_files)
     except NeedsMapping as error:
         raise HTTPException(422, detail={
             "code": "mapping_required",
