@@ -70,7 +70,9 @@ def run(records, cfg, progress=lambda p: None):
     alias = {norm(k): norm(v) for k, v in (cfg.aliases or {}).items()}
     name = lambda r: alias.get(norm(r.name), norm(r.name))
     score = lambda a, b: similarity(name(a), name(b))
-    same_acc = lambda a, b: not (a.account and b.account) or a.account == b.account
+    agree = lambda first, second: not (first and second) or first == second
+    same_acc = lambda a, b: agree(a.account, b.account) and agree(a.analytic, b.analytic)
+    code = lambda record: record.analytic or record.account
 
     def emit(status, a, b, reason):
         cur = {r.currency for r in a + b}
@@ -116,13 +118,16 @@ def run(records, cfg, progress=lambda p: None):
     progress(30)
     zeros = lambda a, b: a.ref and b.ref and a.ref != b.ref and a.ref.lstrip("0") == b.ref.lstrip("0")
     one_to_one(zeros, "المرجعان يختلفان في أصفار بادئة", lambda a, b: False)
-    one_to_one(lambda a, b: a.account and a.account == b.account, "رقم الحساب والمبلغ", lambda a, b: True)
-    inside = lambda x, y: len(x.ref) >= 4 and x.ref in re.findall(r"[\w-]+", y.name)
+    one_to_one(lambda a, b: same_acc(a, b) and bool(code(a)) and
+               (code(a) == code(b) or bool(a.account) and a.account == b.account),
+               "رقم الحساب والمبلغ",
+               lambda a, b: code(a) == code(b) or bool(a.analytic) == bool(b.analytic))
+    inside = lambda x, y: len(x.ref) >= 4 and x.ref in re.findall(r"[\w-]+", f"{y.name} {y.description}")
     one_to_one(lambda a, b: inside(a, b) or inside(b, a), "المرجع داخل البيان", lambda a, b: True)
     one_to_one(lambda a, b: score(a, b) >= cfg.name_score, "الاسم والمبلغ والتاريخ",
                lambda a, b: not (a.ref and b.ref and a.ref != b.ref))
     progress(50)
-    bare = lambda a, b: not (a.name or a.account or b.name or b.account)
+    bare = lambda a, b: not (a.name or code(a) or b.name or code(b))
     one_to_one(bare, "المبلغ والتاريخ فقط", lambda a, b: False)
     links, unchecked = {}, set()
     for one_side, many_side in (("A", "B"), ("B", "A")):
@@ -149,7 +154,7 @@ def run(records, cfg, progress=lambda p: None):
     for a, b, found in components(list(links.values())):
         one, many = (a[0], b) if len(a) == 1 else (b[0], a)
         strong = (len(found) == 1 and min(len(a), len(b)) == 1 and abs(total(a) - total(b)) <= cfg.tolerance
-                  and all(score(one, r) >= cfg.name_score or (one.account and one.account == r.account) for r in many))
+                  and all(score(one, r) >= cfg.name_score or (code(one) and code(one) == code(r)) for r in many))
         emit("MATCHED" if strong else "REVIEW_REQUIRED", a, b,
              "مجموعة وحيدة" if len(found) == 1 else "تعدد التركيبات المحتملة")
     for normalized_name, currency in sorted({(name(r), r.currency) for r in free["A"] if name(r)}):
