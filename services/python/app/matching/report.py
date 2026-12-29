@@ -51,7 +51,7 @@ def export(records, excluded, results, recon):
     for filename, sheet_name, number, reason, content, side, kind, currency in excluded:
         label = "قرار المستخدم" if kind in ("confirmed", "restored") else "مستبعد"
         add(source, [f"{label} ({side})", filename, sheet_name, number, "", "", "", "", currency, None,
-                     f"{reason}: {KIND[kind]}", content, ""])
+                     f"{reason}: {KIND[kind]}" + ("؛ إن كان هذا الصف حركة فعلية، فأعد المطابقة باختيار «الملف دون عناوين»." if reason == "صف العناوين" and kind == "header" else ""), content, ""])
     add(conclusion, ["العملة", "إجمالي الأول", "إجمالي الثاني (بعد ضبط الاتجاه)", "الفارق", "التوازن المالي", "اكتمال التتبع",
                      "سجلات بها أخطاء", "العملة معروفة", "قابلة للاعتماد", "صفوف غير محسومة لهذه العملة",
                      "صفوف غير محسومة العملة (عامة)", "سجلات بلا عملة (عامة)"], True)
