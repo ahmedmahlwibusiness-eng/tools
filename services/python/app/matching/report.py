@@ -1,8 +1,9 @@
 import io
 from collections import Counter
+
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Alignment, Font, PatternFill
 
 LABEL = {"MATCHED": "مطابق مؤكد", "REVIEW_REQUIRED": "يحتاج مراجعة", "UNMATCHED": "غير مطابق",
          "MISSING_IN_A": "في الطرف الثاني فقط", "MISSING_IN_B": "في الطرف الأول فقط", "DATA_ERROR": "خطأ بيانات", "NOT_CHECKED": "لم تُفحص كمجموعة"}
