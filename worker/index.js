@@ -1,5 +1,5 @@
 // Gemini direct-chat artifact JSON must remain server-side response data.
-import { getPythonCapabilities, proxyPythonPdf } from "./services/python-client.js";
+import { getPythonCapabilities, proxyPythonPdf, proxyPythonMatching } from "./services/python-client.js";
 import { ACADEMY_FACTORY_QUESTION_BANK, ACADEMY_ACCOUNTING_TRACK_DOMAINS } from "./academy-assessment-bank.js";
 import { CustodyStore } from "./custody-store.js";
 import { EmployeeGoalsStore } from "./employee-goals-store.js";
@@ -10482,6 +10482,89 @@ tools.ai = AI_TOOL_IDS.some(id => tools[id] === true);
       }
     }
 
+
+    const matchingRoute = url.pathname === "/api/python/matching/preview"
+      ? { operation: "preview" }
+      : url.pathname === "/api/python/matching/jobs"
+        ? { operation: "create" }
+        : (() => {
+          const match = /^\/api\/python\/matching\/jobs\/([0-9a-f]{32})\/(status|result|report|cancel)$/.exec(url.pathname);
+          return match ? { operation: match[2], jobId: match[1] } : null;
+        })();
+    if (matchingRoute) {
+      const uploadOperation = matchingRoute.operation === "preview" || matchingRoute.operation === "create";
+      const expectedMethod = ["status", "result", "report"].includes(matchingRoute.operation) ? "GET" : "POST";
+      if (request.method !== expectedMethod) {
+        return json({ error: { message: "طريقة الطلب غير مسموحة." } }, 405, cors);
+      }
+      const maxBytes = 52 * 1024 * 1024;
+      const contentLengthHeader = request.headers.get("Content-Length") || "";
+      if (contentLengthHeader && !/^\d+$/.test(contentLengthHeader)) {
+        return json({ error: { message: "حجم الطلب غير صالح." } }, 400, cors);
+      }
+      if (uploadOperation && contentLengthHeader && Number(contentLengthHeader) > maxBytes) {
+        return json({ error: { message: "مجموع أحجام الملفات يتجاوز الحد المسموح." } }, 413, cors);
+      }
+      if (uploadOperation) {
+        const contentType = request.headers.get("Content-Type") || "";
+        if (!/^multipart\/form-data;\s*boundary=/i.test(contentType)) {
+          return json({ error: { message: "صيغة رفع ملفات المطابقة غير صحيحة." } }, 415, cors);
+        }
+      }
+
+      let auth;
+      try { auth = await authenticated(request, env); }
+      catch (error) {
+        return json({ error: { message: error.message || "سجّل الدخول لاستخدام أداة مطابقة الملفات." } }, 401, cors);
+      }
+      let access, internalAccess = null;
+      try {
+        access = await readAccess(env);
+        if (auth.internal === true) internalAccess = await readInternalAccess(env);
+      } catch {
+        return json({ error: { message: "تعذّر قراءة صلاحيات الحساب حالياً." } }, 503, cors);
+      }
+      if (!(await isToolAllowed(auth.email, "rec", access, env, auth, internalAccess))) {
+        return json({ error: { message: "لا تملك صلاحية استخدام أداة مطابقة الملفات." } }, 403, cors);
+      }
+      if (uploadOperation) {
+        if (!env.PDF_RATE_LIMIT || typeof env.PDF_RATE_LIMIT.limit !== "function") {
+          return json({ error: { message: "لم يتم تفعيل محدد استخدام محرك المطابقة على الخادم." } }, 503, cors);
+        }
+        try {
+          const rate = await env.PDF_RATE_LIMIT.limit({ key: "matching:" + String(auth.claims.sub || "") });
+          if (!rate.success) {
+            return json({ error: { message: "تجاوزت الحد المؤقت لرفع ملفات المطابقة. حاول بعد دقيقة." } }, 429, cors);
+          }
+        } catch {
+          return json({ error: { message: "تعذّر تطبيق حد الاستخدام. أعد المحاولة لاحقاً." } }, 503, cors);
+        }
+      }
+
+      try {
+        const subject = String(auth.claims && auth.claims.sub || "");
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(subject));
+        const principal = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+        const upstream = await proxyPythonMatching(
+          env, request, matchingRoute.operation, matchingRoute.jobId || "", principal
+        );
+        if (upstream.status === 401 || upstream.status === 503) {
+          return json({ error: { message: "خدمة محرك المطابقة غير مهيأة أو رفضت الاتصال الداخلي." } }, 503, cors);
+        }
+        const headers = new Headers(cors);
+        headers.set("Cache-Control", "no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Content-Type", upstream.headers.get("Content-Type") || "application/json; charset=utf-8");
+        const disposition = upstream.headers.get("Content-Disposition");
+        if (disposition) headers.set("Content-Disposition", disposition);
+        return new Response(upstream.body, { status: upstream.status, headers });
+      } catch (error) {
+        const status = [400, 401, 405, 415, 429, 502, 503, 504].includes(Number(error && error.status))
+          ? Number(error.status)
+          : 502;
+        return json({ error: { message: error.message || "تعذّر الاتصال بمحرك المطابقة Python." } }, status, cors);
+      }
+    }
 
     if (url.pathname === "/api/ai/pdf-to-excel" && request.method === "POST") {
       return handlePdfToExcelAI(request, env, cors);
