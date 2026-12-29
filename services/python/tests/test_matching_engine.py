@@ -89,3 +89,17 @@ def test_one_to_many_split_is_matched_only_when_total_and_account_align():
     assert results[0]["status"] == "MATCHED"
     assert len(results[0]["a"]) == 1
     assert len(results[0]["b"]) == 2
+
+def test_equal_amount_candidates_have_stable_order_and_require_review():
+    records = [
+        record("A", "100", name="اسم غير متطابق", row=2),
+        record("B", "100", name="اسم مختلف أول", row=2),
+        record("B", "100", name="اسم مختلف ثان", row=3),
+    ]
+
+    results = run(records, Config(direction="same"))
+
+    assert len(results) == 1
+    assert results[0]["status"] == "REVIEW_REQUIRED"
+    assert len(results[0]["a"]) == 1
+    assert len(results[0]["b"]) == 2
