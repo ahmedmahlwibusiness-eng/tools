@@ -1,4 +1,4 @@
-/* Python matching engine beta tab. The Worker enforces tool permission and scopes every job to the signed-in user. */
+/* General Python reconciliation UI. The Worker enforces tool permission and scopes every job to the signed-in user. */
 (function (g) {
   'use strict';
 
