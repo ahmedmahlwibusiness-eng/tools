@@ -35,7 +35,7 @@ def column_spec(field, key, value):
     if isinstance(value, str) and value: return
     valid = (isinstance(value, dict) and not set(value) - {"column", "row", "header"}
              and type(value.get("column")) is int and value["column"] > 0
-             and ("row" not in value or type(value["row"]) is int and value["row"] > 0)
+             and ("row" not in value or type(value["row"]) is int and value["row"] >= 0)
              and isinstance(value.get("header", ""), str))
     if not valid: raise Invalid(field, f"تعيين «{key}» غير صالح")
 
@@ -52,7 +52,11 @@ def mapping_and_rows(mapping, confirmed, transactions, files):
         if isinstance(value, str): column_spec("mapping", key, value); continue
         if key not in keys: raise Invalid("mapping", f"لا يوجد ملف أو ورقة باسم «{key}»")
         if not isinstance(value, dict): raise Invalid("mapping", f"«{key}» ليس كائناً")
-        for field, spec in value.items(): column_spec("mapping", field, spec)
+        for field, spec in value.items():
+            if field == "has_header":
+                if type(spec) is not bool: raise Invalid("mapping", "has_header: true أو false")
+            else:
+                column_spec("mapping", field, spec)
     out = [mapping]
     for field, raw in (("confirmed", confirmed), ("transactions", transactions)):
         rows = parse(field, raw, list)
