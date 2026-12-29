@@ -2,6 +2,7 @@
 (function (g) {
   'use strict';
   var openingRenderer = g.TG_RECON;
+  var pythonRenderer = g.TG_RECON_PYTHON;
 
   function node(tag, className, text) {
     var item = document.createElement(tag);
@@ -37,8 +38,10 @@
     tabBar.setAttribute('role', 'tablist');
     tabBar.setAttribute('aria-label', 'نوع المطابقة');
     var openingTab = tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening', false);
-    var generalTab = tabButton('المطابقة العامة للحسابات', 'v2.3.7 · جديد', 'general', true);
-    tabBar.appendChild(openingTab); tabBar.appendChild(generalTab);
+    var generalTab = tabButton('المطابقة العامة للحسابات', 'v2.3.7', 'general', true);
+    var pythonTab = tabButton('محرك Python التجريبي', 'v0.6.1 · Beta', 'python', true);
+    var tabs = [openingTab, generalTab, pythonTab];
+    tabs.forEach(function (tab) { tabBar.appendChild(tab); });
 
     var panel = node('div', 'rc-hub-panel');
     panel.id = 'reconcile-mode-panel';
@@ -57,31 +60,39 @@
         panel.textContent = 'واجهة المطابقة العامة غير محمّلة. أعد تحديث الصفحة.';
         return;
       }
+      if (mode === 'python' && (!pythonRenderer || typeof pythonRenderer.mount !== 'function')) {
+        panel.textContent = 'محرك Python غير محمّل. أعد تحديث الصفحة.';
+        return;
+      }
       activeMode = mode;
-      [openingTab, generalTab].forEach(function (tab) {
+      tabs.forEach(function (tab) {
         var selected = tab.dataset.mode === mode;
         tab.setAttribute('aria-selected', selected ? 'true' : 'false');
         tab.tabIndex = selected ? 0 : -1;
         tab.classList.toggle('is-active', selected);
       });
       panel.dataset.mode = mode;
-      panel.setAttribute('aria-labelledby', mode === 'opening' ? 'reconcile-tab-opening' : 'reconcile-tab-general');
+      panel.setAttribute('aria-labelledby', 'reconcile-tab-' + mode);
       panel.textContent = '';
       if (mode === 'opening') openingRenderer(panel);
-      else g.TG_RECON_V237.mount(panel, {
-        onBusyChange: function (busy) {
-          openingTab.disabled = generalTab.disabled = !!busy;
-        }
+      else if (mode === 'general') g.TG_RECON_V237.mount(panel, {
+        onBusyChange: function (busy) { tabs.forEach(function (tab) { tab.disabled = !!busy; }); }
+      });
+      else pythonRenderer.mount(panel, {
+        onBusyChange: function (busy) { tabs.forEach(function (tab) { tab.disabled = !!busy; }); }
       });
       if (focus) panel.focus();
     }
 
-    [openingTab, generalTab].forEach(function (tab) {
+    tabs.forEach(function (tab) {
       tab.addEventListener('click', function () { activate(tab.dataset.mode, false); });
       tab.addEventListener('keydown', function (event) {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
         event.preventDefault();
-        var target = event.key === 'Home' ? openingTab : event.key === 'End' ? generalTab : (tab === openingTab ? generalTab : openingTab);
+        var index = tabs.indexOf(tab);
+        var nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 :
+          (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+        var target = tabs[nextIndex];
         activate(target.dataset.mode, false);
         target.focus();
       });
