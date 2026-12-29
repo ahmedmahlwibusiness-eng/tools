@@ -40,14 +40,14 @@ test('worker loader reads all nine raw bundle parts and registers the Python mod
   assert.ok(registerModule >= 0 && registerModule < executeModule, 'Python module must be registered before execution for dataclasses');
 });
 
-test('v9.4 UI override loads after legacy opening UI and before tool initialization', () => {
+test('v9.4 opening-balance UI loads independently before tool initialization', () => {
   const html = fs.readFileSync(path.join(here, '..', 'reconcile.html'), 'utf8');
-  const legacy = html.indexOf('assets/tools-opening.js');
   const bridge = html.indexOf('assets/opening-reconciler-v94-bridge.js');
   const ui = html.indexOf('assets/tools-opening-v94.js');
   const initializer = html.indexOf('assets/tools.js');
-  assert.ok(legacy >= 0 && legacy < bridge && bridge < ui && ui < initializer);
-  assert.ok(html.indexOf('assets/engine-recon.js') < bridge, 'daily transaction matcher loads before opening tool override');
+  assert.ok(bridge >= 0 && bridge < ui && ui < initializer);
+  assert.ok(!html.includes('assets/tools-opening.js'), 'legacy combined opening/movement UI is not loaded');
+  assert.ok(!html.includes('assets/tools-recon.js'), 'legacy general matcher UI is not loaded');
   assert.ok(html.includes('opening-reconciler-v94-bridge.js?v=3'), 'refreshed binary bundle must bypass the old worker cache');
   const source = fs.readFileSync(path.join(here, '..', 'assets', 'tools-opening-v94.js'), 'utf8');
   assert.match(source, /\.multiple\s*=\s*'multiple'/);

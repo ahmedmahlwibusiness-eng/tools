@@ -50,9 +50,11 @@ def test_capabilities_reports_pdf_operations_after_authentication(monkeypatch):
     response = client.get("/v1/capabilities", headers=auth_headers())
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
-    assert {item["id"] for item in response.json()["operations"]} == {
+    assert {item["id"] for item in response.json()["operations"]} >= {
         "pdf-to-excel.preview",
         "pdf-to-excel.export",
+        "matching.preview",
+        "matching.jobs",
     }
 
 

@@ -154,3 +154,91 @@ export async function proxyPythonPdf(env, request, operation, fetchImpl = fetch)
   }
   return response;
 }
+
+const MATCHING_BASE_PATH = "/v1/matching";
+
+/**
+ * Proxy only the fixed matching API surface. The Worker supplies a hashed,
+ * authenticated principal; browser-supplied identity headers are never forwarded.
+ */
+export async function proxyPythonMatching(
+  env,
+  request,
+  operation,
+  jobId = "",
+  principal = "",
+  fetchImpl = fetch,
+) {
+  const rawUrl = String(env.PYTHON_SERVICE_URL || "").trim();
+  const token = String(env.PYTHON_SERVICE_TOKEN || "").trim();
+  if (!rawUrl || !token) {
+    throw serviceError("خدمة محرك المطابقة غير مهيأة بعد على الخادم.");
+  }
+
+  let origin;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      throw new Error("invalid service URL");
+    }
+    origin = parsed.origin;
+  } catch {
+    throw serviceError("عنوان خدمة Python غير صالح؛ يجب أن يكون أصل HTTPS فقط.");
+  }
+
+  if (!/^[0-9a-f]{64}$/.test(String(principal || ""))) {
+    throw serviceError("تعذّر التحقق من هوية صاحب عملية المطابقة.", 401);
+  }
+
+  const methods = {
+    preview: { method: "POST", path: MATCHING_BASE_PATH + "/preview", multipart: true },
+    create: { method: "POST", path: MATCHING_BASE_PATH + "/jobs", multipart: true },
+    status: { method: "GET", path: MATCHING_BASE_PATH + "/jobs/" + jobId + "/status" },
+    result: { method: "GET", path: MATCHING_BASE_PATH + "/jobs/" + jobId + "/result" },
+    report: { method: "GET", path: MATCHING_BASE_PATH + "/jobs/" + jobId + "/report" },
+    cancel: { method: "POST", path: MATCHING_BASE_PATH + "/jobs/" + jobId + "/cancel" },
+  };
+  const selected = methods[operation];
+  if (!selected || (operation !== "preview" && operation !== "create" && !/^[0-9a-f]{32}$/.test(jobId))) {
+    throw serviceError("طلب محرك المطابقة غير صالح.", 400);
+  }
+  if (request.method !== selected.method) {
+    throw serviceError("طريقة طلب محرك المطابقة غير صالحة.", 405);
+  }
+
+  const contentType = request.headers.get("Content-Type") || "";
+  if (selected.multipart && (!request.body || !/^multipart\/form-data;\s*boundary=/i.test(contentType))) {
+    throw serviceError("صيغة رفع ملفات المطابقة غير صحيحة.", 415);
+  }
+
+  const headers = {
+    Accept: operation === "report"
+      ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json"
+      : "application/json",
+    Authorization: "Bearer " + token,
+    "X-Tools-Principal": principal,
+  };
+  if (selected.multipart) headers["Content-Type"] = contentType;
+
+  let response;
+  try {
+    response = await fetchImpl(origin + selected.path, {
+      method: selected.method,
+      headers,
+      body: selected.method === "POST" ? request.body || null : undefined,
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    throw serviceError("تعذّر الاتصال بمحرك المطابقة Python.", 502);
+  }
+  return response;
+}
+

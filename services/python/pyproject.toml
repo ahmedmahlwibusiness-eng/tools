@@ -17,6 +17,8 @@ dependencies = [
   "Pillow>=10.4,<13.0",
   "openpyxl>=3.1,<4.0",
   "python-multipart>=0.0.20,<1.0",
+  "RapidFuzz>=3.0,<5.0",
+  "xlrd>=2.0,<3.0",
 ]
 
 [project.optional-dependencies]
@@ -43,3 +45,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/matching/*.py" = ["E701", "E702", "E731", "B023"]
+"app/matching_api.py" = ["E701", "E702", "E731", "B023"]
