@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.pdf_to_excel import MAX_PDF_BYTES, create_workbook, extract_pdf
+from app.matching_api import router as matching_router
 
 SERVICE_NAME = "document-processing"
 API_VERSION = "v1"
@@ -355,7 +356,5 @@ async def pdf_to_excel_export(request: Request) -> Response:
             "X-Content-Type-Options": "nosniff",
         },
     )
-
-from app.matching_api import router as matching_router
 
 app.include_router(matching_router, dependencies=[Depends(require_service_token)])
