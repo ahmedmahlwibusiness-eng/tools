@@ -1,4 +1,4 @@
-/* Reconciliation workspace tabs: keep the existing opening-balance engine intact. */
+/* Reconciliation workspace: the new Python engine replaces the former general matcher. */
 (function (g) {
   'use strict';
   var openingRenderer = g.TG_RECON;
@@ -10,7 +10,7 @@
     if (text != null) item.textContent = text;
     return item;
   }
-  function tabButton(label, version, mode, isNew) {
+  function tabButton(label, version, mode) {
     var button = node('button', 'rc-mode-tab', '');
     button.type = 'button';
     button.setAttribute('role', 'tab');
@@ -18,8 +18,7 @@
     button.setAttribute('aria-controls', 'reconcile-mode-panel');
     button.dataset.mode = mode;
     button.appendChild(node('span', 'rc-mode-tab-label', label));
-    var meta = node('span', 'rc-mode-tab-meta' + (isNew ? ' is-new' : ''), version);
-    button.appendChild(meta);
+    button.appendChild(node('span', 'rc-mode-tab-meta', version));
     return button;
   }
 
@@ -29,24 +28,23 @@
     var title = node('div', 'rc-hub-title');
     title.appendChild(node('span', 'rc-hub-kicker', 'RECONCILIATION WORKSPACE'));
     title.appendChild(node('h2', '', 'مركز مطابقة الملفات'));
-    title.appendChild(node('p', '', 'اختر محرك المطابقة بحسب طبيعة الملفات، مع بقاء كل محرك مستقلاً وسياساته وتقاريره منفصلة.'));
+    title.appendChild(node('p', '', 'المطابقة العامة تعمل الآن بالمحرك الجديد، مع إبقاء مطابقة الأرصدة الافتتاحية كمسار مستقل.'));
     var mark = node('div', 'rc-hub-mark', '⇄');
     mark.setAttribute('aria-hidden', 'true');
-    header.appendChild(title); header.appendChild(mark);
+    header.appendChild(title);
+    header.appendChild(mark);
 
     var tabBar = node('div', 'rc-mode-switch');
     tabBar.setAttribute('role', 'tablist');
     tabBar.setAttribute('aria-label', 'نوع المطابقة');
-    var openingTab = tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening', false);
-    var generalTab = tabButton('المطابقة العامة للحسابات', 'v2.3.7', 'general', true);
-    var pythonTab = tabButton('محرك Python التجريبي', 'v0.6.1 · Beta', 'python', true);
-    var tabs = [openingTab, generalTab, pythonTab];
+    var openingTab = tabButton('مطابقة الأرصدة الافتتاحية', 'v9.4', 'opening');
+    var generalTab = tabButton('المطابقة العامة للحسابات', 'Python · v0.6.1', 'general');
+    var tabs = [openingTab, generalTab];
     tabs.forEach(function (tab) { tabBar.appendChild(tab); });
 
     var panel = node('div', 'rc-hub-panel');
     panel.id = 'reconcile-mode-panel';
     panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', 'reconcile-tab-opening');
     panel.tabIndex = 0;
 
     var activeMode = '';
@@ -56,12 +54,8 @@
         panel.textContent = 'واجهة مطابقة الأرصدة الافتتاحية غير متاحة حالياً.';
         return;
       }
-      if (mode === 'general' && (!g.TG_RECON_V237 || typeof g.TG_RECON_V237.mount !== 'function')) {
-        panel.textContent = 'واجهة المطابقة العامة غير محمّلة. أعد تحديث الصفحة.';
-        return;
-      }
-      if (mode === 'python' && (!pythonRenderer || typeof pythonRenderer.mount !== 'function')) {
-        panel.textContent = 'محرك Python غير محمّل. أعد تحديث الصفحة.';
+      if (mode === 'general' && (!pythonRenderer || typeof pythonRenderer.mount !== 'function')) {
+        panel.textContent = 'محرك المطابقة الجديد غير محمّل. أعد تحديث الصفحة.';
         return;
       }
       activeMode = mode;
@@ -74,13 +68,15 @@
       panel.dataset.mode = mode;
       panel.setAttribute('aria-labelledby', 'reconcile-tab-' + mode);
       panel.textContent = '';
-      if (mode === 'opening') openingRenderer(panel);
-      else if (mode === 'general') g.TG_RECON_V237.mount(panel, {
-        onBusyChange: function (busy) { tabs.forEach(function (tab) { tab.disabled = !!busy; }); }
-      });
-      else pythonRenderer.mount(panel, {
-        onBusyChange: function (busy) { tabs.forEach(function (tab) { tab.disabled = !!busy; }); }
-      });
+      if (mode === 'opening') {
+        openingRenderer(panel);
+      } else {
+        pythonRenderer.mount(panel, {
+          onBusyChange: function (busy) {
+            tabs.forEach(function (tab) { tab.disabled = !!busy; });
+          }
+        });
+      }
       if (focus) panel.focus();
     }
 
@@ -103,7 +99,6 @@
     shell.appendChild(panel);
     root.textContent = '';
     root.appendChild(shell);
-    activate('opening', false);
+    activate('general', false);
   };
 })(window);
-
