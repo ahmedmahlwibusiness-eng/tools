@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from .engine import Config
 from .readers import SYN, sheets
 
+
 class Invalid(ValueError):
     def __init__(self, field, reason): super().__init__(f"{field}: {reason}")
 
