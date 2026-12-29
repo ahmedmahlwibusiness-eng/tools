@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import io
-from datetime import date
 from decimal import Decimal
 
-import openpyxl
 from openpyxl import Workbook, load_workbook
 
-from app.matching.engine import Config, run, reconcile
+from app.matching.engine import Config, reconcile, run
 from app.matching.readers import NeedsMapping, preview, read
 from app.matching.report import export
 
@@ -86,7 +84,7 @@ def test_content_detection_reports_confidence_and_guesses_currency():
     assert sheet["fields"]["currency"]["confidence"] == "high"
     assert any(item["field"] == "date" for item in sheet["issues"])
 
-    records, _ = read_csv("A", "currency.csv", data)
+    records, _ = read_csv("A", "currency.csv", data, {"date": "متى"})
     assert [(record.ref, record.currency, record.amount) for record in records] == [
         ("R1", "SAR", Decimal("5")), ("R2", "YER", Decimal("6"))
     ]
