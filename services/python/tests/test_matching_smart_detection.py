@@ -132,6 +132,10 @@ def test_ambiguous_textual_first_row_requires_user_header_decision():
         raise AssertionError("ambiguous first row must not be silently discarded")
 
     manual["has_header"] = False
+    for spec in manual.values():
+        if isinstance(spec, dict):
+            spec["row"] = 0
+            spec["header"] = ""
     records, _ = read_csv("A", "ambiguous.csv", data, {"ambiguous.csv": manual})
     assert [record.row for record in records] == [1, 2]
     assert records[0].errors
